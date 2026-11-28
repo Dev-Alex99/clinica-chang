@@ -1,0 +1,65 @@
+# Coolify-ready production Docker Compose stack for Clínica Chang
+# Tuned for low-RAM VPS deployments (e.g., Hostinger KVM 1 with 4 GB RAM shared).
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    mem_limit: 1g
+    depends_on:
+      db:
+        condition: service_healthy
+    expose:
+      - "3000"
+    environment:
+      NODE_ENV: production
+      APP_TIMEZONE: ${APP_TIMEZONE:-America/Bahia}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-clinica_chang}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-clinica_chang}
+      PSYCHOLOGY_ENCRYPTION_KEY: ${PSYCHOLOGY_ENCRYPTION_KEY}
+      CLINIC_NAME: ${CLINIC_NAME:-Clínica Chang}
+      CLINIC_ADDRESS: ${CLINIC_ADDRESS:-Salvador - BA}
+      CLINIC_PHONE: ${CLINIC_PHONE:-}
+      CLINIC_CNPJ: ${CLINIC_CNPJ:-}
+      CLINIC_CNES: ${CLINIC_CNES:-}
+    volumes:
+      - clinica_chang_attachments:/app/storage/attachments
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 25s
+      retries: 3
+    networks:
+      - clinica_chang_internal
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    mem_limit: 512m
+    # PostgreSQL is intentionally NOT exposed to host ports; accessible only inside Docker network.
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-clinica_chang}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-clinica_chang}
+      TZ: UTC
+      PGTZ: UTC
+    volumes:
+      - clinica_chang_pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init.prod.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-clinica_chang} -d ${POSTGRES_DB:-clinica_chang}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - clinica_chang_internal
+
+volumes:
+  clinica_chang_pgdata:
+  clinica_chang_attachments:
+
+networks:
+  clinica_chang_internal:
+    driver: bridge

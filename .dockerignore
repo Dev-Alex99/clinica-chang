@@ -1,0 +1,30 @@
+# Dependencies and build artifacts
+node_modules
+.next
+out
+coverage
+tsconfig.tsbuildinfo
+
+# Version control and local secrets
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+
+# Runtime data and logs
+storage
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Documentation and local workspace files
+docs
+wiki
+README.md
+AGENTS.md
+CODING_STANDARDS.md
+docker-compose.yml
+docker-compose.coolify.yml
+Dockerfile
+.dockerignore
