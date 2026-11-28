@@ -322,7 +322,7 @@ export function PatientPanel() {
               Nenhum paciente encontrado para o filtro informado.
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              Verifique CPF, CNS ou nome, ou clique em &ldquo;Novo Paciente&rdquo; para realizar o cadastro e-SUS/CadSUS.
+              Verifique CPF, CNS ou nome, ou clique em &ldquo;Novo Paciente&rdquo; para cadastrar.
             </p>
           </div>
         ) : (
@@ -434,7 +434,7 @@ export function PatientPanel() {
                   id="new-patient-modal-title"
                   className="text-lg font-bold text-[#263547]"
                 >
-                  Novo Paciente (e-SUS / CadSUS)
+                  Novo Paciente
                 </h2>
                 <p className="text-xs text-slate-600">
                   Preencha os dados essenciais de identificação do paciente.
@@ -682,7 +682,7 @@ export function PatientPanel() {
                     htmlFor="patient-race-color"
                     className="mb-1 block text-sm font-semibold text-slate-800"
                   >
-                    Raça / Cor (e-SUS)
+                    Raça / Cor
                   </label>
                   <select
                     id="patient-race-color"

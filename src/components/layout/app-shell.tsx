@@ -96,7 +96,7 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
               <ClinicaChangLogo
                 variant="full"
                 aquaAccent
-                subtitle="Gestão Clínica • Bahia"
+                subtitle="Salvador, BA"
               />
             </Link>
 

@@ -76,8 +76,6 @@ const sseEventPayloadSchema = z.object({
   timestamp: z.string().datetime(),
 });
 
-type ConnectionState = "connecting" | "connected" | "reconnecting";
-
 interface AlertBanner {
   readonly kind: "conflict" | "error" | "info";
   readonly message: string;
@@ -232,7 +230,6 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
   const [encounters, setEncounters] = useState<readonly EncounterQueueItemDto[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
-  const [connectionState, setConnectionState] = useState<ConnectionState>("connecting");
   const [alert, setAlert] = useState<AlertBanner | null>(null);
   const [newArrival, setNewArrival] = useState<NewArrivalNotice | null>(null);
   const [highlightedIds, setHighlightedIds] = useState<ReadonlySet<string>>(new Set());
@@ -433,14 +430,6 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
         silent: true,
         detectNewArrivals: isArrivalEvent,
       });
-    };
-
-    eventSource.onopen = () => {
-      setConnectionState("connected");
-    };
-
-    eventSource.onerror = () => {
-      setConnectionState("reconnecting");
     };
 
     eventSource.addEventListener("ENCOUNTER_CREATED", handleQueueEvent);
@@ -656,37 +645,6 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {/* Live SSE indicator */}
-          <div
-            className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium ring-1 ring-inset ${
-              connectionState === "connected"
-                ? "bg-emerald-50 text-emerald-800 ring-emerald-200"
-                : connectionState === "reconnecting"
-                  ? "bg-amber-50 text-amber-800 ring-amber-200"
-                  : "bg-slate-100 text-slate-600 ring-slate-200"
-            }`}
-            role="status"
-            aria-live="polite"
-          >
-            <span className="relative flex h-2 w-2" aria-hidden="true">
-              {connectionState === "connected" ? (
-                <>
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-600" />
-                </>
-              ) : connectionState === "reconnecting" ? (
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-500" />
-              ) : (
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-slate-400" />
-              )}
-            </span>
-            {connectionState === "connected"
-              ? "Tempo real ativo"
-              : connectionState === "reconnecting"
-                ? "Reconectando..."
-                : "Conectando..."}
-          </div>
-
           <button
             type="button"
             onClick={() => void fetchQueue({ silent: false, detectNewArrivals: false })}

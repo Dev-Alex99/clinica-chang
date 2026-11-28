@@ -10,9 +10,9 @@ import { hasActiveCouncil, hasRole } from "@/lib/auth/roles";
 import { getCurrentActor } from "@/lib/auth/session";
 
 export const metadata: Metadata = {
-  title: "Prontuário Psicológico Sigiloso — Clínica Chang",
+  title: "Prontuário Psicológico — Clínica Chang",
   description:
-    "Área segregada de atendimento psicológico com acesso exclusivo CRP e criptografia AES-256-GCM.",
+    "Área restrita de atendimento psicológico com acesso exclusivo CRP e sigilo profissional garantido.",
 };
 
 const encounterIdParamSchema = z.string().uuid();

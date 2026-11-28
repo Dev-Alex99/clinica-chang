@@ -183,9 +183,9 @@ export default function LoginPage() {
           </form>
         </div>
 
-        {/* Bahia / LGPD trust footer */}
+        {/* Clinic footer */}
         <div className="border-t border-[var(--brand-aqua-border)]/70 bg-[#F4FAFB] px-8 py-3.5 text-center text-xs text-[#263547]/70">
-          Clínica Chang • Bahia, Brasil • Acesso restrito em conformidade com LGPD, CFM e CFP/CRP
+          Clínica Chang • Salvador, BA
         </div>
       </div>
     </main>

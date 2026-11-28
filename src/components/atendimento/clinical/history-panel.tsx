@@ -67,7 +67,7 @@ export function HistoryPanel({
             Histórico Clínico Médico
           </h3>
           <p className="text-xs text-[#263547]/70">
-            Evoluções médicas anteriores e adendos registrados para este paciente (registros psicológicos são isolados conforme CFP/CRP).
+            Evoluções médicas anteriores e adendos registrados para este paciente.
           </p>
         </div>
         <button
@@ -137,12 +137,9 @@ export function HistoryPanel({
                     </p>
                   </div>
 
-                  {record.contentHash !== null && (
-                    <span
-                      title={`SHA-256: ${record.contentHash}`}
-                      className="rounded bg-slate-100 px-2 py-1 font-mono text-[11px] text-slate-600"
-                    >
-                      SHA-256: {record.contentHash.slice(0, 12)}…
+                  {record.status === "SIGNED" && record.signedAt !== null && (
+                    <span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-800">
+                      Assinado em {formatDateTimeBahia(record.signedAt).replace(", ", " às ")}
                     </span>
                   )}
                 </div>

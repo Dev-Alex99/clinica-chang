@@ -68,7 +68,6 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
   const [encounters, setEncounters] = useState<EncounterQueueItemDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [sseConnected, setSseConnected] = useState(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [professionalFilter, setProfessionalFilter] = useState<string>("");
   const [showFinished, setShowFinished] = useState(false);
@@ -167,14 +166,6 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
       void fetchEncounters(true);
     };
 
-    eventSource.onopen = () => {
-      setSseConnected(true);
-    };
-
-    eventSource.onerror = () => {
-      setSseConnected(false);
-    };
-
     eventSource.onmessage = handleQueueChange;
     eventSource.addEventListener("ENCOUNTER_CREATED", handleQueueChange);
     eventSource.addEventListener("ENCOUNTER_UPDATED", handleQueueChange);
@@ -185,7 +176,6 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
       eventSource.removeEventListener("ENCOUNTER_UPDATED", handleQueueChange);
       eventSource.removeEventListener("ENCOUNTER_REASSIGNED", handleQueueChange);
       eventSource.close();
-      setSseConnected(false);
     };
   }, [fetchEncounters]);
 
@@ -430,7 +420,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
       setReassignDraft(null);
       setBanner({
         tone: "success",
-        text: "Encaminhamento atualizado com sucesso. A fila do profissional foi notificada em tempo real.",
+        text: "Encaminhamento atualizado com sucesso.",
       });
       await fetchEncounters(true);
     } catch {
@@ -535,7 +525,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
               }
               className="inline-flex min-h-9 flex-1 items-center justify-center rounded-lg border border-[#C3E7EC] bg-[#E6F6F8] px-3 py-1.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-[#D5EFF3] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] disabled:opacity-60"
             >
-              Encaminhar / Reencaminhar
+              Encaminhar
             </button>
             <button
               type="button"
@@ -688,26 +678,6 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
     <section aria-label="Sala de espera e encaminhamento" className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#C3E7EC] bg-white p-4 shadow-xs">
         <div className="flex flex-wrap items-center gap-3">
-          <span
-            className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${
-              sseConnected
-                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                : "border-amber-200 bg-amber-50 text-amber-900"
-            }`}
-          >
-            <span
-              aria-hidden="true"
-              className={`h-2 w-2 rounded-full ${
-                sseConnected ? "bg-emerald-500 animate-pulse" : "bg-amber-500"
-              }`}
-            />
-            <span>
-              {sseConnected
-                ? "Tempo real conectado"
-                : "Reconectando tempo real..."}
-            </span>
-          </span>
-
           <div>
             <label htmlFor="queue-professional-filter" className="sr-only">
               Filtrar fila por profissional
@@ -926,7 +896,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
                   id="walk-in-modal-title"
                   className="text-lg font-bold text-[#263547]"
                 >
-                  Check-in Avulso (Encaminhamento Rápido)
+                  Check-in Avulso
                 </h2>
                 <p className="text-xs text-slate-600">
                   Coloque o paciente diretamente na sala de espera sem agendamento prévio.

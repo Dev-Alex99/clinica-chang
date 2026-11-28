@@ -480,7 +480,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
           <h2 className="text-sm font-semibold text-[#263547]">
             Agenda do Dia ({appointments.length})
           </h2>
-          <span className="text-xs font-medium text-[#1E7A84]">Horário de Brasília / Bahia (UTC-3)</span>
+          <span className="text-xs font-medium text-[#1E7A84]">Horário de Salvador</span>
         </div>
 
         {isLoading && appointments.length === 0 ? (

@@ -240,7 +240,7 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
         const signed = json.data as ClinicalRecordDto;
         hydrateFromRecord(signed);
         setFeedbackSuccess(
-          "Prontuário assinado eletronicamente com hash SHA-256. Registro agora é imutável conforme normas do CFM.",
+          "Prontuário assinado com sucesso. Alterações futuras podem ser registradas como adendo.",
         );
       }
       setShowSignConfirmModal(false);
@@ -535,24 +535,21 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
                       Assinado
                     </span>
                     <span className="text-sm font-bold">
-                      Prontuário Imutável (CFM)
+                      Prontuário Assinado
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-emerald-900">
                     Assinado por <strong>{record.professional.fullName}</strong> (
                     {record.professional.councilType} {record.professional.councilNumber}/
                     {record.professional.councilUf}) em{" "}
-                    {formatDateTimeBahia(record.signedAt)}. Alterações diretas estão bloqueadas;
+                    {formatDateTimeBahia(record.signedAt).replace(", ", " às ")}. Alterações diretas estão bloqueadas;
                     registre complementações na seção de Adendos abaixo.
                   </p>
                 </div>
 
-                {record.contentHash !== null && (
-                  <div
-                    title={`SHA-256 completo: ${record.contentHash}`}
-                    className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 font-mono text-xs text-emerald-900"
-                  >
-                    SHA-256: {record.contentHash.slice(0, 16)}…
+                {record.signedAt !== null && (
+                  <div className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900">
+                    Assinado em {formatDateTimeBahia(record.signedAt).replace(", ", " às ")}
                   </div>
                 )}
               </div>
@@ -762,8 +759,7 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
                     Adendos ao Prontuário ({record.addendums.length})
                   </h3>
                   <p className="mt-0.5 text-xs text-[#263547]/70">
-                    Adendos são anexados de forma permanente (append-only) com data/hora,
-                    identificação do profissional e hash SHA-256.
+                    Adendos são anexados de forma permanente com data, hora e identificação do profissional.
                   </p>
 
                   {record.addendums.length > 0 && (
@@ -777,8 +773,8 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
                             <span className="text-xs font-bold text-amber-950">
                               Motivo: {addendum.reason}
                             </span>
-                            <span className="font-mono text-[11px] text-amber-900/75">
-                              SHA-256: {addendum.contentHash.slice(0, 12)}…
+                            <span className="text-[11px] text-amber-900/75">
+                              {formatDateTimeBahia(addendum.createdAt).replace(", ", " às ")}
                             </span>
                           </div>
                           <p className="mt-1.5 whitespace-pre-wrap text-sm text-[#263547]">
@@ -896,13 +892,12 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
               Confirmar Assinatura do Prontuário
             </h3>
             <p className="mt-2 text-sm text-[#263547]/85">
-              Em conformidade com as normas do <strong>Conselho Federal de Medicina (CFM)</strong>,
-              após a assinatura eletrônica este prontuário torna-se <strong>imutável</strong> e
-              recebe um selo criptográfico <strong>SHA-256</strong>.
+              Após a assinatura, este prontuário torna-se <strong>definitivo</strong> e não
+              poderá mais ser editado ou excluído.
             </p>
             <p className="mt-2 text-xs text-slate-600">
-              Não será possível editar ou excluir o conteúdo original. Qualquer correção ou
-              complementação futura deverá ser registrada como um <strong>Adendo</strong>.
+              Qualquer correção ou complementação futura poderá ser registrada como um{" "}
+              <strong>Adendo</strong>.
             </p>
 
             <div className="mt-5 flex justify-end gap-2.5">

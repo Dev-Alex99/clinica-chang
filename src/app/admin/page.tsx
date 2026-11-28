@@ -6,9 +6,9 @@ import { hasRole } from "@/lib/auth/roles";
 import { getCurrentActor } from "@/lib/auth/session";
 
 export const metadata: Metadata = {
-  title: "Administração & Auditoria LGPD — Clínica Chang",
+  title: "Administração — Clínica Chang",
   description:
-    "Painel operacional de consultórios, profissionais e trilha de auditoria LGPD sem acesso a dados clínicos ou psicológicos.",
+    "Painel operacional de consultórios, profissionais e registro de atividades.",
 };
 
 export default async function AdminPage() {

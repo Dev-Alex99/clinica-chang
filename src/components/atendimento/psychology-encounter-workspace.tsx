@@ -469,7 +469,7 @@ export function PsychologyEncounterWorkspace({
       setForm(populateFormFromRecord(parsed.data));
       setFeedback({
         kind: "success",
-        message: "Rascunho criptografado (AES-256-GCM) salvo com sucesso.",
+        message: "Rascunho salvo com sucesso.",
       });
       return parsed.data;
     } catch {
@@ -531,7 +531,7 @@ export function PsychologyEncounterWorkspace({
       setFeedback({
         kind: "success",
         message:
-          "Registro psicológico assinado e selado com SHA-256. A partir de agora o documento é imutável.",
+          "Registro psicológico assinado com sucesso. Alterações futuras podem ser registradas como adendo.",
       });
     } catch {
       setFeedback({
@@ -596,7 +596,7 @@ export function PsychologyEncounterWorkspace({
       setAddendumReason("");
       setFeedback({
         kind: "success",
-        message: "Adendo sigiloso registrado e criptografado com sucesso.",
+        message: "Adendo registrado com sucesso.",
       });
     } catch {
       setFeedback({
@@ -767,11 +767,11 @@ export function PsychologyEncounterWorkspace({
             </div>
             <div>
               <p className="text-sm font-bold tracking-tight text-white sm:text-base">
-                Prontuário Psicológico Sigiloso • Acesso exclusivo CRP • Criptografia AES-256-GCM
+                Prontuário Psicológico • Acesso restrito (CRP)
               </p>
               <p className="mt-1 text-xs text-[#E6F6F8]/90">
-                Resolução CFP nº 01/2009 e LGPD: conteúdo segregado em banco e criptografado em
-                repouso. Inacessível a médicos, recepção e administração.
+                Sigilo profissional garantido. Conteúdo restrito ao psicólogo responsável, sem
+                acesso por médicos, recepção ou administração.
               </p>
             </div>
           </div>
@@ -781,7 +781,7 @@ export function PsychologyEncounterWorkspace({
               {actor.councilType ?? "CRP"} {actor.councilNumber ?? "Ativo"}
             </span>
             <span className="inline-flex items-center rounded-full border border-[#9ED8DF]/30 bg-white/10 px-3 py-1 text-xs font-medium text-[#9ED8DF]">
-              Auditoria Atômica Ativa
+              Sigilo profissional garantido
             </span>
           </div>
         </div>
@@ -916,8 +916,7 @@ export function PsychologyEncounterWorkspace({
                   Registro da Sessão Psicológica
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Notas clínicas criptografadas em repouso. Somente o psicólogo responsável (CRP)
-                  pode descriptografar e visualizar este conteúdo.
+                  Registro exclusivo do psicólogo responsável (CRP). Sigilo profissional garantido.
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -1133,15 +1132,11 @@ export function PsychologyEncounterWorkspace({
                   />
                 </div>
 
-                {/* Signed Hash Metadata */}
-                {isSigned && currentRecord !== null && currentRecord.contentHash !== null && (
+                {/* Signed Metadata */}
+                {isSigned && currentRecord !== null && currentRecord.signedAt !== null && (
                   <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-900">
                     <p className="font-semibold">
-                      Registro selado em {formatDateTimeBahia(currentRecord.signedAt)} (Horário da
-                      Bahia)
-                    </p>
-                    <p className="mt-1 font-mono text-[11px] break-all text-emerald-800">
-                      SHA-256: {currentRecord.contentHash}
+                      Assinado em {formatDateTimeBahia(currentRecord.signedAt).replace(", ", " às ")}
                     </p>
                   </div>
                 )}
@@ -1153,10 +1148,9 @@ export function PsychologyEncounterWorkspace({
                       <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
                         <p className="font-bold">Confirmar Assinatura Permanente?</p>
                         <p className="mt-1 text-xs leading-relaxed">
-                          Ao assinar este registro psicológico, o conteúdo será selado com hash
-                          criptográfico SHA-256 e se tornará permanentemente imutável no banco de
-                          dados. Complementações futuras só poderão ser registradas por meio de
-                          Adendo Sigiloso.
+                          Ao assinar este registro psicológico, ele se tornará definitivo e não
+                          poderá mais ser editado. Complementações futuras poderão ser registradas
+                          como Adendo.
                         </p>
                         <div className="mt-3 flex flex-wrap items-center gap-2">
                           <button
@@ -1212,8 +1206,8 @@ export function PsychologyEncounterWorkspace({
                 Adendos Sigilosos ({currentRecord.addendums.length})
               </h2>
               <p className="mt-0.5 text-xs text-slate-500">
-                Complementações imutáveis vinculadas ao registro assinado, também criptografadas
-                com AES-256-GCM.
+                Complementações permanentes vinculadas ao registro assinado, protegidas por sigilo
+                profissional.
               </p>
 
               {currentRecord.addendums.length > 0 && (
@@ -1225,10 +1219,7 @@ export function PsychologyEncounterWorkspace({
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                         <span className="font-semibold text-[#1E7A84]">
-                          {formatDateTimeBahia(addendum.createdAt)}
-                        </span>
-                        <span className="font-mono text-[11px]">
-                          SHA-256: {addendum.contentHash.slice(0, 16)}…
+                          {formatDateTimeBahia(addendum.createdAt).replace(", ", " às ")}
                         </span>
                       </div>
                       {addendum.reason !== null && (
@@ -1445,7 +1436,7 @@ export function PsychologyEncounterWorkspace({
               Sessões Anteriores ({previousRecords.length})
             </h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              Histórico sigiloso descriptografado exclusivamente para o seu CRP.
+              Histórico restrito ao seu CRP com sigilo profissional garantido.
             </p>
 
             {isLoadingData ? (

@@ -105,10 +105,10 @@ const ROOM_TYPE_LABELS: Readonly<Record<RoomDto["roomType"], string>> = {
 };
 
 const ACTION_FILTER_OPTIONS: readonly { readonly value: string; readonly label: string }[] = [
-  { value: "", label: "Todas as ações" },
+  { value: "", label: "Todas as atividades" },
   { value: "LOGIN_SUCCESS", label: "Login bem-sucedido" },
   { value: "LOGIN_FAILED", label: "Falha de login" },
-  { value: "ACCESS_DENIED", label: "Acesso negado (403)" },
+  { value: "ACCESS_DENIED", label: "Acesso negado" },
   { value: "PATIENT_CREATED", label: "Paciente cadastrado" },
   { value: "PATIENT_VIEWED", label: "Paciente visualizado" },
   { value: "ENCOUNTER_CHECKED_IN", label: "Check-in realizado" },
@@ -123,17 +123,25 @@ const ACTION_FILTER_OPTIONS: readonly { readonly value: string; readonly label: 
   { value: "ROOM_STATUS_UPDATED", label: "Status de consultório alterado" },
 ];
 
+const ACTION_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
+  ACTION_FILTER_OPTIONS.filter((opt) => opt.value.length > 0).map((opt) => [opt.value, opt.label]),
+);
+
 const RESOURCE_TYPE_OPTIONS: readonly { readonly value: string; readonly label: string }[] = [
-  { value: "", label: "Todos os recursos" },
-  { value: "auth", label: "Autenticação (auth)" },
-  { value: "patient", label: "Paciente (patient)" },
-  { value: "encounter", label: "Atendimento (encounter)" },
-  { value: "clinical_record", label: "Prontuário Médico (clinical_record)" },
-  { value: "psychology_record", label: "Prontuário Psicológico (psychology_record)" },
-  { value: "medical_documents", label: "Documentos Médicos (medical_documents)" },
-  { value: "psychology_documents", label: "Documentos Psicológicos (psychology_documents)" },
-  { value: "clinic_config", label: "Configuração Clínica (clinic_config)" },
+  { value: "", label: "Todas as áreas" },
+  { value: "auth", label: "Autenticação" },
+  { value: "patient", label: "Paciente" },
+  { value: "encounter", label: "Atendimento" },
+  { value: "clinical_record", label: "Prontuário Médico" },
+  { value: "psychology_record", label: "Prontuário Psicológico" },
+  { value: "medical_documents", label: "Documentos Médicos" },
+  { value: "psychology_documents", label: "Documentos Psicológicos" },
+  { value: "clinic_config", label: "Configuração da Clínica" },
 ];
+
+const RESOURCE_TYPE_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
+  RESOURCE_TYPE_OPTIONS.filter((opt) => opt.value.length > 0).map((opt) => [opt.value, opt.label]),
+);
 
 const ROLE_LABELS: Readonly<Record<string, string>> = {
   ADMIN: "Administração",
@@ -267,7 +275,7 @@ export function AdminDashboardClient() {
         const json: unknown = await response.json();
         if (!response.ok) {
           throw new Error(
-            extractApiErrorMessage(json, "Não foi possível consultar os logs de auditoria."),
+            extractApiErrorMessage(json, "Não foi possível consultar o registro de atividades."),
           );
         }
         const parsed = auditLogsResponseSchema.parse(json);
@@ -275,7 +283,7 @@ export function AdminDashboardClient() {
         setAuditTotal(parsed.pagination.total);
       } catch (error: unknown) {
         setAuditError(
-          error instanceof Error ? error.message : "Erro ao carregar a trilha de auditoria LGPD.",
+          error instanceof Error ? error.message : "Erro ao carregar o registro de atividades.",
         );
       } finally {
         setIsLoadingAudit(false);
@@ -354,16 +362,16 @@ export function AdminDashboardClient() {
 
   return (
     <div className="space-y-6">
-      {/* Header & LGPD Segregation Notice */}
+      {/* Header & Operational Notice */}
       <section className="overflow-hidden rounded-2xl border border-[var(--brand-aqua-border)] bg-white shadow-xs">
         <div className="h-1 w-full bg-gradient-to-r from-[#263547] via-[#1E7A84] to-[#9ED8DF]" />
         <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-xl font-bold tracking-tight text-[#263547]">
-              Administração & Auditoria LGPD
+              Administração
             </h1>
             <p className="mt-1 text-sm text-slate-600">
-              Gestão operacional de consultórios, corpo clínico e trilha de auditoria imutável.
+              Gestão operacional de consultórios, corpo clínico e registro de atividades.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
@@ -380,7 +388,7 @@ export function AdminDashboardClient() {
               >
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
               </svg>
-              Painel operacional sem acesso a dados clínicos ou psicológicos
+              Painel operacional — sem acesso ao conteúdo clínico
             </span>
             <button
               type="button"
@@ -469,7 +477,7 @@ export function AdminDashboardClient() {
             <div>
               <h2 className="text-base font-bold text-[#263547]">Consultórios / Salas</h2>
               <p className="text-xs text-slate-500">
-                Ative ou desative salas operacionais com registro imediato em auditoria.
+                Ative ou desative salas operacionais conforme a necessidade da clínica.
               </p>
             </div>
             <span className="rounded-full bg-[#E6F6F8] px-2.5 py-0.5 text-xs font-semibold text-[#1E7A84]">
@@ -666,21 +674,20 @@ export function AdminDashboardClient() {
         </section>
       </div>
 
-      {/* Auditoria LGPD (audit_logs) */}
+      {/* Registro de Atividades */}
       <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-5 shadow-xs">
         <div className="flex flex-col gap-4 border-b border-slate-100 pb-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <h2 className="text-base font-bold text-[#263547]">Auditoria LGPD (audit_logs)</h2>
+            <h2 className="text-base font-bold text-[#263547]">Registro de Atividades</h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              Registro imutável (append-only) de leituras, escritas, assinaturas e tentativas de
-              acesso negado. Sem exposição de conteúdo clínico.
+              Histórico de acessos, cadastros e alterações operacionais da clínica.
             </p>
           </div>
 
           <div className="flex flex-wrap items-end gap-3">
             <div>
               <label htmlFor="auditActionFilter" className="block text-[11px] font-semibold text-slate-600">
-                Ação
+                Atividade
               </label>
               <select
                 id="auditActionFilter"
@@ -704,7 +711,7 @@ export function AdminDashboardClient() {
                 htmlFor="auditResourceFilter"
                 className="block text-[11px] font-semibold text-slate-600"
               >
-                Tipo de Recurso
+                Área
               </label>
               <select
                 id="auditResourceFilter"
@@ -749,36 +756,36 @@ export function AdminDashboardClient() {
           <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
             <thead>
               <tr className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                <th className="py-2.5 pr-4">Data/Hora (Bahia)</th>
-                <th className="px-3 py-2.5">Ator</th>
-                <th className="px-3 py-2.5">Ação</th>
-                <th className="px-3 py-2.5">Recurso / ID</th>
-                <th className="py-2.5 pl-3 text-right">IP</th>
+                <th className="py-2.5 pr-4">Data e Hora</th>
+                <th className="px-3 py-2.5">Usuário</th>
+                <th className="px-3 py-2.5">Atividade</th>
+                <th className="px-3 py-2.5">Área</th>
+                <th className="py-2.5 pl-3 text-right">Origem</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {isLoadingAudit ? (
                 <tr>
                   <td colSpan={5} className="py-8 text-center text-slate-400">
-                    Carregando registros de auditoria...
+                    Carregando registro de atividades...
                   </td>
                 </tr>
               ) : auditLogs.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="py-8 text-center text-slate-500">
-                    Nenhum evento de auditoria encontrado para os filtros selecionados.
+                    Nenhuma atividade encontrada para os filtros selecionados.
                   </td>
                 </tr>
               ) : (
                 auditLogs.map((log) => (
                   <tr key={log.id} className="hover:bg-[#F4FAFB]">
-                    <td className="py-3 pr-4 font-mono text-[11px] whitespace-nowrap text-slate-700">
+                    <td className="py-3 pr-4 tabular-nums text-[11px] whitespace-nowrap text-slate-700">
                       {formatDateTimeBahia(log.createdAt)}
                     </td>
                     <td className="px-3 py-3">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-semibold text-[#263547]">
-                          {log.actorName ?? log.actorEmail ?? "Sistema / Anônimo"}
+                          {log.actorName ?? log.actorEmail ?? "Sistema"}
                         </span>
                         {log.actorRole !== null && (
                           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
@@ -796,18 +803,15 @@ export function AdminDashboardClient() {
                           log.action,
                         )}`}
                       >
-                        {log.action}
+                        {ACTION_LABELS[log.action] ?? log.action}
                       </span>
                     </td>
                     <td className="px-3 py-3">
-                      <p className="font-semibold text-[#263547]">{log.resourceType}</p>
-                      {log.resourceId !== null && (
-                        <p className="font-mono text-[11px] text-slate-500">
-                          {log.resourceId.slice(0, 8)}…{log.resourceId.slice(-4)}
-                        </p>
-                      )}
+                      <p className="font-semibold text-[#263547]">
+                        {RESOURCE_TYPE_LABELS[log.resourceType] ?? log.resourceType}
+                      </p>
                     </td>
-                    <td className="py-3 pl-3 text-right font-mono text-[11px] whitespace-nowrap text-slate-600">
+                    <td className="py-3 pl-3 text-right text-[11px] whitespace-nowrap text-slate-600">
                       {log.ipAddress ?? "—"}
                     </td>
                   </tr>

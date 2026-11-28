@@ -19,7 +19,7 @@ export interface RecepcaoWorkspaceProps {
 }
 
 const TABS: readonly { readonly id: RecepcaoTab; readonly label: string }[] = [
-  { id: "queue", label: "Sala de Espera & Encaminhamento" },
+  { id: "queue", label: "Sala de Espera" },
   { id: "agenda", label: "Agenda do Dia" },
   { id: "patients", label: "Pacientes" },
 ];
@@ -69,7 +69,7 @@ export function RecepcaoWorkspace({ initialCatalog }: RecepcaoWorkspaceProps) {
             Recepção &amp; Atendimento
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Gerencie a sala de espera em tempo real, agendamentos do dia e cadastro e-SUS de pacientes.
+            Gerencie a sala de espera, os agendamentos do dia e o cadastro de pacientes.
           </p>
         </div>
       </div>

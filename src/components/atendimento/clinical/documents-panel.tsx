@@ -271,7 +271,7 @@ export function DocumentsPanel({
               Emitir Documento Clínico (PDF)
             </h3>
             <p className="text-xs text-[#263547]/70">
-              Gera PDF timbrado da Clínica Chang com código de verificação e SHA-256.
+              Gera PDF timbrado da Clínica Chang com código de verificação.
             </p>
           </div>
           {specialtyPayload.specialty === "ULTRASSONOGRAFIA" && (
