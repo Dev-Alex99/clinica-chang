@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { EncounterStatus } from "@/db/schema/enums";
 import type { SpecialtyPayload } from "@/lib/clinical/clinical-schemas";
@@ -12,6 +12,7 @@ import { ConditionsStrip } from "./clinical/conditions-strip";
 import { DocumentsPanel } from "./clinical/documents-panel";
 import { HistoryPanel } from "./clinical/history-panel";
 import { SpecialtyForms } from "./clinical/specialty-forms";
+import { VoiceDictationButton } from "./clinical/voice-dictation-button";
 import {
   calculateAgeYears,
   createDefaultSpecialtyPayload,
@@ -28,6 +29,26 @@ interface ClinicalEncounterWorkspaceProps {
 }
 
 type ContextSidebarTab = "history" | "documents";
+type ReferralPopoverMode = "INTERNAL_REFERRAL" | "RETURN_SUGGESTION";
+
+interface CatalogSpecialtyOption {
+  readonly id: string;
+  readonly code: string;
+  readonly namePt: string;
+}
+
+const RETURN_DAY_PRESETS: readonly number[] = [15, 30, 60];
+
+function appendDictatedText(current: string, chunk: string): string {
+  const cleanChunk = chunk.trim();
+  if (cleanChunk.length === 0) {
+    return current;
+  }
+  if (current.trim().length === 0) {
+    return cleanChunk;
+  }
+  return /\s$/.test(current) ? `${current}${cleanChunk}` : `${current} ${cleanChunk}`;
+}
 
 const ENCOUNTER_STATUS_LABELS: Readonly<Record<EncounterStatus, string>> = {
   WAITING: "Aguardando",
@@ -85,6 +106,173 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
   const [addendumReason, setAddendumReason] = useState("");
   const [addendumContent, setAddendumContent] = useState("");
   const [isSubmittingAddendum, setIsSubmittingAddendum] = useState(false);
+
+  // Internal Referral / Return Suggestion popover state
+  const [showReferralPopover, setShowReferralPopover] = useState(false);
+  const [referralMode, setReferralMode] = useState<ReferralPopoverMode>("INTERNAL_REFERRAL");
+  const [catalogSpecialties, setCatalogSpecialties] = useState<readonly CatalogSpecialtyOption[]>(
+    [],
+  );
+  const [isLoadingCatalog, setIsLoadingCatalog] = useState(false);
+  const [referralTargetSpecialtyId, setReferralTargetSpecialtyId] = useState("");
+  const [returnDaysInput, setReturnDaysInput] = useState("30");
+  const [referralNotes, setReferralNotes] = useState("");
+  const [isSubmittingReferral, setIsSubmittingReferral] = useState(false);
+  const [referralError, setReferralError] = useState<string | null>(null);
+  const referralPopoverRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!showReferralPopover) {
+      return;
+    }
+
+    function handleKeyDown(event: KeyboardEvent): void {
+      if (event.key === "Escape") {
+        setShowReferralPopover(false);
+      }
+    }
+
+    function handleClickOutside(event: MouseEvent): void {
+      const target = event.target;
+      if (
+        referralPopoverRef.current !== null &&
+        target instanceof Node &&
+        !referralPopoverRef.current.contains(target)
+      ) {
+        setShowReferralPopover(false);
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [showReferralPopover]);
+
+  useEffect(() => {
+    if (!showReferralPopover || catalogSpecialties.length > 0) {
+      return;
+    }
+
+    let cancelled = false;
+    async function loadCatalogSpecialties(): Promise<void> {
+      setIsLoadingCatalog(true);
+      try {
+        const response = await fetch("/api/v1/clinic/catalog", {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+        if (!response.ok || cancelled) {
+          return;
+        }
+        const json: unknown = await response.json().catch(() => null);
+        if (
+          !cancelled &&
+          typeof json === "object" &&
+          json !== null &&
+          "data" in json &&
+          typeof json.data === "object" &&
+          json.data !== null &&
+          "specialties" in json.data &&
+          Array.isArray(json.data.specialties)
+        ) {
+          const parsed = json.data.specialties.filter(
+            (item): item is CatalogSpecialtyOption =>
+              typeof item === "object" &&
+              item !== null &&
+              "id" in item &&
+              typeof item.id === "string" &&
+              "code" in item &&
+              typeof item.code === "string" &&
+              "namePt" in item &&
+              typeof item.namePt === "string",
+          );
+          setCatalogSpecialties(parsed);
+        }
+      } catch {
+        // Non-blocking catalog load
+      } finally {
+        if (!cancelled) {
+          setIsLoadingCatalog(false);
+        }
+      }
+    }
+
+    void loadCatalogSpecialties();
+    return () => {
+      cancelled = true;
+    };
+  }, [showReferralPopover, catalogSpecialties.length]);
+
+  async function handleSubmitReferral(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    setReferralError(null);
+
+    if (referralMode === "INTERNAL_REFERRAL" && referralTargetSpecialtyId.trim().length === 0) {
+      setReferralError("Selecione a especialidade de destino para o encaminhamento.");
+      return;
+    }
+
+    let parsedSuggestedDays: number | null = null;
+    if (referralMode === "RETURN_SUGGESTION") {
+      const parsed = Number.parseInt(returnDaysInput.trim(), 10);
+      if (!Number.isInteger(parsed) || parsed < 1 || parsed > 3650) {
+        setReferralError("Informe um prazo de retorno válido entre 1 e 3650 dias.");
+        return;
+      }
+      parsedSuggestedDays = parsed;
+    }
+
+    setIsSubmittingReferral(true);
+    try {
+      const targetSpecialtyId =
+        referralMode === "INTERNAL_REFERRAL"
+          ? referralTargetSpecialtyId
+          : referralTargetSpecialtyId.trim().length > 0
+            ? referralTargetSpecialtyId
+            : encounter.specialty.id;
+
+      const response = await fetch("/api/v1/referrals", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          patientId: encounter.patient.id,
+          sourceEncounterId: encounter.id,
+          kind: referralMode,
+          urgency: referralMode === "INTERNAL_REFERRAL" ? "SAME_DAY" : "SCHEDULED",
+          targetSpecialtyId,
+          suggestedDays: parsedSuggestedDays,
+          notes: referralNotes.trim().length > 0 ? referralNotes.trim() : null,
+        }),
+      });
+
+      const json: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        setReferralError(
+          extractApiErrorMessage(json, "Não foi possível enviar a solicitação para a recepção."),
+        );
+        return;
+      }
+
+      setShowReferralPopover(false);
+      setReferralNotes("");
+      setReferralError(null);
+      setFeedbackError(null);
+      setFeedbackSuccess(
+        referralMode === "INTERNAL_REFERRAL"
+          ? "Encaminhamento interno para hoje enviado à recepção."
+          : `Sugestão de retorno em ${parsedSuggestedDays ?? 30} dias enviada à recepção.`,
+      );
+    } catch {
+      setReferralError("Erro de comunicação ao notificar a recepção.");
+    } finally {
+      setIsSubmittingReferral(false);
+    }
+  }
 
   const hydrateFromRecord = useCallback((loaded: ClinicalRecordDto): void => {
     setRecord(loaded);
@@ -353,7 +541,7 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
   return (
     <div className="space-y-4">
       {/* Unified Sticky Patient + Allergy/Conditions Bar */}
-      <header className="sticky top-14 z-20 overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white/95 shadow-sm backdrop-blur-xs">
+      <header className="sticky top-14 z-20 rounded-2xl border border-[#C3E7EC] bg-white/95 shadow-sm backdrop-blur-xs">
         {/* Line 1: Patient Identity + Context Pills + Always-Reachable Primary Actions */}
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -410,6 +598,250 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
 
           {/* Primary Actions */}
           <div className="flex flex-wrap items-center gap-2">
+            {/* Internal Referral / Return Suggestion Popover */}
+            <div ref={referralPopoverRef} className="relative">
+              <button
+                type="button"
+                aria-expanded={showReferralPopover}
+                aria-haspopup="dialog"
+                onClick={() => {
+                  setReferralError(null);
+                  setShowReferralPopover((prev) => !prev);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#9ED8DF] bg-[#F4FAFB] px-3 py-1.5 text-xs font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8] hover:text-[#263547]"
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={1.75}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-3.5 w-3.5 shrink-0"
+                >
+                  <path d="M5 12h14" />
+                  <path d="m13 5 7 7-7 7" />
+                </svg>
+                <span>Encaminhar / Retorno</span>
+              </button>
+
+              {showReferralPopover && (
+                <div
+                  role="dialog"
+                  aria-label="Encaminhamento interno ou sugestão de retorno"
+                  className="absolute right-0 top-full z-40 mt-2 w-80 rounded-2xl border border-[#C3E7EC] bg-white p-3.5 shadow-lg sm:w-96"
+                >
+                  <div className="mb-2.5 flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-bold text-[#263547]">
+                      Notificar Recepção
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowReferralPopover(false);
+                      }}
+                      className="rounded px-1.5 py-0.5 text-xs font-semibold text-[#263547]/65 hover:bg-[#F4FAFB] hover:text-[#263547]"
+                    >
+                      Fechar
+                    </button>
+                  </div>
+
+                  <div
+                    role="tablist"
+                    aria-label="Tipo de solicitação"
+                    className="mb-3 grid grid-cols-2 gap-1 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-1"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={referralMode === "INTERNAL_REFERRAL"}
+                      onClick={() => {
+                        setReferralMode("INTERNAL_REFERRAL");
+                        setReferralError(null);
+                      }}
+                      className={`rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-colors ${
+                        referralMode === "INTERNAL_REFERRAL"
+                          ? "bg-[#263547] text-white shadow-2xs"
+                          : "text-[#263547] hover:bg-[#E6F6F8]"
+                      }`}
+                    >
+                      Encaminhar Hoje
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={referralMode === "RETURN_SUGGESTION"}
+                      onClick={() => {
+                        setReferralMode("RETURN_SUGGESTION");
+                        setReferralError(null);
+                      }}
+                      className={`rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-colors ${
+                        referralMode === "RETURN_SUGGESTION"
+                          ? "bg-[#263547] text-white shadow-2xs"
+                          : "text-[#263547] hover:bg-[#E6F6F8]"
+                      }`}
+                    >
+                      Sugerir Retorno
+                    </button>
+                  </div>
+
+                  {referralError !== null && (
+                    <div
+                      role="alert"
+                      className="mb-2.5 rounded-lg border border-red-300 bg-red-50 px-2.5 py-1.5 text-[11px] font-medium text-red-800"
+                    >
+                      {referralError}
+                    </div>
+                  )}
+
+                  <form
+                    onSubmit={(event) => {
+                      void handleSubmitReferral(event);
+                    }}
+                    className="space-y-2.5"
+                  >
+                    {referralMode === "INTERNAL_REFERRAL" ? (
+                      <div>
+                        <label
+                          htmlFor="referral-target-specialty"
+                          className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                        >
+                          Especialidade de destino *
+                        </label>
+                        <select
+                          id="referral-target-specialty"
+                          required
+                          disabled={isLoadingCatalog}
+                          value={referralTargetSpecialtyId}
+                          onChange={(event) => {
+                            setReferralTargetSpecialtyId(event.target.value);
+                          }}
+                          className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+                        >
+                          <option value="">
+                            {isLoadingCatalog
+                              ? "Carregando especialidades..."
+                              : "Selecione a especialidade..."}
+                          </option>
+                          {catalogSpecialties.map((spec) => (
+                            <option key={spec.id} value={spec.id}>
+                              {spec.namePt}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <div>
+                          <span className="mb-1 block text-[11px] font-semibold text-[#263547]">
+                            Prazo sugerido de retorno *
+                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {RETURN_DAY_PRESETS.map((days) => {
+                              const isSelected = returnDaysInput === String(days);
+                              return (
+                                <button
+                                  key={days}
+                                  type="button"
+                                  onClick={() => {
+                                    setReturnDaysInput(String(days));
+                                  }}
+                                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold tabular-nums transition-colors ${
+                                    isSelected
+                                      ? "border-[#1E7A84] bg-[#E6F6F8] text-[#1E7A84]"
+                                      : "border-[#C3E7EC] bg-white text-[#263547] hover:bg-[#F4FAFB]"
+                                  }`}
+                                >
+                                  {days} dias
+                                </button>
+                              );
+                            })}
+                            <div className="flex items-center gap-1">
+                              <input
+                                id="return-custom-days"
+                                aria-label="Dias personalizados para retorno"
+                                type="number"
+                                min={1}
+                                max={3650}
+                                value={returnDaysInput}
+                                onChange={(event) => {
+                                  setReturnDaysInput(event.target.value);
+                                }}
+                                className="w-16 rounded-lg border border-[#C3E7EC] bg-white px-2 py-1 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+                              />
+                              <span className="text-[11px] text-[#263547]/75">dias</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {catalogSpecialties.length > 0 && (
+                          <div>
+                            <label
+                              htmlFor="return-target-specialty"
+                              className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                            >
+                              Especialidade do retorno
+                            </label>
+                            <select
+                              id="return-target-specialty"
+                              value={referralTargetSpecialtyId || encounter.specialty.id}
+                              onChange={(event) => {
+                                setReferralTargetSpecialtyId(event.target.value);
+                              }}
+                              className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+                            >
+                              {catalogSpecialties.map((spec) => (
+                                <option key={spec.id} value={spec.id}>
+                                  {spec.namePt}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <div>
+                      <label
+                        htmlFor="referral-notes"
+                        className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                      >
+                        Observação para a recepção
+                      </label>
+                      <textarea
+                        id="referral-notes"
+                        rows={2}
+                        maxLength={2000}
+                        value={referralNotes}
+                        onChange={(event) => {
+                          setReferralNotes(event.target.value);
+                        }}
+                        placeholder={
+                          referralMode === "INTERNAL_REFERRAL"
+                            ? "Ex.: Realizar USG de abdome hoje após consulta..."
+                            : "Ex.: Retornar com resultados dos exames laboratoriais..."
+                        }
+                        className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+                      />
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={isSubmittingReferral}
+                      className="w-full rounded-xl bg-[#1E7A84] px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#17626A] disabled:opacity-60"
+                    >
+                      {isSubmittingReferral
+                        ? "Enviando à recepção..."
+                        : referralMode === "INTERNAL_REFERRAL"
+                          ? "Enviar Encaminhamento à Recepção"
+                          : "Enviar Sugestão de Retorno"}
+                    </button>
+                  </form>
+                </div>
+              )}
+            </div>
+
             {!isSigned && !isLoadingRecord && (
               <>
                 <button
@@ -560,12 +992,22 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
 
                 <div className="grid gap-3 md:grid-cols-2">
                   <div>
-                    <label
-                      htmlFor="soap-subjective"
-                      className="mb-1 block text-xs font-bold uppercase tracking-wide text-[#1E7A84]"
-                    >
-                      S — Subjetivo
-                    </label>
+                    <div className="mb-1 flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="soap-subjective"
+                        className="block text-xs font-bold uppercase tracking-wide text-[#1E7A84]"
+                      >
+                        S — Subjetivo
+                      </label>
+                      {!isSigned && (
+                        <VoiceDictationButton
+                          ariaLabel="Ditar campo Subjetivo"
+                          onTranscript={(chunk) => {
+                            setSubjective((prev) => appendDictatedText(prev, chunk));
+                          }}
+                        />
+                      )}
+                    </div>
                     <textarea
                       id="soap-subjective"
                       rows={4}
@@ -580,12 +1022,22 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
                   </div>
 
                   <div>
-                    <label
-                      htmlFor="soap-objective"
-                      className="mb-1 block text-xs font-bold uppercase tracking-wide text-[#1E7A84]"
-                    >
-                      O — Objetivo
-                    </label>
+                    <div className="mb-1 flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="soap-objective"
+                        className="block text-xs font-bold uppercase tracking-wide text-[#1E7A84]"
+                      >
+                        O — Objetivo
+                      </label>
+                      {!isSigned && (
+                        <VoiceDictationButton
+                          ariaLabel="Ditar campo Objetivo"
+                          onTranscript={(chunk) => {
+                            setObjective((prev) => appendDictatedText(prev, chunk));
+                          }}
+                        />
+                      )}
+                    </div>
                     <textarea
                       id="soap-objective"
                       rows={4}
@@ -600,12 +1052,22 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
                   </div>
 
                   <div>
-                    <label
-                      htmlFor="soap-assessment"
-                      className="mb-1 block text-xs font-bold uppercase tracking-wide text-[#1E7A84]"
-                    >
-                      A — Avaliação
-                    </label>
+                    <div className="mb-1 flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="soap-assessment"
+                        className="block text-xs font-bold uppercase tracking-wide text-[#1E7A84]"
+                      >
+                        A — Avaliação
+                      </label>
+                      {!isSigned && (
+                        <VoiceDictationButton
+                          ariaLabel="Ditar campo Avaliação"
+                          onTranscript={(chunk) => {
+                            setAssessment((prev) => appendDictatedText(prev, chunk));
+                          }}
+                        />
+                      )}
+                    </div>
                     <textarea
                       id="soap-assessment"
                       rows={4}
@@ -620,12 +1082,22 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
                   </div>
 
                   <div>
-                    <label
-                      htmlFor="soap-plan"
-                      className="mb-1 block text-xs font-bold uppercase tracking-wide text-[#1E7A84]"
-                    >
-                      P — Plano Terapêutico
-                    </label>
+                    <div className="mb-1 flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="soap-plan"
+                        className="block text-xs font-bold uppercase tracking-wide text-[#1E7A84]"
+                      >
+                        P — Plano Terapêutico
+                      </label>
+                      {!isSigned && (
+                        <VoiceDictationButton
+                          ariaLabel="Ditar campo Plano Terapêutico"
+                          onTranscript={(chunk) => {
+                            setPlan((prev) => appendDictatedText(prev, chunk));
+                          }}
+                        />
+                      )}
+                    </div>
                     <textarea
                       id="soap-plan"
                       rows={4}

@@ -10,12 +10,29 @@ import type {
   VitalsInput,
 } from "@/lib/clinical/clinical-schemas";
 import {
+  GestationalAgeCalculator,
+  PediatricDoseCalculator,
+} from "./clinical-calculators";
+import {
   createDefaultSpecialtyPayload,
   extractApiErrorMessage,
   formatDateTimeBahia,
   formatFileSize,
 } from "./types";
 import type { AttachmentDto, MedicalSpecialtyKey } from "./types";
+import { VoiceDictationButton } from "./voice-dictation-button";
+
+function appendDictatedText(current: string | null | undefined, chunk: string): string {
+  const cleanChunk = chunk.trim();
+  const base = current ?? "";
+  if (cleanChunk.length === 0) {
+    return base;
+  }
+  if (base.trim().length === 0) {
+    return cleanChunk;
+  }
+  return /\s$/.test(base) ? `${base}${cleanChunk}` : `${base} ${cleanChunk}`;
+}
 
 interface SpecialtyFormsProps {
   readonly patientId: string;
@@ -422,6 +439,8 @@ function ClinicaGeralForm({ payload, disabled, onChange }: ClinicaGeralFormProps
           </div>
         </div>
       </div>
+
+      <PediatricDoseCalculator initialWeightKg={vitals.weightKg ?? null} />
 
       <div>
         <label className="mb-1 block text-xs font-semibold text-[#263547]">
@@ -857,6 +876,8 @@ function AlergologiaForm({ payload, disabled, onChange }: AlergologiaFormProps) 
           className="w-full rounded-xl border border-[#C3E7EC] px-3 py-2 text-sm text-[#263547] disabled:bg-slate-50"
         />
       </div>
+
+      <PediatricDoseCalculator />
     </div>
   );
 }
@@ -1103,6 +1124,21 @@ function UltrassonografiaForm({
             className="w-full rounded-lg border border-[#C3E7EC] px-3 py-2 text-sm text-[#263547] disabled:bg-slate-50"
           />
         </div>
+
+        <div className="sm:col-span-2 lg:col-span-4">
+          <GestationalAgeCalculator
+            disabled={disabled}
+            onInsert={(summary) => {
+              const existing = (payload.clinicalIndication ?? "").trim();
+              const nextIndication =
+                existing.length > 0 ? `${existing} · ${summary}` : summary;
+              onChange({
+                ...payload,
+                clinicalIndication: nextIndication,
+              });
+            }}
+          />
+        </div>
       </div>
 
       {/* Findings by region */}
@@ -1127,16 +1163,32 @@ function UltrassonografiaForm({
                 placeholder="Região"
                 className="rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#263547] disabled:bg-slate-50 sm:col-span-3"
               />
-              <textarea
-                rows={2}
-                disabled={disabled}
-                value={item.description}
-                onChange={(event) => {
-                  handleUpdateFinding(index, "description", event.target.value);
-                }}
-                placeholder="Descrição dos achados..."
-                className="rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547] disabled:bg-slate-50 sm:col-span-8"
-              />
+              <div className="space-y-1 sm:col-span-8">
+                <textarea
+                  rows={2}
+                  disabled={disabled}
+                  value={item.description}
+                  onChange={(event) => {
+                    handleUpdateFinding(index, "description", event.target.value);
+                  }}
+                  placeholder="Descrição dos achados..."
+                  className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547] disabled:bg-slate-50"
+                />
+                {!disabled && (
+                  <div className="flex justify-end">
+                    <VoiceDictationButton
+                      ariaLabel={`Ditar achado da região ${item.region || index + 1}`}
+                      onTranscript={(chunk) => {
+                        handleUpdateFinding(
+                          index,
+                          "description",
+                          appendDictatedText(item.description, chunk),
+                        );
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
               {!disabled && (
                 <div className="flex items-start justify-end sm:col-span-1">
                   <button
@@ -1165,15 +1217,23 @@ function UltrassonografiaForm({
               placeholder="Nova região (ex.: Fígado)"
               className="rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs text-[#263547] sm:col-span-3"
             />
-            <input
-              type="text"
-              value={descriptionInput}
-              onChange={(event) => {
-                setDescriptionInput(event.target.value);
-              }}
-              placeholder="Descrição do achado anatômico"
-              className="rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs text-[#263547] sm:col-span-7"
-            />
+            <div className="flex items-center gap-1.5 sm:col-span-7">
+              <input
+                type="text"
+                value={descriptionInput}
+                onChange={(event) => {
+                  setDescriptionInput(event.target.value);
+                }}
+                placeholder="Descrição do achado anatômico"
+                className="min-w-0 flex-1 rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs text-[#263547]"
+              />
+              <VoiceDictationButton
+                ariaLabel="Ditar descrição do novo achado"
+                onTranscript={(chunk) => {
+                  setDescriptionInput((prev) => appendDictatedText(prev, chunk));
+                }}
+              />
+            </div>
             <button
               type="button"
               onClick={handleAddFinding}
@@ -1188,9 +1248,22 @@ function UltrassonografiaForm({
       {/* Conclusion and Recommendations */}
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <label className="mb-1 block text-xs font-semibold text-[#263547]">
-            Conclusão / Impressão Diagnóstica
-          </label>
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <label className="block text-xs font-semibold text-[#263547]">
+              Conclusão / Impressão Diagnóstica
+            </label>
+            {!disabled && (
+              <VoiceDictationButton
+                ariaLabel="Ditar conclusão do laudo"
+                onTranscript={(chunk) => {
+                  onChange({
+                    ...payload,
+                    conclusion: appendDictatedText(payload.conclusion, chunk),
+                  });
+                }}
+              />
+            )}
+          </div>
           <textarea
             rows={3}
             disabled={disabled}
@@ -1208,9 +1281,22 @@ function UltrassonografiaForm({
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold text-[#263547]">
-            Recomendações
-          </label>
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <label className="block text-xs font-semibold text-[#263547]">
+              Recomendações
+            </label>
+            {!disabled && (
+              <VoiceDictationButton
+                ariaLabel="Ditar recomendações do laudo"
+                onTranscript={(chunk) => {
+                  onChange({
+                    ...payload,
+                    recommendations: appendDictatedText(payload.recommendations, chunk),
+                  });
+                }}
+              />
+            )}
+          </div>
           <textarea
             rows={3}
             disabled={disabled}

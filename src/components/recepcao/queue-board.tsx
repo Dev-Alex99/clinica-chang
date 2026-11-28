@@ -1,10 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { ENCOUNTER_PRIORITIES } from "@/db/schema/enums";
+import { z } from "zod";
+import {
+  ENCOUNTER_PRIORITIES,
+  INTERNAL_REFERRAL_KINDS,
+  INTERNAL_REFERRAL_STATUSES,
+  INTERNAL_REFERRAL_URGENCIES,
+} from "@/db/schema/enums";
 import type { EncounterPriority, EncounterStatus } from "@/db/schema/enums";
 import { calculateAgeYears } from "@/lib/patients/patient-schemas";
+import { stripNonDigits } from "@/lib/validators/br";
 import {
   calculateElapsedMinutes,
   CLINICAL_DOCUMENT_TYPE_LABELS,
@@ -15,6 +22,7 @@ import {
   getPatientDisplayName,
   getReleasedDocumentTitle,
   parseApiError,
+  patientDetailResponseSchema,
   patientsListResponseSchema,
   PRIORITY_BADGE_STYLES,
   PRIORITY_LABELS,
@@ -52,6 +60,65 @@ interface EncounterDocsState {
   readonly isLoading: boolean;
   readonly error: string | null;
   readonly items: readonly ReleasedDocumentItemDto[];
+}
+
+const internalReferralItemSchema = z.object({
+  id: z.string(),
+  patientId: z.string(),
+  patientDisplayName: z.string(),
+  sourceEncounterId: z.string().nullable(),
+  fromProfessionalId: z.string(),
+  fromProfessionalName: z.string(),
+  targetSpecialtyId: z.string().nullable(),
+  targetSpecialtyName: z.string().nullable(),
+  targetProfessionalId: z.string().nullable(),
+  targetProfessionalName: z.string().nullable(),
+  kind: z.enum(INTERNAL_REFERRAL_KINDS),
+  urgency: z.enum(INTERNAL_REFERRAL_URGENCIES),
+  suggestedDays: z.number().nullable(),
+  notes: z.string().nullable(),
+  status: z.enum(INTERNAL_REFERRAL_STATUSES),
+  createdAt: z.string(),
+});
+
+type InternalReferralItemDto = z.infer<typeof internalReferralItemSchema>;
+
+const internalReferralsResponseSchema = z.object({
+  data: z.array(internalReferralItemSchema),
+});
+
+const documentShareResponseSchema = z.object({
+  data: z.object({
+    id: z.string(),
+    token: z.string(),
+    path: z.string(),
+    expiresAt: z.string(),
+  }),
+});
+
+function buildWhatsAppBrazilDigits(rawPhone: string): string {
+  const digits = stripNonDigits(rawPhone);
+  if (digits.length === 10 || digits.length === 11) {
+    return `55${digits}`;
+  }
+  return digits;
+}
+
+function WhatsAppIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="h-3.5 w-3.5"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+    </svg>
+  );
 }
 
 function getWaitTimeBadgeClasses(minutes: number): string {
@@ -159,6 +226,13 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
   const [docsByEncounter, setDocsByEncounter] = useState<
     Record<string, EncounterDocsState>
   >({});
+  const [sharingDocId, setSharingDocId] = useState<string | null>(null);
+  const patientPhoneCacheRef = useRef<Record<string, string>>({});
+
+  // Pending clinic referrals strip state
+  const [pendingReferrals, setPendingReferrals] = useState<InternalReferralItemDto[]>([]);
+  const [busyReferralId, setBusyReferralId] = useState<string | null>(null);
+  const [resolvingReferralId, setResolvingReferralId] = useState<string | null>(null);
 
   // Quick Walk-in Check-in Modal
   const [isWalkInModalOpen, setIsWalkInModalOpen] = useState(false);
@@ -223,9 +297,34 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
     }
   }, []);
 
+  const fetchPendingReferrals = useCallback(async () => {
+    try {
+      const response = await fetch("/api/v1/referrals?status=PENDING", {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        return;
+      }
+      let rawBody: unknown = null;
+      try {
+        rawBody = await response.json();
+      } catch {
+        rawBody = null;
+      }
+      const parsed = internalReferralsResponseSchema.safeParse(rawBody);
+      if (parsed.success) {
+        setPendingReferrals(parsed.data.data);
+      }
+    } catch {
+      // Keep current referrals on transient network error
+    }
+  }, []);
+
   useEffect(() => {
     void fetchEncounters(false);
-  }, [fetchEncounters, refreshSignal]);
+    void fetchPendingReferrals();
+  }, [fetchEncounters, fetchPendingReferrals, refreshSignal]);
 
   // Live wait-time clock (updates every 30s)
   useEffect(() => {
@@ -245,6 +344,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
 
     const handleQueueChange = (): void => {
       void fetchEncounters(true);
+      void fetchPendingReferrals();
     };
 
     eventSource.onmessage = handleQueueChange;
@@ -258,7 +358,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
       eventSource.removeEventListener("ENCOUNTER_REASSIGNED", handleQueueChange);
       eventSource.close();
     };
-  }, [fetchEncounters]);
+  }, [fetchEncounters, fetchPendingReferrals]);
 
   // Patient search inside Walk-in modal
   useEffect(() => {
@@ -382,6 +482,199 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
     }
   }
 
+  async function handleResolveReferral(
+    referral: InternalReferralItemDto,
+    status: "ENQUEUED" | "SCHEDULED" | "DISMISSED",
+  ): Promise<void> {
+    if (busyReferralId !== null) {
+      return;
+    }
+    setBanner(null);
+    setBusyReferralId(referral.id);
+
+    try {
+      const response = await fetch(`/api/v1/referrals/${referral.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ status }),
+      });
+
+      let rawBody: unknown = null;
+      try {
+        rawBody = await response.json();
+      } catch {
+        rawBody = null;
+      }
+
+      if (!response.ok) {
+        const parsedErr = parseApiError(
+          rawBody,
+          "Não foi possível atualizar a solicitação do consultório.",
+        );
+        setBanner({ tone: "error", text: parsedErr.message });
+        if (response.status === 409) {
+          await fetchPendingReferrals();
+        }
+        return;
+      }
+
+      const actionLabel =
+        status === "SCHEDULED"
+          ? "marcada como agendada"
+          : status === "ENQUEUED"
+            ? "encaminhada para a fila"
+            : "dispensada";
+
+      setBanner({
+        tone: "success",
+        text: `Solicitação de ${referral.patientDisplayName} ${actionLabel}.`,
+      });
+      await fetchPendingReferrals();
+    } catch {
+      setBanner({
+        tone: "error",
+        text: "Erro de conexão ao atualizar a solicitação do consultório.",
+      });
+    } finally {
+      setBusyReferralId(null);
+    }
+  }
+
+  function openWalkInFromReferral(referral: InternalReferralItemDto): void {
+    const matchedProf =
+      (referral.targetProfessionalId !== null
+        ? catalog.professionals.find((p) => p.id === referral.targetProfessionalId)
+        : undefined) ??
+      (referral.targetSpecialtyId !== null
+        ? catalog.professionals.find((p) =>
+            p.specialtyIds.includes(referral.targetSpecialtyId ?? ""),
+          )
+        : undefined) ??
+      catalog.professionals[0];
+
+    const matchedSpecId =
+      referral.targetSpecialtyId ??
+      matchedProf?.specialtyIds[0] ??
+      catalog.specialties[0]?.id ??
+      "";
+    const matchedRoomId =
+      matchedProf?.defaultRoomId ?? catalog.rooms[0]?.id ?? "";
+
+    setPatientSearchTerm(referral.patientDisplayName);
+    setSelectedPatientLabel(referral.patientDisplayName);
+    setAutoSuggestedPriority60Plus(false);
+    setWalkInError(null);
+    setResolvingReferralId(referral.id);
+    setWalkInForm({
+      patientId: referral.patientId,
+      professionalId: matchedProf?.id ?? "",
+      specialtyId: matchedSpecId,
+      roomId: matchedRoomId,
+      priorityLevel: "NORMAL",
+    });
+    setIsWalkInModalOpen(true);
+  }
+
+  async function handleShareDocumentWhatsApp(
+    doc: ReleasedDocumentItemDto,
+    patientDisplayName: string,
+  ): Promise<void> {
+    if (sharingDocId !== null) {
+      return;
+    }
+    setBanner(null);
+    setSharingDocId(doc.id);
+
+    try {
+      const shareResponse = await fetch(`/api/v1/documents/${doc.id}/share`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({}),
+      });
+
+      let shareRawBody: unknown = null;
+      try {
+        shareRawBody = await shareResponse.json();
+      } catch {
+        shareRawBody = null;
+      }
+
+      if (!shareResponse.ok) {
+        const parsedErr = parseApiError(
+          shareRawBody,
+          "Não foi possível gerar o link seguro do documento.",
+        );
+        setBanner({ tone: "error", text: parsedErr.message });
+        return;
+      }
+
+      const parsedShare = documentShareResponseSchema.safeParse(shareRawBody);
+      if (!parsedShare.success) {
+        setBanner({
+          tone: "error",
+          text: "Resposta inesperada ao gerar o link de compartilhamento.",
+        });
+        return;
+      }
+
+      const shareUrl = `${window.location.origin}${parsedShare.data.data.path}`;
+      const title = getReleasedDocumentTitle(doc);
+      const message = `Olá, ${patientDisplayName}! Seu documento (${title}) da Clínica Chang está disponível no link seguro abaixo:\n${shareUrl}\n\nPara abrir o PDF, informe os 4 últimos dígitos do seu CPF.`;
+
+      let phone = patientPhoneCacheRef.current[doc.patientId] ?? "";
+      if (phone.length === 0) {
+        try {
+          const patientResponse = await fetch(`/api/v1/patients/${doc.patientId}`, {
+            credentials: "same-origin",
+            cache: "no-store",
+          });
+          if (patientResponse.ok) {
+            const patientRaw: unknown = await patientResponse.json();
+            const parsedPatient = patientDetailResponseSchema.safeParse(patientRaw);
+            if (parsedPatient.success) {
+              phone = parsedPatient.data.data.phone;
+              patientPhoneCacheRef.current[doc.patientId] = phone;
+            }
+          }
+        } catch {
+          // Fall back to copying link if patient phone cannot be loaded
+        }
+      }
+
+      const waDigits = buildWhatsAppBrazilDigits(phone);
+      if (waDigits.length >= 10) {
+        const waUrl = `https://wa.me/${waDigits}?text=${encodeURIComponent(message)}`;
+        window.open(waUrl, "_blank", "noopener,noreferrer");
+        setBanner({
+          tone: "success",
+          text: `Link protegido por CPF gerado para "${title}" e aberto no WhatsApp.`,
+        });
+      } else {
+        try {
+          await navigator.clipboard.writeText(shareUrl);
+          setBanner({
+            tone: "success",
+            text: `Link protegido por CPF copiado! Envie ao paciente e oriente a desbloquear com os 4 últimos dígitos do CPF.`,
+          });
+        } catch {
+          setBanner({
+            tone: "warning",
+            text: `Link gerado (protegido pelos 4 últimos dígitos do CPF): ${shareUrl}`,
+          });
+        }
+      }
+    } catch {
+      setBanner({
+        tone: "error",
+        text: "Erro de conexão ao compartilhar documento.",
+      });
+    } finally {
+      setSharingDocId(null);
+    }
+  }
+
   function openWalkInModal(): void {
     const defaultProf =
       catalog.professionals.find((prof) => prof.id === professionalFilter) ??
@@ -390,6 +683,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
     setSelectedPatientLabel("");
     setAutoSuggestedPriority60Plus(false);
     setWalkInError(null);
+    setResolvingReferralId(null);
     setWalkInForm({
       patientId: "",
       professionalId: defaultProf?.id ?? "",
@@ -476,12 +770,30 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
         return;
       }
 
+      const linkedReferralId = resolvingReferralId;
+      if (linkedReferralId !== null) {
+        try {
+          await fetch(`/api/v1/referrals/${linkedReferralId}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            body: JSON.stringify({ status: "ENQUEUED" }),
+          });
+        } catch {
+          // Encounter was created; reception can retry referral resolution if needed.
+        }
+      }
+
       setIsWalkInModalOpen(false);
+      setResolvingReferralId(null);
       setBanner({
         tone: "success",
-        text: `Check-in avulso realizado para ${selectedPatientLabel || "o paciente"} (${PRIORITY_LABELS[walkInForm.priorityLevel]}).`,
+        text:
+          linkedReferralId !== null
+            ? `${selectedPatientLabel || "Paciente"} encaminhado(a) para a fila (${PRIORITY_LABELS[walkInForm.priorityLevel]}).`
+            : `Check-in avulso realizado para ${selectedPatientLabel || "o paciente"} (${PRIORITY_LABELS[walkInForm.priorityLevel]}).`,
       });
-      await fetchEncounters(true);
+      await Promise.all([fetchEncounters(true), fetchPendingReferrals()]);
     } catch {
       setWalkInError("Erro de conexão ao registrar check-in avulso.");
     } finally {
@@ -643,7 +955,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
       ? catalog.specialties.filter((spec) => walkInProf.specialtyIds.includes(spec.id))
       : catalog.specialties;
 
-  function renderDocumentsPopover(encounterId: string) {
+  function renderDocumentsPopover(encounterId: string, patientDisplayName: string) {
     if (openDocsEncounterId !== encounterId) {
       return null;
     }
@@ -674,6 +986,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
             {state.items.map((doc) => {
               const title = getReleasedDocumentTitle(doc);
               const typeLabel = CLINICAL_DOCUMENT_TYPE_LABELS[doc.documentType];
+              const isSharingThis = sharingDocId === doc.id;
               return (
                 <li
                   key={doc.id}
@@ -686,15 +999,29 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
                       Emitido às {formatTimeBahia(doc.issuedAt)}
                     </p>
                   </div>
-                  <a
-                    href={`/api/v1/documents/${doc.id}/pdf`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md bg-[#263547] px-2.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
-                  >
-                    <PrinterIcon />
-                    <span>Imprimir PDF</span>
-                  </a>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={sharingDocId !== null}
+                      onClick={() => {
+                        void handleShareDocumentWhatsApp(doc, patientDisplayName);
+                      }}
+                      title="Gerar link protegido por CPF e enviar por WhatsApp"
+                      className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-60"
+                    >
+                      <WhatsAppIcon />
+                      <span>{isSharingThis ? "Gerando..." : "WhatsApp"}</span>
+                    </button>
+                    <a
+                      href={`/api/v1/documents/${doc.id}/pdf`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md bg-[#263547] px-2.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
+                    >
+                      <PrinterIcon />
+                      <span>Imprimir PDF</span>
+                    </a>
+                  </div>
                 </li>
               );
             })}
@@ -819,7 +1146,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
               <DocumentIcon />
               <span>Documentos</span>
             </button>
-            {renderDocumentsPopover(encounter.id)}
+            {renderDocumentsPopover(encounter.id, encounter.patientDisplayName)}
           </div>
         )}
 
@@ -995,6 +1322,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
             type="button"
             onClick={() => {
               void fetchEncounters(false);
+              void fetchPendingReferrals();
             }}
             className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3 text-sm font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
           >
@@ -1041,6 +1369,123 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
         >
           {loadError}
         </div>
+      )}
+
+      {pendingReferrals.length > 0 && (
+        <section
+          aria-label="Solicitações dos Consultórios"
+          className="overflow-hidden rounded-xl border border-[#9ED8DF] bg-[#E6F6F8]/55 shadow-xs"
+        >
+          <div className="flex items-center justify-between gap-2 border-b border-[#C3E7EC] bg-[#E6F6F8] px-3.5 py-2">
+            <h2 className="text-xs font-bold uppercase tracking-wide text-[#263547]">
+              Solicitações dos Consultórios
+            </h2>
+            <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-[#263547] px-2 py-0.5 text-[11px] font-bold tabular-nums text-white">
+              {pendingReferrals.length}
+            </span>
+          </div>
+
+          <div className="divide-y divide-[#C3E7EC]/70 bg-white">
+            {pendingReferrals.map((referral) => {
+              const isBusyRef = busyReferralId === referral.id;
+              const isSameDayReferral =
+                referral.kind === "INTERNAL_REFERRAL" && referral.urgency === "SAME_DAY";
+              const kindBadgeLabel =
+                referral.kind === "INTERNAL_REFERRAL"
+                  ? isSameDayReferral
+                    ? "Encaminhamento hoje"
+                    : "Encaminhamento"
+                  : referral.suggestedDays !== null
+                    ? `Retorno em ${referral.suggestedDays} ${referral.suggestedDays === 1 ? "dia" : "dias"}`
+                    : "Sugestão de retorno";
+
+              const targetParts: string[] = [];
+              if (referral.targetSpecialtyName !== null) {
+                targetParts.push(referral.targetSpecialtyName);
+              }
+              if (referral.targetProfessionalName !== null) {
+                targetParts.push(referral.targetProfessionalName);
+              }
+
+              return (
+                <div
+                  key={referral.id}
+                  className="flex flex-col gap-2 px-3.5 py-2.5 transition-colors hover:bg-[#E6F6F8]/30 lg:flex-row lg:items-center lg:justify-between"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                          isSameDayReferral
+                            ? "border-amber-300 bg-amber-50 text-amber-900"
+                            : "border-[#C3E7EC] bg-[#E6F6F8] text-[#1E7A84]"
+                        }`}
+                      >
+                        {kindBadgeLabel}
+                      </span>
+                      <span className="text-sm font-bold text-[#263547]">
+                        {referral.patientDisplayName}
+                      </span>
+                      <span className="text-xs text-slate-600">
+                        • De{" "}
+                        <strong className="font-semibold text-slate-800">
+                          {referral.fromProfessionalName}
+                        </strong>
+                        {targetParts.length > 0 && (
+                          <>
+                            {" → "}
+                            <strong className="font-semibold text-[#1E7A84]">
+                              {targetParts.join(" / ")}
+                            </strong>
+                          </>
+                        )}
+                      </span>
+                    </div>
+
+                    {referral.notes !== null && referral.notes.length > 0 && (
+                      <p className="truncate text-xs text-slate-600">
+                        Obs.: {referral.notes}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 lg:shrink-0">
+                    {referral.kind === "INTERNAL_REFERRAL" && (
+                      <button
+                        type="button"
+                        disabled={isBusyRef}
+                        onClick={() => openWalkInFromReferral(referral)}
+                        className="inline-flex h-8 items-center justify-center rounded-lg bg-[#263547] px-3 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] disabled:opacity-60"
+                      >
+                        Encaminhar Agora
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={isBusyRef}
+                      onClick={() => {
+                        void handleResolveReferral(referral, "SCHEDULED");
+                      }}
+                      className="inline-flex h-8 items-center justify-center rounded-lg border border-[#C3E7EC] bg-[#E6F6F8] px-2.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-[#D5EFF3] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] disabled:opacity-60"
+                    >
+                      Agendado
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusyRef}
+                      onClick={() => {
+                        void handleResolveReferral(referral, "DISMISSED");
+                      }}
+                      className="inline-flex h-8 items-center justify-center rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:opacity-60"
+                    >
+                      Dispensar
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       <div className="grid gap-3.5 lg:grid-cols-3">
@@ -1190,7 +1635,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
                       </div>
                     </div>
 
-                    {isFinished && renderDocumentsPopover(item.id)}
+                    {isFinished && renderDocumentsPopover(item.id, item.patientDisplayName)}
                   </div>
                 );
               })
@@ -1222,7 +1667,10 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
               </div>
               <button
                 type="button"
-                onClick={() => setIsWalkInModalOpen(false)}
+                onClick={() => {
+                  setIsWalkInModalOpen(false);
+                  setResolvingReferralId(null);
+                }}
                 disabled={isSubmittingWalkIn}
                 aria-label="Fechar modal"
                 className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#263547]/70 hover:bg-[#E6F6F8] hover:text-[#263547]"
@@ -1427,7 +1875,10 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
               <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#C3E7EC] pt-4">
                 <button
                   type="button"
-                  onClick={() => setIsWalkInModalOpen(false)}
+                  onClick={() => {
+                    setIsWalkInModalOpen(false);
+                    setResolvingReferralId(null);
+                  }}
                   disabled={isSubmittingWalkIn}
                   className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-4 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8]"
                 >

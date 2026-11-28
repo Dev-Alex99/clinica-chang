@@ -1,20 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { APPOINTMENT_TYPES, ENCOUNTER_PRIORITIES } from "@/db/schema/enums";
 import type { AppointmentType, EncounterPriority } from "@/db/schema/enums";
+import { stripNonDigits } from "@/lib/validators/br";
 import {
   APPOINTMENT_STATUS_LABELS,
   APPOINTMENT_STATUS_STYLES,
   APPOINTMENT_TYPE_LABELS,
   appointmentsListResponseSchema,
   BAHIA_UTC_OFFSET,
+  formatIsoDateToBr,
   formatTimeBahia,
   getDatePartBahia,
   getPatientDisplayName,
   getTodayBahiaIso,
   parseApiError,
+  patientDetailResponseSchema,
   patientsListResponseSchema,
   PRIORITY_LABELS,
 } from "./types";
@@ -74,6 +77,31 @@ function addMinutesToTime(timeHhMm: string, minutesToAdd: number): string {
   return `${String(nextHours).padStart(2, "0")}:${String(nextMinutes).padStart(2, "0")}`;
 }
 
+function buildWhatsAppBrazilDigits(rawPhone: string): string {
+  const digits = stripNonDigits(rawPhone);
+  if (digits.length === 10 || digits.length === 11) {
+    return `55${digits}`;
+  }
+  return digits;
+}
+
+function WhatsAppIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="h-3.5 w-3.5"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+    </svg>
+  );
+}
+
 function CloseIcon() {
   return (
     <svg
@@ -107,6 +135,8 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
     Record<string, EncounterPriority>
   >({});
   const [busyAppointmentId, setBusyAppointmentId] = useState<string | null>(null);
+  const [whatsappBusyId, setWhatsappBusyId] = useState<string | null>(null);
+  const patientPhoneCacheRef = useRef<Record<string, string>>({});
 
   // Modal state for Novo Agendamento / Encaixe
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -555,6 +585,56 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
     }
   }
 
+  async function handleOpenWhatsApp(appointment: AppointmentListItemDto): Promise<void> {
+    if (whatsappBusyId !== null) {
+      return;
+    }
+
+    setWhatsappBusyId(appointment.id);
+    try {
+      let phone = patientPhoneCacheRef.current[appointment.patientId] ?? "";
+
+      if (phone.length === 0) {
+        const response = await fetch(`/api/v1/patients/${appointment.patientId}`, {
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+
+        if (response.ok) {
+          let rawBody: unknown = null;
+          try {
+            rawBody = await response.json();
+          } catch {
+            rawBody = null;
+          }
+          const parsed = patientDetailResponseSchema.safeParse(rawBody);
+          if (parsed.success) {
+            phone = parsed.data.data.phone;
+            patientPhoneCacheRef.current[appointment.patientId] = phone;
+          }
+        }
+      }
+
+      const dateBr = formatIsoDateToBr(getDatePartBahia(appointment.scheduledStart));
+      const timeBr = formatTimeBahia(appointment.scheduledStart);
+      const message = `Olá, ${appointment.patientDisplayName}! Confirmamos sua consulta na Clínica Chang em ${dateBr} às ${timeBr} com ${appointment.professionalName}?`;
+      const waDigits = buildWhatsAppBrazilDigits(phone);
+      const waUrl =
+        waDigits.length >= 10
+          ? `https://wa.me/${waDigits}?text=${encodeURIComponent(message)}`
+          : `https://wa.me/?text=${encodeURIComponent(message)}`;
+
+      window.open(waUrl, "_blank", "noopener,noreferrer");
+    } catch {
+      setActionBanner({
+        tone: "error",
+        text: "Não foi possível abrir o WhatsApp para este paciente.",
+      });
+    } finally {
+      setWhatsappBusyId(null);
+    }
+  }
+
   async function handleCheckIn(appointment: AppointmentListItemDto): Promise<void> {
     if (busyAppointmentId !== null) {
       return;
@@ -822,6 +902,18 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                       </button>
                       <button
                         type="button"
+                        disabled={isBusy || whatsappBusyId === appointment.id}
+                        onClick={() => {
+                          void handleOpenWhatsApp(appointment);
+                        }}
+                        title={`Enviar confirmação por WhatsApp para ${appointment.patientDisplayName}`}
+                        className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-60"
+                      >
+                        <WhatsAppIcon />
+                        <span>{whatsappBusyId === appointment.id ? "Abrindo..." : "WhatsApp"}</span>
+                      </button>
+                      <button
+                        type="button"
                         disabled={isBusy}
                         onClick={() => openRescheduleModal(appointment)}
                         className="inline-flex h-8 items-center justify-center rounded-lg border border-[#C3E7EC] bg-[#E6F6F8] px-2.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-[#D5EFF3] disabled:opacity-60"
@@ -887,6 +979,19 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                         className="inline-flex h-8 items-center justify-center rounded-lg bg-[#263547] px-3 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {isBusy ? "Enviando..." : "Check-in"}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={isBusy || whatsappBusyId === appointment.id}
+                        onClick={() => {
+                          void handleOpenWhatsApp(appointment);
+                        }}
+                        title={`Enviar confirmação por WhatsApp para ${appointment.patientDisplayName}`}
+                        className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:opacity-60"
+                      >
+                        <WhatsAppIcon />
+                        <span>{whatsappBusyId === appointment.id ? "Abrindo..." : "WhatsApp"}</span>
                       </button>
 
                       <button

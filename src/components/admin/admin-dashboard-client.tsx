@@ -89,6 +89,33 @@ const auditLogsResponseSchema = z.object({
   }),
 });
 
+const dailyReportMetricsSchema = z.object({
+  finishedCount: z.number().int(),
+  inProgressCount: z.number().int(),
+  waitingCount: z.number().int(),
+  noShowCount: z.number().int(),
+  cancelledCount: z.number().int(),
+  avgWaitMinutes: z.number().int().nullable(),
+  avgConsultationMinutes: z.number().int().nullable(),
+});
+
+const professionalDailyOperationalRowSchema = dailyReportMetricsSchema.extend({
+  professionalId: z.string(),
+  professionalName: z.string(),
+});
+
+const dailyOperationalReportSchema = z.object({
+  dateBahia: z.string(),
+  professionals: z.array(professionalDailyOperationalRowSchema),
+  totals: dailyReportMetricsSchema,
+});
+
+type DailyOperationalReportDto = z.infer<typeof dailyOperationalReportSchema>;
+
+const dailyReportResponseSchema = z.object({
+  data: dailyOperationalReportSchema,
+});
+
 const apiErrorSchema = z.object({
   error: z
     .union([
@@ -189,6 +216,12 @@ const ACTION_FILTER_OPTIONS: readonly { readonly value: string; readonly label: 
   { value: "PSYCHOLOGY_RECORD_SIGNED", label: "Prontuário psicológico assinado" },
   { value: "DOCUMENT_CREATED", label: "Documento PDF emitido" },
   { value: "DOCUMENT_EXPORTED", label: "Documento PDF exportado" },
+  { value: "DOCUMENT_SHARE_CREATED", label: "Link de documento compartilhado" },
+  { value: "DOCUMENT_SHARE_DOWNLOADED", label: "Documento compartilhado baixado" },
+  { value: "ONBOARDING_LINK_CREATED", label: "Link de pré-cadastro criado" },
+  { value: "ONBOARDING_LINK_COMPLETED", label: "Pré-cadastro concluído" },
+  { value: "INTERNAL_REFERRAL_CREATED", label: "Encaminhamento interno criado" },
+  { value: "REPORT_EXPORTED", label: "Relatório exportado" },
   { value: "ROOM_CREATED", label: "Consultório cadastrado" },
   { value: "ROOM_STATUS_UPDATED", label: "Status de consultório alterado" },
   { value: "USER_CREATED", label: "Usuário cadastrado" },
@@ -240,6 +273,20 @@ function formatDateTimeBahia(isoString: string): string {
   }).format(date);
 }
 
+function getTodayBahiaDateString(): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: BAHIA_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+
+  const year = parts.find((part) => part.type === "year")?.value ?? "2026";
+  const month = parts.find((part) => part.type === "month")?.value ?? "01";
+  const day = parts.find((part) => part.type === "day")?.value ?? "01";
+  return `${year}-${month}-${day}`;
+}
+
 function formatDateBahiaLabel(dateStr: string): string {
   const parts = dateStr.split("-");
   if (parts.length !== 3) {
@@ -248,11 +295,18 @@ function formatDateBahiaLabel(dateStr: string): string {
   return `${parts[2]}/${parts[1]}/${parts[0]}`;
 }
 
+function formatMinutesMetric(minutes: number | null): string {
+  if (minutes === null) {
+    return "—";
+  }
+  return `${minutes} min`;
+}
+
 function getActionBadgeClasses(action: string): string {
   if (action.includes("DENIED") || action.includes("FAILED")) {
     return "bg-rose-50 text-rose-800 ring-1 ring-rose-200";
   }
-  if (action.includes("SIGNED") || action.includes("CREATED")) {
+  if (action.includes("SIGNED") || action.includes("CREATED") || action.includes("COMPLETED")) {
     return "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200";
   }
   if (action.includes("PSYCHOLOGY")) {
@@ -292,6 +346,10 @@ export function AdminDashboardClient() {
   const [overview, setOverview] = useState<AdminOverviewDto | null>(null);
   const [isLoadingOverview, setIsLoadingOverview] = useState(true);
   const [overviewError, setOverviewError] = useState<string | null>(null);
+  const [reportDate, setReportDate] = useState<string>(() => getTodayBahiaDateString());
+  const [dailyReport, setDailyReport] = useState<DailyOperationalReportDto | null>(null);
+  const [isLoadingDailyReport, setIsLoadingDailyReport] = useState(true);
+  const [dailyReportError, setDailyReportError] = useState<string | null>(null);
   const [togglingRoomId, setTogglingRoomId] = useState<string | null>(null);
   const [isCreateRoomOpen, setIsCreateRoomOpen] = useState(false);
   const [newRoomName, setNewRoomName] = useState("");
@@ -442,9 +500,52 @@ export function AdminDashboardClient() {
     }
   }, []);
 
+  const loadDailyReport = useCallback(async (date: string, signal?: AbortSignal) => {
+    setIsLoadingDailyReport(true);
+    setDailyReportError(null);
+    try {
+      const query = date.trim().length > 0 ? `?date=${encodeURIComponent(date.trim())}` : "";
+      const response = await fetch(`/api/v1/admin/reports/daily${query}`, {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+        signal: signal ?? null,
+      });
+      const json: unknown = await response.json();
+      if (!response.ok) {
+        throw new Error(
+          extractApiErrorMessage(json, "Não foi possível carregar o resumo operacional do dia."),
+        );
+      }
+      const parsed = dailyReportResponseSchema.parse(json);
+      setDailyReport(parsed.data);
+    } catch (error: unknown) {
+      if (error instanceof DOMException && error.name === "AbortError") {
+        return;
+      }
+      setDailyReportError(
+        error instanceof Error
+          ? error.message
+          : "Erro ao carregar o resumo operacional do dia.",
+      );
+    } finally {
+      if (signal?.aborted !== true) {
+        setIsLoadingDailyReport(false);
+      }
+    }
+  }, []);
+
   useEffect(() => {
     void loadOverview();
   }, [loadOverview]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadDailyReport(reportDate, controller.signal);
+    return () => {
+      controller.abort();
+    };
+  }, [loadDailyReport, reportDate]);
 
   useEffect(() => {
     void loadUsers();
@@ -900,6 +1001,7 @@ export function AdminDashboardClient() {
               type="button"
               onClick={() => {
                 void loadOverview();
+                void loadDailyReport(reportDate);
                 void loadUsers();
                 void loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter);
               }}
@@ -950,6 +1052,147 @@ export function AdminDashboardClient() {
               {isLoadingOverview ? "—" : (counts?.finished ?? 0)}
             </span>
           </div>
+        </div>
+      </section>
+
+      {/* Resumo Operacional do Dia */}
+      <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-100 pb-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-sm font-bold text-[#263547]">Resumo Operacional do Dia</h2>
+            <span className="rounded-full bg-[#E6F6F8] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#1E7A84]">
+              {formatDateBahiaLabel(dailyReport?.dateBahia ?? reportDate)}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="dailyReportDate" className="sr-only">
+              Data do resumo operacional
+            </label>
+            <input
+              id="dailyReportDate"
+              type="date"
+              aria-label="Selecionar data do resumo operacional"
+              value={reportDate}
+              onChange={(event) => {
+                const nextDate = event.target.value;
+                setReportDate(nextDate.length > 0 ? nextDate : getTodayBahiaDateString());
+              }}
+              className="h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+            />
+            <a
+              href={`/api/v1/admin/reports/daily?date=${encodeURIComponent(reportDate)}&format=csv`}
+              download={`clinica-chang-resumo-${reportDate}.csv`}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#1E7A84] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#176169] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9ED8DF] focus-visible:ring-offset-1"
+            >
+              <svg
+                aria-hidden="true"
+                className="h-3.5 w-3.5 shrink-0"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" x2="12" y1="15" y2="3" />
+              </svg>
+              Exportar CSV (Excel)
+            </a>
+          </div>
+        </div>
+
+        {dailyReportError !== null && (
+          <div
+            role="alert"
+            className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900"
+          >
+            {dailyReportError}
+          </div>
+        )}
+
+        <div className="mt-3 overflow-x-auto">
+          <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+            <thead>
+              <tr className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th className="py-2 pr-3">Profissional</th>
+                <th className="px-2.5 py-2 text-right">Finalizados</th>
+                <th className="px-2.5 py-2 text-right">Em Atendimento</th>
+                <th className="px-2.5 py-2 text-right">Aguardando</th>
+                <th className="px-2.5 py-2 text-right">Faltas</th>
+                <th className="px-2.5 py-2 text-right">Espera Média</th>
+                <th className="py-2 pl-2.5 text-right">Consulta Média</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {isLoadingDailyReport ? (
+                <tr>
+                  <td colSpan={7} className="py-5 text-center text-slate-400">
+                    Carregando resumo operacional do dia...
+                  </td>
+                </tr>
+              ) : dailyReport === null || dailyReport.professionals.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-5 text-center text-slate-500">
+                    Nenhum atendimento registrado nesta data.
+                  </td>
+                </tr>
+              ) : (
+                dailyReport.professionals.map((row) => (
+                  <tr key={row.professionalId} className="hover:bg-[#F4FAFB]">
+                    <td className="py-2 pr-3 font-semibold text-[#263547]">
+                      {row.professionalName}
+                    </td>
+                    <td className="px-2.5 py-2 text-right tabular-nums font-medium text-emerald-800">
+                      {row.finishedCount}
+                    </td>
+                    <td className="px-2.5 py-2 text-right tabular-nums font-medium text-[#1E7A84]">
+                      {row.inProgressCount}
+                    </td>
+                    <td className="px-2.5 py-2 text-right tabular-nums font-medium text-amber-800">
+                      {row.waitingCount}
+                    </td>
+                    <td className="px-2.5 py-2 text-right tabular-nums text-slate-700">
+                      {row.noShowCount}
+                    </td>
+                    <td className="px-2.5 py-2 text-right tabular-nums whitespace-nowrap text-slate-700">
+                      {formatMinutesMetric(row.avgWaitMinutes)}
+                    </td>
+                    <td className="py-2 pl-2.5 text-right tabular-nums whitespace-nowrap text-slate-700">
+                      {formatMinutesMetric(row.avgConsultationMinutes)}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+            {!isLoadingDailyReport && dailyReport !== null && (
+              <tfoot>
+                <tr className="border-t-2 border-[#C3E7EC] bg-[#E6F6F8]/55 font-bold text-[#263547]">
+                  <td className="py-2 pr-3">Total da Clínica</td>
+                  <td className="px-2.5 py-2 text-right tabular-nums text-emerald-900">
+                    {dailyReport.totals.finishedCount}
+                  </td>
+                  <td className="px-2.5 py-2 text-right tabular-nums text-[#1E7A84]">
+                    {dailyReport.totals.inProgressCount}
+                  </td>
+                  <td className="px-2.5 py-2 text-right tabular-nums text-amber-900">
+                    {dailyReport.totals.waitingCount}
+                  </td>
+                  <td className="px-2.5 py-2 text-right tabular-nums">
+                    {dailyReport.totals.noShowCount}
+                  </td>
+                  <td className="px-2.5 py-2 text-right tabular-nums whitespace-nowrap">
+                    {formatMinutesMetric(dailyReport.totals.avgWaitMinutes)}
+                  </td>
+                  <td className="py-2 pl-2.5 text-right tabular-nums whitespace-nowrap">
+                    {formatMinutesMetric(dailyReport.totals.avgConsultationMinutes)}
+                  </td>
+                </tr>
+              </tfoot>
+            )}
+          </table>
         </div>
       </section>
 

@@ -2,12 +2,104 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import type { ClinicalDocumentType } from "@/db/schema/enums";
+import type { ClinicalDocumentType, ClinicalTemplateCategory } from "@/db/schema/enums";
 import type { SpecialtyPayload } from "@/lib/clinical/clinical-schemas";
 import { extractApiErrorMessage, formatDateTimeBahia } from "./types";
 import type { ClinicalDocumentDto, PrescriptionItemDto } from "./types";
 
 type MedicalDocumentType = Exclude<ClinicalDocumentType, "PSYCHOLOGY_DECLARATION">;
+
+interface ClinicalTemplateDto {
+  readonly id: string;
+  readonly professionalId: string;
+  readonly category: ClinicalTemplateCategory;
+  readonly title: string;
+  readonly content: Record<string, unknown>;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+interface DocumentShareLinkState {
+  readonly url: string;
+  readonly expiresAt: string;
+  readonly copied: boolean;
+}
+
+function resolveTemplateCategory(docType: MedicalDocumentType): ClinicalTemplateCategory | null {
+  switch (docType) {
+    case "PRESCRIPTION":
+      return "PRESCRIPTION";
+    case "EXAM_REQUEST":
+      return "EXAM_REQUEST";
+    case "MEDICAL_CERTIFICATE":
+      return "MEDICAL_CERTIFICATE";
+    case "ULTRASOUND_REPORT":
+      return "ULTRASOUND_REPORT";
+    case "REFERRAL":
+      return null;
+  }
+}
+
+function readOptionalString(record: Record<string, unknown>, key: string): string | null {
+  const value = record[key];
+  return typeof value === "string" ? value : null;
+}
+
+function readOptionalBoolean(record: Record<string, unknown>, key: string): boolean | null {
+  const value = record[key];
+  return typeof value === "boolean" ? value : null;
+}
+
+function readStringArray(record: Record<string, unknown>, key: string): readonly string[] | null {
+  const value = record[key];
+  if (!Array.isArray(value)) {
+    return null;
+  }
+  return value.filter((item): item is string => typeof item === "string" && item.trim().length > 0);
+}
+
+function readPrescriptionItems(
+  record: Record<string, unknown>,
+  key: string,
+): readonly PrescriptionItemDto[] | null {
+  const value = record[key];
+  if (!Array.isArray(value)) {
+    return null;
+  }
+  const result: PrescriptionItemDto[] = [];
+  for (const entry of value) {
+    if (typeof entry !== "object" || entry === null) {
+      continue;
+    }
+    const obj = entry as Record<string, unknown>;
+    if (typeof obj.medication !== "string" || obj.medication.trim().length === 0) {
+      continue;
+    }
+    const item: {
+      medication: string;
+      dosage?: string;
+      route?: string;
+      frequency?: string;
+      duration?: string;
+      quantity?: string;
+      instructions?: string;
+    } = {
+      medication: obj.medication.trim(),
+    };
+    if (typeof obj.dosage === "string" && obj.dosage.trim().length > 0) item.dosage = obj.dosage;
+    if (typeof obj.route === "string" && obj.route.trim().length > 0) item.route = obj.route;
+    if (typeof obj.frequency === "string" && obj.frequency.trim().length > 0)
+      item.frequency = obj.frequency;
+    if (typeof obj.duration === "string" && obj.duration.trim().length > 0)
+      item.duration = obj.duration;
+    if (typeof obj.quantity === "string" && obj.quantity.trim().length > 0)
+      item.quantity = obj.quantity;
+    if (typeof obj.instructions === "string" && obj.instructions.trim().length > 0)
+      item.instructions = obj.instructions;
+    result.push(item);
+  }
+  return result;
+}
 
 interface DocumentsPanelProps {
   readonly encounterId: string;
@@ -160,6 +252,109 @@ export function DocumentsPanel({
   const [impression, setImpression] = useState("");
   const [usgObservations, setUsgObservations] = useState("");
 
+  // Favorite templates state
+  const [templates, setTemplates] = useState<readonly ClinicalTemplateDto[]>([]);
+  const [isLoadingTemplates, setIsLoadingTemplates] = useState(false);
+  const [showSaveTemplateForm, setShowSaveTemplateForm] = useState(false);
+  const [templateTitleInput, setTemplateTitleInput] = useState("");
+  const [isSavingTemplate, setIsSavingTemplate] = useState(false);
+  const [deletingTemplateId, setDeletingTemplateId] = useState<string | null>(null);
+
+  // Repeat last prescription state
+  const [lastPrescription, setLastPrescription] = useState<ClinicalDocumentDto | null>(null);
+
+  // Document share links state
+  const [sharingDocId, setSharingDocId] = useState<string | null>(null);
+  const [shareLinksByDocId, setShareLinksByDocId] = useState<
+    Readonly<Record<string, DocumentShareLinkState>>
+  >({});
+
+  const templateCategory = resolveTemplateCategory(documentType);
+
+  const loadTemplates = useCallback(async (category: ClinicalTemplateCategory): Promise<void> => {
+    setIsLoadingTemplates(true);
+    try {
+      const response = await fetch(
+        `/api/v1/templates?category=${encodeURIComponent(category)}`,
+        {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+        },
+      );
+      if (!response.ok) {
+        return;
+      }
+      const json: unknown = await response.json().catch(() => null);
+      if (
+        typeof json === "object" &&
+        json !== null &&
+        "data" in json &&
+        Array.isArray(json.data)
+      ) {
+        setTemplates(json.data as readonly ClinicalTemplateDto[]);
+      }
+    } catch {
+      // Non-blocking template load
+    } finally {
+      setIsLoadingTemplates(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (templateCategory === null) {
+      setTemplates([]);
+      setShowSaveTemplateForm(false);
+      return;
+    }
+    void loadTemplates(templateCategory);
+  }, [templateCategory, loadTemplates]);
+
+  const loadLastPrescription = useCallback(async (): Promise<void> => {
+    try {
+      const response = await fetch(
+        `/api/v1/documents?patientId=${encodeURIComponent(patientId)}`,
+        {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+        },
+      );
+      if (!response.ok) {
+        return;
+      }
+      const json: unknown = await response.json().catch(() => null);
+      if (
+        typeof json === "object" &&
+        json !== null &&
+        "data" in json &&
+        Array.isArray(json.data)
+      ) {
+        const allDocs = json.data as readonly ClinicalDocumentDto[];
+        const validPrescriptions = allDocs
+          .filter(
+            (doc) =>
+              doc.documentType === "PRESCRIPTION" &&
+              doc.revokedAt === null &&
+              Array.isArray(doc.payload.items) &&
+              doc.payload.items.length > 0,
+          )
+          .sort((a, b) => new Date(b.issuedAt).getTime() - new Date(a.issuedAt).getTime());
+
+        const previousEncounterRx = validPrescriptions.find(
+          (doc) => doc.encounterId !== encounterId,
+        );
+        setLastPrescription(previousEncounterRx ?? validPrescriptions[0] ?? null);
+      }
+    } catch {
+      // Non-blocking previous prescription lookup
+    }
+  }, [patientId, encounterId]);
+
+  useEffect(() => {
+    void loadLastPrescription();
+  }, [loadLastPrescription]);
+
   useEffect(() => {
     if (primaryCid10Code !== null && cid10Code.trim().length === 0) {
       setCid10Code(primaryCid10Code);
@@ -253,6 +448,253 @@ export function DocumentsPanel({
 
   function handleRemoveUsgFinding(index: number): void {
     setUsgFindings((prev) => prev.filter((_, idx) => idx !== index));
+  }
+
+  function handleApplyTemplate(tpl: ClinicalTemplateDto): void {
+    const content = tpl.content;
+    const savedTitle = readOptionalString(content, "title");
+    const savedBody = readOptionalString(content, "body");
+    if (savedTitle !== null && savedTitle.trim().length > 0) {
+      setTitle(savedTitle);
+    }
+    if (savedBody !== null) {
+      setBody(savedBody);
+    }
+
+    if (documentType === "PRESCRIPTION") {
+      const items = readPrescriptionItems(content, "items");
+      if (items !== null) {
+        setPrescriptionItems(items);
+      }
+    } else if (documentType === "EXAM_REQUEST") {
+      const exams = readStringArray(content, "exams");
+      if (exams !== null) {
+        setExamsList(exams);
+      }
+    } else if (documentType === "MEDICAL_CERTIFICATE") {
+      const savedDaysOff = readOptionalString(content, "daysOff");
+      if (savedDaysOff !== null) {
+        setDaysOff(savedDaysOff);
+      }
+      const savedPurpose = readOptionalString(content, "purpose");
+      if (savedPurpose !== null) {
+        setPurpose(savedPurpose);
+      }
+      const savedIncludeCid = readOptionalBoolean(content, "includeCid10");
+      if (savedIncludeCid !== null) {
+        setIncludeCid10(savedIncludeCid);
+      }
+    } else if (documentType === "ULTRASOUND_REPORT") {
+      const savedExamTitle = readOptionalString(content, "examTitle");
+      if (savedExamTitle !== null) setExamTitle(savedExamTitle);
+      const savedInd = readOptionalString(content, "clinicalIndication");
+      if (savedInd !== null) setClinicalIndication(savedInd);
+      const savedTech = readOptionalString(content, "technique");
+      if (savedTech !== null) setTechnique(savedTech);
+      const savedFindings = readStringArray(content, "findings");
+      if (savedFindings !== null) setUsgFindings(savedFindings);
+      const savedImpression = readOptionalString(content, "impression");
+      if (savedImpression !== null) setImpression(savedImpression);
+      const savedObs = readOptionalString(content, "observations");
+      if (savedObs !== null) setUsgObservations(savedObs);
+    }
+
+    setErrorMessage(null);
+    setSuccessMessage(`Modelo "${tpl.title}" aplicado.`);
+  }
+
+  async function handleSaveTemplate(): Promise<void> {
+    if (templateCategory === null) {
+      return;
+    }
+    const cleanTitle = templateTitleInput.trim();
+    if (cleanTitle.length === 0) {
+      setErrorMessage("Informe um título para salvar o modelo favorito.");
+      return;
+    }
+
+    const content: Record<string, unknown> = {
+      title: title.trim(),
+      body: body.trim(),
+    };
+
+    if (documentType === "PRESCRIPTION") {
+      const itemsToSave =
+        medDraft.medication.trim().length > 0
+          ? [...prescriptionItems, toCleanPrescriptionItem(medDraft)]
+          : prescriptionItems;
+      content.items = itemsToSave;
+    } else if (documentType === "EXAM_REQUEST") {
+      const examsToSave =
+        examInput.trim().length > 0 ? [...examsList, examInput.trim()] : examsList;
+      content.exams = examsToSave;
+    } else if (documentType === "MEDICAL_CERTIFICATE") {
+      content.daysOff = daysOff;
+      content.purpose = purpose.trim();
+      content.includeCid10 = includeCid10;
+    } else if (documentType === "ULTRASOUND_REPORT") {
+      const findingsToSave =
+        usgFindingInput.trim().length > 0
+          ? [...usgFindings, usgFindingInput.trim()]
+          : usgFindings;
+      content.examTitle = examTitle.trim();
+      content.clinicalIndication = clinicalIndication.trim();
+      content.technique = technique.trim();
+      content.findings = findingsToSave;
+      content.impression = impression.trim();
+      content.observations = usgObservations.trim();
+    }
+
+    setIsSavingTemplate(true);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    try {
+      const response = await fetch("/api/v1/templates", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          category: templateCategory,
+          title: cleanTitle,
+          content,
+        }),
+      });
+      const json: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        setErrorMessage(extractApiErrorMessage(json, "Não foi possível salvar o modelo favorito."));
+        return;
+      }
+      setTemplateTitleInput("");
+      setShowSaveTemplateForm(false);
+      setSuccessMessage(`Modelo "${cleanTitle}" salvo nos seus favoritos.`);
+      await loadTemplates(templateCategory);
+    } catch {
+      setErrorMessage("Erro de comunicação ao salvar o modelo favorito.");
+    } finally {
+      setIsSavingTemplate(false);
+    }
+  }
+
+  async function handleDeleteTemplate(templateId: string, templateName: string): Promise<void> {
+    if (templateCategory === null) {
+      return;
+    }
+    setDeletingTemplateId(templateId);
+    setErrorMessage(null);
+    try {
+      const response = await fetch(`/api/v1/templates/${encodeURIComponent(templateId)}`, {
+        method: "DELETE",
+        credentials: "same-origin",
+      });
+      const json: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        setErrorMessage(extractApiErrorMessage(json, "Não foi possível excluir o modelo."));
+        return;
+      }
+      setTemplates((prev) => prev.filter((item) => item.id !== templateId));
+      setSuccessMessage(`Modelo "${templateName}" removido.`);
+    } catch {
+      setErrorMessage("Erro de comunicação ao excluir o modelo.");
+    } finally {
+      setDeletingTemplateId(null);
+    }
+  }
+
+  function handleRepeatLastPrescription(): void {
+    if (lastPrescription === null || lastPrescription.payload.items === undefined) {
+      return;
+    }
+    const clonedItems: PrescriptionItemDto[] = lastPrescription.payload.items.map((item) => ({
+      ...item,
+    }));
+    setPrescriptionItems(clonedItems);
+    if (lastPrescription.payload.body.trim().length > 0 && body.trim().length === 0) {
+      setBody(lastPrescription.payload.body);
+    }
+    setErrorMessage(null);
+    setSuccessMessage(
+      `Última receita repetida (${clonedItems.length} ${clonedItems.length === 1 ? "medicamento" : "medicamentos"}).`,
+    );
+  }
+
+  async function copyShareUrl(docId: string, url: string): Promise<void> {
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard !== undefined) {
+        await navigator.clipboard.writeText(url);
+        setShareLinksByDocId((prev) => {
+          const current = prev[docId];
+          if (current === undefined) {
+            return prev;
+          }
+          return {
+            ...prev,
+            [docId]: { ...current, copied: true },
+          };
+        });
+      }
+    } catch {
+      // Clipboard may be unavailable in restricted contexts
+    }
+  }
+
+  async function handleShareDocument(doc: ClinicalDocumentDto): Promise<void> {
+    setSharingDocId(doc.id);
+    setErrorMessage(null);
+    try {
+      const response = await fetch(`/api/v1/documents/${encodeURIComponent(doc.id)}/share`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const json: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        setErrorMessage(
+          extractApiErrorMessage(json, "Não foi possível gerar o link protegido do documento."),
+        );
+        return;
+      }
+      if (
+        typeof json === "object" &&
+        json !== null &&
+        "data" in json &&
+        typeof json.data === "object" &&
+        json.data !== null &&
+        "path" in json.data &&
+        typeof json.data.path === "string"
+      ) {
+        const origin = typeof window !== "undefined" ? window.location.origin : "";
+        const fullUrl = `${origin}${json.data.path}`;
+        const expiresAt =
+          "expiresAt" in json.data && typeof json.data.expiresAt === "string"
+            ? json.data.expiresAt
+            : "";
+
+        let copied = false;
+        try {
+          if (typeof navigator !== "undefined" && navigator.clipboard !== undefined) {
+            await navigator.clipboard.writeText(fullUrl);
+            copied = true;
+          }
+        } catch {
+          copied = false;
+        }
+
+        setShareLinksByDocId((prev) => ({
+          ...prev,
+          [doc.id]: { url: fullUrl, expiresAt, copied },
+        }));
+        setSuccessMessage(
+          copied
+            ? "Link protegido por CPF gerado e copiado para a área de transferência."
+            : "Link protegido por CPF gerado com sucesso.",
+        );
+      }
+    } catch {
+      setErrorMessage("Erro de comunicação ao gerar o link de compartilhamento.");
+    } finally {
+      setSharingDocId(null);
+    }
   }
 
   function handlePrefillFromUltrasound(): void {
@@ -435,6 +877,9 @@ export function DocumentsPanel({
       setUsgObservations("");
       setSuccessMessage("Documento emitido com sucesso e disponível em PDF.");
       await loadDocuments();
+      if (documentType === "PRESCRIPTION") {
+        void loadLastPrescription();
+      }
     } catch {
       setErrorMessage("Erro de comunicação ao emitir documento clínico.");
     } finally {
@@ -544,13 +989,114 @@ export function DocumentsPanel({
             </div>
           </div>
 
+          {/* Favorite Templates Strip */}
+          {templateCategory !== null && (
+            <div className="space-y-2 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB]/80 p-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wide text-[#1E7A84]">
+                  Modelos Favoritos{templates.length > 0 ? ` (${templates.length})` : ""}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowSaveTemplateForm((prev) => !prev);
+                    setErrorMessage(null);
+                  }}
+                  className="rounded-md border border-[#9ED8DF] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8] hover:text-[#263547]"
+                >
+                  {showSaveTemplateForm ? "Cancelar" : "Salvar como Modelo"}
+                </button>
+              </div>
+
+              {showSaveTemplateForm && (
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    maxLength={160}
+                    value={templateTitleInput}
+                    onChange={(event) => {
+                      setTemplateTitleInput(event.target.value);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        void handleSaveTemplate();
+                      }
+                    }}
+                    placeholder="Nome do modelo (ex.: Rinite Alérgica Padrão)"
+                    className="min-w-0 flex-1 rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+                  />
+                  <button
+                    type="button"
+                    disabled={isSavingTemplate}
+                    onClick={() => {
+                      void handleSaveTemplate();
+                    }}
+                    className="shrink-0 rounded-lg bg-[#1E7A84] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#17626A] disabled:opacity-60"
+                  >
+                    {isSavingTemplate ? "Salvando..." : "Salvar"}
+                  </button>
+                </div>
+              )}
+
+              {isLoadingTemplates ? (
+                <p className="text-[11px] text-[#263547]/65">Carregando modelos...</p>
+              ) : templates.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {templates.map((tpl) => (
+                    <span
+                      key={tpl.id}
+                      className="inline-flex items-center overflow-hidden rounded-lg border border-[#9ED8DF] bg-white text-[11px] font-semibold text-[#263547]"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleApplyTemplate(tpl);
+                        }}
+                        title={`Aplicar modelo "${tpl.title}"`}
+                        className="px-2 py-1 text-left transition-colors hover:bg-[#E6F6F8] hover:text-[#1E7A84]"
+                      >
+                        {tpl.title}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={deletingTemplateId === tpl.id}
+                        aria-label={`Excluir modelo ${tpl.title}`}
+                        title="Excluir modelo"
+                        onClick={() => {
+                          void handleDeleteTemplate(tpl.id, tpl.title);
+                        }}
+                        className="border-l border-[#E6F6F8] px-1.5 py-1 text-[#263547]/60 transition-colors hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[11px] text-[#263547]/65">
+                  Nenhum modelo salvo para este tipo de documento.
+                </p>
+              )}
+            </div>
+          )}
+
           {/* PRESCRIPTION: Structured medication item builder */}
           {documentType === "PRESCRIPTION" && (
             <div className="space-y-2.5 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[11px] font-bold uppercase tracking-wide text-[#1E7A84]">
                   Medicamentos ({prescriptionItems.length})
                 </span>
+                {lastPrescription !== null && (
+                  <button
+                    type="button"
+                    onClick={handleRepeatLastPrescription}
+                    className="rounded-lg border border-[#9ED8DF] bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8] hover:text-[#263547]"
+                  >
+                    Repetir Última Receita
+                  </button>
+                )}
               </div>
 
               {prescriptionItems.length > 0 && (
@@ -1081,41 +1627,93 @@ export function DocumentsPanel({
           </div>
         ) : (
           <ul className="space-y-2">
-            {documents.map((doc) => (
-              <li
-                key={doc.id}
-                className="rounded-xl border border-[#C3E7EC] bg-[#F4FAFB]/70 p-2.5"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="inline-flex rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-2 py-0.5 text-[10px] font-semibold text-[#1E7A84]">
-                        {DOC_TYPE_LABELS[doc.documentType]}
-                      </span>
-                      <span className="text-[10px] tabular-nums text-slate-500">
-                        {formatDateTimeBahia(doc.issuedAt)}
-                      </span>
+            {documents.map((doc) => {
+              const shareState = shareLinksByDocId[doc.id];
+              const docTitle = doc.payload.title ?? DOC_TYPE_LABELS[doc.documentType];
+              const whatsappHref =
+                shareState !== undefined
+                  ? `https://wa.me/?text=${encodeURIComponent(
+                      `Olá! Segue o link protegido do seu documento (${docTitle}) da Clínica Chang. Para abrir o PDF, informe os 4 últimos dígitos do seu CPF: ${shareState.url}`,
+                    )}`
+                  : null;
+
+              return (
+                <li
+                  key={doc.id}
+                  className="rounded-xl border border-[#C3E7EC] bg-[#F4FAFB]/70 p-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-2 py-0.5 text-[10px] font-semibold text-[#1E7A84]">
+                          {DOC_TYPE_LABELS[doc.documentType]}
+                        </span>
+                        <span className="text-[10px] tabular-nums text-slate-500">
+                          {formatDateTimeBahia(doc.issuedAt)}
+                        </span>
+                      </div>
+                      <p className="mt-1 truncate text-xs font-bold text-[#263547]">
+                        {docTitle}
+                      </p>
+                      <p className="mt-0.5 font-mono text-[10px] text-slate-500">
+                        {doc.verificationCode} •{" "}
+                        {doc.releasedForReception ? "Recepção" : "Consultório"}
+                      </p>
                     </div>
-                    <p className="mt-1 truncate text-xs font-bold text-[#263547]">
-                      {doc.payload.title ?? DOC_TYPE_LABELS[doc.documentType]}
-                    </p>
-                    <p className="mt-0.5 font-mono text-[10px] text-slate-500">
-                      {doc.verificationCode} •{" "}
-                      {doc.releasedForReception ? "Recepção" : "Consultório"}
-                    </p>
+
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <a
+                        href={`/api/v1/documents/${doc.id}/pdf`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="rounded-lg bg-[#1E7A84] px-2.5 py-1 text-[11px] font-semibold text-white shadow-2xs transition-colors hover:bg-[#17626A]"
+                      >
+                        Abrir PDF
+                      </a>
+                      {doc.revokedAt === null && (
+                        <button
+                          type="button"
+                          disabled={sharingDocId === doc.id}
+                          onClick={() => {
+                            void handleShareDocument(doc);
+                          }}
+                          className="rounded-lg border border-[#9ED8DF] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8] hover:text-[#263547] disabled:opacity-60"
+                        >
+                          {sharingDocId === doc.id ? "Gerando..." : "Compartilhar"}
+                        </button>
+                      )}
+                    </div>
                   </div>
 
-                  <a
-                    href={`/api/v1/documents/${doc.id}/pdf`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="shrink-0 rounded-lg bg-[#1E7A84] px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-2xs transition-colors hover:bg-[#17626A]"
-                  >
-                    Abrir PDF
-                  </a>
-                </div>
-              </li>
-            ))}
+                  {shareState !== undefined && whatsappHref !== null && (
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-[#9ED8DF] bg-white px-2.5 py-1.5">
+                      <span className="text-[10px] font-semibold text-[#263547]">
+                        Link protegido por CPF pronto
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void copyShareUrl(doc.id, shareState.url);
+                          }}
+                          className="rounded-md border border-[#C3E7EC] bg-[#F4FAFB] px-2 py-0.5 text-[10px] font-semibold text-[#263547] hover:bg-[#E6F6F8]"
+                        >
+                          {shareState.copied ? "Copiado!" : "Copiar link"}
+                        </button>
+                        <a
+                          href={whatsappHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-md bg-emerald-700 px-2 py-0.5 text-[10px] font-semibold text-white transition-colors hover:bg-emerald-800"
+                        >
+                          WhatsApp
+                        </a>
+                      </div>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

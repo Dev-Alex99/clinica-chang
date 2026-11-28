@@ -124,3 +124,39 @@ export const ATTACHMENT_CATEGORIES = [
 ] as const;
 export type AttachmentCategory = (typeof ATTACHMENT_CATEGORIES)[number];
 export const attachmentCategoryEnum = pgEnum("attachment_category", ATTACHMENT_CATEGORIES);
+
+export const INTERNAL_REFERRAL_KINDS = ["INTERNAL_REFERRAL", "RETURN_SUGGESTION"] as const;
+export type InternalReferralKind = (typeof INTERNAL_REFERRAL_KINDS)[number];
+export const internalReferralKindEnum = pgEnum("internal_referral_kind", INTERNAL_REFERRAL_KINDS);
+
+export const INTERNAL_REFERRAL_URGENCIES = ["SAME_DAY", "SCHEDULED"] as const;
+export type InternalReferralUrgency = (typeof INTERNAL_REFERRAL_URGENCIES)[number];
+export const internalReferralUrgencyEnum = pgEnum(
+  "internal_referral_urgency",
+  INTERNAL_REFERRAL_URGENCIES,
+);
+
+export const INTERNAL_REFERRAL_STATUSES = [
+  "PENDING",
+  "ENQUEUED",
+  "SCHEDULED",
+  "DISMISSED",
+] as const;
+export type InternalReferralStatus = (typeof INTERNAL_REFERRAL_STATUSES)[number];
+export const internalReferralStatusEnum = pgEnum(
+  "internal_referral_status",
+  INTERNAL_REFERRAL_STATUSES,
+);
+
+export const CLINICAL_TEMPLATE_CATEGORIES = [
+  "PRESCRIPTION",
+  "EXAM_REQUEST",
+  "MEDICAL_CERTIFICATE",
+  "ULTRASOUND_REPORT",
+  "SOAP_SNIPPET",
+] as const;
+export type ClinicalTemplateCategory = (typeof CLINICAL_TEMPLATE_CATEGORIES)[number];
+export const clinicalTemplateCategoryEnum = pgEnum(
+  "clinical_template_category",
+  CLINICAL_TEMPLATE_CATEGORIES,
+);

@@ -15,6 +15,13 @@
       "when": 1795873811480,
       "tag": "0001_immutability_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795893751600,
+      "tag": "0002_clinic_productivity_workflow",
+      "breakpoints": true
     }
   ]
 }

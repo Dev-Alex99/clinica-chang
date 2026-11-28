@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import { z } from "zod";
 import { BIOLOGICAL_SEXES, RACE_COLORS } from "@/db/schema/enums";
 import type { BiologicalSex, RaceColor } from "@/db/schema/enums";
 import {
@@ -9,7 +10,7 @@ import {
   calculateAgeYears,
   isMinorBirthDate,
 } from "@/lib/patients/patient-schemas";
-import { formatCns, formatCpf } from "@/lib/validators/br";
+import { formatCns, formatCpf, stripNonDigits } from "@/lib/validators/br";
 import {
   BIOLOGICAL_SEX_LABELS,
   formatIsoDateToBr,
@@ -80,6 +81,89 @@ const GUARDIAN_RELATIONSHIP_SUGGESTIONS = [
   "Outro Responsável",
 ] as const;
 
+const onboardingLinkCreatedResponseSchema = z.object({
+  data: z.object({
+    id: z.string(),
+    token: z.string(),
+    path: z.string(),
+    expectedName: z.string().nullable(),
+    expectedPhone: z.string().nullable(),
+    expiresAt: z.string(),
+  }),
+});
+
+type GeneratedOnboardingLink = z.infer<typeof onboardingLinkCreatedResponseSchema>["data"];
+
+const viaCepLookupResponseSchema = z.object({
+  cep: z.string(),
+  street: z.string(),
+  neighborhood: z.string(),
+  city: z.string(),
+  uf: z.string(),
+  ibgeCode: z.string().optional(),
+});
+
+function buildWhatsAppBrazilDigits(rawPhone: string): string {
+  const digits = stripNonDigits(rawPhone);
+  if (digits.length === 10 || digits.length === 11) {
+    return `55${digits}`;
+  }
+  return digits;
+}
+
+function LinkIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="h-3.5 w-3.5"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+    </svg>
+  );
+}
+
+function CopyIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="h-3.5 w-3.5"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+    </svg>
+  );
+}
+
+function WhatsAppIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="h-3.5 w-3.5"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+    </svg>
+  );
+}
+
 function CloseIcon() {
   return (
     <svg
@@ -132,6 +216,23 @@ export function PatientPanel() {
   const [submitFieldErrors, setSubmitFieldErrors] = useState<readonly string[]>([]);
   const [duplicateField, setDuplicateField] = useState<string | null>(null);
   const [successBanner, setSuccessBanner] = useState<string | null>(null);
+
+  // ViaCEP auto-lookup state
+  const [isLookingUpCep, setIsLookingUpCep] = useState(false);
+  const [cepStatus, setCepStatus] = useState<{
+    readonly tone: "success" | "error";
+    readonly text: string;
+  } | null>(null);
+  const lastLookedUpCepRef = useRef<string>("");
+
+  // One-time Pre-Registration Link modal state
+  const [isLinkModalOpen, setIsLinkModalOpen] = useState(false);
+  const [linkExpectedName, setLinkExpectedName] = useState("");
+  const [linkExpectedPhone, setLinkExpectedPhone] = useState("");
+  const [isGeneratingLink, setIsGeneratingLink] = useState(false);
+  const [linkError, setLinkError] = useState<string | null>(null);
+  const [generatedLink, setGeneratedLink] = useState<GeneratedOnboardingLink | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
 
   const fetchPatients = useCallback(async (query: string) => {
     setIsLoading(true);
@@ -186,6 +287,172 @@ export function PatientPanel() {
   const calculatedAge =
     formState.birthDate.length === 10 ? calculateAgeYears(formState.birthDate) : -1;
 
+  const lookupCepAddress = useCallback(async (rawCep: string): Promise<void> => {
+    const digits = stripNonDigits(rawCep);
+    if (digits.length !== 8 || lastLookedUpCepRef.current === digits) {
+      return;
+    }
+
+    lastLookedUpCepRef.current = digits;
+    setIsLookingUpCep(true);
+    setCepStatus(null);
+
+    try {
+      const response = await fetch(`/api/public/cep/${digits}`, {
+        cache: "no-store",
+      });
+
+      let rawBody: unknown = null;
+      try {
+        rawBody = await response.json();
+      } catch {
+        rawBody = null;
+      }
+
+      if (!response.ok) {
+        const parsedErr = parseApiError(rawBody, "CEP não encontrado.");
+        setCepStatus({ tone: "error", text: parsedErr.message });
+        return;
+      }
+
+      const parsed = viaCepLookupResponseSchema.safeParse(rawBody);
+      if (!parsed.success) {
+        setCepStatus({ tone: "error", text: "Não foi possível interpretar o CEP." });
+        return;
+      }
+
+      const data = parsed.data;
+      const validUf = (BRAZILIAN_UFS as readonly string[]).includes(data.uf)
+        ? data.uf
+        : "";
+
+      setFormState((prev) => ({
+        ...prev,
+        addressStreet: data.street.length > 0 ? data.street : prev.addressStreet,
+        addressNeighborhood:
+          data.neighborhood.length > 0 ? data.neighborhood : prev.addressNeighborhood,
+        addressCity: data.city.length > 0 ? data.city : prev.addressCity,
+        addressUf: validUf.length > 0 ? validUf : prev.addressUf,
+      }));
+      setCepStatus({ tone: "success", text: "Endereço preenchido automaticamente." });
+    } catch {
+      setCepStatus({ tone: "error", text: "Erro ao consultar o CEP." });
+    } finally {
+      setIsLookingUpCep(false);
+    }
+  }, []);
+
+  function openLinkModal(): void {
+    setLinkExpectedName("");
+    setLinkExpectedPhone("");
+    setLinkError(null);
+    setGeneratedLink(null);
+    setLinkCopied(false);
+    setIsLinkModalOpen(true);
+  }
+
+  function closeLinkModal(): void {
+    if (isGeneratingLink) {
+      return;
+    }
+    setIsLinkModalOpen(false);
+  }
+
+  async function handleGenerateOnboardingLink(
+    event: FormEvent<HTMLFormElement>,
+  ): Promise<void> {
+    event.preventDefault();
+    if (isGeneratingLink) {
+      return;
+    }
+    setLinkError(null);
+    setLinkCopied(false);
+    setIsGeneratingLink(true);
+
+    try {
+      const trimmedName = linkExpectedName.trim();
+      const trimmedPhone = linkExpectedPhone.trim();
+      const body: Record<string, string> = {};
+      if (trimmedName.length > 0) {
+        body.expectedName = trimmedName;
+      }
+      if (trimmedPhone.length > 0) {
+        body.expectedPhone = trimmedPhone;
+      }
+
+      const response = await fetch("/api/v1/onboarding-links", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify(body),
+      });
+
+      let rawBody: unknown = null;
+      try {
+        rawBody = await response.json();
+      } catch {
+        rawBody = null;
+      }
+
+      if (!response.ok) {
+        const parsedErr = parseApiError(
+          rawBody,
+          "Não foi possível gerar o link de pré-cadastro.",
+        );
+        setLinkError(parsedErr.fieldMessages[0] ?? parsedErr.message);
+        return;
+      }
+
+      const parsed = onboardingLinkCreatedResponseSchema.safeParse(rawBody);
+      if (!parsed.success) {
+        setLinkError("Resposta inesperada ao gerar o link de pré-cadastro.");
+        return;
+      }
+
+      setGeneratedLink(parsed.data.data);
+    } catch {
+      setLinkError("Erro de conexão ao gerar o link de pré-cadastro.");
+    } finally {
+      setIsGeneratingLink(false);
+    }
+  }
+
+  function getGeneratedOnboardingUrl(): string {
+    if (generatedLink === null) {
+      return "";
+    }
+    if (typeof window === "undefined") {
+      return generatedLink.path;
+    }
+    return `${window.location.origin}${generatedLink.path}`;
+  }
+
+  async function handleCopyOnboardingLink(): Promise<void> {
+    const url = getGeneratedOnboardingUrl();
+    if (url.length === 0) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setLinkCopied(true);
+    } catch {
+      setLinkError("Não foi possível copiar automaticamente. Selecione e copie o link acima.");
+    }
+  }
+
+  function getOnboardingWhatsAppHref(): string {
+    const url = getGeneratedOnboardingUrl();
+    const name = generatedLink?.expectedName?.trim() ?? "";
+    const greeting = name.length > 0 ? `Olá, ${name}!` : "Olá!";
+    const message = `${greeting} Tudo bem? Para agilizar seu atendimento na Clínica Chang, preencha seu pré-cadastro pelo link seguro abaixo:\n${url}\n\nO link é de uso único e válido por 24 horas.`;
+    const digits = buildWhatsAppBrazilDigits(
+      generatedLink?.expectedPhone ?? linkExpectedPhone,
+    );
+    return digits.length >= 10
+      ? `https://wa.me/${digits}?text=${encodeURIComponent(message)}`
+      : `https://wa.me/?text=${encodeURIComponent(message)}`;
+  }
+
   function openNewPatientModal(): void {
     setEditingPatientId(null);
     setFormState(INITIAL_FORM_STATE);
@@ -193,6 +460,8 @@ export function PatientPanel() {
     setSubmitError(null);
     setSubmitFieldErrors([]);
     setDuplicateField(null);
+    setCepStatus(null);
+    lastLookedUpCepRef.current = "";
     setIsModalOpen(true);
   }
 
@@ -275,6 +544,8 @@ export function PatientPanel() {
       setSubmitError(null);
       setSubmitFieldErrors([]);
       setDuplicateField(null);
+      setCepStatus(null);
+      lastLookedUpCepRef.current = stripNonDigits(detail.addressCep ?? "");
       setIsModalOpen(true);
     } catch {
       setLoadError("Erro de conexão ao abrir o cadastro do paciente.");
@@ -454,6 +725,15 @@ export function PatientPanel() {
             ? "Buscando..."
             : `${patients.length} de ${totalPatients} registro(s)`}
         </span>
+
+        <button
+          type="button"
+          onClick={openLinkModal}
+          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#C3E7EC] bg-[#E6F6F8] px-3 text-sm font-semibold text-[#263547] transition-colors hover:bg-[#D5EFF3] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1"
+        >
+          <LinkIcon />
+          <span>Link Pré-Cadastro</span>
+        </button>
 
         <button
           type="button"
@@ -1142,26 +1422,55 @@ export function PatientPanel() {
                     </div>
 
                     <div>
-                      <label
-                        htmlFor="patient-cep"
-                        className="mb-1 block text-xs font-semibold text-slate-800"
-                      >
-                        CEP
-                      </label>
+                      <div className="mb-1 flex items-center justify-between gap-2">
+                        <label
+                          htmlFor="patient-cep"
+                          className="block text-xs font-semibold text-slate-800"
+                        >
+                          CEP
+                        </label>
+                        {isLookingUpCep && (
+                          <span className="text-[11px] font-medium text-[#1E7A84]">
+                            Buscando CEP...
+                          </span>
+                        )}
+                      </div>
                       <input
                         id="patient-cep"
                         type="text"
                         inputMode="numeric"
                         value={formState.addressCep}
-                        onChange={(event) =>
+                        onChange={(event) => {
+                          const nextValue = event.target.value;
                           setFormState((prev) => ({
                             ...prev,
-                            addressCep: event.target.value,
-                          }))
-                        }
+                            addressCep: nextValue,
+                          }));
+                          setCepStatus(null);
+                          const digits = stripNonDigits(nextValue);
+                          if (digits.length < 8) {
+                            lastLookedUpCepRef.current = "";
+                          } else if (digits.length === 8) {
+                            void lookupCepAddress(nextValue);
+                          }
+                        }}
+                        onBlur={() => {
+                          void lookupCepAddress(formState.addressCep);
+                        }}
                         placeholder="40000-000"
                         className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                       />
+                      {cepStatus !== null && (
+                        <p
+                          className={`mt-1 text-[11px] font-medium ${
+                            cepStatus.tone === "success"
+                              ? "text-[#1E7A84]"
+                              : "text-amber-800"
+                          }`}
+                        >
+                          {cepStatus.text}
+                        </p>
+                      )}
                     </div>
 
                     <div>
@@ -1348,6 +1657,189 @@ export function PatientPanel() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* Modal: Link de Pré-Cadastro */}
+      {isLinkModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="onboarding-link-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+        >
+          <div className="w-full max-w-md overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-[#C3E7EC] bg-[#E6F6F8]/60 px-5 py-3.5">
+              <div>
+                <h2
+                  id="onboarding-link-modal-title"
+                  className="text-base font-bold text-[#263547]"
+                >
+                  Link de Pré-Cadastro
+                </h2>
+                <p className="text-xs text-slate-600">
+                  Link de uso único (válido por 24h) para o paciente preencher os próprios dados.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeLinkModal}
+                disabled={isGeneratingLink}
+                aria-label="Fechar modal de pré-cadastro"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#263547]/70 hover:bg-[#E6F6F8] hover:text-[#263547]"
+              >
+                <CloseIcon />
+              </button>
+            </div>
+
+            {generatedLink === null ? (
+              <form
+                onSubmit={(event) => {
+                  void handleGenerateOnboardingLink(event);
+                }}
+                className="space-y-3.5 p-5"
+                noValidate
+              >
+                {linkError !== null && (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800"
+                  >
+                    {linkError}
+                  </div>
+                )}
+
+                <div>
+                  <label
+                    htmlFor="onboarding-expected-name"
+                    className="mb-1 block text-xs font-semibold text-slate-800"
+                  >
+                    Nome do paciente{" "}
+                    <span className="font-normal text-slate-500">(opcional)</span>
+                  </label>
+                  <input
+                    id="onboarding-expected-name"
+                    type="text"
+                    value={linkExpectedName}
+                    onChange={(event) => setLinkExpectedName(event.target.value)}
+                    placeholder="Ex.: Ana Paula Souza"
+                    className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="onboarding-expected-phone"
+                    className="mb-1 block text-xs font-semibold text-slate-800"
+                  >
+                    WhatsApp{" "}
+                    <span className="font-normal text-slate-500">(opcional)</span>
+                  </label>
+                  <input
+                    id="onboarding-expected-phone"
+                    type="tel"
+                    value={linkExpectedPhone}
+                    onChange={(event) => setLinkExpectedPhone(event.target.value)}
+                    placeholder="(71) 99999-0000"
+                    className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-2 border-t border-[#C3E7EC] pt-3.5">
+                  <button
+                    type="button"
+                    onClick={closeLinkModal}
+                    disabled={isGeneratingLink}
+                    className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8]"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isGeneratingLink}
+                    className="inline-flex h-9 items-center rounded-lg bg-[#263547] px-4 text-sm font-semibold text-white shadow-xs hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] disabled:opacity-60"
+                  >
+                    {isGeneratingLink ? "Gerando..." : "Gerar Link"}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="space-y-3.5 p-5">
+                {linkError !== null && (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-900"
+                  >
+                    {linkError}
+                  </div>
+                )}
+
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs font-medium text-emerald-900">
+                  Link gerado com sucesso! Envie ao paciente para agilizar o atendimento.
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="generated-onboarding-url"
+                    className="mb-1 block text-xs font-semibold text-slate-800"
+                  >
+                    Link de uso único
+                  </label>
+                  <input
+                    id="generated-onboarding-url"
+                    type="text"
+                    readOnly
+                    value={getGeneratedOnboardingUrl()}
+                    onFocus={(event) => event.currentTarget.select()}
+                    className="block h-10 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 font-mono text-xs text-slate-800 focus:border-[#1E7A84] focus:outline-none"
+                  />
+                </div>
+
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void handleCopyOnboardingLink();
+                    }}
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[#C3E7EC] bg-[#E6F6F8] px-3 text-xs font-semibold text-[#263547] transition-colors hover:bg-[#D5EFF3] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
+                  >
+                    <CopyIcon />
+                    <span>{linkCopied ? "Link Copiado!" : "Copiar Link"}</span>
+                  </button>
+
+                  <a
+                    href={getOnboardingWhatsAppHref()}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-600 px-3 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                  >
+                    <WhatsAppIcon />
+                    <span>Enviar por WhatsApp</span>
+                  </a>
+                </div>
+
+                <div className="flex items-center justify-between border-t border-[#C3E7EC] pt-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGeneratedLink(null);
+                      setLinkCopied(false);
+                      setLinkError(null);
+                    }}
+                    className="text-xs font-semibold text-[#1E7A84] hover:text-[#263547]"
+                  >
+                    Gerar outro link
+                  </button>
+                  <button
+                    type="button"
+                    onClick={closeLinkModal}
+                    className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8]"
+                  >
+                    Concluir
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -96,13 +96,38 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
               className="flex flex-wrap items-center gap-1"
             >
               {canAccessRecepcao && (
-                <Link
-                  href="/recepcao"
-                  aria-current={activePath === "/recepcao" ? "page" : undefined}
-                  className={navLinkClass(activePath === "/recepcao")}
-                >
-                  Recepção
-                </Link>
+                <>
+                  <Link
+                    href="/recepcao"
+                    aria-current={activePath === "/recepcao" ? "page" : undefined}
+                    className={navLinkClass(activePath === "/recepcao")}
+                  >
+                    Recepção
+                  </Link>
+                  <a
+                    href="/painel"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Abrir Painel da Sala de Espera (TV) em nova aba"
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#C3E7EC] bg-[#E6F6F8]/60 px-2.5 py-1.5 text-xs font-semibold text-[#1E7A84] transition-colors hover:border-[#9ED8DF] hover:bg-[#E6F6F8] hover:text-[#263547] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1"
+                  >
+                    <svg
+                      aria-hidden="true"
+                      className="h-3.5 w-3.5"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+                      <line x1="8" y1="21" x2="16" y2="21" />
+                      <line x1="12" y1="17" x2="12" y2="21" />
+                    </svg>
+                    <span>Painel TV</span>
+                  </a>
+                </>
               )}
 
               {canAccessAtendimento && (

@@ -7,3 +7,4 @@ export * from "./scheduling";
 export * from "./clinical";
 export * from "./psychology";
 export * from "./audit";
+export * from "./workflow";

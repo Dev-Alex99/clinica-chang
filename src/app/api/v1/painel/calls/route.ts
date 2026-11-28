@@ -1,0 +1,51 @@
+import { NextResponse } from "next/server";
+import { AuthorizationError } from "@/lib/auth/rbac";
+import { getCurrentActor } from "@/lib/auth/session";
+import { logger } from "@/lib/logger";
+import { getPainelCalls } from "@/lib/painel/painel-service";
+
+const NO_STORE_HEADERS = {
+  "Cache-Control": "no-store",
+} as const;
+
+function jsonResponse(body: unknown, status: number): NextResponse {
+  return NextResponse.json(body, { status, headers: NO_STORE_HEADERS });
+}
+
+export async function GET(): Promise<NextResponse> {
+  const actor = await getCurrentActor();
+  if (actor === null) {
+    return jsonResponse(
+      { error: { code: "UNAUTHORIZED", message: "Autenticação necessária." } },
+      401,
+    );
+  }
+
+  try {
+    const payload = await getPainelCalls(actor);
+    return jsonResponse({ data: payload }, 200);
+  } catch (error: unknown) {
+    if (error instanceof AuthorizationError) {
+      return jsonResponse(
+        { error: { code: error.code, message: error.userMessagePtBr } },
+        error.statusCode,
+      );
+    }
+
+    logger.error("Unhandled error in painel calls API route", {
+      route: "GET /api/v1/painel/calls",
+      actorId: actor.userId,
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+
+    return jsonResponse(
+      {
+        error: {
+          code: "INTERNAL_ERROR",
+          message: "Erro interno ao carregar as chamadas do painel.",
+        },
+      },
+      500,
+    );
+  }
+}
