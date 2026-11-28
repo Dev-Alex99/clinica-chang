@@ -160,3 +160,7 @@ export const clinicalTemplateCategoryEnum = pgEnum(
   "clinical_template_category",
   CLINICAL_TEMPLATE_CATEGORIES,
 );
+
+export const TV_DEVICE_STATUSES = ["PENDING", "PAIRED", "REVOKED"] as const;
+export type TvDeviceStatus = (typeof TV_DEVICE_STATUSES)[number];
+export const tvDeviceStatusEnum = pgEnum("tv_device_status", TV_DEVICE_STATUSES);

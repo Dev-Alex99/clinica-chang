@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { TvPanelClient } from "@/components/painel/tv-panel-client";
 import { getCurrentActor } from "@/lib/auth/session";
+import { getCurrentTvDevice } from "@/lib/painel/tv-device-service";
 
 export const dynamic = "force-dynamic";
 
@@ -11,10 +11,28 @@ export const metadata: Metadata = {
 };
 
 export default async function PainelPage() {
-  const actor = await getCurrentActor();
-  if (actor === null) {
-    redirect("/login");
-  }
+  const [actor, tvDevice] = await Promise.all([
+    getCurrentActor(),
+    getCurrentTvDevice(),
+  ]);
 
-  return <TvPanelClient />;
+  const initialPaired = tvDevice?.status === "PAIRED" || actor !== null;
+  const initialLabel = tvDevice?.status === "PAIRED" ? tvDevice.label : null;
+  const initialPendingCode =
+    !initialPaired && tvDevice?.status === "PENDING"
+      ? tvDevice.pairingCodeFormatted
+      : null;
+  const initialExpiresAt =
+    !initialPaired && tvDevice?.status === "PENDING"
+      ? tvDevice.pairingExpiresAt.toISOString()
+      : null;
+
+  return (
+    <TvPanelClient
+      initialPaired={initialPaired}
+      initialLabel={initialLabel}
+      initialPendingCode={initialPendingCode}
+      initialExpiresAt={initialExpiresAt}
+    />
+  );
 }

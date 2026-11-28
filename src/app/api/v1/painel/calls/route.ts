@@ -2,7 +2,11 @@ import { NextResponse } from "next/server";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { getCurrentActor } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
-import { getPainelCalls } from "@/lib/painel/painel-service";
+import {
+  getPainelCalls,
+  getPainelCallsForTvDevice,
+} from "@/lib/painel/painel-service";
+import { getCurrentTvDevice } from "@/lib/painel/tv-device-service";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -14,7 +18,39 @@ function jsonResponse(body: unknown, status: number): NextResponse {
 
 export async function GET(): Promise<NextResponse> {
   const actor = await getCurrentActor();
-  if (actor === null) {
+
+  if (actor !== null) {
+    try {
+      const payload = await getPainelCalls(actor);
+      return jsonResponse({ data: payload }, 200);
+    } catch (error: unknown) {
+      if (error instanceof AuthorizationError) {
+        return jsonResponse(
+          { error: { code: error.code, message: error.userMessagePtBr } },
+          error.statusCode,
+        );
+      }
+
+      logger.error("Unhandled error in painel calls API route", {
+        route: "GET /api/v1/painel/calls",
+        actorId: actor.userId,
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      });
+
+      return jsonResponse(
+        {
+          error: {
+            code: "INTERNAL_ERROR",
+            message: "Erro interno ao carregar as chamadas do painel.",
+          },
+        },
+        500,
+      );
+    }
+  }
+
+  const tvDevice = await getCurrentTvDevice();
+  if (tvDevice === null || tvDevice.status !== "PAIRED") {
     return jsonResponse(
       { error: { code: "UNAUTHORIZED", message: "Autenticação necessária." } },
       401,
@@ -22,7 +58,7 @@ export async function GET(): Promise<NextResponse> {
   }
 
   try {
-    const payload = await getPainelCalls(actor);
+    const payload = await getPainelCallsForTvDevice(tvDevice);
     return jsonResponse({ data: payload }, 200);
   } catch (error: unknown) {
     if (error instanceof AuthorizationError) {
@@ -32,9 +68,9 @@ export async function GET(): Promise<NextResponse> {
       );
     }
 
-    logger.error("Unhandled error in painel calls API route", {
+    logger.error("Unhandled error in painel calls API route for TV device", {
       route: "GET /api/v1/painel/calls",
-      actorId: actor.userId,
+      tvDeviceId: tvDevice.id,
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
 

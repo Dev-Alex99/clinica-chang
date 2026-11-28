@@ -20,6 +20,7 @@ import {
   internalReferralKindEnum,
   internalReferralStatusEnum,
   internalReferralUrgencyEnum,
+  tvDeviceStatusEnum,
 } from "./enums";
 import { patients } from "./patients";
 import { encounters } from "./scheduling";
@@ -129,6 +130,29 @@ export const documentShareLinks = pgTable(
   ],
 );
 
+export const tvDisplayDevices = pgTable(
+  "tv_display_devices",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .$defaultFn(() => generateUuidV7()),
+    pairingCode: varchar("pairing_code", { length: 12 }).unique(),
+    deviceTokenHash: char("device_token_hash", { length: 64 }).notNull().unique(),
+    label: varchar("label", { length: 120 }).notNull().default("TV Sala de Espera"),
+    status: tvDeviceStatusEnum("status").notNull().default("PENDING"),
+    pairingExpiresAt: timestamp("pairing_expires_at", { withTimezone: true, mode: "date" }).notNull(),
+    pairedByUserId: uuid("paired_by_user_id").references(() => users.id),
+    pairedAt: timestamp("paired_at", { withTimezone: true, mode: "date" }),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true, mode: "date" }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true, mode: "date" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("idx_tv_display_devices_status_paired").on(table.status, table.pairedAt),
+    index("idx_tv_display_devices_pairing_expires").on(table.pairingExpiresAt),
+  ],
+);
+
 export type PatientOnboardingLink = typeof patientOnboardingLinks.$inferSelect;
 export type NewPatientOnboardingLink = typeof patientOnboardingLinks.$inferInsert;
 export type InternalReferral = typeof internalReferrals.$inferSelect;
@@ -137,3 +161,5 @@ export type ClinicalTemplate = typeof clinicalTemplates.$inferSelect;
 export type NewClinicalTemplate = typeof clinicalTemplates.$inferInsert;
 export type DocumentShareLink = typeof documentShareLinks.$inferSelect;
 export type NewDocumentShareLink = typeof documentShareLinks.$inferInsert;
+export type TvDisplayDevice = typeof tvDisplayDevices.$inferSelect;
+export type NewTvDisplayDevice = typeof tvDisplayDevices.$inferInsert;

@@ -5,6 +5,8 @@ import { encounters, patients, rooms } from "@/db/schema";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { hasAnyRole } from "@/lib/auth/roles";
 import type { AuthActor, Role } from "@/lib/auth/roles";
+import { touchTvDeviceLastSeen } from "@/lib/painel/tv-device-service";
+import type { TvDeviceLookup } from "@/lib/painel/tv-device-service";
 
 const PAINEL_ALLOWED_ROLES: readonly Role[] = [
   "SECRETARY",
@@ -96,25 +98,10 @@ function isPainelCallStatus(status: string): status is PainelCallStatus {
   return status === "CALLED" || status === "IN_PROGRESS" || status === "FINISHED";
 }
 
-/**
- * Queries today's (`America/Bahia`) called encounters for the clinic TV panel.
- * Allowed for authenticated clinic staff (`SECRETARY`, `ADMIN`, `DOCTOR`, `PSYCHOLOGIST`).
- * Never exposes specialty, CPF, CNS, or any clinical/psychological information.
- */
-export async function getPainelCalls(
-  actor: AuthActor,
-  db: AppDatabase = getDb(),
-  now: Date = new Date(),
+async function queryPainelCalls(
+  db: AppDatabase,
+  now: Date,
 ): Promise<PainelCallsPayload> {
-  if (!hasAnyRole(actor, PAINEL_ALLOWED_ROLES)) {
-    throw new AuthorizationError({
-      actorId: actor.userId,
-      resource: "encounters",
-      action: "read",
-      userMessagePtBr: "Acesso negado ao painel de chamadas.",
-    });
-  }
-
   const { dateBahia, startUtc, endUtc } = getTodayBahiaUtcRange(now);
 
   const rows = await db
@@ -172,4 +159,49 @@ export async function getPainelCalls(
     currentCall,
     recentCalls,
   };
+}
+
+/**
+ * Queries today's (`America/Bahia`) called encounters for the clinic TV panel.
+ * Allowed for authenticated clinic staff (`SECRETARY`, `ADMIN`, `DOCTOR`, `PSYCHOLOGIST`).
+ * Never exposes specialty, CPF, CNS, or any clinical/psychological information.
+ */
+export async function getPainelCalls(
+  actor: AuthActor,
+  db: AppDatabase = getDb(),
+  now: Date = new Date(),
+): Promise<PainelCallsPayload> {
+  if (!hasAnyRole(actor, PAINEL_ALLOWED_ROLES)) {
+    throw new AuthorizationError({
+      actorId: actor.userId,
+      resource: "encounters",
+      action: "read",
+      userMessagePtBr: "Acesso negado ao painel de chamadas.",
+    });
+  }
+
+  return queryPainelCalls(db, now);
+}
+
+/**
+ * Queries today's (`America/Bahia`) called encounters for a `PAIRED` waiting-room TV device
+ * and updates its `lastSeenAt` timestamp.
+ */
+export async function getPainelCallsForTvDevice(
+  device: TvDeviceLookup,
+  db: AppDatabase = getDb(),
+  now: Date = new Date(),
+): Promise<PainelCallsPayload> {
+  if (device.status !== "PAIRED") {
+    throw new AuthorizationError({
+      actorId: device.id,
+      resource: "encounters",
+      action: "read",
+      userMessagePtBr: "Dispositivo de TV não autorizado para o painel de chamadas.",
+    });
+  }
+
+  const payload = await queryPainelCalls(db, now);
+  await touchTvDeviceLastSeen(device.id, db, now);
+  return payload;
 }

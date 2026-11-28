@@ -12,6 +12,10 @@ import {
   SSE_HEARTBEAT_INTERVAL_MS,
 } from "@/lib/encounters/sse-hub";
 import type { QueueEventPayload } from "@/lib/encounters/sse-hub";
+import {
+  getCurrentTvDevice,
+  touchTvDeviceLastSeen,
+} from "@/lib/painel/tv-device-service";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -37,20 +41,30 @@ function shouldDeliverEventToActor(
 export async function GET(request: NextRequest): Promise<Response> {
   try {
     const actor = await getCurrentActor();
-    if (actor === null) {
-      return NextResponse.json(
-        {
-          type: "about:blank",
-          title: "Unauthorized",
-          status: 401,
-          code: "UNAUTHORIZED",
-          detail: "Sessão expirada ou não autenticada.",
-        },
-        { status: 401, headers: { "Cache-Control": "no-store" } },
-      );
-    }
+    let isPairedTvDevice = false;
 
-    assertAuthorized(actor, "encounters", "read");
+    if (actor !== null) {
+      assertAuthorized(actor, "encounters", "read");
+    } else {
+      const tvDevice = await getCurrentTvDevice();
+      if (tvDevice === null || tvDevice.status !== "PAIRED") {
+        return NextResponse.json(
+          {
+            type: "about:blank",
+            title: "Unauthorized",
+            status: 401,
+            code: "UNAUTHORIZED",
+            detail: "Sessão expirada ou não autenticada.",
+          },
+          { status: 401, headers: { "Cache-Control": "no-store" } },
+        );
+      }
+
+      isPairedTvDevice = true;
+      void touchTvDeviceLastSeen(tvDevice.id).catch(() => {
+        // Non-fatal heartbeat update
+      });
+    }
 
     const encoder = new TextEncoder();
     const hub = getQueueSseHub();
@@ -73,7 +87,7 @@ export async function GET(request: NextRequest): Promise<Response> {
         };
 
         const unsubscribe = hub.subscribe((event) => {
-          if (!shouldDeliverEventToActor(actor, event)) {
+          if (!isPairedTvDevice && actor !== null && !shouldDeliverEventToActor(actor, event)) {
             return;
           }
           const eventId = `${event.encounterId}:${event.version}`;

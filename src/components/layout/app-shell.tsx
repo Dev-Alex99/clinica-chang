@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { ClinicaChangLogo } from "@/components/brand/clinica-chang-logo";
+import { TvPairingModal } from "@/components/layout/tv-pairing-modal";
 import { hasAnyRole } from "@/lib/auth/roles";
 import type { AuthActor, Role } from "@/lib/auth/roles";
 
@@ -43,6 +44,7 @@ function resolveActorIdentifier(actor: AuthActor): string | null {
 export function AppShell({ actor, activePath, children }: AppShellProps) {
   const router = useRouter();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [isTvModalOpen, setIsTvModalOpen] = useState(false);
 
   const canAccessRecepcao = hasAnyRole(actor, ["SECRETARY", "ADMIN"]);
   const canAccessAtendimento = hasAnyRole(actor, ["DOCTOR", "PSYCHOLOGIST"]);
@@ -104,11 +106,12 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
                   >
                     Recepção
                   </Link>
-                  <a
-                    href="/painel"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title="Abrir Painel da Sala de Espera (TV) em nova aba"
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsTvModalOpen(true);
+                    }}
+                    title="Vincular e gerenciar TVs do Painel da Sala de Espera"
                     className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#C3E7EC] bg-[#E6F6F8]/60 px-2.5 py-1.5 text-xs font-semibold text-[#1E7A84] transition-colors hover:border-[#9ED8DF] hover:bg-[#E6F6F8] hover:text-[#263547] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1"
                   >
                     <svg
@@ -126,7 +129,7 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
                       <line x1="12" y1="17" x2="12" y2="21" />
                     </svg>
                     <span>Painel TV</span>
-                  </a>
+                  </button>
                 </>
               )}
 
@@ -206,6 +209,15 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
       </header>
 
       <main className="mx-auto max-w-[1600px] px-4 py-4 sm:px-6">{children}</main>
+
+      {canAccessRecepcao && (
+        <TvPairingModal
+          isOpen={isTvModalOpen}
+          onClose={() => {
+            setIsTvModalOpen(false);
+          }}
+        />
+      )}
     </div>
   );
 }
