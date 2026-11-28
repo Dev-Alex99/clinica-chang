@@ -1,0 +1,353 @@
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { AppDatabase } from "@/db";
+import * as schema from "@/db/schema";
+import {
+  auditLogs,
+  clinicalRecordAddendums,
+  clinicalRecords,
+  encounters,
+  patients,
+  professionals,
+  rooms,
+  specialties,
+  users,
+} from "@/db/schema";
+import { generateUuidV7 } from "@/db/uuid";
+import { recordAuditEvent } from "@/lib/audit/audit-service";
+
+function readLocalEnvFile(): Record<string, string> {
+  const envPath = resolve(process.cwd(), ".env");
+  if (!existsSync(envPath)) {
+    return {};
+  }
+
+  const parsed: Record<string, string> = {};
+  const lines = readFileSync(envPath, "utf8").split(/\r?\n/);
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (line.length === 0 || line.startsWith("#")) {
+      continue;
+    }
+
+    const eqIndex = line.indexOf("=");
+    if (eqIndex <= 0) {
+      continue;
+    }
+
+    const key = line.slice(0, eqIndex).trim();
+    const value = line.slice(eqIndex + 1).trim();
+    parsed[key] = value;
+  }
+
+  return parsed;
+}
+
+function resolveTestDatabaseUrl(): string {
+  const fileEnv = readLocalEnvFile();
+  const explicitTestUrl = process.env.DATABASE_URL_TEST ?? fileEnv.DATABASE_URL_TEST;
+  if (explicitTestUrl !== undefined && explicitTestUrl.length > 0) {
+    return explicitTestUrl;
+  }
+
+  const baseUrl = process.env.DATABASE_URL ?? fileEnv.DATABASE_URL;
+  if (baseUrl === undefined || baseUrl.length === 0) {
+    throw new Error("Neither DATABASE_URL_TEST nor DATABASE_URL is configured for integration tests");
+  }
+
+  const url = new URL(baseUrl);
+  url.pathname = "/clinica_chang_test";
+  return url.toString();
+}
+
+function extractPgErrorCode(error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null) {
+    return undefined;
+  }
+
+  if ("code" in error && typeof error.code === "string") {
+    return error.code;
+  }
+
+  if ("cause" in error && typeof error.cause === "object" && error.cause !== null) {
+    if ("code" in error.cause && typeof error.cause.code === "string") {
+      return error.cause.code;
+    }
+  }
+
+  return undefined;
+}
+
+async function expectPgErrorCode(
+  operation: () => Promise<unknown>,
+  expectedCode: string,
+): Promise<void> {
+  let caught: unknown;
+  try {
+    await operation();
+  } catch (error: unknown) {
+    caught = error;
+  }
+
+  expect(caught).toBeDefined();
+  expect(extractPgErrorCode(caught)).toBe(expectedCode);
+}
+
+describe("PostgreSQL immutability, retention, and atomic audit invariants", () => {
+  let pool: Pool;
+  let db: AppDatabase;
+
+  const runSuffix = generateUuidV7().replace(/-/g, "").slice(-12);
+  let userId: string;
+  let professionalId: string;
+  let specialtyId: string;
+  let roomId: string;
+  let patientId: string;
+  let encounterId: string;
+  let signedClinicalRecordId: string;
+  let addendumId: string;
+  let auditLogId: string;
+
+  beforeAll(async () => {
+    pool = new Pool({
+      connectionString: resolveTestDatabaseUrl(),
+    });
+    db = drizzle(pool, { schema });
+
+    userId = generateUuidV7();
+    professionalId = generateUuidV7();
+    specialtyId = generateUuidV7();
+    roomId = generateUuidV7();
+    patientId = generateUuidV7();
+    encounterId = generateUuidV7();
+    signedClinicalRecordId = generateUuidV7();
+    addendumId = generateUuidV7();
+
+    await db.insert(users).values({
+      id: userId,
+      email: `invariant.test.${runSuffix}@clinicachang.local`,
+      passwordHash: "scrypt$N=16384,r=8,p=1$00112233445566778899aabbccddeeff$00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
+      fullName: "Dr. Invariant Test",
+    });
+
+    await db.insert(rooms).values({
+      id: roomId,
+      code: `TST-${runSuffix.slice(0, 8)}`,
+      namePt: `Sala Teste ${runSuffix}`,
+      roomType: "GENERAL",
+    });
+
+    await db.insert(specialties).values({
+      id: specialtyId,
+      code: `SPEC_${runSuffix}`,
+      namePt: `Especialidade Teste ${runSuffix}`,
+      recordDomain: "MEDICAL",
+      payloadSchemaKey: "general_medicine_v1",
+      defaultDurationMin: 30,
+    });
+
+    await db.insert(professionals).values({
+      id: professionalId,
+      userId,
+      councilType: "CRM",
+      councilNumber: `T${runSuffix}`,
+      councilUf: "BA",
+      cboCode: "225125",
+      defaultRoomId: roomId,
+      signatureTitlePt: `Dr. Invariant Test — CRM-BA T${runSuffix}`,
+    });
+
+    await db.insert(patients).values({
+      id: patientId,
+      fullName: `Paciente Invariante ${runSuffix}`,
+      birthDate: "1990-05-15",
+      biologicalSex: "FEMALE",
+      phone: "71999998888",
+      createdBy: userId,
+    });
+
+    await db.insert(encounters).values({
+      id: encounterId,
+      patientId,
+      professionalId,
+      specialtyId,
+      roomId,
+      queueNumber: `Q${runSuffix.slice(0, 6)}`,
+      priorityLevel: "NORMAL",
+      status: "FINISHED",
+      checkedInBy: userId,
+    });
+
+    const recordHash = createHash("sha256")
+      .update(`signed-record-${signedClinicalRecordId}`)
+      .digest("hex");
+
+    await db.insert(clinicalRecords).values({
+      id: signedClinicalRecordId,
+      encounterId,
+      patientId,
+      professionalId,
+      specialtyId,
+      subjective: "Cefaleia leve há 2 dias.",
+      objective: "PA 120x80 mmHg, afebril.",
+      assessment: "Cefaleia tensional.",
+      plan: "Hidratação e analgésico comum se dor.",
+      schemaVersion: "general_medicine_v1",
+      specialtyPayload: { schemaVersion: 1 },
+      status: "SIGNED",
+      signedAt: new Date(),
+      contentHash: recordHash,
+    });
+
+    const addendumHash = createHash("sha256")
+      .update(`addendum-${addendumId}`)
+      .digest("hex");
+
+    await db.insert(clinicalRecordAddendums).values({
+      id: addendumId,
+      clinicalRecordId: signedClinicalRecordId,
+      authorProfessionalId: professionalId,
+      reason: "Complemento de conduta",
+      content: "Orientado retorno em 7 dias se persistência dos sintomas.",
+      contentHash: addendumHash,
+    });
+
+    const createdAudit = await recordAuditEvent(db, {
+      actorId: userId,
+      actorRole: "DOCTOR",
+      action: "SIGN",
+      resourceType: "clinical_record",
+      resourceId: signedClinicalRecordId,
+      patientId,
+      ipAddress: "127.0.0.1",
+      metadata: { source: "integration_test_fixture" },
+    });
+    auditLogId = createdAudit.id;
+  });
+
+  afterAll(async () => {
+    await pool.end();
+  });
+
+  it("blocks UPDATE on a SIGNED clinical_records row with SQLSTATE 42501", async () => {
+    await expectPgErrorCode(
+      () =>
+        db
+          .update(clinicalRecords)
+          .set({ assessment: "Tentativa de alteração indevida" })
+          .where(eq(clinicalRecords.id, signedClinicalRecordId)),
+      "42501",
+    );
+  });
+
+  it("blocks DELETE on a SIGNED clinical_records row with SQLSTATE 42501", async () => {
+    await expectPgErrorCode(
+      () =>
+        db
+          .delete(clinicalRecords)
+          .where(eq(clinicalRecords.id, signedClinicalRecordId)),
+      "42501",
+    );
+  });
+
+  it("blocks UPDATE and DELETE on clinical_record_addendums with SQLSTATE 42501", async () => {
+    await expectPgErrorCode(
+      () =>
+        db
+          .update(clinicalRecordAddendums)
+          .set({ content: "Tentativa de alterar adendo" })
+          .where(eq(clinicalRecordAddendums.id, addendumId)),
+      "42501",
+    );
+
+    await expectPgErrorCode(
+      () =>
+        db
+          .delete(clinicalRecordAddendums)
+          .where(eq(clinicalRecordAddendums.id, addendumId)),
+      "42501",
+    );
+  });
+
+  it("blocks UPDATE and DELETE on audit_logs with SQLSTATE 42501", async () => {
+    await expectPgErrorCode(
+      () =>
+        db
+          .update(auditLogs)
+          .set({ action: "TAMPERED" })
+          .where(eq(auditLogs.id, auditLogId)),
+      "42501",
+    );
+
+    await expectPgErrorCode(
+      () => db.delete(auditLogs).where(eq(auditLogs.id, auditLogId)),
+      "42501",
+    );
+  });
+
+  it("blocks DELETE on a patient with linked clinical_records with SQLSTATE 42501", async () => {
+    await expectPgErrorCode(
+      () => db.delete(patients).where(eq(patients.id, patientId)),
+      "42501",
+    );
+  });
+
+  it("writes audit_logs atomically inside a transaction and rolls back when the outer transaction aborts", async () => {
+    const committedResourceId = generateUuidV7();
+    const committedEvent = await db.transaction(async (tx) => {
+      return recordAuditEvent(tx, {
+        actorId: userId,
+        actorRole: "DOCTOR",
+        action: "VIEW",
+        resourceType: "clinical_record",
+        resourceId: committedResourceId,
+        patientId,
+        ipAddress: "127.0.0.1",
+        metadata: { scenario: "commit" },
+      });
+    });
+
+    const [persisted] = await db
+      .select({ id: auditLogs.id, resourceId: auditLogs.resourceId })
+      .from(auditLogs)
+      .where(eq(auditLogs.id, committedEvent.id))
+      .limit(1);
+
+    expect(persisted).toBeDefined();
+    expect(persisted?.resourceId).toBe(committedResourceId);
+
+    const rolledBackResourceId = generateUuidV7();
+    let rolledBackEventId: string | undefined;
+
+    await expect(
+      db.transaction(async (tx) => {
+        const event = await recordAuditEvent(tx, {
+          actorId: userId,
+          actorRole: "DOCTOR",
+          action: "VIEW",
+          resourceType: "clinical_record",
+          resourceId: rolledBackResourceId,
+          patientId,
+          ipAddress: "127.0.0.1",
+          metadata: { scenario: "rollback" },
+        });
+        rolledBackEventId = event.id;
+        throw new Error("Simulated outer transaction abort");
+      }),
+    ).rejects.toThrow("Simulated outer transaction abort");
+
+    expect(rolledBackEventId).toBeDefined();
+
+    const rolledBackRows = await db
+      .select({ id: auditLogs.id })
+      .from(auditLogs)
+      .where(eq(auditLogs.resourceId, rolledBackResourceId));
+
+    expect(rolledBackRows).toHaveLength(0);
+  });
+});

@@ -1,0 +1,126 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  char,
+  check,
+  date,
+  index,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  time,
+  timestamp,
+  uniqueIndex,
+  uuid,
+  varchar,
+} from "drizzle-orm/pg-core";
+import { generateUuidV7 } from "../uuid";
+import { users } from "./auth";
+import { councilTypeEnum, recordDomainEnum, roomTypeEnum } from "./enums";
+
+export const specialties = pgTable("specialties", {
+  id: uuid("id")
+    .primaryKey()
+    .$defaultFn(() => generateUuidV7()),
+  code: varchar("code", { length: 40 }).notNull().unique(),
+  namePt: text("name_pt").notNull(),
+  recordDomain: recordDomainEnum("record_domain").notNull(),
+  payloadSchemaKey: varchar("payload_schema_key", { length: 60 }),
+  defaultDurationMin: smallint("default_duration_min").notNull().default(30),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+});
+
+export const rooms = pgTable("rooms", {
+  id: uuid("id")
+    .primaryKey()
+    .$defaultFn(() => generateUuidV7()),
+  code: varchar("code", { length: 20 }).notNull().unique(),
+  namePt: text("name_pt").notNull(),
+  roomType: roomTypeEnum("room_type").notNull().default("GENERAL"),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+});
+
+export const professionals = pgTable(
+  "professionals",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .$defaultFn(() => generateUuidV7()),
+    userId: uuid("user_id")
+      .notNull()
+      .unique()
+      .references(() => users.id),
+    councilType: councilTypeEnum("council_type").notNull(),
+    councilNumber: varchar("council_number", { length: 20 }).notNull(),
+    councilUf: char("council_uf", { length: 2 }).notNull().default("BA"),
+    rqeNumber: varchar("rqe_number", { length: 20 }),
+    cboCode: varchar("cbo_code", { length: 10 }).notNull(),
+    cnsProfessional: char("cns_professional", { length: 15 }),
+    defaultRoomId: uuid("default_room_id").references(() => rooms.id),
+    signatureTitlePt: text("signature_title_pt").notNull(),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("uq_professionals_council").on(
+      table.councilType,
+      table.councilNumber,
+      table.councilUf,
+    ),
+  ],
+);
+
+export const professionalSpecialties = pgTable(
+  "professional_specialties",
+  {
+    professionalId: uuid("professional_id")
+      .notNull()
+      .references(() => professionals.id, { onDelete: "cascade" }),
+    specialtyId: uuid("specialty_id")
+      .notNull()
+      .references(() => specialties.id, { onDelete: "cascade" }),
+    isPrimary: boolean("is_primary").notNull().default(false),
+  },
+  (table) => [primaryKey({ columns: [table.professionalId, table.specialtyId] })],
+);
+
+export const professionalSchedules = pgTable(
+  "professional_schedules",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .$defaultFn(() => generateUuidV7()),
+    professionalId: uuid("professional_id")
+      .notNull()
+      .references(() => professionals.id, { onDelete: "cascade" }),
+    specialtyId: uuid("specialty_id").references(() => specialties.id),
+    roomId: uuid("room_id").references(() => rooms.id),
+    dayOfWeek: smallint("day_of_week").notNull(),
+    startTime: time("start_time").notNull(),
+    endTime: time("end_time").notNull(),
+    slotDurationMin: smallint("slot_duration_min").notNull().default(30),
+    validFrom: date("valid_from")
+      .notNull()
+      .default(sql`CURRENT_DATE`),
+    validUntil: date("valid_until"),
+    isActive: boolean("is_active").notNull().default(true),
+  },
+  (table) => [
+    check("chk_prof_schedules_day_of_week", sql`${table.dayOfWeek} BETWEEN 0 AND 6`),
+    check("chk_prof_schedules_time_range", sql`${table.endTime} > ${table.startTime}`),
+    index("idx_prof_schedules_lookup")
+      .on(table.professionalId, table.dayOfWeek)
+      .where(sql`${table.isActive} = TRUE`),
+  ],
+);
+
+export type Specialty = typeof specialties.$inferSelect;
+export type Room = typeof rooms.$inferSelect;
+export type Professional = typeof professionals.$inferSelect;
+export type ProfessionalSchedule = typeof professionalSchedules.$inferSelect;

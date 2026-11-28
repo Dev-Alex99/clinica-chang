@@ -1,0 +1,129 @@
+# 02. Estándares de Salud y Cumplimiento Regulatorio (Brasil)
+
+Este documento define los estándares clínicos, demográficos y legales de Brasil que **Clínica Chang** adopta por diseño. Su cumplimiento garantiza interoperabilidad futura con el sistema público (**e-SUS APS / RNDS**), seguridad jurídica para los profesionales (**CFM** y **CFP/CRP-03**) y protección de datos sensibles de salud (**LGPD**).
+
+---
+
+## 1. Alineación con e-SUS APS / PEC / CadSUS
+
+Aunque Clínica Chang opera en una clínica privada en Bahia, su modelo de datos demográfico y clínico se alinea con el **Prontuário Eletrônico do Cidadão (PEC / e-SUS APS)** y el **Cartão Nacional de Saúde (CadSUS)** del Ministerio de Salud de Brasil. Esto asegura buenas prácticas probadas a escala nacional y facilita futuras exportaciones o integraciones.
+
+### 1.1 Campos Demográficos del Paciente (*Cadastro do Paciente*)
+
+| Campo (PT-BR) | Nivel | Formato / Regla de Validación | Justificación (CadSUS / e-SUS / Legal) |
+| :--- | :--- | :--- | :--- |
+| **Nome Completo** | Obligatorio | Texto sin abreviaturas (nombre civil) | Identificación legal en documentos clínicos. |
+| **Nome Social** | Opcional (prioritario en UI) | Texto libre | Decreto nº 8.727/2016 y Carta de Derechos de Usuarios del SUS. Si existe, se muestra primero en agenda, fila y llamados. |
+| **CPF** (*Cadastro de Pessoas Físicas*) | Obligatorio* | 11 dígitos + validación de dígito verificador | Identificador único civil y clave principal de unificación en CadSUS/RNDS (*menores sin CPF pueden usar temporalmente el CPF del responsable*). |
+| **CNS** (*Cartão Nacional de Saúde*) | Recomendado | 15 dígitos + validación módulo 11 (inicia en `1`, `2`, `7`, `8` o `9`) | Identificador oficial del ciudadano en el SUS/e-SUS. |
+| **Data de Nascimento** | Obligatorio | `AAAA-MM-DD` (UI: `DD/MM/AAAA`) | Cálculo de edad, reglas pediátricas/preferenciales y desambiguación. |
+| **Sexo Biológico** | Obligatorio | `M` (Masculino), `F` (Feminino), `I` (Ignorado) | Estándar CadSUS/e-SUS para referencia clínica y de laboratorio. |
+| **Identidade de Gênero** | Recomendado | Lista e-SUS (Mulher cis, Homem cis, Mulher trans, Homem trans, Travesti, Não-binário, Outro, Prefere não informar) | Acogida humanizada y alineación con ficha individual e-SUS APS. |
+| **Raça / Cor (IBGE)** | Obligatorio | `Branca`, `Preta`, `Parda`, `Amarela`, `Indígena` (+ `Sem informação` solo excepcional) | Obligatorio en sistemas de información en salud de Brasil (Portaria GM/MS nº 344/2017). |
+| **Nome da Mãe** | Obligatorio | Texto completo (o marca explícita *"Desconhecido"*) | Clave primaria de desambiguación en CadSUS cuando faltan documentos. |
+| **Nome do Pai** | Opcional | Texto completo | Dato complementario CadSUS. |
+| **Endereço Completo** | Recomendado (CEP/Municipio obligatorios) | `CEP` (8 dígitos, autocompletado vía ViaCEP), `Logradouro`, `Número`, `Complemento`, `Bairro`, `Município`, **`Código IBGE` (7 dígitos)**, `UF` (default `BA`) | El código IBGE del municipio es requisito indispensable para compatibilidad con e-SUS APS / SISAB. |
+| **Telefone / WhatsApp** | Obligatorio | Formato brasileño con DDD: `(71) 9XXXX-XXXX` + indicador `is_whatsapp` | Confirmación de citas y contacto asistencial. |
+| **E-mail** | Opcional | Formato RFC válido | Envío opcional de *laudos* o copias de prontuario (con consentimiento). |
+| **Contato de Emergência** | Recomendado | Nombre, parentesco y teléfono con DDD | Seguridad del paciente ante intercurrencias en clínica. |
+| **Alergias Conhecidas** | Recomendado (alerta transversal) | Lista estructurada + marca *"Nega alergias"* / *"Não informado"* | Crítico para seguridad del paciente y núcleo de la especialidad de Alergología. |
+
+---
+
+## 2. Codificación y Estructura Clínica
+
+### 2.1 Método SOAP (Evolución Ambulatoria)
+
+Siguiendo el estándar del **PEC / e-SUS APS**, las evoluciones médicas ambulatorias (*Clínica Geral* y *Alergologia*) utilizan el registro orientado por problemas **SOAP**:
+
+- **S — Subjetivo (*Subjetivo*):** Motivo de consulta (*queixa principal*), historia de la enfermedad actual (HDA), relato del paciente y códigos **CIAP-2** de motivo de consulta.
+- **O — Objetivo (*Objetivo*):** Signos vitales (*PA, FC, FR, Temp, SpO₂, Peso, Altura, IMC*), examen físico dirigido, resultados de exámenes previos o pruebas alérgicas (*Prick Test*).
+- **A — Avaliação (*Avaliação*):** Impresión diagnóstica, hipótesis o problema activo, codificado con **CID-10** y/o **CIAP-2**.
+- **P — Plano (*Plano*):** Conducta terapéutica, prescripciones (*receituário*), solicitud de exámenes, orientaciones, retorno y derivaciones (*encaminhamentos*).
+
+> **Adaptación por especialidad:**
+> - **Ultrassonografia:** Utiliza una estructura de **Laudo Diagnóstico** (Indicación clínica, Técnica, Descripción anatómica por plantilla, Impresión diagnóstica / Conclusión y Anexos de imagen/PDF).
+> - **Psicologia:** Utiliza una estructura específica conforme a la **Resolução CFP nº 01/2009** (Motivo de demanda, Evolución de sesión, Procedimientos técnico-científicos adoptados y Encaminhamentos), separada del SOAP médico general.
+
+### 2.2 Catálogos Oficiales Brasileños
+
+| Estándar | Descripción | Uso en Clínica Chang |
+| :--- | :--- | :--- |
+| **CID-10** | *Classificação Internacional de Doenças — 10ª Revisão* (DATASUS) | Diagnósticos en `Avaliação`, certificados médicos (*atestados*, solo con autorización expresa del paciente) y estadísticas. El modelo de datos incluye columna `coding_system` para soportar **CID-11** en el futuro sin romper historial. |
+| **CIAP-2** | *Classificação Internacional de Atenção Primária — 2ª Edição* | Motivos de consulta (`S`), problemas evaluados (`A`) y procedimientos (`P`) en *Clínica Geral*, alineado 100% con e-SUS APS. |
+| **CBO** | *Classificação Brasileira de Ocupações* (6 dígitos) | Asociado al perfil de cada profesional de salud. Ejemplos:<br>• `2251-25` Médico Clínico (*Clínica Geral*)<br>• `2515-10` Psicólogo Clínico (*Psicologia*)<br>• `2251-10` Médico Alergista e Imunologista (*Alergologia*)<br>• `2253-20` Médico em Radiologia e Diagnóstico por Imagem (*Ultrassonografia*) |
+| **CNES** | *Cadastro Nacional de Estabelecimentos de Saúde* (7 dígitos) | Configurado en los datos maestros de la clínica y mostrado en encabezados oficiales de documentos clínicos y futuras exportaciones. |
+
+---
+
+## 3. Cumplimiento Regulatorio en Brasil
+
+### 3.1 Consejo Federal de Medicina (CFM) y Estándar SBIS-CFM
+
+Referencias normativas: **Resolução CFM nº 1.821/2007** (y actualizaciones), **Lei nº 13.787/2018** (digitalización y guarda de prontuarios), **Resolução CFM nº 1.658/2002** (atestados) y **Manual de Certificação SBIS-CFM** (niveles **NGS1** y **NGS2**).
+
+Requisitos obligatorios incorporados en Clínica Chang:
+
+1. **Guarda mínima de 20 años:**
+   - Todo prontuario electrónico, evolución, *laudo*, receta y anexo se conserva por un mínimo de **20 (veinte) años** a partir del último registro asistencial del paciente.
+   - Se prohíbe la eliminación física (`DELETE`) de registros clínicos.
+2. **Inmutabilidad de registros finalizados:**
+   - Mientras la consulta está `Em Atendimento`, el registro permanece en borrador (`rascunho`) editable solo por su autor.
+   - Al **finalizar/cerrar** la atención, el registro queda **inmutable** (sellado con marca de tiempo UTC/Bahia, hash criptográfico de integridad y datos del profesional).
+   - **Rectificaciones:** Si el profesional necesita corregir o añadir información posterior, el sistema crea un **Adendo / Nota Complementar** vinculado al registro original, conservando intacto el texto previo y registrando fecha, hora, autor y motivo.
+3. **Identificación profesional obligatoria:**
+   - Cada profesional registra su consejo, número y UF (ej. `CRM-BA 12345`) y, cuando corresponda, su **RQE** (*Registro de Qualificação de Especialista*).
+   - Todos los documentos emitidos (recetas, *atestados*, *laudos*) imprimen automáticamente nombre completo, especialidad, `CRM-BA`, `RQE`, `CBO` y datos de la clínica (`CNES`, dirección y teléfono).
+4. **Regla de CID-10 en Atestados Médicos:**
+   - Por **Resolução CFM nº 1.658/2002**, el código **CID-10** solo puede imprimirse en un *atestado médico* mediante **autorización expresa del paciente** (checkbox explícito al emitir el documento, registrado en auditoría).
+5. **Hoja de ruta SBIS-CFM (NGS1 → NGS2):**
+   - **MVP (alineado a principios NGS1):** Autenticación individual segura, RBAC estricto, inmutabilidad con hash, *trilha de auditoria*, cifrado en tránsito/reposo y política de backups verificados.
+   - **Fase 2 (NGS2):** Firma digital con certificado **ICP-Brasil** (A1/A3 o firma en nube como BirdID/Vidaas) para validez jurídica plena sin impresión en papel.
+
+---
+
+### 3.2 Consejo Federal y Regional de Psicología (CFP / CRP-03 Bahia)
+
+Referencias normativas: **Resolução CFP nº 01/2009** (modificada por **Resolução CFP nº 05/2010**), **Resolução CFP nº 06/2019** (elaboración de documentos psicológicos) y **Código de Ética Profissional do Psicólogo**.
+
+Requisitos obligatorios incorporados en Clínica Chang:
+
+1. **Aislamiento estricto del Prontuário Psicológico:**
+   - Los registros psicológicos se almacenan en tablas/alcances dedicados y segregados del prontuario médico general.
+   - **Control de acceso exclusivo:** Únicamente profesionales con perfil de Psicología y registro **CRP** activo (ej. `CRP-03/XXXXX` en Bahia) pueden acceder a las notas detalladas de sesiones psicológicas.
+   - **Restricción intra-psicología:** Por defecto, el acceso a notas de sesión (*registro documental*) se restringe al psicólogo titular del acompañamiento, salvo transferencia formal de cuidado (*transferência de prontuário*) documentada.
+   - **Bloqueo total a otros roles:** Ni médicos de otras especialidades (*Clínica Geral*, *Alergologia*, *Ultrassonografia*) ni secretarias ni administradores de TI pueden leer el contenido de las sesiones psicológicas desde la aplicación.
+2. **Síntesis Multiprofesional Opcional (*Síntese Multiprofissional*):**
+   - Conforme al Art. 1º de la **Resolução CFP nº 01/2009**, en clínicas multiprofesionales el prontuario compartido solo debe contener la información **estrictamente necesaria** para la atención integral.
+   - El psicólogo dispone de un campo separado y **voluntario** (*Síntese Multiprofissional*) donde puede compartir una nota breve y no invasiva visible para el equipo médico (ej.: *"Paciente en acompañamiento psicológico semanal; adherencia adecuada"*), sin exponer nunca el contenido íntimo de la psicoterapia.
+3. **Documentos psicológicos (Res. CFP nº 06/2019):**
+   - Soporte para emisión de documentos con la nomenclatura oficial del CFP (*Declaração*, *Atestado Psicológico*, *Relatório Psicológico*), incluyendo automáticamente el número `CRP-03` del profesional.
+4. **Retención:**
+   - Aunque la normativa CFP exige un mínimo de 5 años, Clínica Chang aplica la política institucional de **20 años** con las mismas garantías de cifrado e inmutabilidad.
+
+---
+
+### 3.3 Ley General de Protección de Datos — LGPD (Lei nº 13.709/2018)
+
+Los datos de salud están clasificados en el **Art. 5º, inciso II** de la LGPD como **dados pessoais sensíveis**, sujetos al régimen estricto del **Art. 11**.
+
+| Principio / Requisito LGPD | Implementación en Clínica Chang |
+| :--- | :--- |
+| **Bases Legales (Art. 11, II)** | • **Tutela da saúde (Art. 11, II, *f*):** Tratamiento de datos clínicos exclusivamente por profesionales de salud y servicios de salud.<br>• **Cumprimento de obrigação legal ou regulatória (Art. 11, II, *a*):** Conservación de prontuarios durante 20 años (Ley 13.787/2018, CFM, CFP).<br>• **Proteção da vida (Art. 11, II, *e*):** Acceso a alergias y contacto de emergencia ante urgencias.<br>• **Consentimento específico (Art. 11, I):** Solicitado únicamente para usos opcionales no asistenciales (ej. recordatorios por WhatsApp o envío de *laudos* por e-mail). |
+| **Minimización y Necesidad (Art. 6º, III)** | Principio de menor privilegio: la secretaría accede solo a datos catastrales, agenda y estado de fila; jamás visualiza evoluciones SOAP, diagnósticos CID-10, *laudos* ni notas psicológicas. |
+| **Seguridad y Cifrado (Art. 46)** | • **En tránsito:** TLS 1.2 / TLS 1.3 obligatorio en todas las conexiones HTTP y SSE.<br>• **En reposo:** Cifrado AES-256 en base de datos, volúmenes de almacenamiento de anexos (imágenes/PDF de ultrasonido) y copias de seguridad.<br>• **Cifrado a nivel de aplicación (recomendado para Psicología):** Capa adicional de cifrado en campo para notas privadas psicológicas. |
+| **Trazabilidad y Auditoría (*Trilha de Auditoria*)** | Log inmutable (append-only) que registra `user_id`, `role`, `timestamp`, `ip_address`, `action` (`VIEW`, `CREATE`, `FINALIZE`, `ADDENDUM`, `PRINT`, `EXPORT`) y `resource_id` para todo acceso o operación sobre datos clínicos y catastrales. |
+| **Derechos del Titular (Art. 18)** | • **Acceso y portabilidad / copia:** Función nativa para generar **Cópia Integral do Prontuário** (PDF + JSON estructurado) ante solicitud del paciente o representante legal (registrado en auditoría).<br>• **Rectificación:** Actualización de datos catastrales en recepción y corrección clínica únicamente vía *Adendo*.<br>• **Límite al derecho de eliminación:** En cumplimiento del Art. 16, I de la LGPD y la Ley 13.787/2018, los registros clínicos no se eliminan antes del plazo legal de 20 años; solo se revocan consentimientos opcionales (ej. mensajes de WhatsApp). |
+| **Gobernanza e Incidentes (Art. 48)** | Designación de un responsable interno (*Encarregado / DPO*) en la clínica y procedimiento documentado de respuesta ante incidentes con notificación a la **ANPD** y titulares cuando corresponda. |
+
+---
+
+## 4. Resumen de Decisiones de Cumplimiento para el Diseño Técnico
+
+Estas reglas derivan directamente del marco brasileño y actúan como restricciones obligatorias para los documentos de Roles (`03`), Modelo de Datos (`06`) y Arquitectura (`07`):
+
+1. **Sin borrado físico de datos clínicos:** Solo *soft-delete* para entidades administrativas no clínicas (ej. horarios cancelados) y nunca borrado de prontuarios finalizados.
+2. **Segregación de Psicología a nivel de esquema y API:** Endpoints y permisos diferenciados para `psychology_records`, imposibles de consultar con un token de rol `DOCTOR` o `SECRETARY`.
+3. **Soporte nativo de `Nome Social`:** Toda consulta de paciente y evento de tiempo real devuelve `social_name` junto a `full_name`, priorizando `social_name` en la interfaz de usuario.
+4. **Validadores brasileños en backend y frontend:** Validación algorítmica de `CPF`, `CNS`, `CEP`, `CRM`, `CRP`, `CBO` y `CNES`.
+5. **Auditoría obligatoria de lectura clínica:** No solo las escrituras, sino también las lecturas y descargas de prontuario generan evento en `audit_logs`.

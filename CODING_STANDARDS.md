@@ -1,0 +1,162 @@
+# Estándares de Ingeniería y Código — Clínica Chang
+
+> **Filosofía:** **"Pit of Success"** (diseñar el código para que el camino más fácil sea el seguro y correcto) y **"Sin Atajos" (*No Workarounds*)**.
+> **Audiencia:** Desarrolladores humanos y agentes de programación AI que trabajen en este repositorio.
+> **Naturaleza del sistema:** Software clínico con datos sensibles de salud (PHI/PII) sujeto a **LGPD**, **CFM** y **CFP/CRP** en Brasil. La seguridad, integridad y trazabilidad nunca son opcionales.
+
+---
+
+## 1. Convenciones de Idioma
+
+Para evitar ambigüedad entre capas técnicas, regulatorias y de negocio, se aplican tres idiomas de forma estricta:
+
+| Capa | Idioma Obligatorio | Ejemplos |
+| :--- | :--- | :--- |
+| **Código fuente, DB, APIs, tests y commits** | **Inglés (`en`)** | `patients`, `encounters`, `psychology_records`, `callNextPatient()`, `feat(queue): enforce priority ordering` |
+| **Interfaz de usuario (UI), mensajes de validación al usuario y PDFs clínicos** | **Portugués de Brasil (`pt-BR`)** | *Prontuário Eletrônico*, *Chamar Paciente*, *CPF inválido*, *Receituário*, *Laudo de Ultrassonografia* |
+| **Documentación del proyecto, ADRs y specs** | **Español (`es`)** | `docs/08-plan-de-desarrollo-y-roadmap.md`, especificaciones funcionales y guías internas |
+
+### Reglas prácticas de idioma
+- **Nunca** mezclar nombres de columnas o variables en portugués/español dentro del código TypeScript o SQL (usar `appointment_date`, no `data_consulta`; usar `medical_license_number`, no `numero_crm`, salvo acrónimos oficiales en tipos de consejo como `councilType: 'CRM' | 'CRP'`).
+- Todas las cadenas visibles al usuario final en `pt-BR` deben vivir en constantes/diccionarios de UI claros y coherentes con la terminología clínica brasileña.
+- Los mensajes de commit siguen **Conventional Commits** en inglés: `feat(scope): ...`, `fix(scope): ...`, `test(scope): ...`, `refactor(scope): ...`, `docs(scope): ...`.
+
+---
+
+## 2. TypeScript Estricto y Validación en Fronteras
+
+### 2.1 Configuración obligatoria de TypeScript
+El `tsconfig.json` del proyecto debe mantener activas, como mínimo, las siguientes banderas:
+
+```json
+{
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "exactOptionalPropertyTypes": true,
+    "forceConsistentCasingInFileNames": true
+  }
+}
+```
+
+### 2.2 Reglas de tipado
+- **Prohibido `any`:** usar `unknown` y estrechar (*narrow*) el tipo mediante esquemas **Zod** o *type guards* explícitos.
+- **Prohibidos los casts inseguros (`as Foo`):** solo se permite `as const` o conversiones respaldadas por validación previa.
+- **Prohibido `@ts-ignore` y `@ts-nocheck`:** nunca silenciar el compilador. El uso excepcional de `@ts-expect-error` solo se acepta en tests unitarios que verifican errores de tipado.
+- **Tipos de dominio (*Branded Types*):** usar tipos diferenciados para identificadores críticos (`PatientId`, `UserId`, `ClinicalRecordId`, `Cpf`, `Cns`) para impedir pasar un ID de usuario donde se espera un ID de paciente.
+
+### 2.3 Zod en todas las fronteras
+Todo dato que cruza una frontera de confianza **debe** validarse con un esquema Zod antes de tocar la lógica de negocio:
+1. **Inputs y outputs de API** (body, query params, path params y payloads de respuesta).
+2. **Variables de entorno** (fallar rápido al arrancar si falta `DATABASE_URL`, claves de sesión o configuración de almacenamiento).
+3. **Payloads `JSONB` de especialidades** (`specialty_payload` en `clinical_records` para *Clínica Geral*, *Alergologia*, *Ultrassonografia*, etc.):
+   - Todo payload `JSONB` debe incluir `schemaVersion: z.literal(1)` (o la versión vigente) para soportar evolución futura sin romper registros firmados históricos.
+   - Validar con Zod **antes de escribir** y **al leer** desde PostgreSQL.
+
+---
+
+## 3. Invariantes de Seguridad y Cumplimiento Normativo
+
+Estas cuatro invariantes son **reglas de arquitectura no negociables**. Deben cumplirse en código, en base de datos y en tests automatizados.
+
+### 3.1 Segregación estricta de `psychology_records` (CFP / CRP)
+- **Regla:** Los registros psicológicos **nunca** pueden aparecer en consultas médicas genéricas, búsquedas globales, listados de historial general del paciente ni exportaciones de `ADMIN` o `SECRETARY`.
+- **Implementación obligatoria:**
+  1. Tabla separada: `psychology_records` (nunca mezclar notas psicológicas dentro de `clinical_records`).
+  2. Repositorio y servicio exclusivos: `PsychologyRecordRepository` y `PsychologyRecordService`. Ningún otro repositorio puede hacer `JOIN` ni `SELECT` sobre `psychology_records`.
+  3. Endpoints de API aislados: `/api/v1/patients/:id/psychology-records`, `/api/v1/encounters/:id/psychology-record` y `/api/v1/psychology-records/:id/...`.
+  4. Guardia de autorización obligatorio en capa de servicio (no solo en el router): exige `actor.role === 'PSYCHOLOGIST'` **y** `actor.councilType === 'CRP'` con registro activo. Cualquier otro rol (`ADMIN`, `SECRETARY`, `DOCTOR`) recibe `403 Forbidden` y dispara un evento `ACCESS_DENIED` en `audit_logs`.
+
+### 3.2 Inmutabilidad de registros clínicos firmados (CFM)
+- **Regla:** Una vez que un registro clínico (`clinical_records` o `psychology_records`) alcanza `status = 'SIGNED'`, **jamás** puede ejecutarse un `UPDATE` ni un `DELETE` sobre esa fila.
+- **Implementación obligatoria en doble capa (Defensa en Profundidad):**
+  1. **Capa de Base de Datos (PostgreSQL):** Trigger `BEFORE UPDATE OR DELETE` (`prevent_signed_record_mutation()`) que lanza una excepción SQL (`RAISE EXCEPTION`) si `OLD.status = 'SIGNED'`.
+  2. **Capa de Servicio:** Guardia explícito que rechaza mutaciones sobre registros firmados con `409 Conflict` (`CLINICAL_RECORD_IMMUTABLE`).
+  3. **Correcciones y notas posteriores:** Únicamente mediante inserción (*append-only*) en `clinical_record_addendums` (o `psychology_record_addendums`), enlazada al registro original y firmada con fecha/hora y profesional.
+
+### 3.3 Auditoría atómica de lectura y escritura (`audit_logs`)
+- **Regla:** Toda lectura (`VIEW`, `EXPORT`, `PRINT`) y toda escritura (`CREATE`, `UPDATE`, `SIGN`, `ADDENDUM`, `STATUS_CHANGE`) sobre datos de pacientes o registros clínicos debe registrar una entrada en `audit_logs`.
+- **Implementación obligatoria:**
+  1. **Escrituras:** La operación clínica y el `INSERT INTO audit_logs` se ejecutan **dentro de la misma transacción de PostgreSQL**. Si falla la auditoría, se hace rollback de toda la operación (*fail-closed*).
+  2. **Lecturas:** Los servicios de lectura de datos clínicos invocan un wrapper obligatorio (`withClinicalReadAudit(...)`) que escribe el log antes de devolver los datos al cliente.
+  3. **Inmutabilidad de auditoría:** La tabla `audit_logs` es estrictamente *append-only* (trigger en PostgreSQL que bloquea `UPDATE` y `DELETE`).
+  4. **Campos mínimos:** `id`, `created_at` (`TIMESTAMPTZ` UTC), `actor_id`, `actor_role`, `action`, `resource_type`, `resource_id`, `patient_id`, `ip_address`, `user_agent`, `metadata` (sin PHI).
+
+### 3.4 Cero PII/PHI en logs de aplicación y servidor
+- **Regla:** **Nunca** registrar datos personales o clínicos en logs de consola, archivos de log, trazas de error o sistemas de monitoreo.
+- **Datos estrictamente prohibidos en logs:** `cpf`, `cns`, nombres de pacientes, fechas de nacimiento, teléfonos, direcciones, diagnósticos/CID-10, texto SOAP, notas de psicología, resultados de *Prick Test* o contenido de *Laudos*.
+- **Implementación obligatoria:**
+  - Prohibir `console.log`, `console.info`, `console.debug` mediante regla de ESLint (`no-console: "error"`).
+  - Usar un logger estructurado centralizado (`logger`) configurado con lista de redacción automática y que en producción solo acepte IDs técnicos (`requestId`, `userId`, `patientId`, `encounterId`, `statusCode`, `durationMs`).
+  - Al capturar errores de validación Zod o errores de DB, **nunca** volcar el objeto `input` crudo ni `err.detail` de PostgreSQL en los logs si puede contener valores de columnas sensibles.
+
+---
+
+## 4. Patrones de Arquitectura ("Pit of Success")
+
+### 4.1 Autorización en el servidor y por defecto cerrada (*Deny by Default*)
+- Ocultar un botón en la UI es ergonomía, **nunca seguridad**. Toda verificación de permisos ocurre en la capa de servicio/caso de uso recibiendo un `AuthContext` validado.
+- Todo endpoint nuevo requiere autenticación por defecto; las rutas públicas (ej. `/health`, `/api/v1/auth/login`) deben declararse explícitamente.
+
+### 4.2 Máquinas de estado explícitas y concurrencia segura
+- Los estados de `appointments` y `encounters` no se modifican con strings arbitrarios. Debe existir un módulo centralizado de transiciones válidas (ej. `assertValidEncounterTransition(from, to)`).
+- Como la clínica puede tener **múltiples secretarias** operando en simultáneo, toda transición de estado de cola o agenda debe ejecutarse dentro de una transacción con bloqueo de fila (`SELECT ... FOR UPDATE`) o control de versión optimista (`version = version + 1`).
+
+### 4.3 Fechas, zonas horarias e integridad de datos
+- **Almacenamiento:** Siempre `TIMESTAMPTZ` en UTC en PostgreSQL; fechas puras (como fecha de nacimiento) en tipo `DATE`.
+- **Presentación y PDFs:** Formatear explícitamente en `America/Bahia` (`UTC-3`, sin horario de verano) usando librerías explícitas (ej. `date-fns-tz` o `Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Bahia' })`). Nunca depender de la zona horaria del servidor.
+
+### 4.4 Manejo de errores tipado
+- Usar errores de dominio explícitos (`DomainError`, `AuthorizationError`, `ValidationError`, `ImmutableRecordError`, `ConflictError`) mapeados de forma centralizada a códigos HTTP y mensajes seguros en `pt-BR` para la UI.
+- Nunca exponer stack traces ni mensajes internos de SQL en respuestas HTTP.
+
+---
+
+## 5. Reglas de Testing y Verificación
+
+Ninguna funcionalidad se considera terminada sin pruebas automatizadas proporcionales al riesgo.
+
+### 5.1 Pirámide de pruebas obligatoria
+
+| Nivel | Qué debe cubrir obligatoriamente | Entorno |
+| :--- | :--- | :--- |
+| **Unitarios (`test:unit`)** | - Validación de dígitos verificadores de **CPF** y **CNS**.<br>- Guardias **RBAC** y verificación de **CRP**.<br>- Esquemas **Zod** de las 4 especialidades (válidos e inválidos).<br>- Ordenamiento de cola por prioridades legales brasileñas y transiciones de estado.<br>- Redacción de PII/PHI en el logger. | Rápidos, sin red, sin DB |
+| **Integración (`test:integration`)** | - Transiciones de `encounters` y concurrencia (doble check-in / doble llamado simultáneo).<br>- Trigger de PostgreSQL bloqueando `UPDATE`/`DELETE` sobre registros `SIGNED`.<br>- Aislamiento de `psychology_records` (probar con `ADMIN`, `SECRETARY`, `DOCTOR` y `PSYCHOLOGIST`).<br>- Inserción atómica en `audit_logs` (y rollback si falla la auditoría).<br>- Generación de PDFs clínicos y validación de CID-10 opcional en *Atestado*. | PostgreSQL real (Docker/CI) |
+| **E2E Smoke (`test:e2e`)** | - Flujo crítico completo: Secretaría crea paciente → agenda → check-in → evento SSE recibido por Profesional → *Chamar Paciente* → evolución SOAP + firma → verificación de inmutabilidad → generación de PDF. | App completa + navegador headless |
+
+### 5.2 Puerta de verificación antes de cada PR / entrega
+Antes de abrir un PR o reportar una tarea como completada, ejecutar y confirmar salida exitosa (`exit code 0`) de:
+
+```bash
+npm run typecheck
+npm run lint
+npm run test:unit
+npm run test:integration
+npm run build
+```
+
+*(Ejecutar `npm run test:e2e` en cambios que toquen flujos de recepción, SSE, prontuário o PDFs, y siempre en CI antes de merge a `main`.)*
+
+---
+
+## 6. Regla "Sin Atajos" (*No Workarounds*)
+
+Esta regla aplica tanto a ingenieros humanos como a agentes AI:
+
+1. **Corregir la causa raíz:** Si un tipo falla, un test falla o el linter marca un error, corregir el diseño o la implementación real. **Nunca** maquillar el síntoma.
+2. **Prohibido desactivar guardrails:**
+   - No agregar `// eslint-disable-next-line` para callar errores de seguridad, `no-any` o `no-console`.
+   - No usar `@ts-ignore` ni `as any` / `as unknown as T` para "hacer que compile".
+   - No comentar ni debilitar constraints o triggers de PostgreSQL para facilitar un test o una migración.
+   - No saltarse validaciones Zod ni guardias RBAC en endpoints "internos" o de "solo prueba".
+3. **Migraciones limpias:** Nunca editar una migración ya aplicada en `main`/producción; crear siempre una nueva migración incremental y reversible cuando sea posible.
+4. **Si un requisito choca con una invariante de seguridad:** Detener la implementación, documentar el conflicto y escalar la decisión antes de escribir código.
+
+### Checklist rápido para Agentes AI antes de entregar cambios
+- [ ] ¿Todo el código, tablas y variables están en inglés, la UI en `pt-BR` y la doc en español?
+- [ ] ¿Se validaron todos los inputs y payloads `JSONB` con Zod sin usar `any`?
+- [ ] ¿Se respetó el aislamiento total de `psychology_records` y la inmutabilidad de registros `SIGNED`?
+- [ ] ¿Cada operación clínica escribe en `audit_logs` sin filtrar PII/PHI en logs de servidor?
+- [ ] ¿Pasaron `typecheck`, `lint`, tests relevantes y `build` sin ningún workaround?

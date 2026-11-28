@@ -1,0 +1,126 @@
+import { pgEnum } from "drizzle-orm/pg-core";
+
+export const USER_ROLES = ["SECRETARY", "DOCTOR", "PSYCHOLOGIST", "ADMIN"] as const;
+export type UserRole = (typeof USER_ROLES)[number];
+export const userRoleEnum = pgEnum("user_role", USER_ROLES);
+
+export const RECORD_DOMAINS = ["MEDICAL", "PSYCHOLOGY"] as const;
+export type RecordDomain = (typeof RECORD_DOMAINS)[number];
+export const recordDomainEnum = pgEnum("record_domain", RECORD_DOMAINS);
+
+export const ROOM_TYPES = ["GENERAL", "ULTRASOUND", "PSYCHOLOGY", "PROCEDURE"] as const;
+export type RoomType = (typeof ROOM_TYPES)[number];
+export const roomTypeEnum = pgEnum("room_type", ROOM_TYPES);
+
+export const COUNCIL_TYPES = ["CRM", "CRP", "CRO", "CREFITO", "CRN"] as const;
+export type CouncilType = (typeof COUNCIL_TYPES)[number];
+export const councilTypeEnum = pgEnum("council_type", COUNCIL_TYPES);
+
+export const BIOLOGICAL_SEXES = ["FEMALE", "MALE", "INTERSEX", "UNKNOWN"] as const;
+export type BiologicalSex = (typeof BIOLOGICAL_SEXES)[number];
+export const biologicalSexEnum = pgEnum("biological_sex", BIOLOGICAL_SEXES);
+
+export const RACE_COLORS = [
+  "BRANCA",
+  "PRETA",
+  "PARDA",
+  "AMARELA",
+  "INDIGENA",
+  "UNINFORMED",
+] as const;
+export type RaceColor = (typeof RACE_COLORS)[number];
+export const raceColorEnum = pgEnum("race_color", RACE_COLORS);
+
+export const ALLERGY_CATEGORIES = [
+  "MEDICATION",
+  "FOOD",
+  "ENVIRONMENTAL",
+  "LATEX",
+  "CONTRAST",
+  "OTHER",
+] as const;
+export type AllergyCategory = (typeof ALLERGY_CATEGORIES)[number];
+export const allergyCategoryEnum = pgEnum("allergy_category", ALLERGY_CATEGORIES);
+
+export const ALLERGY_SEVERITIES = [
+  "MILD",
+  "MODERATE",
+  "SEVERE",
+  "LIFE_THREATENING",
+] as const;
+export type AllergySeverity = (typeof ALLERGY_SEVERITIES)[number];
+export const allergySeverityEnum = pgEnum("allergy_severity", ALLERGY_SEVERITIES);
+
+export const ALLERGY_STATUSES = ["ACTIVE", "RESOLVED", "REFUTED"] as const;
+export type AllergyStatus = (typeof ALLERGY_STATUSES)[number];
+export const allergyStatusEnum = pgEnum("allergy_status", ALLERGY_STATUSES);
+
+export const CONDITION_STATUSES = ["ACTIVE", "REMISSION", "RESOLVED"] as const;
+export type ConditionStatus = (typeof CONDITION_STATUSES)[number];
+export const conditionStatusEnum = pgEnum("condition_status", CONDITION_STATUSES);
+
+export const APPOINTMENT_TYPES = [
+  "FIRST_VISIT",
+  "FOLLOW_UP",
+  "EXAM",
+  "PROCEDURE",
+  "WALK_IN",
+] as const;
+export type AppointmentType = (typeof APPOINTMENT_TYPES)[number];
+export const appointmentTypeEnum = pgEnum("appointment_type", APPOINTMENT_TYPES);
+
+export const APPOINTMENT_STATUSES = [
+  "SCHEDULED",
+  "CONFIRMED",
+  "CHECKED_IN",
+  "CANCELLED",
+  "NO_SHOW",
+  "COMPLETED",
+] as const;
+export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
+export const appointmentStatusEnum = pgEnum("appointment_status", APPOINTMENT_STATUSES);
+
+export const ENCOUNTER_PRIORITIES = ["NORMAL", "PRIORITY_LEGAL", "URGENT"] as const;
+export type EncounterPriority = (typeof ENCOUNTER_PRIORITIES)[number];
+export const encounterPriorityEnum = pgEnum("encounter_priority", ENCOUNTER_PRIORITIES);
+
+export const ENCOUNTER_STATUSES = [
+  "WAITING",
+  "CALLED",
+  "IN_PROGRESS",
+  "FINISHED",
+  "CANCELLED",
+  "NO_SHOW",
+] as const;
+export type EncounterStatus = (typeof ENCOUNTER_STATUSES)[number];
+export const encounterStatusEnum = pgEnum("encounter_status", ENCOUNTER_STATUSES);
+
+export const CLINICAL_RECORD_STATUSES = ["DRAFT", "SIGNED"] as const;
+export type ClinicalRecordStatus = (typeof CLINICAL_RECORD_STATUSES)[number];
+export const clinicalRecordStatusEnum = pgEnum(
+  "clinical_record_status",
+  CLINICAL_RECORD_STATUSES,
+);
+
+export const CLINICAL_DOCUMENT_TYPES = [
+  "PRESCRIPTION",
+  "MEDICAL_CERTIFICATE",
+  "REFERRAL",
+  "EXAM_REQUEST",
+  "ULTRASOUND_REPORT",
+  "PSYCHOLOGY_DECLARATION",
+] as const;
+export type ClinicalDocumentType = (typeof CLINICAL_DOCUMENT_TYPES)[number];
+export const clinicalDocumentTypeEnum = pgEnum(
+  "clinical_document_type",
+  CLINICAL_DOCUMENT_TYPES,
+);
+
+export const ATTACHMENT_CATEGORIES = [
+  "ULTRASOUND_IMAGE",
+  "EXTERNAL_EXAM",
+  "CONSENT_FORM",
+  "OTHER",
+] as const;
+export type AttachmentCategory = (typeof ATTACHMENT_CATEGORIES)[number];
+export const attachmentCategoryEnum = pgEnum("attachment_category", ATTACHMENT_CATEGORIES);

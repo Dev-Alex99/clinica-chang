@@ -1,0 +1,225 @@
+# 07 — Arquitectura del Sistema y Especificación de la API
+
+Este documento describe la arquitectura técnica pragmática recomendada para **Clínica Chang**, la especificación de su API REST/SSE y el plan de seguridad, cumplimiento **LGPD**, respaldos y recuperación ante desastres.
+
+---
+
+## 1. Stack Tecnológico Recomendado
+
+El stack prioriza **bajo mantenimiento operativo**, **seguridad de tipos de extremo a extremo**, **costos predecibles** para una clínica de 3 a 10 profesionales y **cumplimiento LGPD** con residencia de datos en Brasil.
+
+| Capa | Tecnología Recomendada | Justificación Pragmática |
+|---|---|---|
+| **Aplicación Full-Stack** | **Next.js (App Router) + React + TypeScript** | Un único repositorio y despliegue para interfaz y API (`/api/v1/*`), reduciendo complejidad operativa y compartiendo tipos y validaciones. |
+| **UI y Estilos** | **Tailwind CSS + shadcn/ui** | Componentes accesibles, rápidos de operar con teclado (crítico para recepción) y sin dependencia de librerías pesadas de terceros. |
+| **Base de Datos** | **PostgreSQL 16** (administrado en `sa-east-1`, São Paulo) | Integridad relacional estricta, `JSONB` para payloads por especialidad, `pg_trgm` para búsqueda CID-10/pacientes, **Row-Level Security (RLS)** para Psicología y `LISTEN/NOTIFY` para tiempo real. |
+| **ORM y Validación** | **Drizzle ORM + Zod** | Drizzle genera SQL limpio con mínimo *overhead* y soporta transacciones con variables de sesión RLS (`SET LOCAL`). Zod valida simultáneamente formularios, contratos de API y `specialty_payload`. |
+| **Tiempo Real (Cola)** | **Server-Sent Events (SSE) + PostgreSQL `LISTEN/NOTIFY`** | Ideal para 1–10 usuarios concurrentes (ver sección 1.1). |
+| **Almacenamiento de Archivos** | **AWS S3 (`sa-east-1` — São Paulo)** | Bucket estrictamente privado, cifrado SSE-KMS, residencia de datos en Brasil (LGPD) y URLs prefirmadas de corta duración para imágenes de Ultrassom y PDFs. |
+| **Generación de PDF** | **`@react-pdf/renderer`** (en servidor) | Genera *Receitas*, *Atestados*, *Encaminhamentos* y *Laudos de Ultrassom* de forma determinista y rápida (< 300 ms), sin necesidad de mantener Chromium/Puppeteer en memoria. |
+| **Autenticación** | **Better Auth** (o sesión propia sobre PostgreSQL) + **Argon2id** + **TOTP MFA** | Cookies `HttpOnly`/`Secure`, control total sobre timeouts de sesión y revocación inmediata sin depender de SaaS externos con datos fuera de Brasil. |
+
+### 1.1 ¿Por qué SSE + PostgreSQL `LISTEN/NOTIFY` en lugar de WebSockets + Redis?
+
+Para la sincronización en tiempo real entre recepción (1 o más secretarias) y consultorios (3 a 10 profesionales):
+1. **Flujo asimétrico natural**: Las mutaciones (check-in, llamar paciente, iniciar/finalizar consulta, cambiar de sala) ocurren vía peticiones `POST`/`PATCH` estándar (con autenticación, RBAC, auditoría e idempotencia); el canal en tiempo real solo necesita **empujar notificaciones** de servidor a clientes.
+2. **Cero infraestructura adicional**: Al usar `LISTEN/NOTIFY` de PostgreSQL, no se requiere desplegar ni operar un clúster de Redis ni un servidor WebSocket dedicado.
+3. **Reconexión resiliente**: La API nativa `EventSource` del navegador reconecta automáticamente ante microcortes de internet en la clínica, reenviando `Last-Event-ID` para resincronizar el estado actual de la fila sin pérdida de eventos.
+
+---
+
+## 2. Diagrama de Arquitectura del Sistema
+
+```mermaid
+flowchart LR
+    subgraph Clinic["Clínica (Bahía, Brasil)"]
+        REC["Recepción (1..N Secretarias)\nNavegador Web"]
+        DOC["Consultórios Médicos (3..10)\nMedicina Geral / Alergia / Ultrassom"]
+        PSI["Consultório Psicologia (CRP)\nNavegador Web + MFA"]
+    end
+
+    subgraph Cloud["AWS Região sa-east-1 (São Paulo — LGPD)"]
+        EDGE["HTTPS / TLS 1.3\nReverse Proxy / WAF"]
+
+        subgraph App["Next.js Full-Stack Server (Contenedor)"]
+            UI["App Router UI\n(React + Tailwind + shadcn/ui)"]
+            API["REST API /api/v1\n+ Zod Validation"]
+            AUTH["Auth (Argon2id + MFA)\nRBAC / ABAC Guard"]
+            SSE["SSE Broker\n/api/v1/queue/events"]
+            PDF["PDF Generator\n(Receitas / Atestados / Laudos)"]
+            CRYPTO["App-Level Crypto\nAES-256-GCM (Psicologia)"]
+            AUDIT["Audit Middleware\n(Append-Only)"]
+        end
+
+        PG[("PostgreSQL 16 Administrado\nRLS + LISTEN/NOTIFY + PITR")]
+        KMS["AWS KMS\nClaves de Cifrado"]
+        S3[("AWS S3 Privado\nImágenes Ultrassom + PDFs\nSSE-KMS + Versioning")]
+    end
+
+    REC -->|HTTPS + SSE| EDGE
+    DOC -->|HTTPS + SSE| EDGE
+    PSI -->|HTTPS + SSE| EDGE
+
+    EDGE --> UI
+    EDGE --> API
+    EDGE --> SSE
+
+    API --> AUTH
+    AUTH --> AUDIT
+    API --> PG
+    API --> PDF
+    API --> CRYPTO
+    CRYPTO --> KMS
+    PDF --> S3
+    API -.->|Pre-signed URLs| S3
+    PG <-->|LISTEN / NOTIFY| SSE
+    AUDIT --> PG
+```
+
+---
+
+## 3. Especificación de la API (v1)
+
+### 3.1 Convenciones Generales
+
+- **Prefijo base**: `/api/v1`
+- **Formato**: `application/json; charset=utf-8` (excepto descargas PDF y stream `text/event-stream`).
+- **Errores**: RFC 7807 (`application/problem+json`) con `type`, `title`, `status`, `detail` y `errors[]` por campo.
+- **Concurrencia e Idempotencia**:
+  - Cabecera `Idempotency-Key` (UUID) recomendada en operaciones críticas (`POST /appointments`, `POST /encounters`, `POST /clinical-records/:id/sign`).
+  - Control optimista mediante `version` en el cuerpo de `PATCH /appointments/:id` y mutaciones de `encounters` (devuelve `409 Conflict` si otra secretaria modificó el registro previamente).
+- **Paginación**: Basada en cursor (`?cursor=<uuid>&limit=25`, máximo `100`).
+- **Fechas**: ISO-8601 con zona horaria (`2026-11-26T14:30:00-03:00` o UTC `Z`).
+
+### 3.2 Endpoints por Dominio
+
+#### A. Autenticación y Sesión (`Auth`)
+| Método | Endpoint | Roles | Descripción |
+|---|---|---|---|
+| `POST` | `/auth/login` | Público | Autentica con email/contraseña; retorna sesión o desafío `MFA_REQUIRED`. |
+| `POST` | `/auth/mfa/verify` | Pre-auth | Verifica código TOTP de 6 dígitos y emite cookie de sesión. |
+| `POST` | `/auth/mfa/setup` | Autenticado | Genera secreto TOTP y códigos de recuperación. |
+| `POST` | `/auth/logout` | Autenticado | Revoca la sesión actual en base de datos y limpia cookie. |
+| `GET` | `/auth/me` | Autenticado | Devuelve perfil del usuario, roles activos y perfil `professional` si aplica. |
+| `POST` | `/auth/password` | Autenticado | Cambio de contraseña con validación de contraseña actual. |
+
+#### B. Pacientes y Resumen Clínico (`Patients`)
+| Método | Endpoint | Roles | Descripción |
+|---|---|---|---|
+| `GET` | `/patients` | `SECRETARY`, `DOCTOR`, `PSYCHOLOGIST`, `ADMIN` | Búsqueda rápida por nombre, *nome social*, CPF, CNS o teléfono (`?q=`). |
+| `POST` | `/patients` | `SECRETARY`, `ADMIN` | Crea paciente con validación de dígito verificador de CPF/CNS y responsable si es menor. |
+| `GET` | `/patients/:id` | `SECRETARY`, `DOCTOR`, `PSYCHOLOGIST`, `ADMIN` | Obtiene ficha demográfica e-SUS/CadSUS (registra evento `PATIENT_VIEW`). |
+| `PATCH` | `/patients/:id` | `SECRETARY`, `ADMIN` | Actualiza datos demográficos y de contacto. |
+| `GET` | `/patients/:id/summary` | `DOCTOR` | Devuelve resumen clínico transversal: `patient_allergies` activas, `patient_conditions` activas y últimos encuentros médicos (excluye Psicología). |
+| `POST` | `/patients/:id/allergies` | `DOCTOR` | Registra nueva alergia del paciente. |
+| `PATCH` | `/patients/:id/allergies/:allergyId` | `DOCTOR` | Actualiza severidad o estado (`ACTIVE`/`RESOLVED`/`REFUTED`). |
+| `POST` | `/patients/:id/conditions` | `DOCTOR` | Añade condición crónica/diagnóstico persistente (CID-10 / CIAP-2). |
+| `PATCH` | `/patients/:id/conditions/:conditionId` | `DOCTOR` | Actualiza estado evolutivo de una condición. |
+
+#### C. Agenda y Horarios (`Agenda`)
+| Método | Endpoint | Roles | Descripción |
+|---|---|---|---|
+| `GET` | `/schedules` | Todos | Lista disponibilidad semanal de profesionales (`?professionalId=&specialtyId=`). |
+| `PUT` | `/schedules/:professionalId` | `ADMIN`, `SECRETARY` | Configura o actualiza bloques horarios del profesional. |
+| `GET` | `/appointments` | `SECRETARY`, `DOCTOR`, `PSYCHOLOGIST`, `ADMIN` | Lista citas por rango de fechas (`?from=&to=&professionalId=&status=`). |
+| `POST` | `/appointments` | `SECRETARY`, `ADMIN` | Agenda nueva cita (valida solapamiento y horario del profesional). |
+| `PATCH` | `/appointments/:id` | `SECRETARY`, `ADMIN` | Reagenda horario, cambia sala o confirma cita (requiere `version`). |
+| `POST` | `/appointments/:id/cancel` | `SECRETARY`, `ADMIN` | Cancela cita registrando `cancellation_reason`. |
+
+#### D. Fila de Atención y *Encaminhamento* en Tiempo Real (`Queue / Encounters`)
+| Método | Endpoint | Roles | Descripción |
+|---|---|---|---|
+| `GET` | `/queue/events` | `SECRETARY`, `DOCTOR`, `PSYCHOLOGIST` | **Stream SSE** (`text/event-stream`). Emite eventos `ENCOUNTER_CHECKED_IN`, `ENCOUNTER_CALLED`, `ENCOUNTER_STARTED`, `ENCOUNTER_FINISHED`, `ENCOUNTER_REASSIGNED`. Los profesionales solo reciben eventos de su cola; las secretarias reciben toda la clínica. |
+| `GET` | `/encounters` | `SECRETARY`, `DOCTOR`, `PSYCHOLOGIST` | Snapshot inicial de la fila del día (`?date=&status=&professionalId=`). |
+| `POST` | `/encounters` | `SECRETARY` | Realiza **check-in / encaminhamento** desde una cita (`appointment_id`) o como *encaixe*, asignando `room_id`, `priority_level` y `queue_number`. |
+| `POST` | `/encounters/:id/call` | `DOCTOR`, `PSYCHOLOGIST` | Cambia estado a `CALLED` y registra `called_at` (notifica a recepción/panel). |
+| `POST` | `/encounters/:id/start` | `DOCTOR`, `PSYCHOLOGIST` | Cambia estado a `IN_PROGRESS` y registra `started_at`. |
+| `POST` | `/encounters/:id/finish` | `DOCTOR`, `PSYCHOLOGIST` | Cambia estado a `FINISHED` y registra `finished_at`. |
+| `POST` | `/encounters/:id/no-show` | `SECRETARY`, `DOCTOR`, `PSYCHOLOGIST` | Marca paciente ausente tras llamado. |
+| `PATCH` | `/encounters/:id/reassign-room` | `SECRETARY`, `DOCTOR`, `PSYCHOLOGIST` | Reasigna *consultório* o prioridad en caliente (requiere `version`). |
+
+#### E. Prontuário Médico (`Clinical Records` — CFM)
+| Método | Endpoint | Roles | Descripción |
+|---|---|---|---|
+| `GET` | `/patients/:id/clinical-records` | `DOCTOR` | Historial cronológico de prontuários médicos del paciente (con adendas). |
+| `GET` | `/encounters/:id/clinical-record` | `DOCTOR` | Obtiene el prontuário asociado a un encuentro (o estado vacío si no iniciado). |
+| `PUT` | `/encounters/:id/clinical-record` | `DOCTOR` | Crea o guarda borrador (`DRAFT`) de SOAP + `specialty_payload` validado por Zod según especialidad. Rechaza con `409` si ya está `SIGNED`. |
+| `POST` | `/clinical-records/:id/sign` | `DOCTOR` (autor) | Firma y bloquea definitivamente el prontuário (`SIGNED`), calculando `content_hash` SHA-256 y `signed_at`. |
+| `POST` | `/clinical-records/:id/addendums` | `DOCTOR` | Agrega una adenda inmutable (*append-only*) a un prontuário ya firmado. |
+
+#### F. Prontuário Psicológico (`Psychology Records` — CRP Aislado)
+| Método | Endpoint | Roles | Descripción |
+|---|---|---|---|
+| `GET` | `/patients/:id/psychology-records` | `PSYCHOLOGIST` (titular) | Lista y descifra únicamente los registros psicológicos del paciente cuyo autor es el psicólogo autenticado (RLS activo). |
+| `GET` | `/encounters/:id/psychology-record` | `PSYCHOLOGIST` (titular) | Obtiene y descifra el registro psicológico de la sesión. |
+| `PUT` | `/encounters/:id/psychology-record` | `PSYCHOLOGIST` (titular) | Crea o actualiza borrador (`DRAFT`), cifrando el contenido con AES-256-GCM antes de persistir. |
+| `POST` | `/psychology-records/:id/sign` | `PSYCHOLOGIST` (titular) | Firma y congela el registro (`SIGNED`). |
+| `POST` | `/psychology-records/:id/addendums` | `PSYCHOLOGIST` (titular) | Crea una adenda cifrada *append-only*. |
+
+> **Regla de aislamiento**: Cualquier petición de `SECRETARY`, `ADMIN` o `DOCTOR` a `/psychology-records*` devuelve `403 Forbidden` y genera un evento de alerta en `audit_logs`.
+
+#### G. Documentos Clínicos y Adjuntos (`Documents & Attachments`)
+| Método | Endpoint | Roles | Descripción |
+|---|---|---|---|
+| `POST` | `/encounters/:id/documents` | `DOCTOR`, `PSYCHOLOGIST` | Emite documento estructurado (*Receita*, *Atestado*, *Encaminhamento*, *Laudo de Ultrassom*, *Declaração Psicológica*), genera PDF en S3 y asigna `verification_code`. |
+| `GET` | `/encounters/:id/documents` | `DOCTOR`, `PSYCHOLOGIST` | Lista documentos emitidos en el encuentro (respetando aislamiento CRP). |
+| `GET` | `/documents/:id/pdf` | `DOCTOR`, `PSYCHOLOGIST`, `SECRETARY`* | Retorna URL prefirmada (TTL 5 min) o stream PDF para impresión. (*`SECRETARY` solo puede imprimir documentos marcados como entregables en recepción, nunca borradores ni prontuários). |
+| `POST` | `/documents/:id/revoke` | `DOCTOR`, `PSYCHOLOGIST` (emisor) | Anula un documento emitido con error registrando motivo. |
+| `GET` | `/documents/verify/:code` | Público (rate-limited) | Endpoint ligero de verificación QR: confirma si un código de documento es válido, fecha de emisión y nombre/CRM del profesional (sin exponer contenido clínico ni datos sensibles del paciente). |
+| `POST` | `/attachments/presign-upload` | `DOCTOR`, `SECRETARY` | Valida MIME/tamaño y devuelve URL prefirmada `PUT` a S3 (TTL 5 min) para subir imágenes de Ultrassom o exámenes externos. |
+| `POST` | `/attachments` | `DOCTOR`, `SECRETARY` | Confirma la carga registrando metadatos y `sha256_checksum` en PostgreSQL. |
+| `GET` | `/attachments/:id/presign-download` | `DOCTOR` | Devuelve URL prefirmada `GET` (TTL 5 min) y registra lectura en `audit_logs`. |
+
+#### H. Catálogos de Referencia y Configuración de Clínica
+| Método | Endpoint | Roles | Descripción |
+|---|---|---|---|
+| `GET` | `/reference/cid10` | `DOCTOR` | Búsqueda full-text/trigram de códigos CID-10 (`?q=rinite&limit=15`). |
+| `GET` | `/reference/ciap2` | `DOCTOR` | Búsqueda de códigos CIAP-2 (`?q=`). |
+| `GET` | `/clinic/specialties` | Autenticado | Lista especialidades activas y su esquema de payload. |
+| `GET` | `/clinic/rooms` | Autenticado | Lista *consultórios* activos. |
+| `GET` | `/clinic/professionals` | Autenticado | Lista profesionales activos, especialidades y sala predeterminada. |
+
+#### I. Administración y Auditoría (`Admin & Audit`)
+| Método | Endpoint | Roles | Descripción |
+|---|---|---|---|
+| `GET` / `POST` / `PATCH` | `/admin/users`, `/admin/users/:id` | `ADMIN` | Gestión de cuentas, activación/desactivación y asignación de `user_roles`. |
+| `GET` / `POST` / `PATCH` | `/admin/professionals`, `/admin/rooms` | `ADMIN` | Gestión de CRM/CRP/CBO, especialidades y consultórios. |
+| `GET` | `/admin/audit-logs` | `ADMIN` | Consulta filtrable por `patientId`, `actorId`, `action` y rango de fechas. |
+| `GET` | `/admin/audit-logs/export` | `ADMIN` | Exportación CSV/JSON firmada para auditorías LGPD o solicitudes del titular. |
+
+---
+
+## 4. Seguridad, Cumplimiento LGPD, Backups y Recuperación ante Desastres
+
+### 4.1 Residencia de Datos y Cumplimiento LGPD (Art. 11 y Art. 46)
+- **Región de hospedaje**: Toda la infraestructura (computación, PostgreSQL, S3, KMS y backups) se aloja en **`sa-east-1` (São Paulo, Brasil)**, garantizando residencia de datos en territorio brasileño y baja latencia desde Bahía (~30–45 ms).
+- **Minimización y Base Legal**: El tratamiento de datos de salud se fundamenta en tutela de la salud (LGPD Art. 11, II, *f*) y cumplimiento de obligación legal/regulatoria (CFM 20 años, Art. 11, II, *a* y Art. 16, I).
+- **Derechos del Titular**: El sistema permite exportar el historial completo del paciente (acceso y portabilidad) y rectificar datos demográficos. Ante solicitudes de eliminación, se bloquea la supresión de registros dentro del plazo legal de 20 años del CFM, documentando la base legal.
+
+### 4.2 Defensa en Profundidad y Control de Acceso
+1. **Cifrado**:
+   - **En tránsito**: TLS 1.3 obligatorio con HSTS; comunicación interna App ↔ PostgreSQL con `sslmode=verify-full`.
+   - **En reposo**: Cifrado AES-256 en volúmenes de PostgreSQL y SSE-KMS en AWS S3.
+   - **Nivel de aplicación (Psicología)**: Cifrado de sobre AES-256-GCM con claves gestionadas en AWS KMS antes de escribir en `psychology_records`. Ni un volcado de base de datos ni un DBA pueden leer evoluciones psicológicas en claro.
+2. **Autorización en Dos Capas**:
+   - **Capa de Servicio (RBAC + ABAC)**: Middleware verifica rol, pertenencia y estado de sesión antes de ejecutar lógica de negocio.
+   - **Capa de Base de Datos (PostgreSQL RLS)**: Cada transacción establece `SET LOCAL app.current_user_id`, `app.current_role` y `app.current_professional_id`, reforzando el aislamiento de `psychology_records` incluso ante errores de programación.
+3. **Autenticación y Sesiones**:
+   - Contraseñas hasheadas con **Argon2id**.
+   - **MFA (TOTP)** obligatorio para `PSYCHOLOGIST` y `ADMIN`, y fuertemente recomendado (configurable como obligatorio) para `DOCTOR`.
+   - Expiración de sesión por inactividad: **30 minutos** en consultorios y **15 minutos** en terminales compartidos de recepción; expiración absoluta de **12 horas** (jornada laboral).
+   - *Rate limiting* progresivo en `/auth/login` y `/documents/verify/:code`.
+
+### 4.3 Estrategia de Backups y Recuperación ante Desastres (DR)
+
+| Componente | Política de Respaldo | Retención |
+|---|---|---|
+| **PostgreSQL 16** | Backups automáticos diarios cifrados + archivado continuo de WAL (**Point-in-Time Recovery / PITR**). | PITR: 35 días. Snapshots mensuales inmutables (WORM / Object Lock): 20 años (CFM). |
+| **AWS S3 (Ultrassom y PDFs)** | Versionado activado + protección contra borrado (*Object Lock* en modo Compliance/Governance para PDFs firmados) + replicación a bucket de respaldo cifrado. | Transición automática a *S3 Glacier Instant Retrieval* tras 12 meses (acceso en milisegundos, ahorro > 60% en almacenamiento a 20 años). |
+| **Secretos y Claves KMS** | Rotación anual automática de claves KMS; respaldo cifrado de configuración en AWS Secrets Manager. | Histórico de versiones de clave conservado para descifrar registros antiguos. |
+
+- **Objetivos de Recuperación (Clínica Pequeña/Mediana)**:
+  - **RPO (Recovery Point Objective)**: **≤ 5 minutos** (gracias a WAL archiving continuo / PITR).
+  - **RTO (Recovery Time Objective)**: **≤ 2 horas** (restauración de snapshot/PITR + despliegue de contenedor inmutable desde CI/CD).
+- **Verificación**: Prueba trimestral automatizada de restauración de backup en ambiente aislado (*staging*) verificando integridad de `content_hash` en prontuários y descifrado de `psychology_records`.
+- **Plan de Contingencia Operativa (Caída de Internet en la Clínica)**: En caso de corte de conectividad local, la clínica dispone de formularios impresos de contingencia para recepción y consulta; al restablecerse el servicio, las notas se transcriben como encuentro/prontuário con referencia horaria del evento.

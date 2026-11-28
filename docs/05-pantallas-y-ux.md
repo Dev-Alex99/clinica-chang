@@ -1,0 +1,198 @@
+# 05 — Especificación de Pantallas y Experiencia de Usuario (UX)
+
+> **Proyecto:** Clínica Chang (Bahia, Brasil)  
+> **Objetivo UX:** Reducir la fricción operativa en recepción (check-in y encaminhamento en segundos) y ofrecer a médicos y psicólogos un espacio clínico limpio, seguro y sin distracciones.  
+> **Idioma de la Interfaz (UI):** Português do Brasil (PT-BR).
+
+---
+
+## 1. Principios de Diseño UX para una Clínica Real
+
+1. **Velocidad en Recepción (Regla de los 3 Clics):** Buscar un paciente, hacer check-in y encaminharlo a un médico debe tomar menos de **15 segundos** y máximo 3 clics (o 2 atajos de teclado).
+2. **Jerarquía Visual de Seguridad Clínica:**
+   - Las **Alertas de Alergia** se muestran siempre en un banner fijo superior de alto contraste (rojo/ámbar) en todas las pantallas médicas, imposible de perder al hacer scroll.
+   - Las **Prioridades Legales** (80+, 60+, Gestante, PCD, TEA, Urgência) usan badges inequívocos con icono + texto (no depender solo del color).
+   - El **Prontuário Psicológico** incluye un indicador visual de privacidad (icono de candado + tono diferenciado) para reforzar la conciencia de confidencialidad.
+3. **Tiempo Real sin Recargar Página:** La sala de espera y la fila del profesional se sincronizan automáticamente (**SSE — Server-Sent Events**). Si una secretaria encamina un paciente, el médico lo ve aparecer al instante con un aviso discreto.
+4. **Tolerancia a Errores y Autoguardado:** Los borradores de prontuário (`RASCUNHO`) se autoguardan cada 10 segundos y al perder foco, evitando pérdida de notas clínicas ante cortes de luz o internet.
+5. **Responsividad Real (Desktop + Tablet):**
+   - **Recepción:** Optimizado para monitores Desktop (`1280px+`) con operación intensiva de teclado y ratón.
+   - **Profesionales:** Optimizado para Desktop y **Tablet horizontal (`1024px+`)** para médicos que consultan o realizan ultrassom junto a la camilla.
+6. **Accesibilidad (WCAG 2.1 AA):** Contraste mínimo 4.5:1, tamaños de fuente legibles (mín. `14px` en formularios densos, `16px` en lectura clínica), navegación completa por teclado.
+
+---
+
+## 2. Inventario Completo de Pantallas
+
+| ID | Pantalla (Nombre UI PT-BR) | Workspace / Rol | Propósito Principal |
+| :--- | :--- | :--- | :--- |
+| `SCR-01` | **Login** | Global | Autenticación por e-mail/CPF y contraseña, recuperación de acceso. |
+| `SCR-02` | **Seleção de Contexto / Consultório** | `MEDICO`, `PSICOLOGO`, Multi-rol | Selección de consultorio del día (ej. *Consultório 02*) y modo activo si el usuario tiene doble rol (`MEDICO` / `ADMIN`). |
+| `SCR-03` | **Agenda do Dia / Semana** | `SECRETARIA` | Grilla multi-profissional por columnas, creación de citas, encaixes, cancelaciones y bloqueos. |
+| `SCR-04` | **Busca Rápida & Cadastro de Paciente** | `SECRETARIA` (edición) / Clínicos (lectura) | Búsqueda global (`Ctrl+K`) y formulario completo e-SUS APS con validación de CPF/CNS y duplicados. |
+| `SCR-05` | **Painel de Sala de Espera & Encaminhamento** | `SECRETARIA` | Tablero en tiempo real de pacientes del día, prioridades, tiempos de espera, asignación a médico/consultorio y alertas de retorno. |
+| `SCR-06` | **Minha Fila Hoje** | `MEDICO`, `PSICOLOGO` | Lista en tiempo real de pacientes encaminhados al profesional, botón **"Chamar Paciente"** y estado del consultorio. |
+| `SCR-07` | **Tela de Atendimento (Prontuário)** | `MEDICO`, `PSICOLOGO` | Workspace principal de consulta: header fijo con alergias + timeline de historial + área de registro clínico. |
+| `SCR-08` | **Módulos de Especialidade (Subvistas)** | `MEDICO`, `PSICOLOGO` | Formularios dinámicos dentro de `SCR-07`: Clínica Geral (SOAP), Psicologia (Sigilo), Alergologia (Prick/Imunoterapia/Anafilaxia), Ultrassonografia (Laudo/Imagens). |
+| `SCR-09` | **Emissão de Documentos & Pós-Consulta** | `MEDICO`, `PSICOLOGO` | Modal/drawer para emitir Receita, Atestado, Pedido de Exames, Laudo, Encaminhamento Interno y Sugestão de Retorno con vista previa PDF. |
+| `SCR-10` | **Histórico Longitudinal do Paciente** | `MEDICO`, `PSICOLOGO` | Vista cronológica filtrable de atenciones, exámenes y documentos previos (aislando Psicología). |
+| `SCR-11` | **Painel de Chamada (TV Sala de Espera)** | Público *(Fase 2 / Opcional)* | Pantalla de TV en recepción que muestra paciente llamado y consultorio con opción de modo privacidad. |
+| `SCR-12` | **Gestão de Profissionais e Usuários** | `ADMIN` | Alta/baja de cuentas, roles, CRM/CRP, especialidades y permisos de doble rol. |
+| `SCR-13` | **Gestão de Consultórios e Especialidades** | `ADMIN` | Alta de salas físicas, especialidades, duraciones por defecto y colores de agenda. |
+| `SCR-14` | **Grade de Horários e Bloqueios** | `ADMIN` | Configuración de turnos semanales por profesional, feriados y vacaciones. |
+| `SCR-15` | **Templates de Laudos e Documentos** | `ADMIN`, `MEDICO` | Editor de plantillas de laudos de ultrassom, membrete institucional y textos frecuentes. |
+| `SCR-16` | **Auditoria e Indicadores Operacionais** | `ADMIN` | Métricas de operación (tiempos de espera, volumen, ausentismo) y visor filtrable de logs de auditoría. |
+
+---
+
+## 3. Especificación Funcional y Wireframes por Workspace
+
+### 3.1 Workspace da Secretária (Recepção)
+
+#### `SCR-05` — Painel de Sala de Espera & Encaminhamento (Pantalla Principal de Recepción)
+- **Propósito:** Ser el "centro de control" en tiempo real de la clínica.
+- **Elementos clave:**
+  - **Barra superior:** Buscador global (`Ctrl+K`), botón `+ Novo Paciente`, botón `+ Encaixe Rápido`, filtro por profesional/especialidad y estado de conexión en tiempo real (`● Conectado`).
+  - **Tarjetas de paciente:** Muestran nombre (y Nome Social si existe), hora agendada, profesional/consultorio asignado, **badges de prioridad legal** (`80+`, `60+`, `Gestante`, `PCD`, `Urgência`), y **cronómetro de espera** con código de color:
+    - Verde: `< 15 min`
+    - Amarillo: `15–30 min`
+    - Rojo: `> 30 min`
+  - **Acción de Encaminhar / Reencaminhar:** Clic rápido (o drag-and-drop sobre la columna/chip del profesional) abre un popover con Médico + Consultório activo + botón `Encaminhar`.
+  - **Bandeja lateral "Ações Pós-Consulta":** Muestra en tiempo real cuando un médico finaliza una consulta con *Sugestão de Retorno*, *Encaminhamento Interno* o *Laudo de Ultrassom liberado para impressão*.
+
+```text
++---------------------------------------------------------------------------------------------------+
+| [Clínica Chang]  [ Buscar paciente (Ctrl+K)... ]  [+ Novo Paciente] [+ Encaixe]   Maria (Recepção)|
++---------------------------------------------------------------------------------------------------+
+|  AGENDA HOJE (28)  |  SALA DE ESPERA (6)  |  EM ATENDIMENTO (3)  |  PÓS-CONSULTA / PENDÊNCIAS (2) |
++--------------------+----------------------+----------------------+--------------------------------+
+| 09:00 João Silva   | [★ 80+] Maria Souza  | ● Cons. 01 - Dra Ana | ✔ Carlos Lima (Clín. Geral)    |
+|  Clín. Geral       |  Dra. Ana | Cons. 01 |   Pedro Rocha (18m)  |   ↳ Retorno sugerido: 30 dias  |
+|  [Fazer Check-in]  |  Espera: 22m (AMAR)  |   Clínica Geral      |   [Agendar Retorno]            |
+|                    |  [Reencaminhar]      |                      |                                |
+| 09:15 Ana Costa    |                      | ● Cons. 02 - Dr Rui  | ✔ Lucia Dias (Ultrassom)       |
+|  Psicologia        | [Gestante] Carla Luz |   Bruno Alves (12m)  |   ↳ Laudo liberado p/ entrega  |
+|  [Fazer Check-in]  |  Dr. Rui | Sala US   |   Ultrassonografia   |   [Imprimir Laudo PDF]         |
+|                    |  Espera: 08m (VERDE) |                      |                                |
+| 09:30 Lucas Melo   |  [Reencaminhar]      | ● Cons. 03 - Psi Lea |                                |
+|  Alergologia       |                      |   [Paciente] (35m)   |                                |
+|  [Fazer Check-in]  | ⚠ CHAMADO (09:18)    |   Psicologia         |                                |
+|                    |  José Neto → Cons.01 |                      |                                |
++---------------------------------------------------------------------------------------------------+
+```
+
+#### `SCR-03` — Agenda do Dia / Semana
+- Vista por columnas (1 columna por profesional o consultorio) con bloques coloreados por especialidad/estado (`Agendado`, `Aguardando`, `Em Atendimento`, `Finalizado`, `Faltou`).
+- Al hacer clic en un espacio vacío, abre drawer lateral de **Agendamento Rápido** (paciente + tipo + duración precargada por especialidad + observaciones administrativas).
+- Indicador visual cuando otra secretaria está editando o acaba de reservar un slot.
+
+#### `SCR-04` — Cadastro de Paciente (e-SUS APS)
+- Organizado en 3 pestañas/secciones claras para no saturar:
+  1. **Dados Essenciais (Obligatorios en 30 seg):** Nome Completo, Nome Social (opcional), Data de Nascimento (calcula edad y sugiere `Idoso 60+` / `80+` o exige `Responsável Legal` si `< 18`), CPF (con máscara y validación de dígito), CNS, Telefone/WhatsApp.
+  2. **Dados e-SUS & Endereço:** Sexo biológico, Identidade de Gênero, Nome da Mãe, Raça/Cor, CEP (autocompleta logradouro/bairro/cidade-BA).
+  3. **Responsável Legal & LGPD:** Campos condicionales para menores, contacto de emergencia, casilla de ciencia de privacidad LGPD.
+- **Banner anti-duplicados:** Al escribir CPF o Nome + Data de Nascimento, si existe coincidencia muestra *"Já existe um cadastro semelhante: [Ver Paciente]"*.
+
+---
+
+### 3.2 Workspace do Profissional (Médico / Psicólogo)
+
+#### `SCR-06` — Minha Fila Hoje
+- Vista limpia y enfocada únicamente en los pacientes asignados al profesional en el día.
+- Selector superior de consultorio activo (ej. `Atendendo em: Consultório 01`).
+- Lista ordenada automáticamente por **Prioridad Legal > Hora de Check-in / Hora Agendada**.
+- Cada fila muestra: Prioridad, Nombre, Edad, Tipo (`1ª Vez` / `Retorno` / `Encaixe`), Tiempo de espera y botón primario **`Chamar Paciente`**.
+- Una vez llamado (`CHAMADO`), el botón cambia a **`Iniciar Atendimento`** (primario) y **`Chamar Novamente`** / **`Não Compareceu`** (secundarios).
+
+#### `SCR-07` y `SCR-08` — Tela de Atendimento (Prontuário & Especialidades)
+- **Layout de 3 zonas:**
+  1. **Header Clínico Fijo (siempre visible):** Nombre, edad, sexo, tipo de consulta, **Banner Rojo de Alergias** (ej. `⚠ ALERGIAS: Dipirona (Anafilaxia), Amendoim (Grave)`) con acceso rápido para agregar nueva alergia, y botón de estado de autoguardado (`Salvo às 09:24`).
+  2. **Panel Izquierdo (Colapsable — 280px):** Timeline de atenciones previas en la clínica (solo especialidades médicas para `MEDICO`; solo sesiones propias para `PSICOLOGO`), lista de medicamentos en uso y problemas activos.
+  3. **Área Central (Registro de la Consulta):** Pestañas dinámicas según la especialidad de la cita.
+
+```text
++---------------------------------------------------------------------------------------------------+
+| ← Minha Fila | JOÃO SILVA (42a, M) • CPF 123.***.***-45 • Retorno          [● Salvo 09:24] [Finalizar]
+| [⚠ ALERGIAS: Dipirona (Grave - Anafilaxia), Camarão (Moderada)] [+ Adicionar Alergia]             |
++----------------------------+----------------------------------------------------------------------+
+| HISTÓRICO & RESUMO         |  [SOAP / Evolução]  [Sinais Vitais]  [Módulo Especialidade]  [Docs]  |
+|                            +----------------------------------------------------------------------+
+| • Medicamentos em uso:     |  S — Subjetivo (Queixa principal / HDA)                              |
+|   - Losartana 50mg (1x/d)  |  +----------------------------------------------------------------+  |
+|                            |  | Paciente relata melhora da rinite após início de...            |  |
+| • Atendimentos anteriores: |  +----------------------------------------------------------------+  |
+|   12/10/2026 - Alergologia |  O — Objetivo (Exame físico)                                         |
+|   04/09/2026 - Ultrassom   |  +----------------------------------------------------------------+  |
+|   15/07/2026 - Clín. Geral |  | PA 120/80 | FC 72 | SpO2 99% | Ausculta pulmonar limpa...      |  |
+|                            |  +----------------------------------------------------------------+  |
+| [Ver Histórico Completo]   |  A — Avaliação (CID-10 / CIAP-2)                                     |
+|                            |  [ Buscar CID-10 / CIAP-2... ]  Chips: [J30.4 Rinite alérgica x]     |
+|                            |  P — Plano / Conduta                                                 |
+|                            |  +----------------------------------------------------------------+  |
+|                            |  | Manter esquema de imunoterapia. Solicitar IgE total...         |  |
+|                            |  +----------------------------------------------------------------+  |
+|                            |  [+ Receita] [+ Atestado] [+ Exames] [+ Encaminhar] [Sugerir Retorno]|
++----------------------------+----------------------------------------------------------------------+
+```
+
+- **Particularidades por Especialidad en `SCR-08`:**
+  - **Psicologia:** Reemplaza SOAP por *Anamnese Psicológica*, *Evolução da Sessão* y *Plano Terapêutico*. Barra superior muestra badge violeta/índigo `🔒 Prontuário Psicológico Sigiloso (CRP)`.
+  - **Alergologia:** Añade pestañas *Prick Test* (grilla rápida con controles Pos/Neg y pápula/eritema en mm), *Imunoterapia/Vacinas* (historial de dosis + temporizador de observación 30 min) y botón directo *Gerar Plano de Anafilaxia*.
+  - **Ultrassonografia:** Muestra selector de *Template de Laudo* arriba, editor estructurado por órgano/región con mediciones rápidas, zona de drag-and-drop para **Imagens/PDFs** del ecógrafo, y casilla `☑ Liberar laudo para entrega na recepção`.
+
+#### `SCR-09` — Emissão de Documentos & Pós-Consulta
+- Drawer lateral o modal limpio que no saca al médico de la consulta.
+- Permite emitir en segundos: **Receita**, **Atestado**, **Pedido de Exames**, **Laudo de Ultrassom**, **Declaração Psicológica**, **Encaminhamento Interno** y **Sugestão de Retorno** (`15d`, `30d`, `60d`, `Data específica`).
+- Incluye botón **Visualizar PDF / Imprimir** (formato A4 o A5 térmico/receituário).
+
+---
+
+### 3.3 Painel de Chamada — TV Sala de Espera (`SCR-11`, Fase 2 / Opcional)
+
+- Diseñado para pantallas TV 16:9 (1080p) en la sala de espera, en modo kiosko de solo lectura.
+- **Modo Privacidade (Configurable por clínica):**
+  - *Estándar:* Muestra Nome Completo + Consultório (ej. `MARIA SOUZA — CONSULTÓRIO 01`).
+  - *Privacidade Reforçada:* Oculta el nombre de la especialidad (especialmente Psicologia) o muestra solo Primer Nombre + Iniciales / Senha (ej. `MARIA S. — CONSULTÓRIO 03`), evitando exposición estigmatizante en sala de espera.
+
+```text
++---------------------------------------------------------------------------------+
+|  CLÍNICA CHANG                                                    09:24 • 26/11 |
++-----------------------------------------------------+---------------------------+
+|                                                     |  ÚLTIMAS CHAMADAS         |
+|                   CHAMANDO AGORA                    |  -----------------------  |
+|                                                     |  PEDRO ROCHA              |
+|                  MARIA DE SOUZA                     |  Consultório 01   09:10   |
+|                                                     |  -----------------------  |
+|                  CONSULTÓRIO 01                     |  BRUNO ALVES              |
+|                   Dra. Ana Lima                     |  Sala Ultrassom   09:05   |
+|                                                     |  -----------------------  |
+|                                                     |  CARLA LUZ                |
+|                                                     |  Consultório 03   08:55   |
++-----------------------------------------------------+---------------------------+
+```
+
+---
+
+### 3.4 Painel Administrativo (`SCR-12` a `SCR-16`)
+
+- **Navegación lateral clara:** *Profissionais & Usuários*, *Consultórios & Especialidades*, *Horários & Bloqueios*, *Templates*, *Indicadores*, *Auditoria*.
+- **Gestión de Usuarios (`SCR-12`):** Permite asignar múltiples roles (ej. marcar `ADMIN` + `MEDICO` con registro CRM), activar/inactivar usuarios y ver estado de sesiones activas.
+- **Auditoría (`SCR-16`):** Tabla filtrable por fecha, usuario, paciente (por nombre/CPF) y tipo de evento (`VIEW_PRONTUARIO`, `SIGN_LAUDO`, `ACCESS_DENIED`). **Nunca** muestra contenido clínico, solo metadatos de acceso y botón de exportación CSV para cumplimiento LGPD.
+
+---
+
+## 4. Atajos de Teclado y Micro-Interacciones Clave
+
+| Atajo | Contexto | Acción |
+| :--- | :--- | :--- |
+| `Ctrl + K` (o `/`) | Global | Abre **Busca Rápida de Paciente** (CPF, CNS, Nome, Telefone). |
+| `Alt + N` | Recepção | Abre formulario de **Novo Paciente**. |
+| `Alt + E` | Recepção | Abre modal de **Encaixe Rápido**. |
+| `Alt + C` | Profissional (`SCR-06`) | **Chamar próximo paciente** prioritario de la fila. |
+| `Ctrl + S` | Prontuário (`SCR-07`) | Forzar guardado inmediato de borrador (`RASCUNHO`). |
+| `Ctrl + Enter` | Modales de documento | Confirmar y generar vista previa PDF. |
+
+### Estados Vacíos y Manejo de Errores
+- **Fila vacía:** Mensaje amigable (*"Nenhum paciente aguardando no momento. Você será notificado assim que a recepção encaminhar o próximo."*) sin ruido visual.
+- **Conflicto de concurrencia en recepción:** Toast informativo en amarillo con recarga automática de la tarjeta afectada (nunca sobrescribe silenciosamente el trabajo de otra secretaria).
+- **Caída momentánea de red:** Banner discreto superior (*"Conexão instável — salvando rascunho localmente..."*) con reintento automático al restablecer conexión.

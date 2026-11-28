@@ -1,0 +1,558 @@
+# 06 — Modelo de Datos y Esquema de Base de Datos
+
+Este documento define el modelo entidad-relación (MER), el esquema físico en **PostgreSQL 16+** y las reglas de integridad, inmutabilidad y privacidad para **Clínica Chang** (Bahía, Brasil).
+
+---
+
+## 1. Principios de Diseño
+
+1. **Identificadores `UUIDv7`**: Todas las claves primarias (`id`) utilizan `UUIDv7` (ordenables cronológicamente), evitando la fragmentación de índices B-Tree típica de `UUIDv4` y previniendo la enumeración de recursos en URLs.
+2. **Zona Horaria y Fechas**: Todas las marcas temporales se almacenan en `TIMESTAMPTZ` (UTC en disco) y se presentan en la interfaz en `America/Bahia` (UTC-3, sin horario de verano). Las fechas civiles (p. ej., fecha de nacimiento) usan `DATE`.
+3. **Concurrencia Multi-Secretaria**: Aunque la operación habitual contempla 1 secretaria, las tablas operativas de alta contención (`appointments`, `encounters`) incluyen control de concurrencia optimista (`version INTEGER`) e índices únicos parciales para evitar dobles reservas o colisiones de *encaminhamento* cuando operan múltiples secretarias simultáneamente.
+4. **Cumplimiento Regulatorio Nativo**:
+   - **e-SUS APS / CadSUS**: Estructura demográfica completa del paciente (CPF normalizado, CNS, *nome social*, *raça/cor* IBGE, código IBGE de municipio, *responsável legal*).
+   - **CFM (Res. nº 1.821/2007 y Lei nº 13.787/2018)**: Retención mínima de **20 años** e inmutabilidad estricta del prontuário médico tras la firma (`SIGNED`), permitiendo únicamente correcciones *append-only* mediante `clinical_record_addendums`.
+   - **CRP (Res. CFP nº 001/2009 y nº 006/2019)**: Aislamiento físico y lógico de `psychology_records` con acceso restringido exclusivamente a profesionales de Psicología autorizados y cifrado adicional a nivel de aplicación.
+   - **LGPD (Lei nº 13.709/2018, Art. 11 y Art. 37)**: Registro inmutable de accesos y mutaciones sobre datos sensibles de salud (`audit_logs`).
+5. **Extensibilidad sin Facturación en MVP**: El MVP no incluye módulos financieros ni pagos; sin embargo, `appointments` y `encounters` actúan como anclas limpias a las que en fases futuras podrán vincularse tablas de `health_insurances`, `price_tables` o `invoices` sin refactorizar el núcleo clínico.
+
+---
+
+## 2. Diagrama Entidad-Relación (ER)
+
+```mermaid
+erDiagram
+    users ||--o{ user_roles : has
+    users ||--o| professionals : is_profile_of
+    professionals }o--o{ specialties : practices
+    professionals }o--o| rooms : default_room
+    professionals ||--o{ professional_schedules : defines
+
+    patients ||--o{ patient_allergies : has
+    patients ||--o{ patient_conditions : has
+    patients ||--o{ appointments : schedules
+    patients ||--o{ encounters : attends
+    patients ||--o{ clinical_records : owns
+    patients ||--o{ psychology_records : owns
+    patients ||--o{ clinical_documents : receives
+    patients ||--o{ attachments : owns
+
+    professionals ||--o{ appointments : assigned_to
+    specialties ||--o{ appointments : for_specialty
+    rooms ||--o{ appointments : reserved_in
+
+    appointments |o--o| encounters : originates
+    professionals ||--o{ encounters : attends
+    specialties ||--o{ encounters : under_specialty
+    rooms ||--o{ encounters : takes_place_in
+
+    encounters ||--o| clinical_records : produces
+    clinical_records ||--o{ clinical_record_addendums : amended_by
+    encounters ||--o| psychology_records : produces_isolated
+    psychology_records ||--o{ psychology_record_addendums : amended_by
+
+    encounters ||--o{ clinical_documents : generates
+    encounters ||--o{ attachments : attaches
+    clinical_records |o--o{ attachments : references
+
+    cid10_codes ||--o{ patient_conditions : classifies
+    ciap2_codes ||--o{ patient_conditions : classifies
+
+    users ||--o{ audit_logs : performs
+```
+
+---
+
+## 3. Definición Detallada de Tablas (PostgreSQL)
+
+### 3.1 Identidad, Accesos y Estructura de la Clínica
+
+#### `users`
+Cuentas de autenticación del sistema (secretarias, profesionales de salud, administradores).
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | Identificador único del usuario |
+| `email` | `CITEXT` | `UNIQUE NOT NULL` | Correo corporativo de acceso |
+| `password_hash` | `TEXT` | `NOT NULL` | Hash Argon2id |
+| `full_name` | `TEXT` | `NOT NULL` | Nombre completo |
+| `phone` | `VARCHAR(20)` | `NULL` | Teléfono de contacto |
+| `mfa_enabled` | `BOOLEAN` | `NOT NULL DEFAULT FALSE` | Estado de autenticación multifactor (TOTP) |
+| `mfa_secret_enc` | `BYTEA` | `NULL` | Secreto TOTP cifrado en reposo |
+| `is_active` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | Permite desactivar acceso sin borrar historial |
+| `last_login_at` | `TIMESTAMPTZ` | `NULL` | Último acceso exitoso |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha de creación |
+| `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Última actualización |
+
+#### `user_roles`
+Asignación de roles por usuario (permite roles compuestos, p. ej., médico que además es administrador de la clínica).
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | Identificador único |
+| `user_id` | `UUID` | `FK -> users(id) ON DELETE CASCADE NOT NULL` | Usuario |
+| `role` | `VARCHAR(30)` | `NOT NULL CHECK (role IN ('ADMIN','SECRETARY','DOCTOR','PSYCHOLOGIST'))` | Rol funcional |
+| `granted_by` | `UUID` | `FK -> users(id) NULL` | Administrador que otorgó el rol |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha de asignación |
+
+- **Restricciones e Índices**: `UNIQUE (user_id, role)`.
+- **Mapeo con documentación funcional (`03`)**: `ADMIN` = `ADMIN`, `SECRETARY` = `SECRETARIA`, `DOCTOR` = `MEDICO`, `PSYCHOLOGIST` = `PSICOLOGO`.
+- **Nota CRP/LGPD**: El rol `ADMIN` **no** otorga acceso automático al contenido de `clinical_records` ni de `psychology_records`; únicamente administra cuentas, agenda, consultorios y auditoría.
+
+#### `specialties`
+Catálogo extensible de especialidades ofrecidas por la clínica.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | Identificador único |
+| `code` | `VARCHAR(40)` | `UNIQUE NOT NULL` | Slug técnico: `GENERAL_MEDICINE`, `PSYCHOLOGY`, `ALLERGY_IMMUNOLOGY`, `ULTRASOUND` |
+| `name_pt` | `TEXT` | `NOT NULL` | Nombre en interfaz PT-BR (p. ej., *Clínica Geral*, *Psicologia*, *Alergologia e Imunologia*, *Ultrassonografia*) |
+| `record_domain` | `VARCHAR(20)` | `NOT NULL CHECK (record_domain IN ('MEDICAL','PSYCHOLOGY'))` | Define si el prontuário va a `clinical_records` o a `psychology_records` |
+| `payload_schema_key` | `VARCHAR(60)` | `NULL` | Identificador del esquema Zod para `specialty_payload` (p. ej., `allergy_immunology_v1`) |
+| `default_duration_min` | `SMALLINT` | `NOT NULL DEFAULT 30` | Duración estándar de la consulta en minutos |
+| `is_active` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | Disponibilidad para agenda |
+
+#### `rooms` (*Consultórios*)
+Salas físicas de atención de la clínica.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | Identificador único |
+| `code` | `VARCHAR(20)` | `UNIQUE NOT NULL` | Código corto (p. ej., `CONS-01`, `USG-01`, `PSI-01`) |
+| `name_pt` | `TEXT` | `NOT NULL` | Nombre visible (p. ej., *Consultório 1*, *Sala de Ultrassom*) |
+| `room_type` | `VARCHAR(30)` | `NOT NULL DEFAULT 'GENERAL'` | `GENERAL`, `ULTRASOUND`, `PSYCHOLOGY`, `PROCEDURE` |
+| `is_active` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | Estado operativo |
+
+#### `professionals`
+Perfil regulatorio de médicos, psicólogos y otros profesionales de salud (3 a 10 profesionales en operación normal).
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | Identificador único |
+| `user_id` | `UUID` | `UNIQUE NOT NULL FK -> users(id)` | Vínculo 1:1 con la cuenta de usuario |
+| `council_type` | `VARCHAR(10)` | `NOT NULL CHECK (council_type IN ('CRM','CRP','CRO','CREFITO','CRN'))` | Consejo profesional brasileño |
+| `council_number` | `VARCHAR(20)` | `NOT NULL` | Número de registro (sin máscara) |
+| `council_uf` | `CHAR(2)` | `NOT NULL DEFAULT 'BA'` | Estado emisor del registro |
+| `rqe_number` | `VARCHAR(20)` | `NULL` | *Registro de Qualificação de Especialista* (opcional para médicos especialistas) |
+| `cbo_code` | `VARCHAR(10)` | `NOT NULL` | Código CBO (p. ej., `225125` Médico Clínico, `251510` Psicólogo Clínico) |
+| `cns_professional` | `CHAR(15)` | `NULL` | CNS del profesional (e-SUS) |
+| `default_room_id` | `UUID` | `FK -> rooms(id) NULL` | *Consultório* habitual |
+| `signature_title_pt` | `TEXT` | `NOT NULL` | Línea de firma en PDFs (p. ej., *Dra. Ana Silva — CRM-BA 12345*) |
+| `is_active` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | Disponible para atención |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha de creación |
+
+- **Restricciones**: `UNIQUE (council_type, council_number, council_uf)`.
+- **Tabla puente `professional_specialties`**: `(professional_id UUID FK, specialty_id UUID FK, is_primary BOOLEAN DEFAULT FALSE, PRIMARY KEY (professional_id, specialty_id))` para soportar profesionales que atienden más de una especialidad (p. ej., Medicina Geral y Alergologia).
+
+#### `professional_schedules`
+Disponibilidad semanal y bloqueos de agenda por profesional.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | Identificador único |
+| `professional_id` | `UUID` | `FK -> professionals(id) NOT NULL` | Profesional |
+| `specialty_id` | `UUID` | `FK -> specialties(id) NULL` | Especialidad opcional si un turno es exclusivo |
+| `room_id` | `UUID` | `FK -> rooms(id) NULL` | Sala asignada al turno |
+| `day_of_week` | `SMALLINT` | `NOT NULL CHECK (day_of_week BETWEEN 0 AND 6)` | `0=Domingo ... 6=Sábado` |
+| `start_time` | `TIME` | `NOT NULL` | Hora de inicio local (`America/Bahia`) |
+| `end_time` | `TIME` | `NOT NULL CHECK (end_time > start_time)` | Hora de fin local |
+| `slot_duration_min` | `SMALLINT` | `NOT NULL DEFAULT 30` | Intervalo de turnos |
+| `valid_from` | `DATE` | `NOT NULL DEFAULT CURRENT_DATE` | Inicio de vigencia |
+| `valid_until` | `DATE` | `NULL` | Fin de vigencia |
+| `is_active` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | Estado |
+
+- **Índices**: `INDEX idx_prof_schedules_lookup (professional_id, day_of_week) WHERE is_active = TRUE`.
+
+---
+
+### 3.2 Pacientes y Resumen Clínico Persistente (e-SUS APS / CadSUS)
+
+#### `patients`
+Registro maestro del paciente alineado a **e-SUS APS / CadSUS**.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | Identificador interno del paciente |
+| `cpf` | `CHAR(11)` | `UNIQUE NULL CHECK (cpf ~ '^[0-9]{11}$')` | CPF normalizado (solo dígitos); `NULL` permitido temporalmente en recién nacidos o extranjeros |
+| `cns` | `CHAR(15)` | `UNIQUE NULL CHECK (cns ~ '^[0-9]{15}$')` | *Cartão Nacional de Saúde* (15 dígitos) |
+| `full_name` | `TEXT` | `NOT NULL` | *Nome completo* civil |
+| `social_name` | `TEXT` | `NULL` | *Nome social* (obligatorio respetar en interfaz y llamados — Decreto nº 8.727/2016) |
+| `birth_date` | `DATE` | `NOT NULL` | *Data de nascimento* |
+| `biological_sex` | `VARCHAR(20)` | `NOT NULL CHECK (biological_sex IN ('FEMALE','MALE','INTERSEX','UNKNOWN'))` | *Sexo biológico* (e-SUS) |
+| `gender_identity` | `VARCHAR(30)` | `NULL` | *Identidade de gênero* (e-SUS, opcional) |
+| `race_color` | `VARCHAR(20)` | `NOT NULL DEFAULT 'UNINFORMED' CHECK (race_color IN ('BRANCA','PRETA','PARDA','AMARELA','INDIGENA','UNINFORMED'))` | *Raça/Cor* (estándar IBGE / Portaria GM/MS nº 344/2017) |
+| `mother_name` | `TEXT` | `NULL` | *Nome completo da mãe* (clave de desambiguación CadSUS) |
+| `nationality_code` | `CHAR(3)` | `NOT NULL DEFAULT 'BRA'` | Nacionalidad ISO-3166-1 alpha-3 |
+| `marital_status` | `VARCHAR(20)` | `NULL` | *Estado civil* |
+| `occupation` | `TEXT` | `NULL` | *Ocupação / Profissão* |
+| `phone_primary` | `VARCHAR(20)` | `NOT NULL` | Teléfono principal (E.164 o dígitos BR) |
+| `phone_is_whatsapp` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | Indica si acepta contacto por WhatsApp |
+| `email` | `CITEXT` | `NULL` | Correo electrónico |
+| `address_cep` | `CHAR(8)` | `NULL CHECK (address_cep ~ '^[0-9]{8}$')` | CEP normalizado |
+| `address_street` | `TEXT` | `NULL` | *Logradouro* |
+| `address_number` | `VARCHAR(20)` | `NULL` | *Número* |
+| `address_complement` | `TEXT` | `NULL` | *Complemento* |
+| `address_neighborhood` | `TEXT` | `NULL` | *Bairro* |
+| `address_city` | `TEXT` | `NULL` | *Município* |
+| `address_ibge_code` | `CHAR(7)` | `NULL CHECK (address_ibge_code ~ '^[0-9]{7}$')` | *Código IBGE do Município* |
+| `address_uf` | `CHAR(2)` | `NULL DEFAULT 'BA'` | *UF* |
+| `guardian_name` | `TEXT` | `NULL` | *Nome do responsável legal* (obligatorio en lógica de negocio para menores de 18 años) |
+| `guardian_cpf` | `CHAR(11)` | `NULL CHECK (guardian_cpf ~ '^[0-9]{11}$')` | CPF del responsable legal |
+| `guardian_relationship` | `VARCHAR(30)` | `NULL` | Parentesco (*Mãe*, *Pai*, *Tutor*, etc.) |
+| `emergency_contact_name` | `TEXT` | `NULL` | Contacto de emergencia |
+| `emergency_contact_phone` | `VARCHAR(20)` | `NULL` | Teléfono de emergencia |
+| `is_active` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | Estado administrativo |
+| `created_by` | `UUID` | `FK -> users(id) NOT NULL` | Usuario que realizó el alta |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha de alta |
+| `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Última actualización |
+
+- **Índices**:
+  - `UNIQUE INDEX uq_patients_cpf ON patients (cpf) WHERE cpf IS NOT NULL;`
+  - `UNIQUE INDEX uq_patients_cns ON patients (cns) WHERE cns IS NOT NULL;`
+  - `INDEX idx_patients_name_trgm ON patients USING GIN (full_name gin_trgm_ops, social_name gin_trgm_ops);` (búsqueda rápida por recepción tolerante a acentos).
+  - `INDEX idx_patients_birth_mother ON patients (birth_date, mother_name);` (detección de duplicados sin CPF).
+- **Regla CFM / LGPD**: **Prohibido el borrado físico o lógico (`DELETE` / `soft-delete`)** de pacientes que posean al menos un registro en `clinical_records`, `psychology_records` o `clinical_documents`. Un *trigger* en PostgreSQL bloquea `DELETE` en `patients` cuando existan registros clínicos asociados (obligación legal de guarda de 20 años — LGPD Art. 16, inc. I).
+
+#### `patient_allergies`
+Resumen persistente de alergias del paciente, visible de forma transversal en todas las especialidades médicas (Medicina Geral, Alergologia, Ultrassom) como alerta de seguridad del paciente.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | Identificador único |
+| `patient_id` | `UUID` | `FK -> patients(id) NOT NULL` | Paciente |
+| `category` | `VARCHAR(20)` | `NOT NULL CHECK (category IN ('MEDICATION','FOOD','ENVIRONMENTAL','LATEX','CONTRAST','OTHER'))` | Categoría del alérgeno |
+| `substance` | `TEXT` | `NOT NULL` | Sustancia (p. ej., *Dipirona*, *Ácaros*, *Contraste iodado*) |
+| `reaction` | `TEXT` | `NULL` | Manifestación clínica (p. ej., *Urticaria*, *Anafilaxia*) |
+| `severity` | `VARCHAR(20)` | `NOT NULL CHECK (severity IN ('MILD','MODERATE','SEVERE','LIFE_THREATENING'))` | Severidad |
+| `status` | `VARCHAR(20)` | `NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE','RESOLVED','REFUTED'))` | Estado clínico |
+| `recorded_by` | `UUID` | `FK -> professionals(id) NOT NULL` | Profesional que registró |
+| `recorded_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha de registro |
+| `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Última actualización |
+
+- **Índices**: `INDEX idx_patient_allergies_active ON patient_allergies (patient_id) WHERE status = 'ACTIVE';`
+
+#### `patient_conditions`
+Lista persistente de problemas, diagnósticos crónicos y comorbilidades (resumen clínico longitudinal).
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | Identificador único |
+| `patient_id` | `UUID` | `FK -> patients(id) NOT NULL` | Paciente |
+| `cid10_code` | `VARCHAR(10)` | `FK -> cid10_codes(code) NULL` | Código CID-10 |
+| `ciap2_code` | `VARCHAR(10)` | `FK -> ciap2_codes(code) NULL` | Código CIAP-2 |
+| `description` | `TEXT` | `NOT NULL` | Descripción clínica legible |
+| `clinical_status` | `VARCHAR(20)` | `NOT NULL DEFAULT 'ACTIVE' CHECK (clinical_status IN ('ACTIVE','REMISSION','RESOLVED'))` | Estado evolutivo |
+| `onset_date` | `DATE` | `NULL` | Fecha aproximada de inicio |
+| `notes` | `TEXT` | `NULL` | Observaciones breves (sin datos psicológicos confidenciales) |
+| `recorded_by` | `UUID` | `FK -> professionals(id) NOT NULL` | Profesional que registró |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha de creación |
+| `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Última actualización |
+
+- **Índices**: `INDEX idx_patient_conditions_active ON patient_conditions (patient_id) WHERE clinical_status = 'ACTIVE';`
+
+---
+
+### 3.3 Agenda y Flujo en Tiempo Real (*Encaminhamento* / Fila)
+
+#### `appointments`
+Agendamiento previo de consultas y exámenes.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | Identificador único |
+| `patient_id` | `UUID` | `FK -> patients(id) NOT NULL` | Paciente |
+| `professional_id` | `UUID` | `FK -> professionals(id) NOT NULL` | Profesional asignado |
+| `specialty_id` | `UUID` | `FK -> specialties(id) NOT NULL` | Especialidad de la consulta |
+| `room_id` | `UUID` | `FK -> rooms(id) NULL` | Sala prevista (opcional hasta check-in) |
+| `scheduled_start` | `TIMESTAMPTZ` | `NOT NULL` | Inicio agendado |
+| `scheduled_end` | `TIMESTAMPTZ` | `NOT NULL CHECK (scheduled_end > scheduled_start)` | Fin agendado |
+| `appointment_type` | `VARCHAR(20)` | `NOT NULL DEFAULT 'FIRST_VISIT' CHECK (appointment_type IN ('FIRST_VISIT','FOLLOW_UP','EXAM','PROCEDURE','WALK_IN'))` | Tipo de cita (*Primeira vez*, *Retorno*, *Exame*, *Encaixe*) |
+| `status` | `VARCHAR(20)` | `NOT NULL DEFAULT 'SCHEDULED' CHECK (status IN ('SCHEDULED','CONFIRMED','CHECKED_IN','COMPLETED','CANCELLED','NO_SHOW'))` | Estado de la cita |
+| `notes_reception` | `TEXT` | `NULL` | Notas administrativas de recepción (nunca datos clínicos sensibles) |
+| `cancellation_reason` | `TEXT` | `NULL` | Motivo si `status = 'CANCELLED'` |
+| `version` | `INTEGER` | `NOT NULL DEFAULT 1` | Control optimista de concurrencia (múltiples secretarias) |
+| `created_by` | `UUID` | `FK -> users(id) NOT NULL` | Usuario que agendó |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha de creación |
+| `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Última actualización |
+
+- **Índices**:
+  - `INDEX idx_appointments_prof_range ON appointments (professional_id, scheduled_start, scheduled_end) WHERE status NOT IN ('CANCELLED','NO_SHOW');`
+  - `INDEX idx_appointments_date_status ON appointments (scheduled_start, status);`
+  - *Nota de concurrencia*: Se puede añadir una restricción de exclusión `EXCLUDE USING gist (professional_id WITH =, tstzrange(scheduled_start, scheduled_end) WITH &&) WHERE (status IN ('SCHEDULED','CONFIRMED','CHECKED_IN') AND appointment_type <> 'WALK_IN')` (con extensión `btree_gist`) para impedir a nivel de motor que dos secretarias agenden el mismo horario simultáneamente.
+
+#### `encounters` (Fila de Atendimento / *Encaminhamento* en Tiempo Real)
+Entidad unificada que representa tanto la **cola de espera / encaminhamento en tiempo real** (`visit_queue`) como el **episodio de atención** (`encounter`). Unificarla evita desincronizaciones entre la pantalla de recepción y el consultorio, y permite soportar *encaixes* (pacientes sin cita previa, con `appointment_id = NULL`).
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | Identificador del encuentro |
+| `appointment_id` | `UUID` | `UNIQUE FK -> appointments(id) NULL` | Cita origen (`NULL` si es *encaixe*) |
+| `patient_id` | `UUID` | `FK -> patients(id) NOT NULL` | Paciente |
+| `professional_id` | `UUID` | `FK -> professionals(id) NOT NULL` | Profesional destinatario |
+| `specialty_id` | `UUID` | `FK -> specialties(id) NOT NULL` | Especialidad del encuentro |
+| `room_id` | `UUID` | `FK -> rooms(id) NOT NULL` | *Consultório* asignado para el encaminhamento |
+| `queue_number` | `VARCHAR(16)` | `NOT NULL` | Contraseña/ticket diario visible (p. ej., `G-012`, `P-004`, `U-007`) |
+| `priority_level` | `VARCHAR(20)` | `NOT NULL DEFAULT 'NORMAL' CHECK (priority_level IN ('NORMAL','PRIORITY_LEGAL','URGENT'))` | Prioridad legal (Lei nº 10.048/2000: idosos, gestantes, PCD) o urgencia |
+| `status` | `VARCHAR(20)` | `NOT NULL DEFAULT 'WAITING' CHECK (status IN ('WAITING','CALLED','IN_PROGRESS','FINISHED','CANCELLED','NO_SHOW'))` | Estado en tiempo real (`AGUARDANDO`, `CHAMADO`, `EM_ATENDIMENTO`, `FINALIZADO`, `CANCELADO`, `FALTOU`); el *reencaminhamento* actualiza `professional_id`/`room_id` manteniendo `WAITING` |
+| `checked_in_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Hora de llegada / check-in en recepción |
+| `called_at` | `TIMESTAMPTZ` | `NULL` | Hora en que el profesional llamó al paciente |
+| `started_at` | `TIMESTAMPTZ` | `NULL` | Hora de inicio efectivo de la consulta |
+| `finished_at` | `TIMESTAMPTZ` | `NULL` | Hora de finalización de la consulta |
+| `checked_in_by` | `UUID` | `FK -> users(id) NOT NULL` | Secretaria que registró el encaminhamento |
+| `version` | `INTEGER` | `NOT NULL DEFAULT 1` | Control optimista de concurrencia |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha de creación |
+| `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Última actualización |
+
+- **Índices**:
+  - `INDEX idx_encounters_active_queue ON encounters (professional_id, status, priority_level, checked_in_at) WHERE status IN ('WAITING','CALLED','IN_PROGRESS');`
+  - `INDEX idx_encounters_patient_history ON encounters (patient_id, checked_in_at DESC);`
+- **Extensibilidad futura (Facturación)**: Cuando se incorporen pagos/convênios, las tablas `invoices` / `billing_items` referenciarán `encounters(id)` sin alterar este esquema.
+
+---
+
+### 3.4 Prontuário Médico (CFM) y Payloads por Especialidad
+
+#### `clinical_records`
+Prontuário médico estructurado (SOAP + `specialty_payload` JSONB) para especialidades con `record_domain = 'MEDICAL'` (Medicina Geral, Alergologia/Imunologia, Ultrassonografia y futuras especialidades médicas).
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | Identificador único |
+| `encounter_id` | `UUID` | `UNIQUE FK -> encounters(id) NOT NULL` | Encuentro clínico asociado |
+| `patient_id` | `UUID` | `FK -> patients(id) NOT NULL` | Paciente |
+| `professional_id` | `UUID` | `FK -> professionals(id) NOT NULL` | Médico autor |
+| `specialty_id` | `UUID` | `FK -> specialties(id) NOT NULL` | Especialidad del registro |
+| `subjective` | `TEXT` | `NULL` | **S** — Queixa principal, HDA, antecedentes |
+| `objective` | `TEXT` | `NULL` | **O** — Exame físico y hallazgos objetivos |
+| `assessment` | `TEXT` | `NULL` | **A** — Hipótesis diagnósticas / evaluación |
+| `plan` | `TEXT` | `NULL` | **P** — Conducta, prescripciones, orientaciones |
+| `vital_signs` | `JSONB` | `NULL` | `{ bp_systolic, bp_diastolic, hr_bpm, temp_c, spo2_pct, weight_kg, height_cm }` |
+| `primary_cid10_code` | `VARCHAR(10)` | `FK -> cid10_codes(code) NULL` | Diagnóstico principal CID-10 |
+| `secondary_cid10_codes` | `VARCHAR(10)[]` | `NOT NULL DEFAULT '{}'` | Diagnósticos secundarios CID-10 |
+| `ciap2_codes` | `VARCHAR(10)[]` | `NOT NULL DEFAULT '{}'` | Motivos/problemas CIAP-2 |
+| `schema_version` | `VARCHAR(60)` | `NOT NULL` | Versión del esquema de `specialty_payload` (p. ej., `general_medicine_v1`) |
+| `specialty_payload` | `JSONB` | `NOT NULL DEFAULT '{}'::jsonb` | Datos estructurados específicos de la especialidad (validados con Zod) |
+| `status` | `VARCHAR(10)` | `NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT','SIGNED'))` | Estado de firma |
+| `signed_at` | `TIMESTAMPTZ` | `NULL` | Marca temporal de cierre/firma |
+| `content_hash` | `CHAR(64)` | `NULL` | Hash SHA-256 canónico del registro firmado (detección de alteración) |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha de creación |
+| `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Última edición (solo mientras `status = 'DRAFT'`) |
+
+- **Restricciones e Inmutabilidad (CFM)**:
+  - `CHECK ((status = 'DRAFT' AND signed_at IS NULL AND content_hash IS NULL) OR (status = 'SIGNED' AND signed_at IS NOT NULL AND content_hash IS NOT NULL))`.
+  - **Trigger `trg_clinical_records_immutable`**: Bloquea cualquier `UPDATE` o `DELETE` una vez que `OLD.status = 'SIGNED'`.
+- **Índices**:
+  - `INDEX idx_clinical_records_patient ON clinical_records (patient_id, created_at DESC);`
+  - `INDEX idx_clinical_records_payload_gin ON clinical_records USING GIN (specialty_payload jsonb_path_ops);`
+
+##### Ejemplos de `specialty_payload` (validados por Zod en aplicación)
+
+- **`allergy_immunology_v1`** (Alergologia / Imunologia):
+  ```json
+  {
+    "prick_test": {
+      "performed": true,
+      "histamine_mm": 5,
+      "saline_mm": 0,
+      "allergens": [{ "name": "Dermatophagoides pteronyssinus", "wheal_mm": 7, "positive": true }]
+    },
+    "immunotherapy": {
+      "protocol": "Sublingual Ácaros",
+      "phase": "MAINTENANCE",
+      "lot_number": "LOT-2026-04",
+      "dose_administered": "3 gotas",
+      "adverse_reaction": "NONE"
+    },
+    "control_scores": { "act_asthma_score": 22, "rhinitis_vas": 3 }
+  }
+  ```
+- **`ultrasound_v1`** (Ultrassonografia):
+  ```json
+  {
+    "exam_type": "Ultrassonografia de Abdome Total",
+    "equipment": "GE Logiq P9",
+    "transducer": "Convexo 3.5 MHz",
+    "findings_by_organ": [
+      { "organ": "Fígado", "text": "Dimensões normais, contornos regulares, ecotextura homogênea." },
+      { "organ": "Vesícula biliar", "text": "Normodistendida, paredes finas, sem cálculos." }
+    ],
+    "measurements": [{ "label": "Rim direito (longitudinal)", "value": 10.4, "unit": "cm" }],
+    "conclusion": "Exame ultrassonográfico dentro dos limites da normalidade."
+  }
+  ```
+
+#### `clinical_record_addendums`
+Adendas (*erratas / complementações*) *append-only* posteriores a la firma del prontuário médico.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | Identificador único |
+| `clinical_record_id` | `UUID` | `FK -> clinical_records(id) NOT NULL` | Prontuário original firmado |
+| `author_professional_id` | `UUID` | `FK -> professionals(id) NOT NULL` | Profesional que emite la adenda |
+| `reason` | `VARCHAR(120)` | `NOT NULL` | Motivo de la adenda (p. ej., *Resultado de exame complementar*, *Retificação*) |
+| `content` | `TEXT` | `NOT NULL` | Texto de la adenda |
+| `content_hash` | `CHAR(64)` | `NOT NULL` | SHA-256 canónico de la adenda |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha inmutable de registro |
+
+- **Inmutabilidad**: Trigger bloquea `UPDATE` y `DELETE` de forma absoluta.
+
+---
+
+### 3.5 Prontuário Psicológico (CRP — Aislamiento Estricto)
+
+Conforme a la **Resolução CFP nº 001/2009**, el registro de Psicología (*Prontuário Psicológico* / *Registro Documental*) debe permanecer estrictamente segregado del prontuário médico y bajo sigilo profesional del psicólogo.
+
+#### `psychology_records`
+Tabla físicamente segregada, con cifrado de sobre (*envelope encryption* AES-256-GCM) a nivel de aplicación y **Row-Level Security (RLS)** en PostgreSQL.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | Identificador único |
+| `encounter_id` | `UUID` | `UNIQUE FK -> encounters(id) NOT NULL` | Encuentro de Psicología |
+| `patient_id` | `UUID` | `FK -> patients(id) NOT NULL` | Paciente |
+| `psychologist_id` | `UUID` | `FK -> professionals(id) NOT NULL` | Psicólogo titular (CRP) |
+| `session_number` | `INTEGER` | `NULL` | Número secuencial de sesión |
+| `encrypted_payload` | `BYTEA` | `NOT NULL` | JSON cifrado (AES-256-GCM) con evolución psicológica, demanda, procedimientos y encaminhamentos |
+| `encryption_iv` | `BYTEA` | `NOT NULL` | Vector de inicialización (12 bytes) |
+| `encryption_auth_tag` | `BYTEA` | `NOT NULL` | Tag de autenticación GCM (16 bytes) |
+| `encryption_key_id` | `VARCHAR(100)` | `NOT NULL` | Identificador de la clave KMS / versión de KEK utilizada |
+| `status` | `VARCHAR(10)` | `NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT','SIGNED'))` | Estado de firma |
+| `signed_at` | `TIMESTAMPTZ` | `NULL` | Fecha de firma |
+| `content_hash` | `CHAR(64)` | `NULL` | SHA-256 del contenido plano antes de cifrar (verificación de integridad) |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha de creación |
+| `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Última modificación (solo en `DRAFT`) |
+
+#### `psychology_record_addendums`
+Adendas cifradas *append-only* posteriores a la firma del registro psicológico.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | Identificador único |
+| `psychology_record_id` | `UUID` | `FK -> psychology_records(id) NOT NULL` | Registro psicológico firmado |
+| `psychologist_id` | `UUID` | `FK -> professionals(id) NOT NULL` | Psicólogo autor |
+| `encrypted_content` | `BYTEA` | `NOT NULL` | Contenido de la adenda cifrado (AES-256-GCM) |
+| `encryption_iv` | `BYTEA` | `NOT NULL` | IV (12 bytes) |
+| `encryption_auth_tag` | `BYTEA` | `NOT NULL` | Auth tag (16 bytes) |
+| `encryption_key_id` | `VARCHAR(100)` | `NOT NULL` | ID de clave |
+| `content_hash` | `CHAR(64)` | `NOT NULL` | SHA-256 del texto plano |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha inmutable |
+
+- **Política PostgreSQL RLS (Defensa en Profundidad)**:
+  ```sql
+  ALTER TABLE psychology_records ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE psychology_records FORCE ROW LEVEL SECURITY;
+
+  CREATE POLICY psychology_records_crp_only ON psychology_records
+    USING (
+      current_setting('app.current_role', true) = 'PSYCHOLOGIST'
+      AND psychologist_id = NULLIF(current_setting('app.current_professional_id', true), '')::uuid
+    );
+  ```
+  - Ningún rol (`SECRETARY`, `ADMIN`, `DOCTOR`) puede leer ni listar filas de `psychology_records`.
+  - Si un paciente cambia de psicólogo dentro de la clínica, se requiere un registro formal de transferencia de custodia auditable antes de autorizar lectura histórica.
+
+---
+
+### 3.6 Documentos Clínicos y Adjuntos
+
+#### `clinical_documents`
+Documentos emitidos al paciente: *Receitas* (simples/especiales), *Atestados*, *Encaminhamentos*, *Pedidos de Exames* y *Laudos de Ultrassom*.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | Identificador único |
+| `encounter_id` | `UUID` | `FK -> encounters(id) NOT NULL` | Encuentro origen |
+| `patient_id` | `UUID` | `FK -> patients(id) NOT NULL` | Paciente |
+| `professional_id` | `UUID` | `FK -> professionals(id) NOT NULL` | Profesional emisor |
+| `document_type` | `VARCHAR(30)` | `NOT NULL CHECK (document_type IN ('PRESCRIPTION','MEDICAL_CERTIFICATE','REFERRAL','EXAM_REQUEST','ULTRASOUND_REPORT','PSYCHOLOGY_DECLARATION'))` | Tipo de documento |
+| `payload` | `JSONB` | `NOT NULL` | Datos estructurados del documento (medicamentos, días de atestado, texto de laudo) |
+| `verification_code` | `VARCHAR(24)` | `UNIQUE NOT NULL` | Código alfanumérico corto para verificación de autenticidad / QR |
+| `pdf_storage_key` | `TEXT` | `NULL` | Clave S3 del PDF generado e inmutable |
+| `pdf_sha256` | `CHAR(64)` | `NULL` | Checksum SHA-256 del PDF |
+| `issued_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha de emisión |
+| `revoked_at` | `TIMESTAMPTZ` | `NULL` | Fecha de anulación (si fue emitido por error; nunca se borra) |
+| `revocation_reason` | `TEXT` | `NULL` | Motivo de anulación |
+
+#### `attachments`
+Archivos binarios clínicos almacenados en Object Storage privado cifrado (imágenes DICOM/JPEG/PNG de Ultrassom, PDFs de exámenes externos).
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | Identificador único |
+| `patient_id` | `UUID` | `FK -> patients(id) NOT NULL` | Paciente |
+| `encounter_id` | `UUID` | `FK -> encounters(id) NULL` | Encuentro asociado |
+| `clinical_record_id` | `UUID` | `FK -> clinical_records(id) NULL` | Prontuário asociado |
+| `category` | `VARCHAR(30)` | `NOT NULL CHECK (category IN ('ULTRASOUND_IMAGE','EXTERNAL_EXAM','CONSENT_FORM','OTHER'))` | Clasificación |
+| `file_name` | `TEXT` | `NOT NULL` | Nombre original sanitizado |
+| `mime_type` | `VARCHAR(100)` | `NOT NULL` | Tipo MIME validado (`image/jpeg`, `image/png`, `application/pdf`) |
+| `size_bytes` | `BIGINT` | `NOT NULL CHECK (size_bytes > 0)` | Tamaño en bytes |
+| `storage_bucket` | `VARCHAR(100)` | `NOT NULL` | Bucket S3 privado |
+| `storage_key` | `TEXT` | `UNIQUE NOT NULL` | Ruta opaca en S3 (`patients/{patient_id}/{year}/{uuid}.{ext}`) |
+| `sha256_checksum` | `CHAR(64)` | `NOT NULL` | Integridad del archivo |
+| `uploaded_by` | `UUID` | `FK -> users(id) NOT NULL` | Usuario que subió el archivo |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha de carga |
+
+---
+
+### 3.7 Catálogos de Referencia
+
+#### `cid10_codes`
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `code` | `VARCHAR(10)` | `PK` | Código CID-10 (p. ej., `J30.4`, `I10`) |
+| `description_pt` | `TEXT` | `NOT NULL` | Descripción oficial DATASUS en PT-BR |
+| `category` | `VARCHAR(10)` | `NULL` | Categoría padre (3 caracteres) |
+| `is_active` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | Vigencia |
+
+#### `ciap2_codes`
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `code` | `VARCHAR(10)` | `PK` | Código CIAP-2 (p. ej., `R97`, `K86`) |
+| `description_pt` | `TEXT` | `NOT NULL` | Descripción oficial e-SUS en PT-BR |
+| `chapter` | `CHAR(1)` | `NOT NULL` | Capítulo anatómico/clínico |
+| `component` | `SMALLINT` | `NOT NULL` | Componente (1–7) |
+| `is_active` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | Vigencia |
+
+- **Índices**: `GIN (description_pt gin_trgm_ops)` en ambas tablas para autocompletado instantáneo (< 20 ms) durante la consulta.
+
+---
+
+### 3.8 Auditoría Inmutable (LGPD)
+
+#### `audit_logs`
+Registro *append-only* de toda lectura, creación, modificación, exportación o intento denegado sobre datos personales y sensibles.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | Identificador único |
+| `actor_id` | `UUID` | `FK -> users(id) NULL` | Usuario autenticado (`NULL` si fallo pre-auth) |
+| `actor_role` | `VARCHAR(30)` | `NULL` | Rol activo en la operación |
+| `action` | `VARCHAR(60)` | `NOT NULL` | Verbo normalizado: `PATIENT_VIEW`, `CLINICAL_RECORD_SIGN`, `PSYCHOLOGY_RECORD_VIEW`, `DOCUMENT_PDF_DOWNLOAD`, `AUTH_LOGIN_FAILED`, etc. |
+| `resource_type` | `VARCHAR(40)` | `NOT NULL` | Entidad afectada (`patients`, `clinical_records`, `psychology_records`, etc.) |
+| `resource_id` | `UUID` | `NULL` | ID del recurso afectado |
+| `patient_id` | `UUID` | `NULL` | ID del paciente titular (facilita reportes LGPD de acceso por titular) |
+| `ip_address` | `INET` | `NULL` | Dirección IP del cliente |
+| `user_agent` | `TEXT` | `NULL` | Agente de usuario |
+| `metadata` | `JSONB` | `NOT NULL DEFAULT '{}'::jsonb` | Contexto técnico mínimo (campos modificados, códigos HTTP). **Prohibido almacenar texto clínico plano en `metadata`.** |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Marca temporal inmutable |
+
+- **Particionamiento y Permisos**:
+  - Particionada por rango anual en `created_at` (`PARTITION BY RANGE (created_at)`) para facilitar archivado frío sin degradar consultas.
+  - El rol de base de datos de la aplicación solo tiene permisos `INSERT` y `SELECT` sobre `audit_logs` (`REVOKE UPDATE, DELETE ON audit_logs FROM clinica_chang_app;`).
+- **Índices**:
+  - `INDEX idx_audit_patient_time ON audit_logs (patient_id, created_at DESC) WHERE patient_id IS NOT NULL;`
+  - `INDEX idx_audit_actor_time ON audit_logs (actor_id, created_at DESC);`
+  - `INDEX idx_audit_resource ON audit_logs (resource_type, resource_id, created_at DESC);`
+
+---
+
+## 4. Resumen de Reglas de Integridad y Retención
+
+| Regla | Mecanismo en PostgreSQL | Base Regulatoria |
+|---|---|---|
+| Prohibido editar/borrar prontuário firmado | Trigger `BEFORE UPDATE OR DELETE` en `clinical_records` y `psychology_records` cuando `status = 'SIGNED'` | CFM Res. nº 1.821/2007 |
+| Adendas estrictamente *append-only* | Trigger + `REVOKE UPDATE, DELETE` en `*_addendums` | CFM / Lei nº 13.787/2018 |
+| Aislamiento de Psicología | Tabla segregada + `FORCE ROW LEVEL SECURITY` + cifrado AES-256-GCM en app | CRP Res. nº 001/2009 |
+| Prohibido eliminar pacientes con historial | Trigger `BEFORE DELETE` en `patients` verificando registros clínicos/psicológicos | CFM (20 años) + LGPD Art. 16 |
+| Auditoría inalterable | `REVOKE UPDATE, DELETE` en `audit_logs` | LGPD Art. 37 y Art. 46 |
+| Cero colisiones entre secretarias | `version` optimista + `EXCLUDE USING gist` en `appointments` | Operación concurrente |

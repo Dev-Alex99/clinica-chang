@@ -1,0 +1,33 @@
+# AGENTS.md — Clínica Chang
+
+This repository implements the clinical management and Electronic Health Record (*Prontuário Eletrônico*) platform for **Clínica Chang** (Bahía, Brazil).
+
+## Mandatory Reading Before Making Changes
+
+1. [CODING_STANDARDS.md](./CODING_STANDARDS.md) — Engineering standards, TypeScript strictness, language conventions, security invariants, and the "No Workarounds" rule.
+2. [docs/](./docs/) — Functional specs, Brazilian regulatory requirements (CFM, CFP/CRP, LGPD, e-SUS APS), data model (`06-modelo-de-datos.md`), architecture & API (`07-arquitectura-y-api.md`), and phased roadmap (`08-plan-de-desarrollo-y-roadmap.md`).
+3. `wiki/index.md` (when present in the workspace) — Project knowledge base and living notes.
+
+## Non-Negotiable Rules
+
+- **Three-language convention**:
+  - Code, DB schema, APIs, tests, and Conventional Commits: **English (`en`)**
+  - User Interface, validation messages, and clinical PDFs: **Brazilian Portuguese (`pt-BR`)**
+  - Project documentation and ADRs: **Spanish (`es`)**
+- **Strict TypeScript**: No `any`, no `@ts-ignore`, no unsafe casts, Zod validation at all boundaries, branded domain types (`Cpf`, `Cns`, IDs).
+- **Security & Regulatory Invariants**:
+  1. Strict isolation of `psychology_records` (CRP-only, dedicated table/repo/endpoints, RLS).
+  2. Immutability of `SIGNED` clinical and psychology records (DB trigger + service guard; append-only addendums only).
+  3. Atomic `audit_logs` on clinical reads and writes (append-only).
+  4. Zero PII/PHI in application logs (`no-console: "error"`).
+
+## Verification Gate ("Pit of Success")
+
+Before reporting any task complete, run and confirm exit code `0`:
+
+```bash
+pnpm typecheck
+pnpm lint
+pnpm test
+pnpm build
+```

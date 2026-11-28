@@ -1,0 +1,166 @@
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  char,
+  check,
+  index,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+  varchar,
+} from "drizzle-orm/pg-core";
+import { generateUuidV7 } from "../uuid";
+import { users } from "./auth";
+import { cid10Codes } from "./catalogs";
+import { professionals, specialties } from "./clinic";
+import {
+  attachmentCategoryEnum,
+  clinicalDocumentTypeEnum,
+  clinicalRecordStatusEnum,
+} from "./enums";
+import { patients } from "./patients";
+import { encounters } from "./scheduling";
+
+export const clinicalRecords = pgTable(
+  "clinical_records",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .$defaultFn(() => generateUuidV7()),
+    encounterId: uuid("encounter_id")
+      .notNull()
+      .unique()
+      .references(() => encounters.id),
+    patientId: uuid("patient_id")
+      .notNull()
+      .references(() => patients.id),
+    professionalId: uuid("professional_id")
+      .notNull()
+      .references(() => professionals.id),
+    specialtyId: uuid("specialty_id")
+      .notNull()
+      .references(() => specialties.id),
+    subjective: text("subjective"),
+    objective: text("objective"),
+    assessment: text("assessment"),
+    plan: text("plan"),
+    vitalSigns: jsonb("vital_signs").$type<Record<string, unknown> | null>(),
+    primaryCid10Code: varchar("primary_cid10_code", { length: 10 }).references(
+      () => cid10Codes.code,
+    ),
+    secondaryCid10Codes: varchar("secondary_cid10_codes", { length: 10 })
+      .array()
+      .notNull()
+      .default(sql`'{}'::varchar[]`),
+    ciap2Codes: varchar("ciap2_codes", { length: 10 })
+      .array()
+      .notNull()
+      .default(sql`'{}'::varchar[]`),
+    schemaVersion: varchar("schema_version", { length: 60 }).notNull(),
+    specialtyPayload: jsonb("specialty_payload")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    status: clinicalRecordStatusEnum("status").notNull().default("DRAFT"),
+    signedAt: timestamp("signed_at", { withTimezone: true, mode: "date" }),
+    contentHash: char("content_hash", { length: 64 }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [
+    check(
+      "chk_clinical_records_sign_consistency",
+      sql`(${table.status} = 'DRAFT' AND ${table.signedAt} IS NULL AND ${table.contentHash} IS NULL) OR (${table.status} = 'SIGNED' AND ${table.signedAt} IS NOT NULL AND ${table.contentHash} IS NOT NULL)`,
+    ),
+    index("idx_clinical_records_patient").on(table.patientId, table.createdAt),
+    index("idx_clinical_records_payload_gin").using("gin", table.specialtyPayload),
+  ],
+);
+
+export const clinicalRecordAddendums = pgTable(
+  "clinical_record_addendums",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .$defaultFn(() => generateUuidV7()),
+    clinicalRecordId: uuid("clinical_record_id")
+      .notNull()
+      .references(() => clinicalRecords.id),
+    authorProfessionalId: uuid("author_professional_id")
+      .notNull()
+      .references(() => professionals.id),
+    reason: varchar("reason", { length: 120 }).notNull(),
+    content: text("content").notNull(),
+    contentHash: char("content_hash", { length: 64 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [index("idx_clinical_record_addendums_record").on(table.clinicalRecordId)],
+);
+
+export const clinicalDocuments = pgTable(
+  "clinical_documents",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .$defaultFn(() => generateUuidV7()),
+    encounterId: uuid("encounter_id")
+      .notNull()
+      .references(() => encounters.id),
+    patientId: uuid("patient_id")
+      .notNull()
+      .references(() => patients.id),
+    professionalId: uuid("professional_id")
+      .notNull()
+      .references(() => professionals.id),
+    documentType: clinicalDocumentTypeEnum("document_type").notNull(),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
+    verificationCode: varchar("verification_code", { length: 24 }).notNull().unique(),
+    pdfStorageKey: text("pdf_storage_key"),
+    pdfSha256: char("pdf_sha256", { length: 64 }),
+    issuedAt: timestamp("issued_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true, mode: "date" }),
+    revocationReason: text("revocation_reason"),
+  },
+  (table) => [
+    index("idx_clinical_documents_patient").on(table.patientId, table.issuedAt),
+    index("idx_clinical_documents_encounter").on(table.encounterId),
+  ],
+);
+
+export const attachments = pgTable(
+  "attachments",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .$defaultFn(() => generateUuidV7()),
+    patientId: uuid("patient_id")
+      .notNull()
+      .references(() => patients.id),
+    encounterId: uuid("encounter_id").references(() => encounters.id),
+    clinicalRecordId: uuid("clinical_record_id").references(() => clinicalRecords.id),
+    category: attachmentCategoryEnum("category").notNull(),
+    fileName: text("file_name").notNull(),
+    mimeType: varchar("mime_type", { length: 100 }).notNull(),
+    sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
+    storageBucket: varchar("storage_bucket", { length: 100 }).notNull(),
+    storageKey: text("storage_key").notNull().unique(),
+    sha256Checksum: char("sha256_checksum", { length: 64 }).notNull(),
+    uploadedBy: uuid("uploaded_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("chk_attachments_size_positive", sql`${table.sizeBytes} > 0`),
+    index("idx_attachments_patient").on(table.patientId, table.createdAt),
+    index("idx_attachments_encounter").on(table.encounterId),
+  ],
+);
+
+export type ClinicalRecord = typeof clinicalRecords.$inferSelect;
+export type NewClinicalRecord = typeof clinicalRecords.$inferInsert;
+export type ClinicalRecordAddendum = typeof clinicalRecordAddendums.$inferSelect;
+export type ClinicalDocument = typeof clinicalDocuments.$inferSelect;
+export type Attachment = typeof attachments.$inferSelect;
