@@ -10,3 +10,7 @@ On 2026-11-28, this historical project wiki was initialized to record dated proj
 ## Compliance
 
 - [Brazil Healthcare Invariants](./compliance/brazil-healthcare-invariants.md) — Non-negotiable e-SUS APS/CadSUS, CFM, CFP/CRP, and LGPD Art. 11 invariants documented on 2026-11-26.
+
+## Milestones
+
+- [Phase 0 — Foundation & Pit of Success](./milestones/phase-0-foundation.md) — Completion of Phase 0 on `main` (2026-11-28, `clinica-chang@9e4eea9`), including database schema/triggers, RBAC, auth, fail-closed auditing, and 43 passing tests.
