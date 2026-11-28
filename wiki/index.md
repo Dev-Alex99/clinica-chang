@@ -14,3 +14,4 @@ On 2026-11-28, this historical project wiki was initialized to record dated proj
 ## Milestones
 
 - [Phase 0 — Foundation & Pit of Success](./milestones/phase-0-foundation.md) — Completion of Phase 0 on `main` (2026-11-28, `clinica-chang@9e4eea9`), including database schema/triggers, RBAC, auth, fail-closed auditing, and 43 passing tests.
+- [Phase 1 — Reception, Agenda, and Real-Time SSE Routing MVP](./milestones/phase-1-reception-and-routing.md) — Completion of Phase 1 on `main` (2026-11-28, `clinica-chang@37cac37`), delivering e-SUS/CadSUS patients, clinic catalog & appointments, encounter state machine with optimistic locking & SSE `LISTEN/NOTIFY`, `pt-BR` UI workspaces (`/login`, `/recepcao`, `/atendimento`), and 71 passing tests.
