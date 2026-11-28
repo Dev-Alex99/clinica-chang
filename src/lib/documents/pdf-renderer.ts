@@ -547,7 +547,7 @@ function buildClinicLegalLine(clinic: ClinicProfile): string {
   if (clinic.phone !== undefined) {
     parts.push(`Tel: ${clinic.phone}`);
   }
-  if (clinic.cnpj !== undefined) {
+  if (clinic.cnpj.length > 0) {
     parts.push(`CNPJ: ${clinic.cnpj}`);
   }
   if (clinic.cnes !== undefined) {
@@ -562,7 +562,18 @@ function drawHeader(
   fontBold: PDFFont,
   clinic: ClinicProfile,
 ): number {
-  const headerHeight = 88;
+  const textStartX = MARGIN_X + 46;
+  const legalFontSize = 7.5;
+  const legalLineHeight = 10;
+  const maxLegalWidth = PAGE_WIDTH - MARGIN_X - textStartX;
+  const legalLines = wrapParagraph(
+    buildClinicLegalLine(clinic),
+    fontRegular,
+    legalFontSize,
+    maxLegalWidth,
+  );
+  const extraHeaderHeight = Math.max(0, legalLines.length - 1) * legalLineHeight;
+  const headerHeight = 88 + extraHeaderHeight;
   const headerY = PAGE_HEIGHT - headerHeight;
 
   // Deep Slate Navy header band
@@ -586,8 +597,6 @@ function drawHeader(
   // Official vector stethoscope emblem
   drawStethoscopeLogoMark(page, MARGIN_X + 18, headerY + headerHeight / 2);
 
-  const textStartX = MARGIN_X + 46;
-
   // Clinic brand name
   page.drawText(sanitizeWinAnsi(clinic.name.toUpperCase()), {
     x: textStartX,
@@ -609,15 +618,18 @@ function drawHeader(
     },
   );
 
-  // Legal / contact metadata line under brand name
-  const legalLine = sanitizeWinAnsi(buildClinicLegalLine(clinic));
-  page.drawText(legalLine, {
-    x: textStartX,
-    y: PAGE_HEIGHT - 64,
-    size: 7.8,
-    font: fontRegular,
-    color: WHITE,
-  });
+  // Legal / contact metadata lines under brand name (wrapped so long addresses never clip)
+  let legalY = PAGE_HEIGHT - 63;
+  for (const line of legalLines) {
+    page.drawText(line, {
+      x: textStartX,
+      y: legalY,
+      size: legalFontSize,
+      font: fontRegular,
+      color: WHITE,
+    });
+    legalY -= legalLineHeight;
+  }
 
   const subtitleRight = sanitizeWinAnsi("Atendimento Clínico Multidisciplinar");
   const subtitleWidth = fontRegular.widthOfTextAtSize(subtitleRight, 8);
@@ -660,18 +672,24 @@ function drawFooter(
     color: BRAND_NAVY,
   });
 
-  page.drawText(
-    sanitizeWinAnsi(
-      `Documento emitido eletronicamente por ${clinic.name} (${clinic.address}). Válido mediante conferência do código acima.`,
-    ),
-    {
+  const footerNoticeFontSize = 7.2;
+  const footerNoticeLines = wrapParagraph(
+    `Documento emitido eletronicamente por ${clinic.name} (${clinic.address}). Válido mediante conferência do código acima.`,
+    fontRegular,
+    footerNoticeFontSize,
+    CONTENT_WIDTH,
+  );
+  let footerNoticeY = lineY - 25;
+  for (const line of footerNoticeLines) {
+    page.drawText(line, {
       x: MARGIN_X,
-      y: lineY - 26,
-      size: 7.5,
+      y: footerNoticeY,
+      size: footerNoticeFontSize,
       font: fontRegular,
       color: TEXT_MUTED,
-    },
-  );
+    });
+    footerNoticeY -= 9;
+  }
 
   const pageLabel = sanitizeWinAnsi(`Página ${pageNumber} de ${totalPages}`);
   const pageLabelWidth = fontRegular.widthOfTextAtSize(pageLabel, 8);
@@ -979,7 +997,7 @@ export async function renderClinicalDocumentPdfBytes(
 
   cursorY -= 10;
   const formalDateBahia = formatFormalDateBahiaPtBr(input.issuedAt);
-  page.drawText(sanitizeWinAnsi(`Salvador/BA, ${formalDateBahia}`), {
+  page.drawText(sanitizeWinAnsi(`${clinic.city}, ${formalDateBahia}`), {
     x: MARGIN_X,
     y: cursorY,
     size: 9.5,

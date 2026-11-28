@@ -19,9 +19,10 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-clinica_chang}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-clinica_chang}
       PSYCHOLOGY_ENCRYPTION_KEY: ${PSYCHOLOGY_ENCRYPTION_KEY}
       CLINIC_NAME: ${CLINIC_NAME:-Clínica Chang}
-      CLINIC_ADDRESS: ${CLINIC_ADDRESS:-Salvador - BA}
+      CLINIC_ADDRESS: ${CLINIC_ADDRESS:-Rua Roque Reinaldo, nº 11 - Bairro Ruy Falcão - Pau Brasil - BA - CEP 45890-000}
+      CLINIC_CITY: ${CLINIC_CITY:-Pau Brasil/BA}
       CLINIC_PHONE: ${CLINIC_PHONE:-}
-      CLINIC_CNPJ: ${CLINIC_CNPJ:-}
+      CLINIC_CNPJ: ${CLINIC_CNPJ:-51.534.778/0001-11}
       CLINIC_CNES: ${CLINIC_CNES:-}
       BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-adalfa@clinicachang.cloud}
       BOOTSTRAP_ADMIN_NAME: ${BOOTSTRAP_ADMIN_NAME:-Dra. Adalfa Chang}

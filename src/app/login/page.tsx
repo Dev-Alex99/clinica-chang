@@ -175,7 +175,7 @@ export default function LoginPage() {
 
         {/* Clinic footer */}
         <div className="border-t border-[var(--brand-aqua-border)]/70 bg-[#F4FAFB] px-6 py-2.5 text-center text-xs text-[#263547]/75">
-          Clínica Chang • Salvador, BA
+          Clínica Chang • Pau Brasil, BA
         </div>
       </div>
     </main>
