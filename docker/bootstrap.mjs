@@ -227,15 +227,57 @@ async function ensureBootstrapAdmin(client) {
   const adminEmail = rawEmail.includes("@")
     ? rawEmail.toLowerCase()
     : `${rawEmail.toLowerCase()}@clinicachang.cloud`;
-  const adminName = process.env.BOOTSTRAP_ADMIN_NAME?.trim() || "Dra. Adalfa Chang";
-  const adminCrm = process.env.BOOTSTRAP_ADMIN_CRM?.trim() || "00000";
+  const adminName = process.env.BOOTSTRAP_ADMIN_NAME?.trim() || "Adalfa Chang Gomez";
+  const configuredAdminCrm = process.env.BOOTSTRAP_ADMIN_CRM?.trim() ?? "";
+  const adminCrm = configuredAdminCrm || "30656";
+  const adminSignatureTitle =
+    process.env.BOOTSTRAP_ADMIN_SIGNATURE_TITLE?.trim() || "Dra. Adalfa Chang Gomez";
 
   const existingRes = await client.query(
     "SELECT id FROM users WHERE lower(email) = $1 LIMIT 1",
     [adminEmail],
   );
   if (existingRes.rows.length > 0) {
-    logInfo(`Initial admin user already exists (${adminEmail}); skipping creation.`);
+    const existingUserId = existingRes.rows[0].id;
+    if (configuredAdminCrm.length > 0) {
+      await client.query("BEGIN");
+      try {
+        const userUpdateRes = await client.query(
+          `UPDATE users
+           SET full_name = $1, updated_at = NOW()
+           WHERE id = $2 AND full_name IS DISTINCT FROM $1`,
+          [adminName, existingUserId],
+        );
+        const profUpdateRes = await client.query(
+          `UPDATE professionals
+           SET council_number = $1,
+               council_uf = 'BA',
+               signature_title_pt = $2,
+               updated_at = NOW()
+           WHERE user_id = $3
+             AND (
+               council_number IS DISTINCT FROM $1
+               OR council_uf IS DISTINCT FROM 'BA'
+               OR signature_title_pt IS DISTINCT FROM $2
+             )`,
+          [adminCrm, adminSignatureTitle, existingUserId],
+        );
+        await client.query("COMMIT");
+
+        if ((userUpdateRes.rowCount ?? 0) > 0 || (profUpdateRes.rowCount ?? 0) > 0) {
+          logInfo(
+            `Synced bootstrap admin profile (${adminEmail}): ${adminName} / CRM-BA ${adminCrm}.`,
+          );
+        } else {
+          logInfo(`Initial admin user already up to date (${adminEmail}); skipping sync.`);
+        }
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      }
+    } else {
+      logInfo(`Initial admin user already exists (${adminEmail}); skipping creation.`);
+    }
     return;
   }
 
@@ -277,7 +319,7 @@ async function ensureBootstrapAdmin(client) {
         userId,
         adminCrm,
         defaultRoomId,
-        `${adminName} — CRM-BA ${adminCrm}`,
+        adminSignatureTitle,
       ],
     );
 

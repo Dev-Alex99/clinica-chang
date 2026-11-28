@@ -25,7 +25,9 @@ services:
       CLINIC_CNPJ: ${CLINIC_CNPJ:-51.534.778/0001-11}
       CLINIC_CNES: ${CLINIC_CNES:-}
       BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-adalfa@clinicachang.cloud}
-      BOOTSTRAP_ADMIN_NAME: ${BOOTSTRAP_ADMIN_NAME:-Dra. Adalfa Chang}
+      BOOTSTRAP_ADMIN_NAME: ${BOOTSTRAP_ADMIN_NAME:-Adalfa Chang Gomez}
+      BOOTSTRAP_ADMIN_CRM: ${BOOTSTRAP_ADMIN_CRM:-30656}
+      BOOTSTRAP_ADMIN_SIGNATURE_TITLE: ${BOOTSTRAP_ADMIN_SIGNATURE_TITLE:-Dra. Adalfa Chang Gomez}
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
     volumes:
       - clinica_chang_attachments:/app/storage/attachments
