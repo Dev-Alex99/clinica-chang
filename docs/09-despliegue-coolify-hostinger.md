@@ -7,7 +7,7 @@ Esta guía describe cómo desplegar **Clínica Chang** en producción sobre **Ho
 ## 1. Arquitectura de Despliegue
 
 - **Aplicación (`app`)**: Next.js 15 con `output: "standalone"` sobre `node:22-alpine`, ejecutándose como usuario no-root (`nextjs:nodejs`), con límite de memoria de `1g` (`mem_limit: 1g`).
-- **Migraciones automáticas**: Al iniciar el contenedor, `docker/entrypoint.sh` ejecuta `node /app/docker/migrate.mjs` (usando `drizzle-orm/node-postgres/migrator`, sin `devDependencies`) y luego levanta `node /app/server.js`.
+- **Migraciones y bootstrap automáticos**: Al iniciar el contenedor, `docker/entrypoint.sh` ejecuta `node /app/docker/migrate.mjs` (usando `drizzle-orm/node-postgres/migrator`, sin `devDependencies`), luego `node /app/docker/bootstrap.mjs` (siembra idempotente de especialidades, salas, catálogos CID-10/CIAP-2 y usuario administrador inicial si se configuró `BOOTSTRAP_ADMIN_PASSWORD`) y finalmente levanta `node /app/server.js`.
 - **Base de datos (`db`)**: `postgres:16-alpine` en red interna privada (sin puertos expuestos al host), con límite de `512m`, volumen persistente `clinica_chang_pgdata` e inicialización automática de las extensiones `pg_trgm` y `pgcrypto` (`docker/postgres/init.prod.sql`).
 - **Adjuntos clínicos**: Volumen persistente `clinica_chang_attachments` montado en `/app/storage/attachments`.
 - **Healthcheck**: `GET /api/health` en `http://127.0.0.1:3000/api/health`.
@@ -59,19 +59,24 @@ openssl rand -base64 32
 | `CLINIC_PHONE` | No | `+55 71 99999-9999` | Teléfono de contacto |
 | `CLINIC_CNPJ` | No | `00.000.000/0001-00` | CNPJ institucional |
 | `CLINIC_CNES` | No | `0000000` | Código CNES (si aplica) |
+| `BOOTSTRAP_ADMIN_EMAIL` | No | `adalfa@clinicachang.cloud` | Correo del usuario administrador inicial creado por `docker/bootstrap.mjs` (permite iniciar sesión con el usuario corto `adalfa` o el correo completo) |
+| `BOOTSTRAP_ADMIN_NAME` | No | `Dra. Adalfa Chang` | Nombre completo del administrador inicial |
+| `BOOTSTRAP_ADMIN_PASSWORD` | Recomendada (1er despliegue) | `<contraseña fuerte>` | Contraseña inicial para crear el usuario administrador con perfiles `ADMIN` + `DOCTOR` si aún no existe (idempotente; nunca se imprime en logs) |
 
 > `DATABASE_URL` se construye automáticamente dentro de `docker-compose.coolify.yml` usando `POSTGRES_USER`, `POSTGRES_PASSWORD` y `POSTGRES_DB` apuntando al host interno `db:5432`.
 >
 > **Respaldo de `PSYCHOLOGY_ENCRYPTION_KEY`:** Guarda una copia offline cifrada (por ejemplo, en un gestor de contraseñas institucional). Si se pierde esta clave, las notas de psicología cifradas no podrán descifrarse.
+>
+> **Seguridad de `BOOTSTRAP_ADMIN_PASSWORD`:** Una vez completado el primer arranque y verificado el acceso con `adalfa`, puedes eliminar `BOOTSTRAP_ADMIN_PASSWORD` de Coolify (el script es idempotente y nunca sobrescribe usuarios existentes).
 
 ---
 
 ## 4. Dominio y HTTPS Automático (Let's Encrypt + Traefik)
 
-1. En tu proveedor DNS, crea un registro **A** apuntando tu dominio (por ejemplo, `app.clinicachang.com.br`) a la IP pública de `srv1936221.hstgr.cloud`.
+1. En tu proveedor DNS, crea un registro **A** apuntando tu dominio (por ejemplo, `clinicachang.cloud`) a la IP pública de `srv1936221.hstgr.cloud`.
 2. En Coolify, dentro de la configuración del servicio `app`, asigna el dominio con el prefijo `https://` y el puerto interno `3000`:
    ```text
-   https://app.clinicachang.com.br:3000
+   https://clinicachang.cloud:3000
    ```
 3. Activa **Force HTTPS** (redirección HTTP → HTTPS). Traefik gestionará y renovará automáticamente el certificado Let's Encrypt.
 4. **Compatibilidad con SSE (Cola en Tiempo Real):** Traefik en Coolify transmite Server-Sent Events (`/api/v1/encounters/stream`) sin buffering de respuesta de forma nativa. Si utilizas un proxy adicional delante (como Cloudflare), desactiva el buffering/caché en `/api/v1/encounters/stream` o usa modo *DNS only* para evitar cortes de conexión.
@@ -106,13 +111,15 @@ Para cumplir con la retención de 20 años y proteger los datos ante fallos del 
    ```text
    [migrate] Applying Drizzle migrations from /app/drizzle...
    [migrate] Database migrations applied successfully.
+   [bootstrap] Initial admin user created successfully (adalfa@clinicachang.cloud).
+   [bootstrap] Production bootstrap completed.
    ```
 3. Comprueba el endpoint de salud:
    ```bash
-   curl -fsS https://app.clinicachang.com.br/api/health
+   curl -fsS https://clinicachang.cloud/api/health
    ```
    Debe devolver HTTP `200` con `{"status":"ok","service":"clinica-chang",...}`.
-4. Crea/verifica los usuarios iniciales en producción (nunca reutilices contraseñas de desarrollo del seed).
+4. Inicia sesión en `https://clinicachang.cloud/login` con el usuario `adalfa` (o `adalfa@clinicachang.cloud`) y la contraseña definida en `BOOTSTRAP_ADMIN_PASSWORD`, y crea el resto de los usuarios (secretarias, médicos, psicólogos) desde el panel administrativo.
 
 ---
 

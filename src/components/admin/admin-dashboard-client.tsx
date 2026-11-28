@@ -91,12 +91,80 @@ const auditLogsResponseSchema = z.object({
 
 const apiErrorSchema = z.object({
   error: z
-    .object({
-      code: z.string().optional(),
-      message: z.string().optional(),
-    })
+    .union([
+      z.string(),
+      z.object({
+        code: z.string().optional(),
+        message: z.string().optional(),
+      }),
+    ])
     .optional(),
+  message: z.string().optional(),
 });
+
+const userRoleSchema = z.enum(["SECRETARY", "DOCTOR", "PSYCHOLOGIST", "ADMIN"]);
+type UserRole = z.infer<typeof userRoleSchema>;
+
+const councilTypeSchema = z.enum(["CRM", "CRP"]);
+type CouncilType = z.infer<typeof councilTypeSchema>;
+
+const adminUserProfessionalDtoSchema = z.object({
+  id: z.string(),
+  councilType: councilTypeSchema,
+  councilNumber: z.string(),
+  councilUf: z.string(),
+  rqe: z.string().nullable(),
+  signatureTitle: z.string(),
+  defaultRoomId: z.string().nullable(),
+  specialtyIds: z.array(z.string()),
+});
+
+const adminUserDtoSchema = z.object({
+  id: z.string(),
+  email: z.string(),
+  fullName: z.string(),
+  isActive: z.boolean(),
+  lastLoginAt: z.string().nullable(),
+  roles: z.array(userRoleSchema),
+  professional: adminUserProfessionalDtoSchema.nullable(),
+});
+
+type AdminUserDto = z.infer<typeof adminUserDtoSchema>;
+
+const adminUsersResponseSchema = z.object({
+  users: z.array(adminUserDtoSchema),
+});
+
+const adminUserMutationResponseSchema = z.object({
+  user: adminUserDtoSchema,
+});
+
+const USER_ROLE_OPTIONS: readonly { readonly value: UserRole; readonly label: string }[] = [
+  { value: "SECRETARY", label: "Recepção" },
+  { value: "DOCTOR", label: "Médico" },
+  { value: "PSYCHOLOGIST", label: "Psicólogo" },
+  { value: "ADMIN", label: "Admin" },
+];
+
+const USER_ROLE_PILL_LABELS: Readonly<Record<UserRole, string>> = {
+  SECRETARY: "Recepção",
+  DOCTOR: "Médico",
+  PSYCHOLOGIST: "Psicólogo",
+  ADMIN: "Admin",
+};
+
+function getUserRolePillClasses(role: UserRole): string {
+  switch (role) {
+    case "ADMIN":
+      return "bg-[#263547] text-white";
+    case "DOCTOR":
+      return "bg-sky-50 text-[#263547] ring-1 ring-sky-200";
+    case "PSYCHOLOGIST":
+      return "bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200";
+    case "SECRETARY":
+      return "bg-[#E6F6F8] text-[#1E7A84] ring-1 ring-[#C3E7EC]";
+  }
+}
 
 const ROOM_TYPE_LABELS: Readonly<Record<RoomDto["roomType"], string>> = {
   GENERAL: "Consultório Geral",
@@ -123,6 +191,9 @@ const ACTION_FILTER_OPTIONS: readonly { readonly value: string; readonly label: 
   { value: "DOCUMENT_EXPORTED", label: "Documento PDF exportado" },
   { value: "ROOM_CREATED", label: "Consultório cadastrado" },
   { value: "ROOM_STATUS_UPDATED", label: "Status de consultório alterado" },
+  { value: "USER_CREATED", label: "Usuário cadastrado" },
+  { value: "USER_UPDATED", label: "Usuário atualizado" },
+  { value: "USER_PASSWORD_RESET", label: "Senha redefinida" },
 ];
 
 const ACTION_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
@@ -139,6 +210,7 @@ const RESOURCE_TYPE_OPTIONS: readonly { readonly value: string; readonly label: 
   { value: "medical_documents", label: "Documentos Médicos" },
   { value: "psychology_documents", label: "Documentos Psicológicos" },
   { value: "clinic_config", label: "Configuração da Clínica" },
+  { value: "user", label: "Equipe e Usuários" },
 ];
 
 const RESOURCE_TYPE_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
@@ -186,7 +258,11 @@ function getActionBadgeClasses(action: string): string {
   if (action.includes("PSYCHOLOGY")) {
     return "bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200";
   }
-  if (action.includes("UPDATED") || action.includes("TRANSITIONED")) {
+  if (
+    action.includes("UPDATED") ||
+    action.includes("TRANSITIONED") ||
+    action.includes("RESET")
+  ) {
     return "bg-amber-50 text-amber-800 ring-1 ring-amber-200";
   }
   return "bg-[#E6F6F8] text-[#1E7A84] ring-1 ring-[#C3E7EC]";
@@ -194,8 +270,20 @@ function getActionBadgeClasses(action: string): string {
 
 function extractApiErrorMessage(payload: unknown, fallback: string): string {
   const parsed = apiErrorSchema.safeParse(payload);
-  if (parsed.success && parsed.data.error?.message !== undefined) {
-    return parsed.data.error.message;
+  if (parsed.success) {
+    if (typeof parsed.data.error === "string" && parsed.data.error.trim().length > 0) {
+      return parsed.data.error;
+    }
+    if (
+      typeof parsed.data.error === "object" &&
+      parsed.data.error.message !== undefined &&
+      parsed.data.error.message.trim().length > 0
+    ) {
+      return parsed.data.error.message;
+    }
+    if (parsed.data.message !== undefined && parsed.data.message.trim().length > 0) {
+      return parsed.data.message;
+    }
   }
   return fallback;
 }
@@ -222,6 +310,35 @@ export function AdminDashboardClient() {
   const [resourceTypeFilter, setResourceTypeFilter] = useState("");
   const [isLoadingAudit, setIsLoadingAudit] = useState(true);
   const [auditError, setAuditError] = useState<string | null>(null);
+
+  const [users, setUsers] = useState<readonly AdminUserDto[]>([]);
+  const [isLoadingUsers, setIsLoadingUsers] = useState(true);
+  const [usersError, setUsersError] = useState<string | null>(null);
+  const [userFeedback, setUserFeedback] = useState<{
+    readonly kind: "success" | "error";
+    readonly message: string;
+  } | null>(null);
+  const [togglingUserId, setTogglingUserId] = useState<string | null>(null);
+
+  const [isCreateUserModalOpen, setIsCreateUserModalOpen] = useState(false);
+  const [newUserFullName, setNewUserFullName] = useState("");
+  const [newUserIdentifier, setNewUserIdentifier] = useState("");
+  const [newUserPassword, setNewUserPassword] = useState("");
+  const [newUserRoles, setNewUserRoles] = useState<readonly UserRole[]>(["SECRETARY"]);
+  const [newUserCouncilType, setNewUserCouncilType] = useState<CouncilType>("CRM");
+  const [newUserCouncilNumber, setNewUserCouncilNumber] = useState("");
+  const [newUserCouncilUf, setNewUserCouncilUf] = useState("BA");
+  const [newUserRqe, setNewUserRqe] = useState("");
+  const [newUserSignatureTitle, setNewUserSignatureTitle] = useState("");
+  const [newUserDefaultRoomId, setNewUserDefaultRoomId] = useState("");
+  const [newUserSpecialtyIds, setNewUserSpecialtyIds] = useState<readonly string[]>([]);
+  const [isCreatingUser, setIsCreatingUser] = useState(false);
+  const [createUserError, setCreateUserError] = useState<string | null>(null);
+
+  const [resetPasswordUser, setResetPasswordUser] = useState<AdminUserDto | null>(null);
+  const [resetPasswordValue, setResetPasswordValue] = useState("");
+  const [isResettingPassword, setIsResettingPassword] = useState(false);
+  const [resetPasswordError, setResetPasswordError] = useState<string | null>(null);
 
   const roomsById = useMemo(() => {
     const map = new Map<string, RoomDto>();
@@ -299,13 +416,68 @@ export function AdminDashboardClient() {
     [],
   );
 
+  const loadUsers = useCallback(async () => {
+    setIsLoadingUsers(true);
+    setUsersError(null);
+    try {
+      const response = await fetch("/api/v1/admin/users", {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      const json: unknown = await response.json();
+      if (!response.ok) {
+        throw new Error(
+          extractApiErrorMessage(json, "Não foi possível carregar a lista de usuários."),
+        );
+      }
+      const parsed = adminUsersResponseSchema.parse(json);
+      setUsers(parsed.users);
+    } catch (error: unknown) {
+      setUsersError(
+        error instanceof Error ? error.message : "Erro ao carregar a equipe e usuários.",
+      );
+    } finally {
+      setIsLoadingUsers(false);
+    }
+  }, []);
+
   useEffect(() => {
     void loadOverview();
   }, [loadOverview]);
 
   useEffect(() => {
+    void loadUsers();
+  }, [loadUsers]);
+
+  useEffect(() => {
     void loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter);
   }, [loadAuditLogs, auditOffset, actionFilter, resourceTypeFilter]);
+
+  useEffect(() => {
+    if (!isCreateUserModalOpen && resetPasswordUser === null) {
+      return;
+    }
+    function handleKeyDown(event: KeyboardEvent): void {
+      if (event.key !== "Escape") {
+        return;
+      }
+      if (resetPasswordUser !== null && !isResettingPassword) {
+        setResetPasswordUser(null);
+        setResetPasswordValue("");
+        setResetPasswordError(null);
+        return;
+      }
+      if (isCreateUserModalOpen && !isCreatingUser) {
+        setIsCreateUserModalOpen(false);
+        setCreateUserError(null);
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isCreateUserModalOpen, isCreatingUser, resetPasswordUser, isResettingPassword]);
 
   async function handleToggleRoom(room: RoomDto): Promise<void> {
     if (togglingRoomId !== null) {
@@ -428,6 +600,267 @@ export function AdminDashboardClient() {
     }
   }
 
+  const isClinicalRoleSelected =
+    newUserRoles.includes("DOCTOR") || newUserRoles.includes("PSYCHOLOGIST");
+
+  function resetCreateUserForm(): void {
+    setNewUserFullName("");
+    setNewUserIdentifier("");
+    setNewUserPassword("");
+    setNewUserRoles(["SECRETARY"]);
+    setNewUserCouncilType("CRM");
+    setNewUserCouncilNumber("");
+    setNewUserCouncilUf("BA");
+    setNewUserRqe("");
+    setNewUserSignatureTitle("");
+    setNewUserDefaultRoomId("");
+    setNewUserSpecialtyIds([]);
+    setCreateUserError(null);
+  }
+
+  function handleToggleRole(role: UserRole): void {
+    setNewUserRoles((prev) => {
+      const next = prev.includes(role) ? prev.filter((item) => item !== role) : [...prev, role];
+      if (next.includes("PSYCHOLOGIST") && !next.includes("DOCTOR")) {
+        setNewUserCouncilType("CRP");
+      } else if (next.includes("DOCTOR") && !next.includes("PSYCHOLOGIST")) {
+        setNewUserCouncilType("CRM");
+      }
+      return next;
+    });
+  }
+
+  function handleToggleSpecialty(specialtyId: string): void {
+    setNewUserSpecialtyIds((prev) =>
+      prev.includes(specialtyId)
+        ? prev.filter((item) => item !== specialtyId)
+        : [...prev, specialtyId],
+    );
+  }
+
+  async function handleCreateUser(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (isCreatingUser) {
+      return;
+    }
+
+    const trimmedFullName = newUserFullName.trim();
+    const trimmedIdentifier = newUserIdentifier.trim();
+    const trimmedCouncilNumber = newUserCouncilNumber.trim();
+    const trimmedCouncilUf = newUserCouncilUf.trim().toUpperCase();
+    const trimmedRqe = newUserRqe.trim();
+    const trimmedSignatureTitle = newUserSignatureTitle.trim();
+
+    if (trimmedFullName.length < 2) {
+      setCreateUserError("Informe o nome completo do usuário.");
+      return;
+    }
+    if (trimmedIdentifier.length < 2) {
+      setCreateUserError("Informe o usuário ou e-mail de acesso.");
+      return;
+    }
+    if (newUserPassword.length < 6) {
+      setCreateUserError("A senha inicial deve ter no mínimo 6 caracteres.");
+      return;
+    }
+    if (newUserRoles.length === 0) {
+      setCreateUserError("Selecione ao menos um perfil de acesso.");
+      return;
+    }
+    if (isClinicalRoleSelected) {
+      if (trimmedCouncilNumber.length === 0) {
+        setCreateUserError("Informe o número do conselho profissional (CRM/CRP).");
+        return;
+      }
+      if (trimmedCouncilUf.length !== 2) {
+        setCreateUserError("Informe a sigla da UF do conselho com 2 letras (ex.: BA).");
+        return;
+      }
+    }
+
+    setIsCreatingUser(true);
+    setCreateUserError(null);
+    setUserFeedback(null);
+
+    const payload: {
+      identifier: string;
+      fullName: string;
+      password: string;
+      roles: readonly UserRole[];
+      councilType?: CouncilType;
+      councilNumber?: string;
+      councilUf?: string;
+      rqe?: string;
+      signatureTitle?: string;
+      defaultRoomId?: string | null;
+      specialtyIds?: readonly string[];
+    } = {
+      identifier: trimmedIdentifier,
+      fullName: trimmedFullName,
+      password: newUserPassword,
+      roles: newUserRoles,
+    };
+
+    if (isClinicalRoleSelected) {
+      payload.councilType = newUserCouncilType;
+      payload.councilNumber = trimmedCouncilNumber;
+      payload.councilUf = trimmedCouncilUf;
+      if (trimmedRqe.length > 0) {
+        payload.rqe = trimmedRqe;
+      }
+      if (trimmedSignatureTitle.length > 0) {
+        payload.signatureTitle = trimmedSignatureTitle;
+      }
+      payload.defaultRoomId = newUserDefaultRoomId.length > 0 ? newUserDefaultRoomId : null;
+      payload.specialtyIds = newUserSpecialtyIds;
+    }
+
+    try {
+      const response = await fetch("/api/v1/admin/users", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json: unknown = await response.json();
+
+      if (response.status === 409) {
+        setCreateUserError(
+          extractApiErrorMessage(json, "Já existe um usuário cadastrado com este login ou e-mail."),
+        );
+        return;
+      }
+      if (response.status === 422 || response.status === 400) {
+        setCreateUserError(
+          extractApiErrorMessage(json, "Verifique os dados informados e tente novamente."),
+        );
+        return;
+      }
+      if (!response.ok) {
+        setCreateUserError(
+          extractApiErrorMessage(json, "Não foi possível cadastrar o novo usuário."),
+        );
+        return;
+      }
+
+      const parsed = adminUserMutationResponseSchema.parse(json);
+      resetCreateUserForm();
+      setIsCreateUserModalOpen(false);
+      setUserFeedback({
+        kind: "success",
+        message: `Usuário ${parsed.user.fullName} (${parsed.user.email}) cadastrado com sucesso.`,
+      });
+      await Promise.all([
+        loadUsers(),
+        loadOverview(),
+        loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter),
+      ]);
+    } catch {
+      setCreateUserError("Erro de comunicação ao cadastrar o usuário.");
+    } finally {
+      setIsCreatingUser(false);
+    }
+  }
+
+  async function handleToggleUserActive(user: AdminUserDto): Promise<void> {
+    if (togglingUserId !== null) {
+      return;
+    }
+
+    setTogglingUserId(user.id);
+    setUserFeedback(null);
+
+    try {
+      const response = await fetch(`/api/v1/admin/users/${encodeURIComponent(user.id)}`, {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive: !user.isActive }),
+      });
+      const json: unknown = await response.json();
+
+      if (!response.ok) {
+        setUserFeedback({
+          kind: "error",
+          message: extractApiErrorMessage(json, "Não foi possível alterar o status do usuário."),
+        });
+        return;
+      }
+
+      const parsed = adminUserMutationResponseSchema.parse(json);
+      setUsers((prev) =>
+        prev.map((item) => (item.id === parsed.user.id ? parsed.user : item)),
+      );
+      setUserFeedback({
+        kind: "success",
+        message: `Usuário ${parsed.user.fullName} marcado como ${
+          parsed.user.isActive ? "Ativo" : "Inativo"
+        }.`,
+      });
+      await Promise.all([
+        loadOverview(),
+        loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter),
+      ]);
+    } catch {
+      setUserFeedback({
+        kind: "error",
+        message: "Erro de comunicação ao atualizar o status do usuário.",
+      });
+    } finally {
+      setTogglingUserId(null);
+    }
+  }
+
+  async function handleResetPassword(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (resetPasswordUser === null || isResettingPassword) {
+      return;
+    }
+
+    if (resetPasswordValue.length < 6) {
+      setResetPasswordError("A nova senha deve ter no mínimo 6 caracteres.");
+      return;
+    }
+
+    setIsResettingPassword(true);
+    setResetPasswordError(null);
+    setUserFeedback(null);
+
+    try {
+      const response = await fetch(
+        `/api/v1/admin/users/${encodeURIComponent(resetPasswordUser.id)}`,
+        {
+          method: "PATCH",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ newPassword: resetPasswordValue }),
+        },
+      );
+      const json: unknown = await response.json();
+
+      if (!response.ok) {
+        setResetPasswordError(
+          extractApiErrorMessage(json, "Não foi possível redefinir a senha do usuário."),
+        );
+        return;
+      }
+
+      const parsed = adminUserMutationResponseSchema.parse(json);
+      setResetPasswordUser(null);
+      setResetPasswordValue("");
+      setResetPasswordError(null);
+      setUserFeedback({
+        kind: "success",
+        message: `Senha de ${parsed.user.fullName} redefinida com sucesso.`,
+      });
+      void loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter);
+    } catch {
+      setResetPasswordError("Erro de comunicação ao redefinir a senha.");
+    } finally {
+      setIsResettingPassword(false);
+    }
+  }
+
   const counts = overview?.todayOperationalCounts;
   const hasPreviousPage = auditOffset > 0;
   const hasNextPage = auditOffset + AUDIT_PAGE_SIZE < auditTotal;
@@ -467,6 +900,7 @@ export function AdminDashboardClient() {
               type="button"
               onClick={() => {
                 void loadOverview();
+                void loadUsers();
                 void loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter);
               }}
               className="inline-flex min-h-8 items-center rounded-lg border border-[var(--brand-aqua-border)] bg-white px-3 py-1 text-xs font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8]"
@@ -516,6 +950,171 @@ export function AdminDashboardClient() {
               {isLoadingOverview ? "—" : (counts?.finished ?? 0)}
             </span>
           </div>
+        </div>
+      </section>
+
+      {/* Equipe e Usuários */}
+      <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-bold text-[#263547]">Equipe e Usuários</h2>
+            <span className="rounded-full bg-[#E6F6F8] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#1E7A84]">
+              {isLoadingUsers ? "—" : users.length}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              resetCreateUserForm();
+              setIsCreateUserModalOpen(true);
+            }}
+            className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-[#263547] px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-[#1B2735] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9ED8DF] focus-visible:ring-offset-1"
+          >
+            + Novo Usuário
+          </button>
+        </div>
+
+        {usersError !== null && (
+          <div
+            role="alert"
+            className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900"
+          >
+            {usersError}
+          </div>
+        )}
+
+        {userFeedback !== null && (
+          <div
+            role="status"
+            className={`mt-3 rounded-lg border px-3 py-2 text-xs font-medium ${
+              userFeedback.kind === "success"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                : "border-rose-200 bg-rose-50 text-rose-900"
+            }`}
+          >
+            {userFeedback.message}
+          </div>
+        )}
+
+        <div className="mt-3 overflow-x-auto">
+          <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+            <thead>
+              <tr className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th className="py-2 pr-3">Nome</th>
+                <th className="px-2.5 py-2">Usuário / E-mail</th>
+                <th className="px-2.5 py-2">Perfis</th>
+                <th className="px-2.5 py-2">Registro</th>
+                <th className="px-2.5 py-2">Status</th>
+                <th className="py-2 pl-2.5 text-right">Ações</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {isLoadingUsers ? (
+                <tr>
+                  <td colSpan={6} className="py-5 text-center text-slate-400">
+                    Carregando equipe e usuários...
+                  </td>
+                </tr>
+              ) : users.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-5 text-center text-slate-500">
+                    Nenhum usuário cadastrado.
+                  </td>
+                </tr>
+              ) : (
+                users.map((user) => (
+                  <tr key={user.id} className="hover:bg-[#F4FAFB]">
+                    <td className="py-2 pr-3">
+                      <p className="font-semibold text-[#263547]">{user.fullName}</p>
+                    </td>
+                    <td className="px-2.5 py-2 text-slate-700">{user.email}</td>
+                    <td className="px-2.5 py-2">
+                      <div className="flex flex-wrap gap-1">
+                        {user.roles.map((role) => (
+                          <span
+                            key={role}
+                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${getUserRolePillClasses(
+                              role,
+                            )}`}
+                          >
+                            {USER_ROLE_PILL_LABELS[role]}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="px-2.5 py-2 whitespace-nowrap tabular-nums">
+                      {user.professional !== null ? (
+                        <div>
+                          <span
+                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                              user.professional.councilType === "CRP"
+                                ? "bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200"
+                                : "bg-sky-50 text-[#263547] ring-1 ring-sky-200"
+                            }`}
+                          >
+                            {user.professional.councilType} {user.professional.councilNumber}-
+                            {user.professional.councilUf}
+                          </span>
+                          {user.professional.rqe !== null && user.professional.rqe.length > 0 && (
+                            <p className="mt-0.5 text-[10px] text-slate-500">
+                              RQE {user.professional.rqe}
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </td>
+                    <td className="px-2.5 py-2 whitespace-nowrap">
+                      <span
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          user.isActive
+                            ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
+                            : "bg-slate-100 text-slate-600 ring-1 ring-slate-200"
+                        }`}
+                      >
+                        {user.isActive ? "Ativo" : "Inativo"}
+                      </span>
+                    </td>
+                    <td className="py-2 pl-2.5 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setResetPasswordUser(user);
+                            setResetPasswordValue("");
+                            setResetPasswordError(null);
+                          }}
+                          className="inline-flex min-h-7 items-center rounded-lg border border-[#C3E7EC] bg-[#E6F6F8]/70 px-2.5 py-1 text-[11px] font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9ED8DF]"
+                        >
+                          Redefinir Senha
+                        </button>
+                        <button
+                          type="button"
+                          disabled={togglingUserId === user.id}
+                          onClick={() => {
+                            void handleToggleUserActive(user);
+                          }}
+                          className={`inline-flex min-h-7 items-center rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-60 ${
+                            user.isActive
+                              ? "border border-slate-300 bg-white text-[#263547] hover:bg-slate-100"
+                              : "bg-[#1E7A84] text-white hover:bg-[#176169]"
+                          }`}
+                        >
+                          {togglingUserId === user.id
+                            ? "Salvando..."
+                            : user.isActive
+                              ? "Desativar"
+                              : "Ativar"}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
       </section>
 
@@ -972,6 +1571,456 @@ export function AdminDashboardClient() {
           </div>
         </div>
       </section>
+
+      {/* Modal: + Novo Usuário */}
+      {isCreateUserModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="create-user-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#263547]/45 p-4 backdrop-blur-[1px]"
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !isCreatingUser) {
+              setIsCreateUserModalOpen(false);
+              setCreateUserError(null);
+            }
+          }}
+        >
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-5 shadow-xl">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <h3 id="create-user-modal-title" className="text-base font-bold text-[#263547]">
+                Novo Usuário
+              </h3>
+              <button
+                type="button"
+                disabled={isCreatingUser}
+                onClick={() => {
+                  setIsCreateUserModalOpen(false);
+                  setCreateUserError(null);
+                }}
+                aria-label="Fechar janela de cadastro"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-[#263547] disabled:opacity-50"
+              >
+                <svg
+                  aria-hidden="true"
+                  className="h-4 w-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M18 6 6 18" />
+                  <path d="m6 6 12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <form
+              onSubmit={(event) => {
+                void handleCreateUser(event);
+              }}
+              className="mt-3 space-y-3"
+            >
+              {createUserError !== null && (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900"
+                >
+                  {createUserError}
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor="newUserFullName"
+                  className="block text-[11px] font-semibold text-[#263547]"
+                >
+                  Nome completo <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  id="newUserFullName"
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={150}
+                  value={newUserFullName}
+                  onChange={(e) => setNewUserFullName(e.target.value)}
+                  placeholder="Ex.: Dra. Maria Oliveira"
+                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="newUserIdentifier"
+                    className="block text-[11px] font-semibold text-[#263547]"
+                  >
+                    Usuário ou E-mail <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    id="newUserIdentifier"
+                    type="text"
+                    required
+                    autoComplete="off"
+                    value={newUserIdentifier}
+                    onChange={(e) => setNewUserIdentifier(e.target.value)}
+                    placeholder="ex: maria ou maria@clinicachang.cloud"
+                    className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="newUserPassword"
+                    className="block text-[11px] font-semibold text-[#263547]"
+                  >
+                    Senha inicial <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    id="newUserPassword"
+                    type="password"
+                    required
+                    minLength={6}
+                    autoComplete="new-password"
+                    value={newUserPassword}
+                    onChange={(e) => setNewUserPassword(e.target.value)}
+                    placeholder="Mínimo 6 caracteres"
+                    className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                  />
+                </div>
+              </div>
+
+              <fieldset>
+                <legend className="block text-[11px] font-semibold text-[#263547]">
+                  Perfis de acesso <span className="text-rose-600">*</span>
+                </legend>
+                <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {USER_ROLE_OPTIONS.map((roleOption) => {
+                    const checked = newUserRoles.includes(roleOption.value);
+                    return (
+                      <label
+                        key={roleOption.value}
+                        className={`flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                          checked
+                            ? "border-[#1E7A84] bg-[#E6F6F8]/70 text-[#263547]"
+                            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => handleToggleRole(roleOption.value)}
+                          className="h-3.5 w-3.5 rounded border-slate-300 accent-[#1E7A84]"
+                        />
+                        <span>{roleOption.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+
+              {isClinicalRoleSelected && (
+                <div className="space-y-2.5 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-3">
+                  <p className="text-[11px] font-bold text-[#1E7A84]">
+                    Dados do profissional de saúde
+                  </p>
+
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <div>
+                      <label
+                        htmlFor="newUserCouncilType"
+                        className="block text-[11px] font-semibold text-[#263547]"
+                      >
+                        Conselho <span className="text-rose-600">*</span>
+                      </label>
+                      <select
+                        id="newUserCouncilType"
+                        value={newUserCouncilType}
+                        onChange={(e) => {
+                          const parsed = councilTypeSchema.safeParse(e.target.value);
+                          if (parsed.success) {
+                            setNewUserCouncilType(parsed.data);
+                          }
+                        }}
+                        className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                      >
+                        <option value="CRM">CRM</option>
+                        <option value="CRP">CRP</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="newUserCouncilNumber"
+                        className="block text-[11px] font-semibold text-[#263547]"
+                      >
+                        Número <span className="text-rose-600">*</span>
+                      </label>
+                      <input
+                        id="newUserCouncilNumber"
+                        type="text"
+                        required
+                        value={newUserCouncilNumber}
+                        onChange={(e) => setNewUserCouncilNumber(e.target.value)}
+                        placeholder="Ex.: 12345"
+                        className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="newUserCouncilUf"
+                        className="block text-[11px] font-semibold text-[#263547]"
+                      >
+                        UF <span className="text-rose-600">*</span>
+                      </label>
+                      <input
+                        id="newUserCouncilUf"
+                        type="text"
+                        required
+                        minLength={2}
+                        maxLength={2}
+                        value={newUserCouncilUf}
+                        onChange={(e) => setNewUserCouncilUf(e.target.value.toUpperCase())}
+                        placeholder="BA"
+                        className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs uppercase text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="newUserRqe"
+                        className="block text-[11px] font-semibold text-[#263547]"
+                      >
+                        RQE (opcional)
+                      </label>
+                      <input
+                        id="newUserRqe"
+                        type="text"
+                        value={newUserRqe}
+                        onChange={(e) => setNewUserRqe(e.target.value)}
+                        placeholder="Ex.: 9876"
+                        className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="newUserDefaultRoom"
+                        className="block text-[11px] font-semibold text-[#263547]"
+                      >
+                        Consultório padrão
+                      </label>
+                      <select
+                        id="newUserDefaultRoom"
+                        value={newUserDefaultRoomId}
+                        onChange={(e) => setNewUserDefaultRoomId(e.target.value)}
+                        className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                      >
+                        <option value="">Sem consultório padrão</option>
+                        {(overview?.rooms ?? []).map((room) => (
+                          <option key={room.id} value={room.id}>
+                            {room.code} • {room.namePt}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="newUserSignatureTitle"
+                      className="block text-[11px] font-semibold text-[#263547]"
+                    >
+                      Título na assinatura (opcional)
+                    </label>
+                    <input
+                      id="newUserSignatureTitle"
+                      type="text"
+                      maxLength={120}
+                      value={newUserSignatureTitle}
+                      onChange={(e) => setNewUserSignatureTitle(e.target.value)}
+                      placeholder="Ex.: Médica Ginecologista / Psicóloga Clínica"
+                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                    />
+                  </div>
+
+                  {overview !== null && overview.specialties.length > 0 && (
+                    <fieldset>
+                      <legend className="block text-[11px] font-semibold text-[#263547]">
+                        Especialidades
+                      </legend>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {overview.specialties.map((spec) => {
+                          const checked = newUserSpecialtyIds.includes(spec.id);
+                          return (
+                            <label
+                              key={spec.id}
+                              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                                checked
+                                  ? "border-[#1E7A84] bg-[#E6F6F8] text-[#1E7A84]"
+                                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => handleToggleSpecialty(spec.id)}
+                                className="h-3 w-3 rounded border-slate-300 accent-[#1E7A84]"
+                              />
+                              <span>{spec.namePt}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </fieldset>
+                  )}
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
+                <button
+                  type="button"
+                  disabled={isCreatingUser}
+                  onClick={() => {
+                    setIsCreateUserModalOpen(false);
+                    setCreateUserError(null);
+                  }}
+                  className="inline-flex min-h-8 items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-slate-50 disabled:opacity-60"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={isCreatingUser}
+                  className="inline-flex min-h-8 items-center rounded-lg bg-[#263547] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#1B2735] disabled:opacity-60"
+                >
+                  {isCreatingUser ? "Cadastrando..." : "Cadastrar Usuário"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Redefinir Senha */}
+      {resetPasswordUser !== null && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="reset-password-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#263547]/45 p-4 backdrop-blur-[1px]"
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !isResettingPassword) {
+              setResetPasswordUser(null);
+              setResetPasswordValue("");
+              setResetPasswordError(null);
+            }
+          }}
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-5 shadow-xl">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <h3 id="reset-password-modal-title" className="text-base font-bold text-[#263547]">
+                Redefinir Senha
+              </h3>
+              <button
+                type="button"
+                disabled={isResettingPassword}
+                onClick={() => {
+                  setResetPasswordUser(null);
+                  setResetPasswordValue("");
+                  setResetPasswordError(null);
+                }}
+                aria-label="Fechar janela de redefinição de senha"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-[#263547] disabled:opacity-50"
+              >
+                <svg
+                  aria-hidden="true"
+                  className="h-4 w-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M18 6 6 18" />
+                  <path d="m6 6 12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <form
+              onSubmit={(event) => {
+                void handleResetPassword(event);
+              }}
+              className="mt-3 space-y-3"
+            >
+              <p className="text-xs text-slate-600">
+                Definir nova senha de acesso para{" "}
+                <strong className="text-[#263547]">{resetPasswordUser.fullName}</strong> (
+                {resetPasswordUser.email}).
+              </p>
+
+              {resetPasswordError !== null && (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900"
+                >
+                  {resetPasswordError}
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor="resetPasswordInput"
+                  className="block text-[11px] font-semibold text-[#263547]"
+                >
+                  Nova senha <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  id="resetPasswordInput"
+                  type="password"
+                  required
+                  minLength={6}
+                  autoComplete="new-password"
+                  value={resetPasswordValue}
+                  onChange={(e) => setResetPasswordValue(e.target.value)}
+                  placeholder="Mínimo 6 caracteres"
+                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
+                <button
+                  type="button"
+                  disabled={isResettingPassword}
+                  onClick={() => {
+                    setResetPasswordUser(null);
+                    setResetPasswordValue("");
+                    setResetPasswordError(null);
+                  }}
+                  className="inline-flex min-h-8 items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-slate-50 disabled:opacity-60"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={isResettingPassword}
+                  className="inline-flex min-h-8 items-center rounded-lg bg-[#263547] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#1B2735] disabled:opacity-60"
+                >
+                  {isResettingPassword ? "Salvando..." : "Salvar Nova Senha"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

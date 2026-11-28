@@ -20,7 +20,7 @@ const loginErrorSchema = z.object({
 
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -29,9 +29,9 @@ export default function LoginPage() {
     event.preventDefault();
     setErrorMessage(null);
 
-    const trimmedEmail = email.trim();
-    if (trimmedEmail.length === 0 || password.length === 0) {
-      setErrorMessage("Informe seu e-mail e sua senha para entrar.");
+    const trimmedIdentifier = identifier.trim();
+    if (trimmedIdentifier.length === 0 || password.length === 0) {
+      setErrorMessage("Informe seu usuário ou e-mail e sua senha para entrar.");
       return;
     }
 
@@ -42,7 +42,8 @@ export default function LoginPage() {
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
         body: JSON.stringify({
-          email: trimmedEmail,
+          identifier: trimmedIdentifier,
+          email: trimmedIdentifier,
           password,
         }),
       });
@@ -59,9 +60,9 @@ export default function LoginPage() {
         if (parsedError.success) {
           setErrorMessage(parsedError.data.error);
         } else if (response.status === 401) {
-          setErrorMessage("E-mail ou senha inválidos. Verifique suas credenciais.");
+          setErrorMessage("Usuário, e-mail ou senha inválidos. Verifique suas credenciais.");
         } else if (response.status === 422 || response.status === 400) {
-          setErrorMessage("Dados de acesso inválidos. Informe um e-mail válido e sua senha.");
+          setErrorMessage("Dados de acesso inválidos. Informe seu usuário ou e-mail e sua senha.");
         } else {
           setErrorMessage("Não foi possível autenticar no momento. Tente novamente.");
         }
@@ -121,20 +122,23 @@ export default function LoginPage() {
           >
             <div>
               <label
-                htmlFor="login-email"
+                htmlFor="login-identifier"
                 className="mb-1.5 block text-sm font-semibold text-[#263547]"
               >
-                E-mail profissional
+                Usuário ou E-mail
               </label>
               <input
-                id="login-email"
-                name="email"
-                type="email"
-                autoComplete="email"
+                id="login-identifier"
+                name="username"
+                type="text"
+                autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 required
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="nome@clinicachang.com.br"
+                value={identifier}
+                onChange={(event) => setIdentifier(event.target.value)}
+                placeholder="adalfa"
                 className="block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-[#263547] placeholder:text-slate-500 transition-colors focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/25"
               />
             </div>

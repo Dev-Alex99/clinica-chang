@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, or, sql } from "drizzle-orm";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -14,10 +14,20 @@ import {
 } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
 
-const loginBodySchema = z.object({
-  email: z.string().trim().email("E-mail inválido."),
-  password: z.string().min(1, "Senha obrigatória."),
-});
+const DEFAULT_USERNAME_DOMAIN = "clinicachang.cloud";
+
+const loginBodySchema = z
+  .object({
+    identifier: z.string().trim().min(1).max(255).optional(),
+    email: z.string().trim().min(1).max(255).optional(),
+    password: z.string().min(1, "Senha obrigatória."),
+  })
+  .refine(
+    (value) =>
+      (value.identifier !== undefined && value.identifier.length > 0) ||
+      (value.email !== undefined && value.email.length > 0),
+    { message: "Informe um usuário ou e-mail válido." },
+  );
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -37,27 +47,71 @@ export async function POST(request: NextRequest) {
   const parsed = loginBodySchema.safeParse(rawBody);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Informe um e-mail e uma senha válidos." },
+      { error: "Informe um usuário ou e-mail e uma senha válidos." },
       { status: 400, headers: NO_STORE_HEADERS },
     );
   }
 
   const db = getDb();
-  const normalizedEmail = parsed.data.email.toLowerCase();
+  const normalizedIdentifier = (parsed.data.identifier ?? parsed.data.email ?? "")
+    .trim()
+    .toLowerCase();
   const { ipAddress, userAgent } = extractRequestClientMetadata(request.headers);
 
   try {
-    const [userRow] = await db
-      .select({
-        id: users.id,
-        email: users.email,
-        fullName: users.fullName,
-        passwordHash: users.passwordHash,
-        isActive: users.isActive,
-      })
-      .from(users)
-      .where(eq(users.email, normalizedEmail))
-      .limit(1);
+    let userRow:
+      | {
+          id: string;
+          email: string;
+          fullName: string;
+          passwordHash: string;
+          isActive: boolean;
+        }
+      | undefined;
+
+    if (normalizedIdentifier.includes("@")) {
+      const [exactMatch] = await db
+        .select({
+          id: users.id,
+          email: users.email,
+          fullName: users.fullName,
+          passwordHash: users.passwordHash,
+          isActive: users.isActive,
+        })
+        .from(users)
+        .where(sql`lower(${users.email}) = ${normalizedIdentifier}`)
+        .limit(1);
+
+      userRow = exactMatch;
+    } else {
+      const defaultDomainEmail = `${normalizedIdentifier}@${DEFAULT_USERNAME_DOMAIN}`;
+      const candidates = await db
+        .select({
+          id: users.id,
+          email: users.email,
+          fullName: users.fullName,
+          passwordHash: users.passwordHash,
+          isActive: users.isActive,
+        })
+        .from(users)
+        .where(
+          or(
+            sql`lower(${users.email}) = ${defaultDomainEmail}`,
+            sql`split_part(lower(${users.email}), '@', 1) = ${normalizedIdentifier}`,
+          ),
+        );
+
+      const activeCandidates = candidates.filter((candidate) => candidate.isActive);
+      if (activeCandidates.length === 1) {
+        userRow = activeCandidates[0];
+      } else if (activeCandidates.length > 1) {
+        userRow = activeCandidates.find(
+          (candidate) => candidate.email.toLowerCase() === defaultDomainEmail,
+        );
+      } else if (candidates.length === 1) {
+        userRow = candidates[0];
+      }
+    }
 
     const passwordMatches =
       userRow !== undefined && userRow.isActive

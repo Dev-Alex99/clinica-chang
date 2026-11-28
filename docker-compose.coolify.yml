@@ -23,6 +23,9 @@ services:
       CLINIC_PHONE: ${CLINIC_PHONE:-}
       CLINIC_CNPJ: ${CLINIC_CNPJ:-}
       CLINIC_CNES: ${CLINIC_CNES:-}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-adalfa@clinicachang.cloud}
+      BOOTSTRAP_ADMIN_NAME: ${BOOTSTRAP_ADMIN_NAME:-Dra. Adalfa Chang}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
     volumes:
       - clinica_chang_attachments:/app/storage/attachments
     healthcheck:
