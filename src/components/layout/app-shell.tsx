@@ -28,21 +28,16 @@ const ROLE_BADGE_CLASSES: Readonly<Record<Role, string>> = {
   ADMIN: "bg-amber-50 text-amber-800 border-amber-200",
 };
 
-function resolveActorDisplayLabel(actor: AuthActor): string {
+function resolveActorIdentifier(actor: AuthActor): string | null {
   if (
     actor.councilType !== null &&
     actor.councilNumber !== null &&
     actor.councilNumber.trim().length > 0
   ) {
-    return `${actor.councilType} ${actor.councilNumber}`;
+    return `${actor.councilType} ${actor.councilNumber.trim()}`;
   }
 
-  const primaryRole = actor.activeRole ?? actor.roles[0];
-  if (primaryRole !== undefined) {
-    return ROLE_LABELS_PT_BR[primaryRole];
-  }
-
-  return "Equipe Clínica";
+  return null;
 }
 
 export function AppShell({ actor, activePath, children }: AppShellProps) {
@@ -52,7 +47,7 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
   const canAccessRecepcao = hasAnyRole(actor, ["SECRETARY", "ADMIN"]);
   const canAccessAtendimento = hasAnyRole(actor, ["DOCTOR", "PSYCHOLOGIST"]);
   const canAccessAdmin = hasAnyRole(actor, ["ADMIN"]);
-  const actorDisplayLabel = resolveActorDisplayLabel(actor);
+  const actorIdentifier = resolveActorIdentifier(actor);
 
   async function handleLogout(): Promise<void> {
     if (isLoggingOut) {
@@ -74,7 +69,7 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
   }
 
   const navLinkClass = (isActive: boolean): string =>
-    `inline-flex min-h-10 items-center rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1 ${
+    `inline-flex min-h-9 items-center rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1 ${
       isActive
         ? "bg-[#263547] text-white shadow-xs"
         : "text-[#263547]/80 hover:bg-[#E6F6F8] hover:text-[#263547]"
@@ -87,22 +82,18 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
           aria-hidden="true"
           className="h-1 w-full bg-gradient-to-r from-[#9ED8DF] via-[#BBE5EA] to-[#9ED8DF]"
         />
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-          <div className="flex flex-wrap items-center gap-6">
+        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6">
+          <div className="flex flex-wrap items-center gap-5">
             <Link
               href={canAccessRecepcao ? "/recepcao" : "/atendimento"}
               className="inline-flex items-center rounded-lg py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2"
             >
-              <ClinicaChangLogo
-                variant="full"
-                aquaAccent
-                subtitle="Salvador, BA"
-              />
+              <ClinicaChangLogo variant="compact" aquaAccent />
             </Link>
 
             <nav
               aria-label="Navegação principal"
-              className="flex flex-wrap items-center gap-1.5"
+              className="flex flex-wrap items-center gap-1"
             >
               {canAccessRecepcao && (
                 <Link
@@ -136,21 +127,29 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
             </nav>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-semibold text-[#263547]">
-                {actorDisplayLabel}
-              </span>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {actor.roles.map((role) => (
-                  <span
-                    key={role}
-                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${ROLE_BADGE_CLASSES[role]}`}
-                  >
-                    {ROLE_LABELS_PT_BR[role]}
-                  </span>
-                ))}
-              </div>
+              {actorIdentifier !== null ? (
+                <span className="text-sm font-semibold tabular-nums text-[#263547]">
+                  {actorIdentifier}
+                </span>
+              ) : actor.roles.length === 0 ? (
+                <span className="text-sm font-semibold text-[#263547]">
+                  Equipe Clínica
+                </span>
+              ) : null}
+              {actor.roles.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {actor.roles.map((role) => (
+                    <span
+                      key={role}
+                      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${ROLE_BADGE_CLASSES[role]}`}
+                    >
+                      {ROLE_LABELS_PT_BR[role]}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
 
             <button
@@ -159,7 +158,7 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
                 void handleLogout();
               }}
               disabled={isLoggingOut}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[var(--brand-aqua-border)] bg-white px-3.5 py-2 text-sm font-semibold text-[#263547] transition-colors hover:border-[#9ED8DF] hover:bg-[#E6F6F8] hover:text-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--brand-aqua-border)] bg-white px-3 py-1.5 text-sm font-semibold text-[#263547] transition-colors hover:border-[#9ED8DF] hover:bg-[#E6F6F8] hover:text-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <svg
                 aria-hidden="true"
@@ -181,7 +180,7 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+      <main className="mx-auto max-w-[1600px] px-4 py-4 sm:px-6">{children}</main>
     </div>
   );
 }

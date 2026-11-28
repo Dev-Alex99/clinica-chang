@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, lte, or } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
@@ -13,6 +13,8 @@ import {
   users,
 } from "@/db/schema";
 import type { Room, Specialty } from "@/db/schema";
+import { ROOM_TYPES } from "@/db/schema/enums";
+import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
@@ -49,6 +51,15 @@ export const toggleRoomActiveSchema = z.object({
   isActive: z.boolean(),
 });
 
+export const createRoomSchema = z.object({
+  name: z.string().trim().min(2, "Informe o nome da sala.").max(120),
+  description: z.string().trim().max(300).optional(),
+  code: z.string().trim().min(2).max(20).optional(),
+  roomType: z.enum(ROOM_TYPES).optional().default("GENERAL"),
+});
+
+export type CreateRoomInput = z.input<typeof createRoomSchema>;
+
 export class RoomNotFoundError extends Error {
   public readonly statusCode = 404 as const;
   public readonly code = "ROOM_NOT_FOUND" as const;
@@ -59,6 +70,19 @@ export class RoomNotFoundError extends Error {
     super(`Room ${roomId} not found`);
     this.name = "RoomNotFoundError";
     this.roomId = roomId;
+  }
+}
+
+export class RoomAlreadyExistsError extends Error {
+  public readonly statusCode = 409 as const;
+  public readonly code = "ROOM_ALREADY_EXISTS" as const;
+  public readonly roomName: string;
+  public readonly userMessagePtBr = "Já existe uma sala cadastrada com este nome ou código.";
+
+  constructor(roomName: string) {
+    super(`Room already exists: ${roomName}`);
+    this.name = "RoomAlreadyExistsError";
+    this.roomName = roomName;
   }
 }
 
@@ -399,4 +423,120 @@ export async function toggleRoomActive(
 
     return updated;
   });
+}
+
+function generateRoomCode(name: string, explicitCode?: string): string {
+  if (explicitCode !== undefined && explicitCode.trim().length > 0) {
+    return explicitCode.trim().toUpperCase().slice(0, 20);
+  }
+  const normalized = name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+  const prefix = normalized.length > 0 ? normalized.slice(0, 14) : "SALA";
+  const suffix = generateUuidV7().replace(/-/g, "").slice(-5).toUpperCase();
+  return `${prefix}-${suffix}`.slice(0, 20);
+}
+
+function isPgUniqueViolation(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) {
+    return false;
+  }
+  if ("code" in error && error.code === "23505") {
+    return true;
+  }
+  if ("cause" in error) {
+    return isPgUniqueViolation(error.cause);
+  }
+  return false;
+}
+
+/**
+ * Creates a new clinic room with duplicate name/code protection (409) and
+ * fail-closed `ROOM_CREATED` audit logging. Strictly `ADMIN`-only.
+ */
+export async function createRoom(
+  actor: AuthActor,
+  input: CreateRoomInput,
+  clientMeta: RequestClientMetadata,
+  db: AppDatabase = getDb(),
+): Promise<Room> {
+  try {
+    assertAuthorized(actor, "clinic_config", "update");
+  } catch (error: unknown) {
+    if (error instanceof AuthorizationError) {
+      await recordAuditEvent(db, {
+        actorId: actor.userId,
+        actorRole: resolveActorRole(actor),
+        action: "ACCESS_DENIED",
+        resourceType: "clinic_config",
+        resourceId: null,
+        patientId: null,
+        ipAddress: clientMeta.ipAddress,
+        userAgent: clientMeta.userAgent,
+        metadata: { reason: "Denied room creation on clinic_config" },
+      });
+    }
+    throw error;
+  }
+
+  const parsed = createRoomSchema.parse(input);
+  const roomCode = generateRoomCode(parsed.name, parsed.code);
+
+  try {
+    return await db.transaction(async (tx) => {
+      const existing = await tx
+        .select({ id: rooms.id })
+        .from(rooms)
+        .where(or(ilike(rooms.namePt, parsed.name), eq(rooms.code, roomCode)))
+        .limit(1);
+
+      if (existing.length > 0) {
+        throw new RoomAlreadyExistsError(parsed.name);
+      }
+
+      const roomId = generateUuidV7();
+      const [created] = await tx
+        .insert(rooms)
+        .values({
+          id: roomId,
+          code: roomCode,
+          namePt: parsed.name,
+          roomType: parsed.roomType,
+          isActive: true,
+        })
+        .returning();
+
+      if (created === undefined) {
+        throw new Error("Room insert returned no row");
+      }
+
+      await recordAuditEvent(tx, {
+        actorId: actor.userId,
+        actorRole: resolveActorRole(actor),
+        action: "ROOM_CREATED",
+        resourceType: "clinic_config",
+        resourceId: created.id,
+        patientId: null,
+        ipAddress: clientMeta.ipAddress,
+        userAgent: clientMeta.userAgent,
+        metadata: {
+          roomCode: created.code,
+          roomType: created.roomType,
+          hasDescription:
+            parsed.description !== undefined && parsed.description.trim().length > 0,
+        },
+      });
+
+      return created;
+    });
+  } catch (error: unknown) {
+    if (isPgUniqueViolation(error)) {
+      throw new RoomAlreadyExistsError(parsed.name);
+    }
+    throw error;
+  }
 }

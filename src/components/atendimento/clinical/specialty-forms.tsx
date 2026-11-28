@@ -165,10 +165,10 @@ export function SpecialtyForms({
   }
 
   return (
-    <section className="rounded-2xl border border-[#C3E7EC] bg-white p-5 shadow-2xs">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#E6F6F8] pb-3">
+    <section className="rounded-2xl border border-[#C3E7EC] bg-white p-4 shadow-2xs">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#E6F6F8] pb-2.5">
         <div>
-          <h3 className="text-base font-bold text-[#263547]">
+          <h3 className="text-sm font-bold text-[#263547]">
             Seção Clínica da Especialidade
           </h3>
           <p className="text-xs text-[#263547]/70">
@@ -193,7 +193,7 @@ export function SpecialtyForms({
                 onClick={() => {
                   handleSwitchSpecialty(tab.key);
                 }}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
                   isSelected
                     ? "bg-[#263547] text-white shadow-2xs"
                     : "border border-[#C3E7EC] bg-[#F4FAFB] text-[#263547] hover:bg-[#E6F6F8] disabled:cursor-not-allowed disabled:opacity-50"
@@ -257,22 +257,22 @@ function ClinicaGeralForm({ payload, disabled, onChange }: ClinicaGeralFormProps
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div>
         <div className="mb-2 flex items-center justify-between">
           <h4 className="text-xs font-bold uppercase tracking-wide text-[#1E7A84]">
             Sinais Vitais e Antropometria
           </h4>
           {bmi !== null && (
-            <span className="rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-2.5 py-0.5 text-xs font-semibold text-[#263547]">
+            <span className="rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-2.5 py-0.5 text-xs font-semibold tabular-nums text-[#263547]">
               IMC: {bmi} kg/m²
             </span>
           )}
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-6">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-[#263547]">
+            <label className="mb-1 block text-[11px] font-semibold text-[#263547]">
               PA Sistólica (mmHg)
             </label>
             <input
@@ -285,12 +285,12 @@ function ClinicaGeralForm({ payload, disabled, onChange }: ClinicaGeralFormProps
                 updateVitals({ bpSystolic: parseOptionalInt(event.target.value) });
               }}
               placeholder="120"
-              className="w-full rounded-lg border border-[#C3E7EC] px-3 py-2 text-sm text-[#263547] disabled:bg-slate-50"
+              className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-[#263547]">
+            <label className="mb-1 block text-[11px] font-semibold text-[#263547]">
               PA Diastólica (mmHg)
             </label>
             <input
@@ -303,12 +303,12 @@ function ClinicaGeralForm({ payload, disabled, onChange }: ClinicaGeralFormProps
                 updateVitals({ bpDiastolic: parseOptionalInt(event.target.value) });
               }}
               placeholder="80"
-              className="w-full rounded-lg border border-[#C3E7EC] px-3 py-2 text-sm text-[#263547] disabled:bg-slate-50"
+              className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-[#263547]">
+            <label className="mb-1 block text-[11px] font-semibold text-[#263547]">
               FC (bpm)
             </label>
             <input
@@ -321,13 +321,13 @@ function ClinicaGeralForm({ payload, disabled, onChange }: ClinicaGeralFormProps
                 updateVitals({ heartRate: parseOptionalInt(event.target.value) });
               }}
               placeholder="72"
-              className="w-full rounded-lg border border-[#C3E7EC] px-3 py-2 text-sm text-[#263547] disabled:bg-slate-50"
+              className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-[#263547]">
-              Temperatura (°C)
+            <label className="mb-1 block text-[11px] font-semibold text-[#263547]">
+              Temp. (°C)
             </label>
             <input
               type="number"
@@ -340,12 +340,12 @@ function ClinicaGeralForm({ payload, disabled, onChange }: ClinicaGeralFormProps
                 updateVitals({ temperatureC: parseOptionalFloat(event.target.value) });
               }}
               placeholder="36.5"
-              className="w-full rounded-lg border border-[#C3E7EC] px-3 py-2 text-sm text-[#263547] disabled:bg-slate-50"
+              className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-[#263547]">
+            <label className="mb-1 block text-[11px] font-semibold text-[#263547]">
               SpO2 (%)
             </label>
             <input
@@ -358,12 +358,12 @@ function ClinicaGeralForm({ payload, disabled, onChange }: ClinicaGeralFormProps
                 updateVitals({ spo2: parseOptionalInt(event.target.value) });
               }}
               placeholder="98"
-              className="w-full rounded-lg border border-[#C3E7EC] px-3 py-2 text-sm text-[#263547] disabled:bg-slate-50"
+              className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-[#263547]">
+            <label className="mb-1 block text-[11px] font-semibold text-[#263547]">
               Peso (kg)
             </label>
             <input
@@ -377,12 +377,12 @@ function ClinicaGeralForm({ payload, disabled, onChange }: ClinicaGeralFormProps
                 updateVitals({ weightKg: parseOptionalFloat(event.target.value) });
               }}
               placeholder="70.5"
-              className="w-full rounded-lg border border-[#C3E7EC] px-3 py-2 text-sm text-[#263547] disabled:bg-slate-50"
+              className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-[#263547]">
+            <label className="mb-1 block text-[11px] font-semibold text-[#263547]">
               Altura (cm)
             </label>
             <input
@@ -396,13 +396,13 @@ function ClinicaGeralForm({ payload, disabled, onChange }: ClinicaGeralFormProps
                 updateVitals({ heightCm: parseOptionalFloat(event.target.value) });
               }}
               placeholder="170"
-              className="w-full rounded-lg border border-[#C3E7EC] px-3 py-2 text-sm text-[#263547] disabled:bg-slate-50"
+              className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-[#263547]">
-              Retorno sugerido (dias)
+            <label className="mb-1 block text-[11px] font-semibold text-[#263547]">
+              Retorno (dias)
             </label>
             <input
               type="number"
@@ -417,7 +417,7 @@ function ClinicaGeralForm({ payload, disabled, onChange }: ClinicaGeralFormProps
                 });
               }}
               placeholder="30"
-              className="w-full rounded-lg border border-[#C3E7EC] px-3 py-2 text-sm text-[#263547] disabled:bg-slate-50"
+              className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
             />
           </div>
         </div>
@@ -428,7 +428,7 @@ function ClinicaGeralForm({ payload, disabled, onChange }: ClinicaGeralFormProps
           Exame Físico Detalhado
         </label>
         <textarea
-          rows={4}
+          rows={3}
           disabled={disabled}
           value={payload.physicalExam ?? ""}
           onChange={(event) => {
@@ -439,7 +439,7 @@ function ClinicaGeralForm({ payload, disabled, onChange }: ClinicaGeralFormProps
             });
           }}
           placeholder="Descreva o exame físico geral e segmentar (ACV, AR, abdome, extremidades)..."
-          className="w-full rounded-xl border border-[#C3E7EC] px-3 py-2 text-sm text-[#263547] disabled:bg-slate-50"
+          className="w-full rounded-xl border border-[#C3E7EC] px-3 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
         />
       </div>
     </div>

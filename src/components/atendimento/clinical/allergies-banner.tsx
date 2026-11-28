@@ -16,6 +16,7 @@ import type { PatientAllergyDto } from "./types";
 
 interface AllergiesBannerProps {
   readonly patientId: string;
+  readonly embedded?: boolean;
 }
 
 const CATEGORY_LABELS: Readonly<Record<AllergyCategory, string>> = {
@@ -34,14 +35,14 @@ const SEVERITY_LABELS: Readonly<Record<AllergySeverity, string>> = {
   LIFE_THREATENING: "Risco de Vida",
 };
 
-const SEVERITY_BADGE_CLASSES: Readonly<Record<AllergySeverity, string>> = {
-  MILD: "bg-amber-100 text-amber-900 border-amber-300",
-  MODERATE: "bg-orange-100 text-orange-900 border-orange-300",
-  SEVERE: "bg-red-600 text-white border-red-700",
-  LIFE_THREATENING: "bg-red-900 text-white border-red-950 font-bold",
+const SEVERITY_CHIP_CLASSES: Readonly<Record<AllergySeverity, string>> = {
+  MILD: "border-red-300 bg-white text-red-900",
+  MODERATE: "border-red-400 bg-red-100 text-red-950",
+  SEVERE: "border-red-700 bg-red-600 text-white",
+  LIFE_THREATENING: "border-red-950 bg-red-900 text-white font-bold",
 };
 
-export function AllergiesBanner({ patientId }: AllergiesBannerProps) {
+export function AllergiesBanner({ patientId, embedded = false }: AllergiesBannerProps) {
   const [allergies, setAllergies] = useState<readonly PatientAllergyDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -162,53 +163,93 @@ export function AllergiesBanner({ patientId }: AllergiesBannerProps) {
   const inactiveAllergies = allergies.filter((item) => item.status !== "ACTIVE");
   const hasActive = activeAllergies.length > 0;
 
-  return (
-    <section
-      aria-label="Alertas de Alergias do Paciente"
-      className={`rounded-2xl border-2 p-4 shadow-xs transition-colors ${
+  const wrapperClass = embedded
+    ? `border-t px-4 py-1.5 transition-colors ${
         hasActive
-          ? "border-red-500 bg-red-50 text-red-950"
-          : "border-red-200 bg-white text-[#263547]"
-      }`}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
+          ? "border-red-300 bg-red-50 text-red-950"
+          : "border-[#E6F6F8] bg-[#F8FCFD] text-[#263547]"
+      }`
+    : `rounded-xl border px-4 py-2 shadow-2xs transition-colors ${
+        hasActive
+          ? "border-red-400 bg-red-50 text-red-950"
+          : "border-[#C3E7EC] bg-white text-[#263547]"
+      }`;
+
+  return (
+    <section aria-label="Alertas de Alergias do Paciente" className={wrapperClass}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
           <span
-            className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
-              hasActive ? "bg-red-600 text-white" : "bg-red-100 text-red-700"
+            className={`inline-flex shrink-0 items-center gap-1 text-[11px] font-bold uppercase tracking-wide ${
+              hasActive ? "text-red-800" : "text-slate-500"
             }`}
-            aria-hidden="true"
           >
-            !
+            <svg
+              className={`h-3.5 w-3.5 shrink-0 ${hasActive ? "text-red-600" : "text-slate-400"}`}
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path
+                fillRule="evenodd"
+                d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495ZM10 6a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 10 6Zm0 9a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"
+                clipRule="evenodd"
+              />
+            </svg>
+            Alergias:
           </span>
-          <div>
-            <h2 className="text-sm font-bold uppercase tracking-wide text-red-800">
-              {hasActive
-                ? `Alerta de Alergias Ativas (${activeAllergies.length})`
-                : "Alergias Registradas"}
-            </h2>
-            {isLoading ? (
-              <p className="text-xs text-red-700/80">Carregando alertas de alergias...</p>
-            ) : !hasActive ? (
-              <p className="text-xs text-[#263547]/75">
-                Nenhuma alergia ativa registrada para este paciente. Confirme sempre com o paciente.
-              </p>
-            ) : null}
-          </div>
+
+          {isLoading ? (
+            <span className="text-xs text-slate-400">Carregando...</span>
+          ) : !hasActive ? (
+            <span className="text-xs text-slate-500">Sem alergias ativas</span>
+          ) : (
+            activeAllergies.map((allergy) => {
+              const isDarkChip =
+                allergy.severity === "SEVERE" || allergy.severity === "LIFE_THREATENING";
+              return (
+                <span
+                  key={allergy.id}
+                  title={`${CATEGORY_LABELS[allergy.category]}${allergy.reaction !== null ? ` • Reação: ${allergy.reaction}` : ""}`}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-semibold ${SEVERITY_CHIP_CLASSES[allergy.severity]}`}
+                >
+                  <span>
+                    {allergy.substance} · {SEVERITY_LABELS[allergy.severity]}
+                    {allergy.reaction !== null ? ` (${allergy.reaction})` : ""}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={togglingId === allergy.id}
+                    aria-label={`Desativar alergia a ${allergy.substance}`}
+                    onClick={() => {
+                      void handleToggleStatus(allergy.id, "RESOLVED");
+                    }}
+                    className={`rounded-full px-1 text-[11px] leading-none transition-colors disabled:opacity-50 ${
+                      isDarkChip
+                        ? "text-red-100 hover:bg-red-800 hover:text-white"
+                        : "text-red-700 hover:bg-red-200 hover:text-red-950"
+                    }`}
+                  >
+                    {togglingId === allergy.id ? "…" : "×"}
+                  </button>
+                </span>
+              );
+            })
+          )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
           {inactiveAllergies.length > 0 && (
             <button
               type="button"
               onClick={() => {
                 setShowInactive((prev) => !prev);
               }}
-              className="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-800 hover:bg-red-100"
+              className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-slate-50"
             >
               {showInactive
                 ? "Ocultar inativas"
-                : `Ver inativas (${inactiveAllergies.length})`}
+                : `Inativas (${inactiveAllergies.length})`}
             </button>
           )}
           <button
@@ -216,9 +257,13 @@ export function AllergiesBanner({ patientId }: AllergiesBannerProps) {
             onClick={() => {
               setShowForm((prev) => !prev);
             }}
-            className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-red-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+            className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 ${
+              hasActive
+                ? "bg-red-700 text-white hover:bg-red-800"
+                : "border border-red-200 bg-white text-red-700 hover:bg-red-50"
+            }`}
           >
-            {showForm ? "Cancelar" : "+ Registrar Alergia"}
+            {showForm ? "Fechar" : "+ Alergia"}
           </button>
         </div>
       </div>
@@ -226,80 +271,35 @@ export function AllergiesBanner({ patientId }: AllergiesBannerProps) {
       {errorMessage !== null && (
         <div
           role="alert"
-          className="mt-3 rounded-lg border border-red-400 bg-red-100 px-3 py-2 text-xs font-medium text-red-900"
+          className="mt-1.5 rounded-lg border border-red-300 bg-red-100 px-2.5 py-1 text-xs font-medium text-red-900"
         >
           {errorMessage}
         </div>
       )}
 
-      {hasActive && (
-        <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {activeAllergies.map((allergy) => (
-            <li
+      {showInactive && inactiveAllergies.length > 0 && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 border-t border-red-200/70 pt-1.5">
+          <span className="text-[11px] font-semibold text-slate-500">Inativas:</span>
+          {inactiveAllergies.map((allergy) => (
+            <span
               key={allergy.id}
-              className="flex items-start justify-between gap-2 rounded-xl border border-red-300 bg-white px-3 py-2.5 shadow-2xs"
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-500"
             >
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-sm font-bold text-red-950">{allergy.substance}</span>
-                  <span
-                    className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${SEVERITY_BADGE_CLASSES[allergy.severity]}`}
-                  >
-                    {SEVERITY_LABELS[allergy.severity]}
-                  </span>
-                </div>
-                <p className="mt-0.5 text-xs font-medium text-red-800/80">
-                  {CATEGORY_LABELS[allergy.category]}
-                  {allergy.reaction !== null ? ` • Reação: ${allergy.reaction}` : ""}
-                </p>
-              </div>
+              <span className="line-through">
+                {allergy.substance} · {SEVERITY_LABELS[allergy.severity]}
+              </span>
               <button
                 type="button"
                 disabled={togglingId === allergy.id}
                 onClick={() => {
-                  void handleToggleStatus(allergy.id, "RESOLVED");
+                  void handleToggleStatus(allergy.id, "ACTIVE");
                 }}
-                className="shrink-0 rounded-md border border-red-200 px-2 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                className="font-semibold text-[#1E7A84] hover:underline disabled:opacity-50"
               >
-                {togglingId === allergy.id ? "..." : "Desativar"}
+                {togglingId === allergy.id ? "…" : "Reativar"}
               </button>
-            </li>
+            </span>
           ))}
-        </ul>
-      )}
-
-      {showInactive && inactiveAllergies.length > 0 && (
-        <div className="mt-3 border-t border-red-200 pt-3">
-          <p className="mb-2 text-xs font-semibold text-red-900/70">
-            Alergias Desativadas / Resolvidas
-          </p>
-          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {inactiveAllergies.map((allergy) => (
-              <li
-                key={allergy.id}
-                className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-600"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold line-through">
-                    {allergy.substance}
-                  </p>
-                  <p className="text-[11px]">
-                    {CATEGORY_LABELS[allergy.category]} • {SEVERITY_LABELS[allergy.severity]}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  disabled={togglingId === allergy.id}
-                  onClick={() => {
-                    void handleToggleStatus(allergy.id, "ACTIVE");
-                  }}
-                  className="shrink-0 rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-[#263547] hover:bg-slate-100 disabled:opacity-50"
-                >
-                  {togglingId === allergy.id ? "..." : "Reativar"}
-                </button>
-              </li>
-            ))}
-          </ul>
         </div>
       )}
 
@@ -308,12 +308,12 @@ export function AllergiesBanner({ patientId }: AllergiesBannerProps) {
           onSubmit={(event) => {
             void handleCreateAllergy(event);
           }}
-          className="mt-3 grid gap-3 rounded-xl border border-red-300 bg-white p-3.5 sm:grid-cols-2 lg:grid-cols-4"
+          className="mt-2 grid gap-2 rounded-xl border border-red-200 bg-white p-2.5 sm:grid-cols-2 lg:grid-cols-12"
         >
-          <div>
+          <div className="lg:col-span-3">
             <label
               htmlFor="allergy-substance"
-              className="mb-1 block text-xs font-semibold text-[#263547]"
+              className="mb-0.5 block text-[11px] font-semibold text-[#263547]"
             >
               Substância *
             </label>
@@ -325,15 +325,15 @@ export function AllergiesBanner({ patientId }: AllergiesBannerProps) {
               onChange={(event) => {
                 setSubstance(event.target.value);
               }}
-              placeholder="Ex.: Dipirona, Penicilina, Camarão"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+              placeholder="Ex.: Dipirona, Penicilina"
+              className="w-full rounded-lg border border-slate-300 px-2.5 py-1 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
             />
           </div>
 
-          <div>
+          <div className="lg:col-span-2">
             <label
               htmlFor="allergy-category"
-              className="mb-1 block text-xs font-semibold text-[#263547]"
+              className="mb-0.5 block text-[11px] font-semibold text-[#263547]"
             >
               Categoria
             </label>
@@ -343,7 +343,7 @@ export function AllergiesBanner({ patientId }: AllergiesBannerProps) {
               onChange={(event) => {
                 setCategory(event.target.value as AllergyCategory);
               }}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+              className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
             >
               {ALLERGY_CATEGORIES.map((item) => (
                 <option key={item} value={item}>
@@ -353,10 +353,10 @@ export function AllergiesBanner({ patientId }: AllergiesBannerProps) {
             </select>
           </div>
 
-          <div>
+          <div className="lg:col-span-2">
             <label
               htmlFor="allergy-severity"
-              className="mb-1 block text-xs font-semibold text-[#263547]"
+              className="mb-0.5 block text-[11px] font-semibold text-[#263547]"
             >
               Gravidade
             </label>
@@ -366,7 +366,7 @@ export function AllergiesBanner({ patientId }: AllergiesBannerProps) {
               onChange={(event) => {
                 setSeverity(event.target.value as AllergySeverity);
               }}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+              className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
             >
               {ALLERGY_SEVERITIES.map((item) => (
                 <option key={item} value={item}>
@@ -376,10 +376,10 @@ export function AllergiesBanner({ patientId }: AllergiesBannerProps) {
             </select>
           </div>
 
-          <div>
+          <div className="lg:col-span-3">
             <label
               htmlFor="allergy-reaction"
-              className="mb-1 block text-xs font-semibold text-[#263547]"
+              className="mb-0.5 block text-[11px] font-semibold text-[#263547]"
             >
               Reação Observada
             </label>
@@ -391,26 +391,26 @@ export function AllergiesBanner({ patientId }: AllergiesBannerProps) {
                 setReaction(event.target.value);
               }}
               placeholder="Ex.: Urticária, angioedema"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+              className="w-full rounded-lg border border-slate-300 px-2.5 py-1 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
             />
           </div>
 
-          <div className="flex justify-end gap-2 sm:col-span-2 lg:col-span-4">
+          <div className="flex items-end justify-end gap-1.5 lg:col-span-2">
             <button
               type="button"
               onClick={() => {
                 setShowForm(false);
               }}
-              className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-[#263547] hover:bg-slate-50"
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-[#263547] hover:bg-slate-50"
             >
-              Fechar
+              Cancelar
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="rounded-lg bg-red-700 px-4 py-2 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-60"
+              className="rounded-lg bg-red-700 px-3 py-1 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-60"
             >
-              {isSubmitting ? "Salvando..." : "Salvar Alergia"}
+              {isSubmitting ? "Salvando..." : "Salvar"}
             </button>
           </div>
         </form>

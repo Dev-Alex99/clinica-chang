@@ -5,6 +5,7 @@ import type {
   AttachmentCategory,
   ClinicalDocumentType,
   ClinicalRecordStatus,
+  ConditionStatus,
   EncounterPriority,
   EncounterStatus,
 } from "@/db/schema/enums";
@@ -93,9 +94,34 @@ export interface PatientAllergyDto {
   readonly recordedByProfessional: ProfessionalDto;
 }
 
+export interface PatientConditionDto {
+  readonly id: string;
+  readonly patientId: string;
+  readonly cid10Code: string | null;
+  readonly ciap2Code: string | null;
+  readonly description: string;
+  readonly clinicalStatus: ConditionStatus;
+  readonly onsetDate: string | null;
+  readonly notes: string | null;
+  readonly recordedBy: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly recordedByProfessional: ProfessionalDto;
+}
+
 export interface ClinicalCodeOption {
   readonly code: string;
   readonly descriptionPt: string;
+}
+
+export interface PrescriptionItemDto {
+  readonly medication: string;
+  readonly dosage?: string;
+  readonly route?: string;
+  readonly quantity?: string;
+  readonly frequency?: string;
+  readonly duration?: string;
+  readonly instructions?: string;
 }
 
 export interface ClinicalDocumentPayloadDto {
@@ -106,12 +132,21 @@ export interface ClinicalDocumentPayloadDto {
   readonly cid10Code?: string;
   readonly includeCid10?: boolean;
   readonly daysOff?: number;
+  readonly startDate?: string;
+  readonly purpose?: string;
   readonly targetSpecialty?: string;
   readonly destination?: string;
   readonly examTitle?: string;
+  readonly clinicalIndication?: string;
+  readonly requestingPhysician?: string;
   readonly technique?: string;
-  readonly findings?: string;
+  readonly findings?: string | readonly string[];
   readonly impression?: string;
+  readonly items?: readonly PrescriptionItemDto[];
+  readonly exams?: readonly string[];
+  readonly attendanceDate?: string;
+  readonly startTime?: string;
+  readonly endTime?: string;
   readonly observations?: string;
 }
 

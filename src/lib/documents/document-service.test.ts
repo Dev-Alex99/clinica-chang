@@ -19,7 +19,14 @@ import {
   users,
 } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
-import { getAdminOverview, listAuditLogs, toggleRoomActive } from "@/lib/admin/admin-service";
+import { ZodError } from "zod";
+import {
+  createRoom,
+  getAdminOverview,
+  listAuditLogs,
+  RoomAlreadyExistsError,
+  toggleRoomActive,
+} from "@/lib/admin/admin-service";
 import {
   AttachmentTooLargeError,
   AttachmentUnsupportedMediaTypeError,
@@ -389,7 +396,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
     ).rejects.toBeInstanceOf(AuthorizationError);
   });
 
-  it("allows SECRETARY to export PDF ONLY when explicitly releasedForReception=true, and denies create/list", async () => {
+  it("allows SECRETARY to list and export ONLY releasedForReception=true non-psychology documents (never clinical payload), and denies create", async () => {
     // SECRETARY cannot create
     await expect(
       createClinicalDocument(
@@ -404,9 +411,9 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
       ),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
-    // SECRETARY cannot list
+    // ADMIN cannot list clinical documents
     await expect(
-      listClinicalDocuments(secretaryActor, { patientId }, CLIENT_META, db),
+      listClinicalDocuments(adminActor, { patientId }, CLIENT_META, db),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     // DOCTOR creates an ultrasound report explicitly released for reception delivery
@@ -416,15 +423,38 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
         encounterId,
         documentType: "ULTRASOUND_REPORT",
         examTitle: "Ultrassonografia de Abdome Total",
+        requestingPhysician: "Dr. Carlos Almeida",
+        clinicalIndication: "Dor em hipocôndrio direito",
         technique: "Exame realizado com transdutor convexo multifrequencial.",
-        findings: "Fígado de dimensões normais, contornos regulares e ecotextura homogênea.",
+        findings: [
+          "Fígado de dimensões normais, contornos regulares e ecotextura homogênea.",
+          "Vesícula biliar normodistendida, sem cálculos.",
+        ],
         impression: "Exame ultrassonográfico dentro dos limites da normalidade.",
-        body: "Sem alterações significativas observadas no momento do exame.",
+        body: "",
         releasedForReception: true,
       },
       CLIENT_META,
       db,
     );
+
+    // SECRETARY lists released documents and receives ONLY safe metadata (no body/payload, no unreleased docs)
+    const secretaryList = await listClinicalDocuments(
+      secretaryActor,
+      { patientId },
+      CLIENT_META,
+      db,
+    );
+    expect(secretaryList.some((doc) => doc.id === releasedReport.id)).toBe(true);
+    expect(secretaryList.every((doc) => doc.releasedForReception === true)).toBe(true);
+    expect(secretaryList.every((doc) => doc.documentType !== "PSYCHOLOGY_DECLARATION")).toBe(true);
+
+    for (const item of secretaryList) {
+      expect(item).not.toHaveProperty("payload");
+      expect(item).not.toHaveProperty("body");
+      expect(item).toHaveProperty("professionalName");
+      expect(item).toHaveProperty("title");
+    }
 
     const renderedForSecretary = await renderClinicalDocumentPdf(
       secretaryActor,
@@ -433,6 +463,114 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
       db,
     );
     expect(Buffer.from(renderedForSecretary.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
+  });
+
+  it("enforces CFM Res. 1.658/2002 CID-10 rules on MEDICAL_CERTIFICATE and renders structured PRESCRIPTION with empty body", async () => {
+    // includeCid10: true WITHOUT cid10Code rejects with ZodError (mapped to 422)
+    await expect(
+      createClinicalDocument(
+        doctorActor,
+        {
+          encounterId,
+          documentType: "MEDICAL_CERTIFICATE",
+          body: "Atesto para os devidos fins que o paciente necessita de afastamento.",
+          daysOff: 3,
+          startDate: "2026-11-28",
+          purpose: "Afastamento laboral",
+          includeCid10: true,
+        },
+        CLIENT_META,
+        db,
+      ),
+    ).rejects.toBeInstanceOf(ZodError);
+
+    // includeCid10: false strips cid10Code so it is never persisted
+    const certWithoutCid = await createClinicalDocument(
+      doctorActor,
+      {
+        encounterId,
+        documentType: "MEDICAL_CERTIFICATE",
+        body: "Atesto necessidade de repouso domiciliar.",
+        daysOff: 2,
+        includeCid10: false,
+        cid10Code: "J06.9",
+      },
+      CLIENT_META,
+      db,
+    );
+    expect(certWithoutCid.payload).not.toHaveProperty("cid10Code");
+
+    // includeCid10: true WITH cid10Code succeeds and generates valid %PDF-
+    const certWithCid = await createClinicalDocument(
+      doctorActor,
+      {
+        encounterId,
+        documentType: "MEDICAL_CERTIFICATE",
+        body: "Atesto para os devidos fins que o paciente necessita de afastamento.\tRepouso relativo.",
+        daysOff: 3,
+        startDate: "2026-11-28",
+        purpose: "Afastamento laboral",
+        includeCid10: true,
+        cid10Code: "J06.9",
+      },
+      CLIENT_META,
+      db,
+    );
+    const certPdf = await renderClinicalDocumentPdf(doctorActor, certWithCid.id, CLIENT_META, db);
+    expect(Buffer.from(certPdf.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
+
+    // Structured PRESCRIPTION with items[] (including route & quantity) and empty body succeeds
+    const structuredPrescription = await createClinicalDocument(
+      doctorActor,
+      {
+        encounterId,
+        documentType: "PRESCRIPTION",
+        body: "",
+        items: [
+          {
+            medication: "Amoxicilina 500mg",
+            dosage: "1 cápsula",
+            route: "Oral",
+            quantity: "21 cápsulas",
+            frequency: "8/8h",
+            duration: "7 dias",
+            instructions: "Ingerir com água após refeições.",
+          },
+        ],
+      },
+      CLIENT_META,
+      db,
+    );
+    const rxPdf = await renderClinicalDocumentPdf(
+      doctorActor,
+      structuredPrescription.id,
+      CLIENT_META,
+      db,
+    );
+    expect(Buffer.from(rxPdf.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
+    const parsedRxPdf = await PDFDocument.load(rxPdf.bytes);
+    expect(parsedRxPdf.getPageCount()).toBeGreaterThanOrEqual(1);
+
+    // REFERRAL with both targetSpecialty and destination renders valid %PDF-
+    const referralDoc = await createClinicalDocument(
+      doctorActor,
+      {
+        encounterId,
+        documentType: "REFERRAL",
+        targetSpecialty: "Cardiologia",
+        destination: "Hospital Português — Salvador/BA",
+        body: "Paciente com hipertensão resistente para avaliação especializada.",
+      },
+      CLIENT_META,
+      db,
+    );
+    const referralPdf = await renderClinicalDocumentPdf(
+      doctorActor,
+      referralDoc.id,
+      CLIENT_META,
+      db,
+    );
+    expect(Buffer.from(referralPdf.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
   });
 
   it("enforces strict CFP/CRP isolation for PSYCHOLOGY_DECLARATION", async () => {
@@ -456,11 +594,27 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
       {
         encounterId,
         documentType: "PSYCHOLOGY_DECLARATION",
+        purpose: "Comprovação de comparecimento",
+        attendanceDate: "2026-11-28",
+        startTime: "14:00",
+        endTime: "14:50",
         body: "Declaro para os devidos fins que o paciente compareceu ao atendimento psicológico.",
         releasedForReception: true,
       },
       CLIENT_META,
       db,
+    );
+
+    // SECRETARY listing NEVER sees PSYCHOLOGY_DECLARATION even if releasedForReception=true was requested
+    const secListAfterPsy = await listClinicalDocuments(
+      secretaryActor,
+      { patientId },
+      CLIENT_META,
+      db,
+    );
+    expect(secListAfterPsy.some((doc) => doc.id === psyDoc.id)).toBe(false);
+    expect(secListAfterPsy.some((doc) => doc.documentType === "PSYCHOLOGY_DECLARATION")).toBe(
+      false,
     );
 
     // Owner PSYCHOLOGIST can export PDF
@@ -629,5 +783,50 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
         ),
       );
     expect(roomAuditRows.length).toBeGreaterThanOrEqual(2);
+
+    // Non-ADMIN denied creating a room
+    await expect(
+      createRoom(
+        secretaryActor,
+        { name: `Consultório Negado ${runSuffix}` },
+        CLIENT_META,
+        db,
+      ),
+    ).rejects.toBeInstanceOf(AuthorizationError);
+
+    // ADMIN creates a new room with fail-closed ROOM_CREATED audit log
+    const newRoomName = `Consultório Alergologia ${runSuffix}`;
+    const createdRoom = await createRoom(
+      adminActor,
+      {
+        name: newRoomName,
+        description: "Sala equipada para testes alérgicos",
+      },
+      CLIENT_META,
+      db,
+    );
+    expect(createdRoom.namePt).toBe(newRoomName);
+    expect(createdRoom.isActive).toBe(true);
+
+    const createdRoomAudits = await db
+      .select()
+      .from(auditLogs)
+      .where(
+        and(
+          eq(auditLogs.resourceId, createdRoom.id),
+          eq(auditLogs.action, "ROOM_CREATED"),
+        ),
+      );
+    expect(createdRoomAudits).toHaveLength(1);
+
+    // Duplicate room name rejects with RoomAlreadyExistsError (409)
+    await expect(
+      createRoom(
+        adminActor,
+        { name: newRoomName },
+        CLIENT_META,
+        db,
+      ),
+    ).rejects.toBeInstanceOf(RoomAlreadyExistsError);
   });
 });

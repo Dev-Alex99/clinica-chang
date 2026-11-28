@@ -1,6 +1,8 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import type { PDFFont, PDFPage, RGB } from "pdf-lib";
 import type { ClinicalDocumentType } from "@/db/schema/enums";
+import { getClinicProfile } from "@/lib/env";
+import type { ClinicProfile } from "@/lib/env";
 
 /**
  * Clínica Chang brand palette (CODING_STANDARDS.md / Brand Identity).
@@ -21,6 +23,15 @@ const MARGIN_X = 48;
 const CONTENT_WIDTH = PAGE_WIDTH - MARGIN_X * 2;
 const FOOTER_SAFE_Y = 74;
 
+const CFM_CID10_AUTH_TEXT =
+  "Autorizo expressamente a inserção do código CID-10 neste atestado, nos termos da Resolução CFM nº 1.658/2002.";
+
+const CBR_CORRELATION_DISCLAIMER =
+  "Este exame é método complementar de diagnóstico e deve ser interpretado pelo médico assistente em correlação com os dados clínicos e demais exames do paciente.";
+
+const CFP_DECLARATION_NOTICE =
+  "Declaração emitida conforme Resolução CFP nº 06/2019, sem registro de diagnóstico, sintomas ou estados psicológicos.";
+
 export const DOCUMENT_TITLE_PT: Readonly<Record<ClinicalDocumentType, string>> = {
   PRESCRIPTION: "RECEITUÁRIO MÉDICO",
   MEDICAL_CERTIFICATE: "ATESTADO MÉDICO",
@@ -33,6 +44,8 @@ export const DOCUMENT_TITLE_PT: Readonly<Record<ClinicalDocumentType, string>> =
 export interface PdfPrescriptionItem {
   readonly medication: string;
   readonly dosage?: string | undefined;
+  readonly route?: string | undefined;
+  readonly quantity?: string | undefined;
   readonly frequency?: string | undefined;
   readonly duration?: string | undefined;
   readonly instructions?: string | undefined;
@@ -44,14 +57,21 @@ export interface PdfDocumentPayload {
   readonly cid10Code?: string | undefined;
   readonly includeCid10?: boolean | undefined;
   readonly daysOff?: number | undefined;
+  readonly startDate?: string | undefined;
+  readonly purpose?: string | undefined;
   readonly targetSpecialty?: string | undefined;
   readonly destination?: string | undefined;
   readonly examTitle?: string | undefined;
+  readonly clinicalIndication?: string | undefined;
+  readonly requestingPhysician?: string | undefined;
   readonly technique?: string | undefined;
-  readonly findings?: string | undefined;
+  readonly findings?: string | readonly string[] | undefined;
   readonly impression?: string | undefined;
   readonly items?: readonly PdfPrescriptionItem[] | undefined;
   readonly exams?: readonly string[] | undefined;
+  readonly attendanceDate?: string | undefined;
+  readonly startTime?: string | undefined;
+  readonly endTime?: string | undefined;
   readonly observations?: string | undefined;
 }
 
@@ -59,6 +79,7 @@ export interface RenderClinicalDocumentPdfInput {
   readonly documentType: ClinicalDocumentType;
   readonly verificationCode: string;
   readonly issuedAt: Date;
+  readonly clinic?: ClinicProfile | undefined;
   readonly patient: {
     readonly fullName: string;
     readonly socialName: string | null;
@@ -85,11 +106,12 @@ function sanitizeWinAnsi(input: string): string {
   const normalized = input
     .replace(/\r\n/g, "\n")
     .replace(/\r/g, "\n")
+    .replace(/\t/g, "    ")
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/[\u201C\u201D]/g, '"')
     .replace(/\u2013/g, "-")
     .replace(/\u2014/g, " - ")
-    .replace(/\u2022/g, "-")
+    .replace(/\u2022/g, "\u00B7")
     .replace(/\u00A0/g, " ");
 
   let result = "";
@@ -118,10 +140,11 @@ function formatCpfPtBr(cpf: string | null): string {
   return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9, 11)}`;
 }
 
-function formatBirthDatePtBr(birthDate: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(birthDate.trim());
+function formatDatePtBr(rawDate: string): string {
+  const trimmed = rawDate.trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
   if (match === null) {
-    return birthDate;
+    return trimmed;
   }
   return `${match[3]}/${match[2]}/${match[1]}`;
 }
@@ -145,6 +168,24 @@ export function formatDateTimeBahiaPtBr(date: Date): string {
   }).format(date);
 
   return `${datePart} às ${timePart} (Horário da Bahia)`;
+}
+
+/**
+ * Formats a formal Brazilian date ("DD de <mês> de AAAA") in `America/Bahia`.
+ */
+export function formatFormalDateBahiaPtBr(date: Date): string {
+  const parts = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Bahia",
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  }).formatToParts(date);
+
+  const day = parts.find((p) => p.type === "day")?.value ?? "01";
+  const month = (parts.find((p) => p.type === "month")?.value ?? "janeiro").toLowerCase();
+  const year = parts.find((p) => p.type === "year")?.value ?? "2026";
+
+  return `${day} de ${month} de ${year}`;
 }
 
 function wrapParagraph(
@@ -176,7 +217,6 @@ function wrapParagraph(
           wrapped.push(current);
           current = word;
         } else {
-          // Break unusually long token cleanly
           let chunk = "";
           for (const ch of word) {
             if (font.widthOfTextAtSize(chunk + ch, fontSize) <= maxWidth) {
@@ -206,39 +246,87 @@ interface BodySection {
   readonly lines: readonly string[];
 }
 
+function normalizeFindingsLines(
+  findings: string | readonly string[] | undefined,
+): string[] {
+  if (findings === undefined) {
+    return [];
+  }
+  if (typeof findings === "string") {
+    const trimmed = findings.trim();
+    return trimmed.length > 0 ? [trimmed] : [];
+  }
+  return findings.map((item) => item.trim()).filter((item) => item.length > 0);
+}
+
 function buildBodySections(
   documentType: ClinicalDocumentType,
   payload: PdfDocumentPayload,
 ): BodySection[] {
   const sections: BodySection[] = [];
+  const trimmedBody = payload.body.trim();
 
   if (documentType === "ULTRASOUND_REPORT") {
     if (payload.examTitle !== undefined && payload.examTitle.trim().length > 0) {
       sections.push({ heading: "Exame", lines: [payload.examTitle.trim()] });
     }
+    if (
+      payload.requestingPhysician !== undefined &&
+      payload.requestingPhysician.trim().length > 0
+    ) {
+      sections.push({
+        heading: "Médico Solicitante",
+        lines: [payload.requestingPhysician.trim()],
+      });
+    }
+    if (
+      payload.clinicalIndication !== undefined &&
+      payload.clinicalIndication.trim().length > 0
+    ) {
+      sections.push({
+        heading: "Indicação Clínica",
+        lines: [payload.clinicalIndication.trim()],
+      });
+    }
     if (payload.technique !== undefined && payload.technique.trim().length > 0) {
       sections.push({ heading: "Técnica", lines: [payload.technique.trim()] });
     }
-    if (payload.findings !== undefined && payload.findings.trim().length > 0) {
-      sections.push({ heading: "Achados", lines: [payload.findings.trim()] });
+
+    const findingLines = normalizeFindingsLines(payload.findings);
+    if (findingLines.length > 0) {
+      sections.push({ heading: "Achados", lines: findingLines });
     }
-    if (payload.body.trim().length > 0) {
+
+    const trimmedImpression = payload.impression?.trim() ?? "";
+    const bodyDuplicatesStructured =
+      trimmedBody.length > 0 &&
+      (findingLines.includes(trimmedBody) || trimmedBody === trimmedImpression);
+
+    if (trimmedBody.length > 0 && !bodyDuplicatesStructured) {
       sections.push({
-        heading: payload.findings !== undefined ? "Descrição Complementar" : "Descrição do Exame",
-        lines: [payload.body.trim()],
+        heading: findingLines.length > 0 ? "Descrição Complementar" : "Descrição do Exame",
+        lines: [trimmedBody],
       });
     }
-    if (payload.impression !== undefined && payload.impression.trim().length > 0) {
-      sections.push({ heading: "Impressão Diagnóstica", lines: [payload.impression.trim()] });
+
+    if (trimmedImpression.length > 0) {
+      sections.push({ heading: "Impressão Diagnóstica", lines: [trimmedImpression] });
     }
   } else if (documentType === "PRESCRIPTION") {
     if (payload.items !== undefined && payload.items.length > 0) {
       const formattedItems = payload.items.map((item, idx) => {
-        const parts = [`${idx + 1}. ${item.medication}`];
+        const headerParts = [`${idx + 1}. ${item.medication.trim()}`];
         if (item.dosage !== undefined && item.dosage.trim().length > 0) {
-          parts.push(`— ${item.dosage.trim()}`);
+          headerParts.push(`— ${item.dosage.trim()}`);
         }
+        if (item.quantity !== undefined && item.quantity.trim().length > 0) {
+          headerParts.push(`(${item.quantity.trim()})`);
+        }
+
         const details: string[] = [];
+        if (item.route !== undefined && item.route.trim().length > 0) {
+          details.push(`Via: ${item.route.trim()}`);
+        }
         if (item.frequency !== undefined && item.frequency.trim().length > 0) {
           details.push(`Posologia: ${item.frequency.trim()}`);
         }
@@ -248,61 +336,89 @@ function buildBodySections(
         if (item.instructions !== undefined && item.instructions.trim().length > 0) {
           details.push(`Orientações: ${item.instructions.trim()}`);
         }
+
         return details.length > 0
-          ? `${parts.join(" ")}\n   ${details.join(" | ")}`
-          : parts.join(" ");
+          ? `${headerParts.join(" ")}\n    ${details.join("  •  ")}`
+          : headerParts.join(" ");
       });
       sections.push({ heading: "Prescrição", lines: formattedItems });
     }
-    if (payload.body.trim().length > 0) {
+    if (trimmedBody.length > 0) {
       sections.push({
-        heading: payload.items !== undefined && payload.items.length > 0 ? "Orientações Gerais" : "Prescrição",
-        lines: [payload.body.trim()],
+        heading:
+          payload.items !== undefined && payload.items.length > 0
+            ? "Orientações Gerais"
+            : "Prescrição",
+        lines: [trimmedBody],
       });
     }
   } else if (documentType === "MEDICAL_CERTIFICATE") {
-    if (payload.body.trim().length > 0) {
-      sections.push({ lines: [payload.body.trim()] });
+    if (payload.purpose !== undefined && payload.purpose.trim().length > 0) {
+      sections.push({ heading: "Finalidade", lines: [payload.purpose.trim()] });
+    }
+    if (trimmedBody.length > 0) {
+      sections.push({ lines: [trimmedBody] });
     }
     if (payload.daysOff !== undefined) {
       const unit = payload.daysOff === 1 ? "dia" : "dias";
+      const fromText =
+        payload.startDate !== undefined && payload.startDate.trim().length > 0
+          ? `a partir de ${formatDatePtBr(payload.startDate)}`
+          : "a partir da data de emissão";
       sections.push({
         heading: "Período de Afastamento",
-        lines: [`${payload.daysOff} ${unit} a partir da data de emissão.`],
-      });
-    }
-    if (
-      payload.includeCid10 === true &&
-      payload.cid10Code !== undefined &&
-      payload.cid10Code.trim().length > 0
-    ) {
-      sections.push({
-        heading: "CID-10 (com autorização expressa do paciente)",
-        lines: [payload.cid10Code.trim()],
+        lines: [`${payload.daysOff} ${unit} ${fromText}.`],
       });
     }
   } else if (documentType === "REFERRAL") {
-    const target = payload.targetSpecialty ?? payload.destination;
-    if (target !== undefined && target.trim().length > 0) {
-      sections.push({ heading: "Especialidade / Destino", lines: [target.trim()] });
+    const referralLines: string[] = [];
+    if (payload.targetSpecialty !== undefined && payload.targetSpecialty.trim().length > 0) {
+      referralLines.push(`Especialidade: ${payload.targetSpecialty.trim()}`);
     }
-    if (payload.body.trim().length > 0) {
-      sections.push({ heading: "Justificativa Clínica", lines: [payload.body.trim()] });
+    if (payload.destination !== undefined && payload.destination.trim().length > 0) {
+      referralLines.push(`Destino / Serviço: ${payload.destination.trim()}`);
+    }
+    if (referralLines.length > 0) {
+      sections.push({ heading: "Especialidade / Destino", lines: referralLines });
+    }
+    if (trimmedBody.length > 0) {
+      sections.push({ heading: "Justificativa Clínica", lines: [trimmedBody] });
     }
   } else if (documentType === "EXAM_REQUEST") {
     if (payload.exams !== undefined && payload.exams.length > 0) {
       sections.push({
         heading: "Exames Solicitados",
-        lines: payload.exams.map((exam, idx) => `${idx + 1}. ${exam}`),
+        lines: payload.exams.map((exam, idx) => `${idx + 1}. ${exam.trim()}`),
       });
     }
-    if (payload.body.trim().length > 0) {
-      sections.push({ heading: "Indicação Clínica", lines: [payload.body.trim()] });
+    if (trimmedBody.length > 0) {
+      sections.push({ heading: "Indicação Clínica", lines: [trimmedBody] });
     }
   } else {
-    // PSYCHOLOGY_DECLARATION
-    if (payload.body.trim().length > 0) {
-      sections.push({ lines: [payload.body.trim()] });
+    // PSYCHOLOGY_DECLARATION (CFP Res. 06/2019)
+    if (payload.purpose !== undefined && payload.purpose.trim().length > 0) {
+      sections.push({ heading: "Finalidade", lines: [payload.purpose.trim()] });
+    }
+
+    const attendanceParts: string[] = [];
+    if (payload.attendanceDate !== undefined && payload.attendanceDate.trim().length > 0) {
+      attendanceParts.push(`Data do atendimento: ${formatDatePtBr(payload.attendanceDate)}`);
+    }
+    const start = payload.startTime?.trim();
+    const end = payload.endTime?.trim();
+    if (start !== undefined && start.length > 0 && end !== undefined && end.length > 0) {
+      attendanceParts.push(`Horário: das ${start} às ${end}`);
+    } else if (start !== undefined && start.length > 0) {
+      attendanceParts.push(`Horário de início: ${start}`);
+    } else if (end !== undefined && end.length > 0) {
+      attendanceParts.push(`Horário de término: ${end}`);
+    }
+    if (attendanceParts.length > 0) {
+      sections.push({ heading: "Registro de Comparecimento", lines: attendanceParts });
+    }
+
+    if (trimmedBody.length > 0) {
+      sections.push({ lines: [trimmedBody] });
     }
   }
 
@@ -313,12 +429,140 @@ function buildBodySections(
   return sections;
 }
 
+/**
+ * Draws the official Clínica Chang vector stethoscope logo mark in `#263547`
+ * inside a clean white/aqua circular emblem using `pdf-lib` primitives.
+ */
+function drawStethoscopeLogoMark(page: PDFPage, centerX: number, centerY: number): void {
+  // High-contrast circular badge so the #263547 stethoscope stands out on the Navy band
+  page.drawCircle({
+    x: centerX,
+    y: centerY,
+    size: 18,
+    color: WHITE,
+    borderColor: BRAND_AQUA,
+    borderWidth: 1.4,
+  });
+
+  // Binaural earpieces
+  page.drawCircle({
+    x: centerX - 6.5,
+    y: centerY + 9,
+    size: 1.9,
+    color: BRAND_NAVY,
+  });
+  page.drawCircle({
+    x: centerX + 6.5,
+    y: centerY + 9,
+    size: 1.9,
+    color: BRAND_NAVY,
+  });
+
+  // Left binaural tube
+  page.drawLine({
+    start: { x: centerX - 6.5, y: centerY + 9 },
+    end: { x: centerX - 7.5, y: centerY + 2 },
+    thickness: 1.7,
+    color: BRAND_NAVY,
+  });
+  page.drawLine({
+    start: { x: centerX - 7.5, y: centerY + 2 },
+    end: { x: centerX - 4, y: centerY - 3 },
+    thickness: 1.7,
+    color: BRAND_NAVY,
+  });
+  page.drawLine({
+    start: { x: centerX - 4, y: centerY - 3 },
+    end: { x: centerX, y: centerY - 4.5 },
+    thickness: 1.7,
+    color: BRAND_NAVY,
+  });
+
+  // Right binaural tube
+  page.drawLine({
+    start: { x: centerX + 6.5, y: centerY + 9 },
+    end: { x: centerX + 7.5, y: centerY + 2 },
+    thickness: 1.7,
+    color: BRAND_NAVY,
+  });
+  page.drawLine({
+    start: { x: centerX + 7.5, y: centerY + 2 },
+    end: { x: centerX + 4, y: centerY - 3 },
+    thickness: 1.7,
+    color: BRAND_NAVY,
+  });
+  page.drawLine({
+    start: { x: centerX + 4, y: centerY - 3 },
+    end: { x: centerX, y: centerY - 4.5 },
+    thickness: 1.7,
+    color: BRAND_NAVY,
+  });
+
+  // Acoustic stem & lower U-curve to chestpiece
+  page.drawLine({
+    start: { x: centerX, y: centerY - 4.5 },
+    end: { x: centerX, y: centerY - 9.5 },
+    thickness: 1.8,
+    color: BRAND_NAVY,
+  });
+  page.drawLine({
+    start: { x: centerX, y: centerY - 9.5 },
+    end: { x: centerX + 4.5, y: centerY - 11 },
+    thickness: 1.7,
+    color: BRAND_NAVY,
+  });
+  page.drawLine({
+    start: { x: centerX + 4.5, y: centerY - 11 },
+    end: { x: centerX + 8.5, y: centerY - 7.5 },
+    thickness: 1.7,
+    color: BRAND_NAVY,
+  });
+  page.drawLine({
+    start: { x: centerX + 8.5, y: centerY - 7.5 },
+    end: { x: centerX + 8.5, y: centerY - 3.5 },
+    thickness: 1.7,
+    color: BRAND_NAVY,
+  });
+
+  // Chestpiece diaphragm (ellipse + inner dot)
+  page.drawEllipse({
+    x: centerX + 8.5,
+    y: centerY - 1.5,
+    xScale: 3.6,
+    yScale: 3.6,
+    color: BRAND_AQUA,
+    borderColor: BRAND_NAVY,
+    borderWidth: 1.6,
+  });
+  page.drawCircle({
+    x: centerX + 8.5,
+    y: centerY - 1.5,
+    size: 1.2,
+    color: BRAND_NAVY,
+  });
+}
+
+function buildClinicLegalLine(clinic: ClinicProfile): string {
+  const parts: string[] = [clinic.address];
+  if (clinic.phone !== undefined) {
+    parts.push(`Tel: ${clinic.phone}`);
+  }
+  if (clinic.cnpj !== undefined) {
+    parts.push(`CNPJ: ${clinic.cnpj}`);
+  }
+  if (clinic.cnes !== undefined) {
+    parts.push(`CNES: ${clinic.cnes}`);
+  }
+  return parts.join("  •  ");
+}
+
 function drawHeader(
   page: PDFPage,
   fontRegular: PDFFont,
   fontBold: PDFFont,
+  clinic: ClinicProfile,
 ): number {
-  const headerHeight = 76;
+  const headerHeight = 88;
   const headerY = PAGE_HEIGHT - headerHeight;
 
   // Deep Slate Navy header band
@@ -339,32 +583,38 @@ function drawHeader(
     color: BRAND_AQUA,
   });
 
-  // Clinic brand mark & text
-  page.drawText(sanitizeWinAnsi("CLÍNICA CHANG"), {
-    x: MARGIN_X,
-    y: PAGE_HEIGHT - 34,
-    size: 18,
+  // Official vector stethoscope emblem
+  drawStethoscopeLogoMark(page, MARGIN_X + 18, headerY + headerHeight / 2);
+
+  const textStartX = MARGIN_X + 46;
+
+  // Clinic brand name
+  page.drawText(sanitizeWinAnsi(clinic.name.toUpperCase()), {
+    x: textStartX,
+    y: PAGE_HEIGHT - 32,
+    size: 17,
     font: fontBold,
     color: WHITE,
   });
 
+  // Specialties line
   page.drawText(
     sanitizeWinAnsi("Medicina  •  Ultrassonografia  •  Alergologia  •  Psicologia"),
     {
-      x: MARGIN_X,
-      y: PAGE_HEIGHT - 52,
-      size: 9,
+      x: textStartX,
+      y: PAGE_HEIGHT - 48,
+      size: 8.5,
       font: fontRegular,
       color: BRAND_AQUA,
     },
   );
 
-  const locationText = sanitizeWinAnsi("Salvador / Bahia — Brasil");
-  const locationWidth = fontRegular.widthOfTextAtSize(locationText, 9);
-  page.drawText(locationText, {
-    x: PAGE_WIDTH - MARGIN_X - locationWidth,
-    y: PAGE_HEIGHT - 32,
-    size: 9,
+  // Legal / contact metadata line under brand name
+  const legalLine = sanitizeWinAnsi(buildClinicLegalLine(clinic));
+  page.drawText(legalLine, {
+    x: textStartX,
+    y: PAGE_HEIGHT - 64,
+    size: 7.8,
     font: fontRegular,
     color: WHITE,
   });
@@ -373,19 +623,20 @@ function drawHeader(
   const subtitleWidth = fontRegular.widthOfTextAtSize(subtitleRight, 8);
   page.drawText(subtitleRight, {
     x: PAGE_WIDTH - MARGIN_X - subtitleWidth,
-    y: PAGE_HEIGHT - 46,
+    y: PAGE_HEIGHT - 32,
     size: 8,
     font: fontRegular,
     color: BRAND_AQUA,
   });
 
-  return headerY - 28;
+  return headerY - 26;
 }
 
 function drawFooter(
   page: PDFPage,
   fontRegular: PDFFont,
   fontBold: PDFFont,
+  clinic: ClinicProfile,
   verificationCode: string,
   pageNumber: number,
   totalPages: number,
@@ -411,7 +662,7 @@ function drawFooter(
 
   page.drawText(
     sanitizeWinAnsi(
-      "Documento emitido eletronicamente pela Clínica Chang (Salvador/BA). Válido mediante conferência do código acima.",
+      `Documento emitido eletronicamente por ${clinic.name} (${clinic.address}). Válido mediante conferência do código acima.`,
     ),
     {
       x: MARGIN_X,
@@ -433,6 +684,45 @@ function drawFooter(
   });
 }
 
+function drawNoticeCallout(
+  page: PDFPage,
+  fontRegular: PDFFont,
+  cursorY: number,
+  text: string,
+): number {
+  const fontSize = 8.5;
+  const lineHeight = 12;
+  const paddingX = 12;
+  const paddingY = 8;
+  const lines = wrapParagraph(text, fontRegular, fontSize, CONTENT_WIDTH - paddingX * 2);
+  const boxHeight = lines.length * lineHeight + paddingY * 2;
+  const boxBottomY = cursorY - boxHeight;
+
+  page.drawRectangle({
+    x: MARGIN_X,
+    y: boxBottomY,
+    width: CONTENT_WIDTH,
+    height: boxHeight,
+    color: SURFACE_SOFT,
+    borderColor: BORDER_LIGHT,
+    borderWidth: 0.7,
+  });
+
+  let textY = cursorY - paddingY - fontSize + 1;
+  for (const line of lines) {
+    page.drawText(line, {
+      x: MARGIN_X + paddingX,
+      y: textY,
+      size: fontSize,
+      font: fontRegular,
+      color: TEXT_MUTED,
+    });
+    textY -= lineHeight;
+  }
+
+  return boxBottomY - 14;
+}
+
 /**
  * Generates a branded `application/pdf` binary (`Uint8Array`) for a Clínica Chang
  * clinical document using `pdf-lib` with zero native binary dependencies.
@@ -440,13 +730,14 @@ function drawFooter(
 export async function renderClinicalDocumentPdfBytes(
   input: RenderClinicalDocumentPdfInput,
 ): Promise<Uint8Array> {
+  const clinic = input.clinic ?? getClinicProfile();
   const pdfDoc = await PDFDocument.create();
   const titlePt =
     input.payload.title !== undefined && input.payload.title.trim().length > 0
       ? input.payload.title.trim().toUpperCase()
       : DOCUMENT_TITLE_PT[input.documentType];
 
-  pdfDoc.setTitle(sanitizeWinAnsi(`${titlePt} - Clínica Chang`));
+  pdfDoc.setTitle(sanitizeWinAnsi(`${titlePt} - ${clinic.name}`));
   pdfDoc.setAuthor(sanitizeWinAnsi(input.professional.fullName));
   pdfDoc.setCreator("Clínica Chang EHR");
   pdfDoc.setProducer("Clínica Chang PDF Engine");
@@ -460,7 +751,7 @@ export async function renderClinicalDocumentPdfBytes(
   const createNewPage = (): { page: PDFPage; cursorY: number } => {
     const page = pdfDoc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
     pages.push(page);
-    const cursorY = drawHeader(page, fontRegular, fontBold);
+    const cursorY = drawHeader(page, fontRegular, fontBold, clinic);
     return { page, cursorY };
   };
 
@@ -486,15 +777,16 @@ export async function renderClinicalDocumentPdfBytes(
     height: 2,
     color: BRAND_AQUA,
   });
-  cursorY -= 20;
+  cursorY -= 18;
 
-  // Patient Identification Box
-  const displayPatientName =
-    input.patient.socialName !== null && input.patient.socialName.trim().length > 0
-      ? input.patient.socialName.trim()
-      : input.patient.fullName.trim();
+  // Patient Identification Box (Portaria MS nº 1.820/2009 — Social Name)
+  const trimmedFullName = input.patient.fullName.trim();
+  const trimmedSocialName = input.patient.socialName?.trim() ?? "";
+  const hasDistinctSocialName =
+    trimmedSocialName.length > 0 && trimmedSocialName !== trimmedFullName;
+  const displayPatientName = hasDistinctSocialName ? trimmedSocialName : trimmedFullName;
 
-  const boxHeight = 56;
+  const boxHeight = hasDistinctSocialName ? 68 : 56;
   const boxBottomY = cursorY - boxHeight;
 
   page.drawRectangle({
@@ -518,7 +810,7 @@ export async function renderClinicalDocumentPdfBytes(
 
   page.drawText(sanitizeWinAnsi("PACIENTE"), {
     x: MARGIN_X + 14,
-    y: cursorY - 15,
+    y: cursorY - 14,
     size: 7.5,
     font: fontBold,
     color: TEXT_MUTED,
@@ -526,26 +818,36 @@ export async function renderClinicalDocumentPdfBytes(
 
   page.drawText(sanitizeWinAnsi(displayPatientName), {
     x: MARGIN_X + 14,
-    y: cursorY - 29,
+    y: cursorY - 28,
     size: 11,
     font: fontBold,
     color: BRAND_NAVY,
   });
 
+  if (hasDistinctSocialName) {
+    page.drawText(sanitizeWinAnsi(`(Nome civil: ${trimmedFullName})`), {
+      x: MARGIN_X + 14,
+      y: cursorY - 41,
+      size: 8.5,
+      font: fontRegular,
+      color: TEXT_MUTED,
+    });
+  }
+
   const cpfFormatted = formatCpfPtBr(input.patient.cpf);
-  const birthFormatted = formatBirthDatePtBr(input.patient.birthDate);
+  const birthFormatted = formatDatePtBr(input.patient.birthDate);
   page.drawText(
     sanitizeWinAnsi(`CPF: ${cpfFormatted}    |    Data de Nascimento: ${birthFormatted}`),
     {
       x: MARGIN_X + 14,
-      y: cursorY - 45,
+      y: hasDistinctSocialName ? cursorY - 56 : cursorY - 44,
       size: 9,
       font: fontRegular,
       color: TEXT_DARK,
     },
   );
 
-  cursorY = boxBottomY - 24;
+  cursorY = boxBottomY - 22;
 
   // Body Sections with automatic pagination
   const ensureSpace = (neededHeight: number): void => {
@@ -594,34 +896,138 @@ export async function renderClinicalDocumentPdfBytes(
     cursorY -= 8;
   }
 
-  // Date & Signature Block
-  const signatureBlockHeight = 110;
+  // Atestado Médico: CID-10 Box with explicit CFM Res. 1.658/2002 patient authorization
+  if (
+    input.documentType === "MEDICAL_CERTIFICATE" &&
+    input.payload.includeCid10 === true &&
+    input.payload.cid10Code !== undefined &&
+    input.payload.cid10Code.trim().length > 0
+  ) {
+    const authLines = wrapParagraph(CFM_CID10_AUTH_TEXT, fontRegular, 8.5, CONTENT_WIDTH - 24);
+    const cidBoxHeight = 76 + authLines.length * 12;
+    ensureSpace(cidBoxHeight + 12);
+
+    const cidBoxBottomY = cursorY - cidBoxHeight;
+    page.drawRectangle({
+      x: MARGIN_X,
+      y: cidBoxBottomY,
+      width: CONTENT_WIDTH,
+      height: cidBoxHeight,
+      color: SURFACE_SOFT,
+      borderColor: BORDER_LIGHT,
+      borderWidth: 0.8,
+    });
+
+    page.drawText(
+      sanitizeWinAnsi(`CID-10: ${input.payload.cid10Code.trim().toUpperCase()}`),
+      {
+        x: MARGIN_X + 12,
+        y: cursorY - 18,
+        size: 10,
+        font: fontBold,
+        color: BRAND_NAVY,
+      },
+    );
+
+    let authY = cursorY - 33;
+    for (const line of authLines) {
+      page.drawText(line, {
+        x: MARGIN_X + 12,
+        y: authY,
+        size: 8.5,
+        font: fontRegular,
+        color: TEXT_DARK,
+      });
+      authY -= 12;
+    }
+
+    const patientSigLineY = cidBoxBottomY + 22;
+    page.drawRectangle({
+      x: MARGIN_X + 12,
+      y: patientSigLineY,
+      width: 240,
+      height: 0.8,
+      color: BRAND_NAVY,
+    });
+
+    page.drawText(sanitizeWinAnsi("Assinatura do Paciente ou Responsável Legal"), {
+      x: MARGIN_X + 12,
+      y: patientSigLineY - 11,
+      size: 7.8,
+      font: fontRegular,
+      color: TEXT_MUTED,
+    });
+
+    cursorY = cidBoxBottomY - 16;
+  }
+
+  // Laudo de Ultrassonografia: CBR clinical correlation disclaimer
+  if (input.documentType === "ULTRASOUND_REPORT") {
+    ensureSpace(54);
+    cursorY = drawNoticeCallout(page, fontRegular, cursorY, CBR_CORRELATION_DISCLAIMER);
+  }
+
+  // Declaração Psicológica: CFP Res. 06/2019 notice
+  if (input.documentType === "PSYCHOLOGY_DECLARATION") {
+    ensureSpace(50);
+    cursorY = drawNoticeCallout(page, fontRegular, cursorY, CFP_DECLARATION_NOTICE);
+  }
+
+  // Formal pt-BR Date & Signature Block with subtle Carimbo e Assinatura area
+  const signatureBlockHeight = 148;
   ensureSpace(signatureBlockHeight);
 
-  cursorY -= 16;
-  const issuedAtBahia = formatDateTimeBahiaPtBr(input.issuedAt);
-  page.drawText(sanitizeWinAnsi(`Salvador/BA, ${issuedAtBahia}`), {
+  cursorY -= 10;
+  const formalDateBahia = formatFormalDateBahiaPtBr(input.issuedAt);
+  page.drawText(sanitizeWinAnsi(`Salvador/BA, ${formalDateBahia}`), {
     x: MARGIN_X,
     y: cursorY,
     size: 9.5,
     font: fontRegular,
+    color: TEXT_DARK,
+  });
+
+  cursorY -= 18;
+
+  // Subtle dashed/bordered Carimbo e Assinatura box centered above signature line
+  const stampBoxWidth = 260;
+  const stampBoxHeight = 52;
+  const stampBoxX = (PAGE_WIDTH - stampBoxWidth) / 2;
+  const stampBoxBottomY = cursorY - stampBoxHeight;
+
+  page.drawRectangle({
+    x: stampBoxX,
+    y: stampBoxBottomY,
+    width: stampBoxWidth,
+    height: stampBoxHeight,
+    borderColor: BORDER_LIGHT,
+    borderWidth: 0.8,
+    borderDashArray: [3, 3],
+  });
+
+  const stampLabel = sanitizeWinAnsi("Carimbo e Assinatura");
+  const stampLabelWidth = fontRegular.widthOfTextAtSize(stampLabel, 7.5);
+  page.drawText(stampLabel, {
+    x: (PAGE_WIDTH - stampLabelWidth) / 2,
+    y: stampBoxBottomY + stampBoxHeight - 12,
+    size: 7.5,
+    font: fontRegular,
     color: TEXT_MUTED,
   });
 
-  cursorY -= 44;
-
-  // Centered signature line
-  const sigLineWidth = 240;
+  // Solid signature line at bottom of stamp box
+  const sigLineWidth = 230;
   const sigLineX = (PAGE_WIDTH - sigLineWidth) / 2;
+  const sigLineY = stampBoxBottomY + 10;
   page.drawRectangle({
     x: sigLineX,
-    y: cursorY,
+    y: sigLineY,
     width: sigLineWidth,
     height: 0.9,
     color: BRAND_NAVY,
   });
 
-  cursorY -= 14;
+  cursorY = stampBoxBottomY - 14;
   const profName = sanitizeWinAnsi(input.professional.fullName);
   const profNameWidth = fontBold.widthOfTextAtSize(profName, 10.5);
   page.drawText(profName, {
@@ -665,7 +1071,7 @@ export async function renderClinicalDocumentPdfBytes(
   for (let i = 0; i < totalPages; i += 1) {
     const p = pages[i];
     if (p !== undefined) {
-      drawFooter(p, fontRegular, fontBold, input.verificationCode, i + 1, totalPages);
+      drawFooter(p, fontRegular, fontBold, clinic, input.verificationCode, i + 1, totalPages);
     }
   }
 

@@ -606,18 +606,19 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
   }, [activeEncounters, waitingEncounters]);
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-      {/* Top Workspace Header */}
-      <header className="flex flex-col gap-4 rounded-2xl border border-[#C3E7EC] bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-semibold tracking-tight text-[#263547]">
+    <div className="flex w-full flex-col gap-4">
+      {/* Merged Command Strip */}
+      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#C3E7EC] bg-white px-4 py-3 shadow-xs">
+        {/* Left: Title + Date/Room + CRP Badge */}
+        <div className="min-w-0 space-y-0.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-lg font-semibold tracking-tight text-[#263547] sm:text-xl">
               Minha Fila Hoje
             </h1>
             {isPsychologist && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-800 ring-1 ring-inset ring-indigo-200">
+              <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-800 ring-1 ring-inset ring-indigo-200">
                 <svg
-                  className="h-3.5 w-3.5"
+                  className="h-3 w-3"
                   viewBox="0 0 20 20"
                   fill="currentColor"
                   aria-hidden="true"
@@ -632,24 +633,74 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
               </span>
             )}
           </div>
-          <p className="text-sm text-slate-500 capitalize">
+          <p className="text-xs text-slate-500 capitalize">
             {formatBahiaTodayLabel(nowMs)}
             {activeRoomLabel !== null ? (
               <span className="normal-case text-slate-600">
                 {" "}
-                • Atendendo em{" "}
-                <strong className="font-medium text-slate-800">{activeRoomLabel}</strong>
+                • <strong className="font-medium text-slate-800">{activeRoomLabel}</strong>
+              </span>
+            ) : null}
+            {lastSyncedAt !== null ? (
+              <span className="hidden normal-case text-slate-400 sm:inline">
+                {" "}
+                • Atualizado às {formatBahiaTime(lastSyncedAt)}
               </span>
             ) : null}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        {/* Center: 4 Compact Inline KPI Pills */}
+        <section
+          aria-label="Resumo da fila de hoje"
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C3E7EC] bg-[#F4FAFB] px-2.5 py-1 text-xs font-medium text-[#263547]">
+            <span className="text-slate-500">Aguardando</span>
+            <strong className="font-bold tabular-nums text-[#263547]">
+              {waitingEncounters.length}
+            </strong>
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50/70 px-2.5 py-1 text-xs font-medium text-amber-900">
+            <span>Chamado</span>
+            <strong className="font-bold tabular-nums">{calledEncounters.length}</strong>
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-2.5 py-1 text-xs font-medium text-[#1E7A84]">
+            <span>Em Atendimento</span>
+            <strong className="font-bold tabular-nums text-[#263547]">
+              {inProgressEncounters.length}
+            </strong>
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/70 px-2.5 py-1 text-xs font-medium text-emerald-800">
+            <span>Finalizados</span>
+            <strong className="font-bold tabular-nums">{finishedCount}</strong>
+          </span>
+        </section>
+
+        {/* Right: Primary CTA + Compact Refresh */}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={waitingEncounters.length === 0 || pendingActionId !== null}
+            onClick={() => {
+              const nextPatient = waitingEncounters[0];
+              if (nextPatient !== undefined) {
+                void handleTransition(nextPatient, "CALLED");
+              }
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#263547] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#1B2735] focus:outline-none focus:ring-2 focus:ring-[#1E7A84] focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <span>Chamar Próximo</span>
+            <kbd className="hidden rounded bg-white/15 px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#9ED8DF] sm:inline">
+              Alt+C
+            </kbd>
+          </button>
+
           <button
             type="button"
             onClick={() => void fetchQueue({ silent: false, detectNewArrivals: false })}
             disabled={isRefreshing}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#C3E7EC] bg-white px-3 py-1.5 text-xs font-semibold text-[#263547] transition hover:bg-[#E6F6F8] focus:outline-none focus:ring-2 focus:ring-[#1E7A84] focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#C3E7EC] bg-white px-3 py-2 text-xs font-semibold text-[#263547] transition hover:bg-[#E6F6F8] focus:outline-none focus:ring-2 focus:ring-[#1E7A84] focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <svg
               className={`h-3.5 w-3.5 text-slate-500 ${isRefreshing ? "animate-spin" : ""}`}
@@ -665,12 +716,6 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
             </svg>
             Atualizar
           </button>
-
-          {lastSyncedAt !== null && (
-            <span className="hidden text-xs text-slate-400 sm:inline">
-              Atualizado às {formatBahiaTime(lastSyncedAt)}
-            </span>
-          )}
         </div>
       </header>
 
@@ -678,7 +723,7 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
       {actor.professionalId === null && (
         <div
           role="alert"
-          className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+          className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900"
         >
           Seu usuário ainda não está vinculado a um cadastro de profissional ativo.
           Solicite à administração a associação do seu registro profissional para receber
@@ -690,7 +735,7 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
       {alert !== null && (
         <div
           role="alert"
-          className={`flex items-start justify-between gap-4 rounded-xl border px-4 py-3 text-sm ${
+          className={`flex items-start justify-between gap-4 rounded-xl border px-4 py-2.5 text-xs ${
             alert.kind === "conflict"
               ? "border-amber-200 bg-amber-50 text-amber-900"
               : alert.kind === "error"
@@ -698,7 +743,7 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
                 : "border-[#C3E7EC] bg-[#E6F6F8] text-[#263547]"
           }`}
         >
-          <div className="flex items-start gap-2.5">
+          <div className="flex items-start gap-2">
             <svg
               className="mt-0.5 h-4 w-4 shrink-0"
               viewBox="0 0 20 20"
@@ -729,10 +774,10 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
         <div
           role="status"
           aria-live="polite"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#C3E7EC] bg-[#E6F6F8] px-4 py-3 text-sm text-[#263547] shadow-xs"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#C3E7EC] bg-[#E6F6F8] px-4 py-2.5 text-xs text-[#263547] shadow-2xs"
         >
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-2.5 w-2.5 rounded-full bg-[#1E7A84]" aria-hidden="true" />
+          <div className="flex items-center gap-2">
+            <span className="flex h-2 w-2 rounded-full bg-[#1E7A84]" aria-hidden="true" />
             <p>
               <span className="font-semibold">Novo paciente na fila:</span>{" "}
               <span className="font-medium">{newArrival.patientDisplayName}</span>{" "}
@@ -744,344 +789,374 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
           <button
             type="button"
             onClick={() => setNewArrival(null)}
-            className="rounded-md px-2 py-1 text-xs font-semibold text-[#263547] transition hover:bg-[#C3E7EC]/60"
+            className="rounded-md px-2 py-0.5 text-xs font-semibold text-[#263547] transition hover:bg-[#C3E7EC]/60"
           >
             Dispensar
           </button>
         </div>
       )}
 
-      {/* Summary Metric Cards */}
-      <section aria-label="Resumo da fila de hoje" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border border-[#C3E7EC]/80 bg-white p-4 shadow-xs">
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-            Aguardando
-          </p>
-          <p className="mt-1.5 text-3xl font-semibold tabular-nums text-[#263547]">
-            {waitingEncounters.length}
-          </p>
-          <p className="mt-1 text-xs text-slate-500">na sala de espera</p>
-        </div>
-
-        <div className="rounded-xl border border-amber-200/80 bg-white p-4 shadow-xs">
-          <p className="text-xs font-medium uppercase tracking-wide text-amber-700">
-            Chamado
-          </p>
-          <p className="mt-1.5 text-3xl font-semibold tabular-nums text-amber-700">
-            {calledEncounters.length}
-          </p>
-          <p className="mt-1 text-xs text-slate-500">aguardando entrada</p>
-        </div>
-
-        <div className="rounded-xl border border-[#C3E7EC] bg-[#E6F6F8]/45 p-4 shadow-xs">
-          <p className="text-xs font-medium uppercase tracking-wide text-[#1E7A84]">
-            Em Atendimento
-          </p>
-          <p className="mt-1.5 text-3xl font-semibold tabular-nums text-[#263547]">
-            {inProgressEncounters.length}
-          </p>
-          <p className="mt-1 text-xs text-[#1E7A84]">consulta ativa</p>
-        </div>
-
-        <div className="rounded-xl border border-[#C3E7EC]/80 bg-white p-4 shadow-xs">
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-            Finalizados hoje
-          </p>
-          <p className="mt-1.5 text-3xl font-semibold tabular-nums text-emerald-700">
-            {finishedCount}
-          </p>
-          <p className="mt-1 text-xs text-slate-500">
-            {completedEncounters.length > finishedCount
-              ? `${completedEncounters.length} encerrados no total`
-              : "atendimentos concluídos"}
-          </p>
-        </div>
-      </section>
-
       {/* Loading Skeleton */}
       {isLoading ? (
-        <div className="space-y-4">
-          <div className="h-44 animate-pulse rounded-2xl border border-slate-200 bg-white" />
-          <div className="h-32 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+        <div className="grid gap-4 lg:grid-cols-12">
+          <div className="h-44 animate-pulse rounded-2xl border border-slate-200 bg-white lg:col-span-5" />
+          <div className="h-64 animate-pulse rounded-2xl border border-slate-200 bg-white lg:col-span-7" />
         </div>
       ) : (
-        <>
-          {/* Section 1: Atendimento Atual (IN_PROGRESS / CALLED) */}
-          <section aria-labelledby="current-encounter-heading" className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h2
-                id="current-encounter-heading"
-                className="text-base font-semibold text-slate-900"
-              >
-                Atendimento Atual
-              </h2>
-              {activeEncounters.length > 0 && (
-                <span className="text-xs font-medium text-slate-500">
-                  {activeEncounters.length}{" "}
-                  {activeEncounters.length === 1 ? "paciente ativo" : "pacientes ativos"}
-                </span>
-              )}
-            </div>
-
-            {activeEncounters.length === 0 ? (
-              <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-6 text-center sm:flex-row sm:text-left">
-                <div className="space-y-1">
-                  <p className="text-sm font-medium text-slate-700">
-                    Nenhum paciente chamado ou em atendimento no momento.
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    {waitingEncounters.length > 0
-                      ? "Clique em \"Chamar Paciente\" na fila abaixo (ou pressione Alt + C) para iniciar."
-                      : "Assim que a recepção encaminhar um paciente, ele aparecerá aqui em tempo real."}
-                  </p>
-                </div>
-
-                {waitingEncounters[0] !== undefined && (
-                  <button
-                    type="button"
-                    disabled={pendingActionId !== null}
-                    onClick={() => {
-                      const nextPatient = waitingEncounters[0];
-                      if (nextPatient !== undefined) {
-                        void handleTransition(nextPatient, "CALLED");
-                      }
-                    }}
-                    className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#263547] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#1B2735] focus:outline-none focus:ring-2 focus:ring-[#1E7A84] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    Chamar Próximo ({waitingEncounters[0].queueNumber})
-                  </button>
+        /* 2-Column Desktop Split */
+        <div className="grid items-start gap-4 lg:grid-cols-12">
+          {/* Left Column (5 cols): Atendimento Atual + Collapsible Finalizados Hoje */}
+          <div className="flex flex-col gap-4 lg:col-span-5">
+            {/* Section 1: Atendimento Atual (IN_PROGRESS / CALLED) */}
+            <section aria-labelledby="current-encounter-heading" className="space-y-2.5">
+              <div className="flex items-center justify-between px-0.5">
+                <h2
+                  id="current-encounter-heading"
+                  className="text-sm font-bold text-[#263547]"
+                >
+                  Atendimento Atual
+                </h2>
+                {activeEncounters.length > 0 && (
+                  <span className="text-xs font-medium text-slate-500">
+                    {activeEncounters.length}{" "}
+                    {activeEncounters.length === 1 ? "paciente ativo" : "pacientes ativos"}
+                  </span>
                 )}
               </div>
-            ) : (
-              <div className="space-y-4">
-                {activeEncounters.map((encounter) => {
-                  const isInProgress = encounter.status === "IN_PROGRESS";
-                  const isBusy = pendingActionId === encounter.id;
-                  const recordHref = getClinicalRecordHref(encounter.id);
-                  const referenceTime = isInProgress
-                    ? (encounter.startedAt ?? encounter.calledAt ?? encounter.checkedInAt)
-                    : (encounter.calledAt ?? encounter.checkedInAt);
-                  const elapsedMinutes = computeElapsedMinutes(referenceTime, nowMs);
 
-                  return (
-                    <article
-                      key={encounter.id}
-                      className={`rounded-2xl border bg-white p-6 shadow-sm transition ${
-                        isInProgress
-                          ? "border-[#9ED8DF] ring-1 ring-[#E6F6F8]"
-                          : "border-amber-300 ring-1 ring-amber-100"
-                      }`}
-                    >
-                      <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-                        <div className="space-y-3">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span
-                              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
-                                isInProgress
-                                  ? "bg-[#263547] text-white"
-                                  : "bg-amber-100 text-amber-900 ring-1 ring-inset ring-amber-300"
-                              }`}
-                            >
+              {activeEncounters.length === 0 ? (
+                <div className="flex flex-col gap-3 rounded-2xl border border-dashed border-[#C3E7EC] bg-[#F8FCFD] p-5">
+                  <div className="space-y-1">
+                    <p className="text-sm font-semibold text-[#263547]">
+                      Nenhum paciente chamado ou em atendimento.
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      {waitingEncounters.length > 0
+                        ? "Clique em \"Chamar\" na fila ao lado ou pressione Alt + C."
+                        : "Assim que a recepção encaminhar um paciente, ele aparecerá aqui."}
+                    </p>
+                  </div>
+
+                  {waitingEncounters[0] !== undefined && (
+                    <div>
+                      <button
+                        type="button"
+                        disabled={pendingActionId !== null}
+                        onClick={() => {
+                          const nextPatient = waitingEncounters[0];
+                          if (nextPatient !== undefined) {
+                            void handleTransition(nextPatient, "CALLED");
+                          }
+                        }}
+                        className="inline-flex items-center gap-2 rounded-xl bg-[#263547] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#1B2735] focus:outline-none focus:ring-2 focus:ring-[#1E7A84] focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        Chamar Próximo ({waitingEncounters[0].queueNumber})
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {activeEncounters.map((encounter) => {
+                    const isInProgress = encounter.status === "IN_PROGRESS";
+                    const isBusy = pendingActionId === encounter.id;
+                    const recordHref = getClinicalRecordHref(encounter.id);
+                    const referenceTime = isInProgress
+                      ? (encounter.startedAt ?? encounter.calledAt ?? encounter.checkedInAt)
+                      : (encounter.calledAt ?? encounter.checkedInAt);
+                    const elapsedMinutes = computeElapsedMinutes(referenceTime, nowMs);
+
+                    return (
+                      <article
+                        key={encounter.id}
+                        className={`rounded-2xl border bg-white p-4 shadow-xs transition ${
+                          isInProgress
+                            ? "border-[#9ED8DF] ring-1 ring-[#E6F6F8]"
+                            : "border-amber-300 ring-1 ring-amber-100"
+                        }`}
+                      >
+                        <div className="space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <span
-                                className={`h-1.5 w-1.5 rounded-full ${
-                                  isInProgress ? "bg-[#9ED8DF]" : "bg-amber-600"
+                                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                                  isInProgress
+                                    ? "bg-[#263547] text-white"
+                                    : "bg-amber-100 text-amber-900 ring-1 ring-inset ring-amber-300"
                                 }`}
-                                aria-hidden="true"
-                              />
-                              {isInProgress ? "Em Atendimento" : "Paciente Chamado"}
-                            </span>
+                              >
+                                <span
+                                  className={`h-1.5 w-1.5 rounded-full ${
+                                    isInProgress ? "bg-[#9ED8DF]" : "bg-amber-600"
+                                  }`}
+                                  aria-hidden="true"
+                                />
+                                {isInProgress ? "Em Atendimento" : "Chamado"}
+                              </span>
 
-                            <span className="rounded-md bg-[#E6F6F8] px-2.5 py-1 font-mono text-xs font-semibold text-[#263547]">
-                              Senha {encounter.queueNumber}
-                            </span>
+                              <span className="rounded-md bg-[#E6F6F8] px-2 py-0.5 font-mono text-xs font-semibold text-[#263547]">
+                                {encounter.queueNumber}
+                              </span>
 
-                            <PriorityBadge priority={encounter.priorityLevel} />
+                              <PriorityBadge priority={encounter.priorityLevel} />
+                            </div>
+
+                            <span className="text-[11px] font-medium tabular-nums text-slate-500">
+                              {isInProgress
+                                ? `Em consulta ${formatWaitDuration(elapsedMinutes)}`
+                                : `Chamado ${formatWaitDuration(elapsedMinutes)}`}
+                            </span>
                           </div>
 
                           <div>
-                            <h3 className="text-xl font-semibold text-[#263547]">
+                            <h3 className="text-base font-bold text-[#263547]">
                               {encounter.patientDisplayName}
                             </h3>
-                            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
+                            <p className="mt-0.5 text-xs text-slate-600">
+                              <strong className="font-medium text-slate-800">
+                                {encounter.specialtyName}
+                              </strong>{" "}
+                              •{" "}
+                              <strong className="font-medium text-[#1E7A84]">
+                                {encounter.roomName}
+                              </strong>{" "}
+                              • Check-in {formatBahiaTime(encounter.checkedInAt)}
+                            </p>
+                          </div>
+
+                          {/* Action Buttons */}
+                          <div className="flex flex-wrap items-center gap-2 pt-1">
+                            {encounter.status === "CALLED" ? (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() =>
+                                    void handleTransition(encounter, "IN_PROGRESS")
+                                  }
+                                  className="inline-flex items-center justify-center rounded-xl bg-[#263547] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#1B2735] focus:outline-none focus:ring-2 focus:ring-[#1E7A84] focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                  {isBusy ? "Atualizando..." : "Iniciar Atendimento"}
+                                </button>
+                                <Link
+                                  href={recordHref}
+                                  className="inline-flex items-center justify-center rounded-xl border border-[#C3E7EC] bg-[#E6F6F8] px-3 py-2 text-xs font-semibold text-[#1E7A84] transition hover:bg-[#D5EFF3] hover:text-[#263547]"
+                                >
+                                  Ver Prontuário
+                                </Link>
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => void handleTransition(encounter, "WAITING")}
+                                  className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60"
+                                >
+                                  Voltar
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => void handleTransition(encounter, "NO_SHOW")}
+                                  className="inline-flex items-center justify-center rounded-xl border border-rose-200 bg-rose-50/70 px-2.5 py-2 text-xs font-medium text-rose-700 transition hover:bg-rose-100 disabled:opacity-60"
+                                >
+                                  Faltou
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <Link
+                                  href={recordHref}
+                                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#263547] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1"
+                                >
+                                  {isPsychologistOnly ? (
+                                    <svg
+                                      className="h-3.5 w-3.5 text-[#9ED8DF]"
+                                      viewBox="0 0 20 20"
+                                      fill="currentColor"
+                                      aria-hidden="true"
+                                    >
+                                      <path
+                                        fillRule="evenodd"
+                                        d="M10 1a4.5 4.5 0 0 0-4.5 4.5V9H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-.5V5.5A4.5 4.5 0 0 0 10 1Zm3 8V5.5a3 3 0 1 0-6 0V9h6Z"
+                                        clipRule="evenodd"
+                                      />
+                                    </svg>
+                                  ) : (
+                                    <svg
+                                      className="h-3.5 w-3.5 text-[#9ED8DF]"
+                                      viewBox="0 0 20 20"
+                                      fill="currentColor"
+                                      aria-hidden="true"
+                                    >
+                                      <path
+                                        fillRule="evenodd"
+                                        d="M4.5 2A1.5 1.5 0 0 0 3 3.5v13A1.5 1.5 0 0 0 4.5 18h11a1.5 1.5 0 0 0 1.5-1.5V7.621a1.5 1.5 0 0 0-.44-1.06l-4.12-4.122A1.5 1.5 0 0 0 11.378 2H4.5Zm2.25 8.5a.75.75 0 0 0 0 1.5h6.5a.75.75 0 0 0 0-1.5h-6.5Zm0 3a.75.75 0 0 0 0 1.5h6.5a.75.75 0 0 0 0-1.5h-6.5Z"
+                                        clipRule="evenodd"
+                                      />
+                                    </svg>
+                                  )}
+                                  <span>{openRecordPrimaryLabel}</span>
+                                </Link>
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => void handleTransition(encounter, "FINISHED")}
+                                  className="inline-flex items-center justify-center rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-900 shadow-2xs transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                  {isBusy ? "Finalizando..." : "Finalizar"}
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        {isInProgress && isPsychologist && (
+                          <div className="mt-3 border-t border-slate-100 pt-2.5">
+                            <div className="flex items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50/70 px-3 py-1.5 text-[11px] font-medium text-indigo-900">
+                              <svg
+                                className="h-3.5 w-3.5 shrink-0 text-indigo-600"
+                                viewBox="0 0 20 20"
+                                fill="currentColor"
+                                aria-hidden="true"
+                              >
+                                <path
+                                  fillRule="evenodd"
+                                  d="M10 1a4.5 4.5 0 0 0-4.5 4.5V9H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-.5V5.5A4.5 4.5 0 0 0 10 1Zm3 8V5.5a3 3 0 1 0-6 0V9h6Z"
+                                  clipRule="evenodd"
+                                />
+                              </svg>
                               <span>
-                                <span className="text-slate-400">Especialidade:</span>{" "}
-                                <strong className="font-medium text-slate-800">
-                                  {encounter.specialtyName}
-                                </strong>
-                              </span>
-                              <span>
-                                <span className="text-slate-400">Consultório:</span>{" "}
-                                <strong className="font-medium text-[#1E7A84]">
-                                  {encounter.roomName}
-                                </strong>
-                              </span>
-                              <span>
-                                <span className="text-slate-400">Check-in:</span>{" "}
-                                {formatBahiaTime(encounter.checkedInAt)}
+                                Prontuário Psicológico sigiloso — acesso restrito (CFP/CRP)
                               </span>
                             </div>
                           </div>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
 
-                          <div className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600">
-                            <svg
-                              className="h-4 w-4 text-slate-400"
-                              viewBox="0 0 20 20"
-                              fill="currentColor"
-                              aria-hidden="true"
+            {/* Section 3: Finalizados Hoje (FINISHED / NO_SHOW / CANCELLED) — Collapsible */}
+            <section aria-labelledby="completed-today-heading">
+              <div className="overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white shadow-xs">
+                <button
+                  type="button"
+                  id="completed-today-heading"
+                  aria-expanded={isCompletedOpen}
+                  aria-controls="completed-today-panel"
+                  onClick={() => setIsCompletedOpen((prev) => !prev)}
+                  className="flex w-full items-center justify-between px-4 py-3 text-left transition hover:bg-[#E6F6F8]/50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#1E7A84]"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-bold text-[#263547]">
+                      Finalizados Hoje
+                    </span>
+                    <span className="rounded-full bg-[#E6F6F8] px-2 py-0.5 text-xs font-semibold tabular-nums text-[#263547]">
+                      {completedEncounters.length}
+                    </span>
+                  </div>
+                  <svg
+                    className={`h-4 w-4 text-slate-400 transition-transform ${
+                      isCompletedOpen ? "rotate-180" : ""
+                    }`}
+                    viewBox="0 0 20 20"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
+                    <path
+                      fillRule="evenodd"
+                      d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                </button>
+
+                {isCompletedOpen && (
+                  <div id="completed-today-panel" className="border-t border-slate-100">
+                    {completedEncounters.length === 0 ? (
+                      <p className="px-4 py-5 text-center text-xs text-slate-500">
+                        Nenhum atendimento encerrado até o momento hoje.
+                      </p>
+                    ) : (
+                      <ul className="divide-y divide-slate-100">
+                        {completedEncounters.map((encounter) => {
+                          const statusMeta = COMPLETED_STATUS_META[encounter.status];
+                          const closedAt = encounter.finishedAt ?? encounter.updatedAt;
+
+                          return (
+                            <li
+                              key={encounter.id}
+                              className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5"
                             >
-                              <path
-                                fillRule="evenodd"
-                                d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm.75-13a.75.75 0 0 0-1.5 0v5c0 .414.336.75.75.75h4a.75.75 0 0 0 0-1.5h-3.25V5Z"
-                                clipRule="evenodd"
-                              />
-                            </svg>
-                            {isInProgress
-                              ? `Em atendimento ${formatWaitDuration(elapsedMinutes)}`
-                              : `Chamado ${formatWaitDuration(elapsedMinutes)}`}
-                          </div>
-                        </div>
+                              <div className="flex min-w-0 items-center gap-2.5">
+                                <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-600">
+                                  {encounter.queueNumber}
+                                </span>
+                                <div className="min-w-0">
+                                  <p className="truncate text-xs font-semibold text-slate-800">
+                                    {encounter.patientDisplayName}
+                                  </p>
+                                  <p className="truncate text-[11px] text-slate-500">
+                                    {encounter.specialtyName} • {formatBahiaTime(closedAt)}
+                                  </p>
+                                </div>
+                              </div>
 
-                        {/* Action Buttons */}
-                        <div className="flex flex-wrap items-center gap-2.5 lg:justify-end">
-                          {encounter.status === "CALLED" ? (
-                            <>
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() =>
-                                  void handleTransition(encounter, "IN_PROGRESS")
-                                }
-                                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#263547] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#1B2735] focus:outline-none focus:ring-2 focus:ring-[#1E7A84] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-                              >
-                                {isBusy ? "Atualizando..." : "Iniciar Atendimento"}
-                              </button>
-                              <Link
-                                href={recordHref}
-                                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#C3E7EC] bg-[#E6F6F8] px-3.5 py-2.5 text-sm font-semibold text-[#1E7A84] transition hover:bg-[#D5EFF3] hover:text-[#263547] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2"
-                              >
-                                Ver Prontuário
-                              </Link>
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => void handleTransition(encounter, "WAITING")}
-                                className="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-                              >
-                                Voltar para Espera
-                              </button>
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => void handleTransition(encounter, "NO_SHOW")}
-                                className="inline-flex items-center justify-center rounded-xl border border-rose-200 bg-rose-50/70 px-3.5 py-2.5 text-sm font-medium text-rose-700 transition hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-                              >
-                                Não Compareceu
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <Link
-                                href={recordHref}
-                                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#263547] px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2"
-                              >
-                                {isPsychologistOnly ? (
-                                  <svg
-                                    className="h-4 w-4 text-[#9ED8DF]"
-                                    viewBox="0 0 20 20"
-                                    fill="currentColor"
-                                    aria-hidden="true"
+                              <div className="flex items-center gap-1.5">
+                                {encounter.status === "FINISHED" && (
+                                  <Link
+                                    href={getClinicalRecordHref(encounter.id)}
+                                    className="inline-flex items-center rounded-lg border border-[#C3E7EC] bg-[#E6F6F8] px-2 py-0.5 text-[11px] font-semibold text-[#1E7A84] transition hover:bg-[#D5EFF3] hover:text-[#263547]"
                                   >
-                                    <path
-                                      fillRule="evenodd"
-                                      d="M10 1a4.5 4.5 0 0 0-4.5 4.5V9H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-.5V5.5A4.5 4.5 0 0 0 10 1Zm3 8V5.5a3 3 0 1 0-6 0V9h6Z"
-                                      clipRule="evenodd"
-                                    />
-                                  </svg>
-                                ) : (
-                                  <svg
-                                    className="h-4 w-4 text-[#9ED8DF]"
-                                    viewBox="0 0 20 20"
-                                    fill="currentColor"
-                                    aria-hidden="true"
-                                  >
-                                    <path
-                                      fillRule="evenodd"
-                                      d="M4.5 2A1.5 1.5 0 0 0 3 3.5v13A1.5 1.5 0 0 0 4.5 18h11a1.5 1.5 0 0 0 1.5-1.5V7.621a1.5 1.5 0 0 0-.44-1.06l-4.12-4.122A1.5 1.5 0 0 0 11.378 2H4.5Zm2.25 8.5a.75.75 0 0 0 0 1.5h6.5a.75.75 0 0 0 0-1.5h-6.5Zm0 3a.75.75 0 0 0 0 1.5h6.5a.75.75 0 0 0 0-1.5h-6.5Z"
-                                      clipRule="evenodd"
-                                    />
-                                  </svg>
+                                    Prontuário
+                                  </Link>
                                 )}
-                                <span>{openRecordPrimaryLabel}</span>
-                              </Link>
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => void handleTransition(encounter, "FINISHED")}
-                                className="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-900 shadow-xs transition hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-                              >
-                                {isBusy ? "Finalizando..." : "Finalizar Atendimento"}
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      </div>
-
-                      {isInProgress && isPsychologist && (
-                        <div className="mt-4 border-t border-slate-100 pt-3.5">
-                          <div className="flex items-center gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2.5 text-xs font-medium text-indigo-900">
-                            <svg
-                              className="h-4 w-4 shrink-0 text-indigo-600"
-                              viewBox="0 0 20 20"
-                              fill="currentColor"
-                              aria-hidden="true"
-                            >
-                              <path
-                                fillRule="evenodd"
-                                d="M10 1a4.5 4.5 0 0 0-4.5 4.5V9H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-.5V5.5A4.5 4.5 0 0 0 10 1Zm3 8V5.5a3 3 0 1 0-6 0V9h6Z"
-                                clipRule="evenodd"
-                              />
-                            </svg>
-                            <span>
-                              Ambiente de Prontuário Psicológico sigiloso — acesso restrito conforme Resolução CFP/CRP
-                            </span>
-                          </div>
-                        </div>
-                      )}
-                    </article>
-                  );
-                })}
+                                <span
+                                  className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${statusMeta.badgeClass}`}
+                                >
+                                  {statusMeta.label}
+                                </span>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                )}
               </div>
-            )}
-          </section>
+            </section>
+          </div>
 
-          {/* Section 2: Próximos na Fila (WAITING) */}
-          <section aria-labelledby="waiting-queue-heading" className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* Right Column (7 cols): Próximos na Fila immediately above the fold */}
+          <section
+            aria-labelledby="waiting-queue-heading"
+            className="space-y-2.5 lg:col-span-7"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
               <div className="flex items-center gap-2">
                 <h2
                   id="waiting-queue-heading"
-                  className="text-base font-semibold text-slate-900"
+                  className="text-sm font-bold text-[#263547]"
                 >
                   Próximos na Fila
                 </h2>
-                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                <span className="rounded-full bg-[#E6F6F8] px-2 py-0.5 text-xs font-semibold tabular-nums text-[#263547]">
                   {waitingEncounters.length}
                 </span>
               </div>
               <p className="text-xs text-slate-500">
-                Ordenado por prioridade legal e horário de chegada • Atalho:{" "}
-                <kbd className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] text-slate-600">
-                  Alt + C
-                </kbd>
+                Prioridade legal e ordem de chegada
               </p>
             </div>
 
             {waitingEncounters.length === 0 ? (
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-8 text-center shadow-xs">
-                <p className="text-sm font-medium text-slate-700">
+              <div className="rounded-2xl border border-[#C3E7EC]/80 bg-white p-8 text-center shadow-xs">
+                <p className="text-sm font-semibold text-[#263547]">
                   Nenhum paciente aguardando no momento.
                 </p>
-                <p className="mt-1 text-sm text-slate-500">
+                <p className="mt-1 text-xs text-slate-500">
                   Você será notificado assim que a recepção encaminhar o próximo.
                 </p>
               </div>
@@ -1095,49 +1170,51 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
                   return (
                     <li
                       key={encounter.id}
-                      className={`flex flex-col gap-4 p-4 transition-colors sm:flex-row sm:items-center sm:justify-between sm:px-5 ${
+                      className={`flex flex-col gap-3 px-4 py-3 transition-colors sm:flex-row sm:items-center sm:justify-between ${
                         isHighlighted ? "bg-[#E6F6F8]/80" : "hover:bg-[#E6F6F8]/35"
                       }`}
                     >
-                      <div className="flex items-start gap-3.5">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E6F6F8] font-mono text-xs font-semibold text-[#263547]">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#E6F6F8] font-mono text-xs font-bold text-[#263547]">
                           {encounter.queueNumber}
                         </div>
 
-                        <div className="min-w-0 space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-base font-semibold text-[#263547]">
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="truncate text-sm font-semibold text-[#263547]">
                               {encounter.patientDisplayName}
                             </span>
                             <PriorityBadge priority={encounter.priorityLevel} />
                             {index === 0 && (
-                              <span className="rounded-full bg-[#E6F6F8] px-2 py-0.5 text-[11px] font-semibold text-[#1E7A84] ring-1 ring-inset ring-[#C3E7EC]">
+                              <span className="rounded-full bg-[#E6F6F8] px-2 py-0.5 text-[10px] font-semibold text-[#1E7A84] ring-1 ring-inset ring-[#C3E7EC]">
                                 Próximo
                               </span>
                             )}
                             {isHighlighted && (
-                              <span className="rounded-full bg-[#1E7A84] px-2 py-0.5 text-[11px] font-semibold text-white">
+                              <span className="rounded-full bg-[#1E7A84] px-2 py-0.5 text-[10px] font-semibold text-white">
                                 Novo
                               </span>
                             )}
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
                             <span>{encounter.specialtyName}</span>
                             <span aria-hidden="true">•</span>
                             <span>{encounter.roomName}</span>
                             <span aria-hidden="true">•</span>
-                            <span>Check-in às {formatBahiaTime(encounter.checkedInAt)}</span>
+                            <span className="tabular-nums">
+                              Check-in {formatBahiaTime(encounter.checkedInAt)}
+                            </span>
                           </div>
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
+                      <div className="flex shrink-0 items-center justify-between gap-2.5 sm:justify-end">
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${getWaitBadgeClass(waitMinutes)}`}
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium tabular-nums ${getWaitBadgeClass(waitMinutes)}`}
                         >
                           <svg
-                            className="h-3.5 w-3.5"
+                            className="h-3 w-3"
                             viewBox="0 0 20 20"
                             fill="currentColor"
                             aria-hidden="true"
@@ -1155,9 +1232,9 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
                           type="button"
                           disabled={pendingActionId !== null}
                           onClick={() => void handleTransition(encounter, "CALLED")}
-                          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#263547] px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-[#1B2735] focus:outline-none focus:ring-2 focus:ring-[#1E7A84] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                          className="inline-flex items-center justify-center rounded-lg bg-[#263547] px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#1B2735] focus:outline-none focus:ring-2 focus:ring-[#1E7A84] focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                          {isBusy ? "Chamando..." : "Chamar Paciente"}
+                          {isBusy ? "Chamando..." : "Chamar"}
                         </button>
                       </div>
                     </li>
@@ -1166,101 +1243,7 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
               </ul>
             )}
           </section>
-
-          {/* Section 3: Finalizados Hoje (FINISHED / NO_SHOW / CANCELLED) — Collapsible */}
-          <section aria-labelledby="completed-today-heading">
-            <div className="overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white shadow-xs">
-              <button
-                type="button"
-                id="completed-today-heading"
-                aria-expanded={isCompletedOpen}
-                aria-controls="completed-today-panel"
-                onClick={() => setIsCompletedOpen((prev) => !prev)}
-                className="flex w-full items-center justify-between px-5 py-4 text-left transition hover:bg-[#E6F6F8]/50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#1E7A84]"
-              >
-                <div className="flex items-center gap-2.5">
-                  <span className="text-base font-semibold text-[#263547]">
-                    Finalizados Hoje
-                  </span>
-                  <span className="rounded-full bg-[#E6F6F8] px-2.5 py-0.5 text-xs font-semibold text-[#263547]">
-                    {completedEncounters.length}
-                  </span>
-                </div>
-                <svg
-                  className={`h-5 w-5 text-slate-400 transition-transform ${
-                    isCompletedOpen ? "rotate-180" : ""
-                  }`}
-                  viewBox="0 0 20 20"
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-              </button>
-
-              {isCompletedOpen && (
-                <div id="completed-today-panel" className="border-t border-slate-100">
-                  {completedEncounters.length === 0 ? (
-                    <p className="px-5 py-6 text-center text-sm text-slate-500">
-                      Nenhum atendimento finalizado ou encerrado até o momento hoje.
-                    </p>
-                  ) : (
-                    <ul className="divide-y divide-slate-100">
-                      {completedEncounters.map((encounter) => {
-                        const statusMeta = COMPLETED_STATUS_META[encounter.status];
-                        const closedAt = encounter.finishedAt ?? encounter.updatedAt;
-
-                        return (
-                          <li
-                            key={encounter.id}
-                            className="flex flex-col gap-2 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
-                          >
-                            <div className="flex items-center gap-3">
-                              <span className="rounded-md bg-slate-100 px-2 py-1 font-mono text-xs font-medium text-slate-600">
-                                {encounter.queueNumber}
-                              </span>
-                              <div>
-                                <p className="text-sm font-medium text-slate-800">
-                                  {encounter.patientDisplayName}
-                                </p>
-                                <p className="text-xs text-slate-500">
-                                  {encounter.specialtyName} • {encounter.roomName}
-                                </p>
-                              </div>
-                            </div>
-
-                            <div className="flex flex-wrap items-center gap-3">
-                              {encounter.status === "FINISHED" && (
-                                <Link
-                                  href={getClinicalRecordHref(encounter.id)}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-[#C3E7EC] bg-[#E6F6F8] px-2.5 py-1 text-xs font-semibold text-[#1E7A84] transition hover:bg-[#D5EFF3] hover:text-[#263547] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
-                                >
-                                  Ver Prontuário
-                                </Link>
-                              )}
-                              <span
-                                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${statusMeta.badgeClass}`}
-                              >
-                                {statusMeta.label}
-                              </span>
-                              <span className="text-xs tabular-nums text-slate-500">
-                                {formatBahiaTime(closedAt)}
-                              </span>
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </div>
-              )}
-            </div>
-          </section>
-        </>
+        </div>
       )}
     </div>
   );

@@ -88,39 +88,25 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="relative flex min-h-screen flex-col items-center justify-center bg-[var(--surface-page)] px-4 py-12">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 h-64 bg-gradient-to-b from-[#E6F6F8]/80 to-transparent"
-      />
-
-      <div className="relative w-full max-w-md overflow-hidden rounded-2xl border border-[var(--brand-aqua-border)] bg-white shadow-[0_12px_32px_rgba(38,53,71,0.08)]">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-[var(--surface-page)] px-4 py-8">
+      <div className="w-full max-w-[400px] overflow-hidden rounded-2xl border border-[var(--brand-aqua-border)] bg-white shadow-[0_8px_24px_rgba(38,53,71,0.07)]">
         {/* Coastal-aqua brand header band */}
-        <div className="relative overflow-hidden border-b border-[var(--brand-aqua-border)] bg-gradient-to-br from-[#9ED8DF] via-[#BCE6EB] to-[#D7F1F4] px-8 py-8 text-center">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-white/25 blur-xl"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-10 -left-10 h-28 w-28 rounded-full bg-white/20 blur-xl"
-          />
-
-          <div className="relative flex flex-col items-center">
-            <ClinicaChangLogo variant="full" className="scale-110" />
+        <div className="border-b border-[var(--brand-aqua-border)] bg-gradient-to-br from-[#9ED8DF] via-[#BCE6EB] to-[#D7F1F4] px-6 py-5 text-center">
+          <div className="flex flex-col items-center">
+            <ClinicaChangLogo variant="full" />
             <h1 className="sr-only">Clínica Chang — Acesso ao Sistema</h1>
-            <p className="mt-3 text-sm font-medium text-[#263547]/85">
+            <p className="mt-2 text-xs font-medium text-[#263547]/85">
               Gestão Clínica, Recepção e Prontuário Eletrônico
             </p>
           </div>
         </div>
 
         {/* Form body */}
-        <div className="p-8">
+        <div className="space-y-4 p-6">
           {errorMessage !== null && (
             <div
               role="alert"
-              className="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+              className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800"
             >
               {errorMessage}
             </div>
@@ -130,7 +116,7 @@ export default function LoginPage() {
             onSubmit={(event) => {
               void handleSubmit(event);
             }}
-            className="space-y-5"
+            className="space-y-4"
             noValidate
           >
             <div>
@@ -149,7 +135,7 @@ export default function LoginPage() {
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="nome@clinicachang.com.br"
-                className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#263547] placeholder:text-slate-400 transition-colors focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                className="block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-[#263547] placeholder:text-slate-500 transition-colors focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/25"
               />
             </div>
 
@@ -169,14 +155,14 @@ export default function LoginPage() {
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder="Digite sua senha"
-                className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#263547] placeholder:text-slate-400 transition-colors focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                className="block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-[#263547] placeholder:text-slate-500 transition-colors focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/25"
               />
             </div>
 
             <button
               type="submit"
               disabled={isSubmitting}
-              className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-[#263547] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-[#263547] px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSubmitting ? "Entrando..." : "Entrar no sistema"}
             </button>
@@ -184,7 +170,7 @@ export default function LoginPage() {
         </div>
 
         {/* Clinic footer */}
-        <div className="border-t border-[var(--brand-aqua-border)]/70 bg-[#F4FAFB] px-8 py-3.5 text-center text-xs text-[#263547]/70">
+        <div className="border-t border-[var(--brand-aqua-border)]/70 bg-[#F4FAFB] px-6 py-2.5 text-center text-xs text-[#263547]/75">
           Clínica Chang • Salvador, BA
         </div>
       </div>

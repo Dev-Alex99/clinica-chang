@@ -3,9 +3,11 @@ import {
   APPOINTMENT_STATUSES,
   APPOINTMENT_TYPES,
   BIOLOGICAL_SEXES,
+  CLINICAL_DOCUMENT_TYPES,
   COUNCIL_TYPES,
   ENCOUNTER_PRIORITIES,
   ENCOUNTER_STATUSES,
+  RACE_COLORS,
   RECORD_DOMAINS,
   ROOM_TYPES,
 } from "@/db/schema/enums";
@@ -13,6 +15,7 @@ import type {
   AppointmentStatus,
   AppointmentType,
   BiologicalSex,
+  ClinicalDocumentType,
   EncounterPriority,
   EncounterStatus,
   RaceColor,
@@ -49,6 +52,63 @@ export const patientsListResponseSchema = z.object({
       offset: z.number(),
     })
     .optional(),
+});
+
+export const patientDetailSchema = z.object({
+  id: z.string(),
+  cpf: z.string().nullable(),
+  cns: z.string().nullable(),
+  fullName: z.string(),
+  socialName: z.string().nullable(),
+  birthDate: z.string(),
+  biologicalSex: z.enum(BIOLOGICAL_SEXES),
+  raceColor: z.enum(RACE_COLORS),
+  motherName: z.string().nullable(),
+  phone: z.string(),
+  phoneIsWhatsapp: z.boolean(),
+  email: z.string().nullable(),
+  addressCep: z.string().nullable(),
+  addressStreet: z.string().nullable(),
+  addressNumber: z.string().nullable(),
+  addressComplement: z.string().nullable().optional(),
+  addressNeighborhood: z.string().nullable(),
+  addressCity: z.string().nullable(),
+  addressUf: z.string().nullable(),
+  guardianName: z.string().nullable(),
+  guardianRelationship: z.string().nullable(),
+  emergencyContactName: z.string().nullable(),
+  emergencyContactPhone: z.string().nullable(),
+  isActive: z.boolean(),
+});
+
+export type PatientDetailDto = z.infer<typeof patientDetailSchema>;
+
+export const patientDetailResponseSchema = z.object({
+  data: patientDetailSchema,
+});
+
+export const releasedDocumentItemSchema = z.object({
+  id: z.string(),
+  encounterId: z.string(),
+  patientId: z.string(),
+  documentType: z.enum(CLINICAL_DOCUMENT_TYPES),
+  verificationCode: z.string(),
+  releasedForReception: z.boolean(),
+  issuedAt: z.string(),
+  revokedAt: z.string().nullable().optional(),
+  title: z.string().optional(),
+  professionalName: z.string().optional(),
+  payload: z
+    .object({
+      title: z.string().optional(),
+    })
+    .optional(),
+});
+
+export type ReleasedDocumentItemDto = z.infer<typeof releasedDocumentItemSchema>;
+
+export const releasedDocumentsResponseSchema = z.object({
+  data: z.array(releasedDocumentItemSchema),
 });
 
 export const catalogSpecialtySchema = z.object({
@@ -204,6 +264,38 @@ export const RACE_COLOR_LABELS: Readonly<Record<RaceColor, string>> = {
   INDIGENA: "Indígena",
   UNINFORMED: "Não informada",
 };
+
+export const CLINICAL_DOCUMENT_TYPE_LABELS: Readonly<
+  Record<ClinicalDocumentType, string>
+> = {
+  PRESCRIPTION: "Receituário",
+  MEDICAL_CERTIFICATE: "Atestado Médico",
+  REFERRAL: "Encaminhamento",
+  EXAM_REQUEST: "Solicitação de Exames",
+  ULTRASOUND_REPORT: "Laudo de Ultrassonografia",
+  PSYCHOLOGY_DECLARATION: "Declaração Psicológica",
+};
+
+export function getReleasedDocumentTitle(doc: ReleasedDocumentItemDto): string {
+  const customTitle = doc.title ?? doc.payload?.title;
+  if (customTitle !== undefined && customTitle.trim().length > 0) {
+    return customTitle.trim();
+  }
+  return CLINICAL_DOCUMENT_TYPE_LABELS[doc.documentType];
+}
+
+export function getDatePartBahia(isoDateTime: string): string {
+  const date = new Date(isoDateTime);
+  if (Number.isNaN(date.getTime())) {
+    return getTodayBahiaIso();
+  }
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: CLINIC_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
 
 export function getPatientDisplayName(patient: {
   readonly fullName: string;

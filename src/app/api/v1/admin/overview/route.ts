@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { ZodError } from "zod";
 import {
+  createRoom,
+  createRoomSchema,
   getAdminOverview,
+  RoomAlreadyExistsError,
   RoomNotFoundError,
   toggleRoomActive,
   toggleRoomActiveSchema,
@@ -47,7 +50,7 @@ function handleAdminOverviewError(
     );
   }
 
-  if (error instanceof RoomNotFoundError) {
+  if (error instanceof RoomNotFoundError || error instanceof RoomAlreadyExistsError) {
     return jsonResponse(
       { error: { code: error.code, message: error.userMessagePtBr } },
       error.statusCode,
@@ -85,6 +88,36 @@ export async function GET(): Promise<NextResponse> {
     return jsonResponse({ data: overview }, 200);
   } catch (error: unknown) {
     return handleAdminOverviewError(error, "GET /api/v1/admin/overview", actor.userId);
+  }
+}
+
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  const actor = await getCurrentActor();
+  if (actor === null) {
+    return jsonResponse(
+      { error: { code: "UNAUTHORIZED", message: "Autenticação necessária." } },
+      401,
+    );
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse(
+      { error: { code: "INVALID_JSON", message: "Corpo da requisição inválido." } },
+      400,
+    );
+  }
+
+  try {
+    const parsed = createRoomSchema.parse(body);
+    const clientMeta = extractRequestClientMetadata(request.headers);
+    const createdRoom = await createRoom(actor, parsed, clientMeta);
+
+    return jsonResponse({ data: createdRoom }, 201);
+  } catch (error: unknown) {
+    return handleAdminOverviewError(error, "POST /api/v1/admin/overview", actor.userId);
   }
 }
 

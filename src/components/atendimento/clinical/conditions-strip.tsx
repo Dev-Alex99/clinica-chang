@@ -1,0 +1,356 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import type { ConditionStatus } from "@/db/schema/enums";
+import { extractApiErrorMessage } from "./types";
+import type { PatientConditionDto } from "./types";
+
+interface ConditionsStripProps {
+  readonly patientId: string;
+}
+
+const CONDITION_STATUS_LABELS: Readonly<Record<ConditionStatus, string>> = {
+  ACTIVE: "Ativa",
+  REMISSION: "Remissão",
+  RESOLVED: "Resolvida",
+};
+
+export function ConditionsStrip({ patientId }: ConditionsStripProps) {
+  const [conditions, setConditions] = useState<readonly PatientConditionDto[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [showForm, setShowForm] = useState(false);
+  const [showInactive, setShowInactive] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+
+  const [description, setDescription] = useState("");
+  const [cid10Code, setCid10Code] = useState("");
+  const [notes, setNotes] = useState("");
+
+  const loadConditions = useCallback(async (): Promise<void> => {
+    setIsLoading(true);
+    setErrorMessage(null);
+    try {
+      const response = await fetch(`/api/v1/patients/${patientId}/conditions`, {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      const json: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        setErrorMessage(
+          extractApiErrorMessage(json, "Não foi possível carregar as condições crônicas."),
+        );
+        return;
+      }
+      if (
+        typeof json === "object" &&
+        json !== null &&
+        "data" in json &&
+        Array.isArray(json.data)
+      ) {
+        setConditions(json.data as readonly PatientConditionDto[]);
+      }
+    } catch {
+      setErrorMessage("Erro de comunicação ao carregar condições crônicas.");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [patientId]);
+
+  useEffect(() => {
+    void loadConditions();
+  }, [loadConditions]);
+
+  async function handleCreateCondition(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    const trimmedDesc = description.trim();
+    if (trimmedDesc.length < 2) {
+      setErrorMessage("Informe o nome ou descrição da condição crônica.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    setErrorMessage(null);
+    try {
+      const trimmedCid = cid10Code.trim().toUpperCase();
+      const trimmedNotes = notes.trim();
+      const response = await fetch(`/api/v1/patients/${patientId}/conditions`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          description: trimmedDesc,
+          ...(trimmedCid.length > 0 ? { cid10Code: trimmedCid } : {}),
+          ...(trimmedNotes.length > 0 ? { notes: trimmedNotes } : {}),
+          clinicalStatus: "ACTIVE",
+        }),
+      });
+      const json: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        setErrorMessage(
+          extractApiErrorMessage(json, "Não foi possível registrar a condição crônica."),
+        );
+        return;
+      }
+      setDescription("");
+      setCid10Code("");
+      setNotes("");
+      setShowForm(false);
+      await loadConditions();
+    } catch {
+      setErrorMessage("Erro de comunicação ao registrar condição crônica.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleToggleStatus(
+    conditionId: string,
+    targetStatus: ConditionStatus,
+  ): Promise<void> {
+    setTogglingId(conditionId);
+    setErrorMessage(null);
+    try {
+      const response = await fetch(`/api/v1/patients/${patientId}/conditions`, {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: conditionId,
+          clinicalStatus: targetStatus,
+        }),
+      });
+      const json: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        setErrorMessage(
+          extractApiErrorMessage(json, "Não foi possível atualizar a condição crônica."),
+        );
+        return;
+      }
+      await loadConditions();
+    } catch {
+      setErrorMessage("Erro de comunicação ao atualizar condição crônica.");
+    } finally {
+      setTogglingId(null);
+    }
+  }
+
+  const activeConditions = conditions.filter((item) => item.clinicalStatus === "ACTIVE");
+  const inactiveConditions = conditions.filter((item) => item.clinicalStatus !== "ACTIVE");
+
+  return (
+    <section
+      aria-label="Condições Crônicas do Paciente"
+      className="border-t border-[#E6F6F8] bg-[#F8FCFD] px-4 py-1.5 text-[#263547]"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+          <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-[#1E7A84]">
+            <svg
+              className="h-3.5 w-3.5 shrink-0 text-[#1E7A84]"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path
+                fillRule="evenodd"
+                d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm.75-11.25a.75.75 0 0 0-1.5 0v2.5h-2.5a.75.75 0 0 0 0 1.5h2.5v2.5a.75.75 0 0 0 1.5 0v-2.5h2.5a.75.75 0 0 0 0-1.5h-2.5v-2.5Z"
+                clipRule="evenodd"
+              />
+            </svg>
+            Condições Crônicas:
+          </span>
+
+          {isLoading ? (
+            <span className="text-xs text-slate-400">Carregando...</span>
+          ) : activeConditions.length === 0 ? (
+            <span className="text-xs text-slate-500">Nenhuma condição crônica ativa</span>
+          ) : (
+            activeConditions.map((condition) => (
+              <span
+                key={condition.id}
+                title={condition.notes ?? undefined}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-2 py-0.5 text-xs font-semibold text-[#263547]"
+              >
+                <span>
+                  {condition.description}
+                  {condition.cid10Code !== null ? (
+                    <span className="ml-1 font-mono text-[11px] text-[#1E7A84]">
+                      · {condition.cid10Code}
+                    </span>
+                  ) : null}
+                </span>
+                <button
+                  type="button"
+                  disabled={togglingId === condition.id}
+                  aria-label={`Marcar ${condition.description} como resolvida`}
+                  onClick={() => {
+                    void handleToggleStatus(condition.id, "RESOLVED");
+                  }}
+                  className="rounded-full px-1 text-[11px] font-semibold text-[#1E7A84] transition-colors hover:bg-[#9ED8DF]/50 hover:text-[#263547] disabled:opacity-50"
+                >
+                  {togglingId === condition.id ? "…" : "Resolver"}
+                </button>
+              </span>
+            ))
+          )}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          {inactiveConditions.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setShowInactive((prev) => !prev);
+              }}
+              className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-slate-50"
+            >
+              {showInactive
+                ? "Ocultar resolvidas"
+                : `Resolvidas (${inactiveConditions.length})`}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setShowForm((prev) => !prev);
+            }}
+            className="rounded-md border border-[#9ED8DF] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
+          >
+            {showForm ? "Fechar" : "+ Condição"}
+          </button>
+        </div>
+      </div>
+
+      {errorMessage !== null && (
+        <div
+          role="alert"
+          className="mt-1.5 rounded-lg border border-red-300 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-900"
+        >
+          {errorMessage}
+        </div>
+      )}
+
+      {showInactive && inactiveConditions.length > 0 && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 border-t border-[#E6F6F8] pt-1.5">
+          <span className="text-[11px] font-semibold text-slate-500">Anteriores:</span>
+          {inactiveConditions.map((condition) => (
+            <span
+              key={condition.id}
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-500"
+            >
+              <span className="line-through">
+                {condition.description}
+                {condition.cid10Code !== null ? ` · ${condition.cid10Code}` : ""}
+              </span>
+              <span className="text-[10px] text-slate-400">
+                ({CONDITION_STATUS_LABELS[condition.clinicalStatus]})
+              </span>
+              <button
+                type="button"
+                disabled={togglingId === condition.id}
+                onClick={() => {
+                  void handleToggleStatus(condition.id, "ACTIVE");
+                }}
+                className="font-semibold text-[#1E7A84] hover:underline disabled:opacity-50"
+              >
+                {togglingId === condition.id ? "…" : "Reativar"}
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+
+      {showForm && (
+        <form
+          onSubmit={(event) => {
+            void handleCreateCondition(event);
+          }}
+          className="mt-2 grid gap-2 rounded-xl border border-[#C3E7EC] bg-white p-2.5 sm:grid-cols-2 lg:grid-cols-12"
+        >
+          <div className="lg:col-span-4">
+            <label
+              htmlFor="condition-description"
+              className="mb-0.5 block text-[11px] font-semibold text-[#263547]"
+            >
+              Condição Crônica *
+            </label>
+            <input
+              id="condition-description"
+              type="text"
+              required
+              minLength={2}
+              value={description}
+              onChange={(event) => {
+                setDescription(event.target.value);
+              }}
+              placeholder="Ex.: Hipertensão Arterial, Diabetes Tipo 2"
+              className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+            />
+          </div>
+
+          <div className="lg:col-span-2">
+            <label
+              htmlFor="condition-cid10"
+              className="mb-0.5 block text-[11px] font-semibold text-[#263547]"
+            >
+              CID-10 (opcional)
+            </label>
+            <input
+              id="condition-cid10"
+              type="text"
+              maxLength={10}
+              value={cid10Code}
+              onChange={(event) => {
+                setCid10Code(event.target.value.toUpperCase());
+              }}
+              placeholder="Ex.: I10"
+              className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1 font-mono text-xs uppercase text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+            />
+          </div>
+
+          <div className="lg:col-span-4">
+            <label
+              htmlFor="condition-notes"
+              className="mb-0.5 block text-[11px] font-semibold text-[#263547]"
+            >
+              Observações (opcional)
+            </label>
+            <input
+              id="condition-notes"
+              type="text"
+              value={notes}
+              onChange={(event) => {
+                setNotes(event.target.value);
+              }}
+              placeholder="Ex.: Em uso de Losartana 50mg/dia"
+              className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+            />
+          </div>
+
+          <div className="flex items-end justify-end gap-1.5 lg:col-span-2">
+            <button
+              type="button"
+              onClick={() => {
+                setShowForm(false);
+              }}
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-[#263547] hover:bg-slate-50"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="rounded-lg bg-[#1E7A84] px-3 py-1 text-xs font-semibold text-white hover:bg-[#17626A] disabled:opacity-60"
+            >
+              {isSubmitting ? "Salvando..." : "Salvar"}
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}

@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, desc, eq, inArray, ne } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
@@ -15,7 +15,7 @@ import type { Resource } from "@/lib/auth/rbac";
 import { hasActiveCouncil, hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { renderClinicalDocumentPdfBytes } from "./pdf-renderer";
+import { DOCUMENT_TITLE_PT, renderClinicalDocumentPdfBytes } from "./pdf-renderer";
 
 const MEDICAL_DOCUMENT_TYPES: readonly ClinicalDocumentType[] = [
   "PRESCRIPTION",
@@ -28,52 +28,110 @@ const MEDICAL_DOCUMENT_TYPES: readonly ClinicalDocumentType[] = [
 const prescriptionItemSchema = z.object({
   medication: z.string().trim().min(1).max(200),
   dosage: z.string().trim().max(120).optional(),
+  route: z.string().trim().max(100).optional(),
+  quantity: z.string().trim().max(80).optional(),
   frequency: z.string().trim().max(120).optional(),
   duration: z.string().trim().max(120).optional(),
   instructions: z.string().trim().max(500).optional(),
 });
 
+const findingsSchema = z.union([
+  z.string().trim().min(1).max(10_000),
+  z.array(z.string().trim().min(1).max(2000)).min(1).max(100),
+]);
+
 export const persistedDocumentPayloadSchema = z.object({
   schemaVersion: z.literal(1),
   title: z.string().trim().min(1).max(160).optional(),
-  body: z.string().trim().min(1).max(20_000),
+  body: z.string().trim().max(20_000).default(""),
   releasedForReception: z.boolean().default(false),
   cid10Code: z.string().trim().min(1).max(10).optional(),
   includeCid10: z.boolean().optional(),
   daysOff: z.number().int().min(1).max(365).optional(),
+  startDate: z.string().trim().min(1).max(20).optional(),
+  purpose: z.string().trim().min(1).max(300).optional(),
   targetSpecialty: z.string().trim().min(1).max(160).optional(),
   destination: z.string().trim().min(1).max(200).optional(),
   examTitle: z.string().trim().min(1).max(200).optional(),
+  clinicalIndication: z.string().trim().min(1).max(2000).optional(),
+  requestingPhysician: z.string().trim().min(1).max(200).optional(),
   technique: z.string().trim().min(1).max(2000).optional(),
-  findings: z.string().trim().min(1).max(10_000).optional(),
+  findings: findingsSchema.optional(),
   impression: z.string().trim().min(1).max(5000).optional(),
   items: z.array(prescriptionItemSchema).max(50).optional(),
   exams: z.array(z.string().trim().min(1).max(200)).max(50).optional(),
+  attendanceDate: z.string().trim().min(1).max(20).optional(),
+  startTime: z.string().trim().min(1).max(20).optional(),
+  endTime: z.string().trim().min(1).max(20).optional(),
   observations: z.string().trim().max(4000).optional(),
 });
 
 export type PersistedDocumentPayload = z.infer<typeof persistedDocumentPayloadSchema>;
 
-export const createClinicalDocumentSchema = z.object({
-  encounterId: z.string().uuid("ID de atendimento inválido."),
-  patientId: z.string().uuid("ID de paciente inválido.").optional(),
-  documentType: z.enum(CLINICAL_DOCUMENT_TYPES),
-  title: z.string().trim().min(1).max(160).optional(),
-  body: z.string().trim().min(1, "O conteúdo do documento é obrigatório.").max(20_000),
-  releasedForReception: z.boolean().optional().default(false),
-  cid10Code: z.string().trim().min(1).max(10).optional(),
-  includeCid10: z.boolean().optional(),
-  daysOff: z.number().int().min(1).max(365).optional(),
-  targetSpecialty: z.string().trim().min(1).max(160).optional(),
-  destination: z.string().trim().min(1).max(200).optional(),
-  examTitle: z.string().trim().min(1).max(200).optional(),
-  technique: z.string().trim().min(1).max(2000).optional(),
-  findings: z.string().trim().min(1).max(10_000).optional(),
-  impression: z.string().trim().min(1).max(5000).optional(),
-  items: z.array(prescriptionItemSchema).max(50).optional(),
-  exams: z.array(z.string().trim().min(1).max(200)).max(50).optional(),
-  observations: z.string().trim().max(4000).optional(),
-});
+export const createClinicalDocumentSchema = z
+  .object({
+    encounterId: z.string().uuid("ID de atendimento inválido."),
+    patientId: z.string().uuid("ID de paciente inválido.").optional(),
+    documentType: z.enum(CLINICAL_DOCUMENT_TYPES),
+    title: z.string().trim().min(1).max(160).optional(),
+    body: z.string().trim().max(20_000).optional().default(""),
+    releasedForReception: z.boolean().optional().default(false),
+    cid10Code: z.string().trim().max(10).optional(),
+    includeCid10: z.boolean().optional(),
+    daysOff: z.number().int().min(1).max(365).optional(),
+    startDate: z.string().trim().min(1).max(20).optional(),
+    purpose: z.string().trim().min(1).max(300).optional(),
+    targetSpecialty: z.string().trim().min(1).max(160).optional(),
+    destination: z.string().trim().min(1).max(200).optional(),
+    examTitle: z.string().trim().min(1).max(200).optional(),
+    clinicalIndication: z.string().trim().min(1).max(2000).optional(),
+    requestingPhysician: z.string().trim().min(1).max(200).optional(),
+    technique: z.string().trim().min(1).max(2000).optional(),
+    findings: findingsSchema.optional(),
+    impression: z.string().trim().min(1).max(5000).optional(),
+    items: z.array(prescriptionItemSchema).max(50).optional(),
+    exams: z.array(z.string().trim().min(1).max(200)).max(50).optional(),
+    attendanceDate: z.string().trim().min(1).max(20).optional(),
+    startTime: z.string().trim().min(1).max(20).optional(),
+    endTime: z.string().trim().min(1).max(20).optional(),
+    observations: z.string().trim().max(4000).optional(),
+  })
+  .superRefine((data, ctx) => {
+    const hasBody = data.body.trim().length > 0;
+    const hasPrescriptionItems =
+      data.documentType === "PRESCRIPTION" &&
+      data.items !== undefined &&
+      data.items.length > 0;
+    const hasExams =
+      data.documentType === "EXAM_REQUEST" &&
+      data.exams !== undefined &&
+      data.exams.length > 0;
+    const hasUltrasoundStructured =
+      data.documentType === "ULTRASOUND_REPORT" &&
+      (data.findings !== undefined ||
+        (data.impression !== undefined && data.impression.trim().length > 0));
+
+    if (!hasBody && !hasPrescriptionItems && !hasExams && !hasUltrasoundStructured) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["body"],
+        message: "O conteúdo do documento é obrigatório.",
+      });
+    }
+
+    // CFM Res. 1.658/2002: includeCid10=true requires an explicit non-empty cid10Code
+    if (
+      data.includeCid10 === true &&
+      (data.cid10Code === undefined || data.cid10Code.trim().length === 0)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["cid10Code"],
+        message:
+          "Informe o código CID-10 quando a inclusão estiver autorizada pelo paciente (Resolução CFM nº 1.658/2002).",
+      });
+    }
+  });
 
 export type CreateClinicalDocumentInput = z.input<typeof createClinicalDocumentSchema>;
 
@@ -137,6 +195,22 @@ export interface ClinicalDocumentSummary {
   readonly revokedAt: Date | null;
   readonly payload: PersistedDocumentPayload;
 }
+
+export interface ReceptionClinicalDocumentSummary {
+  readonly id: string;
+  readonly encounterId: string;
+  readonly patientId: string;
+  readonly documentType: ClinicalDocumentType;
+  readonly title: string;
+  readonly verificationCode: string;
+  readonly issuedAt: Date;
+  readonly releasedForReception: true;
+  readonly professionalName: string;
+}
+
+export type ClinicalDocumentListItem =
+  | ClinicalDocumentSummary
+  | ReceptionClinicalDocumentSummary;
 
 export interface RenderedClinicalDocumentPdf {
   readonly bytes: Uint8Array;
@@ -218,20 +292,24 @@ function parsePersistedPayload(raw: Record<string, unknown>): PersistedDocumentP
  * RBAC:
  * - `DOCTOR` (active CRM): reads medical documents only (never `PSYCHOLOGY_DECLARATION`).
  * - `PSYCHOLOGIST` (active CRP): reads own `PSYCHOLOGY_DECLARATION` documents only.
- * - `SECRETARY` and `ADMIN`: denied (403 + `ACCESS_DENIED` audit log).
+ * - `SECRETARY` (non-clinical): reads ONLY non-psychology documents explicitly marked
+ *   `releasedForReception: true` and not revoked, projecting ONLY safe metadata (never
+ *   clinical `body` or `payload`).
+ * - `ADMIN` (without clinical/secretary role): denied (403 + `ACCESS_DENIED` audit log).
  */
 export async function listClinicalDocuments(
   actor: AuthActor,
   filters: ListClinicalDocumentsFilter,
   clientMeta: RequestClientMetadata,
   db: AppDatabase = getDb(),
-): Promise<readonly ClinicalDocumentSummary[]> {
+): Promise<readonly ClinicalDocumentListItem[]> {
   const parsedFilters = listClinicalDocumentsFilterSchema.parse(filters);
 
   const isDoctor = hasRole(actor, "DOCTOR") && hasActiveCouncil(actor, "CRM");
   const isPsychologist = hasRole(actor, "PSYCHOLOGIST") && hasActiveCouncil(actor, "CRP");
+  const isSecretary = hasRole(actor, "SECRETARY");
 
-  if (!isDoctor && !isPsychologist) {
+  if (!isDoctor && !isPsychologist && !isSecretary) {
     await recordAccessDenied(
       db,
       actor,
@@ -239,15 +317,85 @@ export async function listClinicalDocuments(
       null,
       parsedFilters.patientId ?? null,
       clientMeta,
-      "Only clinical professionals with active council registration may list clinical documents",
+      "Only authorized clinical professionals or reception staff may list clinical documents",
     );
     throw new AuthorizationError({
       actorId: actor.userId,
       resource: "medical_documents",
       action: "read",
       userMessagePtBr:
-        "Acesso negado: apenas profissionais de saúde autorizados podem listar documentos clínicos.",
+        "Acesso negado: apenas profissionais de saúde ou recepção autorizada podem listar documentos clínicos.",
     });
+  }
+
+  // Reception listing: strictly non-psychology, releasedForReception=true, non-revoked, safe metadata only
+  if (isSecretary && !isDoctor && !isPsychologist) {
+    const receptionConditions: SQL[] = [
+      inArray(clinicalDocuments.documentType, [...MEDICAL_DOCUMENT_TYPES]),
+      ne(clinicalDocuments.documentType, "PSYCHOLOGY_DECLARATION"),
+      isNull(clinicalDocuments.revokedAt),
+    ];
+
+    if (parsedFilters.patientId !== undefined) {
+      receptionConditions.push(eq(clinicalDocuments.patientId, parsedFilters.patientId));
+    }
+    if (parsedFilters.encounterId !== undefined) {
+      receptionConditions.push(eq(clinicalDocuments.encounterId, parsedFilters.encounterId));
+    }
+
+    const rows = await db
+      .select({
+        id: clinicalDocuments.id,
+        encounterId: clinicalDocuments.encounterId,
+        patientId: clinicalDocuments.patientId,
+        documentType: clinicalDocuments.documentType,
+        verificationCode: clinicalDocuments.verificationCode,
+        issuedAt: clinicalDocuments.issuedAt,
+        payload: clinicalDocuments.payload,
+        professionalName: users.fullName,
+      })
+      .from(clinicalDocuments)
+      .innerJoin(professionals, eq(clinicalDocuments.professionalId, professionals.id))
+      .innerJoin(users, eq(professionals.userId, users.id))
+      .where(and(...receptionConditions))
+      .orderBy(desc(clinicalDocuments.issuedAt));
+
+    const releasedItems: ReceptionClinicalDocumentSummary[] = [];
+    for (const row of rows) {
+      const parsedPayload = parsePersistedPayload(row.payload);
+      if (parsedPayload.releasedForReception !== true) {
+        continue;
+      }
+      releasedItems.push({
+        id: row.id,
+        encounterId: row.encounterId,
+        patientId: row.patientId,
+        documentType: row.documentType,
+        title: parsedPayload.title ?? DOCUMENT_TITLE_PT[row.documentType],
+        verificationCode: row.verificationCode,
+        issuedAt: row.issuedAt,
+        releasedForReception: true,
+        professionalName: row.professionalName,
+      });
+    }
+
+    await recordAuditEvent(db, {
+      actorId: actor.userId,
+      actorRole: resolveActorRole(actor),
+      action: "DOCUMENT_LISTED",
+      resourceType: "clinical_documents",
+      resourceId: null,
+      patientId: parsedFilters.patientId ?? null,
+      ipAddress: clientMeta.ipAddress,
+      userAgent: clientMeta.userAgent,
+      metadata: {
+        encounterId: parsedFilters.encounterId ?? null,
+        receptionReleasedOnly: true,
+        resultCount: releasedItems.length,
+      },
+    });
+
+    return releasedItems;
   }
 
   const conditions: SQL[] = [];
@@ -372,22 +520,40 @@ export async function createClinicalDocument(
   const effectiveReleasedForReception =
     parsed.documentType === "PSYCHOLOGY_DECLARATION" ? false : parsed.releasedForReception;
 
+  // CFM Res. 1.658/2002: strip cid10Code unless includeCid10 === true
+  const effectiveIncludeCid10 = parsed.includeCid10 === true;
+  const effectiveCid10Code =
+    effectiveIncludeCid10 && parsed.cid10Code !== undefined && parsed.cid10Code.trim().length > 0
+      ? parsed.cid10Code.trim().toUpperCase()
+      : undefined;
+
   const validatedPayload = persistedDocumentPayloadSchema.parse({
     schemaVersion: 1,
     ...(parsed.title !== undefined ? { title: parsed.title } : {}),
     body: parsed.body,
     releasedForReception: effectiveReleasedForReception,
-    ...(parsed.cid10Code !== undefined ? { cid10Code: parsed.cid10Code } : {}),
-    ...(parsed.includeCid10 !== undefined ? { includeCid10: parsed.includeCid10 } : {}),
+    ...(effectiveCid10Code !== undefined ? { cid10Code: effectiveCid10Code } : {}),
+    ...(parsed.includeCid10 !== undefined ? { includeCid10: effectiveIncludeCid10 } : {}),
     ...(parsed.daysOff !== undefined ? { daysOff: parsed.daysOff } : {}),
+    ...(parsed.startDate !== undefined ? { startDate: parsed.startDate } : {}),
+    ...(parsed.purpose !== undefined ? { purpose: parsed.purpose } : {}),
     ...(parsed.targetSpecialty !== undefined ? { targetSpecialty: parsed.targetSpecialty } : {}),
     ...(parsed.destination !== undefined ? { destination: parsed.destination } : {}),
     ...(parsed.examTitle !== undefined ? { examTitle: parsed.examTitle } : {}),
+    ...(parsed.clinicalIndication !== undefined
+      ? { clinicalIndication: parsed.clinicalIndication }
+      : {}),
+    ...(parsed.requestingPhysician !== undefined
+      ? { requestingPhysician: parsed.requestingPhysician }
+      : {}),
     ...(parsed.technique !== undefined ? { technique: parsed.technique } : {}),
     ...(parsed.findings !== undefined ? { findings: parsed.findings } : {}),
     ...(parsed.impression !== undefined ? { impression: parsed.impression } : {}),
     ...(parsed.items !== undefined ? { items: parsed.items } : {}),
     ...(parsed.exams !== undefined ? { exams: parsed.exams } : {}),
+    ...(parsed.attendanceDate !== undefined ? { attendanceDate: parsed.attendanceDate } : {}),
+    ...(parsed.startTime !== undefined ? { startTime: parsed.startTime } : {}),
+    ...(parsed.endTime !== undefined ? { endTime: parsed.endTime } : {}),
     ...(parsed.observations !== undefined ? { observations: parsed.observations } : {}),
   });
 

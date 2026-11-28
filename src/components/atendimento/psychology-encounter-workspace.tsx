@@ -64,6 +64,10 @@ const documentPayloadDtoSchema = z.object({
   schemaVersion: z.literal(1),
   title: z.string().optional(),
   body: z.string(),
+  purpose: z.string().optional(),
+  attendanceDate: z.string().optional(),
+  startTime: z.string().optional(),
+  endTime: z.string().optional(),
   observations: z.string().optional(),
   releasedForReception: z.boolean().optional(),
 });
@@ -188,6 +192,20 @@ function formatDateTimeBahia(isoString: string | null): string {
   }).format(date);
 }
 
+function getTodayBahiaIsoDate(): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: BAHIA_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+
+  const year = parts.find((p) => p.type === "year")?.value ?? "2026";
+  const month = parts.find((p) => p.type === "month")?.value ?? "01";
+  const day = parts.find((p) => p.type === "day")?.value ?? "01";
+  return `${year}-${month}-${day}`;
+}
+
 function formatDateOnlyPtBr(dateStr: string): string {
   const parts = dateStr.split("-");
   if (parts.length !== 3) {
@@ -284,6 +302,7 @@ export function PsychologyEncounterWorkspace({
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [form, setForm] = useState<SessionFormState>(() => buildEmptyForm(1));
+  const [isSummaryExpanded, setIsSummaryExpanded] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isSigning, setIsSigning] = useState(false);
   const [showSignConfirm, setShowSignConfirm] = useState(false);
@@ -294,6 +313,12 @@ export function PsychologyEncounterWorkspace({
   const [isSubmittingAddendum, setIsSubmittingAddendum] = useState(false);
 
   const [declarationTitle, setDeclarationTitle] = useState("Declaração Psicológica");
+  const [declarationPurpose, setDeclarationPurpose] = useState("");
+  const [declarationAttendanceDate, setDeclarationAttendanceDate] = useState<string>(() =>
+    getTodayBahiaIsoDate(),
+  );
+  const [declarationStartTime, setDeclarationStartTime] = useState("");
+  const [declarationEndTime, setDeclarationEndTime] = useState("");
   const [declarationBody, setDeclarationBody] = useState("");
   const [declarationObservations, setDeclarationObservations] = useState("");
   const [isIssuingDocument, setIsIssuingDocument] = useState(false);
@@ -351,12 +376,14 @@ export function PsychologyEncounterWorkspace({
 
       if (matchingRecord !== null) {
         setForm(populateFormFromRecord(matchingRecord));
+        setIsSummaryExpanded((matchingRecord.multidisciplinarySummary ?? "").trim().length > 0);
       } else {
         const maxSession = parsedRecords.data.reduce<number>((acc, item) => {
           const num = item.sessionNumber ?? 0;
           return num > acc ? num : acc;
         }, 0);
         setForm(buildEmptyForm(maxSession + 1));
+        setIsSummaryExpanded(false);
       }
 
       if (docsRes.ok) {
@@ -660,16 +687,24 @@ export function PsychologyEncounterWorkspace({
   }
 
   function handlePrefillDeclarationTemplate(): void {
-    const todayFormatted = new Intl.DateTimeFormat("pt-BR", {
-      timeZone: BAHIA_TIMEZONE,
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-    }).format(new Date());
+    const effectiveDateIso =
+      declarationAttendanceDate.trim().length > 0
+        ? declarationAttendanceDate.trim()
+        : getTodayBahiaIsoDate();
+    const dateFormatted = formatDateOnlyPtBr(effectiveDateIso);
+    const hasTimeRange =
+      declarationStartTime.trim().length > 0 && declarationEndTime.trim().length > 0;
+    const timeFragment = hasTimeRange
+      ? `, no período das ${declarationStartTime.trim()} às ${declarationEndTime.trim()}`
+      : "";
 
     setDeclarationTitle("Declaração Psicológica de Comparecimento");
+    setDeclarationAttendanceDate(effectiveDateIso);
+    if (declarationPurpose.trim().length === 0) {
+      setDeclarationPurpose("Comprovação de comparecimento a atendimento psicológico");
+    }
     setDeclarationBody(
-      `Declaro, para os devidos fins, que ${patientDisplayName} compareceu a atendimento psicológico clínico nesta unidade (Clínica Chang) na data de ${todayFormatted}, permanecendo sob acompanhamento profissional.`,
+      `Declaro, para os devidos fins, que ${patientDisplayName} compareceu a atendimento psicológico clínico nesta unidade (Clínica Chang) na data de ${dateFormatted}${timeFragment}, permanecendo sob acompanhamento profissional.`,
     );
   }
 
@@ -701,6 +736,14 @@ export function PsychologyEncounterWorkspace({
           patientId: patient.id,
           documentType: "PSYCHOLOGY_DECLARATION",
           title: declarationTitle.trim().length > 0 ? declarationTitle.trim() : undefined,
+          purpose: declarationPurpose.trim().length > 0 ? declarationPurpose.trim() : undefined,
+          attendanceDate:
+            declarationAttendanceDate.trim().length > 0
+              ? declarationAttendanceDate.trim()
+              : undefined,
+          startTime:
+            declarationStartTime.trim().length > 0 ? declarationStartTime.trim() : undefined,
+          endTime: declarationEndTime.trim().length > 0 ? declarationEndTime.trim() : undefined,
           body: trimmedBody,
           observations:
             declarationObservations.trim().length > 0
@@ -724,6 +767,9 @@ export function PsychologyEncounterWorkspace({
 
       const parsed = createdDocumentResponseSchema.parse(responseJson);
       setDocuments((prev) => [parsed.data, ...prev]);
+      setDeclarationPurpose("");
+      setDeclarationStartTime("");
+      setDeclarationEndTime("");
       setDeclarationBody("");
       setDeclarationObservations("");
       setDocumentFeedback({
@@ -741,149 +787,194 @@ export function PsychologyEncounterWorkspace({
   }
 
   return (
-    <div className="space-y-6">
-      {/* CFP / CRP Confidentiality Banner */}
-      <section
-        aria-label="Aviso de sigilo psicológico CFP e CRP"
-        className="overflow-hidden rounded-2xl border border-[#263547]/20 bg-[#263547] text-white shadow-sm"
+    <div className="space-y-4">
+      {/* Fused Sticky Top Bar: CRP Confidentiality Ribbon + Patient & Encounter Actions */}
+      <header
+        aria-label="Cabeçalho do prontuário psicológico sigiloso"
+        className="sticky top-14 z-20 overflow-hidden rounded-2xl border border-[var(--brand-aqua-border)] bg-white shadow-sm"
       >
-        <div className="h-1.5 w-full bg-gradient-to-r from-[#9ED8DF] via-[#1E7A84] to-[#9ED8DF]" />
-        <div className="flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3.5">
-            <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#9ED8DF]/15 text-[#9ED8DF] ring-1 ring-[#9ED8DF]/40">
-              <svg
-                aria-hidden="true"
-                className="h-5 w-5"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
+        {/* 1-line Dark-Navy CRP Confidentiality Ribbon */}
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-[#263547] px-4 py-1.5 text-white">
+          <div className="flex items-center gap-2 text-xs font-semibold tracking-tight">
+            <svg
+              aria-hidden="true"
+              className="h-3.5 w-3.5 shrink-0 text-[#9ED8DF]"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+            <span>Prontuário Psicológico • Acesso restrito (CRP)</span>
+          </div>
+          <span className="inline-flex items-center rounded-full border border-[#9ED8DF]/40 bg-[#1E7A84]/50 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#E6F6F8]">
+            {actor.councilType ?? "CRP"} {actor.councilNumber ?? "Ativo"}
+          </span>
+        </div>
+
+        {/* Compact Patient + Encounter Action Bar */}
+        <div className="flex flex-col gap-2.5 px-4 py-2.5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/atendimento"
+                className="inline-flex items-center gap-1 rounded-md border border-[var(--brand-aqua-border)] bg-[#E6F6F8] px-2.5 py-1 text-xs font-semibold text-[#1E7A84] transition-colors hover:bg-[#9ED8DF]/40 hover:text-[#263547]"
               >
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-              </svg>
+                ← Minha Fila
+              </Link>
+              <h1 className="truncate text-base font-bold tracking-tight text-[#263547]">
+                {patientDisplayName}
+                {patient.socialName !== null && patient.socialName !== patient.fullName && (
+                  <span className="ml-1.5 text-xs font-normal text-slate-500">
+                    (Registro civil: {patient.fullName})
+                  </span>
+                )}
+              </h1>
+              <span className="inline-flex items-center rounded-full bg-[#263547] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-white">
+                Senha {initialEncounter.queueNumber}
+              </span>
+              <span className="inline-flex items-center rounded-full border border-[var(--brand-aqua-border)] bg-[#F4FAFB] px-2 py-0.5 text-[11px] font-semibold text-[#263547]">
+                {initialEncounter.roomCode} • {initialEncounter.roomName}
+              </span>
+              <span
+                className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                  encounterStatus === "FINISHED"
+                    ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
+                    : encounterStatus === "IN_PROGRESS"
+                      ? "bg-[#E6F6F8] text-[#1E7A84] ring-1 ring-[#9ED8DF]"
+                      : "bg-amber-50 text-amber-800 ring-1 ring-amber-200"
+                }`}
+              >
+                {ENCOUNTER_STATUS_LABELS[encounterStatus]}
+              </span>
             </div>
-            <div>
-              <p className="text-sm font-bold tracking-tight text-white sm:text-base">
-                Prontuário Psicológico • Acesso restrito (CRP)
-              </p>
-              <p className="mt-1 text-xs text-[#E6F6F8]/90">
-                Sigilo profissional garantido. Conteúdo restrito ao psicólogo responsável, sem
-                acesso por médicos, recepção ou administração.
-              </p>
+
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-600 tabular-nums">
+              <span>
+                <strong className="font-semibold text-[#263547]">Nasc.:</strong>{" "}
+                {formatDateOnlyPtBr(patient.birthDate)}
+                {patientAge !== null ? ` (${patientAge} anos)` : ""}
+              </span>
+              <span>
+                <strong className="font-semibold text-[#263547]">Sexo:</strong>{" "}
+                {BIOLOGICAL_SEX_LABELS[patient.biologicalSex]}
+              </span>
+              {patient.cpfFormatted !== null && (
+                <span>
+                  <strong className="font-semibold text-[#263547]">CPF:</strong>{" "}
+                  {patient.cpfFormatted}
+                </span>
+              )}
+              <span>
+                <strong className="font-semibold text-[#263547]">Especialidade:</strong>{" "}
+                {initialEncounter.specialtyName}
+              </span>
+              <span>
+                <strong className="font-semibold text-[#263547]">Check-in:</strong>{" "}
+                {formatDateTimeBahia(initialEncounter.checkedInAt)}
+              </span>
             </div>
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <span className="inline-flex items-center rounded-full border border-[#9ED8DF]/40 bg-[#1E7A84]/40 px-3 py-1 text-xs font-semibold text-[#E6F6F8]">
-              {actor.councilType ?? "CRP"} {actor.councilNumber ?? "Ativo"}
-            </span>
-            <span className="inline-flex items-center rounded-full border border-[#9ED8DF]/30 bg-white/10 px-3 py-1 text-xs font-medium text-[#9ED8DF]">
-              Sigilo profissional garantido
-            </span>
-          </div>
-        </div>
-      </section>
+            {!isSigned && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!isSigned && !isSaving && !isSigning) {
+                      void saveDraftInternal();
+                    }
+                  }}
+                  disabled={isLoadingData || isSaving || isSigning}
+                  className="inline-flex min-h-8 items-center justify-center rounded-lg border border-[var(--brand-aqua-border)] bg-[#E6F6F8] px-3 py-1.5 text-xs font-semibold text-[#1E7A84] transition-colors hover:bg-[#9ED8DF]/40 hover:text-[#263547] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isSaving ? "Salvando..." : "Salvar Rascunho"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowSignConfirm(true)}
+                  disabled={isLoadingData || isSaving || isSigning || showSignConfirm}
+                  className="inline-flex min-h-8 items-center justify-center rounded-lg bg-[#1E7A84] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#176169] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  Assinar Registro
+                </button>
+              </>
+            )}
 
-      {/* Top Navigation & Encounter Action Bar */}
-      <div className="flex flex-col gap-4 rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-5 shadow-xs lg:flex-row lg:items-center lg:justify-between">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-3">
-            <Link
-              href="/atendimento"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--brand-aqua-border)] bg-[#E6F6F8] px-3 py-1.5 text-xs font-semibold text-[#1E7A84] transition-colors hover:bg-[#9ED8DF]/40 hover:text-[#263547]"
-            >
-              ← Voltar para Minha Fila
-            </Link>
-            <span className="inline-flex items-center rounded-full bg-[#263547] px-2.5 py-0.5 text-xs font-semibold text-white">
-              Senha {initialEncounter.queueNumber}
-            </span>
-            <span className="inline-flex items-center rounded-full border border-[var(--brand-aqua-border)] bg-[#F4FAFB] px-2.5 py-0.5 text-xs font-semibold text-[#263547]">
-              {initialEncounter.roomCode} • {initialEncounter.roomName}
-            </span>
-            <span
-              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                encounterStatus === "FINISHED"
-                  ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
-                  : encounterStatus === "IN_PROGRESS"
-                    ? "bg-[#E6F6F8] text-[#1E7A84] ring-1 ring-[#9ED8DF]"
-                    : "bg-amber-50 text-amber-800 ring-1 ring-amber-200"
-              }`}
-            >
-              {ENCOUNTER_STATUS_LABELS[encounterStatus]}
-            </span>
-          </div>
-
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-[#263547]">
-              {patientDisplayName}
-              {patient.socialName !== null && patient.socialName !== patient.fullName && (
-                <span className="ml-2 text-sm font-normal text-slate-500">
-                  (Registro civil: {patient.fullName})
-                </span>
-              )}
-            </h1>
-            <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
-              <span>
-                <strong>Nascimento:</strong> {formatDateOnlyPtBr(patient.birthDate)}
-                {patientAge !== null ? ` (${patientAge} anos)` : ""}
-              </span>
-              <span>
-                <strong>Sexo biológico:</strong> {BIOLOGICAL_SEX_LABELS[patient.biologicalSex]}
-              </span>
-              {patient.cpfFormatted !== null && (
-                <span>
-                  <strong>CPF:</strong> {patient.cpfFormatted}
-                </span>
-              )}
-              <span>
-                <strong>Especialidade:</strong> {initialEncounter.specialtyName}
-              </span>
-              <span>
-                <strong>Check-in:</strong> {formatDateTimeBahia(initialEncounter.checkedInAt)}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          {encounterStatus === "CALLED" && (
-            <button
-              type="button"
-              onClick={() => {
-                void handleTransitionEncounter("IN_PROGRESS");
-              }}
-              disabled={isTransitioning}
-              className="inline-flex min-h-10 items-center justify-center rounded-lg bg-[#1E7A84] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#176169] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {isTransitioning ? "Atualizando..." : "Iniciar Atendimento"}
-            </button>
-          )}
-
-          {encounterStatus !== "FINISHED" &&
-            encounterStatus !== "CANCELLED" &&
-            encounterStatus !== "NO_SHOW" && (
+            {encounterStatus === "CALLED" && (
               <button
                 type="button"
                 onClick={() => {
-                  void handleTransitionEncounter("FINISHED");
+                  void handleTransitionEncounter("IN_PROGRESS");
                 }}
-                disabled={isTransitioning || encounterStatus === "WAITING"}
-                className="inline-flex min-h-10 items-center justify-center rounded-lg bg-[#263547] px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={isTransitioning}
+                className="inline-flex min-h-8 items-center justify-center rounded-lg bg-[#1E7A84] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#176169] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {isTransitioning ? "Finalizando..." : "Finalizar Atendimento"}
+                {isTransitioning ? "Atualizando..." : "Iniciar Atendimento"}
               </button>
             )}
+
+            {encounterStatus !== "FINISHED" &&
+              encounterStatus !== "CANCELLED" &&
+              encounterStatus !== "NO_SHOW" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleTransitionEncounter("FINISHED");
+                  }}
+                  disabled={isTransitioning || encounterStatus === "WAITING"}
+                  className="inline-flex min-h-8 items-center justify-center rounded-lg bg-[#263547] px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {isTransitioning ? "Finalizando..." : "Finalizar Atendimento"}
+                </button>
+              )}
+          </div>
         </div>
-      </div>
+
+        {/* Inline Permanent Signature Confirmation inside Sticky Bar */}
+        {showSignConfirm && !isSigned && (
+          <div className="flex flex-col gap-2 border-t border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-950 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <span className="font-bold">Confirmar assinatura permanente?</span>{" "}
+              <span>
+                Após assinado, o registro torna-se definitivo; complementações futuras poderão ser
+                incluídas como adendo sigiloso.
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  void handleConfirmSign();
+                }}
+                disabled={isSigning || isSaving}
+                className="inline-flex min-h-8 items-center rounded-lg bg-[#263547] px-3 py-1 text-xs font-semibold text-white hover:bg-[#1B2735] disabled:opacity-60"
+              >
+                {isSigning ? "Assinando..." : "Confirmar e Assinar"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowSignConfirm(false)}
+                disabled={isSigning}
+                className="inline-flex min-h-8 items-center rounded-lg border border-amber-300 bg-white px-3 py-1 text-xs font-semibold text-amber-950 hover:bg-amber-100"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        )}
+      </header>
 
       {/* Feedback Banner */}
       {feedback !== null && (
         <div
           role="status"
-          className={`rounded-xl border px-4 py-3 text-sm font-medium ${
+          className={`rounded-xl border px-4 py-2.5 text-xs font-medium ${
             feedback.kind === "success"
               ? "border-emerald-200 bg-emerald-50 text-emerald-900"
               : feedback.kind === "error"
@@ -898,38 +989,38 @@ export function PsychologyEncounterWorkspace({
       {loadError !== null && (
         <div
           role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-900"
         >
           <p className="font-semibold">Erro ao carregar prontuário psicológico</p>
-          <p className="mt-1">{loadError}</p>
+          <p className="mt-0.5">{loadError}</p>
         </div>
       )}
 
       {/* Main 2-column Workspace */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Left Column: Session Editor + Addendums */}
-        <div className="space-y-6 lg:col-span-8">
-          <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-6 shadow-xs">
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+        <div className="space-y-4 lg:col-span-8">
+          <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-4 shadow-xs">
+            <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
               <div>
-                <h2 className="text-lg font-bold text-[#263547]">
+                <h2 className="text-base font-bold text-[#263547]">
                   Registro da Sessão Psicológica
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Registro exclusivo do psicólogo responsável (CRP). Sigilo profissional garantido.
+                  Sigilo profissional garantido — conteúdo restrito ao psicólogo responsável.
                 </p>
               </div>
               <div className="flex items-center gap-2">
                 {currentRecord === null ? (
-                  <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                  <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
                     Novo Registro
                   </span>
                 ) : currentRecord.status === "SIGNED" ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200">
-                    Assinado e Imutável • {formatDateTimeBahia(currentRecord.signedAt)}
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-emerald-800 ring-1 ring-emerald-200">
+                    Assinado • {formatDateTimeBahia(currentRecord.signedAt)}
                   </span>
                 ) : (
-                  <span className="inline-flex items-center rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800 ring-1 ring-amber-200">
+                  <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-amber-200">
                     Rascunho Salvo
                   </span>
                 )}
@@ -937,19 +1028,19 @@ export function PsychologyEncounterWorkspace({
             </div>
 
             {isLoadingData ? (
-              <div className="space-y-3 py-6">
+              <div className="space-y-3 py-4">
                 <div className="h-4 w-1/3 animate-pulse rounded bg-slate-200" />
-                <div className="h-24 w-full animate-pulse rounded bg-slate-100" />
-                <div className="h-32 w-full animate-pulse rounded bg-slate-100" />
+                <div className="h-20 w-full animate-pulse rounded bg-slate-100" />
+                <div className="h-28 w-full animate-pulse rounded bg-slate-100" />
               </div>
             ) : (
               <form
                 onSubmit={(event) => {
                   void handleSaveDraft(event);
                 }}
-                className="space-y-5"
+                className="space-y-3.5"
               >
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-4">
                   <div className="sm:col-span-1">
                     <label
                       htmlFor="sessionNumber"
@@ -968,7 +1059,7 @@ export function PsychologyEncounterWorkspace({
                         setForm((prev) => ({ ...prev, sessionNumber: e.target.value }))
                       }
                       placeholder="Ex.: 1"
-                      className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:bg-slate-50 disabled:text-slate-600"
+                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:bg-slate-50 disabled:text-slate-600"
                     />
                   </div>
                   <div className="sm:col-span-3">
@@ -988,7 +1079,7 @@ export function PsychologyEncounterWorkspace({
                         setForm((prev) => ({ ...prev, demandOrComplaint: e.target.value }))
                       }
                       placeholder="Descreva a demanda apresentada pelo paciente nesta sessão..."
-                      className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:bg-slate-50 disabled:text-slate-600"
+                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:bg-slate-50 disabled:text-slate-600"
                     />
                   </div>
                 </div>
@@ -1002,7 +1093,7 @@ export function PsychologyEncounterWorkspace({
                   </label>
                   <textarea
                     id="sessionEvolution"
-                    rows={5}
+                    rows={4}
                     required
                     disabled={isSigned}
                     value={form.sessionEvolution}
@@ -1010,11 +1101,11 @@ export function PsychologyEncounterWorkspace({
                       setForm((prev) => ({ ...prev, sessionEvolution: e.target.value }))
                     }
                     placeholder="Registre o desenvolvimento clínico, observações comportamentais e evolução terapêutica..."
-                    className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:bg-slate-50 disabled:text-slate-600"
+                    className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:bg-slate-50 disabled:text-slate-600"
                   />
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                   <div>
                     <label
                       htmlFor="therapeuticPlan"
@@ -1024,14 +1115,14 @@ export function PsychologyEncounterWorkspace({
                     </label>
                     <textarea
                       id="therapeuticPlan"
-                      rows={3}
+                      rows={2}
                       disabled={isSigned}
                       value={form.therapeuticPlan}
                       onChange={(e) =>
                         setForm((prev) => ({ ...prev, therapeuticPlan: e.target.value }))
                       }
                       placeholder="Objetivos e diretrizes do acompanhamento..."
-                      className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:bg-slate-50 disabled:text-slate-600"
+                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:bg-slate-50 disabled:text-slate-600"
                     />
                   </div>
 
@@ -1044,19 +1135,19 @@ export function PsychologyEncounterWorkspace({
                     </label>
                     <textarea
                       id="interventions"
-                      rows={3}
+                      rows={2}
                       disabled={isSigned}
                       value={form.interventions}
                       onChange={(e) =>
                         setForm((prev) => ({ ...prev, interventions: e.target.value }))
                       }
                       placeholder="Técnicas, manejos e intervenções realizadas..."
-                      className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:bg-slate-50 disabled:text-slate-600"
+                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:bg-slate-50 disabled:text-slate-600"
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                   <div>
                     <label
                       htmlFor="riskAssessment"
@@ -1066,14 +1157,14 @@ export function PsychologyEncounterWorkspace({
                     </label>
                     <textarea
                       id="riskAssessment"
-                      rows={3}
+                      rows={2}
                       disabled={isSigned}
                       value={form.riskAssessment}
                       onChange={(e) =>
                         setForm((prev) => ({ ...prev, riskAssessment: e.target.value }))
                       }
                       placeholder="Fatores de proteção, sinais de alerta ou ausência de risco agudo..."
-                      className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:bg-slate-50 disabled:text-slate-600"
+                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:bg-slate-50 disabled:text-slate-600"
                     />
                   </div>
 
@@ -1086,113 +1177,91 @@ export function PsychologyEncounterWorkspace({
                     </label>
                     <textarea
                       id="nextSessionFocus"
-                      rows={3}
+                      rows={2}
                       disabled={isSigned}
                       value={form.nextSessionFocus}
                       onChange={(e) =>
                         setForm((prev) => ({ ...prev, nextSessionFocus: e.target.value }))
                       }
                       placeholder="Tópicos e encaminhamentos planejados para o próximo encontro..."
-                      className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:bg-slate-50 disabled:text-slate-600"
+                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:bg-slate-50 disabled:text-slate-600"
                     />
                   </div>
                 </div>
 
-                {/* Clearly separated optional Multidisciplinary Summary */}
-                <div className="rounded-xl border border-dashed border-[#1E7A84]/50 bg-[#E6F6F8]/60 p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label
-                      htmlFor="multidisciplinarySummary"
-                      className="text-xs font-bold uppercase tracking-wide text-[#1E7A84]"
-                    >
-                      Síntese Multiprofissional (Opcional)
-                    </label>
-                    <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#263547] ring-1 ring-[#C3E7EC]">
-                      Art. 1º • Resolução CFP nº 01/2009
+                {/* Collapsible Optional Multidisciplinary Summary */}
+                <div className="rounded-xl border border-dashed border-[#1E7A84]/50 bg-[#E6F6F8]/60">
+                  <button
+                    type="button"
+                    aria-expanded={isSummaryExpanded}
+                    onClick={() => setIsSummaryExpanded((prev) => !prev)}
+                    className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <svg
+                        aria-hidden="true"
+                        className={`h-4 w-4 shrink-0 text-[#1E7A84] transition-transform ${
+                          isSummaryExpanded ? "rotate-90" : ""
+                        }`}
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <polyline points="9 18 15 12 9 6" />
+                      </svg>
+                      <span className="text-xs font-bold text-[#1E7A84]">
+                        Síntese Multiprofissional (Opcional)
+                      </span>
+                      <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-[#263547] ring-1 ring-[#C3E7EC]">
+                        Resolução CFP nº 01/2009
+                      </span>
+                    </div>
+                    <span className="shrink-0 text-[11px] font-semibold text-[#1E7A84]">
+                      {form.multidisciplinarySummary.trim().length > 0
+                        ? isSummaryExpanded
+                          ? "Preenchida • Ocultar"
+                          : "Preenchida • Exibir"
+                        : isSummaryExpanded
+                          ? "Ocultar"
+                          : "Expandir"}
                     </span>
-                  </div>
-                  <p className="mt-1 text-xs text-[#263547]/80">
-                    Orientação de sigilo CFP: preencha este campo apenas se houver informação
-                    estritamente necessária à continuidade do cuidado multiprofissional. Nunca
-                    transcreva relatos íntimos ou conteúdos sigilosos da sessão neste quadro.
-                  </p>
-                  <textarea
-                    id="multidisciplinarySummary"
-                    rows={3}
-                    disabled={isSigned}
-                    value={form.multidisciplinarySummary}
-                    onChange={(e) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        multidisciplinarySummary: e.target.value,
-                      }))
-                    }
-                    placeholder="Opcional: breve síntese técnica estritamente necessária (deixe em branco para manter 100% restrito)..."
-                    className="mt-2.5 block w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:bg-slate-50 disabled:text-slate-600"
-                  />
+                  </button>
+
+                  {isSummaryExpanded && (
+                    <div className="border-t border-[#C3E7EC] px-3.5 py-3">
+                      <p className="text-xs text-[#263547]/80">
+                        Preencha apenas se houver informação estritamente necessária à continuidade
+                        do cuidado multiprofissional. Nunca transcreva relatos íntimos ou conteúdos
+                        sigilosos da sessão neste quadro.
+                      </p>
+                      <textarea
+                        id="multidisciplinarySummary"
+                        aria-label="Síntese Multiprofissional (Opcional)"
+                        rows={3}
+                        disabled={isSigned}
+                        value={form.multidisciplinarySummary}
+                        onChange={(e) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            multidisciplinarySummary: e.target.value,
+                          }))
+                        }
+                        placeholder="Opcional: breve síntese técnica estritamente necessária (deixe em branco para manter 100% restrito)..."
+                        className="mt-2 block w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-1.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:bg-slate-50 disabled:text-slate-600"
+                      />
+                    </div>
+                  )}
                 </div>
 
                 {/* Signed Metadata */}
                 {isSigned && currentRecord !== null && currentRecord.signedAt !== null && (
-                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs text-emerald-900">
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs text-emerald-900 tabular-nums">
                     <p className="font-semibold">
                       Assinado em {formatDateTimeBahia(currentRecord.signedAt).replace(", ", " às ")}
                     </p>
-                  </div>
-                )}
-
-                {/* Draft / Sign Controls */}
-                {!isSigned && (
-                  <div className="space-y-3 border-t border-slate-100 pt-4">
-                    {showSignConfirm && (
-                      <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
-                        <p className="font-bold">Confirmar Assinatura Permanente?</p>
-                        <p className="mt-1 text-xs leading-relaxed">
-                          Ao assinar este registro psicológico, ele se tornará definitivo e não
-                          poderá mais ser editado. Complementações futuras poderão ser registradas
-                          como Adendo.
-                        </p>
-                        <div className="mt-3 flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              void handleConfirmSign();
-                            }}
-                            disabled={isSigning || isSaving}
-                            className="inline-flex min-h-9 items-center rounded-lg bg-[#263547] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1B2735] disabled:opacity-60"
-                          >
-                            {isSigning ? "Assinando..." : "Confirmar e Assinar Registro"}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setShowSignConfirm(false)}
-                            disabled={isSigning}
-                            className="inline-flex min-h-9 items-center rounded-lg border border-amber-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-amber-950 hover:bg-amber-100"
-                          >
-                            Cancelar
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="flex flex-wrap items-center justify-end gap-3">
-                      <button
-                        type="submit"
-                        disabled={isSaving || isSigning}
-                        className="inline-flex min-h-10 items-center rounded-lg border border-[var(--brand-aqua-border)] bg-[#E6F6F8] px-4 py-2 text-sm font-semibold text-[#1E7A84] transition-colors hover:bg-[#9ED8DF]/40 hover:text-[#263547] disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        {isSaving ? "Salvando..." : "Salvar Rascunho"}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setShowSignConfirm(true)}
-                        disabled={isSaving || isSigning || showSignConfirm}
-                        className="inline-flex min-h-10 items-center rounded-lg bg-[#263547] px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        Assinar Registro
-                      </button>
-                    </div>
                   </div>
                 )}
               </form>
@@ -1201,9 +1270,9 @@ export function PsychologyEncounterWorkspace({
 
           {/* Confidential Addendums Section (only when SIGNED) */}
           {isSigned && currentRecord !== null && (
-            <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-6 shadow-xs">
+            <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-4 shadow-xs">
               <h2 className="text-base font-bold text-[#263547]">
-                Adendos Sigilosos ({currentRecord.addendums.length})
+                Adendos Sigilosos (<span className="tabular-nums">{currentRecord.addendums.length}</span>)
               </h2>
               <p className="mt-0.5 text-xs text-slate-500">
                 Complementações permanentes vinculadas ao registro assinado, protegidas por sigilo
@@ -1211,23 +1280,23 @@ export function PsychologyEncounterWorkspace({
               </p>
 
               {currentRecord.addendums.length > 0 && (
-                <ul className="mt-4 space-y-3">
+                <ul className="mt-3 space-y-2.5">
                   {currentRecord.addendums.map((addendum) => (
                     <li
                       key={addendum.id}
-                      className="rounded-xl border border-slate-200 bg-[#F4FAFB] p-4"
+                      className="rounded-xl border border-slate-200 bg-[#F4FAFB] p-3"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                        <span className="font-semibold text-[#1E7A84]">
+                        <span className="font-semibold tabular-nums text-[#1E7A84]">
                           {formatDateTimeBahia(addendum.createdAt).replace(", ", " às ")}
                         </span>
                       </div>
                       {addendum.reason !== null && (
-                        <p className="mt-1.5 text-xs font-semibold text-[#263547]">
+                        <p className="mt-1 text-xs font-semibold text-[#263547]">
                           Motivo: {addendum.reason}
                         </p>
                       )}
-                      <p className="mt-1.5 whitespace-pre-wrap text-sm text-[#263547]">
+                      <p className="mt-1 whitespace-pre-wrap text-sm text-[#263547]">
                         {addendum.content}
                       </p>
                     </li>
@@ -1239,7 +1308,7 @@ export function PsychologyEncounterWorkspace({
                 onSubmit={(event) => {
                   void handleAddAddendum(event);
                 }}
-                className="mt-5 space-y-3 border-t border-slate-100 pt-4"
+                className="mt-4 space-y-3 border-t border-slate-100 pt-3.5"
               >
                 <h3 className="text-sm font-semibold text-[#263547]">
                   Adicionar Adendo Sigiloso
@@ -1257,7 +1326,7 @@ export function PsychologyEncounterWorkspace({
                     value={addendumReason}
                     onChange={(e) => setAddendumReason(e.target.value)}
                     placeholder="Ex.: Complementação pós-sessão ou contato com familiar autorizado"
-                    className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                    className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
                   />
                 </div>
                 <div>
@@ -1274,14 +1343,14 @@ export function PsychologyEncounterWorkspace({
                     value={addendumContent}
                     onChange={(e) => setAddendumContent(e.target.value)}
                     placeholder="Escreva a complementação sigilosa..."
-                    className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                    className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
                   />
                 </div>
                 <div className="flex justify-end">
                   <button
                     type="submit"
                     disabled={isSubmittingAddendum}
-                    className="inline-flex min-h-10 items-center rounded-lg bg-[#1E7A84] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#176169] disabled:opacity-60"
+                    className="inline-flex min-h-9 items-center rounded-lg bg-[#1E7A84] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#176169] disabled:opacity-60"
                   >
                     {isSubmittingAddendum ? "Registrando..." : "Adicionar Adendo Sigiloso"}
                   </button>
@@ -1292,16 +1361,16 @@ export function PsychologyEncounterWorkspace({
         </div>
 
         {/* Right Column: Declaração Psicológica (PDF) + Previous Sessions */}
-        <div className="space-y-6 lg:col-span-4">
-          {/* Declaração Psicológica Quick Issuer */}
-          <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-5 shadow-xs">
+        <div className="space-y-4 lg:col-span-4">
+          {/* Declaração Psicológica Quick Issuer (CFP Res. 06/2019) */}
+          <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-4 shadow-xs">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <h2 className="text-base font-bold text-[#263547]">
+                <h2 className="text-sm font-bold text-[#263547]">
                   Declaração Psicológica (PDF)
                 </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Emissão rápida com código verificador e assinatura CRP. Nunca liberada à recepção.
+                <p className="mt-0.5 text-[11px] text-slate-500">
+                  Resolução CFP nº 06/2019 • Nunca liberada à recepção.
                 </p>
               </div>
               <button
@@ -1316,7 +1385,7 @@ export function PsychologyEncounterWorkspace({
             {documentFeedback !== null && (
               <div
                 role="status"
-                className={`mt-3 rounded-lg border px-3 py-2 text-xs font-medium ${
+                className={`mt-2.5 rounded-lg border px-3 py-2 text-xs font-medium ${
                   documentFeedback.kind === "success"
                     ? "border-emerald-200 bg-emerald-50 text-emerald-900"
                     : "border-rose-200 bg-rose-50 text-rose-900"
@@ -1330,7 +1399,7 @@ export function PsychologyEncounterWorkspace({
               onSubmit={(event) => {
                 void handleIssueDeclaration(event);
               }}
-              className="mt-4 space-y-3"
+              className="mt-3 space-y-2.5"
             >
               <div>
                 <label
@@ -1344,8 +1413,74 @@ export function PsychologyEncounterWorkspace({
                   type="text"
                   value={declarationTitle}
                   onChange={(e) => setDeclarationTitle(e.target.value)}
-                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
                 />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="declarationPurpose"
+                  className="block text-xs font-semibold text-[#263547]"
+                >
+                  Finalidade
+                </label>
+                <input
+                  id="declarationPurpose"
+                  type="text"
+                  maxLength={300}
+                  value={declarationPurpose}
+                  onChange={(e) => setDeclarationPurpose(e.target.value)}
+                  placeholder="Ex.: Comprovação de comparecimento junto ao empregador"
+                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <div>
+                  <label
+                    htmlFor="declarationAttendanceDate"
+                    className="block text-[11px] font-semibold text-[#263547]"
+                  >
+                    Data do atendimento
+                  </label>
+                  <input
+                    id="declarationAttendanceDate"
+                    type="date"
+                    value={declarationAttendanceDate}
+                    onChange={(e) => setDeclarationAttendanceDate(e.target.value)}
+                    className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="declarationStartTime"
+                    className="block text-[11px] font-semibold text-[#263547]"
+                  >
+                    Horário início
+                  </label>
+                  <input
+                    id="declarationStartTime"
+                    type="time"
+                    value={declarationStartTime}
+                    onChange={(e) => setDeclarationStartTime(e.target.value)}
+                    className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="declarationEndTime"
+                    className="block text-[11px] font-semibold text-[#263547]"
+                  >
+                    Horário término
+                  </label>
+                  <input
+                    id="declarationEndTime"
+                    type="time"
+                    value={declarationEndTime}
+                    onChange={(e) => setDeclarationEndTime(e.target.value)}
+                    className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                  />
+                </div>
               </div>
 
               <div>
@@ -1362,7 +1497,7 @@ export function PsychologyEncounterWorkspace({
                   value={declarationBody}
                   onChange={(e) => setDeclarationBody(e.target.value)}
                   placeholder="Redija a declaração psicológica conforme Resolução CFP nº 06/2019..."
-                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
                 />
               </div>
 
@@ -1379,14 +1514,14 @@ export function PsychologyEncounterWorkspace({
                   value={declarationObservations}
                   onChange={(e) => setDeclarationObservations(e.target.value)}
                   placeholder="Ex.: Sem registro de diagnóstico ou CID"
-                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={isIssuingDocument}
-                className="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-[#263547] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1B2735] disabled:opacity-60"
+                className="inline-flex min-h-9 w-full items-center justify-center rounded-lg bg-[#263547] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#1B2735] disabled:opacity-60"
               >
                 {isIssuingDocument ? "Emitindo PDF..." : "Emitir Declaração Psicológica"}
               </button>
@@ -1394,15 +1529,15 @@ export function PsychologyEncounterWorkspace({
 
             {/* Issued Documents List */}
             {documents.length > 0 && (
-              <div className="mt-5 border-t border-slate-100 pt-4">
-                <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                  Declarações Emitidas neste Atendimento
+              <div className="mt-4 border-t border-slate-100 pt-3">
+                <h3 className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                  Emitidas neste Atendimento
                 </h3>
-                <ul className="mt-2.5 space-y-2.5">
+                <ul className="mt-2 space-y-2">
                   {documents.map((doc) => (
                     <li
                       key={doc.id}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-[var(--brand-aqua-border)] bg-[#F4FAFB] p-3"
+                      className="flex items-center justify-between gap-2 rounded-xl border border-[var(--brand-aqua-border)] bg-[#F4FAFB] px-3 py-2"
                     >
                       <div className="min-w-0">
                         <p className="truncate text-xs font-semibold text-[#263547]">
@@ -1411,7 +1546,7 @@ export function PsychologyEncounterWorkspace({
                         <p className="mt-0.5 font-mono text-[11px] text-[#1E7A84]">
                           {doc.verificationCode}
                         </p>
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-[11px] tabular-nums text-slate-500">
                           {formatDateTimeBahia(doc.issuedAt)}
                         </p>
                       </div>
@@ -1419,7 +1554,7 @@ export function PsychologyEncounterWorkspace({
                         href={`/api/v1/documents/${doc.id}/pdf`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex shrink-0 items-center rounded-lg bg-[#1E7A84] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#176169]"
+                        className="inline-flex shrink-0 items-center rounded-lg bg-[#1E7A84] px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#176169]"
                       >
                         Abrir PDF
                       </a>
@@ -1431,25 +1566,25 @@ export function PsychologyEncounterWorkspace({
           </section>
 
           {/* Previous Sessions List (Decrypted for owning CRP psychologist only) */}
-          <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-5 shadow-xs">
-            <h2 className="text-base font-bold text-[#263547]">
-              Sessões Anteriores ({previousRecords.length})
+          <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-4 shadow-xs">
+            <h2 className="text-sm font-bold text-[#263547]">
+              Sessões Anteriores (<span className="tabular-nums">{previousRecords.length}</span>)
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-[11px] text-slate-500">
               Histórico restrito ao seu CRP com sigilo profissional garantido.
             </p>
 
             {isLoadingData ? (
-              <div className="mt-4 space-y-2.5">
-                <div className="h-14 animate-pulse rounded-xl bg-slate-100" />
-                <div className="h-14 animate-pulse rounded-xl bg-slate-100" />
+              <div className="mt-3 space-y-2">
+                <div className="h-12 animate-pulse rounded-xl bg-slate-100" />
+                <div className="h-12 animate-pulse rounded-xl bg-slate-100" />
               </div>
             ) : previousRecords.length === 0 ? (
-              <div className="mt-4 rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-xs text-slate-500">
+              <div className="mt-3 rounded-xl border border-dashed border-slate-200 bg-slate-50 p-3 text-center text-xs text-slate-500">
                 Nenhuma sessão psicológica anterior registrada para este paciente.
               </div>
             ) : (
-              <ul className="mt-4 space-y-3">
+              <ul className="mt-3 space-y-2">
                 {previousRecords.map((rec) => {
                   const isExpanded = expandedHistoryId === rec.id;
                   return (
@@ -1462,15 +1597,15 @@ export function PsychologyEncounterWorkspace({
                         onClick={() =>
                           setExpandedHistoryId((prev) => (prev === rec.id ? null : rec.id))
                         }
-                        className="flex w-full items-center justify-between gap-2 px-3.5 py-3 text-left"
+                        className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left"
                       >
                         <div>
-                          <p className="text-xs font-bold text-[#263547]">
+                          <p className="text-xs font-bold tabular-nums text-[#263547]">
                             {rec.sessionNumber !== null
                               ? `Sessão nº ${rec.sessionNumber}`
                               : "Sessão Psicológica"}
                           </p>
-                          <p className="mt-0.5 text-[11px] text-slate-500">
+                          <p className="mt-0.5 text-[11px] tabular-nums text-slate-500">
                             {formatDateTimeBahia(rec.signedAt ?? rec.createdAt)}
                           </p>
                         </div>
@@ -1491,7 +1626,7 @@ export function PsychologyEncounterWorkspace({
                       </button>
 
                       {isExpanded && (
-                        <div className="space-y-2.5 border-t border-slate-200 bg-white px-3.5 py-3 text-xs text-[#263547]">
+                        <div className="space-y-2 border-t border-slate-200 bg-white px-3 py-2.5 text-xs text-[#263547]">
                           <div>
                             <p className="font-semibold text-[#1E7A84]">Demanda / Queixa</p>
                             <p className="mt-0.5 whitespace-pre-wrap">
@@ -1545,7 +1680,7 @@ export function PsychologyEncounterWorkspace({
                           {rec.addendums.length > 0 && (
                             <div className="border-t border-slate-100 pt-2">
                               <p className="font-semibold text-[#263547]">
-                                Adendos ({rec.addendums.length})
+                                Adendos (<span className="tabular-nums">{rec.addendums.length}</span>)
                               </p>
                               <ul className="mt-1 space-y-1.5">
                                 {rec.addendums.map((add) => (
@@ -1553,7 +1688,7 @@ export function PsychologyEncounterWorkspace({
                                     key={add.id}
                                     className="rounded-lg bg-slate-50 p-2 text-[11px]"
                                   >
-                                    <span className="font-semibold text-[#1E7A84]">
+                                    <span className="font-semibold tabular-nums text-[#1E7A84]">
                                       {formatDateTimeBahia(add.createdAt)}
                                     </span>
                                     <p className="mt-0.5 whitespace-pre-wrap">{add.content}</p>

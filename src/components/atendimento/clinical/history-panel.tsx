@@ -18,6 +18,7 @@ export function HistoryPanel({
   const [records, setRecords] = useState<readonly ClinicalRecordDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(new Set());
 
   const loadHistory = useCallback(async (): Promise<void> => {
     setIsLoading(true);
@@ -59,23 +60,30 @@ export function HistoryPanel({
     void loadHistory();
   }, [loadHistory]);
 
+  function toggleRecord(recordId: string): void {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(recordId)) {
+        next.delete(recordId);
+      } else {
+        next.add(recordId);
+      }
+      return next;
+    });
+  }
+
   return (
-    <section className="rounded-2xl border border-[#C3E7EC] bg-white p-5 shadow-2xs">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#E6F6F8] pb-3">
-        <div>
-          <h3 className="text-base font-bold text-[#263547]">
-            Histórico Clínico Médico
-          </h3>
-          <p className="text-xs text-[#263547]/70">
-            Evoluções médicas anteriores e adendos registrados para este paciente.
-          </p>
-        </div>
+    <section className="p-4">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h3 className="text-sm font-bold text-[#263547]">
+          Consultas Anteriores
+        </h3>
         <button
           type="button"
           onClick={() => {
             void loadHistory();
           }}
-          className="rounded-lg border border-[#C3E7EC] bg-[#F4FAFB] px-3 py-1.5 text-xs font-semibold text-[#263547] hover:bg-[#E6F6F8]"
+          className="rounded-lg border border-[#C3E7EC] bg-[#F4FAFB] px-2.5 py-1 text-[11px] font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8]"
         >
           Atualizar
         </button>
@@ -84,44 +92,54 @@ export function HistoryPanel({
       {errorMessage !== null && (
         <div
           role="alert"
-          className="mb-4 rounded-xl border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800"
+          className="mb-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs font-medium text-red-800"
         >
           {errorMessage}
         </div>
       )}
 
       {isLoading ? (
-        <p className="text-sm text-[#263547]/70">Carregando histórico clínico...</p>
+        <p className="py-4 text-center text-xs text-[#263547]/65">
+          Carregando histórico clínico...
+        </p>
       ) : records.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-[#C3E7EC] bg-[#F4FAFB] p-8 text-center text-sm text-[#263547]/70">
+        <div className="rounded-xl border border-dashed border-[#C3E7EC] bg-[#F4FAFB] p-5 text-center text-xs text-[#263547]/70">
           Nenhum prontuário médico anterior registrado para este paciente.
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-2">
           {records.map((record) => {
             const isCurrent = record.encounterId === currentEncounterId;
+            const isExpanded = expandedIds.has(record.id);
+            const cidCodes = [
+              ...(record.primaryCid10Code !== null ? [record.primaryCid10Code] : []),
+              ...record.secondaryCid10Codes,
+            ];
+
             return (
               <article
                 key={record.id}
-                className={`rounded-xl border p-4 ${
+                className={`overflow-hidden rounded-xl border transition-colors ${
                   isCurrent
-                    ? "border-[#1E7A84] bg-[#E6F6F8]/40"
+                    ? "border-[#1E7A84] bg-[#E6F6F8]/35"
                     : "border-[#C3E7EC] bg-white"
                 }`}
               >
-                <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#E6F6F8] pb-2.5">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold text-[#263547]">
-                        {record.specialtyNamePt}
+                <button
+                  type="button"
+                  aria-expanded={isExpanded}
+                  onClick={() => {
+                    toggleRecord(record.id);
+                  }}
+                  className="flex w-full items-start justify-between gap-2 px-3 py-2.5 text-left transition-colors hover:bg-[#E6F6F8]/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1E7A84]"
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-xs font-bold tabular-nums text-[#263547]">
+                        {formatDateTimeBahia(record.signedAt ?? record.createdAt)}
                       </span>
-                      {isCurrent && (
-                        <span className="rounded-full bg-[#263547] px-2 py-0.5 text-[11px] font-semibold text-white">
-                          Atendimento Atual
-                        </span>
-                      )}
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
                           record.status === "SIGNED"
                             ? "bg-emerald-100 text-emerald-800"
                             : "bg-amber-100 text-amber-800"
@@ -129,103 +147,155 @@ export function HistoryPanel({
                       >
                         {record.status === "SIGNED" ? "Assinado" : "Rascunho"}
                       </span>
+                      {isCurrent && (
+                        <span className="rounded-full bg-[#263547] px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                          Atual
+                        </span>
+                      )}
                     </div>
-                    <p className="mt-0.5 text-xs text-[#263547]/75">
-                      {record.professional.fullName} ({record.professional.councilType}{" "}
-                      {record.professional.councilNumber}/{record.professional.councilUf}) •{" "}
-                      {formatDateTimeBahia(record.signedAt ?? record.createdAt)}
+
+                    <p className="truncate text-xs text-[#263547]/80">
+                      <span className="font-semibold text-[#1E7A84]">
+                        {record.specialtyNamePt}
+                      </span>{" "}
+                      • {record.professional.fullName}
                     </p>
-                  </div>
 
-                  {record.status === "SIGNED" && record.signedAt !== null && (
-                    <span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-800">
-                      Assinado em {formatDateTimeBahia(record.signedAt).replace(", ", " às ")}
-                    </span>
-                  )}
-                </div>
-
-                {(record.primaryCid10Code !== null ||
-                  record.secondaryCid10Codes.length > 0 ||
-                  record.ciap2Codes.length > 0) && (
-                  <div className="mt-2.5 flex flex-wrap gap-1.5">
-                    {record.primaryCid10Code !== null && (
-                      <span className="rounded-full bg-[#263547] px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                        CID-10 Principal: {record.primaryCid10Code}
-                      </span>
+                    {(cidCodes.length > 0 || record.addendums.length > 0) && (
+                      <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                        {record.primaryCid10Code !== null && (
+                          <span className="rounded bg-[#263547] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
+                            {record.primaryCid10Code}
+                          </span>
+                        )}
+                        {record.secondaryCid10Codes.map((code) => (
+                          <span
+                            key={code}
+                            className="rounded border border-[#9ED8DF] bg-[#E6F6F8] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#263547]"
+                          >
+                            {code}
+                          </span>
+                        ))}
+                        {record.addendums.length > 0 && (
+                          <span className="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                            +{record.addendums.length}{" "}
+                            {record.addendums.length === 1 ? "adendo" : "adendos"}
+                          </span>
+                        )}
+                      </div>
                     )}
-                    {record.secondaryCid10Codes.map((code) => (
-                      <span
-                        key={code}
-                        className="rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-2.5 py-0.5 text-[11px] font-semibold text-[#263547]"
-                      >
-                        CID-10: {code}
-                      </span>
-                    ))}
-                    {record.ciap2Codes.map((code) => (
-                      <span
-                        key={code}
-                        className="rounded-full border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700"
-                      >
-                        CIAP-2: {code}
-                      </span>
-                    ))}
                   </div>
-                )}
 
-                <div className="mt-3 grid gap-2.5 text-xs text-[#263547] sm:grid-cols-2">
-                  {record.subjective !== null && (
-                    <div className="rounded-lg bg-[#F4FAFB] p-2.5">
-                      <p className="font-bold text-[#1E7A84]">Subjetivo (S)</p>
-                      <p className="mt-1 whitespace-pre-wrap">{record.subjective}</p>
-                    </div>
-                  )}
-                  {record.objective !== null && (
-                    <div className="rounded-lg bg-[#F4FAFB] p-2.5">
-                      <p className="font-bold text-[#1E7A84]">Objetivo (O)</p>
-                      <p className="mt-1 whitespace-pre-wrap">{record.objective}</p>
-                    </div>
-                  )}
-                  {record.assessment !== null && (
-                    <div className="rounded-lg bg-[#F4FAFB] p-2.5">
-                      <p className="font-bold text-[#1E7A84]">Avaliação (A)</p>
-                      <p className="mt-1 whitespace-pre-wrap">{record.assessment}</p>
-                    </div>
-                  )}
-                  {record.plan !== null && (
-                    <div className="rounded-lg bg-[#F4FAFB] p-2.5">
-                      <p className="font-bold text-[#1E7A84]">Plano (P)</p>
-                      <p className="mt-1 whitespace-pre-wrap">{record.plan}</p>
-                    </div>
-                  )}
-                </div>
+                  <svg
+                    className={`mt-0.5 h-4 w-4 shrink-0 text-slate-400 transition-transform ${
+                      isExpanded ? "rotate-180" : ""
+                    }`}
+                    viewBox="0 0 20 20"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
+                    <path
+                      fillRule="evenodd"
+                      d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                </button>
 
-                {record.addendums.length > 0 && (
-                  <div className="mt-3 border-t border-[#E6F6F8] pt-3">
-                    <p className="mb-2 text-xs font-bold text-[#263547]">
-                      Adendos ({record.addendums.length})
+                {isExpanded && (
+                  <div className="space-y-2 border-t border-[#E6F6F8] bg-[#FAFDFE] px-3 py-2.5 text-xs text-[#263547]">
+                    <p className="text-[11px] text-slate-500">
+                      {record.professional.fullName} ({record.professional.councilType}{" "}
+                      {record.professional.councilNumber}/{record.professional.councilUf})
                     </p>
-                    <ul className="space-y-2">
-                      {record.addendums.map((addendum) => (
-                        <li
-                          key={addendum.id}
-                          className="rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 text-xs"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-bold text-amber-950">
-                              Motivo: {addendum.reason}
-                            </span>
-                            <span className="text-[11px] text-amber-900/75">
-                              {addendum.author.fullName} ({addendum.author.councilType}{" "}
-                              {addendum.author.councilNumber}/{addendum.author.councilUf}) •{" "}
-                              {formatDateTimeBahia(addendum.createdAt)}
-                            </span>
-                          </div>
-                          <p className="mt-1 whitespace-pre-wrap text-[#263547]">
-                            {addendum.content}
+
+                    {record.ciap2Codes.length > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {record.ciap2Codes.map((code) => (
+                          <span
+                            key={code}
+                            className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-700"
+                          >
+                            CIAP-2: {code}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="space-y-1.5">
+                      {record.subjective !== null && (
+                        <div className="rounded-lg border border-[#E6F6F8] bg-white p-2">
+                          <p className="text-[11px] font-bold text-[#1E7A84]">S — Subjetivo</p>
+                          <p className="mt-0.5 whitespace-pre-wrap leading-relaxed">
+                            {record.subjective}
                           </p>
-                        </li>
-                      ))}
-                    </ul>
+                        </div>
+                      )}
+                      {record.objective !== null && (
+                        <div className="rounded-lg border border-[#E6F6F8] bg-white p-2">
+                          <p className="text-[11px] font-bold text-[#1E7A84]">O — Objetivo</p>
+                          <p className="mt-0.5 whitespace-pre-wrap leading-relaxed">
+                            {record.objective}
+                          </p>
+                        </div>
+                      )}
+                      {record.assessment !== null && (
+                        <div className="rounded-lg border border-[#E6F6F8] bg-white p-2">
+                          <p className="text-[11px] font-bold text-[#1E7A84]">A — Avaliação</p>
+                          <p className="mt-0.5 whitespace-pre-wrap leading-relaxed">
+                            {record.assessment}
+                          </p>
+                        </div>
+                      )}
+                      {record.plan !== null && (
+                        <div className="rounded-lg border border-[#E6F6F8] bg-white p-2">
+                          <p className="text-[11px] font-bold text-[#1E7A84]">P — Plano</p>
+                          <p className="mt-0.5 whitespace-pre-wrap leading-relaxed">
+                            {record.plan}
+                          </p>
+                        </div>
+                      )}
+                      {record.subjective === null &&
+                        record.objective === null &&
+                        record.assessment === null &&
+                        record.plan === null && (
+                          <p className="italic text-slate-400">
+                            Sem anotações SOAP registradas nesta evolução.
+                          </p>
+                        )}
+                    </div>
+
+                    {record.addendums.length > 0 && (
+                      <div className="border-t border-[#E6F6F8] pt-2">
+                        <p className="mb-1.5 text-[11px] font-bold text-amber-900">
+                          Adendos ({record.addendums.length})
+                        </p>
+                        <ul className="space-y-1.5">
+                          {record.addendums.map((addendum) => (
+                            <li
+                              key={addendum.id}
+                              className="rounded-lg border border-amber-200 bg-amber-50/70 p-2 text-[11px]"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-1">
+                                <span className="font-bold text-amber-950">
+                                  {addendum.reason}
+                                </span>
+                                <span className="tabular-nums text-amber-900/75">
+                                  {formatDateTimeBahia(addendum.createdAt)}
+                                </span>
+                              </div>
+                              <p className="mt-1 whitespace-pre-wrap text-[#263547]">
+                                {addendum.content}
+                              </p>
+                              <p className="mt-1 text-[10px] text-amber-900/75">
+                                {addendum.author.fullName} ({addendum.author.councilType}{" "}
+                                {addendum.author.councilNumber}/{addendum.author.councilUf})
+                              </p>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                   </div>
                 )}
               </article>

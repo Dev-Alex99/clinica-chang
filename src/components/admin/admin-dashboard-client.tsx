@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import { z } from "zod";
 
 const BAHIA_TIMEZONE = "America/Bahia";
@@ -120,6 +121,7 @@ const ACTION_FILTER_OPTIONS: readonly { readonly value: string; readonly label: 
   { value: "PSYCHOLOGY_RECORD_SIGNED", label: "Prontuário psicológico assinado" },
   { value: "DOCUMENT_CREATED", label: "Documento PDF emitido" },
   { value: "DOCUMENT_EXPORTED", label: "Documento PDF exportado" },
+  { value: "ROOM_CREATED", label: "Consultório cadastrado" },
   { value: "ROOM_STATUS_UPDATED", label: "Status de consultório alterado" },
 ];
 
@@ -203,6 +205,11 @@ export function AdminDashboardClient() {
   const [isLoadingOverview, setIsLoadingOverview] = useState(true);
   const [overviewError, setOverviewError] = useState<string | null>(null);
   const [togglingRoomId, setTogglingRoomId] = useState<string | null>(null);
+  const [isCreateRoomOpen, setIsCreateRoomOpen] = useState(false);
+  const [newRoomName, setNewRoomName] = useState("");
+  const [newRoomDescription, setNewRoomDescription] = useState("");
+  const [isCreatingRoom, setIsCreatingRoom] = useState(false);
+  const [createRoomError, setCreateRoomError] = useState<string | null>(null);
   const [roomFeedback, setRoomFeedback] = useState<{
     readonly kind: "success" | "error";
     readonly message: string;
@@ -356,29 +363,87 @@ export function AdminDashboardClient() {
     }
   }
 
+  async function handleCreateRoom(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (isCreatingRoom) {
+      return;
+    }
+
+    const trimmedName = newRoomName.trim();
+    const trimmedDescription = newRoomDescription.trim();
+    if (trimmedName.length < 2) {
+      setCreateRoomError("Informe o nome do consultório (mínimo de 2 caracteres).");
+      return;
+    }
+
+    setIsCreatingRoom(true);
+    setCreateRoomError(null);
+    setRoomFeedback(null);
+
+    try {
+      const response = await fetch("/api/v1/admin/overview", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: trimmedName,
+          description: trimmedDescription.length > 0 ? trimmedDescription : undefined,
+        }),
+      });
+      const json: unknown = await response.json();
+
+      if (response.status === 409) {
+        setCreateRoomError(
+          extractApiErrorMessage(
+            json,
+            "Já existe um consultório cadastrado com este nome ou código.",
+          ),
+        );
+        return;
+      }
+
+      if (!response.ok) {
+        setCreateRoomError(
+          extractApiErrorMessage(json, "Não foi possível cadastrar o novo consultório."),
+        );
+        return;
+      }
+
+      const parsed = toggleRoomResponseSchema.parse(json);
+      setNewRoomName("");
+      setNewRoomDescription("");
+      setIsCreateRoomOpen(false);
+      setRoomFeedback({
+        kind: "success",
+        message: `Consultório ${parsed.data.code} (${parsed.data.namePt}) cadastrado com sucesso.`,
+      });
+      await Promise.all([
+        loadOverview(),
+        loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter),
+      ]);
+    } catch {
+      setCreateRoomError("Erro de comunicação ao cadastrar o consultório.");
+    } finally {
+      setIsCreatingRoom(false);
+    }
+  }
+
   const counts = overview?.todayOperationalCounts;
   const hasPreviousPage = auditOffset > 0;
   const hasNextPage = auditOffset + AUDIT_PAGE_SIZE < auditTotal;
 
   return (
-    <div className="space-y-6">
-      {/* Header & Operational Notice */}
+    <div className="space-y-4">
+      {/* Compact Top Bar */}
       <section className="overflow-hidden rounded-2xl border border-[var(--brand-aqua-border)] bg-white shadow-xs">
-        <div className="h-1 w-full bg-gradient-to-r from-[#263547] via-[#1E7A84] to-[#9ED8DF]" />
-        <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-[#263547]">
-              Administração
-            </h1>
-            <p className="mt-1 text-sm text-slate-600">
-              Gestão operacional de consultórios, corpo clínico e registro de atividades.
-            </p>
-          </div>
+        <div className="h-1 w-full bg-[#263547]" />
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="inline-flex items-center gap-2 rounded-xl border border-[#C3E7EC] bg-[#E6F6F8] px-3.5 py-2 text-xs font-semibold text-[#1E7A84]">
+            <h1 className="text-lg font-bold tracking-tight text-[#263547]">Administração</h1>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C3E7EC] bg-[#E6F6F8] px-2.5 py-0.5 text-xs font-semibold text-[#1E7A84]">
               <svg
                 aria-hidden="true"
-                className="h-4 w-4 shrink-0"
+                className="h-3.5 w-3.5 shrink-0"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -388,17 +453,25 @@ export function AdminDashboardClient() {
               >
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
               </svg>
-              Painel operacional — sem acesso ao conteúdo clínico
+              Sem acesso ao conteúdo clínico
             </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            {counts !== undefined && (
+              <span className="text-xs font-medium tabular-nums text-slate-600">
+                Referência Bahia: {formatDateBahiaLabel(counts.dateBahia)}
+              </span>
+            )}
             <button
               type="button"
               onClick={() => {
                 void loadOverview();
                 void loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter);
               }}
-              className="inline-flex min-h-9 items-center rounded-lg border border-[var(--brand-aqua-border)] bg-white px-3 py-1.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8]"
+              className="inline-flex min-h-8 items-center rounded-lg border border-[var(--brand-aqua-border)] bg-white px-3 py-1 text-xs font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8]"
             >
-              Atualizar Tudo
+              Atualizar
             </button>
           </div>
         </div>
@@ -407,83 +480,148 @@ export function AdminDashboardClient() {
       {overviewError !== null && (
         <div
           role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-900"
         >
           {overviewError}
         </div>
       )}
 
-      {/* KPI Operational Cards */}
+      {/* Compact KPI Strip */}
       <section aria-label="Indicadores operacionais de hoje">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-bold uppercase tracking-wide text-[#263547]">
-            Operação de Hoje
-          </h2>
-          {counts !== undefined && (
-            <span className="text-xs font-medium text-slate-500">
-              Referência Bahia: {formatDateBahiaLabel(counts.dateBahia)}
-            </span>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-5 shadow-xs">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Agendamentos hoje
-            </p>
-            <p className="mt-2 text-3xl font-bold text-[#263547]">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--brand-aqua-border)] bg-white px-4 py-3 shadow-xs">
+            <span className="text-xs font-semibold text-slate-600">Agendamentos hoje</span>
+            <span className="text-2xl font-bold tabular-nums text-[#263547]">
               {isLoadingOverview ? "—" : (counts?.totalAppointments ?? 0)}
-            </p>
-            <p className="mt-1 text-xs text-slate-500">Total previsto na agenda do dia</p>
+            </span>
           </div>
 
-          <div className="rounded-2xl border border-amber-200 bg-white p-5 shadow-xs">
-            <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">
-              Aguardando
-            </p>
-            <p className="mt-2 text-3xl font-bold text-amber-800">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-white px-4 py-3 shadow-xs">
+            <span className="text-xs font-semibold text-amber-800">Aguardando</span>
+            <span className="text-2xl font-bold tabular-nums text-amber-800">
               {isLoadingOverview ? "—" : (counts?.waiting ?? 0)}
-            </p>
-            <p className="mt-1 text-xs text-slate-500">Em fila de espera ou chamados</p>
+            </span>
           </div>
 
-          <div className="rounded-2xl border border-[#9ED8DF] bg-[#E6F6F8]/50 p-5 shadow-xs">
-            <p className="text-xs font-semibold uppercase tracking-wide text-[#1E7A84]">
-              Em Atendimento
-            </p>
-            <p className="mt-2 text-3xl font-bold text-[#1E7A84]">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-[#9ED8DF] bg-[#E6F6F8]/60 px-4 py-3 shadow-xs">
+            <span className="text-xs font-semibold text-[#1E7A84]">Em Atendimento</span>
+            <span className="text-2xl font-bold tabular-nums text-[#1E7A84]">
               {isLoadingOverview ? "—" : (counts?.inProgress ?? 0)}
-            </p>
-            <p className="mt-1 text-xs text-[#263547]/70">Pacientes em consultório agora</p>
+            </span>
           </div>
 
-          <div className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-xs">
-            <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
-              Finalizados
-            </p>
-            <p className="mt-2 text-3xl font-bold text-emerald-800">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-white px-4 py-3 shadow-xs">
+            <span className="text-xs font-semibold text-emerald-800">Finalizados</span>
+            <span className="text-2xl font-bold tabular-nums text-emerald-800">
               {isLoadingOverview ? "—" : (counts?.finished ?? 0)}
-            </p>
-            <p className="mt-1 text-xs text-slate-500">Atendimentos concluídos hoje</p>
+            </span>
           </div>
         </div>
       </section>
 
-      {/* Consultórios / Salas + Especialidades */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      {/* Consultórios / Salas + Profissionais & Especialidades */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Consultórios / Salas */}
-        <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-5 shadow-xs lg:col-span-5">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-base font-bold text-[#263547]">Consultórios / Salas</h2>
-              <p className="text-xs text-slate-500">
-                Ative ou desative salas operacionais conforme a necessidade da clínica.
-              </p>
+        <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-4 shadow-xs lg:col-span-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-bold text-[#263547]">Consultórios / Salas</h2>
+              <span className="rounded-full bg-[#E6F6F8] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[#1E7A84]">
+                {overview?.rooms.length ?? 0}
+              </span>
             </div>
-            <span className="rounded-full bg-[#E6F6F8] px-2.5 py-0.5 text-xs font-semibold text-[#1E7A84]">
-              {overview?.rooms.length ?? 0} salas
-            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setIsCreateRoomOpen((prev) => !prev);
+                setCreateRoomError(null);
+              }}
+              className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-[#1E7A84] px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-[#176169]"
+            >
+              {isCreateRoomOpen ? "Fechar" : "+ Novo Consultório"}
+            </button>
           </div>
+
+          {isCreateRoomOpen && (
+            <form
+              onSubmit={(event) => {
+                void handleCreateRoom(event);
+              }}
+              className="mt-3 space-y-2.5 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#263547]">Cadastrar Consultório</span>
+              </div>
+
+              {createRoomError !== null && (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-900"
+                >
+                  {createRoomError}
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor="newRoomName"
+                  className="block text-[11px] font-semibold text-[#263547]"
+                >
+                  Nome <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  id="newRoomName"
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={120}
+                  value={newRoomName}
+                  onChange={(e) => setNewRoomName(e.target.value)}
+                  placeholder="Ex.: Consultório 04 - Ginecologia"
+                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="newRoomDescription"
+                  className="block text-[11px] font-semibold text-[#263547]"
+                >
+                  Descrição (opcional)
+                </label>
+                <input
+                  id="newRoomDescription"
+                  type="text"
+                  maxLength={300}
+                  value={newRoomDescription}
+                  onChange={(e) => setNewRoomDescription(e.target.value)}
+                  placeholder="Ex.: Sala equipada para consultas ambulatoriais"
+                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-0.5">
+                <button
+                  type="button"
+                  disabled={isCreatingRoom}
+                  onClick={() => {
+                    setIsCreateRoomOpen(false);
+                    setCreateRoomError(null);
+                  }}
+                  className="inline-flex min-h-8 items-center rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-[#263547] hover:bg-slate-50 disabled:opacity-60"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={isCreatingRoom}
+                  className="inline-flex min-h-8 items-center rounded-lg bg-[#263547] px-3 py-1 text-xs font-semibold text-white hover:bg-[#1B2735] disabled:opacity-60"
+                >
+                  {isCreatingRoom ? "Salvando..." : "Salvar"}
+                </button>
+              </div>
+            </form>
+          )}
 
           {roomFeedback !== null && (
             <div
@@ -498,35 +636,35 @@ export function AdminDashboardClient() {
             </div>
           )}
 
-          <div className="mt-4 space-y-2.5">
+          <div className="mt-3 space-y-2">
             {isLoadingOverview ? (
-              <div className="space-y-2.5">
-                <div className="h-14 animate-pulse rounded-xl bg-slate-100" />
-                <div className="h-14 animate-pulse rounded-xl bg-slate-100" />
+              <div className="space-y-2">
+                <div className="h-12 animate-pulse rounded-xl bg-slate-100" />
+                <div className="h-12 animate-pulse rounded-xl bg-slate-100" />
               </div>
             ) : overview !== null && overview.rooms.length > 0 ? (
               overview.rooms.map((room) => (
                 <div
                   key={room.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-[#F4FAFB]/70 px-3.5 py-3"
+                  className="flex items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-[#F4FAFB]/70 px-3 py-2"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="rounded bg-[#263547] px-2 py-0.5 text-[11px] font-bold text-white">
+                      <span className="rounded bg-[#263547] px-1.5 py-0.5 text-[10px] font-bold text-white">
                         {room.code}
                       </span>
-                      <p className="truncate text-sm font-semibold text-[#263547]">
+                      <p className="truncate text-xs font-semibold text-[#263547]">
                         {room.namePt}
                       </p>
                     </div>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-0.5 text-[11px] text-slate-500">
                       {ROOM_TYPE_LABELS[room.roomType]}
                     </p>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-2.5">
+                  <div className="flex shrink-0 items-center gap-2">
                     <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                         room.isActive
                           ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
                           : "bg-slate-100 text-slate-600 ring-1 ring-slate-200"
@@ -540,7 +678,7 @@ export function AdminDashboardClient() {
                       onClick={() => {
                         void handleToggleRoom(room);
                       }}
-                      className={`inline-flex min-h-8 items-center rounded-lg px-3 py-1 text-xs font-semibold transition-colors disabled:opacity-60 ${
+                      className={`inline-flex min-h-7 items-center rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-60 ${
                         room.isActive
                           ? "border border-slate-300 bg-white text-[#263547] hover:bg-slate-100"
                           : "bg-[#1E7A84] text-white hover:bg-[#176169]"
@@ -562,56 +700,49 @@ export function AdminDashboardClient() {
         </section>
 
         {/* Profissionais & Especialidades */}
-        <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-5 shadow-xs lg:col-span-7">
+        <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-4 shadow-xs lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-base font-bold text-[#263547]">
-                Profissionais & Especialidades
-              </h2>
-              <p className="text-xs text-slate-500">
-                Diretório de registros profissionais (CRM/CRP) e especialidades ativas da unidade.
-              </p>
-            </div>
-            <span className="rounded-full bg-[#E6F6F8] px-2.5 py-0.5 text-xs font-semibold text-[#1E7A84]">
+            <h2 className="text-sm font-bold text-[#263547]">Profissionais & Especialidades</h2>
+            <span className="rounded-full bg-[#E6F6F8] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#1E7A84]">
               {overview?.professionals.length ?? 0} profissionais
             </span>
           </div>
 
           {/* Specialties Pills */}
           {overview !== null && overview.specialties.length > 0 && (
-            <div className="mt-4 flex flex-wrap gap-2 border-b border-slate-100 pb-4">
+            <div className="mt-3 flex flex-wrap gap-1.5 border-b border-slate-100 pb-3">
               {overview.specialties.map((spec) => (
                 <span
                   key={spec.id}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
                     spec.recordDomain === "PSYCHOLOGY"
                       ? "border-indigo-200 bg-indigo-50 text-indigo-800"
                       : "border-[#C3E7EC] bg-[#E6F6F8] text-[#1E7A84]"
                   }`}
                 >
                   <span>{spec.namePt}</span>
-                  <span className="opacity-75">• {spec.defaultDurationMin} min</span>
+                  <span className="tabular-nums opacity-75">• {spec.defaultDurationMin} min</span>
                 </span>
               ))}
             </div>
           )}
 
           {/* Professionals Table */}
-          <div className="mt-4 overflow-x-auto">
+          <div className="mt-3 overflow-x-auto">
             <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
               <thead>
                 <tr className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  <th className="py-2.5 pr-4">Profissional</th>
-                  <th className="px-3 py-2.5">Conselho</th>
-                  <th className="px-3 py-2.5">Especialidade / Título</th>
-                  <th className="px-3 py-2.5">Sala Padrão</th>
-                  <th className="py-2.5 pl-3 text-right">Status</th>
+                  <th className="py-2 pr-3">Profissional</th>
+                  <th className="px-2.5 py-2">Conselho</th>
+                  <th className="px-2.5 py-2">Especialidade / Título</th>
+                  <th className="px-2.5 py-2">Sala Padrão</th>
+                  <th className="py-2 pl-2.5 text-right">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {isLoadingOverview ? (
                   <tr>
-                    <td colSpan={5} className="py-6 text-center text-slate-400">
+                    <td colSpan={5} className="py-5 text-center text-slate-400">
                       Carregando corpo clínico...
                     </td>
                   </tr>
@@ -621,13 +752,13 @@ export function AdminDashboardClient() {
                       prof.defaultRoomId !== null ? roomsById.get(prof.defaultRoomId) : undefined;
                     return (
                       <tr key={prof.id} className="hover:bg-[#F4FAFB]">
-                        <td className="py-3 pr-4">
+                        <td className="py-2 pr-3">
                           <p className="font-semibold text-[#263547]">{prof.fullName}</p>
                           <p className="text-[11px] text-slate-500">{prof.email}</p>
                         </td>
-                        <td className="px-3 py-3 whitespace-nowrap">
+                        <td className="px-2.5 py-2 whitespace-nowrap tabular-nums">
                           <span
-                            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                               prof.councilType === "CRP"
                                 ? "bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200"
                                 : "bg-sky-50 text-[#263547] ring-1 ring-sky-200"
@@ -641,15 +772,15 @@ export function AdminDashboardClient() {
                             </p>
                           )}
                         </td>
-                        <td className="px-3 py-3 text-slate-700">{prof.signatureTitlePt}</td>
-                        <td className="px-3 py-3 whitespace-nowrap text-slate-600">
+                        <td className="px-2.5 py-2 text-slate-700">{prof.signatureTitlePt}</td>
+                        <td className="px-2.5 py-2 whitespace-nowrap text-slate-600">
                           {defaultRoom !== undefined
                             ? `${defaultRoom.code} • ${defaultRoom.namePt}`
                             : "—"}
                         </td>
-                        <td className="py-3 pl-3 text-right whitespace-nowrap">
+                        <td className="py-2 pl-2.5 text-right whitespace-nowrap">
                           <span
-                            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                               prof.isActive
                                 ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
                                 : "bg-slate-100 text-slate-600 ring-1 ring-slate-200"
@@ -663,7 +794,7 @@ export function AdminDashboardClient() {
                   })
                 ) : (
                   <tr>
-                    <td colSpan={5} className="py-6 text-center text-slate-500">
+                    <td colSpan={5} className="py-5 text-center text-slate-500">
                       Nenhum profissional cadastrado.
                     </td>
                   </tr>
@@ -675,60 +806,50 @@ export function AdminDashboardClient() {
       </div>
 
       {/* Registro de Atividades */}
-      <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-5 shadow-xs">
-        <div className="flex flex-col gap-4 border-b border-slate-100 pb-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h2 className="text-base font-bold text-[#263547]">Registro de Atividades</h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Histórico de acessos, cadastros e alterações operacionais da clínica.
-            </p>
-          </div>
+      <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-100 pb-3">
+          <h2 className="text-sm font-bold text-[#263547]">Registro de Atividades</h2>
 
-          <div className="flex flex-wrap items-end gap-3">
-            <div>
-              <label htmlFor="auditActionFilter" className="block text-[11px] font-semibold text-slate-600">
-                Atividade
-              </label>
-              <select
-                id="auditActionFilter"
-                value={actionFilter}
-                onChange={(e) => {
-                  setActionFilter(e.target.value);
-                  setAuditOffset(0);
-                }}
-                className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
-              >
-                {ACTION_FILTER_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="auditActionFilter" className="sr-only">
+              Atividade
+            </label>
+            <select
+              id="auditActionFilter"
+              aria-label="Filtrar por atividade"
+              value={actionFilter}
+              onChange={(e) => {
+                setActionFilter(e.target.value);
+                setAuditOffset(0);
+              }}
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+            >
+              {ACTION_FILTER_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
 
-            <div>
-              <label
-                htmlFor="auditResourceFilter"
-                className="block text-[11px] font-semibold text-slate-600"
-              >
-                Área
-              </label>
-              <select
-                id="auditResourceFilter"
-                value={resourceTypeFilter}
-                onChange={(e) => {
-                  setResourceTypeFilter(e.target.value);
-                  setAuditOffset(0);
-                }}
-                className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
-              >
-                {RESOURCE_TYPE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <label htmlFor="auditResourceFilter" className="sr-only">
+              Área
+            </label>
+            <select
+              id="auditResourceFilter"
+              aria-label="Filtrar por área"
+              value={resourceTypeFilter}
+              onChange={(e) => {
+                setResourceTypeFilter(e.target.value);
+                setAuditOffset(0);
+              }}
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+            >
+              {RESOURCE_TYPE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
 
             <button
               type="button"
@@ -736,7 +857,7 @@ export function AdminDashboardClient() {
                 void loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter);
               }}
               disabled={isLoadingAudit}
-              className="inline-flex min-h-8 items-center rounded-lg bg-[#263547] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#1B2735] disabled:opacity-60"
+              className="inline-flex min-h-8 items-center rounded-lg bg-[#263547] px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-[#1B2735] disabled:opacity-60"
             >
               {isLoadingAudit ? "Atualizando..." : "Atualizar"}
             </button>
@@ -746,43 +867,43 @@ export function AdminDashboardClient() {
         {auditError !== null && (
           <div
             role="alert"
-            className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-900"
+            className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-900"
           >
             {auditError}
           </div>
         )}
 
-        <div className="mt-4 overflow-x-auto">
+        <div className="mt-3 overflow-x-auto">
           <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
             <thead>
               <tr className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                <th className="py-2.5 pr-4">Data e Hora</th>
-                <th className="px-3 py-2.5">Usuário</th>
-                <th className="px-3 py-2.5">Atividade</th>
-                <th className="px-3 py-2.5">Área</th>
-                <th className="py-2.5 pl-3 text-right">Origem</th>
+                <th className="py-2 pr-3">Data e Hora</th>
+                <th className="px-2.5 py-2">Usuário</th>
+                <th className="px-2.5 py-2">Atividade</th>
+                <th className="px-2.5 py-2">Área</th>
+                <th className="py-2 pl-2.5 text-right">Origem</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {isLoadingAudit ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-slate-400">
+                  <td colSpan={5} className="py-6 text-center text-slate-400">
                     Carregando registro de atividades...
                   </td>
                 </tr>
               ) : auditLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-slate-500">
+                  <td colSpan={5} className="py-6 text-center text-slate-500">
                     Nenhuma atividade encontrada para os filtros selecionados.
                   </td>
                 </tr>
               ) : (
                 auditLogs.map((log) => (
                   <tr key={log.id} className="hover:bg-[#F4FAFB]">
-                    <td className="py-3 pr-4 tabular-nums text-[11px] whitespace-nowrap text-slate-700">
+                    <td className="py-2 pr-3 tabular-nums text-[11px] whitespace-nowrap text-slate-700">
                       {formatDateTimeBahia(log.createdAt)}
                     </td>
-                    <td className="px-3 py-3">
+                    <td className="px-2.5 py-2">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-semibold text-[#263547]">
                           {log.actorName ?? log.actorEmail ?? "Sistema"}
@@ -797,21 +918,21 @@ export function AdminDashboardClient() {
                         <p className="text-[11px] text-slate-500">{log.actorEmail}</p>
                       )}
                     </td>
-                    <td className="px-3 py-3 whitespace-nowrap">
+                    <td className="px-2.5 py-2 whitespace-nowrap">
                       <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${getActionBadgeClasses(
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${getActionBadgeClasses(
                           log.action,
                         )}`}
                       >
                         {ACTION_LABELS[log.action] ?? log.action}
                       </span>
                     </td>
-                    <td className="px-3 py-3">
+                    <td className="px-2.5 py-2">
                       <p className="font-semibold text-[#263547]">
                         {RESOURCE_TYPE_LABELS[log.resourceType] ?? log.resourceType}
                       </p>
                     </td>
-                    <td className="py-3 pl-3 text-right text-[11px] whitespace-nowrap text-slate-600">
+                    <td className="py-2 pl-2.5 text-right text-[11px] tabular-nums whitespace-nowrap text-slate-600">
                       {log.ipAddress ?? "—"}
                     </td>
                   </tr>
@@ -822,8 +943,8 @@ export function AdminDashboardClient() {
         </div>
 
         {/* Pagination Footer */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 text-xs text-slate-600">
-          <span>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-xs text-slate-600">
+          <span className="tabular-nums">
             Exibindo{" "}
             <strong>
               {auditTotal === 0 ? 0 : auditOffset + 1}–
@@ -836,7 +957,7 @@ export function AdminDashboardClient() {
               type="button"
               disabled={!hasPreviousPage || isLoadingAudit}
               onClick={() => setAuditOffset((prev) => Math.max(0, prev - AUDIT_PAGE_SIZE))}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#263547] hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-[#263547] hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Anterior
             </button>
@@ -844,7 +965,7 @@ export function AdminDashboardClient() {
               type="button"
               disabled={!hasNextPage || isLoadingAudit}
               onClick={() => setAuditOffset((prev) => prev + AUDIT_PAGE_SIZE)}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#263547] hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-[#263547] hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Próxima
             </button>

@@ -11,6 +11,7 @@ import {
   appointmentsListResponseSchema,
   BAHIA_UTC_OFFSET,
   formatTimeBahia,
+  getDatePartBahia,
   getPatientDisplayName,
   getTodayBahiaIso,
   parseApiError,
@@ -42,6 +43,24 @@ interface NewAppointmentFormState {
   notes: string;
 }
 
+interface RescheduleDraft {
+  readonly appointmentId: string;
+  readonly patientDisplayName: string;
+  readonly version: number;
+  date: string;
+  startTime: string;
+  endTime: string;
+  professionalId: string;
+  roomId: string;
+}
+
+interface CancelDraft {
+  readonly appointmentId: string;
+  readonly patientDisplayName: string;
+  readonly version: number;
+  reason: string;
+}
+
 function addMinutesToTime(timeHhMm: string, minutesToAdd: number): string {
   const parts = timeHhMm.split(":");
   const hours = Number(parts[0] ?? "9");
@@ -53,6 +72,24 @@ function addMinutesToTime(timeHhMm: string, minutesToAdd: number): string {
   const nextHours = Math.floor(totalMinutes / 60);
   const nextMinutes = totalMinutes % 60;
   return `${String(nextHours).padStart(2, "0")}:${String(nextMinutes).padStart(2, "0")}`;
+}
+
+function CloseIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="h-4 w-4"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </svg>
+  );
 }
 
 export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
@@ -69,7 +106,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
   const [priorityByAppointment, setPriorityByAppointment] = useState<
     Record<string, EncounterPriority>
   >({});
-  const [checkingInId, setCheckingInId] = useState<string | null>(null);
+  const [busyAppointmentId, setBusyAppointmentId] = useState<string | null>(null);
 
   // Modal state for Novo Agendamento / Encaixe
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -99,6 +136,16 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+
+  // Modal state for Reagendar
+  const [rescheduleDraft, setRescheduleDraft] = useState<RescheduleDraft | null>(null);
+  const [rescheduleError, setRescheduleError] = useState<string | null>(null);
+  const [isRescheduling, setIsRescheduling] = useState(false);
+
+  // Modal state for Cancelar
+  const [cancelDraft, setCancelDraft] = useState<CancelDraft | null>(null);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [isCancelling, setIsCancelling] = useState(false);
 
   const fetchAppointments = useCallback(async () => {
     setIsLoading(true);
@@ -311,12 +358,209 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
     }
   }
 
-  async function handleCheckIn(appointment: AppointmentListItemDto): Promise<void> {
-    if (checkingInId !== null) {
+  async function handleQuickStatusPatch(
+    appointment: AppointmentListItemDto,
+    targetStatus: "CONFIRMED" | "NO_SHOW",
+  ): Promise<void> {
+    if (busyAppointmentId !== null) {
       return;
     }
     setActionBanner(null);
-    setCheckingInId(appointment.id);
+    setBusyAppointmentId(appointment.id);
+
+    try {
+      const response = await fetch(`/api/v1/appointments/${appointment.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          status: targetStatus,
+          version: appointment.version,
+        }),
+      });
+
+      let rawBody: unknown = null;
+      try {
+        rawBody = await response.json();
+      } catch {
+        rawBody = null;
+      }
+
+      if (!response.ok) {
+        const parsedErr = parseApiError(
+          rawBody,
+          "Não foi possível atualizar o agendamento.",
+        );
+        setActionBanner({ tone: "error", text: parsedErr.message });
+        if (response.status === 409) {
+          await fetchAppointments();
+        }
+        return;
+      }
+
+      setActionBanner({
+        tone: "success",
+        text:
+          targetStatus === "CONFIRMED"
+            ? `Presença confirmada para ${appointment.patientDisplayName}.`
+            : `${appointment.patientDisplayName} marcado(a) como faltoso(a).`,
+      });
+      await fetchAppointments();
+    } catch {
+      setActionBanner({
+        tone: "error",
+        text: "Erro de conexão ao atualizar o agendamento.",
+      });
+    } finally {
+      setBusyAppointmentId(null);
+    }
+  }
+
+  function openRescheduleModal(appointment: AppointmentListItemDto): void {
+    setRescheduleError(null);
+    setRescheduleDraft({
+      appointmentId: appointment.id,
+      patientDisplayName: appointment.patientDisplayName,
+      version: appointment.version,
+      date: getDatePartBahia(appointment.scheduledStart),
+      startTime: formatTimeBahia(appointment.scheduledStart),
+      endTime: formatTimeBahia(appointment.scheduledEnd),
+      professionalId: appointment.professionalId,
+      roomId: appointment.roomId ?? "",
+    });
+  }
+
+  async function handleRescheduleSubmit(
+    event: FormEvent<HTMLFormElement>,
+  ): Promise<void> {
+    event.preventDefault();
+    if (rescheduleDraft === null || isRescheduling) {
+      return;
+    }
+    setRescheduleError(null);
+    setIsRescheduling(true);
+
+    try {
+      const scheduledStart = `${rescheduleDraft.date}T${rescheduleDraft.startTime}:00${BAHIA_UTC_OFFSET}`;
+      const scheduledEnd = `${rescheduleDraft.date}T${rescheduleDraft.endTime}:00${BAHIA_UTC_OFFSET}`;
+
+      const response = await fetch(
+        `/api/v1/appointments/${rescheduleDraft.appointmentId}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({
+            professionalId: rescheduleDraft.professionalId,
+            roomId: rescheduleDraft.roomId.length > 0 ? rescheduleDraft.roomId : null,
+            scheduledStart,
+            scheduledEnd,
+            version: rescheduleDraft.version,
+          }),
+        },
+      );
+
+      let rawBody: unknown = null;
+      try {
+        rawBody = await response.json();
+      } catch {
+        rawBody = null;
+      }
+
+      if (!response.ok) {
+        const parsedErr = parseApiError(
+          rawBody,
+          "Não foi possível reagendar o atendimento.",
+        );
+        setRescheduleError(parsedErr.message);
+        return;
+      }
+
+      const patientName = rescheduleDraft.patientDisplayName;
+      const nextTime = rescheduleDraft.startTime;
+      setRescheduleDraft(null);
+      setActionBanner({
+        tone: "success",
+        text: `Agendamento de ${patientName} reagendado para ${nextTime}.`,
+      });
+      await fetchAppointments();
+    } catch {
+      setRescheduleError("Erro de conexão ao reagendar o atendimento.");
+    } finally {
+      setIsRescheduling(false);
+    }
+  }
+
+  function openCancelModal(appointment: AppointmentListItemDto): void {
+    setCancelError(null);
+    setCancelDraft({
+      appointmentId: appointment.id,
+      patientDisplayName: appointment.patientDisplayName,
+      version: appointment.version,
+      reason: "",
+    });
+  }
+
+  async function handleCancelSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (cancelDraft === null || isCancelling) {
+      return;
+    }
+    setCancelError(null);
+    setIsCancelling(true);
+
+    try {
+      const trimmedReason = cancelDraft.reason.trim();
+      const response = await fetch(
+        `/api/v1/appointments/${cancelDraft.appointmentId}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({
+            status: "CANCELLED",
+            cancellationReason: trimmedReason.length > 0 ? trimmedReason : null,
+            version: cancelDraft.version,
+          }),
+        },
+      );
+
+      let rawBody: unknown = null;
+      try {
+        rawBody = await response.json();
+      } catch {
+        rawBody = null;
+      }
+
+      if (!response.ok) {
+        const parsedErr = parseApiError(
+          rawBody,
+          "Não foi possível cancelar o agendamento.",
+        );
+        setCancelError(parsedErr.message);
+        return;
+      }
+
+      const patientName = cancelDraft.patientDisplayName;
+      setCancelDraft(null);
+      setActionBanner({
+        tone: "success",
+        text: `Agendamento de ${patientName} cancelado.`,
+      });
+      await fetchAppointments();
+    } catch {
+      setCancelError("Erro de conexão ao cancelar o agendamento.");
+    } finally {
+      setIsCancelling(false);
+    }
+  }
+
+  async function handleCheckIn(appointment: AppointmentListItemDto): Promise<void> {
+    if (busyAppointmentId !== null) {
+      return;
+    }
+    setActionBanner(null);
+    setBusyAppointmentId(appointment.id);
 
     const priorityLevel: EncounterPriority =
       priorityByAppointment[appointment.id] ?? "NORMAL";
@@ -371,9 +615,12 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
         text: "Erro de conexão ao realizar check-in.",
       });
     } finally {
-      setCheckingInId(null);
+      setBusyAppointmentId(null);
     }
   }
+
+  const todayIso = getTodayBahiaIso();
+  const isTodaySelected = selectedDate === todayIso;
 
   const activeProf = catalog.professionals.find(
     (prof) => prof.id === formState.professionalId,
@@ -384,72 +631,79 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
       : catalog.specialties;
 
   return (
-    <section aria-label="Agenda do dia" className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-[#C3E7EC] bg-white p-4 shadow-xs">
-        <div className="flex flex-wrap items-end gap-3">
-          <div>
-            <label
-              htmlFor="agenda-date-filter"
-              className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600"
-            >
-              Data
-            </label>
-            <input
-              id="agenda-date-filter"
-              type="date"
-              value={selectedDate}
-              onChange={(event) => setSelectedDate(event.target.value)}
-              className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-            />
-          </div>
+    <section aria-label="Agenda do dia" className="space-y-3.5">
+      {/* Single inline toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#C3E7EC] bg-white px-3.5 py-2.5 shadow-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor="agenda-date-filter" className="sr-only">
+            Data da agenda
+          </label>
+          <input
+            id="agenda-date-filter"
+            type="date"
+            value={selectedDate}
+            onChange={(event) => setSelectedDate(event.target.value)}
+            className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-sm tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+          />
 
-          <div>
-            <label
-              htmlFor="agenda-professional-filter"
-              className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600"
-            >
-              Profissional
-            </label>
-            <select
-              id="agenda-professional-filter"
-              value={professionalFilter}
-              onChange={(event) => setProfessionalFilter(event.target.value)}
-              className="min-h-10 min-w-56 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-            >
-              <option value="">Todos os profissionais</option>
-              {catalog.professionals.map((prof) => (
-                <option key={prof.id} value={prof.id}>
-                  {prof.displayName} ({prof.councilType} {prof.councilNumber})
-                </option>
-              ))}
-            </select>
-          </div>
+          <button
+            type="button"
+            onClick={() => setSelectedDate(todayIso)}
+            disabled={isTodaySelected}
+            className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-[#E6F6F8] px-3 text-xs font-semibold text-[#263547] transition-colors hover:bg-[#D5EFF3] disabled:cursor-default disabled:opacity-55"
+          >
+            Hoje
+          </button>
 
+          <label htmlFor="agenda-professional-filter" className="sr-only">
+            Filtrar por profissional
+          </label>
+          <select
+            id="agenda-professional-filter"
+            value={professionalFilter}
+            onChange={(event) => setProfessionalFilter(event.target.value)}
+            className="h-9 min-w-48 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+          >
+            <option value="">Todos os profissionais</option>
+            {catalog.professionals.map((prof) => (
+              <option key={prof.id} value={prof.id}>
+                {prof.displayName} ({prof.councilType} {prof.councilNumber})
+              </option>
+            ))}
+          </select>
+
+          <span className="inline-flex h-9 items-center rounded-lg bg-[#E6F6F8]/70 px-2.5 text-xs font-semibold tabular-nums text-[#1E7A84]">
+            {appointments.length}{" "}
+            {appointments.length === 1 ? "agendamento" : "agendamentos"}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => {
               void fetchAppointments();
             }}
-            className="inline-flex min-h-10 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 py-2 text-sm font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
+            className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3 text-sm font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
           >
             Atualizar
           </button>
-        </div>
 
-        <button
-          type="button"
-          onClick={openNewAppointmentModal}
-          className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#263547] px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2"
-        >
-          <span aria-hidden="true">+</span>
-          <span>Novo Agendamento / Encaixe</span>
-        </button>
+          <button
+            type="button"
+            onClick={openNewAppointmentModal}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#263547] px-3.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1"
+          >
+            <span aria-hidden="true">+</span>
+            <span>Novo Agendamento</span>
+          </button>
+        </div>
       </div>
 
       {actionBanner !== null && (
         <div
           role={actionBanner.tone === "error" ? "alert" : "status"}
-          className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium ${
+          className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-sm font-medium ${
             actionBanner.tone === "success"
               ? "border-emerald-200 bg-emerald-50 text-emerald-900"
               : "border-red-200 bg-red-50 text-red-800"
@@ -469,93 +723,134 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
       {loadError !== null && (
         <div
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+          className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800"
         >
           {loadError}
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white shadow-xs">
-        <div className="flex items-center justify-between border-b border-[#C3E7EC] bg-[#E6F6F8]/60 px-5 py-3">
-          <h2 className="text-sm font-semibold text-[#263547]">
-            Agenda do Dia ({appointments.length})
-          </h2>
-          <span className="text-xs font-medium text-[#1E7A84]">Horário de Salvador</span>
-        </div>
-
+      <div className="overflow-hidden rounded-xl border border-[#C3E7EC] bg-white shadow-xs">
         {isLoading && appointments.length === 0 ? (
-          <div className="px-5 py-12 text-center text-sm text-slate-500">
+          <div className="px-4 py-10 text-center text-sm text-slate-500">
             Carregando agenda...
           </div>
         ) : appointments.length === 0 ? (
-          <div className="px-5 py-12 text-center">
+          <div className="px-4 py-10 text-center">
             <p className="text-sm font-medium text-slate-700">
               Nenhum agendamento encontrado para esta data.
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              Use &ldquo;Novo Agendamento / Encaixe&rdquo; para incluir um atendimento na grade.
+              Clique em &ldquo;Novo Agendamento&rdquo; para incluir um atendimento na grade.
             </p>
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
             {appointments.map((appointment) => {
-              const canCheckIn =
-                appointment.status === "SCHEDULED" ||
-                appointment.status === "CONFIRMED";
+              const isScheduled = appointment.status === "SCHEDULED";
+              const isConfirmed = appointment.status === "CONFIRMED";
               const selectedPriority: EncounterPriority =
                 priorityByAppointment[appointment.id] ?? "NORMAL";
-              const isCheckingIn = checkingInId === appointment.id;
+              const isBusy = busyAppointmentId === appointment.id;
 
               return (
                 <article
                   key={appointment.id}
-                  className="flex flex-col gap-4 px-5 py-4 transition-colors hover:bg-[#E6F6F8]/35 lg:flex-row lg:items-center lg:justify-between"
+                  className="flex flex-col gap-2.5 px-4 py-2.5 transition-colors hover:bg-[#E6F6F8]/35 lg:flex-row lg:items-center lg:justify-between"
                 >
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-4">
-                    <div className="flex shrink-0 flex-col items-start rounded-xl border border-[#C3E7EC] bg-[#E6F6F8]/50 px-3 py-2 text-center sm:min-w-24 sm:items-center">
-                      <span className="text-sm font-bold text-[#263547]">
-                        {formatTimeBahia(appointment.scheduledStart)}
-                      </span>
-                      <span className="text-[11px] text-[#1E7A84]">
-                        até {formatTimeBahia(appointment.scheduledEnd)}
-                      </span>
-                    </div>
+                  <div className="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3.5">
+                    <span className="inline-flex shrink-0 items-center justify-center rounded-lg border border-[#C3E7EC] bg-[#E6F6F8]/60 px-2.5 py-1 text-xs font-bold tabular-nums text-[#263547]">
+                      {formatTimeBahia(appointment.scheduledStart)}–
+                      {formatTimeBahia(appointment.scheduledEnd)}
+                    </span>
 
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-base font-semibold text-[#263547]">
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <h3 className="truncate text-sm font-bold text-[#263547]">
                           {appointment.patientDisplayName}
                         </h3>
                         <span
-                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${APPOINTMENT_STATUS_STYLES[appointment.status]}`}
+                          className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${APPOINTMENT_STATUS_STYLES[appointment.status]}`}
                         >
                           {APPOINTMENT_STATUS_LABELS[appointment.status]}
                         </span>
-                        <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                        <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
                           {APPOINTMENT_TYPE_LABELS[appointment.appointmentType]}
                         </span>
                       </div>
 
-                      <p className="text-sm text-slate-700">
-                        <span className="font-medium">{appointment.professionalName}</span>
+                      <p className="truncate text-xs text-slate-600">
+                        <span className="font-medium text-slate-800">
+                          {appointment.professionalName}
+                        </span>
                         {" • "}
                         <span>{appointment.specialtyName}</span>
                         {appointment.roomName !== null && (
                           <>
                             {" • "}
-                            <span className="text-slate-600">{appointment.roomName}</span>
+                            <span className="font-medium text-[#1E7A84]">
+                              {appointment.roomName}
+                            </span>
                           </>
                         )}
                       </p>
 
                       {appointment.notes !== null && appointment.notes.length > 0 && (
-                        <p className="text-xs text-slate-500">Obs.: {appointment.notes}</p>
+                        <p className="text-[11px] text-slate-500">
+                          Obs.: {appointment.notes}
+                        </p>
                       )}
+                      {appointment.cancellationReason !== null &&
+                        appointment.cancellationReason.length > 0 && (
+                          <p className="text-[11px] text-red-700">
+                            Motivo: {appointment.cancellationReason}
+                          </p>
+                        )}
                     </div>
                   </div>
 
-                  {canCheckIn && (
-                    <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+                  {isScheduled && (
+                    <div className="flex flex-wrap items-center gap-1.5 lg:shrink-0">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => {
+                          void handleQuickStatusPatch(appointment, "CONFIRMED");
+                        }}
+                        className="inline-flex h-8 items-center justify-center rounded-lg bg-[#263547] px-3 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] disabled:opacity-60"
+                      >
+                        Confirmar
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => openRescheduleModal(appointment)}
+                        className="inline-flex h-8 items-center justify-center rounded-lg border border-[#C3E7EC] bg-[#E6F6F8] px-2.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-[#D5EFF3] disabled:opacity-60"
+                      >
+                        Reagendar
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => {
+                          void handleQuickStatusPatch(appointment, "NO_SHOW");
+                        }}
+                        className="inline-flex h-8 items-center justify-center rounded-lg border border-amber-300 bg-white px-2.5 text-xs font-semibold text-amber-900 hover:bg-amber-50 disabled:opacity-60"
+                      >
+                        Faltou
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => openCancelModal(appointment)}
+                        className="inline-flex h-8 items-center justify-center rounded-lg border border-red-200 bg-white px-2.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60"
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  )}
+
+                  {isConfirmed && (
+                    <div className="flex flex-wrap items-center gap-1.5 lg:shrink-0">
                       <label
                         htmlFor={`priority-${appointment.id}`}
                         className="sr-only"
@@ -574,7 +869,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                             }));
                           }
                         }}
-                        className="min-h-10 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                        className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-800 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                       >
                         {ENCOUNTER_PRIORITIES.map((priority) => (
                           <option key={priority} value={priority}>
@@ -585,13 +880,42 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
 
                       <button
                         type="button"
-                        disabled={isCheckingIn}
+                        disabled={isBusy}
                         onClick={() => {
                           void handleCheckIn(appointment);
                         }}
-                        className="inline-flex min-h-10 items-center justify-center rounded-lg bg-[#263547] px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="inline-flex h-8 items-center justify-center rounded-lg bg-[#263547] px-3 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] disabled:cursor-not-allowed disabled:opacity-60"
                       >
-                        {isCheckingIn ? "Enviando..." : "Check-in"}
+                        {isBusy ? "Enviando..." : "Check-in"}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => openRescheduleModal(appointment)}
+                        className="inline-flex h-8 items-center justify-center rounded-lg border border-[#C3E7EC] bg-[#E6F6F8] px-2.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-[#D5EFF3] disabled:opacity-60"
+                      >
+                        Reagendar
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => {
+                          void handleQuickStatusPatch(appointment, "NO_SHOW");
+                        }}
+                        className="inline-flex h-8 items-center justify-center rounded-lg border border-amber-300 bg-white px-2.5 text-xs font-semibold text-amber-900 hover:bg-amber-50 disabled:opacity-60"
+                      >
+                        Faltou
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => openCancelModal(appointment)}
+                        className="inline-flex h-8 items-center justify-center rounded-lg border border-red-200 bg-white px-2.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60"
+                      >
+                        Cancelar
                       </button>
                     </div>
                   )}
@@ -602,6 +926,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
         )}
       </div>
 
+      {/* Modal: Novo Agendamento */}
       {isModalOpen && (
         <div
           role="dialog"
@@ -610,11 +935,11 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
         >
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#C3E7EC] bg-white shadow-xl">
-            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#C3E7EC] bg-[#E6F6F8]/60 px-6 py-4">
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#C3E7EC] bg-[#E6F6F8]/60 px-5 py-3.5">
               <div>
                 <h2
                   id="new-appointment-modal-title"
-                  className="text-lg font-bold text-[#263547]"
+                  className="text-base font-bold text-[#263547]"
                 >
                   Novo Agendamento / Encaixe
                 </h2>
@@ -627,9 +952,9 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                 onClick={() => setIsModalOpen(false)}
                 disabled={isSubmitting}
                 aria-label="Fechar modal"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#263547]/70 hover:bg-[#E6F6F8] hover:text-[#263547]"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#263547]/70 hover:bg-[#E6F6F8] hover:text-[#263547]"
               >
-                ✕
+                <CloseIcon />
               </button>
             </div>
 
@@ -637,13 +962,13 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
               onSubmit={(event) => {
                 void handleCreateAppointment(event);
               }}
-              className="space-y-4 p-6"
+              className="space-y-4 p-5"
               noValidate
             >
               {submitError !== null && (
                 <div
                   role="alert"
-                  className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+                  className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800"
                 >
                   {submitError}
                 </div>
@@ -662,7 +987,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                   value={patientSearchTerm}
                   onChange={(event) => setPatientSearchTerm(event.target.value)}
                   placeholder="Digite nome, nome social, CPF ou telefone para buscar..."
-                  className="block min-h-10 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                  className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                 />
 
                 {selectedPatientLabel.length > 0 && (
@@ -671,7 +996,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                   </p>
                 )}
 
-                <div className="mt-2 max-h-36 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50/70 divide-y divide-slate-200">
+                <div className="mt-2 max-h-36 divide-y divide-slate-200 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50/70">
                   {isSearchingPatients ? (
                     <p className="px-3 py-2 text-xs text-slate-500">
                       Buscando pacientes...
@@ -702,7 +1027,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                           }`}
                         >
                           <span>{label}</span>
-                          <span className="text-slate-500">
+                          <span className="tabular-nums text-slate-500">
                             {patient.cpf ?? patient.phone}
                           </span>
                         </button>
@@ -712,7 +1037,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                 </div>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-3.5 sm:grid-cols-2">
                 <div>
                   <label
                     htmlFor="appointment-professional"
@@ -724,7 +1049,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                     id="appointment-professional"
                     value={formState.professionalId}
                     onChange={(event) => handleProfessionalChange(event.target.value)}
-                    className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                    className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                   >
                     {catalog.professionals.map((prof) => (
                       <option key={prof.id} value={prof.id}>
@@ -745,7 +1070,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                     id="appointment-specialty"
                     value={formState.specialtyId}
                     onChange={(event) => handleSpecialtyChange(event.target.value)}
-                    className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                    className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                   >
                     {availableSpecialties.map((spec) => (
                       <option key={spec.id} value={spec.id}>
@@ -768,7 +1093,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                     onChange={(event) =>
                       setFormState((prev) => ({ ...prev, roomId: event.target.value }))
                     }
-                    className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                    className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                   >
                     <option value="">Padrão do profissional</option>
                     {catalog.rooms.map((room) => (
@@ -801,7 +1126,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                         }));
                       }
                     }}
-                    className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                    className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                   >
                     {APPOINTMENT_TYPES.map((type) => (
                       <option key={type} value={type}>
@@ -826,7 +1151,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                     onChange={(event) =>
                       setFormState((prev) => ({ ...prev, date: event.target.value }))
                     }
-                    className="block min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                    className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                   />
                 </div>
 
@@ -844,7 +1169,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                       required
                       value={formState.startTime}
                       onChange={(event) => handleStartTimeChange(event.target.value)}
-                      className="block min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                     />
                   </div>
                   <div>
@@ -862,7 +1187,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                       onChange={(event) =>
                         setFormState((prev) => ({ ...prev, endTime: event.target.value }))
                       }
-                      className="block min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                     />
                   </div>
                 </div>
@@ -907,25 +1232,306 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                     setFormState((prev) => ({ ...prev, notes: event.target.value }))
                   }
                   placeholder="Ex.: Paciente traz exames anteriores de alergologia..."
-                  className="block w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                  className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                 />
               </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#C3E7EC] pt-4">
+              <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#C3E7EC] pt-4">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
                   disabled={isSubmitting}
-                  className="inline-flex min-h-10 items-center rounded-lg border border-[#C3E7EC] bg-white px-4 py-2 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8]"
+                  className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-4 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8]"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="inline-flex min-h-10 items-center rounded-lg bg-[#263547] px-5 py-2 text-sm font-semibold text-white shadow-xs hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex h-9 items-center rounded-lg bg-[#263547] px-4 text-sm font-semibold text-white shadow-xs hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isSubmitting ? "Agendando..." : "Confirmar Agendamento"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Reagendar Agendamento */}
+      {rescheduleDraft !== null && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="reschedule-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+        >
+          <div className="w-full max-w-md overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-[#C3E7EC] bg-[#E6F6F8]/60 px-5 py-3.5">
+              <div>
+                <h2
+                  id="reschedule-modal-title"
+                  className="text-base font-bold text-[#263547]"
+                >
+                  Reagendar Atendimento
+                </h2>
+                <p className="text-xs text-slate-600">
+                  {rescheduleDraft.patientDisplayName}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRescheduleDraft(null)}
+                disabled={isRescheduling}
+                aria-label="Fechar modal de reagendamento"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#263547]/70 hover:bg-[#E6F6F8] hover:text-[#263547]"
+              >
+                <CloseIcon />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(event) => {
+                void handleRescheduleSubmit(event);
+              }}
+              className="space-y-3.5 p-5"
+            >
+              {rescheduleError !== null && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800"
+                >
+                  {rescheduleError}
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor="reschedule-date"
+                  className="mb-1 block text-xs font-semibold text-slate-700"
+                >
+                  Nova Data *
+                </label>
+                <input
+                  id="reschedule-date"
+                  type="date"
+                  required
+                  value={rescheduleDraft.date}
+                  onChange={(event) =>
+                    setRescheduleDraft((prev) =>
+                      prev === null ? null : { ...prev, date: event.target.value },
+                    )
+                  }
+                  className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="reschedule-start"
+                    className="mb-1 block text-xs font-semibold text-slate-700"
+                  >
+                    Início *
+                  </label>
+                  <input
+                    id="reschedule-start"
+                    type="time"
+                    required
+                    value={rescheduleDraft.startTime}
+                    onChange={(event) =>
+                      setRescheduleDraft((prev) =>
+                        prev === null ? null : { ...prev, startTime: event.target.value },
+                      )
+                    }
+                    className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="reschedule-end"
+                    className="mb-1 block text-xs font-semibold text-slate-700"
+                  >
+                    Término *
+                  </label>
+                  <input
+                    id="reschedule-end"
+                    type="time"
+                    required
+                    value={rescheduleDraft.endTime}
+                    onChange={(event) =>
+                      setRescheduleDraft((prev) =>
+                        prev === null ? null : { ...prev, endTime: event.target.value },
+                      )
+                    }
+                    className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="reschedule-professional"
+                  className="mb-1 block text-xs font-semibold text-slate-700"
+                >
+                  Profissional *
+                </label>
+                <select
+                  id="reschedule-professional"
+                  value={rescheduleDraft.professionalId}
+                  onChange={(event) => {
+                    const nextProfId = event.target.value;
+                    const prof = catalog.professionals.find((p) => p.id === nextProfId);
+                    setRescheduleDraft((prev) =>
+                      prev === null
+                        ? null
+                        : {
+                            ...prev,
+                            professionalId: nextProfId,
+                            roomId: prof?.defaultRoomId ?? prev.roomId,
+                          },
+                    );
+                  }}
+                  className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                >
+                  {catalog.professionals.map((prof) => (
+                    <option key={prof.id} value={prof.id}>
+                      {prof.displayName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="reschedule-room"
+                  className="mb-1 block text-xs font-semibold text-slate-700"
+                >
+                  Consultório / Sala
+                </label>
+                <select
+                  id="reschedule-room"
+                  value={rescheduleDraft.roomId}
+                  onChange={(event) =>
+                    setRescheduleDraft((prev) =>
+                      prev === null ? null : { ...prev, roomId: event.target.value },
+                    )
+                  }
+                  className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                >
+                  <option value="">Padrão do profissional</option>
+                  {catalog.rooms.map((room) => (
+                    <option key={room.id} value={room.id}>
+                      {room.namePt}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 border-t border-[#C3E7EC] pt-3.5">
+                <button
+                  type="button"
+                  onClick={() => setRescheduleDraft(null)}
+                  disabled={isRescheduling}
+                  className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8]"
+                >
+                  Fechar
+                </button>
+                <button
+                  type="submit"
+                  disabled={isRescheduling}
+                  className="inline-flex h-9 items-center rounded-lg bg-[#263547] px-4 text-sm font-semibold text-white shadow-xs hover:bg-[#1B2735] disabled:opacity-60"
+                >
+                  {isRescheduling ? "Salvando..." : "Salvar Reagendamento"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Cancelar Agendamento */}
+      {cancelDraft !== null && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cancel-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+        >
+          <div className="w-full max-w-md overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-[#C3E7EC] bg-red-50/70 px-5 py-3.5">
+              <div>
+                <h2
+                  id="cancel-modal-title"
+                  className="text-base font-bold text-[#263547]"
+                >
+                  Cancelar Agendamento
+                </h2>
+                <p className="text-xs text-slate-600">{cancelDraft.patientDisplayName}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCancelDraft(null)}
+                disabled={isCancelling}
+                aria-label="Fechar modal de cancelamento"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#263547]/70 hover:bg-red-100/60 hover:text-[#263547]"
+              >
+                <CloseIcon />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(event) => {
+                void handleCancelSubmit(event);
+              }}
+              className="space-y-3.5 p-5"
+            >
+              {cancelError !== null && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800"
+                >
+                  {cancelError}
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor="cancel-reason-input"
+                  className="mb-1 block text-xs font-semibold text-slate-700"
+                >
+                  Motivo do cancelamento{" "}
+                  <span className="font-normal text-slate-500">(opcional)</span>
+                </label>
+                <textarea
+                  id="cancel-reason-input"
+                  rows={3}
+                  value={cancelDraft.reason}
+                  onChange={(event) =>
+                    setCancelDraft((prev) =>
+                      prev === null ? null : { ...prev, reason: event.target.value },
+                    )
+                  }
+                  placeholder="Ex.: Paciente solicitou remarcação por telefone."
+                  className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-3.5">
+                <button
+                  type="button"
+                  onClick={() => setCancelDraft(null)}
+                  disabled={isCancelling}
+                  className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8]"
+                >
+                  Voltar
+                </button>
+                <button
+                  type="submit"
+                  disabled={isCancelling}
+                  className="inline-flex h-9 items-center rounded-lg bg-red-700 px-4 text-sm font-semibold text-white shadow-xs hover:bg-red-800 disabled:opacity-60"
+                >
+                  {isCancelling ? "Cancelando..." : "Confirmar Cancelamento"}
                 </button>
               </div>
             </form>

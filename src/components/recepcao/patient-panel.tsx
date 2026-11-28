@@ -4,7 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { BIOLOGICAL_SEXES, RACE_COLORS } from "@/db/schema/enums";
 import type { BiologicalSex, RaceColor } from "@/db/schema/enums";
-import { calculateAgeYears, isMinorBirthDate } from "@/lib/patients/patient-schemas";
+import {
+  BRAZILIAN_UFS,
+  calculateAgeYears,
+  isMinorBirthDate,
+} from "@/lib/patients/patient-schemas";
 import { formatCns, formatCpf } from "@/lib/validators/br";
 import {
   BIOLOGICAL_SEX_LABELS,
@@ -12,6 +16,7 @@ import {
   formatPhoneBr,
   getPatientDisplayName,
   parseApiError,
+  patientDetailResponseSchema,
   patientsListResponseSchema,
   RACE_COLOR_LABELS,
 } from "./types";
@@ -29,8 +34,17 @@ interface PatientFormState {
   motherNameUnknown: boolean;
   phone: string;
   phoneIsWhatsapp: boolean;
+  email: string;
+  addressCep: string;
+  addressStreet: string;
+  addressNumber: string;
+  addressNeighborhood: string;
+  addressCity: string;
+  addressUf: string;
   guardianName: string;
   guardianRelationship: string;
+  emergencyContactName: string;
+  emergencyContactPhone: string;
 }
 
 const INITIAL_FORM_STATE: PatientFormState = {
@@ -45,8 +59,17 @@ const INITIAL_FORM_STATE: PatientFormState = {
   motherNameUnknown: false,
   phone: "",
   phoneIsWhatsapp: true,
+  email: "",
+  addressCep: "",
+  addressStreet: "",
+  addressNumber: "",
+  addressNeighborhood: "",
+  addressCity: "",
+  addressUf: "BA",
   guardianName: "",
   guardianRelationship: "",
+  emergencyContactName: "",
+  emergencyContactPhone: "",
 };
 
 const GUARDIAN_RELATIONSHIP_SUGGESTIONS = [
@@ -57,6 +80,41 @@ const GUARDIAN_RELATIONSHIP_SUGGESTIONS = [
   "Outro Responsável",
 ] as const;
 
+function CloseIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="h-4 w-4"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </svg>
+  );
+}
+
+function ChevronIcon({ expanded }: { readonly expanded: boolean }) {
+  return (
+    <svg
+      aria-hidden="true"
+      className={`h-4 w-4 transition-transform ${expanded ? "rotate-180" : ""}`}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <polyline points="6 9 12 15 18 9" />
+    </svg>
+  );
+}
+
 export function PatientPanel() {
   const [searchQuery, setSearchQuery] = useState("");
   const [patients, setPatients] = useState<PatientListItemDto[]>([]);
@@ -65,6 +123,9 @@ export function PatientPanel() {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingPatientId, setEditingPatientId] = useState<string | null>(null);
+  const [loadingEditId, setLoadingEditId] = useState<string | null>(null);
+  const [showExtendedFields, setShowExtendedFields] = useState(false);
   const [formState, setFormState] = useState<PatientFormState>(INITIAL_FORM_STATE);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -126,26 +187,118 @@ export function PatientPanel() {
     formState.birthDate.length === 10 ? calculateAgeYears(formState.birthDate) : -1;
 
   function openNewPatientModal(): void {
+    setEditingPatientId(null);
     setFormState(INITIAL_FORM_STATE);
+    setShowExtendedFields(false);
     setSubmitError(null);
     setSubmitFieldErrors([]);
     setDuplicateField(null);
     setIsModalOpen(true);
   }
 
-  function closeNewPatientModal(): void {
+  async function openEditPatientModal(patientId: string): Promise<void> {
+    if (loadingEditId !== null) {
+      return;
+    }
+    setLoadError(null);
+    setLoadingEditId(patientId);
+
+    try {
+      const response = await fetch(`/api/v1/patients/${patientId}`, {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+
+      let rawBody: unknown = null;
+      try {
+        rawBody = await response.json();
+      } catch {
+        rawBody = null;
+      }
+
+      if (!response.ok) {
+        const parsedErr = parseApiError(
+          rawBody,
+          "Não foi possível carregar os dados do paciente.",
+        );
+        setLoadError(parsedErr.message);
+        return;
+      }
+
+      const parsed = patientDetailResponseSchema.safeParse(rawBody);
+      if (!parsed.success) {
+        setLoadError("Formato inesperado ao abrir o cadastro do paciente.");
+        return;
+      }
+
+      const detail = parsed.data.data;
+      const hasExtendedData =
+        (detail.email !== null && detail.email.length > 0) ||
+        (detail.addressCep !== null && detail.addressCep.length > 0) ||
+        (detail.addressStreet !== null && detail.addressStreet.length > 0) ||
+        (detail.addressNeighborhood !== null && detail.addressNeighborhood.length > 0) ||
+        (detail.addressCity !== null && detail.addressCity.length > 0) ||
+        (detail.emergencyContactName !== null &&
+          detail.emergencyContactName.length > 0) ||
+        (detail.emergencyContactPhone !== null &&
+          detail.emergencyContactPhone.length > 0);
+
+      setEditingPatientId(detail.id);
+      setFormState({
+        fullName: detail.fullName,
+        socialName: detail.socialName ?? "",
+        cpf: detail.cpf !== null ? formatCpf(detail.cpf) : "",
+        cns: detail.cns !== null ? formatCns(detail.cns) : "",
+        birthDate: detail.birthDate,
+        biologicalSex: detail.biologicalSex,
+        raceColor: detail.raceColor,
+        motherName: detail.motherName ?? "",
+        motherNameUnknown: detail.motherName === null || detail.motherName.trim().length === 0,
+        phone: formatPhoneBr(detail.phone),
+        phoneIsWhatsapp: detail.phoneIsWhatsapp,
+        email: detail.email ?? "",
+        addressCep: detail.addressCep ?? "",
+        addressStreet: detail.addressStreet ?? "",
+        addressNumber: detail.addressNumber ?? "",
+        addressNeighborhood: detail.addressNeighborhood ?? "",
+        addressCity: detail.addressCity ?? "",
+        addressUf: detail.addressUf ?? "BA",
+        guardianName: detail.guardianName ?? "",
+        guardianRelationship: detail.guardianRelationship ?? "",
+        emergencyContactName: detail.emergencyContactName ?? "",
+        emergencyContactPhone:
+          detail.emergencyContactPhone !== null
+            ? formatPhoneBr(detail.emergencyContactPhone)
+            : "",
+      });
+      setShowExtendedFields(hasExtendedData);
+      setSubmitError(null);
+      setSubmitFieldErrors([]);
+      setDuplicateField(null);
+      setIsModalOpen(true);
+    } catch {
+      setLoadError("Erro de conexão ao abrir o cadastro do paciente.");
+    } finally {
+      setLoadingEditId(null);
+    }
+  }
+
+  function closePatientModal(): void {
     if (isSubmitting) {
       return;
     }
     setIsModalOpen(false);
+    setEditingPatientId(null);
   }
 
-  async function handleCreatePatient(event: FormEvent<HTMLFormElement>): Promise<void> {
+  async function handleSavePatient(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setSubmitError(null);
     setSubmitFieldErrors([]);
     setDuplicateField(null);
     setIsSubmitting(true);
+
+    const isEditing = editingPatientId !== null;
 
     try {
       const payload: Record<string, unknown> = {
@@ -165,6 +318,33 @@ export function PatientPanel() {
             : null,
         phone: formState.phone.trim(),
         phoneIsWhatsapp: formState.phoneIsWhatsapp,
+        email: formState.email.trim().length > 0 ? formState.email.trim() : null,
+        addressCep:
+          formState.addressCep.trim().length > 0 ? formState.addressCep.trim() : null,
+        addressStreet:
+          formState.addressStreet.trim().length > 0
+            ? formState.addressStreet.trim()
+            : null,
+        addressNumber:
+          formState.addressNumber.trim().length > 0
+            ? formState.addressNumber.trim()
+            : null,
+        addressNeighborhood:
+          formState.addressNeighborhood.trim().length > 0
+            ? formState.addressNeighborhood.trim()
+            : null,
+        addressCity:
+          formState.addressCity.trim().length > 0 ? formState.addressCity.trim() : null,
+        addressUf:
+          formState.addressUf.trim().length > 0 ? formState.addressUf.trim() : null,
+        emergencyContactName:
+          formState.emergencyContactName.trim().length > 0
+            ? formState.emergencyContactName.trim()
+            : null,
+        emergencyContactPhone:
+          formState.emergencyContactPhone.trim().length > 0
+            ? formState.emergencyContactPhone.trim()
+            : null,
       };
 
       if (isMinor) {
@@ -178,8 +358,13 @@ export function PatientPanel() {
             : null;
       }
 
-      const response = await fetch("/api/v1/patients", {
-        method: "POST",
+      const url = isEditing
+        ? `/api/v1/patients/${editingPatientId}`
+        : "/api/v1/patients";
+      const method = isEditing ? "PATCH" : "POST";
+
+      const response = await fetch(url, {
+        method,
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
         body: JSON.stringify(payload),
@@ -193,7 +378,12 @@ export function PatientPanel() {
       }
 
       if (!response.ok) {
-        const parsedErr = parseApiError(rawBody, "Não foi possível cadastrar o paciente.");
+        const parsedErr = parseApiError(
+          rawBody,
+          isEditing
+            ? "Não foi possível atualizar o cadastro do paciente."
+            : "Não foi possível cadastrar o paciente.",
+        );
         if (response.status === 409) {
           setDuplicateField(parsedErr.field ?? "cpf");
           setSubmitError(parsedErr.message);
@@ -204,13 +394,18 @@ export function PatientPanel() {
         return;
       }
 
-      const createdName =
+      const savedName =
         formState.socialName.trim().length > 0
           ? formState.socialName.trim()
           : formState.fullName.trim();
 
       setIsModalOpen(false);
-      setSuccessBanner(`Paciente "${createdName}" cadastrado(a) com sucesso.`);
+      setEditingPatientId(null);
+      setSuccessBanner(
+        isEditing
+          ? `Cadastro de "${savedName}" atualizado com sucesso.`
+          : `Paciente "${savedName}" cadastrado(a) com sucesso.`,
+      );
       await fetchPatients(searchQuery);
     } catch {
       setSubmitError("Erro de conexão ao salvar o cadastro do paciente.");
@@ -220,15 +415,16 @@ export function PatientPanel() {
   }
 
   return (
-    <section aria-label="Busca e cadastro de pacientes" className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative flex-1 max-w-2xl">
+    <section aria-label="Busca e cadastro de pacientes" className="space-y-3.5">
+      {/* Single compact toolbar row */}
+      <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-[#C3E7EC] bg-white px-3.5 py-2.5 shadow-xs">
+        <div className="relative min-w-56 flex-1">
           <label htmlFor="patient-search-input" className="sr-only">
             Buscar paciente por CPF, CNS, nome, nome social ou telefone
           </label>
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-slate-400"
+            className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400"
           >
             <svg
               className="h-4 w-4"
@@ -249,28 +445,22 @@ export function PatientPanel() {
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
             placeholder="Buscar por CPF, CNS, nome, nome social ou telefone..."
-            className="block min-h-11 w-full rounded-xl border border-[#C3E7EC] bg-white py-2.5 pl-10 pr-4 text-sm text-[#263547] placeholder:text-slate-400 shadow-xs focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+            className="block h-9 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm text-[#263547] placeholder:text-slate-400 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
           />
         </div>
+
+        <span className="inline-flex h-9 shrink-0 items-center rounded-lg bg-[#E6F6F8]/70 px-2.5 text-xs font-semibold tabular-nums text-[#1E7A84]">
+          {isLoading
+            ? "Buscando..."
+            : `${patients.length} de ${totalPatients} registro(s)`}
+        </span>
 
         <button
           type="button"
           onClick={openNewPatientModal}
-          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#263547] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2"
+          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#263547] px-3.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1"
         >
-          <svg
-            aria-hidden="true"
-            className="h-4 w-4"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M12 5v14" />
-            <path d="M5 12h14" />
-          </svg>
+          <span aria-hidden="true">+</span>
           <span>Novo Paciente</span>
         </button>
       </div>
@@ -278,7 +468,7 @@ export function PatientPanel() {
       {successBanner !== null && (
         <div
           role="status"
-          className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900"
+          className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm font-medium text-emerald-900"
         >
           <span>{successBanner}</span>
           <button
@@ -294,30 +484,19 @@ export function PatientPanel() {
       {loadError !== null && (
         <div
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+          className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800"
         >
           {loadError}
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white shadow-xs">
-        <div className="flex items-center justify-between border-b border-[#C3E7EC] bg-[#E6F6F8]/60 px-5 py-3">
-          <h2 className="text-sm font-semibold text-[#263547]">
-            Pacientes Cadastrados
-          </h2>
-          <span className="text-xs font-medium text-[#1E7A84]">
-            {isLoading
-              ? "Buscando..."
-              : `${patients.length} de ${totalPatients} registro(s)`}
-          </span>
-        </div>
-
+      <div className="overflow-hidden rounded-xl border border-[#C3E7EC] bg-white shadow-xs">
         {isLoading && patients.length === 0 ? (
-          <div className="px-5 py-12 text-center text-sm text-slate-500">
+          <div className="px-4 py-10 text-center text-sm text-slate-500">
             Carregando lista de pacientes...
           </div>
         ) : patients.length === 0 ? (
-          <div className="px-5 py-12 text-center">
+          <div className="px-4 py-10 text-center">
             <p className="text-sm font-medium text-slate-700">
               Nenhum paciente encontrado para o filtro informado.
             </p>
@@ -326,142 +505,248 @@ export function PatientPanel() {
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
-            {patients.map((patient) => {
-              const displayName = getPatientDisplayName(patient);
-              const age = calculateAgeYears(patient.birthDate);
-              const hasSocialName =
-                patient.socialName !== null && patient.socialName.trim().length > 0;
+          <>
+            {/* Dense Desktop Table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-[#C3E7EC] bg-[#E6F6F8]/60 text-xs font-semibold uppercase tracking-wide text-[#263547]">
+                    <th scope="col" className="px-4 py-2.5">
+                      Paciente / Idade
+                    </th>
+                    <th scope="col" className="px-3 py-2.5">
+                      CPF / CNS
+                    </th>
+                    <th scope="col" className="px-3 py-2.5">
+                      Nascimento / Sexo
+                    </th>
+                    <th scope="col" className="px-3 py-2.5">
+                      Telefone
+                    </th>
+                    <th scope="col" className="px-3 py-2.5">
+                      Cidade
+                    </th>
+                    <th scope="col" className="px-4 py-2.5 text-right">
+                      Ações
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {patients.map((patient) => {
+                    const displayName = getPatientDisplayName(patient);
+                    const age = calculateAgeYears(patient.birthDate);
+                    const hasSocialName =
+                      patient.socialName !== null && patient.socialName.trim().length > 0;
+                    const isOpeningEdit = loadingEditId === patient.id;
 
-              return (
-                <article
-                  key={patient.id}
-                  className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-[#E6F6F8]/35 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-base font-semibold text-[#263547]">
-                        {displayName}
-                      </h3>
-                      {age >= 0 && (
-                        <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-                          {age} {age === 1 ? "ano" : "anos"}
-                        </span>
-                      )}
-                      {age >= 80 && (
-                        <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
-                          Prioridade 80+
-                        </span>
-                      )}
-                      {age >= 60 && age < 80 && (
-                        <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
-                          Idoso 60+
-                        </span>
-                      )}
-                      {age >= 0 && age < 18 && (
-                        <span className="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-800">
-                          Menor de 18 anos
-                        </span>
-                      )}
-                    </div>
+                    return (
+                      <tr
+                        key={patient.id}
+                        className="transition-colors hover:bg-[#E6F6F8]/35"
+                      >
+                        <td className="px-4 py-2.5 align-middle">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-semibold text-[#263547]">
+                              {displayName}
+                            </span>
+                            {age >= 0 && (
+                              <span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-700">
+                                {age} {age === 1 ? "ano" : "anos"}
+                              </span>
+                            )}
+                            {age >= 80 && (
+                              <span className="inline-flex rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                                80+
+                              </span>
+                            )}
+                            {age >= 60 && age < 80 && (
+                              <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                                60+
+                              </span>
+                            )}
+                            {age >= 0 && age < 18 && (
+                              <span className="inline-flex rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-800">
+                                Menor
+                              </span>
+                            )}
+                          </div>
+                          {hasSocialName && (
+                            <p className="text-[11px] text-slate-500">
+                              Civil: {patient.fullName}
+                            </p>
+                          )}
+                        </td>
 
-                    {hasSocialName && (
-                      <p className="text-xs text-slate-500">
-                        Nome civil: {patient.fullName}
-                      </p>
-                    )}
+                        <td className="px-3 py-2.5 align-middle text-xs tabular-nums text-slate-700">
+                          {patient.cpf !== null ? (
+                            <div>{formatCpf(patient.cpf)}</div>
+                          ) : (
+                            <div className="text-slate-400">—</div>
+                          )}
+                          {patient.cns !== null && (
+                            <div className="text-[11px] text-slate-500">
+                              CNS {formatCns(patient.cns)}
+                            </div>
+                          )}
+                        </td>
 
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
-                      <span>
-                        <strong className="font-semibold text-slate-700">Nasc.:</strong>{" "}
-                        {formatIsoDateToBr(patient.birthDate)}
-                      </span>
-                      <span>
-                        <strong className="font-semibold text-slate-700">Sexo:</strong>{" "}
-                        {BIOLOGICAL_SEX_LABELS[patient.biologicalSex]}
-                      </span>
-                      {patient.cpf !== null && (
-                        <span>
-                          <strong className="font-semibold text-slate-700">CPF:</strong>{" "}
-                          {formatCpf(patient.cpf)}
-                        </span>
-                      )}
-                      {patient.cns !== null && (
-                        <span>
-                          <strong className="font-semibold text-slate-700">CNS:</strong>{" "}
-                          {formatCns(patient.cns)}
-                        </span>
-                      )}
-                    </div>
-                  </div>
+                        <td className="px-3 py-2.5 align-middle text-xs text-slate-700">
+                          <div className="tabular-nums">
+                            {formatIsoDateToBr(patient.birthDate)}
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            {BIOLOGICAL_SEX_LABELS[patient.biologicalSex]}
+                          </div>
+                        </td>
 
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 sm:text-right">
-                    <div>
-                      <p className="font-semibold text-slate-800">
-                        {formatPhoneBr(patient.phone)}
-                        {patient.phoneIsWhatsapp && (
-                          <span className="ml-1.5 inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                            WhatsApp
-                          </span>
+                        <td className="px-3 py-2.5 align-middle text-xs tabular-nums text-slate-800">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-medium">
+                              {formatPhoneBr(patient.phone)}
+                            </span>
+                            {patient.phoneIsWhatsapp && (
+                              <span className="inline-flex rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                                WhatsApp
+                              </span>
+                            )}
+                          </div>
+                        </td>
+
+                        <td className="px-3 py-2.5 align-middle text-xs text-slate-600">
+                          {patient.addressCity !== null
+                            ? `${patient.addressCity}${patient.addressUf !== null ? `/${patient.addressUf}` : ""}`
+                            : "—"}
+                        </td>
+
+                        <td className="px-4 py-2.5 text-right align-middle">
+                          <button
+                            type="button"
+                            disabled={loadingEditId !== null}
+                            onClick={() => {
+                              void openEditPatientModal(patient.id);
+                            }}
+                            className="inline-flex h-8 items-center rounded-lg border border-[#C3E7EC] bg-[#E6F6F8] px-3 text-xs font-semibold text-[#263547] transition-colors hover:bg-[#D5EFF3] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] disabled:opacity-60"
+                          >
+                            {isOpeningEdit ? "Abrindo..." : "Editar"}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile Fallback */}
+            <div className="divide-y divide-slate-100 md:hidden">
+              {patients.map((patient) => {
+                const displayName = getPatientDisplayName(patient);
+                const age = calculateAgeYears(patient.birthDate);
+                const hasSocialName =
+                  patient.socialName !== null && patient.socialName.trim().length > 0;
+                const isOpeningEdit = loadingEditId === patient.id;
+
+                return (
+                  <article
+                    key={patient.id}
+                    className="space-y-2 px-4 py-3 transition-colors hover:bg-[#E6F6F8]/35"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <h3 className="text-sm font-semibold text-[#263547]">
+                            {displayName}
+                          </h3>
+                          {age >= 0 && (
+                            <span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-700">
+                              {age} {age === 1 ? "ano" : "anos"}
+                            </span>
+                          )}
+                        </div>
+                        {hasSocialName && (
+                          <p className="text-[11px] text-slate-500">
+                            Civil: {patient.fullName}
+                          </p>
                         )}
-                      </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={loadingEditId !== null}
+                        onClick={() => {
+                          void openEditPatientModal(patient.id);
+                        }}
+                        className="inline-flex h-8 shrink-0 items-center rounded-lg border border-[#C3E7EC] bg-[#E6F6F8] px-2.5 text-xs font-semibold text-[#263547] hover:bg-[#D5EFF3] disabled:opacity-60"
+                      >
+                        {isOpeningEdit ? "Abrindo..." : "Editar"}
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums text-slate-600">
+                      <span>{formatIsoDateToBr(patient.birthDate)}</span>
+                      <span>{BIOLOGICAL_SEX_LABELS[patient.biologicalSex]}</span>
+                      {patient.cpf !== null && <span>CPF {formatCpf(patient.cpf)}</span>}
+                      <span>{formatPhoneBr(patient.phone)}</span>
                       {patient.addressCity !== null && (
-                        <p className="mt-0.5 text-slate-500">
+                        <span>
                           {patient.addressCity}
-                          {patient.addressUf !== null ? ` — ${patient.addressUf}` : ""}
-                        </p>
+                          {patient.addressUf !== null ? `/${patient.addressUf}` : ""}
+                        </span>
                       )}
                     </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+                  </article>
+                );
+              })}
+            </div>
+          </>
         )}
       </div>
 
+      {/* Modal: Novo / Editar Paciente */}
       {isModalOpen && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-labelledby="new-patient-modal-title"
+          aria-labelledby="patient-modal-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
         >
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#C3E7EC] bg-white shadow-xl">
-            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#C3E7EC] bg-[#E6F6F8]/60 px-6 py-4">
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#C3E7EC] bg-[#E6F6F8]/60 px-5 py-3.5">
               <div>
                 <h2
-                  id="new-patient-modal-title"
-                  className="text-lg font-bold text-[#263547]"
+                  id="patient-modal-title"
+                  className="text-base font-bold text-[#263547]"
                 >
-                  Novo Paciente
+                  {editingPatientId !== null ? "Editar Paciente" : "Novo Paciente"}
                 </h2>
                 <p className="text-xs text-slate-600">
-                  Preencha os dados essenciais de identificação do paciente.
+                  {editingPatientId !== null
+                    ? "Atualize os dados de identificação, endereço e contato de emergência."
+                    : "Preencha os dados essenciais de identificação do paciente."}
                 </p>
               </div>
               <button
                 type="button"
-                onClick={closeNewPatientModal}
+                onClick={closePatientModal}
                 disabled={isSubmitting}
                 aria-label="Fechar formulário"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#263547]/70 hover:bg-[#E6F6F8] hover:text-[#263547]"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#263547]/70 hover:bg-[#E6F6F8] hover:text-[#263547]"
               >
-                ✕
+                <CloseIcon />
               </button>
             </div>
 
             <form
               onSubmit={(event) => {
-                void handleCreatePatient(event);
+                void handleSavePatient(event);
               }}
-              className="space-y-5 p-6"
+              className="space-y-4 p-5"
               noValidate
             >
               {submitError !== null && (
                 <div
                   role="alert"
-                  className={`rounded-xl border px-4 py-3 text-sm ${
+                  className={`rounded-xl border px-3.5 py-2.5 text-sm ${
                     duplicateField !== null
                       ? "border-amber-300 bg-amber-50 text-amber-950"
                       : "border-red-200 bg-red-50 text-red-800"
@@ -485,11 +770,11 @@ export function PatientPanel() {
                 </div>
               )}
 
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-3.5 sm:grid-cols-2">
                 <div className="sm:col-span-2">
                   <label
                     htmlFor="patient-full-name"
-                    className="mb-1 block text-sm font-semibold text-slate-800"
+                    className="mb-1 block text-xs font-semibold text-slate-800"
                   >
                     Nome Completo *
                   </label>
@@ -505,14 +790,14 @@ export function PatientPanel() {
                       }))
                     }
                     placeholder="Ex.: Maria das Graças Oliveira"
-                    className="block min-h-11 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                    className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                   />
                 </div>
 
                 <div className="sm:col-span-2">
                   <label
                     htmlFor="patient-social-name"
-                    className="mb-1 block text-sm font-semibold text-slate-800"
+                    className="mb-1 block text-xs font-semibold text-slate-800"
                   >
                     Nome Social{" "}
                     <span className="font-normal text-slate-500">(opcional)</span>
@@ -528,14 +813,14 @@ export function PatientPanel() {
                       }))
                     }
                     placeholder="Como o(a) paciente prefere ser chamado(a)"
-                    className="block min-h-11 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                    className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="patient-cpf"
-                    className="mb-1 block text-sm font-semibold text-slate-800"
+                    className="mb-1 block text-xs font-semibold text-slate-800"
                   >
                     CPF
                   </label>
@@ -548,7 +833,7 @@ export function PatientPanel() {
                       setFormState((prev) => ({ ...prev, cpf: event.target.value }))
                     }
                     placeholder="000.000.000-00"
-                    className={`block min-h-11 w-full rounded-lg border px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 ${
+                    className={`block h-10 w-full rounded-lg border px-3 text-sm tabular-nums text-slate-900 focus:outline-none focus:ring-2 ${
                       duplicateField === "cpf"
                         ? "border-amber-500 bg-amber-50/40 focus:border-amber-600 focus:ring-amber-500/20"
                         : "border-slate-300 focus:border-[#1E7A84] focus:ring-[#1E7A84]/20"
@@ -559,7 +844,7 @@ export function PatientPanel() {
                 <div>
                   <label
                     htmlFor="patient-cns"
-                    className="mb-1 block text-sm font-semibold text-slate-800"
+                    className="mb-1 block text-xs font-semibold text-slate-800"
                   >
                     CNS (Cartão Nacional de Saúde)
                   </label>
@@ -572,7 +857,7 @@ export function PatientPanel() {
                       setFormState((prev) => ({ ...prev, cns: event.target.value }))
                     }
                     placeholder="15 dígitos"
-                    className={`block min-h-11 w-full rounded-lg border px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 ${
+                    className={`block h-10 w-full rounded-lg border px-3 text-sm tabular-nums text-slate-900 focus:outline-none focus:ring-2 ${
                       duplicateField === "cns"
                         ? "border-amber-500 bg-amber-50/40 focus:border-amber-600 focus:ring-amber-500/20"
                         : "border-slate-300 focus:border-[#1E7A84] focus:ring-[#1E7A84]/20"
@@ -583,7 +868,7 @@ export function PatientPanel() {
                 <div>
                   <label
                     htmlFor="patient-birth-date"
-                    className="mb-1 block text-sm font-semibold text-slate-800"
+                    className="mb-1 block text-xs font-semibold text-slate-800"
                   >
                     Data de Nascimento *
                   </label>
@@ -598,11 +883,11 @@ export function PatientPanel() {
                         birthDate: event.target.value,
                       }))
                     }
-                    className="block min-h-11 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                    className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                   />
                   {calculatedAge >= 0 && (
-                    <p className="mt-1 text-xs text-slate-500">
-                      Idade calculada: <strong>{calculatedAge} anos</strong>
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      Idade: <strong className="tabular-nums">{calculatedAge} anos</strong>
                       {calculatedAge >= 80
                         ? " • Prioridade legal 80+"
                         : calculatedAge >= 60
@@ -617,7 +902,7 @@ export function PatientPanel() {
                 <div>
                   <label
                     htmlFor="patient-phone"
-                    className="mb-1 block text-sm font-semibold text-slate-800"
+                    className="mb-1 block text-xs font-semibold text-slate-800"
                   >
                     Telefone / WhatsApp *
                   </label>
@@ -630,7 +915,7 @@ export function PatientPanel() {
                       setFormState((prev) => ({ ...prev, phone: event.target.value }))
                     }
                     placeholder="(71) 99999-0000"
-                    className="block min-h-11 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                    className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                   />
                   <label className="mt-1.5 inline-flex items-center gap-2 text-xs text-slate-600">
                     <input
@@ -651,7 +936,7 @@ export function PatientPanel() {
                 <div>
                   <label
                     htmlFor="patient-biological-sex"
-                    className="mb-1 block text-sm font-semibold text-slate-800"
+                    className="mb-1 block text-xs font-semibold text-slate-800"
                   >
                     Sexo Biológico *
                   </label>
@@ -667,7 +952,7 @@ export function PatientPanel() {
                         }));
                       }
                     }}
-                    className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                    className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                   >
                     {BIOLOGICAL_SEXES.map((sex) => (
                       <option key={sex} value={sex}>
@@ -680,7 +965,7 @@ export function PatientPanel() {
                 <div>
                   <label
                     htmlFor="patient-race-color"
-                    className="mb-1 block text-sm font-semibold text-slate-800"
+                    className="mb-1 block text-xs font-semibold text-slate-800"
                   >
                     Raça / Cor
                   </label>
@@ -696,7 +981,7 @@ export function PatientPanel() {
                         }));
                       }
                     }}
-                    className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                    className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                   >
                     {RACE_COLORS.map((race) => (
                       <option key={race} value={race}>
@@ -710,7 +995,7 @@ export function PatientPanel() {
                   <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
                     <label
                       htmlFor="patient-mother-name"
-                      className="text-sm font-semibold text-slate-800"
+                      className="text-xs font-semibold text-slate-800"
                     >
                       Nome da Mãe {formState.motherNameUnknown ? "" : "*"}
                     </label>
@@ -747,26 +1032,26 @@ export function PatientPanel() {
                         ? "Marcado como desconhecido"
                         : "Nome completo da mãe"
                     }
-                    className="block min-h-11 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20 disabled:bg-slate-100 disabled:text-slate-500"
+                    className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20 disabled:bg-slate-100 disabled:text-slate-500"
                   />
                 </div>
               </div>
 
               {isMinor && (
-                <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-4 space-y-3">
+                <div className="space-y-3 rounded-xl border border-sky-200 bg-sky-50/70 p-3.5">
                   <div>
-                    <h3 className="text-sm font-bold text-sky-950">
+                    <h3 className="text-xs font-bold text-sky-950">
                       Responsável Legal (Obrigatório para menores de 18 anos)
                     </h3>
-                    <p className="text-xs text-sky-800">
+                    <p className="text-[11px] text-sky-800">
                       Informe o nome e o vínculo do responsável legal do(a) paciente.
                     </p>
                   </div>
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid gap-3 sm:grid-cols-2">
                     <div>
                       <label
                         htmlFor="patient-guardian-name"
-                        className="mb-1 block text-sm font-semibold text-slate-800"
+                        className="mb-1 block text-xs font-semibold text-slate-800"
                       >
                         Nome do Responsável *
                       </label>
@@ -782,13 +1067,13 @@ export function PatientPanel() {
                           }))
                         }
                         placeholder="Nome completo do responsável"
-                        className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                        className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                       />
                     </div>
                     <div>
                       <label
                         htmlFor="patient-guardian-relationship"
-                        className="mb-1 block text-sm font-semibold text-slate-800"
+                        className="mb-1 block text-xs font-semibold text-slate-800"
                       >
                         Vínculo *
                       </label>
@@ -805,7 +1090,7 @@ export function PatientPanel() {
                           }))
                         }
                         placeholder="Ex.: Mãe, Pai, Tutor legal"
-                        className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                        className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                       />
                       <datalist id="guardian-relationship-options">
                         {GUARDIAN_RELATIONSHIP_SUGGESTIONS.map((item) => (
@@ -817,21 +1102,249 @@ export function PatientPanel() {
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#C3E7EC] pt-4">
+              {/* Collapsible Address, Email & Emergency Contact Section */}
+              <div className="overflow-hidden rounded-xl border border-[#C3E7EC] bg-slate-50/50">
                 <button
                   type="button"
-                  onClick={closeNewPatientModal}
+                  aria-expanded={showExtendedFields}
+                  onClick={() => setShowExtendedFields((prev) => !prev)}
+                  className="flex w-full items-center justify-between px-3.5 py-2.5 text-left text-xs font-bold text-[#263547] transition-colors hover:bg-[#E6F6F8]/60"
+                >
+                  <span>Endereço, E-mail e Contato de Emergência (opcional)</span>
+                  <span className="inline-flex items-center gap-1 font-semibold text-[#1E7A84]">
+                    <span>{showExtendedFields ? "Ocultar" : "Expandir"}</span>
+                    <ChevronIcon expanded={showExtendedFields} />
+                  </span>
+                </button>
+
+                {showExtendedFields && (
+                  <div className="grid gap-3 border-t border-[#C3E7EC]/80 bg-white p-3.5 sm:grid-cols-2">
+                    <div className="sm:col-span-2">
+                      <label
+                        htmlFor="patient-email"
+                        className="mb-1 block text-xs font-semibold text-slate-800"
+                      >
+                        E-mail
+                      </label>
+                      <input
+                        id="patient-email"
+                        type="email"
+                        value={formState.email}
+                        onChange={(event) =>
+                          setFormState((prev) => ({
+                            ...prev,
+                            email: event.target.value,
+                          }))
+                        }
+                        placeholder="paciente@exemplo.com.br"
+                        className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="patient-cep"
+                        className="mb-1 block text-xs font-semibold text-slate-800"
+                      >
+                        CEP
+                      </label>
+                      <input
+                        id="patient-cep"
+                        type="text"
+                        inputMode="numeric"
+                        value={formState.addressCep}
+                        onChange={(event) =>
+                          setFormState((prev) => ({
+                            ...prev,
+                            addressCep: event.target.value,
+                          }))
+                        }
+                        placeholder="40000-000"
+                        className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="patient-street"
+                        className="mb-1 block text-xs font-semibold text-slate-800"
+                      >
+                        Logradouro
+                      </label>
+                      <input
+                        id="patient-street"
+                        type="text"
+                        value={formState.addressStreet}
+                        onChange={(event) =>
+                          setFormState((prev) => ({
+                            ...prev,
+                            addressStreet: event.target.value,
+                          }))
+                        }
+                        placeholder="Rua, Avenida..."
+                        className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="patient-number"
+                        className="mb-1 block text-xs font-semibold text-slate-800"
+                      >
+                        Número
+                      </label>
+                      <input
+                        id="patient-number"
+                        type="text"
+                        value={formState.addressNumber}
+                        onChange={(event) =>
+                          setFormState((prev) => ({
+                            ...prev,
+                            addressNumber: event.target.value,
+                          }))
+                        }
+                        placeholder="Ex.: 120 ou S/N"
+                        className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="patient-neighborhood"
+                        className="mb-1 block text-xs font-semibold text-slate-800"
+                      >
+                        Bairro
+                      </label>
+                      <input
+                        id="patient-neighborhood"
+                        type="text"
+                        value={formState.addressNeighborhood}
+                        onChange={(event) =>
+                          setFormState((prev) => ({
+                            ...prev,
+                            addressNeighborhood: event.target.value,
+                          }))
+                        }
+                        placeholder="Ex.: Itaigara"
+                        className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="patient-city"
+                        className="mb-1 block text-xs font-semibold text-slate-800"
+                      >
+                        Município
+                      </label>
+                      <input
+                        id="patient-city"
+                        type="text"
+                        value={formState.addressCity}
+                        onChange={(event) =>
+                          setFormState((prev) => ({
+                            ...prev,
+                            addressCity: event.target.value,
+                          }))
+                        }
+                        placeholder="Ex.: Salvador"
+                        className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="patient-uf"
+                        className="mb-1 block text-xs font-semibold text-slate-800"
+                      >
+                        UF
+                      </label>
+                      <select
+                        id="patient-uf"
+                        value={formState.addressUf}
+                        onChange={(event) =>
+                          setFormState((prev) => ({
+                            ...prev,
+                            addressUf: event.target.value,
+                          }))
+                        }
+                        className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      >
+                        <option value="">Não informado</option>
+                        {BRAZILIAN_UFS.map((uf) => (
+                          <option key={uf} value={uf}>
+                            {uf}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="patient-emergency-name"
+                        className="mb-1 block text-xs font-semibold text-slate-800"
+                      >
+                        Contato de Emergência
+                      </label>
+                      <input
+                        id="patient-emergency-name"
+                        type="text"
+                        value={formState.emergencyContactName}
+                        onChange={(event) =>
+                          setFormState((prev) => ({
+                            ...prev,
+                            emergencyContactName: event.target.value,
+                          }))
+                        }
+                        placeholder="Nome do familiar ou contato"
+                        className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="patient-emergency-phone"
+                        className="mb-1 block text-xs font-semibold text-slate-800"
+                      >
+                        Telefone de Emergência
+                      </label>
+                      <input
+                        id="patient-emergency-phone"
+                        type="tel"
+                        value={formState.emergencyContactPhone}
+                        onChange={(event) =>
+                          setFormState((prev) => ({
+                            ...prev,
+                            emergencyContactPhone: event.target.value,
+                          }))
+                        }
+                        placeholder="(71) 99999-0000"
+                        className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#C3E7EC] pt-4">
+                <button
+                  type="button"
+                  onClick={closePatientModal}
                   disabled={isSubmitting}
-                  className="inline-flex min-h-10 items-center rounded-lg border border-[#C3E7EC] bg-white px-4 py-2 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8]"
+                  className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-4 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8]"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="inline-flex min-h-10 items-center rounded-lg bg-[#263547] px-5 py-2 text-sm font-semibold text-white shadow-xs hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex h-9 items-center rounded-lg bg-[#263547] px-4 text-sm font-semibold text-white shadow-xs hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {isSubmitting ? "Salvando..." : "Salvar Paciente"}
+                  {isSubmitting
+                    ? "Salvando..."
+                    : editingPatientId !== null
+                      ? "Salvar Alterações"
+                      : "Salvar Paciente"}
                 </button>
               </div>
             </form>

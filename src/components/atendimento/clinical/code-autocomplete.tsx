@@ -104,18 +104,18 @@ export function CodeAutocomplete({
 
   return (
     <div className="relative">
-      <label className="mb-1.5 block text-xs font-semibold text-[#263547]">
+      <label className="mb-1 block text-xs font-semibold text-[#263547]">
         {label}
       </label>
 
       {selectedCodes.length > 0 && (
-        <div className="mb-2 flex flex-wrap gap-1.5">
+        <div className="mb-1.5 flex flex-wrap gap-1">
           {selectedCodes.map((code) => (
             <span
               key={code}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-2.5 py-1 text-xs font-semibold text-[#263547]"
+              className="inline-flex items-center gap-1 rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-2 py-0.5 text-xs font-semibold text-[#263547]"
             >
-              <span>{code}</span>
+              <span className="font-mono text-[11px]">{code}</span>
               {!disabled && (
                 <button
                   type="button"
@@ -123,7 +123,7 @@ export function CodeAutocomplete({
                   onClick={() => {
                     onRemoveCode(code);
                   }}
-                  className="rounded-full px-1 text-[#1E7A84] hover:bg-[#9ED8DF]/40 hover:text-[#263547]"
+                  className="rounded-full px-0.5 text-[#1E7A84] transition-colors hover:bg-[#9ED8DF]/40 hover:text-[#263547]"
                 >
                   ×
                 </button>
@@ -152,16 +152,16 @@ export function CodeAutocomplete({
               setQuery(event.target.value);
             }}
             placeholder={placeholder}
-            className="w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-sm text-[#263547] placeholder:text-slate-400 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+            className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547] placeholder:text-slate-400 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
           />
           {isSearching && (
-            <span className="pointer-events-none absolute right-3 top-2.5 text-xs text-[#1E7A84]">
+            <span className="pointer-events-none absolute right-2.5 top-1.5 text-[11px] text-[#1E7A84]">
               Buscando...
             </span>
           )}
 
           {isOpen && options.length > 0 && (
-            <ul className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-[#C3E7EC] bg-white py-1 shadow-lg">
+            <ul className="absolute z-30 mt-1 max-h-52 w-full overflow-y-auto rounded-xl border border-[#C3E7EC] bg-white py-1 shadow-lg">
               {options.map((option) => {
                 const alreadySelected = selectedCodes.includes(option.code);
                 return (
@@ -173,7 +173,7 @@ export function CodeAutocomplete({
                         event.preventDefault();
                         handleSelect(option.code);
                       }}
-                      className="flex w-full items-start gap-2 px-3 py-2 text-left text-xs hover:bg-[#E6F6F8] disabled:cursor-not-allowed disabled:opacity-50"
+                      className="flex w-full items-start gap-2 px-2.5 py-1.5 text-left text-xs hover:bg-[#E6F6F8] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <span className="shrink-0 rounded bg-[#263547] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-white">
                         {option.code}
@@ -187,7 +187,7 @@ export function CodeAutocomplete({
           )}
 
           {isOpen && !isSearching && query.trim().length > 0 && options.length === 0 && (
-            <div className="absolute z-20 mt-1 w-full rounded-xl border border-[#C3E7EC] bg-white px-3 py-2 text-xs text-slate-500 shadow-lg">
+            <div className="absolute z-30 mt-1 w-full rounded-xl border border-[#C3E7EC] bg-white px-3 py-2 text-xs text-slate-500 shadow-lg">
               Nenhum código {system} encontrado para &ldquo;{query.trim()}&rdquo;.
             </div>
           )}

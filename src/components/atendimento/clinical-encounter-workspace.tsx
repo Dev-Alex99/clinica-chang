@@ -8,6 +8,7 @@ import type { EncounterStatus } from "@/db/schema/enums";
 import type { SpecialtyPayload } from "@/lib/clinical/clinical-schemas";
 import { AllergiesBanner } from "./clinical/allergies-banner";
 import { CodeAutocomplete } from "./clinical/code-autocomplete";
+import { ConditionsStrip } from "./clinical/conditions-strip";
 import { DocumentsPanel } from "./clinical/documents-panel";
 import { HistoryPanel } from "./clinical/history-panel";
 import { SpecialtyForms } from "./clinical/specialty-forms";
@@ -26,7 +27,7 @@ interface ClinicalEncounterWorkspaceProps {
   readonly encounter: EncounterWorkspaceData;
 }
 
-type WorkspaceTab = "soap" | "documents" | "history";
+type ContextSidebarTab = "history" | "documents";
 
 const ENCOUNTER_STATUS_LABELS: Readonly<Record<EncounterStatus, string>> = {
   WAITING: "Aguardando",
@@ -53,7 +54,7 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
   const [encounterVersion, setEncounterVersion] = useState<number>(encounter.version);
   const [isTransitioning, setIsTransitioning] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>("soap");
+  const [sidebarTab, setSidebarTab] = useState<ContextSidebarTab>("history");
   const [documentsCount, setDocumentsCount] = useState<number | null>(null);
   const [historyCount, setHistoryCount] = useState<number | null>(null);
 
@@ -217,7 +218,6 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
     setFeedbackSuccess(null);
 
     try {
-      // Ensure latest edits are persisted before signing
       const saved = await saveDraft();
       const targetId = saved?.id ?? record?.id;
       if (targetId === undefined) {
@@ -351,74 +351,90 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
   const formattedCpf = formatCpf(encounter.patient.cpf);
 
   return (
-    <div className="space-y-5">
-      {/* 1. Persistent Red Allergies Banner at the very top */}
-      <AllergiesBanner patientId={encounter.patient.id} />
-
-      {/* 2. Encounter Header */}
-      <header className="rounded-2xl border border-[#C3E7EC] bg-white p-5 shadow-2xs">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-2">
+    <div className="space-y-4">
+      {/* Unified Sticky Patient + Allergy/Conditions Bar */}
+      <header className="sticky top-14 z-20 overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white/95 shadow-sm backdrop-blur-xs">
+        {/* Line 1: Patient Identity + Context Pills + Always-Reachable Primary Actions */}
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
             <Link
               href="/atendimento"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#1E7A84] hover:text-[#263547] hover:underline"
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#C3E7EC] bg-[#F4FAFB] px-2.5 py-1 text-xs font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8] hover:text-[#263547]"
             >
-              ← Voltar para Minha Fila
+              ← Fila
             </Link>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-xl font-bold text-[#263547] sm:text-2xl">
-                {displayName}
-              </h1>
-              <span
-                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${ENCOUNTER_STATUS_CLASSES[encounterStatus]}`}
-              >
-                {ENCOUNTER_STATUS_LABELS[encounterStatus]}
-              </span>
-              {isSigned && (
-                <span className="inline-flex items-center rounded-full border border-emerald-300 bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-900">
-                  Prontuário Assinado
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="truncate text-base font-bold tracking-tight text-[#263547] sm:text-lg">
+                  {displayName}
+                </h1>
+                <span
+                  className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${ENCOUNTER_STATUS_CLASSES[encounterStatus]}`}
+                >
+                  {ENCOUNTER_STATUS_LABELS[encounterStatus]}
                 </span>
-              )}
-            </div>
+                {isSigned && (
+                  <span className="inline-flex items-center rounded-full border border-emerald-300 bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-900">
+                    Assinado
+                  </span>
+                )}
+              </div>
 
-            {encounter.patient.socialName !== null && (
-              <p className="text-xs text-slate-500">
-                Nome civil: {encounter.patient.fullName}
-              </p>
-            )}
-
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#263547]/80">
-              <span>
-                <strong>Nascimento:</strong> {formatBirthDatePtBr(encounter.patient.birthDate)}
-                {ageYears !== null ? ` (${ageYears} anos)` : ""}
-              </span>
-              {formattedCpf !== null && (
-                <span>
-                  <strong>CPF:</strong> {formattedCpf}
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-[#263547]/80">
+                {encounter.patient.socialName !== null && (
+                  <span className="text-slate-500">
+                    Civil: {encounter.patient.fullName}
+                  </span>
+                )}
+                <span className="tabular-nums">
+                  {ageYears !== null ? `${ageYears} anos` : ""}
+                  {ageYears !== null ? " · " : ""}
+                  {formatBirthDatePtBr(encounter.patient.birthDate)}
                 </span>
-              )}
-              {encounter.patient.cns !== null && (
-                <span>
-                  <strong>CNS:</strong> {encounter.patient.cns}
+                {formattedCpf !== null && (
+                  <span className="tabular-nums">CPF {formattedCpf}</span>
+                )}
+                <span className="rounded bg-[#E6F6F8] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#263547]">
+                  Senha {encounter.queueNumber}
                 </span>
-              )}
-              <span>
-                <strong>Senha:</strong> {encounter.queueNumber}
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <span className="inline-flex items-center rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-3 py-0.5 text-xs font-semibold text-[#1E7A84]">
-                {encounter.specialty.namePt}
-              </span>
-              <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-3 py-0.5 text-xs font-semibold text-[#263547]">
-                {encounter.roomNamePt}
-              </span>
+                <span className="inline-flex items-center rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-2 py-0.5 text-[11px] font-semibold text-[#1E7A84]">
+                  {encounter.specialty.namePt}
+                </span>
+                <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-[#263547]">
+                  {encounter.roomNamePt}
+                </span>
+              </div>
             </div>
           </div>
 
+          {/* Primary Actions */}
           <div className="flex flex-wrap items-center gap-2">
+            {!isSigned && !isLoadingRecord && (
+              <>
+                <button
+                  type="button"
+                  disabled={isSaving || isSigning}
+                  onClick={() => {
+                    void saveDraft();
+                  }}
+                  className="rounded-lg border border-[#263547] bg-white px-3 py-1.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8] disabled:opacity-60"
+                >
+                  {isSaving ? "Salvando..." : "Salvar Rascunho"}
+                </button>
+                <button
+                  type="button"
+                  disabled={isSaving || isSigning}
+                  onClick={() => {
+                    setShowSignConfirmModal(true);
+                  }}
+                  className="rounded-lg bg-[#1E7A84] px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#17626A] disabled:opacity-60"
+                >
+                  Assinar Prontuário
+                </button>
+              </>
+            )}
+
             {(encounterStatus === "WAITING" || encounterStatus === "CALLED") && (
               <button
                 type="button"
@@ -426,7 +442,7 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
                 onClick={() => {
                   void handleTransitionEncounter("IN_PROGRESS");
                 }}
-                className="rounded-xl border border-[#1E7A84] bg-[#E6F6F8] px-4 py-2.5 text-sm font-semibold text-[#1E7A84] transition-colors hover:bg-[#9ED8DF]/40 disabled:opacity-60"
+                className="rounded-lg border border-[#1E7A84] bg-[#E6F6F8] px-3 py-1.5 text-xs font-semibold text-[#1E7A84] transition-colors hover:bg-[#9ED8DF]/40 disabled:opacity-60"
               >
                 {isTransitioning ? "Atualizando..." : "Iniciar Atendimento"}
               </button>
@@ -439,119 +455,79 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
                 onClick={() => {
                   void handleTransitionEncounter("FINISHED");
                 }}
-                className="rounded-xl bg-[#263547] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] disabled:opacity-60"
+                className="rounded-lg bg-[#263547] px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#1B2735] disabled:opacity-60"
               >
                 {isTransitioning ? "Finalizando..." : "Finalizar Atendimento"}
               </button>
             )}
           </div>
         </div>
+
+        {/* Line 2: Attached Allergies & Chronic Conditions Strips */}
+        <AllergiesBanner patientId={encounter.patient.id} embedded />
+        <ConditionsStrip patientId={encounter.patient.id} />
       </header>
 
       {/* Global Feedback Alerts */}
       {feedbackError !== null && (
         <div
           role="alert"
-          className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-900"
+          className="flex items-center justify-between gap-3 rounded-xl border border-red-300 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-900"
         >
-          {feedbackError}
+          <span>{feedbackError}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setFeedbackError(null);
+            }}
+            className="shrink-0 font-semibold text-red-800 hover:underline"
+          >
+            Fechar
+          </button>
         </div>
       )}
 
       {feedbackSuccess !== null && (
         <div
           role="status"
-          className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900"
+          className="flex items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-900"
         >
-          {feedbackSuccess}
+          <span>{feedbackSuccess}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setFeedbackSuccess(null);
+            }}
+            className="shrink-0 font-semibold text-emerald-800 hover:underline"
+          >
+            Fechar
+          </button>
         </div>
       )}
 
-      {/* 3. Workspace Tabs */}
-      <div
-        role="tablist"
-        aria-label="Abas do atendimento clínico"
-        className="flex flex-wrap gap-2 border-b border-[#C3E7EC] pb-2"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "soap"}
-          onClick={() => {
-            setActiveTab("soap");
-          }}
-          className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
-            activeTab === "soap"
-              ? "bg-[#263547] text-white shadow-2xs"
-              : "bg-white text-[#263547] hover:bg-[#E6F6F8]"
-          }`}
-        >
-          Prontuário &amp; SOAP
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "documents"}
-          onClick={() => {
-            setActiveTab("documents");
-          }}
-          className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
-            activeTab === "documents"
-              ? "bg-[#263547] text-white shadow-2xs"
-              : "bg-white text-[#263547] hover:bg-[#E6F6F8]"
-          }`}
-        >
-          Documentos (PDF){documentsCount !== null ? ` (${documentsCount})` : ""}
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === "history"}
-          onClick={() => {
-            setActiveTab("history");
-          }}
-          className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
-            activeTab === "history"
-              ? "bg-[#263547] text-white shadow-2xs"
-              : "bg-white text-[#263547] hover:bg-[#E6F6F8]"
-          }`}
-        >
-          Histórico Clínico{historyCount !== null ? ` (${historyCount})` : ""}
-        </button>
-      </div>
-
-      {/* 4. Active Tab Content */}
-      {activeTab === "soap" && (
-        <div className="space-y-5">
+      {/* 2-Column Split Workspace */}
+      <div className="grid items-start gap-4 xl:grid-cols-12">
+        {/* Left Column (8 cols): SOAP + Codes + Specialty Forms + Addendums */}
+        <div className="space-y-4 xl:col-span-8">
           {/* Signed immutability banner */}
           {isSigned && record !== null && (
-            <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-emerald-950">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-emerald-950">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex rounded-full bg-emerald-700 px-2.5 py-0.5 text-xs font-bold text-white">
+                    <span className="inline-flex rounded-full bg-emerald-700 px-2 py-0.5 text-[11px] font-bold text-white">
                       Assinado
                     </span>
-                    <span className="text-sm font-bold">
-                      Prontuário Assinado
-                    </span>
+                    <span className="text-sm font-bold">Prontuário Assinado</span>
                   </div>
                   <p className="mt-1 text-xs text-emerald-900">
                     Assinado por <strong>{record.professional.fullName}</strong> (
                     {record.professional.councilType} {record.professional.councilNumber}/
                     {record.professional.councilUf}) em{" "}
-                    {formatDateTimeBahia(record.signedAt).replace(", ", " às ")}. Alterações diretas estão bloqueadas;
-                    registre complementações na seção de Adendos abaixo.
+                    {formatDateTimeBahia(record.signedAt).replace(", ", " às ")}. Alterações diretas
+                    estão bloqueadas; registre complementações na seção de Adendos abaixo.
                   </p>
                 </div>
-
-                {record.signedAt !== null && (
-                  <div className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900">
-                    Assinado em {formatDateTimeBahia(record.signedAt).replace(", ", " às ")}
-                  </div>
-                )}
               </div>
             </div>
           )}
@@ -563,10 +539,10 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
           ) : (
             <>
               {/* SOAP Editor */}
-              <section className="rounded-2xl border border-[#C3E7EC] bg-white p-5 shadow-2xs">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#E6F6F8] pb-3">
+              <section className="rounded-2xl border border-[#C3E7EC] bg-white p-4 shadow-2xs">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#E6F6F8] pb-2.5">
                   <div>
-                    <h2 className="text-base font-bold text-[#263547]">
+                    <h2 className="text-sm font-bold text-[#263547]">
                       Evolução Clínica (SOAP)
                     </h2>
                     <p className="text-xs text-[#263547]/70">
@@ -576,100 +552,100 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
                     </p>
                   </div>
                   {record !== null && !isSigned && (
-                    <span className="rounded-full border border-amber-300 bg-amber-50 px-3 py-0.5 text-xs font-semibold text-amber-800">
-                      Rascunho • Última atualização: {formatDateTimeBahia(record.updatedAt)}
+                    <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-amber-800">
+                      Rascunho • {formatDateTimeBahia(record.updatedAt)}
                     </span>
                   )}
                 </div>
 
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid gap-3 md:grid-cols-2">
                   <div>
                     <label
                       htmlFor="soap-subjective"
-                      className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#1E7A84]"
+                      className="mb-1 block text-xs font-bold uppercase tracking-wide text-[#1E7A84]"
                     >
                       S — Subjetivo
                     </label>
                     <textarea
                       id="soap-subjective"
-                      rows={5}
+                      rows={4}
                       disabled={isSigned}
                       value={subjective}
                       onChange={(event) => {
                         setSubjective(event.target.value);
                       }}
                       placeholder="Queixa principal, história da doença atual, sintomas relatados pelo paciente..."
-                      className="w-full rounded-xl border border-[#C3E7EC] px-3.5 py-2.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
+                      className="w-full rounded-xl border border-[#C3E7EC] px-3 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
                     />
                   </div>
 
                   <div>
                     <label
                       htmlFor="soap-objective"
-                      className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#1E7A84]"
+                      className="mb-1 block text-xs font-bold uppercase tracking-wide text-[#1E7A84]"
                     >
                       O — Objetivo
                     </label>
                     <textarea
                       id="soap-objective"
-                      rows={5}
+                      rows={4}
                       disabled={isSigned}
                       value={objective}
                       onChange={(event) => {
                         setObjective(event.target.value);
                       }}
                       placeholder="Achados do exame físico, sinais vitais, resultados de exames trazidos..."
-                      className="w-full rounded-xl border border-[#C3E7EC] px-3.5 py-2.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
+                      className="w-full rounded-xl border border-[#C3E7EC] px-3 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
                     />
                   </div>
 
                   <div>
                     <label
                       htmlFor="soap-assessment"
-                      className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#1E7A84]"
+                      className="mb-1 block text-xs font-bold uppercase tracking-wide text-[#1E7A84]"
                     >
                       A — Avaliação
                     </label>
                     <textarea
                       id="soap-assessment"
-                      rows={5}
+                      rows={4}
                       disabled={isSigned}
                       value={assessment}
                       onChange={(event) => {
                         setAssessment(event.target.value);
                       }}
                       placeholder="Hipóteses diagnósticas, raciocínio clínico e evolução do quadro..."
-                      className="w-full rounded-xl border border-[#C3E7EC] px-3.5 py-2.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
+                      className="w-full rounded-xl border border-[#C3E7EC] px-3 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
                     />
                   </div>
 
                   <div>
                     <label
                       htmlFor="soap-plan"
-                      className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#1E7A84]"
+                      className="mb-1 block text-xs font-bold uppercase tracking-wide text-[#1E7A84]"
                     >
                       P — Plano Terapêutico
                     </label>
                     <textarea
                       id="soap-plan"
-                      rows={5}
+                      rows={4}
                       disabled={isSigned}
                       value={plan}
                       onChange={(event) => {
                         setPlan(event.target.value);
                       }}
                       placeholder="Conduta, prescrições, exames solicitados, orientações e seguimento..."
-                      className="w-full rounded-xl border border-[#C3E7EC] px-3.5 py-2.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
+                      className="w-full rounded-xl border border-[#C3E7EC] px-3 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
                     />
                   </div>
                 </div>
 
-                {/* CID-10 & CIAP-2 Autocomplete */}
-                <div className="mt-5 grid gap-4 border-t border-[#E6F6F8] pt-4 md:grid-cols-3">
+                {/* Inline 3-col CID-10 & CIAP-2 Autocomplete */}
+                <div className="mt-4 grid gap-3 border-t border-[#E6F6F8] pt-3 md:grid-cols-3">
                   <CodeAutocomplete
                     system="CID10"
                     label="CID-10 Principal"
-                    placeholder="Buscar CID-10 (ex.: J30, asma, hipertensão)..."
+                    placeholder="Buscar CID-10 (ex.: J30, asma)..."
                     selectedCodes={primaryCid10Code !== null ? [primaryCid10Code] : []}
                     maxCodes={1}
                     disabled={isSigned}
@@ -700,7 +676,7 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
                   <CodeAutocomplete
                     system="CIAP2"
                     label="Códigos CIAP-2"
-                    placeholder="Buscar CIAP-2 (ex.: R97, tosse, rinite)..."
+                    placeholder="Buscar CIAP-2 (ex.: R97, tosse)..."
                     selectedCodes={ciap2Codes}
                     disabled={isSigned}
                     onAddCode={(code) => {
@@ -725,62 +701,36 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
                 onChange={setSpecialtyPayload}
               />
 
-              {/* Lifecycle Actions */}
-              {!isSigned && (
-                <div className="flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-[#C3E7EC] bg-white p-4 shadow-2xs">
-                  <button
-                    type="button"
-                    disabled={isSaving || isSigning}
-                    onClick={() => {
-                      void saveDraft();
-                    }}
-                    className="rounded-xl border border-[#263547] bg-white px-5 py-2.5 text-sm font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8] disabled:opacity-60"
-                  >
-                    {isSaving ? "Salvando Rascunho..." : "Salvar Rascunho"}
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={isSaving || isSigning}
-                    onClick={() => {
-                      setShowSignConfirmModal(true);
-                    }}
-                    className="rounded-xl bg-[#1E7A84] px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#17626A] disabled:opacity-60"
-                  >
-                    Assinar Prontuário
-                  </button>
-                </div>
-              )}
-
               {/* Addendums Section (when SIGNED) */}
               {isSigned && record !== null && (
-                <section className="rounded-2xl border border-[#C3E7EC] bg-white p-5 shadow-2xs">
-                  <h3 className="text-base font-bold text-[#263547]">
+                <section className="rounded-2xl border border-[#C3E7EC] bg-white p-4 shadow-2xs">
+                  <h3 className="text-sm font-bold text-[#263547]">
                     Adendos ao Prontuário ({record.addendums.length})
                   </h3>
                   <p className="mt-0.5 text-xs text-[#263547]/70">
-                    Adendos são anexados de forma permanente com data, hora e identificação do profissional.
+                    Adendos são anexados de forma permanente com data, hora e identificação do
+                    profissional.
                   </p>
 
                   {record.addendums.length > 0 && (
-                    <ul className="mt-4 space-y-3">
+                    <ul className="mt-3 space-y-2.5">
                       {record.addendums.map((addendum) => (
                         <li
                           key={addendum.id}
-                          className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5"
+                          className="rounded-xl border border-amber-200 bg-amber-50/70 p-3"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="text-xs font-bold text-amber-950">
                               Motivo: {addendum.reason}
                             </span>
-                            <span className="text-[11px] text-amber-900/75">
+                            <span className="text-[11px] tabular-nums text-amber-900/75">
                               {formatDateTimeBahia(addendum.createdAt).replace(", ", " às ")}
                             </span>
                           </div>
-                          <p className="mt-1.5 whitespace-pre-wrap text-sm text-[#263547]">
+                          <p className="mt-1 whitespace-pre-wrap text-sm text-[#263547]">
                             {addendum.content}
                           </p>
-                          <p className="mt-2 text-[11px] text-amber-900/80">
+                          <p className="mt-1.5 text-[11px] text-amber-900/80">
                             Registrado por {addendum.author.fullName} (
                             {addendum.author.councilType} {addendum.author.councilNumber}/
                             {addendum.author.councilUf}) em{" "}
@@ -795,7 +745,7 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
                     onSubmit={(event) => {
                       void handleCreateAddendum(event);
                     }}
-                    className="mt-4 space-y-3 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-4"
+                    className="mt-3 space-y-2.5 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-3.5"
                   >
                     <h4 className="text-xs font-bold uppercase tracking-wide text-[#1E7A84]">
                       Adicionar Adendo
@@ -819,7 +769,7 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
                           setAddendumReason(event.target.value);
                         }}
                         placeholder="Ex.: Resultado de exame laboratorial posterior, ajuste de conduta"
-                        className="w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-sm text-[#263547]"
+                        className="w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-1.5 text-sm text-[#263547]"
                       />
                     </div>
 
@@ -832,7 +782,7 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
                       </label>
                       <textarea
                         id="addendum-content"
-                        rows={4}
+                        rows={3}
                         required
                         minLength={3}
                         value={addendumContent}
@@ -859,25 +809,69 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
             </>
           )}
         </div>
-      )}
 
-      {activeTab === "documents" && (
-        <DocumentsPanel
-          encounterId={encounter.id}
-          patientId={encounter.patient.id}
-          primaryCid10Code={primaryCid10Code}
-          specialtyPayload={specialtyPayload}
-          onCountChange={setDocumentsCount}
-        />
-      )}
+        {/* Right Column (4 cols, sticky): 2-Tab Context Sidebar (Histórico | Documentos) */}
+        <aside
+          aria-label="Contexto clínico e documentos"
+          className="overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white shadow-2xs xl:sticky xl:top-48 xl:col-span-4 xl:max-h-[calc(100vh-13rem)] xl:overflow-y-auto"
+        >
+          <div
+            role="tablist"
+            aria-label="Painel lateral do atendimento"
+            className="sticky top-0 z-10 grid grid-cols-2 border-b border-[#C3E7EC] bg-[#F4FAFB] p-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={sidebarTab === "history"}
+              onClick={() => {
+                setSidebarTab("history");
+              }}
+              className={`rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
+                sidebarTab === "history"
+                  ? "bg-[#263547] text-white shadow-2xs"
+                  : "text-[#263547] hover:bg-[#E6F6F8]"
+              }`}
+            >
+              Histórico{historyCount !== null ? ` (${historyCount})` : ""}
+            </button>
 
-      {activeTab === "history" && (
-        <HistoryPanel
-          patientId={encounter.patient.id}
-          currentEncounterId={encounter.id}
-          onCountChange={setHistoryCount}
-        />
-      )}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={sidebarTab === "documents"}
+              onClick={() => {
+                setSidebarTab("documents");
+              }}
+              className={`rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
+                sidebarTab === "documents"
+                  ? "bg-[#263547] text-white shadow-2xs"
+                  : "text-[#263547] hover:bg-[#E6F6F8]"
+              }`}
+            >
+              Documentos{documentsCount !== null ? ` (${documentsCount})` : ""}
+            </button>
+          </div>
+
+          <div className={sidebarTab === "history" ? "block" : "hidden"}>
+            <HistoryPanel
+              patientId={encounter.patient.id}
+              currentEncounterId={encounter.id}
+              onCountChange={setHistoryCount}
+            />
+          </div>
+
+          <div className={sidebarTab === "documents" ? "block" : "hidden"}>
+            <DocumentsPanel
+              encounterId={encounter.id}
+              patientId={encounter.patient.id}
+              primaryCid10Code={primaryCid10Code}
+              specialtyPayload={specialtyPayload}
+              onCountChange={setDocumentsCount}
+            />
+          </div>
+        </aside>
+      </div>
 
       {/* CFM Immutability Confirmation Modal */}
       {showSignConfirmModal && (
@@ -892,8 +886,8 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
               Confirmar Assinatura do Prontuário
             </h3>
             <p className="mt-2 text-sm text-[#263547]/85">
-              Após a assinatura, este prontuário torna-se <strong>definitivo</strong> e não
-              poderá mais ser editado ou excluído.
+              Após a assinatura, este prontuário torna-se <strong>definitivo</strong> e não poderá
+              mais ser editado ou excluído.
             </p>
             <p className="mt-2 text-xs text-slate-600">
               Qualquer correção ou complementação futura poderá ser registrada como um{" "}
