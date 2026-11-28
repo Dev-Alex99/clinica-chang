@@ -249,14 +249,14 @@ export function PatientPanel() {
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
             placeholder="Buscar por CPF, CNS, nome, nome social ou telefone..."
-            className="block min-h-11 w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 shadow-xs focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+            className="block min-h-11 w-full rounded-xl border border-[#C3E7EC] bg-white py-2.5 pl-10 pr-4 text-sm text-[#263547] placeholder:text-slate-400 shadow-xs focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
           />
         </div>
 
         <button
           type="button"
           onClick={openNewPatientModal}
-          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-teal-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+          className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#263547] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2"
         >
           <svg
             aria-hidden="true"
@@ -300,12 +300,12 @@ export function PatientPanel() {
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-        <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/70 px-5 py-3">
-          <h2 className="text-sm font-semibold text-slate-800">
+      <div className="overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white shadow-xs">
+        <div className="flex items-center justify-between border-b border-[#C3E7EC] bg-[#E6F6F8]/60 px-5 py-3">
+          <h2 className="text-sm font-semibold text-[#263547]">
             Pacientes Cadastrados
           </h2>
-          <span className="text-xs font-medium text-slate-500">
+          <span className="text-xs font-medium text-[#1E7A84]">
             {isLoading
               ? "Buscando..."
               : `${patients.length} de ${totalPatients} registro(s)`}
@@ -336,11 +336,11 @@ export function PatientPanel() {
               return (
                 <article
                   key={patient.id}
-                  className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-slate-50/70 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-[#E6F6F8]/35 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-base font-semibold text-slate-900">
+                      <h3 className="text-base font-semibold text-[#263547]">
                         {displayName}
                       </h3>
                       {age >= 0 && (
@@ -427,16 +427,16 @@ export function PatientPanel() {
           aria-labelledby="new-patient-modal-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
         >
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-xl">
-            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#C3E7EC] bg-white shadow-xl">
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#C3E7EC] bg-[#E6F6F8]/60 px-6 py-4">
               <div>
                 <h2
                   id="new-patient-modal-title"
-                  className="text-lg font-bold text-slate-900"
+                  className="text-lg font-bold text-[#263547]"
                 >
                   Novo Paciente (e-SUS / CadSUS)
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-600">
                   Preencha os dados essenciais de identificação do paciente.
                 </p>
               </div>
@@ -445,7 +445,7 @@ export function PatientPanel() {
                 onClick={closeNewPatientModal}
                 disabled={isSubmitting}
                 aria-label="Fechar formulário"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#263547]/70 hover:bg-[#E6F6F8] hover:text-[#263547]"
               >
                 ✕
               </button>
@@ -505,7 +505,7 @@ export function PatientPanel() {
                       }))
                     }
                     placeholder="Ex.: Maria das Graças Oliveira"
-                    className="block min-h-11 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+                    className="block min-h-11 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                   />
                 </div>
 
@@ -528,7 +528,7 @@ export function PatientPanel() {
                       }))
                     }
                     placeholder="Como o(a) paciente prefere ser chamado(a)"
-                    className="block min-h-11 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+                    className="block min-h-11 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                   />
                 </div>
 
@@ -551,7 +551,7 @@ export function PatientPanel() {
                     className={`block min-h-11 w-full rounded-lg border px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 ${
                       duplicateField === "cpf"
                         ? "border-amber-500 bg-amber-50/40 focus:border-amber-600 focus:ring-amber-500/20"
-                        : "border-slate-300 focus:border-teal-600 focus:ring-teal-600/20"
+                        : "border-slate-300 focus:border-[#1E7A84] focus:ring-[#1E7A84]/20"
                     }`}
                   />
                 </div>
@@ -575,7 +575,7 @@ export function PatientPanel() {
                     className={`block min-h-11 w-full rounded-lg border px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 ${
                       duplicateField === "cns"
                         ? "border-amber-500 bg-amber-50/40 focus:border-amber-600 focus:ring-amber-500/20"
-                        : "border-slate-300 focus:border-teal-600 focus:ring-teal-600/20"
+                        : "border-slate-300 focus:border-[#1E7A84] focus:ring-[#1E7A84]/20"
                     }`}
                   />
                 </div>
@@ -598,7 +598,7 @@ export function PatientPanel() {
                         birthDate: event.target.value,
                       }))
                     }
-                    className="block min-h-11 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+                    className="block min-h-11 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                   />
                   {calculatedAge >= 0 && (
                     <p className="mt-1 text-xs text-slate-500">
@@ -630,7 +630,7 @@ export function PatientPanel() {
                       setFormState((prev) => ({ ...prev, phone: event.target.value }))
                     }
                     placeholder="(71) 99999-0000"
-                    className="block min-h-11 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+                    className="block min-h-11 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                   />
                   <label className="mt-1.5 inline-flex items-center gap-2 text-xs text-slate-600">
                     <input
@@ -642,7 +642,7 @@ export function PatientPanel() {
                           phoneIsWhatsapp: event.target.checked,
                         }))
                       }
-                      className="h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+                      className="h-4 w-4 rounded border-slate-300 text-[#1E7A84] focus:ring-[#1E7A84]"
                     />
                     Este número possui WhatsApp
                   </label>
@@ -667,7 +667,7 @@ export function PatientPanel() {
                         }));
                       }
                     }}
-                    className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+                    className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                   >
                     {BIOLOGICAL_SEXES.map((sex) => (
                       <option key={sex} value={sex}>
@@ -696,7 +696,7 @@ export function PatientPanel() {
                         }));
                       }
                     }}
-                    className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+                    className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                   >
                     {RACE_COLORS.map((race) => (
                       <option key={race} value={race}>
@@ -725,7 +725,7 @@ export function PatientPanel() {
                             motherName: event.target.checked ? "" : prev.motherName,
                           }))
                         }
-                        className="h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+                        className="h-4 w-4 rounded border-slate-300 text-[#1E7A84] focus:ring-[#1E7A84]"
                       />
                       Nome da mãe desconhecido
                     </label>
@@ -747,7 +747,7 @@ export function PatientPanel() {
                         ? "Marcado como desconhecido"
                         : "Nome completo da mãe"
                     }
-                    className="block min-h-11 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 disabled:bg-slate-100 disabled:text-slate-500"
+                    className="block min-h-11 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20 disabled:bg-slate-100 disabled:text-slate-500"
                   />
                 </div>
               </div>
@@ -782,7 +782,7 @@ export function PatientPanel() {
                           }))
                         }
                         placeholder="Nome completo do responsável"
-                        className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+                        className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                       />
                     </div>
                     <div>
@@ -805,7 +805,7 @@ export function PatientPanel() {
                           }))
                         }
                         placeholder="Ex.: Mãe, Pai, Tutor legal"
-                        className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+                        className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                       />
                       <datalist id="guardian-relationship-options">
                         {GUARDIAN_RELATIONSHIP_SUGGESTIONS.map((item) => (
@@ -817,19 +817,19 @@ export function PatientPanel() {
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 pt-4">
+              <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#C3E7EC] pt-4">
                 <button
                   type="button"
                   onClick={closeNewPatientModal}
                   disabled={isSubmitting}
-                  className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  className="inline-flex min-h-10 items-center rounded-lg border border-[#C3E7EC] bg-white px-4 py-2 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8]"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="inline-flex min-h-10 items-center rounded-lg bg-teal-700 px-5 py-2 text-sm font-semibold text-white shadow-xs hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex min-h-10 items-center rounded-lg bg-[#263547] px-5 py-2 text-sm font-semibold text-white shadow-xs hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isSubmitting ? "Salvando..." : "Salvar Paciente"}
                 </button>

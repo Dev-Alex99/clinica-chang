@@ -478,11 +478,11 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
     return (
       <article
         key={encounter.id}
-        className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs transition-shadow hover:shadow-sm"
+        className="rounded-xl border border-[#C3E7EC]/80 bg-white p-4 shadow-xs transition-shadow hover:shadow-sm"
       >
         <div className="flex items-start justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center rounded-md bg-slate-900 px-2 py-0.5 font-mono text-xs font-bold text-white">
+            <span className="inline-flex items-center rounded-md bg-[#263547] px-2 py-0.5 font-mono text-xs font-bold text-white">
               {encounter.queueNumber}
             </span>
             <span
@@ -500,7 +500,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
           </span>
         </div>
 
-        <h3 className="mt-2.5 text-base font-bold text-slate-900">
+        <h3 className="mt-2.5 text-base font-bold text-[#263547]">
           {encounter.patientDisplayName}
         </h3>
 
@@ -508,7 +508,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
           <p className="font-medium text-slate-800">{encounter.professionalName}</p>
           <p>
             {encounter.specialtyName} •{" "}
-            <span className="font-semibold text-teal-800">{encounter.roomName}</span>
+            <span className="font-semibold text-[#1E7A84]">{encounter.roomName}</span>
           </p>
           <p className="text-slate-500">
             Check-in às {formatTimeBahia(encounter.checkedInAt)}
@@ -533,7 +533,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
                   priorityLevel: encounter.priorityLevel,
                 })
               }
-              className="inline-flex min-h-9 flex-1 items-center justify-center rounded-lg border border-teal-300 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-900 transition-colors hover:bg-teal-100 disabled:opacity-60"
+              className="inline-flex min-h-9 flex-1 items-center justify-center rounded-lg border border-[#C3E7EC] bg-[#E6F6F8] px-3 py-1.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-[#D5EFF3] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] disabled:opacity-60"
             >
               Encaminhar / Reencaminhar
             </button>
@@ -565,9 +565,9 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
             onSubmit={(event) => {
               void handleReassignSubmit(event);
             }}
-            className="mt-3.5 space-y-2.5 rounded-xl border border-teal-200 bg-teal-50/50 p-3"
+            className="mt-3.5 space-y-2.5 rounded-xl border border-[#C3E7EC] bg-[#E6F6F8]/60 p-3"
           >
-            <p className="text-xs font-bold text-teal-950">
+            <p className="text-xs font-bold text-[#263547]">
               Reencaminhar atendimento
             </p>
 
@@ -673,7 +673,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
               <button
                 type="submit"
                 disabled={isBusy}
-                className="inline-flex min-h-8 items-center rounded-lg bg-teal-700 px-3 py-1 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+                className="inline-flex min-h-8 items-center rounded-lg bg-[#263547] px-3 py-1 text-xs font-semibold text-white hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] disabled:opacity-60"
               >
                 {isBusy ? "Salvando..." : "Confirmar"}
               </button>
@@ -686,7 +686,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
 
   return (
     <section aria-label="Sala de espera e encaminhamento" className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#C3E7EC] bg-white p-4 shadow-xs">
         <div className="flex flex-wrap items-center gap-3">
           <span
             className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${
@@ -716,7 +716,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
               id="queue-professional-filter"
               value={professionalFilter}
               onChange={(event) => setProfessionalFilter(event.target.value)}
-              className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+              className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
             >
               <option value="">Todos os profissionais</option>
               {catalog.professionals.map((prof) => (
@@ -732,7 +732,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
             onClick={() => {
               void fetchEncounters(false);
             }}
-            className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            className="inline-flex min-h-10 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 py-2 text-sm font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
           >
             Atualizar
           </button>
@@ -741,7 +741,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
         <button
           type="button"
           onClick={openWalkInModal}
-          className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-teal-800"
+          className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#263547] px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2"
         >
           <span aria-hidden="true">+</span>
           <span>Check-in Avulso</span>
@@ -829,19 +829,19 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
         </div>
 
         {/* Coluna 3: Em Atendimento */}
-        <div className="flex flex-col rounded-2xl border border-teal-200 bg-teal-50/50 p-4">
+        <div className="flex flex-col rounded-2xl border border-[#C3E7EC] bg-[#E6F6F8]/60 p-4">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-sm font-bold uppercase tracking-wide text-teal-950">
+            <h2 className="text-sm font-bold uppercase tracking-wide text-[#263547]">
               Em Atendimento
             </h2>
-            <span className="inline-flex min-w-7 items-center justify-center rounded-full bg-teal-200/80 px-2 py-0.5 text-xs font-bold text-teal-950">
+            <span className="inline-flex min-w-7 items-center justify-center rounded-full bg-[#9ED8DF]/60 px-2 py-0.5 text-xs font-bold text-[#263547]">
               {inProgressItems.length}
             </span>
           </div>
 
           <div className="space-y-3">
             {inProgressItems.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-teal-200 bg-white/70 px-4 py-8 text-center text-xs text-slate-500">
+              <p className="rounded-xl border border-dashed border-[#C3E7EC] bg-white/70 px-4 py-8 text-center text-xs text-slate-500">
                 Nenhum paciente em atendimento neste momento.
               </p>
             ) : (
@@ -852,12 +852,12 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
       </div>
 
       {/* Collapsible: Finalizados hoje */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+      <div className="overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white shadow-xs">
         <button
           type="button"
           onClick={() => setShowFinished((prev) => !prev)}
           aria-expanded={showFinished}
-          className="flex w-full items-center justify-between px-5 py-3.5 text-left text-sm font-semibold text-slate-800 hover:bg-slate-50"
+          className="flex w-full items-center justify-between px-5 py-3.5 text-left text-sm font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8]/50"
         >
           <span>Finalizados hoje ({finishedItems.length})</span>
           <span className="text-xs font-medium text-slate-500">
@@ -919,16 +919,16 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
           aria-labelledby="walk-in-modal-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
         >
-          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-xl">
-            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4">
+          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[#C3E7EC] bg-white shadow-xl">
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#C3E7EC] bg-[#E6F6F8]/60 px-6 py-4">
               <div>
                 <h2
                   id="walk-in-modal-title"
-                  className="text-lg font-bold text-slate-900"
+                  className="text-lg font-bold text-[#263547]"
                 >
                   Check-in Avulso (Encaminhamento Rápido)
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-600">
                   Coloque o paciente diretamente na sala de espera sem agendamento prévio.
                 </p>
               </div>
@@ -937,7 +937,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
                 onClick={() => setIsWalkInModalOpen(false)}
                 disabled={isSubmittingWalkIn}
                 aria-label="Fechar modal"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#263547]/70 hover:bg-[#E6F6F8] hover:text-[#263547]"
               >
                 ✕
               </button>
@@ -972,11 +972,11 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
                   value={patientSearchTerm}
                   onChange={(event) => setPatientSearchTerm(event.target.value)}
                   placeholder="Buscar por nome, nome social, CPF ou telefone..."
-                  className="block min-h-10 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+                  className="block min-h-10 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                 />
 
                 {selectedPatientLabel.length > 0 && (
-                  <p className="mt-1.5 text-xs font-semibold text-teal-800">
+                  <p className="mt-1.5 text-xs font-semibold text-[#1E7A84]">
                     Selecionado: {selectedPatientLabel}
                   </p>
                 )}
@@ -1007,7 +1007,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
                           }}
                           className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs transition-colors ${
                             isSelected
-                              ? "bg-teal-50 font-semibold text-teal-900"
+                              ? "bg-[#E6F6F8] font-semibold text-[#263547]"
                               : "text-slate-700 hover:bg-white"
                           }`}
                         >
@@ -1036,7 +1036,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
                     onChange={(event) =>
                       handleWalkInProfessionalChange(event.target.value)
                     }
-                    className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+                    className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                   >
                     {catalog.professionals.map((prof) => (
                       <option key={prof.id} value={prof.id}>
@@ -1062,7 +1062,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
                         specialtyId: event.target.value,
                       }))
                     }
-                    className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+                    className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                   >
                     {walkInSpecialties.map((spec) => (
                       <option key={spec.id} value={spec.id}>
@@ -1088,7 +1088,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
                         roomId: event.target.value,
                       }))
                     }
-                    className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+                    className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                   >
                     {catalog.rooms.map((room) => (
                       <option key={room.id} value={room.id}>
@@ -1117,7 +1117,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
                         }));
                       }
                     }}
-                    className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+                    className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                   >
                     {ENCOUNTER_PRIORITIES.map((priority) => (
                       <option key={priority} value={priority}>
@@ -1128,19 +1128,19 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 pt-4">
+              <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#C3E7EC] pt-4">
                 <button
                   type="button"
                   onClick={() => setIsWalkInModalOpen(false)}
                   disabled={isSubmittingWalkIn}
-                  className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  className="inline-flex min-h-10 items-center rounded-lg border border-[#C3E7EC] bg-white px-4 py-2 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8]"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmittingWalkIn}
-                  className="inline-flex min-h-10 items-center rounded-lg bg-emerald-700 px-5 py-2 text-sm font-semibold text-white shadow-xs hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex min-h-10 items-center rounded-lg bg-[#263547] px-5 py-2 text-sm font-semibold text-white shadow-xs hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isSubmittingWalkIn ? "Enviando..." : "Confirmar Check-in"}
                 </button>

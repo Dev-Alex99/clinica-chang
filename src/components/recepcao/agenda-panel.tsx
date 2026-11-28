@@ -385,7 +385,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
 
   return (
     <section aria-label="Agenda do dia" className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+      <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-[#C3E7EC] bg-white p-4 shadow-xs">
         <div className="flex flex-wrap items-end gap-3">
           <div>
             <label
@@ -399,7 +399,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
               type="date"
               value={selectedDate}
               onChange={(event) => setSelectedDate(event.target.value)}
-              className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+              className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
             />
           </div>
 
@@ -414,7 +414,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
               id="agenda-professional-filter"
               value={professionalFilter}
               onChange={(event) => setProfessionalFilter(event.target.value)}
-              className="min-h-10 min-w-56 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+              className="min-h-10 min-w-56 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
             >
               <option value="">Todos os profissionais</option>
               {catalog.professionals.map((prof) => (
@@ -430,7 +430,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
             onClick={() => {
               void fetchAppointments();
             }}
-            className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            className="inline-flex min-h-10 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 py-2 text-sm font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
           >
             Atualizar
           </button>
@@ -439,7 +439,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
         <button
           type="button"
           onClick={openNewAppointmentModal}
-          className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-teal-800"
+          className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#263547] px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2"
         >
           <span aria-hidden="true">+</span>
           <span>Novo Agendamento / Encaixe</span>
@@ -475,12 +475,12 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-        <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/70 px-5 py-3">
-          <h2 className="text-sm font-semibold text-slate-800">
+      <div className="overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white shadow-xs">
+        <div className="flex items-center justify-between border-b border-[#C3E7EC] bg-[#E6F6F8]/60 px-5 py-3">
+          <h2 className="text-sm font-semibold text-[#263547]">
             Agenda do Dia ({appointments.length})
           </h2>
-          <span className="text-xs text-slate-500">Horário de Brasília / Bahia (UTC-3)</span>
+          <span className="text-xs font-medium text-[#1E7A84]">Horário de Brasília / Bahia (UTC-3)</span>
         </div>
 
         {isLoading && appointments.length === 0 ? (
@@ -509,21 +509,21 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
               return (
                 <article
                   key={appointment.id}
-                  className="flex flex-col gap-4 px-5 py-4 transition-colors hover:bg-slate-50/60 lg:flex-row lg:items-center lg:justify-between"
+                  className="flex flex-col gap-4 px-5 py-4 transition-colors hover:bg-[#E6F6F8]/35 lg:flex-row lg:items-center lg:justify-between"
                 >
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-4">
-                    <div className="flex shrink-0 flex-col items-start rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-center sm:min-w-24 sm:items-center">
-                      <span className="text-sm font-bold text-slate-900">
+                    <div className="flex shrink-0 flex-col items-start rounded-xl border border-[#C3E7EC] bg-[#E6F6F8]/50 px-3 py-2 text-center sm:min-w-24 sm:items-center">
+                      <span className="text-sm font-bold text-[#263547]">
                         {formatTimeBahia(appointment.scheduledStart)}
                       </span>
-                      <span className="text-[11px] text-slate-500">
+                      <span className="text-[11px] text-[#1E7A84]">
                         até {formatTimeBahia(appointment.scheduledEnd)}
                       </span>
                     </div>
 
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-base font-semibold text-slate-900">
+                        <h3 className="text-base font-semibold text-[#263547]">
                           {appointment.patientDisplayName}
                         </h3>
                         <span
@@ -574,7 +574,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                             }));
                           }
                         }}
-                        className="min-h-10 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+                        className="min-h-10 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                       >
                         {ENCOUNTER_PRIORITIES.map((priority) => (
                           <option key={priority} value={priority}>
@@ -589,7 +589,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                         onClick={() => {
                           void handleCheckIn(appointment);
                         }}
-                        className="inline-flex min-h-10 items-center justify-center rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="inline-flex min-h-10 items-center justify-center rounded-lg bg-[#263547] px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {isCheckingIn ? "Enviando..." : "Check-in"}
                       </button>
@@ -609,16 +609,16 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
           aria-labelledby="new-appointment-modal-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
         >
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-xl">
-            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#C3E7EC] bg-white shadow-xl">
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#C3E7EC] bg-[#E6F6F8]/60 px-6 py-4">
               <div>
                 <h2
                   id="new-appointment-modal-title"
-                  className="text-lg font-bold text-slate-900"
+                  className="text-lg font-bold text-[#263547]"
                 >
                   Novo Agendamento / Encaixe
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-600">
                   Busque o paciente e defina profissional, horário e sala.
                 </p>
               </div>
@@ -627,7 +627,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                 onClick={() => setIsModalOpen(false)}
                 disabled={isSubmitting}
                 aria-label="Fechar modal"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#263547]/70 hover:bg-[#E6F6F8] hover:text-[#263547]"
               >
                 ✕
               </button>
@@ -662,11 +662,11 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                   value={patientSearchTerm}
                   onChange={(event) => setPatientSearchTerm(event.target.value)}
                   placeholder="Digite nome, nome social, CPF ou telefone para buscar..."
-                  className="block min-h-10 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+                  className="block min-h-10 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                 />
 
                 {selectedPatientLabel.length > 0 && (
-                  <p className="mt-1.5 text-xs font-semibold text-teal-800">
+                  <p className="mt-1.5 text-xs font-semibold text-[#1E7A84]">
                     Selecionado: {selectedPatientLabel}
                   </p>
                 )}
@@ -697,7 +697,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                           }}
                           className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs transition-colors ${
                             isSelected
-                              ? "bg-teal-50 font-semibold text-teal-900"
+                              ? "bg-[#E6F6F8] font-semibold text-[#263547]"
                               : "text-slate-700 hover:bg-white"
                           }`}
                         >
@@ -724,7 +724,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                     id="appointment-professional"
                     value={formState.professionalId}
                     onChange={(event) => handleProfessionalChange(event.target.value)}
-                    className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+                    className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                   >
                     {catalog.professionals.map((prof) => (
                       <option key={prof.id} value={prof.id}>
@@ -745,7 +745,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                     id="appointment-specialty"
                     value={formState.specialtyId}
                     onChange={(event) => handleSpecialtyChange(event.target.value)}
-                    className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+                    className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                   >
                     {availableSpecialties.map((spec) => (
                       <option key={spec.id} value={spec.id}>
@@ -768,7 +768,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                     onChange={(event) =>
                       setFormState((prev) => ({ ...prev, roomId: event.target.value }))
                     }
-                    className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+                    className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                   >
                     <option value="">Padrão do profissional</option>
                     {catalog.rooms.map((room) => (
@@ -801,7 +801,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                         }));
                       }
                     }}
-                    className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+                    className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                   >
                     {APPOINTMENT_TYPES.map((type) => (
                       <option key={type} value={type}>
@@ -826,7 +826,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                     onChange={(event) =>
                       setFormState((prev) => ({ ...prev, date: event.target.value }))
                     }
-                    className="block min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+                    className="block min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                   />
                 </div>
 
@@ -844,7 +844,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                       required
                       value={formState.startTime}
                       onChange={(event) => handleStartTimeChange(event.target.value)}
-                      className="block min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+                      className="block min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                     />
                   </div>
                   <div>
@@ -862,7 +862,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                       onChange={(event) =>
                         setFormState((prev) => ({ ...prev, endTime: event.target.value }))
                       }
-                      className="block min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+                      className="block min-h-11 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                     />
                   </div>
                 </div>
@@ -884,7 +884,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                           : prev.appointmentType,
                     }))
                   }
-                  className="h-4 w-4 rounded border-amber-400 text-teal-700 focus:ring-teal-600"
+                  className="h-4 w-4 rounded border-amber-400 text-[#1E7A84] focus:ring-[#1E7A84]"
                 />
                 <span>
                   <strong>Encaixe</strong> (permitir sobreposição de horário na agenda)
@@ -907,23 +907,23 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                     setFormState((prev) => ({ ...prev, notes: event.target.value }))
                   }
                   placeholder="Ex.: Paciente traz exames anteriores de alergologia..."
-                  className="block w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+                  className="block w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                 />
               </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 pt-4">
+              <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#C3E7EC] pt-4">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
                   disabled={isSubmitting}
-                  className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  className="inline-flex min-h-10 items-center rounded-lg border border-[#C3E7EC] bg-white px-4 py-2 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8]"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="inline-flex min-h-10 items-center rounded-lg bg-teal-700 px-5 py-2 text-sm font-semibold text-white shadow-xs hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex min-h-10 items-center rounded-lg bg-[#263547] px-5 py-2 text-sm font-semibold text-white shadow-xs hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isSubmitting ? "Agendando..." : "Confirmar Agendamento"}
                 </button>

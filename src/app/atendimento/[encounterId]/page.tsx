@@ -1,0 +1,109 @@
+import type { Metadata } from "next";
+import { eq } from "drizzle-orm";
+import { notFound, redirect } from "next/navigation";
+import { z } from "zod";
+import { ClinicalEncounterWorkspace } from "@/components/atendimento/clinical-encounter-workspace";
+import type { EncounterWorkspaceData } from "@/components/atendimento/clinical/types";
+import { AppShell } from "@/components/layout/app-shell";
+import { getDb } from "@/db";
+import { encounters, patients, rooms, specialties } from "@/db/schema";
+import { hasRole } from "@/lib/auth/roles";
+import { getCurrentActor } from "@/lib/auth/session";
+
+export const metadata: Metadata = {
+  title: "Atendimento Clínico — Clínica Chang",
+  description: "Prontuário eletrônico médico, evolução SOAP, documentos clínicos e anexos.",
+};
+
+const uuidSchema = z.string().uuid();
+
+interface AtendimentoEncounterPageProps {
+  readonly params: Promise<{ readonly encounterId: string }>;
+}
+
+export default async function AtendimentoEncounterPage({
+  params,
+}: AtendimentoEncounterPageProps) {
+  const { encounterId } = await params;
+
+  const actor = await getCurrentActor();
+  if (actor === null) {
+    redirect("/login");
+  }
+
+  const isDoctor = hasRole(actor, "DOCTOR");
+  const isPsychologist = hasRole(actor, "PSYCHOLOGIST");
+
+  if (isPsychologist && !isDoctor) {
+    redirect(`/atendimento/${encounterId}/psicologia`);
+  }
+
+  if (!isDoctor) {
+    redirect("/recepcao");
+  }
+
+  const parsedId = uuidSchema.safeParse(encounterId);
+  if (!parsedId.success) {
+    notFound();
+  }
+
+  const db = getDb();
+  const [row] = await db
+    .select({
+      encounterId: encounters.id,
+      status: encounters.status,
+      version: encounters.version,
+      queueNumber: encounters.queueNumber,
+      priorityLevel: encounters.priorityLevel,
+      checkedInAt: encounters.checkedInAt,
+      patientId: patients.id,
+      patientFullName: patients.fullName,
+      patientSocialName: patients.socialName,
+      patientBirthDate: patients.birthDate,
+      patientCpf: patients.cpf,
+      patientCns: patients.cns,
+      specialtyId: specialties.id,
+      specialtyCode: specialties.code,
+      specialtyNamePt: specialties.namePt,
+      roomNamePt: rooms.namePt,
+    })
+    .from(encounters)
+    .innerJoin(patients, eq(encounters.patientId, patients.id))
+    .innerJoin(specialties, eq(encounters.specialtyId, specialties.id))
+    .innerJoin(rooms, eq(encounters.roomId, rooms.id))
+    .where(eq(encounters.id, parsedId.data))
+    .limit(1);
+
+  if (row === undefined) {
+    notFound();
+  }
+
+  const encounterData: EncounterWorkspaceData = {
+    id: row.encounterId,
+    status: row.status,
+    version: row.version,
+    queueNumber: row.queueNumber,
+    priorityLevel: row.priorityLevel,
+    checkedInAt: row.checkedInAt.toISOString(),
+    patient: {
+      id: row.patientId,
+      fullName: row.patientFullName,
+      socialName: row.patientSocialName,
+      birthDate: row.patientBirthDate,
+      cpf: row.patientCpf,
+      cns: row.patientCns,
+    },
+    specialty: {
+      id: row.specialtyId,
+      code: row.specialtyCode,
+      namePt: row.specialtyNamePt,
+    },
+    roomNamePt: row.roomNamePt,
+  };
+
+  return (
+    <AppShell actor={actor} activePath="/atendimento">
+      <ClinicalEncounterWorkspace encounter={encounterData} />
+    </AppShell>
+  );
+}

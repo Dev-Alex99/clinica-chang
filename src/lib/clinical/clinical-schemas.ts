@@ -1,0 +1,317 @@
+import { z } from "zod";
+import {
+  ALLERGY_CATEGORIES,
+  ALLERGY_SEVERITIES,
+  ALLERGY_STATUSES,
+  CONDITION_STATUSES,
+} from "@/db/schema/enums";
+
+const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+const CLINICAL_CODE_REGEX = /^[A-Z0-9][A-Z0-9.-]{0,9}$/;
+
+function normalizeOptionalText(value: unknown): unknown {
+  if (typeof value !== "string") {
+    return value;
+  }
+  const trimmed = value.trim();
+  return trimmed.length === 0 ? null : trimmed;
+}
+
+function normalizeClinicalCode(value: unknown): unknown {
+  if (typeof value !== "string") {
+    return value;
+  }
+  const trimmed = value.trim().toUpperCase();
+  return trimmed.length === 0 ? null : trimmed;
+}
+
+const optionalNullableText = (maxLength: number) =>
+  z.preprocess(
+    normalizeOptionalText,
+    z.string().max(maxLength, `Deve ter no máximo ${maxLength} caracteres.`).nullable().optional(),
+  );
+
+const clinicalCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .min(1, "Código clínico inválido.")
+  .max(10, "Código clínico deve ter no máximo 10 caracteres.")
+  .regex(CLINICAL_CODE_REGEX, "Formato de código clínico inválido.");
+
+const optionalNullableClinicalCodeSchema = z.preprocess(
+  normalizeClinicalCode,
+  clinicalCodeSchema.nullable().optional(),
+);
+
+export const clinicalRecordIdParamSchema = z
+  .string()
+  .uuid("Identificador do prontuário clínico inválido.");
+
+export const allergyIdParamSchema = z
+  .string()
+  .uuid("Identificador da alergia inválido.");
+
+export const vitalsSchema = z.object({
+  bpSystolic: z.number().int().min(30).max(350).nullable().optional(),
+  bpDiastolic: z.number().int().min(20).max(250).nullable().optional(),
+  heartRate: z.number().int().min(20).max(300).nullable().optional(),
+  temperatureC: z.number().min(30).max(45).nullable().optional(),
+  spo2: z.number().int().min(50).max(100).nullable().optional(),
+  weightKg: z.number().positive().max(500).nullable().optional(),
+  heightCm: z.number().positive().max(300).nullable().optional(),
+});
+
+export const clinicaGeralPayloadSchema = z.object({
+  specialty: z.literal("CLINICA_GERAL"),
+  schemaVersion: z.literal(1),
+  vitals: vitalsSchema.optional(),
+  physicalExam: optionalNullableText(10000),
+  followUpDays: z.number().int().min(0).max(3650).nullable().optional(),
+});
+
+export const prickTestResultSchema = z.object({
+  allergen: z.string().trim().min(1, "Alérgeno é obrigatório.").max(200),
+  whealMm: z.number().min(0, "Diâmetro da pápula não pode ser negativo.").max(100),
+  positive: z.boolean(),
+});
+
+export const immunotherapyProtocolSchema = z.object({
+  vaccineName: z.string().trim().min(1, "Nome da vacina é obrigatório.").max(200),
+  dose: z.string().trim().min(1, "Dose é obrigatória.").max(100),
+  batch: optionalNullableText(100),
+  nextDoseDate: z.preprocess(
+    normalizeOptionalText,
+    z
+      .string()
+      .regex(ISO_DATE_REGEX, "Data da próxima dose deve estar no formato AAAA-MM-DD.")
+      .nullable()
+      .optional(),
+  ),
+  observationMinutes: z.number().int().min(0).max(480).nullable().optional(),
+});
+
+export const alergologiaPayloadSchema = z.object({
+  specialty: z.literal("ALERGOLOGIA"),
+  schemaVersion: z.literal(1),
+  triggers: z.array(z.string().trim().min(1).max(200)).max(100).default([]),
+  prickTestResults: z.array(prickTestResultSchema).max(100).default([]),
+  immunotherapyProtocol: immunotherapyProtocolSchema.nullable().optional(),
+  anaphylaxisActionPlan: optionalNullableText(5000),
+});
+
+export const ultrasoundFindingSchema = z.object({
+  region: z.string().trim().min(1, "Região anatômica é obrigatória.").max(200),
+  description: z.string().trim().min(1, "Descrição do achado é obrigatória.").max(5000),
+});
+
+export const ultrassonografiaPayloadSchema = z.object({
+  specialty: z.literal("ULTRASSONOGRAFIA"),
+  schemaVersion: z.literal(1),
+  examType: z.string().trim().min(1, "Tipo de exame é obrigatório.").max(200),
+  clinicalIndication: optionalNullableText(2000),
+  equipment: optionalNullableText(200),
+  probe: optionalNullableText(200),
+  findingsByRegion: z.array(ultrasoundFindingSchema).max(100).default([]),
+  conclusion: optionalNullableText(5000),
+  recommendations: optionalNullableText(3000),
+});
+
+export const specialtyPayloadSchema = z.discriminatedUnion("specialty", [
+  clinicaGeralPayloadSchema,
+  alergologiaPayloadSchema,
+  ultrassonografiaPayloadSchema,
+]);
+
+export const createClinicalRecordSchema = z.object({
+  encounterId: z.string().uuid("Identificador do atendimento inválido."),
+  patientId: z.string().uuid("Identificador do paciente inválido.").optional(),
+  specialtyId: z.string().uuid("Identificador da especialidade inválido.").optional(),
+  subjective: optionalNullableText(20000),
+  objective: optionalNullableText(20000),
+  assessment: optionalNullableText(20000),
+  plan: optionalNullableText(20000),
+  vitalSigns: vitalsSchema.nullable().optional(),
+  primaryCid10Code: optionalNullableClinicalCodeSchema,
+  secondaryCid10Codes: z.array(clinicalCodeSchema).max(20).optional().default([]),
+  ciap2Codes: z.array(clinicalCodeSchema).max(20).optional().default([]),
+  specialtyPayload: specialtyPayloadSchema,
+});
+
+export const updateClinicalRecordSchema = z
+  .object({
+    subjective: optionalNullableText(20000),
+    objective: optionalNullableText(20000),
+    assessment: optionalNullableText(20000),
+    plan: optionalNullableText(20000),
+    vitalSigns: vitalsSchema.nullable().optional(),
+    primaryCid10Code: optionalNullableClinicalCodeSchema,
+    secondaryCid10Codes: z.array(clinicalCodeSchema).max(20).optional(),
+    ciap2Codes: z.array(clinicalCodeSchema).max(20).optional(),
+    specialtyPayload: specialtyPayloadSchema.optional(),
+  })
+  .refine(
+    (data) =>
+      data.subjective !== undefined ||
+      data.objective !== undefined ||
+      data.assessment !== undefined ||
+      data.plan !== undefined ||
+      data.vitalSigns !== undefined ||
+      data.primaryCid10Code !== undefined ||
+      data.secondaryCid10Codes !== undefined ||
+      data.ciap2Codes !== undefined ||
+      data.specialtyPayload !== undefined,
+    {
+      message: "Informe ao menos um campo para atualização do prontuário.",
+    },
+  );
+
+export const listClinicalRecordsQuerySchema = z
+  .object({
+    patientId: z.string().uuid("Identificador do paciente inválido.").optional(),
+    encounterId: z.string().uuid("Identificador do atendimento inválido.").optional(),
+    limit: z.coerce.number().int().min(1).max(100).optional().default(50),
+    offset: z.coerce.number().int().min(0).max(10000).optional().default(0),
+  })
+  .refine((data) => data.patientId !== undefined || data.encounterId !== undefined, {
+    message: "Informe patientId ou encounterId para listar prontuários clínicos.",
+  });
+
+export const createAddendumSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(3, "Informe o motivo do adendo (mínimo 3 caracteres).")
+    .max(120, "O motivo do adendo deve ter no máximo 120 caracteres."),
+  content: z
+    .string()
+    .trim()
+    .min(3, "Informe o conteúdo do adendo (mínimo 3 caracteres).")
+    .max(20000, "O conteúdo do adendo deve ter no máximo 20.000 caracteres."),
+});
+
+export const createAllergySchema = z.object({
+  category: z.enum(ALLERGY_CATEGORIES, {
+    errorMap: () => ({ message: "Categoria de alergia inválida." }),
+  }),
+  substance: z
+    .string()
+    .trim()
+    .min(1, "Substância é obrigatória.")
+    .max(255, "Substância deve ter no máximo 255 caracteres."),
+  reaction: optionalNullableText(1000),
+  severity: z.enum(ALLERGY_SEVERITIES, {
+    errorMap: () => ({ message: "Gravidade da alergia inválida." }),
+  }),
+  status: z
+    .enum(ALLERGY_STATUSES, {
+      errorMap: () => ({ message: "Status da alergia inválido." }),
+    })
+    .optional()
+    .default("ACTIVE"),
+});
+
+export const updateAllergySchema = z
+  .object({
+    category: z
+      .enum(ALLERGY_CATEGORIES, {
+        errorMap: () => ({ message: "Categoria de alergia inválida." }),
+      })
+      .optional(),
+    substance: z
+      .string()
+      .trim()
+      .min(1, "Substância é obrigatória.")
+      .max(255, "Substância deve ter no máximo 255 caracteres.")
+      .optional(),
+    reaction: optionalNullableText(1000),
+    severity: z
+      .enum(ALLERGY_SEVERITIES, {
+        errorMap: () => ({ message: "Gravidade da alergia inválida." }),
+      })
+      .optional(),
+    status: z
+      .enum(ALLERGY_STATUSES, {
+        errorMap: () => ({ message: "Status da alergia inválido." }),
+      })
+      .optional(),
+  })
+  .refine(
+    (data) =>
+      data.category !== undefined ||
+      data.substance !== undefined ||
+      data.reaction !== undefined ||
+      data.severity !== undefined ||
+      data.status !== undefined,
+    {
+      message: "Informe ao menos um campo para atualização da alergia.",
+    },
+  );
+
+export const patchAllergyBodySchema = z
+  .object({
+    id: z.string().uuid("Identificador da alergia inválido.").optional(),
+    allergyId: z.string().uuid("Identificador da alergia inválido.").optional(),
+    category: z.enum(ALLERGY_CATEGORIES).optional(),
+    substance: z.string().trim().min(1).max(255).optional(),
+    reaction: optionalNullableText(1000),
+    severity: z.enum(ALLERGY_SEVERITIES).optional(),
+    status: z.enum(ALLERGY_STATUSES).optional(),
+  })
+  .refine((data) => data.id !== undefined || data.allergyId !== undefined, {
+    path: ["id"],
+    message: "Identificador da alergia é obrigatório.",
+  });
+
+export const createConditionSchema = z.object({
+  cid10Code: optionalNullableClinicalCodeSchema,
+  ciap2Code: optionalNullableClinicalCodeSchema,
+  description: z
+    .string()
+    .trim()
+    .min(2, "Descrição da condição clínica é obrigatória.")
+    .max(500, "Descrição da condição clínica deve ter no máximo 500 caracteres."),
+  clinicalStatus: z
+    .enum(CONDITION_STATUSES, {
+      errorMap: () => ({ message: "Status clínico inválido." }),
+    })
+    .optional()
+    .default("ACTIVE"),
+  onsetDate: z.preprocess(
+    normalizeOptionalText,
+    z
+      .string()
+      .regex(ISO_DATE_REGEX, "Data de início deve estar no formato AAAA-MM-DD.")
+      .nullable()
+      .optional(),
+  ),
+  notes: optionalNullableText(2000),
+});
+
+export const searchCodesQuerySchema = z.object({
+  system: z.enum(["CID10", "CIAP2"], {
+    errorMap: () => ({ message: "Sistema de codificação deve ser CID10 ou CIAP2." }),
+  }),
+  q: z
+    .string()
+    .trim()
+    .max(100, "Termo de busca deve ter no máximo 100 caracteres.")
+    .optional()
+    .default(""),
+  limit: z.coerce.number().int().min(1).max(50).optional().default(20),
+});
+
+export type VitalsInput = z.infer<typeof vitalsSchema>;
+export type ClinicaGeralPayload = z.infer<typeof clinicaGeralPayloadSchema>;
+export type AlergologiaPayload = z.infer<typeof alergologiaPayloadSchema>;
+export type UltrassonografiaPayload = z.infer<typeof ultrassonografiaPayloadSchema>;
+export type SpecialtyPayload = z.infer<typeof specialtyPayloadSchema>;
+
+export type CreateClinicalRecordInput = z.input<typeof createClinicalRecordSchema>;
+export type UpdateClinicalRecordInput = z.input<typeof updateClinicalRecordSchema>;
+export type ListClinicalRecordsQueryInput = z.input<typeof listClinicalRecordsQuerySchema>;
+export type CreateAddendumInput = z.input<typeof createAddendumSchema>;
+export type CreateAllergyInput = z.input<typeof createAllergySchema>;
+export type UpdateAllergyInput = z.input<typeof updateAllergySchema>;
+export type CreateConditionInput = z.input<typeof createConditionSchema>;
+export type SearchCodesQueryInput = z.input<typeof searchCodesQuerySchema>;

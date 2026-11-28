@@ -1,0 +1,633 @@
+import { existsSync, readFileSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { and, eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { PDFDocument } from "pdf-lib";
+import { Pool } from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { AppDatabase } from "@/db";
+import * as schema from "@/db/schema";
+import {
+  auditLogs,
+  encounters,
+  patients,
+  professionals,
+  rooms,
+  specialties,
+  users,
+} from "@/db/schema";
+import { generateUuidV7 } from "@/db/uuid";
+import { getAdminOverview, listAuditLogs, toggleRoomActive } from "@/lib/admin/admin-service";
+import {
+  AttachmentTooLargeError,
+  AttachmentUnsupportedMediaTypeError,
+  downloadAttachment,
+  listAttachments,
+  LocalFilesystemAttachmentStorage,
+  MAX_ATTACHMENT_SIZE_BYTES,
+  uploadAttachment,
+} from "@/lib/attachments/attachment-service";
+import { AuthorizationError } from "@/lib/auth/rbac";
+import type { AuthActor } from "@/lib/auth/roles";
+import type { RequestClientMetadata } from "@/lib/auth/session";
+import {
+  createClinicalDocument,
+  listClinicalDocuments,
+  renderClinicalDocumentPdf,
+} from "./document-service";
+
+function readLocalEnvFile(): Record<string, string> {
+  const envPath = resolve(process.cwd(), ".env");
+  if (!existsSync(envPath)) {
+    return {};
+  }
+
+  const parsed: Record<string, string> = {};
+  const lines = readFileSync(envPath, "utf8").split(/\r?\n/);
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (line.length === 0 || line.startsWith("#")) {
+      continue;
+    }
+
+    const eqIndex = line.indexOf("=");
+    if (eqIndex <= 0) {
+      continue;
+    }
+
+    const key = line.slice(0, eqIndex).trim();
+    const value = line.slice(eqIndex + 1).trim();
+    parsed[key] = value;
+  }
+
+  return parsed;
+}
+
+function resolveTestDatabaseUrl(): string {
+  const fileEnv = readLocalEnvFile();
+  const explicitTestUrl = process.env.DATABASE_URL_TEST ?? fileEnv.DATABASE_URL_TEST;
+  if (explicitTestUrl !== undefined && explicitTestUrl.length > 0) {
+    return explicitTestUrl;
+  }
+
+  const baseUrl = process.env.DATABASE_URL ?? fileEnv.DATABASE_URL;
+  if (baseUrl === undefined || baseUrl.length === 0) {
+    throw new Error(
+      "Neither DATABASE_URL_TEST nor DATABASE_URL is configured for integration tests",
+    );
+  }
+
+  const url = new URL(baseUrl);
+  url.pathname = "/clinica_chang_test";
+  return url.toString();
+}
+
+const CLIENT_META: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-document-service",
+};
+
+describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chang_test)", () => {
+  let pool: Pool;
+  let db: AppDatabase;
+  let tempStorageDir: string;
+  let storage: LocalFilesystemAttachmentStorage;
+
+  const runSuffix = generateUuidV7().replace(/-/g, "").slice(-10);
+
+  let adminUserId: string;
+  let secretaryUserId: string;
+  let doctorUserId: string;
+  let psychologistUserId: string;
+  let otherPsychologistUserId: string;
+
+  let doctorProfId: string;
+  let psychologistProfId: string;
+  let otherPsychologistProfId: string;
+
+  let specialtyId: string;
+  let roomId: string;
+  let patientId: string;
+  let encounterId: string;
+
+  let adminActor: AuthActor;
+  let secretaryActor: AuthActor;
+  let doctorActor: AuthActor;
+  let psychologistActor: AuthActor;
+  let otherPsychologistActor: AuthActor;
+
+  beforeAll(async () => {
+    const connectionString = resolveTestDatabaseUrl();
+    pool = new Pool({ connectionString });
+    db = drizzle(pool, { schema });
+
+    tempStorageDir = await mkdtemp(join(tmpdir(), "clinica-chang-att-test-"));
+    storage = new LocalFilesystemAttachmentStorage(tempStorageDir);
+
+    adminUserId = generateUuidV7();
+    secretaryUserId = generateUuidV7();
+    doctorUserId = generateUuidV7();
+    psychologistUserId = generateUuidV7();
+    otherPsychologistUserId = generateUuidV7();
+
+    await db.insert(users).values([
+      {
+        id: adminUserId,
+        email: `admin-doc-${runSuffix}@clinicachang.test`,
+        passwordHash: "scrypt$test$hash",
+        fullName: "Admin Teste",
+        isActive: true,
+      },
+      {
+        id: secretaryUserId,
+        email: `sec-doc-${runSuffix}@clinicachang.test`,
+        passwordHash: "scrypt$test$hash",
+        fullName: "Secretária Teste",
+        isActive: true,
+      },
+      {
+        id: doctorUserId,
+        email: `doc-doc-${runSuffix}@clinicachang.test`,
+        passwordHash: "scrypt$test$hash",
+        fullName: "Dra. Helena Chang",
+        isActive: true,
+      },
+      {
+        id: psychologistUserId,
+        email: `psi-doc-${runSuffix}@clinicachang.test`,
+        passwordHash: "scrypt$test$hash",
+        fullName: "Psi. Marina Costa",
+        isActive: true,
+      },
+      {
+        id: otherPsychologistUserId,
+        email: `psi2-doc-${runSuffix}@clinicachang.test`,
+        passwordHash: "scrypt$test$hash",
+        fullName: "Psi. Lucas Mendes",
+        isActive: true,
+      },
+    ]);
+
+    specialtyId = generateUuidV7();
+    await db.insert(specialties).values({
+      id: specialtyId,
+      code: `US_DOC_${runSuffix}`,
+      namePt: "Ultrassonografia Teste",
+      recordDomain: "MEDICAL",
+      defaultDurationMin: 30,
+      isActive: true,
+    });
+
+    roomId = generateUuidV7();
+    await db.insert(rooms).values({
+      id: roomId,
+      code: `US-${runSuffix.slice(0, 6)}`,
+      namePt: "Sala Ultrassom Teste",
+      roomType: "ULTRASOUND",
+      isActive: true,
+    });
+
+    doctorProfId = generateUuidV7();
+    psychologistProfId = generateUuidV7();
+    otherPsychologistProfId = generateUuidV7();
+
+    await db.insert(professionals).values([
+      {
+        id: doctorProfId,
+        userId: doctorUserId,
+        councilType: "CRM",
+        councilNumber: `77${runSuffix.slice(0, 5)}`,
+        councilUf: "BA",
+        rqeNumber: "12345",
+        cboCode: "225125",
+        defaultRoomId: roomId,
+        signatureTitlePt: "Médica — Clínica Geral e Ultrassonografia",
+        isActive: true,
+      },
+      {
+        id: psychologistProfId,
+        userId: psychologistUserId,
+        councilType: "CRP",
+        councilNumber: `03/${runSuffix.slice(0, 5)}`,
+        councilUf: "BA",
+        cboCode: "251510",
+        defaultRoomId: roomId,
+        signatureTitlePt: "Psicóloga Clínica",
+        isActive: true,
+      },
+      {
+        id: otherPsychologistProfId,
+        userId: otherPsychologistUserId,
+        councilType: "CRP",
+        councilNumber: `03/9${runSuffix.slice(0, 4)}`,
+        councilUf: "BA",
+        cboCode: "251510",
+        defaultRoomId: roomId,
+        signatureTitlePt: "Psicólogo Clínico",
+        isActive: true,
+      },
+    ]);
+
+    patientId = generateUuidV7();
+    await db.insert(patients).values({
+      id: patientId,
+      fullName: "Maria Fernanda Souza",
+      socialName: "Fernanda Souza",
+      birthDate: "1990-05-14",
+      biologicalSex: "FEMALE",
+      phone: "71999990001",
+      createdBy: secretaryUserId,
+    });
+
+    encounterId = generateUuidV7();
+    await db.insert(encounters).values({
+      id: encounterId,
+      patientId,
+      professionalId: doctorProfId,
+      specialtyId,
+      roomId,
+      queueNumber: `D-${runSuffix.slice(0, 4)}`,
+      priorityLevel: "NORMAL",
+      status: "IN_PROGRESS",
+      checkedInBy: secretaryUserId,
+    });
+
+    adminActor = {
+      userId: adminUserId,
+      roles: ["ADMIN"],
+      activeRole: "ADMIN",
+      isActive: true,
+      professionalId: null,
+      councilType: null,
+      councilNumber: null,
+    };
+
+    secretaryActor = {
+      userId: secretaryUserId,
+      roles: ["SECRETARY"],
+      activeRole: "SECRETARY",
+      isActive: true,
+      professionalId: null,
+      councilType: null,
+      councilNumber: null,
+    };
+
+    doctorActor = {
+      userId: doctorUserId,
+      roles: ["DOCTOR"],
+      activeRole: "DOCTOR",
+      isActive: true,
+      professionalId: doctorProfId,
+      councilType: "CRM",
+      councilNumber: `77${runSuffix.slice(0, 5)}`,
+      councilActive: true,
+    };
+
+    psychologistActor = {
+      userId: psychologistUserId,
+      roles: ["PSYCHOLOGIST"],
+      activeRole: "PSYCHOLOGIST",
+      isActive: true,
+      professionalId: psychologistProfId,
+      councilType: "CRP",
+      councilNumber: `03/${runSuffix.slice(0, 5)}`,
+      councilActive: true,
+    };
+
+    otherPsychologistActor = {
+      userId: otherPsychologistUserId,
+      roles: ["PSYCHOLOGIST"],
+      activeRole: "PSYCHOLOGIST",
+      isActive: true,
+      professionalId: otherPsychologistProfId,
+      councilType: "CRP",
+      councilNumber: `03/9${runSuffix.slice(0, 4)}`,
+      councilActive: true,
+    };
+  });
+
+  afterAll(async () => {
+    await rm(tempStorageDir, { recursive: true, force: true });
+    await pool.end();
+  });
+
+  it("creates a medical prescription document, generates a real %PDF- binary, and records audit trail", async () => {
+    const created = await createClinicalDocument(
+      doctorActor,
+      {
+        encounterId,
+        patientId,
+        documentType: "PRESCRIPTION",
+        body: "Tomar conforme orientação médica e retornar em 15 dias.",
+        releasedForReception: false,
+        items: [
+          {
+            medication: "Loratadina 10mg",
+            dosage: "1 comprimido",
+            frequency: "1x ao dia",
+            duration: "10 dias",
+            instructions: "Via oral, preferencialmente à noite.",
+          },
+        ],
+      },
+      CLIENT_META,
+      db,
+    );
+
+    expect(created.verificationCode).toMatch(/^CC-[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}$/);
+    expect(created.pdfSha256).toHaveLength(64);
+
+    // Verify DOCUMENT_CREATED audit log
+    const createdAudits = await db
+      .select()
+      .from(auditLogs)
+      .where(
+        and(
+          eq(auditLogs.resourceId, created.id),
+          eq(auditLogs.action, "DOCUMENT_CREATED"),
+        ),
+      );
+    expect(createdAudits).toHaveLength(1);
+    expect(createdAudits[0]?.patientId).toBe(patientId);
+
+    // Render PDF as DOCTOR
+    const rendered = await renderClinicalDocumentPdf(doctorActor, created.id, CLIENT_META, db);
+    expect(rendered.mimeType).toBe("application/pdf");
+    expect(rendered.bytes.byteLength).toBeGreaterThan(500);
+
+    // Verify real PDF magic header "%PDF-"
+    const header = Buffer.from(rendered.bytes.slice(0, 5)).toString("ascii");
+    expect(header).toBe("%PDF-");
+
+    // Verify PDF is parseable by pdf-lib
+    const parsedPdf = await PDFDocument.load(rendered.bytes);
+    expect(parsedPdf.getPageCount()).toBeGreaterThanOrEqual(1);
+
+    // Verify DOCUMENT_EXPORTED audit log
+    const exportAudits = await db
+      .select()
+      .from(auditLogs)
+      .where(
+        and(
+          eq(auditLogs.resourceId, created.id),
+          eq(auditLogs.action, "DOCUMENT_EXPORTED"),
+        ),
+      );
+    expect(exportAudits).toHaveLength(1);
+    expect(exportAudits[0]?.actorId).toBe(doctorUserId);
+
+    // SECRETARY must be DENIED export for unreleased document
+    await expect(
+      renderClinicalDocumentPdf(secretaryActor, created.id, CLIENT_META, db),
+    ).rejects.toBeInstanceOf(AuthorizationError);
+
+    // ADMIN must be DENIED export for clinical document
+    await expect(
+      renderClinicalDocumentPdf(adminActor, created.id, CLIENT_META, db),
+    ).rejects.toBeInstanceOf(AuthorizationError);
+  });
+
+  it("allows SECRETARY to export PDF ONLY when explicitly releasedForReception=true, and denies create/list", async () => {
+    // SECRETARY cannot create
+    await expect(
+      createClinicalDocument(
+        secretaryActor,
+        {
+          encounterId,
+          documentType: "MEDICAL_CERTIFICATE",
+          body: "Tentativa não autorizada",
+        },
+        CLIENT_META,
+        db,
+      ),
+    ).rejects.toBeInstanceOf(AuthorizationError);
+
+    // SECRETARY cannot list
+    await expect(
+      listClinicalDocuments(secretaryActor, { patientId }, CLIENT_META, db),
+    ).rejects.toBeInstanceOf(AuthorizationError);
+
+    // DOCTOR creates an ultrasound report explicitly released for reception delivery
+    const releasedReport = await createClinicalDocument(
+      doctorActor,
+      {
+        encounterId,
+        documentType: "ULTRASOUND_REPORT",
+        examTitle: "Ultrassonografia de Abdome Total",
+        technique: "Exame realizado com transdutor convexo multifrequencial.",
+        findings: "Fígado de dimensões normais, contornos regulares e ecotextura homogênea.",
+        impression: "Exame ultrassonográfico dentro dos limites da normalidade.",
+        body: "Sem alterações significativas observadas no momento do exame.",
+        releasedForReception: true,
+      },
+      CLIENT_META,
+      db,
+    );
+
+    const renderedForSecretary = await renderClinicalDocumentPdf(
+      secretaryActor,
+      releasedReport.id,
+      CLIENT_META,
+      db,
+    );
+    expect(Buffer.from(renderedForSecretary.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
+  });
+
+  it("enforces strict CFP/CRP isolation for PSYCHOLOGY_DECLARATION", async () => {
+    // DOCTOR cannot create PSYCHOLOGY_DECLARATION
+    await expect(
+      createClinicalDocument(
+        doctorActor,
+        {
+          encounterId,
+          documentType: "PSYCHOLOGY_DECLARATION",
+          body: "Tentativa indevida por médico",
+        },
+        CLIENT_META,
+        db,
+      ),
+    ).rejects.toBeInstanceOf(AuthorizationError);
+
+    // PSYCHOLOGIST creates PSYCHOLOGY_DECLARATION (even if releasedForReception=true is sent, it is forced false)
+    const psyDoc = await createClinicalDocument(
+      psychologistActor,
+      {
+        encounterId,
+        documentType: "PSYCHOLOGY_DECLARATION",
+        body: "Declaro para os devidos fins que o paciente compareceu ao atendimento psicológico.",
+        releasedForReception: true,
+      },
+      CLIENT_META,
+      db,
+    );
+
+    // Owner PSYCHOLOGIST can export PDF
+    const renderedOwn = await renderClinicalDocumentPdf(
+      psychologistActor,
+      psyDoc.id,
+      CLIENT_META,
+      db,
+    );
+    expect(Buffer.from(renderedOwn.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
+
+    // Another PSYCHOLOGIST without care transfer is DENIED
+    await expect(
+      renderClinicalDocumentPdf(otherPsychologistActor, psyDoc.id, CLIENT_META, db),
+    ).rejects.toBeInstanceOf(AuthorizationError);
+
+    // DOCTOR, SECRETARY, and ADMIN are DENIED
+    await expect(
+      renderClinicalDocumentPdf(doctorActor, psyDoc.id, CLIENT_META, db),
+    ).rejects.toBeInstanceOf(AuthorizationError);
+    await expect(
+      renderClinicalDocumentPdf(secretaryActor, psyDoc.id, CLIENT_META, db),
+    ).rejects.toBeInstanceOf(AuthorizationError);
+
+    // DOCTOR listing documents for patient NEVER sees PSYCHOLOGY_DECLARATION
+    const doctorList = await listClinicalDocuments(doctorActor, { patientId }, CLIENT_META, db);
+    expect(doctorList.some((doc) => doc.documentType === "PSYCHOLOGY_DECLARATION")).toBe(false);
+
+    // Owner PSYCHOLOGIST listing sees ONLY their own PSYCHOLOGY_DECLARATION
+    const psyList = await listClinicalDocuments(psychologistActor, { patientId }, CLIENT_META, db);
+    expect(psyList.some((doc) => doc.id === psyDoc.id)).toBe(true);
+    expect(psyList.every((doc) => doc.documentType === "PSYCHOLOGY_DECLARATION")).toBe(true);
+  });
+
+  it("uploads, lists, and downloads ultrasound attachments with SHA-256 verification and RBAC", async () => {
+    const samplePng = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
+
+    // SECRETARY is denied upload
+    await expect(
+      uploadAttachment(
+        secretaryActor,
+        {
+          patientId,
+          encounterId,
+          category: "ULTRASOUND_IMAGE",
+          fileName: "us-abdome.png",
+          mimeType: "image/png",
+          data: samplePng,
+        },
+        CLIENT_META,
+        db,
+        storage,
+      ),
+    ).rejects.toBeInstanceOf(AuthorizationError);
+
+    // Unsupported MIME type rejected
+    await expect(
+      uploadAttachment(
+        doctorActor,
+        {
+          patientId,
+          encounterId,
+          fileName: "script.exe",
+          mimeType: "application/x-msdownload",
+          data: samplePng,
+        },
+        CLIENT_META,
+        db,
+        storage,
+      ),
+    ).rejects.toBeInstanceOf(AttachmentUnsupportedMediaTypeError);
+
+    // Oversized payload rejected (> 15 MB)
+    await expect(
+      uploadAttachment(
+        doctorActor,
+        {
+          patientId,
+          encounterId,
+          fileName: "huge.png",
+          mimeType: "image/png",
+          data: new Uint8Array(MAX_ATTACHMENT_SIZE_BYTES + 1),
+        },
+        CLIENT_META,
+        db,
+        storage,
+      ),
+    ).rejects.toBeInstanceOf(AttachmentTooLargeError);
+
+    // Valid DOCTOR upload succeeds
+    const uploaded = await uploadAttachment(
+      doctorActor,
+      {
+        patientId,
+        encounterId,
+        category: "ULTRASOUND_IMAGE",
+        fileName: "../evil/us-abdome-01.png",
+        mimeType: "image/png",
+        data: samplePng,
+      },
+      CLIENT_META,
+      db,
+      storage,
+    );
+
+    expect(uploaded.sha256Checksum).toHaveLength(64);
+    expect(uploaded.fileName).toBe("us-abdome-01.png");
+    expect(uploaded.storageKey).not.toContain("..");
+
+    const listed = await listAttachments(doctorActor, { patientId, encounterId }, CLIENT_META, db);
+    expect(listed.some((item) => item.id === uploaded.id)).toBe(true);
+
+    const downloaded = await downloadAttachment(doctorActor, uploaded.id, CLIENT_META, db, storage);
+    expect(Buffer.from(downloaded.data).equals(Buffer.from(samplePng))).toBe(true);
+
+    // SECRETARY denied download
+    await expect(
+      downloadAttachment(secretaryActor, uploaded.id, CLIENT_META, db, storage),
+    ).rejects.toBeInstanceOf(AuthorizationError);
+  });
+
+  it("allows ADMIN to inspect audit logs, operational overview, and toggle rooms while denying non-ADMIN", async () => {
+    // Non-ADMIN denied audit logs and admin overview
+    await expect(listAuditLogs(doctorActor, {}, db)).rejects.toBeInstanceOf(AuthorizationError);
+    await expect(listAuditLogs(secretaryActor, {}, db)).rejects.toBeInstanceOf(AuthorizationError);
+    await expect(getAdminOverview(doctorActor, db)).rejects.toBeInstanceOf(AuthorizationError);
+    await expect(
+      toggleRoomActive(secretaryActor, roomId, false, CLIENT_META, db),
+    ).rejects.toBeInstanceOf(AuthorizationError);
+
+    // ADMIN retrieves filtered audit logs
+    const auditResult = await listAuditLogs(
+      adminActor,
+      { action: "DOCUMENT_CREATED", actorId: doctorUserId, limit: 20, offset: 0 },
+      db,
+    );
+    expect(auditResult.total).toBeGreaterThanOrEqual(2);
+    expect(auditResult.items.every((item) => item.action === "DOCUMENT_CREATED")).toBe(true);
+    // Ensure zero clinical plaintext fields exist in audit metadata
+    for (const item of auditResult.items) {
+      expect(item.metadata).not.toHaveProperty("body");
+      expect(item.metadata).not.toHaveProperty("subjective");
+    }
+
+    // ADMIN retrieves operational overview (no clinical notes)
+    const overview = await getAdminOverview(adminActor, db);
+    expect(overview.specialties.some((s) => s.id === specialtyId)).toBe(true);
+    expect(overview.rooms.some((r) => r.id === roomId)).toBe(true);
+    expect(overview.professionals.some((p) => p.id === doctorProfId)).toBe(true);
+    expect(overview.todayOperationalCounts.inProgress).toBeGreaterThanOrEqual(1);
+
+    // ADMIN toggles room active status with audit trail
+    const deactivated = await toggleRoomActive(adminActor, roomId, false, CLIENT_META, db);
+    expect(deactivated.isActive).toBe(false);
+
+    const reactivated = await toggleRoomActive(adminActor, roomId, true, CLIENT_META, db);
+    expect(reactivated.isActive).toBe(true);
+
+    const roomAuditRows = await db
+      .select()
+      .from(auditLogs)
+      .where(
+        and(
+          eq(auditLogs.resourceId, roomId),
+          eq(auditLogs.action, "ROOM_STATUS_UPDATED"),
+        ),
+      );
+    expect(roomAuditRows.length).toBeGreaterThanOrEqual(2);
+  });
+});

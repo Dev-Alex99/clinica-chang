@@ -1,1 +1,39 @@
 @import "tailwindcss";
+
+:root {
+  --brand-navy: #263547;
+  --brand-navy-hover: #1b2735;
+  --brand-aqua: #9ed8df;
+  --brand-aqua-soft: #e6f6f8;
+  --brand-aqua-border: #c3e7ec;
+  --brand-teal: #1e7a84;
+  --surface-page: #f4fafb;
+  --surface-card: #ffffff;
+}
+
+@theme inline {
+  --color-brand-navy: var(--brand-navy);
+  --color-brand-navy-hover: var(--brand-navy-hover);
+  --color-brand-aqua: var(--brand-aqua);
+  --color-brand-aqua-soft: var(--brand-aqua-soft);
+  --color-brand-aqua-border: var(--brand-aqua-border);
+  --color-brand-teal: var(--brand-teal);
+  --color-surface-page: var(--surface-page);
+  --color-surface-card: var(--surface-card);
+  --font-sans: var(--font-plus-jakarta-sans), ui-sans-serif, system-ui,
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, sans-serif;
+}
+
+@layer base {
+  body {
+    background-color: var(--surface-page);
+    color: var(--brand-navy);
+    font-family: var(--font-sans);
+  }
+
+  ::selection {
+    background-color: var(--brand-aqua);
+    color: var(--brand-navy);
+  }
+}

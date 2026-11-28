@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { hasRole } from "@/lib/auth/roles";
@@ -244,8 +245,19 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
   const knownWaitingIdsRef = useRef<Set<string>>(new Set());
   const highlightTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
+  const isDoctor = hasRole(actor, "DOCTOR");
   const isPsychologist =
     hasRole(actor, "PSYCHOLOGIST") || actor.councilType === "CRP";
+  const isPsychologistOnly = isPsychologist && !isDoctor;
+
+  const getClinicalRecordHref = (encounterId: string): string =>
+    isPsychologistOnly
+      ? `/atendimento/${encounterId}/psicologia`
+      : `/atendimento/${encounterId}`;
+
+  const openRecordPrimaryLabel = isPsychologistOnly
+    ? "Abrir Prontuário Psicológico (CRP)"
+    : "Abrir Prontuário Clínico";
 
   const scheduleHighlightRemoval = useCallback((encounterId: string) => {
     const existingTimer = highlightTimersRef.current.get(encounterId);
@@ -607,10 +619,10 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       {/* Top Workspace Header */}
-      <header className="flex flex-col gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+      <header className="flex flex-col gap-4 rounded-2xl border border-[#C3E7EC] bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+            <h1 className="text-2xl font-semibold tracking-tight text-[#263547]">
               Minha Fila Hoje
             </h1>
             {isPsychologist && (
@@ -648,7 +660,7 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
           <div
             className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium ring-1 ring-inset ${
               connectionState === "connected"
-                ? "bg-teal-50 text-teal-800 ring-teal-200"
+                ? "bg-emerald-50 text-emerald-800 ring-emerald-200"
                 : connectionState === "reconnecting"
                   ? "bg-amber-50 text-amber-800 ring-amber-200"
                   : "bg-slate-100 text-slate-600 ring-slate-200"
@@ -659,8 +671,8 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
             <span className="relative flex h-2 w-2" aria-hidden="true">
               {connectionState === "connected" ? (
                 <>
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-teal-400 opacity-75" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-teal-600" />
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-600" />
                 </>
               ) : connectionState === "reconnecting" ? (
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-500" />
@@ -679,7 +691,7 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
             type="button"
             onClick={() => void fetchQueue({ silent: false, detectNewArrivals: false })}
             disabled={isRefreshing}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#C3E7EC] bg-white px-3 py-1.5 text-xs font-semibold text-[#263547] transition hover:bg-[#E6F6F8] focus:outline-none focus:ring-2 focus:ring-[#1E7A84] focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <svg
               className={`h-3.5 w-3.5 text-slate-500 ${isRefreshing ? "animate-spin" : ""}`}
@@ -725,7 +737,7 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
               ? "border-amber-200 bg-amber-50 text-amber-900"
               : alert.kind === "error"
                 ? "border-rose-200 bg-rose-50 text-rose-900"
-                : "border-teal-200 bg-teal-50 text-teal-900"
+                : "border-[#C3E7EC] bg-[#E6F6F8] text-[#263547]"
           }`}
         >
           <div className="flex items-start gap-2.5">
@@ -759,14 +771,14 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
         <div
           role="status"
           aria-live="polite"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50/90 px-4 py-3 text-sm text-teal-900 shadow-xs"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#C3E7EC] bg-[#E6F6F8] px-4 py-3 text-sm text-[#263547] shadow-xs"
         >
           <div className="flex items-center gap-2.5">
-            <span className="flex h-2.5 w-2.5 rounded-full bg-teal-600" aria-hidden="true" />
+            <span className="flex h-2.5 w-2.5 rounded-full bg-[#1E7A84]" aria-hidden="true" />
             <p>
               <span className="font-semibold">Novo paciente na fila:</span>{" "}
               <span className="font-medium">{newArrival.patientDisplayName}</span>{" "}
-              <span className="text-teal-700">
+              <span className="text-[#1E7A84]">
                 (Senha {newArrival.queueNumber} • {newArrival.roomName})
               </span>
             </p>
@@ -774,7 +786,7 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
           <button
             type="button"
             onClick={() => setNewArrival(null)}
-            className="rounded-md px-2 py-1 text-xs font-medium text-teal-800 transition hover:bg-teal-100"
+            className="rounded-md px-2 py-1 text-xs font-semibold text-[#263547] transition hover:bg-[#C3E7EC]/60"
           >
             Dispensar
           </button>
@@ -783,11 +795,11 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
 
       {/* Summary Metric Cards */}
       <section aria-label="Resumo da fila de hoje" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-xs">
+        <div className="rounded-xl border border-[#C3E7EC]/80 bg-white p-4 shadow-xs">
           <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
             Aguardando
           </p>
-          <p className="mt-1.5 text-3xl font-semibold tabular-nums text-slate-900">
+          <p className="mt-1.5 text-3xl font-semibold tabular-nums text-[#263547]">
             {waitingEncounters.length}
           </p>
           <p className="mt-1 text-xs text-slate-500">na sala de espera</p>
@@ -803,17 +815,17 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
           <p className="mt-1 text-xs text-slate-500">aguardando entrada</p>
         </div>
 
-        <div className="rounded-xl border border-teal-200/80 bg-white p-4 shadow-xs">
-          <p className="text-xs font-medium uppercase tracking-wide text-teal-700">
+        <div className="rounded-xl border border-[#C3E7EC] bg-[#E6F6F8]/45 p-4 shadow-xs">
+          <p className="text-xs font-medium uppercase tracking-wide text-[#1E7A84]">
             Em Atendimento
           </p>
-          <p className="mt-1.5 text-3xl font-semibold tabular-nums text-teal-700">
+          <p className="mt-1.5 text-3xl font-semibold tabular-nums text-[#263547]">
             {inProgressEncounters.length}
           </p>
-          <p className="mt-1 text-xs text-slate-500">consulta ativa</p>
+          <p className="mt-1 text-xs text-[#1E7A84]">consulta ativa</p>
         </div>
 
-        <div className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-xs">
+        <div className="rounded-xl border border-[#C3E7EC]/80 bg-white p-4 shadow-xs">
           <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
             Finalizados hoje
           </p>
@@ -876,7 +888,7 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
                         void handleTransition(nextPatient, "CALLED");
                       }
                     }}
-                    className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#263547] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#1B2735] focus:outline-none focus:ring-2 focus:ring-[#1E7A84] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     Chamar Próximo ({waitingEncounters[0].queueNumber})
                   </button>
@@ -887,6 +899,7 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
                 {activeEncounters.map((encounter) => {
                   const isInProgress = encounter.status === "IN_PROGRESS";
                   const isBusy = pendingActionId === encounter.id;
+                  const recordHref = getClinicalRecordHref(encounter.id);
                   const referenceTime = isInProgress
                     ? (encounter.startedAt ?? encounter.calledAt ?? encounter.checkedInAt)
                     : (encounter.calledAt ?? encounter.checkedInAt);
@@ -897,7 +910,7 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
                       key={encounter.id}
                       className={`rounded-2xl border bg-white p-6 shadow-sm transition ${
                         isInProgress
-                          ? "border-teal-300 ring-1 ring-teal-100"
+                          ? "border-[#9ED8DF] ring-1 ring-[#E6F6F8]"
                           : "border-amber-300 ring-1 ring-amber-100"
                       }`}
                     >
@@ -907,20 +920,20 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
                             <span
                               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
                                 isInProgress
-                                  ? "bg-teal-700 text-white"
+                                  ? "bg-[#263547] text-white"
                                   : "bg-amber-100 text-amber-900 ring-1 ring-inset ring-amber-300"
                               }`}
                             >
                               <span
                                 className={`h-1.5 w-1.5 rounded-full ${
-                                  isInProgress ? "bg-teal-200" : "bg-amber-600"
+                                  isInProgress ? "bg-[#9ED8DF]" : "bg-amber-600"
                                 }`}
                                 aria-hidden="true"
                               />
                               {isInProgress ? "Em Atendimento" : "Paciente Chamado"}
                             </span>
 
-                            <span className="rounded-md bg-slate-100 px-2.5 py-1 font-mono text-xs font-semibold text-slate-700">
+                            <span className="rounded-md bg-[#E6F6F8] px-2.5 py-1 font-mono text-xs font-semibold text-[#263547]">
                               Senha {encounter.queueNumber}
                             </span>
 
@@ -928,7 +941,7 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
                           </div>
 
                           <div>
-                            <h3 className="text-xl font-semibold text-slate-900">
+                            <h3 className="text-xl font-semibold text-[#263547]">
                               {encounter.patientDisplayName}
                             </h3>
                             <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
@@ -940,7 +953,7 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
                               </span>
                               <span>
                                 <span className="text-slate-400">Consultório:</span>{" "}
-                                <strong className="font-medium text-slate-800">
+                                <strong className="font-medium text-[#1E7A84]">
                                   {encounter.roomName}
                                 </strong>
                               </span>
@@ -980,10 +993,16 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
                                 onClick={() =>
                                   void handleTransition(encounter, "IN_PROGRESS")
                                 }
-                                className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#263547] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#1B2735] focus:outline-none focus:ring-2 focus:ring-[#1E7A84] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
                               >
                                 {isBusy ? "Atualizando..." : "Iniciar Atendimento"}
                               </button>
+                              <Link
+                                href={recordHref}
+                                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#C3E7EC] bg-[#E6F6F8] px-3.5 py-2.5 text-sm font-semibold text-[#1E7A84] transition hover:bg-[#D5EFF3] hover:text-[#263547] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2"
+                              >
+                                Ver Prontuário
+                              </Link>
                               <button
                                 type="button"
                                 disabled={isBusy}
@@ -1002,61 +1021,72 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
                               </button>
                             </>
                           ) : (
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => void handleTransition(encounter, "FINISHED")}
-                              className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-                            >
-                              {isBusy ? "Finalizando..." : "Finalizar Atendimento"}
-                            </button>
+                            <>
+                              <Link
+                                href={recordHref}
+                                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#263547] px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2"
+                              >
+                                {isPsychologistOnly ? (
+                                  <svg
+                                    className="h-4 w-4 text-[#9ED8DF]"
+                                    viewBox="0 0 20 20"
+                                    fill="currentColor"
+                                    aria-hidden="true"
+                                  >
+                                    <path
+                                      fillRule="evenodd"
+                                      d="M10 1a4.5 4.5 0 0 0-4.5 4.5V9H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-.5V5.5A4.5 4.5 0 0 0 10 1Zm3 8V5.5a3 3 0 1 0-6 0V9h6Z"
+                                      clipRule="evenodd"
+                                    />
+                                  </svg>
+                                ) : (
+                                  <svg
+                                    className="h-4 w-4 text-[#9ED8DF]"
+                                    viewBox="0 0 20 20"
+                                    fill="currentColor"
+                                    aria-hidden="true"
+                                  >
+                                    <path
+                                      fillRule="evenodd"
+                                      d="M4.5 2A1.5 1.5 0 0 0 3 3.5v13A1.5 1.5 0 0 0 4.5 18h11a1.5 1.5 0 0 0 1.5-1.5V7.621a1.5 1.5 0 0 0-.44-1.06l-4.12-4.122A1.5 1.5 0 0 0 11.378 2H4.5Zm2.25 8.5a.75.75 0 0 0 0 1.5h6.5a.75.75 0 0 0 0-1.5h-6.5Zm0 3a.75.75 0 0 0 0 1.5h6.5a.75.75 0 0 0 0-1.5h-6.5Z"
+                                      clipRule="evenodd"
+                                    />
+                                  </svg>
+                                )}
+                                <span>{openRecordPrimaryLabel}</span>
+                              </Link>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleTransition(encounter, "FINISHED")}
+                                className="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-900 shadow-xs transition hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                              >
+                                {isBusy ? "Finalizando..." : "Finalizar Atendimento"}
+                              </button>
+                            </>
                           )}
                         </div>
                       </div>
 
-                      {/* Clinical Record Phase 2 Callout when IN_PROGRESS */}
-                      {isInProgress && (
-                        <div className="mt-5 space-y-2.5 border-t border-slate-100 pt-4">
-                          <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3 text-sm text-slate-700">
+                      {isInProgress && isPsychologist && (
+                        <div className="mt-4 border-t border-slate-100 pt-3.5">
+                          <div className="flex items-center gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2.5 text-xs font-medium text-indigo-900">
                             <svg
-                              className="mt-0.5 h-5 w-5 shrink-0 text-teal-600"
+                              className="h-4 w-4 shrink-0 text-indigo-600"
                               viewBox="0 0 20 20"
                               fill="currentColor"
                               aria-hidden="true"
                             >
                               <path
                                 fillRule="evenodd"
-                                d="M4.5 2A1.5 1.5 0 0 0 3 3.5v13A1.5 1.5 0 0 0 4.5 18h11a1.5 1.5 0 0 0 1.5-1.5V7.621a1.5 1.5 0 0 0-.44-1.06l-4.12-4.122A1.5 1.5 0 0 0 11.378 2H4.5Zm2.25 8.5a.75.75 0 0 0 0 1.5h6.5a.75.75 0 0 0 0-1.5h-6.5Zm0 3a.75.75 0 0 0 0 1.5h6.5a.75.75 0 0 0 0-1.5h-6.5Z"
+                                d="M10 1a4.5 4.5 0 0 0-4.5 4.5V9H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-.5V5.5A4.5 4.5 0 0 0 10 1Zm3 8V5.5a3 3 0 1 0-6 0V9h6Z"
                                 clipRule="evenodd"
                               />
                             </svg>
-                            <p>
-                              <span className="font-semibold text-slate-900">
-                                Prontuário Eletrônico (SOAP e formulários da especialidade)
-                              </span>{" "}
-                              — disponível na Fase 2.
-                            </p>
+                            <span>
+                              Ambiente de Prontuário Psicológico sigiloso — acesso restrito conforme Resolução CFP/CRP
+                            </span>
                           </div>
-
-                          {isPsychologist && (
-                            <div className="flex items-start gap-3 rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-sm text-indigo-900">
-                              <svg
-                                className="mt-0.5 h-5 w-5 shrink-0 text-indigo-600"
-                                viewBox="0 0 20 20"
-                                fill="currentColor"
-                                aria-hidden="true"
-                              >
-                                <path
-                                  fillRule="evenodd"
-                                  d="M10 1a4.5 4.5 0 0 0-4.5 4.5V9H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-.5V5.5A4.5 4.5 0 0 0 10 1Zm3 8V5.5a3 3 0 1 0-6 0V9h6Z"
-                                  clipRule="evenodd"
-                                />
-                              </svg>
-                              <p className="font-medium">
-                                Ambiente de Prontuário Psicológico sigiloso — CRP
-                              </p>
-                            </div>
-                          )}
                         </div>
                       )}
                     </article>
@@ -1098,7 +1128,7 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
                 </p>
               </div>
             ) : (
-              <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+              <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white shadow-xs">
                 {waitingEncounters.map((encounter, index) => {
                   const waitMinutes = computeElapsedMinutes(encounter.checkedInAt, nowMs);
                   const isHighlighted = highlightedIds.has(encounter.id);
@@ -1108,27 +1138,27 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
                     <li
                       key={encounter.id}
                       className={`flex flex-col gap-4 p-4 transition-colors sm:flex-row sm:items-center sm:justify-between sm:px-5 ${
-                        isHighlighted ? "bg-teal-50/70" : "hover:bg-slate-50/70"
+                        isHighlighted ? "bg-[#E6F6F8]/80" : "hover:bg-[#E6F6F8]/35"
                       }`}
                     >
                       <div className="flex items-start gap-3.5">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 font-mono text-xs font-semibold text-slate-700">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E6F6F8] font-mono text-xs font-semibold text-[#263547]">
                           {encounter.queueNumber}
                         </div>
 
                         <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-base font-semibold text-slate-900">
+                            <span className="text-base font-semibold text-[#263547]">
                               {encounter.patientDisplayName}
                             </span>
                             <PriorityBadge priority={encounter.priorityLevel} />
                             {index === 0 && (
-                              <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-700">
+                              <span className="rounded-full bg-[#E6F6F8] px-2 py-0.5 text-[11px] font-semibold text-[#1E7A84] ring-1 ring-inset ring-[#C3E7EC]">
                                 Próximo
                               </span>
                             )}
                             {isHighlighted && (
-                              <span className="rounded-full bg-teal-600 px-2 py-0.5 text-[11px] font-semibold text-white">
+                              <span className="rounded-full bg-[#1E7A84] px-2 py-0.5 text-[11px] font-semibold text-white">
                                 Novo
                               </span>
                             )}
@@ -1167,7 +1197,7 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
                           type="button"
                           disabled={pendingActionId !== null}
                           onClick={() => void handleTransition(encounter, "CALLED")}
-                          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#263547] px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-[#1B2735] focus:outline-none focus:ring-2 focus:ring-[#1E7A84] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           {isBusy ? "Chamando..." : "Chamar Paciente"}
                         </button>
@@ -1181,20 +1211,20 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
 
           {/* Section 3: Finalizados Hoje (FINISHED / NO_SHOW / CANCELLED) — Collapsible */}
           <section aria-labelledby="completed-today-heading">
-            <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+            <div className="overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white shadow-xs">
               <button
                 type="button"
                 id="completed-today-heading"
                 aria-expanded={isCompletedOpen}
                 aria-controls="completed-today-panel"
                 onClick={() => setIsCompletedOpen((prev) => !prev)}
-                className="flex w-full items-center justify-between px-5 py-4 text-left transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-teal-500"
+                className="flex w-full items-center justify-between px-5 py-4 text-left transition hover:bg-[#E6F6F8]/50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#1E7A84]"
               >
                 <div className="flex items-center gap-2.5">
-                  <span className="text-base font-semibold text-slate-900">
+                  <span className="text-base font-semibold text-[#263547]">
                     Finalizados Hoje
                   </span>
-                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                  <span className="rounded-full bg-[#E6F6F8] px-2.5 py-0.5 text-xs font-semibold text-[#263547]">
                     {completedEncounters.length}
                   </span>
                 </div>
@@ -1245,7 +1275,15 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
                               </div>
                             </div>
 
-                            <div className="flex items-center gap-3">
+                            <div className="flex flex-wrap items-center gap-3">
+                              {encounter.status === "FINISHED" && (
+                                <Link
+                                  href={getClinicalRecordHref(encounter.id)}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[#C3E7EC] bg-[#E6F6F8] px-2.5 py-1 text-xs font-semibold text-[#1E7A84] transition hover:bg-[#D5EFF3] hover:text-[#263547] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
+                                >
+                                  Ver Prontuário
+                                </Link>
+                              )}
                               <span
                                 className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${statusMeta.badgeClass}`}
                               >

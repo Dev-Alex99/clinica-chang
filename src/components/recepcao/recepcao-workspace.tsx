@@ -65,7 +65,7 @@ export function RecepcaoWorkspace({ initialCatalog }: RecepcaoWorkspaceProps) {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-[#263547]">
             Recepção &amp; Atendimento
           </h1>
           <p className="mt-1 text-sm text-slate-600">
@@ -77,7 +77,7 @@ export function RecepcaoWorkspace({ initialCatalog }: RecepcaoWorkspaceProps) {
       <div
         role="tablist"
         aria-label="Seções da recepção"
-        className="flex flex-wrap gap-2 border-b border-slate-200 pb-3"
+        className="flex flex-wrap gap-2 border-b border-[#C3E7EC] pb-3"
       >
         {TABS.map((tab) => {
           const isActive = activeTab === tab.id;
@@ -88,10 +88,10 @@ export function RecepcaoWorkspace({ initialCatalog }: RecepcaoWorkspaceProps) {
               role="tab"
               aria-selected={isActive}
               onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex min-h-11 items-center rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
+              className={`inline-flex min-h-11 items-center rounded-xl px-4 py-2 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1 ${
                 isActive
-                  ? "bg-teal-700 text-white shadow-xs"
-                  : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+                  ? "bg-[#263547] text-white shadow-xs"
+                  : "border border-[#C3E7EC] bg-white text-[#263547]/80 hover:bg-[#E6F6F8] hover:text-[#263547]"
               }`}
             >
               {tab.label}

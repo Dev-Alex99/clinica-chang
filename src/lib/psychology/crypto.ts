@@ -1,0 +1,176 @@
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+
+const AES_GCM_ALGORITHM = "aes-256-gcm" as const;
+const AES_256_KEY_BYTES = 32;
+const GCM_IV_BYTES = 12;
+const GCM_AUTH_TAG_BYTES = 16;
+
+const DEV_KEY_ID = "dev-local-v1";
+const DEFAULT_ENV_KEY_ID = "env-v1";
+const DEV_KEY_DERIVATION_SEED = "clinica-chang:dev-only:psychology-aes-256-gcm:v1";
+
+/**
+ * Typed cryptographic error for psychology record encryption/decryption failures.
+ * Never embeds plaintext or key material in error messages.
+ */
+export class PsychologyCryptoError extends Error {
+  public readonly code:
+    | "MISSING_ENCRYPTION_KEY"
+    | "INVALID_ENCRYPTION_KEY"
+    | "INVALID_CIPHERTEXT_ENVELOPE"
+    | "DECRYPTION_FAILED";
+
+  constructor(
+    code:
+      | "MISSING_ENCRYPTION_KEY"
+      | "INVALID_ENCRYPTION_KEY"
+      | "INVALID_CIPHERTEXT_ENVELOPE"
+      | "DECRYPTION_FAILED",
+    message: string,
+  ) {
+    super(message);
+    this.name = "PsychologyCryptoError";
+    this.code = code;
+  }
+}
+
+export interface EncryptedPsychologyPayload {
+  readonly ciphertext: Buffer;
+  readonly iv: Buffer;
+  readonly authTag: Buffer;
+  readonly keyId: string;
+}
+
+export interface DecryptPsychologyInput {
+  readonly ciphertext: Buffer;
+  readonly iv: Buffer;
+  readonly authTag: Buffer;
+  readonly keyId?: string;
+}
+
+interface ResolvedEncryptionKey {
+  readonly key: Buffer;
+  readonly keyId: string;
+}
+
+function parseEncryptionKeyMaterial(rawKey: string): Buffer {
+  const trimmed = rawKey.trim();
+
+  // 64 hex characters -> 32 bytes
+  if (/^[0-9a-fA-F]{64}$/.test(trimmed)) {
+    return Buffer.from(trimmed, "hex");
+  }
+
+  // Base64 (standard or URL-safe) decoding to exactly 32 bytes
+  const normalizedBase64 = trimmed.replace(/-/g, "+").replace(/_/g, "/");
+  const decoded = Buffer.from(normalizedBase64, "base64");
+  if (decoded.length === AES_256_KEY_BYTES) {
+    const reencoded = decoded.toString("base64").replace(/=+$/, "");
+    const candidate = normalizedBase64.replace(/=+$/, "");
+    if (reencoded === candidate) {
+      return decoded;
+    }
+  }
+
+  throw new PsychologyCryptoError(
+    "INVALID_ENCRYPTION_KEY",
+    "PSYCHOLOGY_ENCRYPTION_KEY must be a 32-byte key encoded as 64-char hex or base64.",
+  );
+}
+
+function resolvePsychologyEncryptionKey(): ResolvedEncryptionKey {
+  const rawEnvKey = process.env.PSYCHOLOGY_ENCRYPTION_KEY;
+  if (rawEnvKey !== undefined && rawEnvKey.trim().length > 0) {
+    const key = parseEncryptionKeyMaterial(rawEnvKey);
+    const configuredKeyId = process.env.PSYCHOLOGY_ENCRYPTION_KEY_ID?.trim();
+    const keyId =
+      configuredKeyId !== undefined && configuredKeyId.length > 0
+        ? configuredKeyId
+        : DEFAULT_ENV_KEY_ID;
+    return { key, keyId };
+  }
+
+  if (process.env.NODE_ENV === "production") {
+    throw new PsychologyCryptoError(
+      "MISSING_ENCRYPTION_KEY",
+      "PSYCHOLOGY_ENCRYPTION_KEY is required in production.",
+    );
+  }
+
+  // Deterministic development/test fallback (never allowed in production).
+  const devKey = createHash("sha256").update(DEV_KEY_DERIVATION_SEED, "utf8").digest();
+  return { key: devKey, keyId: DEV_KEY_ID };
+}
+
+/**
+ * Computes a 64-character lowercase SHA-256 hex digest for CFM/CFP record integrity sealing.
+ */
+export function computeSha256Hex(content: string): string {
+  return createHash("sha256").update(content, "utf8").digest("hex");
+}
+
+/**
+ * Encrypts confidential psychology plaintext using AES-256-GCM with a fresh
+ * 96-bit (12-byte) random IV and 128-bit (16-byte) authentication tag.
+ */
+export function encryptPsychologyPayload(plaintext: string): EncryptedPsychologyPayload {
+  const { key, keyId } = resolvePsychologyEncryptionKey();
+  const iv = randomBytes(GCM_IV_BYTES);
+  const cipher = createCipheriv(AES_GCM_ALGORITHM, key, iv, {
+    authTagLength: GCM_AUTH_TAG_BYTES,
+  });
+
+  const ciphertext = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
+  const authTag = cipher.getAuthTag();
+
+  return {
+    ciphertext,
+    iv,
+    authTag,
+    keyId,
+  };
+}
+
+/**
+ * Decrypts and authenticates an AES-256-GCM encrypted psychology payload.
+ * Fails closed with `PsychologyCryptoError` if IV, auth tag, or ciphertext was tampered with.
+ */
+export function decryptPsychologyPayload(payload: DecryptPsychologyInput): string {
+  if (payload.iv.length !== GCM_IV_BYTES) {
+    throw new PsychologyCryptoError(
+      "INVALID_CIPHERTEXT_ENVELOPE",
+      "Invalid AES-256-GCM IV length.",
+    );
+  }
+
+  if (payload.authTag.length !== GCM_AUTH_TAG_BYTES) {
+    throw new PsychologyCryptoError(
+      "INVALID_CIPHERTEXT_ENVELOPE",
+      "Invalid AES-256-GCM authentication tag length.",
+    );
+  }
+
+  const { key } = resolvePsychologyEncryptionKey();
+
+  try {
+    const decipher = createDecipheriv(AES_GCM_ALGORITHM, key, payload.iv, {
+      authTagLength: GCM_AUTH_TAG_BYTES,
+    });
+    decipher.setAuthTag(payload.authTag);
+
+    const decrypted = Buffer.concat([
+      decipher.update(payload.ciphertext),
+      decipher.final(),
+    ]);
+
+    return decrypted.toString("utf8");
+  } catch (error: unknown) {
+    if (error instanceof PsychologyCryptoError) {
+      throw error;
+    }
+    throw new PsychologyCryptoError(
+      "DECRYPTION_FAILED",
+      "Failed to authenticate and decrypt psychology payload.",
+    );
+  }
+}

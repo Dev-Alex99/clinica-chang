@@ -1,0 +1,471 @@
+import { createHash } from "node:crypto";
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { dirname, resolve, sep } from "node:path";
+import { and, desc, eq } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
+import { z } from "zod";
+import { getDb } from "@/db";
+import type { AppDatabase } from "@/db";
+import { attachments, patients } from "@/db/schema";
+import type { Attachment } from "@/db/schema";
+import { ATTACHMENT_CATEGORIES } from "@/db/schema/enums";
+import type { AttachmentCategory } from "@/db/schema/enums";
+import { generateUuidV7 } from "@/db/uuid";
+import { recordAuditEvent } from "@/lib/audit/audit-service";
+import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
+import type { AuthActor } from "@/lib/auth/roles";
+import type { RequestClientMetadata } from "@/lib/auth/session";
+
+export const ALLOWED_ATTACHMENT_MIME_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "application/pdf",
+] as const;
+
+export type AllowedAttachmentMimeType = (typeof ALLOWED_ATTACHMENT_MIME_TYPES)[number];
+
+export const MAX_ATTACHMENT_SIZE_BYTES = 15 * 1024 * 1024; // 15 MB
+
+const MIME_TO_EXTENSION: Readonly<Record<AllowedAttachmentMimeType, string>> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "application/pdf": "pdf",
+};
+
+const SAFE_STORAGE_KEY_REGEX = /^[a-z0-9_-]+\/[0-9a-f-]+\.[a-z0-9]+$/;
+
+/**
+ * Storage abstraction designed for seamless migration from local filesystem
+ * to AWS S3 (`sa-east-1`, SSE-KMS) without changing service or route code.
+ */
+export interface AttachmentStorage {
+  readonly bucketName: string;
+  putObject(key: string, data: Uint8Array, contentType: string): Promise<void>;
+  getObject(key: string): Promise<Uint8Array>;
+  deleteObject(key: string): Promise<void>;
+}
+
+/**
+ * Local filesystem adapter under `storage/attachments/` with strict
+ * path-traversal protection and UUID-only object keys.
+ */
+export class LocalFilesystemAttachmentStorage implements AttachmentStorage {
+  public readonly bucketName: string;
+  private readonly baseDir: string;
+
+  constructor(
+    baseDir: string = process.env.ATTACHMENT_STORAGE_DIR ??
+      resolve(process.cwd(), "storage", "attachments"),
+    bucketName: string = "local-clinica-chang-attachments",
+  ) {
+    this.baseDir = resolve(baseDir);
+    this.bucketName = bucketName;
+  }
+
+  private resolveSafePath(key: string): string {
+    if (!SAFE_STORAGE_KEY_REGEX.test(key) || key.includes("..") || key.includes("\0")) {
+      throw new AttachmentValidationError("Chave de armazenamento inválida.");
+    }
+
+    const fullPath = resolve(this.baseDir, key);
+    const normalizedBase = this.baseDir.endsWith(sep) ? this.baseDir : `${this.baseDir}${sep}`;
+    if (!fullPath.startsWith(normalizedBase)) {
+      throw new AttachmentValidationError("Tentativa de acesso fora do diretório permitido.");
+    }
+
+    return fullPath;
+  }
+
+  public async putObject(key: string, data: Uint8Array, _contentType: string): Promise<void> {
+    const targetPath = this.resolveSafePath(key);
+    await mkdir(dirname(targetPath), { recursive: true });
+    await writeFile(targetPath, data);
+  }
+
+  public async getObject(key: string): Promise<Uint8Array> {
+    const targetPath = this.resolveSafePath(key);
+    const buffer = await readFile(targetPath);
+    return new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  }
+
+  public async deleteObject(key: string): Promise<void> {
+    const targetPath = this.resolveSafePath(key);
+    await unlink(targetPath);
+  }
+}
+
+export const defaultAttachmentStorage: AttachmentStorage =
+  new LocalFilesystemAttachmentStorage();
+
+export const listAttachmentsFilterSchema = z.object({
+  patientId: z.string().uuid("ID de paciente inválido.").optional(),
+  encounterId: z.string().uuid("ID de atendimento inválido.").optional(),
+});
+
+export type ListAttachmentsFilter = z.input<typeof listAttachmentsFilterSchema>;
+
+export const uploadAttachmentMetadataSchema = z.object({
+  patientId: z.string().uuid("ID de paciente inválido."),
+  encounterId: z.string().uuid("ID de atendimento inválido.").optional(),
+  clinicalRecordId: z.string().uuid("ID de prontuário inválido.").optional(),
+  category: z.enum(ATTACHMENT_CATEGORIES).default("ULTRASOUND_IMAGE"),
+  fileName: z.string().trim().min(1, "Nome do arquivo obrigatório.").max(255),
+  mimeType: z.enum(ALLOWED_ATTACHMENT_MIME_TYPES),
+});
+
+export type UploadAttachmentInput = {
+  readonly patientId: string;
+  readonly encounterId?: string | undefined;
+  readonly clinicalRecordId?: string | undefined;
+  readonly category?: AttachmentCategory | undefined;
+  readonly fileName: string;
+  readonly mimeType: string;
+  readonly data: Uint8Array;
+};
+
+export const attachmentIdParamSchema = z.string().uuid("ID de anexo inválido.");
+
+export class AttachmentValidationError extends Error {
+  public readonly statusCode = 400 as const;
+  public readonly code = "ATTACHMENT_INVALID" as const;
+  public readonly userMessagePtBr: string;
+
+  constructor(userMessagePtBr: string) {
+    super(userMessagePtBr);
+    this.name = "AttachmentValidationError";
+    this.userMessagePtBr = userMessagePtBr;
+  }
+}
+
+export class AttachmentTooLargeError extends Error {
+  public readonly statusCode = 413 as const;
+  public readonly code = "ATTACHMENT_TOO_LARGE" as const;
+  public readonly userMessagePtBr = "O arquivo excede o tamanho máximo permitido de 15 MB.";
+
+  constructor() {
+    super(`Attachment exceeds max size of ${MAX_ATTACHMENT_SIZE_BYTES} bytes`);
+    this.name = "AttachmentTooLargeError";
+  }
+}
+
+export class AttachmentUnsupportedMediaTypeError extends Error {
+  public readonly statusCode = 415 as const;
+  public readonly code = "UNSUPPORTED_MEDIA_TYPE" as const;
+  public readonly userMessagePtBr =
+    "Tipo de arquivo não suportado. Utilize JPEG, PNG, WebP ou PDF.";
+
+  constructor(mimeType: string) {
+    super(`Unsupported attachment MIME type: ${mimeType}`);
+    this.name = "AttachmentUnsupportedMediaTypeError";
+  }
+}
+
+export class AttachmentNotFoundError extends Error {
+  public readonly statusCode = 404 as const;
+  public readonly code = "ATTACHMENT_NOT_FOUND" as const;
+  public readonly attachmentId: string;
+  public readonly userMessagePtBr = "Anexo não encontrado.";
+
+  constructor(attachmentId: string) {
+    super(`Attachment ${attachmentId} not found`);
+    this.name = "AttachmentNotFoundError";
+    this.attachmentId = attachmentId;
+  }
+}
+
+export class AttachmentPatientNotFoundError extends Error {
+  public readonly statusCode = 404 as const;
+  public readonly code = "PATIENT_NOT_FOUND" as const;
+  public readonly userMessagePtBr = "Paciente não encontrado.";
+
+  constructor(patientId: string) {
+    super(`Patient ${patientId} not found`);
+    this.name = "AttachmentPatientNotFoundError";
+  }
+}
+
+export interface DownloadedAttachment {
+  readonly attachment: Attachment;
+  readonly data: Uint8Array;
+  readonly safeFileName: string;
+}
+
+function resolveActorRole(actor: AuthActor): string {
+  return actor.activeRole ?? actor.roles[0] ?? "UNKNOWN";
+}
+
+function sanitizeDisplayFileName(rawName: string): string {
+  const base = rawName.split(/[\\/]/).pop() ?? "anexo";
+  const cleaned = base.replace(/[^\w.\-() ]+/g, "_").trim();
+  return cleaned.length > 0 ? cleaned.slice(0, 180) : "anexo";
+}
+
+function isAllowedMimeType(mimeType: string): mimeType is AllowedAttachmentMimeType {
+  return (ALLOWED_ATTACHMENT_MIME_TYPES as readonly string[]).includes(mimeType);
+}
+
+async function recordAccessDenied(
+  db: AppDatabase,
+  actor: AuthActor,
+  resourceId: string | null,
+  patientId: string | null,
+  clientMeta: RequestClientMetadata,
+  reason: string,
+): Promise<void> {
+  await recordAuditEvent(db, {
+    actorId: actor.userId,
+    actorRole: resolveActorRole(actor),
+    action: "ACCESS_DENIED",
+    resourceType: "attachments",
+    resourceId,
+    patientId,
+    ipAddress: clientMeta.ipAddress,
+    userAgent: clientMeta.userAgent,
+    metadata: { reason },
+  });
+}
+
+/**
+ * Lists attachments filtered by optional `patientId` and/or `encounterId`.
+ * Restricted to authorized physicians (`ultrasound_reports:read`) with fail-closed audit.
+ */
+export async function listAttachments(
+  actor: AuthActor,
+  filters: ListAttachmentsFilter,
+  clientMeta: RequestClientMetadata,
+  db: AppDatabase = getDb(),
+): Promise<readonly Attachment[]> {
+  const parsedFilters = listAttachmentsFilterSchema.parse(filters);
+
+  try {
+    assertAuthorized(actor, "ultrasound_reports", "read");
+  } catch (error: unknown) {
+    if (error instanceof AuthorizationError) {
+      await recordAccessDenied(
+        db,
+        actor,
+        null,
+        parsedFilters.patientId ?? null,
+        clientMeta,
+        "Denied read on attachments",
+      );
+    }
+    throw error;
+  }
+
+  const conditions: SQL[] = [];
+  if (parsedFilters.patientId !== undefined) {
+    conditions.push(eq(attachments.patientId, parsedFilters.patientId));
+  }
+  if (parsedFilters.encounterId !== undefined) {
+    conditions.push(eq(attachments.encounterId, parsedFilters.encounterId));
+  }
+
+  const rows = await db
+    .select()
+    .from(attachments)
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .orderBy(desc(attachments.createdAt));
+
+  await recordAuditEvent(db, {
+    actorId: actor.userId,
+    actorRole: resolveActorRole(actor),
+    action: "ATTACHMENT_LISTED",
+    resourceType: "attachments",
+    resourceId: null,
+    patientId: parsedFilters.patientId ?? null,
+    ipAddress: clientMeta.ipAddress,
+    userAgent: clientMeta.userAgent,
+    metadata: {
+      encounterId: parsedFilters.encounterId ?? null,
+      resultCount: rows.length,
+    },
+  });
+
+  return rows;
+}
+
+/**
+ * Validates, hashes (SHA-256), persists to storage, records metadata in PostgreSQL,
+ * and writes a fail-closed `ATTACHMENT_UPLOADED` audit event.
+ */
+export async function uploadAttachment(
+  actor: AuthActor,
+  input: UploadAttachmentInput,
+  clientMeta: RequestClientMetadata,
+  db: AppDatabase = getDb(),
+  storage: AttachmentStorage = defaultAttachmentStorage,
+): Promise<Attachment> {
+  try {
+    assertAuthorized(actor, "ultrasound_reports", "create");
+  } catch (error: unknown) {
+    if (error instanceof AuthorizationError) {
+      await recordAccessDenied(
+        db,
+        actor,
+        null,
+        null,
+        clientMeta,
+        "Denied upload on attachments",
+      );
+    }
+    throw error;
+  }
+
+  if (!isAllowedMimeType(input.mimeType)) {
+    throw new AttachmentUnsupportedMediaTypeError(input.mimeType);
+  }
+
+  if (input.data.byteLength <= 0) {
+    throw new AttachmentValidationError("O arquivo enviado está vazio.");
+  }
+
+  if (input.data.byteLength > MAX_ATTACHMENT_SIZE_BYTES) {
+    throw new AttachmentTooLargeError();
+  }
+
+  const parsedMeta = uploadAttachmentMetadataSchema.parse({
+    patientId: input.patientId,
+    ...(input.encounterId !== undefined ? { encounterId: input.encounterId } : {}),
+    ...(input.clinicalRecordId !== undefined
+      ? { clinicalRecordId: input.clinicalRecordId }
+      : {}),
+    category: input.category ?? "ULTRASOUND_IMAGE",
+    fileName: sanitizeDisplayFileName(input.fileName),
+    mimeType: input.mimeType,
+  });
+
+  const [patientRow] = await db
+    .select({ id: patients.id })
+    .from(patients)
+    .where(eq(patients.id, parsedMeta.patientId))
+    .limit(1);
+
+  if (patientRow === undefined) {
+    throw new AttachmentPatientNotFoundError(parsedMeta.patientId);
+  }
+
+  const attachmentId = generateUuidV7();
+  const ext = MIME_TO_EXTENSION[parsedMeta.mimeType];
+  const categoryDir = parsedMeta.category.toLowerCase();
+  const storageKey = `${categoryDir}/${attachmentId}.${ext}`;
+  const sha256Checksum = createHash("sha256").update(input.data).digest("hex");
+
+  await storage.putObject(storageKey, input.data, parsedMeta.mimeType);
+
+  try {
+    return await db.transaction(async (tx) => {
+      const [created] = await tx
+        .insert(attachments)
+        .values({
+          id: attachmentId,
+          patientId: parsedMeta.patientId,
+          encounterId: parsedMeta.encounterId ?? null,
+          clinicalRecordId: parsedMeta.clinicalRecordId ?? null,
+          category: parsedMeta.category,
+          fileName: parsedMeta.fileName,
+          mimeType: parsedMeta.mimeType,
+          sizeBytes: input.data.byteLength,
+          storageBucket: storage.bucketName,
+          storageKey,
+          sha256Checksum,
+          uploadedBy: actor.userId,
+        })
+        .returning();
+
+      if (created === undefined) {
+        throw new Error("Attachment insert returned no row");
+      }
+
+      await recordAuditEvent(tx, {
+        actorId: actor.userId,
+        actorRole: resolveActorRole(actor),
+        action: "ATTACHMENT_UPLOADED",
+        resourceType: "attachments",
+        resourceId: created.id,
+        patientId: created.patientId,
+        ipAddress: clientMeta.ipAddress,
+        userAgent: clientMeta.userAgent,
+        metadata: {
+          category: created.category,
+          mimeType: created.mimeType,
+          sizeBytes: created.sizeBytes,
+          sha256Checksum: created.sha256Checksum,
+        },
+      });
+
+      return created;
+    });
+  } catch (error: unknown) {
+    // Clean up orphaned object if DB transaction or audit failed
+    await storage.deleteObject(storageKey).catch(() => undefined);
+    throw error;
+  }
+}
+
+/**
+ * Downloads an attachment binary after verifying RBAC (`ultrasound_reports:export`)
+ * and recording a fail-closed `ATTACHMENT_DOWNLOADED` audit event.
+ */
+export async function downloadAttachment(
+  actor: AuthActor,
+  attachmentId: string,
+  clientMeta: RequestClientMetadata,
+  db: AppDatabase = getDb(),
+  storage: AttachmentStorage = defaultAttachmentStorage,
+): Promise<DownloadedAttachment> {
+  const validAttachmentId = attachmentIdParamSchema.parse(attachmentId);
+
+  const [row] = await db
+    .select()
+    .from(attachments)
+    .where(eq(attachments.id, validAttachmentId))
+    .limit(1);
+
+  if (row === undefined) {
+    throw new AttachmentNotFoundError(validAttachmentId);
+  }
+
+  try {
+    assertAuthorized(actor, "ultrasound_reports", "export");
+  } catch (error: unknown) {
+    if (error instanceof AuthorizationError) {
+      await recordAccessDenied(
+        db,
+        actor,
+        row.id,
+        row.patientId,
+        clientMeta,
+        "Denied download on attachment",
+      );
+    }
+    throw error;
+  }
+
+  const data = await storage.getObject(row.storageKey);
+
+  await recordAuditEvent(db, {
+    actorId: actor.userId,
+    actorRole: resolveActorRole(actor),
+    action: "ATTACHMENT_DOWNLOADED",
+    resourceType: "attachments",
+    resourceId: row.id,
+    patientId: row.patientId,
+    ipAddress: clientMeta.ipAddress,
+    userAgent: clientMeta.userAgent,
+    metadata: {
+      category: row.category,
+      mimeType: row.mimeType,
+      sizeBytes: row.sizeBytes,
+      sha256Checksum: row.sha256Checksum,
+    },
+  });
+
+  return {
+    attachment: row,
+    data,
+    safeFileName: sanitizeDisplayFileName(row.fileName),
+  };
+}

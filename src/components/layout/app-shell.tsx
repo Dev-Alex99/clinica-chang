@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ReactNode } from "react";
+import { ClinicaChangLogo } from "@/components/brand/clinica-chang-logo";
 import { hasAnyRole } from "@/lib/auth/roles";
 import type { AuthActor, Role } from "@/lib/auth/roles";
 
 export interface AppShellProps {
   actor: AuthActor;
-  activePath: "/recepcao" | "/atendimento";
+  activePath: "/recepcao" | "/atendimento" | "/admin";
   children: ReactNode;
 }
 
@@ -21,8 +22,8 @@ const ROLE_LABELS_PT_BR: Readonly<Record<Role, string>> = {
 };
 
 const ROLE_BADGE_CLASSES: Readonly<Record<Role, string>> = {
-  SECRETARY: "bg-teal-50 text-teal-800 border-teal-200",
-  DOCTOR: "bg-sky-50 text-sky-800 border-sky-200",
+  SECRETARY: "bg-[#E6F6F8] text-[#1E7A84] border-[#C3E7EC]",
+  DOCTOR: "bg-sky-50 text-[#263547] border-sky-200",
   PSYCHOLOGIST: "bg-indigo-50 text-indigo-800 border-indigo-200",
   ADMIN: "bg-amber-50 text-amber-800 border-amber-200",
 };
@@ -50,6 +51,7 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
 
   const canAccessRecepcao = hasAnyRole(actor, ["SECRETARY", "ADMIN"]);
   const canAccessAtendimento = hasAnyRole(actor, ["DOCTOR", "PSYCHOLOGIST"]);
+  const canAccessAdmin = hasAnyRole(actor, ["ADMIN"]);
   const actorDisplayLabel = resolveActorDisplayLabel(actor);
 
   async function handleLogout(): Promise<void> {
@@ -71,52 +73,42 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
     }
   }
 
+  const navLinkClass = (isActive: boolean): string =>
+    `inline-flex min-h-10 items-center rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1 ${
+      isActive
+        ? "bg-[#263547] text-white shadow-xs"
+        : "text-[#263547]/80 hover:bg-[#E6F6F8] hover:text-[#263547]"
+    }`;
+
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
+    <div className="min-h-screen bg-[var(--surface-page)] text-[var(--brand-navy)]">
+      <header className="sticky top-0 z-30 border-b border-[var(--brand-aqua-border)] bg-white/95 shadow-[0_1px_2px_rgba(38,53,71,0.04)] backdrop-blur-xs">
+        <div
+          aria-hidden="true"
+          className="h-1 w-full bg-gradient-to-r from-[#9ED8DF] via-[#BBE5EA] to-[#9ED8DF]"
+        />
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center gap-6">
             <Link
               href={canAccessRecepcao ? "/recepcao" : "/atendimento"}
-              className="flex items-center gap-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 rounded-lg"
+              className="inline-flex items-center rounded-lg py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2"
             >
-              <span
-                aria-hidden="true"
-                className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-700 text-white shadow-xs"
-              >
-                <svg
-                  className="h-5 w-5"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M12 5v14" />
-                  <path d="M5 12h14" />
-                </svg>
-              </span>
-              <span className="flex flex-col">
-                <span className="text-base font-bold tracking-tight text-slate-900">
-                  Clínica Chang
-                </span>
-                <span className="text-[11px] font-medium text-slate-500">
-                  Sistema Clínico • Bahia
-                </span>
-              </span>
+              <ClinicaChangLogo
+                variant="full"
+                aquaAccent
+                subtitle="Gestão Clínica • Bahia"
+              />
             </Link>
 
-            <nav aria-label="Navegação principal" className="flex items-center gap-1.5">
+            <nav
+              aria-label="Navegação principal"
+              className="flex flex-wrap items-center gap-1.5"
+            >
               {canAccessRecepcao && (
                 <Link
                   href="/recepcao"
                   aria-current={activePath === "/recepcao" ? "page" : undefined}
-                  className={`inline-flex min-h-10 items-center rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors ${
-                    activePath === "/recepcao"
-                      ? "bg-teal-700 text-white shadow-xs"
-                      : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
-                  }`}
+                  className={navLinkClass(activePath === "/recepcao")}
                 >
                   Recepção
                 </Link>
@@ -126,13 +118,19 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
                 <Link
                   href="/atendimento"
                   aria-current={activePath === "/atendimento" ? "page" : undefined}
-                  className={`inline-flex min-h-10 items-center rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors ${
-                    activePath === "/atendimento"
-                      ? "bg-teal-700 text-white shadow-xs"
-                      : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
-                  }`}
+                  className={navLinkClass(activePath === "/atendimento")}
                 >
                   Minha Fila
+                </Link>
+              )}
+
+              {canAccessAdmin && (
+                <Link
+                  href="/admin"
+                  aria-current={activePath === "/admin" ? "page" : undefined}
+                  className={navLinkClass(activePath === "/admin")}
+                >
+                  Administração
                 </Link>
               )}
             </nav>
@@ -140,7 +138,7 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
 
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-semibold text-slate-800">
+              <span className="text-sm font-semibold text-[#263547]">
                 {actorDisplayLabel}
               </span>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -161,7 +159,7 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
                 void handleLogout();
               }}
               disabled={isLoggingOut}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[var(--brand-aqua-border)] bg-white px-3.5 py-2 text-sm font-semibold text-[#263547] transition-colors hover:border-[#9ED8DF] hover:bg-[#E6F6F8] hover:text-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <svg
                 aria-hidden="true"
