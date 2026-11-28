@@ -6,6 +6,7 @@ On 2026-11-28, this historical project wiki was initialized to record dated proj
 
 - [Project Identity and Scope](./decisions/project-identity-and-scope.md) — Origin of the clinic management application, MVP boundaries (2026-11-26), and the rename from `Farol Clínica` to `Clínica Chang` (2026-11-28).
 - [Tech Stack and Architecture](./decisions/tech-stack-and-architecture.md) — Core technology stack selected on 2026-11-26 and rationale for SSE with PostgreSQL `LISTEN/NOTIFY` over WebSockets/Redis.
+- [Brand Identity and Theme](./decisions/brand-identity-and-theme.md) — Clínica Chang logo palette (`#263547`, `#9ED8DF`, `#E6F6F8`, `#1E7A84`), `Plus Jakarta Sans`, and `<ClinicaChangLogo />` standardized on 2026-11-28 (`clinica-chang@74ad33c`).
 
 ## Compliance
 
@@ -15,3 +16,4 @@ On 2026-11-28, this historical project wiki was initialized to record dated proj
 
 - [Phase 0 — Foundation & Pit of Success](./milestones/phase-0-foundation.md) — Completion of Phase 0 on `main` (2026-11-28, `clinica-chang@9e4eea9`), including database schema/triggers, RBAC, auth, fail-closed auditing, and 43 passing tests.
 - [Phase 1 — Reception, Agenda, and Real-Time SSE Routing MVP](./milestones/phase-1-reception-and-routing.md) — Completion of Phase 1 on `main` (2026-11-28, `clinica-chang@37cac37`), delivering e-SUS/CadSUS patients, clinic catalog & appointments, encounter state machine with optimistic locking & SSE `LISTEN/NOTIFY`, `pt-BR` UI workspaces (`/login`, `/recepcao`, `/atendimento`), and 71 passing tests.
+- [Phase 2 & 3 — Clinical Records, Psychology CRP, Branded PDFs, Admin Audit & Theme](./milestones/phase-2-and-3-complete.md) — Completion of Phases 2 & 3 on `main` (2026-11-28, `clinica-chang@74ad33c`), delivering specialty medical records (CFM), encrypted CFP/CRP psychology records, branded clinical PDFs, attachment storage, `/admin` overview & LGPD audit console, Clínica Chang theme, 92 passing tests, and live HTTP smoke verification.
