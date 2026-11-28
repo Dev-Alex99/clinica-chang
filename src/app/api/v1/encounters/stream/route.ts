@@ -1,0 +1,125 @@
+import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
+import { assertAuthorized } from "@/lib/auth/rbac";
+import { hasAnyRole } from "@/lib/auth/roles";
+import type { AuthActor } from "@/lib/auth/roles";
+import { getCurrentActor } from "@/lib/auth/session";
+import { mapEncounterRouteError } from "@/lib/encounters/encounter-service";
+import {
+  formatSseEvent,
+  getQueueSseHub,
+  SSE_HEARTBEAT_COMMENT,
+  SSE_HEARTBEAT_INTERVAL_MS,
+} from "@/lib/encounters/sse-hub";
+import type { QueueEventPayload } from "@/lib/encounters/sse-hub";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+function shouldDeliverEventToActor(
+  actor: AuthActor,
+  event: QueueEventPayload,
+): boolean {
+  if (hasAnyRole(actor, ["SECRETARY", "ADMIN"])) {
+    return true;
+  }
+
+  if (actor.professionalId === null || actor.professionalId.trim().length === 0) {
+    return false;
+  }
+
+  return (
+    event.professionalId === actor.professionalId ||
+    event.previousProfessionalId === actor.professionalId
+  );
+}
+
+export async function GET(request: NextRequest): Promise<Response> {
+  try {
+    const actor = await getCurrentActor();
+    if (actor === null) {
+      return NextResponse.json(
+        {
+          type: "about:blank",
+          title: "Unauthorized",
+          status: 401,
+          code: "UNAUTHORIZED",
+          detail: "Sessão expirada ou não autenticada.",
+        },
+        { status: 401, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+
+    assertAuthorized(actor, "encounters", "read");
+
+    const encoder = new TextEncoder();
+    const hub = getQueueSseHub();
+
+    let cleanup: (() => void) | null = null;
+
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        let closed = false;
+
+        const safeEnqueue = (chunk: string): void => {
+          if (closed) {
+            return;
+          }
+          try {
+            controller.enqueue(encoder.encode(chunk));
+          } catch {
+            performCleanup();
+          }
+        };
+
+        const unsubscribe = hub.subscribe((event) => {
+          if (!shouldDeliverEventToActor(actor, event)) {
+            return;
+          }
+          const eventId = `${event.encounterId}:${event.version}`;
+          safeEnqueue(formatSseEvent(event, eventId));
+        });
+
+        const heartbeatTimer = setInterval(() => {
+          safeEnqueue(SSE_HEARTBEAT_COMMENT);
+        }, SSE_HEARTBEAT_INTERVAL_MS);
+
+        const performCleanup = (): void => {
+          if (closed) {
+            return;
+          }
+          closed = true;
+          clearInterval(heartbeatTimer);
+          unsubscribe();
+          request.signal.removeEventListener("abort", performCleanup);
+          try {
+            controller.close();
+          } catch {
+            // Stream already closed
+          }
+        };
+
+        cleanup = performCleanup;
+        request.signal.addEventListener("abort", performCleanup);
+
+        // Flush stream headers immediately so EventSource transitions to OPEN
+        safeEnqueue(": connected\n\n");
+      },
+      cancel() {
+        cleanup?.();
+      },
+    });
+
+    return new Response(stream, {
+      status: 200,
+      headers: {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        Connection: "keep-alive",
+        "X-Accel-Buffering": "no",
+      },
+    });
+  } catch (error: unknown) {
+    return mapEncounterRouteError(error);
+  }
+}

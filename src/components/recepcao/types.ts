@@ -1,0 +1,366 @@
+import { z } from "zod";
+import {
+  APPOINTMENT_STATUSES,
+  APPOINTMENT_TYPES,
+  BIOLOGICAL_SEXES,
+  COUNCIL_TYPES,
+  ENCOUNTER_PRIORITIES,
+  ENCOUNTER_STATUSES,
+  RECORD_DOMAINS,
+  ROOM_TYPES,
+} from "@/db/schema/enums";
+import type {
+  AppointmentStatus,
+  AppointmentType,
+  BiologicalSex,
+  EncounterPriority,
+  EncounterStatus,
+  RaceColor,
+} from "@/db/schema/enums";
+import { stripNonDigits } from "@/lib/validators/br";
+
+export const CLINIC_TIMEZONE = "America/Bahia";
+export const BAHIA_UTC_OFFSET = "-03:00";
+
+export const patientListItemSchema = z.object({
+  id: z.string(),
+  cpf: z.string().nullable(),
+  cns: z.string().nullable(),
+  fullName: z.string(),
+  socialName: z.string().nullable(),
+  birthDate: z.string(),
+  biologicalSex: z.enum(BIOLOGICAL_SEXES),
+  motherName: z.string().nullable(),
+  phone: z.string(),
+  phoneIsWhatsapp: z.boolean(),
+  addressCity: z.string().nullable(),
+  addressUf: z.string().nullable(),
+  isActive: z.boolean(),
+});
+
+export type PatientListItemDto = z.infer<typeof patientListItemSchema>;
+
+export const patientsListResponseSchema = z.object({
+  data: z.array(patientListItemSchema),
+  pagination: z
+    .object({
+      total: z.number(),
+      limit: z.number(),
+      offset: z.number(),
+    })
+    .optional(),
+});
+
+export const catalogSpecialtySchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  namePt: z.string(),
+  recordDomain: z.enum(RECORD_DOMAINS),
+  defaultDurationMin: z.number(),
+});
+
+export const catalogRoomSchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  namePt: z.string(),
+  roomType: z.enum(ROOM_TYPES),
+});
+
+export const catalogProfessionalSchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  displayName: z.string(),
+  councilType: z.enum(COUNCIL_TYPES),
+  councilNumber: z.string(),
+  councilUf: z.string(),
+  defaultRoomId: z.string().nullable(),
+  signatureTitlePt: z.string(),
+  specialtyIds: z.array(z.string()),
+});
+
+export const clinicCatalogSchema = z.object({
+  specialties: z.array(catalogSpecialtySchema),
+  rooms: z.array(catalogRoomSchema),
+  professionals: z.array(catalogProfessionalSchema),
+});
+
+export type ClinicCatalogDto = z.infer<typeof clinicCatalogSchema>;
+
+export const appointmentListItemSchema = z.object({
+  id: z.string(),
+  patientId: z.string(),
+  patientDisplayName: z.string(),
+  professionalId: z.string(),
+  professionalName: z.string(),
+  specialtyId: z.string(),
+  specialtyName: z.string(),
+  roomId: z.string().nullable(),
+  roomName: z.string().nullable(),
+  scheduledStart: z.string(),
+  scheduledEnd: z.string(),
+  appointmentType: z.enum(APPOINTMENT_TYPES),
+  isWalkIn: z.boolean(),
+  status: z.enum(APPOINTMENT_STATUSES),
+  notes: z.string().nullable(),
+  cancellationReason: z.string().nullable(),
+  version: z.number(),
+});
+
+export type AppointmentListItemDto = z.infer<typeof appointmentListItemSchema>;
+
+export const appointmentsListResponseSchema = z.object({
+  data: z.array(appointmentListItemSchema),
+});
+
+export const encounterQueueItemSchema = z.object({
+  id: z.string(),
+  appointmentId: z.string().nullable(),
+  patientId: z.string(),
+  patientDisplayName: z.string(),
+  professionalId: z.string(),
+  professionalName: z.string(),
+  specialtyId: z.string(),
+  specialtyCode: z.string(),
+  specialtyName: z.string(),
+  roomId: z.string(),
+  roomCode: z.string(),
+  roomName: z.string(),
+  queueNumber: z.string(),
+  priorityLevel: z.enum(ENCOUNTER_PRIORITIES),
+  status: z.enum(ENCOUNTER_STATUSES),
+  checkedInAt: z.string(),
+  calledAt: z.string().nullable(),
+  startedAt: z.string().nullable(),
+  finishedAt: z.string().nullable(),
+  checkedInBy: z.string(),
+  version: z.number(),
+});
+
+export type EncounterQueueItemDto = z.infer<typeof encounterQueueItemSchema>;
+
+export const encountersListResponseSchema = z.object({
+  data: z.array(encounterQueueItemSchema),
+});
+
+export const PRIORITY_LABELS: Readonly<Record<EncounterPriority, string>> = {
+  URGENT: "Urgência",
+  PRIORITY_LEGAL: "Prioritário (Lei)",
+  NORMAL: "Normal",
+};
+
+export const PRIORITY_BADGE_STYLES: Readonly<Record<EncounterPriority, string>> = {
+  URGENT: "bg-red-100 text-red-800 border-red-300",
+  PRIORITY_LEGAL: "bg-amber-100 text-amber-900 border-amber-300",
+  NORMAL: "bg-slate-100 text-slate-700 border-slate-200",
+};
+
+export const ENCOUNTER_STATUS_LABELS: Readonly<Record<EncounterStatus, string>> = {
+  WAITING: "Aguardando",
+  CALLED: "Chamado",
+  IN_PROGRESS: "Em Atendimento",
+  FINISHED: "Finalizado",
+  CANCELLED: "Cancelado",
+  NO_SHOW: "Faltou",
+};
+
+export const APPOINTMENT_TYPE_LABELS: Readonly<Record<AppointmentType, string>> = {
+  FIRST_VISIT: "1ª Consulta",
+  FOLLOW_UP: "Retorno",
+  EXAM: "Exame",
+  PROCEDURE: "Procedimento",
+  WALK_IN: "Encaixe",
+};
+
+export const APPOINTMENT_STATUS_LABELS: Readonly<Record<AppointmentStatus, string>> = {
+  SCHEDULED: "Agendado",
+  CONFIRMED: "Confirmado",
+  CHECKED_IN: "Na Fila",
+  CANCELLED: "Cancelado",
+  NO_SHOW: "Faltou",
+  COMPLETED: "Concluído",
+};
+
+export const APPOINTMENT_STATUS_STYLES: Readonly<Record<AppointmentStatus, string>> = {
+  SCHEDULED: "bg-sky-50 text-sky-800 border-sky-200",
+  CONFIRMED: "bg-teal-50 text-teal-800 border-teal-200",
+  CHECKED_IN: "bg-amber-50 text-amber-800 border-amber-200",
+  COMPLETED: "bg-emerald-50 text-emerald-800 border-emerald-200",
+  CANCELLED: "bg-slate-100 text-slate-600 border-slate-200",
+  NO_SHOW: "bg-red-50 text-red-700 border-red-200",
+};
+
+export const BIOLOGICAL_SEX_LABELS: Readonly<Record<BiologicalSex, string>> = {
+  FEMALE: "Feminino",
+  MALE: "Masculino",
+  INTERSEX: "Intersexo",
+  UNKNOWN: "Não informado",
+};
+
+export const RACE_COLOR_LABELS: Readonly<Record<RaceColor, string>> = {
+  BRANCA: "Branca",
+  PRETA: "Preta",
+  PARDA: "Parda",
+  AMARELA: "Amarela",
+  INDIGENA: "Indígena",
+  UNINFORMED: "Não informada",
+};
+
+export function getPatientDisplayName(patient: {
+  readonly fullName: string;
+  readonly socialName: string | null;
+}): string {
+  if (patient.socialName !== null && patient.socialName.trim().length > 0) {
+    return patient.socialName.trim();
+  }
+  return patient.fullName;
+}
+
+export function getTodayBahiaIso(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: CLINIC_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
+export function formatTimeBahia(isoDateTime: string): string {
+  const date = new Date(isoDateTime);
+  if (Number.isNaN(date.getTime())) {
+    return "--:--";
+  }
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: CLINIC_TIMEZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
+export function formatIsoDateToBr(isoDate: string): string {
+  const parts = isoDate.split("-");
+  if (parts.length !== 3) {
+    return isoDate;
+  }
+  const [year, month, day] = parts;
+  if (year === undefined || month === undefined || day === undefined) {
+    return isoDate;
+  }
+  return `${day}/${month}/${year}`;
+}
+
+export function formatPhoneBr(raw: string): string {
+  const digits = stripNonDigits(raw);
+  if (digits.length === 11) {
+    return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+  }
+  if (digits.length === 10) {
+    return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
+  }
+  return raw;
+}
+
+export function calculateElapsedMinutes(isoDateTime: string, nowMs: number): number {
+  const startMs = Date.parse(isoDateTime);
+  if (Number.isNaN(startMs)) {
+    return 0;
+  }
+  return Math.max(0, Math.floor((nowMs - startMs) / 60_000));
+}
+
+export function formatElapsedMinutesPtBr(minutes: number): string {
+  if (minutes < 1) {
+    return "agora";
+  }
+  if (minutes === 1) {
+    return "há 1 min";
+  }
+  if (minutes < 60) {
+    return `há ${minutes} min`;
+  }
+  const hours = Math.floor(minutes / 60);
+  const remMinutes = minutes % 60;
+  if (remMinutes === 0) {
+    return `há ${hours}h`;
+  }
+  return `há ${hours}h ${remMinutes}m`;
+}
+
+const structuredApiErrorSchema = z.object({
+  error: z.object({
+    code: z.string().optional(),
+    message: z.string(),
+    field: z.string().optional(),
+    details: z
+      .array(
+        z.object({
+          path: z.string(),
+          message: z.string(),
+        }),
+      )
+      .optional(),
+    issues: z
+      .array(
+        z.object({
+          path: z.string(),
+          message: z.string(),
+        }),
+      )
+      .optional(),
+  }),
+});
+
+const problemDetailsErrorSchema = z.object({
+  code: z.string().optional(),
+  detail: z.string(),
+});
+
+const simpleErrorSchema = z.object({
+  error: z.string(),
+});
+
+export interface ParsedApiError {
+  readonly code: string | undefined;
+  readonly field: string | undefined;
+  readonly message: string;
+  readonly fieldMessages: readonly string[];
+}
+
+export function parseApiError(payload: unknown, fallbackMessage: string): ParsedApiError {
+  const structured = structuredApiErrorSchema.safeParse(payload);
+  if (structured.success) {
+    const issueList = structured.data.error.details ?? structured.data.error.issues ?? [];
+    return {
+      code: structured.data.error.code,
+      field: structured.data.error.field,
+      message: structured.data.error.message,
+      fieldMessages: issueList.map((item) => item.message),
+    };
+  }
+
+  const problem = problemDetailsErrorSchema.safeParse(payload);
+  if (problem.success) {
+    return {
+      code: problem.data.code,
+      field: undefined,
+      message: problem.data.detail,
+      fieldMessages: [],
+    };
+  }
+
+  const simple = simpleErrorSchema.safeParse(payload);
+  if (simple.success) {
+    return {
+      code: undefined,
+      field: undefined,
+      message: simple.data.error,
+      fieldMessages: [],
+    };
+  }
+
+  return {
+    code: undefined,
+    field: undefined,
+    message: fallbackMessage,
+    fieldMessages: [],
+  };
+}
