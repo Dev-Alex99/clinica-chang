@@ -13,6 +13,7 @@ import type { SpecialtyPayload, VitalsInput } from "@/lib/clinical/clinical-sche
 
 export interface EncounterWorkspaceData {
   readonly id: string;
+  readonly professionalId: string;
   readonly status: EncounterStatus;
   readonly version: number;
   readonly queueNumber: string;

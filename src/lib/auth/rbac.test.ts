@@ -361,6 +361,17 @@ describe("RBAC Policy Engine — Role Matrix & Immutability", () => {
       }),
     ).toBe(false);
 
+    // Direct return/referral booking allowed for active CRM/CRP clinicians; updates/deletes remain restricted
+    expect(canAccessResource(doctorActor, "appointments", "create")).toBe(true);
+    expect(canAccessResource(doctorActor, "appointments", "update")).toBe(false);
+    expect(canAccessResource(doctorActor, "appointments", "delete")).toBe(false);
+    expect(canAccessResource(psychologistActor, "appointments", "create")).toBe(true);
+    expect(canAccessResource(psychologistActor, "appointments", "update")).toBe(false);
+    expect(canAccessResource(psychologistActor, "appointments", "delete")).toBe(false);
+    expect(canAccessResource(psychologistWithoutCrp, "appointments", "create")).toBe(
+      false,
+    );
+
     // Own queue/agenda scoping
     expect(
       canAccessResource(doctorActor, "encounters", "update", {

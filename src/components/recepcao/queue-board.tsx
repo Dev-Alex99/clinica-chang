@@ -13,6 +13,12 @@ import type { EncounterPriority, EncounterStatus } from "@/db/schema/enums";
 import { calculateAgeYears } from "@/lib/patients/patient-schemas";
 import { stripNonDigits } from "@/lib/validators/br";
 import {
+  addDaysToIsoDate,
+  formatShortDatePtBr,
+  getTodayBahiaDateString,
+  QuickScheduleModal,
+} from "@/components/shared/quick-schedule-modal";
+import {
   calculateElapsedMinutes,
   CLINICAL_DOCUMENT_TYPE_LABELS,
   ENCOUNTER_STATUS_LABELS,
@@ -233,6 +239,8 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
   const [pendingReferrals, setPendingReferrals] = useState<InternalReferralItemDto[]>([]);
   const [busyReferralId, setBusyReferralId] = useState<string | null>(null);
   const [resolvingReferralId, setResolvingReferralId] = useState<string | null>(null);
+  const [schedulingReferral, setSchedulingReferral] =
+    useState<InternalReferralItemDto | null>(null);
 
   // Quick Walk-in Check-in Modal
   const [isWalkInModalOpen, setIsWalkInModalOpen] = useState(false);
@@ -1463,12 +1471,40 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
                     <button
                       type="button"
                       disabled={isBusyRef}
+                      onClick={() => setSchedulingReferral(referral)}
+                      className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold shadow-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] disabled:opacity-60 ${
+                        referral.kind === "RETURN_SUGGESTION" ||
+                        referral.urgency === "SCHEDULED"
+                          ? "bg-[#1E7A84] text-white hover:bg-[#17626A]"
+                          : "border border-[#1E7A84] bg-[#E6F6F8] text-[#1E7A84] hover:bg-[#D5EFF3] hover:text-[#263547]"
+                      }`}
+                    >
+                      <svg
+                        aria-hidden="true"
+                        className="h-3.5 w-3.5 shrink-0"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                        <line x1="16" y1="2" x2="16" y2="6" />
+                        <line x1="8" y1="2" x2="8" y2="6" />
+                        <line x1="3" y1="10" x2="21" y2="10" />
+                      </svg>
+                      <span>Agendar Horário</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusyRef}
                       onClick={() => {
                         void handleResolveReferral(referral, "SCHEDULED");
                       }}
-                      className="inline-flex h-8 items-center justify-center rounded-lg border border-[#C3E7EC] bg-[#E6F6F8] px-2.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-[#D5EFF3] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] disabled:opacity-60"
+                      className="inline-flex h-8 items-center justify-center rounded-lg border border-[#C3E7EC] bg-white px-2.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] disabled:opacity-60"
                     >
-                      Agendado
+                      Já Agendado
                     </button>
                     <button
                       type="button"
@@ -1895,6 +1931,45 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
             </form>
           </div>
         </div>
+      )}
+      {schedulingReferral !== null && (
+        <QuickScheduleModal
+          open={true}
+          onClose={() => setSchedulingReferral(null)}
+          patientId={schedulingReferral.patientId}
+          patientName={schedulingReferral.patientDisplayName}
+          defaultDate={
+            schedulingReferral.suggestedDays !== null &&
+            schedulingReferral.suggestedDays > 0
+              ? addDaysToIsoDate(
+                  getTodayBahiaDateString(),
+                  schedulingReferral.suggestedDays,
+                )
+              : getTodayBahiaDateString()
+          }
+          {...(schedulingReferral.targetProfessionalId !== null
+            ? { defaultProfessionalId: schedulingReferral.targetProfessionalId }
+            : schedulingReferral.kind === "RETURN_SUGGESTION"
+              ? { defaultProfessionalId: schedulingReferral.fromProfessionalId }
+              : {})}
+          {...(schedulingReferral.targetSpecialtyId !== null
+            ? { defaultSpecialtyId: schedulingReferral.targetSpecialtyId }
+            : {})}
+          referralId={schedulingReferral.id}
+          title={
+            schedulingReferral.kind === "RETURN_SUGGESTION"
+              ? "Agendar Retorno Solicitado"
+              : "Agendar Encaminhamento"
+          }
+          onScheduled={(result) => {
+            setBanner({
+              tone: "success",
+              text: `Agendamento confirmado para ${schedulingReferral.patientDisplayName} em ${formatShortDatePtBr(result.date)} às ${result.startLabel} (${result.professionalName}).`,
+            });
+            setSchedulingReferral(null);
+            void fetchPendingReferrals();
+          }}
+        />
       )}
     </section>
   );

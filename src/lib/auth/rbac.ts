@@ -225,6 +225,7 @@ export function canAccessResource(
     case "appointments": {
       switch (action) {
         case "create":
+          return isSecretary || isAdmin || isDoctor || isPsychologist;
         case "update":
         case "delete":
           return isSecretary || isAdmin;

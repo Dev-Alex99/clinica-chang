@@ -3,6 +3,8 @@ import { getDb } from "@/db";
 import type { AppDatabase } from "@/db";
 import {
   appointments,
+  encounters,
+  internalReferrals,
   patients,
   professionals,
   professionalSpecialties,
@@ -24,6 +26,7 @@ import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import { hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { emitQueueNotification } from "@/lib/encounters/sse-hub";
 import {
   appointmentIdParamSchema,
   createAppointmentSchema,
@@ -518,8 +521,73 @@ export async function createAppointment(
         status: created.status,
         scheduledStart: created.scheduledStart.toISOString(),
         scheduledEnd: created.scheduledEnd.toISOString(),
+        referralId: parsed.referralId ?? null,
       },
     });
+
+    if (parsed.referralId !== undefined) {
+      const [existingReferral] = await tx
+        .select()
+        .from(internalReferrals)
+        .where(eq(internalReferrals.id, parsed.referralId))
+        .for("update")
+        .limit(1);
+
+      if (existingReferral !== undefined && existingReferral.status === "PENDING") {
+        const resolvedAt = new Date();
+        await tx
+          .update(internalReferrals)
+          .set({
+            status: "SCHEDULED",
+            resolvedByUserId: actor.userId,
+            resolvedAt,
+          })
+          .where(eq(internalReferrals.id, existingReferral.id));
+
+        await recordAuditEvent(tx, {
+          actorId: actor.userId,
+          actorRole: resolveActorRole(actor),
+          action: "INTERNAL_REFERRAL_RESOLVED",
+          resourceType: "internal_referral",
+          resourceId: existingReferral.id,
+          patientId: existingReferral.patientId,
+          ipAddress: clientMeta?.ipAddress ?? null,
+          userAgent: clientMeta?.userAgent ?? null,
+          metadata: {
+            previousStatus: existingReferral.status,
+            status: "SCHEDULED",
+            kind: existingReferral.kind,
+            appointmentId: created.id,
+          },
+        });
+
+        if (existingReferral.sourceEncounterId !== null) {
+          const [sourceEncounter] = await tx
+            .select({
+              id: encounters.id,
+              professionalId: encounters.professionalId,
+              roomId: encounters.roomId,
+              status: encounters.status,
+              version: encounters.version,
+            })
+            .from(encounters)
+            .where(eq(encounters.id, existingReferral.sourceEncounterId))
+            .limit(1);
+
+          if (sourceEncounter !== undefined) {
+            await emitQueueNotification(tx, {
+              type: "ENCOUNTER_UPDATED",
+              encounterId: sourceEncounter.id,
+              professionalId: sourceEncounter.professionalId,
+              roomId: sourceEncounter.roomId,
+              status: sourceEncounter.status,
+              version: sourceEncounter.version,
+              timestamp: resolvedAt.toISOString(),
+            });
+          }
+        }
+      }
+    }
 
     return created;
   });

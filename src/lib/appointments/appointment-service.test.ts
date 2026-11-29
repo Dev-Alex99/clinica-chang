@@ -10,6 +10,7 @@ import * as schema from "@/db/schema";
 import {
   appointments,
   auditLogs,
+  internalReferrals,
   patients,
   professionals,
   professionalSpecialties,
@@ -82,11 +83,13 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
 
   const runSuffix = generateUuidV7().replace(/-/g, "").slice(-12);
   const createdAppointmentIds: string[] = [];
+  const createdReferralIds: string[] = [];
 
   let secretaryUserId: string;
   let adminUserId: string;
   let doctor1UserId: string;
   let doctor2UserId: string;
+  let psychologistUserId: string;
   let inactiveDoctorUserId: string;
 
   let doctor1ProfId: string;
@@ -123,6 +126,7 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
     adminUserId = generateUuidV7();
     doctor1UserId = generateUuidV7();
     doctor2UserId = generateUuidV7();
+    psychologistUserId = generateUuidV7();
     inactiveDoctorUserId = generateUuidV7();
 
     doctor1ProfId = generateUuidV7();
@@ -165,6 +169,13 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
         email: `doc2-appt-${runSuffix}@clinicachang.local`,
         passwordHash: "scrypt$test$hash",
         fullName: `Dr. Marcos Silva ${runSuffix}`,
+        isActive: true,
+      },
+      {
+        id: psychologistUserId,
+        email: `psy-appt-${runSuffix}@clinicachang.local`,
+        passwordHash: "scrypt$test$hash",
+        fullName: `Psi. Camila Rocha ${runSuffix}`,
         isActive: true,
       },
       {
@@ -326,7 +337,7 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
     };
 
     psychologistActor = {
-      userId: generateUuidV7(),
+      userId: psychologistUserId,
       roles: ["PSYCHOLOGIST"],
       activeRole: "PSYCHOLOGIST",
       isActive: true,
@@ -347,6 +358,11 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
   });
 
   afterAll(async () => {
+    if (createdReferralIds.length > 0) {
+      await db
+        .delete(internalReferrals)
+        .where(inArray(internalReferrals.id, createdReferralIds));
+    }
     if (createdAppointmentIds.length > 0) {
       await db
         .delete(appointments)
@@ -674,38 +690,90 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
     });
   });
 
-  describe("RBAC enforcement", () => {
-    it("denies DOCTOR and PSYCHOLOGIST from creating or updating appointments (403)", async () => {
-      await expect(
-        createAppointment(
-          doctor1Actor,
-          {
-            patientId: patientWithSocialNameId,
-            professionalId: doctor1ProfId,
-            specialtyId: activeSpecialtyId,
-            scheduledStart: "2027-03-16T10:00:00-03:00",
-            scheduledEnd: "2027-03-16T10:30:00-03:00",
-          },
-          clientMeta,
-          db,
-        ),
-      ).rejects.toBeInstanceOf(AuthorizationError);
+  describe("RBAC enforcement & direct clinician booking with atomic referral resolution", () => {
+    it("allows DOCTOR and PSYCHOLOGIST to create return appointments and atomically resolves PENDING referralId to SCHEDULED, while denying updates (403)", async () => {
+      const referralId = generateUuidV7();
+      await db.insert(internalReferrals).values({
+        id: referralId,
+        patientId: patientWithSocialNameId,
+        sourceEncounterId: null,
+        fromProfessionalId: doctor1ProfId,
+        targetSpecialtyId: activeSpecialtyId,
+        targetProfessionalId: doctor1ProfId,
+        kind: "RETURN_SUGGESTION",
+        urgency: "SCHEDULED",
+        suggestedDays: 30,
+        notes: "Retorno em 30 dias com exames",
+        status: "PENDING",
+      });
+      createdReferralIds.push(referralId);
 
-      await expect(
-        createAppointment(
-          psychologistActor,
-          {
-            patientId: patientWithSocialNameId,
-            professionalId: doctor1ProfId,
-            specialtyId: activeSpecialtyId,
-            scheduledStart: "2027-03-16T10:00:00-03:00",
-            scheduledEnd: "2027-03-16T10:30:00-03:00",
-          },
-          clientMeta,
-          db,
-        ),
-      ).rejects.toBeInstanceOf(AuthorizationError);
+      // DOCTOR can directly book a return appointment and atomically resolve the pending referral
+      const doctorBooking = await createAppointment(
+        doctor1Actor,
+        {
+          patientId: patientWithSocialNameId,
+          professionalId: doctor1ProfId,
+          specialtyId: activeSpecialtyId,
+          roomId: activeRoom1Id,
+          scheduledStart: "2027-03-16T10:00:00-03:00",
+          scheduledEnd: "2027-03-16T10:30:00-03:00",
+          appointmentType: "FOLLOW_UP",
+          referralId,
+        },
+        clientMeta,
+        db,
+      );
+      createdAppointmentIds.push(doctorBooking.id);
+      expect(doctorBooking.status).toBe("SCHEDULED");
+      expect(doctorBooking.appointmentType).toBe("FOLLOW_UP");
+      expect(doctorBooking.createdBy).toBe(doctor1UserId);
 
+      // Verify internal_referrals row was atomically transitioned to SCHEDULED
+      const [resolvedReferral] = await db
+        .select()
+        .from(internalReferrals)
+        .where(eq(internalReferrals.id, referralId));
+
+      expect(resolvedReferral).toBeDefined();
+      expect(resolvedReferral?.status).toBe("SCHEDULED");
+      expect(resolvedReferral?.resolvedByUserId).toBe(doctor1UserId);
+      expect(resolvedReferral?.resolvedAt).not.toBeNull();
+
+      // Verify INTERNAL_REFERRAL_RESOLVED audit event was recorded
+      const [referralAudit] = await db
+        .select()
+        .from(auditLogs)
+        .where(
+          and(
+            eq(auditLogs.resourceType, "internal_referral"),
+            eq(auditLogs.resourceId, referralId),
+            eq(auditLogs.action, "INTERNAL_REFERRAL_RESOLVED"),
+          ),
+        );
+      expect(referralAudit).toBeDefined();
+      expect(referralAudit?.actorId).toBe(doctor1UserId);
+      expect(referralAudit?.patientId).toBe(patientWithSocialNameId);
+
+      // PSYCHOLOGIST can also create a follow-up appointment
+      const psyBooking = await createAppointment(
+        psychologistActor,
+        {
+          patientId: patientLegalNameOnlyId,
+          professionalId: doctor2ProfId,
+          specialtyId: activeSpecialtyId,
+          scheduledStart: "2027-03-16T11:00:00-03:00",
+          scheduledEnd: "2027-03-16T11:30:00-03:00",
+          appointmentType: "FOLLOW_UP",
+        },
+        clientMeta,
+        db,
+      );
+      createdAppointmentIds.push(psyBooking.id);
+      expect(psyBooking.status).toBe("SCHEDULED");
+      expect(psyBooking.createdBy).toBe(psychologistUserId);
+
+      // Clinicians still cannot update existing appointments (403)
       await expect(
         updateAppointment(
           doctor1Actor,

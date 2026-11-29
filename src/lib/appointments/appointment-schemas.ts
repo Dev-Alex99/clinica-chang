@@ -62,6 +62,7 @@ export const createAppointmentSchema = z
     appointmentType: appointmentTypeSchema.optional(),
     isWalkIn: z.boolean().optional(),
     allowOverlap: z.boolean().optional(),
+    referralId: uuidSchema.optional(),
     notes: z
       .string()
       .trim()

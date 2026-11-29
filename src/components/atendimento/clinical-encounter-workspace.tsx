@@ -14,6 +14,12 @@ import { HistoryPanel } from "./clinical/history-panel";
 import { SpecialtyForms } from "./clinical/specialty-forms";
 import { VoiceDictationButton } from "./clinical/voice-dictation-button";
 import {
+  addDaysToIsoDate,
+  formatShortDatePtBr,
+  getTodayBahiaDateString,
+  QuickScheduleModal,
+} from "@/components/shared/quick-schedule-modal";
+import {
   calculateAgeYears,
   createDefaultSpecialtyPayload,
   extractApiErrorMessage,
@@ -120,6 +126,27 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
   const [isSubmittingReferral, setIsSubmittingReferral] = useState(false);
   const [referralError, setReferralError] = useState<string | null>(null);
   const referralPopoverRef = useRef<HTMLDivElement | null>(null);
+
+  // Direct Return Quick-Schedule Modal state
+  const [showQuickScheduleModal, setShowQuickScheduleModal] = useState(false);
+  const [quickScheduleDefaultDate, setQuickScheduleDefaultDate] = useState<string>(() =>
+    addDaysToIsoDate(getTodayBahiaDateString(), 30),
+  );
+  const [quickScheduleDefaultSpecialtyId, setQuickScheduleDefaultSpecialtyId] = useState<string>(
+    encounter.specialty.id,
+  );
+
+  function openQuickReturnSchedule(daysOffset: number, specialtyId?: string): void {
+    const safeDays = Number.isInteger(daysOffset) && daysOffset >= 1 ? daysOffset : 30;
+    setQuickScheduleDefaultDate(addDaysToIsoDate(getTodayBahiaDateString(), safeDays));
+    setQuickScheduleDefaultSpecialtyId(
+      specialtyId !== undefined && specialtyId.trim().length > 0
+        ? specialtyId
+        : encounter.specialty.id,
+    );
+    setShowReferralPopover(false);
+    setShowQuickScheduleModal(true);
+  }
 
   useEffect(() => {
     if (!showReferralPopover) {
@@ -598,6 +625,32 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
 
           {/* Primary Actions */}
           <div className="flex flex-wrap items-center gap-2">
+            {/* Direct 1-Click Return Scheduling Button */}
+            <button
+              type="button"
+              onClick={() => {
+                openQuickReturnSchedule(30, encounter.specialty.id);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#1E7A84] bg-[#E6F6F8] px-3 py-1.5 text-xs font-semibold text-[#1E7A84] transition-colors hover:bg-[#D5EFF3] hover:text-[#263547]"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.75}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-3.5 w-3.5 shrink-0"
+              >
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" />
+              </svg>
+              <span>Agendar Retorno</span>
+            </button>
+
             {/* Internal Referral / Return Suggestion Popover */}
             <div ref={referralPopoverRef} className="relative">
               <button
@@ -826,17 +879,48 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
                       />
                     </div>
 
-                    <button
-                      type="submit"
-                      disabled={isSubmittingReferral}
-                      className="w-full rounded-xl bg-[#1E7A84] px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#17626A] disabled:opacity-60"
-                    >
-                      {isSubmittingReferral
-                        ? "Enviando à recepção..."
-                        : referralMode === "INTERNAL_REFERRAL"
-                          ? "Enviar Encaminhamento à Recepção"
-                          : "Enviar Sugestão de Retorno"}
-                    </button>
+                    {referralMode === "RETURN_SUGGESTION" ? (
+                      <div className="space-y-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const parsed = Number.parseInt(returnDaysInput.trim(), 10);
+                            const days =
+                              Number.isInteger(parsed) && parsed >= 1 && parsed <= 3650
+                                ? parsed
+                                : 30;
+                            openQuickReturnSchedule(
+                              days,
+                              referralTargetSpecialtyId.trim().length > 0
+                                ? referralTargetSpecialtyId
+                                : encounter.specialty.id,
+                            );
+                          }}
+                          className="w-full rounded-xl bg-[#1E7A84] px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#17626A]"
+                        >
+                          Ver Disponibilidade e Agendar
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={isSubmittingReferral}
+                          className="w-full rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] px-3 py-1.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8] disabled:opacity-60"
+                        >
+                          {isSubmittingReferral
+                            ? "Avisando recepção..."
+                            : "Avisar Recepção"}
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="submit"
+                        disabled={isSubmittingReferral}
+                        className="w-full rounded-xl bg-[#1E7A84] px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#17626A] disabled:opacity-60"
+                      >
+                        {isSubmittingReferral
+                          ? "Enviando à recepção..."
+                          : "Enviar Encaminhamento à Recepção"}
+                      </button>
+                    )}
                   </form>
                 </div>
               )}
@@ -1391,6 +1475,22 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
           </div>
         </div>
       )}
+      <QuickScheduleModal
+        open={showQuickScheduleModal}
+        onClose={() => setShowQuickScheduleModal(false)}
+        patientId={encounter.patient.id}
+        patientName={displayName}
+        defaultDate={quickScheduleDefaultDate}
+        defaultProfessionalId={encounter.professionalId}
+        defaultSpecialtyId={quickScheduleDefaultSpecialtyId}
+        title="Agendar Retorno"
+        onScheduled={(result) => {
+          setFeedbackError(null);
+          setFeedbackSuccess(
+            `Retorno agendado para ${formatShortDatePtBr(result.date)} às ${result.startLabel} com ${result.professionalName}.`,
+          );
+        }}
+      />
     </div>
   );
 }

@@ -73,6 +73,7 @@ export default async function PsychologyEncounterPage({
       patientPhone: patients.phone,
       roomCode: rooms.code,
       roomName: rooms.namePt,
+      specialtyId: specialties.id,
       specialtyName: specialties.namePt,
     })
     .from(encounters)
@@ -100,6 +101,8 @@ export default async function PsychologyEncounterPage({
         }}
         encounter={{
           id: row.encounterId,
+          professionalId: row.professionalId,
+          specialtyId: row.specialtyId,
           status: row.status,
           version: row.version,
           queueNumber: row.queueNumber,

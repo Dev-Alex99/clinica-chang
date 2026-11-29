@@ -8,6 +8,58 @@ import { extractApiErrorMessage, formatDateTimeBahia } from "./types";
 import type { ClinicalDocumentDto, PrescriptionItemDto } from "./types";
 
 type MedicalDocumentType = Exclude<ClinicalDocumentType, "PSYCHOLOGY_DECLARATION">;
+type PrescriptionCategoryValue = "SIMPLE" | "ANTIMICROBIAL";
+type PrescriptionUsageTypeValue = "USO_INTERNO" | "USO_EXTERNO";
+type MedicalCertificateKindValue =
+  | "AFASTAMENTO"
+  | "COMPARECIMENTO"
+  | "ACOMPANHAMENTO"
+  | "SAUDE";
+
+interface ExtendedPrescriptionItem extends PrescriptionItemDto {
+  readonly pharmaceuticalForm?: string;
+  readonly usageType?: PrescriptionUsageTypeValue;
+}
+
+const CERTIFICATE_KIND_OPTIONS: readonly {
+  readonly value: MedicalCertificateKindValue;
+  readonly label: string;
+  readonly defaultTitle: string;
+}[] = [
+  {
+    value: "AFASTAMENTO",
+    label: "Atestado de Afastamento",
+    defaultTitle: "Atestado Médico",
+  },
+  {
+    value: "COMPARECIMENTO",
+    label: "Declaração de Comparecimento",
+    defaultTitle: "Declaração de Comparecimento",
+  },
+  {
+    value: "ACOMPANHAMENTO",
+    label: "Atestado de Acompanhamento",
+    defaultTitle: "Atestado de Acompanhamento",
+  },
+  {
+    value: "SAUDE",
+    label: "Atestado de Saúde",
+    defaultTitle: "Atestado de Saúde",
+  },
+];
+
+function getTodayBahiaIsoDate(): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Bahia",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const y = parts.find((p) => p.type === "year")?.value ?? "";
+  const m = parts.find((p) => p.type === "month")?.value ?? "";
+  const d = parts.find((p) => p.type === "day")?.value ?? "";
+  return y && m && d ? `${y}-${m}-${d}` : "";
+}
 
 interface ClinicalTemplateDto {
   readonly id: string;
@@ -61,12 +113,12 @@ function readStringArray(record: Record<string, unknown>, key: string): readonly
 function readPrescriptionItems(
   record: Record<string, unknown>,
   key: string,
-): readonly PrescriptionItemDto[] | null {
+): readonly ExtendedPrescriptionItem[] | null {
   const value = record[key];
   if (!Array.isArray(value)) {
     return null;
   }
-  const result: PrescriptionItemDto[] = [];
+  const result: ExtendedPrescriptionItem[] = [];
   for (const entry of value) {
     if (typeof entry !== "object" || entry === null) {
       continue;
@@ -78,6 +130,8 @@ function readPrescriptionItems(
     const item: {
       medication: string;
       dosage?: string;
+      pharmaceuticalForm?: string;
+      usageType?: PrescriptionUsageTypeValue;
       route?: string;
       frequency?: string;
       duration?: string;
@@ -87,6 +141,10 @@ function readPrescriptionItems(
       medication: obj.medication.trim(),
     };
     if (typeof obj.dosage === "string" && obj.dosage.trim().length > 0) item.dosage = obj.dosage;
+    if (typeof obj.pharmaceuticalForm === "string" && obj.pharmaceuticalForm.trim().length > 0)
+      item.pharmaceuticalForm = obj.pharmaceuticalForm;
+    if (obj.usageType === "USO_INTERNO" || obj.usageType === "USO_EXTERNO")
+      item.usageType = obj.usageType;
     if (typeof obj.route === "string" && obj.route.trim().length > 0) item.route = obj.route;
     if (typeof obj.frequency === "string" && obj.frequency.trim().length > 0)
       item.frequency = obj.frequency;
@@ -168,6 +226,7 @@ const DOC_TYPE_LABELS: Readonly<Record<ClinicalDocumentType, string>> = {
 interface DraftPrescriptionItem {
   readonly medication: string;
   readonly dosage: string;
+  readonly usageType: "" | PrescriptionUsageTypeValue;
   readonly route: string;
   readonly frequency: string;
   readonly duration: string;
@@ -178,6 +237,7 @@ interface DraftPrescriptionItem {
 const EMPTY_PRESCRIPTION_DRAFT: DraftPrescriptionItem = {
   medication: "",
   dosage: "",
+  usageType: "",
   route: "",
   frequency: "",
   duration: "",
@@ -185,10 +245,11 @@ const EMPTY_PRESCRIPTION_DRAFT: DraftPrescriptionItem = {
   instructions: "",
 };
 
-function toCleanPrescriptionItem(draft: DraftPrescriptionItem): PrescriptionItemDto {
+function toCleanPrescriptionItem(draft: DraftPrescriptionItem): ExtendedPrescriptionItem {
   const item: {
     medication: string;
     dosage?: string;
+    usageType?: PrescriptionUsageTypeValue;
     route?: string;
     frequency?: string;
     duration?: string;
@@ -198,6 +259,9 @@ function toCleanPrescriptionItem(draft: DraftPrescriptionItem): PrescriptionItem
     medication: draft.medication.trim(),
   };
   if (draft.dosage.trim().length > 0) item.dosage = draft.dosage.trim();
+  if (draft.usageType === "USO_INTERNO" || draft.usageType === "USO_EXTERNO") {
+    item.usageType = draft.usageType;
+  }
   if (draft.route.trim().length > 0) item.route = draft.route.trim();
   if (draft.frequency.trim().length > 0) item.frequency = draft.frequency.trim();
   if (draft.duration.trim().length > 0) item.duration = draft.duration.trim();
@@ -224,18 +288,30 @@ export function DocumentsPanel({
   const [body, setBody] = useState("");
   const [releasedForReception, setReleasedForReception] = useState(true);
 
-  // Prescription structured items
-  const [prescriptionItems, setPrescriptionItems] = useState<readonly PrescriptionItemDto[]>([]);
+  // Prescription structured items & ANVISA RDC 471/2021 antimicrobial mode
+  const [prescriptionCategory, setPrescriptionCategory] =
+    useState<PrescriptionCategoryValue>("SIMPLE");
+  const [continuousUse, setContinuousUse] = useState(false);
+  const [prescriptionItems, setPrescriptionItems] = useState<readonly ExtendedPrescriptionItem[]>(
+    [],
+  );
   const [medDraft, setMedDraft] = useState<DraftPrescriptionItem>(EMPTY_PRESCRIPTION_DRAFT);
 
   // Exam request structured list
   const [examsList, setExamsList] = useState<readonly string[]>([]);
   const [examInput, setExamInput] = useState("");
 
-  // Medical certificate fields
+  // Medical certificate fields (CFM Res. 2.381/2024)
+  const [certificateKind, setCertificateKind] =
+    useState<MedicalCertificateKindValue>("AFASTAMENTO");
   const [startDate, setStartDate] = useState("");
   const [daysOff, setDaysOff] = useState("1");
   const [purpose, setPurpose] = useState("");
+  const [attendanceDate, setAttendanceDate] = useState("");
+  const [startTime, setStartTime] = useState("");
+  const [endTime, setEndTime] = useState("");
+  const [companionName, setCompanionName] = useState("");
+  const [companionCpf, setCompanionCpf] = useState("");
   const [includeCid10, setIncludeCid10] = useState(false);
   const [cid10Code, setCid10Code] = useState(primaryCid10Code ?? "");
 
@@ -245,6 +321,8 @@ export function DocumentsPanel({
 
   // Ultrasound report structured fields
   const [examTitle, setExamTitle] = useState("");
+  const [examDate, setExamDate] = useState("");
+  const [equipment, setEquipment] = useState("");
   const [clinicalIndication, setClinicalIndication] = useState("");
   const [technique, setTechnique] = useState("");
   const [usgFindings, setUsgFindings] = useState<readonly string[]>([]);
@@ -402,12 +480,54 @@ export function DocumentsPanel({
 
   function handleSelectType(nextType: MedicalDocumentType): void {
     setDocumentType(nextType);
-    const meta = MEDICAL_DOC_OPTIONS.find((opt) => opt.value === nextType);
-    if (meta !== undefined) {
-      setTitle(meta.defaultTitle);
+    if (nextType === "PRESCRIPTION") {
+      setTitle(
+        prescriptionCategory === "ANTIMICROBIAL"
+          ? "Receituário de Antimicrobianos"
+          : "Receituário Médico",
+      );
+    } else if (nextType === "MEDICAL_CERTIFICATE") {
+      const kindMeta = CERTIFICATE_KIND_OPTIONS.find((opt) => opt.value === certificateKind);
+      setTitle(kindMeta?.defaultTitle ?? "Atestado Médico");
+    } else {
+      const meta = MEDICAL_DOC_OPTIONS.find((opt) => opt.value === nextType);
+      if (meta !== undefined) {
+        setTitle(meta.defaultTitle);
+      }
     }
     setErrorMessage(null);
     setSuccessMessage(null);
+  }
+
+  function handleSelectPrescriptionCategory(nextCategory: PrescriptionCategoryValue): void {
+    setPrescriptionCategory(nextCategory);
+    if (nextCategory === "SIMPLE") {
+      setContinuousUse(false);
+    }
+    if (
+      title.trim().length === 0 ||
+      title === "Receituário Médico" ||
+      title === "Receituário de Antimicrobianos"
+    ) {
+      setTitle(
+        nextCategory === "ANTIMICROBIAL" ? "Receituário de Antimicrobianos" : "Receituário Médico",
+      );
+    }
+  }
+
+  function handleSelectCertificateKind(nextKind: MedicalCertificateKindValue): void {
+    setCertificateKind(nextKind);
+    if (nextKind === "COMPARECIMENTO") {
+      setIncludeCid10(false);
+    }
+    const kindMeta = CERTIFICATE_KIND_OPTIONS.find((opt) => opt.value === nextKind);
+    const knownDefaultTitles = CERTIFICATE_KIND_OPTIONS.map((opt) => opt.defaultTitle);
+    if (
+      kindMeta !== undefined &&
+      (title.trim().length === 0 || knownDefaultTitles.includes(title))
+    ) {
+      setTitle(kindMeta.defaultTitle);
+    }
   }
 
   function handleAddPrescriptionItem(): void {
@@ -466,12 +586,29 @@ export function DocumentsPanel({
       if (items !== null) {
         setPrescriptionItems(items);
       }
+      const savedCategory = readOptionalString(content, "prescriptionCategory");
+      if (savedCategory === "SIMPLE" || savedCategory === "ANTIMICROBIAL") {
+        setPrescriptionCategory(savedCategory);
+      }
+      const savedContinuous = readOptionalBoolean(content, "continuousUse");
+      if (savedContinuous !== null) {
+        setContinuousUse(savedContinuous);
+      }
     } else if (documentType === "EXAM_REQUEST") {
       const exams = readStringArray(content, "exams");
       if (exams !== null) {
         setExamsList(exams);
       }
     } else if (documentType === "MEDICAL_CERTIFICATE") {
+      const savedKind = readOptionalString(content, "certificateKind");
+      if (
+        savedKind === "AFASTAMENTO" ||
+        savedKind === "COMPARECIMENTO" ||
+        savedKind === "ACOMPANHAMENTO" ||
+        savedKind === "SAUDE"
+      ) {
+        setCertificateKind(savedKind);
+      }
       const savedDaysOff = readOptionalString(content, "daysOff");
       if (savedDaysOff !== null) {
         setDaysOff(savedDaysOff);
@@ -482,11 +619,13 @@ export function DocumentsPanel({
       }
       const savedIncludeCid = readOptionalBoolean(content, "includeCid10");
       if (savedIncludeCid !== null) {
-        setIncludeCid10(savedIncludeCid);
+        setIncludeCid10(savedKind === "COMPARECIMENTO" ? false : savedIncludeCid);
       }
     } else if (documentType === "ULTRASOUND_REPORT") {
       const savedExamTitle = readOptionalString(content, "examTitle");
       if (savedExamTitle !== null) setExamTitle(savedExamTitle);
+      const savedEquipment = readOptionalString(content, "equipment");
+      if (savedEquipment !== null) setEquipment(savedEquipment);
       const savedInd = readOptionalString(content, "clinicalIndication");
       if (savedInd !== null) setClinicalIndication(savedInd);
       const savedTech = readOptionalString(content, "technique");
@@ -524,20 +663,24 @@ export function DocumentsPanel({
           ? [...prescriptionItems, toCleanPrescriptionItem(medDraft)]
           : prescriptionItems;
       content.items = itemsToSave;
+      content.prescriptionCategory = prescriptionCategory;
+      content.continuousUse = continuousUse;
     } else if (documentType === "EXAM_REQUEST") {
       const examsToSave =
         examInput.trim().length > 0 ? [...examsList, examInput.trim()] : examsList;
       content.exams = examsToSave;
     } else if (documentType === "MEDICAL_CERTIFICATE") {
+      content.certificateKind = certificateKind;
       content.daysOff = daysOff;
       content.purpose = purpose.trim();
-      content.includeCid10 = includeCid10;
+      content.includeCid10 = certificateKind === "COMPARECIMENTO" ? false : includeCid10;
     } else if (documentType === "ULTRASOUND_REPORT") {
       const findingsToSave =
         usgFindingInput.trim().length > 0
           ? [...usgFindings, usgFindingInput.trim()]
           : usgFindings;
       content.examTitle = examTitle.trim();
+      content.equipment = equipment.trim();
       content.clinicalIndication = clinicalIndication.trim();
       content.technique = technique.trim();
       content.findings = findingsToSave;
@@ -705,12 +848,14 @@ export function DocumentsPanel({
     const resolvedTitle = specialtyPayload.examType.trim() || "Laudo de Ultrassonografia";
     setTitle(resolvedTitle);
     setExamTitle(specialtyPayload.examType.trim());
+    setExamDate(getTodayBahiaIsoDate());
     setClinicalIndication(specialtyPayload.clinicalIndication ?? "");
 
-    const tech = [specialtyPayload.equipment, specialtyPayload.probe]
+    const equipAndProbe = [specialtyPayload.equipment, specialtyPayload.probe]
       .filter((v): v is string => v !== null && v !== undefined && v.trim().length > 0)
       .join(" • ");
-    setTechnique(tech);
+    setEquipment(equipAndProbe);
+    setTechnique(equipAndProbe);
 
     const mappedFindings = specialtyPayload.findingsByRegion
       .map((item) => {
@@ -768,9 +913,14 @@ export function DocumentsPanel({
       return;
     }
 
-    if (documentType === "MEDICAL_CERTIFICATE" && includeCid10 && cid10Code.trim().length === 0) {
+    if (
+      documentType === "MEDICAL_CERTIFICATE" &&
+      certificateKind !== "COMPARECIMENTO" &&
+      includeCid10 &&
+      cid10Code.trim().length === 0
+    ) {
       setErrorMessage(
-        "Informe o código CID-10 quando a inclusão estiver autorizada pelo paciente (Resolução CFM nº 1.658/2002).",
+        "Informe o código CID-10 quando a inclusão estiver autorizada pelo paciente (Resolução CFM nº 2.381/2024).",
       );
       return;
     }
@@ -791,8 +941,14 @@ export function DocumentsPanel({
         payload.title = trimmedTitle;
       }
 
-      if (documentType === "PRESCRIPTION" && effectivePrescriptionItems.length > 0) {
-        payload.items = effectivePrescriptionItems;
+      if (documentType === "PRESCRIPTION") {
+        payload.prescriptionCategory = prescriptionCategory;
+        if (prescriptionCategory === "ANTIMICROBIAL" && continuousUse) {
+          payload.continuousUse = true;
+        }
+        if (effectivePrescriptionItems.length > 0) {
+          payload.items = effectivePrescriptionItems;
+        }
       }
 
       if (documentType === "EXAM_REQUEST" && effectiveExams.length > 0) {
@@ -800,20 +956,44 @@ export function DocumentsPanel({
       }
 
       if (documentType === "MEDICAL_CERTIFICATE") {
-        const parsedDays = Number.parseInt(daysOff, 10);
-        if (Number.isFinite(parsedDays) && parsedDays >= 1) {
-          payload.daysOff = parsedDays;
+        payload.certificateKind = certificateKind;
+        if (certificateKind === "AFASTAMENTO" || certificateKind === "ACOMPANHAMENTO") {
+          const parsedDays = Number.parseInt(daysOff, 10);
+          if (Number.isFinite(parsedDays) && parsedDays >= 1) {
+            payload.daysOff = parsedDays;
+          }
+          if (startDate.trim().length > 0) {
+            payload.startDate = startDate.trim();
+          }
         }
-        if (startDate.trim().length > 0) {
-          payload.startDate = startDate.trim();
+        if (certificateKind === "COMPARECIMENTO" || certificateKind === "ACOMPANHAMENTO") {
+          if (attendanceDate.trim().length > 0) {
+            payload.attendanceDate = attendanceDate.trim();
+          }
+          if (startTime.trim().length > 0) {
+            payload.startTime = startTime.trim();
+          }
+          if (endTime.trim().length > 0) {
+            payload.endTime = endTime.trim();
+          }
+        }
+        if (certificateKind === "ACOMPANHAMENTO") {
+          if (companionName.trim().length > 0) {
+            payload.companionName = companionName.trim();
+          }
+          if (companionCpf.trim().length > 0) {
+            payload.companionCpf = companionCpf.trim();
+          }
         }
         if (purpose.trim().length > 0) {
           payload.purpose = purpose.trim();
         }
-        payload.includeCid10 = includeCid10;
-        const trimmedCid = cid10Code.trim().toUpperCase();
-        if (includeCid10 && trimmedCid.length > 0) {
-          payload.cid10Code = trimmedCid;
+        if (certificateKind !== "COMPARECIMENTO") {
+          payload.includeCid10 = includeCid10;
+          const trimmedCid = cid10Code.trim().toUpperCase();
+          if (includeCid10 && trimmedCid.length > 0) {
+            payload.cid10Code = trimmedCid;
+          }
         }
       }
 
@@ -829,6 +1009,12 @@ export function DocumentsPanel({
       if (documentType === "ULTRASOUND_REPORT") {
         if (examTitle.trim().length > 0) {
           payload.examTitle = examTitle.trim();
+        }
+        if (examDate.trim().length > 0) {
+          payload.examDate = examDate.trim();
+        }
+        if (equipment.trim().length > 0) {
+          payload.equipment = equipment.trim();
         }
         if (clinicalIndication.trim().length > 0) {
           payload.clinicalIndication = clinicalIndication.trim();
@@ -863,12 +1049,20 @@ export function DocumentsPanel({
       setBody("");
       setPrescriptionItems([]);
       setMedDraft(EMPTY_PRESCRIPTION_DRAFT);
+      setContinuousUse(false);
       setExamsList([]);
       setExamInput("");
       setStartDate("");
+      setAttendanceDate("");
+      setStartTime("");
+      setEndTime("");
+      setCompanionName("");
+      setCompanionCpf("");
       setPurpose("");
       setIncludeCid10(false);
       setExamTitle("");
+      setExamDate("");
+      setEquipment("");
       setClinicalIndication("");
       setTechnique("");
       setUsgFindings([]);
@@ -1081,9 +1275,55 @@ export function DocumentsPanel({
             </div>
           )}
 
-          {/* PRESCRIPTION: Structured medication item builder */}
+          {/* PRESCRIPTION: Structured medication item builder + ANVISA RDC 471/2021 */}
           {documentType === "PRESCRIPTION" && (
             <div className="space-y-2.5 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-3">
+              {/* Compact Simple vs Antimicrobial (2 vias) toggle */}
+              <div className="space-y-1.5">
+                <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-[#C3E7EC] bg-white p-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleSelectPrescriptionCategory("SIMPLE");
+                    }}
+                    className={`rounded-md px-2 py-1 text-[11px] font-semibold transition-colors ${
+                      prescriptionCategory === "SIMPLE"
+                        ? "bg-[#263547] text-white"
+                        : "text-[#263547] hover:bg-[#E6F6F8]"
+                    }`}
+                  >
+                    Receituário Simples
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleSelectPrescriptionCategory("ANTIMICROBIAL");
+                    }}
+                    className={`rounded-md px-2 py-1 text-[11px] font-semibold transition-colors ${
+                      prescriptionCategory === "ANTIMICROBIAL"
+                        ? "bg-[#1E7A84] text-white"
+                        : "text-[#263547] hover:bg-[#E6F6F8]"
+                    }`}
+                  >
+                    Antimicrobiano (2 vias — RDC 471)
+                  </button>
+                </div>
+
+                {prescriptionCategory === "ANTIMICROBIAL" && (
+                  <label className="flex items-center gap-2 rounded-lg border border-[#9ED8DF] bg-[#E6F6F8]/70 px-2.5 py-1.5 text-[11px] font-semibold text-[#263547]">
+                    <input
+                      type="checkbox"
+                      checked={continuousUse}
+                      onChange={(event) => {
+                        setContinuousUse(event.target.checked);
+                      }}
+                      className="h-3.5 w-3.5 accent-[#1E7A84]"
+                    />
+                    <span>Uso Contínuo (validade 90 dias — RDC ANVISA nº 471/2021)</span>
+                  </label>
+                )}
+              </div>
+
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[11px] font-bold uppercase tracking-wide text-[#1E7A84]">
                   Medicamentos ({prescriptionItems.length})
@@ -1108,7 +1348,13 @@ export function DocumentsPanel({
                     >
                       <div className="min-w-0">
                         <p className="font-semibold text-[#263547]">
-                          {index + 1}. {item.medication}
+                          {index + 1}.{" "}
+                          {item.usageType === "USO_INTERNO"
+                            ? "[Uso Interno] "
+                            : item.usageType === "USO_EXTERNO"
+                              ? "[Uso Externo] "
+                              : ""}
+                          {item.medication}
                           {item.dosage ? ` — ${item.dosage}` : ""}
                           {item.quantity ? ` (${item.quantity})` : ""}
                         </p>
@@ -1144,7 +1390,7 @@ export function DocumentsPanel({
               )}
 
               <div className="grid grid-cols-2 gap-2">
-                <div className="col-span-2">
+                <div className="col-span-2 grid grid-cols-3 gap-2">
                   <input
                     type="text"
                     value={medDraft.medication}
@@ -1152,8 +1398,25 @@ export function DocumentsPanel({
                       setMedDraft((prev) => ({ ...prev, medication: event.target.value }));
                     }}
                     placeholder="Medicamento * (ex.: Dipirona Sódica)"
-                    className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+                    className="col-span-2 w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
                   />
+                  <select
+                    aria-label="Tipo de uso do medicamento"
+                    value={medDraft.usageType}
+                    onChange={(event) => {
+                      const val = event.target.value;
+                      setMedDraft((prev) => ({
+                        ...prev,
+                        usageType:
+                          val === "USO_INTERNO" || val === "USO_EXTERNO" ? val : "",
+                      }));
+                    }}
+                    className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+                  >
+                    <option value="">Tipo de Uso</option>
+                    <option value="USO_INTERNO">Uso Interno</option>
+                    <option value="USO_EXTERNO">Uso Externo</option>
+                  </select>
                 </div>
                 <input
                   type="text"
@@ -1279,47 +1542,171 @@ export function DocumentsPanel({
             </div>
           )}
 
-          {/* MEDICAL_CERTIFICATE: Start date, days off, purpose, CFM CID-10 auth */}
+          {/* MEDICAL_CERTIFICATE: CFM Res. 2.381/2024 subtype, dates, companion, CID-10 auth */}
           {documentType === "MEDICAL_CERTIFICATE" && (
             <div className="space-y-2.5 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-3">
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label
-                    htmlFor="cert-start-date"
-                    className="mb-1 block text-[11px] font-semibold text-[#263547]"
-                  >
-                    Data de Início
-                  </label>
-                  <input
-                    id="cert-start-date"
-                    type="date"
-                    value={startDate}
-                    onChange={(event) => {
-                      setStartDate(event.target.value);
-                    }}
-                    className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547]"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="cert-days-off"
-                    className="mb-1 block text-[11px] font-semibold text-[#263547]"
-                  >
-                    Dias de Afastamento
-                  </label>
-                  <input
-                    id="cert-days-off"
-                    type="number"
-                    min={1}
-                    max={365}
-                    value={daysOff}
-                    onChange={(event) => {
-                      setDaysOff(event.target.value);
-                    }}
-                    className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#263547]"
-                  />
-                </div>
+              <div>
+                <label
+                  htmlFor="cert-kind"
+                  className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                >
+                  Tipo de Atestado / Declaração (CFM Res. 2.381/2024)
+                </label>
+                <select
+                  id="cert-kind"
+                  value={certificateKind}
+                  onChange={(event) => {
+                    handleSelectCertificateKind(
+                      event.target.value as MedicalCertificateKindValue,
+                    );
+                  }}
+                  className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+                >
+                  {CERTIFICATE_KIND_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
               </div>
+
+              {(certificateKind === "AFASTAMENTO" || certificateKind === "ACOMPANHAMENTO") && (
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label
+                      htmlFor="cert-start-date"
+                      className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                    >
+                      Data de Início
+                    </label>
+                    <input
+                      id="cert-start-date"
+                      type="date"
+                      value={startDate}
+                      onChange={(event) => {
+                        setStartDate(event.target.value);
+                      }}
+                      className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547]"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="cert-days-off"
+                      className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                    >
+                      Dias de Afastamento
+                    </label>
+                    <input
+                      id="cert-days-off"
+                      type="number"
+                      min={1}
+                      max={365}
+                      value={daysOff}
+                      onChange={(event) => {
+                        setDaysOff(event.target.value);
+                      }}
+                      className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#263547]"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {(certificateKind === "COMPARECIMENTO" || certificateKind === "ACOMPANHAMENTO") && (
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label
+                      htmlFor="cert-attendance-date"
+                      className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                    >
+                      Data Atendimento
+                    </label>
+                    <input
+                      id="cert-attendance-date"
+                      type="date"
+                      value={attendanceDate}
+                      onChange={(event) => {
+                        setAttendanceDate(event.target.value);
+                      }}
+                      className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2 py-1.5 text-xs text-[#263547]"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="cert-start-time"
+                      className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                    >
+                      Horário Início
+                    </label>
+                    <input
+                      id="cert-start-time"
+                      type="time"
+                      value={startTime}
+                      onChange={(event) => {
+                        setStartTime(event.target.value);
+                      }}
+                      className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2 py-1.5 text-xs tabular-nums text-[#263547]"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="cert-end-time"
+                      className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                    >
+                      Horário Fim
+                    </label>
+                    <input
+                      id="cert-end-time"
+                      type="time"
+                      value={endTime}
+                      onChange={(event) => {
+                        setEndTime(event.target.value);
+                      }}
+                      className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2 py-1.5 text-xs tabular-nums text-[#263547]"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {certificateKind === "ACOMPANHAMENTO" && (
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label
+                      htmlFor="cert-companion-name"
+                      className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                    >
+                      Nome do Acompanhante
+                    </label>
+                    <input
+                      id="cert-companion-name"
+                      type="text"
+                      value={companionName}
+                      onChange={(event) => {
+                        setCompanionName(event.target.value);
+                      }}
+                      placeholder="Nome completo"
+                      className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547]"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="cert-companion-cpf"
+                      className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                    >
+                      CPF do Acompanhante
+                    </label>
+                    <input
+                      id="cert-companion-cpf"
+                      type="text"
+                      value={companionCpf}
+                      onChange={(event) => {
+                        setCompanionCpf(event.target.value);
+                      }}
+                      placeholder="000.000.000-00"
+                      className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 font-mono text-xs text-[#263547]"
+                    />
+                  </div>
+                </div>
+              )}
 
               <div>
                 <label
@@ -1340,40 +1727,44 @@ export function DocumentsPanel({
                 />
               </div>
 
-              <label className="flex items-start gap-2 text-xs font-semibold text-[#263547]">
-                <input
-                  type="checkbox"
-                  checked={includeCid10}
-                  onChange={(event) => {
-                    setIncludeCid10(event.target.checked);
-                  }}
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#1E7A84]"
-                />
-                <span>
-                  Incluir CID-10 com autorização expressa do paciente (Res. CFM nº 1.658/2002)
-                </span>
-              </label>
-
-              {includeCid10 && (
-                <div>
-                  <label
-                    htmlFor="cert-cid10"
-                    className="mb-1 block text-[11px] font-semibold text-[#263547]"
-                  >
-                    Código CID-10 *
+              {certificateKind !== "COMPARECIMENTO" && (
+                <>
+                  <label className="flex items-start gap-2 text-xs font-semibold text-[#263547]">
+                    <input
+                      type="checkbox"
+                      checked={includeCid10}
+                      onChange={(event) => {
+                        setIncludeCid10(event.target.checked);
+                      }}
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-[#1E7A84]"
+                    />
+                    <span>
+                      Incluir CID-10 com autorização expressa do paciente (Res. CFM nº 2.381/2024)
+                    </span>
                   </label>
-                  <input
-                    id="cert-cid10"
-                    type="text"
-                    required
-                    value={cid10Code}
-                    onChange={(event) => {
-                      setCid10Code(event.target.value.toUpperCase());
-                    }}
-                    placeholder="Ex.: J06.9"
-                    className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 font-mono text-xs uppercase text-[#263547]"
-                  />
-                </div>
+
+                  {includeCid10 && (
+                    <div>
+                      <label
+                        htmlFor="cert-cid10"
+                        className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                      >
+                        Código CID-10 *
+                      </label>
+                      <input
+                        id="cert-cid10"
+                        type="text"
+                        required
+                        value={cid10Code}
+                        onChange={(event) => {
+                          setCid10Code(event.target.value.toUpperCase());
+                        }}
+                        placeholder="Ex.: J06.9"
+                        className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 font-mono text-xs uppercase text-[#263547]"
+                      />
+                    </div>
+                  )}
+                </>
               )}
             </div>
           )}
@@ -1440,6 +1831,44 @@ export function DocumentsPanel({
                   placeholder="Ex.: Ultrassonografia de Abdome Total"
                   className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547]"
                 />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label
+                    htmlFor="usg-exam-date"
+                    className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                  >
+                    Data do Exame
+                  </label>
+                  <input
+                    id="usg-exam-date"
+                    type="date"
+                    value={examDate}
+                    onChange={(event) => {
+                      setExamDate(event.target.value);
+                    }}
+                    className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547]"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="usg-equipment"
+                    className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                  >
+                    Equipamento
+                  </label>
+                  <input
+                    id="usg-equipment"
+                    type="text"
+                    value={equipment}
+                    onChange={(event) => {
+                      setEquipment(event.target.value);
+                    }}
+                    placeholder="Ex.: GE Logiq / Transdutor convexo"
+                    className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547]"
+                  />
+                </div>
               </div>
 
               <div>

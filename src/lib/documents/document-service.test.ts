@@ -465,7 +465,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
     expect(Buffer.from(renderedForSecretary.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
   });
 
-  it("enforces CFM Res. 1.658/2002 CID-10 rules on MEDICAL_CERTIFICATE and renders structured PRESCRIPTION with empty body", async () => {
+  it("enforces CFM Res. 2.381/2024 CID-10 rules on MEDICAL_CERTIFICATE and renders structured PRESCRIPTION with empty body", async () => {
     // includeCid10: true WITHOUT cid10Code rejects with ZodError (mapped to 422)
     await expect(
       createClinicalDocument(
@@ -647,6 +647,154 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
     const psyList = await listClinicalDocuments(psychologistActor, { patientId }, CLIENT_META, db);
     expect(psyList.some((doc) => doc.id === psyDoc.id)).toBe(true);
     expect(psyList.every((doc) => doc.documentType === "PSYCHOLOGY_DECLARATION")).toBe(true);
+  });
+
+  it("enforces Bahia/Brazil legal document upgrades (ANVISA RDC 471/2021 2-via antimicrobial, CFM 2.381/2024 & CFP 06/2019 CID-10 blocks, Acompanhamento & Ultrasound metadata)", async () => {
+    // 1. ANVISA RDC nº 471/2021: Antimicrobial prescription renders >= 2 pages (1ª Via + 2ª Via)
+    const antimicrobialRx = await createClinicalDocument(
+      doctorActor,
+      {
+        encounterId,
+        patientId,
+        documentType: "PRESCRIPTION",
+        prescriptionCategory: "ANTIMICROBIAL",
+        continuousUse: false,
+        body: "Completar os 7 dias de tratamento mesmo após melhora dos sintomas.",
+        items: [
+          {
+            medication: "Amoxicilina + Clavulanato de Potássio",
+            dosage: "875mg + 125mg",
+            pharmaceuticalForm: "Comprimido revestido",
+            usageType: "USO_INTERNO",
+            route: "Oral",
+            quantity: "14 comprimidos",
+            frequency: "12/12h",
+            duration: "7 dias",
+            instructions: "Tomar junto às refeições.",
+          },
+        ],
+      },
+      CLIENT_META,
+      db,
+    );
+    const antimicrobialPdf = await renderClinicalDocumentPdf(
+      doctorActor,
+      antimicrobialRx.id,
+      CLIENT_META,
+      db,
+    );
+    expect(Buffer.from(antimicrobialPdf.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
+    const parsedAntimicrobialPdf = await PDFDocument.load(antimicrobialPdf.bytes);
+    expect(parsedAntimicrobialPdf.getPageCount()).toBeGreaterThanOrEqual(2);
+
+    // 2. CFP Res. 06/2019 Art. 9º §2º: PSYCHOLOGY_DECLARATION hard-blocks includeCid10: true (422)
+    await expect(
+      createClinicalDocument(
+        psychologistActor,
+        {
+          encounterId,
+          documentType: "PSYCHOLOGY_DECLARATION",
+          body: "Declaro comparecimento.",
+          includeCid10: true,
+          cid10Code: "F41.1",
+        },
+        CLIENT_META,
+        db,
+      ),
+    ).rejects.toBeInstanceOf(ZodError);
+
+    // PSYCHOLOGY_DECLARATION with requesterName & followUpPeriod (no CID-10) succeeds
+    const psyDeclWithMeta = await createClinicalDocument(
+      psychologistActor,
+      {
+        encounterId,
+        documentType: "PSYCHOLOGY_DECLARATION",
+        requesterName: "Maria Fernanda Souza",
+        followUpPeriod: "Março/2026 a Novembro/2026 (sessões semanais)",
+        purpose: "Comprovação de acompanhamento psicológico",
+        body: "Declaro para os devidos fins que o(a) paciente encontra-se em acompanhamento psicológico.",
+      },
+      CLIENT_META,
+      db,
+    );
+    const psyDeclPdf = await renderClinicalDocumentPdf(
+      psychologistActor,
+      psyDeclWithMeta.id,
+      CLIENT_META,
+      db,
+    );
+    expect(Buffer.from(psyDeclPdf.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
+
+    // 3. CFM Res. 2.381/2024 Art. 4º: Declaração de Comparecimento hard-blocks includeCid10: true (422)
+    await expect(
+      createClinicalDocument(
+        doctorActor,
+        {
+          encounterId,
+          documentType: "MEDICAL_CERTIFICATE",
+          certificateKind: "COMPARECIMENTO",
+          attendanceDate: "2026-11-28",
+          startTime: "09:00",
+          endTime: "10:15",
+          body: "Declaro que o(a) paciente compareceu à consulta médica nesta data.",
+          includeCid10: true,
+          cid10Code: "J06.9",
+        },
+        CLIENT_META,
+        db,
+      ),
+    ).rejects.toBeInstanceOf(ZodError);
+
+    // 4. CFM Res. 2.381/2024: Atestado de Acompanhamento renders cleanly with companion details
+    const companionCert = await createClinicalDocument(
+      doctorActor,
+      {
+        encounterId,
+        documentType: "MEDICAL_CERTIFICATE",
+        certificateKind: "ACOMPANHAMENTO",
+        companionName: "João Carlos Souza",
+        companionCpf: "12345678909",
+        attendanceDate: "2026-11-28",
+        startTime: "08:30",
+        endTime: "10:00",
+        daysOff: 1,
+        startDate: "2026-11-28",
+        body: "Atesto para os devidos fins que o acompanhante esteve presente durante o atendimento médico.",
+      },
+      CLIENT_META,
+      db,
+    );
+    const companionPdf = await renderClinicalDocumentPdf(
+      doctorActor,
+      companionCert.id,
+      CLIENT_META,
+      db,
+    );
+    expect(Buffer.from(companionPdf.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
+
+    // 5. CFM Res. 2.235/2019: Ultrasound report with examDate & equipment renders cleanly
+    const usgWithMetadata = await createClinicalDocument(
+      doctorActor,
+      {
+        encounterId,
+        documentType: "ULTRASOUND_REPORT",
+        examTitle: "Ultrassonografia de Tireoide",
+        examDate: "2026-11-28",
+        equipment: "GE Logiq P9 • Transdutor linear 12 MHz",
+        findings: ["Tireoide tópica, de dimensões normais e ecotextura homogênea."],
+        impression: "Estudo ultrassonográfico da tireoide sem alterações.",
+        body: "",
+      },
+      CLIENT_META,
+      db,
+    );
+    const usgMetaPdf = await renderClinicalDocumentPdf(
+      doctorActor,
+      usgWithMetadata.id,
+      CLIENT_META,
+      db,
+    );
+    expect(Buffer.from(usgMetaPdf.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
   });
 
   it("uploads, lists, and downloads ultrasound attachments with SHA-256 verification and RBAC", async () => {

@@ -51,6 +51,7 @@ export default async function AtendimentoEncounterPage({
   const [row] = await db
     .select({
       encounterId: encounters.id,
+      professionalId: encounters.professionalId,
       status: encounters.status,
       version: encounters.version,
       queueNumber: encounters.queueNumber,
@@ -80,6 +81,7 @@ export default async function AtendimentoEncounterPage({
 
   const encounterData: EncounterWorkspaceData = {
     id: row.encounterId,
+    professionalId: row.professionalId,
     status: row.status,
     version: row.version,
     queueNumber: row.queueNumber,

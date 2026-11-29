@@ -15,7 +15,7 @@ import type { Resource } from "@/lib/auth/rbac";
 import { hasActiveCouncil, hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { DOCUMENT_TITLE_PT, renderClinicalDocumentPdfBytes } from "./pdf-renderer";
+import { renderClinicalDocumentPdfBytes, resolveDocumentTitlePt } from "./pdf-renderer";
 
 const MEDICAL_DOCUMENT_TYPES: readonly ClinicalDocumentType[] = [
   "PRESCRIPTION",
@@ -25,9 +25,20 @@ const MEDICAL_DOCUMENT_TYPES: readonly ClinicalDocumentType[] = [
   "ULTRASOUND_REPORT",
 ];
 
+const prescriptionCategorySchema = z.enum(["SIMPLE", "ANTIMICROBIAL"]);
+const prescriptionUsageTypeSchema = z.enum(["USO_INTERNO", "USO_EXTERNO"]);
+const medicalCertificateKindSchema = z.enum([
+  "AFASTAMENTO",
+  "COMPARECIMENTO",
+  "ACOMPANHAMENTO",
+  "SAUDE",
+]);
+
 const prescriptionItemSchema = z.object({
   medication: z.string().trim().min(1).max(200),
   dosage: z.string().trim().max(120).optional(),
+  pharmaceuticalForm: z.string().trim().max(120).optional(),
+  usageType: prescriptionUsageTypeSchema.optional(),
   route: z.string().trim().max(100).optional(),
   quantity: z.string().trim().max(80).optional(),
   frequency: z.string().trim().max(120).optional(),
@@ -45,6 +56,15 @@ export const persistedDocumentPayloadSchema = z.object({
   title: z.string().trim().min(1).max(160).optional(),
   body: z.string().trim().max(20_000).default(""),
   releasedForReception: z.boolean().default(false),
+  prescriptionCategory: prescriptionCategorySchema.optional(),
+  continuousUse: z.boolean().optional(),
+  certificateKind: medicalCertificateKindSchema.optional(),
+  companionName: z.string().trim().min(1).max(200).optional(),
+  companionCpf: z.string().trim().min(1).max(20).optional(),
+  requesterName: z.string().trim().min(1).max(200).optional(),
+  followUpPeriod: z.string().trim().min(1).max(200).optional(),
+  examDate: z.string().trim().min(1).max(20).optional(),
+  equipment: z.string().trim().min(1).max(200).optional(),
   cid10Code: z.string().trim().min(1).max(10).optional(),
   includeCid10: z.boolean().optional(),
   daysOff: z.number().int().min(1).max(365).optional(),
@@ -76,6 +96,15 @@ export const createClinicalDocumentSchema = z
     title: z.string().trim().min(1).max(160).optional(),
     body: z.string().trim().max(20_000).optional().default(""),
     releasedForReception: z.boolean().optional().default(false),
+    prescriptionCategory: prescriptionCategorySchema.optional(),
+    continuousUse: z.boolean().optional(),
+    certificateKind: medicalCertificateKindSchema.optional(),
+    companionName: z.string().trim().min(1).max(200).optional(),
+    companionCpf: z.string().trim().min(1).max(20).optional(),
+    requesterName: z.string().trim().min(1).max(200).optional(),
+    followUpPeriod: z.string().trim().min(1).max(200).optional(),
+    examDate: z.string().trim().min(1).max(20).optional(),
+    equipment: z.string().trim().min(1).max(200).optional(),
     cid10Code: z.string().trim().max(10).optional(),
     includeCid10: z.boolean().optional(),
     daysOff: z.number().int().min(1).max(365).optional(),
@@ -119,7 +148,37 @@ export const createClinicalDocumentSchema = z
       });
     }
 
-    // CFM Res. 1.658/2002: includeCid10=true requires an explicit non-empty cid10Code
+    const hasCid10Input =
+      data.includeCid10 === true ||
+      (data.cid10Code !== undefined && data.cid10Code.trim().length > 0);
+
+    // CFP Res. 06/2019 Art. 9º §2º: Declaração psicológica NEVER includes CID-10 or diagnosis
+    if (data.documentType === "PSYCHOLOGY_DECLARATION" && hasCid10Input) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["includeCid10"],
+        message:
+          "É vedada a inclusão de CID-10 ou diagnóstico em Declaração Psicológica (Resolução CFP nº 06/2019, Art. 9º, §2º).",
+      });
+      return;
+    }
+
+    // CFM Res. 2.381/2024 Art. 4º: Declaração de Comparecimento NEVER includes CID-10
+    if (
+      data.documentType === "MEDICAL_CERTIFICATE" &&
+      data.certificateKind === "COMPARECIMENTO" &&
+      hasCid10Input
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["includeCid10"],
+        message:
+          "É vedada a inclusão de CID-10 em Declaração de Comparecimento (Resolução CFM nº 2.381/2024, Art. 4º).",
+      });
+      return;
+    }
+
+    // CFM Res. 2.381/2024: includeCid10=true requires an explicit non-empty cid10Code
     if (
       data.includeCid10 === true &&
       (data.cid10Code === undefined || data.cid10Code.trim().length === 0)
@@ -128,7 +187,7 @@ export const createClinicalDocumentSchema = z
         code: z.ZodIssueCode.custom,
         path: ["cid10Code"],
         message:
-          "Informe o código CID-10 quando a inclusão estiver autorizada pelo paciente (Resolução CFM nº 1.658/2002).",
+          "Informe o código CID-10 quando a inclusão estiver autorizada pelo paciente (Resolução CFM nº 2.381/2024).",
       });
     }
   });
@@ -371,7 +430,7 @@ export async function listClinicalDocuments(
         encounterId: row.encounterId,
         patientId: row.patientId,
         documentType: row.documentType,
-        title: parsedPayload.title ?? DOCUMENT_TITLE_PT[row.documentType],
+        title: parsedPayload.title ?? resolveDocumentTitlePt(row.documentType, parsedPayload),
         verificationCode: row.verificationCode,
         issuedAt: row.issuedAt,
         releasedForReception: true,
@@ -520,10 +579,16 @@ export async function createClinicalDocument(
   const effectiveReleasedForReception =
     parsed.documentType === "PSYCHOLOGY_DECLARATION" ? false : parsed.releasedForReception;
 
-  // CFM Res. 1.658/2002: strip cid10Code unless includeCid10 === true
-  const effectiveIncludeCid10 = parsed.includeCid10 === true;
+  // CFM Res. 2.381/2024 & CFP Res. 06/2019: strip CID-10 on prohibited types or when includeCid10 !== true
+  const isCid10Prohibited =
+    parsed.documentType === "PSYCHOLOGY_DECLARATION" ||
+    (parsed.documentType === "MEDICAL_CERTIFICATE" && parsed.certificateKind === "COMPARECIMENTO");
+  const effectiveIncludeCid10 = isCid10Prohibited ? false : parsed.includeCid10 === true;
   const effectiveCid10Code =
-    effectiveIncludeCid10 && parsed.cid10Code !== undefined && parsed.cid10Code.trim().length > 0
+    !isCid10Prohibited &&
+    effectiveIncludeCid10 &&
+    parsed.cid10Code !== undefined &&
+    parsed.cid10Code.trim().length > 0
       ? parsed.cid10Code.trim().toUpperCase()
       : undefined;
 
@@ -532,8 +597,21 @@ export async function createClinicalDocument(
     ...(parsed.title !== undefined ? { title: parsed.title } : {}),
     body: parsed.body,
     releasedForReception: effectiveReleasedForReception,
+    ...(parsed.prescriptionCategory !== undefined
+      ? { prescriptionCategory: parsed.prescriptionCategory }
+      : {}),
+    ...(parsed.continuousUse !== undefined ? { continuousUse: parsed.continuousUse } : {}),
+    ...(parsed.certificateKind !== undefined ? { certificateKind: parsed.certificateKind } : {}),
+    ...(parsed.companionName !== undefined ? { companionName: parsed.companionName } : {}),
+    ...(parsed.companionCpf !== undefined ? { companionCpf: parsed.companionCpf } : {}),
+    ...(parsed.requesterName !== undefined ? { requesterName: parsed.requesterName } : {}),
+    ...(parsed.followUpPeriod !== undefined ? { followUpPeriod: parsed.followUpPeriod } : {}),
+    ...(parsed.examDate !== undefined ? { examDate: parsed.examDate } : {}),
+    ...(parsed.equipment !== undefined ? { equipment: parsed.equipment } : {}),
     ...(effectiveCid10Code !== undefined ? { cid10Code: effectiveCid10Code } : {}),
-    ...(parsed.includeCid10 !== undefined ? { includeCid10: effectiveIncludeCid10 } : {}),
+    ...(!isCid10Prohibited && parsed.includeCid10 !== undefined
+      ? { includeCid10: effectiveIncludeCid10 }
+      : {}),
     ...(parsed.daysOff !== undefined ? { daysOff: parsed.daysOff } : {}),
     ...(parsed.startDate !== undefined ? { startDate: parsed.startDate } : {}),
     ...(parsed.purpose !== undefined ? { purpose: parsed.purpose } : {}),
@@ -582,6 +660,14 @@ export async function createClinicalDocument(
         socialName: patients.socialName,
         cpf: patients.cpf,
         birthDate: patients.birthDate,
+        biologicalSex: patients.biologicalSex,
+        addressStreet: patients.addressStreet,
+        addressNumber: patients.addressNumber,
+        addressComplement: patients.addressComplement,
+        addressNeighborhood: patients.addressNeighborhood,
+        addressCity: patients.addressCity,
+        addressUf: patients.addressUf,
+        addressCep: patients.addressCep,
       })
       .from(patients)
       .where(eq(patients.id, encounterRow.patientId))
@@ -595,6 +681,8 @@ export async function createClinicalDocument(
       .select({
         id: professionals.id,
         fullName: users.fullName,
+        email: users.email,
+        phone: users.phone,
         signatureTitlePt: professionals.signatureTitlePt,
         councilType: professionals.councilType,
         councilNumber: professionals.councilNumber,
@@ -628,6 +716,14 @@ export async function createClinicalDocument(
         socialName: patientRow.socialName,
         cpf: patientRow.cpf,
         birthDate: patientRow.birthDate,
+        biologicalSex: patientRow.biologicalSex,
+        addressStreet: patientRow.addressStreet,
+        addressNumber: patientRow.addressNumber,
+        addressComplement: patientRow.addressComplement,
+        addressNeighborhood: patientRow.addressNeighborhood,
+        addressCity: patientRow.addressCity,
+        addressUf: patientRow.addressUf,
+        addressCep: patientRow.addressCep,
       },
       professional: {
         fullName: professionalRow.fullName,
@@ -636,6 +732,8 @@ export async function createClinicalDocument(
         councilNumber: professionalRow.councilNumber,
         councilUf: professionalRow.councilUf,
         rqeNumber: professionalRow.rqeNumber,
+        email: professionalRow.email,
+        phone: professionalRow.phone,
       },
       payload: validatedPayload,
     });
@@ -704,7 +802,17 @@ export async function renderClinicalDocumentPdf(
       patientSocialName: patients.socialName,
       patientCpf: patients.cpf,
       patientBirthDate: patients.birthDate,
+      patientBiologicalSex: patients.biologicalSex,
+      patientAddressStreet: patients.addressStreet,
+      patientAddressNumber: patients.addressNumber,
+      patientAddressComplement: patients.addressComplement,
+      patientAddressNeighborhood: patients.addressNeighborhood,
+      patientAddressCity: patients.addressCity,
+      patientAddressUf: patients.addressUf,
+      patientAddressCep: patients.addressCep,
       professionalFullName: users.fullName,
+      professionalEmail: users.email,
+      professionalPhone: users.phone,
       signatureTitlePt: professionals.signatureTitlePt,
       councilType: professionals.councilType,
       councilNumber: professionals.councilNumber,
@@ -757,6 +865,14 @@ export async function renderClinicalDocumentPdf(
       socialName: row.patientSocialName,
       cpf: row.patientCpf,
       birthDate: row.patientBirthDate,
+      biologicalSex: row.patientBiologicalSex,
+      addressStreet: row.patientAddressStreet,
+      addressNumber: row.patientAddressNumber,
+      addressComplement: row.patientAddressComplement,
+      addressNeighborhood: row.patientAddressNeighborhood,
+      addressCity: row.patientAddressCity,
+      addressUf: row.patientAddressUf,
+      addressCep: row.patientAddressCep,
     },
     professional: {
       fullName: row.professionalFullName,
@@ -765,6 +881,8 @@ export async function renderClinicalDocumentPdf(
       councilNumber: row.councilNumber,
       councilUf: row.councilUf,
       rqeNumber: row.rqeNumber,
+      email: row.professionalEmail,
+      phone: row.professionalPhone,
     },
     payload: parsedPayload,
   });
