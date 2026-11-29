@@ -166,6 +166,26 @@ const adminUserMutationResponseSchema = z.object({
   user: adminUserDtoSchema,
 });
 
+const clinicSettingsDtoSchema = z.object({
+  id: z.string(),
+  clinicName: z.string(),
+  address: z.string(),
+  city: z.string(),
+  phone: z.string().nullable(),
+  email: z.string().nullable(),
+  cnpj: z.string().nullable(),
+  cnes: z.string().nullable(),
+  updatedAt: z.string().nullable(),
+  updatedByUserId: z.string().nullable(),
+  source: z.enum(["database", "env_default"]),
+});
+
+type ClinicSettingsDto = z.infer<typeof clinicSettingsDtoSchema>;
+
+const clinicSettingsResponseSchema = z.object({
+  settings: clinicSettingsDtoSchema,
+});
+
 const USER_ROLE_OPTIONS: readonly { readonly value: UserRole; readonly label: string }[] = [
   { value: "SECRETARY", label: "Recepção" },
   { value: "DOCTOR", label: "Médico" },
@@ -216,12 +236,19 @@ const ACTION_FILTER_OPTIONS: readonly { readonly value: string; readonly label: 
   { value: "PSYCHOLOGY_RECORD_SIGNED", label: "Prontuário psicológico assinado" },
   { value: "DOCUMENT_CREATED", label: "Documento PDF emitido" },
   { value: "DOCUMENT_EXPORTED", label: "Documento PDF exportado" },
+  { value: "DOCUMENT_REVOKED", label: "Documento anulado" },
   { value: "DOCUMENT_SHARE_CREATED", label: "Link de documento compartilhado" },
   { value: "DOCUMENT_SHARE_DOWNLOADED", label: "Documento compartilhado baixado" },
+  { value: "EXAM_ORDER_CREATED", label: "Exame solicitado" },
+  { value: "EXAM_ORDER_UPDATED", label: "Resultado de exame registrado" },
   { value: "ONBOARDING_LINK_CREATED", label: "Link de pré-cadastro criado" },
   { value: "ONBOARDING_LINK_COMPLETED", label: "Pré-cadastro concluído" },
   { value: "INTERNAL_REFERRAL_CREATED", label: "Encaminhamento interno criado" },
   { value: "REPORT_EXPORTED", label: "Relatório exportado" },
+  { value: "CLINIC_SETTINGS_UPDATED", label: "Dados da clínica atualizados" },
+  { value: "PROFESSIONAL_SCHEDULE_UPDATED", label: "Horários atualizados" },
+  { value: "TV_DEVICE_PAIRED", label: "TV vinculada" },
+  { value: "TV_DEVICE_REVOKED", label: "TV desvinculada" },
   { value: "ROOM_CREATED", label: "Consultório cadastrado" },
   { value: "ROOM_STATUS_UPDATED", label: "Status de consultório alterado" },
   { value: "USER_CREATED", label: "Usuário cadastrado" },
@@ -243,6 +270,7 @@ const RESOURCE_TYPE_OPTIONS: readonly { readonly value: string; readonly label: 
   { value: "medical_documents", label: "Documentos Médicos" },
   { value: "psychology_documents", label: "Documentos Psicológicos" },
   { value: "clinic_config", label: "Configuração da Clínica" },
+  { value: "clinic_settings", label: "Dados da Clínica" },
   { value: "user", label: "Equipe e Usuários" },
 ];
 
@@ -303,10 +331,15 @@ function formatMinutesMetric(minutes: number | null): string {
 }
 
 function getActionBadgeClasses(action: string): string {
-  if (action.includes("DENIED") || action.includes("FAILED")) {
+  if (action.includes("DENIED") || action.includes("FAILED") || action.includes("REVOKED")) {
     return "bg-rose-50 text-rose-800 ring-1 ring-rose-200";
   }
-  if (action.includes("SIGNED") || action.includes("CREATED") || action.includes("COMPLETED")) {
+  if (
+    action.includes("SIGNED") ||
+    action.includes("CREATED") ||
+    action.includes("COMPLETED") ||
+    action.includes("PAIRED")
+  ) {
     return "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200";
   }
   if (action.includes("PSYCHOLOGY")) {
@@ -378,7 +411,8 @@ export function AdminDashboardClient() {
   } | null>(null);
   const [togglingUserId, setTogglingUserId] = useState<string | null>(null);
 
-  const [isCreateUserModalOpen, setIsCreateUserModalOpen] = useState(false);
+  const [isUserModalOpen, setIsUserModalOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState<AdminUserDto | null>(null);
   const [newUserFullName, setNewUserFullName] = useState("");
   const [newUserIdentifier, setNewUserIdentifier] = useState("");
   const [newUserPassword, setNewUserPassword] = useState("");
@@ -390,8 +424,25 @@ export function AdminDashboardClient() {
   const [newUserSignatureTitle, setNewUserSignatureTitle] = useState("");
   const [newUserDefaultRoomId, setNewUserDefaultRoomId] = useState("");
   const [newUserSpecialtyIds, setNewUserSpecialtyIds] = useState<readonly string[]>([]);
-  const [isCreatingUser, setIsCreatingUser] = useState(false);
-  const [createUserError, setCreateUserError] = useState<string | null>(null);
+  const [isSavingUser, setIsSavingUser] = useState(false);
+  const [userFormError, setUserFormError] = useState<string | null>(null);
+
+  const [clinicSettings, setClinicSettings] = useState<ClinicSettingsDto | null>(null);
+  const [isLoadingClinicSettings, setIsLoadingClinicSettings] = useState(true);
+  const [clinicSettingsError, setClinicSettingsError] = useState<string | null>(null);
+  const [isClinicSettingsExpanded, setIsClinicSettingsExpanded] = useState(true);
+  const [clinicName, setClinicName] = useState("");
+  const [clinicCity, setClinicCity] = useState("");
+  const [clinicAddress, setClinicAddress] = useState("");
+  const [clinicPhone, setClinicPhone] = useState("");
+  const [clinicEmail, setClinicEmail] = useState("");
+  const [clinicCnpj, setClinicCnpj] = useState("");
+  const [clinicCnes, setClinicCnes] = useState("");
+  const [isSavingClinicSettings, setIsSavingClinicSettings] = useState(false);
+  const [clinicSettingsFeedback, setClinicSettingsFeedback] = useState<{
+    readonly kind: "success" | "error";
+    readonly message: string;
+  } | null>(null);
 
   const [resetPasswordUser, setResetPasswordUser] = useState<AdminUserDto | null>(null);
   const [resetPasswordValue, setResetPasswordValue] = useState("");
@@ -535,9 +586,46 @@ export function AdminDashboardClient() {
     }
   }, []);
 
+  const loadClinicSettings = useCallback(async () => {
+    setIsLoadingClinicSettings(true);
+    setClinicSettingsError(null);
+    try {
+      const response = await fetch("/api/v1/admin/settings", {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      const json: unknown = await response.json();
+      if (!response.ok) {
+        throw new Error(
+          extractApiErrorMessage(json, "Não foi possível carregar os dados da clínica."),
+        );
+      }
+      const parsed = clinicSettingsResponseSchema.parse(json);
+      setClinicSettings(parsed.settings);
+      setClinicName(parsed.settings.clinicName);
+      setClinicCity(parsed.settings.city);
+      setClinicAddress(parsed.settings.address);
+      setClinicPhone(parsed.settings.phone ?? "");
+      setClinicEmail(parsed.settings.email ?? "");
+      setClinicCnpj(parsed.settings.cnpj ?? "");
+      setClinicCnes(parsed.settings.cnes ?? "");
+    } catch (error: unknown) {
+      setClinicSettingsError(
+        error instanceof Error ? error.message : "Erro ao carregar os dados da clínica.",
+      );
+    } finally {
+      setIsLoadingClinicSettings(false);
+    }
+  }, []);
+
   useEffect(() => {
     void loadOverview();
   }, [loadOverview]);
+
+  useEffect(() => {
+    void loadClinicSettings();
+  }, [loadClinicSettings]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -556,7 +644,7 @@ export function AdminDashboardClient() {
   }, [loadAuditLogs, auditOffset, actionFilter, resourceTypeFilter]);
 
   useEffect(() => {
-    if (!isCreateUserModalOpen && resetPasswordUser === null) {
+    if (!isUserModalOpen && resetPasswordUser === null) {
       return;
     }
     function handleKeyDown(event: KeyboardEvent): void {
@@ -569,16 +657,17 @@ export function AdminDashboardClient() {
         setResetPasswordError(null);
         return;
       }
-      if (isCreateUserModalOpen && !isCreatingUser) {
-        setIsCreateUserModalOpen(false);
-        setCreateUserError(null);
+      if (isUserModalOpen && !isSavingUser) {
+        setIsUserModalOpen(false);
+        setEditingUser(null);
+        setUserFormError(null);
       }
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isCreateUserModalOpen, isCreatingUser, resetPasswordUser, isResettingPassword]);
+  }, [isUserModalOpen, isSavingUser, resetPasswordUser, isResettingPassword]);
 
   async function handleToggleRoom(room: RoomDto): Promise<void> {
     if (togglingRoomId !== null) {
@@ -704,7 +793,8 @@ export function AdminDashboardClient() {
   const isClinicalRoleSelected =
     newUserRoles.includes("DOCTOR") || newUserRoles.includes("PSYCHOLOGIST");
 
-  function resetCreateUserForm(): void {
+  function resetUserForm(): void {
+    setEditingUser(null);
     setNewUserFullName("");
     setNewUserIdentifier("");
     setNewUserPassword("");
@@ -716,7 +806,47 @@ export function AdminDashboardClient() {
     setNewUserSignatureTitle("");
     setNewUserDefaultRoomId("");
     setNewUserSpecialtyIds([]);
-    setCreateUserError(null);
+    setUserFormError(null);
+  }
+
+  function openCreateUserModal(): void {
+    resetUserForm();
+    setIsUserModalOpen(true);
+  }
+
+  function openEditUserModal(user: AdminUserDto): void {
+    setEditingUser(user);
+    setNewUserFullName(user.fullName);
+    setNewUserIdentifier(user.email);
+    setNewUserPassword("");
+    setNewUserRoles([...user.roles]);
+    if (user.professional !== null) {
+      setNewUserCouncilType(user.professional.councilType);
+      setNewUserCouncilNumber(user.professional.councilNumber);
+      setNewUserCouncilUf(user.professional.councilUf);
+      setNewUserRqe(user.professional.rqe ?? "");
+      setNewUserSignatureTitle(user.professional.signatureTitle);
+      setNewUserDefaultRoomId(user.professional.defaultRoomId ?? "");
+      setNewUserSpecialtyIds([...user.professional.specialtyIds]);
+    } else {
+      setNewUserCouncilType(
+        user.roles.includes("PSYCHOLOGIST") && !user.roles.includes("DOCTOR") ? "CRP" : "CRM",
+      );
+      setNewUserCouncilNumber("");
+      setNewUserCouncilUf("BA");
+      setNewUserRqe("");
+      setNewUserSignatureTitle("");
+      setNewUserDefaultRoomId("");
+      setNewUserSpecialtyIds([]);
+    }
+    setUserFormError(null);
+    setIsUserModalOpen(true);
+  }
+
+  function closeUserModal(): void {
+    setIsUserModalOpen(false);
+    setEditingUser(null);
+    setUserFormError(null);
   }
 
   function handleToggleRole(role: UserRole): void {
@@ -739,12 +869,13 @@ export function AdminDashboardClient() {
     );
   }
 
-  async function handleCreateUser(event: FormEvent<HTMLFormElement>): Promise<void> {
+  async function handleSubmitUser(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    if (isCreatingUser) {
+    if (isSavingUser) {
       return;
     }
 
+    const isEditMode = editingUser !== null;
     const trimmedFullName = newUserFullName.trim();
     const trimmedIdentifier = newUserIdentifier.trim();
     const trimmedCouncilNumber = newUserCouncilNumber.trim();
@@ -753,103 +884,155 @@ export function AdminDashboardClient() {
     const trimmedSignatureTitle = newUserSignatureTitle.trim();
 
     if (trimmedFullName.length < 2) {
-      setCreateUserError("Informe o nome completo do usuário.");
+      setUserFormError("Informe o nome completo do usuário.");
       return;
     }
-    if (trimmedIdentifier.length < 2) {
-      setCreateUserError("Informe o usuário ou e-mail de acesso.");
-      return;
-    }
-    if (newUserPassword.length < 6) {
-      setCreateUserError("A senha inicial deve ter no mínimo 6 caracteres.");
-      return;
+    if (!isEditMode) {
+      if (trimmedIdentifier.length < 2) {
+        setUserFormError("Informe o usuário ou e-mail de acesso.");
+        return;
+      }
+      if (newUserPassword.length < 6) {
+        setUserFormError("A senha inicial deve ter no mínimo 6 caracteres.");
+        return;
+      }
     }
     if (newUserRoles.length === 0) {
-      setCreateUserError("Selecione ao menos um perfil de acesso.");
+      setUserFormError("Selecione ao menos um perfil de acesso.");
       return;
     }
     if (isClinicalRoleSelected) {
       if (trimmedCouncilNumber.length === 0) {
-        setCreateUserError("Informe o número do conselho profissional (CRM/CRP).");
+        setUserFormError("Informe o número do conselho profissional (CRM/CRP).");
         return;
       }
       if (trimmedCouncilUf.length !== 2) {
-        setCreateUserError("Informe a sigla da UF do conselho com 2 letras (ex.: BA).");
+        setUserFormError("Informe a sigla da UF do conselho com 2 letras (ex.: BA).");
         return;
       }
     }
 
-    setIsCreatingUser(true);
-    setCreateUserError(null);
+    setIsSavingUser(true);
+    setUserFormError(null);
     setUserFeedback(null);
 
-    const payload: {
-      identifier: string;
-      fullName: string;
-      password: string;
-      roles: readonly UserRole[];
-      councilType?: CouncilType;
-      councilNumber?: string;
-      councilUf?: string;
-      rqe?: string;
-      signatureTitle?: string;
-      defaultRoomId?: string | null;
-      specialtyIds?: readonly string[];
-    } = {
-      identifier: trimmedIdentifier,
-      fullName: trimmedFullName,
-      password: newUserPassword,
-      roles: newUserRoles,
-    };
-
-    if (isClinicalRoleSelected) {
-      payload.councilType = newUserCouncilType;
-      payload.councilNumber = trimmedCouncilNumber;
-      payload.councilUf = trimmedCouncilUf;
-      if (trimmedRqe.length > 0) {
-        payload.rqe = trimmedRqe;
-      }
-      if (trimmedSignatureTitle.length > 0) {
-        payload.signatureTitle = trimmedSignatureTitle;
-      }
-      payload.defaultRoomId = newUserDefaultRoomId.length > 0 ? newUserDefaultRoomId : null;
-      payload.specialtyIds = newUserSpecialtyIds;
-    }
-
     try {
-      const response = await fetch("/api/v1/admin/users", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      let response: Response;
+      if (isEditMode) {
+        const updatePayload: {
+          fullName: string;
+          roles: readonly UserRole[];
+          councilType?: CouncilType;
+          councilNumber?: string;
+          councilUf?: string;
+          rqe?: string | null;
+          signatureTitle?: string;
+          defaultRoomId?: string | null;
+          specialtyIds?: readonly string[];
+        } = {
+          fullName: trimmedFullName,
+          roles: newUserRoles,
+        };
+
+        if (isClinicalRoleSelected) {
+          updatePayload.councilType = newUserCouncilType;
+          updatePayload.councilNumber = trimmedCouncilNumber;
+          updatePayload.councilUf = trimmedCouncilUf;
+          updatePayload.rqe = trimmedRqe.length > 0 ? trimmedRqe : null;
+          updatePayload.signatureTitle = trimmedSignatureTitle;
+          updatePayload.defaultRoomId =
+            newUserDefaultRoomId.length > 0 ? newUserDefaultRoomId : null;
+          updatePayload.specialtyIds = newUserSpecialtyIds;
+        }
+
+        response = await fetch(`/api/v1/admin/users/${encodeURIComponent(editingUser.id)}`, {
+          method: "PATCH",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(updatePayload),
+        });
+      } else {
+        const createPayload: {
+          identifier: string;
+          fullName: string;
+          password: string;
+          roles: readonly UserRole[];
+          councilType?: CouncilType;
+          councilNumber?: string;
+          councilUf?: string;
+          rqe?: string;
+          signatureTitle?: string;
+          defaultRoomId?: string | null;
+          specialtyIds?: readonly string[];
+        } = {
+          identifier: trimmedIdentifier,
+          fullName: trimmedFullName,
+          password: newUserPassword,
+          roles: newUserRoles,
+        };
+
+        if (isClinicalRoleSelected) {
+          createPayload.councilType = newUserCouncilType;
+          createPayload.councilNumber = trimmedCouncilNumber;
+          createPayload.councilUf = trimmedCouncilUf;
+          if (trimmedRqe.length > 0) {
+            createPayload.rqe = trimmedRqe;
+          }
+          if (trimmedSignatureTitle.length > 0) {
+            createPayload.signatureTitle = trimmedSignatureTitle;
+          }
+          createPayload.defaultRoomId =
+            newUserDefaultRoomId.length > 0 ? newUserDefaultRoomId : null;
+          createPayload.specialtyIds = newUserSpecialtyIds;
+        }
+
+        response = await fetch("/api/v1/admin/users", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(createPayload),
+        });
+      }
+
       const json: unknown = await response.json();
 
       if (response.status === 409) {
-        setCreateUserError(
-          extractApiErrorMessage(json, "Já existe um usuário cadastrado com este login ou e-mail."),
+        setUserFormError(
+          extractApiErrorMessage(
+            json,
+            isEditMode
+              ? "Já existe um profissional cadastrado com este número de conselho."
+              : "Já existe um usuário cadastrado com este login ou e-mail.",
+          ),
         );
         return;
       }
       if (response.status === 422 || response.status === 400) {
-        setCreateUserError(
+        setUserFormError(
           extractApiErrorMessage(json, "Verifique os dados informados e tente novamente."),
         );
         return;
       }
       if (!response.ok) {
-        setCreateUserError(
-          extractApiErrorMessage(json, "Não foi possível cadastrar o novo usuário."),
+        setUserFormError(
+          extractApiErrorMessage(
+            json,
+            isEditMode
+              ? "Não foi possível atualizar os dados do usuário."
+              : "Não foi possível cadastrar o novo usuário.",
+          ),
         );
         return;
       }
 
       const parsed = adminUserMutationResponseSchema.parse(json);
-      resetCreateUserForm();
-      setIsCreateUserModalOpen(false);
+      resetUserForm();
+      setIsUserModalOpen(false);
       setUserFeedback({
         kind: "success",
-        message: `Usuário ${parsed.user.fullName} (${parsed.user.email}) cadastrado com sucesso.`,
+        message: isEditMode
+          ? `Dados de ${parsed.user.fullName} atualizados com sucesso.`
+          : `Usuário ${parsed.user.fullName} (${parsed.user.email}) cadastrado com sucesso.`,
       });
       await Promise.all([
         loadUsers(),
@@ -857,9 +1040,101 @@ export function AdminDashboardClient() {
         loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter),
       ]);
     } catch {
-      setCreateUserError("Erro de comunicação ao cadastrar o usuário.");
+      setUserFormError(
+        isEditMode
+          ? "Erro de comunicação ao atualizar o usuário."
+          : "Erro de comunicação ao cadastrar o usuário.",
+      );
     } finally {
-      setIsCreatingUser(false);
+      setIsSavingUser(false);
+    }
+  }
+
+  async function handleSaveClinicSettings(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (isSavingClinicSettings) {
+      return;
+    }
+
+    const trimmedName = clinicName.trim();
+    const trimmedCity = clinicCity.trim();
+    const trimmedAddress = clinicAddress.trim();
+    const trimmedPhone = clinicPhone.trim();
+    const trimmedEmail = clinicEmail.trim();
+    const trimmedCnpj = clinicCnpj.trim();
+    const trimmedCnes = clinicCnes.trim();
+
+    if (trimmedName.length < 2) {
+      setClinicSettingsFeedback({
+        kind: "error",
+        message: "Informe o nome da clínica (mínimo de 2 caracteres).",
+      });
+      return;
+    }
+    if (trimmedCity.length < 2) {
+      setClinicSettingsFeedback({
+        kind: "error",
+        message: "Informe a cidade/UF da clínica.",
+      });
+      return;
+    }
+    if (trimmedAddress.length < 5) {
+      setClinicSettingsFeedback({
+        kind: "error",
+        message: "Informe o endereço completo da clínica.",
+      });
+      return;
+    }
+
+    setIsSavingClinicSettings(true);
+    setClinicSettingsFeedback(null);
+
+    try {
+      const response = await fetch("/api/v1/admin/settings", {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clinicName: trimmedName,
+          city: trimmedCity,
+          address: trimmedAddress,
+          phone: trimmedPhone.length > 0 ? trimmedPhone : null,
+          email: trimmedEmail.length > 0 ? trimmedEmail : null,
+          cnpj: trimmedCnpj.length > 0 ? trimmedCnpj : null,
+          cnes: trimmedCnes.length > 0 ? trimmedCnes : null,
+        }),
+      });
+      const json: unknown = await response.json();
+
+      if (!response.ok) {
+        setClinicSettingsFeedback({
+          kind: "error",
+          message: extractApiErrorMessage(json, "Não foi possível salvar os dados da clínica."),
+        });
+        return;
+      }
+
+      const parsed = clinicSettingsResponseSchema.parse(json);
+      setClinicSettings(parsed.settings);
+      setClinicName(parsed.settings.clinicName);
+      setClinicCity(parsed.settings.city);
+      setClinicAddress(parsed.settings.address);
+      setClinicPhone(parsed.settings.phone ?? "");
+      setClinicEmail(parsed.settings.email ?? "");
+      setClinicCnpj(parsed.settings.cnpj ?? "");
+      setClinicCnes(parsed.settings.cnes ?? "");
+      setClinicSettingsFeedback({
+        kind: "success",
+        message: "Dados atualizados — todos os novos PDFs já usarão estas informações.",
+      });
+      void loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter);
+    } catch {
+      setClinicSettingsFeedback({
+        kind: "error",
+        message: "Erro de comunicação ao salvar os dados da clínica.",
+      });
+    } finally {
+      setIsSavingClinicSettings(false);
     }
   }
 
@@ -1001,6 +1276,7 @@ export function AdminDashboardClient() {
               type="button"
               onClick={() => {
                 void loadOverview();
+                void loadClinicSettings();
                 void loadDailyReport(reportDate);
                 void loadUsers();
                 void loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter);
@@ -1196,6 +1472,232 @@ export function AdminDashboardClient() {
         </div>
       </section>
 
+      {/* Dados da Clínica (PDFs) */}
+      <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-sm font-bold text-[#263547]">Dados da Clínica (PDFs)</h2>
+            {clinicSettings !== null && (
+              <span className="rounded-full bg-[#E6F6F8] px-2.5 py-0.5 text-[11px] font-semibold text-[#1E7A84]">
+                {clinicSettings.source === "database"
+                  ? "Cabeçalho personalizado"
+                  : "Padrão do sistema"}
+              </span>
+            )}
+          </div>
+
+          <button
+            type="button"
+            aria-expanded={isClinicSettingsExpanded}
+            onClick={() => setIsClinicSettingsExpanded((prev) => !prev)}
+            className="inline-flex min-h-7 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#263547] transition-colors hover:bg-slate-50"
+          >
+            {isClinicSettingsExpanded ? "Recolher" : "Expandir"}
+          </button>
+        </div>
+
+        {!isClinicSettingsExpanded && clinicSettings !== null && (
+          <p className="mt-2 truncate text-xs text-slate-600">
+            <span className="font-semibold text-[#263547]">{clinicSettings.clinicName}</span>
+            {" • "}
+            {clinicSettings.city}
+            {clinicSettings.cnpj !== null && clinicSettings.cnpj.length > 0
+              ? ` • CNPJ ${clinicSettings.cnpj}`
+              : ""}
+          </p>
+        )}
+
+        {isClinicSettingsExpanded && (
+          <div className="mt-3 border-t border-slate-100 pt-3">
+            {clinicSettingsError !== null && (
+              <div
+                role="alert"
+                className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900"
+              >
+                {clinicSettingsError}
+              </div>
+            )}
+
+            {clinicSettingsFeedback !== null && (
+              <div
+                role="status"
+                className={`mb-3 rounded-lg border px-3 py-2 text-xs font-medium ${
+                  clinicSettingsFeedback.kind === "success"
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                    : "border-rose-200 bg-rose-50 text-rose-900"
+                }`}
+              >
+                {clinicSettingsFeedback.message}
+              </div>
+            )}
+
+            {isLoadingClinicSettings ? (
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div className="h-9 animate-pulse rounded-lg bg-slate-100" />
+                <div className="h-9 animate-pulse rounded-lg bg-slate-100" />
+                <div className="h-9 animate-pulse rounded-lg bg-slate-100 sm:col-span-2" />
+              </div>
+            ) : (
+              <form
+                onSubmit={(event) => {
+                  void handleSaveClinicSettings(event);
+                }}
+                className="space-y-3"
+              >
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="clinicSettingsName"
+                      className="block text-[11px] font-semibold text-[#263547]"
+                    >
+                      Nome da Clínica <span className="text-rose-600">*</span>
+                    </label>
+                    <input
+                      id="clinicSettingsName"
+                      type="text"
+                      required
+                      minLength={2}
+                      maxLength={160}
+                      value={clinicName}
+                      onChange={(e) => setClinicName(e.target.value)}
+                      placeholder="Ex.: Clínica Médica Chang"
+                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="clinicSettingsCity"
+                      className="block text-[11px] font-semibold text-[#263547]"
+                    >
+                      Cidade/UF <span className="text-rose-600">*</span>
+                    </label>
+                    <input
+                      id="clinicSettingsCity"
+                      type="text"
+                      required
+                      minLength={2}
+                      maxLength={120}
+                      value={clinicCity}
+                      onChange={(e) => setClinicCity(e.target.value)}
+                      placeholder="Ex.: Salvador/BA"
+                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label
+                      htmlFor="clinicSettingsAddress"
+                      className="block text-[11px] font-semibold text-[#263547]"
+                    >
+                      Endereço completo <span className="text-rose-600">*</span>
+                    </label>
+                    <input
+                      id="clinicSettingsAddress"
+                      type="text"
+                      required
+                      minLength={5}
+                      maxLength={500}
+                      value={clinicAddress}
+                      onChange={(e) => setClinicAddress(e.target.value)}
+                      placeholder="Ex.: Av. Tancredo Neves, 1000 — Caminho das Árvores, CEP 41820-020"
+                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="clinicSettingsPhone"
+                      className="block text-[11px] font-semibold text-[#263547]"
+                    >
+                      Telefone
+                    </label>
+                    <input
+                      id="clinicSettingsPhone"
+                      type="text"
+                      maxLength={40}
+                      value={clinicPhone}
+                      onChange={(e) => setClinicPhone(e.target.value)}
+                      placeholder="Ex.: (71) 3333-4444"
+                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="clinicSettingsEmail"
+                      className="block text-[11px] font-semibold text-[#263547]"
+                    >
+                      E-mail
+                    </label>
+                    <input
+                      id="clinicSettingsEmail"
+                      type="email"
+                      maxLength={160}
+                      value={clinicEmail}
+                      onChange={(e) => setClinicEmail(e.target.value)}
+                      placeholder="Ex.: contato@clinicachang.com.br"
+                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="clinicSettingsCnpj"
+                      className="block text-[11px] font-semibold text-[#263547]"
+                    >
+                      CNPJ
+                    </label>
+                    <input
+                      id="clinicSettingsCnpj"
+                      type="text"
+                      maxLength={32}
+                      value={clinicCnpj}
+                      onChange={(e) => setClinicCnpj(e.target.value)}
+                      placeholder="Ex.: 00.000.000/0001-00"
+                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="clinicSettingsCnes"
+                      className="block text-[11px] font-semibold text-[#263547]"
+                    >
+                      CNES (opcional)
+                    </label>
+                    <input
+                      id="clinicSettingsCnes"
+                      type="text"
+                      maxLength={32}
+                      value={clinicCnes}
+                      onChange={(e) => setClinicCnes(e.target.value)}
+                      placeholder="Ex.: 1234567"
+                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+                  <p className="text-[11px] text-slate-500">
+                    {clinicSettings?.updatedAt !== null && clinicSettings?.updatedAt !== undefined
+                      ? `Última atualização: ${formatDateTimeBahia(clinicSettings.updatedAt)}`
+                      : "Estas informações aparecem no cabeçalho dos documentos PDF emitidos."}
+                  </p>
+                  <button
+                    type="submit"
+                    disabled={isSavingClinicSettings}
+                    className="inline-flex min-h-8 items-center rounded-lg bg-[#1E7A84] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#176169] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9ED8DF] focus-visible:ring-offset-1 disabled:opacity-60"
+                  >
+                    {isSavingClinicSettings ? "Salvando..." : "Salvar Dados"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        )}
+      </section>
+
       {/* Equipe e Usuários */}
       <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-4 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1208,10 +1710,7 @@ export function AdminDashboardClient() {
 
           <button
             type="button"
-            onClick={() => {
-              resetCreateUserForm();
-              setIsCreateUserModalOpen(true);
-            }}
+            onClick={openCreateUserModal}
             className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-[#263547] px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-[#1B2735] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9ED8DF] focus-visible:ring-offset-1"
           >
             + Novo Usuário
@@ -1322,6 +1821,15 @@ export function AdminDashboardClient() {
                     </td>
                     <td className="py-2 pl-2.5 text-right whitespace-nowrap">
                       <div className="inline-flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            openEditUserModal(user);
+                          }}
+                          className="inline-flex min-h-7 items-center rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#263547] transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9ED8DF]"
+                        >
+                          Editar
+                        </button>
                         <button
                           type="button"
                           onClick={() => {
@@ -1815,33 +2323,36 @@ export function AdminDashboardClient() {
         </div>
       </section>
 
-      {/* Modal: + Novo Usuário */}
-      {isCreateUserModalOpen && (
+      {/* Modal: Criar / Editar Usuário */}
+      {isUserModalOpen && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-labelledby="create-user-modal-title"
+          aria-labelledby="user-modal-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#263547]/45 p-4 backdrop-blur-[1px]"
           onClick={(event) => {
-            if (event.target === event.currentTarget && !isCreatingUser) {
-              setIsCreateUserModalOpen(false);
-              setCreateUserError(null);
+            if (event.target === event.currentTarget && !isSavingUser) {
+              closeUserModal();
             }
           }}
         >
           <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-5 shadow-xl">
             <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
-              <h3 id="create-user-modal-title" className="text-base font-bold text-[#263547]">
-                Novo Usuário
-              </h3>
+              <div>
+                <h3 id="user-modal-title" className="text-base font-bold text-[#263547]">
+                  {editingUser !== null ? "Editar Usuário" : "Novo Usuário"}
+                </h3>
+                {editingUser !== null && (
+                  <p className="mt-0.5 text-xs text-slate-500">{editingUser.email}</p>
+                )}
+              </div>
               <button
                 type="button"
-                disabled={isCreatingUser}
-                onClick={() => {
-                  setIsCreateUserModalOpen(false);
-                  setCreateUserError(null);
-                }}
-                aria-label="Fechar janela de cadastro"
+                disabled={isSavingUser}
+                onClick={closeUserModal}
+                aria-label={
+                  editingUser !== null ? "Fechar janela de edição" : "Fechar janela de cadastro"
+                }
                 className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-[#263547] disabled:opacity-50"
               >
                 <svg
@@ -1862,16 +2373,16 @@ export function AdminDashboardClient() {
 
             <form
               onSubmit={(event) => {
-                void handleCreateUser(event);
+                void handleSubmitUser(event);
               }}
               className="mt-3 space-y-3"
             >
-              {createUserError !== null && (
+              {userFormError !== null && (
                 <div
                   role="alert"
                   className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900"
                 >
-                  {createUserError}
+                  {userFormError}
                 </div>
               )}
 
@@ -1895,46 +2406,48 @@ export function AdminDashboardClient() {
                 />
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="newUserIdentifier"
-                    className="block text-[11px] font-semibold text-[#263547]"
-                  >
-                    Usuário ou E-mail <span className="text-rose-600">*</span>
-                  </label>
-                  <input
-                    id="newUserIdentifier"
-                    type="text"
-                    required
-                    autoComplete="off"
-                    value={newUserIdentifier}
-                    onChange={(e) => setNewUserIdentifier(e.target.value)}
-                    placeholder="ex: maria ou maria@clinicachang.cloud"
-                    className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
-                  />
-                </div>
+              {editingUser === null && (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="newUserIdentifier"
+                      className="block text-[11px] font-semibold text-[#263547]"
+                    >
+                      Usuário ou E-mail <span className="text-rose-600">*</span>
+                    </label>
+                    <input
+                      id="newUserIdentifier"
+                      type="text"
+                      required
+                      autoComplete="off"
+                      value={newUserIdentifier}
+                      onChange={(e) => setNewUserIdentifier(e.target.value)}
+                      placeholder="ex: maria ou maria@clinicachang.cloud"
+                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                    />
+                  </div>
 
-                <div>
-                  <label
-                    htmlFor="newUserPassword"
-                    className="block text-[11px] font-semibold text-[#263547]"
-                  >
-                    Senha inicial <span className="text-rose-600">*</span>
-                  </label>
-                  <input
-                    id="newUserPassword"
-                    type="password"
-                    required
-                    minLength={6}
-                    autoComplete="new-password"
-                    value={newUserPassword}
-                    onChange={(e) => setNewUserPassword(e.target.value)}
-                    placeholder="Mínimo 6 caracteres"
-                    className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
-                  />
+                  <div>
+                    <label
+                      htmlFor="newUserPassword"
+                      className="block text-[11px] font-semibold text-[#263547]"
+                    >
+                      Senha inicial <span className="text-rose-600">*</span>
+                    </label>
+                    <input
+                      id="newUserPassword"
+                      type="password"
+                      required
+                      minLength={6}
+                      autoComplete="new-password"
+                      value={newUserPassword}
+                      onChange={(e) => setNewUserPassword(e.target.value)}
+                      placeholder="Mínimo 6 caracteres"
+                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                    />
+                  </div>
                 </div>
-              </div>
+              )}
 
               <fieldset>
                 <legend className="block text-[11px] font-semibold text-[#263547]">
@@ -2129,21 +2642,24 @@ export function AdminDashboardClient() {
               <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
                 <button
                   type="button"
-                  disabled={isCreatingUser}
-                  onClick={() => {
-                    setIsCreateUserModalOpen(false);
-                    setCreateUserError(null);
-                  }}
+                  disabled={isSavingUser}
+                  onClick={closeUserModal}
                   className="inline-flex min-h-8 items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-slate-50 disabled:opacity-60"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  disabled={isCreatingUser}
+                  disabled={isSavingUser}
                   className="inline-flex min-h-8 items-center rounded-lg bg-[#263547] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#1B2735] disabled:opacity-60"
                 >
-                  {isCreatingUser ? "Cadastrando..." : "Cadastrar Usuário"}
+                  {isSavingUser
+                    ? editingUser !== null
+                      ? "Salvando..."
+                      : "Cadastrando..."
+                    : editingUser !== null
+                      ? "Salvar Alterações"
+                      : "Cadastrar Usuário"}
                 </button>
               </div>
             </form>

@@ -1,8 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
+import { AutocompleteInput } from "@/components/shared/autocomplete-input";
 import type { ClinicalDocumentType, ClinicalTemplateCategory } from "@/db/schema/enums";
+import { searchExams, searchMedications } from "@/lib/catalogs/br-clinical-catalogs";
+import type { BrExamCatalogItem, BrMedicationCatalogItem } from "@/lib/catalogs/br-clinical-catalogs";
 import type { SpecialtyPayload } from "@/lib/clinical/clinical-schemas";
 import { extractApiErrorMessage, formatDateTimeBahia } from "./types";
 import type { ClinicalDocumentDto, PrescriptionItemDto } from "./types";
@@ -159,12 +162,17 @@ function readPrescriptionItems(
   return result;
 }
 
+interface ClinicalDocumentListDto extends ClinicalDocumentDto {
+  readonly revocationReason?: string | null;
+}
+
 interface DocumentsPanelProps {
   readonly encounterId: string;
   readonly patientId: string;
   readonly primaryCid10Code: string | null;
   readonly specialtyPayload: SpecialtyPayload;
   readonly onCountChange?: (count: number) => void;
+  readonly onDocumentCreated?: () => void;
 }
 
 const MEDICAL_DOC_OPTIONS: readonly {
@@ -276,8 +284,9 @@ export function DocumentsPanel({
   primaryCid10Code,
   specialtyPayload,
   onCountChange,
+  onDocumentCreated,
 }: DocumentsPanelProps) {
-  const [documents, setDocuments] = useState<readonly ClinicalDocumentDto[]>([]);
+  const [documents, setDocuments] = useState<readonly ClinicalDocumentListDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -292,6 +301,7 @@ export function DocumentsPanel({
   const [prescriptionCategory, setPrescriptionCategory] =
     useState<PrescriptionCategoryValue>("SIMPLE");
   const [continuousUse, setContinuousUse] = useState(false);
+  const [antimicrobialAutoNote, setAntimicrobialAutoNote] = useState(false);
   const [prescriptionItems, setPrescriptionItems] = useState<readonly ExtendedPrescriptionItem[]>(
     [],
   );
@@ -346,6 +356,18 @@ export function DocumentsPanel({
   const [shareLinksByDocId, setShareLinksByDocId] = useState<
     Readonly<Record<string, DocumentShareLinkState>>
   >({});
+
+  // Document revocation inline form state
+  const [revokingDocId, setRevokingDocId] = useState<string | null>(null);
+  const [revokeReason, setRevokeReason] = useState("");
+  const [isRevokingDoc, setIsRevokingDoc] = useState(false);
+
+  const medicationSuggestions = useMemo(
+    () => searchMedications(medDraft.medication, 10),
+    [medDraft.medication],
+  );
+
+  const examSuggestions = useMemo(() => searchExams(examInput, 10), [examInput]);
 
   const templateCategory = resolveTemplateCategory(documentType);
 
@@ -463,7 +485,7 @@ export function DocumentsPanel({
         "data" in json &&
         Array.isArray(json.data)
       ) {
-        const list = json.data as readonly ClinicalDocumentDto[];
+        const list = json.data as readonly ClinicalDocumentListDto[];
         setDocuments(list);
         onCountChange?.(list.length);
       }
@@ -495,6 +517,7 @@ export function DocumentsPanel({
         setTitle(meta.defaultTitle);
       }
     }
+    setAntimicrobialAutoNote(false);
     setErrorMessage(null);
     setSuccessMessage(null);
   }
@@ -503,6 +526,7 @@ export function DocumentsPanel({
     setPrescriptionCategory(nextCategory);
     if (nextCategory === "SIMPLE") {
       setContinuousUse(false);
+      setAntimicrobialAutoNote(false);
     }
     if (
       title.trim().length === 0 ||
@@ -513,6 +537,33 @@ export function DocumentsPanel({
         nextCategory === "ANTIMICROBIAL" ? "Receituário de Antimicrobianos" : "Receituário Médico",
       );
     }
+  }
+
+  function handleSelectMedicationFromCatalog(item: BrMedicationCatalogItem): void {
+    setMedDraft((prev) => ({
+      ...prev,
+      medication: item.name,
+      dosage: item.defaultDosage,
+      route: item.defaultRoute,
+      frequency: item.defaultFrequency,
+      duration: item.defaultDuration,
+      quantity: item.defaultQuantity,
+      usageType: item.usageType,
+    }));
+    if (item.isAntimicrobial && prescriptionCategory !== "ANTIMICROBIAL") {
+      handleSelectPrescriptionCategory("ANTIMICROBIAL");
+      setAntimicrobialAutoNote(true);
+    }
+  }
+
+  function handleSelectExamFromCatalog(item: BrExamCatalogItem): void {
+    setExamsList((prev) => {
+      const alreadyExists = prev.some(
+        (existing) => existing.trim().toLowerCase() === item.name.trim().toLowerCase(),
+      );
+      return alreadyExists ? prev : [...prev, item.name];
+    });
+    setExamInput("");
   }
 
   function handleSelectCertificateKind(nextKind: MedicalCertificateKindValue): void {
@@ -840,6 +891,51 @@ export function DocumentsPanel({
     }
   }
 
+  async function handleRevokeDocument(doc: ClinicalDocumentListDto): Promise<void> {
+    const trimmedReason = revokeReason.trim();
+    if (trimmedReason.length < 3) {
+      setErrorMessage("Informe o motivo da anulação (mínimo de 3 caracteres).");
+      return;
+    }
+
+    setIsRevokingDoc(true);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    try {
+      const response = await fetch(`/api/v1/documents/${encodeURIComponent(doc.id)}/revoke`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: trimmedReason }),
+      });
+      const json: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        setErrorMessage(extractApiErrorMessage(json, "Não foi possível anular o documento."));
+        return;
+      }
+
+      setRevokingDocId(null);
+      setRevokeReason("");
+      setShareLinksByDocId((prev) => {
+        if (prev[doc.id] === undefined) {
+          return prev;
+        }
+        const next = { ...prev };
+        delete next[doc.id];
+        return next;
+      });
+      setSuccessMessage("Documento anulado com sucesso.");
+      await loadDocuments();
+      if (doc.documentType === "PRESCRIPTION") {
+        void loadLastPrescription();
+      }
+    } catch {
+      setErrorMessage("Erro de comunicação ao anular o documento clínico.");
+    } finally {
+      setIsRevokingDoc(false);
+    }
+  }
+
   function handlePrefillFromUltrasound(): void {
     if (specialtyPayload.specialty !== "ULTRASSONOGRAFIA") {
       return;
@@ -1050,6 +1146,7 @@ export function DocumentsPanel({
       setPrescriptionItems([]);
       setMedDraft(EMPTY_PRESCRIPTION_DRAFT);
       setContinuousUse(false);
+      setAntimicrobialAutoNote(false);
       setExamsList([]);
       setExamInput("");
       setStartDate("");
@@ -1069,8 +1166,13 @@ export function DocumentsPanel({
       setUsgFindingInput("");
       setImpression("");
       setUsgObservations("");
-      setSuccessMessage("Documento emitido com sucesso e disponível em PDF.");
+      setSuccessMessage(
+        documentType === "EXAM_REQUEST"
+          ? "Solicitação emitida e exames adicionados à aba Exames para acompanhamento."
+          : "Documento emitido com sucesso e disponível em PDF.",
+      );
       await loadDocuments();
+      onDocumentCreated?.();
       if (documentType === "PRESCRIPTION") {
         void loadLastPrescription();
       }
@@ -1322,6 +1424,16 @@ export function DocumentsPanel({
                     <span>Uso Contínuo (validade 90 dias — RDC ANVISA nº 471/2021)</span>
                   </label>
                 )}
+
+                {antimicrobialAutoNote && prescriptionCategory === "ANTIMICROBIAL" && (
+                  <p
+                    role="status"
+                    className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-900"
+                  >
+                    Antimicrobiano detectado — receituário ajustado automaticamente para 2 vias
+                    (RDC 471).
+                  </p>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1391,15 +1503,37 @@ export function DocumentsPanel({
 
               <div className="grid grid-cols-2 gap-2">
                 <div className="col-span-2 grid grid-cols-3 gap-2">
-                  <input
-                    type="text"
-                    value={medDraft.medication}
-                    onChange={(event) => {
-                      setMedDraft((prev) => ({ ...prev, medication: event.target.value }));
-                    }}
-                    placeholder="Medicamento * (ex.: Dipirona Sódica)"
-                    className="col-span-2 w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
-                  />
+                  <div className="col-span-2">
+                    <AutocompleteInput<BrMedicationCatalogItem>
+                      value={medDraft.medication}
+                      onChange={(nextValue) => {
+                        setMedDraft((prev) => ({ ...prev, medication: nextValue }));
+                      }}
+                      items={medicationSuggestions}
+                      onSelect={handleSelectMedicationFromCatalog}
+                      getSearchText={(item) => item.category}
+                      placeholder="Medicamento * (ex.: Dipirona, Amoxicilina...)"
+                      ariaLabel="Buscar medicamento no catálogo"
+                      className="px-2.5! py-1.5! pr-8! text-xs!"
+                      renderOption={(item) => (
+                        <div className="flex flex-col gap-0.5">
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span className="truncate text-xs font-semibold text-[#263547]">
+                              {item.name}
+                            </span>
+                            {item.isAntimicrobial && (
+                              <span className="shrink-0 rounded-full border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                                Antimicrobiano
+                              </span>
+                            )}
+                          </div>
+                          <span className="truncate text-[11px] text-[#263547]/65">
+                            {item.category}
+                          </span>
+                        </div>
+                      )}
+                    />
+                  </div>
                   <select
                     aria-label="Tipo de uso do medicamento"
                     value={medDraft.usageType}
@@ -1516,21 +1650,28 @@ export function DocumentsPanel({
               )}
 
               <div className="flex gap-1.5">
-                <input
-                  type="text"
-                  value={examInput}
-                  onChange={(event) => {
-                    setExamInput(event.target.value);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      handleAddExam();
-                    }
-                  }}
-                  placeholder="Ex.: Hemograma completo, TSH, Glicemia"
-                  className="min-w-0 flex-1 rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
-                />
+                <div className="min-w-0 flex-1">
+                  <AutocompleteInput<BrExamCatalogItem>
+                    value={examInput}
+                    onChange={setExamInput}
+                    items={examSuggestions}
+                    onSelect={handleSelectExamFromCatalog}
+                    getSearchText={(item) => item.category}
+                    placeholder="Buscar exame (ex.: Hemograma, TSH, Glicemia...)"
+                    ariaLabel="Buscar exame no catálogo"
+                    className="px-2.5! py-1.5! pr-8! text-xs!"
+                    renderOption={(item) => (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-xs font-medium text-[#263547]">
+                          {item.name}
+                        </span>
+                        <span className="shrink-0 rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-1.5 py-0.5 text-[10px] font-semibold text-[#1E7A84]">
+                          {item.category}
+                        </span>
+                      </div>
+                    )}
+                  />
+                </div>
                 <button
                   type="button"
                   onClick={handleAddExam}
@@ -2057,10 +2198,12 @@ export function DocumentsPanel({
         ) : (
           <ul className="space-y-2">
             {documents.map((doc) => {
+              const isRevoked = doc.revokedAt !== null;
+              const isRevokeOpen = revokingDocId === doc.id;
               const shareState = shareLinksByDocId[doc.id];
               const docTitle = doc.payload.title ?? DOC_TYPE_LABELS[doc.documentType];
               const whatsappHref =
-                shareState !== undefined
+                !isRevoked && shareState !== undefined
                   ? `https://wa.me/?text=${encodeURIComponent(
                       `Olá! Segue o link protegido do seu documento (${docTitle}) da Clínica Chang. Para abrir o PDF, informe os 4 últimos dígitos do seu CPF: ${shareState.url}`,
                     )}`
@@ -2069,37 +2212,72 @@ export function DocumentsPanel({
               return (
                 <li
                   key={doc.id}
-                  className="rounded-xl border border-[#C3E7EC] bg-[#F4FAFB]/70 p-2.5"
+                  className={
+                    isRevoked
+                      ? "rounded-xl border border-slate-200 bg-slate-50/80 p-2.5"
+                      : "rounded-xl border border-[#C3E7EC] bg-[#F4FAFB]/70 p-2.5"
+                  }
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="inline-flex rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-2 py-0.5 text-[10px] font-semibold text-[#1E7A84]">
+                        <span
+                          className={
+                            isRevoked
+                              ? "inline-flex rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600"
+                              : "inline-flex rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-2 py-0.5 text-[10px] font-semibold text-[#1E7A84]"
+                          }
+                        >
                           {DOC_TYPE_LABELS[doc.documentType]}
                         </span>
-                        <span className="text-[10px] tabular-nums text-slate-500">
+                        {isRevoked && (
+                          <span
+                            title={doc.revocationReason ?? "Documento anulado"}
+                            className="inline-flex rounded-full border border-slate-300 bg-slate-200/80 px-2 py-0.5 text-[10px] font-semibold text-slate-700"
+                          >
+                            Anulado
+                          </span>
+                        )}
+                        <span className="text-[10px] tabular-nums text-slate-600">
                           {formatDateTimeBahia(doc.issuedAt)}
                         </span>
                       </div>
-                      <p className="mt-1 truncate text-xs font-bold text-[#263547]">
+                      <p
+                        className={
+                          isRevoked
+                            ? "mt-1 truncate text-xs font-semibold text-slate-600 line-through"
+                            : "mt-1 truncate text-xs font-bold text-[#263547]"
+                        }
+                      >
                         {docTitle}
                       </p>
-                      <p className="mt-0.5 font-mono text-[10px] text-slate-500">
+                      <p className="mt-0.5 font-mono text-[10px] text-slate-600">
                         {doc.verificationCode} •{" "}
                         {doc.releasedForReception ? "Recepção" : "Consultório"}
                       </p>
+                      {isRevoked &&
+                        doc.revocationReason !== null &&
+                        doc.revocationReason !== undefined &&
+                        doc.revocationReason.trim().length > 0 && (
+                          <p
+                            title={doc.revocationReason}
+                            className="mt-1 text-[11px] leading-snug text-slate-600"
+                          >
+                            Motivo da anulação: {doc.revocationReason}
+                          </p>
+                        )}
                     </div>
 
-                    <div className="flex shrink-0 flex-col items-end gap-1">
-                      <a
-                        href={`/api/v1/documents/${doc.id}/pdf`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="rounded-lg bg-[#1E7A84] px-2.5 py-1 text-[11px] font-semibold text-white shadow-2xs transition-colors hover:bg-[#17626A]"
-                      >
-                        Abrir PDF
-                      </a>
-                      {doc.revokedAt === null && (
+                    {!isRevoked && (
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <a
+                          href={`/api/v1/documents/${doc.id}/pdf`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-lg bg-[#1E7A84] px-2.5 py-1 text-[11px] font-semibold text-white shadow-2xs transition-colors hover:bg-[#17626A]"
+                        >
+                          Abrir PDF
+                        </a>
                         <button
                           type="button"
                           disabled={sharingDocId === doc.id}
@@ -2110,11 +2288,79 @@ export function DocumentsPanel({
                         >
                           {sharingDocId === doc.id ? "Gerando..." : "Compartilhar"}
                         </button>
-                      )}
-                    </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (isRevokeOpen) {
+                              setRevokingDocId(null);
+                              setRevokeReason("");
+                            } else {
+                              setRevokingDocId(doc.id);
+                              setRevokeReason("");
+                              setErrorMessage(null);
+                            }
+                          }}
+                          className="rounded-md px-2 py-0.5 text-[10px] font-semibold text-red-700/85 transition-colors hover:bg-red-50 hover:text-red-800"
+                        >
+                          {isRevokeOpen ? "Cancelar" : "Anular"}
+                        </button>
+                      </div>
+                    )}
                   </div>
 
-                  {shareState !== undefined && whatsappHref !== null && (
+                  {!isRevoked && isRevokeOpen && (
+                    <div className="mt-2 space-y-1.5 rounded-lg border border-red-200 bg-red-50/60 p-2">
+                      <label
+                        htmlFor={`revoke-reason-${doc.id}`}
+                        className="block text-[11px] font-semibold text-red-900"
+                      >
+                        Motivo da anulação
+                      </label>
+                      <input
+                        id={`revoke-reason-${doc.id}`}
+                        type="text"
+                        minLength={3}
+                        maxLength={500}
+                        value={revokeReason}
+                        onChange={(event) => {
+                          setRevokeReason(event.target.value);
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" && revokeReason.trim().length >= 3) {
+                            event.preventDefault();
+                            void handleRevokeDocument(doc);
+                          }
+                        }}
+                        placeholder="Informe o motivo (mín. 3 caracteres)"
+                        className="w-full rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-200"
+                      />
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          disabled={isRevokingDoc}
+                          onClick={() => {
+                            setRevokingDocId(null);
+                            setRevokeReason("");
+                          }}
+                          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isRevokingDoc || revokeReason.trim().length < 3}
+                          onClick={() => {
+                            void handleRevokeDocument(doc);
+                          }}
+                          className="rounded-md bg-red-700 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-red-800 disabled:opacity-50"
+                        >
+                          {isRevokingDoc ? "Anulando..." : "Confirmar Anulação"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {!isRevoked && shareState !== undefined && whatsappHref !== null && (
                     <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-[#9ED8DF] bg-white px-2.5 py-1.5">
                       <span className="text-[10px] font-semibold text-[#263547]">
                         Link protegido por CPF pronto

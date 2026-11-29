@@ -1,4 +1,7 @@
 import { randomBytes, scrypt } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { Pool } from "pg";
 
 const SCRYPT_ALGORITHM = "scrypt";
@@ -47,61 +50,19 @@ const ROOM_SEEDS = [
   { code: "USG-01", namePt: "Sala de Ultrassom", roomType: "ULTRASOUND" },
 ];
 
-const CID10_SEEDS = [
-  { code: "I10", descriptionPt: "Hipertensão essencial (primária)", category: "I10" },
-  { code: "E11.9", descriptionPt: "Diabetes mellitus não-insulino-dependente - sem complicações", category: "E11" },
-  { code: "E78.5", descriptionPt: "Hiperlipidemia não especificada", category: "E78" },
-  { code: "J06.9", descriptionPt: "Infecção aguda das vias aéreas superiores não especificada", category: "J06" },
-  { code: "A90", descriptionPt: "Dengue (dengue clássico)", category: "A90" },
-  { code: "A92.0", descriptionPt: "Febre de Chikungunya", category: "A92" },
-  { code: "N39.0", descriptionPt: "Infecção do trato urinário de localização não especificada", category: "N39" },
-  { code: "K29.7", descriptionPt: "Gastrite não especificada", category: "K29" },
-  { code: "M54.5", descriptionPt: "Dor lombar baixa", category: "M54" },
-  { code: "R51", descriptionPt: "Cefaleia", category: "R51" },
-  { code: "Z00.0", descriptionPt: "Exame médico geral", category: "Z00" },
-  { code: "J30.4", descriptionPt: "Rinite alérgica não especificada", category: "J30" },
-  { code: "J45.0", descriptionPt: "Asma predominantemente alérgica", category: "J45" },
-  { code: "L20.9", descriptionPt: "Dermatite atópica não especificada", category: "L20" },
-  { code: "L50.0", descriptionPt: "Urticária alérgica", category: "L50" },
-  { code: "T78.2", descriptionPt: "Choque anafilático não especificado", category: "T78" },
-  { code: "T78.4", descriptionPt: "Alergia não especificada", category: "T78" },
-  { code: "H10.1", descriptionPt: "Conjuntivite aguda atópica", category: "H10" },
-  { code: "F41.1", descriptionPt: "Ansiedade generalizada", category: "F41" },
-  { code: "F32.1", descriptionPt: "Episódio depressivo moderado", category: "F32" },
-  { code: "F43.2", descriptionPt: "Transtornos de adaptação", category: "F43" },
-  { code: "F51.0", descriptionPt: "Insônia não-orgânica", category: "F51" },
-  { code: "Z73.0", descriptionPt: "Esgotamento (Burnout)", category: "Z73" },
-  { code: "K76.0", descriptionPt: "Degeneração gordurosa do fígado (esteatose hepática)", category: "K76" },
-  { code: "K80.2", descriptionPt: "Calculose da vesícula biliar sem colecistite", category: "K80" },
-  { code: "N20.0", descriptionPt: "Calculose do rim", category: "N20" },
-  { code: "E04.1", descriptionPt: "Nódulo tireoidiano único não-tóxico", category: "E04" },
-  { code: "R10.4", descriptionPt: "Outras dores abdominais e as não especificadas", category: "R10" },
-  { code: "Z34.9", descriptionPt: "Supervisão de gravidez normal não especificada", category: "Z34" },
-];
+const CATALOG_PATH = join(
+  dirname(fileURLToPath(import.meta.url)),
+  "cid-ciap-catalog.json",
+);
 
-const CIAP2_SEEDS = [
-  { code: "K86", descriptionPt: "Hipertensão sem complicações", chapter: "K", component: 7 },
-  { code: "T90", descriptionPt: "Diabetes não-insulino-dependente", chapter: "T", component: 7 },
-  { code: "R74", descriptionPt: "Infecção aguda do aparelho respiratório superior", chapter: "R", component: 7 },
-  { code: "A77", descriptionPt: "Outras doenças virais (inclui dengue/arboviroses)", chapter: "A", component: 7 },
-  { code: "U71", descriptionPt: "Cistite / outra infecção urinária", chapter: "U", component: 7 },
-  { code: "D02", descriptionPt: "Dor de estômago / epigástrica", chapter: "D", component: 1 },
-  { code: "L03", descriptionPt: "Sinais/sintomas da região lombar", chapter: "L", component: 1 },
-  { code: "N01", descriptionPt: "Cefaleia", chapter: "N", component: 1 },
-  { code: "A98", descriptionPt: "Medicina preventiva / manutenção da saúde", chapter: "A", component: 6 },
-  { code: "R97", descriptionPt: "Rinite alérgica", chapter: "R", component: 7 },
-  { code: "R96", descriptionPt: "Asma", chapter: "R", component: 7 },
-  { code: "S87", descriptionPt: "Dermatite / eczema atópico", chapter: "S", component: 7 },
-  { code: "S98", descriptionPt: "Urticária", chapter: "S", component: 7 },
-  { code: "A92", descriptionPt: "Alergia / reação alérgica NE", chapter: "A", component: 7 },
-  { code: "P01", descriptionPt: "Sensação de ansiedade / nervosismo / tensão", chapter: "P", component: 1 },
-  { code: "P74", descriptionPt: "Distúrbio ansioso / estado de ansiedade", chapter: "P", component: 7 },
-  { code: "P76", descriptionPt: "Perturbações depressivas", chapter: "P", component: 7 },
-  { code: "P06", descriptionPt: "Perturbação do sono", chapter: "P", component: 1 },
-  { code: "P02", descriptionPt: "Reação aguda ao estresse", chapter: "P", component: 1 },
-  { code: "D01", descriptionPt: "Dor abdominal generalizada / cólicas", chapter: "D", component: 1 },
-  { code: "W78", descriptionPt: "Gravidez", chapter: "W", component: 7 },
-];
+function loadCidCiapCatalog() {
+  const raw = readFileSync(CATALOG_PATH, "utf8");
+  const parsed = JSON.parse(raw);
+  if (!Array.isArray(parsed.cid10) || !Array.isArray(parsed.ciap2)) {
+    throw new Error(`Invalid CID-10 / CIAP-2 catalog structure in ${CATALOG_PATH}`);
+  }
+  return parsed;
+}
 
 function logInfo(message) {
   process.stdout.write(`[bootstrap] ${message}\n`);
@@ -189,30 +150,41 @@ async function ensureCatalogs(client) {
     logInfo(`Seeded ${ROOM_SEEDS.length} default rooms.`);
   }
 
-  const cidCountRes = await client.query("SELECT COUNT(*)::int AS count FROM cid10_codes");
-  if (cidCountRes.rows[0].count === 0) {
-    for (const cid of CID10_SEEDS) {
-      await client.query(
-        `INSERT INTO cid10_codes (code, description_pt, category, is_active)
-         VALUES ($1, $2, $3, TRUE)
-         ON CONFLICT (code) DO NOTHING`,
-        [cid.code, cid.descriptionPt, cid.category],
-      );
-    }
-    logInfo(`Seeded ${CID10_SEEDS.length} base CID-10 codes.`);
+  const { cid10, ciap2 } = loadCidCiapCatalog();
+
+  if (cid10.length > 0) {
+    const cidInsertRes = await client.query(
+      `INSERT INTO cid10_codes (code, description_pt, category, is_active)
+       SELECT code, description_pt, category, TRUE
+       FROM UNNEST($1::varchar[], $2::text[], $3::varchar[]) AS t(code, description_pt, category)
+       ON CONFLICT (code) DO NOTHING`,
+      [
+        cid10.map((item) => item.code),
+        cid10.map((item) => item.descriptionPt),
+        cid10.map((item) => item.category ?? item.code.slice(0, 3)),
+      ],
+    );
+    logInfo(
+      `Synced CID-10 catalog: ${cidInsertRes.rowCount ?? 0} new codes inserted (${cid10.length} in catalog).`,
+    );
   }
 
-  const ciapCountRes = await client.query("SELECT COUNT(*)::int AS count FROM ciap2_codes");
-  if (ciapCountRes.rows[0].count === 0) {
-    for (const ciap of CIAP2_SEEDS) {
-      await client.query(
-        `INSERT INTO ciap2_codes (code, description_pt, chapter, component, is_active)
-         VALUES ($1, $2, $3, $4, TRUE)
-         ON CONFLICT (code) DO NOTHING`,
-        [ciap.code, ciap.descriptionPt, ciap.chapter, ciap.component],
-      );
-    }
-    logInfo(`Seeded ${CIAP2_SEEDS.length} base CIAP-2 codes.`);
+  if (ciap2.length > 0) {
+    const ciapInsertRes = await client.query(
+      `INSERT INTO ciap2_codes (code, description_pt, chapter, component, is_active)
+       SELECT code, description_pt, chapter, component, TRUE
+       FROM UNNEST($1::varchar[], $2::text[], $3::char(1)[], $4::smallint[]) AS t(code, description_pt, chapter, component)
+       ON CONFLICT (code) DO NOTHING`,
+      [
+        ciap2.map((item) => item.code),
+        ciap2.map((item) => item.descriptionPt),
+        ciap2.map((item) => item.chapter),
+        ciap2.map((item) => item.component),
+      ],
+    );
+    logInfo(
+      `Synced CIAP-2 catalog: ${ciapInsertRes.rowCount ?? 0} new codes inserted (${ciap2.length} in catalog).`,
+    );
   }
 }
 

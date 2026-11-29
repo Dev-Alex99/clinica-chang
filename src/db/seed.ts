@@ -129,44 +129,9 @@ const ROOM_SEEDS: readonly RoomSeed[] = [
 interface Cid10Seed {
   readonly code: string;
   readonly descriptionPt: string;
-  readonly category: string;
+  readonly category?: string;
+  readonly chapter?: string;
 }
-
-const CID10_SEEDS: readonly Cid10Seed[] = [
-  // Primary Care (Bahia)
-  { code: "I10", descriptionPt: "Hipertensão essencial (primária)", category: "I10" },
-  { code: "E11.9", descriptionPt: "Diabetes mellitus não-insulino-dependente - sem complicações", category: "E11" },
-  { code: "E78.5", descriptionPt: "Hiperlipidemia não especificada", category: "E78" },
-  { code: "J06.9", descriptionPt: "Infecção aguda das vias aéreas superiores não especificada", category: "J06" },
-  { code: "A90", descriptionPt: "Dengue (dengue clássico)", category: "A90" },
-  { code: "A92.0", descriptionPt: "Febre de Chikungunya", category: "A92" },
-  { code: "N39.0", descriptionPt: "Infecção do trato urinário de localização não especificada", category: "N39" },
-  { code: "K29.7", descriptionPt: "Gastrite não especificada", category: "K29" },
-  { code: "M54.5", descriptionPt: "Dor lombar baixa", category: "M54" },
-  { code: "R51", descriptionPt: "Cefaleia", category: "R51" },
-  { code: "Z00.0", descriptionPt: "Exame médico geral", category: "Z00" },
-  // Allergy & Immunology
-  { code: "J30.4", descriptionPt: "Rinite alérgica não especificada", category: "J30" },
-  { code: "J45.0", descriptionPt: "Asma predominantemente alérgica", category: "J45" },
-  { code: "L20.9", descriptionPt: "Dermatite atópica não especificada", category: "L20" },
-  { code: "L50.0", descriptionPt: "Urticária alérgica", category: "L50" },
-  { code: "T78.2", descriptionPt: "Choque anafilático não especificado", category: "T78" },
-  { code: "T78.4", descriptionPt: "Alergia não especificada", category: "T78" },
-  { code: "H10.1", descriptionPt: "Conjuntivite aguda atópica", category: "H10" },
-  // Psychology
-  { code: "F41.1", descriptionPt: "Ansiedade generalizada", category: "F41" },
-  { code: "F32.1", descriptionPt: "Episódio depressivo moderado", category: "F32" },
-  { code: "F43.2", descriptionPt: "Transtornos de adaptação", category: "F43" },
-  { code: "F51.0", descriptionPt: "Insônia não-orgânica", category: "F51" },
-  { code: "Z73.0", descriptionPt: "Esgotamento (Burnout)", category: "Z73" },
-  // Ultrasound & Diagnostics
-  { code: "K76.0", descriptionPt: "Degeneração gordurosa do fígado (esteatose hepática)", category: "K76" },
-  { code: "K80.2", descriptionPt: "Calculose da vesícula biliar sem colecistite", category: "K80" },
-  { code: "N20.0", descriptionPt: "Calculose do rim", category: "N20" },
-  { code: "E04.1", descriptionPt: "Nódulo tireoidiano único não-tóxico", category: "E04" },
-  { code: "R10.4", descriptionPt: "Outras dores abdominais e as não especificadas", category: "R10" },
-  { code: "Z34.9", descriptionPt: "Supervisão de gravidez normal não especificada", category: "Z34" },
-];
 
 interface Ciap2Seed {
   readonly code: string;
@@ -175,33 +140,31 @@ interface Ciap2Seed {
   readonly component: number;
 }
 
-const CIAP2_SEEDS: readonly Ciap2Seed[] = [
-  // Primary Care
-  { code: "K86", descriptionPt: "Hipertensão sem complicações", chapter: "K", component: 7 },
-  { code: "T90", descriptionPt: "Diabetes não-insulino-dependente", chapter: "T", component: 7 },
-  { code: "R74", descriptionPt: "Infecção aguda do aparelho respiratório superior", chapter: "R", component: 7 },
-  { code: "A77", descriptionPt: "Outras doenças virais (inclui dengue/arboviroses)", chapter: "A", component: 7 },
-  { code: "U71", descriptionPt: "Cistite / outra infecção urinária", chapter: "U", component: 7 },
-  { code: "D02", descriptionPt: "Dor de estômago / epigástrica", chapter: "D", component: 1 },
-  { code: "L03", descriptionPt: "Sinais/sintomas da região lombar", chapter: "L", component: 1 },
-  { code: "N01", descriptionPt: "Cefaleia", chapter: "N", component: 1 },
-  { code: "A98", descriptionPt: "Medicina preventiva / manutenção da saúde", chapter: "A", component: 6 },
-  // Allergy & Immunology
-  { code: "R97", descriptionPt: "Rinite alérgica", chapter: "R", component: 7 },
-  { code: "R96", descriptionPt: "Asma", chapter: "R", component: 7 },
-  { code: "S87", descriptionPt: "Dermatite / eczema atópico", chapter: "S", component: 7 },
-  { code: "S98", descriptionPt: "Urticária", chapter: "S", component: 7 },
-  { code: "A92", descriptionPt: "Alergia / reação alérgica NE", chapter: "A", component: 7 },
-  // Psychology
-  { code: "P01", descriptionPt: "Sensação de ansiedade / nervosismo / tensão", chapter: "P", component: 1 },
-  { code: "P74", descriptionPt: "Distúrbio ansioso / estado de ansiedade", chapter: "P", component: 7 },
-  { code: "P76", descriptionPt: "Perturbações depressivas", chapter: "P", component: 7 },
-  { code: "P06", descriptionPt: "Perturbação do sono", chapter: "P", component: 1 },
-  { code: "P02", descriptionPt: "Reação aguda ao estresse", chapter: "P", component: 1 },
-  // Ultrasound & Diagnostics
-  { code: "D01", descriptionPt: "Dor abdominal generalizada / cólicas", chapter: "D", component: 1 },
-  { code: "W78", descriptionPt: "Gravidez", chapter: "W", component: 7 },
-];
+interface CidCiapCatalogFile {
+  readonly cid10: readonly Cid10Seed[];
+  readonly ciap2: readonly Ciap2Seed[];
+}
+
+function loadCidCiapCatalog(): CidCiapCatalogFile {
+  const catalogPath = resolve(process.cwd(), "docker/cid-ciap-catalog.json");
+  const raw = readFileSync(catalogPath, "utf8");
+  const parsed: unknown = JSON.parse(raw);
+
+  if (
+    typeof parsed !== "object" ||
+    parsed === null ||
+    !("cid10" in parsed) ||
+    !("ciap2" in parsed) ||
+    !Array.isArray((parsed as { cid10: unknown }).cid10) ||
+    !Array.isArray((parsed as { ciap2: unknown }).ciap2)
+  ) {
+    throw new Error(`Invalid CID-10 / CIAP-2 catalog structure at ${catalogPath}`);
+  }
+
+  return parsed as CidCiapCatalogFile;
+}
+
+const { cid10: CID10_SEEDS, ciap2: CIAP2_SEEDS } = loadCidCiapCatalog();
 
 interface DevStaffSeed {
   readonly email: string;
@@ -1665,7 +1628,7 @@ async function seed(): Promise<void> {
       CID10_SEEDS.map((item) => ({
         code: item.code,
         descriptionPt: item.descriptionPt,
-        category: item.category,
+        category: item.category ?? item.code.slice(0, 3),
       })),
     )
     .onConflictDoNothing({ target: cid10Codes.code });

@@ -29,6 +29,20 @@
       "when": 1795898712137,
       "tag": "0003_tv_display_devices",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795931378377,
+      "tag": "0004_exams_medications_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795932483985,
+      "tag": "0005_billing_particular",
+      "breakpoints": true
     }
   ]
 }

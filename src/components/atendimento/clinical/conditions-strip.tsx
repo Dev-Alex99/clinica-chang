@@ -1,8 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
+import { AutocompleteInput } from "@/components/shared/autocomplete-input";
 import type { ConditionStatus } from "@/db/schema/enums";
+import { searchConditions } from "@/lib/catalogs/br-clinical-catalogs";
+import type { BrConditionCatalogItem } from "@/lib/catalogs/br-clinical-catalogs";
 import { extractApiErrorMessage } from "./types";
 import type { PatientConditionDto } from "./types";
 
@@ -28,6 +31,11 @@ export function ConditionsStrip({ patientId }: ConditionsStripProps) {
   const [description, setDescription] = useState("");
   const [cid10Code, setCid10Code] = useState("");
   const [notes, setNotes] = useState("");
+
+  const conditionSuggestions = useMemo(
+    () => searchConditions(description, 12),
+    [description],
+  );
 
   const loadConditions = useCallback(async (): Promise<void> => {
     setIsLoading(true);
@@ -278,17 +286,36 @@ export function ConditionsStrip({ patientId }: ConditionsStripProps) {
             >
               Condição Crônica *
             </label>
-            <input
+            <AutocompleteInput<BrConditionCatalogItem>
               id="condition-description"
-              type="text"
               required
-              minLength={2}
               value={description}
-              onChange={(event) => {
-                setDescription(event.target.value);
+              onChange={setDescription}
+              items={conditionSuggestions}
+              onSelect={(item) => {
+                setDescription(item.name);
+                setCid10Code(item.cid10Code.toUpperCase());
               }}
-              placeholder="Ex.: Hipertensão Arterial, Diabetes Tipo 2"
-              className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+              getSearchText={(item) => `${item.cid10Code} ${item.category}`}
+              placeholder="Ex.: Hipertensão Arterial, Diabetes Tipo 2, I10"
+              ariaLabel="Condição crônica"
+              emptyMessage="Condição fora do catálogo — você pode manter o texto digitado."
+              className="!rounded-lg !border-[#C3E7EC] !px-2.5 !py-1 !pr-8 !text-xs !text-[#263547]"
+              renderOption={(item) => (
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="block truncate text-xs font-semibold text-[#263547]">
+                      {item.name}
+                    </span>
+                    <span className="block truncate text-[11px] text-[#263547]/65">
+                      {item.category}
+                    </span>
+                  </div>
+                  <span className="shrink-0 rounded bg-[#E6F6F8] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#1E7A84]">
+                    {item.cid10Code}
+                  </span>
+                </div>
+              )}
             />
           </div>
 

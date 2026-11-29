@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { ZodError } from "zod";
 import {
+  AdminUserConflictError,
   AdminUserNotFoundError,
   AdminUserValidationError,
   updateAdminUser,
@@ -77,6 +78,7 @@ export async function PATCH(
     }
 
     if (
+      error instanceof AdminUserConflictError ||
       error instanceof AdminUserNotFoundError ||
       error instanceof AdminUserValidationError
     ) {

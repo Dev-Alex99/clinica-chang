@@ -505,4 +505,156 @@ describe("Admin users management service integration tests", () => {
 
     expect(auditRow).toBeDefined();
   });
+
+  it("updates a doctor's fullName, CRM/RQE, signatureTitle, defaultRoomId, and specialties atomically with USER_UPDATED audit log", async () => {
+    const initialCouncil = `E${runSuffix.slice(0, 6)}`;
+    const updatedCouncil = `F${runSuffix.slice(0, 6)}`;
+
+    const target = await createAdminUser(
+      adminActor,
+      {
+        identifier: `edit.doc.${runSuffix}`,
+        fullName: "Dr. Nome Antigo",
+        password: "DoctorPassword!2026",
+        roles: ["DOCTOR"],
+        councilType: "CRM",
+        councilNumber: initialCouncil,
+        councilUf: "BA",
+        rqe: "11111",
+        specialtyIds: [specGeneralId],
+      },
+      clientMeta,
+      db,
+    );
+    createdUserIds.push(target.id);
+
+    const updated = await updateAdminUser(
+      adminActor,
+      target.id,
+      {
+        fullName: "Dr. Nome Atualizado",
+        roles: ["DOCTOR", "ADMIN"],
+        councilType: "CRM",
+        councilNumber: updatedCouncil,
+        councilUf: "sp",
+        rqe: "99887",
+        signatureTitle: "Dr. Nome Atualizado — CRM-SP | Alergologia",
+        defaultRoomId: roomId,
+        specialtyIds: [specAllergyId, specGeneralId],
+      },
+      clientMeta,
+      db,
+    );
+
+    expect(updated.fullName).toBe("Dr. Nome Atualizado");
+    expect(updated.roles).toHaveLength(2);
+    expect(updated.roles).toContain("ADMIN");
+    expect(updated.roles).toContain("DOCTOR");
+    expect(updated.professional).not.toBeNull();
+    expect(updated.professional?.councilType).toBe("CRM");
+    expect(updated.professional?.councilNumber).toBe(updatedCouncil);
+    expect(updated.professional?.councilUf).toBe("SP");
+    expect(updated.professional?.rqe).toBe("99887");
+    expect(updated.professional?.signatureTitle).toBe(
+      "Dr. Nome Atualizado — CRM-SP | Alergologia",
+    );
+    expect(updated.professional?.defaultRoomId).toBe(roomId);
+    expect(updated.professional?.specialtyIds).toHaveLength(2);
+    expect(updated.professional?.specialtyIds).toContain(specAllergyId);
+    expect(updated.professional?.specialtyIds).toContain(specGeneralId);
+
+    const clearedRqe = await updateAdminUser(
+      adminActor,
+      target.id,
+      {
+        rqe: null,
+        defaultRoomId: null,
+        specialtyIds: [specAllergyId],
+      },
+      clientMeta,
+      db,
+    );
+
+    expect(clearedRqe.professional?.rqe).toBeNull();
+    expect(clearedRqe.professional?.defaultRoomId).toBeNull();
+    expect(clearedRqe.professional?.specialtyIds).toEqual([specAllergyId]);
+
+    const [auditRow] = await db
+      .select()
+      .from(auditLogs)
+      .where(
+        and(eq(auditLogs.resourceId, target.id), eq(auditLogs.action, "USER_UPDATED")),
+      )
+      .limit(1);
+
+    expect(auditRow).toBeDefined();
+    expect(auditRow?.actorId).toBe(adminActor.userId);
+  });
+
+  it("creates a professional profile when adding DOCTOR role to an existing non-professional user and blocks removing own ADMIN role", async () => {
+    await expect(
+      updateAdminUser(
+        adminActor,
+        adminActor.userId,
+        { roles: ["SECRETARY"] },
+        clientMeta,
+        db,
+      ),
+    ).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof AdminUserValidationError &&
+        err.statusCode === 422 &&
+        err.code === "CANNOT_REMOVE_OWN_ADMIN_ROLE",
+    );
+
+    const target = await createAdminUser(
+      adminActor,
+      {
+        identifier: `promote.${runSuffix}`,
+        fullName: "Secretária Promovida",
+        password: "SecretariaPassword!2026",
+        roles: ["SECRETARY"],
+      },
+      clientMeta,
+      db,
+    );
+    createdUserIds.push(target.id);
+
+    await expect(
+      updateAdminUser(
+        adminActor,
+        target.id,
+        { roles: ["DOCTOR"] },
+        clientMeta,
+        db,
+      ),
+    ).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof AdminUserValidationError &&
+        err.statusCode === 422 &&
+        err.code === "COUNCIL_NUMBER_REQUIRED",
+    );
+
+    const promotedCouncil = `P${runSuffix.slice(0, 6)}`;
+    const promoted = await updateAdminUser(
+      adminActor,
+      target.id,
+      {
+        fullName: "Dra. Promovida",
+        roles: ["DOCTOR"],
+        councilType: "CRM",
+        councilNumber: promotedCouncil,
+        councilUf: "BA",
+        specialtyIds: [specGeneralId],
+      },
+      clientMeta,
+      db,
+    );
+
+    expect(promoted.fullName).toBe("Dra. Promovida");
+    expect(promoted.roles).toEqual(["DOCTOR"]);
+    expect(promoted.professional).not.toBeNull();
+    expect(promoted.professional?.councilNumber).toBe(promotedCouncil);
+    expect(promoted.professional?.specialtyIds).toEqual([specGeneralId]);
+  });
 });

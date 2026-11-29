@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import type { AppDatabase } from "@/db";
@@ -104,10 +104,48 @@ export const updateAdminUserSchema = z
       .min(6, "A nova senha deve ter no mínimo 6 caracteres.")
       .max(128, "Senha muito longa.")
       .optional(),
+    fullName: z
+      .string()
+      .trim()
+      .min(2, "Informe o nome completo.")
+      .max(200, "Nome completo muito longo.")
+      .optional(),
+    roles: z
+      .array(roleSchema)
+      .min(1, "Selecione pelo menos um perfil de acesso.")
+      .optional(),
+    councilType: z.enum(COUNCIL_TYPES).optional(),
+    councilNumber: z
+      .string()
+      .trim()
+      .min(1, "Informe o número do conselho profissional.")
+      .max(20, "Número do conselho muito longo.")
+      .optional(),
+    councilUf: z
+      .string()
+      .trim()
+      .length(2, "UF do conselho deve ter 2 letras.")
+      .transform((value) => value.toUpperCase())
+      .optional(),
+    rqe: z.string().trim().max(20).nullable().optional(),
+    signatureTitle: z.string().trim().max(200).optional(),
+    defaultRoomId: z.string().uuid("ID da sala padrão inválido.").nullable().optional(),
+    specialtyIds: z.array(z.string().uuid("ID de especialidade inválido.")).optional(),
   })
   .refine(
-    (value) => value.isActive !== undefined || value.newPassword !== undefined,
-    { message: "Informe ao menos uma alteração (status ou nova senha)." },
+    (value) =>
+      value.isActive !== undefined ||
+      value.newPassword !== undefined ||
+      value.fullName !== undefined ||
+      value.roles !== undefined ||
+      value.councilType !== undefined ||
+      value.councilNumber !== undefined ||
+      value.councilUf !== undefined ||
+      value.rqe !== undefined ||
+      value.signatureTitle !== undefined ||
+      value.defaultRoomId !== undefined ||
+      value.specialtyIds !== undefined,
+    { message: "Informe ao menos uma alteração para o usuário." },
   );
 
 export type UpdateAdminUserInput = z.input<typeof updateAdminUserSchema>;
@@ -559,10 +597,24 @@ export async function createAdminUser(
   }
 }
 
+function formatDefaultSignatureTitle(
+  fullName: string,
+  councilType: CouncilType,
+  councilUf: string,
+  councilNumber: string,
+  rqeNumber: string | null,
+): string {
+  return `${fullName} — ${councilType}-${councilUf} ${councilNumber}${
+    rqeNumber !== null ? ` | RQE ${rqeNumber}` : ""
+  }`;
+}
+
 /**
- * Activates/deactivates a user and/or resets their password, revoking active
- * sessions on deactivation or password reset, with fail-closed audit logging.
- * Prevents an admin from deactivating themselves (HTTP 422).
+ * Updates a user's status, password, profile (`fullName`, `roles`), and
+ * professional registration (`professionals`, `professional_specialties`)
+ * atomically inside one transaction with fail-closed audit logging.
+ * Revokes active sessions on deactivation or password reset.
+ * Prevents an admin from deactivating themselves or removing their own ADMIN role (HTTP 422).
  * Strictly `ADMIN`-only.
  */
 export async function updateAdminUser(
@@ -602,93 +654,362 @@ export async function updateAdminUser(
     );
   }
 
+  if (
+    parsed.roles !== undefined &&
+    validTargetId === actor.userId &&
+    !parsed.roles.includes("ADMIN")
+  ) {
+    throw new AdminUserValidationError(
+      "CANNOT_REMOVE_OWN_ADMIN_ROLE",
+      "Admin user cannot remove their own ADMIN role",
+      "Não é possível remover o próprio perfil de administrador.",
+    );
+  }
+
   const nextPasswordHash =
     parsed.newPassword !== undefined ? await hashPassword(parsed.newPassword) : undefined;
 
-  return db.transaction(async (tx) => {
-    const [existing] = await tx
-      .select({
-        id: users.id,
-        isActive: users.isActive,
-      })
-      .from(users)
-      .where(eq(users.id, validTargetId))
-      .limit(1);
+  const hasProfessionalEdits =
+    parsed.councilType !== undefined ||
+    parsed.councilNumber !== undefined ||
+    parsed.councilUf !== undefined ||
+    parsed.rqe !== undefined ||
+    parsed.signatureTitle !== undefined ||
+    parsed.defaultRoomId !== undefined ||
+    parsed.specialtyIds !== undefined;
 
-    if (existing === undefined) {
-      throw new AdminUserNotFoundError(validTargetId);
+  try {
+    return await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select({
+          id: users.id,
+          fullName: users.fullName,
+          isActive: users.isActive,
+        })
+        .from(users)
+        .where(eq(users.id, validTargetId))
+        .limit(1);
+
+      if (existing === undefined) {
+        throw new AdminUserNotFoundError(validTargetId);
+      }
+
+      const [existingRoleRows, existingProfRows] = await Promise.all([
+        tx
+          .select({ role: userRoles.role })
+          .from(userRoles)
+          .where(eq(userRoles.userId, validTargetId)),
+        tx
+          .select({
+            id: professionals.id,
+            councilType: professionals.councilType,
+            councilNumber: professionals.councilNumber,
+            councilUf: professionals.councilUf,
+            rqeNumber: professionals.rqeNumber,
+            signatureTitlePt: professionals.signatureTitlePt,
+            defaultRoomId: professionals.defaultRoomId,
+            isActive: professionals.isActive,
+          })
+          .from(professionals)
+          .where(eq(professionals.userId, validTargetId))
+          .limit(1),
+      ]);
+
+      const now = new Date();
+      const updateValues: {
+        updatedAt: Date;
+        isActive?: boolean;
+        passwordHash?: string;
+        fullName?: string;
+      } = {
+        updatedAt: now,
+      };
+
+      if (parsed.isActive !== undefined) {
+        updateValues.isActive = parsed.isActive;
+      }
+      if (nextPasswordHash !== undefined) {
+        updateValues.passwordHash = nextPasswordHash;
+      }
+      if (parsed.fullName !== undefined) {
+        updateValues.fullName = parsed.fullName;
+      }
+
+      await tx.update(users).set(updateValues).where(eq(users.id, validTargetId));
+
+      const existingRoles = existingRoleRows.map((row) => row.role);
+      const effectiveRoles: Role[] =
+        parsed.roles !== undefined ? Array.from(new Set(parsed.roles)) : existingRoles;
+
+      if (parsed.roles !== undefined) {
+        const rolesToRemove = existingRoles.filter(
+          (role) => !effectiveRoles.includes(role),
+        );
+        const rolesToAdd = effectiveRoles.filter(
+          (role) => !existingRoles.includes(role),
+        );
+
+        if (rolesToRemove.length > 0) {
+          await tx
+            .delete(userRoles)
+            .where(
+              and(
+                eq(userRoles.userId, validTargetId),
+                inArray(userRoles.role, rolesToRemove),
+              ),
+            );
+        }
+
+        if (rolesToAdd.length > 0) {
+          await tx.insert(userRoles).values(
+            rolesToAdd.map((role) => ({
+              id: generateUuidV7(),
+              userId: validTargetId,
+              role,
+              grantedBy: actor.userId,
+            })),
+          );
+        }
+      }
+
+      const effectiveFullName = parsed.fullName ?? existing.fullName;
+      const existingProf = existingProfRows[0];
+      const requiresProfessional =
+        effectiveRoles.includes("DOCTOR") || effectiveRoles.includes("PSYCHOLOGIST");
+
+      if (existingProf !== undefined) {
+        if (hasProfessionalEdits || parsed.isActive !== undefined) {
+          const nextCouncilType: CouncilType =
+            parsed.councilType ?? existingProf.councilType;
+          const nextCouncilNumber =
+            parsed.councilNumber ?? existingProf.councilNumber;
+          const nextCouncilUf = parsed.councilUf ?? existingProf.councilUf;
+          const nextRqeNumber =
+            parsed.rqe !== undefined
+              ? parsed.rqe !== null && parsed.rqe.trim().length > 0
+                ? parsed.rqe.trim()
+                : null
+              : existingProf.rqeNumber;
+          const nextDefaultRoomId =
+            parsed.defaultRoomId !== undefined
+              ? parsed.defaultRoomId
+              : existingProf.defaultRoomId;
+          const nextSignatureTitlePt =
+            parsed.signatureTitle !== undefined
+              ? parsed.signatureTitle.length > 0
+                ? parsed.signatureTitle
+                : formatDefaultSignatureTitle(
+                    effectiveFullName,
+                    nextCouncilType,
+                    nextCouncilUf,
+                    nextCouncilNumber,
+                    nextRqeNumber,
+                  )
+              : existingProf.signatureTitlePt;
+
+          await tx
+            .update(professionals)
+            .set({
+              councilType: nextCouncilType,
+              councilNumber: nextCouncilNumber,
+              councilUf: nextCouncilUf,
+              rqeNumber: nextRqeNumber,
+              defaultRoomId: nextDefaultRoomId,
+              signatureTitlePt: nextSignatureTitlePt,
+              isActive: parsed.isActive ?? existingProf.isActive,
+              updatedAt: now,
+            })
+            .where(eq(professionals.id, existingProf.id));
+        }
+
+        if (parsed.specialtyIds !== undefined) {
+          const uniqueSpecialtyIds = Array.from(new Set(parsed.specialtyIds));
+          await tx
+            .delete(professionalSpecialties)
+            .where(eq(professionalSpecialties.professionalId, existingProf.id));
+
+          if (uniqueSpecialtyIds.length > 0) {
+            await tx.insert(professionalSpecialties).values(
+              uniqueSpecialtyIds.map((specialtyId, index) => ({
+                professionalId: existingProf.id,
+                specialtyId,
+                isPrimary: index === 0,
+              })),
+            );
+          }
+        }
+      } else if (requiresProfessional || hasProfessionalEdits) {
+        if (
+          parsed.councilNumber === undefined ||
+          parsed.councilNumber.trim().length === 0
+        ) {
+          throw new AdminUserValidationError(
+            "COUNCIL_NUMBER_REQUIRED",
+            "Council number is required to create a professional profile",
+            "Informe o número do conselho profissional (CRM/CRP) para o perfil profissional.",
+          );
+        }
+
+        const councilType: CouncilType =
+          parsed.councilType ??
+          (effectiveRoles.includes("PSYCHOLOGIST") && !effectiveRoles.includes("DOCTOR")
+            ? "CRP"
+            : "CRM");
+        const councilNumber = parsed.councilNumber.trim();
+        const councilUf = parsed.councilUf ?? "BA";
+        const rqeNumber =
+          parsed.rqe !== undefined && parsed.rqe !== null && parsed.rqe.trim().length > 0
+            ? parsed.rqe.trim()
+            : null;
+        const cboCode =
+          councilType === "CRP" ? DEFAULT_CBO_PSYCHOLOGIST : DEFAULT_CBO_DOCTOR;
+        const signatureTitlePt =
+          parsed.signatureTitle !== undefined && parsed.signatureTitle.length > 0
+            ? parsed.signatureTitle
+            : formatDefaultSignatureTitle(
+                effectiveFullName,
+                councilType,
+                councilUf,
+                councilNumber,
+                rqeNumber,
+              );
+
+        const professionalId = generateUuidV7();
+        await tx.insert(professionals).values({
+          id: professionalId,
+          userId: validTargetId,
+          councilType,
+          councilNumber,
+          councilUf,
+          rqeNumber,
+          cboCode,
+          defaultRoomId: parsed.defaultRoomId ?? null,
+          signatureTitlePt,
+          isActive: parsed.isActive ?? existing.isActive,
+        });
+
+        if (parsed.specialtyIds !== undefined) {
+          const uniqueSpecialtyIds = Array.from(new Set(parsed.specialtyIds));
+          if (uniqueSpecialtyIds.length > 0) {
+            await tx.insert(professionalSpecialties).values(
+              uniqueSpecialtyIds.map((specialtyId, index) => ({
+                professionalId,
+                specialtyId,
+                isPrimary: index === 0,
+              })),
+            );
+          }
+        }
+      }
+
+      const shouldRevokeSessions =
+        parsed.isActive === false || nextPasswordHash !== undefined;
+      let revokedSessionsCount = 0;
+
+      if (shouldRevokeSessions) {
+        const revokedRows = await tx
+          .update(sessions)
+          .set({ revokedAt: now })
+          .where(and(eq(sessions.userId, validTargetId), isNull(sessions.revokedAt)))
+          .returning({ id: sessions.id });
+        revokedSessionsCount = revokedRows.length;
+      }
+
+      const updatedFields: string[] = [];
+      if (parsed.isActive !== undefined) updatedFields.push("isActive");
+      if (parsed.fullName !== undefined) updatedFields.push("fullName");
+      if (parsed.roles !== undefined) updatedFields.push("roles");
+      if (parsed.councilType !== undefined) updatedFields.push("councilType");
+      if (parsed.councilNumber !== undefined) updatedFields.push("councilNumber");
+      if (parsed.councilUf !== undefined) updatedFields.push("councilUf");
+      if (parsed.rqe !== undefined) updatedFields.push("rqe");
+      if (parsed.signatureTitle !== undefined) updatedFields.push("signatureTitle");
+      if (parsed.defaultRoomId !== undefined) updatedFields.push("defaultRoomId");
+      if (parsed.specialtyIds !== undefined) updatedFields.push("specialtyIds");
+
+      if (updatedFields.length > 0) {
+        const auditMetadata: Record<string, unknown> = {
+          updatedFields,
+          roles: effectiveRoles,
+        };
+        if (parsed.isActive !== undefined) {
+          auditMetadata.previousIsActive = existing.isActive;
+          auditMetadata.isActive = parsed.isActive;
+          auditMetadata.revokedSessionsCount = revokedSessionsCount;
+        }
+        if (parsed.specialtyIds !== undefined) {
+          auditMetadata.specialtyCount = new Set(parsed.specialtyIds).size;
+        }
+
+        await recordAuditEvent(tx, {
+          actorId: actor.userId,
+          actorRole: resolveActorRole(actor),
+          action: "USER_UPDATED",
+          resourceType: "users",
+          resourceId: validTargetId,
+          patientId: null,
+          ipAddress: clientMeta.ipAddress,
+          userAgent: clientMeta.userAgent,
+          metadata: auditMetadata,
+        });
+      }
+
+      if (nextPasswordHash !== undefined) {
+        await recordAuditEvent(tx, {
+          actorId: actor.userId,
+          actorRole: resolveActorRole(actor),
+          action: "USER_PASSWORD_RESET",
+          resourceType: "users",
+          resourceId: validTargetId,
+          patientId: null,
+          ipAddress: clientMeta.ipAddress,
+          userAgent: clientMeta.userAgent,
+          metadata: {
+            revokedSessionsCount,
+          },
+        });
+      }
+
+      const updated = await fetchAdminUserById(tx, validTargetId);
+      if (updated === null) {
+        throw new AdminUserNotFoundError(validTargetId);
+      }
+
+      return updated;
+    });
+  } catch (error: unknown) {
+    if (
+      error instanceof AdminUserConflictError ||
+      error instanceof AdminUserNotFoundError ||
+      error instanceof AdminUserValidationError
+    ) {
+      throw error;
     }
 
-    const now = new Date();
-    const updateValues: {
-      updatedAt: Date;
-      isActive?: boolean;
-      passwordHash?: string;
-    } = {
-      updatedAt: now,
-    };
-
-    if (parsed.isActive !== undefined) {
-      updateValues.isActive = parsed.isActive;
-    }
-    if (nextPasswordHash !== undefined) {
-      updateValues.passwordHash = nextPasswordHash;
-    }
-
-    await tx.update(users).set(updateValues).where(eq(users.id, validTargetId));
-
-    const shouldRevokeSessions =
-      parsed.isActive === false || nextPasswordHash !== undefined;
-    let revokedSessionsCount = 0;
-
-    if (shouldRevokeSessions) {
-      const revokedRows = await tx
-        .update(sessions)
-        .set({ revokedAt: now })
-        .where(and(eq(sessions.userId, validTargetId), isNull(sessions.revokedAt)))
-        .returning({ id: sessions.id });
-      revokedSessionsCount = revokedRows.length;
+    const pgInfo = extractPgErrorInfo(error);
+    if (pgInfo?.code === "23505") {
+      if (pgInfo.constraint === "uq_professionals_council") {
+        throw new AdminUserConflictError(
+          "COUNCIL_ALREADY_EXISTS",
+          "Professional council registration already exists",
+          "Já existe um profissional cadastrado com este número de conselho (CRM/CRP).",
+        );
+      }
+      throw new AdminUserConflictError(
+        "USER_ALREADY_EXISTS",
+        "Duplicate unique constraint when updating user",
+        "Já existe um registro cadastrado com estes dados.",
+      );
     }
 
-    if (parsed.isActive !== undefined) {
-      await recordAuditEvent(tx, {
-        actorId: actor.userId,
-        actorRole: resolveActorRole(actor),
-        action: "USER_UPDATED",
-        resourceType: "users",
-        resourceId: validTargetId,
-        patientId: null,
-        ipAddress: clientMeta.ipAddress,
-        userAgent: clientMeta.userAgent,
-        metadata: {
-          previousIsActive: existing.isActive,
-          isActive: parsed.isActive,
-          revokedSessionsCount,
-        },
-      });
+    if (pgInfo?.code === "23503") {
+      throw new AdminUserValidationError(
+        "INVALID_REFERENCE",
+        "Referenced room or specialty does not exist",
+        "Sala padrão ou especialidade informada não existe.",
+      );
     }
 
-    if (nextPasswordHash !== undefined) {
-      await recordAuditEvent(tx, {
-        actorId: actor.userId,
-        actorRole: resolveActorRole(actor),
-        action: "USER_PASSWORD_RESET",
-        resourceType: "users",
-        resourceId: validTargetId,
-        patientId: null,
-        ipAddress: clientMeta.ipAddress,
-        userAgent: clientMeta.userAgent,
-        metadata: {
-          revokedSessionsCount,
-        },
-      });
-    }
-
-    const updated = await fetchAdminUserById(tx, validTargetId);
-    if (updated === null) {
-      throw new AdminUserNotFoundError(validTargetId);
-    }
-
-    return updated;
-  });
+    throw error;
+  }
 }

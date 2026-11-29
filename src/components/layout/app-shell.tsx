@@ -5,13 +5,17 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { ClinicaChangLogo } from "@/components/brand/clinica-chang-logo";
+import {
+  DEFAULT_IDLE_TIMEOUT_MS,
+  InactivityLock,
+} from "@/components/layout/inactivity-lock";
 import { TvPairingModal } from "@/components/layout/tv-pairing-modal";
 import { hasAnyRole } from "@/lib/auth/roles";
 import type { AuthActor, Role } from "@/lib/auth/roles";
 
 export interface AppShellProps {
   actor: AuthActor;
-  activePath: "/recepcao" | "/atendimento" | "/admin";
+  activePath: "/recepcao" | "/atendimento" | "/financeiro" | "/admin";
   children: ReactNode;
 }
 
@@ -45,11 +49,21 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
   const router = useRouter();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isTvModalOpen, setIsTvModalOpen] = useState(false);
+  const [isScreenLocked, setIsScreenLocked] = useState(false);
 
   const canAccessRecepcao = hasAnyRole(actor, ["SECRETARY", "ADMIN"]);
   const canAccessAtendimento = hasAnyRole(actor, ["DOCTOR", "PSYCHOLOGIST"]);
   const canAccessAdmin = hasAnyRole(actor, ["ADMIN"]);
   const actorIdentifier = resolveActorIdentifier(actor);
+  const roleSummary = actor.roles.map((role) => ROLE_LABELS_PT_BR[role]).join(" • ");
+  const actorLabel =
+    actorIdentifier !== null
+      ? roleSummary.length > 0
+        ? `${actorIdentifier} · ${roleSummary}`
+        : actorIdentifier
+      : roleSummary.length > 0
+        ? roleSummary
+        : "Equipe Clínica";
 
   async function handleLogout(): Promise<void> {
     if (isLoggingOut) {
@@ -105,6 +119,13 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
                     className={navLinkClass(activePath === "/recepcao")}
                   >
                     Recepção
+                  </Link>
+                  <Link
+                    href="/financeiro"
+                    aria-current={activePath === "/financeiro" ? "page" : undefined}
+                    className={navLinkClass(activePath === "/financeiro")}
+                  >
+                    Caixa
                   </Link>
                   <button
                     type="button"
@@ -183,6 +204,30 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
             <button
               type="button"
               onClick={() => {
+                setIsScreenLocked(true);
+              }}
+              title="Bloquear tela"
+              aria-label="Bloquear tela"
+              className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-[var(--brand-aqua-border)] bg-white px-2.5 py-1.5 text-[#263547]/80 transition-colors hover:border-[#9ED8DF] hover:bg-[#E6F6F8] hover:text-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1"
+            >
+              <svg
+                aria-hidden="true"
+                className="h-4 w-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
                 void handleLogout();
               }}
               disabled={isLoggingOut}
@@ -218,6 +263,13 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
           }}
         />
       )}
+
+      <InactivityLock
+        actorLabel={actorLabel}
+        idleTimeoutMs={DEFAULT_IDLE_TIMEOUT_MS}
+        isLocked={isScreenLocked}
+        onLockChange={setIsScreenLocked}
+      />
     </div>
   );
 }

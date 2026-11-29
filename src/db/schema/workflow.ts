@@ -1,7 +1,9 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   char,
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -14,16 +16,20 @@ import {
 import { generateUuidV7 } from "../uuid";
 import { users } from "./auth";
 import { professionals, specialties } from "./clinic";
-import { clinicalDocuments } from "./clinical";
+import { attachments, clinicalDocuments } from "./clinical";
 import {
   clinicalTemplateCategoryEnum,
+  examOrderStatusEnum,
+  examResultClassificationEnum,
   internalReferralKindEnum,
   internalReferralStatusEnum,
   internalReferralUrgencyEnum,
+  paymentMethodEnum,
+  paymentStatusEnum,
   tvDeviceStatusEnum,
 } from "./enums";
 import { patients } from "./patients";
-import { encounters } from "./scheduling";
+import { appointments, encounters } from "./scheduling";
 
 export const patientOnboardingLinks = pgTable(
   "patient_onboarding_links",
@@ -153,6 +159,137 @@ export const tvDisplayDevices = pgTable(
   ],
 );
 
+export const examOrders = pgTable(
+  "exam_orders",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .$defaultFn(() => generateUuidV7()),
+    patientId: uuid("patient_id")
+      .notNull()
+      .references(() => patients.id),
+    encounterId: uuid("encounter_id").references(() => encounters.id),
+    sourceDocumentId: uuid("source_document_id").references(() => clinicalDocuments.id),
+    requestedByProfessionalId: uuid("requested_by_professional_id")
+      .notNull()
+      .references(() => professionals.id),
+    examName: varchar("exam_name", { length: 200 }).notNull(),
+    examCategory: varchar("exam_category", { length: 80 }),
+    clinicalIndication: text("clinical_indication"),
+    status: examOrderStatusEnum("status").notNull().default("PENDING"),
+    resultSummary: text("result_summary"),
+    resultClassification: examResultClassificationEnum("result_classification"),
+    resultDate: date("result_date"),
+    resultAttachmentId: uuid("result_attachment_id").references(() => attachments.id),
+    recordedByUserId: uuid("recorded_by_user_id").references(() => users.id),
+    reviewedByProfessionalId: uuid("reviewed_by_professional_id").references(
+      () => professionals.id,
+    ),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true, mode: "date" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("idx_exam_orders_patient_status_created").on(
+      table.patientId,
+      table.status,
+      table.createdAt,
+    ),
+    index("idx_exam_orders_encounter").on(table.encounterId),
+  ],
+);
+
+export const patientMedications = pgTable(
+  "patient_medications",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .$defaultFn(() => generateUuidV7()),
+    patientId: uuid("patient_id")
+      .notNull()
+      .references(() => patients.id),
+    medicationName: varchar("medication_name", { length: 200 }).notNull(),
+    dosage: varchar("dosage", { length: 120 }),
+    frequency: varchar("frequency", { length: 120 }),
+    route: varchar("route", { length: 80 }),
+    isContinuous: boolean("is_continuous").notNull().default(true),
+    isActive: boolean("is_active").notNull().default(true),
+    startedAt: date("started_at"),
+    stoppedAt: date("stopped_at"),
+    notes: text("notes"),
+    recordedByProfessionalId: uuid("recorded_by_professional_id")
+      .notNull()
+      .references(() => professionals.id),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [index("idx_patient_medications_patient_active").on(table.patientId, table.isActive)],
+);
+
+export const clinicSettings = pgTable("clinic_settings", {
+  id: varchar("id", { length: 32 }).primaryKey().default("default"),
+  clinicName: varchar("clinic_name", { length: 160 }).notNull(),
+  address: text("address").notNull(),
+  city: varchar("city", { length: 120 }).notNull(),
+  phone: varchar("phone", { length: 40 }),
+  email: varchar("email", { length: 160 }),
+  cnpj: varchar("cnpj", { length: 32 }),
+  cnes: varchar("cnes", { length: 32 }),
+  updatedByUserId: uuid("updated_by_user_id").references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+});
+
+export const servicePrices = pgTable(
+  "service_prices",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .$defaultFn(() => generateUuidV7()),
+    name: varchar("name", { length: 160 }).notNull().unique(),
+    specialtyId: uuid("specialty_id").references(() => specialties.id),
+    amountCents: integer("amount_cents").notNull(),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("chk_service_prices_amount_positive", sql`${table.amountCents} > 0`),
+    index("idx_service_prices_active_name").on(table.isActive, table.name),
+  ],
+);
+
+export const payments = pgTable(
+  "payments",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .$defaultFn(() => generateUuidV7()),
+    receiptNumber: varchar("receipt_number", { length: 32 }).notNull().unique(),
+    patientId: uuid("patient_id")
+      .notNull()
+      .references(() => patients.id),
+    appointmentId: uuid("appointment_id").references(() => appointments.id),
+    encounterId: uuid("encounter_id").references(() => encounters.id),
+    serviceName: varchar("service_name", { length: 200 }).notNull(),
+    amountCents: integer("amount_cents").notNull(),
+    paymentMethod: paymentMethodEnum("payment_method").notNull(),
+    status: paymentStatusEnum("status").notNull().default("PAID"),
+    notes: text("notes"),
+    receivedByUserId: uuid("received_by_user_id")
+      .notNull()
+      .references(() => users.id),
+    paidAt: timestamp("paid_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true, mode: "date" }),
+    cancellationReason: text("cancellation_reason"),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("chk_payments_amount_positive", sql`${table.amountCents} > 0`),
+    index("idx_payments_paid_at_status").on(table.paidAt, table.status),
+    index("idx_payments_patient").on(table.patientId),
+  ],
+);
+
 export type PatientOnboardingLink = typeof patientOnboardingLinks.$inferSelect;
 export type NewPatientOnboardingLink = typeof patientOnboardingLinks.$inferInsert;
 export type InternalReferral = typeof internalReferrals.$inferSelect;
@@ -163,3 +300,13 @@ export type DocumentShareLink = typeof documentShareLinks.$inferSelect;
 export type NewDocumentShareLink = typeof documentShareLinks.$inferInsert;
 export type TvDisplayDevice = typeof tvDisplayDevices.$inferSelect;
 export type NewTvDisplayDevice = typeof tvDisplayDevices.$inferInsert;
+export type ExamOrder = typeof examOrders.$inferSelect;
+export type NewExamOrder = typeof examOrders.$inferInsert;
+export type PatientMedication = typeof patientMedications.$inferSelect;
+export type NewPatientMedication = typeof patientMedications.$inferInsert;
+export type ClinicSettings = typeof clinicSettings.$inferSelect;
+export type NewClinicSettings = typeof clinicSettings.$inferInsert;
+export type ServicePrice = typeof servicePrices.$inferSelect;
+export type NewServicePrice = typeof servicePrices.$inferInsert;
+export type Payment = typeof payments.$inferSelect;
+export type NewPayment = typeof payments.$inferInsert;

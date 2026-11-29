@@ -164,3 +164,27 @@ export const clinicalTemplateCategoryEnum = pgEnum(
 export const TV_DEVICE_STATUSES = ["PENDING", "PAIRED", "REVOKED"] as const;
 export type TvDeviceStatus = (typeof TV_DEVICE_STATUSES)[number];
 export const tvDeviceStatusEnum = pgEnum("tv_device_status", TV_DEVICE_STATUSES);
+
+export const EXAM_ORDER_STATUSES = [
+  "PENDING",
+  "RESULT_RECEIVED",
+  "REVIEWED",
+  "CANCELLED",
+] as const;
+export type ExamOrderStatus = (typeof EXAM_ORDER_STATUSES)[number];
+export const examOrderStatusEnum = pgEnum("exam_order_status", EXAM_ORDER_STATUSES);
+
+export const EXAM_RESULT_CLASSIFICATIONS = ["NORMAL", "ABNORMAL", "INCONCLUSIVE"] as const;
+export type ExamResultClassification = (typeof EXAM_RESULT_CLASSIFICATIONS)[number];
+export const examResultClassificationEnum = pgEnum(
+  "exam_result_classification",
+  EXAM_RESULT_CLASSIFICATIONS,
+);
+
+export const PAYMENT_METHODS = ["PIX", "CREDIT_CARD", "DEBIT_CARD", "CASH", "TRANSFER"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+export const paymentMethodEnum = pgEnum("payment_method", PAYMENT_METHODS);
+
+export const PAYMENT_STATUSES = ["PAID", "PENDING", "CANCELLED"] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+export const paymentStatusEnum = pgEnum("payment_status", PAYMENT_STATUSES);

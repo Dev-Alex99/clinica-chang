@@ -10,7 +10,9 @@ import { AllergiesBanner } from "./clinical/allergies-banner";
 import { CodeAutocomplete } from "./clinical/code-autocomplete";
 import { ConditionsStrip } from "./clinical/conditions-strip";
 import { DocumentsPanel } from "./clinical/documents-panel";
+import { ExamsPanel } from "./clinical/exams-panel";
 import { HistoryPanel } from "./clinical/history-panel";
+import { MedicationsStrip } from "./clinical/medications-strip";
 import { SpecialtyForms } from "./clinical/specialty-forms";
 import { VoiceDictationButton } from "./clinical/voice-dictation-button";
 import {
@@ -34,7 +36,7 @@ interface ClinicalEncounterWorkspaceProps {
   readonly encounter: EncounterWorkspaceData;
 }
 
-type ContextSidebarTab = "history" | "documents";
+type ContextSidebarTab = "history" | "exams" | "documents";
 type ReferralPopoverMode = "INTERNAL_REFERRAL" | "RETURN_SUGGESTION";
 
 interface CatalogSpecialtyOption {
@@ -54,6 +56,17 @@ function appendDictatedText(current: string, chunk: string): string {
     return cleanChunk;
   }
   return /\s$/.test(current) ? `${current}${cleanChunk}` : `${current} ${cleanChunk}`;
+}
+
+function appendObjectiveLine(current: string, line: string): string {
+  const cleanLine = line.trim();
+  if (cleanLine.length === 0) {
+    return current;
+  }
+  if (current.trim().length === 0) {
+    return cleanLine;
+  }
+  return current.endsWith("\n") ? `${current}${cleanLine}` : `${current}\n${cleanLine}`;
 }
 
 const ENCOUNTER_STATUS_LABELS: Readonly<Record<EncounterStatus, string>> = {
@@ -83,7 +96,18 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
 
   const [sidebarTab, setSidebarTab] = useState<ContextSidebarTab>("history");
   const [documentsCount, setDocumentsCount] = useState<number | null>(null);
+  const [examsCount, setExamsCount] = useState<number | null>(null);
+  const [examRefreshKey, setExamRefreshKey] = useState(0);
   const [historyCount, setHistoryCount] = useState<number | null>(null);
+
+  const handleDocumentsCountChange = useCallback((nextCount: number): void => {
+    setDocumentsCount((prevCount) => {
+      if (prevCount !== null && prevCount !== nextCount) {
+        setExamRefreshKey((prev) => prev + 1);
+      }
+      return nextCount;
+    });
+  }, []);
 
   const [record, setRecord] = useState<ClinicalRecordDto | null>(null);
   const [isLoadingRecord, setIsLoadingRecord] = useState(true);
@@ -979,9 +1003,10 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
           </div>
         </div>
 
-        {/* Line 2: Attached Allergies & Chronic Conditions Strips */}
+        {/* Line 2: Attached Allergies, Chronic Conditions & Active Medications Strips */}
         <AllergiesBanner patientId={encounter.patient.id} embedded />
         <ConditionsStrip patientId={encounter.patient.id} />
+        <MedicationsStrip patientId={encounter.patient.id} />
       </header>
 
       {/* Global Feedback Alerts */}
@@ -1366,15 +1391,15 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
           )}
         </div>
 
-        {/* Right Column (4 cols, sticky): 2-Tab Context Sidebar (Histórico | Documentos) */}
+        {/* Right Column (4 cols, sticky): 3-Tab Context Sidebar (Histórico | Exames | Documentos) */}
         <aside
-          aria-label="Contexto clínico e documentos"
-          className="overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white shadow-2xs xl:sticky xl:top-48 xl:col-span-4 xl:max-h-[calc(100vh-13rem)] xl:overflow-y-auto"
+          aria-label="Contexto clínico, exames e documentos"
+          className="overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white shadow-2xs xl:sticky xl:top-56 xl:col-span-4 xl:max-h-[calc(100vh-15rem)] xl:overflow-y-auto"
         >
           <div
             role="tablist"
             aria-label="Painel lateral do atendimento"
-            className="sticky top-0 z-10 grid grid-cols-2 border-b border-[#C3E7EC] bg-[#F4FAFB] p-1"
+            className="sticky top-0 z-10 grid grid-cols-3 gap-1 border-b border-[#C3E7EC] bg-[#F4FAFB] p-1"
           >
             <button
               type="button"
@@ -1383,7 +1408,7 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
               onClick={() => {
                 setSidebarTab("history");
               }}
-              className={`rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
+              className={`rounded-xl px-2 py-2 text-xs font-semibold transition-colors ${
                 sidebarTab === "history"
                   ? "bg-[#263547] text-white shadow-2xs"
                   : "text-[#263547] hover:bg-[#E6F6F8]"
@@ -1395,11 +1420,27 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
             <button
               type="button"
               role="tab"
+              aria-selected={sidebarTab === "exams"}
+              onClick={() => {
+                setSidebarTab("exams");
+              }}
+              className={`rounded-xl px-2 py-2 text-xs font-semibold transition-colors ${
+                sidebarTab === "exams"
+                  ? "bg-[#263547] text-white shadow-2xs"
+                  : "text-[#263547] hover:bg-[#E6F6F8]"
+              }`}
+            >
+              Exames{examsCount !== null ? ` (${examsCount})` : ""}
+            </button>
+
+            <button
+              type="button"
+              role="tab"
               aria-selected={sidebarTab === "documents"}
               onClick={() => {
                 setSidebarTab("documents");
               }}
-              className={`rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
+              className={`rounded-xl px-2 py-2 text-xs font-semibold transition-colors ${
                 sidebarTab === "documents"
                   ? "bg-[#263547] text-white shadow-2xs"
                   : "text-[#263547] hover:bg-[#E6F6F8]"
@@ -1417,13 +1458,32 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
             />
           </div>
 
+          <div className={sidebarTab === "exams" ? "block" : "hidden"}>
+            <ExamsPanel
+              patientId={encounter.patient.id}
+              encounterId={encounter.id}
+              clinicalRecordId={record?.id ?? null}
+              refreshKey={examRefreshKey}
+              canInsertToSoap={!isSigned && !isLoadingRecord}
+              onInsertToSoap={(formattedText) => {
+                if (isSigned || isLoadingRecord) {
+                  return;
+                }
+                setObjective((prev) => appendObjectiveLine(prev, formattedText));
+                setFeedbackError(null);
+                setFeedbackSuccess("Resultado de exame inserido no campo Objetivo (SOAP).");
+              }}
+              onCountChange={setExamsCount}
+            />
+          </div>
+
           <div className={sidebarTab === "documents" ? "block" : "hidden"}>
             <DocumentsPanel
               encounterId={encounter.id}
               patientId={encounter.patient.id}
               primaryCid10Code={primaryCid10Code}
               specialtyPayload={specialtyPayload}
-              onCountChange={setDocumentsCount}
+              onCountChange={handleDocumentsCountChange}
             />
           </div>
         </aside>

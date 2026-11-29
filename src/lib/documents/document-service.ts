@@ -4,17 +4,29 @@ import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import type { AppDatabase } from "@/db";
-import { clinicalDocuments, encounters, patients, professionals, users } from "@/db/schema";
+import {
+  clinicSettings,
+  clinicalDocuments,
+  documentShareLinks,
+  encounters,
+  examOrders,
+  patients,
+  professionals,
+  users,
+} from "@/db/schema";
 import type { ClinicalDocument } from "@/db/schema";
 import { CLINICAL_DOCUMENT_TYPES } from "@/db/schema/enums";
 import type { ClinicalDocumentType } from "@/db/schema/enums";
 import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
+import type { DbOrTx } from "@/lib/audit/audit-service";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import type { Resource } from "@/lib/auth/rbac";
 import { hasActiveCouncil, hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { getClinicProfile } from "@/lib/env";
+import type { ClinicProfile } from "@/lib/env";
 import { renderClinicalDocumentPdfBytes, resolveDocumentTitlePt } from "./pdf-renderer";
 
 const MEDICAL_DOCUMENT_TYPES: readonly ClinicalDocumentType[] = [
@@ -203,6 +215,16 @@ export type ListClinicalDocumentsFilter = z.input<typeof listClinicalDocumentsFi
 
 export const documentIdParamSchema = z.string().uuid("ID de documento inválido.");
 
+export const revokeClinicalDocumentSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(3, "Informe o motivo da anulação (mínimo de 3 caracteres).")
+    .max(500, "O motivo da anulação deve ter no máximo 500 caracteres."),
+});
+
+export type RevokeClinicalDocumentInput = z.input<typeof revokeClinicalDocumentSchema>;
+
 export class ClinicalDocumentNotFoundError extends Error {
   public readonly statusCode = 404 as const;
   public readonly code = "CLINICAL_DOCUMENT_NOT_FOUND" as const;
@@ -212,6 +234,20 @@ export class ClinicalDocumentNotFoundError extends Error {
   constructor(documentId: string) {
     super(`Clinical document ${documentId} not found`);
     this.name = "ClinicalDocumentNotFoundError";
+    this.documentId = documentId;
+  }
+}
+
+export class DocumentRevokedError extends Error {
+  public readonly statusCode = 410 as const;
+  public readonly code = "DOCUMENT_REVOKED" as const;
+  public readonly documentId: string;
+  public readonly userMessagePtBr =
+    "Este documento foi anulado e não pode mais ser impresso.";
+
+  constructor(documentId: string) {
+    super(`Clinical document ${documentId} has been revoked`);
+    this.name = "DocumentRevokedError";
     this.documentId = documentId;
   }
 }
@@ -252,6 +288,7 @@ export interface ClinicalDocumentSummary {
   readonly pdfSha256: string | null;
   readonly issuedAt: Date;
   readonly revokedAt: Date | null;
+  readonly revocationReason: string | null;
   readonly payload: PersistedDocumentPayload;
 }
 
@@ -343,6 +380,51 @@ async function recordAccessDenied(
 
 function parsePersistedPayload(raw: Record<string, unknown>): PersistedDocumentPayload {
   return persistedDocumentPayloadSchema.parse(raw);
+}
+
+/**
+ * Loads live clinic profile settings from `clinic_settings` (`id = 'default'`)
+ * and merges non-empty fields over `getClinicProfile()` env defaults so edits
+ * in `/admin` immediately appear in every generated PDF.
+ */
+async function resolveEffectiveClinicProfile(dbOrTx: DbOrTx): Promise<ClinicProfile> {
+  const defaults = getClinicProfile();
+  const [settings] = await dbOrTx
+    .select()
+    .from(clinicSettings)
+    .where(eq(clinicSettings.id, "default"))
+    .limit(1);
+
+  if (settings === undefined) {
+    return defaults;
+  }
+
+  const pickRequired = (value: string | null | undefined, fallback: string): string => {
+    const trimmed = value?.trim() ?? "";
+    return trimmed.length > 0 ? trimmed : fallback;
+  };
+
+  const pickOptional = (
+    value: string | null | undefined,
+    fallback: string | undefined,
+  ): string | undefined => {
+    const trimmed = value?.trim() ?? "";
+    return trimmed.length > 0 ? trimmed : fallback;
+  };
+
+  const phone = pickOptional(settings.phone, defaults.phone);
+  const email = pickOptional(settings.email, defaults.email);
+  const cnes = pickOptional(settings.cnes, defaults.cnes);
+
+  return {
+    name: pickRequired(settings.clinicName, defaults.name),
+    address: pickRequired(settings.address, defaults.address),
+    city: pickRequired(settings.city, defaults.city),
+    cnpj: pickRequired(settings.cnpj, defaults.cnpj),
+    ...(phone !== undefined ? { phone } : {}),
+    ...(email !== undefined ? { email } : {}),
+    ...(cnes !== undefined ? { cnes } : {}),
+  };
 }
 
 /**
@@ -518,6 +600,7 @@ export async function listClinicalDocuments(
       pdfSha256: row.pdfSha256,
       issuedAt: row.issuedAt,
       revokedAt: row.revokedAt,
+      revocationReason: row.revocationReason,
       payload: parsedPayload,
     };
   });
@@ -706,11 +789,13 @@ export async function createClinicalDocument(
     const documentId = generateUuidV7();
     const verificationCode = generateVerificationCode();
     const issuedAt = new Date();
+    const clinicProfile = await resolveEffectiveClinicProfile(tx);
 
     const pdfBytes = await renderClinicalDocumentPdfBytes({
       documentType: parsed.documentType,
       verificationCode,
       issuedAt,
+      clinic: clinicProfile,
       patient: {
         fullName: patientRow.fullName,
         socialName: patientRow.socialName,
@@ -759,6 +844,30 @@ export async function createClinicalDocument(
       throw new Error("Clinical document insert returned no row");
     }
 
+    let createdExamOrdersCount = 0;
+    if (
+      parsed.documentType === "EXAM_REQUEST" &&
+      validatedPayload.exams !== undefined &&
+      validatedPayload.exams.length > 0
+    ) {
+      const trimmedIndication = validatedPayload.body.trim();
+      const clinicalIndication = trimmedIndication.length > 0 ? trimmedIndication : null;
+
+      await tx.insert(examOrders).values(
+        validatedPayload.exams.map((examName) => ({
+          id: generateUuidV7(),
+          patientId: encounterRow.patientId,
+          encounterId: encounterRow.id,
+          sourceDocumentId: created.id,
+          requestedByProfessionalId: issuingProfessionalId,
+          examName: examName.trim(),
+          clinicalIndication,
+          status: "PENDING" as const,
+        })),
+      );
+      createdExamOrdersCount = validatedPayload.exams.length;
+    }
+
     await recordAuditEvent(tx, {
       actorId: actor.userId,
       actorRole: resolveActorRole(actor),
@@ -774,10 +883,128 @@ export async function createClinicalDocument(
         verificationCode: created.verificationCode,
         releasedForReception: effectiveReleasedForReception,
         pdfSha256,
+        ...(createdExamOrdersCount > 0 ? { createdExamOrdersCount } : {}),
       },
     });
 
     return created;
+  });
+}
+
+/**
+ * Revokes an issued clinical document, cascades revocation to all active
+ * `document_share_links` for that document, and records a fail-closed
+ * `DOCUMENT_REVOKED` audit event within a single DB transaction.
+ *
+ * RBAC:
+ * - `PSYCHOLOGY_DECLARATION`: strictly owner `PSYCHOLOGIST` (active CRP) only.
+ * - Medical documents: issuing professional (`DOCTOR`/`PSYCHOLOGIST` matching
+ *   `professionalId`) or any `DOCTOR` with active CRM.
+ * - `SECRETARY` and `ADMIN`-only actors are ALWAYS denied (403 + `ACCESS_DENIED`).
+ */
+export async function revokeClinicalDocument(
+  actor: AuthActor,
+  documentId: string,
+  input: RevokeClinicalDocumentInput,
+  clientMeta: RequestClientMetadata,
+  db: AppDatabase = getDb(),
+): Promise<ClinicalDocument> {
+  const validDocumentId = documentIdParamSchema.parse(documentId);
+  const parsedInput = revokeClinicalDocumentSchema.parse(input);
+
+  const [existing] = await db
+    .select()
+    .from(clinicalDocuments)
+    .where(eq(clinicalDocuments.id, validDocumentId))
+    .limit(1);
+
+  if (existing === undefined) {
+    throw new ClinicalDocumentNotFoundError(validDocumentId);
+  }
+
+  const resource = resolveDocumentResource(existing.documentType);
+  const isDoctor = hasRole(actor, "DOCTOR") && hasActiveCouncil(actor, "CRM");
+  const isPsychologist = hasRole(actor, "PSYCHOLOGIST") && hasActiveCouncil(actor, "CRP");
+  const isOwner =
+    actor.professionalId !== null &&
+    actor.professionalId.trim().length > 0 &&
+    actor.professionalId === existing.professionalId;
+
+  const canRevoke =
+    existing.documentType === "PSYCHOLOGY_DECLARATION"
+      ? isPsychologist && isOwner
+      : isDoctor || (isPsychologist && isOwner);
+
+  if (!canRevoke) {
+    await recordAccessDenied(
+      db,
+      actor,
+      resource,
+      existing.id,
+      existing.patientId,
+      clientMeta,
+      `Denied revoke on ${resource}`,
+    );
+    throw new AuthorizationError({
+      actorId: actor.userId,
+      resource,
+      action: "update",
+      userMessagePtBr:
+        existing.documentType === "PSYCHOLOGY_DECLARATION"
+          ? "Acesso negado: apenas o psicólogo emissor com registro CRP ativo pode anular esta declaração."
+          : "Acesso negado: apenas o profissional emissor ou um médico habilitado pode anular este documento.",
+    });
+  }
+
+  if (existing.revokedAt !== null) {
+    throw new DocumentRevokedError(existing.id);
+  }
+
+  return db.transaction(async (tx) => {
+    const now = new Date();
+
+    const [revoked] = await tx
+      .update(clinicalDocuments)
+      .set({
+        revokedAt: now,
+        revocationReason: parsedInput.reason,
+      })
+      .where(and(eq(clinicalDocuments.id, validDocumentId), isNull(clinicalDocuments.revokedAt)))
+      .returning();
+
+    if (revoked === undefined) {
+      throw new DocumentRevokedError(validDocumentId);
+    }
+
+    const revokedShareLinks = await tx
+      .update(documentShareLinks)
+      .set({ revokedAt: now })
+      .where(
+        and(
+          eq(documentShareLinks.documentId, validDocumentId),
+          isNull(documentShareLinks.revokedAt),
+        ),
+      )
+      .returning({ id: documentShareLinks.id });
+
+    await recordAuditEvent(tx, {
+      actorId: actor.userId,
+      actorRole: resolveActorRole(actor),
+      action: "DOCUMENT_REVOKED",
+      resourceType: resource,
+      resourceId: revoked.id,
+      patientId: revoked.patientId,
+      ipAddress: clientMeta.ipAddress,
+      userAgent: clientMeta.userAgent,
+      metadata: {
+        documentType: revoked.documentType,
+        encounterId: revoked.encounterId,
+        verificationCode: revoked.verificationCode,
+        revokedShareLinksCount: revokedShareLinks.length,
+      },
+    });
+
+    return revoked;
   });
 }
 
@@ -856,10 +1083,17 @@ export async function renderClinicalDocumentPdf(
     throw error;
   }
 
+  if (row.document.revokedAt !== null) {
+    throw new DocumentRevokedError(row.document.id);
+  }
+
+  const clinicProfile = await resolveEffectiveClinicProfile(db);
+
   const bytes = await renderClinicalDocumentPdfBytes({
     documentType: row.document.documentType,
     verificationCode: row.document.verificationCode,
     issuedAt: row.document.issuedAt,
+    clinic: clinicProfile,
     patient: {
       fullName: row.patientFullName,
       socialName: row.patientSocialName,

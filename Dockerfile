@@ -41,6 +41,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/drizzle ./drizzle
 COPY --from=builder --chown=nextjs:nodejs /app/docker/migrate.mjs ./docker/migrate.mjs
 COPY --from=builder --chown=nextjs:nodejs /app/docker/bootstrap.mjs ./docker/bootstrap.mjs
+COPY --from=builder --chown=nextjs:nodejs /app/docker/cid-ciap-catalog.json ./docker/cid-ciap-catalog.json
 COPY --from=builder --chown=nextjs:nodejs /app/docker/entrypoint.sh ./docker/entrypoint.sh
 
 RUN mkdir -p /app/storage/attachments && \

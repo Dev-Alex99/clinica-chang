@@ -6,26 +6,32 @@ import { getDb } from "@/db";
 import { professionals, userRoles, users } from "@/db/schema";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { verifyPassword } from "@/lib/auth/password";
+import { checkRateLimit } from "@/lib/auth/rate-limit";
 import {
   SESSION_COOKIE_NAME,
   createSession,
   extractRequestClientMetadata,
+  getCurrentActor,
   getSessionCookieOptions,
 } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
 
 const DEFAULT_USERNAME_DOMAIN = "clinicachang.cloud";
+const LOGIN_RATE_LIMIT_MAX_REQUESTS = 12;
+const LOGIN_RATE_LIMIT_WINDOW_MS = 5 * 60_000;
 
 const loginBodySchema = z
   .object({
     identifier: z.string().trim().min(1).max(255).optional(),
     email: z.string().trim().min(1).max(255).optional(),
+    unlockCurrentSession: z.boolean().optional(),
     password: z.string().min(1, "Senha obrigatória."),
   })
   .refine(
     (value) =>
       (value.identifier !== undefined && value.identifier.length > 0) ||
-      (value.email !== undefined && value.email.length > 0),
+      (value.email !== undefined && value.email.length > 0) ||
+      value.unlockCurrentSession === true,
     { message: "Informe um usuário ou e-mail válido." },
   );
 
@@ -57,8 +63,43 @@ export async function POST(request: NextRequest) {
     .trim()
     .toLowerCase();
   const { ipAddress, userAgent } = extractRequestClientMetadata(request.headers);
+  const clientIp = ipAddress ?? "unknown";
 
   try {
+    if (process.env.NODE_ENV !== "test") {
+      const rateLimit = checkRateLimit(`login:${clientIp}`, {
+        maxRequests: LOGIN_RATE_LIMIT_MAX_REQUESTS,
+        windowMs: LOGIN_RATE_LIMIT_WINDOW_MS,
+      });
+
+      if (!rateLimit.allowed) {
+        await recordAuditEvent(db, {
+          actorId: null,
+          action: "LOGIN_RATE_LIMITED",
+          resourceType: "auth",
+          ipAddress,
+          userAgent,
+          metadata: {
+            retryAfterSeconds: rateLimit.retryAfterSeconds,
+          },
+        });
+
+        return NextResponse.json(
+          {
+            error:
+              "Muitas tentativas de acesso. Aguarde alguns minutos e tente novamente.",
+          },
+          {
+            status: 429,
+            headers: {
+              ...NO_STORE_HEADERS,
+              "Retry-After": String(rateLimit.retryAfterSeconds),
+            },
+          },
+        );
+      }
+    }
+
     let userRow:
       | {
           id: string;
@@ -69,7 +110,32 @@ export async function POST(request: NextRequest) {
         }
       | undefined;
 
-    if (normalizedIdentifier.includes("@")) {
+    if (normalizedIdentifier.length === 0 && parsed.data.unlockCurrentSession === true) {
+      const currentActor = await getCurrentActor();
+      if (currentActor === null) {
+        return NextResponse.json(
+          {
+            error: "Sessão expirada. Clique em \"Sair da Conta\" para entrar novamente.",
+            code: "SESSION_EXPIRED",
+          },
+          { status: 401, headers: NO_STORE_HEADERS },
+        );
+      }
+
+      const [sessionUser] = await db
+        .select({
+          id: users.id,
+          email: users.email,
+          fullName: users.fullName,
+          passwordHash: users.passwordHash,
+          isActive: users.isActive,
+        })
+        .from(users)
+        .where(eq(users.id, currentActor.userId))
+        .limit(1);
+
+      userRow = sessionUser;
+    } else if (normalizedIdentifier.includes("@")) {
       const [exactMatch] = await db
         .select({
           id: users.id,

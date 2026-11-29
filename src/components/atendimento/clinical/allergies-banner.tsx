@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
+import { AutocompleteInput } from "@/components/shared/autocomplete-input";
 import {
   ALLERGY_CATEGORIES,
   ALLERGY_SEVERITIES,
@@ -11,6 +12,11 @@ import type {
   AllergySeverity,
   AllergyStatus,
 } from "@/db/schema/enums";
+import {
+  normalizeSearchText,
+  searchAllergens,
+} from "@/lib/catalogs/br-clinical-catalogs";
+import type { BrAllergenCatalogItem } from "@/lib/catalogs/br-clinical-catalogs";
 import { extractApiErrorMessage } from "./types";
 import type { PatientAllergyDto } from "./types";
 
@@ -42,6 +48,27 @@ const SEVERITY_CHIP_CLASSES: Readonly<Record<AllergySeverity, string>> = {
   LIFE_THREATENING: "border-red-950 bg-red-900 text-white font-bold",
 };
 
+function mapCatalogAllergenCategory(item: BrAllergenCatalogItem): AllergyCategory {
+  const normalizedName = normalizeSearchText(item.name);
+  if (normalizedName.includes("latex")) {
+    return "LATEX";
+  }
+  if (normalizedName.includes("contraste")) {
+    return "CONTRAST";
+  }
+  switch (item.category) {
+    case "Medicamento":
+      return "MEDICATION";
+    case "Alimento":
+      return "FOOD";
+    case "Ambiental":
+      return "ENVIRONMENTAL";
+    case "Inseto":
+    case "Contato":
+      return "OTHER";
+  }
+}
+
 export function AllergiesBanner({ patientId, embedded = false }: AllergiesBannerProps) {
   const [allergies, setAllergies] = useState<readonly PatientAllergyDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -55,6 +82,11 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
   const [substance, setSubstance] = useState("");
   const [severity, setSeverity] = useState<AllergySeverity>("MODERATE");
   const [reaction, setReaction] = useState("");
+
+  const allergenSuggestions = useMemo(
+    () => searchAllergens(substance, 12),
+    [substance],
+  );
 
   const loadAllergies = useCallback(async (): Promise<void> => {
     setIsLoading(true);
@@ -317,16 +349,45 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
             >
               Substância *
             </label>
-            <input
+            <AutocompleteInput<BrAllergenCatalogItem>
               id="allergy-substance"
-              type="text"
               required
               value={substance}
-              onChange={(event) => {
-                setSubstance(event.target.value);
+              onChange={setSubstance}
+              items={allergenSuggestions}
+              onSelect={(item) => {
+                setSubstance(item.name);
+                setCategory(mapCatalogAllergenCategory(item));
+                if (
+                  reaction.trim().length === 0 &&
+                  item.defaultReaction !== undefined &&
+                  item.defaultReaction.trim().length > 0
+                ) {
+                  setReaction(item.defaultReaction);
+                }
               }}
-              placeholder="Ex.: Dipirona, Penicilina"
-              className="w-full rounded-lg border border-slate-300 px-2.5 py-1 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+              getSearchText={(item) => `${item.category} ${item.defaultReaction ?? ""}`}
+              placeholder="Ex.: Dipirona, Penicilina, Látex"
+              ariaLabel="Substância alérgica"
+              emptyMessage="Substância fora do catálogo — pressione Salvar para manter o texto."
+              className="!rounded-lg !border-slate-300 !px-2.5 !py-1 !pr-8 !text-xs !text-[#263547]"
+              renderOption={(item) => (
+                <div className="flex flex-col gap-0.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-xs font-semibold text-[#263547]">
+                      {item.name}
+                    </span>
+                    <span className="shrink-0 rounded bg-[#E6F6F8] px-1.5 py-0.5 text-[10px] font-semibold text-[#1E7A84]">
+                      {item.category}
+                    </span>
+                  </div>
+                  {item.defaultReaction !== undefined && (
+                    <span className="truncate text-[11px] text-[#263547]/65">
+                      Reação típica: {item.defaultReaction}
+                    </span>
+                  )}
+                </div>
+              )}
             />
           </div>
 

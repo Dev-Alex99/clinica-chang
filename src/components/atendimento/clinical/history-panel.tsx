@@ -74,19 +74,39 @@ export function HistoryPanel({
 
   return (
     <section className="p-4">
-      <div className="mb-3 flex items-center justify-between gap-2">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-bold text-[#263547]">
           Consultas Anteriores
         </h3>
-        <button
-          type="button"
-          onClick={() => {
-            void loadHistory();
-          }}
-          className="rounded-lg border border-[#C3E7EC] bg-[#F4FAFB] px-2.5 py-1 text-[11px] font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8]"
-        >
-          Atualizar
-        </button>
+        <div className="flex items-center gap-1.5">
+          <a
+            href={`/api/v1/patients/${patientId}/export`}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Baixar cópia integral do prontuário médico em PDF (LGPD Art. 18)"
+            className="inline-flex items-center gap-1 rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8] hover:text-[#263547]"
+          >
+            <svg
+              className="h-3.5 w-3.5 shrink-0"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path d="M10.75 2.75a.75.75 0 0 0-1.5 0v8.614L6.295 8.235a.75.75 0 1 0-1.09 1.03l4.25 4.5a.75.75 0 0 0 1.09 0l4.25-4.5a.75.75 0 0 0-1.09-1.03l-2.955 3.129V2.75Z" />
+              <path d="M3.5 12.75a.75.75 0 0 0-1.5 0v2.5A2.75 2.75 0 0 0 4.75 18h10.5A2.75 2.75 0 0 0 18 15.25v-2.5a.75.75 0 0 0-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5Z" />
+            </svg>
+            Exportar Prontuário (PDF)
+          </a>
+          <button
+            type="button"
+            onClick={() => {
+              void loadHistory();
+            }}
+            className="rounded-lg border border-[#C3E7EC] bg-[#F4FAFB] px-2.5 py-1 text-[11px] font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8]"
+          >
+            Atualizar
+          </button>
+        </div>
       </div>
 
       {errorMessage !== null && (

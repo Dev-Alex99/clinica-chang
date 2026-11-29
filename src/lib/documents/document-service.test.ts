@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -11,7 +12,10 @@ import type { AppDatabase } from "@/db";
 import * as schema from "@/db/schema";
 import {
   auditLogs,
+  clinicSettings,
+  documentShareLinks,
   encounters,
+  examOrders,
   patients,
   professionals,
   rooms,
@@ -41,8 +45,10 @@ import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import {
   createClinicalDocument,
+  DocumentRevokedError,
   listClinicalDocuments,
   renderClinicalDocumentPdf,
+  revokeClinicalDocument,
 } from "./document-service";
 
 function readLocalEnvFile(): Record<string, string> {
@@ -976,5 +982,267 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
         db,
       ),
     ).rejects.toBeInstanceOf(RoomAlreadyExistsError);
+  });
+
+  it("auto-creates PENDING exam_orders rows linked via sourceDocumentId when emitting an EXAM_REQUEST", async () => {
+    const indication = "Investigação de fadiga crônica e avaliação tireoidiana.";
+    const examDoc = await createClinicalDocument(
+      doctorActor,
+      {
+        encounterId,
+        patientId,
+        documentType: "EXAM_REQUEST",
+        exams: ["Hemograma Completo", "TSH"],
+        body: indication,
+      },
+      CLIENT_META,
+      db,
+    );
+
+    const linkedOrders = await db
+      .select()
+      .from(examOrders)
+      .where(eq(examOrders.sourceDocumentId, examDoc.id));
+
+    expect(linkedOrders).toHaveLength(2);
+    expect(linkedOrders.map((o) => o.examName).sort()).toEqual(["Hemograma Completo", "TSH"]);
+    for (const order of linkedOrders) {
+      expect(order.status).toBe("PENDING");
+      expect(order.sourceDocumentId).toBe(examDoc.id);
+      expect(order.patientId).toBe(patientId);
+      expect(order.encounterId).toBe(encounterId);
+      expect(order.requestedByProfessionalId).toBe(doctorProfId);
+      expect(order.clinicalIndication).toBe(indication);
+    }
+  });
+
+  it("revokes clinical documents with RBAC, cascades revocation to share links, audits DOCUMENT_REVOKED, and blocks PDF export with 410", async () => {
+    const medicalDoc = await createClinicalDocument(
+      doctorActor,
+      {
+        encounterId,
+        patientId,
+        documentType: "PRESCRIPTION",
+        body: "Prescrição emitida com erro de dosagem.",
+        releasedForReception: true,
+        items: [{ medication: "Dipirona 500mg", dosage: "1 comprimido" }],
+      },
+      CLIENT_META,
+      db,
+    );
+
+    // Seed an active share link for this document
+    const shareLinkId = generateUuidV7();
+    const tokenHash = createHash("sha256")
+      .update(`revoke-test-token-${runSuffix}-${shareLinkId}`)
+      .digest("hex");
+    await db.insert(documentShareLinks).values({
+      id: shareLinkId,
+      documentId: medicalDoc.id,
+      tokenHash,
+      createdByUserId: doctorUserId,
+      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+    });
+
+    // Short reason (< 3 chars) rejects with ZodError (422)
+    await expect(
+      revokeClinicalDocument(doctorActor, medicalDoc.id, { reason: "ab" }, CLIENT_META, db),
+    ).rejects.toBeInstanceOf(ZodError);
+
+    // SECRETARY, ADMIN-only, and non-owner PSYCHOLOGIST are DENIED revocation
+    await expect(
+      revokeClinicalDocument(
+        secretaryActor,
+        medicalDoc.id,
+        { reason: "Tentativa indevida pela recepção" },
+        CLIENT_META,
+        db,
+      ),
+    ).rejects.toBeInstanceOf(AuthorizationError);
+
+    await expect(
+      revokeClinicalDocument(
+        adminActor,
+        medicalDoc.id,
+        { reason: "Tentativa indevida pelo admin" },
+        CLIENT_META,
+        db,
+      ),
+    ).rejects.toBeInstanceOf(AuthorizationError);
+
+    await expect(
+      revokeClinicalDocument(
+        psychologistActor,
+        medicalDoc.id,
+        { reason: "Tentativa indevida por psicóloga" },
+        CLIENT_META,
+        db,
+      ),
+    ).rejects.toBeInstanceOf(AuthorizationError);
+
+    // DOCTOR revokes the medical document
+    const reason = "Erro na posologia — substituído por nova receita.";
+    const revoked = await revokeClinicalDocument(
+      doctorActor,
+      medicalDoc.id,
+      { reason },
+      CLIENT_META,
+      db,
+    );
+
+    expect(revoked.revokedAt).toBeInstanceOf(Date);
+    expect(revoked.revocationReason).toBe(reason);
+
+    // Active share links for the document are automatically revoked
+    const [updatedLink] = await db
+      .select()
+      .from(documentShareLinks)
+      .where(eq(documentShareLinks.id, shareLinkId))
+      .limit(1);
+    expect(updatedLink?.revokedAt).toBeInstanceOf(Date);
+
+    // Fail-closed DOCUMENT_REVOKED audit log recorded
+    const revokeAudits = await db
+      .select()
+      .from(auditLogs)
+      .where(
+        and(
+          eq(auditLogs.resourceId, medicalDoc.id),
+          eq(auditLogs.action, "DOCUMENT_REVOKED"),
+        ),
+      );
+    expect(revokeAudits).toHaveLength(1);
+    expect(revokeAudits[0]?.actorId).toBe(doctorUserId);
+    expect(revokeAudits[0]?.patientId).toBe(patientId);
+
+    // Subsequent PDF render throws DocumentRevokedError (410)
+    await expect(
+      renderClinicalDocumentPdf(doctorActor, medicalDoc.id, CLIENT_META, db),
+    ).rejects.toSatisfy(
+      (err: unknown) => err instanceof DocumentRevokedError && err.statusCode === 410,
+    );
+
+    // CFP/CRP strict owner-only revocation for PSYCHOLOGY_DECLARATION
+    const psyDoc = await createClinicalDocument(
+      psychologistActor,
+      {
+        encounterId,
+        documentType: "PSYCHOLOGY_DECLARATION",
+        body: "Declaração psicológica para teste de anulação.",
+      },
+      CLIENT_META,
+      db,
+    );
+
+    // DOCTOR and another PSYCHOLOGIST cannot revoke owner's psychology declaration
+    await expect(
+      revokeClinicalDocument(
+        doctorActor,
+        psyDoc.id,
+        { reason: "Médico tentando anular declaração psicológica" },
+        CLIENT_META,
+        db,
+      ),
+    ).rejects.toBeInstanceOf(AuthorizationError);
+
+    await expect(
+      revokeClinicalDocument(
+        otherPsychologistActor,
+        psyDoc.id,
+        { reason: "Outro psicólogo tentando anular" },
+        CLIENT_META,
+        db,
+      ),
+    ).rejects.toBeInstanceOf(AuthorizationError);
+
+    // Owner PSYCHOLOGIST can revoke their own declaration
+    const revokedPsy = await revokeClinicalDocument(
+      psychologistActor,
+      psyDoc.id,
+      { reason: "Correção de horário de comparecimento" },
+      CLIENT_META,
+      db,
+    );
+    expect(revokedPsy.revokedAt).toBeInstanceOf(Date);
+
+    await expect(
+      renderClinicalDocumentPdf(psychologistActor, psyDoc.id, CLIENT_META, db),
+    ).rejects.toBeInstanceOf(DocumentRevokedError);
+  });
+
+  it("merges live clinic_settings ('default') over env defaults when rendering clinical document PDFs", async () => {
+    const [previousSettings] = await db
+      .select()
+      .from(clinicSettings)
+      .where(eq(clinicSettings.id, "default"))
+      .limit(1);
+
+    const customClinicName = `Clínica Chang Live ${runSuffix.slice(0, 6)}`;
+
+    try {
+      await db
+        .insert(clinicSettings)
+        .values({
+          id: "default",
+          clinicName: customClinicName,
+          address: "Av. Central, nº 100 - Pau Brasil - BA",
+          city: "Pau Brasil/BA",
+          phone: "(73) 99999-1234",
+          email: "contato@clinicachang.test",
+          cnpj: "51.534.778/0001-11",
+          cnes: "1234567",
+          updatedByUserId: adminUserId,
+        })
+        .onConflictDoUpdate({
+          target: clinicSettings.id,
+          set: {
+            clinicName: customClinicName,
+            address: "Av. Central, nº 100 - Pau Brasil - BA",
+            city: "Pau Brasil/BA",
+            phone: "(73) 99999-1234",
+            email: "contato@clinicachang.test",
+            cnpj: "51.534.778/0001-11",
+            cnes: "1234567",
+            updatedByUserId: adminUserId,
+            updatedAt: new Date(),
+          },
+        });
+
+      const doc = await createClinicalDocument(
+        doctorActor,
+        {
+          encounterId,
+          patientId,
+          documentType: "REFERRAL",
+          targetSpecialty: "Endocrinologia",
+          body: "Encaminho para avaliação especializada.",
+        },
+        CLIENT_META,
+        db,
+      );
+
+      const rendered = await renderClinicalDocumentPdf(doctorActor, doc.id, CLIENT_META, db);
+      const parsedPdf = await PDFDocument.load(rendered.bytes);
+      expect(parsedPdf.getTitle()).toContain(customClinicName);
+    } finally {
+      if (previousSettings !== undefined) {
+        await db
+          .update(clinicSettings)
+          .set({
+            clinicName: previousSettings.clinicName,
+            address: previousSettings.address,
+            city: previousSettings.city,
+            phone: previousSettings.phone,
+            email: previousSettings.email,
+            cnpj: previousSettings.cnpj,
+            cnes: previousSettings.cnes,
+            updatedByUserId: previousSettings.updatedByUserId,
+            updatedAt: previousSettings.updatedAt,
+          })
+          .where(eq(clinicSettings.id, "default"));
+      } else {
+        await db.delete(clinicSettings).where(eq(clinicSettings.id, "default"));
+      }
+    }
   });
 });
