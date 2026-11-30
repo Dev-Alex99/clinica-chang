@@ -43,6 +43,13 @@
       "when": 1795932483985,
       "tag": "0005_billing_particular",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796009814927,
+      "tag": "0006_schedule_blocks_and_tcle",
+      "breakpoints": true
     }
   ]
 }

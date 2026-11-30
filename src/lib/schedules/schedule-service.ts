@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import type { AppDatabase } from "@/db";
@@ -9,10 +9,11 @@ import {
   professionalSchedules,
   professionalSpecialties,
   rooms,
+  scheduleBlocks,
   specialties,
   users,
 } from "@/db/schema";
-import type { AppointmentStatus, AppointmentType } from "@/db/schema";
+import type { AppointmentStatus, AppointmentType, ScheduleBlockType } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import {
   CLINIC_TIMEZONE,
@@ -294,7 +295,9 @@ export interface DaySlotItem {
   readonly startLabel: string;
   readonly endLabel: string;
   readonly roomId: string | null;
-  readonly status: "FREE" | "OCCUPIED";
+  readonly status: "FREE" | "OCCUPIED" | "BLOCKED";
+  readonly blockedReason: string | null;
+  readonly blockType: ScheduleBlockType | null;
   readonly appointments: readonly SlotAppointmentItem[];
 }
 
@@ -307,6 +310,8 @@ export interface ProfessionalDaySlotGrid {
   readonly defaultRoomId: string | null;
   readonly defaultRoomName: string | null;
   readonly worksToday: boolean;
+  readonly blockedReason: string | null;
+  readonly blockType: ScheduleBlockType | null;
   readonly isDefaultSchedule: boolean;
   readonly slotDurationMinutes: number;
   readonly totalSlots: number;
@@ -327,6 +332,8 @@ export interface WeekOccupancyProfessionalSummary {
   readonly professionalId: string;
   readonly professionalName: string;
   readonly worksToday: boolean;
+  readonly blockedReason: string | null;
+  readonly blockType: ScheduleBlockType | null;
   readonly totalSlots: number;
   readonly bookedSlots: number;
   readonly freeSlots: number;
@@ -363,6 +370,16 @@ interface InternalScheduleBlock {
   readonly endTime: string;
   readonly slotDurationMinutes: number;
   readonly roomId: string | null;
+}
+
+interface InternalCalendarBlock {
+  readonly professionalId: string | null;
+  readonly startDate: string;
+  readonly endDate: string;
+  readonly startTime: string | null;
+  readonly endTime: string | null;
+  readonly blockType: ScheduleBlockType;
+  readonly reason: string;
 }
 
 interface InternalAppointmentRow {
@@ -428,6 +445,7 @@ function buildProfessionalDayGrid(params: {
   readonly professional: InternalProfessionalRow;
   readonly defaultSpecialty: { readonly id: string; readonly namePt: string } | null;
   readonly allBlocksForProfessional: readonly InternalScheduleBlock[];
+  readonly dayCalendarBlocks: readonly InternalCalendarBlock[];
   readonly dayAppointments: readonly InternalAppointmentRow[];
 }): ProfessionalDaySlotGrid {
   const {
@@ -436,6 +454,7 @@ function buildProfessionalDayGrid(params: {
     professional,
     defaultSpecialty,
     allBlocksForProfessional,
+    dayCalendarBlocks,
     dayAppointments,
   } = params;
 
@@ -444,26 +463,42 @@ function buildProfessionalDayGrid(params: {
     .filter((block) => block.dayOfWeek === dayOfWeek)
     .sort((a, b) => timeStringToMinutes(a.startTime) - timeStringToMinutes(b.startTime));
 
-  const worksToday = isDefaultSchedule || configuredTodayBlocks.length > 0;
+  const fullDayBlock = dayCalendarBlocks.find((block) => block.startTime === null);
+  const partialDayBlocks = dayCalendarBlocks.filter(
+    (
+      block,
+    ): block is InternalCalendarBlock & {
+      readonly startTime: string;
+      readonly endTime: string;
+    } => block.startTime !== null && block.endTime !== null,
+  );
+
+  const scheduledToWorkToday = isDefaultSchedule || configuredTodayBlocks.length > 0;
+  const worksToday = fullDayBlock === undefined && scheduledToWorkToday;
+  const blockedReason = fullDayBlock?.reason ?? null;
+  const blockType = fullDayBlock?.blockType ?? null;
 
   const effectiveBlocks: readonly {
     readonly startTime: string;
     readonly endTime: string;
     readonly slotDurationMinutes: number;
     readonly roomId: string | null;
-  }[] = isDefaultSchedule
-    ? DEFAULT_DAY_WINDOWS.map((window) => ({
-        startTime: window.startTime,
-        endTime: window.endTime,
-        slotDurationMinutes: window.slotDurationMinutes,
-        roomId: professional.defaultRoomId,
-      }))
-    : configuredTodayBlocks.map((block) => ({
-        startTime: block.startTime,
-        endTime: block.endTime,
-        slotDurationMinutes: block.slotDurationMinutes,
-        roomId: block.roomId ?? professional.defaultRoomId,
-      }));
+  }[] =
+    fullDayBlock !== undefined
+      ? []
+      : isDefaultSchedule
+        ? DEFAULT_DAY_WINDOWS.map((window) => ({
+            startTime: window.startTime,
+            endTime: window.endTime,
+            slotDurationMinutes: window.slotDurationMinutes,
+            roomId: professional.defaultRoomId,
+          }))
+        : configuredTodayBlocks.map((block) => ({
+            startTime: block.startTime,
+            endTime: block.endTime,
+            slotDurationMinutes: block.slotDurationMinutes,
+            roomId: block.roomId ?? professional.defaultRoomId,
+          }));
 
   const slotDurationMinutes =
     effectiveBlocks[0]?.slotDurationMinutes ??
@@ -564,19 +599,59 @@ function buildProfessionalDayGrid(params: {
     }
   }
 
-  const slots: DaySlotItem[] = mutableSlots.map((slot) => ({
-    startIso: slot.startIso,
-    endIso: slot.endIso,
-    startLabel: slot.startLabel,
-    endLabel: slot.endLabel,
-    roomId: slot.roomId,
-    status: slot.appointments.length > 0 ? "OCCUPIED" : "FREE",
-    appointments: slot.appointments,
-  }));
+  const slots: DaySlotItem[] = mutableSlots.map((slot) => {
+    const slotStartMin = timeStringToMinutes(slot.startLabel);
+    const slotEndMin = timeStringToMinutes(slot.endLabel);
+    const overlappingBlock = partialDayBlocks.find(
+      (block) =>
+        slotStartMin < timeStringToMinutes(block.endTime) &&
+        slotEndMin > timeStringToMinutes(block.startTime),
+    );
+
+    if (slot.appointments.length > 0) {
+      return {
+        startIso: slot.startIso,
+        endIso: slot.endIso,
+        startLabel: slot.startLabel,
+        endLabel: slot.endLabel,
+        roomId: slot.roomId,
+        status: "OCCUPIED",
+        blockedReason: overlappingBlock?.reason ?? null,
+        blockType: overlappingBlock?.blockType ?? null,
+        appointments: slot.appointments,
+      };
+    }
+
+    if (overlappingBlock !== undefined) {
+      return {
+        startIso: slot.startIso,
+        endIso: slot.endIso,
+        startLabel: slot.startLabel,
+        endLabel: slot.endLabel,
+        roomId: slot.roomId,
+        status: "BLOCKED",
+        blockedReason: overlappingBlock.reason,
+        blockType: overlappingBlock.blockType,
+        appointments: slot.appointments,
+      };
+    }
+
+    return {
+      startIso: slot.startIso,
+      endIso: slot.endIso,
+      startLabel: slot.startLabel,
+      endLabel: slot.endLabel,
+      roomId: slot.roomId,
+      status: "FREE",
+      blockedReason: null,
+      blockType: null,
+      appointments: slot.appointments,
+    };
+  });
 
   const totalSlots = slots.length;
   const bookedSlots = slots.filter((slot) => slot.status === "OCCUPIED").length;
-  const freeSlots = totalSlots - bookedSlots;
+  const freeSlots = slots.filter((slot) => slot.status === "FREE").length;
 
   return {
     professionalId: professional.id,
@@ -587,6 +662,8 @@ function buildProfessionalDayGrid(params: {
     defaultRoomId: professional.defaultRoomId,
     defaultRoomName: professional.defaultRoomName,
     worksToday,
+    blockedReason,
+    blockType,
     isDefaultSchedule,
     slotDurationMinutes,
     totalSlots,
@@ -983,37 +1060,61 @@ export async function getDaySlotsGrid(
   const dayEnd = new Date(`${dateStr}T23:59:59.999${BAHIA_UTC_OFFSET}`);
   const profIds = activeProfessionals.map((prof) => prof.id);
 
-  const dayAppointmentRows = await db
-    .select({
-      id: appointments.id,
-      patientId: appointments.patientId,
-      patientFullName: patients.fullName,
-      patientSocialName: patients.socialName,
-      professionalId: appointments.professionalId,
-      specialtyId: appointments.specialtyId,
-      specialtyName: specialties.namePt,
-      roomId: appointments.roomId,
-      roomName: rooms.namePt,
-      scheduledStart: appointments.scheduledStart,
-      scheduledEnd: appointments.scheduledEnd,
-      appointmentType: appointments.appointmentType,
-      status: appointments.status,
-      notesReception: appointments.notesReception,
-      version: appointments.version,
-    })
-    .from(appointments)
-    .innerJoin(patients, eq(appointments.patientId, patients.id))
-    .innerJoin(specialties, eq(appointments.specialtyId, specialties.id))
-    .leftJoin(rooms, eq(appointments.roomId, rooms.id))
-    .where(
-      and(
-        inArray(appointments.professionalId, profIds),
-        gte(appointments.scheduledStart, dayStart),
-        lte(appointments.scheduledStart, dayEnd),
-        ne(appointments.status, "CANCELLED"),
-      ),
-    )
-    .orderBy(asc(appointments.scheduledStart), asc(appointments.createdAt));
+  const [dayAppointmentRows, dayCalendarBlockRows] = await Promise.all([
+    db
+      .select({
+        id: appointments.id,
+        patientId: appointments.patientId,
+        patientFullName: patients.fullName,
+        patientSocialName: patients.socialName,
+        professionalId: appointments.professionalId,
+        specialtyId: appointments.specialtyId,
+        specialtyName: specialties.namePt,
+        roomId: appointments.roomId,
+        roomName: rooms.namePt,
+        scheduledStart: appointments.scheduledStart,
+        scheduledEnd: appointments.scheduledEnd,
+        appointmentType: appointments.appointmentType,
+        status: appointments.status,
+        notesReception: appointments.notesReception,
+        version: appointments.version,
+      })
+      .from(appointments)
+      .innerJoin(patients, eq(appointments.patientId, patients.id))
+      .innerJoin(specialties, eq(appointments.specialtyId, specialties.id))
+      .leftJoin(rooms, eq(appointments.roomId, rooms.id))
+      .where(
+        and(
+          inArray(appointments.professionalId, profIds),
+          gte(appointments.scheduledStart, dayStart),
+          lte(appointments.scheduledStart, dayEnd),
+          ne(appointments.status, "CANCELLED"),
+        ),
+      )
+      .orderBy(asc(appointments.scheduledStart), asc(appointments.createdAt)),
+    db
+      .select({
+        professionalId: scheduleBlocks.professionalId,
+        startDate: scheduleBlocks.startDate,
+        endDate: scheduleBlocks.endDate,
+        startTime: scheduleBlocks.startTime,
+        endTime: scheduleBlocks.endTime,
+        blockType: scheduleBlocks.blockType,
+        reason: scheduleBlocks.reason,
+      })
+      .from(scheduleBlocks)
+      .where(
+        and(
+          lte(scheduleBlocks.startDate, dateStr),
+          gte(scheduleBlocks.endDate, dateStr),
+          or(
+            isNull(scheduleBlocks.professionalId),
+            inArray(scheduleBlocks.professionalId, profIds),
+          ),
+        ),
+      )
+      .orderBy(asc(scheduleBlocks.startDate), asc(scheduleBlocks.createdAt)),
+  ]);
 
   const appointmentsByProf = new Map<string, InternalAppointmentRow[]>();
   for (const row of dayAppointmentRows) {
@@ -1029,6 +1130,9 @@ export async function getDaySlotsGrid(
       professional,
       defaultSpecialty: defaultSpecialtyByProf.get(professional.id) ?? null,
       allBlocksForProfessional: scheduleBlocksByProf.get(professional.id) ?? [],
+      dayCalendarBlocks: dayCalendarBlockRows.filter(
+        (block) => block.professionalId === null || block.professionalId === professional.id,
+      ),
       dayAppointments: appointmentsByProf.get(professional.id) ?? [],
     }),
   );
@@ -1095,37 +1199,61 @@ export async function getWeekOccupancy(
   const rangeEnd = new Date(`${saturdayStr}T23:59:59.999${BAHIA_UTC_OFFSET}`);
   const profIds = activeProfessionals.map((prof) => prof.id);
 
-  const weekAppointments = await db
-    .select({
-      id: appointments.id,
-      patientId: appointments.patientId,
-      patientFullName: patients.fullName,
-      patientSocialName: patients.socialName,
-      professionalId: appointments.professionalId,
-      specialtyId: appointments.specialtyId,
-      specialtyName: specialties.namePt,
-      roomId: appointments.roomId,
-      roomName: rooms.namePt,
-      scheduledStart: appointments.scheduledStart,
-      scheduledEnd: appointments.scheduledEnd,
-      appointmentType: appointments.appointmentType,
-      status: appointments.status,
-      notesReception: appointments.notesReception,
-      version: appointments.version,
-    })
-    .from(appointments)
-    .innerJoin(patients, eq(appointments.patientId, patients.id))
-    .innerJoin(specialties, eq(appointments.specialtyId, specialties.id))
-    .leftJoin(rooms, eq(appointments.roomId, rooms.id))
-    .where(
-      and(
-        inArray(appointments.professionalId, profIds),
-        gte(appointments.scheduledStart, rangeStart),
-        lte(appointments.scheduledStart, rangeEnd),
-        ne(appointments.status, "CANCELLED"),
-      ),
-    )
-    .orderBy(asc(appointments.scheduledStart), asc(appointments.createdAt));
+  const [weekAppointments, weekCalendarBlockRows] = await Promise.all([
+    db
+      .select({
+        id: appointments.id,
+        patientId: appointments.patientId,
+        patientFullName: patients.fullName,
+        patientSocialName: patients.socialName,
+        professionalId: appointments.professionalId,
+        specialtyId: appointments.specialtyId,
+        specialtyName: specialties.namePt,
+        roomId: appointments.roomId,
+        roomName: rooms.namePt,
+        scheduledStart: appointments.scheduledStart,
+        scheduledEnd: appointments.scheduledEnd,
+        appointmentType: appointments.appointmentType,
+        status: appointments.status,
+        notesReception: appointments.notesReception,
+        version: appointments.version,
+      })
+      .from(appointments)
+      .innerJoin(patients, eq(appointments.patientId, patients.id))
+      .innerJoin(specialties, eq(appointments.specialtyId, specialties.id))
+      .leftJoin(rooms, eq(appointments.roomId, rooms.id))
+      .where(
+        and(
+          inArray(appointments.professionalId, profIds),
+          gte(appointments.scheduledStart, rangeStart),
+          lte(appointments.scheduledStart, rangeEnd),
+          ne(appointments.status, "CANCELLED"),
+        ),
+      )
+      .orderBy(asc(appointments.scheduledStart), asc(appointments.createdAt)),
+    db
+      .select({
+        professionalId: scheduleBlocks.professionalId,
+        startDate: scheduleBlocks.startDate,
+        endDate: scheduleBlocks.endDate,
+        startTime: scheduleBlocks.startTime,
+        endTime: scheduleBlocks.endTime,
+        blockType: scheduleBlocks.blockType,
+        reason: scheduleBlocks.reason,
+      })
+      .from(scheduleBlocks)
+      .where(
+        and(
+          lte(scheduleBlocks.startDate, saturdayStr),
+          gte(scheduleBlocks.endDate, mondayStr),
+          or(
+            isNull(scheduleBlocks.professionalId),
+            inArray(scheduleBlocks.professionalId, profIds),
+          ),
+        ),
+      )
+      .orderBy(asc(scheduleBlocks.startDate), asc(scheduleBlocks.createdAt)),
+  ]);
 
   // Index appointments by `${dateStr}:${professionalId}`
   const appointmentsByDayAndProf = new Map<string, InternalAppointmentRow[]>();
@@ -1140,12 +1268,20 @@ export async function getWeekOccupancy(
   const days: WeekOccupancyDay[] = weekDates.map((dayInfo) => {
     const profSummaries: WeekOccupancyProfessionalSummary[] = activeProfessionals.map(
       (professional) => {
+        const dayCalendarBlocks = weekCalendarBlockRows.filter(
+          (block) =>
+            block.startDate <= dayInfo.date &&
+            block.endDate >= dayInfo.date &&
+            (block.professionalId === null || block.professionalId === professional.id),
+        );
+
         const grid = buildProfessionalDayGrid({
           dateStr: dayInfo.date,
           dayOfWeek: dayInfo.dayOfWeek,
           professional,
           defaultSpecialty: defaultSpecialtyByProf.get(professional.id) ?? null,
           allBlocksForProfessional: scheduleBlocksByProf.get(professional.id) ?? [],
+          dayCalendarBlocks,
           dayAppointments:
             appointmentsByDayAndProf.get(`${dayInfo.date}:${professional.id}`) ?? [],
         });
@@ -1154,6 +1290,8 @@ export async function getWeekOccupancy(
           professionalId: grid.professionalId,
           professionalName: grid.professionalName,
           worksToday: grid.worksToday,
+          blockedReason: grid.blockedReason,
+          blockType: grid.blockType,
           totalSlots: grid.totalSlots,
           bookedSlots: grid.bookedSlots,
           freeSlots: grid.freeSlots,

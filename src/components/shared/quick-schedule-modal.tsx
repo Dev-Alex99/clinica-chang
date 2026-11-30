@@ -37,7 +37,9 @@ const daySlotItemSchema = z.object({
   startLabel: z.string(),
   endLabel: z.string(),
   roomId: z.string().nullable(),
-  status: z.enum(["FREE", "OCCUPIED"]),
+  status: z.enum(["FREE", "OCCUPIED", "BLOCKED"]),
+  blockedReason: z.string().nullable().optional(),
+  blockType: z.string().nullable().optional(),
 });
 
 const professionalDaySlotGridSchema = z.object({
@@ -49,6 +51,8 @@ const professionalDaySlotGridSchema = z.object({
   defaultRoomId: z.string().nullable(),
   defaultRoomName: z.string().nullable(),
   worksToday: z.boolean(),
+  blockedReason: z.string().nullable().optional(),
+  blockType: z.string().nullable().optional(),
   slotDurationMinutes: z.number(),
   totalSlots: z.number(),
   bookedSlots: z.number(),
@@ -501,7 +505,7 @@ export function QuickScheduleModal({
       return [];
     }
     if (isEncaixe) {
-      return dayGrid.slots;
+      return dayGrid.slots.filter((slot) => slot.status !== "BLOCKED");
     }
     return dayGrid.slots.filter((slot) => slot.status === "FREE");
   }, [dayGrid, isEncaixe]);
@@ -510,7 +514,11 @@ export function QuickScheduleModal({
     if (selectedSlotStartIso === null || dayGrid === null) {
       return null;
     }
-    return dayGrid.slots.find((slot) => slot.startIso === selectedSlotStartIso) ?? null;
+    const matched = dayGrid.slots.find((slot) => slot.startIso === selectedSlotStartIso) ?? null;
+    if (matched === null || matched.status === "BLOCKED") {
+      return null;
+    }
+    return matched;
   }, [dayGrid, selectedSlotStartIso]);
 
   async function handleConfirmBooking(): Promise<void> {
@@ -600,7 +608,22 @@ export function QuickScheduleModal({
   }
 
   const modalTitle = title ?? "Agendar Retorno / Horário";
-  const isDayFull = dayGrid !== null && dayGrid.worksToday && dayGrid.freeSlots === 0;
+  const dayBlockedReason =
+    dayGrid?.blockedReason !== undefined &&
+    dayGrid.blockedReason !== null &&
+    dayGrid.blockedReason.length > 0
+      ? dayGrid.blockedReason
+      : null;
+  const hasOccupiedSlots =
+    dayGrid !== null && dayGrid.slots.some((slot) => slot.status === "OCCUPIED");
+  const isAllSlotsBlocked =
+    dayGrid !== null &&
+    dayGrid.worksToday &&
+    dayGrid.freeSlots === 0 &&
+    !hasOccupiedSlots &&
+    dayGrid.slots.some((slot) => slot.status === "BLOCKED");
+  const isDayFull =
+    dayGrid !== null && dayGrid.worksToday && dayGrid.freeSlots === 0 && hasOccupiedSlots;
   const isDayOff = dayGrid !== null && !dayGrid.worksToday;
 
   return (
@@ -799,6 +822,11 @@ export function QuickScheduleModal({
                     {dayGrid.freeSlots === 1 ? "livre" : "livres"} de {dayGrid.totalSlots}
                   </span>
                 )}
+                {dayGrid !== null && !dayGrid.worksToday && dayBlockedReason !== null && (
+                  <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-100/80 px-2 py-0.5 text-[11px] font-semibold text-amber-950">
+                    Bloqueado
+                  </span>
+                )}
               </div>
 
               {isDayFull && (
@@ -829,15 +857,45 @@ export function QuickScheduleModal({
                   />
                 ))}
               </div>
-            ) : isDayOff ? (
-              <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-[#C3E7EC] bg-[#F4FAFB]/70 px-4 py-8 text-center">
-                <p className="text-sm font-semibold text-[#263547]">
-                  Não atende neste dia
-                </p>
-                <p className="text-xs text-[#263547]/70">
-                  {dayGrid.professionalName} não possui grade configurada para{" "}
-                  <span className="tabular-nums">{formatDateWithWeekdayPtBr(selectedDate)}</span>.
-                </p>
+            ) : isDayOff || isAllSlotsBlocked ? (
+              <div
+                className={`flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed px-4 py-8 text-center ${
+                  dayBlockedReason !== null || isAllSlotsBlocked
+                    ? "border-amber-300 bg-amber-50/60"
+                    : "border-[#C3E7EC] bg-[#F4FAFB]/70"
+                }`}
+              >
+                {dayBlockedReason !== null || isAllSlotsBlocked ? (
+                  <>
+                    <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-100/80 px-2.5 py-0.5 text-xs font-semibold text-amber-950">
+                      Bloqueado •{" "}
+                      {dayBlockedReason ??
+                        dayGrid.slots.find((slot) => slot.status === "BLOCKED")
+                          ?.blockedReason ??
+                        "Horários bloqueados"}
+                    </span>
+                    <p className="text-xs text-amber-950/80">
+                      {dayGrid.professionalName} possui bloqueio de agenda em{" "}
+                      <span className="font-semibold tabular-nums">
+                        {formatDateWithWeekdayPtBr(selectedDate)}
+                      </span>
+                      .
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-sm font-semibold text-[#263547]">
+                      Não atende neste dia
+                    </p>
+                    <p className="text-xs text-[#263547]/70">
+                      {dayGrid.professionalName} não possui grade configurada para{" "}
+                      <span className="tabular-nums">
+                        {formatDateWithWeekdayPtBr(selectedDate)}
+                      </span>
+                      .
+                    </p>
+                  </>
+                )}
                 <button
                   type="button"
                   disabled={isScanningNextDay}

@@ -28,6 +28,7 @@
 | [06. Modelo de Datos](docs/06-modelo-de-datos.md) | Entidades, relaciones, esquema de base de datos, inmutabilidad de prontuarios, auditoría y ganchos de extensibilidad. |
 | [07. Arquitectura y API](docs/07-arquitectura-y-api.md) | Arquitectura técnica, stack tecnológico, comunicación en tiempo real, seguridad, cifrado y especificación de endpoints de la API. |
 | [08. Plan de Desarrollo y Roadmap](docs/08-plan-de-desarrollo-y-roadmap.md) | Fases de entrega, hitos del MVP, estrategia de pruebas, despliegue y evolución hacia Fase 2+. |
+| [10. Análisis Competitivo (MedX) y Hoja de Ruta (Fases 7–12)](docs/10-analisis-medx-y-hoja-de-ruta-competitiva.md) | Análisis comparativo de MEDX Care (`medx.med.br`) vs. Clínica Chang (`@2130c54`), matriz de 50 funcionalidades, hoja de ruta detallada de Fases 7–12 y matriz de priorización Esfuerzo × Impacto. |
 | [Estándares de Código](CODING_STANDARDS.md) | Convenciones de código, estilo, pruebas, manejo de errores y prácticas de desarrollo del repositorio. |
 
 ---

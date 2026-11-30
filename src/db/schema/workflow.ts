@@ -5,6 +5,7 @@ import {
   check,
   date,
   index,
+  inet,
   integer,
   jsonb,
   pgTable,
@@ -19,6 +20,7 @@ import { professionals, specialties } from "./clinic";
 import { attachments, clinicalDocuments } from "./clinical";
 import {
   clinicalTemplateCategoryEnum,
+  consentTermStatusEnum,
   examOrderStatusEnum,
   examResultClassificationEnum,
   internalReferralKindEnum,
@@ -26,6 +28,7 @@ import {
   internalReferralUrgencyEnum,
   paymentMethodEnum,
   paymentStatusEnum,
+  scheduleBlockTypeEnum,
   tvDeviceStatusEnum,
 } from "./enums";
 import { patients } from "./patients";
@@ -290,6 +293,67 @@ export const payments = pgTable(
   ],
 );
 
+export const scheduleBlocks = pgTable(
+  "schedule_blocks",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .$defaultFn(() => generateUuidV7()),
+    professionalId: uuid("professional_id").references(() => professionals.id),
+    startDate: date("start_date").notNull(),
+    endDate: date("end_date").notNull(),
+    startTime: varchar("start_time", { length: 5 }),
+    endTime: varchar("end_time", { length: 5 }),
+    blockType: scheduleBlockTypeEnum("block_type").notNull().default("UNAVAILABLE"),
+    reason: varchar("reason", { length: 200 }).notNull(),
+    createdByUserId: uuid("created_by_user_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("chk_schedule_blocks_date_range", sql`${table.endDate} >= ${table.startDate}`),
+    index("idx_schedule_blocks_dates_prof").on(
+      table.startDate,
+      table.endDate,
+      table.professionalId,
+    ),
+  ],
+);
+
+export const consentTerms = pgTable(
+  "consent_terms",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .$defaultFn(() => generateUuidV7()),
+    patientId: uuid("patient_id")
+      .notNull()
+      .references(() => patients.id),
+    encounterId: uuid("encounter_id").references(() => encounters.id),
+    professionalId: uuid("professional_id")
+      .notNull()
+      .references(() => professionals.id),
+    templateKey: varchar("template_key", { length: 80 }).notNull(),
+    title: varchar("title", { length: 200 }).notNull(),
+    bodyText: text("body_text").notNull(),
+    tokenHash: char("token_hash", { length: 64 }).notNull().unique(),
+    status: consentTermStatusEnum("status").notNull().default("PENDING"),
+    signatureDataUrl: text("signature_data_url"),
+    signerName: varchar("signer_name", { length: 160 }),
+    signerCpf: varchar("signer_cpf", { length: 14 }),
+    signerIp: inet("signer_ip"),
+    contentHash: char("content_hash", { length: 64 }),
+    expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+    signedAt: timestamp("signed_at", { withTimezone: true, mode: "date" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("idx_consent_terms_patient_created").on(table.patientId, table.createdAt),
+    index("idx_consent_terms_encounter").on(table.encounterId),
+  ],
+);
+
 export type PatientOnboardingLink = typeof patientOnboardingLinks.$inferSelect;
 export type NewPatientOnboardingLink = typeof patientOnboardingLinks.$inferInsert;
 export type InternalReferral = typeof internalReferrals.$inferSelect;
@@ -310,3 +374,7 @@ export type ServicePrice = typeof servicePrices.$inferSelect;
 export type NewServicePrice = typeof servicePrices.$inferInsert;
 export type Payment = typeof payments.$inferSelect;
 export type NewPayment = typeof payments.$inferInsert;
+export type ScheduleBlock = typeof scheduleBlocks.$inferSelect;
+export type NewScheduleBlock = typeof scheduleBlocks.$inferInsert;
+export type ConsentTerm = typeof consentTerms.$inferSelect;
+export type NewConsentTerm = typeof consentTerms.$inferInsert;

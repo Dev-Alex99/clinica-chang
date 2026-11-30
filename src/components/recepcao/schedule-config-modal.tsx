@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
-import { parseApiError } from "./types";
+import { SCHEDULE_BLOCK_TYPES } from "@/db/schema/enums";
+import type { ScheduleBlockType } from "@/db/schema/enums";
+import { formatIsoDateToBr, getTodayBahiaIso, parseApiError } from "./types";
 import type { ClinicCatalogDto } from "./types";
 
 export interface ScheduleConfigModalProps {
@@ -11,8 +13,44 @@ export interface ScheduleConfigModalProps {
   readonly catalog: ClinicCatalogDto;
   readonly initialProfessionalId?: string | undefined;
   readonly onClose: () => void;
-  readonly onSaved: (professionalName: string) => void;
+  readonly onSaved: (professionalName: string, customMessage?: string) => void;
 }
+
+type ScheduleConfigTab = "weekly" | "blocks";
+
+const SCHEDULE_BLOCK_TYPE_LABELS: Readonly<Record<ScheduleBlockType, string>> = {
+  HOLIDAY: "Feriado",
+  VACATION: "Férias",
+  UNAVAILABLE: "Indisponível",
+  MAINTENANCE: "Manutenção",
+};
+
+const SCHEDULE_BLOCK_TYPE_STYLES: Readonly<Record<ScheduleBlockType, string>> = {
+  HOLIDAY: "border-amber-200 bg-amber-50 text-amber-900",
+  VACATION: "border-sky-200 bg-sky-50 text-sky-900",
+  UNAVAILABLE: "border-slate-200 bg-slate-100 text-slate-700",
+  MAINTENANCE: "border-orange-200 bg-orange-50 text-orange-900",
+};
+
+const calendarBlockItemSchema = z.object({
+  id: z.string(),
+  professionalId: z.string().nullable(),
+  professionalName: z.string(),
+  startDate: z.string(),
+  endDate: z.string(),
+  startTime: z.string().nullable(),
+  endTime: z.string().nullable(),
+  blockType: z.enum(SCHEDULE_BLOCK_TYPES),
+  reason: z.string(),
+  createdByUserId: z.string(),
+  createdAt: z.string(),
+});
+
+type CalendarBlockItemDto = z.infer<typeof calendarBlockItemSchema>;
+
+const listCalendarBlocksResponseSchema = z.object({
+  data: z.array(calendarBlockItemSchema),
+});
 
 const SLOT_DURATION_OPTIONS = [15, 20, 30, 45, 60] as const;
 
@@ -117,6 +155,42 @@ function ClockIcon() {
   );
 }
 
+function CalendarOffIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="h-3.5 w-3.5"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
+      <line x1="16" x2="16" y1="2" y2="6" />
+      <line x1="8" x2="8" y1="2" y2="6" />
+      <line x1="3" x2="21" y1="10" y2="10" />
+      <path d="m10 14 4 4" />
+      <path d="m14 14-4 4" />
+    </svg>
+  );
+}
+
+function formatBlockDateRange(startDate: string, endDate: string): string {
+  if (startDate === endDate) {
+    return formatIsoDateToBr(startDate);
+  }
+  return `${formatIsoDateToBr(startDate)} a ${formatIsoDateToBr(endDate)}`;
+}
+
+function formatBlockTimeWindow(startTime: string | null, endTime: string | null): string {
+  if (startTime === null || endTime === null) {
+    return "Dia inteiro";
+  }
+  return `${startTime.slice(0, 5)}–${endTime.slice(0, 5)}`;
+}
+
 export function ScheduleConfigModal({
   isOpen,
   catalog,
@@ -124,6 +198,8 @@ export function ScheduleConfigModal({
   onClose,
   onSaved,
 }: ScheduleConfigModalProps) {
+  const [activeTab, setActiveTab] = useState<ScheduleConfigTab>("weekly");
+
   const [selectedProfessionalId, setSelectedProfessionalId] = useState<string>(() => {
     if (
       initialProfessionalId !== undefined &&
@@ -143,11 +219,31 @@ export function ScheduleConfigModal({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [hasConfiguredBlocks, setHasConfiguredBlocks] = useState(false);
 
+  // Calendar blocks / holidays tab state
+  const [calendarBlocks, setCalendarBlocks] = useState<readonly CalendarBlockItemDto[]>([]);
+  const [isLoadingBlocks, setIsLoadingBlocks] = useState(false);
+  const [blocksError, setBlocksError] = useState<string | null>(null);
+  const [blocksSuccess, setBlocksSuccess] = useState<string | null>(null);
+  const [blockScopeProfessionalId, setBlockScopeProfessionalId] = useState<string>("");
+  const [blockType, setBlockType] = useState<ScheduleBlockType>("HOLIDAY");
+  const [blockStartDate, setBlockStartDate] = useState<string>(() => getTodayBahiaIso());
+  const [blockEndDate, setBlockEndDate] = useState<string>(() => getTodayBahiaIso());
+  const [blockAllDay, setBlockAllDay] = useState<boolean>(true);
+  const [blockStartTime, setBlockStartTime] = useState<string>("08:00");
+  const [blockEndTime, setBlockEndTime] = useState<string>("12:00");
+  const [blockReason, setBlockReason] = useState<string>("");
+  const [isCreatingBlock, setIsCreatingBlock] = useState(false);
+  const [deletingBlockId, setDeletingBlockId] = useState<string | null>(null);
+
+  const isBusy = isSaving || isCreatingBlock || deletingBlockId !== null;
+
   // Sync professional when modal opens with a specific doctor pre-selected
   useEffect(() => {
     if (!isOpen) {
       return;
     }
+    setBlocksError(null);
+    setBlocksSuccess(null);
     if (
       initialProfessionalId !== undefined &&
       initialProfessionalId.length > 0 &&
@@ -165,13 +261,61 @@ export function ScheduleConfigModal({
       return;
     }
     function handleKeyDown(event: KeyboardEvent): void {
-      if (event.key === "Escape" && !isSaving) {
+      if (event.key === "Escape" && !isBusy) {
         onClose();
       }
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, isSaving, onClose]);
+  }, [isOpen, isBusy, onClose]);
+
+  const loadCalendarBlocks = useCallback(async () => {
+    setIsLoadingBlocks(true);
+    setBlocksError(null);
+    try {
+      const todayIso = getTodayBahiaIso();
+      const params = new URLSearchParams({ fromDate: todayIso });
+      const response = await fetch(`/api/v1/schedule-blocks?${params.toString()}`, {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+
+      let rawBody: unknown = null;
+      try {
+        rawBody = await response.json();
+      } catch {
+        rawBody = null;
+      }
+
+      if (!response.ok) {
+        const parsedErr = parseApiError(
+          rawBody,
+          "Não foi possível carregar os bloqueios e feriados.",
+        );
+        setBlocksError(parsedErr.message);
+        return;
+      }
+
+      const parsed = listCalendarBlocksResponseSchema.safeParse(rawBody);
+      if (!parsed.success) {
+        setBlocksError("Formato inesperado ao carregar bloqueios de agenda.");
+        return;
+      }
+
+      setCalendarBlocks(parsed.data.data);
+    } catch {
+      setBlocksError("Erro de conexão ao carregar bloqueios e feriados.");
+    } finally {
+      setIsLoadingBlocks(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen || activeTab !== "blocks") {
+      return;
+    }
+    void loadCalendarBlocks();
+  }, [isOpen, activeTab, loadCalendarBlocks]);
 
   const loadProfessionalSchedule = useCallback(
     async (profId: string) => {
@@ -440,6 +584,134 @@ export function ScheduleConfigModal({
     }
   }
 
+  async function handleCreateBlock(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (isCreatingBlock || deletingBlockId !== null) {
+      return;
+    }
+
+    setBlocksError(null);
+    setBlocksSuccess(null);
+
+    const trimmedReason = blockReason.trim();
+    if (trimmedReason.length === 0) {
+      setBlocksError("Informe o motivo do bloqueio (ex.: Feriado Nacional, Férias).");
+      return;
+    }
+    if (blockStartDate.length !== 10 || blockEndDate.length !== 10) {
+      setBlocksError("Informe datas válidas de início e término.");
+      return;
+    }
+    if (blockEndDate < blockStartDate) {
+      setBlocksError("A data final deve ser igual ou posterior à data inicial.");
+      return;
+    }
+    if (!blockAllDay) {
+      const startMin = toMinutes(blockStartTime);
+      const endMin = toMinutes(blockEndTime);
+      if (startMin < 0 || endMin < 0 || endMin <= startMin) {
+        setBlocksError("O horário de término deve ser posterior ao horário de início.");
+        return;
+      }
+    }
+
+    setIsCreatingBlock(true);
+    try {
+      const response = await fetch("/api/v1/schedule-blocks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          professionalId: blockScopeProfessionalId.length > 0 ? blockScopeProfessionalId : null,
+          startDate: blockStartDate,
+          endDate: blockEndDate,
+          startTime: blockAllDay ? null : blockStartTime,
+          endTime: blockAllDay ? null : blockEndTime,
+          blockType,
+          reason: trimmedReason,
+        }),
+      });
+
+      let rawBody: unknown = null;
+      try {
+        rawBody = await response.json();
+      } catch {
+        rawBody = null;
+      }
+
+      if (!response.ok) {
+        const parsedErr = parseApiError(
+          rawBody,
+          response.status === 403
+            ? "Apenas recepção e administração podem cadastrar bloqueios."
+            : "Não foi possível adicionar o bloqueio.",
+        );
+        setBlocksError(parsedErr.message);
+        return;
+      }
+
+      const scopeLabel =
+        blockScopeProfessionalId.length > 0
+          ? (catalog.professionals.find((p) => p.id === blockScopeProfessionalId)?.displayName ??
+            "Profissional")
+          : "Toda a Clínica";
+
+      setBlockReason("");
+      setBlocksSuccess(
+        `Bloqueio registrado para ${scopeLabel} (${formatBlockDateRange(blockStartDate, blockEndDate)}).`,
+      );
+      await loadCalendarBlocks();
+      onSaved(scopeLabel, `Bloqueio de agenda adicionado (${scopeLabel}).`);
+    } catch {
+      setBlocksError("Erro de conexão ao salvar o bloqueio.");
+    } finally {
+      setIsCreatingBlock(false);
+    }
+  }
+
+  async function handleDeleteBlock(block: CalendarBlockItemDto): Promise<void> {
+    if (deletingBlockId !== null || isCreatingBlock) {
+      return;
+    }
+
+    setBlocksError(null);
+    setBlocksSuccess(null);
+    setDeletingBlockId(block.id);
+
+    try {
+      const response = await fetch(`/api/v1/schedule-blocks/${block.id}`, {
+        method: "DELETE",
+        credentials: "same-origin",
+      });
+
+      let rawBody: unknown = null;
+      try {
+        rawBody = await response.json();
+      } catch {
+        rawBody = null;
+      }
+
+      if (!response.ok) {
+        const parsedErr = parseApiError(
+          rawBody,
+          response.status === 403
+            ? "Apenas recepção e administração podem remover bloqueios."
+            : "Não foi possível remover o bloqueio.",
+        );
+        setBlocksError(parsedErr.message);
+        return;
+      }
+
+      setCalendarBlocks((prev) => prev.filter((item) => item.id !== block.id));
+      setBlocksSuccess(`Bloqueio "${block.reason}" removido.`);
+      onSaved(block.professionalName, `Bloqueio "${block.reason}" removido.`);
+    } catch {
+      setBlocksError("Erro de conexão ao remover o bloqueio.");
+    } finally {
+      setDeletingBlockId(null);
+    }
+  }
+
   const enabledDaysCount = days.filter((d) => d.enabled).length;
 
   return (
@@ -450,41 +722,91 @@ export function ScheduleConfigModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4 backdrop-blur-[1px]"
     >
       <div className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white shadow-xl">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#C3E7EC] bg-[#E6F6F8]/70 px-5 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#C3E7EC] bg-white">
-              <ClockIcon />
-            </span>
-            <div>
-              <h2
-                id="schedule-config-modal-title"
-                className="text-base font-bold text-[#263547]"
-              >
-                Configurar Horários de Atendimento
-              </h2>
-              <p className="text-xs text-slate-600">
-                Defina os dias, turnos e duração padrão das consultas de cada profissional.
-              </p>
+        {/* Header + 2-Tab Navigation */}
+        <div className="border-b border-[#C3E7EC] bg-[#E6F6F8]/70 px-5 pt-3.5 pb-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#C3E7EC] bg-white">
+                <ClockIcon />
+              </span>
+              <div>
+                <h2
+                  id="schedule-config-modal-title"
+                  className="text-base font-bold text-[#263547]"
+                >
+                  Configurar Horários e Bloqueios
+                </h2>
+                <p className="text-xs text-slate-600">
+                  {activeTab === "weekly"
+                    ? "Defina os dias, turnos e duração padrão das consultas de cada profissional."
+                    : "Cadastre feriados da clínica, férias ou bloqueios pontuais de agenda."}
+                </p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isBusy}
+              aria-label="Fechar configuração de horários"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#263547]/70 transition-colors hover:bg-[#E6F6F8] hover:text-[#263547] disabled:opacity-50"
+            >
+              <CloseIcon />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isSaving}
-            aria-label="Fechar configuração de horários"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#263547]/70 transition-colors hover:bg-[#E6F6F8] hover:text-[#263547]"
+
+          <div
+            role="tablist"
+            aria-label="Seções de configuração de agenda"
+            className="mt-3 inline-flex rounded-lg border border-[#C3E7EC] bg-white/80 p-0.5"
           >
-            <CloseIcon />
-          </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "weekly"}
+              onClick={() => setActiveTab("weekly")}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors ${
+                activeTab === "weekly"
+                  ? "bg-[#263547] text-white shadow-2xs"
+                  : "text-[#263547] hover:bg-[#E6F6F8]/70"
+              }`}
+            >
+              <span>Horários Semanais</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "blocks"}
+              onClick={() => setActiveTab("blocks")}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors ${
+                activeTab === "blocks"
+                  ? "bg-[#263547] text-white shadow-2xs"
+                  : "text-[#263547] hover:bg-[#E6F6F8]/70"
+              }`}
+            >
+              <CalendarOffIcon />
+              <span>Bloqueios e Feriados</span>
+              {calendarBlocks.length > 0 && (
+                <span
+                  className={`inline-flex items-center rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums ${
+                    activeTab === "blocks"
+                      ? "bg-white/20 text-white"
+                      : "bg-amber-100 text-amber-900"
+                  }`}
+                >
+                  {calendarBlocks.length}
+                </span>
+              )}
+            </button>
+          </div>
         </div>
 
-        <form
-          onSubmit={(event) => {
-            void handleSubmit(event);
-          }}
-          className="flex min-h-0 flex-1 flex-col"
-        >
+        {activeTab === "weekly" ? (
+          <form
+            onSubmit={(event) => {
+              void handleSubmit(event);
+            }}
+            className="flex min-h-0 flex-1 flex-col"
+          >
           <div className="space-y-4 overflow-y-auto p-5">
             {errorMessage !== null && (
               <div
@@ -783,6 +1105,303 @@ export function ScheduleConfigModal({
             </div>
           </div>
         </form>
+        ) : (
+          <div className="flex min-h-0 flex-1 flex-col">
+            <div className="space-y-4 overflow-y-auto p-5">
+              {blocksError !== null && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800"
+                >
+                  {blocksError}
+                </div>
+              )}
+              {blocksSuccess !== null && (
+                <div
+                  role="status"
+                  className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-900"
+                >
+                  {blocksSuccess}
+                </div>
+              )}
+
+              {/* Compact Block Creation Form */}
+              <form
+                onSubmit={(event) => {
+                  void handleCreateBlock(event);
+                }}
+                className="space-y-3 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-3.5"
+              >
+                <div className="grid gap-2.5 sm:grid-cols-12">
+                  <div className="sm:col-span-5">
+                    <label
+                      htmlFor="block-scope-professional"
+                      className="mb-1 block text-xs font-semibold text-[#263547]"
+                    >
+                      Aplicar a
+                    </label>
+                    <select
+                      id="block-scope-professional"
+                      value={blockScopeProfessionalId}
+                      onChange={(event) => setBlockScopeProfessionalId(event.target.value)}
+                      disabled={isCreatingBlock}
+                      className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                    >
+                      <option value="">Toda a Clínica (Feriado)</option>
+                      {catalog.professionals.map((prof) => (
+                        <option key={prof.id} value={prof.id}>
+                          {prof.displayName} ({prof.councilType} {prof.councilNumber})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="sm:col-span-3">
+                    <label
+                      htmlFor="block-type"
+                      className="mb-1 block text-xs font-semibold text-[#263547]"
+                    >
+                      Tipo
+                    </label>
+                    <select
+                      id="block-type"
+                      value={blockType}
+                      onChange={(event) => {
+                        const next = event.target.value;
+                        if ((SCHEDULE_BLOCK_TYPES as readonly string[]).includes(next)) {
+                          setBlockType(next as ScheduleBlockType);
+                        }
+                      }}
+                      disabled={isCreatingBlock}
+                      className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                    >
+                      {SCHEDULE_BLOCK_TYPES.map((typeOption) => (
+                        <option key={typeOption} value={typeOption}>
+                          {SCHEDULE_BLOCK_TYPE_LABELS[typeOption]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label
+                      htmlFor="block-start-date"
+                      className="mb-1 block text-xs font-semibold text-[#263547]"
+                    >
+                      Data início
+                    </label>
+                    <input
+                      id="block-start-date"
+                      type="date"
+                      value={blockStartDate}
+                      disabled={isCreatingBlock}
+                      onChange={(event) => {
+                        const nextStart = event.target.value;
+                        setBlockStartDate(nextStart);
+                        if (nextStart.length === 10 && blockEndDate < nextStart) {
+                          setBlockEndDate(nextStart);
+                        }
+                      }}
+                      className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs font-medium tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label
+                      htmlFor="block-end-date"
+                      className="mb-1 block text-xs font-semibold text-[#263547]"
+                    >
+                      Data fim
+                    </label>
+                    <input
+                      id="block-end-date"
+                      type="date"
+                      value={blockEndDate}
+                      min={blockStartDate}
+                      disabled={isCreatingBlock}
+                      onChange={(event) => setBlockEndDate(event.target.value)}
+                      className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs font-medium tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid items-end gap-2.5 sm:grid-cols-12">
+                  <div className="sm:col-span-3">
+                    <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-[#C3E7EC] bg-white px-3 text-xs font-semibold text-[#263547]">
+                      <input
+                        type="checkbox"
+                        checked={blockAllDay}
+                        disabled={isCreatingBlock}
+                        onChange={(event) => setBlockAllDay(event.target.checked)}
+                        className="h-4 w-4 rounded border-slate-300 text-[#1E7A84] focus:ring-[#1E7A84]"
+                      />
+                      <span>Dia inteiro</span>
+                    </label>
+                  </div>
+
+                  {!blockAllDay && (
+                    <>
+                      <div className="sm:col-span-2">
+                        <label
+                          htmlFor="block-start-time"
+                          className="mb-1 block text-xs font-semibold text-[#263547]"
+                        >
+                          Hora início
+                        </label>
+                        <input
+                          id="block-start-time"
+                          type="time"
+                          value={blockStartTime}
+                          disabled={isCreatingBlock}
+                          onChange={(event) => setBlockStartTime(event.target.value)}
+                          className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs font-medium tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label
+                          htmlFor="block-end-time"
+                          className="mb-1 block text-xs font-semibold text-[#263547]"
+                        >
+                          Hora fim
+                        </label>
+                        <input
+                          id="block-end-time"
+                          type="time"
+                          value={blockEndTime}
+                          disabled={isCreatingBlock}
+                          onChange={(event) => setBlockEndTime(event.target.value)}
+                          className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs font-medium tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none"
+                        />
+                      </div>
+                    </>
+                  )}
+
+                  <div className={blockAllDay ? "sm:col-span-6" : "sm:col-span-5"}>
+                    <label
+                      htmlFor="block-reason"
+                      className="mb-1 block text-xs font-semibold text-[#263547]"
+                    >
+                      Motivo
+                    </label>
+                    <input
+                      id="block-reason"
+                      type="text"
+                      maxLength={200}
+                      placeholder="Ex.: Feriado Nacional, Férias, Congresso médico"
+                      value={blockReason}
+                      disabled={isCreatingBlock}
+                      onChange={(event) => setBlockReason(event.target.value)}
+                      className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-[#263547] placeholder:text-slate-400 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                    />
+                  </div>
+
+                  <div className={blockAllDay ? "sm:col-span-3" : "sm:col-span-12 sm:flex sm:justify-end"}>
+                    <button
+                      type="submit"
+                      disabled={isCreatingBlock}
+                      className="inline-flex h-9 w-full items-center justify-center rounded-lg bg-[#1E7A84] px-3.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#17626A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#263547] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+                    >
+                      {isCreatingBlock ? "Adicionando..." : "Adicionar Bloqueio"}
+                    </button>
+                  </div>
+                </div>
+              </form>
+
+              {/* Active & Upcoming Blocks List */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-bold text-[#263547]">
+                    Bloqueios ativos e futuros
+                  </h3>
+                  <span className="text-[11px] font-medium tabular-nums text-slate-500">
+                    {calendarBlocks.length}{" "}
+                    {calendarBlocks.length === 1 ? "bloqueio" : "bloqueios"}
+                  </span>
+                </div>
+
+                {isLoadingBlocks ? (
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-8 text-center text-xs text-slate-500">
+                    Carregando bloqueios e feriados...
+                  </div>
+                ) : calendarBlocks.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-[#C3E7EC] bg-slate-50/50 px-4 py-7 text-center">
+                    <p className="text-xs font-semibold text-[#263547]">
+                      Nenhum bloqueio ativo ou futuro cadastrado.
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      Adicione feriados da clínica, férias ou indisponibilidades pontuais acima.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">
+                    {calendarBlocks.map((block) => {
+                      const isClinicWide = block.professionalId === null;
+                      const isDeleting = deletingBlockId === block.id;
+                      return (
+                        <div
+                          key={block.id}
+                          className="flex flex-col gap-2 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span
+                                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                                  isClinicWide
+                                    ? "border-[#9ED8DF] bg-[#E6F6F8] text-[#1E7A84]"
+                                    : "border-slate-200 bg-slate-100 text-[#263547]"
+                                }`}
+                              >
+                                {block.professionalName}
+                              </span>
+                              <span
+                                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${SCHEDULE_BLOCK_TYPE_STYLES[block.blockType]}`}
+                              >
+                                {SCHEDULE_BLOCK_TYPE_LABELS[block.blockType]}
+                              </span>
+                              <span className="text-xs font-semibold tabular-nums text-[#263547]">
+                                {formatBlockDateRange(block.startDate, block.endDate)}
+                              </span>
+                              <span className="text-[11px] font-medium tabular-nums text-slate-500">
+                                • {formatBlockTimeWindow(block.startTime, block.endTime)}
+                              </span>
+                            </div>
+                            <p className="truncate text-xs text-slate-600">{block.reason}</p>
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={isDeleting || isCreatingBlock}
+                            onClick={() => {
+                              void handleDeleteBlock(block);
+                            }}
+                            className="inline-flex h-7 shrink-0 items-center justify-center rounded-lg border border-red-200 bg-white px-2.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {isDeleting ? "Removendo..." : "Remover"}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Footer for Blocks Tab */}
+            <div className="flex items-center justify-between gap-2 border-t border-[#C3E7EC] bg-slate-50/70 px-5 py-3">
+              <span className="text-xs text-slate-600">
+                Bloqueios atualizam imediatamente a Grade do Dia, Semana e Agendamento Rápido.
+              </span>
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={isBusy}
+                className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 text-sm font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8] disabled:opacity-50"
+              >
+                Fechar
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -188,3 +188,16 @@ export const paymentMethodEnum = pgEnum("payment_method", PAYMENT_METHODS);
 export const PAYMENT_STATUSES = ["PAID", "PENDING", "CANCELLED"] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 export const paymentStatusEnum = pgEnum("payment_status", PAYMENT_STATUSES);
+
+export const SCHEDULE_BLOCK_TYPES = [
+  "HOLIDAY",
+  "VACATION",
+  "UNAVAILABLE",
+  "MAINTENANCE",
+] as const;
+export type ScheduleBlockType = (typeof SCHEDULE_BLOCK_TYPES)[number];
+export const scheduleBlockTypeEnum = pgEnum("schedule_block_type", SCHEDULE_BLOCK_TYPES);
+
+export const CONSENT_TERM_STATUSES = ["PENDING", "SIGNED", "EXPIRED"] as const;
+export type ConsentTermStatus = (typeof CONSENT_TERM_STATUSES)[number];
+export const consentTermStatusEnum = pgEnum("consent_term_status", CONSENT_TERM_STATUSES);
