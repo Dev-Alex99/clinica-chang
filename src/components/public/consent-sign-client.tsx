@@ -909,6 +909,7 @@ export function ConsentSignClient({ token }: ConsentSignClientProps) {
             </h2>
 
             <div
+              role="region"
               tabIndex={0}
               aria-label="Texto completo do Termo de Consentimento"
               className="mt-2.5 max-h-[380px] overflow-y-auto rounded-xl border border-[#C3E7EC] bg-[#F8FCFD] p-4 text-[15px] leading-[1.68] whitespace-pre-wrap text-[#263547] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E7A84] sm:max-h-[420px] sm:p-5"
@@ -935,6 +936,8 @@ export function ConsentSignClient({ token }: ConsentSignClientProps) {
                     type="text"
                     required
                     autoComplete="name"
+                    enterKeyHint="next"
+                    aria-describedby="signer-name-hint"
                     maxLength={160}
                     value={signerName}
                     onChange={(event) => {
@@ -945,7 +948,7 @@ export function ConsentSignClient({ token }: ConsentSignClientProps) {
                     placeholder="Digite o nome completo"
                     className="mt-1.5 block min-h-[46px] w-full rounded-xl border border-[#C3E7EC] bg-white px-3.5 py-2.5 text-[15px] text-[#263547] placeholder:text-[#5B7485] caret-[#1E7A84] transition-colors focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:cursor-not-allowed disabled:bg-[#F4FAFB]"
                   />
-                  <p className="mt-1 text-xs text-[#476072]">
+                  <p id="signer-name-hint" className="mt-1 text-xs text-[#476072]">
                     Caso o responsável legal esteja assinando, informe o nome
                     completo do responsável.
                   </p>
@@ -964,6 +967,7 @@ export function ConsentSignClient({ token }: ConsentSignClientProps) {
                     type="text"
                     inputMode="numeric"
                     autoComplete="off"
+                    enterKeyHint="done"
                     maxLength={14}
                     value={signerCpf}
                     onChange={(event) => {

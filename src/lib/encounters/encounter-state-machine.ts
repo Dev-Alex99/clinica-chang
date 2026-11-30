@@ -145,5 +145,5 @@ export function compareQueueEncounters(
 export function sortEncounterQueue<T extends QueueSortableEncounter>(
   items: readonly T[],
 ): T[] {
-  return [...items].sort(compareQueueEncounters);
+  return items.toSorted(compareQueueEncounters);
 }

@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import type { FormEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import type { FormEvent, MouseEvent, PointerEvent } from "react";
 import { z } from "zod";
 import { SCHEDULE_BLOCK_TYPES } from "@/db/schema/enums";
 import type { ScheduleBlockType } from "@/db/schema/enums";
@@ -191,6 +191,22 @@ function formatBlockTimeWindow(startTime: string | null, endTime: string | null)
   return `${startTime.slice(0, 5)}–${endTime.slice(0, 5)}`;
 }
 
+function isBackdropPointerEvent(
+  event: PointerEvent<HTMLDialogElement> | MouseEvent<HTMLDialogElement>,
+  dialog: HTMLDialogElement,
+): boolean {
+  if (event.target !== dialog) {
+    return false;
+  }
+  const rect = dialog.getBoundingClientRect();
+  return (
+    event.clientX < rect.left ||
+    event.clientX > rect.right ||
+    event.clientY < rect.top ||
+    event.clientY > rect.bottom
+  );
+}
+
 export function ScheduleConfigModal({
   isOpen,
   catalog,
@@ -198,6 +214,9 @@ export function ScheduleConfigModal({
   onClose,
   onSaved,
 }: ScheduleConfigModalProps) {
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const pointerDownOnBackdropRef = useRef(false);
   const [activeTab, setActiveTab] = useState<ScheduleConfigTab>("weekly");
 
   const [selectedProfessionalId, setSelectedProfessionalId] = useState<string>(() => {
@@ -255,19 +274,21 @@ export function ScheduleConfigModal({
     }
   }, [isOpen, initialProfessionalId, catalog.professionals, selectedProfessionalId]);
 
-  // Close on Escape
+  // Sync native <dialog> modal state with `isOpen` prop
   useEffect(() => {
-    if (!isOpen) {
+    const dialog = dialogRef.current;
+    if (dialog === null) {
       return;
     }
-    function handleKeyDown(event: KeyboardEvent): void {
-      if (event.key === "Escape" && !isBusy) {
-        onClose();
+
+    if (isOpen) {
+      if (!dialog.open) {
+        dialog.showModal();
       }
+    } else if (dialog.open) {
+      dialog.close();
     }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, isBusy, onClose]);
+  }, [isOpen]);
 
   const loadCalendarBlocks = useCallback(async () => {
     setIsLoadingBlocks(true);
@@ -420,10 +441,6 @@ export function ScheduleConfigModal({
     }
     void loadProfessionalSchedule(selectedProfessionalId);
   }, [isOpen, selectedProfessionalId, loadProfessionalSchedule]);
-
-  if (!isOpen) {
-    return null;
-  }
 
   function applyPreset(preset: "full_weekdays" | "morning_weekdays" | "clear"): void {
     setErrorMessage(null);
@@ -715,13 +732,37 @@ export function ScheduleConfigModal({
   const enabledDaysCount = days.filter((d) => d.enabled).length;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="schedule-config-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4 backdrop-blur-[1px]"
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!isBusy) {
+          onClose();
+        }
+      }}
+      onPointerDown={(event) => {
+        const dialog = dialogRef.current;
+        pointerDownOnBackdropRef.current =
+          !isBusy && dialog !== null && isBackdropPointerEvent(event, dialog);
+      }}
+      onClick={(event) => {
+        const dialog = dialogRef.current;
+        const startedOnBackdrop = pointerDownOnBackdropRef.current;
+        pointerDownOnBackdropRef.current = false;
+        if (
+          startedOnBackdrop &&
+          !isBusy &&
+          dialog !== null &&
+          isBackdropPointerEvent(event, dialog)
+        ) {
+          onClose();
+        }
+      }}
+      className="m-auto max-h-[92vh] w-[calc(100%-1.5rem)] max-w-3xl flex-col overflow-hidden overscroll-contain rounded-2xl border border-[#C3E7EC] bg-white p-0 text-[#263547] shadow-xl open:flex sm:w-[calc(100%-2rem)] backdrop:overflow-hidden backdrop:overscroll-contain backdrop:bg-slate-900/50 backdrop:backdrop-blur-[1px]"
     >
-      <div className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white shadow-xl">
+      {isOpen ? (
+        <>
         {/* Header + 2-Tab Navigation */}
         <div className="border-b border-[#C3E7EC] bg-[#E6F6F8]/70 px-5 pt-3.5 pb-3">
           <div className="flex items-center justify-between gap-3">
@@ -731,7 +772,7 @@ export function ScheduleConfigModal({
               </span>
               <div>
                 <h2
-                  id="schedule-config-modal-title"
+                  id={titleId}
                   className="text-base font-bold text-[#263547]"
                 >
                   Configurar Horários e Bloqueios
@@ -807,7 +848,7 @@ export function ScheduleConfigModal({
             }}
             className="flex min-h-0 flex-1 flex-col"
           >
-          <div className="space-y-4 overflow-y-auto p-5">
+          <div className="space-y-4 overflow-y-auto overscroll-contain p-5">
             {errorMessage !== null && (
               <div
                 role="alert"
@@ -1107,7 +1148,7 @@ export function ScheduleConfigModal({
         </form>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col">
-            <div className="space-y-4 overflow-y-auto p-5">
+            <div className="space-y-4 overflow-y-auto overscroll-contain p-5">
               {blocksError !== null && (
                 <div
                   role="alert"
@@ -1402,7 +1443,8 @@ export function ScheduleConfigModal({
             </div>
           </div>
         )}
-      </div>
-    </div>
+        </>
+      ) : null}
+    </dialog>
   );
 }

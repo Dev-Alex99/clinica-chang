@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import type { MouseEvent, PointerEvent } from "react";
 import { z } from "zod";
 
 const BAHIA_TIMEZONE = "America/Bahia";
@@ -189,6 +190,22 @@ function extractApiError(rawBody: unknown, fallback: string): string {
   return fallback;
 }
 
+function isBackdropPointerEvent(
+  event: PointerEvent<HTMLDialogElement> | MouseEvent<HTMLDialogElement>,
+  dialog: HTMLDialogElement,
+): boolean {
+  if (event.target !== dialog) {
+    return false;
+  }
+  const rect = dialog.getBoundingClientRect();
+  return (
+    event.clientX < rect.left ||
+    event.clientX > rect.right ||
+    event.clientY < rect.top ||
+    event.clientY > rect.bottom
+  );
+}
+
 export function QuickScheduleModal({
   open,
   onClose,
@@ -201,6 +218,9 @@ export function QuickScheduleModal({
   title,
   onScheduled,
 }: QuickScheduleModalProps) {
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const pointerDownOnBackdropRef = useRef(false);
   const [catalogSpecialties, setCatalogSpecialties] = useState<readonly CatalogSpecialty[]>([]);
   const [catalogProfessionals, setCatalogProfessionals] = useState<
     readonly CatalogProfessional[]
@@ -253,19 +273,21 @@ export function QuickScheduleModal({
     }
   }, [open, defaultDate, defaultProfessionalId, defaultSpecialtyId]);
 
-  // Escape key closes modal when not submitting
+  // Sync native <dialog> modal state with `open` prop
   useEffect(() => {
-    if (!open) {
+    const dialog = dialogRef.current;
+    if (dialog === null) {
       return;
     }
-    function handleKeyDown(event: KeyboardEvent): void {
-      if (event.key === "Escape" && !isSubmitting) {
-        onClose();
+
+    if (open) {
+      if (!dialog.open) {
+        dialog.showModal();
       }
+    } else if (dialog.open) {
+      dialog.close();
     }
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [open, isSubmitting, onClose]);
+  }, [open]);
 
   // Load clinic catalog on first open
   useEffect(() => {
@@ -603,10 +625,6 @@ export function QuickScheduleModal({
     }
   }
 
-  if (!open) {
-    return null;
-  }
-
   const modalTitle = title ?? "Agendar Retorno / Horário";
   const dayBlockedReason =
     dayGrid?.blockedReason !== undefined &&
@@ -627,23 +645,42 @@ export function QuickScheduleModal({
   const isDayOff = dayGrid !== null && !dayGrid.worksToday;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="quick-schedule-modal-title"
-      onClick={(event) => {
-        if (event.target === event.currentTarget && !isSubmitting) {
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!isSubmitting) {
           onClose();
         }
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+      onPointerDown={(event) => {
+        const dialog = dialogRef.current;
+        pointerDownOnBackdropRef.current =
+          !isSubmitting && dialog !== null && isBackdropPointerEvent(event, dialog);
+      }}
+      onClick={(event) => {
+        const dialog = dialogRef.current;
+        const startedOnBackdrop = pointerDownOnBackdropRef.current;
+        pointerDownOnBackdropRef.current = false;
+        if (
+          startedOnBackdrop &&
+          !isSubmitting &&
+          dialog !== null &&
+          isBackdropPointerEvent(event, dialog)
+        ) {
+          onClose();
+        }
+      }}
+      className="m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl flex-col overflow-hidden overscroll-contain rounded-2xl border border-[#C3E7EC] bg-white p-0 text-[#263547] shadow-xl open:flex backdrop:overflow-hidden backdrop:overscroll-contain backdrop:bg-slate-900/50 backdrop:backdrop-blur-[1px]"
     >
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white shadow-xl">
+      {open ? (
+        <>
         {/* Header */}
         <div className="flex items-start justify-between gap-3 border-b border-[#C3E7EC] bg-[#E6F6F8]/70 px-5 py-3.5">
           <div className="min-w-0">
             <h2
-              id="quick-schedule-modal-title"
+              id={titleId}
               className="truncate text-base font-bold text-[#263547]"
             >
               {modalTitle}
@@ -677,7 +714,7 @@ export function QuickScheduleModal({
         </div>
 
         {/* Body */}
-        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+        <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
           {/* Top Controls: Quick Jump + Date Picker */}
           <div className="space-y-3 rounded-xl border border-[#C3E7EC]/80 bg-[#F4FAFB] p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1030,7 +1067,8 @@ export function QuickScheduleModal({
             </button>
           </div>
         </div>
-      </div>
-    </div>
+        </>
+      ) : null}
+    </dialog>
   );
 }

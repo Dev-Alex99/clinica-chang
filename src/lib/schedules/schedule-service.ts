@@ -774,7 +774,7 @@ export async function saveProfessionalSchedules(
       );
 
     if (parsed.blocks.length > 0) {
-      const sortedBlocks = [...parsed.blocks].sort((a, b) => {
+      const sortedBlocks = parsed.blocks.toSorted((a, b) => {
         if (a.dayOfWeek !== b.dayOfWeek) {
           return a.dayOfWeek - b.dayOfWeek;
         }

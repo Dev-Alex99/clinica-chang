@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: light;
+  accent-color: var(--brand-teal);
   --brand-navy: #263547;
   --brand-navy-hover: #1b2735;
   --brand-aqua: #9ed8df;
@@ -26,16 +28,51 @@
 }
 
 @layer base {
+  html {
+    scrollbar-gutter: stable;
+  }
+
   body {
     background-color: var(--surface-page);
     color: var(--brand-navy);
     font-family: var(--font-sans);
   }
 
+  h1,
+  h2,
+  h3,
+  th {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  textarea {
+    resize: vertical;
+  }
+
+  dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog::backdrop {
+    background: rgb(22 33 46 / 0.45);
+    backdrop-filter: blur(2px);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
   ::selection {
     background-color: var(--brand-aqua);
     color: var(--brand-navy);
   }
+}
+
+.content-auto-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 56px;
 }
 
 @keyframes tv-ambient-breathe {

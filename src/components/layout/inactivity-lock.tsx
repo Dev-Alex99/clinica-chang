@@ -51,6 +51,7 @@ export function InactivityLock({
   const [isUnlocking, setIsUnlocking] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const passwordInputRef = useRef<HTMLInputElement>(null);
   const lastActivityAtRef = useRef<number>(Date.now());
   const lastThrottleAtRef = useRef<number>(0);
@@ -138,17 +139,28 @@ export function InactivityLock({
     };
   }, [idleTimeoutMs, isLocked, setLocked]);
 
-  // Lock background scroll and focus password field whenever the screen locks.
+  // Sync native <dialog> modal state and focus password field whenever the screen locks.
   useEffect(() => {
-    if (!isLocked) {
+    const dialog = dialogRef.current;
+    if (dialog === null) {
       return;
+    }
+
+    dialog.setAttribute("closedby", "none");
+
+    if (!isLocked) {
+      if (dialog.open) {
+        dialog.close();
+      }
+      return;
+    }
+
+    if (!dialog.open) {
+      dialog.showModal();
     }
 
     setPassword("");
     setErrorMessage(null);
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
 
     const focusTimer = window.setTimeout(() => {
       passwordInputRef.current?.focus();
@@ -156,7 +168,6 @@ export function InactivityLock({
 
     return () => {
       window.clearTimeout(focusTimer);
-      document.body.style.overflow = previousOverflow;
     };
   }, [isLocked]);
 
@@ -246,24 +257,26 @@ export function InactivityLock({
     }
   }
 
-  if (!isLocked) {
-    return null;
-  }
-
   const trimmedEmail = actorEmail?.trim() ?? "";
 
   return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-[#263547]/55 p-4 backdrop-blur-md"
-      role="presentation"
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      aria-describedby={descriptionId}
+      onCancel={(event) => {
+        event.preventDefault();
+      }}
+      onClose={() => {
+        const dialog = dialogRef.current;
+        if (isLocked && dialog !== null && !dialog.open) {
+          dialog.showModal();
+        }
+      }}
+      className="m-auto w-[calc(100%-2rem)] max-w-[420px] overflow-hidden overscroll-contain rounded-2xl border border-[#C3E7EC] bg-white p-0 text-[#263547] shadow-[0_24px_48px_-12px_rgba(38,53,71,0.35)] backdrop:overflow-hidden backdrop:overscroll-contain backdrop:bg-[#263547]/55 backdrop:backdrop-blur-md"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={descriptionId}
-        className="w-full max-w-[420px] overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white text-[#263547] shadow-[0_24px_48px_-12px_rgba(38,53,71,0.35)]"
-      >
+      {isLocked ? (
+        <>
         {/* Coastal-aqua brand header band */}
         <div className="border-b border-[#C3E7EC] bg-gradient-to-br from-[#9ED8DF] via-[#BCE6EB] to-[#D7F1F4] px-6 py-5 text-center">
           <div className="flex flex-col items-center">
@@ -336,6 +349,7 @@ export function InactivityLock({
                 name="password"
                 type="password"
                 autoComplete="current-password"
+                enterKeyHint="done"
                 required
                 disabled={isUnlocking || isLoggingOut}
                 value={password}
@@ -391,7 +405,8 @@ export function InactivityLock({
         <div className="border-t border-[#C3E7EC]/70 bg-[#F4FAFB] px-6 py-2.5 text-center text-xs text-[#263547]/75">
           Clínica Chang • Proteção de Prontuário Eletrônico
         </div>
-      </div>
-    </div>
+        </>
+      ) : null}
+    </dialog>
   );
 }

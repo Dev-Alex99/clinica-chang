@@ -303,7 +303,7 @@ export function DocumentDownloadClient({ token }: DocumentDownloadClientProps) {
                 >
                   Últimos 4 dígitos do CPF
                 </label>
-                <p className="mb-2.5 text-xs leading-relaxed text-[#476072]">
+                <p id="cpfLast4-hint" className="mb-2.5 text-xs leading-relaxed text-[#476072]">
                   Para confirmar sua identidade e liberar o arquivo PDF, informe os 4 últimos
                   números do CPF do paciente.
                 </p>
@@ -313,6 +313,7 @@ export function DocumentDownloadClient({ token }: DocumentDownloadClientProps) {
                   name="cpfLast4"
                   type="text"
                   inputMode="numeric"
+                  enterKeyHint="done"
                   pattern="\d{4}"
                   maxLength={4}
                   autoComplete="one-time-code"
@@ -325,7 +326,10 @@ export function DocumentDownloadClient({ token }: DocumentDownloadClientProps) {
                     }
                   }}
                   placeholder="0000"
-                  aria-describedby={errorMessage !== null ? "cpfLast4-error" : undefined}
+                  aria-invalid={errorMessage !== null || undefined}
+                  aria-describedby={
+                    errorMessage !== null ? "cpfLast4-hint cpfLast4-error" : "cpfLast4-hint"
+                  }
                   className="w-full rounded-xl border border-[#c3e7ec] bg-white px-4 py-3 text-center text-2xl font-bold tracking-[0.45em] text-[#263547] tabular-nums placeholder:tracking-[0.45em] placeholder:text-[#9cb4c2] focus:border-[#1e7a84] focus:outline-none focus:ring-2 focus:ring-[#1e7a84]/20"
                 />
 
@@ -385,7 +389,10 @@ export function DocumentDownloadClient({ token }: DocumentDownloadClientProps) {
             </form>
 
             {downloadSuccess !== null && (
-              <div className="mt-4 rounded-xl border border-[#9ed8df] bg-[#e6f6f8] p-3.5 text-xs text-[#263547]">
+              <div
+                role="status"
+                className="mt-4 rounded-xl border border-[#9ed8df] bg-[#e6f6f8] p-3.5 text-xs text-[#263547]"
+              >
                 <p className="font-semibold text-[#1e7a84]">Download iniciado com sucesso!</p>
                 <p className="mt-1 text-[#355163]">
                   Se o PDF não abriu automaticamente,{" "}

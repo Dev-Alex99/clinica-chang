@@ -176,6 +176,34 @@ const inputBaseClass =
 
 const labelBaseClass = "mb-1.5 block text-sm font-semibold text-[#263547]";
 
+const ONBOARDING_FIELD_ORDER: readonly string[] = [
+  "fullName",
+  "cpf",
+  "birthDate",
+  "biologicalSex",
+  "motherName",
+  "guardianName",
+  "guardianRelationship",
+  "guardianCpf",
+  "phone",
+  "email",
+  "addressCep",
+  "emergencyContactPhone",
+  "lgpdConsent",
+];
+
+function focusFirstInvalidField(errors: Readonly<Record<string, string>>): void {
+  const firstOrdered = ONBOARDING_FIELD_ORDER.find((field) => field in errors);
+  const firstKey = firstOrdered ?? Object.keys(errors)[0];
+  if (firstKey === undefined) {
+    return;
+  }
+  const element = document.getElementById(firstKey);
+  if (element instanceof HTMLElement) {
+    element.focus();
+  }
+}
+
 export function OnboardingForm({ token }: OnboardingFormProps) {
   const [pageStatus, setPageStatus] = useState<PageStatus>("validating");
   const [tokenData, setTokenData] = useState<ValidatedTokenData | null>(null);
@@ -454,6 +482,7 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
     if (Object.keys(clientErrors).length > 0) {
       setFieldErrors(clientErrors);
       setFormError("Revise os campos destacados antes de enviar.");
+      focusFirstInvalidField(clientErrors);
       return;
     }
 
@@ -523,6 +552,7 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
             }
           }
           setFieldErrors(mappedErrors);
+          focusFirstInvalidField(mappedErrors);
         }
 
         setFormError(
@@ -704,6 +734,10 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                     type="text"
                     required
                     autoComplete="name"
+                    aria-invalid={Boolean(fieldErrors.fullName)}
+                    aria-describedby={
+                      fieldErrors.fullName !== undefined ? "fullName-error" : undefined
+                    }
                     value={fullName}
                     onChange={(e) => {
                       setFullName(e.target.value);
@@ -713,7 +747,9 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                     className={inputBaseClass}
                   />
                   {fieldErrors.fullName !== undefined && (
-                    <p className="mt-1 text-xs font-medium text-rose-700">{fieldErrors.fullName}</p>
+                    <p id="fullName-error" className="mt-1 text-xs font-medium text-rose-700">
+                      {fieldErrors.fullName}
+                    </p>
                   )}
                 </div>
 
@@ -745,7 +781,11 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                       name="cpf"
                       type="text"
                       inputMode="numeric"
+                      autoComplete="off"
+                      enterKeyHint="next"
                       maxLength={14}
+                      aria-invalid={Boolean(fieldErrors.cpf)}
+                      aria-describedby={fieldErrors.cpf !== undefined ? "cpf-error" : undefined}
                       value={cpf}
                       onChange={(e) => {
                         setCpf(formatCpfInput(e.target.value));
@@ -755,7 +795,9 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                       className={`${inputBaseClass} tabular-nums`}
                     />
                     {fieldErrors.cpf !== undefined && (
-                      <p className="mt-1 text-xs font-medium text-rose-700">{fieldErrors.cpf}</p>
+                      <p id="cpf-error" className="mt-1 text-xs font-medium text-rose-700">
+                        {fieldErrors.cpf}
+                      </p>
                     )}
                   </div>
 
@@ -768,6 +810,11 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                       name="birthDate"
                       type="date"
                       required
+                      autoComplete="bday"
+                      aria-invalid={Boolean(fieldErrors.birthDate)}
+                      aria-describedby={
+                        fieldErrors.birthDate !== undefined ? "birthDate-error" : undefined
+                      }
                       value={birthDate}
                       onChange={(e) => {
                         setBirthDate(e.target.value);
@@ -776,7 +823,7 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                       className={`${inputBaseClass} tabular-nums`}
                     />
                     {fieldErrors.birthDate !== undefined && (
-                      <p className="mt-1 text-xs font-medium text-rose-700">
+                      <p id="birthDate-error" className="mt-1 text-xs font-medium text-rose-700">
                         {fieldErrors.birthDate}
                       </p>
                     )}
@@ -792,6 +839,12 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                       id="biologicalSex"
                       name="biologicalSex"
                       required
+                      aria-invalid={Boolean(fieldErrors.biologicalSex)}
+                      aria-describedby={
+                        fieldErrors.biologicalSex !== undefined
+                          ? "biologicalSex-error"
+                          : undefined
+                      }
                       value={biologicalSex}
                       onChange={(e) => {
                         setBiologicalSex(e.target.value as BiologicalSex | "");
@@ -807,7 +860,10 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                       ))}
                     </select>
                     {fieldErrors.biologicalSex !== undefined && (
-                      <p className="mt-1 text-xs font-medium text-rose-700">
+                      <p
+                        id="biologicalSex-error"
+                        className="mt-1 text-xs font-medium text-rose-700"
+                      >
                         {fieldErrors.biologicalSex}
                       </p>
                     )}
@@ -864,6 +920,10 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                     type="text"
                     disabled={motherNameUnknown}
                     required={!motherNameUnknown}
+                    aria-invalid={Boolean(fieldErrors.motherName)}
+                    aria-describedby={
+                      fieldErrors.motherName !== undefined ? "motherName-error" : undefined
+                    }
                     value={motherName}
                     onChange={(e) => {
                       setMotherName(e.target.value);
@@ -873,7 +933,7 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                     className={inputBaseClass}
                   />
                   {fieldErrors.motherName !== undefined && (
-                    <p className="mt-1 text-xs font-medium text-rose-700">
+                    <p id="motherName-error" className="mt-1 text-xs font-medium text-rose-700">
                       {fieldErrors.motherName}
                     </p>
                   )}
@@ -896,6 +956,10 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                       name="guardianName"
                       type="text"
                       required
+                      aria-invalid={Boolean(fieldErrors.guardianName)}
+                      aria-describedby={
+                        fieldErrors.guardianName !== undefined ? "guardianName-error" : undefined
+                      }
                       value={guardianName}
                       onChange={(e) => {
                         setGuardianName(e.target.value);
@@ -905,7 +969,10 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                       className={inputBaseClass}
                     />
                     {fieldErrors.guardianName !== undefined && (
-                      <p className="mt-1 text-xs font-medium text-rose-700">
+                      <p
+                        id="guardianName-error"
+                        className="mt-1 text-xs font-medium text-rose-700"
+                      >
                         {fieldErrors.guardianName}
                       </p>
                     )}
@@ -921,6 +988,12 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                         name="guardianRelationship"
                         type="text"
                         required
+                        aria-invalid={Boolean(fieldErrors.guardianRelationship)}
+                        aria-describedby={
+                          fieldErrors.guardianRelationship !== undefined
+                            ? "guardianRelationship-error"
+                            : undefined
+                        }
                         value={guardianRelationship}
                         onChange={(e) => {
                           setGuardianRelationship(e.target.value);
@@ -930,7 +1003,10 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                         className={inputBaseClass}
                       />
                       {fieldErrors.guardianRelationship !== undefined && (
-                        <p className="mt-1 text-xs font-medium text-rose-700">
+                        <p
+                          id="guardianRelationship-error"
+                          className="mt-1 text-xs font-medium text-rose-700"
+                        >
                           {fieldErrors.guardianRelationship}
                         </p>
                       )}
@@ -946,6 +1022,10 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                         type="text"
                         inputMode="numeric"
                         maxLength={14}
+                        aria-invalid={Boolean(fieldErrors.guardianCpf)}
+                        aria-describedby={
+                          fieldErrors.guardianCpf !== undefined ? "guardianCpf-error" : undefined
+                        }
                         value={guardianCpf}
                         onChange={(e) => {
                           setGuardianCpf(formatCpfInput(e.target.value));
@@ -955,7 +1035,10 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                         className={`${inputBaseClass} tabular-nums`}
                       />
                       {fieldErrors.guardianCpf !== undefined && (
-                        <p className="mt-1 text-xs font-medium text-rose-700">
+                        <p
+                          id="guardianCpf-error"
+                          className="mt-1 text-xs font-medium text-rose-700"
+                        >
                           {fieldErrors.guardianCpf}
                         </p>
                       )}
@@ -980,6 +1063,8 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                     required
                     autoComplete="tel-national"
                     maxLength={15}
+                    aria-invalid={Boolean(fieldErrors.phone)}
+                    aria-describedby={fieldErrors.phone !== undefined ? "phone-error" : undefined}
                     value={phone}
                     onChange={(e) => {
                       setPhone(formatPhoneInput(e.target.value));
@@ -989,7 +1074,9 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                     className={`${inputBaseClass} tabular-nums`}
                   />
                   {fieldErrors.phone !== undefined && (
-                    <p className="mt-1 text-xs font-medium text-rose-700">{fieldErrors.phone}</p>
+                    <p id="phone-error" className="mt-1 text-xs font-medium text-rose-700">
+                      {fieldErrors.phone}
+                    </p>
                   )}
 
                   <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[#355163] select-none">
@@ -1012,6 +1099,11 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                     name="email"
                     type="email"
                     autoComplete="email"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    aria-invalid={Boolean(fieldErrors.email)}
+                    aria-describedby={fieldErrors.email !== undefined ? "email-error" : undefined}
                     value={email}
                     onChange={(e) => {
                       setEmail(e.target.value);
@@ -1021,7 +1113,9 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                     className={inputBaseClass}
                   />
                   {fieldErrors.email !== undefined && (
-                    <p className="mt-1 text-xs font-medium text-rose-700">{fieldErrors.email}</p>
+                    <p id="email-error" className="mt-1 text-xs font-medium text-rose-700">
+                      {fieldErrors.email}
+                    </p>
                   )}
                 </div>
               </fieldset>
@@ -1043,6 +1137,14 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                         inputMode="numeric"
                         autoComplete="postal-code"
                         maxLength={9}
+                        aria-invalid={Boolean(fieldErrors.addressCep)}
+                        aria-describedby={
+                          fieldErrors.addressCep !== undefined
+                            ? "addressCep-error"
+                            : cepLookupMessage !== null
+                              ? "addressCep-status"
+                              : undefined
+                        }
                         value={addressCep}
                         onChange={(e) => {
                           setAddressCep(formatCepInput(e.target.value));
@@ -1059,12 +1161,18 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                       )}
                     </div>
                     {fieldErrors.addressCep !== undefined && (
-                      <p className="mt-1 text-xs font-medium text-rose-700">
+                      <p
+                        id="addressCep-error"
+                        className="mt-1 text-xs font-medium text-rose-700"
+                      >
                         {fieldErrors.addressCep}
                       </p>
                     )}
                     {cepLookupMessage !== null && fieldErrors.addressCep === undefined && (
                       <p
+                        id="addressCep-status"
+                        role="status"
+                        aria-live="polite"
                         className={`mt-1 text-xs ${
                           cepLookupState === "found" ? "text-[#1e7a84]" : "text-[#476072]"
                         }`}
@@ -1156,6 +1264,7 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                       id="addressCity"
                       name="addressCity"
                       type="text"
+                      autoComplete="address-level2"
                       value={addressCity}
                       onChange={(e) => {
                         setAddressCity(e.target.value);
@@ -1173,6 +1282,7 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                     <select
                       id="addressUf"
                       name="addressUf"
+                      autoComplete="address-level1"
                       value={addressUf}
                       onChange={(e) => {
                         const val = e.target.value;
@@ -1224,6 +1334,12 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                       type="tel"
                       inputMode="tel"
                       maxLength={15}
+                      aria-invalid={Boolean(fieldErrors.emergencyContactPhone)}
+                      aria-describedby={
+                        fieldErrors.emergencyContactPhone !== undefined
+                          ? "emergencyContactPhone-error"
+                          : undefined
+                      }
                       value={emergencyContactPhone}
                       onChange={(e) => {
                         setEmergencyContactPhone(formatPhoneInput(e.target.value));
@@ -1233,7 +1349,10 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                       className={`${inputBaseClass} tabular-nums`}
                     />
                     {fieldErrors.emergencyContactPhone !== undefined && (
-                      <p className="mt-1 text-xs font-medium text-rose-700">
+                      <p
+                        id="emergencyContactPhone-error"
+                        className="mt-1 text-xs font-medium text-rose-700"
+                      >
                         {fieldErrors.emergencyContactPhone}
                       </p>
                     )}
@@ -1264,6 +1383,10 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                     id="lgpdConsent"
                     name="lgpdConsent"
                     type="checkbox"
+                    aria-invalid={Boolean(fieldErrors.lgpdConsent)}
+                    aria-describedby={
+                      fieldErrors.lgpdConsent !== undefined ? "lgpdConsent-error" : undefined
+                    }
                     checked={lgpdConsent}
                     onChange={(e) => {
                       setLgpdConsent(e.target.checked);
@@ -1282,7 +1405,7 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                   </span>
                 </label>
                 {fieldErrors.lgpdConsent !== undefined && (
-                  <p className="mt-2 text-xs font-medium text-rose-700">
+                  <p id="lgpdConsent-error" className="mt-2 text-xs font-medium text-rose-700">
                     {fieldErrors.lgpdConsent}
                   </p>
                 )}

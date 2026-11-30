@@ -93,6 +93,12 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
 
   return (
     <div className="min-h-screen bg-[var(--surface-page)] text-[var(--brand-navy)]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-[#263547] focus:px-3.5 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+      >
+        Pular para o conteúdo principal
+      </a>
       <header className="sticky top-0 z-30 border-b border-[var(--brand-aqua-border)] bg-white/95 shadow-[0_1px_2px_rgba(38,53,71,0.04)] backdrop-blur-xs">
         <div
           aria-hidden="true"
@@ -108,7 +114,7 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
             </Link>
 
             <nav
-              aria-label="Navegação principal"
+              aria-label="Principal"
               className="flex flex-wrap items-center gap-1"
             >
               {canAccessRecepcao && (
@@ -253,7 +259,13 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1600px] px-4 py-4 sm:px-6">{children}</main>
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto max-w-[1600px] px-4 py-4 focus:outline-none sm:px-6"
+      >
+        {children}
+      </main>
 
       {canAccessRecepcao && (
         <TvPairingModal

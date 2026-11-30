@@ -689,7 +689,7 @@ export function PatientPanel() {
     <section aria-label="Busca e cadastro de pacientes" className="space-y-3.5">
       {/* Single compact toolbar row */}
       <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-[#C3E7EC] bg-white px-3.5 py-2.5 shadow-xs">
-        <div className="relative min-w-56 flex-1">
+        <search aria-label="Buscar pacientes" className="relative min-w-56 flex-1">
           <label htmlFor="patient-search-input" className="sr-only">
             Buscar paciente por CPF, CNS, nome, nome social ou telefone
           </label>
@@ -713,12 +713,15 @@ export function PatientPanel() {
           <input
             id="patient-search-input"
             type="search"
+            enterKeyHint="search"
+            autoCorrect="off"
+            spellCheck={false}
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
             placeholder="Buscar por CPF, CNS, nome, nome social ou telefone..."
             className="block h-9 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm text-[#263547] placeholder:text-slate-400 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
           />
-        </div>
+        </search>
 
         <span className="inline-flex h-9 shrink-0 items-center rounded-lg bg-[#E6F6F8]/70 px-2.5 text-xs font-semibold tabular-nums text-[#1E7A84]">
           {isLoading
@@ -789,6 +792,7 @@ export function PatientPanel() {
             {/* Dense Desktop Table */}
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full border-collapse text-left text-sm">
+                <caption className="sr-only">Lista de pacientes cadastrados</caption>
                 <thead>
                   <tr className="border-b border-[#C3E7EC] bg-[#E6F6F8]/60 text-xs font-semibold uppercase tracking-wide text-[#263547]">
                     <th scope="col" className="px-4 py-2.5">
@@ -822,7 +826,7 @@ export function PatientPanel() {
                     return (
                       <tr
                         key={patient.id}
-                        className="transition-colors hover:bg-[#E6F6F8]/35"
+                        className="content-auto-row transition-colors hover:bg-[#E6F6F8]/35"
                       >
                         <td className="px-4 py-2.5 align-middle">
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -902,6 +906,7 @@ export function PatientPanel() {
                           <button
                             type="button"
                             disabled={loadingEditId !== null}
+                            aria-label={`Editar ${displayName}`}
                             onClick={() => {
                               void openEditPatientModal(patient.id);
                             }}
@@ -929,7 +934,7 @@ export function PatientPanel() {
                 return (
                   <article
                     key={patient.id}
-                    className="space-y-2 px-4 py-3 transition-colors hover:bg-[#E6F6F8]/35"
+                    className="content-auto-row space-y-2 px-4 py-3 transition-colors hover:bg-[#E6F6F8]/35"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
@@ -953,6 +958,7 @@ export function PatientPanel() {
                       <button
                         type="button"
                         disabled={loadingEditId !== null}
+                        aria-label={`Editar ${displayName}`}
                         onClick={() => {
                           void openEditPatientModal(patient.id);
                         }}
@@ -1155,6 +1161,7 @@ export function PatientPanel() {
                   <input
                     id="patient-birth-date"
                     type="date"
+                    autoComplete="bday"
                     required
                     value={formState.birthDate}
                     onChange={(event) =>
@@ -1189,6 +1196,7 @@ export function PatientPanel() {
                   <input
                     id="patient-phone"
                     type="tel"
+                    inputMode="numeric"
                     required
                     value={formState.phone}
                     onChange={(event) =>
@@ -1409,6 +1417,9 @@ export function PatientPanel() {
                       <input
                         id="patient-email"
                         type="email"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
                         value={formState.email}
                         onChange={(event) =>
                           setFormState((prev) => ({
@@ -1620,6 +1631,7 @@ export function PatientPanel() {
                       <input
                         id="patient-emergency-phone"
                         type="tel"
+                        inputMode="numeric"
                         value={formState.emergencyContactPhone}
                         onChange={(event) =>
                           setFormState((prev) => ({
@@ -1738,6 +1750,7 @@ export function PatientPanel() {
                   <input
                     id="onboarding-expected-phone"
                     type="tel"
+                    inputMode="numeric"
                     value={linkExpectedPhone}
                     onChange={(event) => setLinkExpectedPhone(event.target.value)}
                     placeholder="(71) 99999-0000"

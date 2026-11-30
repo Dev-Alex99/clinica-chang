@@ -2010,6 +2010,7 @@ export function AdminDashboardClient() {
 
         <div className="mt-3 overflow-x-auto">
           <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+            <caption className="sr-only">Resumo operacional do dia por profissional</caption>
             <thead>
               <tr className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <th className="py-2 pr-3">Profissional</th>
@@ -2360,6 +2361,7 @@ export function AdminDashboardClient() {
 
         <div className="mt-3 overflow-x-auto">
           <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+            <caption className="sr-only">Lista de usuários e equipe cadastrados</caption>
             <thead>
               <tr className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <th className="py-2 pr-3">Nome</th>
@@ -2385,7 +2387,7 @@ export function AdminDashboardClient() {
                 </tr>
               ) : (
                 users.map((user) => (
-                  <tr key={user.id} className="hover:bg-[#F4FAFB]">
+                  <tr key={user.id} className="content-auto-row hover:bg-[#F4FAFB]">
                     <td className="py-2 pr-3">
                       <p className="font-semibold text-[#263547]">{user.fullName}</p>
                     </td>
@@ -2442,6 +2444,7 @@ export function AdminDashboardClient() {
                       <div className="inline-flex items-center justify-end gap-1.5">
                         <button
                           type="button"
+                          aria-label={`Editar usuário ${user.fullName}`}
                           onClick={() => {
                             openEditUserModal(user);
                           }}
@@ -2451,6 +2454,7 @@ export function AdminDashboardClient() {
                         </button>
                         <button
                           type="button"
+                          aria-label={`Redefinir senha de ${user.fullName}`}
                           onClick={() => {
                             setResetPasswordUser(user);
                             setResetPasswordValue("");
@@ -2463,6 +2467,11 @@ export function AdminDashboardClient() {
                         <button
                           type="button"
                           disabled={togglingUserId === user.id}
+                          aria-label={
+                            user.isActive
+                              ? `Desativar usuário ${user.fullName}`
+                              : `Ativar usuário ${user.fullName}`
+                          }
                           onClick={() => {
                             void handleToggleUserActive(user);
                           }}
@@ -2480,6 +2489,7 @@ export function AdminDashboardClient() {
                         </button>
                         <button
                           type="button"
+                          aria-label={`Excluir usuário ${user.fullName}`}
                           onClick={() => {
                             openDeleteDialog({ kind: "user", user });
                           }}
@@ -2731,6 +2741,7 @@ export function AdminDashboardClient() {
                       </span>
                       <button
                         type="button"
+                        aria-label={`Editar consultório ${room.namePt}`}
                         onClick={() => {
                           openEditRoom(room);
                         }}
@@ -2741,6 +2752,11 @@ export function AdminDashboardClient() {
                       <button
                         type="button"
                         disabled={togglingRoomId === room.id}
+                        aria-label={
+                          room.isActive
+                            ? `Inativar consultório ${room.namePt}`
+                            : `Ativar consultório ${room.namePt}`
+                        }
                         onClick={() => {
                           void handleToggleRoom(room);
                         }}
@@ -2758,6 +2774,7 @@ export function AdminDashboardClient() {
                       </button>
                       <button
                         type="button"
+                        aria-label={`Excluir consultório ${room.namePt}`}
                         onClick={() => {
                           openDeleteDialog({ kind: "room", room });
                         }}
@@ -3067,6 +3084,7 @@ export function AdminDashboardClient() {
                       </span>
                       <button
                         type="button"
+                        aria-label={`Editar especialidade ${spec.namePt}`}
                         onClick={() => {
                           openEditSpecialty(spec);
                         }}
@@ -3077,6 +3095,11 @@ export function AdminDashboardClient() {
                       <button
                         type="button"
                         disabled={togglingSpecialtyId === spec.id}
+                        aria-label={
+                          spec.isActive
+                            ? `Inativar especialidade ${spec.namePt}`
+                            : `Ativar especialidade ${spec.namePt}`
+                        }
                         onClick={() => {
                           void handleToggleSpecialtyActive(spec);
                         }}
@@ -3094,6 +3117,7 @@ export function AdminDashboardClient() {
                       </button>
                       <button
                         type="button"
+                        aria-label={`Excluir especialidade ${spec.namePt}`}
                         onClick={() => {
                           openDeleteDialog({ kind: "specialty", specialty: spec });
                         }}
@@ -3124,6 +3148,7 @@ export function AdminDashboardClient() {
         {/* Professionals Table */}
         <div className="mt-3 overflow-x-auto">
           <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+            <caption className="sr-only">Lista de profissionais do corpo clínico</caption>
             <thead>
               <tr className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <th className="py-2 pr-3">Profissional</th>
@@ -3203,7 +3228,10 @@ export function AdminDashboardClient() {
         <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-100 pb-3">
           <h2 className="text-sm font-bold text-[#263547]">Registro de Atividades</h2>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <search
+            aria-label="Filtrar registro de atividades"
+            className="flex flex-wrap items-center gap-2"
+          >
             <label htmlFor="auditActionFilter" className="sr-only">
               Atividade
             </label>
@@ -3254,7 +3282,7 @@ export function AdminDashboardClient() {
             >
               {isLoadingAudit ? "Atualizando..." : "Atualizar"}
             </button>
-          </div>
+          </search>
         </div>
 
         {auditError !== null && (
@@ -3268,6 +3296,7 @@ export function AdminDashboardClient() {
 
         <div className="mt-3 overflow-x-auto">
           <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+            <caption className="sr-only">Registro de atividades e auditoria do sistema</caption>
             <thead>
               <tr className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <th className="py-2 pr-3">Data e Hora</th>
@@ -3292,7 +3321,7 @@ export function AdminDashboardClient() {
                 </tr>
               ) : (
                 auditLogs.map((log) => (
-                  <tr key={log.id} className="hover:bg-[#F4FAFB]">
+                  <tr key={log.id} className="content-auto-row hover:bg-[#F4FAFB]">
                     <td className="py-2 pr-3 tabular-nums text-[11px] whitespace-nowrap text-slate-700">
                       {formatDateTimeBahia(log.createdAt)}
                     </td>

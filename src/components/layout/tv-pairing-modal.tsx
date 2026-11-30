@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, MouseEvent, PointerEvent } from "react";
 
 export interface TvPairingModalProps {
   readonly isOpen: boolean;
@@ -90,13 +90,29 @@ function extractApiErrorMessage(payload: unknown, fallback: string): string {
   return fallback;
 }
 
+function isBackdropPointerEvent(
+  event: PointerEvent<HTMLDialogElement> | MouseEvent<HTMLDialogElement>,
+  dialog: HTMLDialogElement,
+): boolean {
+  if (event.target !== dialog) {
+    return false;
+  }
+  const rect = dialog.getBoundingClientRect();
+  return (
+    event.clientX < rect.left ||
+    event.clientX > rect.right ||
+    event.clientY < rect.top ||
+    event.clientY > rect.bottom
+  );
+}
+
 export function TvPairingModal({ isOpen, onClose }: TvPairingModalProps) {
   const titleId = useId();
   const codeInputId = useId();
   const labelInputId = useId();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const pointerDownOnBackdropRef = useRef(false);
   const codeInputRef = useRef<HTMLInputElement>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
 
   const [code, setCode] = useState("");
   const [label, setLabel] = useState(DEFAULT_TV_LABEL);
@@ -151,6 +167,21 @@ export function TvPairingModal({ isOpen, onClose }: TvPairingModalProps) {
   }, []);
 
   useEffect(() => {
+    const dialog = dialogRef.current;
+    if (dialog === null) {
+      return;
+    }
+
+    if (isOpen) {
+      if (!dialog.open) {
+        dialog.showModal();
+      }
+    } else if (dialog.open) {
+      dialog.close();
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
     if (!isOpen) {
       return;
     }
@@ -164,23 +195,9 @@ export function TvPairingModal({ isOpen, onClose }: TvPairingModalProps) {
       codeInputRef.current?.focus();
     }, 20);
 
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    function handleKeyDown(event: KeyboardEvent): void {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onCloseRef.current();
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown);
-
     return () => {
       controller.abort();
       window.clearTimeout(focusTimer);
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
     };
   }, [isOpen, loadDevices]);
 
@@ -292,28 +309,37 @@ export function TvPairingModal({ isOpen, onClose }: TvPairingModalProps) {
     }
   }
 
-  if (!isOpen) {
-    return null;
-  }
-
   const normalizedCodeLength = extractNormalizedCode(code).length;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#263547]/45 p-4 backdrop-blur-[2px]"
-      role="presentation"
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onPointerDown={(event) => {
+        const dialog = dialogRef.current;
+        pointerDownOnBackdropRef.current =
+          dialog !== null && isBackdropPointerEvent(event, dialog);
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) {
+        const dialog = dialogRef.current;
+        const startedOnBackdrop = pointerDownOnBackdropRef.current;
+        pointerDownOnBackdropRef.current = false;
+        if (
+          startedOnBackdrop &&
+          dialog !== null &&
+          isBackdropPointerEvent(event, dialog)
+        ) {
           onClose();
         }
       }}
+      className="m-auto w-[calc(100%-2rem)] max-w-lg overflow-hidden overscroll-contain rounded-2xl border border-[#C3E7EC] bg-white p-0 text-[#263547] shadow-[0_24px_48px_-12px_rgba(38,53,71,0.28)] backdrop:overflow-hidden backdrop:overscroll-contain backdrop:bg-[#263547]/45 backdrop:backdrop-blur-[2px]"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className="w-full max-w-lg overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white text-[#263547] shadow-[0_24px_48px_-12px_rgba(38,53,71,0.28)]"
-      >
+      {isOpen ? (
+        <>
         <div
           aria-hidden="true"
           className="h-1 w-full bg-gradient-to-r from-[#9ED8DF] via-[#BBE5EA] to-[#9ED8DF]"
@@ -371,7 +397,7 @@ export function TvPairingModal({ isOpen, onClose }: TvPairingModalProps) {
         </div>
 
         {/* Body */}
-        <div className="max-h-[calc(100vh-11rem)] space-y-6 overflow-y-auto px-5 py-5">
+        <div className="max-h-[calc(100vh-11rem)] space-y-6 overflow-y-auto overscroll-contain px-5 py-5">
           {/* Vincular Nova TV */}
           <section aria-labelledby="vincular-nova-tv-heading">
             <h3
@@ -411,6 +437,8 @@ export function TvPairingModal({ isOpen, onClose }: TvPairingModalProps) {
                     inputMode="text"
                     autoComplete="off"
                     autoCapitalize="characters"
+                    autoCorrect="off"
+                    enterKeyHint="done"
                     spellCheck={false}
                     maxLength={7}
                     placeholder="A7K-92M"
@@ -658,7 +686,8 @@ export function TvPairingModal({ isOpen, onClose }: TvPairingModalProps) {
             Fechar
           </button>
         </div>
-      </div>
-    </div>
+        </>
+      ) : null}
+    </dialog>
   );
 }

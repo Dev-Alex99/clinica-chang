@@ -1662,6 +1662,7 @@ export function DocumentsPanel({
                       setTemplateTitleInput(event.target.value);
                     }}
                     onKeyDown={(event) => {
+                      if (event.nativeEvent.isComposing || event.keyCode === 229) return;
                       if (event.key === "Enter") {
                         event.preventDefault();
                         void handleSaveTemplate();
@@ -2431,6 +2432,7 @@ export function DocumentsPanel({
                       setUsgFindingInput(event.target.value);
                     }}
                     onKeyDown={(event) => {
+                      if (event.nativeEvent.isComposing || event.keyCode === 229) return;
                       if (event.key === "Enter") {
                         event.preventDefault();
                         handleAddUsgFinding();
@@ -2749,6 +2751,7 @@ export function DocumentsPanel({
                           setRevokeReason(event.target.value);
                         }}
                         onKeyDown={(event) => {
+                          if (event.nativeEvent.isComposing || event.keyCode === 229) return;
                           if (event.key === "Enter" && revokeReason.trim().length >= 3) {
                             event.preventDefault();
                             void handleRevokeDocument(doc);
