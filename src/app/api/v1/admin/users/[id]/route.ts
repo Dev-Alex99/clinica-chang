@@ -3,8 +3,10 @@ import type { NextRequest } from "next/server";
 import { ZodError } from "zod";
 import {
   AdminUserConflictError,
+  AdminUserInUseError,
   AdminUserNotFoundError,
   AdminUserValidationError,
+  deleteAdminUser,
   updateAdminUser,
   updateAdminUserSchema,
 } from "@/lib/admin/users-service";
@@ -100,6 +102,78 @@ export async function PATCH(
         error: {
           code: "INTERNAL_ERROR",
           message: "Erro interno ao atualizar usuário.",
+        },
+      },
+      500,
+    );
+  }
+}
+
+export async function DELETE(
+  request: NextRequest,
+  context: RouteContext,
+): Promise<NextResponse> {
+  const actor = await getCurrentActor();
+  if (actor === null) {
+    return jsonResponse(
+      { error: { code: "UNAUTHORIZED", message: "Autenticação necessária." } },
+      401,
+    );
+  }
+
+  const { id } = await context.params;
+
+  try {
+    const clientMeta = extractRequestClientMetadata(request.headers);
+    const deleted = await deleteAdminUser(actor, id, clientMeta);
+    return jsonResponse({ data: deleted }, 200);
+  } catch (error: unknown) {
+    if (error instanceof AuthorizationError) {
+      return jsonResponse(
+        { error: { code: error.code, message: error.userMessagePtBr } },
+        error.statusCode,
+      );
+    }
+
+    if (error instanceof ZodError) {
+      return jsonResponse(
+        {
+          error: {
+            code: "VALIDATION_ERROR",
+            message: "ID de usuário inválido.",
+            details: error.issues.map((issue) => ({
+              path: issue.path.join("."),
+              message: issue.message,
+            })),
+          },
+        },
+        422,
+      );
+    }
+
+    if (
+      error instanceof AdminUserNotFoundError ||
+      error instanceof AdminUserValidationError ||
+      error instanceof AdminUserInUseError
+    ) {
+      return jsonResponse(
+        { error: { code: error.code, message: error.userMessagePtBr } },
+        error.statusCode,
+      );
+    }
+
+    logger.error("Unhandled error in admin user delete API route", {
+      route: "DELETE /api/v1/admin/users/[id]",
+      actorId: actor.userId,
+      targetUserId: id,
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+
+    return jsonResponse(
+      {
+        error: {
+          code: "INTERNAL_ERROR",
+          message: "Erro interno ao excluir usuário.",
         },
       },
       500,

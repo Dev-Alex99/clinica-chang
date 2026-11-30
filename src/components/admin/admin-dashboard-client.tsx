@@ -53,6 +53,8 @@ const overviewDtoSchema = z.object({
 
 type AdminOverviewDto = z.infer<typeof overviewDtoSchema>;
 type RoomDto = z.infer<typeof roomDtoSchema>;
+type SpecialtyDto = z.infer<typeof specialtyDtoSchema>;
+type RecordDomain = SpecialtyDto["recordDomain"];
 
 const overviewResponseSchema = z.object({
   data: overviewDtoSchema,
@@ -60,6 +62,10 @@ const overviewResponseSchema = z.object({
 
 const toggleRoomResponseSchema = z.object({
   data: roomDtoSchema,
+});
+
+const specialtyMutationResponseSchema = z.object({
+  data: specialtyDtoSchema,
 });
 
 const auditLogItemDtoSchema = z.object({
@@ -220,6 +226,16 @@ const ROOM_TYPE_LABELS: Readonly<Record<RoomDto["roomType"], string>> = {
   PROCEDURE: "Procedimentos",
 };
 
+const RECORD_DOMAIN_LABELS: Readonly<Record<RecordDomain, string>> = {
+  MEDICAL: "Médico (CRM)",
+  PSYCHOLOGY: "Psicológico (CRP)",
+};
+
+type DeleteTarget =
+  | { readonly kind: "room"; readonly room: RoomDto }
+  | { readonly kind: "specialty"; readonly specialty: SpecialtyDto }
+  | { readonly kind: "user"; readonly user: AdminUserDto };
+
 const ACTION_FILTER_OPTIONS: readonly { readonly value: string; readonly label: string }[] = [
   { value: "", label: "Todas as atividades" },
   { value: "LOGIN_SUCCESS", label: "Login bem-sucedido" },
@@ -250,10 +266,16 @@ const ACTION_FILTER_OPTIONS: readonly { readonly value: string; readonly label: 
   { value: "TV_DEVICE_PAIRED", label: "TV vinculada" },
   { value: "TV_DEVICE_REVOKED", label: "TV desvinculada" },
   { value: "ROOM_CREATED", label: "Consultório cadastrado" },
+  { value: "ROOM_UPDATED", label: "Consultório atualizado" },
   { value: "ROOM_STATUS_UPDATED", label: "Status de consultório alterado" },
+  { value: "ROOM_DELETED", label: "Consultório excluído" },
+  { value: "SPECIALTY_CREATED", label: "Especialidade cadastrada" },
+  { value: "SPECIALTY_UPDATED", label: "Especialidade atualizada" },
+  { value: "SPECIALTY_DELETED", label: "Especialidade excluída" },
   { value: "USER_CREATED", label: "Usuário cadastrado" },
   { value: "USER_UPDATED", label: "Usuário atualizado" },
   { value: "USER_PASSWORD_RESET", label: "Senha redefinida" },
+  { value: "USER_DELETED", label: "Usuário excluído" },
 ];
 
 const ACTION_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
@@ -331,7 +353,12 @@ function formatMinutesMetric(minutes: number | null): string {
 }
 
 function getActionBadgeClasses(action: string): string {
-  if (action.includes("DENIED") || action.includes("FAILED") || action.includes("REVOKED")) {
+  if (
+    action.includes("DENIED") ||
+    action.includes("FAILED") ||
+    action.includes("REVOKED") ||
+    action.includes("DELETED")
+  ) {
     return "bg-rose-50 text-rose-800 ring-1 ring-rose-200";
   }
   if (
@@ -389,9 +416,40 @@ export function AdminDashboardClient() {
   const [newRoomDescription, setNewRoomDescription] = useState("");
   const [isCreatingRoom, setIsCreatingRoom] = useState(false);
   const [createRoomError, setCreateRoomError] = useState<string | null>(null);
+  const [editingRoomId, setEditingRoomId] = useState<string | null>(null);
+  const [editRoomName, setEditRoomName] = useState("");
+  const [editRoomDescription, setEditRoomDescription] = useState("");
+  const [isSavingRoomEdit, setIsSavingRoomEdit] = useState(false);
+  const [editRoomError, setEditRoomError] = useState<string | null>(null);
   const [roomFeedback, setRoomFeedback] = useState<{
     readonly kind: "success" | "error";
     readonly message: string;
+  } | null>(null);
+
+  const [isCreateSpecialtyOpen, setIsCreateSpecialtyOpen] = useState(false);
+  const [newSpecialtyName, setNewSpecialtyName] = useState("");
+  const [newSpecialtyDuration, setNewSpecialtyDuration] = useState("30");
+  const [newSpecialtyDomain, setNewSpecialtyDomain] = useState<RecordDomain>("MEDICAL");
+  const [isCreatingSpecialty, setIsCreatingSpecialty] = useState(false);
+  const [createSpecialtyError, setCreateSpecialtyError] = useState<string | null>(null);
+  const [editingSpecialtyId, setEditingSpecialtyId] = useState<string | null>(null);
+  const [editSpecialtyName, setEditSpecialtyName] = useState("");
+  const [editSpecialtyDuration, setEditSpecialtyDuration] = useState("30");
+  const [editSpecialtyDomain, setEditSpecialtyDomain] = useState<RecordDomain>("MEDICAL");
+  const [isSavingSpecialtyEdit, setIsSavingSpecialtyEdit] = useState(false);
+  const [editSpecialtyError, setEditSpecialtyError] = useState<string | null>(null);
+  const [togglingSpecialtyId, setTogglingSpecialtyId] = useState<string | null>(null);
+  const [specialtyFeedback, setSpecialtyFeedback] = useState<{
+    readonly kind: "success" | "error";
+    readonly message: string;
+  } | null>(null);
+
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
+  const [isDeletingResource, setIsDeletingResource] = useState(false);
+  const [isDeactivatingFallback, setIsDeactivatingFallback] = useState(false);
+  const [deleteError, setDeleteError] = useState<{
+    readonly message: string;
+    readonly isInUseConflict: boolean;
   } | null>(null);
 
   const [auditLogs, setAuditLogs] = useState<readonly AuditLogItemDto[]>([]);
@@ -644,11 +702,16 @@ export function AdminDashboardClient() {
   }, [loadAuditLogs, auditOffset, actionFilter, resourceTypeFilter]);
 
   useEffect(() => {
-    if (!isUserModalOpen && resetPasswordUser === null) {
+    if (!isUserModalOpen && resetPasswordUser === null && deleteTarget === null) {
       return;
     }
     function handleKeyDown(event: KeyboardEvent): void {
       if (event.key !== "Escape") {
+        return;
+      }
+      if (deleteTarget !== null && !isDeletingResource && !isDeactivatingFallback) {
+        setDeleteTarget(null);
+        setDeleteError(null);
         return;
       }
       if (resetPasswordUser !== null && !isResettingPassword) {
@@ -667,7 +730,15 @@ export function AdminDashboardClient() {
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isUserModalOpen, isSavingUser, resetPasswordUser, isResettingPassword]);
+  }, [
+    isUserModalOpen,
+    isSavingUser,
+    resetPasswordUser,
+    isResettingPassword,
+    deleteTarget,
+    isDeletingResource,
+    isDeactivatingFallback,
+  ]);
 
   async function handleToggleRoom(room: RoomDto): Promise<void> {
     if (togglingRoomId !== null) {
@@ -787,6 +858,554 @@ export function AdminDashboardClient() {
       setCreateRoomError("Erro de comunicação ao cadastrar o consultório.");
     } finally {
       setIsCreatingRoom(false);
+    }
+  }
+
+  function openEditRoom(room: RoomDto): void {
+    setEditingRoomId(room.id);
+    setEditRoomName(room.namePt);
+    setEditRoomDescription("");
+    setEditRoomError(null);
+    setRoomFeedback(null);
+  }
+
+  function cancelEditRoom(): void {
+    setEditingRoomId(null);
+    setEditRoomName("");
+    setEditRoomDescription("");
+    setEditRoomError(null);
+  }
+
+  async function handleSaveRoomEdit(event: FormEvent<HTMLFormElement>, room: RoomDto): Promise<void> {
+    event.preventDefault();
+    if (isSavingRoomEdit) {
+      return;
+    }
+
+    const trimmedName = editRoomName.trim();
+    const trimmedDescription = editRoomDescription.trim();
+    if (trimmedName.length < 2) {
+      setEditRoomError("Informe o nome do consultório (mínimo de 2 caracteres).");
+      return;
+    }
+
+    setIsSavingRoomEdit(true);
+    setEditRoomError(null);
+    setRoomFeedback(null);
+
+    try {
+      const response = await fetch(`/api/v1/admin/rooms/${encodeURIComponent(room.id)}`, {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: trimmedName,
+          description: trimmedDescription.length > 0 ? trimmedDescription : undefined,
+        }),
+      });
+      const json: unknown = await response.json();
+
+      if (response.status === 409) {
+        setEditRoomError(
+          extractApiErrorMessage(
+            json,
+            "Já existe um consultório cadastrado com este nome ou código.",
+          ),
+        );
+        return;
+      }
+
+      if (!response.ok) {
+        setEditRoomError(
+          extractApiErrorMessage(json, "Não foi possível atualizar o consultório."),
+        );
+        return;
+      }
+
+      const parsed = toggleRoomResponseSchema.parse(json);
+      setOverview((prev) =>
+        prev === null
+          ? null
+          : {
+              ...prev,
+              rooms: prev.rooms.map((item) =>
+                item.id === parsed.data.id ? parsed.data : item,
+              ),
+            },
+      );
+      cancelEditRoom();
+      setRoomFeedback({
+        kind: "success",
+        message: `Consultório ${parsed.data.code} (${parsed.data.namePt}) atualizado com sucesso.`,
+      });
+      void loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter);
+    } catch {
+      setEditRoomError("Erro de comunicação ao atualizar o consultório.");
+    } finally {
+      setIsSavingRoomEdit(false);
+    }
+  }
+
+  async function handleCreateSpecialty(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (isCreatingSpecialty) {
+      return;
+    }
+
+    const trimmedName = newSpecialtyName.trim();
+    const durationNum = Number.parseInt(newSpecialtyDuration, 10);
+
+    if (trimmedName.length < 2) {
+      setCreateSpecialtyError("Informe o nome da especialidade (mínimo de 2 caracteres).");
+      return;
+    }
+    if (!Number.isInteger(durationNum) || durationNum < 5 || durationNum > 240) {
+      setCreateSpecialtyError("A duração padrão deve estar entre 5 e 240 minutos.");
+      return;
+    }
+
+    setIsCreatingSpecialty(true);
+    setCreateSpecialtyError(null);
+    setSpecialtyFeedback(null);
+
+    try {
+      const response = await fetch("/api/v1/admin/specialties", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: trimmedName,
+          defaultDurationMinutes: durationNum,
+          recordDomain: newSpecialtyDomain,
+          requiresCouncilType: newSpecialtyDomain === "PSYCHOLOGY" ? "CRP" : "CRM",
+        }),
+      });
+      const json: unknown = await response.json();
+
+      if (response.status === 409) {
+        setCreateSpecialtyError(
+          extractApiErrorMessage(
+            json,
+            "Já existe uma especialidade cadastrada com este nome ou código.",
+          ),
+        );
+        return;
+      }
+
+      if (!response.ok) {
+        setCreateSpecialtyError(
+          extractApiErrorMessage(json, "Não foi possível cadastrar a especialidade."),
+        );
+        return;
+      }
+
+      const parsed = specialtyMutationResponseSchema.parse(json);
+      setNewSpecialtyName("");
+      setNewSpecialtyDuration("30");
+      setNewSpecialtyDomain("MEDICAL");
+      setIsCreateSpecialtyOpen(false);
+      setSpecialtyFeedback({
+        kind: "success",
+        message: `Especialidade ${parsed.data.namePt} cadastrada com sucesso.`,
+      });
+      await Promise.all([
+        loadOverview(),
+        loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter),
+      ]);
+    } catch {
+      setCreateSpecialtyError("Erro de comunicação ao cadastrar a especialidade.");
+    } finally {
+      setIsCreatingSpecialty(false);
+    }
+  }
+
+  function openEditSpecialty(spec: SpecialtyDto): void {
+    setEditingSpecialtyId(spec.id);
+    setEditSpecialtyName(spec.namePt);
+    setEditSpecialtyDuration(String(spec.defaultDurationMin));
+    setEditSpecialtyDomain(spec.recordDomain);
+    setEditSpecialtyError(null);
+    setSpecialtyFeedback(null);
+  }
+
+  function cancelEditSpecialty(): void {
+    setEditingSpecialtyId(null);
+    setEditSpecialtyName("");
+    setEditSpecialtyDuration("30");
+    setEditSpecialtyDomain("MEDICAL");
+    setEditSpecialtyError(null);
+  }
+
+  async function handleSaveSpecialtyEdit(
+    event: FormEvent<HTMLFormElement>,
+    spec: SpecialtyDto,
+  ): Promise<void> {
+    event.preventDefault();
+    if (isSavingSpecialtyEdit) {
+      return;
+    }
+
+    const trimmedName = editSpecialtyName.trim();
+    const durationNum = Number.parseInt(editSpecialtyDuration, 10);
+
+    if (trimmedName.length < 2) {
+      setEditSpecialtyError("Informe o nome da especialidade (mínimo de 2 caracteres).");
+      return;
+    }
+    if (!Number.isInteger(durationNum) || durationNum < 5 || durationNum > 240) {
+      setEditSpecialtyError("A duração padrão deve estar entre 5 e 240 minutos.");
+      return;
+    }
+
+    setIsSavingSpecialtyEdit(true);
+    setEditSpecialtyError(null);
+    setSpecialtyFeedback(null);
+
+    try {
+      const response = await fetch(`/api/v1/admin/specialties/${encodeURIComponent(spec.id)}`, {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: trimmedName,
+          defaultDurationMinutes: durationNum,
+          recordDomain: editSpecialtyDomain,
+        }),
+      });
+      const json: unknown = await response.json();
+
+      if (response.status === 409) {
+        setEditSpecialtyError(
+          extractApiErrorMessage(
+            json,
+            "Já existe uma especialidade cadastrada com este nome ou código.",
+          ),
+        );
+        return;
+      }
+
+      if (!response.ok) {
+        setEditSpecialtyError(
+          extractApiErrorMessage(json, "Não foi possível atualizar a especialidade."),
+        );
+        return;
+      }
+
+      const parsed = specialtyMutationResponseSchema.parse(json);
+      setOverview((prev) =>
+        prev === null
+          ? null
+          : {
+              ...prev,
+              specialties: prev.specialties.map((item) =>
+                item.id === parsed.data.id ? parsed.data : item,
+              ),
+            },
+      );
+      cancelEditSpecialty();
+      setSpecialtyFeedback({
+        kind: "success",
+        message: `Especialidade ${parsed.data.namePt} atualizada com sucesso.`,
+      });
+      void loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter);
+    } catch {
+      setEditSpecialtyError("Erro de comunicação ao atualizar a especialidade.");
+    } finally {
+      setIsSavingSpecialtyEdit(false);
+    }
+  }
+
+  async function handleToggleSpecialtyActive(spec: SpecialtyDto): Promise<void> {
+    if (togglingSpecialtyId !== null) {
+      return;
+    }
+
+    setTogglingSpecialtyId(spec.id);
+    setSpecialtyFeedback(null);
+
+    try {
+      const response = await fetch(`/api/v1/admin/specialties/${encodeURIComponent(spec.id)}`, {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive: !spec.isActive }),
+      });
+      const json: unknown = await response.json();
+
+      if (!response.ok) {
+        setSpecialtyFeedback({
+          kind: "error",
+          message: extractApiErrorMessage(
+            json,
+            "Não foi possível alterar o status da especialidade.",
+          ),
+        });
+        return;
+      }
+
+      const parsed = specialtyMutationResponseSchema.parse(json);
+      setOverview((prev) =>
+        prev === null
+          ? null
+          : {
+              ...prev,
+              specialties: prev.specialties.map((item) =>
+                item.id === parsed.data.id ? parsed.data : item,
+              ),
+            },
+      );
+      setSpecialtyFeedback({
+        kind: "success",
+        message: `Especialidade ${parsed.data.namePt} marcada como ${
+          parsed.data.isActive ? "Ativa" : "Inativa"
+        }.`,
+      });
+      void loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter);
+    } catch {
+      setSpecialtyFeedback({
+        kind: "error",
+        message: "Erro de comunicação ao atualizar a especialidade.",
+      });
+    } finally {
+      setTogglingSpecialtyId(null);
+    }
+  }
+
+  function openDeleteDialog(target: DeleteTarget): void {
+    setDeleteTarget(target);
+    setDeleteError(null);
+  }
+
+  function closeDeleteDialog(): void {
+    if (isDeletingResource || isDeactivatingFallback) {
+      return;
+    }
+    setDeleteTarget(null);
+    setDeleteError(null);
+  }
+
+  async function handleConfirmDelete(): Promise<void> {
+    if (deleteTarget === null || isDeletingResource || isDeactivatingFallback) {
+      return;
+    }
+
+    setIsDeletingResource(true);
+    setDeleteError(null);
+
+    try {
+      let url: string;
+      let fallbackMessage: string;
+      let conflictFallbackMessage: string;
+
+      if (deleteTarget.kind === "room") {
+        url = `/api/v1/admin/rooms/${encodeURIComponent(deleteTarget.room.id)}`;
+        fallbackMessage = "Não foi possível excluir o consultório.";
+        conflictFallbackMessage =
+          "Este consultório já possui agendamentos, atendimentos ou profissionais vinculados e não pode ser excluído permanentemente. Utilize 'Inativar' para desabilitá-lo.";
+      } else if (deleteTarget.kind === "specialty") {
+        url = `/api/v1/admin/specialties/${encodeURIComponent(deleteTarget.specialty.id)}`;
+        fallbackMessage = "Não foi possível excluir a especialidade.";
+        conflictFallbackMessage =
+          "Esta especialidade já possui agendamentos, atendimentos, prontuários ou profissionais vinculados e não pode ser excluída permanentemente. Utilize 'Inativar' para desabilitá-la.";
+      } else {
+        url = `/api/v1/admin/users/${encodeURIComponent(deleteTarget.user.id)}`;
+        fallbackMessage = "Não foi possível excluir o usuário.";
+        conflictFallbackMessage =
+          "Este usuário possui histórico clínico ou operacional vinculado e não pode ser excluído permanentemente. Desative a conta para revogar o acesso.";
+      }
+
+      const response = await fetch(url, {
+        method: "DELETE",
+        credentials: "same-origin",
+      });
+      const json: unknown = await response.json();
+
+      if (response.status === 409) {
+        setDeleteError({
+          message: extractApiErrorMessage(json, conflictFallbackMessage),
+          isInUseConflict: true,
+        });
+        return;
+      }
+
+      if (!response.ok) {
+        setDeleteError({
+          message: extractApiErrorMessage(json, fallbackMessage),
+          isInUseConflict: false,
+        });
+        return;
+      }
+
+      if (deleteTarget.kind === "room") {
+        const deletedRoom = deleteTarget.room;
+        if (editingRoomId === deletedRoom.id) {
+          cancelEditRoom();
+        }
+        setOverview((prev) =>
+          prev === null
+            ? null
+            : {
+                ...prev,
+                rooms: prev.rooms.filter((item) => item.id !== deletedRoom.id),
+              },
+        );
+        setRoomFeedback({
+          kind: "success",
+          message: `Consultório ${deletedRoom.code} (${deletedRoom.namePt}) excluído permanentemente.`,
+        });
+      } else if (deleteTarget.kind === "specialty") {
+        const deletedSpecialty = deleteTarget.specialty;
+        if (editingSpecialtyId === deletedSpecialty.id) {
+          cancelEditSpecialty();
+        }
+        setOverview((prev) =>
+          prev === null
+            ? null
+            : {
+                ...prev,
+                specialties: prev.specialties.filter((item) => item.id !== deletedSpecialty.id),
+              },
+        );
+        setSpecialtyFeedback({
+          kind: "success",
+          message: `Especialidade ${deletedSpecialty.namePt} excluída permanentemente.`,
+        });
+      } else {
+        const deletedUser = deleteTarget.user;
+        setUsers((prev) => prev.filter((item) => item.id !== deletedUser.id));
+        setUserFeedback({
+          kind: "success",
+          message: `Usuário ${deletedUser.fullName} excluído permanentemente.`,
+        });
+      }
+
+      setDeleteTarget(null);
+      setDeleteError(null);
+      await Promise.all([
+        loadOverview(),
+        deleteTarget.kind === "user" ? loadUsers() : Promise.resolve(),
+        loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter),
+      ]);
+    } catch {
+      setDeleteError({
+        message: "Erro de comunicação ao tentar excluir o registro.",
+        isInUseConflict: false,
+      });
+    } finally {
+      setIsDeletingResource(false);
+    }
+  }
+
+  async function handleFallbackDeactivate(): Promise<void> {
+    if (deleteTarget === null || isDeactivatingFallback || isDeletingResource) {
+      return;
+    }
+
+    setIsDeactivatingFallback(true);
+
+    try {
+      if (deleteTarget.kind === "room") {
+        const targetRoom = deleteTarget.room;
+        const response = await fetch(`/api/v1/admin/rooms/${encodeURIComponent(targetRoom.id)}`, {
+          method: "PATCH",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ isActive: false }),
+        });
+        const json: unknown = await response.json();
+        if (!response.ok) {
+          setDeleteError({
+            message: extractApiErrorMessage(json, "Não foi possível inativar o consultório."),
+            isInUseConflict: false,
+          });
+          return;
+        }
+        const parsed = toggleRoomResponseSchema.parse(json);
+        setOverview((prev) =>
+          prev === null
+            ? null
+            : {
+                ...prev,
+                rooms: prev.rooms.map((item) =>
+                  item.id === parsed.data.id ? parsed.data : item,
+                ),
+              },
+        );
+        setRoomFeedback({
+          kind: "success",
+          message: `Consultório ${parsed.data.code} (${parsed.data.namePt}) inativado com sucesso.`,
+        });
+      } else if (deleteTarget.kind === "specialty") {
+        const targetSpec = deleteTarget.specialty;
+        const response = await fetch(
+          `/api/v1/admin/specialties/${encodeURIComponent(targetSpec.id)}`,
+          {
+            method: "PATCH",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ isActive: false }),
+          },
+        );
+        const json: unknown = await response.json();
+        if (!response.ok) {
+          setDeleteError({
+            message: extractApiErrorMessage(json, "Não foi possível inativar a especialidade."),
+            isInUseConflict: false,
+          });
+          return;
+        }
+        const parsed = specialtyMutationResponseSchema.parse(json);
+        setOverview((prev) =>
+          prev === null
+            ? null
+            : {
+                ...prev,
+                specialties: prev.specialties.map((item) =>
+                  item.id === parsed.data.id ? parsed.data : item,
+                ),
+              },
+        );
+        setSpecialtyFeedback({
+          kind: "success",
+          message: `Especialidade ${parsed.data.namePt} inativada com sucesso.`,
+        });
+      } else {
+        const targetUser = deleteTarget.user;
+        const response = await fetch(`/api/v1/admin/users/${encodeURIComponent(targetUser.id)}`, {
+          method: "PATCH",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ isActive: false }),
+        });
+        const json: unknown = await response.json();
+        if (!response.ok) {
+          setDeleteError({
+            message: extractApiErrorMessage(json, "Não foi possível desativar o usuário."),
+            isInUseConflict: false,
+          });
+          return;
+        }
+        const parsed = adminUserMutationResponseSchema.parse(json);
+        setUsers((prev) =>
+          prev.map((item) => (item.id === parsed.user.id ? parsed.user : item)),
+        );
+        setUserFeedback({
+          kind: "success",
+          message: `Usuário ${parsed.user.fullName} desativado com sucesso.`,
+        });
+        await loadOverview();
+      }
+
+      setDeleteTarget(null);
+      setDeleteError(null);
+      void loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter);
+    } catch {
+      setDeleteError({
+        message: "Erro de comunicação ao alterar o status do registro.",
+        isInUseConflict: false,
+      });
+    } finally {
+      setIsDeactivatingFallback(false);
     }
   }
 
@@ -1859,6 +2478,15 @@ export function AdminDashboardClient() {
                               ? "Desativar"
                               : "Ativar"}
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            openDeleteDialog({ kind: "user", user });
+                          }}
+                          className="inline-flex min-h-7 items-center rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 py-1 text-[11px] font-semibold text-rose-700 transition-colors hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
+                        >
+                          Excluir
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -1869,10 +2497,10 @@ export function AdminDashboardClient() {
         </div>
       </section>
 
-      {/* Consultórios / Salas + Profissionais & Especialidades */}
+      {/* Consultórios / Salas + Especialidades */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Consultórios / Salas */}
-        <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-4 shadow-xs lg:col-span-5">
+        <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-4 shadow-xs lg:col-span-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-bold text-[#263547]">Consultórios / Salas</h2>
@@ -1993,167 +2621,582 @@ export function AdminDashboardClient() {
                 <div className="h-12 animate-pulse rounded-xl bg-slate-100" />
               </div>
             ) : overview !== null && overview.rooms.length > 0 ? (
-              overview.rooms.map((room) => (
-                <div
-                  key={room.id}
-                  className="flex items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-[#F4FAFB]/70 px-3 py-2"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="rounded bg-[#263547] px-1.5 py-0.5 text-[10px] font-bold text-white">
-                        {room.code}
+              overview.rooms.map((room) =>
+                editingRoomId === room.id ? (
+                  <form
+                    key={room.id}
+                    onSubmit={(event) => {
+                      void handleSaveRoomEdit(event, room);
+                    }}
+                    className="space-y-2 rounded-xl border border-[#1E7A84] bg-[#F4FAFB] p-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-[#263547]">
+                        Editar Consultório {room.code}
                       </span>
-                      <p className="truncate text-xs font-semibold text-[#263547]">
-                        {room.namePt}
+                    </div>
+
+                    {editRoomError !== null && (
+                      <div
+                        role="alert"
+                        className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-900"
+                      >
+                        {editRoomError}
+                      </div>
+                    )}
+
+                    <div>
+                      <label
+                        htmlFor={`editRoomName-${room.id}`}
+                        className="block text-[11px] font-semibold text-[#263547]"
+                      >
+                        Nome <span className="text-rose-600">*</span>
+                      </label>
+                      <input
+                        id={`editRoomName-${room.id}`}
+                        type="text"
+                        required
+                        minLength={2}
+                        maxLength={120}
+                        value={editRoomName}
+                        onChange={(e) => setEditRoomName(e.target.value)}
+                        className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor={`editRoomDescription-${room.id}`}
+                        className="block text-[11px] font-semibold text-[#263547]"
+                      >
+                        Descrição (opcional)
+                      </label>
+                      <input
+                        id={`editRoomDescription-${room.id}`}
+                        type="text"
+                        maxLength={300}
+                        value={editRoomDescription}
+                        onChange={(e) => setEditRoomDescription(e.target.value)}
+                        placeholder="Ex.: Sala equipada para consultas ambulatoriais"
+                        className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2 pt-0.5">
+                      <button
+                        type="button"
+                        disabled={isSavingRoomEdit}
+                        onClick={cancelEditRoom}
+                        className="inline-flex min-h-7 items-center rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#263547] hover:bg-slate-50 disabled:opacity-60"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isSavingRoomEdit}
+                        className="inline-flex min-h-7 items-center rounded-lg bg-[#263547] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#1B2735] disabled:opacity-60"
+                      >
+                        {isSavingRoomEdit ? "Salvando..." : "Salvar"}
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <div
+                    key={room.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-[#F4FAFB]/70 px-3 py-2"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="rounded bg-[#263547] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                          {room.code}
+                        </span>
+                        <p className="truncate text-xs font-semibold text-[#263547]">
+                          {room.namePt}
+                        </p>
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        {ROOM_TYPE_LABELS[room.roomType]}
                       </p>
                     </div>
-                    <p className="mt-0.5 text-[11px] text-slate-500">
-                      {ROOM_TYPE_LABELS[room.roomType]}
-                    </p>
-                  </div>
 
-                  <div className="flex shrink-0 items-center gap-2">
-                    <span
-                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                        room.isActive
-                          ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
-                          : "bg-slate-100 text-slate-600 ring-1 ring-slate-200"
-                      }`}
-                    >
-                      {room.isActive ? "Ativo" : "Inativo"}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={togglingRoomId === room.id}
-                      onClick={() => {
-                        void handleToggleRoom(room);
-                      }}
-                      className={`inline-flex min-h-7 items-center rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-60 ${
-                        room.isActive
-                          ? "border border-slate-300 bg-white text-[#263547] hover:bg-slate-100"
-                          : "bg-[#1E7A84] text-white hover:bg-[#176169]"
-                      }`}
-                    >
-                      {togglingRoomId === room.id
-                        ? "Salvando..."
-                        : room.isActive
-                          ? "Desativar"
-                          : "Ativar"}
-                    </button>
+                    <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                      <span
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          room.isActive
+                            ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
+                            : "bg-slate-100 text-slate-600 ring-1 ring-slate-200"
+                        }`}
+                      >
+                        {room.isActive ? "Ativo" : "Inativo"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          openEditRoom(room);
+                        }}
+                        className="inline-flex min-h-7 items-center rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-[#263547] transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9ED8DF]"
+                      >
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        disabled={togglingRoomId === room.id}
+                        onClick={() => {
+                          void handleToggleRoom(room);
+                        }}
+                        className={`inline-flex min-h-7 items-center rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors disabled:opacity-60 ${
+                          room.isActive
+                            ? "border border-slate-300 bg-white text-[#263547] hover:bg-slate-100"
+                            : "bg-[#1E7A84] text-white hover:bg-[#176169]"
+                        }`}
+                      >
+                        {togglingRoomId === room.id
+                          ? "Salvando..."
+                          : room.isActive
+                            ? "Inativar"
+                            : "Ativar"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          openDeleteDialog({ kind: "room", room });
+                        }}
+                        className="inline-flex min-h-7 items-center rounded-lg border border-rose-200 bg-rose-50/70 px-2 py-1 text-[11px] font-semibold text-rose-700 transition-colors hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
+                      >
+                        Excluir
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))
+                ),
+              )
             ) : (
               <p className="text-xs text-slate-500">Nenhum consultório cadastrado.</p>
             )}
           </div>
         </section>
 
-        {/* Profissionais & Especialidades */}
-        <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-4 shadow-xs lg:col-span-7">
+        {/* Especialidades */}
+        <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-4 shadow-xs lg:col-span-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-[#263547]">Profissionais & Especialidades</h2>
-            <span className="rounded-full bg-[#E6F6F8] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#1E7A84]">
-              {overview?.professionals.length ?? 0} profissionais
-            </span>
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-bold text-[#263547]">Especialidades</h2>
+              <span className="rounded-full bg-[#E6F6F8] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[#1E7A84]">
+                {overview?.specialties.length ?? 0}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setIsCreateSpecialtyOpen((prev) => !prev);
+                setCreateSpecialtyError(null);
+              }}
+              className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-[#1E7A84] px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-[#176169]"
+            >
+              {isCreateSpecialtyOpen ? "Fechar" : "+ Nova Especialidade"}
+            </button>
           </div>
 
-          {/* Specialties Pills */}
-          {overview !== null && overview.specialties.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-1.5 border-b border-slate-100 pb-3">
-              {overview.specialties.map((spec) => (
-                <span
-                  key={spec.id}
-                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-                    spec.recordDomain === "PSYCHOLOGY"
-                      ? "border-indigo-200 bg-indigo-50 text-indigo-800"
-                      : "border-[#C3E7EC] bg-[#E6F6F8] text-[#1E7A84]"
-                  }`}
+          {isCreateSpecialtyOpen && (
+            <form
+              onSubmit={(event) => {
+                void handleCreateSpecialty(event);
+              }}
+              className="mt-3 space-y-2.5 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#263547]">Cadastrar Especialidade</span>
+              </div>
+
+              {createSpecialtyError !== null && (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-900"
                 >
-                  <span>{spec.namePt}</span>
-                  <span className="tabular-nums opacity-75">• {spec.defaultDurationMin} min</span>
-                </span>
-              ))}
+                  {createSpecialtyError}
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor="newSpecialtyName"
+                  className="block text-[11px] font-semibold text-[#263547]"
+                >
+                  Nome <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  id="newSpecialtyName"
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={120}
+                  value={newSpecialtyName}
+                  onChange={(e) => setNewSpecialtyName(e.target.value)}
+                  placeholder="Ex.: Cardiologia"
+                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="newSpecialtyDuration"
+                    className="block text-[11px] font-semibold text-[#263547]"
+                  >
+                    Duração padrão (min) <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    id="newSpecialtyDuration"
+                    type="number"
+                    required
+                    min={5}
+                    max={240}
+                    step={5}
+                    value={newSpecialtyDuration}
+                    onChange={(e) => setNewSpecialtyDuration(e.target.value)}
+                    className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="newSpecialtyDomain"
+                    className="block text-[11px] font-semibold text-[#263547]"
+                  >
+                    Tipo de Prontuário <span className="text-rose-600">*</span>
+                  </label>
+                  <select
+                    id="newSpecialtyDomain"
+                    value={newSpecialtyDomain}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      if (value === "MEDICAL" || value === "PSYCHOLOGY") {
+                        setNewSpecialtyDomain(value);
+                      }
+                    }}
+                    className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                  >
+                    <option value="MEDICAL">Médico (CRM)</option>
+                    <option value="PSYCHOLOGY">Psicológico (CRP)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-0.5">
+                <button
+                  type="button"
+                  disabled={isCreatingSpecialty}
+                  onClick={() => {
+                    setIsCreateSpecialtyOpen(false);
+                    setCreateSpecialtyError(null);
+                  }}
+                  className="inline-flex min-h-8 items-center rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-[#263547] hover:bg-slate-50 disabled:opacity-60"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={isCreatingSpecialty}
+                  className="inline-flex min-h-8 items-center rounded-lg bg-[#263547] px-3 py-1 text-xs font-semibold text-white hover:bg-[#1B2735] disabled:opacity-60"
+                >
+                  {isCreatingSpecialty ? "Salvando..." : "Salvar"}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {specialtyFeedback !== null && (
+            <div
+              role="status"
+              className={`mt-3 rounded-lg border px-3 py-2 text-xs font-medium ${
+                specialtyFeedback.kind === "success"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                  : "border-rose-200 bg-rose-50 text-rose-900"
+              }`}
+            >
+              {specialtyFeedback.message}
             </div>
           )}
 
-          {/* Professionals Table */}
-          <div className="mt-3 overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-              <thead>
-                <tr className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  <th className="py-2 pr-3">Profissional</th>
-                  <th className="px-2.5 py-2">Conselho</th>
-                  <th className="px-2.5 py-2">Especialidade / Título</th>
-                  <th className="px-2.5 py-2">Sala Padrão</th>
-                  <th className="py-2 pl-2.5 text-right">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {isLoadingOverview ? (
-                  <tr>
-                    <td colSpan={5} className="py-5 text-center text-slate-400">
-                      Carregando corpo clínico...
-                    </td>
-                  </tr>
-                ) : overview !== null && overview.professionals.length > 0 ? (
-                  overview.professionals.map((prof) => {
-                    const defaultRoom =
-                      prof.defaultRoomId !== null ? roomsById.get(prof.defaultRoomId) : undefined;
-                    return (
-                      <tr key={prof.id} className="hover:bg-[#F4FAFB]">
-                        <td className="py-2 pr-3">
-                          <p className="font-semibold text-[#263547]">{prof.fullName}</p>
-                          <p className="text-[11px] text-slate-500">{prof.email}</p>
-                        </td>
-                        <td className="px-2.5 py-2 whitespace-nowrap tabular-nums">
-                          <span
-                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                              prof.councilType === "CRP"
-                                ? "bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200"
-                                : "bg-sky-50 text-[#263547] ring-1 ring-sky-200"
-                            }`}
-                          >
-                            {prof.councilType} {prof.councilNumber}-{prof.councilUf}
-                          </span>
-                          {prof.rqeNumber !== null && (
-                            <p className="mt-0.5 text-[10px] text-slate-500">
-                              RQE {prof.rqeNumber}
-                            </p>
-                          )}
-                        </td>
-                        <td className="px-2.5 py-2 text-slate-700">{prof.signatureTitlePt}</td>
-                        <td className="px-2.5 py-2 whitespace-nowrap text-slate-600">
-                          {defaultRoom !== undefined
-                            ? `${defaultRoom.code} • ${defaultRoom.namePt}`
-                            : "—"}
-                        </td>
-                        <td className="py-2 pl-2.5 text-right whitespace-nowrap">
-                          <span
-                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                              prof.isActive
-                                ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
-                                : "bg-slate-100 text-slate-600 ring-1 ring-slate-200"
-                            }`}
-                          >
-                            {prof.isActive ? "Ativo" : "Inativo"}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })
+          <div className="mt-3 space-y-2">
+            {isLoadingOverview ? (
+              <div className="space-y-2">
+                <div className="h-12 animate-pulse rounded-xl bg-slate-100" />
+                <div className="h-12 animate-pulse rounded-xl bg-slate-100" />
+              </div>
+            ) : overview !== null && overview.specialties.length > 0 ? (
+              overview.specialties.map((spec) =>
+                editingSpecialtyId === spec.id ? (
+                  <form
+                    key={spec.id}
+                    onSubmit={(event) => {
+                      void handleSaveSpecialtyEdit(event, spec);
+                    }}
+                    className="space-y-2 rounded-xl border border-[#1E7A84] bg-[#F4FAFB] p-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-[#263547]">
+                        Editar Especialidade
+                      </span>
+                    </div>
+
+                    {editSpecialtyError !== null && (
+                      <div
+                        role="alert"
+                        className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-900"
+                      >
+                        {editSpecialtyError}
+                      </div>
+                    )}
+
+                    <div>
+                      <label
+                        htmlFor={`editSpecialtyName-${spec.id}`}
+                        className="block text-[11px] font-semibold text-[#263547]"
+                      >
+                        Nome <span className="text-rose-600">*</span>
+                      </label>
+                      <input
+                        id={`editSpecialtyName-${spec.id}`}
+                        type="text"
+                        required
+                        minLength={2}
+                        maxLength={120}
+                        value={editSpecialtyName}
+                        onChange={(e) => setEditSpecialtyName(e.target.value)}
+                        className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <div>
+                        <label
+                          htmlFor={`editSpecialtyDuration-${spec.id}`}
+                          className="block text-[11px] font-semibold text-[#263547]"
+                        >
+                          Duração padrão (min) <span className="text-rose-600">*</span>
+                        </label>
+                        <input
+                          id={`editSpecialtyDuration-${spec.id}`}
+                          type="number"
+                          required
+                          min={5}
+                          max={240}
+                          step={5}
+                          value={editSpecialtyDuration}
+                          onChange={(e) => setEditSpecialtyDuration(e.target.value)}
+                          className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor={`editSpecialtyDomain-${spec.id}`}
+                          className="block text-[11px] font-semibold text-[#263547]"
+                        >
+                          Tipo de Prontuário <span className="text-rose-600">*</span>
+                        </label>
+                        <select
+                          id={`editSpecialtyDomain-${spec.id}`}
+                          value={editSpecialtyDomain}
+                          onChange={(e) => {
+                            const value = e.target.value;
+                            if (value === "MEDICAL" || value === "PSYCHOLOGY") {
+                              setEditSpecialtyDomain(value);
+                            }
+                          }}
+                          className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                        >
+                          <option value="MEDICAL">Médico (CRM)</option>
+                          <option value="PSYCHOLOGY">Psicológico (CRP)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2 pt-0.5">
+                      <button
+                        type="button"
+                        disabled={isSavingSpecialtyEdit}
+                        onClick={cancelEditSpecialty}
+                        className="inline-flex min-h-7 items-center rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#263547] hover:bg-slate-50 disabled:opacity-60"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isSavingSpecialtyEdit}
+                        className="inline-flex min-h-7 items-center rounded-lg bg-[#263547] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#1B2735] disabled:opacity-60"
+                      >
+                        {isSavingSpecialtyEdit ? "Salvando..." : "Salvar"}
+                      </button>
+                    </div>
+                  </form>
                 ) : (
-                  <tr>
-                    <td colSpan={5} className="py-5 text-center text-slate-500">
-                      Nenhum profissional cadastrado.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                  <div
+                    key={spec.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-[#F4FAFB]/70 px-3 py-2"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="truncate text-xs font-semibold text-[#263547]">
+                          {spec.namePt}
+                        </p>
+                        <span
+                          className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            spec.recordDomain === "PSYCHOLOGY"
+                              ? "bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200"
+                              : "bg-[#E6F6F8] text-[#1E7A84] ring-1 ring-[#C3E7EC]"
+                          }`}
+                        >
+                          {RECORD_DOMAIN_LABELS[spec.recordDomain]}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[11px] tabular-nums text-slate-500">
+                        Duração padrão: {spec.defaultDurationMin} min
+                      </p>
+                    </div>
+
+                    <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                      <span
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          spec.isActive
+                            ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
+                            : "bg-slate-100 text-slate-600 ring-1 ring-slate-200"
+                        }`}
+                      >
+                        {spec.isActive ? "Ativa" : "Inativa"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          openEditSpecialty(spec);
+                        }}
+                        className="inline-flex min-h-7 items-center rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-[#263547] transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9ED8DF]"
+                      >
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        disabled={togglingSpecialtyId === spec.id}
+                        onClick={() => {
+                          void handleToggleSpecialtyActive(spec);
+                        }}
+                        className={`inline-flex min-h-7 items-center rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors disabled:opacity-60 ${
+                          spec.isActive
+                            ? "border border-slate-300 bg-white text-[#263547] hover:bg-slate-100"
+                            : "bg-[#1E7A84] text-white hover:bg-[#176169]"
+                        }`}
+                      >
+                        {togglingSpecialtyId === spec.id
+                          ? "Salvando..."
+                          : spec.isActive
+                            ? "Inativar"
+                            : "Ativar"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          openDeleteDialog({ kind: "specialty", specialty: spec });
+                        }}
+                        className="inline-flex min-h-7 items-center rounded-lg border border-rose-200 bg-rose-50/70 px-2 py-1 text-[11px] font-semibold text-rose-700 transition-colors hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
+                      >
+                        Excluir
+                      </button>
+                    </div>
+                  </div>
+                ),
+              )
+            ) : (
+              <p className="text-xs text-slate-500">Nenhuma especialidade cadastrada.</p>
+            )}
           </div>
         </section>
       </div>
+
+      {/* Profissionais */}
+      <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-[#263547]">Corpo Clínico / Profissionais</h2>
+          <span className="rounded-full bg-[#E6F6F8] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#1E7A84]">
+            {overview?.professionals.length ?? 0} profissionais
+          </span>
+        </div>
+
+        {/* Professionals Table */}
+        <div className="mt-3 overflow-x-auto">
+          <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+            <thead>
+              <tr className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th className="py-2 pr-3">Profissional</th>
+                <th className="px-2.5 py-2">Conselho</th>
+                <th className="px-2.5 py-2">Especialidade / Título</th>
+                <th className="px-2.5 py-2">Sala Padrão</th>
+                <th className="py-2 pl-2.5 text-right">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {isLoadingOverview ? (
+                <tr>
+                  <td colSpan={5} className="py-5 text-center text-slate-400">
+                    Carregando corpo clínico...
+                  </td>
+                </tr>
+              ) : overview !== null && overview.professionals.length > 0 ? (
+                overview.professionals.map((prof) => {
+                  const defaultRoom =
+                    prof.defaultRoomId !== null ? roomsById.get(prof.defaultRoomId) : undefined;
+                  return (
+                    <tr key={prof.id} className="hover:bg-[#F4FAFB]">
+                      <td className="py-2 pr-3">
+                        <p className="font-semibold text-[#263547]">{prof.fullName}</p>
+                        <p className="text-[11px] text-slate-500">{prof.email}</p>
+                      </td>
+                      <td className="px-2.5 py-2 whitespace-nowrap tabular-nums">
+                        <span
+                          className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                            prof.councilType === "CRP"
+                              ? "bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200"
+                              : "bg-sky-50 text-[#263547] ring-1 ring-sky-200"
+                          }`}
+                        >
+                          {prof.councilType} {prof.councilNumber}-{prof.councilUf}
+                        </span>
+                        {prof.rqeNumber !== null && (
+                          <p className="mt-0.5 text-[10px] text-slate-500">
+                            RQE {prof.rqeNumber}
+                          </p>
+                        )}
+                      </td>
+                      <td className="px-2.5 py-2 text-slate-700">{prof.signatureTitlePt}</td>
+                      <td className="px-2.5 py-2 whitespace-nowrap text-slate-600">
+                        {defaultRoom !== undefined
+                          ? `${defaultRoom.code} • ${defaultRoom.namePt}`
+                          : "—"}
+                      </td>
+                      <td className="py-2 pl-2.5 text-right whitespace-nowrap">
+                        <span
+                          className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                            prof.isActive
+                              ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
+                              : "bg-slate-100 text-slate-600 ring-1 ring-slate-200"
+                          }`}
+                        >
+                          {prof.isActive ? "Ativo" : "Inativo"}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })
+              ) : (
+                <tr>
+                  <td colSpan={5} className="py-5 text-center text-slate-500">
+                    Nenhum profissional cadastrado.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       {/* Registro de Atividades */}
       <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-4 shadow-xs">
@@ -2777,6 +3820,137 @@ export function AdminDashboardClient() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Confirmar Exclusão */}
+      {deleteTarget !== null && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-confirm-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#263547]/45 p-4 backdrop-blur-[1px]"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              closeDeleteDialog();
+            }
+          }}
+        >
+          <div className="w-full max-w-md rounded-2xl border border-rose-200 bg-white p-5 shadow-xl">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <h3 id="delete-confirm-modal-title" className="text-base font-bold text-[#263547]">
+                Confirmar Exclusão
+              </h3>
+              <button
+                type="button"
+                disabled={isDeletingResource || isDeactivatingFallback}
+                onClick={closeDeleteDialog}
+                aria-label="Fechar janela de confirmação de exclusão"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-[#263547] disabled:opacity-50"
+              >
+                <svg
+                  aria-hidden="true"
+                  className="h-4 w-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M18 6 6 18" />
+                  <path d="m6 6 12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="mt-3 space-y-3">
+              <p className="text-xs leading-relaxed text-slate-700">
+                {deleteTarget.kind === "room" ? (
+                  <>
+                    Tem certeza que deseja excluir permanentemente o consultório{" "}
+                    <strong className="text-[#263547]">
+                      {deleteTarget.room.code} — {deleteTarget.room.namePt}
+                    </strong>
+                    ? Esta ação não poderá ser desfeita.
+                  </>
+                ) : deleteTarget.kind === "specialty" ? (
+                  <>
+                    Tem certeza que deseja excluir permanentemente a especialidade{" "}
+                    <strong className="text-[#263547]">{deleteTarget.specialty.namePt}</strong>?
+                    Esta ação não poderá ser desfeita.
+                  </>
+                ) : (
+                  <>
+                    Tem certeza que deseja excluir permanentemente o usuário{" "}
+                    <strong className="text-[#263547]">{deleteTarget.user.fullName}</strong> (
+                    {deleteTarget.user.email})? Esta ação não poderá ser desfeita.
+                  </>
+                )}
+              </p>
+
+              {deleteError !== null && (
+                <div
+                  role="alert"
+                  className={`rounded-xl border px-3 py-2.5 text-xs leading-relaxed ${
+                    deleteError.isInUseConflict
+                      ? "border-amber-200 bg-amber-50 text-amber-950"
+                      : "border-rose-200 bg-rose-50 text-rose-900"
+                  }`}
+                >
+                  <p className="font-semibold">
+                    {deleteError.isInUseConflict
+                      ? "Exclusão permanente bloqueada por histórico vinculado"
+                      : "Não foi possível concluir a exclusão"}
+                  </p>
+                  <p className="mt-1">{deleteError.message}</p>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3">
+                <button
+                  type="button"
+                  disabled={isDeletingResource || isDeactivatingFallback}
+                  onClick={closeDeleteDialog}
+                  className="inline-flex min-h-8 items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-slate-50 disabled:opacity-60"
+                >
+                  {deleteError?.isInUseConflict === true ? "Fechar" : "Cancelar"}
+                </button>
+
+                {deleteError?.isInUseConflict === true ? (
+                  (deleteTarget.kind === "room" && deleteTarget.room.isActive) ||
+                  (deleteTarget.kind === "specialty" && deleteTarget.specialty.isActive) ||
+                  (deleteTarget.kind === "user" && deleteTarget.user.isActive) ? (
+                    <button
+                      type="button"
+                      disabled={isDeactivatingFallback}
+                      onClick={() => {
+                        void handleFallbackDeactivate();
+                      }}
+                      className="inline-flex min-h-8 items-center rounded-lg bg-[#1E7A84] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#176169] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9ED8DF] disabled:opacity-60"
+                    >
+                      {isDeactivatingFallback
+                        ? "Atualizando..."
+                        : deleteTarget.kind === "user"
+                          ? "Desativar agora"
+                          : "Inativar em vez de excluir"}
+                    </button>
+                  ) : null
+                ) : (
+                  <button
+                    type="button"
+                    disabled={isDeletingResource}
+                    onClick={() => {
+                      void handleConfirmDelete();
+                    }}
+                    className="inline-flex min-h-8 items-center rounded-lg bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 disabled:opacity-60"
+                  >
+                    {isDeletingResource ? "Excluindo..." : "Excluir permanentemente"}
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       )}

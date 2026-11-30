@@ -4,6 +4,7 @@ import { getDb } from "@/db";
 import type { AppDatabase } from "@/db";
 import {
   professionals,
+  professionalSchedules,
   professionalSpecialties,
   sessions,
   userRoles,
@@ -211,6 +212,20 @@ export class AdminUserValidationError extends Error {
     this.name = "AdminUserValidationError";
     this.code = code;
     this.userMessagePtBr = userMessagePtBr;
+  }
+}
+
+export class AdminUserInUseError extends Error {
+  public readonly statusCode = 409 as const;
+  public readonly code = "USER_IN_USE" as const;
+  public readonly targetUserId: string;
+  public readonly userMessagePtBr =
+    "Este usuário já possui histórico de atividades ou atendimentos vinculados e não pode ser excluído permanentemente por exigência legal. Utilize 'Desativar' para revogar o acesso.";
+
+  constructor(targetUserId: string) {
+    super(`User ${targetUserId} has linked records or audit history and cannot be deleted`);
+    this.name = "AdminUserInUseError";
+    this.targetUserId = targetUserId;
   }
 }
 
@@ -1008,6 +1023,126 @@ export async function updateAdminUser(
         "Referenced room or specialty does not exist",
         "Sala padrão ou especialidade informada não existe.",
       );
+    }
+
+    throw error;
+  }
+}
+
+export interface DeletedAdminUser {
+  readonly id: string;
+  readonly email: string;
+}
+
+/**
+ * Safely deletes an unused user account inside a transaction with fail-closed
+ * `USER_DELETED` audit logging. Blocks self-deletion (422) and converts any
+ * PostgreSQL FK violation (23503 — audit history, appointments, encounters,
+ * clinical/psychology records, documents, payments, etc.) into `409 AdminUserInUseError`.
+ * Strictly `ADMIN`-only.
+ */
+export async function deleteAdminUser(
+  actor: AuthActor,
+  targetUserId: string,
+  clientMeta: RequestClientMetadata,
+  db: AppDatabase = getDb(),
+): Promise<DeletedAdminUser> {
+  try {
+    assertAuthorized(actor, "clinic_config", "delete");
+  } catch (error: unknown) {
+    if (error instanceof AuthorizationError) {
+      await recordAuditEvent(db, {
+        actorId: actor.userId,
+        actorRole: resolveActorRole(actor),
+        action: "ACCESS_DENIED",
+        resourceType: "users",
+        resourceId: null,
+        patientId: null,
+        ipAddress: clientMeta.ipAddress,
+        userAgent: clientMeta.userAgent,
+        metadata: { reason: "Denied user deletion" },
+      });
+    }
+    throw error;
+  }
+
+  const validTargetId = UUID_SCHEMA.parse(targetUserId);
+
+  if (validTargetId === actor.userId) {
+    throw new AdminUserValidationError(
+      "CANNOT_DELETE_SELF",
+      "Admin user cannot delete their own account",
+      "Não é possível excluir o próprio usuário administrador.",
+    );
+  }
+
+  try {
+    return await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select({
+          id: users.id,
+          email: users.email,
+        })
+        .from(users)
+        .where(eq(users.id, validTargetId))
+        .limit(1);
+
+      if (existing === undefined) {
+        throw new AdminUserNotFoundError(validTargetId);
+      }
+
+      await tx.delete(sessions).where(eq(sessions.userId, validTargetId));
+      await tx.delete(userRoles).where(eq(userRoles.userId, validTargetId));
+
+      const [existingProf] = await tx
+        .select({ id: professionals.id })
+        .from(professionals)
+        .where(eq(professionals.userId, validTargetId))
+        .limit(1);
+
+      if (existingProf !== undefined) {
+        await tx
+          .delete(professionalSpecialties)
+          .where(eq(professionalSpecialties.professionalId, existingProf.id));
+        await tx
+          .delete(professionalSchedules)
+          .where(eq(professionalSchedules.professionalId, existingProf.id));
+        await tx.delete(professionals).where(eq(professionals.id, existingProf.id));
+      }
+
+      await tx.delete(users).where(eq(users.id, validTargetId));
+
+      await recordAuditEvent(tx, {
+        actorId: actor.userId,
+        actorRole: resolveActorRole(actor),
+        action: "USER_DELETED",
+        resourceType: "users",
+        resourceId: validTargetId,
+        patientId: null,
+        ipAddress: clientMeta.ipAddress,
+        userAgent: clientMeta.userAgent,
+        metadata: {
+          hadProfessionalProfile: existingProf !== undefined,
+        },
+      });
+
+      return {
+        id: existing.id,
+        email: existing.email,
+      };
+    });
+  } catch (error: unknown) {
+    if (
+      error instanceof AdminUserNotFoundError ||
+      error instanceof AdminUserValidationError ||
+      error instanceof AdminUserInUseError
+    ) {
+      throw error;
+    }
+
+    const pgInfo = extractPgErrorInfo(error);
+    if (pgInfo?.code === "23503") {
+      throw new AdminUserInUseError(validTargetId);
     }
 
     throw error;
