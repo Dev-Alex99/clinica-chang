@@ -5,6 +5,14 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
 import { ClinicaChangLogo } from "@/components/brand/clinica-chang-logo";
+import {
+  lockServerSession,
+  openScreenLockChannel,
+  readSharedActivity,
+  recordSharedActivity,
+} from "@/lib/client/screen-lock";
+import { notifySessionRestored, setScreenLockActive } from "@/lib/client/session-store";
+import { signInAgain } from "@/lib/client/sign-in-again";
 
 export const DEFAULT_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 const ACTIVITY_THROTTLE_MS = 1_000;
@@ -18,9 +26,12 @@ const ACTIVITY_EVENTS = [
 
 const loginErrorSchema = z.object({
   error: z.string(),
+  code: z.string().optional(),
 });
 
 export interface InactivityLockProps {
+  /** Signed-in user; a full re-login from the lock screen must match it. */
+  readonly userId: string;
   /** Optional email/identifier for the signed-in user; falls back to current session unlock. */
   readonly actorEmail?: string | null;
   /** Human-readable label shown on the lock card (e.g., council registration and role). */
@@ -34,6 +45,7 @@ export interface InactivityLockProps {
 }
 
 export function InactivityLock({
+  userId,
   actorEmail = null,
   actorLabel,
   idleTimeoutMs = DEFAULT_IDLE_TIMEOUT_MS,
@@ -50,6 +62,12 @@ export function InactivityLock({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isUnlocking, setIsUnlocking] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [needsFullLogin, setNeedsFullLogin] = useState(false);
+  const [identifier, setIdentifier] = useState("");
+  const identifierInputId = useId();
+  const lockRequestRef = useRef<Promise<void>>(Promise.resolve());
+  const isRemoteChangeRef = useRef(false);
+  const channelRef = useRef<ReturnType<typeof openScreenLockChannel> | null>(null);
 
   const dialogRef = useRef<HTMLDialogElement>(null);
   const passwordInputRef = useRef<HTMLInputElement>(null);
@@ -71,6 +89,46 @@ export function InactivityLock({
     [controlledLocked],
   );
 
+  const lockStateRef = useRef({ isLocked, setLocked });
+  lockStateRef.current = { isLocked, setLocked };
+
+  // Mirror lock and unlock across tabs.
+  useEffect(() => {
+    const channel = openScreenLockChannel((message) => {
+      const nextLocked = message === "locked";
+      if (message === "unlocked") {
+        notifySessionRestored();
+      }
+      if (lockStateRef.current.isLocked !== nextLocked) {
+        isRemoteChangeRef.current = true;
+        lockStateRef.current.setLocked(nextLocked);
+      }
+    });
+    channelRef.current = channel;
+    return () => {
+      channel.close();
+      channelRef.current = null;
+    };
+  }, []);
+
+  // Lock the session on the server too, so reloading cannot bypass the lock screen.
+  useEffect(() => {
+    const isRemote = isRemoteChangeRef.current;
+    isRemoteChangeRef.current = false;
+    if (!isLocked) {
+      return;
+    }
+    setScreenLockActive(true);
+    setNeedsFullLogin(false);
+    if (!isRemote) {
+      channelRef.current?.post("locked");
+      lockRequestRef.current = lockServerSession();
+    }
+    return () => {
+      setScreenLockActive(false);
+    };
+  }, [isLocked]);
+
   // Manage idle timer and passive user activity listeners while unlocked.
   useEffect(() => {
     if (isLocked || idleTimeoutMs <= 0) {
@@ -81,13 +139,16 @@ export function InactivityLock({
       return;
     }
 
+    const idleMs = (): number =>
+      Date.now() - Math.max(lastActivityAtRef.current, readSharedActivity());
+
     const scheduleLockCheck = (delayMs: number): void => {
       if (timerRef.current !== null) {
         window.clearTimeout(timerRef.current);
       }
 
       timerRef.current = window.setTimeout(() => {
-        const elapsed = Date.now() - lastActivityAtRef.current;
+        const elapsed = idleMs();
         if (elapsed >= idleTimeoutMs) {
           setLocked(true);
         } else {
@@ -98,6 +159,7 @@ export function InactivityLock({
 
     lastActivityAtRef.current = Date.now();
     lastThrottleAtRef.current = lastActivityAtRef.current;
+    recordSharedActivity(lastActivityAtRef.current);
     scheduleLockCheck(idleTimeoutMs);
 
     const handleActivity = (): void => {
@@ -107,6 +169,7 @@ export function InactivityLock({
       }
       lastThrottleAtRef.current = now;
       lastActivityAtRef.current = now;
+      recordSharedActivity(now);
       scheduleLockCheck(idleTimeoutMs);
     };
 
@@ -114,7 +177,7 @@ export function InactivityLock({
       if (document.visibilityState !== "visible") {
         return;
       }
-      const elapsed = Date.now() - lastActivityAtRef.current;
+      const elapsed = idleMs();
       if (elapsed >= idleTimeoutMs) {
         setLocked(true);
       } else {
@@ -171,6 +234,16 @@ export function InactivityLock({
     };
   }, [isLocked]);
 
+  function finishUnlock(): void {
+    setPassword("");
+    setErrorMessage(null);
+    lastActivityAtRef.current = Date.now();
+    recordSharedActivity(lastActivityAtRef.current);
+    notifySessionRestored();
+    channelRef.current?.post("unlocked");
+    setLocked(false);
+  }
+
   async function handleUnlock(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (isUnlocking || isLoggingOut) {
@@ -185,6 +258,21 @@ export function InactivityLock({
 
     setIsUnlocking(true);
     setErrorMessage(null);
+
+    // A late lock request must not land on top of the new session.
+    await lockRequestRef.current;
+
+    if (needsFullLogin) {
+      const result = await signInAgain(identifier.trim(), password, userId);
+      setIsUnlocking(false);
+      setPassword("");
+      if (result.ok) {
+        finishUnlock();
+      } else {
+        setErrorMessage(result.message);
+      }
+      return;
+    }
 
     const trimmedEmail = actorEmail?.trim() ?? "";
     const payload =
@@ -204,7 +292,10 @@ export function InactivityLock({
 
       if (!response.ok) {
         const parsedError = loginErrorSchema.safeParse(rawBody);
-        if (parsedError.success) {
+        if (parsedError.success && parsedError.data.code === "SESSION_EXPIRED") {
+          setNeedsFullLogin(true);
+          setErrorMessage("Sessão expirada. Informe seu usuário e senha para continuar.");
+        } else if (parsedError.success) {
           setErrorMessage(parsedError.data.error);
         } else if (response.status === 429) {
           setErrorMessage(
@@ -222,10 +313,7 @@ export function InactivityLock({
         return;
       }
 
-      setPassword("");
-      setErrorMessage(null);
-      lastActivityAtRef.current = Date.now();
-      setLocked(false);
+      finishUnlock();
     } catch {
       setErrorMessage(
         "Erro de conexão com o servidor. Verifique sua rede e tente novamente.",
@@ -336,6 +424,31 @@ export function InactivityLock({
             className="space-y-4"
             noValidate
           >
+            {needsFullLogin && (
+              <div>
+                <label
+                  htmlFor={identifierInputId}
+                  className="mb-1.5 block text-sm font-semibold text-[#263547]"
+                >
+                  Usuário ou E-mail
+                </label>
+                <input
+                  id={identifierInputId}
+                  name="username"
+                  type="text"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  required
+                  value={identifier}
+                  onChange={(event) => {
+                    setIdentifier(event.target.value);
+                  }}
+                  className="block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/25"
+                />
+              </div>
+            )}
+
             <div>
               <label
                 htmlFor={passwordInputId}

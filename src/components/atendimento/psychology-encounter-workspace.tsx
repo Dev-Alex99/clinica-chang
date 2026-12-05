@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
 import type { BiologicalSex, EncounterPriority, EncounterStatus } from "@/db/schema/enums";
@@ -12,6 +12,10 @@ import {
   getTodayBahiaDateString,
   QuickScheduleModal,
 } from "@/components/shared/quick-schedule-modal";
+import { apiFetch } from "@/lib/client/api-fetch";
+import { outcomeForStatus, useDraftAutosave } from "@/lib/client/use-draft-autosave";
+import type { PersistOutcome, SaveTrigger } from "@/lib/client/use-draft-autosave";
+import { DraftStatus } from "./draft-status";
 
 const BAHIA_TIMEZONE = "America/Bahia";
 
@@ -349,25 +353,42 @@ export function PsychologyEncounterWorkspace({
   const patientDisplayName = patient.socialName ?? patient.fullName;
   const patientAge = calculateAgeYears(patient.birthDate);
 
+  const [saveProblem, setSaveProblem] = useState<string | null>(null);
+  const currentRecordRef = useRef(currentRecord);
+  currentRecordRef.current = currentRecord;
+
+  const autosave = useDraftAutosave({
+    snapshot: JSON.stringify(form),
+    enabled: !isLoadingData && loadError === null && !isSigned,
+    paused: isSigning || showSignConfirm,
+    canAutosave:
+      form.demandOrComplaint.trim().length > 0 &&
+      form.sessionEvolution.trim().length > 0 &&
+      parseOptionalSessionNumber(form.sessionNumber) !== "INVALID",
+    hasOtherUnsavedText: addendumReason.trim().length > 0 || addendumContent.trim().length > 0,
+    persist: persistDraft,
+  });
+  const { resetBaseline } = autosave;
+
   const loadWorkspaceData = useCallback(async () => {
     setIsLoadingData(true);
     setLoadError(null);
 
     try {
       const [recordsRes, docsRes] = await Promise.all([
-        fetch(`/api/v1/patients/${patient.id}/psychology-records`, {
+        apiFetch(`/api/v1/patients/${patient.id}/psychology-records`, {
           method: "GET",
           credentials: "same-origin",
           cache: "no-store",
         }),
-        fetch(`/api/v1/documents?encounterId=${encodeURIComponent(initialEncounter.id)}`, {
+        apiFetch(`/api/v1/documents?encounterId=${encodeURIComponent(initialEncounter.id)}`, {
           method: "GET",
           credentials: "same-origin",
           cache: "no-store",
         }),
       ]);
 
-      const recordsJson: unknown = await recordsRes.json();
+      const recordsJson: unknown = await recordsRes.json().catch(() => null);
       if (!recordsRes.ok) {
         throw new Error(
           extractApiErrorMessage(
@@ -384,19 +405,23 @@ export function PsychologyEncounterWorkspace({
         parsedRecords.data.find((item) => item.encounterId === initialEncounter.id) ?? null;
 
       if (matchingRecord !== null) {
-        setForm(populateFormFromRecord(matchingRecord));
+        const loadedForm = populateFormFromRecord(matchingRecord);
+        setForm(loadedForm);
+        resetBaseline(JSON.stringify(loadedForm));
         setIsSummaryExpanded((matchingRecord.multidisciplinarySummary ?? "").trim().length > 0);
       } else {
         const maxSession = parsedRecords.data.reduce<number>((acc, item) => {
           const num = item.sessionNumber ?? 0;
           return num > acc ? num : acc;
         }, 0);
-        setForm(buildEmptyForm(maxSession + 1));
+        const emptyForm = buildEmptyForm(maxSession + 1);
+        setForm(emptyForm);
+        resetBaseline(JSON.stringify(emptyForm));
         setIsSummaryExpanded(false);
       }
 
       if (docsRes.ok) {
-        const docsJson: unknown = await docsRes.json();
+        const docsJson: unknown = await docsRes.json().catch(() => null);
         const parsedDocs = documentsListResponseSchema.safeParse(docsJson);
         if (parsedDocs.success) {
           setDocuments(parsedDocs.data.data);
@@ -404,37 +429,43 @@ export function PsychologyEncounterWorkspace({
       }
     } catch (error: unknown) {
       setLoadError(
-        error instanceof Error
+        error instanceof Error && !(error instanceof z.ZodError) && !(error instanceof TypeError)
           ? error.message
           : "Erro ao carregar os dados sigilosos do atendimento.",
       );
     } finally {
       setIsLoadingData(false);
     }
-  }, [initialEncounter.id, patient.id]);
+  }, [initialEncounter.id, patient.id, resetBaseline]);
 
   useEffect(() => {
     void loadWorkspaceData();
   }, [loadWorkspaceData]);
 
-  async function saveDraftInternal(): Promise<PsychologyRecordDto | null> {
+  /** Saves the on-screen draft. Never replaces local fields: the user may still be typing. */
+  async function persistDraft(trigger: SaveTrigger): Promise<PersistOutcome> {
+    const isManual = trigger === "manual";
+    const current = currentRecordRef.current;
+    const fail = (message: string, outcome: PersistOutcome): PersistOutcome => {
+      setSaveProblem(message);
+      if (isManual) {
+        setFeedback({ kind: "error", message });
+      }
+      return outcome;
+    };
+
     const parsedSessionNumber = parseOptionalSessionNumber(form.sessionNumber);
     if (parsedSessionNumber === "INVALID") {
-      setFeedback({
-        kind: "error",
-        message: "Número da sessão deve ser um inteiro entre 1 e 10000.",
-      });
-      return null;
+      return fail("Número da sessão deve ser um inteiro entre 1 e 10000.", "rejected");
     }
 
     const demand = form.demandOrComplaint.trim();
     const evolution = form.sessionEvolution.trim();
     if (demand.length === 0 || evolution.length === 0) {
-      setFeedback({
-        kind: "error",
-        message: "Preencha os campos obrigatórios: Demanda / Queixa e Evolução da Sessão.",
-      });
-      return null;
+      return fail(
+        "Preencha os campos obrigatórios: Demanda / Queixa e Evolução da Sessão.",
+        "rejected",
+      );
     }
 
     const contentPayload = {
@@ -455,12 +486,14 @@ export function PsychologyEncounterWorkspace({
         : null;
 
     setIsSaving(true);
-    setFeedback(null);
+    if (isManual) {
+      setFeedback(null);
+    }
 
     try {
       const response =
-        currentRecord === null
-          ? await fetch(`/api/v1/patients/${patient.id}/psychology-records`, {
+        current === null
+          ? await apiFetch(`/api/v1/patients/${patient.id}/psychology-records`, {
               method: "POST",
               credentials: "same-origin",
               headers: { "Content-Type": "application/json" },
@@ -471,7 +504,7 @@ export function PsychologyEncounterWorkspace({
                 multidisciplinarySummary: summaryValue,
               }),
             })
-          : await fetch(`/api/v1/psychology-records/${currentRecord.id}`, {
+          : await apiFetch(`/api/v1/psychology-records/${current.id}`, {
               method: "PATCH",
               credentials: "same-origin",
               headers: { "Content-Type": "application/json" },
@@ -482,19 +515,16 @@ export function PsychologyEncounterWorkspace({
               }),
             });
 
-      const responseJson: unknown = await response.json();
+      const responseJson: unknown = await response.json().catch(() => null);
       if (!response.ok) {
-        setFeedback({
-          kind: "error",
-          message: extractApiErrorMessage(
-            responseJson,
-            "Não foi possível salvar o rascunho psicológico.",
-          ),
-        });
-        return null;
+        return fail(
+          extractApiErrorMessage(responseJson, "Não foi possível salvar o rascunho psicológico."),
+          outcomeForStatus(response.status),
+        );
       }
 
       const parsed = singlePsychologyRecordResponseSchema.parse(responseJson);
+      currentRecordRef.current = parsed.data;
       setRecords((prev) => {
         const exists = prev.some((item) => item.id === parsed.data.id);
         if (exists) {
@@ -502,18 +532,13 @@ export function PsychologyEncounterWorkspace({
         }
         return [parsed.data, ...prev];
       });
-      setForm(populateFormFromRecord(parsed.data));
-      setFeedback({
-        kind: "success",
-        message: "Rascunho salvo com sucesso.",
-      });
-      return parsed.data;
+      setSaveProblem(null);
+      if (isManual) {
+        setFeedback({ kind: "success", message: "Rascunho salvo com sucesso." });
+      }
+      return "saved";
     } catch {
-      setFeedback({
-        kind: "error",
-        message: "Erro de comunicação ao salvar o rascunho psicológico.",
-      });
-      return null;
+      return fail("Erro de comunicação ao salvar o rascunho psicológico.", "retry");
     } finally {
       setIsSaving(false);
     }
@@ -524,7 +549,7 @@ export function PsychologyEncounterWorkspace({
     if (isSigned || isSaving || isSigning) {
       return;
     }
-    await saveDraftInternal();
+    await autosave.save("manual", true);
   }
 
   async function handleConfirmSign(): Promise<void> {
@@ -532,17 +557,26 @@ export function PsychologyEncounterWorkspace({
       return;
     }
 
-    const saved = await saveDraftInternal();
-    if (saved === null) {
-      setShowSignConfirm(false);
-      return;
-    }
-
     setIsSigning(true);
     setFeedback(null);
 
     try {
-      const response = await fetch(`/api/v1/psychology-records/${saved.id}/sign`, {
+      const isSaved = await autosave.save("manual", true);
+      const saved = currentRecordRef.current;
+      if (!isSaved || saved === null) {
+        setShowSignConfirm(false);
+        return;
+      }
+      if (autosave.isDirtyNow()) {
+        setShowSignConfirm(false);
+        setFeedback({
+          kind: "error",
+          message: "O texto mudou durante o salvamento. Revise e assine novamente.",
+        });
+        return;
+      }
+
+      const response = await apiFetch(`/api/v1/psychology-records/${saved.id}/sign`, {
         method: "POST",
         credentials: "same-origin",
       });
@@ -560,9 +594,13 @@ export function PsychologyEncounterWorkspace({
       }
 
       const parsed = singlePsychologyRecordResponseSchema.parse(responseJson);
+      currentRecordRef.current = parsed.data;
       setRecords((prev) =>
         prev.map((item) => (item.id === parsed.data.id ? parsed.data : item)),
       );
+      const signedForm = populateFormFromRecord(parsed.data);
+      setForm(signedForm);
+      resetBaseline(JSON.stringify(signedForm));
       setShowSignConfirm(false);
       setFeedback({
         kind: "success",
@@ -598,7 +636,7 @@ export function PsychologyEncounterWorkspace({
     setFeedback(null);
 
     try {
-      const response = await fetch(`/api/v1/psychology-records/${currentRecord.id}/addendums`, {
+      const response = await apiFetch(`/api/v1/psychology-records/${currentRecord.id}/addendums`, {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -653,7 +691,20 @@ export function PsychologyEncounterWorkspace({
     setFeedback(null);
 
     try {
-      const response = await fetch(`/api/v1/encounters/${initialEncounter.id}/transition`, {
+      if (targetStatus === "FINISHED" && autosave.isDirtyNow()) {
+        const isSaved = await autosave.save("manual");
+        if (!isSaved || autosave.isDirtyNow()) {
+          setFeedback({
+            kind: "error",
+            message:
+              "Há alterações não salvas no registro. Preencha os campos obrigatórios e salve; o atendimento não foi finalizado.",
+          });
+          return;
+        }
+        setFeedback(null);
+      }
+
+      const response = await apiFetch(`/api/v1/encounters/${initialEncounter.id}/transition`, {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -736,7 +787,7 @@ export function PsychologyEncounterWorkspace({
     setDocumentFeedback(null);
 
     try {
-      const response = await fetch("/api/v1/documents", {
+      const response = await apiFetch("/api/v1/documents", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -913,13 +964,19 @@ export function PsychologyEncounterWorkspace({
               <span>Agendar Retorno</span>
             </button>
 
-            {!isSigned && (
+            {!isSigned && loadError === null && (
               <>
+                <DraftStatus
+                  isSaving={isSaving}
+                  isDirty={autosave.isDirty}
+                  lastSavedAt={autosave.lastSavedAt}
+                  problem={autosave.hasAutosaveFailed ? saveProblem : null}
+                />
                 <button
                   type="button"
                   onClick={() => {
                     if (!isSigned && !isSaving && !isSigning) {
-                      void saveDraftInternal();
+                      void autosave.save("manual", true);
                     }
                   }}
                   disabled={isLoadingData || isSaving || isSigning}
@@ -1025,6 +1082,18 @@ export function PsychologyEncounterWorkspace({
         >
           <p className="font-semibold">Erro ao carregar prontuário psicológico</p>
           <p className="mt-0.5">{loadError}</p>
+          <p className="mt-0.5">
+            A edição está bloqueada para não sobrescrever um registro existente.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              void loadWorkspaceData();
+            }}
+            className="mt-2 min-h-9 rounded-lg bg-[#263547] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1B2735]"
+          >
+            Tentar novamente
+          </button>
         </div>
       )}
 
@@ -1059,7 +1128,11 @@ export function PsychologyEncounterWorkspace({
               </div>
             </div>
 
-            {isLoadingData ? (
+            {loadError !== null && !isLoadingData ? (
+              <p className="py-4 text-sm text-slate-600">
+                Registro indisponível. Use &quot;Tentar novamente&quot; acima.
+              </p>
+            ) : isLoadingData ? (
               <div className="space-y-3 py-4">
                 <div className="h-4 w-1/3 animate-pulse rounded bg-slate-200" />
                 <div className="h-20 w-full animate-pulse rounded bg-slate-100" />
@@ -1085,7 +1158,7 @@ export function PsychologyEncounterWorkspace({
                       type="number"
                       min={1}
                       max={10000}
-                      disabled={isSigned}
+                      disabled={isSigned || isSigning}
                       value={form.sessionNumber}
                       onChange={(e) =>
                         setForm((prev) => ({ ...prev, sessionNumber: e.target.value }))
@@ -1105,7 +1178,7 @@ export function PsychologyEncounterWorkspace({
                       id="demandOrComplaint"
                       rows={2}
                       required
-                      disabled={isSigned}
+                      disabled={isSigned || isSigning}
                       value={form.demandOrComplaint}
                       onChange={(e) =>
                         setForm((prev) => ({ ...prev, demandOrComplaint: e.target.value }))
@@ -1127,7 +1200,7 @@ export function PsychologyEncounterWorkspace({
                     id="sessionEvolution"
                     rows={4}
                     required
-                    disabled={isSigned}
+                    disabled={isSigned || isSigning}
                     value={form.sessionEvolution}
                     onChange={(e) =>
                       setForm((prev) => ({ ...prev, sessionEvolution: e.target.value }))
@@ -1148,7 +1221,7 @@ export function PsychologyEncounterWorkspace({
                     <textarea
                       id="therapeuticPlan"
                       rows={2}
-                      disabled={isSigned}
+                      disabled={isSigned || isSigning}
                       value={form.therapeuticPlan}
                       onChange={(e) =>
                         setForm((prev) => ({ ...prev, therapeuticPlan: e.target.value }))
@@ -1168,7 +1241,7 @@ export function PsychologyEncounterWorkspace({
                     <textarea
                       id="interventions"
                       rows={2}
-                      disabled={isSigned}
+                      disabled={isSigned || isSigning}
                       value={form.interventions}
                       onChange={(e) =>
                         setForm((prev) => ({ ...prev, interventions: e.target.value }))
@@ -1190,7 +1263,7 @@ export function PsychologyEncounterWorkspace({
                     <textarea
                       id="riskAssessment"
                       rows={2}
-                      disabled={isSigned}
+                      disabled={isSigned || isSigning}
                       value={form.riskAssessment}
                       onChange={(e) =>
                         setForm((prev) => ({ ...prev, riskAssessment: e.target.value }))
@@ -1210,7 +1283,7 @@ export function PsychologyEncounterWorkspace({
                     <textarea
                       id="nextSessionFocus"
                       rows={2}
-                      disabled={isSigned}
+                      disabled={isSigned || isSigning}
                       value={form.nextSessionFocus}
                       onChange={(e) =>
                         setForm((prev) => ({ ...prev, nextSessionFocus: e.target.value }))
@@ -1273,7 +1346,7 @@ export function PsychologyEncounterWorkspace({
                         id="multidisciplinarySummary"
                         aria-label="Síntese Multiprofissional (Opcional)"
                         rows={3}
-                        disabled={isSigned}
+                        disabled={isSigned || isSigning}
                         value={form.multidisciplinarySummary}
                         onChange={(e) =>
                           setForm((prev) => ({

@@ -10,6 +10,9 @@ import {
   InactivityLock,
 } from "@/components/layout/inactivity-lock";
 import { TvPairingModal } from "@/components/layout/tv-pairing-modal";
+import { ChangePasswordDialog } from "@/components/layout/change-password-dialog";
+import { SessionExpiredDialog } from "@/components/layout/session-expired-dialog";
+import { flushUnsavedWork, hasUnsavedWork } from "@/lib/client/unsaved-changes";
 import { hasAnyRole } from "@/lib/auth/roles";
 import type { AuthActor, Role } from "@/lib/auth/roles";
 
@@ -50,6 +53,7 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isTvModalOpen, setIsTvModalOpen] = useState(false);
   const [isScreenLocked, setIsScreenLocked] = useState(false);
+  const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
 
   const canAccessRecepcao = hasAnyRole(actor, ["SECRETARY", "ADMIN"]);
   const canAccessAtendimento = hasAnyRole(actor, ["DOCTOR", "PSYCHOLOGIST"]);
@@ -67,6 +71,14 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
 
   async function handleLogout(): Promise<void> {
     if (isLoggingOut) {
+      return;
+    }
+
+    if (
+      hasUnsavedWork() &&
+      !(await flushUnsavedWork()) &&
+      !window.confirm("Há alterações não salvas que serão perdidas. Sair mesmo assim?")
+    ) {
       return;
     }
 
@@ -210,6 +222,16 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
             <button
               type="button"
               onClick={() => {
+                setIsPasswordDialogOpen(true);
+              }}
+              className="inline-flex min-h-9 items-center rounded-lg border border-[var(--brand-aqua-border)] bg-white px-3 py-1.5 text-sm font-semibold text-[#263547] transition-colors hover:border-[#9ED8DF] hover:bg-[#E6F6F8] hover:text-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1"
+            >
+              Alterar senha
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
                 setIsScreenLocked(true);
               }}
               title="Bloquear tela"
@@ -276,7 +298,23 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
         />
       )}
 
+      {isPasswordDialogOpen && (
+        <ChangePasswordDialog
+          onClose={() => {
+            setIsPasswordDialogOpen(false);
+          }}
+        />
+      )}
+
+      <SessionExpiredDialog
+        userId={actor.userId}
+        onLeave={() => {
+          void handleLogout();
+        }}
+      />
+
       <InactivityLock
+        userId={actor.userId}
         actorLabel={actorLabel}
         idleTimeoutMs={DEFAULT_IDLE_TIMEOUT_MS}
         isLocked={isScreenLocked}

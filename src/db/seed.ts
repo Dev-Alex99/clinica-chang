@@ -25,6 +25,7 @@ import {
   userRoles,
   users,
 } from "./schema";
+import { isDisposableDatabaseUrl } from "./disposable-database";
 import type {
   AllergyCategory,
   AllergySeverity,
@@ -1582,6 +1583,18 @@ async function seedDevDemoData(ctx: DevDemoContext): Promise<void> {
     .onConflictDoNothing();
 }
 
+/**
+ * Demo data creates accounts with passwords published in this repository and signed
+ * records that cannot be deleted, so it may only target a local `_dev`/`_test` database.
+ */
+function assertDisposableDatabase(databaseUrl: string | undefined): void {
+  if (databaseUrl === undefined || !isDisposableDatabaseUrl(databaseUrl)) {
+    throw new Error(
+      "Refusing to seed demo data: DATABASE_URL must point to a local database ending in _dev or _test.",
+    );
+  }
+}
+
 async function countRows(tableName: string): Promise<number> {
   const db = getDb();
   const result = await db.execute<{ count: string }>(
@@ -1648,6 +1661,7 @@ async function seed(): Promise<void> {
   // 4. Dev-only sample clinic staff & realistic Bahian demo data (strictly skipped in production)
   const isProduction = process.env.NODE_ENV === "production";
   if (!isProduction) {
+    assertDisposableDatabase(process.env.DATABASE_URL);
     const allSpecialties = await db.select().from(specialties);
     const specialtyByCode = new Map(allSpecialties.map((row) => [row.code, row.id]));
 

@@ -1,0 +1,133 @@
+"use client";
+
+import { useId, useState, useSyncExternalStore } from "react";
+import type { FormEvent } from "react";
+import { ModalDialog } from "@/components/shared/modal-dialog";
+import {
+  getSessionExpiredSnapshot,
+  notifySessionRestored,
+  subscribeSessionState,
+} from "@/lib/client/session-store";
+import { signInAgain } from "@/lib/client/sign-in-again";
+
+interface SessionExpiredDialogProps {
+  readonly userId: string;
+  readonly onLeave: () => void;
+}
+
+const INPUT_CLASS =
+  "mt-1 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/25";
+
+export function SessionExpiredDialog(props: SessionExpiredDialogProps) {
+  const isExpired = useSyncExternalStore(
+    subscribeSessionState,
+    getSessionExpiredSnapshot,
+    () => false,
+  );
+  return isExpired ? <ReLoginForm {...props} /> : null;
+}
+
+function ReLoginForm({ userId, onLeave }: SessionExpiredDialogProps) {
+  const titleId = useId();
+  const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (identifier.trim().length === 0 || password.length === 0) {
+      setErrorMessage("Informe seu usuário ou e-mail e sua senha.");
+      return;
+    }
+    setIsSubmitting(true);
+    setErrorMessage(null);
+    const result = await signInAgain(identifier.trim(), password, userId);
+    setIsSubmitting(false);
+    if (result.ok) {
+      notifySessionRestored();
+    } else {
+      setPassword("");
+      setErrorMessage(result.message);
+    }
+  }
+
+  return (
+    <ModalDialog
+      labelledBy={titleId}
+      busy
+      onClose={() => {}}
+      className="max-w-sm rounded-2xl border-[#C3E7EC] p-6"
+    >
+      <h2 id={titleId} className="text-lg font-bold text-[#263547]">
+        Sua sessão expirou
+      </h2>
+      <p className="mt-1 text-sm text-[#263547]/85">
+        Entre novamente para continuar. O que foi digitado nesta tela está preservado; depois,
+        repita a última ação.
+      </p>
+      <form
+        noValidate
+        onSubmit={(event) => {
+          void handleSubmit(event);
+        }}
+        className="mt-4 space-y-3"
+      >
+        {errorMessage !== null && (
+          <p
+            role="alert"
+            className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-800"
+          >
+            {errorMessage}
+          </p>
+        )}
+        <label className="block text-sm font-semibold text-[#263547]">
+          Usuário ou E-mail
+          <input
+            data-autofocus
+            name="username"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            required
+            value={identifier}
+            onChange={(event) => {
+              setIdentifier(event.target.value);
+            }}
+            className={INPUT_CLASS}
+          />
+        </label>
+        <label className="block text-sm font-semibold text-[#263547]">
+          Senha
+          <input
+            type="password"
+            name="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(event) => {
+              setPassword(event.target.value);
+            }}
+            className={INPUT_CLASS}
+          />
+        </label>
+        <div className="flex justify-end gap-2.5 pt-1">
+          <button
+            type="button"
+            onClick={onLeave}
+            className="min-h-10 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#263547] hover:bg-slate-50"
+          >
+            Sair da Conta
+          </button>
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="min-h-10 rounded-lg bg-[#263547] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1B2735] disabled:opacity-60"
+          >
+            {isSubmitting ? "Entrando..." : "Entrar"}
+          </button>
+        </div>
+      </form>
+    </ModalDialog>
+  );
+}

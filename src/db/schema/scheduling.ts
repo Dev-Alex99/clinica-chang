@@ -99,6 +99,7 @@ export const encounters = pgTable(
     index("idx_encounters_active_queue")
       .on(table.professionalId, table.status, table.priorityLevel, table.checkedInAt)
       .where(sql`${table.status} IN ('WAITING', 'CALLED', 'IN_PROGRESS')`),
+    index("idx_encounters_checked_in_at").on(table.checkedInAt),
     index("idx_encounters_patient_history").on(table.patientId, table.checkedInAt),
   ],
 );

@@ -15,6 +15,7 @@ import type { CouncilType } from "@/db/schema/enums";
 import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { DbOrTx } from "@/lib/audit/audit-service";
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/auth/password-policy";
 import { hashPassword } from "@/lib/auth/password";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import { roleSchema } from "@/lib/auth/roles";
@@ -44,8 +45,8 @@ export const createAdminUserSchema = z
       .max(200, "Nome completo muito longo."),
     password: z
       .string()
-      .min(6, "A senha deve ter no mínimo 6 caracteres.")
-      .max(128, "Senha muito longa."),
+      .min(MIN_PASSWORD_LENGTH, `A senha deve ter no mínimo ${MIN_PASSWORD_LENGTH} caracteres.`)
+      .max(MAX_PASSWORD_LENGTH, "Senha muito longa."),
     roles: z
       .array(roleSchema)
       .min(1, "Selecione pelo menos um perfil de acesso."),
@@ -102,8 +103,8 @@ export const updateAdminUserSchema = z
     isActive: z.boolean().optional(),
     newPassword: z
       .string()
-      .min(6, "A nova senha deve ter no mínimo 6 caracteres.")
-      .max(128, "Senha muito longa.")
+      .min(MIN_PASSWORD_LENGTH, `A nova senha deve ter no mínimo ${MIN_PASSWORD_LENGTH} caracteres.`)
+      .max(MAX_PASSWORD_LENGTH, "Senha muito longa.")
       .optional(),
     fullName: z
       .string()

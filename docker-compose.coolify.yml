@@ -16,8 +16,8 @@ services:
     environment:
       NODE_ENV: production
       APP_TIMEZONE: ${APP_TIMEZONE:-America/Bahia}
-      DATABASE_URL: postgresql://${POSTGRES_USER:-clinica_chang}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-clinica_chang}
-      PSYCHOLOGY_ENCRYPTION_KEY: ${PSYCHOLOGY_ENCRYPTION_KEY}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-clinica_chang}:${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD (openssl rand -hex 32)}@db:5432/${POSTGRES_DB:-clinica_chang}
+      PSYCHOLOGY_ENCRYPTION_KEY: ${PSYCHOLOGY_ENCRYPTION_KEY:?Defina PSYCHOLOGY_ENCRYPTION_KEY (openssl rand -hex 32)}
       CLINIC_NAME: ${CLINIC_NAME:-Clínica Chang}
       CLINIC_ADDRESS: ${CLINIC_ADDRESS:-Rua Roque Reinaldo, nº 11 - Bairro Ruy Falcão - Pau Brasil - BA - CEP 45890-000}
       CLINIC_CITY: ${CLINIC_CITY:-Pau Brasil/BA}
@@ -62,9 +62,32 @@ services:
     networks:
       - clinica_chang_internal
 
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    mem_limit: 256m
+    depends_on:
+      # Waiting for the app guarantees migrations ran before the first dump.
+      app:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-clinica_chang}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-clinica_chang}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+    volumes:
+      - ./docker/backup.sh:/usr/local/bin/backup.sh:ro
+      - clinica_chang_attachments:/data/attachments:ro
+      - clinica_chang_backups:/backups
+    entrypoint: ["/bin/sh", "/usr/local/bin/backup.sh"]
+    networks:
+      - clinica_chang_internal
+
 volumes:
   clinica_chang_pgdata:
   clinica_chang_attachments:
+  clinica_chang_backups:
 
 networks:
   clinica_chang_internal:

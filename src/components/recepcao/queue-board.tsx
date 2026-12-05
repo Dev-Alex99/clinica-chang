@@ -40,6 +40,11 @@ import type {
   PatientListItemDto,
   ReleasedDocumentItemDto,
 } from "./types";
+import { apiFetch } from "@/lib/client/api-fetch";
+import { useQueueStream } from "@/lib/client/use-queue-stream";
+import { ModalDialog } from "@/components/shared/modal-dialog";
+import { ConnectionNotice } from "@/components/shared/connection-notice";
+import { useLatestRequest } from "@/lib/client/use-latest-request";
 
 export interface QueueBoardProps {
   readonly catalog: ClinicCatalogDto;
@@ -262,13 +267,16 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
     };
   });
 
+  const beginQueueRequest = useLatestRequest();
+
   const fetchEncounters = useCallback(async (silent = false) => {
+    const isLatest = beginQueueRequest();
     if (!silent) {
       setIsLoading(true);
     }
     setLoadError(null);
     try {
-      const response = await fetch("/api/v1/encounters", {
+      const response = await apiFetch("/api/v1/encounters", {
         credentials: "same-origin",
         cache: "no-store",
       });
@@ -278,6 +286,9 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
         rawBody = await response.json();
       } catch {
         rawBody = null;
+      }
+      if (!isLatest()) {
+        return;
       }
 
       if (!response.ok) {
@@ -297,17 +308,19 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
 
       setEncounters(parsed.data.data);
     } catch {
-      setLoadError("Erro de conexão ao atualizar a sala de espera.");
+      if (isLatest()) {
+        setLoadError("Erro de conexão ao atualizar a sala de espera.");
+      }
     } finally {
-      if (!silent) {
+      if (isLatest()) {
         setIsLoading(false);
       }
     }
-  }, []);
+  }, [beginQueueRequest]);
 
   const fetchPendingReferrals = useCallback(async () => {
     try {
-      const response = await fetch("/api/v1/referrals?status=PENDING", {
+      const response = await apiFetch("/api/v1/referrals?status=PENDING", {
         credentials: "same-origin",
         cache: "no-store",
       });
@@ -342,31 +355,11 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
     return () => clearInterval(interval);
   }, []);
 
-  // Real-time SSE subscription
-  useEffect(() => {
-    if (typeof EventSource === "undefined") {
-      return;
-    }
-
-    const eventSource = new EventSource("/api/v1/encounters/stream");
-
-    const handleQueueChange = (): void => {
-      void fetchEncounters(true);
-      void fetchPendingReferrals();
-    };
-
-    eventSource.onmessage = handleQueueChange;
-    eventSource.addEventListener("ENCOUNTER_CREATED", handleQueueChange);
-    eventSource.addEventListener("ENCOUNTER_UPDATED", handleQueueChange);
-    eventSource.addEventListener("ENCOUNTER_REASSIGNED", handleQueueChange);
-
-    return () => {
-      eventSource.removeEventListener("ENCOUNTER_CREATED", handleQueueChange);
-      eventSource.removeEventListener("ENCOUNTER_UPDATED", handleQueueChange);
-      eventSource.removeEventListener("ENCOUNTER_REASSIGNED", handleQueueChange);
-      eventSource.close();
-    };
-  }, [fetchEncounters, fetchPendingReferrals]);
+  // Real-time updates with polling fallback
+  const { isUnstable: isStreamUnstable } = useQueueStream(() => {
+    void fetchEncounters(true);
+    void fetchPendingReferrals();
+  });
 
   // Patient search inside Walk-in modal
   useEffect(() => {
@@ -374,6 +367,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
       return;
     }
 
+    let isStale = false;
     const timer = setTimeout(() => {
       void (async () => {
         setIsSearchingPatients(true);
@@ -382,7 +376,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
           if (patientSearchTerm.trim().length > 0) {
             params.set("q", patientSearchTerm.trim());
           }
-          const response = await fetch(`/api/v1/patients?${params.toString()}`, {
+          const response = await apiFetch(`/api/v1/patients?${params.toString()}`, {
             credentials: "same-origin",
             cache: "no-store",
           });
@@ -391,18 +385,23 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
           }
           const rawBody: unknown = await response.json();
           const parsed = patientsListResponseSchema.safeParse(rawBody);
-          if (parsed.success) {
+          if (parsed.success && !isStale) {
             setPatientResults(parsed.data.data);
           }
         } catch {
           // Keep current results
         } finally {
-          setIsSearchingPatients(false);
+          if (!isStale) {
+            setIsSearchingPatients(false);
+          }
         }
       })();
     }, 220);
 
-    return () => clearTimeout(timer);
+    return () => {
+      isStale = true;
+      clearTimeout(timer);
+    };
   }, [isWalkInModalOpen, patientSearchTerm]);
 
   async function toggleEncounterDocuments(encounterId: string): Promise<void> {
@@ -423,7 +422,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
 
     try {
       const params = new URLSearchParams({ encounterId });
-      const response = await fetch(`/api/v1/documents?${params.toString()}`, {
+      const response = await apiFetch(`/api/v1/documents?${params.toString()}`, {
         credentials: "same-origin",
         cache: "no-store",
       });
@@ -501,7 +500,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
     setBusyReferralId(referral.id);
 
     try {
-      const response = await fetch(`/api/v1/referrals/${referral.id}`, {
+      const response = await apiFetch(`/api/v1/referrals/${referral.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
@@ -595,7 +594,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
     setSharingDocId(doc.id);
 
     try {
-      const shareResponse = await fetch(`/api/v1/documents/${doc.id}/share`, {
+      const shareResponse = await apiFetch(`/api/v1/documents/${doc.id}/share`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
@@ -634,7 +633,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
       let phone = patientPhoneCacheRef.current[doc.patientId] ?? "";
       if (phone.length === 0) {
         try {
-          const patientResponse = await fetch(`/api/v1/patients/${doc.patientId}`, {
+          const patientResponse = await apiFetch(`/api/v1/patients/${doc.patientId}`, {
             credentials: "same-origin",
             cache: "no-store",
           });
@@ -749,7 +748,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
 
     setIsSubmittingWalkIn(true);
     try {
-      const response = await fetch("/api/v1/encounters", {
+      const response = await apiFetch("/api/v1/encounters", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
@@ -781,7 +780,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
       const linkedReferralId = resolvingReferralId;
       if (linkedReferralId !== null) {
         try {
-          await fetch(`/api/v1/referrals/${linkedReferralId}`, {
+          await apiFetch(`/api/v1/referrals/${linkedReferralId}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             credentials: "same-origin",
@@ -820,7 +819,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
     setBusyEncounterId(encounter.id);
 
     try {
-      const response = await fetch(`/api/v1/encounters/${encounter.id}/transition`, {
+      const response = await apiFetch(`/api/v1/encounters/${encounter.id}/transition`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
@@ -881,7 +880,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
     setBusyEncounterId(reassignDraft.encounterId);
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/v1/encounters/${reassignDraft.encounterId}/reassign`,
         {
           method: "POST",
@@ -1370,6 +1369,8 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
         </div>
       )}
 
+      {isStreamUnstable && <ConnectionNotice />}
+
       {loadError !== null && (
         <div
           role="alert"
@@ -1682,255 +1683,258 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
 
       {/* Modal: Check-in Avulso */}
       {isWalkInModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="walk-in-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+        <ModalDialog
+          labelledBy="walk-in-modal-title"
+          onClose={() => {
+            setIsWalkInModalOpen(false);
+            setResolvingReferralId(null);
+          }}
+          busy={isSubmittingWalkIn}
+          className="max-w-xl rounded-2xl border-[#C3E7EC]"
         >
-          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[#C3E7EC] bg-white shadow-xl">
-            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#C3E7EC] bg-[#E6F6F8]/60 px-5 py-3.5">
-              <div>
-                <h2
-                  id="walk-in-modal-title"
-                  className="text-base font-bold text-[#263547]"
-                >
-                  Check-in Avulso
-                </h2>
-                <p className="text-xs text-slate-600">
-                  Coloque o paciente diretamente na sala de espera sem agendamento prévio.
-                </p>
+          <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#C3E7EC] bg-[#E6F6F8]/60 px-5 py-3.5">
+            <div>
+              <h2
+                id="walk-in-modal-title"
+                className="text-base font-bold text-[#263547]"
+              >
+                Check-in Avulso
+              </h2>
+              <p className="text-xs text-slate-600">
+                Coloque o paciente diretamente na sala de espera sem agendamento prévio.
+              </p>
+            </div>
+            <button
+              data-dialog-dismiss
+              type="button"
+              onClick={() => {
+                setIsWalkInModalOpen(false);
+                setResolvingReferralId(null);
+              }}
+              disabled={isSubmittingWalkIn}
+              aria-label="Fechar modal"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#263547]/70 hover:bg-[#E6F6F8] hover:text-[#263547]"
+            >
+              <CloseIcon />
+            </button>
+          </div>
+
+          <form
+            onSubmit={(event) => {
+              void handleCreateWalkIn(event);
+            }}
+            className="space-y-4 p-5"
+            noValidate
+          >
+            {walkInError !== null && (
+              <div
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800"
+              >
+                {walkInError}
               </div>
+            )}
+
+            <div>
+              <label
+                htmlFor="walkin-patient-search"
+                className="mb-1 block text-sm font-semibold text-slate-800"
+              >
+                Paciente *
+              </label>
+              <input
+                id="walkin-patient-search"
+                type="search"
+                value={patientSearchTerm}
+                onChange={(event) => setPatientSearchTerm(event.target.value)}
+                placeholder="Buscar por nome, nome social, CPF ou telefone..."
+                className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+              />
+
+              {selectedPatientLabel.length > 0 && (
+                <p className="mt-1.5 text-xs font-semibold text-[#1E7A84]">
+                  Selecionado: {selectedPatientLabel}
+                </p>
+              )}
+
+              <div className="mt-2 max-h-36 divide-y divide-slate-200 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50/70">
+                {isSearchingPatients ? (
+                  <p className="px-3 py-2 text-xs text-slate-500">
+                    Buscando pacientes...
+                  </p>
+                ) : patientResults.length === 0 ? (
+                  <p className="px-3 py-2 text-xs text-slate-500">
+                    Nenhum paciente encontrado.
+                  </p>
+                ) : (
+                  patientResults.map((patient) => {
+                    const label = getPatientDisplayName(patient);
+                    const age = calculateAgeYears(patient.birthDate);
+                    const isSelected = walkInForm.patientId === patient.id;
+                    return (
+                      <button
+                        key={patient.id}
+                        type="button"
+                        onClick={() => handleSelectWalkInPatient(patient)}
+                        className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors ${
+                          isSelected
+                            ? "bg-[#E6F6F8] font-semibold text-[#263547]"
+                            : "text-slate-700 hover:bg-white"
+                        }`}
+                      >
+                        <span className="flex items-center gap-1.5 truncate">
+                          <span className="truncate">{label}</span>
+                          {age >= 60 && (
+                            <span className="inline-flex shrink-0 rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-amber-800">
+                              {age} anos
+                            </span>
+                          )}
+                        </span>
+                        <span className="shrink-0 tabular-nums text-slate-500">
+                          {patient.cpf ?? patient.phone}
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+
+            <div className="grid gap-3.5 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="walkin-professional"
+                  className="mb-1 block text-sm font-semibold text-slate-800"
+                >
+                  Profissional *
+                </label>
+                <select
+                  id="walkin-professional"
+                  value={walkInForm.professionalId}
+                  onChange={(event) =>
+                    handleWalkInProfessionalChange(event.target.value)
+                  }
+                  className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                >
+                  {catalog.professionals.map((prof) => (
+                    <option key={prof.id} value={prof.id}>
+                      {prof.displayName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="walkin-specialty"
+                  className="mb-1 block text-sm font-semibold text-slate-800"
+                >
+                  Especialidade *
+                </label>
+                <select
+                  id="walkin-specialty"
+                  value={walkInForm.specialtyId}
+                  onChange={(event) =>
+                    setWalkInForm((prev) => ({
+                      ...prev,
+                      specialtyId: event.target.value,
+                    }))
+                  }
+                  className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                >
+                  {walkInSpecialties.map((spec) => (
+                    <option key={spec.id} value={spec.id}>
+                      {spec.namePt}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="walkin-room"
+                  className="mb-1 block text-sm font-semibold text-slate-800"
+                >
+                  Consultório / Sala *
+                </label>
+                <select
+                  id="walkin-room"
+                  value={walkInForm.roomId}
+                  onChange={(event) =>
+                    setWalkInForm((prev) => ({
+                      ...prev,
+                      roomId: event.target.value,
+                    }))
+                  }
+                  className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                >
+                  {catalog.rooms.map((room) => (
+                    <option key={room.id} value={room.id}>
+                      {room.namePt}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="walkin-priority"
+                  className="mb-1 block text-sm font-semibold text-slate-800"
+                >
+                  Prioridade *
+                </label>
+                <select
+                  id="walkin-priority"
+                  value={walkInForm.priorityLevel}
+                  onChange={(event) => {
+                    const next = event.target.value;
+                    if ((ENCOUNTER_PRIORITIES as readonly string[]).includes(next)) {
+                      setAutoSuggestedPriority60Plus(false);
+                      setWalkInForm((prev) => ({
+                        ...prev,
+                        priorityLevel: next as EncounterPriority,
+                      }));
+                    }
+                  }}
+                  className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                >
+                  {ENCOUNTER_PRIORITIES.map((priority) => (
+                    <option key={priority} value={priority}>
+                      {PRIORITY_LABELS[priority]}
+                    </option>
+                  ))}
+                </select>
+                {autoSuggestedPriority60Plus && (
+                  <p className="mt-1 text-[11px] font-medium text-amber-800">
+                    Prioridade legal sugerida automaticamente (paciente 60+).
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#C3E7EC] pt-4">
               <button
+                data-dialog-dismiss
                 type="button"
                 onClick={() => {
                   setIsWalkInModalOpen(false);
                   setResolvingReferralId(null);
                 }}
                 disabled={isSubmittingWalkIn}
-                aria-label="Fechar modal"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#263547]/70 hover:bg-[#E6F6F8] hover:text-[#263547]"
+                className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-4 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8]"
               >
-                <CloseIcon />
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmittingWalkIn}
+                className="inline-flex h-9 items-center rounded-lg bg-[#263547] px-4 text-sm font-semibold text-white shadow-xs hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isSubmittingWalkIn ? "Enviando..." : "Confirmar Check-in"}
               </button>
             </div>
-
-            <form
-              onSubmit={(event) => {
-                void handleCreateWalkIn(event);
-              }}
-              className="space-y-4 p-5"
-              noValidate
-            >
-              {walkInError !== null && (
-                <div
-                  role="alert"
-                  className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800"
-                >
-                  {walkInError}
-                </div>
-              )}
-
-              <div>
-                <label
-                  htmlFor="walkin-patient-search"
-                  className="mb-1 block text-sm font-semibold text-slate-800"
-                >
-                  Paciente *
-                </label>
-                <input
-                  id="walkin-patient-search"
-                  type="search"
-                  value={patientSearchTerm}
-                  onChange={(event) => setPatientSearchTerm(event.target.value)}
-                  placeholder="Buscar por nome, nome social, CPF ou telefone..."
-                  className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                />
-
-                {selectedPatientLabel.length > 0 && (
-                  <p className="mt-1.5 text-xs font-semibold text-[#1E7A84]">
-                    Selecionado: {selectedPatientLabel}
-                  </p>
-                )}
-
-                <div className="mt-2 max-h-36 divide-y divide-slate-200 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50/70">
-                  {isSearchingPatients ? (
-                    <p className="px-3 py-2 text-xs text-slate-500">
-                      Buscando pacientes...
-                    </p>
-                  ) : patientResults.length === 0 ? (
-                    <p className="px-3 py-2 text-xs text-slate-500">
-                      Nenhum paciente encontrado.
-                    </p>
-                  ) : (
-                    patientResults.map((patient) => {
-                      const label = getPatientDisplayName(patient);
-                      const age = calculateAgeYears(patient.birthDate);
-                      const isSelected = walkInForm.patientId === patient.id;
-                      return (
-                        <button
-                          key={patient.id}
-                          type="button"
-                          onClick={() => handleSelectWalkInPatient(patient)}
-                          className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors ${
-                            isSelected
-                              ? "bg-[#E6F6F8] font-semibold text-[#263547]"
-                              : "text-slate-700 hover:bg-white"
-                          }`}
-                        >
-                          <span className="flex items-center gap-1.5 truncate">
-                            <span className="truncate">{label}</span>
-                            {age >= 60 && (
-                              <span className="inline-flex shrink-0 rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-amber-800">
-                                {age} anos
-                              </span>
-                            )}
-                          </span>
-                          <span className="shrink-0 tabular-nums text-slate-500">
-                            {patient.cpf ?? patient.phone}
-                          </span>
-                        </button>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-
-              <div className="grid gap-3.5 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="walkin-professional"
-                    className="mb-1 block text-sm font-semibold text-slate-800"
-                  >
-                    Profissional *
-                  </label>
-                  <select
-                    id="walkin-professional"
-                    value={walkInForm.professionalId}
-                    onChange={(event) =>
-                      handleWalkInProfessionalChange(event.target.value)
-                    }
-                    className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                  >
-                    {catalog.professionals.map((prof) => (
-                      <option key={prof.id} value={prof.id}>
-                        {prof.displayName}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="walkin-specialty"
-                    className="mb-1 block text-sm font-semibold text-slate-800"
-                  >
-                    Especialidade *
-                  </label>
-                  <select
-                    id="walkin-specialty"
-                    value={walkInForm.specialtyId}
-                    onChange={(event) =>
-                      setWalkInForm((prev) => ({
-                        ...prev,
-                        specialtyId: event.target.value,
-                      }))
-                    }
-                    className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                  >
-                    {walkInSpecialties.map((spec) => (
-                      <option key={spec.id} value={spec.id}>
-                        {spec.namePt}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="walkin-room"
-                    className="mb-1 block text-sm font-semibold text-slate-800"
-                  >
-                    Consultório / Sala *
-                  </label>
-                  <select
-                    id="walkin-room"
-                    value={walkInForm.roomId}
-                    onChange={(event) =>
-                      setWalkInForm((prev) => ({
-                        ...prev,
-                        roomId: event.target.value,
-                      }))
-                    }
-                    className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                  >
-                    {catalog.rooms.map((room) => (
-                      <option key={room.id} value={room.id}>
-                        {room.namePt}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="walkin-priority"
-                    className="mb-1 block text-sm font-semibold text-slate-800"
-                  >
-                    Prioridade *
-                  </label>
-                  <select
-                    id="walkin-priority"
-                    value={walkInForm.priorityLevel}
-                    onChange={(event) => {
-                      const next = event.target.value;
-                      if ((ENCOUNTER_PRIORITIES as readonly string[]).includes(next)) {
-                        setAutoSuggestedPriority60Plus(false);
-                        setWalkInForm((prev) => ({
-                          ...prev,
-                          priorityLevel: next as EncounterPriority,
-                        }));
-                      }
-                    }}
-                    className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                  >
-                    {ENCOUNTER_PRIORITIES.map((priority) => (
-                      <option key={priority} value={priority}>
-                        {PRIORITY_LABELS[priority]}
-                      </option>
-                    ))}
-                  </select>
-                  {autoSuggestedPriority60Plus && (
-                    <p className="mt-1 text-[11px] font-medium text-amber-800">
-                      Prioridade legal sugerida automaticamente (paciente 60+).
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#C3E7EC] pt-4">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsWalkInModalOpen(false);
-                    setResolvingReferralId(null);
-                  }}
-                  disabled={isSubmittingWalkIn}
-                  className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-4 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8]"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmittingWalkIn}
-                  className="inline-flex h-9 items-center rounded-lg bg-[#263547] px-4 text-sm font-semibold text-white shadow-xs hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {isSubmittingWalkIn ? "Enviando..." : "Confirmar Check-in"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+          </form>
+        </ModalDialog>
       )}
       {schedulingReferral !== null && (
         <QuickScheduleModal

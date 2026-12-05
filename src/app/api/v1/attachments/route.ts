@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { ZodError } from "zod";
 import { ATTACHMENT_CATEGORIES } from "@/db/schema/enums";
+import { checkMutationRequest, UPLOAD_BODY_LIMIT_BYTES } from "@/lib/http/request-guard";
 import type { AttachmentCategory } from "@/db/schema/enums";
 import {
   AttachmentNotFoundError,
@@ -127,6 +128,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return jsonResponse(
       { error: { code: "UNAUTHORIZED", message: "Autenticação necessária." } },
       401,
+    );
+  }
+
+  const rejection = checkMutationRequest(request.method, request.headers, UPLOAD_BODY_LIMIT_BYTES);
+  if (rejection !== null) {
+    return jsonResponse(
+      { error: { code: rejection.code, message: rejection.message } },
+      rejection.status,
     );
   }
 

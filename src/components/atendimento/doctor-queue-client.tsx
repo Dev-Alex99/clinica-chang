@@ -5,6 +5,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
+import { apiFetch } from "@/lib/client/api-fetch";
+import { useQueueStream } from "@/lib/client/use-queue-stream";
+import { ConnectionNotice } from "@/components/shared/connection-notice";
+import { useLatestRequest } from "@/lib/client/use-latest-request";
 
 const BAHIA_TIMEZONE = "America/Bahia";
 const TICK_INTERVAL_MS = 30_000;
@@ -277,50 +281,53 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
     highlightTimersRef.current.set(encounterId, timer);
   }, []);
 
+  const beginQueueRequest = useLatestRequest();
+  const hasFetchAlertRef = useRef<boolean>(false);
+
   const fetchQueue = useCallback(
     async (options?: { readonly silent?: boolean; readonly detectNewArrivals?: boolean }) => {
       const silent = options?.silent ?? false;
       const detectNewArrivals = options?.detectNewArrivals ?? false;
+      const isLatest = beginQueueRequest();
+      const showFetchError = (message: string): void => {
+        hasFetchAlertRef.current = true;
+        setAlert({ kind: "error", message });
+      };
 
       if (!silent) {
         setIsRefreshing(true);
       }
 
       try {
-        const response = await fetch("/api/v1/encounters?mineOnly=true", {
+        const response = await apiFetch("/api/v1/encounters?mineOnly=true", {
           method: "GET",
           headers: { Accept: "application/json" },
           cache: "no-store",
         });
 
+        // The shared re-login dialog handles expired sessions.
         if (response.status === 401) {
-          setAlert({
-            kind: "error",
-            message: "Sua sessão expirou. Faça login novamente para continuar atendendo.",
-          });
           return;
         }
 
         const rawJson: unknown = await response.json();
+        if (!isLatest()) {
+          return;
+        }
 
         if (!response.ok) {
           const parsedErr = apiErrorResponseSchema.safeParse(rawJson);
-          setAlert({
-            kind: "error",
-            message:
-              parsedErr.success && parsedErr.data.detail !== undefined
-                ? parsedErr.data.detail
-                : "Não foi possível carregar sua fila de atendimento. Tente atualizar.",
-          });
+          showFetchError(
+            parsedErr.success && parsedErr.data.detail !== undefined
+              ? parsedErr.data.detail
+              : "Não foi possível carregar sua fila de atendimento. Tente atualizar.",
+          );
           return;
         }
 
         const parsed = encountersListResponseSchema.safeParse(rawJson);
         if (!parsed.success) {
-          setAlert({
-            kind: "error",
-            message: "Resposta inesperada ao carregar a fila de atendimento.",
-          });
+          showFetchError("Resposta inesperada ao carregar a fila de atendimento.");
           return;
         }
 
@@ -361,18 +368,23 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
         knownWaitingIdsRef.current = currentWaitingIds;
         hasLoadedInitiallyRef.current = true;
         setEncounters(items);
+        if (hasFetchAlertRef.current) {
+          hasFetchAlertRef.current = false;
+          setAlert(null);
+        }
         setLastSyncedAt(new Date().toISOString());
       } catch {
-        setAlert({
-          kind: "error",
-          message: "Falha de comunicação com o servidor. Verifique sua conexão.",
-        });
+        if (isLatest()) {
+          showFetchError("Falha de comunicação com o servidor. Verifique sua conexão.");
+        }
       } finally {
-        setIsLoading(false);
-        setIsRefreshing(false);
+        if (isLatest()) {
+          setIsLoading(false);
+          setIsRefreshing(false);
+        }
       }
     },
-    [scheduleHighlightRemoval],
+    [beginQueueRequest, scheduleHighlightRemoval],
   );
 
   // Initial load
@@ -402,47 +414,24 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
     };
   }, []);
 
-  // Real-time SSE subscription
-  useEffect(() => {
-    const eventSource = new EventSource("/api/v1/encounters/stream");
-
-    const handleQueueEvent = (event: MessageEvent<string>) => {
-      let parsedJson: unknown;
+  // Real-time updates with polling fallback
+  const { isUnstable: isStreamUnstable } = useQueueStream((eventData) => {
+    let isArrivalEvent = true;
+    if (eventData !== null) {
       try {
-        parsedJson = JSON.parse(event.data);
+        const parsed = sseEventPayloadSchema.safeParse(JSON.parse(eventData));
+        if (parsed.success) {
+          isArrivalEvent =
+            parsed.data.type === "ENCOUNTER_CREATED" ||
+            (parsed.data.type === "ENCOUNTER_REASSIGNED" &&
+              parsed.data.professionalId === actor.professionalId);
+        }
       } catch {
-        void fetchQueue({ silent: true, detectNewArrivals: true });
-        return;
+        // Unreadable payload: refresh and report any new arrival.
       }
-
-      const parsed = sseEventPayloadSchema.safeParse(parsedJson);
-      if (!parsed.success) {
-        void fetchQueue({ silent: true, detectNewArrivals: true });
-        return;
-      }
-
-      const isArrivalEvent =
-        parsed.data.type === "ENCOUNTER_CREATED" ||
-        (parsed.data.type === "ENCOUNTER_REASSIGNED" &&
-          parsed.data.professionalId === actor.professionalId);
-
-      void fetchQueue({
-        silent: true,
-        detectNewArrivals: isArrivalEvent,
-      });
-    };
-
-    eventSource.addEventListener("ENCOUNTER_CREATED", handleQueueEvent);
-    eventSource.addEventListener("ENCOUNTER_UPDATED", handleQueueEvent);
-    eventSource.addEventListener("ENCOUNTER_REASSIGNED", handleQueueEvent);
-
-    return () => {
-      eventSource.removeEventListener("ENCOUNTER_CREATED", handleQueueEvent);
-      eventSource.removeEventListener("ENCOUNTER_UPDATED", handleQueueEvent);
-      eventSource.removeEventListener("ENCOUNTER_REASSIGNED", handleQueueEvent);
-      eventSource.close();
-    };
-  }, [actor.professionalId, fetchQueue]);
+    }
+    void fetchQueue({ silent: true, detectNewArrivals: isArrivalEvent });
+  });
 
   const handleTransition = useCallback(
     async (
@@ -453,7 +442,7 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
       setAlert(null);
 
       try {
-        const response = await fetch(`/api/v1/encounters/${encounter.id}/transition`, {
+        const response = await apiFetch(`/api/v1/encounters/${encounter.id}/transition`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -642,7 +631,7 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
               </span>
             ) : null}
             {lastSyncedAt !== null ? (
-              <span className="hidden normal-case text-slate-400 sm:inline">
+              <span className="hidden normal-case text-slate-500 sm:inline">
                 {" "}
                 • Atualizado às {formatBahiaTime(lastSyncedAt)}
               </span>
@@ -718,6 +707,8 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
           </button>
         </div>
       </header>
+
+      {isStreamUnstable && <ConnectionNotice />}
 
       {/* Missing professional profile notice */}
       {actor.professionalId === null && (
@@ -1057,7 +1048,7 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
                     </span>
                   </div>
                   <svg
-                    className={`h-4 w-4 text-slate-400 transition-transform ${
+                    className={`h-4 w-4 text-slate-500 transition-transform ${
                       isCompletedOpen ? "rotate-180" : ""
                     }`}
                     viewBox="0 0 20 20"

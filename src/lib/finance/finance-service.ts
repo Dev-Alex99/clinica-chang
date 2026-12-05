@@ -773,11 +773,11 @@ export async function cancelPayment(
         cancelledAt: now,
         cancellationReason: parsed.reason,
       })
-      .where(eq(payments.id, paymentId))
+      .where(and(eq(payments.id, paymentId), eq(payments.status, "PAID")))
       .returning();
 
     if (updated === undefined) {
-      throw new Error("Payment cancellation update returned no row");
+      throw new FinanceConflictError("Este pagamento já foi cancelado.");
     }
 
     await recordAuditEvent(tx, {

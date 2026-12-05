@@ -24,7 +24,7 @@ import type {
 import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { DbOrTx } from "@/lib/audit/audit-service";
-import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
+import { assertAuthorized, canAccessResource, AuthorizationError } from "@/lib/auth/rbac";
 import { hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
@@ -123,6 +123,7 @@ export interface InternalReferralItem {
   readonly sourceEncounterId: string | null;
   readonly fromProfessionalId: string;
   readonly fromProfessionalName: string;
+  readonly fromCouncilType: string;
   readonly targetSpecialtyId: string | null;
   readonly targetSpecialtyName: string | null;
   readonly targetProfessionalId: string | null;
@@ -230,6 +231,7 @@ async function queryReferralItems(
       sourceEncounterId: internalReferrals.sourceEncounterId,
       fromProfessionalId: internalReferrals.fromProfessionalId,
       fromProfessionalName: fromUser.fullName,
+      fromCouncilType: fromProfessional.councilType,
       targetSpecialtyId: internalReferrals.targetSpecialtyId,
       targetSpecialtyName: specialties.namePt,
       targetProfessionalId: internalReferrals.targetProfessionalId,
@@ -260,6 +262,7 @@ async function queryReferralItems(
     sourceEncounterId: row.sourceEncounterId,
     fromProfessionalId: row.fromProfessionalId,
     fromProfessionalName: row.fromProfessionalName,
+    fromCouncilType: row.fromCouncilType,
     targetSpecialtyId: row.targetSpecialtyId,
     targetSpecialtyName: row.targetSpecialtyName,
     targetProfessionalId: row.targetProfessionalId,
@@ -306,7 +309,24 @@ export async function listReferrals(
     conditions.push(eq(internalReferrals.kind, parsedFilter.kind));
   }
 
-  return queryReferralItems(db, and(...conditions));
+  const items = await queryReferralItems(db, and(...conditions));
+  return items.map((item) => (canReadReferralNotes(actor, item) ? item : { ...item, notes: null }));
+}
+
+/**
+ * Free-text notes are clinical content (docs/03): reception and administration only
+ * see specialty and timeframe; otherwise only the author and the targeted professional,
+ * or physicians for physician-authored referrals.
+ */
+function canReadReferralNotes(actor: AuthActor, item: InternalReferralItem): boolean {
+  if (
+    actor.professionalId !== null &&
+    (actor.professionalId === item.fromProfessionalId ||
+      actor.professionalId === item.targetProfessionalId)
+  ) {
+    return true;
+  }
+  return canAccessResource(actor, "clinical_records", "read") && item.fromCouncilType === "CRM";
 }
 
 /**

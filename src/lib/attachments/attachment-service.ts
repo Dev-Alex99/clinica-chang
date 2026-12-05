@@ -6,7 +6,8 @@ import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import type { AppDatabase } from "@/db";
-import { attachments, patients } from "@/db/schema";
+import { attachments, clinicalRecords, encounters, patients } from "@/db/schema";
+import { matchesFileSignature } from "@/lib/attachments/file-signature";
 import type { Attachment } from "@/db/schema";
 import { ATTACHMENT_CATEGORIES } from "@/db/schema/enums";
 import type { AttachmentCategory } from "@/db/schema/enums";
@@ -326,6 +327,10 @@ export async function uploadAttachment(
     throw new AttachmentTooLargeError();
   }
 
+  if (!matchesFileSignature(input.data, input.mimeType)) {
+    throw new AttachmentValidationError("O conteúdo do arquivo não corresponde ao tipo informado.");
+  }
+
   const parsedMeta = uploadAttachmentMetadataSchema.parse({
     patientId: input.patientId,
     ...(input.encounterId !== undefined ? { encounterId: input.encounterId } : {}),
@@ -345,6 +350,29 @@ export async function uploadAttachment(
 
   if (patientRow === undefined) {
     throw new AttachmentPatientNotFoundError(parsedMeta.patientId);
+  }
+
+  // Never allow a file to be linked to another patient's encounter or record.
+  if (parsedMeta.encounterId !== undefined) {
+    const [linked] = await db
+      .select({ patientId: encounters.patientId })
+      .from(encounters)
+      .where(eq(encounters.id, parsedMeta.encounterId))
+      .limit(1);
+    if (linked?.patientId !== parsedMeta.patientId) {
+      throw new AttachmentValidationError("O atendimento informado não pertence a este paciente.");
+    }
+  }
+
+  if (parsedMeta.clinicalRecordId !== undefined) {
+    const [linked] = await db
+      .select({ patientId: clinicalRecords.patientId })
+      .from(clinicalRecords)
+      .where(eq(clinicalRecords.id, parsedMeta.clinicalRecordId))
+      .limit(1);
+    if (linked?.patientId !== parsedMeta.patientId) {
+      throw new AttachmentValidationError("O prontuário informado não pertence a este paciente.");
+    }
   }
 
   const attachmentId = generateUuidV7();

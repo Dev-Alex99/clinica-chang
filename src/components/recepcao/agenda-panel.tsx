@@ -39,6 +39,9 @@ import type {
   ClinicCatalogDto,
   PatientListItemDto,
 } from "./types";
+import { ModalDialog } from "@/components/shared/modal-dialog";
+import { apiFetch } from "@/lib/client/api-fetch";
+import { useLatestRequest } from "@/lib/client/use-latest-request";
 
 export interface AgendaPanelProps {
   readonly catalog: ClinicCatalogDto;
@@ -491,7 +494,10 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
 
+  const beginViewRequest = useLatestRequest();
+
   const fetchActiveView = useCallback(async () => {
+    const isLatest = beginViewRequest();
     setIsLoading(true);
     setLoadError(null);
     try {
@@ -500,7 +506,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
         if (professionalFilter.length > 0) {
           params.set("professionalId", professionalFilter);
         }
-        const response = await fetch(`/api/v1/appointments/slots?${params.toString()}`, {
+        const response = await apiFetch(`/api/v1/appointments/slots?${params.toString()}`, {
           credentials: "same-origin",
           cache: "no-store",
         });
@@ -510,6 +516,9 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
           rawBody = await response.json();
         } catch {
           rawBody = null;
+        }
+        if (!isLatest()) {
+          return;
         }
 
         if (!response.ok) {
@@ -532,7 +541,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
         if (professionalFilter.length > 0) {
           params.set("professionalId", professionalFilter);
         }
-        const response = await fetch(`/api/v1/appointments/slots?${params.toString()}`, {
+        const response = await apiFetch(`/api/v1/appointments/slots?${params.toString()}`, {
           credentials: "same-origin",
           cache: "no-store",
         });
@@ -542,6 +551,9 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
           rawBody = await response.json();
         } catch {
           rawBody = null;
+        }
+        if (!isLatest()) {
+          return;
         }
 
         if (!response.ok) {
@@ -564,7 +576,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
         params.set("professionalId", professionalFilter);
       }
 
-      const response = await fetch(`/api/v1/appointments?${params.toString()}`, {
+      const response = await apiFetch(`/api/v1/appointments?${params.toString()}`, {
         credentials: "same-origin",
         cache: "no-store",
       });
@@ -574,6 +586,9 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
         rawBody = await response.json();
       } catch {
         rawBody = null;
+      }
+      if (!isLatest()) {
+        return;
       }
 
       if (!response.ok) {
@@ -589,11 +604,15 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
       }
       setAppointments(parsed.data.data);
     } catch {
-      setLoadError("Erro de conexão ao buscar dados da agenda.");
+      if (isLatest()) {
+        setLoadError("Erro de conexão ao buscar dados da agenda.");
+      }
     } finally {
-      setIsLoading(false);
+      if (isLatest()) {
+        setIsLoading(false);
+      }
     }
-  }, [viewMode, selectedDate, professionalFilter]);
+  }, [viewMode, selectedDate, professionalFilter, beginViewRequest]);
 
   useEffect(() => {
     void fetchActiveView();
@@ -616,6 +635,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
       return;
     }
 
+    let isStale = false;
     const timer = setTimeout(() => {
       void (async () => {
         setIsSearchingPatients(true);
@@ -624,7 +644,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
           if (patientSearchTerm.trim().length > 0) {
             params.set("q", patientSearchTerm.trim());
           }
-          const response = await fetch(`/api/v1/patients?${params.toString()}`, {
+          const response = await apiFetch(`/api/v1/patients?${params.toString()}`, {
             credentials: "same-origin",
             cache: "no-store",
           });
@@ -633,18 +653,23 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
           }
           const rawBody: unknown = await response.json();
           const parsed = patientsListResponseSchema.safeParse(rawBody);
-          if (parsed.success) {
+          if (parsed.success && !isStale) {
             setPatientResults(parsed.data.data);
           }
         } catch {
           // Keep previous results on transient network error
         } finally {
-          setIsSearchingPatients(false);
+          if (!isStale) {
+            setIsSearchingPatients(false);
+          }
         }
       })();
     }, 200);
 
-    return () => clearTimeout(timer);
+    return () => {
+      isStale = true;
+      clearTimeout(timer);
+    };
   }, [isModalOpen, patientSearchTerm]);
 
   function openQuickBookModal(prefill?: {
@@ -796,7 +821,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
 
     setIsCreatingQuickPatient(true);
     try {
-      const response = await fetch("/api/v1/patients", {
+      const response = await apiFetch("/api/v1/patients", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
@@ -887,7 +912,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
         notes: formState.notes.trim().length > 0 ? formState.notes.trim() : null,
       };
 
-      const response = await fetch("/api/v1/appointments", {
+      const response = await apiFetch("/api/v1/appointments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
@@ -931,7 +956,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
     setBusyAppointmentId(appointment.id);
 
     try {
-      const response = await fetch(`/api/v1/appointments/${appointment.id}`, {
+      const response = await apiFetch(`/api/v1/appointments/${appointment.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
@@ -1006,7 +1031,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
       const scheduledStart = `${rescheduleDraft.date}T${rescheduleDraft.startTime}:00${BAHIA_UTC_OFFSET}`;
       const scheduledEnd = `${rescheduleDraft.date}T${rescheduleDraft.endTime}:00${BAHIA_UTC_OFFSET}`;
 
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/v1/appointments/${rescheduleDraft.appointmentId}`,
         {
           method: "PATCH",
@@ -1073,7 +1098,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
 
     try {
       const trimmedReason = cancelDraft.reason.trim();
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/v1/appointments/${cancelDraft.appointmentId}`,
         {
           method: "PATCH",
@@ -1127,7 +1152,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
       let phone = patientPhoneCacheRef.current[appointment.patientId] ?? "";
 
       if (phone.length === 0) {
-        const response = await fetch(`/api/v1/patients/${appointment.patientId}`, {
+        const response = await apiFetch(`/api/v1/patients/${appointment.patientId}`, {
           credentials: "same-origin",
           cache: "no-store",
         });
@@ -1192,7 +1217,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
         body.roomId = fallbackRoomId;
       }
 
-      const response = await fetch("/api/v1/encounters", {
+      const response = await apiFetch("/api/v1/encounters", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
@@ -1979,7 +2004,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                                   Bloqueado
                                 </span>
                               ) : noSchedule ? (
-                                <span className="text-slate-400">Sem agenda</span>
+                                <span className="text-slate-500">Sem agenda</span>
                               ) : isFull ? (
                                 <>
                                   <span className="text-red-700">Lotado</span>
@@ -2281,734 +2306,391 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
 
       {/* Modal: Quick-Book / Novo Agendamento / Encaixe */}
       {isModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="new-appointment-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4 backdrop-blur-[1px]"
+        <ModalDialog
+          labelledBy="new-appointment-modal-title"
+          onClose={() => setIsModalOpen(false)}
+          busy={isSubmitting}
+          className="max-w-2xl rounded-2xl border-[#C3E7EC]"
         >
-          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#C3E7EC] bg-white shadow-xl">
-            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#C3E7EC] bg-[#E6F6F8]/70 px-5 py-3.5">
-              <div>
-                <h2
-                  id="new-appointment-modal-title"
-                  className="text-base font-bold text-[#263547]"
-                >
-                  {isSlotPrefilled
-                    ? "Agendamento Rápido"
-                    : formState.isWalkIn
-                      ? "Novo Encaixe"
-                      : "Novo Agendamento"}
-                </h2>
-                <p className="text-xs text-slate-600">
-                  {isSlotPrefilled && activeProf !== undefined
-                    ? `${activeProf.displayName} • ${formatIsoDateToBr(formState.date)} • ${formState.startTime}–${formState.endTime}${activeRoom !== undefined ? ` • ${activeRoom.namePt}` : ""}`
-                    : "Busque ou cadastre o paciente e confirme o horário."}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                disabled={isSubmitting}
-                aria-label="Fechar modal"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#263547]/70 hover:bg-[#E6F6F8] hover:text-[#263547]"
+          <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#C3E7EC] bg-[#E6F6F8]/70 px-5 py-3.5">
+            <div>
+              <h2
+                id="new-appointment-modal-title"
+                className="text-base font-bold text-[#263547]"
               >
-                <CloseIcon />
-              </button>
+                {isSlotPrefilled
+                  ? "Agendamento Rápido"
+                  : formState.isWalkIn
+                    ? "Novo Encaixe"
+                    : "Novo Agendamento"}
+              </h2>
+              <p className="text-xs text-slate-600">
+                {isSlotPrefilled && activeProf !== undefined
+                  ? `${activeProf.displayName} • ${formatIsoDateToBr(formState.date)} • ${formState.startTime}–${formState.endTime}${activeRoom !== undefined ? ` • ${activeRoom.namePt}` : ""}`
+                  : "Busque ou cadastre o paciente e confirme o horário."}
+              </p>
             </div>
-
-            <form
-              onSubmit={(event) => {
-                void handleCreateAppointment(event);
-              }}
-              className="space-y-4 p-5"
-              noValidate
+            <button
+              data-dialog-dismiss
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+              disabled={isSubmitting}
+              aria-label="Fechar modal"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#263547]/70 hover:bg-[#E6F6F8] hover:text-[#263547]"
             >
-              {submitError !== null && (
-                <div
-                  role="alert"
-                  className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800"
-                >
-                  {submitError}
-                </div>
-              )}
+              <CloseIcon />
+            </button>
+          </div>
 
-              {/* Patient Picker + Inline Quick Registration */}
-              <div>
-                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                  <label
-                    htmlFor="appointment-patient-search"
-                    className="text-sm font-semibold text-[#263547]"
-                  >
-                    Paciente *
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowQuickPatientForm((prev) => !prev);
-                      setQuickPatientError(null);
-                    }}
-                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-[#9ED8DF] bg-[#E6F6F8] px-2.5 text-xs font-semibold text-[#1E7A84] transition-colors hover:bg-[#D5EFF3]"
-                  >
-                    <UserPlusSmallIcon />
-                    <span>
-                      {showQuickPatientForm
-                        ? "Voltar para busca"
-                        : "+ Cadastrar Paciente Rápido"}
-                    </span>
-                  </button>
-                </div>
-
-                {showQuickPatientForm ? (
-                  <div className="space-y-3 rounded-xl border border-[#9ED8DF] bg-[#E6F6F8]/35 p-3.5">
-                    <p className="text-xs font-bold text-[#263547]">
-                      Cadastro rápido de paciente
-                    </p>
-
-                    {quickPatientError !== null && (
-                      <div
-                        role="alert"
-                        className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800"
-                      >
-                        {quickPatientError}
-                      </div>
-                    )}
-
-                    <div className="grid gap-2.5 sm:grid-cols-2">
-                      <div className="sm:col-span-2">
-                        <label
-                          htmlFor="quick-patient-name"
-                          className="mb-0.5 block text-xs font-semibold text-slate-700"
-                        >
-                          Nome completo *
-                        </label>
-                        <input
-                          id="quick-patient-name"
-                          type="text"
-                          value={quickPatientForm.fullName}
-                          onChange={(event) =>
-                            setQuickPatientForm((prev) => ({
-                              ...prev,
-                              fullName: event.target.value,
-                            }))
-                          }
-                          placeholder="Ex.: Maria Clara Souza"
-                          className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                        />
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="quick-patient-cpf"
-                          className="mb-0.5 block text-xs font-semibold text-slate-700"
-                        >
-                          CPF
-                        </label>
-                        <input
-                          id="quick-patient-cpf"
-                          type="text"
-                          inputMode="numeric"
-                          value={quickPatientForm.cpf}
-                          onChange={(event) =>
-                            setQuickPatientForm((prev) => ({
-                              ...prev,
-                              cpf: event.target.value,
-                            }))
-                          }
-                          placeholder="000.000.000-00"
-                          className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                        />
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="quick-patient-phone"
-                          className="mb-0.5 block text-xs font-semibold text-slate-700"
-                        >
-                          Telefone (WhatsApp) *
-                        </label>
-                        <input
-                          id="quick-patient-phone"
-                          type="tel"
-                          value={quickPatientForm.phone}
-                          onChange={(event) =>
-                            setQuickPatientForm((prev) => ({
-                              ...prev,
-                              phone: event.target.value,
-                            }))
-                          }
-                          placeholder="(71) 99999-0000"
-                          className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                        />
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="quick-patient-birth"
-                          className="mb-0.5 block text-xs font-semibold text-slate-700"
-                        >
-                          Data de nascimento *
-                        </label>
-                        <input
-                          id="quick-patient-birth"
-                          type="date"
-                          value={quickPatientForm.birthDate}
-                          onChange={(event) =>
-                            setQuickPatientForm((prev) => ({
-                              ...prev,
-                              birthDate: event.target.value,
-                            }))
-                          }
-                          className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                        />
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="quick-patient-sex"
-                          className="mb-0.5 block text-xs font-semibold text-slate-700"
-                        >
-                          Sexo *
-                        </label>
-                        <select
-                          id="quick-patient-sex"
-                          value={quickPatientForm.biologicalSex}
-                          onChange={(event) => {
-                            const next = event.target.value;
-                            if ((BIOLOGICAL_SEXES as readonly string[]).includes(next)) {
-                              setQuickPatientForm((prev) => ({
-                                ...prev,
-                                biologicalSex: next as BiologicalSex,
-                              }));
-                            }
-                          }}
-                          className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                        >
-                          {BIOLOGICAL_SEXES.map((sex) => (
-                            <option key={sex} value={sex}>
-                              {BIOLOGICAL_SEX_LABELS[sex]}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div className="sm:col-span-2">
-                        <label
-                          htmlFor="quick-patient-mother"
-                          className="mb-0.5 block text-xs font-semibold text-slate-700"
-                        >
-                          Nome da mãe{" "}
-                          <span className="font-normal text-slate-500">(opcional)</span>
-                        </label>
-                        <input
-                          id="quick-patient-mother"
-                          type="text"
-                          value={quickPatientForm.motherName}
-                          onChange={(event) =>
-                            setQuickPatientForm((prev) => ({
-                              ...prev,
-                              motherName: event.target.value,
-                            }))
-                          }
-                          placeholder="Se não souber agora, pode deixar em branco"
-                          className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                        />
-                      </div>
-
-                      {quickPatientForm.birthDate.length > 0 &&
-                        isMinorDateIso(quickPatientForm.birthDate, todayIso) && (
-                          <>
-                            <div>
-                              <label
-                                htmlFor="quick-patient-guardian"
-                                className="mb-0.5 block text-xs font-semibold text-slate-700"
-                              >
-                                Responsável legal *
-                              </label>
-                              <input
-                                id="quick-patient-guardian"
-                                type="text"
-                                value={quickPatientForm.guardianName}
-                                onChange={(event) =>
-                                  setQuickPatientForm((prev) => ({
-                                    ...prev,
-                                    guardianName: event.target.value,
-                                  }))
-                                }
-                                placeholder="Nome do responsável"
-                                className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                              />
-                            </div>
-                            <div>
-                              <label
-                                htmlFor="quick-patient-guardian-rel"
-                                className="mb-0.5 block text-xs font-semibold text-slate-700"
-                              >
-                                Vínculo *
-                              </label>
-                              <input
-                                id="quick-patient-guardian-rel"
-                                type="text"
-                                value={quickPatientForm.guardianRelationship}
-                                onChange={(event) =>
-                                  setQuickPatientForm((prev) => ({
-                                    ...prev,
-                                    guardianRelationship: event.target.value,
-                                  }))
-                                }
-                                placeholder="Ex.: Mãe, Pai"
-                                className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                              />
-                            </div>
-                          </>
-                        )}
-                    </div>
-
-                    <div className="flex items-center justify-end gap-2 pt-1">
-                      <button
-                        type="button"
-                        disabled={isCreatingQuickPatient}
-                        onClick={() => setShowQuickPatientForm(false)}
-                        className="inline-flex h-8 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                      >
-                        Cancelar
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isCreatingQuickPatient}
-                        onClick={() => {
-                          void handleCreateQuickPatient();
-                        }}
-                        className="inline-flex h-8 items-center rounded-lg bg-[#1E7A84] px-3 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#17626A] disabled:opacity-60"
-                      >
-                        {isCreatingQuickPatient
-                          ? "Cadastrando..."
-                          : "Salvar e Selecionar Paciente"}
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <input
-                      ref={patientSearchInputRef}
-                      id="appointment-patient-search"
-                      type="search"
-                      value={patientSearchTerm}
-                      onChange={(event) => setPatientSearchTerm(event.target.value)}
-                      placeholder="Digite nome, nome social, CPF ou telefone para buscar..."
-                      className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                    />
-
-                    {selectedPatientLabel.length > 0 && (
-                      <p className="mt-1.5 text-xs font-semibold text-[#1E7A84]">
-                        Paciente selecionado: {selectedPatientLabel}
-                      </p>
-                    )}
-
-                    <div className="mt-2 max-h-36 divide-y divide-slate-200 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50/70">
-                      {isSearchingPatients ? (
-                        <p className="px-3 py-2 text-xs text-slate-500">
-                          Buscando pacientes...
-                        </p>
-                      ) : patientResults.length === 0 ? (
-                        <p className="px-3 py-2 text-xs text-slate-500">
-                          Nenhum paciente encontrado. Clique em &ldquo;+ Cadastrar Paciente
-                          Rápido&rdquo; acima.
-                        </p>
-                      ) : (
-                        patientResults.map((patient) => {
-                          const label = getPatientDisplayName(patient);
-                          const isSelected = formState.patientId === patient.id;
-                          return (
-                            <button
-                              key={patient.id}
-                              type="button"
-                              onClick={() => {
-                                setFormState((prev) => ({
-                                  ...prev,
-                                  patientId: patient.id,
-                                }));
-                                setSelectedPatientLabel(label);
-                              }}
-                              className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs transition-colors ${
-                                isSelected
-                                  ? "bg-[#E6F6F8] font-semibold text-[#263547]"
-                                  : "text-slate-700 hover:bg-white"
-                              }`}
-                            >
-                              <span>{label}</span>
-                              <span className="tabular-nums text-slate-500">
-                                {patient.cpf ?? patient.phone}
-                              </span>
-                            </button>
-                          );
-                        })
-                      )}
-                    </div>
-                  </>
-                )}
+          <form
+            onSubmit={(event) => {
+              void handleCreateAppointment(event);
+            }}
+            className="space-y-4 p-5"
+            noValidate
+          >
+            {submitError !== null && (
+              <div
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800"
+              >
+                {submitError}
               </div>
+            )}
 
-              <div className="grid gap-3.5 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="appointment-professional"
-                    className="mb-1 block text-xs font-semibold text-slate-800"
-                  >
-                    Profissional *
-                  </label>
-                  <select
-                    id="appointment-professional"
-                    value={formState.professionalId}
-                    onChange={(event) => handleProfessionalChange(event.target.value)}
-                    className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                  >
-                    {catalog.professionals.map((prof) => (
-                      <option key={prof.id} value={prof.id}>
-                        {prof.displayName} ({prof.councilType} {prof.councilNumber})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="appointment-specialty"
-                    className="mb-1 block text-xs font-semibold text-slate-800"
-                  >
-                    Especialidade *
-                  </label>
-                  <select
-                    id="appointment-specialty"
-                    value={formState.specialtyId}
-                    onChange={(event) => handleSpecialtyChange(event.target.value)}
-                    className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                  >
-                    {availableSpecialties.map((spec) => (
-                      <option key={spec.id} value={spec.id}>
-                        {spec.namePt} ({spec.defaultDurationMin} min)
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="appointment-room"
-                    className="mb-1 block text-xs font-semibold text-slate-800"
-                  >
-                    Consultório / Sala
-                  </label>
-                  <select
-                    id="appointment-room"
-                    value={formState.roomId}
-                    onChange={(event) =>
-                      setFormState((prev) => ({ ...prev, roomId: event.target.value }))
-                    }
-                    className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                  >
-                    <option value="">Padrão do profissional</option>
-                    {catalog.rooms.map((room) => (
-                      <option key={room.id} value={room.id}>
-                        {room.namePt}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="appointment-type"
-                    className="mb-1 block text-xs font-semibold text-slate-800"
-                  >
-                    Tipo de Atendimento
-                  </label>
-                  <select
-                    id="appointment-type"
-                    value={formState.isWalkIn ? "WALK_IN" : formState.appointmentType}
-                    onChange={(event) => {
-                      const next = event.target.value;
-                      if ((APPOINTMENT_TYPES as readonly string[]).includes(next)) {
-                        const typed = next as AppointmentType;
-                        setFormState((prev) => ({
-                          ...prev,
-                          appointmentType: typed,
-                          isWalkIn: typed === "WALK_IN",
-                          allowOverlap: typed === "WALK_IN" ? true : prev.allowOverlap,
-                        }));
-                      }
-                    }}
-                    className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                  >
-                    {APPOINTMENT_TYPES.map((type) => (
-                      <option key={type} value={type}>
-                        {APPOINTMENT_TYPE_LABELS[type]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="appointment-date"
-                    className="mb-1 block text-xs font-semibold text-slate-800"
-                  >
-                    Data *
-                  </label>
-                  <input
-                    id="appointment-date"
-                    type="date"
-                    required
-                    value={formState.date}
-                    onChange={(event) =>
-                      setFormState((prev) => ({ ...prev, date: event.target.value }))
-                    }
-                    className="block h-9 w-full rounded-lg border border-slate-300 px-2.5 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label
-                      htmlFor="appointment-start"
-                      className="mb-1 block text-xs font-semibold text-slate-800"
-                    >
-                      Início *
-                    </label>
-                    <input
-                      id="appointment-start"
-                      type="time"
-                      required
-                      value={formState.startTime}
-                      onChange={(event) => handleStartTimeChange(event.target.value)}
-                      className="block h-9 w-full rounded-lg border border-slate-300 px-2.5 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="appointment-end"
-                      className="mb-1 block text-xs font-semibold text-slate-800"
-                    >
-                      Término *
-                    </label>
-                    <input
-                      id="appointment-end"
-                      type="time"
-                      required
-                      value={formState.endTime}
-                      onChange={(event) =>
-                        setFormState((prev) => ({ ...prev, endTime: event.target.value }))
-                      }
-                      className="block h-9 w-full rounded-lg border border-slate-300 px-2.5 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <label className="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2 text-xs text-amber-950">
-                <input
-                  type="checkbox"
-                  checked={formState.isWalkIn || formState.allowOverlap}
-                  onChange={(event) =>
-                    setFormState((prev) => ({
-                      ...prev,
-                      isWalkIn: event.target.checked,
-                      allowOverlap: event.target.checked,
-                      appointmentType: event.target.checked
-                        ? "WALK_IN"
-                        : prev.appointmentType === "WALK_IN"
-                          ? "FIRST_VISIT"
-                          : prev.appointmentType,
-                    }))
-                  }
-                  className="h-4 w-4 rounded border-amber-400 text-[#1E7A84] focus:ring-[#1E7A84]"
-                />
-                <span>
-                  <strong>Encaixe</strong> (permitir sobreposição de horário na agenda)
-                </span>
-              </label>
-
-              <div>
+            {/* Patient Picker + Inline Quick Registration */}
+            <div>
+              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                 <label
-                  htmlFor="appointment-notes"
-                  className="mb-1 block text-xs font-semibold text-slate-800"
+                  htmlFor="appointment-patient-search"
+                  className="text-sm font-semibold text-[#263547]"
                 >
-                  Observações administrativas{" "}
-                  <span className="font-normal text-slate-500">(opcional)</span>
+                  Paciente *
                 </label>
-                <textarea
-                  id="appointment-notes"
-                  rows={2}
-                  value={formState.notes}
-                  onChange={(event) =>
-                    setFormState((prev) => ({ ...prev, notes: event.target.value }))
-                  }
-                  placeholder="Ex.: Paciente traz exames anteriores de alergologia..."
-                  className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#C3E7EC] pt-4">
                 <button
                   type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  disabled={isSubmitting}
-                  className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-4 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8]"
+                  onClick={() => {
+                    setShowQuickPatientForm((prev) => !prev);
+                    setQuickPatientError(null);
+                  }}
+                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-[#9ED8DF] bg-[#E6F6F8] px-2.5 text-xs font-semibold text-[#1E7A84] transition-colors hover:bg-[#D5EFF3]"
                 >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="inline-flex h-9 items-center rounded-lg bg-[#263547] px-4 text-sm font-semibold text-white shadow-xs hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {isSubmitting ? "Agendando..." : "Confirmar Agendamento"}
+                  <UserPlusSmallIcon />
+                  <span>
+                    {showQuickPatientForm
+                      ? "Voltar para busca"
+                      : "+ Cadastrar Paciente Rápido"}
+                  </span>
                 </button>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
 
-      {/* Modal: Reagendar Agendamento */}
-      {rescheduleDraft !== null && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="reschedule-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
-        >
-          <div className="w-full max-w-md overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-[#C3E7EC] bg-[#E6F6F8]/60 px-5 py-3.5">
-              <div>
-                <h2
-                  id="reschedule-modal-title"
-                  className="text-base font-bold text-[#263547]"
-                >
-                  Reagendar Atendimento
-                </h2>
-                <p className="text-xs text-slate-600">
-                  {rescheduleDraft.patientDisplayName}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setRescheduleDraft(null)}
-                disabled={isRescheduling}
-                aria-label="Fechar modal de reagendamento"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#263547]/70 hover:bg-[#E6F6F8] hover:text-[#263547]"
-              >
-                <CloseIcon />
-              </button>
+              {showQuickPatientForm ? (
+                <div className="space-y-3 rounded-xl border border-[#9ED8DF] bg-[#E6F6F8]/35 p-3.5">
+                  <p className="text-xs font-bold text-[#263547]">
+                    Cadastro rápido de paciente
+                  </p>
+
+                  {quickPatientError !== null && (
+                    <div
+                      role="alert"
+                      className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800"
+                    >
+                      {quickPatientError}
+                    </div>
+                  )}
+
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    <div className="sm:col-span-2">
+                      <label
+                        htmlFor="quick-patient-name"
+                        className="mb-0.5 block text-xs font-semibold text-slate-700"
+                      >
+                        Nome completo *
+                      </label>
+                      <input
+                        id="quick-patient-name"
+                        type="text"
+                        value={quickPatientForm.fullName}
+                        onChange={(event) =>
+                          setQuickPatientForm((prev) => ({
+                            ...prev,
+                            fullName: event.target.value,
+                          }))
+                        }
+                        placeholder="Ex.: Maria Clara Souza"
+                        className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="quick-patient-cpf"
+                        className="mb-0.5 block text-xs font-semibold text-slate-700"
+                      >
+                        CPF
+                      </label>
+                      <input
+                        id="quick-patient-cpf"
+                        type="text"
+                        inputMode="numeric"
+                        value={quickPatientForm.cpf}
+                        onChange={(event) =>
+                          setQuickPatientForm((prev) => ({
+                            ...prev,
+                            cpf: event.target.value,
+                          }))
+                        }
+                        placeholder="000.000.000-00"
+                        className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="quick-patient-phone"
+                        className="mb-0.5 block text-xs font-semibold text-slate-700"
+                      >
+                        Telefone (WhatsApp) *
+                      </label>
+                      <input
+                        id="quick-patient-phone"
+                        type="tel"
+                        value={quickPatientForm.phone}
+                        onChange={(event) =>
+                          setQuickPatientForm((prev) => ({
+                            ...prev,
+                            phone: event.target.value,
+                          }))
+                        }
+                        placeholder="(71) 99999-0000"
+                        className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="quick-patient-birth"
+                        className="mb-0.5 block text-xs font-semibold text-slate-700"
+                      >
+                        Data de nascimento *
+                      </label>
+                      <input
+                        id="quick-patient-birth"
+                        type="date"
+                        value={quickPatientForm.birthDate}
+                        onChange={(event) =>
+                          setQuickPatientForm((prev) => ({
+                            ...prev,
+                            birthDate: event.target.value,
+                          }))
+                        }
+                        className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="quick-patient-sex"
+                        className="mb-0.5 block text-xs font-semibold text-slate-700"
+                      >
+                        Sexo *
+                      </label>
+                      <select
+                        id="quick-patient-sex"
+                        value={quickPatientForm.biologicalSex}
+                        onChange={(event) => {
+                          const next = event.target.value;
+                          if ((BIOLOGICAL_SEXES as readonly string[]).includes(next)) {
+                            setQuickPatientForm((prev) => ({
+                              ...prev,
+                              biologicalSex: next as BiologicalSex,
+                            }));
+                          }
+                        }}
+                        className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      >
+                        {BIOLOGICAL_SEXES.map((sex) => (
+                          <option key={sex} value={sex}>
+                            {BIOLOGICAL_SEX_LABELS[sex]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label
+                        htmlFor="quick-patient-mother"
+                        className="mb-0.5 block text-xs font-semibold text-slate-700"
+                      >
+                        Nome da mãe{" "}
+                        <span className="font-normal text-slate-500">(opcional)</span>
+                      </label>
+                      <input
+                        id="quick-patient-mother"
+                        type="text"
+                        value={quickPatientForm.motherName}
+                        onChange={(event) =>
+                          setQuickPatientForm((prev) => ({
+                            ...prev,
+                            motherName: event.target.value,
+                          }))
+                        }
+                        placeholder="Se não souber agora, pode deixar em branco"
+                        className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      />
+                    </div>
+
+                    {quickPatientForm.birthDate.length > 0 &&
+                      isMinorDateIso(quickPatientForm.birthDate, todayIso) && (
+                        <>
+                          <div>
+                            <label
+                              htmlFor="quick-patient-guardian"
+                              className="mb-0.5 block text-xs font-semibold text-slate-700"
+                            >
+                              Responsável legal *
+                            </label>
+                            <input
+                              id="quick-patient-guardian"
+                              type="text"
+                              value={quickPatientForm.guardianName}
+                              onChange={(event) =>
+                                setQuickPatientForm((prev) => ({
+                                  ...prev,
+                                  guardianName: event.target.value,
+                                }))
+                              }
+                              placeholder="Nome do responsável"
+                              className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                            />
+                          </div>
+                          <div>
+                            <label
+                              htmlFor="quick-patient-guardian-rel"
+                              className="mb-0.5 block text-xs font-semibold text-slate-700"
+                            >
+                              Vínculo *
+                            </label>
+                            <input
+                              id="quick-patient-guardian-rel"
+                              type="text"
+                              value={quickPatientForm.guardianRelationship}
+                              onChange={(event) =>
+                                setQuickPatientForm((prev) => ({
+                                  ...prev,
+                                  guardianRelationship: event.target.value,
+                                }))
+                              }
+                              placeholder="Ex.: Mãe, Pai"
+                              className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                            />
+                          </div>
+                        </>
+                      )}
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={isCreatingQuickPatient}
+                      onClick={() => setShowQuickPatientForm(false)}
+                      className="inline-flex h-8 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isCreatingQuickPatient}
+                      onClick={() => {
+                        void handleCreateQuickPatient();
+                      }}
+                      className="inline-flex h-8 items-center rounded-lg bg-[#1E7A84] px-3 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#17626A] disabled:opacity-60"
+                    >
+                      {isCreatingQuickPatient
+                        ? "Cadastrando..."
+                        : "Salvar e Selecionar Paciente"}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <input
+                    ref={patientSearchInputRef}
+                    id="appointment-patient-search"
+                    type="search"
+                    value={patientSearchTerm}
+                    onChange={(event) => setPatientSearchTerm(event.target.value)}
+                    placeholder="Digite nome, nome social, CPF ou telefone para buscar..."
+                    className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                  />
+
+                  {selectedPatientLabel.length > 0 && (
+                    <p className="mt-1.5 text-xs font-semibold text-[#1E7A84]">
+                      Paciente selecionado: {selectedPatientLabel}
+                    </p>
+                  )}
+
+                  <div className="mt-2 max-h-36 divide-y divide-slate-200 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50/70">
+                    {isSearchingPatients ? (
+                      <p className="px-3 py-2 text-xs text-slate-500">
+                        Buscando pacientes...
+                      </p>
+                    ) : patientResults.length === 0 ? (
+                      <p className="px-3 py-2 text-xs text-slate-500">
+                        Nenhum paciente encontrado. Clique em &ldquo;+ Cadastrar Paciente
+                        Rápido&rdquo; acima.
+                      </p>
+                    ) : (
+                      patientResults.map((patient) => {
+                        const label = getPatientDisplayName(patient);
+                        const isSelected = formState.patientId === patient.id;
+                        return (
+                          <button
+                            key={patient.id}
+                            type="button"
+                            onClick={() => {
+                              setFormState((prev) => ({
+                                ...prev,
+                                patientId: patient.id,
+                              }));
+                              setSelectedPatientLabel(label);
+                            }}
+                            className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs transition-colors ${
+                              isSelected
+                                ? "bg-[#E6F6F8] font-semibold text-[#263547]"
+                                : "text-slate-700 hover:bg-white"
+                            }`}
+                          >
+                            <span>{label}</span>
+                            <span className="tabular-nums text-slate-500">
+                              {patient.cpf ?? patient.phone}
+                            </span>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </>
+              )}
             </div>
 
-            <form
-              onSubmit={(event) => {
-                void handleRescheduleSubmit(event);
-              }}
-              className="space-y-3.5 p-5"
-            >
-              {rescheduleError !== null && (
-                <div
-                  role="alert"
-                  className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800"
-                >
-                  {rescheduleError}
-                </div>
-              )}
-
+            <div className="grid gap-3.5 sm:grid-cols-2">
               <div>
                 <label
-                  htmlFor="reschedule-date"
-                  className="mb-1 block text-xs font-semibold text-slate-700"
-                >
-                  Nova Data *
-                </label>
-                <input
-                  id="reschedule-date"
-                  type="date"
-                  required
-                  value={rescheduleDraft.date}
-                  onChange={(event) =>
-                    setRescheduleDraft((prev) =>
-                      prev === null ? null : { ...prev, date: event.target.value },
-                    )
-                  }
-                  className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label
-                    htmlFor="reschedule-start"
-                    className="mb-1 block text-xs font-semibold text-slate-700"
-                  >
-                    Início *
-                  </label>
-                  <input
-                    id="reschedule-start"
-                    type="time"
-                    required
-                    value={rescheduleDraft.startTime}
-                    onChange={(event) =>
-                      setRescheduleDraft((prev) =>
-                        prev === null ? null : { ...prev, startTime: event.target.value },
-                      )
-                    }
-                    className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="reschedule-end"
-                    className="mb-1 block text-xs font-semibold text-slate-700"
-                  >
-                    Término *
-                  </label>
-                  <input
-                    id="reschedule-end"
-                    type="time"
-                    required
-                    value={rescheduleDraft.endTime}
-                    onChange={(event) =>
-                      setRescheduleDraft((prev) =>
-                        prev === null ? null : { ...prev, endTime: event.target.value },
-                      )
-                    }
-                    className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="reschedule-professional"
-                  className="mb-1 block text-xs font-semibold text-slate-700"
+                  htmlFor="appointment-professional"
+                  className="mb-1 block text-xs font-semibold text-slate-800"
                 >
                   Profissional *
                 </label>
                 <select
-                  id="reschedule-professional"
-                  value={rescheduleDraft.professionalId}
-                  onChange={(event) => {
-                    const nextProfId = event.target.value;
-                    const prof = catalog.professionals.find((p) => p.id === nextProfId);
-                    setRescheduleDraft((prev) =>
-                      prev === null
-                        ? null
-                        : {
-                            ...prev,
-                            professionalId: nextProfId,
-                            roomId: prof?.defaultRoomId ?? prev.roomId,
-                          },
-                    );
-                  }}
-                  className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                  id="appointment-professional"
+                  value={formState.professionalId}
+                  onChange={(event) => handleProfessionalChange(event.target.value)}
+                  className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                 >
                   {catalog.professionals.map((prof) => (
                     <option key={prof.id} value={prof.id}>
-                      {prof.displayName}
+                      {prof.displayName} ({prof.councilType} {prof.councilNumber})
                     </option>
                   ))}
                 </select>
@@ -3016,20 +2698,39 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
 
               <div>
                 <label
-                  htmlFor="reschedule-room"
-                  className="mb-1 block text-xs font-semibold text-slate-700"
+                  htmlFor="appointment-specialty"
+                  className="mb-1 block text-xs font-semibold text-slate-800"
+                >
+                  Especialidade *
+                </label>
+                <select
+                  id="appointment-specialty"
+                  value={formState.specialtyId}
+                  onChange={(event) => handleSpecialtyChange(event.target.value)}
+                  className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                >
+                  {availableSpecialties.map((spec) => (
+                    <option key={spec.id} value={spec.id}>
+                      {spec.namePt} ({spec.defaultDurationMin} min)
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="appointment-room"
+                  className="mb-1 block text-xs font-semibold text-slate-800"
                 >
                   Consultório / Sala
                 </label>
                 <select
-                  id="reschedule-room"
-                  value={rescheduleDraft.roomId}
+                  id="appointment-room"
+                  value={formState.roomId}
                   onChange={(event) =>
-                    setRescheduleDraft((prev) =>
-                      prev === null ? null : { ...prev, roomId: event.target.value },
-                    )
+                    setFormState((prev) => ({ ...prev, roomId: event.target.value }))
                   }
-                  className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                  className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                 >
                   <option value="">Padrão do profissional</option>
                   {catalog.rooms.map((room) => (
@@ -3040,115 +2741,439 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                 </select>
               </div>
 
-              <div className="flex items-center justify-end gap-2 border-t border-[#C3E7EC] pt-3.5">
-                <button
-                  type="button"
-                  onClick={() => setRescheduleDraft(null)}
-                  disabled={isRescheduling}
-                  className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8]"
+              <div>
+                <label
+                  htmlFor="appointment-type"
+                  className="mb-1 block text-xs font-semibold text-slate-800"
                 >
-                  Fechar
-                </button>
-                <button
-                  type="submit"
-                  disabled={isRescheduling}
-                  className="inline-flex h-9 items-center rounded-lg bg-[#263547] px-4 text-sm font-semibold text-white shadow-xs hover:bg-[#1B2735] disabled:opacity-60"
+                  Tipo de Atendimento
+                </label>
+                <select
+                  id="appointment-type"
+                  value={formState.isWalkIn ? "WALK_IN" : formState.appointmentType}
+                  onChange={(event) => {
+                    const next = event.target.value;
+                    if ((APPOINTMENT_TYPES as readonly string[]).includes(next)) {
+                      const typed = next as AppointmentType;
+                      setFormState((prev) => ({
+                        ...prev,
+                        appointmentType: typed,
+                        isWalkIn: typed === "WALK_IN",
+                        allowOverlap: typed === "WALK_IN" ? true : prev.allowOverlap,
+                      }));
+                    }
+                  }}
+                  className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                 >
-                  {isRescheduling ? "Salvando..." : "Salvar Reagendamento"}
-                </button>
+                  {APPOINTMENT_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {APPOINTMENT_TYPE_LABELS[type]}
+                    </option>
+                  ))}
+                </select>
               </div>
-            </form>
+
+              <div>
+                <label
+                  htmlFor="appointment-date"
+                  className="mb-1 block text-xs font-semibold text-slate-800"
+                >
+                  Data *
+                </label>
+                <input
+                  id="appointment-date"
+                  type="date"
+                  required
+                  value={formState.date}
+                  onChange={(event) =>
+                    setFormState((prev) => ({ ...prev, date: event.target.value }))
+                  }
+                  className="block h-9 w-full rounded-lg border border-slate-300 px-2.5 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="appointment-start"
+                    className="mb-1 block text-xs font-semibold text-slate-800"
+                  >
+                    Início *
+                  </label>
+                  <input
+                    id="appointment-start"
+                    type="time"
+                    required
+                    value={formState.startTime}
+                    onChange={(event) => handleStartTimeChange(event.target.value)}
+                    className="block h-9 w-full rounded-lg border border-slate-300 px-2.5 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="appointment-end"
+                    className="mb-1 block text-xs font-semibold text-slate-800"
+                  >
+                    Término *
+                  </label>
+                  <input
+                    id="appointment-end"
+                    type="time"
+                    required
+                    value={formState.endTime}
+                    onChange={(event) =>
+                      setFormState((prev) => ({ ...prev, endTime: event.target.value }))
+                    }
+                    className="block h-9 w-full rounded-lg border border-slate-300 px-2.5 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <label className="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2 text-xs text-amber-950">
+              <input
+                type="checkbox"
+                checked={formState.isWalkIn || formState.allowOverlap}
+                onChange={(event) =>
+                  setFormState((prev) => ({
+                    ...prev,
+                    isWalkIn: event.target.checked,
+                    allowOverlap: event.target.checked,
+                    appointmentType: event.target.checked
+                      ? "WALK_IN"
+                      : prev.appointmentType === "WALK_IN"
+                        ? "FIRST_VISIT"
+                        : prev.appointmentType,
+                  }))
+                }
+                className="h-4 w-4 rounded border-amber-400 text-[#1E7A84] focus:ring-[#1E7A84]"
+              />
+              <span>
+                <strong>Encaixe</strong> (permitir sobreposição de horário na agenda)
+              </span>
+            </label>
+
+            <div>
+              <label
+                htmlFor="appointment-notes"
+                className="mb-1 block text-xs font-semibold text-slate-800"
+              >
+                Observações administrativas{" "}
+                <span className="font-normal text-slate-500">(opcional)</span>
+              </label>
+              <textarea
+                id="appointment-notes"
+                rows={2}
+                value={formState.notes}
+                onChange={(event) =>
+                  setFormState((prev) => ({ ...prev, notes: event.target.value }))
+                }
+                placeholder="Ex.: Paciente traz exames anteriores de alergologia..."
+                className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#C3E7EC] pt-4">
+              <button
+                data-dialog-dismiss
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                disabled={isSubmitting}
+                className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-4 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8]"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="inline-flex h-9 items-center rounded-lg bg-[#263547] px-4 text-sm font-semibold text-white shadow-xs hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isSubmitting ? "Agendando..." : "Confirmar Agendamento"}
+              </button>
+            </div>
+          </form>
+        </ModalDialog>
+      )}
+
+      {/* Modal: Reagendar Agendamento */}
+      {rescheduleDraft !== null && (
+        <ModalDialog
+          labelledBy="reschedule-modal-title"
+          onClose={() => setRescheduleDraft(null)}
+          busy={isRescheduling}
+          className="max-w-md rounded-2xl border-[#C3E7EC]"
+        >
+          <div className="flex items-center justify-between border-b border-[#C3E7EC] bg-[#E6F6F8]/60 px-5 py-3.5">
+            <div>
+              <h2
+                id="reschedule-modal-title"
+                className="text-base font-bold text-[#263547]"
+              >
+                Reagendar Atendimento
+              </h2>
+              <p className="text-xs text-slate-600">
+                {rescheduleDraft.patientDisplayName}
+              </p>
+            </div>
+            <button
+              data-dialog-dismiss
+              type="button"
+              onClick={() => setRescheduleDraft(null)}
+              disabled={isRescheduling}
+              aria-label="Fechar modal de reagendamento"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#263547]/70 hover:bg-[#E6F6F8] hover:text-[#263547]"
+            >
+              <CloseIcon />
+            </button>
           </div>
-        </div>
+
+          <form
+            onSubmit={(event) => {
+              void handleRescheduleSubmit(event);
+            }}
+            className="space-y-3.5 p-5"
+          >
+            {rescheduleError !== null && (
+              <div
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800"
+              >
+                {rescheduleError}
+              </div>
+            )}
+
+            <div>
+              <label
+                htmlFor="reschedule-date"
+                className="mb-1 block text-xs font-semibold text-slate-700"
+              >
+                Nova Data *
+              </label>
+              <input
+                id="reschedule-date"
+                type="date"
+                required
+                value={rescheduleDraft.date}
+                onChange={(event) =>
+                  setRescheduleDraft((prev) =>
+                    prev === null ? null : { ...prev, date: event.target.value },
+                  )
+                }
+                className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="reschedule-start"
+                  className="mb-1 block text-xs font-semibold text-slate-700"
+                >
+                  Início *
+                </label>
+                <input
+                  id="reschedule-start"
+                  type="time"
+                  required
+                  value={rescheduleDraft.startTime}
+                  onChange={(event) =>
+                    setRescheduleDraft((prev) =>
+                      prev === null ? null : { ...prev, startTime: event.target.value },
+                    )
+                  }
+                  className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="reschedule-end"
+                  className="mb-1 block text-xs font-semibold text-slate-700"
+                >
+                  Término *
+                </label>
+                <input
+                  id="reschedule-end"
+                  type="time"
+                  required
+                  value={rescheduleDraft.endTime}
+                  onChange={(event) =>
+                    setRescheduleDraft((prev) =>
+                      prev === null ? null : { ...prev, endTime: event.target.value },
+                    )
+                  }
+                  className="block h-10 w-full rounded-lg border border-slate-300 px-3 text-sm tabular-nums text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="reschedule-professional"
+                className="mb-1 block text-xs font-semibold text-slate-700"
+              >
+                Profissional *
+              </label>
+              <select
+                id="reschedule-professional"
+                value={rescheduleDraft.professionalId}
+                onChange={(event) => {
+                  const nextProfId = event.target.value;
+                  const prof = catalog.professionals.find((p) => p.id === nextProfId);
+                  setRescheduleDraft((prev) =>
+                    prev === null
+                      ? null
+                      : {
+                          ...prev,
+                          professionalId: nextProfId,
+                          roomId: prof?.defaultRoomId ?? prev.roomId,
+                        },
+                  );
+                }}
+                className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+              >
+                {catalog.professionals.map((prof) => (
+                  <option key={prof.id} value={prof.id}>
+                    {prof.displayName}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="reschedule-room"
+                className="mb-1 block text-xs font-semibold text-slate-700"
+              >
+                Consultório / Sala
+              </label>
+              <select
+                id="reschedule-room"
+                value={rescheduleDraft.roomId}
+                onChange={(event) =>
+                  setRescheduleDraft((prev) =>
+                    prev === null ? null : { ...prev, roomId: event.target.value },
+                  )
+                }
+                className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+              >
+                <option value="">Padrão do profissional</option>
+                {catalog.rooms.map((room) => (
+                  <option key={room.id} value={room.id}>
+                    {room.namePt}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 border-t border-[#C3E7EC] pt-3.5">
+              <button
+                data-dialog-dismiss
+                type="button"
+                onClick={() => setRescheduleDraft(null)}
+                disabled={isRescheduling}
+                className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8]"
+              >
+                Fechar
+              </button>
+              <button
+                type="submit"
+                disabled={isRescheduling}
+                className="inline-flex h-9 items-center rounded-lg bg-[#263547] px-4 text-sm font-semibold text-white shadow-xs hover:bg-[#1B2735] disabled:opacity-60"
+              >
+                {isRescheduling ? "Salvando..." : "Salvar Reagendamento"}
+              </button>
+            </div>
+          </form>
+        </ModalDialog>
       )}
 
       {/* Modal: Cancelar Agendamento */}
       {cancelDraft !== null && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="cancel-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+        <ModalDialog
+          labelledBy="cancel-modal-title"
+          onClose={() => setCancelDraft(null)}
+          busy={isCancelling}
+          className="max-w-md rounded-2xl border-[#C3E7EC]"
         >
-          <div className="w-full max-w-md overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-[#C3E7EC] bg-red-50/70 px-5 py-3.5">
-              <div>
-                <h2
-                  id="cancel-modal-title"
-                  className="text-base font-bold text-[#263547]"
-                >
-                  Cancelar Agendamento
-                </h2>
-                <p className="text-xs text-slate-600">{cancelDraft.patientDisplayName}</p>
+          <div className="flex items-center justify-between border-b border-[#C3E7EC] bg-red-50/70 px-5 py-3.5">
+            <div>
+              <h2
+                id="cancel-modal-title"
+                className="text-base font-bold text-[#263547]"
+              >
+                Cancelar Agendamento
+              </h2>
+              <p className="text-xs text-slate-600">{cancelDraft.patientDisplayName}</p>
+            </div>
+            <button
+              data-dialog-dismiss
+              type="button"
+              onClick={() => setCancelDraft(null)}
+              disabled={isCancelling}
+              aria-label="Fechar modal de cancelamento"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#263547]/70 hover:bg-red-100/60 hover:text-[#263547]"
+            >
+              <CloseIcon />
+            </button>
+          </div>
+
+          <form
+            onSubmit={(event) => {
+              void handleCancelSubmit(event);
+            }}
+            className="space-y-3.5 p-5"
+          >
+            {cancelError !== null && (
+              <div
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800"
+              >
+                {cancelError}
               </div>
+            )}
+
+            <div>
+              <label
+                htmlFor="cancel-reason"
+                className="mb-1 block text-xs font-semibold text-slate-700"
+              >
+                Motivo do cancelamento{" "}
+                <span className="font-normal text-slate-500">(opcional)</span>
+              </label>
+              <textarea
+                id="cancel-reason"
+                rows={3}
+                value={cancelDraft.reason}
+                onChange={(event) =>
+                  setCancelDraft((prev) =>
+                    prev === null ? null : { ...prev, reason: event.target.value },
+                  )
+                }
+                placeholder="Ex.: Paciente solicitou cancelamento por telefone..."
+                className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 border-t border-[#C3E7EC] pt-3.5">
               <button
+                data-dialog-dismiss
                 type="button"
                 onClick={() => setCancelDraft(null)}
                 disabled={isCancelling}
-                aria-label="Fechar modal de cancelamento"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#263547]/70 hover:bg-red-100/60 hover:text-[#263547]"
+                className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8]"
               >
-                <CloseIcon />
+                Voltar
+              </button>
+              <button
+                type="submit"
+                disabled={isCancelling}
+                className="inline-flex h-9 items-center rounded-lg bg-red-700 px-4 text-sm font-semibold text-white shadow-xs hover:bg-red-800 disabled:opacity-60"
+              >
+                {isCancelling ? "Cancelando..." : "Confirmar Cancelamento"}
               </button>
             </div>
-
-            <form
-              onSubmit={(event) => {
-                void handleCancelSubmit(event);
-              }}
-              className="space-y-3.5 p-5"
-            >
-              {cancelError !== null && (
-                <div
-                  role="alert"
-                  className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800"
-                >
-                  {cancelError}
-                </div>
-              )}
-
-              <div>
-                <label
-                  htmlFor="cancel-reason"
-                  className="mb-1 block text-xs font-semibold text-slate-700"
-                >
-                  Motivo do cancelamento{" "}
-                  <span className="font-normal text-slate-500">(opcional)</span>
-                </label>
-                <textarea
-                  id="cancel-reason"
-                  rows={3}
-                  value={cancelDraft.reason}
-                  onChange={(event) =>
-                    setCancelDraft((prev) =>
-                      prev === null ? null : { ...prev, reason: event.target.value },
-                    )
-                  }
-                  placeholder="Ex.: Paciente solicitou cancelamento por telefone..."
-                  className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 border-t border-[#C3E7EC] pt-3.5">
-                <button
-                  type="button"
-                  onClick={() => setCancelDraft(null)}
-                  disabled={isCancelling}
-                  className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8]"
-                >
-                  Voltar
-                </button>
-                <button
-                  type="submit"
-                  disabled={isCancelling}
-                  className="inline-flex h-9 items-center rounded-lg bg-red-700 px-4 text-sm font-semibold text-white shadow-xs hover:bg-red-800 disabled:opacity-60"
-                >
-                  {isCancelling ? "Cancelando..." : "Confirmar Cancelamento"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+          </form>
+        </ModalDialog>
       )}
     </section>
   );

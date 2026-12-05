@@ -71,6 +71,7 @@ export async function emitQueueNotification(
  */
 export class QueueSseHub {
   private readonly subscribers = new Set<QueueEventSubscriber>();
+  private readonly interruptHandlers = new Set<() => void>();
   private listenClient: Client | null = null;
   private connectPromise: Promise<void> | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -80,9 +81,12 @@ export class QueueSseHub {
     return this.subscribers.size;
   }
 
-  public subscribe(listener: QueueEventSubscriber): () => void {
+  public subscribe(listener: QueueEventSubscriber, onInterrupted?: () => void): () => void {
     this.isClosing = false;
     this.subscribers.add(listener);
+    if (onInterrupted !== undefined) {
+      this.interruptHandlers.add(onInterrupted);
+    }
     void this.ensureListening();
 
     let unsubscribed = false;
@@ -92,6 +96,9 @@ export class QueueSseHub {
       }
       unsubscribed = true;
       this.subscribers.delete(listener);
+      if (onInterrupted !== undefined) {
+        this.interruptHandlers.delete(onInterrupted);
+      }
     };
   }
 
@@ -137,6 +144,7 @@ export class QueueSseHub {
   public async close(): Promise<void> {
     this.isClosing = true;
     this.subscribers.clear();
+    this.interruptHandlers.clear();
 
     if (this.reconnectTimer !== null) {
       clearTimeout(this.reconnectTimer);
@@ -160,6 +168,8 @@ export class QueueSseHub {
     const env = getServerEnv();
     const client = new Client({
       connectionString: env.DATABASE_URL,
+      keepAlive: true,
+      connectionTimeoutMillis: 5_000,
     });
 
     client.on("notification", (msg) => {
@@ -232,6 +242,11 @@ export class QueueSseHub {
   private handleDisconnect(client: Client): void {
     if (this.listenClient === client) {
       this.listenClient = null;
+      // Notifications sent while disconnected are lost: end the browser streams so
+      // every client reconnects and refetches its queue.
+      for (const interrupt of [...this.interruptHandlers]) {
+        interrupt();
+      }
     }
     if (!this.isClosing && this.subscribers.size > 0) {
       this.scheduleReconnect();

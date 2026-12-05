@@ -11,12 +11,22 @@ import type {
 import { searchExams, searchMedications } from "@/lib/catalogs/br-clinical-catalogs";
 import type { BrExamCatalogItem, BrMedicationCatalogItem } from "@/lib/catalogs/br-clinical-catalogs";
 import type { SpecialtyPayload } from "@/lib/clinical/clinical-schemas";
+import {
+  fetchPatientSafetyContext,
+  subscribePatientSafetyChanged,
+} from "@/lib/client/patient-safety";
+import type { PatientSafetyContext } from "@/lib/client/patient-safety";
+import { useLatestRequest } from "@/lib/client/use-latest-request";
 import { evaluatePrescriptionSafety } from "@/lib/clinical/prescription-safety";
-import type { ActiveAllergyInput } from "@/lib/clinical/prescription-safety";
+import type {
+  ActiveAllergyInput,
+  PrescriptionSafetyAlert,
+} from "@/lib/clinical/prescription-safety";
 import { getTcleTemplate, TCLE_TEMPLATES } from "@/lib/consents/tcle-templates";
 import type { ConsentTemplateKey } from "@/lib/consents/tcle-templates";
 import { extractApiErrorMessage, formatDateTimeBahia } from "./types";
 import type { ClinicalDocumentDto, PrescriptionItemDto } from "./types";
+import { apiFetch } from "@/lib/client/api-fetch";
 
 type MedicalDocumentType = Exclude<ClinicalDocumentType, "PSYCHOLOGY_DECLARATION">;
 type PrescriptionCategoryValue = "SIMPLE" | "ANTIMICROBIAL";
@@ -103,17 +113,6 @@ function resolveDefaultConsentTemplateKey(
     case "CLINICA_GERAL":
       return "CLINICA_GERAL_PROCEDIMENTO";
   }
-}
-
-interface PatientAllergySafetyDto {
-  readonly substance: string;
-  readonly severity?: string | null;
-  readonly status: string;
-}
-
-interface PatientMedicationSafetyDto {
-  readonly medicationName: string;
-  readonly isActive: boolean;
 }
 
 interface ConsentTermDto {
@@ -330,6 +329,15 @@ const EMPTY_PRESCRIPTION_DRAFT: DraftPrescriptionItem = {
   instructions: "",
 };
 
+function buildAllergyAlertSignature(alerts: readonly PrescriptionSafetyAlert[]): string {
+  return alerts
+    .filter(
+      (alert) => alert.kind === "ALLERGY_DIRECT" || alert.kind === "ALLERGY_CROSS_REACTIVITY",
+    )
+    .map((alert) => alert.id)
+    .join("|");
+}
+
 function toCleanPrescriptionItem(draft: DraftPrescriptionItem): ExtendedPrescriptionItem {
   const item: {
     medication: string;
@@ -443,6 +451,9 @@ export function DocumentsPanel({
   const [activeAllergies, setActiveAllergies] = useState<readonly ActiveAllergyInput[]>([]);
   const [activeMedications, setActiveMedications] = useState<readonly string[]>([]);
   const [allergyAcknowledged, setAllergyAcknowledged] = useState(false);
+  const [safetyStatus, setSafetyStatus] = useState<"loading" | "ready" | "failed">("loading");
+  const [unverifiedAcknowledged, setUnverifiedAcknowledged] = useState(false);
+  const beginSafetyRequest = useLatestRequest();
 
   // TCLE Consent Terms state
   const initialConsentKey = resolveDefaultConsentTemplateKey(specialtyPayload.specialty);
@@ -466,94 +477,35 @@ export function DocumentsPanel({
 
   const examSuggestions = useMemo(() => searchExams(examInput, 10), [examInput]);
 
-  useEffect(() => {
-    let cancelled = false;
-
-    async function loadPatientSafetyContext(): Promise<void> {
-      const [allergiesResult, medicationsResult] = await Promise.allSettled([
-        fetch(`/api/v1/patients/${encodeURIComponent(patientId)}/allergies`, {
-          method: "GET",
-          credentials: "same-origin",
-          cache: "no-store",
-        }),
-        fetch(`/api/v1/patients/${encodeURIComponent(patientId)}/medications`, {
-          method: "GET",
-          credentials: "same-origin",
-          cache: "no-store",
-        }),
-      ]);
-
-      if (cancelled) {
-        return;
-      }
-
-      if (allergiesResult.status === "fulfilled" && allergiesResult.value.ok) {
-        try {
-          const json: unknown = await allergiesResult.value.json().catch(() => null);
-          if (
-            !cancelled &&
-            typeof json === "object" &&
-            json !== null &&
-            "data" in json &&
-            Array.isArray(json.data)
-          ) {
-            const items = json.data as readonly PatientAllergySafetyDto[];
-            setActiveAllergies(
-              items
-                .filter(
-                  (item) =>
-                    typeof item === "object" &&
-                    item !== null &&
-                    item.status === "ACTIVE" &&
-                    typeof item.substance === "string" &&
-                    item.substance.trim().length > 0,
-                )
-                .map((item) => ({
-                  substance: item.substance,
-                  severity: typeof item.severity === "string" ? item.severity : null,
-                })),
-            );
-          }
-        } catch {
-          // Non-blocking safety context load
-        }
-      }
-
-      if (medicationsResult.status === "fulfilled" && medicationsResult.value.ok) {
-        try {
-          const json: unknown = await medicationsResult.value.json().catch(() => null);
-          if (
-            !cancelled &&
-            typeof json === "object" &&
-            json !== null &&
-            "data" in json &&
-            Array.isArray(json.data)
-          ) {
-            const items = json.data as readonly PatientMedicationSafetyDto[];
-            setActiveMedications(
-              items
-                .filter(
-                  (item) =>
-                    typeof item === "object" &&
-                    item !== null &&
-                    item.isActive === true &&
-                    typeof item.medicationName === "string" &&
-                    item.medicationName.trim().length > 0,
-                )
-                .map((item) => item.medicationName),
-            );
-          }
-        } catch {
-          // Non-blocking safety context load
-        }
+  const refreshSafetyContext = useCallback(async (): Promise<PatientSafetyContext | null> => {
+    const isLatest = beginSafetyRequest();
+    const context = await fetchPatientSafetyContext(patientId);
+    if (isLatest()) {
+      if (context === null) {
+        setSafetyStatus("failed");
+      } else {
+        setActiveAllergies(context.allergies);
+        setActiveMedications(context.medications);
+        setSafetyStatus("ready");
+        setUnverifiedAcknowledged(false);
       }
     }
+    return context;
+  }, [patientId, beginSafetyRequest]);
 
-    void loadPatientSafetyContext();
-    return () => {
-      cancelled = true;
+  // Re-check on mount, when a prescription is being written, and after edits during the consultation.
+  useEffect(() => {
+    const refresh = (): void => {
+      void refreshSafetyContext();
     };
-  }, [patientId]);
+    refresh();
+    window.addEventListener("focus", refresh);
+    const unsubscribe = subscribePatientSafetyChanged(refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      unsubscribe();
+    };
+  }, [refreshSafetyContext, documentType]);
 
   const safetyAlerts = useMemo(() => {
     if (documentType !== "PRESCRIPTION") {
@@ -575,20 +527,16 @@ export function DocumentsPanel({
   }, [documentType, prescriptionItems, medDraft.medication, activeAllergies, activeMedications]);
 
   const allergyAlertSignature = useMemo(
-    () =>
-      safetyAlerts
-        .filter(
-          (alert) =>
-            alert.kind === "ALLERGY_DIRECT" || alert.kind === "ALLERGY_CROSS_REACTIVITY",
-        )
-        .map((alert) => alert.id)
-        .join("|"),
+    () => buildAllergyAlertSignature(safetyAlerts),
     [safetyAlerts],
   );
 
   const hasAllergySafetyAlert = allergyAlertSignature.length > 0;
   const isSubmitBlockedByAllergy =
     documentType === "PRESCRIPTION" && hasAllergySafetyAlert && !allergyAcknowledged;
+  const isSubmitBlockedByUnverified =
+    documentType === "PRESCRIPTION" &&
+    (safetyStatus === "loading" || (safetyStatus === "failed" && !unverifiedAcknowledged));
 
   useEffect(() => {
     setAllergyAcknowledged(false);
@@ -597,7 +545,7 @@ export function DocumentsPanel({
   const loadConsents = useCallback(async (): Promise<void> => {
     setIsLoadingConsents(true);
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/v1/consents?patientId=${encodeURIComponent(patientId)}`,
         {
           method: "GET",
@@ -646,7 +594,7 @@ export function DocumentsPanel({
     setConsentError(null);
 
     try {
-      const response = await fetch("/api/v1/consents", {
+      const response = await apiFetch("/api/v1/consents", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -715,7 +663,7 @@ export function DocumentsPanel({
   const loadTemplates = useCallback(async (category: ClinicalTemplateCategory): Promise<void> => {
     setIsLoadingTemplates(true);
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/v1/templates?category=${encodeURIComponent(category)}`,
         {
           method: "GET",
@@ -753,7 +701,7 @@ export function DocumentsPanel({
 
   const loadLastPrescription = useCallback(async (): Promise<void> => {
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/v1/documents?patientId=${encodeURIComponent(patientId)}`,
         {
           method: "GET",
@@ -805,7 +753,7 @@ export function DocumentsPanel({
   const loadDocuments = useCallback(async (): Promise<void> => {
     setIsLoading(true);
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/v1/documents?encounterId=${encodeURIComponent(encounterId)}`,
         {
           method: "GET",
@@ -1084,7 +1032,7 @@ export function DocumentsPanel({
     setErrorMessage(null);
     setSuccessMessage(null);
     try {
-      const response = await fetch("/api/v1/templates", {
+      const response = await apiFetch("/api/v1/templates", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -1117,7 +1065,7 @@ export function DocumentsPanel({
     setDeletingTemplateId(templateId);
     setErrorMessage(null);
     try {
-      const response = await fetch(`/api/v1/templates/${encodeURIComponent(templateId)}`, {
+      const response = await apiFetch(`/api/v1/templates/${encodeURIComponent(templateId)}`, {
         method: "DELETE",
         credentials: "same-origin",
       });
@@ -1176,7 +1124,7 @@ export function DocumentsPanel({
     setSharingDocId(doc.id);
     setErrorMessage(null);
     try {
-      const response = await fetch(`/api/v1/documents/${encodeURIComponent(doc.id)}/share`, {
+      const response = await apiFetch(`/api/v1/documents/${encodeURIComponent(doc.id)}/share`, {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -1243,7 +1191,7 @@ export function DocumentsPanel({
     setErrorMessage(null);
     setSuccessMessage(null);
     try {
-      const response = await fetch(`/api/v1/documents/${encodeURIComponent(doc.id)}/revoke`, {
+      const response = await apiFetch(`/api/v1/documents/${encodeURIComponent(doc.id)}/revoke`, {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -1369,9 +1317,44 @@ export function DocumentsPanel({
       return;
     }
 
+    if (isSubmitBlockedByUnverified) {
+      setErrorMessage(
+        "Alergias e medicações não verificadas. Confirme a ciência do aviso antes de emitir.",
+      );
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
+      if (documentType === "PRESCRIPTION") {
+        const fresh = await refreshSafetyContext();
+        if (fresh === null && !unverifiedAcknowledged) {
+          setErrorMessage(
+            "Não foi possível verificar alergias e medicações agora. Revise o aviso antes de emitir.",
+          );
+          return;
+        }
+        if (fresh !== null) {
+          const freshSignature = buildAllergyAlertSignature(
+            evaluatePrescriptionSafety({
+              prescribedMedications: effectivePrescriptionItems.map((item) => item.medication),
+              activeAllergies: fresh.allergies,
+              activeMedications: fresh.medications,
+            }),
+          );
+          if (
+            freshSignature.length > 0 &&
+            (freshSignature !== allergyAlertSignature || !allergyAcknowledged)
+          ) {
+            setErrorMessage(
+              "Há alerta de alergia atualizado. Revise e confirme a ciência antes de emitir.",
+            );
+            return;
+          }
+        }
+      }
+
       const payload: Record<string, unknown> = {
         encounterId,
         patientId,
@@ -1477,7 +1460,7 @@ export function DocumentsPanel({
         }
       }
 
-      const response = await fetch("/api/v1/documents", {
+      const response = await apiFetch("/api/v1/documents", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -2598,9 +2581,46 @@ export function DocumentsPanel({
             </div>
           )}
 
+          {documentType === "PRESCRIPTION" && safetyStatus === "loading" && (
+            <p role="status" className="text-xs font-semibold text-slate-600">
+              Verificando alergias e medicações...
+            </p>
+          )}
+
+          {documentType === "PRESCRIPTION" && safetyStatus === "failed" && (
+            <div
+              role="alert"
+              className="space-y-2 rounded-xl border border-red-400 bg-red-50 px-3 py-2 text-xs text-red-950"
+            >
+              <p className="font-bold">
+                Segurança NÃO verificada: falha ao carregar alergias e medicações.
+              </p>
+              <label className="flex cursor-pointer items-start gap-2 font-semibold">
+                <input
+                  type="checkbox"
+                  checked={unverifiedAcknowledged}
+                  onChange={(event) => {
+                    setUnverifiedAcknowledged(event.target.checked);
+                  }}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-red-700"
+                />
+                <span>Ciente: prescrever sem verificação automática, sob minha responsabilidade</span>
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  void refreshSafetyContext();
+                }}
+                className="min-h-8 rounded-lg border border-red-400 bg-white px-3 font-semibold"
+              >
+                Verificar novamente
+              </button>
+            </div>
+          )}
+
           <button
             type="submit"
-            disabled={isSubmitting || isSubmitBlockedByAllergy}
+            disabled={isSubmitting || isSubmitBlockedByAllergy || isSubmitBlockedByUnverified}
             className="w-full rounded-xl bg-[#263547] px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] disabled:cursor-not-allowed disabled:opacity-55"
           >
             {isSubmitting ? "Emitindo PDF..." : "Emitir Documento (PDF)"}

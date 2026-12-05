@@ -102,6 +102,11 @@ function resolvePsychologyEncryptionKey(): ResolvedEncryptionKey {
   return { key: devKey, keyId: DEV_KEY_ID };
 }
 
+/** Throws `PsychologyCryptoError` if the encryption key is missing or malformed. */
+export function assertPsychologyEncryptionKey(): void {
+  resolvePsychologyEncryptionKey();
+}
+
 /**
  * Computes a 64-character lowercase SHA-256 hex digest for CFM/CFP record integrity sealing.
  */

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { extractApiErrorMessage, formatDateTimeBahia } from "./types";
 import type { ClinicalRecordDto } from "./types";
+import { apiFetch } from "@/lib/client/api-fetch";
 
 interface HistoryPanelProps {
   readonly patientId: string;
@@ -24,7 +25,7 @@ export function HistoryPanel({
     setIsLoading(true);
     setErrorMessage(null);
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/v1/clinical-records?patientId=${encodeURIComponent(patientId)}&limit=50`,
         {
           method: "GET",
@@ -207,7 +208,7 @@ export function HistoryPanel({
                   </div>
 
                   <svg
-                    className={`mt-0.5 h-4 w-4 shrink-0 text-slate-400 transition-transform ${
+                    className={`mt-0.5 h-4 w-4 shrink-0 text-slate-500 transition-transform ${
                       isExpanded ? "rotate-180" : ""
                     }`}
                     viewBox="0 0 20 20"
@@ -279,7 +280,7 @@ export function HistoryPanel({
                         record.objective === null &&
                         record.assessment === null &&
                         record.plan === null && (
-                          <p className="italic text-slate-400">
+                          <p className="italic text-slate-500">
                             Sem anotações SOAP registradas nesta evolução.
                           </p>
                         )}

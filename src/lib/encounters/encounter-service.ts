@@ -252,6 +252,9 @@ async function generateQueueNumber(
   const todayStr = getBahiaDateString(now);
   const { start, nextDayStart } = getBahiaDayBounds(todayStr);
 
+  // Serialize numbering per clinic day so concurrent check-ins cannot share a ticket.
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`queue:${todayStr}`}, 0))`);
+
   const [row] = await tx
     .select({ total: count() })
     .from(encounters)

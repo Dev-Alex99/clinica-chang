@@ -32,6 +32,7 @@ export const auditLogs = pgTable(
       .on(table.patientId, table.createdAt)
       .where(sql`${table.patientId} IS NOT NULL`),
     index("idx_audit_actor_time").on(table.actorId, table.createdAt),
+    index("idx_audit_created_at").on(table.createdAt),
     index("idx_audit_resource").on(table.resourceType, table.resourceId, table.createdAt),
   ],
 );

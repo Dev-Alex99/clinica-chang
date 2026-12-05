@@ -15,6 +15,11 @@ import { HistoryPanel } from "./clinical/history-panel";
 import { MedicationsStrip } from "./clinical/medications-strip";
 import { SpecialtyForms } from "./clinical/specialty-forms";
 import { VoiceDictationButton } from "./clinical/voice-dictation-button";
+import { DraftStatus } from "./draft-status";
+import { ModalDialog } from "@/components/shared/modal-dialog";
+import { apiFetch } from "@/lib/client/api-fetch";
+import { outcomeForStatus, useDraftAutosave } from "@/lib/client/use-draft-autosave";
+import type { PersistOutcome, SaveTrigger } from "@/lib/client/use-draft-autosave";
 import {
   addDaysToIsoDate,
   formatShortDatePtBr,
@@ -43,6 +48,35 @@ interface CatalogSpecialtyOption {
   readonly id: string;
   readonly code: string;
   readonly namePt: string;
+}
+
+interface SoapDraft {
+  readonly subjective: string;
+  readonly objective: string;
+  readonly assessment: string;
+  readonly plan: string;
+  readonly primaryCid10Code: string | null;
+  readonly secondaryCid10Codes: readonly string[];
+  readonly ciap2Codes: readonly string[];
+  readonly specialtyPayload: SpecialtyPayload;
+}
+
+function draftFromRecord(record: ClinicalRecordDto): SoapDraft {
+  return {
+    subjective: record.subjective ?? "",
+    objective: record.objective ?? "",
+    assessment: record.assessment ?? "",
+    plan: record.plan ?? "",
+    primaryCid10Code: record.primaryCid10Code,
+    secondaryCid10Codes: record.secondaryCid10Codes,
+    ciap2Codes: record.ciap2Codes,
+    specialtyPayload: record.specialtyPayload,
+  };
+}
+
+/** Key order must match `draftFromRecord` so equal content serializes identically. */
+function serializeDraft(draft: SoapDraft): string {
+  return JSON.stringify(draft);
 }
 
 const RETURN_DAY_PRESETS: readonly number[] = [15, 30, 60];
@@ -132,6 +166,12 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
     ),
   );
 
+  const [recordLoadError, setRecordLoadError] = useState<string | null>(null);
+  const [saveProblem, setSaveProblem] = useState<string | null>(null);
+  const recordRef = useRef<ClinicalRecordDto | null>(record);
+  recordRef.current = record;
+  const hasLoadedRecordRef = useRef(false);
+
   // Addendum form state
   const [addendumReason, setAddendumReason] = useState("");
   const [addendumContent, setAddendumContent] = useState("");
@@ -211,7 +251,7 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
     async function loadCatalogSpecialties(): Promise<void> {
       setIsLoadingCatalog(true);
       try {
-        const response = await fetch("/api/v1/clinic/catalog", {
+        const response = await apiFetch("/api/v1/clinic/catalog", {
           method: "GET",
           credentials: "same-origin",
           cache: "no-store",
@@ -286,7 +326,7 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
             ? referralTargetSpecialtyId
             : encounter.specialty.id;
 
-      const response = await fetch("/api/v1/referrals", {
+      const response = await apiFetch("/api/v1/referrals", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -325,23 +365,59 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
     }
   }
 
-  const hydrateFromRecord = useCallback((loaded: ClinicalRecordDto): void => {
-    setRecord(loaded);
-    setSubjective(loaded.subjective ?? "");
-    setObjective(loaded.objective ?? "");
-    setAssessment(loaded.assessment ?? "");
-    setPlan(loaded.plan ?? "");
-    setPrimaryCid10Code(loaded.primaryCid10Code);
-    setSecondaryCid10Codes(loaded.secondaryCid10Codes);
-    setCiap2Codes(loaded.ciap2Codes);
-    setSpecialtyPayload(loaded.specialtyPayload);
-  }, []);
+  const isSigned = record?.status === "SIGNED";
+
+  const autosave = useDraftAutosave({
+    snapshot: serializeDraft({
+      subjective,
+      objective,
+      assessment,
+      plan,
+      primaryCid10Code,
+      secondaryCid10Codes,
+      ciap2Codes,
+      specialtyPayload,
+    }),
+    enabled: !isLoadingRecord && recordLoadError === null && !isSigned,
+    paused: isSigning || showSignConfirmModal,
+    canAutosave: true,
+    hasOtherUnsavedText: addendumReason.trim().length > 0 || addendumContent.trim().length > 0,
+    persist: persistDraft,
+  });
+  const { resetBaseline } = autosave;
+
+  const hydrateFromRecord = useCallback(
+    (loaded: ClinicalRecordDto): void => {
+      const draft = draftFromRecord(loaded);
+      recordRef.current = loaded;
+      setRecord(loaded);
+      setSubjective(draft.subjective);
+      setObjective(draft.objective);
+      setAssessment(draft.assessment);
+      setPlan(draft.plan);
+      setPrimaryCid10Code(draft.primaryCid10Code);
+      setSecondaryCid10Codes(draft.secondaryCid10Codes);
+      setCiap2Codes(draft.ciap2Codes);
+      setSpecialtyPayload(draft.specialtyPayload);
+      resetBaseline(serializeDraft(draft));
+    },
+    [resetBaseline],
+  );
 
   const loadCurrentRecord = useCallback(async (): Promise<void> => {
     setIsLoadingRecord(true);
+    setRecordLoadError(null);
     setFeedbackError(null);
+    // A failed first load must never leave an editable blank form over an existing record.
+    const reportFailure = (message: string): void => {
+      if (hasLoadedRecordRef.current) {
+        setFeedbackError(message);
+      } else {
+        setRecordLoadError(message);
+      }
+    };
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/v1/clinical-records?encounterId=${encodeURIComponent(encounter.id)}&limit=1`,
         {
           method: "GET",
@@ -350,24 +426,25 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
         },
       );
       const json: unknown = await response.json().catch(() => null);
-      if (!response.ok) {
-        setFeedbackError(
+      if (
+        !response.ok ||
+        typeof json !== "object" ||
+        json === null ||
+        !("data" in json) ||
+        !Array.isArray(json.data)
+      ) {
+        reportFailure(
           extractApiErrorMessage(json, "Não foi possível carregar o prontuário deste atendimento."),
         );
         return;
       }
-      if (
-        typeof json === "object" &&
-        json !== null &&
-        "data" in json &&
-        Array.isArray(json.data) &&
-        json.data.length > 0
-      ) {
+      if (json.data.length > 0) {
         const first = json.data[0] as ClinicalRecordDto;
         hydrateFromRecord(first);
       }
+      hasLoadedRecordRef.current = true;
     } catch {
-      setFeedbackError("Erro de comunicação ao carregar o prontuário clínico.");
+      reportFailure("Erro de comunicação ao carregar o prontuário clínico.");
     } finally {
       setIsLoadingRecord(false);
     }
@@ -376,8 +453,6 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
   useEffect(() => {
     void loadCurrentRecord();
   }, [loadCurrentRecord]);
-
-  const isSigned = record?.status === "SIGNED";
 
   function buildRecordPayloadBody() {
     return {
@@ -396,34 +471,40 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
     };
   }
 
-  async function saveDraft(): Promise<ClinicalRecordDto | null> {
-    if (isSigned) {
-      return record;
-    }
+  /** Saves the on-screen draft. Never replaces local fields: the user may still be typing. */
+  async function persistDraft(trigger: SaveTrigger): Promise<PersistOutcome> {
+    const isManual = trigger === "manual";
+    const current = recordRef.current;
+    const fail = (message: string, outcome: PersistOutcome): PersistOutcome => {
+      setSaveProblem(message);
+      if (isManual) {
+        setFeedbackError(message);
+      }
+      return outcome;
+    };
 
     setIsSaving(true);
-    setFeedbackError(null);
-    setFeedbackSuccess(null);
+    if (isManual) {
+      setFeedbackError(null);
+      setFeedbackSuccess(null);
+    }
 
     try {
       const bodyPayload = buildRecordPayloadBody();
-      const isNew = record === null;
-      const url = isNew
-        ? "/api/v1/clinical-records"
-        : `/api/v1/clinical-records/${record.id}`;
-      const method = isNew ? "POST" : "PATCH";
+      const url =
+        current === null ? "/api/v1/clinical-records" : `/api/v1/clinical-records/${current.id}`;
+      const requestBody =
+        current === null
+          ? {
+              encounterId: encounter.id,
+              patientId: encounter.patient.id,
+              specialtyId: encounter.specialty.id,
+              ...bodyPayload,
+            }
+          : bodyPayload;
 
-      const requestBody = isNew
-        ? {
-            encounterId: encounter.id,
-            patientId: encounter.patient.id,
-            specialtyId: encounter.specialty.id,
-            ...bodyPayload,
-          }
-        : bodyPayload;
-
-      const response = await fetch(url, {
-        method,
+      const response = await apiFetch(url, {
+        method: current === null ? "POST" : "PATCH",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(requestBody),
@@ -431,21 +512,26 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
 
       const json: unknown = await response.json().catch(() => null);
       if (!response.ok) {
-        setFeedbackError(extractApiErrorMessage(json, "Não foi possível salvar o rascunho."));
-        return null;
+        return fail(
+          extractApiErrorMessage(json, "Não foi possível salvar o rascunho."),
+          outcomeForStatus(response.status),
+        );
       }
 
-      if (typeof json === "object" && json !== null && "data" in json) {
-        const saved = json.data as ClinicalRecordDto;
-        hydrateFromRecord(saved);
+      if (typeof json !== "object" || json === null || !("data" in json)) {
+        return fail("Resposta inesperada ao salvar o rascunho.", "retry");
+      }
+
+      const saved = json.data as ClinicalRecordDto;
+      recordRef.current = saved;
+      setRecord(saved);
+      setSaveProblem(null);
+      if (isManual) {
         setFeedbackSuccess("Rascunho do prontuário salvo com sucesso.");
-        return saved;
       }
-
-      return null;
+      return "saved";
     } catch {
-      setFeedbackError("Erro de comunicação ao salvar o rascunho do prontuário.");
-      return null;
+      return fail("Erro de comunicação ao salvar o rascunho do prontuário.", "retry");
     } finally {
       setIsSaving(false);
     }
@@ -457,19 +543,31 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
     setFeedbackSuccess(null);
 
     try {
-      const saved = await saveDraft();
-      const targetId = saved?.id ?? record?.id;
-      if (targetId === undefined) {
+      const isSaved = await autosave.save("manual", true);
+      const target = recordRef.current;
+      if (!isSaved || target === null) {
+        setFeedbackError((previous) =>
+          `${previous ?? "Não foi possível salvar o rascunho."} O prontuário não foi assinado.`,
+        );
+        setShowSignConfirmModal(false);
+        return;
+      }
+      if (autosave.isDirtyNow()) {
+        setFeedbackSuccess(null);
+        setFeedbackError(
+          "O texto mudou durante o salvamento. Revise e assine novamente.",
+        );
         setShowSignConfirmModal(false);
         return;
       }
 
-      const response = await fetch(`/api/v1/clinical-records/${targetId}/sign`, {
+      const response = await apiFetch(`/api/v1/clinical-records/${target.id}/sign`, {
         method: "POST",
         credentials: "same-origin",
       });
       const json: unknown = await response.json().catch(() => null);
       if (!response.ok) {
+        setFeedbackSuccess(null);
         setFeedbackError(extractApiErrorMessage(json, "Não foi possível assinar o prontuário."));
         setShowSignConfirmModal(false);
         return;
@@ -484,6 +582,7 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
       }
       setShowSignConfirmModal(false);
     } catch {
+      setFeedbackSuccess(null);
       setFeedbackError("Erro de comunicação ao assinar o prontuário.");
       setShowSignConfirmModal(false);
     } finally {
@@ -509,7 +608,7 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
     setFeedbackSuccess(null);
 
     try {
-      const response = await fetch(`/api/v1/clinical-records/${record.id}/addendums`, {
+      const response = await apiFetch(`/api/v1/clinical-records/${record.id}/addendums`, {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -538,7 +637,19 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
     setFeedbackSuccess(null);
 
     try {
-      const response = await fetch(`/api/v1/encounters/${encounter.id}/transition`, {
+      if (targetStatus === "FINISHED" && autosave.isDirtyNow()) {
+        const isSaved = await autosave.save("manual");
+        if (!isSaved || autosave.isDirtyNow()) {
+          setFeedbackSuccess(null);
+          setFeedbackError((previous) =>
+            `${previous ?? "Há alterações não salvas no prontuário."} O atendimento não foi finalizado.`,
+          );
+          return;
+        }
+        setFeedbackSuccess(null);
+      }
+
+      const response = await apiFetch(`/api/v1/encounters/${encounter.id}/transition`, {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -950,13 +1061,19 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
               )}
             </div>
 
-            {!isSigned && !isLoadingRecord && (
+            {!isSigned && !isLoadingRecord && recordLoadError === null && (
               <>
+                <DraftStatus
+                  isSaving={isSaving}
+                  isDirty={autosave.isDirty}
+                  lastSavedAt={autosave.lastSavedAt}
+                  problem={autosave.hasAutosaveFailed ? saveProblem : null}
+                />
                 <button
                   type="button"
                   disabled={isSaving || isSigning}
                   onClick={() => {
-                    void saveDraft();
+                    void autosave.save("manual", true);
                   }}
                   className="rounded-lg border border-[#263547] bg-white px-3 py-1.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8] disabled:opacity-60"
                 >
@@ -1076,6 +1193,26 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
           {isLoadingRecord ? (
             <div className="rounded-2xl border border-[#C3E7EC] bg-white p-8 text-center text-sm text-[#263547]/70">
               Carregando prontuário do atendimento...
+            </div>
+          ) : recordLoadError !== null ? (
+            <div
+              role="alert"
+              className="rounded-2xl border border-red-300 bg-red-50 p-8 text-center text-sm text-red-900"
+            >
+              <p className="font-bold">O prontuário não foi carregado</p>
+              <p className="mt-1">{recordLoadError}</p>
+              <p className="mt-1 text-xs">
+                A edição está bloqueada para não sobrescrever um registro existente.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  void loadCurrentRecord();
+                }}
+                className="mt-3 min-h-10 rounded-xl bg-[#263547] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1B2735]"
+              >
+                Tentar novamente
+              </button>
             </div>
           ) : (
             <>
@@ -1464,9 +1601,9 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
               encounterId={encounter.id}
               clinicalRecordId={record?.id ?? null}
               refreshKey={examRefreshKey}
-              canInsertToSoap={!isSigned && !isLoadingRecord}
+              canInsertToSoap={!isSigned && !isLoadingRecord && recordLoadError === null}
               onInsertToSoap={(formattedText) => {
-                if (isSigned || isLoadingRecord) {
+                if (isSigned || isLoadingRecord || recordLoadError !== null) {
                   return;
                 }
                 setObjective((prev) => appendObjectiveLine(prev, formattedText));
@@ -1491,49 +1628,50 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
 
       {/* CFM Immutability Confirmation Modal */}
       {showSignConfirmModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="sign-confirm-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#263547]/60 p-4 backdrop-blur-xs"
+        <ModalDialog
+          labelledBy="sign-confirm-title"
+          busy={isSigning}
+          onClose={() => {
+            setShowSignConfirmModal(false);
+          }}
+          className="max-w-md rounded-2xl border-[#C3E7EC] p-6"
         >
-          <div className="w-full max-w-md rounded-2xl border border-[#C3E7EC] bg-white p-6 shadow-xl">
-            <h3 id="sign-confirm-title" className="text-lg font-bold text-[#263547]">
-              Confirmar Assinatura do Prontuário
-            </h3>
-            <p className="mt-2 text-sm text-[#263547]/85">
-              Após a assinatura, este prontuário torna-se <strong>definitivo</strong> e não poderá
-              mais ser editado ou excluído.
-            </p>
-            <p className="mt-2 text-xs text-slate-600">
-              Qualquer correção ou complementação futura poderá ser registrada como um{" "}
-              <strong>Adendo</strong>.
-            </p>
+          <h2 id="sign-confirm-title" className="text-lg font-bold text-[#263547]">
+            Confirmar Assinatura do Prontuário
+          </h2>
+          <p className="mt-2 text-sm text-[#263547]/85">
+            Após a assinatura, este prontuário torna-se <strong>definitivo</strong> e não poderá
+            mais ser editado ou excluído.
+          </p>
+          <p className="mt-2 text-xs text-slate-600">
+            Qualquer correção ou complementação futura poderá ser registrada como um{" "}
+            <strong>Adendo</strong>.
+          </p>
 
-            <div className="mt-5 flex justify-end gap-2.5">
-              <button
-                type="button"
-                disabled={isSigning}
-                onClick={() => {
-                  setShowSignConfirmModal(false);
-                }}
-                className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#263547] hover:bg-slate-50 disabled:opacity-60"
-              >
-                Revisar Rascunho
-              </button>
-              <button
-                type="button"
-                disabled={isSigning}
-                onClick={() => {
-                  void handleConfirmSign();
-                }}
-                className="rounded-xl bg-[#1E7A84] px-4 py-2 text-sm font-semibold text-white hover:bg-[#17626A] disabled:opacity-60"
-              >
-                {isSigning ? "Assinando..." : "Confirmar e Assinar"}
-              </button>
-            </div>
+          <div className="mt-5 flex justify-end gap-2.5">
+            <button
+              type="button"
+              data-autofocus
+              disabled={isSigning}
+              onClick={() => {
+                setShowSignConfirmModal(false);
+              }}
+              className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#263547] hover:bg-slate-50 disabled:opacity-60"
+            >
+              Revisar Rascunho
+            </button>
+            <button
+              type="button"
+              disabled={isSigning}
+              onClick={() => {
+                void handleConfirmSign();
+              }}
+              className="rounded-xl bg-[#1E7A84] px-4 py-2 text-sm font-semibold text-white hover:bg-[#17626A] disabled:opacity-60"
+            >
+              {isSigning ? "Assinando..." : "Confirmar e Assinar"}
+            </button>
           </div>
-        </div>
+        </ModalDialog>
       )}
       <QuickScheduleModal
         open={showQuickScheduleModal}

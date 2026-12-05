@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, MouseEvent, PointerEvent } from "react";
+import { apiFetch } from "@/lib/client/api-fetch";
 
 export interface TvPairingModalProps {
   readonly isOpen: boolean;
@@ -130,7 +131,7 @@ export function TvPairingModal({ isOpen, onClose }: TvPairingModalProps) {
     setDevicesErrorMessage(null);
 
     try {
-      const response = await fetch("/api/v1/tv-devices", {
+      const response = await apiFetch("/api/v1/tv-devices", {
         method: "GET",
         credentials: "same-origin",
         cache: "no-store",
@@ -228,7 +229,7 @@ export function TvPairingModal({ isOpen, onClose }: TvPairingModalProps) {
         : { code: normalizedCode };
 
     try {
-      const response = await fetch("/api/v1/tv-devices", {
+      const response = await apiFetch("/api/v1/tv-devices", {
         method: "POST",
         credentials: "same-origin",
         headers: {
@@ -282,7 +283,7 @@ export function TvPairingModal({ isOpen, onClose }: TvPairingModalProps) {
     setDevicesErrorMessage(null);
 
     try {
-      const response = await fetch(`/api/v1/tv-devices/${encodeURIComponent(deviceId)}`, {
+      const response = await apiFetch(`/api/v1/tv-devices/${encodeURIComponent(deviceId)}`, {
         method: "DELETE",
         credentials: "same-origin",
       });

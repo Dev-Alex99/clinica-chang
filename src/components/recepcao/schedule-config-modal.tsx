@@ -7,6 +7,7 @@ import { SCHEDULE_BLOCK_TYPES } from "@/db/schema/enums";
 import type { ScheduleBlockType } from "@/db/schema/enums";
 import { formatIsoDateToBr, getTodayBahiaIso, parseApiError } from "./types";
 import type { ClinicCatalogDto } from "./types";
+import { apiFetch } from "@/lib/client/api-fetch";
 
 export interface ScheduleConfigModalProps {
   readonly isOpen: boolean;
@@ -296,7 +297,7 @@ export function ScheduleConfigModal({
     try {
       const todayIso = getTodayBahiaIso();
       const params = new URLSearchParams({ fromDate: todayIso });
-      const response = await fetch(`/api/v1/schedule-blocks?${params.toString()}`, {
+      const response = await apiFetch(`/api/v1/schedule-blocks?${params.toString()}`, {
         credentials: "same-origin",
         cache: "no-store",
       });
@@ -347,7 +348,7 @@ export function ScheduleConfigModal({
       setErrorMessage(null);
       try {
         const params = new URLSearchParams({ professionalId: profId });
-        const response = await fetch(`/api/v1/schedules?${params.toString()}`, {
+        const response = await apiFetch(`/api/v1/schedules?${params.toString()}`, {
           credentials: "same-origin",
           cache: "no-store",
         });
@@ -564,7 +565,7 @@ export function ScheduleConfigModal({
 
     setIsSaving(true);
     try {
-      const response = await fetch("/api/v1/schedules", {
+      const response = await apiFetch("/api/v1/schedules", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
@@ -634,7 +635,7 @@ export function ScheduleConfigModal({
 
     setIsCreatingBlock(true);
     try {
-      const response = await fetch("/api/v1/schedule-blocks", {
+      const response = await apiFetch("/api/v1/schedule-blocks", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
@@ -696,7 +697,7 @@ export function ScheduleConfigModal({
     setDeletingBlockId(block.id);
 
     try {
-      const response = await fetch(`/api/v1/schedule-blocks/${block.id}`, {
+      const response = await apiFetch(`/api/v1/schedule-blocks/${block.id}`, {
         method: "DELETE",
         credentials: "same-origin",
       });
@@ -1030,7 +1031,7 @@ export function ScheduleConfigModal({
                               }
                               className="h-7 rounded border border-slate-300 bg-white px-1.5 text-xs font-medium tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none"
                             />
-                            <span className="text-xs text-slate-400">–</span>
+                            <span className="text-xs text-slate-500">–</span>
                             <input
                               type="time"
                               aria-label={`${weekday.label} término manhã`}
@@ -1065,7 +1066,7 @@ export function ScheduleConfigModal({
                                 }
                                 className="h-7 rounded border border-slate-300 bg-white px-1.5 text-xs font-medium tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none"
                               />
-                              <span className="text-xs text-slate-400">–</span>
+                              <span className="text-xs text-slate-500">–</span>
                               <input
                                 type="time"
                                 aria-label={`${weekday.label} término tarde`}
@@ -1111,7 +1112,7 @@ export function ScheduleConfigModal({
                           )}
                         </div>
                       ) : (
-                        <span className="text-xs text-slate-400">Não atende</span>
+                        <span className="text-xs text-slate-500">Não atende</span>
                       )}
                     </div>
                   );
@@ -1332,7 +1333,7 @@ export function ScheduleConfigModal({
                       value={blockReason}
                       disabled={isCreatingBlock}
                       onChange={(event) => setBlockReason(event.target.value)}
-                      className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-[#263547] placeholder:text-slate-400 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-[#263547] placeholder:text-slate-500 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                     />
                   </div>
 

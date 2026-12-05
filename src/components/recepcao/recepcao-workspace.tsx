@@ -1,12 +1,29 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { z } from "zod";
-import { AgendaPanel } from "./agenda-panel";
-import { PatientPanel } from "./patient-panel";
 import { QueueBoard } from "./queue-board";
 import { clinicCatalogSchema } from "./types";
 import type { ClinicCatalogDto } from "./types";
+import { apiFetch } from "@/lib/client/api-fetch";
+
+function TabLoading() {
+  return (
+    <p role="status" className="py-8 text-center text-sm text-slate-600">
+      Carregando...
+    </p>
+  );
+}
+
+// The queue is the default tab; the others load on demand.
+const AgendaPanel = dynamic(() => import("./agenda-panel").then((module) => module.AgendaPanel), {
+  loading: TabLoading,
+});
+const PatientPanel = dynamic(
+  () => import("./patient-panel").then((module) => module.PatientPanel),
+  { loading: TabLoading },
+);
 
 type RecepcaoTab = "queue" | "agenda" | "patients";
 
@@ -39,7 +56,7 @@ export function RecepcaoWorkspace({ initialCatalog }: RecepcaoWorkspaceProps) {
 
     void (async () => {
       try {
-        const response = await fetch("/api/v1/clinic/catalog", {
+        const response = await apiFetch("/api/v1/clinic/catalog", {
           credentials: "same-origin",
           cache: "no-store",
         });

@@ -15,6 +15,7 @@ import {
   formatBirthDatePtBr,
   formatDateTimeBahia,
 } from "./types";
+import { apiFetch } from "@/lib/client/api-fetch";
 
 interface ExamOrderAttachmentDto {
   readonly id: string;
@@ -159,7 +160,7 @@ export function ExamsPanel({
     setIsLoading(true);
     setErrorMessage(null);
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/v1/exam-orders?patientId=${encodeURIComponent(patientId)}`,
         {
           method: "GET",
@@ -227,7 +228,7 @@ export function ExamsPanel({
     setIsCreating(true);
     setErrorMessage(null);
     try {
-      const response = await fetch("/api/v1/exam-orders", {
+      const response = await apiFetch("/api/v1/exam-orders", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -284,7 +285,7 @@ export function ExamsPanel({
         }
         formData.append("category", "EXTERNAL_EXAM");
 
-        const uploadResponse = await fetch("/api/v1/attachments", {
+        const uploadResponse = await apiFetch("/api/v1/attachments", {
           method: "POST",
           credentials: "same-origin",
           body: formData,
@@ -329,7 +330,7 @@ export function ExamsPanel({
         patchBody.resultAttachmentId = uploadedAttachmentId;
       }
 
-      const response = await fetch(`/api/v1/exam-orders/${order.id}`, {
+      const response = await apiFetch(`/api/v1/exam-orders/${order.id}`, {
         method: "PATCH",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -771,7 +772,7 @@ export function ExamsPanel({
       )}
 
       {isLoading ? (
-        <p className="py-4 text-center text-xs text-slate-400">
+        <p className="py-4 text-center text-xs text-slate-500">
           Carregando exames do paciente...
         </p>
       ) : sortedAwaitingOrders.length === 0 && reviewedOrders.length === 0 ? (

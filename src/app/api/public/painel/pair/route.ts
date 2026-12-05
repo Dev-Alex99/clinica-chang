@@ -1,4 +1,7 @@
+import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
+import { checkRateLimit } from "@/lib/auth/rate-limit";
+import { extractRequestClientMetadata } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
 import {
   getTvDeviceCookieOptions,
@@ -10,7 +13,22 @@ const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
 } as const;
 
-export async function POST(): Promise<NextResponse> {
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  const { ipAddress } = extractRequestClientMetadata(request.headers);
+  const limit = checkRateLimit(`tv-pair:${ipAddress ?? "unknown"}`, {
+    maxRequests: 10,
+    windowMs: 10 * 60_000,
+  });
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: { code: "RATE_LIMITED", message: "Muitas tentativas. Aguarde alguns minutos." } },
+      {
+        status: 429,
+        headers: { ...NO_STORE_HEADERS, "Retry-After": String(limit.retryAfterSeconds) },
+      },
+    );
+  }
+
   try {
     const pairing = await requestTvPairing();
 

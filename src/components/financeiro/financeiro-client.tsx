@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { PaymentMethod, PaymentStatus } from "@/db/schema/enums";
+import { ModalDialog } from "@/components/shared/modal-dialog";
+import { apiFetch } from "@/lib/client/api-fetch";
 
 export interface FinanceiroClientProps {
   readonly isAdmin: boolean;
@@ -274,7 +276,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
     setPaymentsError(null);
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/v1/finance/payments?date=${encodeURIComponent(dateValue)}`,
         {
           method: "GET",
@@ -314,7 +316,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
     setPricesError(null);
 
     try {
-      const response = await fetch("/api/v1/finance/prices", {
+      const response = await apiFetch("/api/v1/finance/prices", {
         method: "GET",
         credentials: "same-origin",
         cache: "no-store",
@@ -366,7 +368,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
 
       void (async () => {
         try {
-          const response = await fetch(
+          const response = await apiFetch(
             `/api/v1/patients?q=${encodeURIComponent(trimmed)}&limit=8`,
             {
               method: "GET",
@@ -403,34 +405,6 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
       controller.abort();
     };
   }, [isCreateModalOpen, patientQuery, selectedPatient]);
-
-  // Escape key handler for open modals
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent): void {
-      if (event.key !== "Escape") {
-        return;
-      }
-      if (isCreateModalOpen && !isSubmittingPayment) {
-        setIsCreateModalOpen(false);
-      } else if (cancellingPayment !== null && !isSubmittingCancel) {
-        setCancellingPayment(null);
-      } else if (isPriceModalOpen && !isSubmittingPrice) {
-        setIsPriceModalOpen(false);
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [
-    cancellingPayment,
-    isCreateModalOpen,
-    isPriceModalOpen,
-    isSubmittingCancel,
-    isSubmittingPayment,
-    isSubmittingPrice,
-  ]);
 
   function openCreatePaymentModal(prefillPrice?: ServicePriceRecord): void {
     setSelectedPatient(null);
@@ -480,7 +454,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
 
     setIsSubmittingPayment(true);
     try {
-      const response = await fetch("/api/v1/finance/payments", {
+      const response = await apiFetch("/api/v1/finance/payments", {
         method: "POST",
         credentials: "same-origin",
         headers: {
@@ -554,7 +528,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
     setIsSubmittingCancel(true);
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/v1/finance/payments/${encodeURIComponent(cancellingPayment.id)}`,
         {
           method: "PATCH",
@@ -638,7 +612,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
         body.id = editingPriceId;
       }
 
-      const response = await fetch("/api/v1/finance/prices", {
+      const response = await apiFetch("/api/v1/finance/prices", {
         method: "POST",
         credentials: "same-origin",
         headers: {
@@ -1186,582 +1160,564 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
 
       {/* Modal: + Registrar Pagamento */}
       {isCreateModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#263547]/50 p-4 backdrop-blur-[1px]"
-          onClick={(event) => {
-            if (event.target === event.currentTarget && !isSubmittingPayment) {
-              setIsCreateModalOpen(false);
-            }
-          }}
+        <ModalDialog
+          labelledBy="registrar-pagamento-title"
+          onClose={() => setIsCreateModalOpen(false)}
+          busy={isSubmittingPayment}
+          dismissOnBackdrop
+          className="max-w-xl rounded-xl border-[#C3E7EC]"
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="registrar-pagamento-title"
-            className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-xl border border-[#C3E7EC] bg-white shadow-[0_20px_50px_rgba(38,53,71,0.22)]"
-          >
-            <div className="flex items-center justify-between border-b border-[#E6F6F8] px-5 py-3.5">
-              <h2
-                id="registrar-pagamento-title"
-                className="text-base font-bold text-[#263547]"
-              >
-                Registrar Pagamento
-              </h2>
-              <button
-                type="button"
-                disabled={isSubmittingPayment}
-                onClick={() => {
-                  setIsCreateModalOpen(false);
-                }}
-                aria-label="Fechar janela"
-                className="rounded-lg p-1.5 text-[#263547]/70 transition-colors hover:bg-[#E6F6F8] hover:text-[#263547] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
-              >
-                <svg
-                  aria-hidden="true"
-                  className="h-4 w-4"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
-            </div>
-
-            <form
-              onSubmit={(event) => {
-                void handleCreatePaymentSubmit(event);
-              }}
-              className="space-y-4 px-5 py-4"
+          <div className="flex items-center justify-between border-b border-[#E6F6F8] px-5 py-3.5">
+            <h2
+              id="registrar-pagamento-title"
+              className="text-base font-bold text-[#263547]"
             >
-              {/* Patient Search */}
-              <div>
-                <label
-                  htmlFor="pagamento-paciente-busca"
-                  className="block text-xs font-semibold text-[#263547]"
-                >
-                  Paciente
-                </label>
+              Registrar Pagamento
+            </h2>
+            <button
+              data-dialog-dismiss
+              type="button"
+              disabled={isSubmittingPayment}
+              onClick={() => {
+                setIsCreateModalOpen(false);
+              }}
+              aria-label="Fechar janela"
+              className="rounded-lg p-1.5 text-[#263547]/70 transition-colors hover:bg-[#E6F6F8] hover:text-[#263547] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
+            >
+              <svg
+                aria-hidden="true"
+                className="h-4 w-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
 
-                {selectedPatient !== null ? (
-                  <div className="mt-1.5 flex items-center justify-between gap-2 rounded-lg border border-[#9ED8DF] bg-[#E6F6F8]/70 px-3 py-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-[#263547]">
-                        {resolvePatientName(selectedPatient)}
-                      </p>
-                      <p className="text-xs tabular-nums text-[#263547]/75">
-                        {formatCpf(selectedPatient.cpf) ?? "Sem CPF"} ·{" "}
-                        {selectedPatient.phone}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedPatient(null);
-                        setPatientQuery("");
-                        setPatientResults([]);
-                        window.setTimeout(() => {
-                          patientInputRef.current?.focus();
-                        }, 30);
-                      }}
-                      className="shrink-0 rounded-md border border-[#C3E7EC] bg-white px-2.5 py-1 text-xs font-semibold text-[#1E7A84] hover:bg-[#E6F6F8]"
-                    >
-                      Trocar
-                    </button>
+          <form
+            onSubmit={(event) => {
+              void handleCreatePaymentSubmit(event);
+            }}
+            className="space-y-4 px-5 py-4"
+          >
+            {/* Patient Search */}
+            <div>
+              <label
+                htmlFor="pagamento-paciente-busca"
+                className="block text-xs font-semibold text-[#263547]"
+              >
+                Paciente
+              </label>
+
+              {selectedPatient !== null ? (
+                <div className="mt-1.5 flex items-center justify-between gap-2 rounded-lg border border-[#9ED8DF] bg-[#E6F6F8]/70 px-3 py-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-[#263547]">
+                      {resolvePatientName(selectedPatient)}
+                    </p>
+                    <p className="text-xs tabular-nums text-[#263547]/75">
+                      {formatCpf(selectedPatient.cpf) ?? "Sem CPF"} ·{" "}
+                      {selectedPatient.phone}
+                    </p>
                   </div>
-                ) : (
-                  <div className="mt-1.5 space-y-1.5">
-                    <input
-                      ref={patientInputRef}
-                      id="pagamento-paciente-busca"
-                      type="text"
-                      value={patientQuery}
-                      onChange={(event) => {
-                        setPatientQuery(event.target.value);
-                      }}
-                      placeholder="Buscar por nome ou CPF (mín. 2 letras)..."
-                      autoComplete="off"
-                      className="w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-sm text-[#263547] placeholder:text-[#263547]/45 focus:border-[#1E7A84] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]/30"
-                    />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedPatient(null);
+                      setPatientQuery("");
+                      setPatientResults([]);
+                      window.setTimeout(() => {
+                        patientInputRef.current?.focus();
+                      }, 30);
+                    }}
+                    className="shrink-0 rounded-md border border-[#C3E7EC] bg-white px-2.5 py-1 text-xs font-semibold text-[#1E7A84] hover:bg-[#E6F6F8]"
+                  >
+                    Trocar
+                  </button>
+                </div>
+              ) : (
+                <div className="mt-1.5 space-y-1.5">
+                  <input
+                    ref={patientInputRef}
+                    id="pagamento-paciente-busca"
+                    type="text"
+                    value={patientQuery}
+                    onChange={(event) => {
+                      setPatientQuery(event.target.value);
+                    }}
+                    placeholder="Buscar por nome ou CPF (mín. 2 letras)..."
+                    autoComplete="off"
+                    className="w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-sm text-[#263547] placeholder:text-[#263547]/45 focus:border-[#1E7A84] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]/30"
+                  />
 
-                    {isSearchingPatients && (
-                      <p className="text-xs text-[#263547]/65">Buscando pacientes...</p>
-                    )}
+                  {isSearchingPatients && (
+                    <p className="text-xs text-[#263547]/65">Buscando pacientes...</p>
+                  )}
 
-                    {patientSearchError !== null && (
-                      <p className="text-xs font-medium text-rose-700">
-                        {patientSearchError}
+                  {patientSearchError !== null && (
+                    <p className="text-xs font-medium text-rose-700">
+                      {patientSearchError}
+                    </p>
+                  )}
+
+                  {!isSearchingPatients &&
+                    patientQuery.trim().length >= 2 &&
+                    patientResults.length === 0 &&
+                    patientSearchError === null && (
+                      <p className="text-xs text-[#263547]/65">
+                        Nenhum paciente encontrado para &ldquo;{patientQuery.trim()}&rdquo;.
                       </p>
                     )}
 
-                    {!isSearchingPatients &&
-                      patientQuery.trim().length >= 2 &&
-                      patientResults.length === 0 &&
-                      patientSearchError === null && (
-                        <p className="text-xs text-[#263547]/65">
-                          Nenhum paciente encontrado para &ldquo;{patientQuery.trim()}&rdquo;.
-                        </p>
-                      )}
-
-                    {patientResults.length > 0 && (
-                      <ul className="max-h-44 divide-y divide-[#E6F6F8] overflow-y-auto rounded-lg border border-[#C3E7EC] bg-white">
-                        {patientResults.map((patient) => (
-                          <li key={patient.id}>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedPatient(patient);
-                                setPatientResults([]);
-                                setCreateError(null);
-                              }}
-                              className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-[#E6F6F8]/75 focus:bg-[#E6F6F8] focus:outline-none"
-                            >
-                              <span className="truncate font-semibold text-[#263547]">
-                                {resolvePatientName(patient)}
-                              </span>
-                              <span className="shrink-0 text-xs tabular-nums text-[#263547]/70">
-                                {formatCpf(patient.cpf) ?? patient.phone}
-                              </span>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Quick Service Picker from Tabela de Preços */}
-              {activePrices.length > 0 && (
-                <div>
-                  <span className="block text-xs font-semibold text-[#263547]">
-                    Seleção rápida (Tabela de Preços)
-                  </span>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {activePrices.map((price) => {
-                      const isPicked =
-                        serviceName.trim() === price.name &&
-                        amountInput.trim() === formatBrlInput(price.amountCents);
-                      return (
-                        <button
-                          key={price.id}
-                          type="button"
-                          onClick={() => {
-                            handleSelectQuickPrice(price);
-                          }}
-                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] ${
-                            isPicked
-                              ? "border-[#263547] bg-[#263547] text-white"
-                              : "border-[#C3E7EC] bg-[#F4FAFB] text-[#263547] hover:border-[#9ED8DF] hover:bg-[#E6F6F8]"
-                          }`}
-                        >
-                          <span>{price.name}</span>
-                          <span
-                            className={`tabular-nums ${
-                              isPicked ? "text-[#9ED8DF]" : "text-[#1E7A84]"
-                            }`}
+                  {patientResults.length > 0 && (
+                    <ul className="max-h-44 divide-y divide-[#E6F6F8] overflow-y-auto rounded-lg border border-[#C3E7EC] bg-white">
+                      {patientResults.map((patient) => (
+                        <li key={patient.id}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedPatient(patient);
+                              setPatientResults([]);
+                              setCreateError(null);
+                            }}
+                            className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-[#E6F6F8]/75 focus:bg-[#E6F6F8] focus:outline-none"
                           >
-                            {formatBrl(price.amountCents)}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                            <span className="truncate font-semibold text-[#263547]">
+                              {resolvePatientName(patient)}
+                            </span>
+                            <span className="shrink-0 text-xs tabular-nums text-[#263547]/70">
+                              {formatCpf(patient.cpf) ?? patient.phone}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               )}
+            </div>
 
-              {/* Service Name & Amount */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="sm:col-span-2">
-                  <label
-                    htmlFor="pagamento-servico"
-                    className="block text-xs font-semibold text-[#263547]"
-                  >
-                    Serviço / Procedimento
-                  </label>
-                  <input
-                    id="pagamento-servico"
-                    type="text"
-                    required
-                    value={serviceName}
-                    onChange={(event) => {
-                      setServiceName(event.target.value);
-                    }}
-                    placeholder="Ex.: Consulta Clínica Geral"
-                    className="mt-1.5 w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-sm text-[#263547] placeholder:text-[#263547]/45 focus:border-[#1E7A84] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]/30"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="pagamento-valor"
-                    className="block text-xs font-semibold text-[#263547]"
-                  >
-                    Valor (R$)
-                  </label>
-                  <div className="relative mt-1.5">
-                    <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm font-semibold text-[#263547]/60">
-                      R$
-                    </span>
-                    <input
-                      id="pagamento-valor"
-                      type="text"
-                      inputMode="decimal"
-                      required
-                      value={amountInput}
-                      onChange={(event) => {
-                        setAmountInput(event.target.value);
-                      }}
-                      placeholder="150,00"
-                      className="w-full rounded-lg border border-[#C3E7EC] bg-white py-2 pl-9 pr-3 text-right text-sm font-semibold tabular-nums text-[#263547] placeholder:text-[#263547]/45 focus:border-[#1E7A84] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]/30"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Payment Method Pills */}
+            {/* Quick Service Picker from Tabela de Preços */}
+            {activePrices.length > 0 && (
               <div>
                 <span className="block text-xs font-semibold text-[#263547]">
-                  Forma de Pagamento
+                  Seleção rápida (Tabela de Preços)
                 </span>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {PAYMENT_METHOD_OPTIONS.map((option) => {
-                    const isSelected = paymentMethod === option.value;
+                  {activePrices.map((price) => {
+                    const isPicked =
+                      serviceName.trim() === price.name &&
+                      amountInput.trim() === formatBrlInput(price.amountCents);
                     return (
                       <button
-                        key={option.value}
+                        key={price.id}
                         type="button"
                         onClick={() => {
-                          setPaymentMethod(option.value);
+                          handleSelectQuickPrice(price);
                         }}
-                        aria-pressed={isSelected}
-                        className={`inline-flex min-h-9 items-center rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] ${
-                          isSelected
+                        className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] ${
+                          isPicked
                             ? "border-[#263547] bg-[#263547] text-white"
-                            : "border-[#C3E7EC] bg-white text-[#263547] hover:border-[#9ED8DF] hover:bg-[#E6F6F8]"
+                            : "border-[#C3E7EC] bg-[#F4FAFB] text-[#263547] hover:border-[#9ED8DF] hover:bg-[#E6F6F8]"
                         }`}
                       >
-                        {option.label}
+                        <span>{price.name}</span>
+                        <span
+                          className={`tabular-nums ${
+                            isPicked ? "text-[#9ED8DF]" : "text-[#1E7A84]"
+                          }`}
+                        >
+                          {formatBrl(price.amountCents)}
+                        </span>
                       </button>
                     );
                   })}
                 </div>
               </div>
+            )}
 
-              {/* Optional Notes */}
-              <div>
+            {/* Service Name & Amount */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="sm:col-span-2">
                 <label
-                  htmlFor="pagamento-observacoes"
+                  htmlFor="pagamento-servico"
                   className="block text-xs font-semibold text-[#263547]"
                 >
-                  Observações (opcional)
-                </label>
-                <textarea
-                  id="pagamento-observacoes"
-                  rows={2}
-                  value={notes}
-                  onChange={(event) => {
-                    setNotes(event.target.value);
-                  }}
-                  placeholder="Ex.: Retorno com desconto, comprovante conferido..."
-                  className="mt-1.5 w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-sm text-[#263547] placeholder:text-[#263547]/45 focus:border-[#1E7A84] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]/30"
-                />
-              </div>
-
-              {createError !== null && (
-                <p role="alert" className="text-xs font-semibold text-rose-700">
-                  {createError}
-                </p>
-              )}
-
-              <div className="flex items-center justify-end gap-2 border-t border-[#E6F6F8] pt-3.5">
-                <button
-                  type="button"
-                  disabled={isSubmittingPayment}
-                  onClick={() => {
-                    setIsCreateModalOpen(false);
-                  }}
-                  className="inline-flex min-h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8] disabled:opacity-60"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmittingPayment}
-                  className="inline-flex min-h-9 items-center rounded-lg bg-[#263547] px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {isSubmittingPayment ? "Registrando..." : "Confirmar Pagamento"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Modal: Estornar / Cancelar Pagamento */}
-      {cancellingPayment !== null && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#263547]/50 p-4 backdrop-blur-[1px]"
-          onClick={(event) => {
-            if (event.target === event.currentTarget && !isSubmittingCancel) {
-              setCancellingPayment(null);
-            }
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="cancelar-pagamento-title"
-            className="w-full max-w-md rounded-xl border border-[#C3E7EC] bg-white shadow-[0_20px_50px_rgba(38,53,71,0.22)]"
-          >
-            <div className="flex items-center justify-between border-b border-[#E6F6F8] px-5 py-3.5">
-              <h2
-                id="cancelar-pagamento-title"
-                className="text-base font-bold text-[#263547]"
-              >
-                Estornar / Cancelar Pagamento
-              </h2>
-              <button
-                type="button"
-                disabled={isSubmittingCancel}
-                onClick={() => {
-                  setCancellingPayment(null);
-                }}
-                aria-label="Fechar janela"
-                className="rounded-lg p-1.5 text-[#263547]/70 transition-colors hover:bg-[#E6F6F8] hover:text-[#263547]"
-              >
-                <svg
-                  aria-hidden="true"
-                  className="h-4 w-4"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
-            </div>
-
-            <form
-              onSubmit={(event) => {
-                void handleCancelPaymentSubmit(event);
-              }}
-              className="space-y-4 px-5 py-4"
-            >
-              <div className="rounded-lg border border-rose-200 bg-rose-50/70 px-3.5 py-2.5 text-xs text-[#263547]">
-                <div className="flex items-center justify-between font-semibold">
-                  <span className="font-mono tabular-nums">
-                    {cancellingPayment.receiptNumber}
-                  </span>
-                  <span className="tabular-nums">
-                    {formatBrl(cancellingPayment.amountCents)}
-                  </span>
-                </div>
-                <p className="mt-1 text-[#263547]/80">
-                  {cancellingPayment.patientDisplayName} — {cancellingPayment.serviceName}
-                </p>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="cancelar-motivo"
-                  className="block text-xs font-semibold text-[#263547]"
-                >
-                  Motivo do estorno / cancelamento
-                </label>
-                <textarea
-                  id="cancelar-motivo"
-                  rows={3}
-                  required
-                  value={cancelReason}
-                  onChange={(event) => {
-                    setCancelReason(event.target.value);
-                  }}
-                  placeholder="Informe o motivo do estorno (ex.: lançamento em duplicidade, desistência do paciente)..."
-                  className="mt-1.5 w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-sm text-[#263547] placeholder:text-[#263547]/45 focus:border-[#1E7A84] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]/30"
-                />
-              </div>
-
-              {cancelError !== null && (
-                <p role="alert" className="text-xs font-semibold text-rose-700">
-                  {cancelError}
-                </p>
-              )}
-
-              <div className="flex items-center justify-end gap-2 border-t border-[#E6F6F8] pt-3.5">
-                <button
-                  type="button"
-                  disabled={isSubmittingCancel}
-                  onClick={() => {
-                    setCancellingPayment(null);
-                  }}
-                  className="inline-flex min-h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8] disabled:opacity-60"
-                >
-                  Voltar
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmittingCancel}
-                  className="inline-flex min-h-9 items-center rounded-lg bg-rose-700 px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-rose-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {isSubmittingCancel ? "Estornando..." : "Confirmar Estorno"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Modal: Admin Tabela de Preços Create/Edit */}
-      {isAdmin && isPriceModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#263547]/50 p-4 backdrop-blur-[1px]"
-          onClick={(event) => {
-            if (event.target === event.currentTarget && !isSubmittingPrice) {
-              setIsPriceModalOpen(false);
-            }
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="tabela-preco-modal-title"
-            className="w-full max-w-md rounded-xl border border-[#C3E7EC] bg-white shadow-[0_20px_50px_rgba(38,53,71,0.22)]"
-          >
-            <div className="flex items-center justify-between border-b border-[#E6F6F8] px-5 py-3.5">
-              <h2
-                id="tabela-preco-modal-title"
-                className="text-base font-bold text-[#263547]"
-              >
-                {editingPriceId !== null ? "Editar Serviço" : "Novo Serviço"}
-              </h2>
-              <button
-                type="button"
-                disabled={isSubmittingPrice}
-                onClick={() => {
-                  setIsPriceModalOpen(false);
-                }}
-                aria-label="Fechar janela"
-                className="rounded-lg p-1.5 text-[#263547]/70 transition-colors hover:bg-[#E6F6F8] hover:text-[#263547]"
-              >
-                <svg
-                  aria-hidden="true"
-                  className="h-4 w-4"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
-            </div>
-
-            <form
-              onSubmit={(event) => {
-                void handleSavePriceSubmit(event);
-              }}
-              className="space-y-4 px-5 py-4"
-            >
-              <div>
-                <label
-                  htmlFor="preco-nome"
-                  className="block text-xs font-semibold text-[#263547]"
-                >
-                  Nome do Serviço
+                  Serviço / Procedimento
                 </label>
                 <input
-                  id="preco-nome"
+                  id="pagamento-servico"
                   type="text"
                   required
-                  value={priceNameInput}
+                  value={serviceName}
                   onChange={(event) => {
-                    setPriceNameInput(event.target.value);
+                    setServiceName(event.target.value);
                   }}
-                  placeholder="Ex.: Ultrassonografia Obstétrica"
+                  placeholder="Ex.: Consulta Clínica Geral"
                   className="mt-1.5 w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-sm text-[#263547] placeholder:text-[#263547]/45 focus:border-[#1E7A84] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]/30"
                 />
               </div>
 
               <div>
                 <label
-                  htmlFor="preco-valor"
+                  htmlFor="pagamento-valor"
                   className="block text-xs font-semibold text-[#263547]"
                 >
-                  Valor Padrão (R$)
+                  Valor (R$)
                 </label>
                 <div className="relative mt-1.5">
                   <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm font-semibold text-[#263547]/60">
                     R$
                   </span>
                   <input
-                    id="preco-valor"
+                    id="pagamento-valor"
                     type="text"
                     inputMode="decimal"
                     required
-                    value={priceAmountInput}
+                    value={amountInput}
                     onChange={(event) => {
-                      setPriceAmountInput(event.target.value);
+                      setAmountInput(event.target.value);
                     }}
-                    placeholder="180,00"
+                    placeholder="150,00"
                     className="w-full rounded-lg border border-[#C3E7EC] bg-white py-2 pl-9 pr-3 text-right text-sm font-semibold tabular-nums text-[#263547] placeholder:text-[#263547]/45 focus:border-[#1E7A84] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]/30"
                   />
                 </div>
               </div>
+            </div>
 
-              {editingPriceId !== null && (
-                <label className="flex items-center gap-2 text-sm font-medium text-[#263547]">
-                  <input
-                    type="checkbox"
-                    checked={priceIsActive}
-                    onChange={(event) => {
-                      setPriceIsActive(event.target.checked);
-                    }}
-                    className="h-4 w-4 rounded border-[#C3E7EC] text-[#1E7A84] focus:ring-[#1E7A84]"
-                  />
-                  <span>Serviço ativo para seleção rápida no caixa</span>
-                </label>
-              )}
-
-              {priceFormError !== null && (
-                <p role="alert" className="text-xs font-semibold text-rose-700">
-                  {priceFormError}
-                </p>
-              )}
-
-              <div className="flex items-center justify-end gap-2 border-t border-[#E6F6F8] pt-3.5">
-                <button
-                  type="button"
-                  disabled={isSubmittingPrice}
-                  onClick={() => {
-                    setIsPriceModalOpen(false);
-                  }}
-                  className="inline-flex min-h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8] disabled:opacity-60"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmittingPrice}
-                  className="inline-flex min-h-9 items-center rounded-lg bg-[#263547] px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {isSubmittingPrice ? "Salvando..." : "Salvar Serviço"}
-                </button>
+            {/* Payment Method Pills */}
+            <div>
+              <span className="block text-xs font-semibold text-[#263547]">
+                Forma de Pagamento
+              </span>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {PAYMENT_METHOD_OPTIONS.map((option) => {
+                  const isSelected = paymentMethod === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => {
+                        setPaymentMethod(option.value);
+                      }}
+                      aria-pressed={isSelected}
+                      className={`inline-flex min-h-9 items-center rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] ${
+                        isSelected
+                          ? "border-[#263547] bg-[#263547] text-white"
+                          : "border-[#C3E7EC] bg-white text-[#263547] hover:border-[#9ED8DF] hover:bg-[#E6F6F8]"
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
               </div>
-            </form>
+            </div>
+
+            {/* Optional Notes */}
+            <div>
+              <label
+                htmlFor="pagamento-observacoes"
+                className="block text-xs font-semibold text-[#263547]"
+              >
+                Observações (opcional)
+              </label>
+              <textarea
+                id="pagamento-observacoes"
+                rows={2}
+                value={notes}
+                onChange={(event) => {
+                  setNotes(event.target.value);
+                }}
+                placeholder="Ex.: Retorno com desconto, comprovante conferido..."
+                className="mt-1.5 w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-sm text-[#263547] placeholder:text-[#263547]/45 focus:border-[#1E7A84] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]/30"
+              />
+            </div>
+
+            {createError !== null && (
+              <p role="alert" className="text-xs font-semibold text-rose-700">
+                {createError}
+              </p>
+            )}
+
+            <div className="flex items-center justify-end gap-2 border-t border-[#E6F6F8] pt-3.5">
+              <button
+                data-dialog-dismiss
+                type="button"
+                disabled={isSubmittingPayment}
+                onClick={() => {
+                  setIsCreateModalOpen(false);
+                }}
+                className="inline-flex min-h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8] disabled:opacity-60"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmittingPayment}
+                className="inline-flex min-h-9 items-center rounded-lg bg-[#263547] px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isSubmittingPayment ? "Registrando..." : "Confirmar Pagamento"}
+              </button>
+            </div>
+          </form>
+        </ModalDialog>
+      )}
+
+      {/* Modal: Estornar / Cancelar Pagamento */}
+      {cancellingPayment !== null && (
+        <ModalDialog
+          labelledBy="cancelar-pagamento-title"
+          onClose={() => setCancellingPayment(null)}
+          busy={isSubmittingCancel}
+          dismissOnBackdrop
+          className="max-w-md rounded-xl border-[#C3E7EC]"
+        >
+          <div className="flex items-center justify-between border-b border-[#E6F6F8] px-5 py-3.5">
+            <h2
+              id="cancelar-pagamento-title"
+              className="text-base font-bold text-[#263547]"
+            >
+              Estornar / Cancelar Pagamento
+            </h2>
+            <button
+              data-dialog-dismiss
+              type="button"
+              disabled={isSubmittingCancel}
+              onClick={() => {
+                setCancellingPayment(null);
+              }}
+              aria-label="Fechar janela"
+              className="rounded-lg p-1.5 text-[#263547]/70 transition-colors hover:bg-[#E6F6F8] hover:text-[#263547]"
+            >
+              <svg
+                aria-hidden="true"
+                className="h-4 w-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
           </div>
-        </div>
+
+          <form
+            onSubmit={(event) => {
+              void handleCancelPaymentSubmit(event);
+            }}
+            className="space-y-4 px-5 py-4"
+          >
+            <div className="rounded-lg border border-rose-200 bg-rose-50/70 px-3.5 py-2.5 text-xs text-[#263547]">
+              <div className="flex items-center justify-between font-semibold">
+                <span className="font-mono tabular-nums">
+                  {cancellingPayment.receiptNumber}
+                </span>
+                <span className="tabular-nums">
+                  {formatBrl(cancellingPayment.amountCents)}
+                </span>
+              </div>
+              <p className="mt-1 text-[#263547]/80">
+                {cancellingPayment.patientDisplayName} — {cancellingPayment.serviceName}
+              </p>
+            </div>
+
+            <div>
+              <label
+                htmlFor="cancelar-motivo"
+                className="block text-xs font-semibold text-[#263547]"
+              >
+                Motivo do estorno / cancelamento
+              </label>
+              <textarea
+                id="cancelar-motivo"
+                rows={3}
+                required
+                value={cancelReason}
+                onChange={(event) => {
+                  setCancelReason(event.target.value);
+                }}
+                placeholder="Informe o motivo do estorno (ex.: lançamento em duplicidade, desistência do paciente)..."
+                className="mt-1.5 w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-sm text-[#263547] placeholder:text-[#263547]/45 focus:border-[#1E7A84] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]/30"
+              />
+            </div>
+
+            {cancelError !== null && (
+              <p role="alert" className="text-xs font-semibold text-rose-700">
+                {cancelError}
+              </p>
+            )}
+
+            <div className="flex items-center justify-end gap-2 border-t border-[#E6F6F8] pt-3.5">
+              <button
+                data-dialog-dismiss
+                type="button"
+                disabled={isSubmittingCancel}
+                onClick={() => {
+                  setCancellingPayment(null);
+                }}
+                className="inline-flex min-h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8] disabled:opacity-60"
+              >
+                Voltar
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmittingCancel}
+                className="inline-flex min-h-9 items-center rounded-lg bg-rose-700 px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-rose-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isSubmittingCancel ? "Estornando..." : "Confirmar Estorno"}
+              </button>
+            </div>
+          </form>
+        </ModalDialog>
+      )}
+
+      {/* Modal: Admin Tabela de Preços Create/Edit */}
+      {isAdmin && isPriceModalOpen && (
+        <ModalDialog
+          labelledBy="tabela-preco-modal-title"
+          onClose={() => setIsPriceModalOpen(false)}
+          busy={isSubmittingPrice}
+          dismissOnBackdrop
+          className="max-w-md rounded-xl border-[#C3E7EC]"
+        >
+          <div className="flex items-center justify-between border-b border-[#E6F6F8] px-5 py-3.5">
+            <h2
+              id="tabela-preco-modal-title"
+              className="text-base font-bold text-[#263547]"
+            >
+              {editingPriceId !== null ? "Editar Serviço" : "Novo Serviço"}
+            </h2>
+            <button
+              data-dialog-dismiss
+              type="button"
+              disabled={isSubmittingPrice}
+              onClick={() => {
+                setIsPriceModalOpen(false);
+              }}
+              aria-label="Fechar janela"
+              className="rounded-lg p-1.5 text-[#263547]/70 transition-colors hover:bg-[#E6F6F8] hover:text-[#263547]"
+            >
+              <svg
+                aria-hidden="true"
+                className="h-4 w-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+
+          <form
+            onSubmit={(event) => {
+              void handleSavePriceSubmit(event);
+            }}
+            className="space-y-4 px-5 py-4"
+          >
+            <div>
+              <label
+                htmlFor="preco-nome"
+                className="block text-xs font-semibold text-[#263547]"
+              >
+                Nome do Serviço
+              </label>
+              <input
+                id="preco-nome"
+                type="text"
+                required
+                value={priceNameInput}
+                onChange={(event) => {
+                  setPriceNameInput(event.target.value);
+                }}
+                placeholder="Ex.: Ultrassonografia Obstétrica"
+                className="mt-1.5 w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-sm text-[#263547] placeholder:text-[#263547]/45 focus:border-[#1E7A84] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]/30"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="preco-valor"
+                className="block text-xs font-semibold text-[#263547]"
+              >
+                Valor Padrão (R$)
+              </label>
+              <div className="relative mt-1.5">
+                <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm font-semibold text-[#263547]/60">
+                  R$
+                </span>
+                <input
+                  id="preco-valor"
+                  type="text"
+                  inputMode="decimal"
+                  required
+                  value={priceAmountInput}
+                  onChange={(event) => {
+                    setPriceAmountInput(event.target.value);
+                  }}
+                  placeholder="180,00"
+                  className="w-full rounded-lg border border-[#C3E7EC] bg-white py-2 pl-9 pr-3 text-right text-sm font-semibold tabular-nums text-[#263547] placeholder:text-[#263547]/45 focus:border-[#1E7A84] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]/30"
+                />
+              </div>
+            </div>
+
+            {editingPriceId !== null && (
+              <label className="flex items-center gap-2 text-sm font-medium text-[#263547]">
+                <input
+                  type="checkbox"
+                  checked={priceIsActive}
+                  onChange={(event) => {
+                    setPriceIsActive(event.target.checked);
+                  }}
+                  className="h-4 w-4 rounded border-[#C3E7EC] text-[#1E7A84] focus:ring-[#1E7A84]"
+                />
+                <span>Serviço ativo para seleção rápida no caixa</span>
+              </label>
+            )}
+
+            {priceFormError !== null && (
+              <p role="alert" className="text-xs font-semibold text-rose-700">
+                {priceFormError}
+              </p>
+            )}
+
+            <div className="flex items-center justify-end gap-2 border-t border-[#E6F6F8] pt-3.5">
+              <button
+                data-dialog-dismiss
+                type="button"
+                disabled={isSubmittingPrice}
+                onClick={() => {
+                  setIsPriceModalOpen(false);
+                }}
+                className="inline-flex min-h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 py-1.5 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8] disabled:opacity-60"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmittingPrice}
+                className="inline-flex min-h-9 items-center rounded-lg bg-[#263547] px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isSubmittingPrice ? "Salvando..." : "Salvar Serviço"}
+              </button>
+            </div>
+          </form>
+        </ModalDialog>
       )}
     </div>
   );

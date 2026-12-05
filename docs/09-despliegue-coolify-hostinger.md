@@ -41,8 +41,8 @@ En Coolify, abre la pestaña **Environment Variables** del recurso y configura l
 # Clave AES-256-GCM para cifrado de notas de psicología (64 caracteres hex = 32 bytes)
 openssl rand -hex 32
 
-# Contraseña fuerte para PostgreSQL
-openssl rand -base64 32
+# Contraseña fuerte para PostgreSQL (usar hex: los caracteres / y # de base64 rompen DATABASE_URL)
+openssl rand -hex 32
 ```
 
 ### Tabla de variables
@@ -61,7 +61,7 @@ openssl rand -base64 32
 | `CLINIC_CNES` | No | `0000000` | Código CNES (si aplica) |
 | `BOOTSTRAP_ADMIN_EMAIL` | No | `adalfa@clinicachang.cloud` | Correo del usuario administrador inicial creado por `docker/bootstrap.mjs` (permite iniciar sesión con el usuario corto `adalfa` o el correo completo) |
 | `BOOTSTRAP_ADMIN_NAME` | No | `Dra. Adalfa Chang` | Nombre completo del administrador inicial |
-| `BOOTSTRAP_ADMIN_PASSWORD` | Recomendada (1er despliegue) | `<contraseña fuerte>` | Contraseña inicial para crear el usuario administrador con perfiles `ADMIN` + `DOCTOR` si aún no existe (idempotente; nunca se imprime en logs) |
+| `BOOTSTRAP_ADMIN_PASSWORD` | Recomendada (1er despliegue) | `<mínimo 10 caracteres>` | Contraseña inicial para crear el usuario administrador con perfiles `ADMIN` + `DOCTOR` si aún no existe (idempotente; nunca se imprime en logs) |
 
 > `DATABASE_URL` se construye automáticamente dentro de `docker-compose.coolify.yml` usando `POSTGRES_USER`, `POSTGRES_PASSWORD` y `POSTGRES_DB` apuntando al host interno `db:5432`.
 >
@@ -87,7 +87,20 @@ openssl rand -base64 32
 
 La normativa brasileña (**CFM Resolução nº 1.821/2007** y **Lei nº 13.787/2018**) exige una retención mínima de **20 años** para prontuarios médicos electrónicos.
 
-### A. Respaldo diario automático en Coolify
+### Respaldo local automático (servicio `backup`)
+
+`docker-compose.coolify.yml` incluye un servicio `backup` que genera cada 24 h un `pg_dump` (formato custom) y un `tar.gz` de los adjuntos en el volumen `clinica_chang_backups`, con retención de `BACKUP_RETENTION_DAYS` (30 por defecto). **Estas copias viven en el mismo VPS: no protegen ante la pérdida del servidor.** La réplica off-site (sección B) es obligatoria antes de cargar pacientes reales.
+
+Restauración (probarla en una base vacía antes de salir a producción):
+
+```bash
+# dentro del contenedor backup
+createdb clinica_chang_restore
+pg_restore --no-owner --dbname=clinica_chang_restore /backups/db-<fecha>.dump
+# adjuntos: extraer attachments-<fecha>.tar.gz sobre el volumen clinica_chang_attachments
+```
+
+### A. Respaldo diario adicional en Coolify
 
 1. En Coolify, abre el servicio de base de datos (`db`) o configura un **Scheduled Backup** asociado al contenedor PostgreSQL.
 2. Configura una programación diaria fuera de horario clínico, por ejemplo `0 3 * * *` (03:00 UTC / 00:00 `America/Bahia`).

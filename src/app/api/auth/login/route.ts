@@ -1,18 +1,20 @@
 import { eq, or, sql } from "drizzle-orm";
+import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { professionals, userRoles, users } from "@/db/schema";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
-import { verifyPassword } from "@/lib/auth/password";
+import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
 import {
   SESSION_COOKIE_NAME,
   createSession,
   extractRequestClientMetadata,
-  getCurrentActor,
+  getSessionActor,
   getSessionCookieOptions,
+  revokeSession,
 } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
 
@@ -34,6 +36,16 @@ const loginBodySchema = z
       value.unlockCurrentSession === true,
     { message: "Informe um usuário ou e-mail válido." },
   );
+
+const ACCOUNT_RATE_LIMIT_MAX_REQUESTS = 10;
+const ACCOUNT_RATE_LIMIT_WINDOW_MS = 15 * 60_000;
+
+// Verified when no account matches, so response time does not reveal which users exist.
+let decoyHash: Promise<string> | null = null;
+function getDecoyHash(): Promise<string> {
+  decoyHash ??= hashPassword("decoy-password-never-matches");
+  return decoyHash;
+}
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -72,7 +84,16 @@ export async function POST(request: NextRequest) {
         windowMs: LOGIN_RATE_LIMIT_WINDOW_MS,
       });
 
-      if (!rateLimit.allowed) {
+      const accountLimit =
+        rateLimit.allowed && normalizedIdentifier.length > 0
+          ? checkRateLimit(`login-account:${normalizedIdentifier}`, {
+              maxRequests: ACCOUNT_RATE_LIMIT_MAX_REQUESTS,
+              windowMs: ACCOUNT_RATE_LIMIT_WINDOW_MS,
+            })
+          : null;
+      const blocked = !rateLimit.allowed ? rateLimit : accountLimit?.allowed === false ? accountLimit : null;
+
+      if (blocked !== null) {
         await recordAuditEvent(db, {
           actorId: null,
           action: "LOGIN_RATE_LIMITED",
@@ -80,7 +101,7 @@ export async function POST(request: NextRequest) {
           ipAddress,
           userAgent,
           metadata: {
-            retryAfterSeconds: rateLimit.retryAfterSeconds,
+            retryAfterSeconds: blocked.retryAfterSeconds,
           },
         });
 
@@ -93,7 +114,7 @@ export async function POST(request: NextRequest) {
             status: 429,
             headers: {
               ...NO_STORE_HEADERS,
-              "Retry-After": String(rateLimit.retryAfterSeconds),
+              "Retry-After": String(blocked.retryAfterSeconds),
             },
           },
         );
@@ -111,7 +132,8 @@ export async function POST(request: NextRequest) {
       | undefined;
 
     if (normalizedIdentifier.length === 0 && parsed.data.unlockCurrentSession === true) {
-      const currentActor = await getCurrentActor();
+      const currentToken = (await cookies()).get(SESSION_COOKIE_NAME)?.value ?? "";
+      const currentActor = await getSessionActor(currentToken, { includeLocked: true });
       if (currentActor === null) {
         return NextResponse.json(
           {
@@ -179,10 +201,12 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const passwordMatches =
-      userRow !== undefined && userRow.isActive
-        ? await verifyPassword(parsed.data.password, userRow.passwordHash)
-        : false;
+    const canAuthenticate = userRow !== undefined && userRow.isActive;
+    const verified = await verifyPassword(
+      parsed.data.password,
+      userRow !== undefined && userRow.isActive ? userRow.passwordHash : await getDecoyHash(),
+    );
+    const passwordMatches = canAuthenticate && verified;
 
     if (userRow === undefined || !userRow.isActive || !passwordMatches) {
       await recordAuditEvent(db, {
@@ -241,7 +265,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const previousToken = (await cookies()).get(SESSION_COOKIE_NAME)?.value ?? "";
+
     const createdSession = await db.transaction(async (tx) => {
+      // Rotate: the session being replaced (including a locked one) must not stay usable.
+      await revokeSession(previousToken, tx);
       const session = await createSession(userRow.id, ipAddress, userAgent, tx);
 
       await tx

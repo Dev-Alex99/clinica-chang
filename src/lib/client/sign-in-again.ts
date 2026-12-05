@@ -1,0 +1,51 @@
+import { z } from "zod";
+
+const loginErrorSchema = z.object({ error: z.string() });
+const loginSuccessSchema = z.object({ actor: z.object({ userId: z.string() }) });
+
+export type SignInAgainResult =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly message: string };
+
+/**
+ * Re-authenticates in place. Rejects a different account so that text typed by one
+ * user is never saved under another user's identity.
+ */
+export async function signInAgain(
+  identifier: string,
+  password: string,
+  expectedUserId: string,
+): Promise<SignInAgainResult> {
+  try {
+    const response = await fetch("/api/auth/login", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ identifier, password }),
+    });
+    const body: unknown = await response.json().catch(() => null);
+    if (!response.ok) {
+      const parsedError = loginErrorSchema.safeParse(body);
+      return {
+        ok: false,
+        message: parsedError.success
+          ? parsedError.data.error
+          : "Não foi possível autenticar no momento. Tente novamente.",
+      };
+    }
+    const parsed = loginSuccessSchema.safeParse(body);
+    if (!parsed.success) {
+      return { ok: false, message: "Resposta inesperada do servidor ao autenticar." };
+    }
+    if (parsed.data.actor.userId !== expectedUserId) {
+      await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+      return {
+        ok: false,
+        message: "Entre com a mesma conta desta tela para não perder o que foi digitado.",
+      };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, message: "Erro de conexão com o servidor. Verifique sua rede." };
+  }
+}

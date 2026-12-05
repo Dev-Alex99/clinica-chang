@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -288,6 +288,18 @@ describe("PostgreSQL immutability, retention, and atomic audit invariants", () =
       () => db.delete(auditLogs).where(eq(auditLogs.id, auditLogId)),
       "42501",
     );
+  });
+
+  it("blocks TRUNCATE on protected tables with SQLSTATE 42501", async () => {
+    for (const table of [auditLogs, clinicalRecordAddendums]) {
+      await expectPgErrorCode(
+        () =>
+          db.transaction(async (tx) => {
+            await tx.execute(sql`TRUNCATE ${table}`);
+          }),
+        "42501",
+      );
+    }
   });
 
   it("blocks DELETE on a patient with linked clinical_records with SQLSTATE 42501", async () => {

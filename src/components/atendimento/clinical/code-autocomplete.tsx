@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { ClinicalCodeOption } from "./types";
+import { apiFetch } from "@/lib/client/api-fetch";
 
 interface CodeAutocompleteProps {
   readonly system: "CID10" | "CIAP2";
@@ -58,7 +59,7 @@ export function CodeAutocomplete({
     const timer = setTimeout(() => {
       setIsSearching(true);
       const url = `/api/v1/catalog/codes?system=${system}&q=${encodeURIComponent(trimmed)}&limit=12`;
-      void fetch(url, {
+      void apiFetch(url, {
         method: "GET",
         credentials: "same-origin",
         signal: controller.signal,
@@ -152,7 +153,7 @@ export function CodeAutocomplete({
               setQuery(event.target.value);
             }}
             placeholder={placeholder}
-            className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547] placeholder:text-slate-400 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+            className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547] placeholder:text-slate-500 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
           />
           {isSearching && (
             <span className="pointer-events-none absolute right-2.5 top-1.5 text-[11px] text-[#1E7A84]">
@@ -195,7 +196,7 @@ export function CodeAutocomplete({
       )}
 
       {disabled && selectedCodes.length === 0 && (
-        <p className="text-xs text-slate-400">Nenhum código registrado.</p>
+        <p className="text-xs text-slate-500">Nenhum código registrado.</p>
       )}
     </div>
   );

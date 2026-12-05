@@ -158,7 +158,8 @@ export const signPublicConsentSchema = z.object({
   signatureDataUrl: z
     .string()
     .trim()
-    .min(PNG_DATA_URL_PREFIX.length + 1, "Desenhe sua assinatura antes de confirmar."),
+    .min(PNG_DATA_URL_PREFIX.length + 1, "Desenhe sua assinatura antes de confirmar.")
+    .max(400_000, "Assinatura muito grande. Limpe o quadro e assine novamente."),
   accepted: z.literal(true, {
     errorMap: () => ({
       message: "É obrigatório confirmar a leitura e o aceite do termo para assinar.",

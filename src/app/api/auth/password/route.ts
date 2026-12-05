@@ -1,0 +1,56 @@
+import { cookies } from "next/headers";
+import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
+import { changeOwnPassword, changePasswordSchema } from "@/lib/auth/password-change-service";
+import { checkRateLimit } from "@/lib/auth/rate-limit";
+import {
+  SESSION_COOKIE_NAME,
+  extractRequestClientMetadata,
+  getSessionActor,
+} from "@/lib/auth/session";
+import { logger } from "@/lib/logger";
+
+const MAX_ATTEMPTS = 5;
+const ATTEMPT_WINDOW_MS = 15 * 60_000;
+
+function respond(body: Record<string, unknown>, status: number): NextResponse {
+  return NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
+}
+
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  try {
+    const token = (await cookies()).get(SESSION_COOKIE_NAME)?.value ?? "";
+    const actor = await getSessionActor(token);
+    if (actor === null) {
+      return respond({ error: "Sessão expirada. Entre novamente." }, 401);
+    }
+
+    const limit = checkRateLimit(`password:${actor.userId}`, {
+      maxRequests: MAX_ATTEMPTS,
+      windowMs: ATTEMPT_WINDOW_MS,
+    });
+    if (!limit.allowed) {
+      return respond({ error: "Muitas tentativas. Aguarde alguns minutos." }, 429);
+    }
+
+    const body: unknown = await request.json().catch(() => null);
+    const parsed = changePasswordSchema.safeParse(body);
+    if (!parsed.success) {
+      return respond({ error: parsed.error.issues[0]?.message ?? "Dados inválidos." }, 422);
+    }
+
+    const changed = await changeOwnPassword(
+      actor,
+      token,
+      parsed.data,
+      extractRequestClientMetadata(request.headers),
+    );
+
+    return changed ? respond({ ok: true }, 200) : respond({ error: "Senha atual incorreta." }, 422);
+  } catch (error: unknown) {
+    logger.error("Unexpected error during password change", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+    return respond({ error: "Erro interno ao alterar a senha." }, 500);
+  }
+}

@@ -14,6 +14,7 @@ export const metadata: Metadata = {
   title: "Clínica Chang — Gestão Clínica",
   description:
     "Plataforma de recepção, agenda, encaminhamento em tempo real e prontuário eletrônico da Clínica Chang (Bahia, Brasil).",
+  robots: { index: false, follow: false },
 };
 
 interface RootLayoutProps {

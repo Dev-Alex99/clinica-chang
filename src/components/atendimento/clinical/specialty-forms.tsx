@@ -21,6 +21,7 @@ import {
 } from "./types";
 import type { AttachmentDto, MedicalSpecialtyKey } from "./types";
 import { VoiceDictationButton } from "./voice-dictation-button";
+import { apiFetch } from "@/lib/client/api-fetch";
 
 function appendDictatedText(current: string | null | undefined, chunk: string): string {
   const cleanChunk = chunk.trim();
@@ -911,7 +912,7 @@ function UltrassonografiaForm({
   const loadAttachments = useCallback(async (): Promise<void> => {
     setIsLoadingAttachments(true);
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/v1/attachments?encounterId=${encodeURIComponent(encounterId)}`,
         {
           method: "GET",
@@ -1006,7 +1007,7 @@ function UltrassonografiaForm({
       }
       formData.append("category", "ULTRASOUND_IMAGE");
 
-      const response = await fetch("/api/v1/attachments", {
+      const response = await apiFetch("/api/v1/attachments", {
         method: "POST",
         credentials: "same-origin",
         body: formData,

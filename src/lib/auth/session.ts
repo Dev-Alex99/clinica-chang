@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { getDb } from "@/db";
 import { professionals, sessions, userRoles, users } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
+import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { DbOrTx } from "@/lib/audit/audit-service";
 import { councilTypeSchema } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
@@ -47,8 +48,10 @@ function generateOpaqueSessionToken(): string {
 export function extractRequestClientMetadata(headers: Headers): RequestClientMetadata {
   const forwardedFor = headers.get("x-forwarded-for");
   const realIp = headers.get("x-real-ip");
+  // The last X-Forwarded-For hop is the one appended by our reverse proxy; earlier
+  // entries are supplied by the client and can be forged to evade rate limits.
   const rawCandidate =
-    forwardedFor !== null ? forwardedFor.split(",")[0]?.trim() : realIp?.trim();
+    forwardedFor !== null ? forwardedFor.split(",").at(-1)?.trim() : realIp?.trim();
 
   const ipAddress =
     rawCandidate !== undefined && rawCandidate.length > 0 && isIP(rawCandidate) !== 0
@@ -150,7 +153,10 @@ export async function createSession(
  * the active session, `users`, `user_roles`, and optional `professionals` row.
  * Returns `null` if the token is missing, expired, revoked, or belongs to an inactive user.
  */
-export async function getSessionActor(token: string): Promise<AuthActor | null> {
+export async function getSessionActor(
+  token: string,
+  options: { readonly includeLocked?: boolean } = {},
+): Promise<AuthActor | null> {
   if (token.trim().length === 0) {
     return null;
   }
@@ -170,6 +176,7 @@ export async function getSessionActor(token: string): Promise<AuthActor | null> 
       and(
         eq(sessions.tokenHash, tokenHash),
         isNull(sessions.revokedAt),
+        options.includeLocked === true ? undefined : isNull(sessions.lockedAt),
         gt(sessions.expiresAt, now),
         eq(users.isActive, true),
       ),
@@ -246,6 +253,37 @@ export async function revokeSession(
     .returning({ id: sessions.id });
 
   return revoked.length > 0;
+}
+
+/**
+ * Locks the screen server-side: the session stops authorizing requests until the
+ * user re-enters their password, so reloading the page cannot bypass the lock.
+ */
+export async function lockSession(
+  token: string,
+  clientMeta: RequestClientMetadata,
+): Promise<boolean> {
+  const actor = await getSessionActor(token);
+  if (actor === null) {
+    return false;
+  }
+
+  await getDb().transaction(async (tx) => {
+    await tx
+      .update(sessions)
+      .set({ lockedAt: new Date() })
+      .where(eq(sessions.tokenHash, hashSessionToken(token)));
+    await recordAuditEvent(tx, {
+      actorId: actor.userId,
+      actorRole: actor.roles[0] ?? null,
+      action: "SESSION_LOCKED",
+      resourceType: "session",
+      ipAddress: clientMeta.ipAddress,
+      userAgent: clientMeta.userAgent,
+    });
+  });
+
+  return true;
 }
 
 /**

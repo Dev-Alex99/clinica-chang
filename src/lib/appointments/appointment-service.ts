@@ -22,6 +22,8 @@ import type {
 } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
+import type { DbOrTx } from "@/lib/audit/audit-service";
+import { findBlockingReason, findRoomConflict } from "@/lib/appointments/booking-guards";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import { hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
@@ -55,6 +57,41 @@ const VALID_APPOINTMENT_TRANSITIONS: Readonly<
   NO_SHOW: [],
   COMPLETED: [],
 };
+
+async function assertRoomAndCalendarAvailable(
+  tx: DbOrTx,
+  slot: {
+    readonly professionalId: string;
+    readonly roomId: string | null;
+    readonly start: Date;
+    readonly end: Date;
+    readonly excludeAppointmentId?: string;
+  },
+): Promise<void> {
+  const reason = await findBlockingReason(tx, slot.professionalId, slot.start, slot.end);
+  if (reason !== null) {
+    throw new AppointmentValidationError(
+      "Requested slot falls inside a calendar block",
+      `Horário bloqueado na agenda: ${reason}. Use encaixe para agendar mesmo assim.`,
+    );
+  }
+
+  if (slot.roomId !== null) {
+    const conflictingId = await findRoomConflict(
+      tx,
+      slot.roomId,
+      slot.start,
+      slot.end,
+      slot.excludeAppointmentId,
+    );
+    if (conflictingId !== null) {
+      throw new AppointmentValidationError(
+        "Room already booked for the requested slot",
+        "O consultório já está reservado neste horário. Escolha outra sala ou use encaixe.",
+      );
+    }
+  }
+}
 
 /**
  * Typed 409 Conflict error raised when a professional already has an overlapping
@@ -478,6 +515,13 @@ export async function createAppointment(
           conflictingAppointmentId: overlapping.id,
         });
       }
+
+      await assertRoomAndCalendarAvailable(tx, {
+        professionalId: parsed.professionalId,
+        roomId: parsed.roomId ?? null,
+        start: parsed.scheduledStart,
+        end: parsed.scheduledEnd,
+      });
     }
 
     const id = generateUuidV7();
@@ -675,6 +719,7 @@ export async function updateAppointment(
 
     const scheduleChanged =
       nextProfessionalId !== existing.professionalId ||
+      nextRoomId !== existing.roomId ||
       nextScheduledStart.getTime() !== existing.scheduledStart.getTime() ||
       nextScheduledEnd.getTime() !== existing.scheduledEnd.getTime();
 
@@ -704,6 +749,14 @@ export async function updateAppointment(
           conflictingAppointmentId: overlapping.id,
         });
       }
+
+      await assertRoomAndCalendarAvailable(tx, {
+        professionalId: nextProfessionalId,
+        roomId: nextRoomId,
+        start: nextScheduledStart,
+        end: nextScheduledEnd,
+        excludeAppointmentId: appointmentId,
+      });
     }
 
     const [updated] = await tx

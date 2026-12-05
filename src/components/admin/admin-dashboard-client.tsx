@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
+import { ModalDialog } from "@/components/shared/modal-dialog";
+import { apiFetch } from "@/lib/client/api-fetch";
 
 const BAHIA_TIMEZONE = "America/Bahia";
 const AUDIT_PAGE_SIZE = 25;
@@ -521,7 +523,7 @@ export function AdminDashboardClient() {
     setIsLoadingOverview(true);
     setOverviewError(null);
     try {
-      const response = await fetch("/api/v1/admin/overview", {
+      const response = await apiFetch("/api/v1/admin/overview", {
         method: "GET",
         credentials: "same-origin",
         cache: "no-store",
@@ -558,7 +560,7 @@ export function AdminDashboardClient() {
           searchParams.set("resourceType", resourceType.trim());
         }
 
-        const response = await fetch(`/api/v1/admin/audit-logs?${searchParams.toString()}`, {
+        const response = await apiFetch(`/api/v1/admin/audit-logs?${searchParams.toString()}`, {
           method: "GET",
           credentials: "same-origin",
           cache: "no-store",
@@ -587,7 +589,7 @@ export function AdminDashboardClient() {
     setIsLoadingUsers(true);
     setUsersError(null);
     try {
-      const response = await fetch("/api/v1/admin/users", {
+      const response = await apiFetch("/api/v1/admin/users", {
         method: "GET",
         credentials: "same-origin",
         cache: "no-store",
@@ -614,7 +616,7 @@ export function AdminDashboardClient() {
     setDailyReportError(null);
     try {
       const query = date.trim().length > 0 ? `?date=${encodeURIComponent(date.trim())}` : "";
-      const response = await fetch(`/api/v1/admin/reports/daily${query}`, {
+      const response = await apiFetch(`/api/v1/admin/reports/daily${query}`, {
         method: "GET",
         credentials: "same-origin",
         cache: "no-store",
@@ -648,7 +650,7 @@ export function AdminDashboardClient() {
     setIsLoadingClinicSettings(true);
     setClinicSettingsError(null);
     try {
-      const response = await fetch("/api/v1/admin/settings", {
+      const response = await apiFetch("/api/v1/admin/settings", {
         method: "GET",
         credentials: "same-origin",
         cache: "no-store",
@@ -701,45 +703,6 @@ export function AdminDashboardClient() {
     void loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter);
   }, [loadAuditLogs, auditOffset, actionFilter, resourceTypeFilter]);
 
-  useEffect(() => {
-    if (!isUserModalOpen && resetPasswordUser === null && deleteTarget === null) {
-      return;
-    }
-    function handleKeyDown(event: KeyboardEvent): void {
-      if (event.key !== "Escape") {
-        return;
-      }
-      if (deleteTarget !== null && !isDeletingResource && !isDeactivatingFallback) {
-        setDeleteTarget(null);
-        setDeleteError(null);
-        return;
-      }
-      if (resetPasswordUser !== null && !isResettingPassword) {
-        setResetPasswordUser(null);
-        setResetPasswordValue("");
-        setResetPasswordError(null);
-        return;
-      }
-      if (isUserModalOpen && !isSavingUser) {
-        setIsUserModalOpen(false);
-        setEditingUser(null);
-        setUserFormError(null);
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [
-    isUserModalOpen,
-    isSavingUser,
-    resetPasswordUser,
-    isResettingPassword,
-    deleteTarget,
-    isDeletingResource,
-    isDeactivatingFallback,
-  ]);
-
   async function handleToggleRoom(room: RoomDto): Promise<void> {
     if (togglingRoomId !== null) {
       return;
@@ -749,7 +712,7 @@ export function AdminDashboardClient() {
     setRoomFeedback(null);
 
     try {
-      const response = await fetch("/api/v1/admin/overview", {
+      const response = await apiFetch("/api/v1/admin/overview", {
         method: "PATCH",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -814,7 +777,7 @@ export function AdminDashboardClient() {
     setRoomFeedback(null);
 
     try {
-      const response = await fetch("/api/v1/admin/overview", {
+      const response = await apiFetch("/api/v1/admin/overview", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -894,7 +857,7 @@ export function AdminDashboardClient() {
     setRoomFeedback(null);
 
     try {
-      const response = await fetch(`/api/v1/admin/rooms/${encodeURIComponent(room.id)}`, {
+      const response = await apiFetch(`/api/v1/admin/rooms/${encodeURIComponent(room.id)}`, {
         method: "PATCH",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -969,7 +932,7 @@ export function AdminDashboardClient() {
     setSpecialtyFeedback(null);
 
     try {
-      const response = await fetch("/api/v1/admin/specialties", {
+      const response = await apiFetch("/api/v1/admin/specialties", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -1062,7 +1025,7 @@ export function AdminDashboardClient() {
     setSpecialtyFeedback(null);
 
     try {
-      const response = await fetch(`/api/v1/admin/specialties/${encodeURIComponent(spec.id)}`, {
+      const response = await apiFetch(`/api/v1/admin/specialties/${encodeURIComponent(spec.id)}`, {
         method: "PATCH",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -1124,7 +1087,7 @@ export function AdminDashboardClient() {
     setSpecialtyFeedback(null);
 
     try {
-      const response = await fetch(`/api/v1/admin/specialties/${encodeURIComponent(spec.id)}`, {
+      const response = await apiFetch(`/api/v1/admin/specialties/${encodeURIComponent(spec.id)}`, {
         method: "PATCH",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -1214,7 +1177,7 @@ export function AdminDashboardClient() {
           "Este usuário possui histórico clínico ou operacional vinculado e não pode ser excluído permanentemente. Desative a conta para revogar o acesso.";
       }
 
-      const response = await fetch(url, {
+      const response = await apiFetch(url, {
         method: "DELETE",
         credentials: "same-origin",
       });
@@ -1306,7 +1269,7 @@ export function AdminDashboardClient() {
     try {
       if (deleteTarget.kind === "room") {
         const targetRoom = deleteTarget.room;
-        const response = await fetch(`/api/v1/admin/rooms/${encodeURIComponent(targetRoom.id)}`, {
+        const response = await apiFetch(`/api/v1/admin/rooms/${encodeURIComponent(targetRoom.id)}`, {
           method: "PATCH",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
@@ -1337,7 +1300,7 @@ export function AdminDashboardClient() {
         });
       } else if (deleteTarget.kind === "specialty") {
         const targetSpec = deleteTarget.specialty;
-        const response = await fetch(
+        const response = await apiFetch(
           `/api/v1/admin/specialties/${encodeURIComponent(targetSpec.id)}`,
           {
             method: "PATCH",
@@ -1371,7 +1334,7 @@ export function AdminDashboardClient() {
         });
       } else {
         const targetUser = deleteTarget.user;
-        const response = await fetch(`/api/v1/admin/users/${encodeURIComponent(targetUser.id)}`, {
+        const response = await apiFetch(`/api/v1/admin/users/${encodeURIComponent(targetUser.id)}`, {
           method: "PATCH",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
@@ -1511,8 +1474,8 @@ export function AdminDashboardClient() {
         setUserFormError("Informe o usuário ou e-mail de acesso.");
         return;
       }
-      if (newUserPassword.length < 6) {
-        setUserFormError("A senha inicial deve ter no mínimo 6 caracteres.");
+      if (newUserPassword.length < 10) {
+        setUserFormError("A senha inicial deve ter no mínimo 10 caracteres.");
         return;
       }
     }
@@ -1564,7 +1527,7 @@ export function AdminDashboardClient() {
           updatePayload.specialtyIds = newUserSpecialtyIds;
         }
 
-        response = await fetch(`/api/v1/admin/users/${encodeURIComponent(editingUser.id)}`, {
+        response = await apiFetch(`/api/v1/admin/users/${encodeURIComponent(editingUser.id)}`, {
           method: "PATCH",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
@@ -1605,7 +1568,7 @@ export function AdminDashboardClient() {
           createPayload.specialtyIds = newUserSpecialtyIds;
         }
 
-        response = await fetch("/api/v1/admin/users", {
+        response = await apiFetch("/api/v1/admin/users", {
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
@@ -1709,7 +1672,7 @@ export function AdminDashboardClient() {
     setClinicSettingsFeedback(null);
 
     try {
-      const response = await fetch("/api/v1/admin/settings", {
+      const response = await apiFetch("/api/v1/admin/settings", {
         method: "PATCH",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -1766,7 +1729,7 @@ export function AdminDashboardClient() {
     setUserFeedback(null);
 
     try {
-      const response = await fetch(`/api/v1/admin/users/${encodeURIComponent(user.id)}`, {
+      const response = await apiFetch(`/api/v1/admin/users/${encodeURIComponent(user.id)}`, {
         method: "PATCH",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -1812,8 +1775,8 @@ export function AdminDashboardClient() {
       return;
     }
 
-    if (resetPasswordValue.length < 6) {
-      setResetPasswordError("A nova senha deve ter no mínimo 6 caracteres.");
+    if (resetPasswordValue.length < 10) {
+      setResetPasswordError("A nova senha deve ter no mínimo 10 caracteres.");
       return;
     }
 
@@ -1822,7 +1785,7 @@ export function AdminDashboardClient() {
     setUserFeedback(null);
 
     try {
-      const response = await fetch(
+      const response = await apiFetch(
         `/api/v1/admin/users/${encodeURIComponent(resetPasswordUser.id)}`,
         {
           method: "PATCH",
@@ -2025,7 +1988,7 @@ export function AdminDashboardClient() {
             <tbody className="divide-y divide-slate-100">
               {isLoadingDailyReport ? (
                 <tr>
-                  <td colSpan={7} className="py-5 text-center text-slate-400">
+                  <td colSpan={7} className="py-5 text-center text-slate-500">
                     Carregando resumo operacional do dia...
                   </td>
                 </tr>
@@ -2375,7 +2338,7 @@ export function AdminDashboardClient() {
             <tbody className="divide-y divide-slate-100">
               {isLoadingUsers ? (
                 <tr>
-                  <td colSpan={6} className="py-5 text-center text-slate-400">
+                  <td colSpan={6} className="py-5 text-center text-slate-500">
                     Carregando equipe e usuários...
                   </td>
                 </tr>
@@ -2426,7 +2389,7 @@ export function AdminDashboardClient() {
                           )}
                         </div>
                       ) : (
-                        <span className="text-slate-400">—</span>
+                        <span className="text-slate-500">—</span>
                       )}
                     </td>
                     <td className="px-2.5 py-2 whitespace-nowrap">
@@ -3161,7 +3124,7 @@ export function AdminDashboardClient() {
             <tbody className="divide-y divide-slate-100">
               {isLoadingOverview ? (
                 <tr>
-                  <td colSpan={5} className="py-5 text-center text-slate-400">
+                  <td colSpan={5} className="py-5 text-center text-slate-500">
                     Carregando corpo clínico...
                   </td>
                 </tr>
@@ -3309,7 +3272,7 @@ export function AdminDashboardClient() {
             <tbody className="divide-y divide-slate-100">
               {isLoadingAudit ? (
                 <tr>
-                  <td colSpan={5} className="py-6 text-center text-slate-400">
+                  <td colSpan={5} className="py-6 text-center text-slate-500">
                     Carregando registro de atividades...
                   </td>
                 </tr>
@@ -3397,369 +3360,433 @@ export function AdminDashboardClient() {
 
       {/* Modal: Criar / Editar Usuário */}
       {isUserModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="user-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#263547]/45 p-4 backdrop-blur-[1px]"
-          onClick={(event) => {
-            if (event.target === event.currentTarget && !isSavingUser) {
-              closeUserModal();
-            }
-          }}
+        <ModalDialog
+          labelledBy="user-modal-title"
+          onClose={closeUserModal}
+          busy={isSavingUser}
+          dismissOnBackdrop
+          className="max-w-lg rounded-2xl border-[var(--brand-aqua-border)] p-5"
         >
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-5 shadow-xl">
-            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
-              <div>
-                <h3 id="user-modal-title" className="text-base font-bold text-[#263547]">
-                  {editingUser !== null ? "Editar Usuário" : "Novo Usuário"}
-                </h3>
-                {editingUser !== null && (
-                  <p className="mt-0.5 text-xs text-slate-500">{editingUser.email}</p>
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+              <h3 id="user-modal-title" className="text-base font-bold text-[#263547]">
+                {editingUser !== null ? "Editar Usuário" : "Novo Usuário"}
+              </h3>
+              {editingUser !== null && (
+                <p className="mt-0.5 text-xs text-slate-500">{editingUser.email}</p>
+              )}
+            </div>
+            <button
+              data-dialog-dismiss
+              type="button"
+              disabled={isSavingUser}
+              onClick={closeUserModal}
+              aria-label={
+                editingUser !== null ? "Fechar janela de edição" : "Fechar janela de cadastro"
+              }
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-[#263547] disabled:opacity-50"
+            >
+              <svg
+                aria-hidden="true"
+                className="h-4 w-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <form
+            onSubmit={(event) => {
+              void handleSubmitUser(event);
+            }}
+            className="mt-3 space-y-3"
+          >
+            {userFormError !== null && (
+              <div
+                role="alert"
+                className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900"
+              >
+                {userFormError}
+              </div>
+            )}
+
+            <div>
+              <label
+                htmlFor="newUserFullName"
+                className="block text-[11px] font-semibold text-[#263547]"
+              >
+                Nome completo <span className="text-rose-600">*</span>
+              </label>
+              <input
+                id="newUserFullName"
+                type="text"
+                required
+                minLength={2}
+                maxLength={150}
+                value={newUserFullName}
+                onChange={(e) => setNewUserFullName(e.target.value)}
+                placeholder="Ex.: Dra. Maria Oliveira"
+                className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+              />
+            </div>
+
+            {editingUser === null && (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="newUserIdentifier"
+                    className="block text-[11px] font-semibold text-[#263547]"
+                  >
+                    Usuário ou E-mail <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    id="newUserIdentifier"
+                    type="text"
+                    required
+                    autoComplete="off"
+                    value={newUserIdentifier}
+                    onChange={(e) => setNewUserIdentifier(e.target.value)}
+                    placeholder="ex: maria ou maria@clinicachang.cloud"
+                    className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="newUserPassword"
+                    className="block text-[11px] font-semibold text-[#263547]"
+                  >
+                    Senha inicial <span className="text-rose-600">*</span>
+                  </label>
+                  <input
+                    id="newUserPassword"
+                    type="password"
+                    required
+                    minLength={10}
+                    autoComplete="new-password"
+                    value={newUserPassword}
+                    onChange={(e) => setNewUserPassword(e.target.value)}
+                    placeholder="Mínimo 10 caracteres"
+                    className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                  />
+                </div>
+              </div>
+            )}
+
+            <fieldset>
+              <legend className="block text-[11px] font-semibold text-[#263547]">
+                Perfis de acesso <span className="text-rose-600">*</span>
+              </legend>
+              <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {USER_ROLE_OPTIONS.map((roleOption) => {
+                  const checked = newUserRoles.includes(roleOption.value);
+                  return (
+                    <label
+                      key={roleOption.value}
+                      className={`flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                        checked
+                          ? "border-[#1E7A84] bg-[#E6F6F8]/70 text-[#263547]"
+                          : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => handleToggleRole(roleOption.value)}
+                        className="h-3.5 w-3.5 rounded border-slate-300 accent-[#1E7A84]"
+                      />
+                      <span>{roleOption.label}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+
+            {isClinicalRoleSelected && (
+              <div className="space-y-2.5 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-3">
+                <p className="text-[11px] font-bold text-[#1E7A84]">
+                  Dados do profissional de saúde
+                </p>
+
+                <div className="grid grid-cols-3 gap-2.5">
+                  <div>
+                    <label
+                      htmlFor="newUserCouncilType"
+                      className="block text-[11px] font-semibold text-[#263547]"
+                    >
+                      Conselho <span className="text-rose-600">*</span>
+                    </label>
+                    <select
+                      id="newUserCouncilType"
+                      value={newUserCouncilType}
+                      onChange={(e) => {
+                        const parsed = councilTypeSchema.safeParse(e.target.value);
+                        if (parsed.success) {
+                          setNewUserCouncilType(parsed.data);
+                        }
+                      }}
+                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                    >
+                      <option value="CRM">CRM</option>
+                      <option value="CRP">CRP</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="newUserCouncilNumber"
+                      className="block text-[11px] font-semibold text-[#263547]"
+                    >
+                      Número <span className="text-rose-600">*</span>
+                    </label>
+                    <input
+                      id="newUserCouncilNumber"
+                      type="text"
+                      required
+                      value={newUserCouncilNumber}
+                      onChange={(e) => setNewUserCouncilNumber(e.target.value)}
+                      placeholder="Ex.: 12345"
+                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="newUserCouncilUf"
+                      className="block text-[11px] font-semibold text-[#263547]"
+                    >
+                      UF <span className="text-rose-600">*</span>
+                    </label>
+                    <input
+                      id="newUserCouncilUf"
+                      type="text"
+                      required
+                      minLength={2}
+                      maxLength={2}
+                      value={newUserCouncilUf}
+                      onChange={(e) => setNewUserCouncilUf(e.target.value.toUpperCase())}
+                      placeholder="BA"
+                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs uppercase text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="newUserRqe"
+                      className="block text-[11px] font-semibold text-[#263547]"
+                    >
+                      RQE (opcional)
+                    </label>
+                    <input
+                      id="newUserRqe"
+                      type="text"
+                      value={newUserRqe}
+                      onChange={(e) => setNewUserRqe(e.target.value)}
+                      placeholder="Ex.: 9876"
+                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="newUserDefaultRoom"
+                      className="block text-[11px] font-semibold text-[#263547]"
+                    >
+                      Consultório padrão
+                    </label>
+                    <select
+                      id="newUserDefaultRoom"
+                      value={newUserDefaultRoomId}
+                      onChange={(e) => setNewUserDefaultRoomId(e.target.value)}
+                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                    >
+                      <option value="">Sem consultório padrão</option>
+                      {(overview?.rooms ?? []).map((room) => (
+                        <option key={room.id} value={room.id}>
+                          {room.code} • {room.namePt}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="newUserSignatureTitle"
+                    className="block text-[11px] font-semibold text-[#263547]"
+                  >
+                    Título na assinatura (opcional)
+                  </label>
+                  <input
+                    id="newUserSignatureTitle"
+                    type="text"
+                    maxLength={120}
+                    value={newUserSignatureTitle}
+                    onChange={(e) => setNewUserSignatureTitle(e.target.value)}
+                    placeholder="Ex.: Médica Ginecologista / Psicóloga Clínica"
+                    className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+                  />
+                </div>
+
+                {overview !== null && overview.specialties.length > 0 && (
+                  <fieldset>
+                    <legend className="block text-[11px] font-semibold text-[#263547]">
+                      Especialidades
+                    </legend>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {overview.specialties.map((spec) => {
+                        const checked = newUserSpecialtyIds.includes(spec.id);
+                        return (
+                          <label
+                            key={spec.id}
+                            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                              checked
+                                ? "border-[#1E7A84] bg-[#E6F6F8] text-[#1E7A84]"
+                                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => handleToggleSpecialty(spec.id)}
+                              className="h-3 w-3 rounded border-slate-300 accent-[#1E7A84]"
+                            />
+                            <span>{spec.namePt}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
                 )}
               </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
               <button
+                data-dialog-dismiss
                 type="button"
                 disabled={isSavingUser}
                 onClick={closeUserModal}
-                aria-label={
-                  editingUser !== null ? "Fechar janela de edição" : "Fechar janela de cadastro"
-                }
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-[#263547] disabled:opacity-50"
+                className="inline-flex min-h-8 items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-slate-50 disabled:opacity-60"
               >
-                <svg
-                  aria-hidden="true"
-                  className="h-4 w-4"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M18 6 6 18" />
-                  <path d="m6 6 12 12" />
-                </svg>
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={isSavingUser}
+                className="inline-flex min-h-8 items-center rounded-lg bg-[#263547] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#1B2735] disabled:opacity-60"
+              >
+                {isSavingUser
+                  ? editingUser !== null
+                    ? "Salvando..."
+                    : "Cadastrando..."
+                  : editingUser !== null
+                    ? "Salvar Alterações"
+                    : "Cadastrar Usuário"}
               </button>
             </div>
-
-            <form
-              onSubmit={(event) => {
-                void handleSubmitUser(event);
-              }}
-              className="mt-3 space-y-3"
-            >
-              {userFormError !== null && (
-                <div
-                  role="alert"
-                  className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900"
-                >
-                  {userFormError}
-                </div>
-              )}
-
-              <div>
-                <label
-                  htmlFor="newUserFullName"
-                  className="block text-[11px] font-semibold text-[#263547]"
-                >
-                  Nome completo <span className="text-rose-600">*</span>
-                </label>
-                <input
-                  id="newUserFullName"
-                  type="text"
-                  required
-                  minLength={2}
-                  maxLength={150}
-                  value={newUserFullName}
-                  onChange={(e) => setNewUserFullName(e.target.value)}
-                  placeholder="Ex.: Dra. Maria Oliveira"
-                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
-                />
-              </div>
-
-              {editingUser === null && (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label
-                      htmlFor="newUserIdentifier"
-                      className="block text-[11px] font-semibold text-[#263547]"
-                    >
-                      Usuário ou E-mail <span className="text-rose-600">*</span>
-                    </label>
-                    <input
-                      id="newUserIdentifier"
-                      type="text"
-                      required
-                      autoComplete="off"
-                      value={newUserIdentifier}
-                      onChange={(e) => setNewUserIdentifier(e.target.value)}
-                      placeholder="ex: maria ou maria@clinicachang.cloud"
-                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="newUserPassword"
-                      className="block text-[11px] font-semibold text-[#263547]"
-                    >
-                      Senha inicial <span className="text-rose-600">*</span>
-                    </label>
-                    <input
-                      id="newUserPassword"
-                      type="password"
-                      required
-                      minLength={6}
-                      autoComplete="new-password"
-                      value={newUserPassword}
-                      onChange={(e) => setNewUserPassword(e.target.value)}
-                      placeholder="Mínimo 6 caracteres"
-                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
-                    />
-                  </div>
-                </div>
-              )}
-
-              <fieldset>
-                <legend className="block text-[11px] font-semibold text-[#263547]">
-                  Perfis de acesso <span className="text-rose-600">*</span>
-                </legend>
-                <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {USER_ROLE_OPTIONS.map((roleOption) => {
-                    const checked = newUserRoles.includes(roleOption.value);
-                    return (
-                      <label
-                        key={roleOption.value}
-                        className={`flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                          checked
-                            ? "border-[#1E7A84] bg-[#E6F6F8]/70 text-[#263547]"
-                            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => handleToggleRole(roleOption.value)}
-                          className="h-3.5 w-3.5 rounded border-slate-300 accent-[#1E7A84]"
-                        />
-                        <span>{roleOption.label}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </fieldset>
-
-              {isClinicalRoleSelected && (
-                <div className="space-y-2.5 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-3">
-                  <p className="text-[11px] font-bold text-[#1E7A84]">
-                    Dados do profissional de saúde
-                  </p>
-
-                  <div className="grid grid-cols-3 gap-2.5">
-                    <div>
-                      <label
-                        htmlFor="newUserCouncilType"
-                        className="block text-[11px] font-semibold text-[#263547]"
-                      >
-                        Conselho <span className="text-rose-600">*</span>
-                      </label>
-                      <select
-                        id="newUserCouncilType"
-                        value={newUserCouncilType}
-                        onChange={(e) => {
-                          const parsed = councilTypeSchema.safeParse(e.target.value);
-                          if (parsed.success) {
-                            setNewUserCouncilType(parsed.data);
-                          }
-                        }}
-                        className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
-                      >
-                        <option value="CRM">CRM</option>
-                        <option value="CRP">CRP</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="newUserCouncilNumber"
-                        className="block text-[11px] font-semibold text-[#263547]"
-                      >
-                        Número <span className="text-rose-600">*</span>
-                      </label>
-                      <input
-                        id="newUserCouncilNumber"
-                        type="text"
-                        required
-                        value={newUserCouncilNumber}
-                        onChange={(e) => setNewUserCouncilNumber(e.target.value)}
-                        placeholder="Ex.: 12345"
-                        className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
-                      />
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="newUserCouncilUf"
-                        className="block text-[11px] font-semibold text-[#263547]"
-                      >
-                        UF <span className="text-rose-600">*</span>
-                      </label>
-                      <input
-                        id="newUserCouncilUf"
-                        type="text"
-                        required
-                        minLength={2}
-                        maxLength={2}
-                        value={newUserCouncilUf}
-                        onChange={(e) => setNewUserCouncilUf(e.target.value.toUpperCase())}
-                        placeholder="BA"
-                        className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs uppercase text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    <div>
-                      <label
-                        htmlFor="newUserRqe"
-                        className="block text-[11px] font-semibold text-[#263547]"
-                      >
-                        RQE (opcional)
-                      </label>
-                      <input
-                        id="newUserRqe"
-                        type="text"
-                        value={newUserRqe}
-                        onChange={(e) => setNewUserRqe(e.target.value)}
-                        placeholder="Ex.: 9876"
-                        className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
-                      />
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="newUserDefaultRoom"
-                        className="block text-[11px] font-semibold text-[#263547]"
-                      >
-                        Consultório padrão
-                      </label>
-                      <select
-                        id="newUserDefaultRoom"
-                        value={newUserDefaultRoomId}
-                        onChange={(e) => setNewUserDefaultRoomId(e.target.value)}
-                        className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
-                      >
-                        <option value="">Sem consultório padrão</option>
-                        {(overview?.rooms ?? []).map((room) => (
-                          <option key={room.id} value={room.id}>
-                            {room.code} • {room.namePt}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="newUserSignatureTitle"
-                      className="block text-[11px] font-semibold text-[#263547]"
-                    >
-                      Título na assinatura (opcional)
-                    </label>
-                    <input
-                      id="newUserSignatureTitle"
-                      type="text"
-                      maxLength={120}
-                      value={newUserSignatureTitle}
-                      onChange={(e) => setNewUserSignatureTitle(e.target.value)}
-                      placeholder="Ex.: Médica Ginecologista / Psicóloga Clínica"
-                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
-                    />
-                  </div>
-
-                  {overview !== null && overview.specialties.length > 0 && (
-                    <fieldset>
-                      <legend className="block text-[11px] font-semibold text-[#263547]">
-                        Especialidades
-                      </legend>
-                      <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        {overview.specialties.map((spec) => {
-                          const checked = newUserSpecialtyIds.includes(spec.id);
-                          return (
-                            <label
-                              key={spec.id}
-                              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                                checked
-                                  ? "border-[#1E7A84] bg-[#E6F6F8] text-[#1E7A84]"
-                                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                              }`}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={() => handleToggleSpecialty(spec.id)}
-                                className="h-3 w-3 rounded border-slate-300 accent-[#1E7A84]"
-                              />
-                              <span>{spec.namePt}</span>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </fieldset>
-                  )}
-                </div>
-              )}
-
-              <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
-                <button
-                  type="button"
-                  disabled={isSavingUser}
-                  onClick={closeUserModal}
-                  className="inline-flex min-h-8 items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-slate-50 disabled:opacity-60"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSavingUser}
-                  className="inline-flex min-h-8 items-center rounded-lg bg-[#263547] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#1B2735] disabled:opacity-60"
-                >
-                  {isSavingUser
-                    ? editingUser !== null
-                      ? "Salvando..."
-                      : "Cadastrando..."
-                    : editingUser !== null
-                      ? "Salvar Alterações"
-                      : "Cadastrar Usuário"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+          </form>
+        </ModalDialog>
       )}
 
       {/* Modal: Redefinir Senha */}
       {resetPasswordUser !== null && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="reset-password-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#263547]/45 p-4 backdrop-blur-[1px]"
-          onClick={(event) => {
-            if (event.target === event.currentTarget && !isResettingPassword) {
-              setResetPasswordUser(null);
-              setResetPasswordValue("");
-              setResetPasswordError(null);
-            }
+        <ModalDialog
+          labelledBy="reset-password-modal-title"
+          onClose={() => {
+            setResetPasswordUser(null);
+            setResetPasswordValue("");
+            setResetPasswordError(null);
           }}
+          busy={isResettingPassword}
+          dismissOnBackdrop
+          className="max-w-sm rounded-2xl border-[var(--brand-aqua-border)] p-5"
         >
-          <div className="w-full max-w-sm rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-5 shadow-xl">
-            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
-              <h3 id="reset-password-modal-title" className="text-base font-bold text-[#263547]">
-                Redefinir Senha
-              </h3>
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <h3 id="reset-password-modal-title" className="text-base font-bold text-[#263547]">
+              Redefinir Senha
+            </h3>
+            <button
+              data-dialog-dismiss
+              type="button"
+              disabled={isResettingPassword}
+              onClick={() => {
+                setResetPasswordUser(null);
+                setResetPasswordValue("");
+                setResetPasswordError(null);
+              }}
+              aria-label="Fechar janela de redefinição de senha"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-[#263547] disabled:opacity-50"
+            >
+              <svg
+                aria-hidden="true"
+                className="h-4 w-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <form
+            onSubmit={(event) => {
+              void handleResetPassword(event);
+            }}
+            className="mt-3 space-y-3"
+          >
+            <p className="text-xs text-slate-600">
+              Definir nova senha de acesso para{" "}
+              <strong className="text-[#263547]">{resetPasswordUser.fullName}</strong> (
+              {resetPasswordUser.email}).
+            </p>
+
+            {resetPasswordError !== null && (
+              <div
+                role="alert"
+                className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900"
+              >
+                {resetPasswordError}
+              </div>
+            )}
+
+            <div>
+              <label
+                htmlFor="resetPasswordInput"
+                className="block text-[11px] font-semibold text-[#263547]"
+              >
+                Nova senha <span className="text-rose-600">*</span>
+              </label>
+              <input
+                id="resetPasswordInput"
+                type="password"
+                required
+                minLength={10}
+                autoComplete="new-password"
+                value={resetPasswordValue}
+                onChange={(e) => setResetPasswordValue(e.target.value)}
+                placeholder="Mínimo 10 caracteres"
+                className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
               <button
+                data-dialog-dismiss
                 type="button"
                 disabled={isResettingPassword}
                 onClick={() => {
@@ -3767,221 +3794,147 @@ export function AdminDashboardClient() {
                   setResetPasswordValue("");
                   setResetPasswordError(null);
                 }}
-                aria-label="Fechar janela de redefinição de senha"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-[#263547] disabled:opacity-50"
+                className="inline-flex min-h-8 items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-slate-50 disabled:opacity-60"
               >
-                <svg
-                  aria-hidden="true"
-                  className="h-4 w-4"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M18 6 6 18" />
-                  <path d="m6 6 12 12" />
-                </svg>
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={isResettingPassword}
+                className="inline-flex min-h-8 items-center rounded-lg bg-[#263547] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#1B2735] disabled:opacity-60"
+              >
+                {isResettingPassword ? "Salvando..." : "Salvar Nova Senha"}
               </button>
             </div>
-
-            <form
-              onSubmit={(event) => {
-                void handleResetPassword(event);
-              }}
-              className="mt-3 space-y-3"
-            >
-              <p className="text-xs text-slate-600">
-                Definir nova senha de acesso para{" "}
-                <strong className="text-[#263547]">{resetPasswordUser.fullName}</strong> (
-                {resetPasswordUser.email}).
-              </p>
-
-              {resetPasswordError !== null && (
-                <div
-                  role="alert"
-                  className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900"
-                >
-                  {resetPasswordError}
-                </div>
-              )}
-
-              <div>
-                <label
-                  htmlFor="resetPasswordInput"
-                  className="block text-[11px] font-semibold text-[#263547]"
-                >
-                  Nova senha <span className="text-rose-600">*</span>
-                </label>
-                <input
-                  id="resetPasswordInput"
-                  type="password"
-                  required
-                  minLength={6}
-                  autoComplete="new-password"
-                  value={resetPasswordValue}
-                  onChange={(e) => setResetPasswordValue(e.target.value)}
-                  placeholder="Mínimo 6 caracteres"
-                  className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
-                <button
-                  type="button"
-                  disabled={isResettingPassword}
-                  onClick={() => {
-                    setResetPasswordUser(null);
-                    setResetPasswordValue("");
-                    setResetPasswordError(null);
-                  }}
-                  className="inline-flex min-h-8 items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-slate-50 disabled:opacity-60"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={isResettingPassword}
-                  className="inline-flex min-h-8 items-center rounded-lg bg-[#263547] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#1B2735] disabled:opacity-60"
-                >
-                  {isResettingPassword ? "Salvando..." : "Salvar Nova Senha"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+          </form>
+        </ModalDialog>
       )}
 
       {/* Modal: Confirmar Exclusão */}
       {deleteTarget !== null && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="delete-confirm-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#263547]/45 p-4 backdrop-blur-[1px]"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) {
-              closeDeleteDialog();
-            }
-          }}
+        <ModalDialog
+          labelledBy="delete-confirm-modal-title"
+          onClose={closeDeleteDialog}
+          busy={isDeletingResource || isDeactivatingFallback}
+          dismissOnBackdrop
+          className="max-w-md rounded-2xl border-rose-200 p-5"
         >
-          <div className="w-full max-w-md rounded-2xl border border-rose-200 bg-white p-5 shadow-xl">
-            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
-              <h3 id="delete-confirm-modal-title" className="text-base font-bold text-[#263547]">
-                Confirmar Exclusão
-              </h3>
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <h3 id="delete-confirm-modal-title" className="text-base font-bold text-[#263547]">
+              Confirmar Exclusão
+            </h3>
+            <button
+              data-dialog-dismiss
+              type="button"
+              disabled={isDeletingResource || isDeactivatingFallback}
+              onClick={closeDeleteDialog}
+              aria-label="Fechar janela de confirmação de exclusão"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-[#263547] disabled:opacity-50"
+            >
+              <svg
+                aria-hidden="true"
+                className="h-4 w-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <div className="mt-3 space-y-3">
+            <p className="text-xs leading-relaxed text-slate-700">
+              {deleteTarget.kind === "room" ? (
+                <>
+                  Tem certeza que deseja excluir permanentemente o consultório{" "}
+                  <strong className="text-[#263547]">
+                    {deleteTarget.room.code} — {deleteTarget.room.namePt}
+                  </strong>
+                  ? Esta ação não poderá ser desfeita.
+                </>
+              ) : deleteTarget.kind === "specialty" ? (
+                <>
+                  Tem certeza que deseja excluir permanentemente a especialidade{" "}
+                  <strong className="text-[#263547]">{deleteTarget.specialty.namePt}</strong>?
+                  Esta ação não poderá ser desfeita.
+                </>
+              ) : (
+                <>
+                  Tem certeza que deseja excluir permanentemente o usuário{" "}
+                  <strong className="text-[#263547]">{deleteTarget.user.fullName}</strong> (
+                  {deleteTarget.user.email})? Esta ação não poderá ser desfeita.
+                </>
+              )}
+            </p>
+
+            {deleteError !== null && (
+              <div
+                role="alert"
+                className={`rounded-xl border px-3 py-2.5 text-xs leading-relaxed ${
+                  deleteError.isInUseConflict
+                    ? "border-amber-200 bg-amber-50 text-amber-950"
+                    : "border-rose-200 bg-rose-50 text-rose-900"
+                }`}
+              >
+                <p className="font-semibold">
+                  {deleteError.isInUseConflict
+                    ? "Exclusão permanente bloqueada por histórico vinculado"
+                    : "Não foi possível concluir a exclusão"}
+                </p>
+                <p className="mt-1">{deleteError.message}</p>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3">
               <button
+                data-dialog-dismiss
                 type="button"
                 disabled={isDeletingResource || isDeactivatingFallback}
                 onClick={closeDeleteDialog}
-                aria-label="Fechar janela de confirmação de exclusão"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-[#263547] disabled:opacity-50"
+                className="inline-flex min-h-8 items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-slate-50 disabled:opacity-60"
               >
-                <svg
-                  aria-hidden="true"
-                  className="h-4 w-4"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M18 6 6 18" />
-                  <path d="m6 6 12 12" />
-                </svg>
+                {deleteError?.isInUseConflict === true ? "Fechar" : "Cancelar"}
               </button>
-            </div>
 
-            <div className="mt-3 space-y-3">
-              <p className="text-xs leading-relaxed text-slate-700">
-                {deleteTarget.kind === "room" ? (
-                  <>
-                    Tem certeza que deseja excluir permanentemente o consultório{" "}
-                    <strong className="text-[#263547]">
-                      {deleteTarget.room.code} — {deleteTarget.room.namePt}
-                    </strong>
-                    ? Esta ação não poderá ser desfeita.
-                  </>
-                ) : deleteTarget.kind === "specialty" ? (
-                  <>
-                    Tem certeza que deseja excluir permanentemente a especialidade{" "}
-                    <strong className="text-[#263547]">{deleteTarget.specialty.namePt}</strong>?
-                    Esta ação não poderá ser desfeita.
-                  </>
-                ) : (
-                  <>
-                    Tem certeza que deseja excluir permanentemente o usuário{" "}
-                    <strong className="text-[#263547]">{deleteTarget.user.fullName}</strong> (
-                    {deleteTarget.user.email})? Esta ação não poderá ser desfeita.
-                  </>
-                )}
-              </p>
-
-              {deleteError !== null && (
-                <div
-                  role="alert"
-                  className={`rounded-xl border px-3 py-2.5 text-xs leading-relaxed ${
-                    deleteError.isInUseConflict
-                      ? "border-amber-200 bg-amber-50 text-amber-950"
-                      : "border-rose-200 bg-rose-50 text-rose-900"
-                  }`}
-                >
-                  <p className="font-semibold">
-                    {deleteError.isInUseConflict
-                      ? "Exclusão permanente bloqueada por histórico vinculado"
-                      : "Não foi possível concluir a exclusão"}
-                  </p>
-                  <p className="mt-1">{deleteError.message}</p>
-                </div>
-              )}
-
-              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3">
-                <button
-                  type="button"
-                  disabled={isDeletingResource || isDeactivatingFallback}
-                  onClick={closeDeleteDialog}
-                  className="inline-flex min-h-8 items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-slate-50 disabled:opacity-60"
-                >
-                  {deleteError?.isInUseConflict === true ? "Fechar" : "Cancelar"}
-                </button>
-
-                {deleteError?.isInUseConflict === true ? (
-                  (deleteTarget.kind === "room" && deleteTarget.room.isActive) ||
-                  (deleteTarget.kind === "specialty" && deleteTarget.specialty.isActive) ||
-                  (deleteTarget.kind === "user" && deleteTarget.user.isActive) ? (
-                    <button
-                      type="button"
-                      disabled={isDeactivatingFallback}
-                      onClick={() => {
-                        void handleFallbackDeactivate();
-                      }}
-                      className="inline-flex min-h-8 items-center rounded-lg bg-[#1E7A84] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#176169] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9ED8DF] disabled:opacity-60"
-                    >
-                      {isDeactivatingFallback
-                        ? "Atualizando..."
-                        : deleteTarget.kind === "user"
-                          ? "Desativar agora"
-                          : "Inativar em vez de excluir"}
-                    </button>
-                  ) : null
-                ) : (
+              {deleteError?.isInUseConflict === true ? (
+                (deleteTarget.kind === "room" && deleteTarget.room.isActive) ||
+                (deleteTarget.kind === "specialty" && deleteTarget.specialty.isActive) ||
+                (deleteTarget.kind === "user" && deleteTarget.user.isActive) ? (
                   <button
                     type="button"
-                    disabled={isDeletingResource}
+                    disabled={isDeactivatingFallback}
                     onClick={() => {
-                      void handleConfirmDelete();
+                      void handleFallbackDeactivate();
                     }}
-                    className="inline-flex min-h-8 items-center rounded-lg bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 disabled:opacity-60"
+                    className="inline-flex min-h-8 items-center rounded-lg bg-[#1E7A84] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#176169] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9ED8DF] disabled:opacity-60"
                   >
-                    {isDeletingResource ? "Excluindo..." : "Excluir permanentemente"}
+                    {isDeactivatingFallback
+                      ? "Atualizando..."
+                      : deleteTarget.kind === "user"
+                        ? "Desativar agora"
+                        : "Inativar em vez de excluir"}
                   </button>
-                )}
-              </div>
+                ) : null
+              ) : (
+                <button
+                  type="button"
+                  disabled={isDeletingResource}
+                  onClick={() => {
+                    void handleConfirmDelete();
+                  }}
+                  className="inline-flex min-h-8 items-center rounded-lg bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 disabled:opacity-60"
+                >
+                  {isDeletingResource ? "Excluindo..." : "Excluir permanentemente"}
+                </button>
+              )}
             </div>
           </div>
-        </div>
+        </ModalDialog>
       )}
     </div>
   );

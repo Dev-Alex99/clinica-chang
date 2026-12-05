@@ -17,8 +17,11 @@ import {
   searchAllergens,
 } from "@/lib/catalogs/br-clinical-catalogs";
 import type { BrAllergenCatalogItem } from "@/lib/catalogs/br-clinical-catalogs";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { notifyPatientSafetyChanged } from "@/lib/client/patient-safety";
 import { extractApiErrorMessage } from "./types";
 import type { PatientAllergyDto } from "./types";
+import { apiFetch } from "@/lib/client/api-fetch";
 
 interface AllergiesBannerProps {
   readonly patientId: string;
@@ -77,6 +80,8 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
   const [showInactive, setShowInactive] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [hasLoadFailed, setHasLoadFailed] = useState(false);
+  const [pendingRemoval, setPendingRemoval] = useState<PatientAllergyDto | null>(null);
 
   const [category, setCategory] = useState<AllergyCategory>("MEDICATION");
   const [substance, setSubstance] = useState("");
@@ -91,14 +96,16 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
   const loadAllergies = useCallback(async (): Promise<void> => {
     setIsLoading(true);
     setErrorMessage(null);
+    setHasLoadFailed(false);
     try {
-      const response = await fetch(`/api/v1/patients/${patientId}/allergies`, {
+      const response = await apiFetch(`/api/v1/patients/${patientId}/allergies`, {
         method: "GET",
         credentials: "same-origin",
         cache: "no-store",
       });
       const json: unknown = await response.json().catch(() => null);
       if (!response.ok) {
+        setHasLoadFailed(true);
         setErrorMessage(extractApiErrorMessage(json, "Não foi possível carregar as alergias."));
         return;
       }
@@ -109,8 +116,11 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
         Array.isArray(json.data)
       ) {
         setAllergies(json.data as readonly PatientAllergyDto[]);
+      } else {
+        setHasLoadFailed(true);
       }
     } catch {
+      setHasLoadFailed(true);
       setErrorMessage("Erro de comunicação ao carregar alergias do paciente.");
     } finally {
       setIsLoading(false);
@@ -132,7 +142,7 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
     setIsSubmitting(true);
     setErrorMessage(null);
     try {
-      const response = await fetch(`/api/v1/patients/${patientId}/allergies`, {
+      const response = await apiFetch(`/api/v1/patients/${patientId}/allergies`, {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -154,6 +164,7 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
       setCategory("MEDICATION");
       setSeverity("MODERATE");
       setShowForm(false);
+      notifyPatientSafetyChanged();
       await loadAllergies();
     } catch {
       setErrorMessage("Erro de comunicação ao registrar alergia.");
@@ -169,7 +180,7 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
     setTogglingId(allergyId);
     setErrorMessage(null);
     try {
-      const response = await fetch(`/api/v1/patients/${patientId}/allergies`, {
+      const response = await apiFetch(`/api/v1/patients/${patientId}/allergies`, {
         method: "PATCH",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -183,6 +194,7 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
         setErrorMessage(extractApiErrorMessage(json, "Não foi possível atualizar a alergia."));
         return;
       }
+      notifyPatientSafetyChanged();
       await loadAllergies();
     } catch {
       setErrorMessage("Erro de comunicação ao atualizar alergia.");
@@ -194,15 +206,16 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
   const activeAllergies = allergies.filter((item) => item.status === "ACTIVE");
   const inactiveAllergies = allergies.filter((item) => item.status !== "ACTIVE");
   const hasActive = activeAllergies.length > 0;
+  const isAlerting = hasActive || hasLoadFailed;
 
   const wrapperClass = embedded
     ? `border-t px-4 py-1.5 transition-colors ${
-        hasActive
+        isAlerting
           ? "border-red-300 bg-red-50 text-red-950"
           : "border-[#E6F6F8] bg-[#F8FCFD] text-[#263547]"
       }`
     : `rounded-xl border px-4 py-2 shadow-2xs transition-colors ${
-        hasActive
+        isAlerting
           ? "border-red-400 bg-red-50 text-red-950"
           : "border-[#C3E7EC] bg-white text-[#263547]"
       }`;
@@ -213,11 +226,11 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
           <span
             className={`inline-flex shrink-0 items-center gap-1 text-[11px] font-bold uppercase tracking-wide ${
-              hasActive ? "text-red-800" : "text-slate-500"
+              isAlerting ? "text-red-800" : "text-slate-500"
             }`}
           >
             <svg
-              className={`h-3.5 w-3.5 shrink-0 ${hasActive ? "text-red-600" : "text-slate-400"}`}
+              className={`h-3.5 w-3.5 shrink-0 ${isAlerting ? "text-red-600" : "text-slate-500"}`}
               viewBox="0 0 20 20"
               fill="currentColor"
               aria-hidden="true"
@@ -231,9 +244,23 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
             Alergias:
           </span>
 
+          {hasLoadFailed && !isLoading && (
+            <span className="inline-flex flex-wrap items-center gap-2 text-xs font-bold text-red-800">
+              NÃO VERIFICADAS: falha ao carregar alergias
+              <button
+                type="button"
+                onClick={() => {
+                  void loadAllergies();
+                }}
+                className="min-h-7 rounded-md border border-current bg-white px-2.5 text-[11px] font-semibold"
+              >
+                Tentar novamente
+              </button>
+            </span>
+          )}
           {isLoading ? (
-            <span className="text-xs text-slate-400">Carregando...</span>
-          ) : !hasActive ? (
+            <span className="text-xs text-slate-500">Carregando...</span>
+          ) : !hasActive && hasLoadFailed ? null : !hasActive ? (
             <span className="text-xs text-slate-500">Sem alergias ativas</span>
           ) : (
             activeAllergies.map((allergy) => {
@@ -254,9 +281,9 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
                     disabled={togglingId === allergy.id}
                     aria-label={`Desativar alergia a ${allergy.substance}`}
                     onClick={() => {
-                      void handleToggleStatus(allergy.id, "RESOLVED");
+                      setPendingRemoval(allergy);
                     }}
-                    className={`rounded-full px-1 text-[11px] leading-none transition-colors disabled:opacity-50 ${
+                    className={`inline-flex min-h-7 min-w-7 items-center justify-center rounded-full text-base leading-none transition-colors disabled:opacity-50 ${
                       isDarkChip
                         ? "text-red-100 hover:bg-red-800 hover:text-white"
                         : "text-red-700 hover:bg-red-200 hover:text-red-950"
@@ -475,6 +502,20 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
             </button>
           </div>
         </form>
+      )}
+      {pendingRemoval !== null && (
+        <ConfirmDialog
+          title="Desativar alergia?"
+          message={`"${pendingRemoval.substance}" deixará de gerar alertas de segurança nas prescrições.`}
+          confirmLabel="Desativar alergia"
+          onCancel={() => {
+            setPendingRemoval(null);
+          }}
+          onConfirm={() => {
+            setPendingRemoval(null);
+            void handleToggleStatus(pendingRemoval.id, "RESOLVED");
+          }}
+        />
       )}
     </section>
   );

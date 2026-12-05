@@ -167,9 +167,9 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
       },
     ]);
 
-    const crmNum = `7${runSuffix.slice(-5).replace(/\D/g, "3").padEnd(5, "4")}`;
-    const crp1Num = `03/${runSuffix.slice(-5).replace(/\D/g, "5").padEnd(5, "6")}`;
-    const crp2Num = `03/${runSuffix.slice(-5).replace(/\D/g, "7").padEnd(5, "8")}`;
+    const crmNum = `7${runSuffix.slice(-8)}`;
+    const crp1Num = `03/${runSuffix.slice(-8)}A`;
+    const crp2Num = `03/${runSuffix.slice(-8)}B`;
 
     await db.insert(professionals).values([
       {

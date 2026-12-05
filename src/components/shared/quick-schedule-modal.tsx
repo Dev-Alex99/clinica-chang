@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { MouseEvent, PointerEvent } from "react";
 import { z } from "zod";
+import { apiFetch } from "@/lib/client/api-fetch";
 
 const BAHIA_TIMEZONE = "America/Bahia";
 
@@ -325,7 +326,7 @@ export function QuickScheduleModal({
       setIsLoadingCatalog(true);
       setCatalogError(null);
       try {
-        const response = await fetch("/api/v1/clinic/catalog", {
+        const response = await apiFetch("/api/v1/clinic/catalog", {
           method: "GET",
           credentials: "same-origin",
           cache: "no-store",
@@ -424,7 +425,7 @@ export function QuickScheduleModal({
         professionalId,
         mode: "day",
       });
-      const response = await fetch(`/api/v1/appointments/slots?${params.toString()}`, {
+      const response = await apiFetch(`/api/v1/appointments/slots?${params.toString()}`, {
         method: "GET",
         credentials: "same-origin",
         cache: "no-store",
@@ -592,7 +593,7 @@ export function QuickScheduleModal({
         payload.referralId = referralId;
       }
 
-      const response = await fetch("/api/v1/appointments", {
+      const response = await apiFetch("/api/v1/appointments", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },

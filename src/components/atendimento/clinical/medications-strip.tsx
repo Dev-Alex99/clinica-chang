@@ -5,8 +5,11 @@ import type { FormEvent } from "react";
 import { AutocompleteInput } from "@/components/shared/autocomplete-input";
 import { searchMedications } from "@/lib/catalogs/br-clinical-catalogs";
 import type { BrMedicationCatalogItem } from "@/lib/catalogs/br-clinical-catalogs";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { notifyPatientSafetyChanged } from "@/lib/client/patient-safety";
 import { extractApiErrorMessage, formatBirthDatePtBr } from "./types";
 import type { ProfessionalDto } from "./types";
+import { apiFetch } from "@/lib/client/api-fetch";
 
 interface MedicationsStripProps {
   readonly patientId: string;
@@ -62,6 +65,8 @@ export function MedicationsStrip({ patientId }: MedicationsStripProps) {
   const [showInactive, setShowInactive] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [hasLoadFailed, setHasLoadFailed] = useState(false);
+  const [pendingRemoval, setPendingRemoval] = useState<PatientMedicationDto | null>(null);
 
   const [medicationName, setMedicationName] = useState("");
   const [dosage, setDosage] = useState("");
@@ -77,14 +82,16 @@ export function MedicationsStrip({ patientId }: MedicationsStripProps) {
   const loadMedications = useCallback(async (): Promise<void> => {
     setIsLoading(true);
     setErrorMessage(null);
+    setHasLoadFailed(false);
     try {
-      const response = await fetch(`/api/v1/patients/${patientId}/medications`, {
+      const response = await apiFetch(`/api/v1/patients/${patientId}/medications`, {
         method: "GET",
         credentials: "same-origin",
         cache: "no-store",
       });
       const json: unknown = await response.json().catch(() => null);
       if (!response.ok) {
+        setHasLoadFailed(true);
         setErrorMessage(
           extractApiErrorMessage(json, "Não foi possível carregar as medicações em uso."),
         );
@@ -97,8 +104,11 @@ export function MedicationsStrip({ patientId }: MedicationsStripProps) {
         Array.isArray(json.data)
       ) {
         setMedications(json.data as readonly PatientMedicationDto[]);
+      } else {
+        setHasLoadFailed(true);
       }
     } catch {
+      setHasLoadFailed(true);
       setErrorMessage("Erro de comunicação ao carregar medicações em uso.");
     } finally {
       setIsLoading(false);
@@ -120,7 +130,7 @@ export function MedicationsStrip({ patientId }: MedicationsStripProps) {
     setIsSubmitting(true);
     setErrorMessage(null);
     try {
-      const response = await fetch(`/api/v1/patients/${patientId}/medications`, {
+      const response = await apiFetch(`/api/v1/patients/${patientId}/medications`, {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -146,6 +156,7 @@ export function MedicationsStrip({ patientId }: MedicationsStripProps) {
       setRoute("");
       setNotes("");
       setShowForm(false);
+      notifyPatientSafetyChanged();
       await loadMedications();
     } catch {
       setErrorMessage("Erro de comunicação ao registrar medicação em uso.");
@@ -161,7 +172,7 @@ export function MedicationsStrip({ patientId }: MedicationsStripProps) {
     setTogglingId(medicationId);
     setErrorMessage(null);
     try {
-      const response = await fetch(`/api/v1/patients/${patientId}/medications`, {
+      const response = await apiFetch(`/api/v1/patients/${patientId}/medications`, {
         method: "PATCH",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -177,6 +188,7 @@ export function MedicationsStrip({ patientId }: MedicationsStripProps) {
         );
         return;
       }
+      notifyPatientSafetyChanged();
       await loadMedications();
     } catch {
       setErrorMessage("Erro de comunicação ao atualizar medicação.");
@@ -212,9 +224,23 @@ export function MedicationsStrip({ patientId }: MedicationsStripProps) {
             Em Uso:
           </span>
 
+          {hasLoadFailed && !isLoading && (
+            <span className="inline-flex flex-wrap items-center gap-2 text-xs font-bold text-red-800">
+              NÃO VERIFICADAS: falha ao carregar medicações
+              <button
+                type="button"
+                onClick={() => {
+                  void loadMedications();
+                }}
+                className="min-h-7 rounded-md border border-current bg-white px-2.5 text-[11px] font-semibold"
+              >
+                Tentar novamente
+              </button>
+            </span>
+          )}
           {isLoading ? (
-            <span className="text-xs text-slate-400">Carregando...</span>
-          ) : activeMedications.length === 0 ? (
+            <span className="text-xs text-slate-500">Carregando...</span>
+          ) : activeMedications.length === 0 && hasLoadFailed ? null : activeMedications.length === 0 ? (
             <span className="text-xs text-slate-500">Nenhuma medicação contínua registrada</span>
           ) : (
             activeMedications.map((medication) => (
@@ -229,9 +255,9 @@ export function MedicationsStrip({ patientId }: MedicationsStripProps) {
                   disabled={togglingId === medication.id}
                   aria-label={`Suspender ${medication.medicationName}`}
                   onClick={() => {
-                    void handleToggleActive(medication.id, false);
+                    setPendingRemoval(medication);
                   }}
-                  className="rounded-full px-1 text-[11px] font-semibold text-[#1E7A84] transition-colors hover:bg-[#9ED8DF]/50 hover:text-[#263547] disabled:opacity-50"
+                  className="min-h-7 rounded-full px-2 text-[11px] font-semibold text-[#1E7A84] transition-colors hover:bg-[#9ED8DF]/50 hover:text-[#263547] disabled:opacity-50"
                 >
                   {togglingId === medication.id ? "…" : "Suspender"}
                 </button>
@@ -287,7 +313,7 @@ export function MedicationsStrip({ patientId }: MedicationsStripProps) {
                 {formatMedicationPillSummary(medication)}
               </span>
               {medication.stoppedAt !== null && (
-                <span className="text-[10px] tabular-nums text-slate-400">
+                <span className="text-[10px] tabular-nums text-slate-500">
                   (até {formatBirthDatePtBr(medication.stoppedAt)})
                 </span>
               )}
@@ -454,6 +480,20 @@ export function MedicationsStrip({ patientId }: MedicationsStripProps) {
             />
           </div>
         </form>
+      )}
+      {pendingRemoval !== null && (
+        <ConfirmDialog
+          title="Suspender medicação?"
+          message={`"${pendingRemoval.medicationName}" deixará de ser considerada em uso nas verificações de prescrição.`}
+          confirmLabel="Suspender medicação"
+          onCancel={() => {
+            setPendingRemoval(null);
+          }}
+          onConfirm={() => {
+            setPendingRemoval(null);
+            void handleToggleActive(pendingRemoval.id, false);
+          }}
+        />
       )}
     </section>
   );

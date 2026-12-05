@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 import { assertAuthorized } from "@/lib/auth/rbac";
 import { hasAnyRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
-import { getCurrentActor } from "@/lib/auth/session";
+import { cookies } from "next/headers";
+import { getCurrentActor, getSessionActor, SESSION_COOKIE_NAME } from "@/lib/auth/session";
 import { mapEncounterRouteError } from "@/lib/encounters/encounter-service";
 import {
   formatSseEvent,
@@ -14,6 +15,8 @@ import {
 import type { QueueEventPayload } from "@/lib/encounters/sse-hub";
 import {
   getCurrentTvDevice,
+  getTvDeviceByToken,
+  TV_DEVICE_COOKIE_NAME,
   touchTvDeviceLastSeen,
 } from "@/lib/painel/tv-device-service";
 
@@ -66,6 +69,16 @@ export async function GET(request: NextRequest): Promise<Response> {
       });
     }
 
+    const cookieStore = await cookies();
+    const credential =
+      cookieStore.get(actor !== null ? SESSION_COOKIE_NAME : TV_DEVICE_COOKIE_NAME)?.value ?? "";
+    const isStillAuthorized = async (): Promise<boolean> => {
+      if (actor !== null) {
+        return (await getSessionActor(credential)) !== null;
+      }
+      return (await getTvDeviceByToken(credential))?.status === "PAIRED";
+    };
+
     const encoder = new TextEncoder();
     const hub = getQueueSseHub();
 
@@ -92,10 +105,19 @@ export async function GET(request: NextRequest): Promise<Response> {
           }
           const eventId = `${event.encounterId}:${event.version}`;
           safeEnqueue(formatSseEvent(event, eventId));
-        });
+        }, () => performCleanup());
 
         const heartbeatTimer = setInterval(() => {
-          safeEnqueue(SSE_HEARTBEAT_COMMENT);
+          // Logout, lock, expiry, deactivation and TV revocation close open streams.
+          isStillAuthorized()
+            .then((authorized) => {
+              if (authorized) {
+                safeEnqueue(SSE_HEARTBEAT_COMMENT);
+              } else {
+                performCleanup();
+              }
+            })
+            .catch(() => performCleanup());
         }, SSE_HEARTBEAT_INTERVAL_MS);
 
         const performCleanup = (): void => {
