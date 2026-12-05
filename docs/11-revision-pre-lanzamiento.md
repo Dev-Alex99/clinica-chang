@@ -27,19 +27,27 @@ Resultado de la auditoría de seguridad/API, frontend UI/UX y datos/despliegue, 
 - Cola en tiempo real con reconexión y respaldo por sondeo; re-login sin perder texto.
 - Páginas de error/carga en pt-BR, diálogos accesibles, confirmación antes de dar de baja alertas.
 
+**Segunda pasada** (migraciones `0009`–`0011`)
+- La aplicación corre con el rol restringido `clinica_chang_app`; **RLS** aísla `psychology_records` y sus adendos por psicólogo.
+- Psicología ya no lee medicaciones ni pedidos de exámenes (matriz de [03](03-roles-y-permisos.md)).
+- Una contraseña definida por un `ADMIN` obliga a cambiarla en el siguiente acceso.
+- Un médico solo crea prontuário y abre atenciones asignadas a él; la apertura queda auditada.
+- La edición de borradores rechaza sobrescribir una versión guardada en otra ventana.
+- No se puede encolar dos veces al mismo paciente con el mismo profesional en el día.
+- La TV no recibe nombres completos salvo opción explícita; una TV 60 días sin uso debe volver a emparejarse.
+- Dictado por voz desactivado salvo `VOICE_DICTATION_ENABLED=true`.
+- Réplica de backups cifrada fuera del VPS (`BACKUP_REMOTE`), listado de pacientes auditado, claves de psicología anteriores admitidas para rotación y fuente de la interfaz autoalojada.
+
 ## Pendiente antes de cargar pacientes reales
 
-1. **Backup fuera del VPS** (R2/S3) y prueba de restauración en el servidor. Guardar offline `PSYCHOLOGY_ENCRYPTION_KEY`.
-2. **Decisión:** psicología lee hoy medicaciones y pedidos de exámenes de cualquier paciente; la matriz de [03](03-roles-y-permisos.md) lo restringe.
-3. **Decisión:** el dictado por voz usa el reconocimiento del navegador (en Chrome el audio sale a Google). Informar/consentir según LGPD o desactivar.
-4. Un `ADMIN` puede restablecer la contraseña de un psicólogo y entrar con su cuenta: forzar cambio en el siguiente login y/o MFA.
-5. La app conecta como superusuario de PostgreSQL y falta el RLS de `psychology_records` exigido en AGENTS.md.
-6. Revisión visual manual de modales, TV real (audio) y tablet.
+1. **Configurar la réplica off-site** (variables en [09](09-despliegue-coolify-hostinger.md)) y probar una restauración desde el bucket. Guardar offline `PSYCHOLOGY_ENCRYPTION_KEY` y `BACKUP_PASSPHRASE`.
+2. Revisión visual manual de modales, TV real (audio), tablet, bloqueo con dos pestañas y caducidad de sesión.
+3. Un `ADMIN` con acceso aún puede definir una contraseña temporal y usarla antes que su titular (queda auditado y el titular lo nota al no poder entrar). Cerrarlo del todo requiere MFA.
 
 ## Pendiente posterior
 
-- Auditoría de lecturas de listados (búsqueda de pacientes, consentimientos, agenda, pagos).
-- Control de versión en la edición de prontuario (dos pestañas pueden sobrescribirse).
-- Nombre reducido del panel TV aplicado en servidor; caducidad de dispositivos.
+- MFA (las columnas `mfa_*` existen, sin flujo).
+- Auditoría de las demás lecturas de listados (consentimientos, agenda, pagos).
 - `zod` 4 (aviso de memoria; mitigado por el límite de tamaño).
-- Rotación de clave de psicología (usar `keyId`), paginación de listados, dividir los componentes de más de 2000 líneas.
+- Paginación de listados y dividir los componentes de más de 2000 líneas.
+- Tests de los helpers de cliente (autoguardado, bloqueo, reconexión) y aviso de salida en formularios de documentos y encaminhamento.

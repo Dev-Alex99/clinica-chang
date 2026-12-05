@@ -155,7 +155,11 @@ export async function createSession(
  */
 export async function getSessionActor(
   token: string,
-  options: { readonly includeLocked?: boolean } = {},
+  options: {
+    readonly includeLocked?: boolean;
+    /** Only the password change flow may act on a session that still owes a new password. */
+    readonly includePendingPasswordChange?: boolean;
+  } = {},
 ): Promise<AuthActor | null> {
   if (token.trim().length === 0) {
     return null;
@@ -179,6 +183,9 @@ export async function getSessionActor(
         options.includeLocked === true ? undefined : isNull(sessions.lockedAt),
         gt(sessions.expiresAt, now),
         eq(users.isActive, true),
+        options.includePendingPasswordChange === true
+          ? undefined
+          : eq(users.mustChangePassword, false),
       ),
     )
     .limit(1);

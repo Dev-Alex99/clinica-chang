@@ -12,6 +12,7 @@ const loginSuccessSchema = z.object({
     userId: z.string(),
     roles: z.array(roleSchema),
   }),
+  mustChangePassword: z.boolean(),
 });
 
 const loginErrorSchema = z.object({
@@ -84,7 +85,8 @@ export default function LoginPage() {
       const isReceptionOrAdmin =
         roles.includes("SECRETARY") || roles.includes("ADMIN");
 
-      router.push(isReceptionOrAdmin ? "/recepcao" : "/atendimento");
+      const home = isReceptionOrAdmin ? "/recepcao" : "/atendimento";
+      router.push(parsedSuccess.data.mustChangePassword ? "/trocar-senha" : home);
       router.refresh();
     } catch {
       setErrorMessage("Erro de conexão com o servidor. Verifique sua rede e tente novamente.");

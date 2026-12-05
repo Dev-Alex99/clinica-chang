@@ -292,7 +292,7 @@ async function ensureBootstrapAdmin(client) {
 }
 
 async function runBootstrap() {
-  const databaseUrl = process.env.DATABASE_URL?.trim();
+  const databaseUrl = (process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL)?.trim();
   if (!databaseUrl) {
     logError("DATABASE_URL is not set. Aborting bootstrap.");
     process.exit(1);

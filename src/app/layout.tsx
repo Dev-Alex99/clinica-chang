@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import type { ReactNode } from "react";
+import { FeatureFlagsProvider } from "@/components/layout/feature-flags";
 import "./globals.css";
 
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+// Self-hosted: production builds must not depend on reaching Google Fonts.
+const plusJakartaSans = localFont({
+  src: "../../node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2",
+  weight: "200 800",
   variable: "--font-plus-jakarta-sans",
   display: "swap",
 });
@@ -25,7 +27,11 @@ export default function RootLayout({ children }: RootLayoutProps) {
   return (
     <html lang="pt-BR" className={plusJakartaSans.variable}>
       <body className="min-h-screen bg-[var(--surface-page)] font-sans text-[var(--brand-navy)] antialiased">
-        {children}
+        <FeatureFlagsProvider
+          flags={{ voiceDictation: process.env.VOICE_DICTATION_ENABLED === "true" }}
+        >
+          {children}
+        </FeatureFlagsProvider>
       </body>
     </html>
   );

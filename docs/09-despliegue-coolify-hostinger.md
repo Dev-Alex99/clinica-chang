@@ -41,7 +41,8 @@ En Coolify, abre la pestaña **Environment Variables** del recurso y configura l
 # Clave AES-256-GCM para cifrado de notas de psicología (64 caracteres hex = 32 bytes)
 openssl rand -hex 32
 
-# Contraseña fuerte para PostgreSQL (usar hex: los caracteres / y # de base64 rompen DATABASE_URL)
+# Contraseñas de PostgreSQL: ejecutar dos veces, una para POSTGRES_PASSWORD y otra para
+# APP_DB_PASSWORD (usar hex: los caracteres / y # de base64 rompen DATABASE_URL)
 openssl rand -hex 32
 ```
 
@@ -51,8 +52,16 @@ openssl rand -hex 32
 | :--- | :---: | :--- | :--- |
 | `POSTGRES_USER` | Sí | `clinica_chang` | Usuario de PostgreSQL |
 | `POSTGRES_PASSWORD` | Sí | `<generada con openssl>` | Contraseña fuerte de PostgreSQL |
+| `APP_DB_PASSWORD` | Sí | `<generada con openssl, distinta>` | Contraseña del rol restringido `clinica_chang_app` con el que corre la aplicación (sujeto a RLS) |
 | `POSTGRES_DB` | Sí | `clinica_chang` | Nombre de la base de datos |
 | `PSYCHOLOGY_ENCRYPTION_KEY` | Sí | `<64-char hex de openssl rand -hex 32>` | Clave maestra para cifrar notas de psicología (obligatoria en producción; falla en modo fail-closed si falta) |
+| `BACKUP_REMOTE` | Recomendada | `offsite:mi-bucket/clinica` | Destino rclone para la réplica off-site cifrada (vacío = solo local) |
+| `BACKUP_PASSPHRASE` | Con `BACKUP_REMOTE` | `<openssl rand -hex 32>` | Frase de cifrado de las copias externas; guardar fuera del VPS |
+| `RCLONE_CONFIG_OFFSITE_ENDPOINT` | Con R2/S3 | `https://<cuenta>.r2.cloudflarestorage.com` | Endpoint del almacenamiento |
+| `RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID` / `_SECRET_ACCESS_KEY` | Con R2/S3 | `<credenciales del bucket>` | Credenciales con permiso solo sobre ese bucket |
+| `VOICE_DICTATION_ENABLED` | No | `false` | Activa el dictado por voz. En Chrome el audio se envía a Google: requiere decisión e información LGPD |
+| `TV_SHOW_FULL_NAMES` | No | `false` | Permite mostrar nombres completos en la TV de la sala (por defecto «Maria C.») |
+| `PSYCHOLOGY_ENCRYPTION_KEY_ID` / `PSYCHOLOGY_ENCRYPTION_PREVIOUS_KEYS` | No | `env-v2` / `env-v1:<clave anterior>` | Solo para rotar la clave de psicología |
 | `APP_TIMEZONE` | No | `America/Bahia` | Zona horaria clínica para UI y PDFs (la DB usa UTC) |
 | `CLINIC_NAME` | No | `Clínica Chang` | Nombre institucional para encabezados y PDFs |
 | `CLINIC_ADDRESS` | No | `Salvador - BA` | Dirección de la clínica |
@@ -63,7 +72,7 @@ openssl rand -hex 32
 | `BOOTSTRAP_ADMIN_NAME` | No | `Dra. Adalfa Chang` | Nombre completo del administrador inicial |
 | `BOOTSTRAP_ADMIN_PASSWORD` | Recomendada (1er despliegue) | `<mínimo 10 caracteres>` | Contraseña inicial para crear el usuario administrador con perfiles `ADMIN` + `DOCTOR` si aún no existe (idempotente; nunca se imprime en logs) |
 
-> `DATABASE_URL` se construye automáticamente dentro de `docker-compose.coolify.yml` usando `POSTGRES_USER`, `POSTGRES_PASSWORD` y `POSTGRES_DB` apuntando al host interno `db:5432`.
+> `docker-compose.coolify.yml` construye dos conexiones al host interno `db:5432`: `MIGRATION_DATABASE_URL` (propietario, solo migraciones y bootstrap) y `DATABASE_URL` (rol `clinica_chang_app`). El arranque elimina las credenciales del propietario antes de iniciar el servidor web.
 >
 > **Respaldo de `PSYCHOLOGY_ENCRYPTION_KEY`:** Guarda una copia offline cifrada (por ejemplo, en un gestor de contraseñas institucional). Si se pierde esta clave, las notas de psicología cifradas no podrán descifrarse.
 >
@@ -100,20 +109,24 @@ pg_restore --no-owner --dbname=clinica_chang_restore /backups/db-<fecha>.dump
 # adjuntos: extraer attachments-<fecha>.tar.gz sobre el volumen clinica_chang_attachments
 ```
 
-### A. Respaldo diario adicional en Coolify
+En un **servidor nuevo**, el rol de la aplicación debe existir antes de restaurar (`createdb` + `psql -c "CREATE ROLE clinica_chang_app"`); el siguiente despliegue le asigna la contraseña.
 
-1. En Coolify, abre el servicio de base de datos (`db`) o configura un **Scheduled Backup** asociado al contenedor PostgreSQL.
-2. Configura una programación diaria fuera de horario clínico, por ejemplo `0 3 * * *` (03:00 UTC / 00:00 `America/Bahia`).
-3. Habilita retención local (por ejemplo, últimos 14–30 días) para recuperación rápida ante incidentes.
+### Réplica off-site cifrada (obligatoria antes de cargar pacientes reales)
 
-### B. Respaldo off-site cifrado (S3 / Cloudflare R2) — Recomendado
+Las copias locales no protegen ante la pérdida del VPS. Con `BACKUP_REMOTE` definido, el servicio `backup` cifra cada copia con GPG (AES-256, `BACKUP_PASSPHRASE`) y la sube con `rclone`:
 
-Para cumplir con la retención de 20 años y proteger los datos ante fallos del VPS:
+1. Crea un bucket privado en Cloudflare R2 (o S3) y credenciales limitadas a ese bucket.
+2. Define en Coolify `BACKUP_REMOTE=offsite:<bucket>/clinica`, `BACKUP_PASSPHRASE` y las variables `RCLONE_CONFIG_OFFSITE_*` (para S3 de AWS, además `RCLONE_CONFIG_OFFSITE_PROVIDER=AWS`).
+3. Comprueba en los logs de `backup` el mensaje `completed (local and off-site)`.
+4. Guarda `BACKUP_PASSPHRASE` y `PSYCHOLOGY_ENCRYPTION_KEY` fuera del servidor (gestor de contraseñas). Sin ellas las copias no sirven.
+5. La retención de 20 años se configura en el bucket (versionado y sin borrado automático): `BACKUP_RETENTION_DAYS` solo afecta a las copias locales.
 
-1. Crea un bucket privado en **Cloudflare R2** o **Amazon S3** con cifrado en reposo (SSE) y bloqueo de acceso público.
-2. En Coolify, registra el bucket en **Storages → S3 Storages** y habilita **S3 Backup** en la tarea programada de PostgreSQL.
-3. Programa también una sincronización diaria (por ejemplo, con `rclone` o `restic` cifrado) del volumen de adjuntos clínicos (`clinica_chang_attachments`) hacia el mismo almacenamiento off-site.
-4. Verifica periódicamente (al menos una vez al trimestre) la restauración de un dump en un entorno de prueba.
+Descifrado y restauración de una copia externa, al menos una vez por trimestre:
+
+```bash
+gpg --decrypt --output db.dump db-<fecha>.dump.gpg
+pg_restore --no-owner --dbname=clinica_chang_restore db.dump
+```
 
 ---
 
@@ -124,6 +137,7 @@ Para cumplir con la retención de 20 años y proteger los datos ante fallos del 
    ```text
    [migrate] Applying Drizzle migrations from /app/drizzle...
    [migrate] Database migrations applied successfully.
+   [migrate] Application database role is ready.
    [bootstrap] Initial admin user created successfully (adalfa@clinicachang.cloud).
    [bootstrap] Production bootstrap completed.
    ```
@@ -156,4 +170,4 @@ Para cumplir con la retención de 20 años y proteger los datos ante fallos del 
   ```
 - [ ] **Actualizaciones de seguridad automáticas**: habilitar `unattended-upgrades` en Ubuntu/Debian.
 - [ ] **Proteger el panel de Coolify**: usar contraseña fuerte + 2FA y restringir acceso por dominio HTTPS (no dejar puertos de administración expuestos sin TLS).
-- [ ] **Validar secretos**: confirmar que `.env` nunca se sube a Git y que `PSYCHOLOGY_ENCRYPTION_KEY` y `POSTGRES_PASSWORD` son exclusivos de producción.
+- [ ] **Validar secretos**: confirmar que `.env` nunca se sube a Git y que `PSYCHOLOGY_ENCRYPTION_KEY`, `POSTGRES_PASSWORD` y `APP_DB_PASSWORD` son exclusivos de producción.

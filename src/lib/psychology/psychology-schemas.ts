@@ -80,6 +80,10 @@ export type ParsedCreatePsychologyRecordInput = z.infer<typeof createPsychologyR
  */
 export const updatePsychologyRecordSchema = z
   .object({
+    /** `updatedAt` of the version being edited; a newer stored version rejects the write. */
+    expectedUpdatedAt: z.string().datetime().optional(),
+    /** Random id of the editor instance; a retry after a lost response is not a conflict. */
+    editorId: z.string().uuid().optional(),
     sessionNumber: z
       .number()
       .int("Número da sessão deve ser um número inteiro.")

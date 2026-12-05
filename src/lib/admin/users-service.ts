@@ -490,6 +490,7 @@ export async function createAdminUser(
         id: userId,
         email,
         passwordHash,
+        mustChangePassword: true,
         fullName: parsed.fullName,
         isActive: true,
       });
@@ -736,6 +737,7 @@ export async function updateAdminUser(
         updatedAt: Date;
         isActive?: boolean;
         passwordHash?: string;
+        mustChangePassword?: boolean;
         fullName?: string;
       } = {
         updatedAt: now,
@@ -746,6 +748,8 @@ export async function updateAdminUser(
       }
       if (nextPasswordHash !== undefined) {
         updateValues.passwordHash = nextPasswordHash;
+        // An administrator who knows the new password must not keep it valid for someone else.
+        updateValues.mustChangePassword = validTargetId !== actor.userId;
       }
       if (parsed.fullName !== undefined) {
         updateValues.fullName = parsed.fullName;

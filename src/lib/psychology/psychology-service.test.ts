@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -86,6 +86,9 @@ const CLIENT_META: RequestClientMetadata = {
 describe("psychology-service integration tests (clinica_chang_test)", () => {
   let pool: Pool;
   let db: AppDatabase;
+  // Services run as the least-privilege role so Row-Level Security applies, as in production.
+  let appPool: Pool;
+  let appDb: AppDatabase;
 
   const runSuffix = generateUuidV7().replace(/-/g, "").slice(-10);
 
@@ -118,6 +121,8 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
     const connectionString = resolveTestDatabaseUrl();
     pool = new Pool({ connectionString });
     db = drizzle(pool, { schema });
+    appPool = new Pool({ connectionString, options: "-c role=clinica_chang_app" });
+    appDb = drizzle(appPool, { schema });
 
     ownerPsychUserId = generateUuidV7();
     otherPsychUserId = generateUuidV7();
@@ -335,6 +340,7 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
   });
 
   afterAll(async () => {
+    await appPool.end();
     await pool.end();
   });
 
@@ -364,7 +370,7 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
         multidisciplinarySummary,
       },
       CLIENT_META,
-      db,
+      appDb,
     );
 
     expect(created.status).toBe("DRAFT");
@@ -409,7 +415,7 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
         },
       },
       CLIENT_META,
-      db,
+      appDb,
     );
     expect(updated.content.sessionEvolution).toBe(updatedEvolution);
 
@@ -420,12 +426,12 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
         created.id,
         { content: secretAddendum },
         CLIENT_META,
-        db,
+        appDb,
       ),
     ).rejects.toBeInstanceOf(PsychologyRecordConflictError);
 
     // 3. Sign record -> seals with SHA-256 contentHash and signedAt
-    const signed = await signPsychologyRecord(ownerPsychActor, created.id, CLIENT_META, db);
+    const signed = await signPsychologyRecord(ownerPsychActor, created.id, CLIENT_META, appDb);
     expect(signed.status).toBe("SIGNED");
     expect(signed.signedAt).toBeInstanceOf(Date);
     expect(signed.contentHash).toHaveLength(64);
@@ -437,12 +443,12 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
         created.id,
         { multidisciplinarySummary: "Tentativa de alteração pós-assinatura" },
         CLIENT_META,
-        db,
+        appDb,
       ),
     ).rejects.toBeInstanceOf(PsychologyRecordImmutableError);
 
     await expect(
-      signPsychologyRecord(ownerPsychActor, created.id, CLIENT_META, db),
+      signPsychologyRecord(ownerPsychActor, created.id, CLIENT_META, appDb),
     ).rejects.toBeInstanceOf(PsychologyRecordImmutableError);
 
     // 5. Append encrypted addendum to SIGNED record
@@ -454,7 +460,7 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
         reason: "Complementação após contato com responsável.",
       },
       CLIENT_META,
-      db,
+      appDb,
     );
 
     expect(addendum.psychologyRecordId).toBe(created.id);
@@ -476,7 +482,7 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
       ownerPsychActor,
       patientId,
       CLIENT_META,
-      db,
+      appDb,
     );
     expect(listed.length).toBeGreaterThanOrEqual(1);
     const found = listed.find((item) => item.id === created.id);
@@ -485,7 +491,7 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
     expect(found?.addendums).toHaveLength(1);
     expect(found?.addendums[0]?.content).toBe(secretAddendum);
 
-    const byId = await getPsychologyRecordById(ownerPsychActor, created.id, CLIENT_META, db);
+    const byId = await getPsychologyRecordById(ownerPsychActor, created.id, CLIENT_META, appDb);
     expect(byId.id).toBe(created.id);
     expect(byId.addendums).toHaveLength(1);
 
@@ -523,7 +529,7 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
         },
       },
       CLIENT_META,
-      db,
+      appDb,
     );
 
     const forbiddenNonPsychActors: readonly AuthActor[] = [
@@ -535,11 +541,11 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
 
     for (const actor of forbiddenNonPsychActors) {
       await expect(
-        listPatientPsychologyRecords(actor, patientId, CLIENT_META, db),
+        listPatientPsychologyRecords(actor, patientId, CLIENT_META, appDb),
       ).rejects.toSatisfy((err: unknown) => err instanceof AuthorizationError && err.statusCode === 403);
 
       await expect(
-        getPsychologyRecordById(actor, ownedRecord.id, CLIENT_META, db),
+        getPsychologyRecordById(actor, ownedRecord.id, CLIENT_META, appDb),
       ).rejects.toSatisfy((err: unknown) => err instanceof AuthorizationError && err.statusCode === 403);
 
       await expect(
@@ -555,7 +561,7 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
             },
           },
           CLIENT_META,
-          db,
+          appDb,
         ),
       ).rejects.toSatisfy((err: unknown) => err instanceof AuthorizationError && err.statusCode === 403);
 
@@ -565,12 +571,12 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
           ownedRecord.id,
           { multidisciplinarySummary: "Tentativa indevida" },
           CLIENT_META,
-          db,
+          appDb,
         ),
       ).rejects.toSatisfy((err: unknown) => err instanceof AuthorizationError && err.statusCode === 403);
 
       await expect(
-        signPsychologyRecord(actor, ownedRecord.id, CLIENT_META, db),
+        signPsychologyRecord(actor, ownedRecord.id, CLIENT_META, appDb),
       ).rejects.toSatisfy((err: unknown) => err instanceof AuthorizationError && err.statusCode === 403);
 
       await expect(
@@ -579,7 +585,7 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
           ownedRecord.id,
           { content: "Adendo indevido" },
           CLIENT_META,
-          db,
+          appDb,
         ),
       ).rejects.toSatisfy((err: unknown) => err instanceof AuthorizationError && err.statusCode === 403);
     }
@@ -590,13 +596,13 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
       otherPsychActor,
       patientId,
       CLIENT_META,
-      db,
+      appDb,
     );
     expect(otherList).toHaveLength(0);
 
     // 2. Direct read, update, sign, and addendum on another psychologist's record -> 403 AuthorizationError
     await expect(
-      getPsychologyRecordById(otherPsychActor, ownedRecord.id, CLIENT_META, db),
+      getPsychologyRecordById(otherPsychActor, ownedRecord.id, CLIENT_META, appDb),
     ).rejects.toSatisfy((err: unknown) => err instanceof AuthorizationError && err.statusCode === 403);
 
     await expect(
@@ -605,12 +611,12 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
         ownedRecord.id,
         { multidisciplinarySummary: "Outro psicólogo tentando editar" },
         CLIENT_META,
-        db,
+        appDb,
       ),
     ).rejects.toSatisfy((err: unknown) => err instanceof AuthorizationError && err.statusCode === 403);
 
     await expect(
-      signPsychologyRecord(otherPsychActor, ownedRecord.id, CLIENT_META, db),
+      signPsychologyRecord(otherPsychActor, ownedRecord.id, CLIENT_META, appDb),
     ).rejects.toSatisfy((err: unknown) => err instanceof AuthorizationError && err.statusCode === 403);
 
     await expect(
@@ -619,7 +625,7 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
         ownedRecord.id,
         { content: "Outro psicólogo tentando adicionar adendo" },
         CLIENT_META,
-        db,
+        appDb,
       ),
     ).rejects.toSatisfy((err: unknown) => err instanceof AuthorizationError && err.statusCode === 403);
 
@@ -635,5 +641,36 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
         ),
       );
     expect(deniedEvents.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it("hides psychology rows from the application role outside the owner's scope (RLS)", async () => {
+    const unscoped = await appDb
+      .select({ id: psychologyRecords.id })
+      .from(psychologyRecords)
+      .where(eq(psychologyRecords.patientId, patientId));
+    expect(unscoped).toHaveLength(0);
+
+    const foreignScope = await appDb.transaction(async (tx) => {
+      await tx.execute(sql`SELECT set_config('app.psychologist_id', ${otherPsychProfId}, true)`);
+      return tx
+        .select({ id: psychologyRecords.id })
+        .from(psychologyRecords)
+        .where(eq(psychologyRecords.psychologistId, ownerPsychProfId));
+    });
+    expect(foreignScope).toHaveLength(0);
+
+    const ownScope = await appDb.transaction(async (tx) => {
+      await tx.execute(sql`SELECT set_config('app.psychologist_id', ${ownerPsychProfId}, true)`);
+      return tx
+        .select({ id: psychologyRecords.id })
+        .from(psychologyRecords)
+        .where(eq(psychologyRecords.patientId, patientId));
+    });
+    expect(ownScope.length).toBeGreaterThan(0);
+
+    // The retention guard still sees the records even though the caller cannot.
+    await expect(
+      appDb.delete(patients).where(eq(patients.id, patientId)),
+    ).rejects.toMatchObject({ cause: { code: "42501" } });
   });
 });

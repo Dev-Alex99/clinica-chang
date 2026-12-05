@@ -15,6 +15,8 @@ import type { RequestClientMetadata } from "@/lib/auth/session";
 
 export const TV_DEVICE_COOKIE_NAME = "cc_tv_device";
 export const TV_DEVICE_COOKIE_MAX_AGE_SECONDS = 31_536_000; // 365 days
+/** A paired TV that has not polled for this long must be paired again. */
+export const TV_DEVICE_IDLE_EXPIRY_MS = 60 * 24 * 60 * 60 * 1000; // 60 days
 export const TV_PAIRING_TTL_MS = 15 * 60 * 1000; // 15 minutes
 export const DEFAULT_TV_DEVICE_LABEL = "TV Sala de Espera";
 
@@ -244,6 +246,7 @@ export async function getTvDeviceByToken(
       label: tvDisplayDevices.label,
       pairingCode: tvDisplayDevices.pairingCode,
       pairingExpiresAt: tvDisplayDevices.pairingExpiresAt,
+      lastSeenAt: tvDisplayDevices.lastSeenAt,
     })
     .from(tvDisplayDevices)
     .where(eq(tvDisplayDevices.deviceTokenHash, tokenHash))
@@ -254,6 +257,14 @@ export async function getTvDeviceByToken(
   }
 
   if (row.status === "PENDING" && row.pairingExpiresAt.getTime() < now.getTime()) {
+    return null;
+  }
+
+  if (
+    row.status === "PAIRED" &&
+    row.lastSeenAt !== null &&
+    now.getTime() - row.lastSeenAt.getTime() > TV_DEVICE_IDLE_EXPIRY_MS
+  ) {
     return null;
   }
 

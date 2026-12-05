@@ -357,6 +357,7 @@ export function PsychologyEncounterWorkspace({
   const currentRecordRef = useRef(currentRecord);
   currentRecordRef.current = currentRecord;
 
+  const [editorId] = useState(() => crypto.randomUUID());
   const autosave = useDraftAutosave({
     snapshot: JSON.stringify(form),
     enabled: !isLoadingData && loadError === null && !isSigned,
@@ -509,6 +510,8 @@ export function PsychologyEncounterWorkspace({
               credentials: "same-origin",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
+                expectedUpdatedAt: current.updatedAt,
+                editorId,
                 sessionNumber: parsedSessionNumber,
                 content: contentPayload,
                 multidisciplinarySummary: summaryValue,

@@ -140,6 +140,10 @@ export const createClinicalRecordSchema = z.object({
 
 export const updateClinicalRecordSchema = z
   .object({
+    /** `updatedAt` of the version being edited; a newer stored version rejects the write. */
+    expectedUpdatedAt: z.string().datetime().optional(),
+    /** Random id of the editor instance; a retry after a lost response is not a conflict. */
+    editorId: z.string().uuid().optional(),
     subjective: optionalNullableText(20000),
     objective: optionalNullableText(20000),
     assessment: optionalNullableText(20000),

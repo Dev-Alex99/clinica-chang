@@ -151,16 +151,9 @@ function isDoctorWithActiveCrm(actor: AuthActor): boolean {
   return hasRole(actor, "DOCTOR") && hasActiveCouncil(actor, "CRM");
 }
 
-function isPsychologistWithActiveCrp(actor: AuthActor): boolean {
-  return hasRole(actor, "PSYCHOLOGIST") && hasActiveCouncil(actor, "CRP");
-}
-
-function isClinicalReader(actor: AuthActor): boolean {
-  return isDoctorWithActiveCrm(actor) || isPsychologistWithActiveCrp(actor);
-}
 
 function isReceptionOnlyActor(actor: AuthActor): boolean {
-  return !isClinicalReader(actor) && hasRole(actor, "SECRETARY");
+  return !isDoctorWithActiveCrm(actor) && hasRole(actor, "SECRETARY");
 }
 
 function redactForReception(detail: ExamOrderDetail): ExamOrderDetail {
@@ -215,10 +208,10 @@ async function loadExamOrderDetail(
 
 /**
  * Lists exam orders for a patient.
- * - `DOCTOR` (CRM) and `PSYCHOLOGIST` (CRP) receive full clinical exam order records.
+ * - `DOCTOR` (CRM) receives full clinical exam order records.
  * - `SECRETARY` receives ONLY `PENDING` and `RESULT_RECEIVED` orders with clinical
  *   indication and clinical interpretation fields redacted so reception can attach lab PDFs.
- * - `ADMIN`-only and inactive users receive 403 AuthorizationError.
+ * - `PSYCHOLOGIST`, `ADMIN`-only and inactive users receive 403 AuthorizationError.
  * - Writes a fail-closed `EXAM_ORDERS_VIEWED` audit event.
  */
 export async function listExamOrders(
@@ -227,7 +220,7 @@ export async function listExamOrders(
   clientMeta?: RequestClientMetadata,
   db: AppDatabase = getDb(),
 ): Promise<readonly ExamOrderDetail[]> {
-  const clinicalAccess = isClinicalReader(actor);
+  const clinicalAccess = isDoctorWithActiveCrm(actor);
   const receptionOnly = isReceptionOnlyActor(actor);
 
   if (actor.isActive === false || (!clinicalAccess && !receptionOnly)) {

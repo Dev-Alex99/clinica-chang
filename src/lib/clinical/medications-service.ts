@@ -173,8 +173,8 @@ async function loadProfessionalSummary(
 
 /**
  * Lists all recorded medications for a patient (active first, then stopped).
- * Strictly enforces `clinical_alerts` RBAC (`DOCTOR` and `PSYCHOLOGIST` read;
- * 403 for `SECRETARY` and `ADMIN`-only) and writes a fail-closed
+ * Strictly enforces `clinical_alerts` RBAC (`DOCTOR` only; psychology access is
+ * restricted by default per docs/03; 403 for everyone else) and writes a fail-closed
  * `PATIENT_MEDICATIONS_VIEWED` audit event.
  */
 export async function listPatientMedications(
@@ -183,9 +183,7 @@ export async function listPatientMedications(
   clientMeta?: RequestClientMetadata,
   db: AppDatabase = getDb(),
 ): Promise<readonly PatientMedicationDetail[]> {
-  assertAuthorized(actor, "clinical_alerts", "read", {
-    allergyAlertsSharedWithPsychology: true,
-  });
+  assertAuthorized(actor, "clinical_alerts", "read");
 
   const patientId = patientIdParamSchema.parse(rawPatientId);
 

@@ -21,6 +21,7 @@ interface PainelCallItemDto {
 
 interface PainelCallsPayloadDto {
   readonly dateBahia: string;
+  readonly fullNamesAllowed: boolean;
   readonly currentCall: PainelCallItemDto | null;
   readonly recentCalls: readonly PainelCallItemDto[];
 }
@@ -1191,30 +1192,32 @@ export function TvPanelClient({
           <span>Voz</span>
         </button>
 
-        <button
-          type="button"
-          onClick={() => setPrivacyMode((prev) => !prev)}
-          aria-pressed={privacyMode}
-          className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9ED8DF] ${
-            privacyMode
-              ? "bg-[#9ED8DF]/18 text-[#E6F6F8] hover:bg-[#9ED8DF]/26"
-              : "text-[#C3E7EC]/65 hover:bg-white/10"
-          }`}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            className="h-4 w-4"
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
+        {calls?.fullNamesAllowed === true && (
+          <button
+            type="button"
+            onClick={() => setPrivacyMode((prev) => !prev)}
+            aria-pressed={privacyMode}
+            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9ED8DF] ${
+              privacyMode
+                ? "bg-[#9ED8DF]/18 text-[#E6F6F8] hover:bg-[#9ED8DF]/26"
+                : "text-[#C3E7EC]/65 hover:bg-white/10"
+            }`}
           >
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-          </svg>
-          <span>Privacidade: {privacyMode ? "Iniciais" : "Nome"}</span>
-        </button>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              className="h-4 w-4"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            </svg>
+            <span>Privacidade: {privacyMode ? "Iniciais" : "Nome"}</span>
+          </button>
+        )}
       </nav>
 
       {/* Sleek Slim Footer */}

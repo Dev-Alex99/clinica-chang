@@ -255,13 +255,9 @@ describe("Patient active medications service integration tests", () => {
     const listedByDoctor = await listPatientMedications(doctorActor, patientId, clientMeta, db);
     expect(listedByDoctor).toHaveLength(2);
 
-    const listedByPsychologist = await listPatientMedications(
-      psychologistActor,
-      patientId,
-      clientMeta,
-      db,
-    );
-    expect(listedByPsychologist).toHaveLength(2);
+    await expect(
+      listPatientMedications(psychologistActor, patientId, clientMeta, db),
+    ).rejects.toBeInstanceOf(AuthorizationError);
 
     const createdAudits = await db
       .select()
@@ -285,7 +281,7 @@ describe("Patient active medications service integration tests", () => {
           eq(auditLogs.action, "PATIENT_MEDICATIONS_VIEWED"),
         ),
       );
-    expect(viewedAudits.length).toBeGreaterThanOrEqual(2);
+    expect(viewedAudits.length).toBeGreaterThanOrEqual(1);
   });
 
   it("stops and reactivates medications, ordering active first then stopped", async () => {
@@ -342,7 +338,7 @@ describe("Patient active medications service integration tests", () => {
     expect(updateAudits).toHaveLength(2);
   });
 
-  it("enforces clinical_alerts RBAC: 403 for SECRETARY/ADMIN-only and read-only for PSYCHOLOGIST", async () => {
+  it("enforces clinical_alerts RBAC: 403 for SECRETARY/ADMIN-only and no writes for PSYCHOLOGIST", async () => {
     for (const deniedActor of [secretaryActor, adminActor]) {
       let readError: unknown;
       try {

@@ -17,6 +17,7 @@
     "db:seed": "tsx src/db/seed.ts"
   },
   "dependencies": {
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
     "drizzle-orm": "^0.45.4",
     "next": "^15.2.4",
     "pdf-lib": "^1.17.1",

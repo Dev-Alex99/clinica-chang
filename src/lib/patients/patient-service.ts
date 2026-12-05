@@ -165,6 +165,7 @@ export async function searchPatients(
   actor: AuthActor,
   rawQuery: SearchPatientsQueryInput,
   db: AppDatabase = getDb(),
+  clientMeta?: RequestClientMetadata,
 ): Promise<SearchPatientsResult> {
   assertAuthorized(actor, "patients", "read");
 
@@ -241,6 +242,17 @@ export async function searchPatients(
   ]);
 
   const total = Number(totalRows[0]?.total ?? 0);
+
+  // Listing patients is a read of personal data (LGPD). The search text is never logged.
+  await recordAuditEvent(db, {
+    actorId: actor.userId,
+    actorRole: actor.activeRole ?? actor.roles[0] ?? "UNKNOWN",
+    action: "PATIENTS_LISTED",
+    resourceType: "patient",
+    ipAddress: clientMeta?.ipAddress ?? null,
+    userAgent: clientMeta?.userAgent ?? null,
+    metadata: { resultCount: items.length, offset: query.offset, filtered: filters.length > 0 },
+  });
 
   return {
     items,

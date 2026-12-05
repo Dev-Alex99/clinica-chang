@@ -102,6 +102,28 @@ function resolvePsychologyEncryptionKey(): ResolvedEncryptionKey {
   return { key: devKey, keyId: DEV_KEY_ID };
 }
 
+/**
+ * Retired keys kept for decryption only, as `keyId:key` pairs separated by commas in
+ * `PSYCHOLOGY_ENCRYPTION_PREVIOUS_KEYS`. New data always uses the current key.
+ */
+function resolveDecryptionKey(keyId: string | undefined): Buffer {
+  const current = resolvePsychologyEncryptionKey();
+  if (keyId === undefined || keyId === current.keyId) {
+    return current.key;
+  }
+
+  const entries = process.env.PSYCHOLOGY_ENCRYPTION_PREVIOUS_KEYS?.split(",") ?? [];
+  for (const entry of entries) {
+    const separator = entry.indexOf(":");
+    if (separator > 0 && entry.slice(0, separator).trim() === keyId) {
+      return parseEncryptionKeyMaterial(entry.slice(separator + 1));
+    }
+  }
+
+  // The key id may have been renamed without rotating the key; GCM authentication decides.
+  return current.key;
+}
+
 /** Throws `PsychologyCryptoError` if the encryption key is missing or malformed. */
 export function assertPsychologyEncryptionKey(): void {
   resolvePsychologyEncryptionKey();
@@ -155,7 +177,7 @@ export function decryptPsychologyPayload(payload: DecryptPsychologyInput): strin
     );
   }
 
-  const { key } = resolvePsychologyEncryptionKey();
+  const key = resolveDecryptionKey(payload.keyId);
 
   try {
     const decipher = createDecipheriv(AES_GCM_ALGORITHM, key, payload.iv, {

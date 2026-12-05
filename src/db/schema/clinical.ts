@@ -66,6 +66,8 @@ export const clinicalRecords = pgTable(
     status: clinicalRecordStatusEnum("status").notNull().default("DRAFT"),
     signedAt: timestamp("signed_at", { withTimezone: true, mode: "date" }),
     contentHash: char("content_hash", { length: 64 }),
+    /** Editor instance that last saved the draft, so its own retries are not seen as conflicts. */
+    lastEditorId: uuid("last_editor_id"),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },

@@ -1,3 +1,4 @@
+import { getPainelCalls } from "@/lib/painel/painel-service";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { and, eq, inArray } from "drizzle-orm";
@@ -13,6 +14,7 @@ import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { getPainelCallsForTvDevice } from "@/lib/painel/painel-service";
 import {
+  TV_DEVICE_IDLE_EXPIRY_MS,
   DEFAULT_TV_DEVICE_LABEL,
   getTvDeviceByToken,
   hashTvDeviceToken,
@@ -453,4 +455,29 @@ describe("TV display device pairing service integration tests", () => {
       .limit(1);
     expect(touchedRow?.lastSeenAt?.toISOString()).toBe(touchAt.toISOString());
   });
+
+  it("keeps full names off the panel by default and expires idle paired TVs", async () => {
+    const pairedAt = new Date();
+    const requested = await requestTvPairing(db, pairedAt);
+    createdDeviceIds.push(requested.id);
+    await pairTvDeviceByCode(
+      secretaryActor,
+      { code: requested.pairingCodeFormatted },
+      clientMeta,
+      db,
+      pairedAt,
+    );
+
+    const device = await getTvDeviceByToken(requested.rawToken, db, pairedAt);
+    expect(device?.status).toBe("PAIRED");
+    const payload = await getPainelCalls(secretaryActor, db);
+    expect(payload.fullNamesAllowed).toBe(false);
+    for (const item of payload.recentCalls) {
+      expect(item.fullDisplayName).toBe(item.privacyDisplayName);
+    }
+
+    const muchLater = new Date(pairedAt.getTime() + TV_DEVICE_IDLE_EXPIRY_MS + 1_000);
+    await expect(getTvDeviceByToken(requested.rawToken, db, muchLater)).resolves.toBeNull();
+  });
 });
+

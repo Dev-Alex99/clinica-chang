@@ -66,7 +66,7 @@ export async function changeOwnPassword(
 
   await db.transaction(async (tx) => {
     const now = new Date();
-    await tx.update(users).set({ passwordHash, updatedAt: now }).where(eq(users.id, actor.userId));
+    await tx.update(users).set({ passwordHash, mustChangePassword: false, updatedAt: now }).where(eq(users.id, actor.userId));
     await tx
       .update(sessions)
       .set({ revokedAt: now })

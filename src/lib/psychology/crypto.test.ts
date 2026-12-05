@@ -180,4 +180,19 @@ describe("psychology AES-256-GCM crypto", () => {
     expect(hashA).toBe(hashB);
     expect(hashA).not.toBe(hashC);
   });
+
+  it("decrypts data written with a retired key listed in PSYCHOLOGY_ENCRYPTION_PREVIOUS_KEYS", () => {
+    const oldKey = randomBytes(32).toString("hex");
+    process.env.PSYCHOLOGY_ENCRYPTION_KEY = oldKey;
+    process.env.PSYCHOLOGY_ENCRYPTION_KEY_ID = "key-old";
+    const encrypted = encryptPsychologyPayload("sessao");
+
+    process.env.PSYCHOLOGY_ENCRYPTION_KEY = randomBytes(32).toString("hex");
+    process.env.PSYCHOLOGY_ENCRYPTION_KEY_ID = "key-new";
+    process.env.PSYCHOLOGY_ENCRYPTION_PREVIOUS_KEYS = `key-old:${oldKey}`;
+
+    expect(decryptPsychologyPayload(encrypted)).toBe("sessao");
+    expect(encryptPsychologyPayload("sessao").keyId).toBe("key-new");
+    delete process.env.PSYCHOLOGY_ENCRYPTION_PREVIOUS_KEYS;
+  });
 });

@@ -10,6 +10,7 @@ import {
 import {
   ClinicalRecordImmutableError,
   ClinicalRecordNotFoundError,
+  ClinicalRecordStaleError,
   ClinicalValidationError,
   getClinicalRecordById,
   updateClinicalRecord,
@@ -55,6 +56,7 @@ function handleClinicalRecordDetailError(
   if (
     error instanceof ClinicalRecordNotFoundError ||
     error instanceof ClinicalRecordImmutableError ||
+    error instanceof ClinicalRecordStaleError ||
     error instanceof ClinicalValidationError
   ) {
     return jsonResponse(

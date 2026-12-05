@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useFeatureFlags } from "@/components/layout/feature-flags";
 
 interface SpeechRecognitionAlternativeLike {
   readonly transcript: string;
@@ -68,6 +69,7 @@ export function VoiceDictationButton({
   ariaLabel,
   className = "",
 }: VoiceDictationButtonProps) {
+  const { voiceDictation } = useFeatureFlags();
   const [isSupported, setIsSupported] = useState(false);
   const [isListening, setIsListening] = useState(false);
 
@@ -103,7 +105,7 @@ export function VoiceDictationButton({
     }
   }, [disabled]);
 
-  if (!isSupported || disabled) {
+  if (!voiceDictation || !isSupported || disabled) {
     return null;
   }
 

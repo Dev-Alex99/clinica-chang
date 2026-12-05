@@ -16,7 +16,15 @@ services:
     environment:
       NODE_ENV: production
       APP_TIMEZONE: ${APP_TIMEZONE:-America/Bahia}
-      DATABASE_URL: postgresql://${POSTGRES_USER:-clinica_chang}:${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD (openssl rand -hex 32)}@db:5432/${POSTGRES_DB:-clinica_chang}
+      # Restricted role used by the running app (Row-Level Security applies to it).
+      DATABASE_URL: postgresql://clinica_chang_app:${APP_DB_PASSWORD:?Defina APP_DB_PASSWORD (openssl rand -hex 32)}@db:5432/${POSTGRES_DB:-clinica_chang}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+      # Owner credentials: migrations and bootstrap only; removed before the server starts.
+      MIGRATION_DATABASE_URL: postgresql://${POSTGRES_USER:-clinica_chang}:${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD (openssl rand -hex 32)}@db:5432/${POSTGRES_DB:-clinica_chang}
+      VOICE_DICTATION_ENABLED: ${VOICE_DICTATION_ENABLED:-false}
+      TV_SHOW_FULL_NAMES: ${TV_SHOW_FULL_NAMES:-false}
+      PSYCHOLOGY_ENCRYPTION_KEY_ID: ${PSYCHOLOGY_ENCRYPTION_KEY_ID:-}
+      PSYCHOLOGY_ENCRYPTION_PREVIOUS_KEYS: ${PSYCHOLOGY_ENCRYPTION_PREVIOUS_KEYS:-}
       PSYCHOLOGY_ENCRYPTION_KEY: ${PSYCHOLOGY_ENCRYPTION_KEY:?Defina PSYCHOLOGY_ENCRYPTION_KEY (openssl rand -hex 32)}
       CLINIC_NAME: ${CLINIC_NAME:-Clínica Chang}
       CLINIC_ADDRESS: ${CLINIC_ADDRESS:-Rua Roque Reinaldo, nº 11 - Bairro Ruy Falcão - Pau Brasil - BA - CEP 45890-000}
@@ -63,7 +71,9 @@ services:
       - clinica_chang_internal
 
   backup:
-    image: postgres:16-alpine
+    build:
+      context: .
+      dockerfile: docker/backup.Dockerfile
     restart: unless-stopped
     mem_limit: 256m
     depends_on:
@@ -76,11 +86,17 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD}
       PGDATABASE: ${POSTGRES_DB:-clinica_chang}
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+      # Off-site replication (encrypted). Example for Cloudflare R2 or any S3 storage.
+      BACKUP_REMOTE: ${BACKUP_REMOTE:-}
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:-}
+      RCLONE_CONFIG_OFFSITE_TYPE: ${RCLONE_CONFIG_OFFSITE_TYPE:-s3}
+      RCLONE_CONFIG_OFFSITE_PROVIDER: ${RCLONE_CONFIG_OFFSITE_PROVIDER:-Cloudflare}
+      RCLONE_CONFIG_OFFSITE_ENDPOINT: ${RCLONE_CONFIG_OFFSITE_ENDPOINT:-}
+      RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID: ${RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID:-}
+      RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY: ${RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY:-}
     volumes:
-      - ./docker/backup.sh:/usr/local/bin/backup.sh:ro
       - clinica_chang_attachments:/data/attachments:ro
       - clinica_chang_backups:/backups
-    entrypoint: ["/bin/sh", "/usr/local/bin/backup.sh"]
     networks:
       - clinica_chang_internal
 

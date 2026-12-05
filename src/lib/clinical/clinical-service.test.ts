@@ -430,6 +430,37 @@ describe("Clinical records, allergies, addendums, and catalog codes integration 
       ),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
+    // Rejects a write based on an outdated version of the draft
+    await expect(
+      updateClinicalRecord(
+        doctorActor,
+        created.id,
+        { expectedUpdatedAt: new Date(0).toISOString(), assessment: "Versão antiga" },
+        clientMeta,
+        db,
+      ),
+    ).rejects.toMatchObject({ code: "CLINICAL_RECORD_STALE" });
+
+    // The same editor retrying after a lost response is accepted.
+    const editorId = generateUuidV7();
+    const staleVersion = new Date(0).toISOString();
+    await updateClinicalRecord(
+      doctorActor,
+      created.id,
+      { editorId, objective: "Primeira tentativa" },
+      clientMeta,
+      db,
+    );
+    await expect(
+      updateClinicalRecord(
+        doctorActor,
+        created.id,
+        { editorId, expectedUpdatedAt: staleVersion, objective: "Nova tentativa" },
+        clientMeta,
+        db,
+      ),
+    ).resolves.toMatchObject({ objective: "Nova tentativa" });
+
     // Owner updates DRAFT successfully
     const updated = await updateClinicalRecord(
       doctorActor,

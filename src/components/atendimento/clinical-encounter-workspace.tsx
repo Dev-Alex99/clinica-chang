@@ -365,6 +365,7 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
     }
   }
 
+  const [editorId] = useState(() => crypto.randomUUID());
   const isSigned = record?.status === "SIGNED";
 
   const autosave = useDraftAutosave({
@@ -501,7 +502,7 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
               specialtyId: encounter.specialty.id,
               ...bodyPayload,
             }
-          : bodyPayload;
+          : { ...bodyPayload, expectedUpdatedAt: current.updatedAt, editorId };
 
       const response = await apiFetch(url, {
         method: current === null ? "POST" : "PATCH",

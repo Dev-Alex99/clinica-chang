@@ -15,7 +15,13 @@ const FIELDS = [
   { key: "confirmation", label: "Confirmar nova senha", autoComplete: "new-password" },
 ] as const;
 
-export function ChangePasswordDialog({ onClose }: { readonly onClose: () => void }) {
+interface ChangePasswordDialogProps {
+  readonly onClose: () => void;
+  /** Explains why the change is required, when it is not the user's own initiative. */
+  readonly notice?: string;
+}
+
+export function ChangePasswordDialog({ onClose, notice }: ChangePasswordDialogProps) {
   const titleId = useId();
   const [values, setValues] = useState({ currentPassword: "", newPassword: "", confirmation: "" });
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -70,6 +76,7 @@ export function ChangePasswordDialog({ onClose }: { readonly onClose: () => void
       <h2 id={titleId} className="text-lg font-bold text-[#263547]">
         Alterar senha
       </h2>
+      {notice !== undefined && !isDone && <p className="mt-2 text-sm text-slate-700">{notice}</p>}
       {isDone ? (
         <>
           <p role="status" className="mt-2 text-sm font-medium text-emerald-800">

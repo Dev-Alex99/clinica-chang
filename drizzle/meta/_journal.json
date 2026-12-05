@@ -64,6 +64,27 @@
       "when": 1796479443095,
       "tag": "0008_launch_immutability",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796487478842,
+      "tag": "0009_psychology_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796487539637,
+      "tag": "0010_must_change_password",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796487601164,
+      "tag": "0011_draft_editor",
+      "breakpoints": true
     }
   ]
 }

@@ -401,7 +401,7 @@ describe("Exam orders service integration tests", () => {
     expect(updateAudits).toHaveLength(2);
   });
 
-  it("enforces role-scoped listExamOrders visibility for DOCTOR, PSYCHOLOGIST, and SECRETARY", async () => {
+  it("enforces role-scoped listExamOrders visibility for DOCTOR and SECRETARY, denying PSYCHOLOGIST", async () => {
     const doctorList = await listExamOrders(doctorActor, { patientId }, clientMeta, db);
     expect(doctorList).toHaveLength(3);
     const doctorReviewed = doctorList.find((item) => item.id === primaryOrderId);
@@ -409,11 +409,9 @@ describe("Exam orders service integration tests", () => {
     expect(doctorReviewed?.resultClassification).toBe("ABNORMAL");
     expect(doctorReviewed?.clinicalIndication).toBe("Investigação de anemia ferropriva.");
 
-    const psychList = await listExamOrders(psychologistActor, { patientId }, clientMeta, db);
-    expect(psychList).toHaveLength(3);
-    expect(psychList.find((item) => item.id === primaryOrderId)?.resultSummary).toBe(
-      "Hemoglobina 10.4 g/dL, microcitose discreta.",
-    );
+    await expect(
+      listExamOrders(psychologistActor, { patientId }, clientMeta, db),
+    ).rejects.toBeInstanceOf(AuthorizationError);
 
     const secretaryList = await listExamOrders(secretaryActor, { patientId }, clientMeta, db);
     expect(secretaryList).toHaveLength(1);
@@ -441,7 +439,7 @@ describe("Exam orders service integration tests", () => {
           eq(auditLogs.action, "EXAM_ORDERS_VIEWED"),
         ),
       );
-    expect(viewedAudits.length).toBeGreaterThanOrEqual(4);
+    expect(viewedAudits.length).toBeGreaterThanOrEqual(3);
   });
 
   it("enforces strict RBAC denials (403) across roles and operations", async () => {

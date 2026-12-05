@@ -36,6 +36,8 @@ export interface PainelCallItem {
 
 export interface PainelCallsPayload {
   readonly dateBahia: string;
+  /** False unless the clinic opted in; full names are then never sent to the panel. */
+  readonly fullNamesAllowed: boolean;
   readonly currentCall: PainelCallItem | null;
   readonly recentCalls: readonly PainelCallItem[];
 }
@@ -128,6 +130,8 @@ async function queryPainelCalls(
     .orderBy(desc(encounters.calledAt))
     .limit(PAINEL_MAX_CALLS);
 
+  // A waiting-room screen is public: full names require an explicit clinic decision (LGPD).
+  const fullNamesAllowed = process.env.TV_SHOW_FULL_NAMES === "true";
   const items: PainelCallItem[] = [];
   for (const row of rows) {
     if (row.calledAt === null || !isPainelCallStatus(row.status)) {
@@ -143,7 +147,9 @@ async function queryPainelCalls(
     items.push({
       id: row.id,
       queueNumber: row.queueNumber,
-      fullDisplayName,
+      fullDisplayName: fullNamesAllowed
+        ? fullDisplayName
+        : formatPrivacyDisplayName(fullDisplayName),
       privacyDisplayName: formatPrivacyDisplayName(fullDisplayName),
       roomName: row.roomName,
       status: row.status,
@@ -156,6 +162,7 @@ async function queryPainelCalls(
 
   return {
     dateBahia,
+    fullNamesAllowed,
     currentCall,
     recentCalls,
   };

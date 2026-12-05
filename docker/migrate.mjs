@@ -3,6 +3,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
 
+const APP_ROLE = "clinica_chang_app";
 const MAX_ATTEMPTS = 10;
 const RETRY_DELAY_MS = 2000;
 
@@ -20,8 +21,25 @@ function sleep(ms) {
   });
 }
 
+/** Lets the runtime log in as the least-privilege role created by the migrations. */
+async function enableApplicationRole(pool) {
+  const password = process.env.APP_DB_PASSWORD?.trim();
+  if (!password) {
+    return;
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query(`ALTER ROLE ${APP_ROLE} LOGIN PASSWORD ${client.escapeLiteral(password)}`);
+    logInfo("Application database role is ready.");
+  } finally {
+    client.release();
+  }
+}
+
 async function runMigrations() {
-  const databaseUrl = process.env.DATABASE_URL?.trim();
+  // Schema changes need the owner; the running application uses the restricted DATABASE_URL.
+  const databaseUrl = (process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL)?.trim();
   if (!databaseUrl) {
     logError("DATABASE_URL is not set. Aborting migrations.");
     process.exit(1);
@@ -53,6 +71,7 @@ async function runMigrations() {
     const db = drizzle(pool);
     await migrate(db, { migrationsFolder });
     logInfo("Database migrations applied successfully.");
+    await enableApplicationRole(pool);
   } finally {
     await pool.end();
   }

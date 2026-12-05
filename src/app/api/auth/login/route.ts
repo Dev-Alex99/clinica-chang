@@ -128,12 +128,16 @@ export async function POST(request: NextRequest) {
           fullName: string;
           passwordHash: string;
           isActive: boolean;
+          mustChangePassword: boolean;
         }
       | undefined;
 
     if (normalizedIdentifier.length === 0 && parsed.data.unlockCurrentSession === true) {
       const currentToken = (await cookies()).get(SESSION_COOKIE_NAME)?.value ?? "";
-      const currentActor = await getSessionActor(currentToken, { includeLocked: true });
+      const currentActor = await getSessionActor(currentToken, {
+        includeLocked: true,
+        includePendingPasswordChange: true,
+      });
       if (currentActor === null) {
         return NextResponse.json(
           {
@@ -151,6 +155,7 @@ export async function POST(request: NextRequest) {
           fullName: users.fullName,
           passwordHash: users.passwordHash,
           isActive: users.isActive,
+          mustChangePassword: users.mustChangePassword,
         })
         .from(users)
         .where(eq(users.id, currentActor.userId))
@@ -165,6 +170,7 @@ export async function POST(request: NextRequest) {
           fullName: users.fullName,
           passwordHash: users.passwordHash,
           isActive: users.isActive,
+          mustChangePassword: users.mustChangePassword,
         })
         .from(users)
         .where(sql`lower(${users.email}) = ${normalizedIdentifier}`)
@@ -180,6 +186,7 @@ export async function POST(request: NextRequest) {
           fullName: users.fullName,
           passwordHash: users.passwordHash,
           isActive: users.isActive,
+          mustChangePassword: users.mustChangePassword,
         })
         .from(users)
         .where(
@@ -305,7 +312,7 @@ export async function POST(request: NextRequest) {
     };
 
     const response = NextResponse.json(
-      { actor: safeActor },
+      { actor: safeActor, mustChangePassword: userRow.mustChangePassword },
       { status: 200, headers: NO_STORE_HEADERS },
     );
 

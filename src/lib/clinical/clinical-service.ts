@@ -68,6 +68,19 @@ export class ClinicalRecordNotFoundError extends Error {
   }
 }
 
+/** HTTP 409: the draft was saved elsewhere after this editor loaded it. */
+export class ClinicalRecordStaleError extends Error {
+  public readonly statusCode = 409 as const;
+  public readonly code = "CLINICAL_RECORD_STALE" as const;
+  public readonly userMessagePtBr =
+    "Este prontuário foi alterado em outra janela ou dispositivo. Copie seu texto e recarregue a página.";
+
+  constructor(recordId: string) {
+    super(`Clinical record ${recordId} changed since it was loaded`);
+    this.name = "ClinicalRecordStaleError";
+  }
+}
+
 /**
  * Typed domain error mapped to HTTP 409 Conflict when attempting to mutate a SIGNED record (CFM).
  */
@@ -585,6 +598,16 @@ export async function createClinicalRecord(
         );
       }
 
+      if (encounter.professionalId !== professionalId) {
+        throw new AuthorizationError({
+          actorId: actor.userId,
+          resource: "clinical_records",
+          action: "create",
+          userMessagePtBr:
+            "Este atendimento pertence a outro profissional. Peça à recepção para reencaminhar o paciente.",
+        });
+      }
+
       if (parsed.patientId !== undefined && parsed.patientId !== encounter.patientId) {
         throw new ClinicalValidationError(
           "O paciente informado não corresponde ao paciente do atendimento.",
@@ -730,6 +753,14 @@ export async function updateClinicalRecord(
       recordStatus: existing.status,
     });
 
+    if (
+      parsed.expectedUpdatedAt !== undefined &&
+      Date.parse(parsed.expectedUpdatedAt) !== existing.updatedAt.getTime() &&
+      (parsed.editorId === undefined || parsed.editorId !== existing.lastEditorId)
+    ) {
+      throw new ClinicalRecordStaleError(recordId);
+    }
+
     await validateCid10CodesExist(
       tx,
       parsed.primaryCid10Code,
@@ -739,6 +770,7 @@ export async function updateClinicalRecord(
 
     const updateValues: Partial<typeof clinicalRecords.$inferInsert> = {
       updatedAt: new Date(),
+      lastEditorId: parsed.editorId ?? null,
     };
     const updatedFields: string[] = [];
 

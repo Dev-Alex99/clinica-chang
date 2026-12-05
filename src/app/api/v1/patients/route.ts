@@ -104,7 +104,12 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     });
 
     const parsedQuery = searchPatientsQuerySchema.parse(rawQuery);
-    const result = await searchPatients(actor, parsedQuery);
+    const result = await searchPatients(
+      actor,
+      parsedQuery,
+      undefined,
+      extractRequestClientMetadata(request.headers),
+    );
 
     return jsonResponse(
       {

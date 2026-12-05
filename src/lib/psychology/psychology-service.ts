@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { z } from "zod";
 import { getDb } from "@/db";
 import type { AppDatabase } from "@/db";
 import {
@@ -8,7 +9,7 @@ import {
 } from "@/db/schema";
 import type { PsychologyRecord, PsychologyRecordAddendum } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
-import { recordAuditEvent } from "@/lib/audit/audit-service";
+import { recordAuditEvent, type AppTransaction } from "@/lib/audit/audit-service";
 import { assertPsychologyRecordAccess, AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
@@ -200,6 +201,56 @@ async function enforcePsychologyAccess(params: {
   return params.actor.professionalId;
 }
 
+const recordOwnershipSchema = z.object({
+  patient_id: z.string().uuid(),
+  psychologist_id: z.string().uuid(),
+  status: z.enum(["DRAFT", "SIGNED"]),
+});
+
+interface RecordOwnership {
+  readonly id: string;
+  readonly patientId: string;
+  readonly psychologistId: string;
+  readonly status: PsychologyRecord["status"];
+}
+
+/**
+ * Runs `operation` in a transaction scoped to one psychologist. PostgreSQL Row-Level
+ * Security hides every psychology row outside this scope from the application role.
+ */
+async function withPsychologistScope<T>(
+  db: AppDatabase,
+  psychologistId: string,
+  operation: (tx: AppTransaction) => Promise<T>,
+): Promise<T> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT set_config('app.psychologist_id', ${psychologistId}, true)`);
+    return operation(tx);
+  });
+}
+
+/** Resolves who owns a record without reading any of its content. */
+async function findRecordOwnership(
+  db: AppDatabase,
+  recordId: string,
+): Promise<RecordOwnership> {
+  const result = await db.execute(
+    sql`SELECT patient_id, psychologist_id, status FROM psychology_record_ownership(${recordId})`,
+  );
+  const [row] = result.rows;
+  if (row === undefined) {
+    throw new PsychologyRecordNotFoundError(recordId);
+  }
+
+  const parsed = recordOwnershipSchema.parse(row);
+  return {
+    id: recordId,
+    patientId: parsed.patient_id,
+    psychologistId: parsed.psychologist_id,
+    status: parsed.status,
+  };
+}
+
 function decryptRecordContent(row: PsychologyRecord): PsychologySessionContent {
   const plaintext = decryptPsychologyPayload({
     ciphertext: row.encryptedPayload,
@@ -299,65 +350,67 @@ export async function listPatientPsychologyRecords(
     ...(clientMeta !== undefined ? { clientMeta } : {}),
   });
 
-  const rows = await db
-    .select()
-    .from(psychologyRecords)
-    .where(
-      and(
-        eq(psychologyRecords.patientId, patientId),
-        eq(psychologyRecords.psychologistId, psychologistId),
-      ),
-    )
-    .orderBy(desc(psychologyRecords.createdAt));
+  return withPsychologistScope(db, psychologistId, async (tx) => {
+    const rows = await tx
+      .select()
+      .from(psychologyRecords)
+      .where(
+        and(
+          eq(psychologyRecords.patientId, patientId),
+          eq(psychologyRecords.psychologistId, psychologistId),
+        ),
+      )
+      .orderBy(desc(psychologyRecords.createdAt));
 
-  for (const row of rows) {
-    assertPsychologyRecordAccess(actor, row.psychologistId);
-  }
-
-  const recordIds = rows.map((row) => row.id);
-  const addendumRows =
-    recordIds.length > 0
-      ? await db
-          .select()
-          .from(psychologyRecordAddendums)
-          .where(inArray(psychologyRecordAddendums.psychologyRecordId, recordIds))
-          .orderBy(asc(psychologyRecordAddendums.createdAt))
-      : [];
-
-  const addendumsByRecordId = new Map<string, PsychologyAddendumDetail[]>();
-  for (const addendumRow of addendumRows) {
-    assertPsychologyRecordAccess(actor, addendumRow.psychologistId);
-    const decrypted = decryptAddendumRow(addendumRow);
-    const existingList = addendumsByRecordId.get(addendumRow.psychologyRecordId);
-    if (existingList !== undefined) {
-      existingList.push(decrypted);
-    } else {
-      addendumsByRecordId.set(addendumRow.psychologyRecordId, [decrypted]);
+    for (const row of rows) {
+      assertPsychologyRecordAccess(actor, row.psychologistId);
     }
-  }
 
-  const items = rows.map((row) =>
-    toRecordDetail(
-      row,
-      decryptRecordContent(row),
-      addendumsByRecordId.get(row.id) ?? [],
-    ),
-  );
+    const recordIds = rows.map((row) => row.id);
+    const addendumRows =
+      recordIds.length > 0
+        ? await tx
+            .select()
+            .from(psychologyRecordAddendums)
+            .where(inArray(psychologyRecordAddendums.psychologyRecordId, recordIds))
+            .orderBy(asc(psychologyRecordAddendums.createdAt))
+        : [];
 
-  await recordAuditEvent(db, {
-    actorId: actor.userId,
-    actorRole: resolveActorRole(actor),
-    action: "PSYCHOLOGY_RECORDS_VIEWED",
-    resourceType: "psychology_record",
-    patientId,
-    ipAddress: clientMeta?.ipAddress ?? null,
-    userAgent: clientMeta?.userAgent ?? null,
-    metadata: {
-      recordCount: items.length,
-    },
+    const addendumsByRecordId = new Map<string, PsychologyAddendumDetail[]>();
+    for (const addendumRow of addendumRows) {
+      assertPsychologyRecordAccess(actor, addendumRow.psychologistId);
+      const decrypted = decryptAddendumRow(addendumRow);
+      const existingList = addendumsByRecordId.get(addendumRow.psychologyRecordId);
+      if (existingList !== undefined) {
+        existingList.push(decrypted);
+      } else {
+        addendumsByRecordId.set(addendumRow.psychologyRecordId, [decrypted]);
+      }
+    }
+
+    const items = rows.map((row) =>
+      toRecordDetail(
+        row,
+        decryptRecordContent(row),
+        addendumsByRecordId.get(row.id) ?? [],
+      ),
+    );
+
+    await recordAuditEvent(tx, {
+      actorId: actor.userId,
+      actorRole: resolveActorRole(actor),
+      action: "PSYCHOLOGY_RECORDS_VIEWED",
+      resourceType: "psychology_record",
+      patientId,
+      ipAddress: clientMeta?.ipAddress ?? null,
+      userAgent: clientMeta?.userAgent ?? null,
+      metadata: {
+        recordCount: items.length,
+      },
+    });
+
+    return items;
   });
-
-  return items;
 }
 
 /**
@@ -373,7 +426,7 @@ export async function getPsychologyRecordById(
   const recordId = psychologyRecordIdParamSchema.parse(rawRecordId);
 
   // Deny non-CRP / non-psychologist actors immediately without leaking record existence.
-  await enforcePsychologyAccess({
+  const psychologistId = await enforcePsychologyAccess({
     db,
     actor,
     recordOwnerProfessionalId: actor.professionalId,
@@ -382,52 +435,56 @@ export async function getPsychologyRecordById(
     ...(clientMeta !== undefined ? { clientMeta } : {}),
   });
 
-  const [row] = await db
-    .select()
-    .from(psychologyRecords)
-    .where(eq(psychologyRecords.id, recordId))
-    .limit(1);
-
-  if (row === undefined) {
-    throw new PsychologyRecordNotFoundError(recordId);
-  }
+  const ownership = await findRecordOwnership(db, recordId);
 
   // Enforce strict ownership against the persisted psychologistId (rejects different psychologists).
   await enforcePsychologyAccess({
     db,
     actor,
-    recordOwnerProfessionalId: row.psychologistId,
+    recordOwnerProfessionalId: ownership.psychologistId,
     attemptedAction: "PSYCHOLOGY_RECORD_VIEWED",
-    resourceId: row.id,
-    patientId: row.patientId,
+    resourceId: ownership.id,
+    patientId: ownership.patientId,
     ...(clientMeta !== undefined ? { clientMeta } : {}),
   });
 
-  const addendumRows = await db
-    .select()
-    .from(psychologyRecordAddendums)
-    .where(eq(psychologyRecordAddendums.psychologyRecordId, row.id))
-    .orderBy(asc(psychologyRecordAddendums.createdAt));
+  return withPsychologistScope(db, psychologistId, async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(psychologyRecords)
+      .where(eq(psychologyRecords.id, recordId))
+      .limit(1);
 
-  const addendums = addendumRows.map((addendumRow) => decryptAddendumRow(addendumRow));
-  const detail = toRecordDetail(row, decryptRecordContent(row), addendums);
+    if (row === undefined) {
+      throw new PsychologyRecordNotFoundError(recordId);
+    }
 
-  await recordAuditEvent(db, {
-    actorId: actor.userId,
-    actorRole: resolveActorRole(actor),
-    action: "PSYCHOLOGY_RECORD_VIEWED",
-    resourceType: "psychology_record",
-    resourceId: row.id,
-    patientId: row.patientId,
-    ipAddress: clientMeta?.ipAddress ?? null,
-    userAgent: clientMeta?.userAgent ?? null,
-    metadata: {
-      status: row.status,
-      addendumCount: addendums.length,
-    },
+    const addendumRows = await tx
+      .select()
+      .from(psychologyRecordAddendums)
+      .where(eq(psychologyRecordAddendums.psychologyRecordId, row.id))
+      .orderBy(asc(psychologyRecordAddendums.createdAt));
+
+    const addendums = addendumRows.map((addendumRow) => decryptAddendumRow(addendumRow));
+    const detail = toRecordDetail(row, decryptRecordContent(row), addendums);
+
+    await recordAuditEvent(tx, {
+      actorId: actor.userId,
+      actorRole: resolveActorRole(actor),
+      action: "PSYCHOLOGY_RECORD_VIEWED",
+      resourceType: "psychology_record",
+      resourceId: row.id,
+      patientId: row.patientId,
+      ipAddress: clientMeta?.ipAddress ?? null,
+      userAgent: clientMeta?.userAgent ?? null,
+      metadata: {
+        status: row.status,
+        addendumCount: addendums.length,
+      },
+    });
+
+    return detail;
   });
-
-  return detail;
 }
 
 /**
@@ -497,7 +554,7 @@ export async function createPsychologyRecord(
   const recordId = generateUuidV7();
 
   try {
-    return await db.transaction(async (tx) => {
+    return await withPsychologistScope(db, psychologistId, async (tx) => {
       const [created] = await tx
         .insert(psychologyRecords)
         .values({
@@ -565,7 +622,7 @@ export async function updatePsychologyRecord(
 ): Promise<PsychologyRecordDetail> {
   const recordId = psychologyRecordIdParamSchema.parse(rawRecordId);
 
-  await enforcePsychologyAccess({
+  const psychologistId = await enforcePsychologyAccess({
     db,
     actor,
     recordOwnerProfessionalId: actor.professionalId,
@@ -576,19 +633,7 @@ export async function updatePsychologyRecord(
 
   const parsed = updatePsychologyRecordSchema.parse(rawInput);
 
-  const [precheck] = await db
-    .select({
-      id: psychologyRecords.id,
-      patientId: psychologyRecords.patientId,
-      psychologistId: psychologyRecords.psychologistId,
-    })
-    .from(psychologyRecords)
-    .where(eq(psychologyRecords.id, recordId))
-    .limit(1);
-
-  if (precheck === undefined) {
-    throw new PsychologyRecordNotFoundError(recordId);
-  }
+  const precheck = await findRecordOwnership(db, recordId);
 
   await enforcePsychologyAccess({
     db,
@@ -600,7 +645,7 @@ export async function updatePsychologyRecord(
     ...(clientMeta !== undefined ? { clientMeta } : {}),
   });
 
-  return db.transaction(async (tx) => {
+  return withPsychologistScope(db, psychologistId, async (tx) => {
     const [existing] = await tx
       .select()
       .from(psychologyRecords)
@@ -616,6 +661,17 @@ export async function updatePsychologyRecord(
 
     if (existing.status === "SIGNED") {
       throw new PsychologyRecordImmutableError(existing.id);
+    }
+
+    if (
+      parsed.expectedUpdatedAt !== undefined &&
+      Date.parse(parsed.expectedUpdatedAt) !== existing.updatedAt.getTime() &&
+      (parsed.editorId === undefined || parsed.editorId !== existing.lastEditorId)
+    ) {
+      throw new PsychologyRecordConflictError(
+        `Psychology record ${existing.id} changed since it was loaded`,
+        "Este registro foi alterado em outra janela ou dispositivo. Copie seu texto e recarregue a página.",
+      );
     }
 
     const currentContent = decryptRecordContent(existing);
@@ -640,6 +696,7 @@ export async function updatePsychologyRecord(
     const updatedFields: string[] = [];
     const updateValues: Partial<typeof psychologyRecords.$inferInsert> = {
       updatedAt: new Date(),
+      lastEditorId: parsed.editorId ?? null,
     };
 
     if (parsed.sessionNumber !== undefined || parsed.content !== undefined) {
@@ -702,7 +759,7 @@ export async function signPsychologyRecord(
 ): Promise<PsychologyRecordDetail> {
   const recordId = psychologyRecordIdParamSchema.parse(rawRecordId);
 
-  await enforcePsychologyAccess({
+  const psychologistId = await enforcePsychologyAccess({
     db,
     actor,
     recordOwnerProfessionalId: actor.professionalId,
@@ -711,19 +768,7 @@ export async function signPsychologyRecord(
     ...(clientMeta !== undefined ? { clientMeta } : {}),
   });
 
-  const [precheck] = await db
-    .select({
-      id: psychologyRecords.id,
-      patientId: psychologyRecords.patientId,
-      psychologistId: psychologyRecords.psychologistId,
-    })
-    .from(psychologyRecords)
-    .where(eq(psychologyRecords.id, recordId))
-    .limit(1);
-
-  if (precheck === undefined) {
-    throw new PsychologyRecordNotFoundError(recordId);
-  }
+  const precheck = await findRecordOwnership(db, recordId);
 
   await enforcePsychologyAccess({
     db,
@@ -735,7 +780,7 @@ export async function signPsychologyRecord(
     ...(clientMeta !== undefined ? { clientMeta } : {}),
   });
 
-  return db.transaction(async (tx) => {
+  return withPsychologistScope(db, psychologistId, async (tx) => {
     const [existing] = await tx
       .select()
       .from(psychologyRecords)
@@ -823,20 +868,7 @@ export async function addPsychologyAddendum(
 
   const parsed = createPsychologyAddendumSchema.parse(rawInput);
 
-  const [precheck] = await db
-    .select({
-      id: psychologyRecords.id,
-      patientId: psychologyRecords.patientId,
-      psychologistId: psychologyRecords.psychologistId,
-      status: psychologyRecords.status,
-    })
-    .from(psychologyRecords)
-    .where(eq(psychologyRecords.id, recordId))
-    .limit(1);
-
-  if (precheck === undefined) {
-    throw new PsychologyRecordNotFoundError(recordId);
-  }
+  const precheck = await findRecordOwnership(db, recordId);
 
   await enforcePsychologyAccess({
     db,
@@ -872,7 +904,7 @@ export async function addPsychologyAddendum(
   );
   const addendumId = generateUuidV7();
 
-  return db.transaction(async (tx) => {
+  return withPsychologistScope(db, psychologistId, async (tx) => {
     const [created] = await tx
       .insert(psychologyRecordAddendums)
       .values({

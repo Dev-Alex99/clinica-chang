@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { eq } from "drizzle-orm";
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { ClinicalEncounterWorkspace } from "@/components/atendimento/clinical-encounter-workspace";
@@ -7,8 +8,9 @@ import type { EncounterWorkspaceData } from "@/components/atendimento/clinical/t
 import { AppShell } from "@/components/layout/app-shell";
 import { getDb } from "@/db";
 import { encounters, patients, rooms, specialties } from "@/db/schema";
+import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { hasRole } from "@/lib/auth/roles";
-import { getCurrentActor } from "@/lib/auth/session";
+import { extractRequestClientMetadata, getCurrentActor } from "@/lib/auth/session";
 
 export const metadata: Metadata = {
   title: "Atendimento Clínico — Clínica Chang",
@@ -77,6 +79,24 @@ export default async function AtendimentoEncounterPage({
 
   if (row === undefined) {
     notFound();
+  }
+
+  // The header shows identifiers (name, CPF, CNS): only the assigned physician may open it.
+  const isAssigned = actor.professionalId === row.professionalId;
+  const requestHeaders = await headers();
+  const clientMeta = extractRequestClientMetadata(requestHeaders);
+  await recordAuditEvent(db, {
+    actorId: actor.userId,
+    actorRole: "DOCTOR",
+    action: isAssigned ? "ENCOUNTER_VIEWED" : "ACCESS_DENIED",
+    resourceType: "encounter",
+    resourceId: row.encounterId,
+    patientId: row.patientId,
+    ipAddress: clientMeta.ipAddress,
+    userAgent: clientMeta.userAgent,
+  });
+  if (!isAssigned) {
+    redirect("/atendimento");
   }
 
   const encounterData: EncounterWorkspaceData = {

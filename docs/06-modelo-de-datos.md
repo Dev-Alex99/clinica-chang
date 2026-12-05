@@ -437,17 +437,16 @@ Adendas cifradas *append-only* posteriores a la firma del registro psicológico.
 | `content_hash` | `CHAR(64)` | `NOT NULL` | SHA-256 del texto plano |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha inmutable |
 
-- **Política PostgreSQL RLS (Defensa en Profundidad)**:
+- **Política PostgreSQL RLS (Defensa en Profundidad)** — migración `0009_psychology_rls.sql`:
   ```sql
   ALTER TABLE psychology_records ENABLE ROW LEVEL SECURITY;
-  ALTER TABLE psychology_records FORCE ROW LEVEL SECURITY;
 
-  CREATE POLICY psychology_records_crp_only ON psychology_records
-    USING (
-      current_setting('app.current_role', true) = 'PSYCHOLOGIST'
-      AND psychologist_id = NULLIF(current_setting('app.current_professional_id', true), '')::uuid
-    );
+  CREATE POLICY psychology_records_owner ON psychology_records
+    USING (psychologist_id = NULLIF(current_setting('app.psychologist_id', true), '')::uuid)
+    WITH CHECK (psychologist_id = NULLIF(current_setting('app.psychologist_id', true), '')::uuid);
   ```
+  Igual para `psychology_record_addendums`. La aplicación corre como `clinica_chang_app` (sin superusuario ni `BYPASSRLS`) y el servicio fija `app.psychologist_id` por transacción. La función `psychology_record_ownership` expone solo metadatos de titularidad para responder `403` y auditar el intento. El propietario del esquema (migraciones y backups) no está sujeto a la política.
+- Columnas operativas añadidas: `users.must_change_password` (`0010`) y `last_editor_id` en `clinical_records` y `psychology_records` (`0011`, control de edición concurrente).
   - Ningún rol (`SECRETARY`, `ADMIN`, `DOCTOR`) puede leer ni listar filas de `psychology_records`.
   - Si un paciente cambia de psicólogo dentro de la clínica, se requiere un registro formal de transferencia de custodia auditable antes de autorizar lectura histórica.
 

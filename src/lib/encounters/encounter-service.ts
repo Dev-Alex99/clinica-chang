@@ -1,4 +1,4 @@
-import { and, count, eq, gte, lt, sql } from "drizzle-orm";
+import { and, count, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/db";
@@ -263,6 +263,35 @@ async function generateQueueNumber(
   const nextSeq = (row?.total ?? 0) + 1;
   const prefix = priorityQueuePrefix(priorityLevel);
   return `${prefix}${String(nextSeq).padStart(3, "0")}`;
+}
+
+async function assertNotAlreadyQueued(
+  tx: DbOrTx,
+  patientId: string,
+  professionalId: string,
+  now: Date,
+): Promise<void> {
+  const { start, nextDayStart } = getBahiaDayBounds(getBahiaDateString(now));
+  const [open] = await tx
+    .select({ id: encounters.id })
+    .from(encounters)
+    .where(
+      and(
+        eq(encounters.patientId, patientId),
+        eq(encounters.professionalId, professionalId),
+        inArray(encounters.status, ["WAITING", "CALLED", "IN_PROGRESS"]),
+        gte(encounters.checkedInAt, start),
+        lt(encounters.checkedInAt, nextDayStart),
+      ),
+    )
+    .limit(1);
+
+  if (open !== undefined) {
+    throw new EncounterConflictError(
+      `Patient ${patientId} already has open encounter ${open.id}`,
+      "Este paciente já está na fila deste profissional hoje.",
+    );
+  }
 }
 
 async function loadHydratedEncounter(
@@ -588,6 +617,10 @@ export async function checkInEncounter(
 
     const queueNumber =
       input.queueNumber ?? (await generateQueueNumber(tx, input.priorityLevel, now));
+    if (appointmentId === null) {
+      // Checked after the daily queue lock, so a double click cannot enqueue the patient twice.
+      await assertNotAlreadyQueued(tx, patientId, professionalId, now);
+    }
     const encounterId = generateUuidV7();
 
     const [created] = await tx
