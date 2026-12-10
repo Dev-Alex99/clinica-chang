@@ -28,7 +28,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
     const { searchParams } = new URL(request.url);
@@ -45,6 +45,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     if (parsed.format === "csv") {
       const clientMeta = extractRequestClientMetadata(request.headers);
       const { csv, filename } = await exportDailyOperationalReportCsv(
+        scope,
         actor,
         reportOptions,
         clientMeta,
@@ -60,7 +61,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       });
     }
 
-    const report = await getDailyOperationalReport(actor, reportOptions);
+    const report = await getDailyOperationalReport(scope, actor, reportOptions);
     return jsonResponse({ data: report }, 200);
   } catch (error: unknown) {
     if (error instanceof AuthorizationError) {

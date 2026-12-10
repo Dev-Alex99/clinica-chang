@@ -4,13 +4,12 @@ import { ZodError } from "zod";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
+import { createOrUpdateServicePrice, listServicePrices } from "@/lib/finance/finance-service";
 import {
-  createOrUpdateServicePrice,
   FinanceConflictError,
   FinanceNotFoundError,
-  listServicePrices,
   servicePriceUpsertSchema,
-} from "@/lib/finance/finance-service";
+} from "@/lib/finance/finance-schemas";
 import { logger } from "@/lib/logger";
 
 const NO_STORE_HEADERS = {
@@ -26,10 +25,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
-    const prices = await listServicePrices(actor);
+    const prices = await listServicePrices(scope, actor);
     return jsonResponse({ data: prices }, 200);
   } catch (error: unknown) {
     if (error instanceof AuthorizationError) {
@@ -62,7 +61,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let body: unknown;
   try {
@@ -77,7 +76,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     const parsed = servicePriceUpsertSchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const saved = await createOrUpdateServicePrice(actor, parsed, clientMeta);
+    const saved = await createOrUpdateServicePrice(scope, actor, parsed, clientMeta);
     return jsonResponse({ data: saved }, parsed.id !== undefined ? 200 : 201);
   } catch (error: unknown) {
     if (error instanceof AuthorizationError) {

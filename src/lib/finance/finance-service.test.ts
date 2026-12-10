@@ -1,38 +1,41 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
-import type { AppDatabase } from "@/db";
-import * as schema from "@/db/schema";
-import {
-  auditLogs,
-  patients,
-  payments,
-  servicePrices,
-  specialties,
-  userRoles,
-  users,
-} from "@/db/schema";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { auditLogs } from "@/db/schema";
+import type { TenantScope } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
+import type { TestDatabases } from "@/test/test-clinic";
 import {
   cancelPayment,
   createOrUpdateServicePrice,
   createPayment,
   exportDailyCashflowCsv,
-  FinanceConflictError,
   formatDailyCashflowCsv,
   generatePaymentReceiptPdf,
   listDailyPayments,
   listServicePrices,
 } from "./finance-service";
-import type { DailyPaymentsReport } from "./finance-service";
+import { FinanceConflictError } from "./finance-schemas";
+import type { DailyPaymentsReport } from "./finance-schemas";
+
+function staffActor(userId: string, role: "ADMIN" | "SECRETARY"): AuthActor {
+  return {
+    userId,
+    roles: [role],
+    activeRole: role,
+    isActive: true,
+    professionalId: null,
+    councilType: null,
+    councilNumber: null,
+  };
+}
 
 describe("Finance (Caixa Particular) service integration tests", () => {
-  let pool: Pool;
-  let db: AppDatabase;
+  let databases: TestDatabases;
+  let scope: TenantScope;
 
   const runSuffix = generateUuidV7().replace(/-/g, "").slice(-10);
   const testDate = "2026-10-18";
@@ -48,8 +51,6 @@ describe("Finance (Caixa Particular) service integration tests", () => {
   let specialtyId: string;
   let patientId: string;
 
-  const createdUserIds: string[] = [];
-  const createdPriceIds: string[] = [];
   const createdPaymentIds: string[] = [];
 
   const clientMeta: RequestClientMetadata = {
@@ -58,116 +59,34 @@ describe("Finance (Caixa Particular) service integration tests", () => {
   };
 
   beforeAll(async () => {
-    pool = new Pool({
-      connectionString: inject("testDatabaseUrl"),
-    });
-    db = drizzle(pool, { schema });
+    databases = openTestDatabases();
+    const clinic = await createTestClinic(databases);
+    scope = clinic.scope;
 
-    const adminUserId = generateUuidV7();
-    const secretaryUserId = generateUuidV7();
-    const doctorUserId = generateUuidV7();
-    const psychUserId = generateUuidV7();
+    adminActor = staffActor(await clinic.fixtures.user({ roles: ["ADMIN"] }), "ADMIN");
+    secretaryActor = staffActor(await clinic.fixtures.user({ roles: ["SECRETARY"] }), "SECRETARY");
+    specialtyId = await clinic.fixtures.specialty();
+    patientId = await clinic.fixtures.patient();
 
-    specialtyId = generateUuidV7();
-    patientId = generateUuidV7();
-
-    createdUserIds.push(adminUserId, secretaryUserId, doctorUserId, psychUserId);
-
-    await db.insert(users).values([
-      {
-        id: adminUserId,
-        email: `admin-fin-${runSuffix}@clinica-chang.test`,
-        passwordHash: "hash-placeholder",
-        fullName: `Admin Financeiro ${runSuffix}`,
-        isActive: true,
-      },
-      {
-        id: secretaryUserId,
-        email: `sec-fin-${runSuffix}@clinica-chang.test`,
-        passwordHash: "hash-placeholder",
-        fullName: `Secretária Caixa ${runSuffix}`,
-        isActive: true,
-      },
-      {
-        id: doctorUserId,
-        email: `doc-fin-${runSuffix}@clinica-chang.test`,
-        passwordHash: "hash-placeholder",
-        fullName: `Dr. Médico Restrito ${runSuffix}`,
-        isActive: true,
-      },
-      {
-        id: psychUserId,
-        email: `psy-fin-${runSuffix}@clinica-chang.test`,
-        passwordHash: "hash-placeholder",
-        fullName: `Psi. Psicóloga Restrita ${runSuffix}`,
-        isActive: true,
-      },
-    ]);
-
-    await db.insert(userRoles).values([
-      { userId: adminUserId, role: "ADMIN" },
-      { userId: secretaryUserId, role: "SECRETARY" },
-      { userId: doctorUserId, role: "DOCTOR" },
-      { userId: psychUserId, role: "PSYCHOLOGIST" },
-    ]);
-
-    await db.insert(specialties).values({
-      id: specialtyId,
-      code: `FIN_SPEC_${runSuffix.toUpperCase()}`,
-      namePt: `Clínica Geral ${runSuffix}`,
-      recordDomain: "MEDICAL",
-      defaultDurationMin: 30,
-      isActive: true,
-    });
-
-    await db.insert(patients).values({
-      id: patientId,
-      fullName: `Maria Souza Particular ${runSuffix}`,
-      socialName: null,
-      cpf: null,
-      birthDate: "1988-06-20",
-      biologicalSex: "FEMALE",
-      phone: "73999887766",
-      createdBy: secretaryUserId,
-    });
-
-    adminActor = {
-      userId: adminUserId,
-      roles: ["ADMIN"],
-      activeRole: "ADMIN",
-      isActive: true,
-      professionalId: null,
-      councilType: null,
-      councilNumber: null,
-    };
-
-    secretaryActor = {
-      userId: secretaryUserId,
-      roles: ["SECRETARY"],
-      activeRole: "SECRETARY",
-      isActive: true,
-      professionalId: null,
-      councilType: null,
-      councilNumber: null,
-    };
-
+    const doctor = await clinic.fixtures.professional({ councilType: "CRM" });
     doctorActor = {
-      userId: doctorUserId,
+      userId: doctor.userId,
       roles: ["DOCTOR"],
       activeRole: "DOCTOR",
       isActive: true,
-      professionalId: generateUuidV7(),
+      professionalId: doctor.professionalId,
       councilType: "CRM",
       councilNumber: "12345",
       councilActive: true,
     };
 
+    const psychologist = await clinic.fixtures.professional({ councilType: "CRP" });
     psychologistActor = {
-      userId: psychUserId,
+      userId: psychologist.userId,
       roles: ["PSYCHOLOGIST"],
       activeRole: "PSYCHOLOGIST",
       isActive: true,
-      professionalId: generateUuidV7(),
+      professionalId: psychologist.professionalId,
       councilType: "CRP",
       councilNumber: "03/12345",
       councilActive: true,
@@ -175,29 +94,12 @@ describe("Finance (Caixa Particular) service integration tests", () => {
   });
 
   afterAll(async () => {
-    if (createdPaymentIds.length > 0) {
-      await db.delete(payments).where(inArray(payments.id, createdPaymentIds));
-    }
-    if (createdPriceIds.length > 0) {
-      await db.delete(servicePrices).where(inArray(servicePrices.id, createdPriceIds));
-    }
-    await db.delete(specialties).where(eq(specialties.id, specialtyId));
-    if (createdUserIds.length > 0) {
-      await db.delete(userRoles).where(inArray(userRoles.userId, createdUserIds));
-      // audit_logs is append-only (PostgreSQL trigger blocks DELETE), so we keep
-      // audited users/patients intact and delete only non-audited test users.
-      const nonAuditedUsers = createdUserIds.filter(
-        (id) => id !== adminActor.userId && id !== secretaryActor.userId,
-      );
-      if (nonAuditedUsers.length > 0) {
-        await db.delete(users).where(inArray(users.id, nonAuditedUsers));
-      }
-    }
-    await pool.end();
+    await databases.end();
   });
 
   it("allows ADMIN to create and update service prices with SERVICE_PRICE_UPDATED audit, and SECRETARY to read only", async () => {
     const created = await createOrUpdateServicePrice(
+      scope,
       adminActor,
       {
         name: `Consulta Particular ${runSuffix}`,
@@ -206,15 +108,14 @@ describe("Finance (Caixa Particular) service integration tests", () => {
         isActive: true,
       },
       clientMeta,
-      db,
     );
-    createdPriceIds.push(created.id);
 
     expect(created.amountCents).toBe(25000);
     expect(created.specialtyId).toBe(specialtyId);
     expect(created.isActive).toBe(true);
 
     const updated = await createOrUpdateServicePrice(
+      scope,
       adminActor,
       {
         id: created.id,
@@ -224,13 +125,12 @@ describe("Finance (Caixa Particular) service integration tests", () => {
         isActive: true,
       },
       clientMeta,
-      db,
     );
 
     expect(updated.id).toBe(created.id);
     expect(updated.amountCents).toBe(28000);
 
-    const pricesForSecretary = await listServicePrices(secretaryActor, db);
+    const pricesForSecretary = await listServicePrices(scope, secretaryActor);
     expect(pricesForSecretary.some((p) => p.id === created.id && p.amountCents === 28000)).toBe(
       true,
     );
@@ -238,14 +138,14 @@ describe("Finance (Caixa Particular) service integration tests", () => {
     // SECRETARY cannot write service prices
     await expect(
       createOrUpdateServicePrice(
+        scope,
         secretaryActor,
         { name: `Tentativa Sec ${runSuffix}`, amountCents: 10000 },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
-    const auditRows = await db
+    const auditRows = await databases.owner
       .select()
       .from(auditLogs)
       .where(
@@ -260,6 +160,7 @@ describe("Finance (Caixa Particular) service integration tests", () => {
 
   it("records payments as SECRETARY, computes daily totals by method, generates branded PDF receipt, cancels payment, and exports CSV", async () => {
     const pixPayment = await createPayment(
+      scope,
       secretaryActor,
       {
         patientId,
@@ -269,7 +170,6 @@ describe("Finance (Caixa Particular) service integration tests", () => {
         notes: "Pagamento via QR Code",
       },
       clientMeta,
-      db,
       paidAtMorning,
     );
     createdPaymentIds.push(pixPayment.id);
@@ -279,6 +179,7 @@ describe("Finance (Caixa Particular) service integration tests", () => {
     expect(pixPayment.amountCents).toBe(25000);
 
     const cardPayment = await createPayment(
+      scope,
       secretaryActor,
       {
         patientId,
@@ -287,12 +188,12 @@ describe("Finance (Caixa Particular) service integration tests", () => {
         paymentMethod: "CREDIT_CARD",
       },
       clientMeta,
-      db,
       paidAtMidday,
     );
     createdPaymentIds.push(cardPayment.id);
 
     const cashPayment = await createPayment(
+      scope,
       secretaryActor,
       {
         patientId,
@@ -301,16 +202,15 @@ describe("Finance (Caixa Particular) service integration tests", () => {
         paymentMethod: "CASH",
       },
       clientMeta,
-      db,
       paidAtAfternoon,
     );
     createdPaymentIds.push(cashPayment.id);
 
     // Verify daily totals before cancellation
     const reportBefore = await listDailyPayments(
+      scope,
       secretaryActor,
       { date: testDate },
-      db,
       paidAtAfternoon,
     );
     expect(reportBefore.dateBahia).toBe(testDate);
@@ -324,12 +224,7 @@ describe("Finance (Caixa Particular) service integration tests", () => {
     expect(reportBefore.summary.byMethod.TRANSFER).toBe(0);
 
     // Generate branded PDF receipt
-    const receipt = await generatePaymentReceiptPdf(
-      secretaryActor,
-      pixPayment.id,
-      clientMeta,
-      db,
-    );
+    const receipt = await generatePaymentReceiptPdf(scope, secretaryActor, pixPayment.id, clientMeta);
     expect(receipt.mimeType).toBe("application/pdf");
     expect(receipt.fileName).toBe(`recibo-${pixPayment.receiptNumber}.pdf`);
     const pdfHeader = Buffer.from(receipt.bytes.slice(0, 5)).toString("ascii");
@@ -338,11 +233,11 @@ describe("Finance (Caixa Particular) service integration tests", () => {
 
     // Cancel cash payment & check audit log
     const cancelled = await cancelPayment(
+      scope,
       secretaryActor,
       cashPayment.id,
       { reason: "Lançamento em duplicidade na recepção" },
       clientMeta,
-      db,
       paidAtAfternoon,
     );
     expect(cancelled.status).toBe("CANCELLED");
@@ -351,29 +246,18 @@ describe("Finance (Caixa Particular) service integration tests", () => {
 
     // Double cancellation rejected with 409
     await expect(
-      cancelPayment(
-        secretaryActor,
-        cashPayment.id,
-        { reason: "Segunda tentativa" },
-        clientMeta,
-        db,
-      ),
+      cancelPayment(scope, secretaryActor, cashPayment.id, { reason: "Segunda tentativa" }, clientMeta),
     ).rejects.toBeInstanceOf(FinanceConflictError);
 
     // Daily summary after cancellation excludes cancelled amount
-    const reportAfter = await listDailyPayments(
-      adminActor,
-      { date: testDate },
-      db,
-      paidAtAfternoon,
-    );
+    const reportAfter = await listDailyPayments(scope, adminActor, { date: testDate }, paidAtAfternoon);
     expect(reportAfter.summary.countPaid).toBe(2);
     expect(reportAfter.summary.countCancelled).toBe(1);
     expect(reportAfter.summary.totalPaidCents).toBe(43050);
     expect(reportAfter.summary.byMethod.CASH).toBe(0);
 
     // Verify audit logs for PAYMENT_RECORDED, PAYMENT_RECEIPT_GENERATED, PAYMENT_CANCELLED
-    const paymentAuditRows = await db
+    const paymentAuditRows = await databases.owner
       .select({ action: auditLogs.action, resourceId: auditLogs.resourceId })
       .from(auditLogs)
       .where(
@@ -391,14 +275,14 @@ describe("Finance (Caixa Particular) service integration tests", () => {
 
     // Export CSV
     const exported = await exportDailyCashflowCsv(
+      scope,
       secretaryActor,
       { date: testDate },
       clientMeta,
-      db,
       paidAtAfternoon,
     );
     expect(exported.filename).toBe(`clinica-chang-caixa-${testDate}.csv`);
-    expect(exported.csv.startsWith("\uFEFF")).toBe(true);
+    expect(exported.csv.startsWith("﻿")).toBe(true);
     expect(exported.csv).toContain(
       "Recibo;Data/Hora;Paciente;Serviço;Forma de Pagamento;Valor (R$);Status;Recebido por",
     );
@@ -448,7 +332,7 @@ describe("Finance (Caixa Particular) service integration tests", () => {
     };
 
     const csv = formatDailyCashflowCsv(syntheticReport);
-    expect(csv.startsWith("\uFEFF")).toBe(true);
+    expect(csv.startsWith("﻿")).toBe(true);
     expect(csv).toContain("'=CMD|' /C calc'!A0");
     expect(csv).toContain("\"' +Consulta Especial; VIP\"".replace("' +", "'+"));
     expect(csv).toContain("'@Secretaria");
@@ -458,22 +342,23 @@ describe("Finance (Caixa Particular) service integration tests", () => {
     const paymentIdForTest = createdPaymentIds[0] ?? generateUuidV7();
 
     for (const restrictedActor of [doctorActor, psychologistActor]) {
-      await expect(listServicePrices(restrictedActor, db)).rejects.toBeInstanceOf(
+      await expect(listServicePrices(scope, restrictedActor)).rejects.toBeInstanceOf(
         AuthorizationError,
       );
       await expect(
         createOrUpdateServicePrice(
+          scope,
           restrictedActor,
           { name: "Bloqueado", amountCents: 10000 },
           clientMeta,
-          db,
         ),
       ).rejects.toBeInstanceOf(AuthorizationError);
       await expect(
-        listDailyPayments(restrictedActor, { date: testDate }, db),
+        listDailyPayments(scope, restrictedActor, { date: testDate }),
       ).rejects.toBeInstanceOf(AuthorizationError);
       await expect(
         createPayment(
+          scope,
           restrictedActor,
           {
             patientId,
@@ -482,14 +367,13 @@ describe("Finance (Caixa Particular) service integration tests", () => {
             paymentMethod: "PIX",
           },
           clientMeta,
-          db,
         ),
       ).rejects.toBeInstanceOf(AuthorizationError);
       await expect(
-        cancelPayment(restrictedActor, paymentIdForTest, { reason: "Bloqueado" }, clientMeta, db),
+        cancelPayment(scope, restrictedActor, paymentIdForTest, { reason: "Bloqueado" }, clientMeta),
       ).rejects.toBeInstanceOf(AuthorizationError);
       await expect(
-        generatePaymentReceiptPdf(restrictedActor, paymentIdForTest, clientMeta, db),
+        generatePaymentReceiptPdf(scope, restrictedActor, paymentIdForTest, clientMeta),
       ).rejects.toBeInstanceOf(AuthorizationError);
     }
   });

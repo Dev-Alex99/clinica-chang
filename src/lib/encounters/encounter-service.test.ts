@@ -18,7 +18,8 @@ import { generateUuidV7 } from "@/db/uuid";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { listAuditLogs } from "@/lib/admin/admin-service";
+import { createTenantScope, LEGACY_CLINIC_ID } from "@/db/tenant-scope";
+import { listAuditLogs } from "@/lib/admin/audit-console-service";
 import { AUDIT_ACTION_OPTIONS } from "@/lib/audit/audit-actions";
 import { signMinimalClinicalRecord } from "@/test/clinical-record-fixtures";
 import {
@@ -582,16 +583,16 @@ describe("encounter-service integration tests (clinica_chang_test)", () => {
     }
 
     const checkInResult = await listAuditLogs(
+      createTenantScope(LEGACY_CLINIC_ID, db),
       adminActor,
       { action: checkInOption.value, resourceType: "encounter", limit: 200 },
-      db,
     );
     expect(checkInResult.items.some((item) => item.resourceId === checkedIn.id)).toBe(true);
 
     const statusChangeResult = await listAuditLogs(
+      createTenantScope(LEGACY_CLINIC_ID, db),
       adminActor,
       { action: statusChangeOption.value, resourceType: "encounter", limit: 200 },
-      db,
     );
     expect(statusChangeResult.items.some((item) => item.resourceId === called.id)).toBe(true);
   });

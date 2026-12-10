@@ -1,8 +1,7 @@
 import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
-import type { AppDatabase } from "@/db";
 import { appointments, encounters, professionals, users } from "@/db/schema";
+import type { TenantScope } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { assertAuthorized } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
@@ -155,9 +154,9 @@ function computeRoundedAverage(sum: number, samples: number): number | null {
  * Strictly `ADMIN`-only. Contains ZERO clinical or psychological data.
  */
 export async function getDailyOperationalReport(
+  scope: TenantScope,
   actor: AuthActor,
   options: DailyReportOptions = {},
-  db: AppDatabase = getDb(),
   now: Date = new Date(),
 ): Promise<DailyOperationalReport> {
   // Strictly ADMIN-only: `audit_logs:read` (without targetUserId) and `clinic_config:read`
@@ -168,8 +167,9 @@ export async function getDailyOperationalReport(
   const dateBahia = parsed.date ?? getTodayBahiaDateString(now);
   const { startUtc, endUtc } = getBahiaDayUtcRange(dateBahia);
 
-  const [encounterRows, unencounteredAppointmentRows] = await Promise.all([
-    db
+  // RLS confines both queries to the scope's clinic.
+  const { encounterRows, unencounteredAppointmentRows } = await scope.run(async (tx) => ({
+    encounterRows: await tx
       .select({
         appointmentId: encounters.appointmentId,
         professionalId: encounters.professionalId,
@@ -186,7 +186,7 @@ export async function getDailyOperationalReport(
       .where(
         and(gte(encounters.checkedInAt, startUtc), lte(encounters.checkedInAt, endUtc)),
       ),
-    db
+    unencounteredAppointmentRows: await tx
       .select({
         appointmentId: appointments.id,
         professionalId: appointments.professionalId,
@@ -203,7 +203,7 @@ export async function getDailyOperationalReport(
           inArray(appointments.status, ["NO_SHOW", "CANCELLED"]),
         ),
       ),
-  ]);
+  }));
 
   const byProfessional = new Map<string, MutableAccumulator>();
   const encounteredAppointmentIds = new Set<string>();
@@ -404,35 +404,37 @@ export function formatDailyReportCsv(report: DailyOperationalReport): string {
  * fail-closed `REPORT_EXPORTED` audit event before returning the payload.
  */
 export async function exportDailyOperationalReportCsv(
+  scope: TenantScope,
   actor: AuthActor,
   options: DailyReportOptions,
   clientMeta: RequestClientMetadata,
-  db: AppDatabase = getDb(),
   now: Date = new Date(),
 ): Promise<ExportedDailyReportCsv> {
   assertAuthorized(actor, "audit_logs", "export");
   assertAuthorized(actor, "clinic_config", "read");
 
-  const report = await getDailyOperationalReport(actor, options, db, now);
+  const report = await getDailyOperationalReport(scope, actor, options, now);
   const csv = formatDailyReportCsv(report);
   const filename = `clinica-chang-resumo-${report.dateBahia}.csv`;
 
-  await recordAuditEvent(db, {
-    actorId: actor.userId,
-    actorRole: resolveActorRole(actor),
-    action: "REPORT_EXPORTED",
-    resourceType: "clinic_config",
-    resourceId: null,
-    patientId: null,
-    ipAddress: clientMeta.ipAddress,
-    userAgent: clientMeta.userAgent,
-    metadata: {
-      reportType: "DAILY_OPERATIONAL",
-      format: "csv",
-      dateBahia: report.dateBahia,
-      professionalCount: report.professionals.length,
-    },
-  });
+  await scope.run((tx) =>
+    recordAuditEvent(tx, {
+      actorId: actor.userId,
+      actorRole: resolveActorRole(actor),
+      action: "REPORT_EXPORTED",
+      resourceType: "clinic_config",
+      resourceId: null,
+      patientId: null,
+      ipAddress: clientMeta.ipAddress,
+      userAgent: clientMeta.userAgent,
+      metadata: {
+        reportType: "DAILY_OPERATIONAL",
+        format: "csv",
+        dateBahia: report.dateBahia,
+        professionalCount: report.professionals.length,
+      },
+    }),
+  );
 
   return { report, csv, filename };
 }

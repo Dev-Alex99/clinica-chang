@@ -280,7 +280,8 @@ export const payments = pgTable(
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
-    receiptNumber: varchar("receipt_number", { length: 32 }).notNull().unique(),
+    // Unique per clinic (uq_payments_clinic_receipt_number): each clinic numbers its own receipts.
+    receiptNumber: varchar("receipt_number", { length: 32 }).notNull(),
     patientId: uuid("patient_id")
       .notNull()
       .references(() => patients.id),
@@ -302,7 +303,8 @@ export const payments = pgTable(
   (table) => [
     check("chk_payments_amount_positive", sql`${table.amountCents} > 0`),
     uniqueIndex("uq_payments_clinic_receipt_number").on(table.clinicId, table.receiptNumber),
-    index("idx_payments_paid_at_status").on(table.paidAt, table.status),
+    // The daily cashier lists one clinic's payments by `paid_at` range (RLS adds the clinic).
+    index("idx_payments_clinic_paid_at").on(table.clinicId, table.paidAt),
     index("idx_payments_patient").on(table.patientId),
   ],
 );

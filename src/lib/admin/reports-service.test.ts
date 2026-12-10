@@ -1,9 +1,7 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { and, desc, eq } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { AppDatabase } from "@/db";
-import * as schema from "@/db/schema";
+import type { ClinicId } from "@/db/clinic-id";
 import {
   appointments,
   auditLogs,
@@ -19,6 +17,8 @@ import { generateUuidV7 } from "@/db/uuid";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
+import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import {
   escapeCsvCell,
   exportDailyOperationalReportCsv,
@@ -28,8 +28,11 @@ import {
 import type { DailyOperationalReport } from "./reports-service";
 
 describe("Admin daily operational report service integration tests", () => {
-  let pool: Pool;
+  let databases: TestDatabases;
+  let clinic: TestClinic;
+  /** Schema owner: fixtures are written as owner, each row naming its clinic explicitly. */
   let db: AppDatabase;
+  let clinicId: ClinicId;
 
   const runSuffix = generateUuidV7().replace(/-/g, "").slice(-10);
   const reportDate = "2026-09-15";
@@ -46,20 +49,16 @@ describe("Admin daily operational report service integration tests", () => {
   let specialtyPsychId: string;
   let patientId: string;
 
-  const createdUserIds: string[] = [];
-  const createdEncounterIds: string[] = [];
-  const createdAppointmentIds: string[] = [];
-
   const clientMeta: RequestClientMetadata = {
     ipAddress: "127.0.0.1",
     userAgent: "vitest-admin-reports-service",
   };
 
   beforeAll(async () => {
-    pool = new Pool({
-      connectionString: inject("testDatabaseUrl"),
-    });
-    db = drizzle(pool, { schema });
+    databases = openTestDatabases();
+    clinic = await createTestClinic(databases);
+    db = databases.owner;
+    clinicId = clinic.clinicId;
 
     const adminUserId = generateUuidV7();
     const doctorUserId = generateUuidV7();
@@ -72,8 +71,6 @@ describe("Admin daily operational report service integration tests", () => {
     specialtyMedicalId = generateUuidV7();
     specialtyPsychId = generateUuidV7();
     patientId = generateUuidV7();
-
-    createdUserIds.push(adminUserId, doctorUserId, secretaryUserId, psychUserId);
 
     const dummyHash =
       "scrypt$N=16384,r=8,p=1$00112233445566778899aabbccddeeff$00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
@@ -106,14 +103,15 @@ describe("Admin daily operational report service integration tests", () => {
     ]);
 
     await db.insert(userRoles).values([
-      { userId: adminUserId, role: "ADMIN" },
-      { userId: doctorUserId, role: "DOCTOR" },
-      { userId: secretaryUserId, role: "SECRETARY" },
-      { userId: psychUserId, role: "PSYCHOLOGIST" },
+      { clinicId, userId: adminUserId, role: "ADMIN" },
+      { clinicId, userId: doctorUserId, role: "DOCTOR" },
+      { clinicId, userId: secretaryUserId, role: "SECRETARY" },
+      { clinicId, userId: psychUserId, role: "PSYCHOLOGIST" },
     ]);
 
     await db.insert(rooms).values({
       id: roomId,
+      clinicId,
       code: `RPT-${runSuffix.slice(0, 8).toUpperCase()}`,
       namePt: `Consultório Relatório ${runSuffix}`,
       roomType: "GENERAL",
@@ -122,12 +120,14 @@ describe("Admin daily operational report service integration tests", () => {
     await db.insert(specialties).values([
       {
         id: specialtyMedicalId,
+        clinicId,
         code: `MED_RPT_${runSuffix.toUpperCase()}`,
         namePt: "Clínica Geral (Teste)",
         recordDomain: "MEDICAL",
       },
       {
         id: specialtyPsychId,
+        clinicId,
         code: `PSI_RPT_${runSuffix.toUpperCase()}`,
         namePt: "Psicologia (Teste)",
         recordDomain: "PSYCHOLOGY",
@@ -138,6 +138,7 @@ describe("Admin daily operational report service integration tests", () => {
     await db.insert(professionals).values([
       {
         id: doctorProfId,
+        clinicId,
         userId: doctorUserId,
         councilType: "CRM",
         councilNumber: `RPTM${runSuffix.slice(0, 6)}`,
@@ -148,6 +149,7 @@ describe("Admin daily operational report service integration tests", () => {
       },
       {
         id: psychProfId,
+        clinicId,
         userId: psychUserId,
         councilType: "CRP",
         councilNumber: `RPTP${runSuffix.slice(0, 6)}`,
@@ -160,6 +162,7 @@ describe("Admin daily operational report service integration tests", () => {
 
     await db.insert(patients).values({
       id: patientId,
+      clinicId,
       fullName: "Paciente Relatório Teste",
       birthDate: "1990-05-10",
       biologicalSex: "FEMALE",
@@ -190,11 +193,9 @@ describe("Admin daily operational report service integration tests", () => {
     const encPrevDay = generateUuidV7();
     const apptNoShow = generateUuidV7();
 
-    createdEncounterIds.push(enc1, enc2, enc3, enc4, enc5, enc6, encPrevDay);
-    createdAppointmentIds.push(apptNoShow);
-
     await db.insert(appointments).values({
       id: apptNoShow,
+      clinicId,
       patientId,
       professionalId: doctorProfId,
       specialtyId: specialtyMedicalId,
@@ -208,6 +209,7 @@ describe("Admin daily operational report service integration tests", () => {
     await db.insert(encounters).values([
       {
         id: enc1,
+        clinicId,
         patientId,
         professionalId: doctorProfId,
         specialtyId: specialtyMedicalId,
@@ -222,6 +224,7 @@ describe("Admin daily operational report service integration tests", () => {
       },
       {
         id: enc2,
+        clinicId,
         patientId,
         professionalId: doctorProfId,
         specialtyId: specialtyMedicalId,
@@ -236,6 +239,7 @@ describe("Admin daily operational report service integration tests", () => {
       },
       {
         id: enc3,
+        clinicId,
         patientId,
         professionalId: doctorProfId,
         specialtyId: specialtyMedicalId,
@@ -249,6 +253,7 @@ describe("Admin daily operational report service integration tests", () => {
       },
       {
         id: enc4,
+        clinicId,
         patientId,
         professionalId: doctorProfId,
         specialtyId: specialtyMedicalId,
@@ -260,6 +265,7 @@ describe("Admin daily operational report service integration tests", () => {
       },
       {
         id: enc5,
+        clinicId,
         patientId,
         professionalId: psychProfId,
         specialtyId: specialtyPsychId,
@@ -274,6 +280,7 @@ describe("Admin daily operational report service integration tests", () => {
       },
       {
         id: enc6,
+        clinicId,
         patientId,
         professionalId: psychProfId,
         specialtyId: specialtyPsychId,
@@ -285,6 +292,7 @@ describe("Admin daily operational report service integration tests", () => {
       },
       {
         id: encPrevDay,
+        clinicId,
         patientId,
         professionalId: doctorProfId,
         specialtyId: specialtyMedicalId,
@@ -342,32 +350,11 @@ describe("Admin daily operational report service integration tests", () => {
   });
 
   afterAll(async () => {
-    if (createdEncounterIds.length > 0) {
-      await db.delete(encounters).where(inArray(encounters.id, createdEncounterIds));
-    }
-    if (createdAppointmentIds.length > 0) {
-      await db.delete(appointments).where(inArray(appointments.id, createdAppointmentIds));
-    }
-    await db.delete(patients).where(eq(patients.id, patientId));
-    await db
-      .delete(professionals)
-      .where(inArray(professionals.id, [doctorProfId, psychProfId]));
-    await db
-      .delete(specialties)
-      .where(inArray(specialties.id, [specialtyMedicalId, specialtyPsychId]));
-    await db.delete(rooms).where(eq(rooms.id, roomId));
-    await db.delete(userRoles).where(inArray(userRoles.userId, createdUserIds));
-    // Note: audit_logs is append-only (PostgreSQL trigger blocks DELETE), so we keep audit rows intact
-    // and only delete users if they have no audit_logs FK references.
-    const nonAuditedUsers = createdUserIds.filter((id) => id !== adminActor.userId);
-    if (nonAuditedUsers.length > 0) {
-      await db.delete(users).where(inArray(users.id, nonAuditedUsers));
-    }
-    await pool.end();
+    await databases.end();
   });
 
   it("computes accurate per-professional aggregates and clinic-wide totals for America/Bahia date", async () => {
-    const report = await getDailyOperationalReport(adminActor, { date: reportDate }, db);
+    const report = await getDailyOperationalReport(clinic.scope, adminActor, { date: reportDate });
 
     expect(report.dateBahia).toBe(reportDate);
 
@@ -400,25 +387,18 @@ describe("Admin daily operational report service integration tests", () => {
       avgConsultationMinutes: 50,
     });
 
-    // Clinic-wide totals (weighted average: wait = (10+20+15+6)/4 = 12.75 -> 13; consult = (25+35+50)/3 = 36.67 -> 37)
-    expect(report.totals.finishedCount).toBeGreaterThanOrEqual(3);
-    expect(report.totals.inProgressCount).toBeGreaterThanOrEqual(1);
-    expect(report.totals.waitingCount).toBeGreaterThanOrEqual(1);
-    expect(report.totals.noShowCount).toBeGreaterThanOrEqual(1);
-    expect(report.totals.cancelledCount).toBeGreaterThanOrEqual(1);
-
-    // If no other tests wrote to 2026-09-15, totals match exactly:
-    if (report.professionals.length === 2) {
-      expect(report.totals).toEqual({
-        finishedCount: 3,
-        inProgressCount: 1,
-        waitingCount: 1,
-        noShowCount: 1,
-        cancelledCount: 1,
-        avgWaitMinutes: 13,
-        avgConsultationMinutes: 37,
-      });
-    }
+    // The suite's own clinic holds only these rows, so the clinic-wide totals are exact
+    // (weighted average: wait = (10+20+15+6)/4 = 12.75 -> 13; consult = (25+35+50)/3 = 36.67 -> 37).
+    expect(report.professionals).toHaveLength(2);
+    expect(report.totals).toEqual({
+      finishedCount: 3,
+      inProgressCount: 1,
+      waitingCount: 1,
+      noShowCount: 1,
+      cancelledCount: 1,
+      avgWaitMinutes: 13,
+      avgConsultationMinutes: 37,
+    });
   });
 
   it("formats Brazilian Excel CSV with UTF-8 BOM, semicolon delimiter, Portuguese headers, and formula-injection escaping", () => {
@@ -481,10 +461,10 @@ describe("Admin daily operational report service integration tests", () => {
 
   it("records a fail-closed REPORT_EXPORTED audit event when exporting CSV", async () => {
     const exported = await exportDailyOperationalReportCsv(
+      clinic.scope,
       adminActor,
       { date: reportDate },
       clientMeta,
-      db,
     );
 
     expect(exported.filename).toBe(`clinica-chang-resumo-${reportDate}.csv`);
@@ -515,13 +495,13 @@ describe("Admin daily operational report service integration tests", () => {
   it("rejects non-admin actors (DOCTOR, SECRETARY, PSYCHOLOGIST) with 403 AuthorizationError", async () => {
     for (const nonAdmin of [doctorActor, secretaryActor, psychologistActor]) {
       await expect(
-        getDailyOperationalReport(nonAdmin, { date: reportDate }, db),
+        getDailyOperationalReport(clinic.scope, nonAdmin, { date: reportDate }),
       ).rejects.toSatisfy((error: unknown) => {
         return error instanceof AuthorizationError && error.statusCode === 403;
       });
 
       await expect(
-        exportDailyOperationalReportCsv(nonAdmin, { date: reportDate }, clientMeta, db),
+        exportDailyOperationalReportCsv(clinic.scope, nonAdmin, { date: reportDate }, clientMeta),
       ).rejects.toSatisfy((error: unknown) => {
         return error instanceof AuthorizationError && error.statusCode === 403;
       });

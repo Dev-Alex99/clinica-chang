@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { ZodError } from "zod";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
-import { listAuditLogs, listAuditLogsFilterSchema } from "@/lib/admin/admin-service";
+import { listAuditLogs, listAuditLogsFilterSchema } from "@/lib/admin/audit-console-service";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { logger } from "@/lib/logger";
 
@@ -19,7 +19,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
     const rawQuery: Record<string, string> = {};
@@ -28,7 +28,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     });
 
     const parsedFilter = listAuditLogsFilterSchema.parse(rawQuery);
-    const result = await listAuditLogs(actor, parsedFilter);
+    const result = await listAuditLogs(scope, actor, parsedFilter);
 
     return jsonResponse(
       {

@@ -6,7 +6,8 @@ import * as schema from "@/db/schema";
 import { patients, professionals, rooms, specialties, users } from "@/db/schema";
 import type { AppointmentStatus, EncounterStatus } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
-import { listAuditLogs } from "@/lib/admin/admin-service";
+import { createTenantScope, LEGACY_CLINIC_ID } from "@/db/tenant-scope";
+import { listAuditLogs } from "@/lib/admin/audit-console-service";
 import {
   createAppointment,
   InvalidAppointmentTransitionError,
@@ -218,6 +219,7 @@ describe("encounter closure keeps the appointment in sync (clinica_chang_test)",
     expect(rebooked.status).toBe("SCHEDULED");
 
     const audit = await listAuditLogs(
+      createTenantScope(LEGACY_CLINIC_ID, db),
       adminActor,
       {
         action: "APPOINTMENT_STATUS_CHANGE",
@@ -225,7 +227,6 @@ describe("encounter closure keeps the appointment in sync (clinica_chang_test)",
         from: startedAt,
         limit: 200,
       },
-      db,
     );
     const syncEntry = audit.items.find((item) => item.resourceId === appointmentId);
     expect(syncEntry?.metadata).toMatchObject({
@@ -258,6 +259,7 @@ describe("encounter closure keeps the appointment in sync (clinica_chang_test)",
     expect(rebooked.status).toBe("SCHEDULED");
 
     const audit = await listAuditLogs(
+      createTenantScope(LEGACY_CLINIC_ID, db),
       adminActor,
       {
         action: "APPOINTMENT_STATUS_CHANGE",
@@ -265,7 +267,6 @@ describe("encounter closure keeps the appointment in sync (clinica_chang_test)",
         from: startedAt,
         limit: 200,
       },
-      db,
     );
     const syncEntry = audit.items.find((item) => item.resourceId === appointmentId);
     expect(syncEntry?.metadata).toMatchObject({
@@ -343,6 +344,7 @@ describe("encounter closure keeps the appointment in sync (clinica_chang_test)",
 
     expect(await appointmentStatusOf(appointment.id)).toBe("COMPLETED");
     const audit = await listAuditLogs(
+      createTenantScope(LEGACY_CLINIC_ID, db),
       adminActor,
       {
         action: "APPOINTMENT_STATUS_CHANGE",
@@ -350,7 +352,6 @@ describe("encounter closure keeps the appointment in sync (clinica_chang_test)",
         from: startedAt,
         limit: 200,
       },
-      db,
     );
     expect(
       audit.items.find((item) => item.resourceId === appointment.id)?.metadata,

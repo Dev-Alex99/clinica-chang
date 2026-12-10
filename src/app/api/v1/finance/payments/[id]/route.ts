@@ -4,13 +4,13 @@ import { ZodError } from "zod";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
+import { cancelPayment } from "@/lib/finance/finance-service";
 import {
-  cancelPayment,
   cancelPaymentSchema,
   FinanceConflictError,
   FinanceNotFoundError,
   paymentIdParamSchema,
-} from "@/lib/finance/finance-service";
+} from "@/lib/finance/finance-schemas";
 import { logger } from "@/lib/logger";
 
 const NO_STORE_HEADERS = {
@@ -33,7 +33,7 @@ export async function PATCH(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let body: unknown;
   try {
@@ -51,7 +51,7 @@ export async function PATCH(
     const parsed = cancelPaymentSchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
 
-    const cancelled = await cancelPayment(actor, paymentId, parsed, clientMeta);
+    const cancelled = await cancelPayment(scope, actor, paymentId, parsed, clientMeta);
     return jsonResponse({ data: cancelled }, 200);
   } catch (error: unknown) {
     if (error instanceof AuthorizationError) {
