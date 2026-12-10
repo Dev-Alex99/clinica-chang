@@ -13,12 +13,17 @@ import { TvPairingModal } from "@/components/layout/tv-pairing-modal";
 import { MfaSettingsDialog } from "@/components/auth/mfa-settings-dialog";
 import { ChangePasswordDialog } from "@/components/layout/change-password-dialog";
 import { SessionExpiredDialog } from "@/components/layout/session-expired-dialog";
+import { ClinicContextChangedDialog } from "@/components/layout/clinic-context-changed-dialog";
+import { rememberActiveClinic } from "@/lib/client/clinic-context";
+import type { ShellClinic } from "@/lib/client/clinic-context";
 import { flushUnsavedWork, hasUnsavedWork } from "@/lib/client/unsaved-changes";
 import { hasAnyRole } from "@/lib/auth/roles";
 import type { AuthActor, Role } from "@/lib/auth/roles";
 
 export interface AppShellProps {
   actor: AuthActor;
+  /** Active clinic of the session; mutations from this tab are bound to it. */
+  clinic: ShellClinic;
   activePath: "/recepcao" | "/atendimento" | "/financeiro" | "/admin";
   children: ReactNode;
 }
@@ -49,7 +54,9 @@ function resolveActorIdentifier(actor: AuthActor): string | null {
   return null;
 }
 
-export function AppShell({ actor, activePath, children }: AppShellProps) {
+export function AppShell({ actor, clinic, activePath, children }: AppShellProps) {
+  // Idempotent, so safe during render: it must be set before any child can send a mutation.
+  rememberActiveClinic(clinic.clinicId);
   const router = useRouter();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isTvModalOpen, setIsTvModalOpen] = useState(false);
@@ -126,6 +133,21 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
             >
               <ClinicaChangLogo variant="compact" aquaAccent />
             </Link>
+
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="font-semibold text-[#263547]" title="Clínica ativa">
+                {clinic.displayName}
+              </span>
+              {clinic.canSwitchClinic && (
+                // A full page load: the next clinic starts with no state from this one.
+                <a
+                  href="/selecionar-clinica"
+                  className="rounded-lg px-2 py-1 text-xs font-semibold text-[#1E7A84] underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
+                >
+                  Trocar clínica
+                </a>
+              )}
+            </div>
 
             <nav
               aria-label="Principal"
@@ -325,6 +347,12 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
           }}
         />
       )}
+
+      <ClinicContextChangedDialog
+        onReload={() => {
+          window.location.reload();
+        }}
+      />
 
       <SessionExpiredDialog
         userId={actor.userId}

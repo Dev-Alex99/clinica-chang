@@ -16,6 +16,7 @@ export const AUDIT_ACTIONS = {
   LOGIN_RATE_LIMITED: "Login bloqueado por excesso de tentativas",
   LOGOUT: "Logout",
   SESSION_LOCKED: "Sessão bloqueada",
+  CLINIC_SELECTED: "Entrada no contexto da clínica",
   PASSWORD_CHANGED: "Senha alterada",
   PASSWORD_CHANGE_FAILED: "Falha ao alterar senha",
   MFA_ENROLLED: "Verificação em duas etapas ativada",

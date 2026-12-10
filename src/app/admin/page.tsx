@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { AdminDashboardClient } from "@/components/admin/admin-dashboard-client";
 import { AppShell } from "@/components/layout/app-shell";
 import { hasRole } from "@/lib/auth/roles";
-import { getCurrentActor } from "@/lib/auth/session";
+import { requireTenantPageContext } from "@/lib/auth/tenant-context";
 
 export const metadata: Metadata = {
   title: "Administração — Clínica Chang",
@@ -12,18 +12,15 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminPage() {
-  const actor = await getCurrentActor();
-
-  if (actor === null) {
-    redirect("/login");
-  }
+  const tenant = await requireTenantPageContext();
+  const { actor } = tenant;
 
   if (!hasRole(actor, "ADMIN")) {
     redirect("/recepcao");
   }
 
   return (
-    <AppShell actor={actor} activePath="/admin">
+    <AppShell actor={actor} clinic={tenant.shellClinic} activePath="/admin">
       <AdminDashboardClient />
     </AppShell>
   );

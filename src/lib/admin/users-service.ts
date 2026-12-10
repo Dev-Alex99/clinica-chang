@@ -586,7 +586,7 @@ export async function createAdminUser(
 
     const pgInfo = extractPgErrorInfo(error);
     if (pgInfo?.code === "23505") {
-      if (pgInfo.constraint === "uq_professionals_council") {
+      if (pgInfo.constraint === "uq_professionals_clinic_council") {
         throw new AdminUserConflictError(
           "COUNCIL_ALREADY_EXISTS",
           "Professional council registration already exists",
@@ -1004,7 +1004,7 @@ export async function updateAdminUser(
 
     const pgInfo = extractPgErrorInfo(error);
     if (pgInfo?.code === "23505") {
-      if (pgInfo.constraint === "uq_professionals_council") {
+      if (pgInfo.constraint === "uq_professionals_clinic_council") {
         throw new AdminUserConflictError(
           "COUNCIL_ALREADY_EXISTS",
           "Professional council registration already exists",

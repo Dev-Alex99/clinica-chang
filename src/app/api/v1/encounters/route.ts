@@ -2,10 +2,8 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { ENCOUNTER_STATUSES } from "@/db/schema/enums";
 import type { EncounterStatus } from "@/db/schema/enums";
-import {
-  extractRequestClientMetadata,
-  getCurrentActor,
-} from "@/lib/auth/session";
+import { requireTenantContext } from "@/lib/auth/tenant-context";
+import { extractRequestClientMetadata } from "@/lib/auth/session";
 import {
   checkInEncounter,
   checkInEncounterInputSchema,
@@ -20,19 +18,11 @@ function isEncounterStatus(value: string): value is EncounterStatus {
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
-    const actor = await getCurrentActor();
-    if (actor === null) {
-      return NextResponse.json(
-        {
-          type: "about:blank",
-          title: "Unauthorized",
-          status: 401,
-          code: "UNAUTHORIZED",
-          detail: "Sessão expirada ou não autenticada.",
-        },
-        { status: 401, headers: { "Cache-Control": "no-store" } },
-      );
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
     }
+    const { actor } = tenant;
 
     const searchParams = request.nextUrl.searchParams;
     const rawDate = searchParams.get("date");
@@ -76,19 +66,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
-    const actor = await getCurrentActor();
-    if (actor === null) {
-      return NextResponse.json(
-        {
-          type: "about:blank",
-          title: "Unauthorized",
-          status: 401,
-          code: "UNAUTHORIZED",
-          detail: "Sessão expirada ou não autenticada.",
-        },
-        { status: 401, headers: { "Cache-Control": "no-store" } },
-      );
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
     }
+    const { actor } = tenant;
 
     let body: unknown;
     try {

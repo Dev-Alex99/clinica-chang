@@ -1,26 +1,20 @@
+import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
+import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { getClinicCatalog } from "@/lib/appointments/appointment-service";
 import { AuthorizationError } from "@/lib/auth/rbac";
-import { getCurrentActor } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
 } as const;
 
-export async function GET(): Promise<NextResponse> {
-  const actor = await getCurrentActor();
-  if (actor === null) {
-    return NextResponse.json(
-      {
-        error: {
-          code: "UNAUTHORIZED",
-          message: "Autenticação obrigatória.",
-        },
-      },
-      { status: 401, headers: NO_STORE_HEADERS },
-    );
+export async function GET(request: NextRequest): Promise<NextResponse> {
+  const tenant = await requireTenantContext(request);
+  if (!tenant.ok) {
+    return tenant.response;
   }
+  const { actor } = tenant;
 
   try {
     const catalog = await getClinicCatalog(actor);

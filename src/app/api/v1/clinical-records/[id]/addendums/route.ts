@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { ZodError } from "zod";
+import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { AuthorizationError } from "@/lib/auth/rbac";
-import { extractRequestClientMetadata, getCurrentActor } from "@/lib/auth/session";
+import { extractRequestClientMetadata } from "@/lib/auth/session";
 import {
   clinicalRecordIdParamSchema,
   createAddendumSchema,
@@ -30,13 +31,11 @@ export async function POST(
   request: NextRequest,
   context: AddendumsRouteContext,
 ): Promise<NextResponse> {
-  const actor = await getCurrentActor();
-  if (actor === null) {
-    return jsonResponse(
-      { error: { code: "UNAUTHORIZED", message: "Autenticação necessária." } },
-      401,
-    );
+  const tenant = await requireTenantContext(request);
+  if (!tenant.ok) {
+    return tenant.response;
   }
+  const { actor } = tenant;
 
   let body: unknown;
   try {

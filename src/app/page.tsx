@@ -1,13 +1,9 @@
 import { redirect } from "next/navigation";
 import { hasAnyRole } from "@/lib/auth/roles";
-import { getCurrentActor } from "@/lib/auth/session";
+import { requireTenantPageContext } from "@/lib/auth/tenant-context";
 
 export default async function HomePage() {
-  const actor = await getCurrentActor();
-
-  if (actor === null) {
-    redirect("/login");
-  }
+  const { actor } = await requireTenantPageContext();
 
   if (hasAnyRole(actor, ["SECRETARY", "ADMIN"])) {
     redirect("/recepcao");

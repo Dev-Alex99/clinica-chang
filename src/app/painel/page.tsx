@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { TvPanelClient } from "@/components/painel/tv-panel-client";
-import { getCurrentActor } from "@/lib/auth/session";
+import { findTenantPageContext } from "@/lib/auth/tenant-context";
 import { getCurrentTvDevice } from "@/lib/painel/tv-device-service";
 
 export const dynamic = "force-dynamic";
@@ -11,12 +11,12 @@ export const metadata: Metadata = {
 };
 
 export default async function PainelPage() {
-  const [actor, tvDevice] = await Promise.all([
-    getCurrentActor(),
+  const [tenant, tvDevice] = await Promise.all([
+    findTenantPageContext(),
     getCurrentTvDevice(),
   ]);
 
-  const initialPaired = tvDevice?.status === "PAIRED" || actor !== null;
+  const initialPaired = tvDevice?.status === "PAIRED" || tenant !== null;
   const initialLabel = tvDevice?.status === "PAIRED" ? tvDevice.label : null;
   const initialPendingCode =
     !initialPaired && tvDevice?.status === "PENDING"

@@ -7,7 +7,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { getDb } from "@/db";
 import { encounters, patients, rooms, specialties } from "@/db/schema";
 import { hasActiveCouncil, hasRole } from "@/lib/auth/roles";
-import { getCurrentActor } from "@/lib/auth/session";
+import { requireTenantPageContext } from "@/lib/auth/tenant-context";
 
 export const metadata: Metadata = {
   title: "Prontuário Psicológico — Clínica Chang",
@@ -35,11 +35,8 @@ function formatCpfForDisplay(rawCpf: string | null): string | null {
 export default async function PsychologyEncounterPage({
   params,
 }: PsychologyEncounterPageProps) {
-  const actor = await getCurrentActor();
-
-  if (actor === null) {
-    redirect("/login");
-  }
+  const tenant = await requireTenantPageContext();
+  const { actor } = tenant;
 
   // Strict CFP/CRP barrier: only active PSYCHOLOGIST with active CRP registration may enter.
   if (!hasRole(actor, "PSYCHOLOGIST") || !hasActiveCouncil(actor, "CRP")) {
@@ -93,7 +90,7 @@ export default async function PsychologyEncounterPage({
   }
 
   return (
-    <AppShell actor={actor} activePath="/atendimento">
+    <AppShell actor={actor} clinic={tenant.shellClinic} activePath="/atendimento">
       <PsychologyEncounterWorkspace
         actor={{
           councilType: actor.councilType,

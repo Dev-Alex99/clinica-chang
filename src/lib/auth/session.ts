@@ -1,16 +1,20 @@
 import { createHash, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
 import { and, eq, gt, isNull } from "drizzle-orm";
-import { cookies } from "next/headers";
 import { getDb } from "@/db";
 import type { AppDatabase } from "@/db";
-import { professionals, sessions, userRoles, users } from "@/db/schema";
+import { parseClinicId } from "@/db/clinic-id";
+import type { ClinicId } from "@/db/clinic-id";
+import { sessions, users } from "@/db/schema";
+import { createTenantScope } from "@/db/tenant-scope";
+import type { TenantTx } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { DbOrTx } from "@/lib/audit/audit-service";
+import { listUserClinics, resolveClinicActorProfile } from "@/lib/auth/clinic-membership";
+import type { ClinicMembership } from "@/lib/auth/clinic-membership";
 import { isMfaRequiredForRoles } from "@/lib/auth/mfa/mfa-policy";
-import { councilTypeSchema } from "@/lib/auth/roles";
-import type { AuthActor } from "@/lib/auth/roles";
+import type { AuthActor, Role } from "@/lib/auth/roles";
 
 export const SESSION_COOKIE_NAME = "cc_session";
 export const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12 hours
@@ -111,13 +115,15 @@ export function getClearSessionCookieOptions(): {
 
 /**
  * Creates a new persisted session for `userId`, storing only the SHA-256 hash of
- * the opaque token in PostgreSQL.
+ * the opaque token in PostgreSQL. `activeClinicId` is the clinic it starts in, or `null`
+ * while a user with several clinics still has to pick one.
  */
 export async function createSession(
   userId: string,
   ipAddress: string | null = null,
   userAgent: string | null = null,
   dbOrTx: DbOrTx = getDb(),
+  activeClinicId: ClinicId | null = null,
 ): Promise<CreatedSession> {
   const sessionId = generateUuidV7();
   const token = generateOpaqueSessionToken();
@@ -141,6 +147,7 @@ export async function createSession(
     ipAddress: normalizedIp,
     userAgent: normalizedUserAgent,
     expiresAt,
+    activeClinicId,
   });
 
   return {
@@ -150,46 +157,50 @@ export async function createSession(
   };
 }
 
+/** The account behind a live session, before any clinic is taken into account. */
+export interface SessionIdentity {
+  readonly sessionId: string;
+  readonly userId: string;
+  readonly mfaEnabled: boolean;
+  readonly activeClinicId: ClinicId | null;
+}
+
+export interface SessionLookupOptions {
+  readonly includeLocked?: boolean;
+  /** Only the password change flow may act on a session that still owes a new password. */
+  readonly includePendingPasswordChange?: boolean;
+  readonly db?: AppDatabase;
+}
+
 /**
- * Resolves an opaque session token to an authenticated `AuthActor` by loading
- * the active session, `users`, `user_roles`, and optional `professionals` row.
- * Returns `null` if the token is missing, expired, revoked, or belongs to an inactive user,
- * and, unless the caller opts in, while the user still owes a new password or a
- * mandatory second factor.
+ * Resolves a token to its live session and active account. Returns `null` if the token is
+ * missing, expired, revoked, belongs to an inactive account, or, unless the caller opts in,
+ * is locked or still owes a new password.
  */
-export async function getSessionActor(
+export async function findSessionIdentity(
   token: string,
-  options: {
-    readonly includeLocked?: boolean;
-    /** Only the password change flow may act on a session that still owes a new password. */
-    readonly includePendingPasswordChange?: boolean;
-    /** Only the MFA enrollment flow may act on a session of a role that must enroll first. */
-    readonly includePendingMfaEnrollment?: boolean;
-    readonly db?: AppDatabase;
-  } = {},
-): Promise<AuthActor | null> {
+  options: SessionLookupOptions = {},
+): Promise<SessionIdentity | null> {
   if (token.trim().length === 0) {
     return null;
   }
 
   const db = options.db ?? getDb();
-  const tokenHash = hashSessionToken(token);
-  const now = new Date();
-
-  const [sessionRow] = await db
+  const [row] = await db
     .select({
+      sessionId: sessions.id,
       userId: users.id,
-      userIsActive: users.isActive,
       mfaEnabled: users.mfaEnabled,
+      activeClinicId: sessions.activeClinicId,
     })
     .from(sessions)
     .innerJoin(users, eq(sessions.userId, users.id))
     .where(
       and(
-        eq(sessions.tokenHash, tokenHash),
+        eq(sessions.tokenHash, hashSessionToken(token)),
         isNull(sessions.revokedAt),
         options.includeLocked === true ? undefined : isNull(sessions.lockedAt),
-        gt(sessions.expiresAt, now),
+        gt(sessions.expiresAt, new Date()),
         eq(users.isActive, true),
         options.includePendingPasswordChange === true
           ? undefined
@@ -198,62 +209,162 @@ export async function getSessionActor(
     )
     .limit(1);
 
-  if (sessionRow === undefined) {
+  if (row === undefined) {
     return null;
   }
+  return {
+    sessionId: row.sessionId,
+    userId: row.userId,
+    mfaEnabled: row.mfaEnabled,
+    activeClinicId: row.activeClinicId === null ? null : parseClinicId(row.activeClinicId),
+  };
+}
 
-  const [roleRows, professionalRows] = await Promise.all([
-    db
-      .select({ role: userRoles.role })
-      .from(userRoles)
-      .where(eq(userRoles.userId, sessionRow.userId)),
-    db
-      .select({
-        id: professionals.id,
-        councilType: professionals.councilType,
-        councilNumber: professionals.councilNumber,
-        isActive: professionals.isActive,
-      })
-      .from(professionals)
-      .where(eq(professionals.userId, sessionRow.userId))
-      .limit(1),
-  ]);
-
-  const roles = roleRows.map((row) => row.role);
-  if (roles.length === 0) {
-    return null;
-  }
-
-  if (
-    !sessionRow.mfaEnabled &&
-    isMfaRequiredForRoles(roles) &&
-    options.includePendingMfaEnrollment !== true
-  ) {
-    return null;
-  }
-
-  const professional = professionalRows[0];
-  if (professional !== undefined) {
-    const parsedCouncilType = councilTypeSchema.safeParse(professional.councilType);
-    return {
-      userId: sessionRow.userId,
-      roles,
-      isActive: sessionRow.userIsActive,
-      professionalId: professional.id,
-      councilType: parsedCouncilType.success ? parsedCouncilType.data : null,
-      councilNumber: professional.councilNumber,
-      councilActive: professional.isActive,
+/**
+ * What a session may do right now (spec 02, D3):
+ * - `ACTIVE`: it works in `clinic`, with the roles and professional profile it holds there.
+ * - `NO_CLINIC`: no clinic chosen yet, or the active clinic was suspended or the membership
+ *   removed; the API answers 409 and pages send the user to the clinic picker.
+ * - `MFA_ENROLLMENT_REQUIRED`: the roles held in the active clinic demand a second factor the
+ *   account has not enrolled; only the enrollment flow opts in to such a session.
+ */
+export type SessionContext =
+  | { readonly kind: "UNAUTHENTICATED" }
+  | {
+      readonly kind: "NO_CLINIC";
+      readonly identity: SessionIdentity;
+      readonly clinics: readonly ClinicMembership[];
+    }
+  | {
+      readonly kind: "MFA_ENROLLMENT_REQUIRED" | "ACTIVE";
+      readonly identity: SessionIdentity;
+      readonly actor: AuthActor;
+      readonly clinic: ClinicMembership;
+      readonly clinics: readonly ClinicMembership[];
     };
+
+export type SessionContextOptions = SessionLookupOptions & {
+  /** Only the MFA enrollment flow may act on a session of a role that must enroll first. */
+  readonly includePendingMfaEnrollment?: boolean;
+};
+
+/** Resolves a session and its active clinic; see {@link SessionContext}. */
+export async function resolveSessionContext(
+  token: string,
+  options: SessionContextOptions = {},
+): Promise<SessionContext> {
+  const db = options.db ?? getDb();
+  const identity = await findSessionIdentity(token, { ...options, db });
+  if (identity === null) {
+    return { kind: "UNAUTHENTICATED" };
   }
+
+  const clinics = await listUserClinics(db, identity.userId);
+  const clinic = clinics.find((candidate) => candidate.clinicId === identity.activeClinicId);
+  const profile =
+    clinic === undefined ? null : await resolveClinicActorProfile(db, identity.userId, clinic.clinicId);
+  if (clinic === undefined || profile === null) {
+    return { kind: "NO_CLINIC", identity, clinics };
+  }
+
+  const actor: AuthActor = { ...profile, isActive: true };
+  const mustEnroll = !identity.mfaEnabled && isMfaRequiredForRoles(actor.roles);
+  return {
+    kind: mustEnroll && options.includePendingMfaEnrollment !== true ? "MFA_ENROLLMENT_REQUIRED" : "ACTIVE",
+    identity,
+    actor,
+    clinic,
+    clinics,
+  };
+}
+
+/**
+ * Resolves an opaque session token to the `AuthActor` of its active clinic: roles and
+ * professional profile come from that clinic only. Returns `null` without a live session or a
+ * usable active clinic and, unless the caller opts in, while the user still owes a new password
+ * or a mandatory second factor.
+ */
+export async function getSessionActor(
+  token: string,
+  options: SessionContextOptions = {},
+): Promise<AuthActor | null> {
+  const context = await resolveSessionContext(token, options);
+  return context.kind === "ACTIVE" ? context.actor : null;
+}
+
+export type ClinicSelectionOutcome =
+  | { readonly kind: "UNAUTHENTICATED" }
+  /** Not an active clinic of this user; the same answer whether or not the clinic exists. */
+  | { readonly kind: "CLINIC_NOT_AVAILABLE" }
+  | {
+      readonly kind: "SELECTED";
+      readonly clinic: ClinicMembership;
+      readonly actor: AuthActor;
+      /** The roles held in this clinic demand a second factor the account has not enrolled. */
+      readonly mfaSetupRequired: boolean;
+    };
+
+/**
+ * Makes `clinicId` the active clinic of the session behind `token`, without rotating the
+ * token, and audits `CLINIC_SELECTED` in that clinic (spec 02, D3).
+ */
+export async function selectActiveClinic(
+  token: string,
+  clinicId: string,
+  clientMeta: RequestClientMetadata,
+  db: AppDatabase = getDb(),
+): Promise<ClinicSelectionOutcome> {
+  const identity = await findSessionIdentity(token, { db });
+  if (identity === null) {
+    return { kind: "UNAUTHENTICATED" };
+  }
+
+  const clinic = (await listUserClinics(db, identity.userId)).find(
+    (candidate) => candidate.clinicId === clinicId,
+  );
+  const profile =
+    clinic === undefined ? null : await resolveClinicActorProfile(db, identity.userId, clinic.clinicId);
+  if (clinic === undefined || profile === null) {
+    return { kind: "CLINIC_NOT_AVAILABLE" };
+  }
+
+  await createTenantScope(clinic.clinicId, db).run(async (tx) => {
+    await tx
+      .update(sessions)
+      .set({ activeClinicId: clinic.clinicId })
+      .where(eq(sessions.id, identity.sessionId));
+    await recordClinicSelected(tx, identity, profile.roles, clientMeta, "picker");
+  });
 
   return {
-    userId: sessionRow.userId,
-    roles,
-    isActive: sessionRow.userIsActive,
-    professionalId: null,
-    councilType: null,
-    councilNumber: null,
+    kind: "SELECTED",
+    clinic,
+    actor: { ...profile, isActive: true },
+    mfaSetupRequired: !identity.mfaEnabled && isMfaRequiredForRoles(profile.roles),
   };
+}
+
+/**
+ * Audits that a session entered a clinic. `tx` belongs to that clinic's TenantScope, so the
+ * event lands in the destination clinic's audit trail.
+ */
+export async function recordClinicSelected(
+  tx: TenantTx,
+  session: { readonly sessionId: string; readonly userId: string },
+  roles: readonly Role[],
+  clientMeta: RequestClientMetadata,
+  via: "login" | "picker",
+): Promise<void> {
+  await recordAuditEvent(tx, {
+    actorId: session.userId,
+    actorRole: roles[0] ?? null,
+    action: "CLINIC_SELECTED",
+    resourceType: "session",
+    resourceId: session.sessionId,
+    ipAddress: clientMeta.ipAddress,
+    userAgent: clientMeta.userAgent,
+    metadata: { via },
+  });
 }
 
 /**
@@ -287,16 +398,17 @@ export async function lockSession(
   clientMeta: RequestClientMetadata,
   db: AppDatabase = getDb(),
 ): Promise<boolean> {
-  const actor = await getSessionActor(token, { db });
-  if (actor === null) {
+  const context = await resolveSessionContext(token, { db });
+  if (context.kind !== "ACTIVE") {
     return false;
   }
+  const { actor } = context;
 
-  await db.transaction(async (tx) => {
+  await createTenantScope(context.clinic.clinicId, db).run(async (tx) => {
     await tx
       .update(sessions)
       .set({ lockedAt: new Date() })
-      .where(eq(sessions.tokenHash, hashSessionToken(token)));
+      .where(eq(sessions.id, context.identity.sessionId));
     await recordAuditEvent(tx, {
       actorId: actor.userId,
       actorRole: actor.roles[0] ?? null,
@@ -308,18 +420,4 @@ export async function lockSession(
   });
 
   return true;
-}
-
-/**
- * Reads the `cc_session` HttpOnly cookie from the current Next.js request
- * and resolves the authenticated `AuthActor` (or `null` if unauthenticated).
- */
-export async function getCurrentActor(): Promise<AuthActor | null> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
-  if (token === undefined || token.trim().length === 0) {
-    return null;
-  }
-
-  return getSessionActor(token);
 }

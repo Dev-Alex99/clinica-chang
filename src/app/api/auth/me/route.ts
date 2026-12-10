@@ -1,23 +1,29 @@
 import { NextResponse } from "next/server";
-import { getCurrentActor } from "@/lib/auth/session";
+import type { NextRequest } from "next/server";
+import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { logger } from "@/lib/logger";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
 } as const;
 
-export async function GET() {
+/** The signed-in actor with the roles of the active clinic, and that clinic. */
+export async function GET(request: NextRequest) {
   try {
-    const actor = await getCurrentActor();
-    if (actor === null) {
-      return NextResponse.json(
-        { error: "Não autenticado." },
-        { status: 401, headers: NO_STORE_HEADERS },
-      );
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
     }
 
     return NextResponse.json(
-      { actor },
+      {
+        actor: tenant.actor,
+        clinic: {
+          id: tenant.clinicId,
+          displayName: tenant.shellClinic.displayName,
+          canSwitchClinic: tenant.shellClinic.canSwitchClinic,
+        },
+      },
       { status: 200, headers: NO_STORE_HEADERS },
     );
   } catch (error: unknown) {

@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { ZodError } from "zod";
+import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { AuthorizationError } from "@/lib/auth/rbac";
-import { getCurrentActor } from "@/lib/auth/session";
 import { searchCodesQuerySchema } from "@/lib/clinical/clinical-schemas";
 import { searchClinicalCodes } from "@/lib/clinical/clinical-service";
 import { logger } from "@/lib/logger";
@@ -16,13 +16,11 @@ function jsonResponse(body: unknown, status: number): NextResponse {
 }
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
-  const actor = await getCurrentActor();
-  if (actor === null) {
-    return jsonResponse(
-      { error: { code: "UNAUTHORIZED", message: "Autenticação necessária." } },
-      401,
-    );
+  const tenant = await requireTenantContext(request);
+  if (!tenant.ok) {
+    return tenant.response;
   }
+  const { actor } = tenant;
 
   try {
     const rawQuery: Record<string, string> = {};

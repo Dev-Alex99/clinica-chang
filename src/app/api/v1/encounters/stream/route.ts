@@ -4,7 +4,8 @@ import { assertAuthorized } from "@/lib/auth/rbac";
 import { hasAnyRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import { cookies } from "next/headers";
-import { getCurrentActor, getSessionActor, SESSION_COOKIE_NAME } from "@/lib/auth/session";
+import { resolveSessionContext, SESSION_COOKIE_NAME } from "@/lib/auth/session";
+import { findTenantContext } from "@/lib/auth/tenant-context";
 import { mapEncounterRouteError } from "@/lib/encounters/encounter-service";
 import {
   formatSseEvent,
@@ -43,7 +44,8 @@ function shouldDeliverEventToActor(
 
 export async function GET(request: NextRequest): Promise<Response> {
   try {
-    const actor = await getCurrentActor();
+    const tenant = await findTenantContext(request);
+    const actor = tenant?.actor ?? null;
     let isPairedTvDevice = false;
 
     if (actor !== null) {
@@ -74,7 +76,9 @@ export async function GET(request: NextRequest): Promise<Response> {
       cookieStore.get(actor !== null ? SESSION_COOKIE_NAME : TV_DEVICE_COOKIE_NAME)?.value ?? "";
     const isStillAuthorized = async (): Promise<boolean> => {
       if (actor !== null) {
-        return (await getSessionActor(credential)) !== null;
+        // A switch to another clinic (in any tab) ends this clinic's stream.
+        const session = await resolveSessionContext(credential);
+        return session.kind === "ACTIVE" && session.clinic.clinicId === tenant?.clinicId;
       }
       return (await getTvDeviceByToken(credential))?.status === "PAIRED";
     };

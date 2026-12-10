@@ -74,7 +74,6 @@ export const professionals = pgTable(
     clinicId: tenantColumn(),
     userId: uuid("user_id")
       .notNull()
-      .unique()
       .references(() => users.id),
     councilType: councilTypeEnum("council_type").notNull(),
     councilNumber: varchar("council_number", { length: 20 }).notNull(),
@@ -89,11 +88,6 @@ export const professionals = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
-    uniqueIndex("uq_professionals_council").on(
-      table.councilType,
-      table.councilNumber,
-      table.councilUf,
-    ),
     uniqueIndex("uq_professionals_clinic_user").on(table.clinicId, table.userId),
     uniqueIndex("uq_professionals_clinic_council").on(
       table.clinicId,

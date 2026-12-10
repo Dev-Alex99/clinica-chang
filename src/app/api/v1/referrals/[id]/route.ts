@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { ZodError } from "zod";
+import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { AuthorizationError } from "@/lib/auth/rbac";
-import { extractRequestClientMetadata, getCurrentActor } from "@/lib/auth/session";
+import { extractRequestClientMetadata } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
 import {
   ReferralAlreadyResolvedError,
@@ -27,18 +28,11 @@ export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
-  const actor = await getCurrentActor();
-  if (actor === null) {
-    return NextResponse.json(
-      {
-        error: {
-          code: "UNAUTHORIZED",
-          message: "Autenticação obrigatória.",
-        },
-      },
-      { status: 401, headers: NO_STORE_HEADERS },
-    );
+  const tenant = await requireTenantContext(request);
+  if (!tenant.ok) {
+    return tenant.response;
   }
+  const { actor } = tenant;
 
   let rawBody: unknown;
   try {

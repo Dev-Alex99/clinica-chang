@@ -8,6 +8,8 @@ export interface ClinicaChangLogoProps {
   aquaAccent?: boolean;
   /** Optional subtitle displayed below the wordmark in full variant. */
   subtitle?: string;
+  /** Wordmark text; the login and clinic picker pass the configured platform name. */
+  name?: string;
   className?: string;
 }
 
@@ -86,13 +88,14 @@ export function ClinicaChangLogo({
   variant = "full",
   aquaAccent = false,
   subtitle,
+  name = "Clínica Chang",
   className = "",
 }: ClinicaChangLogoProps) {
   if (variant === "mark") {
     return (
       <span
         role="img"
-        aria-label="Clínica Chang"
+        aria-label={name}
         className={`inline-flex items-center justify-center text-[#263547] ${className}`.trim()}
       >
         <StethoscopeMark
@@ -121,7 +124,7 @@ export function ClinicaChangLogo({
             isCompact ? "text-base sm:text-lg" : "text-xl sm:text-[1.35rem]"
           }`}
         >
-          <span>Clínica Chang</span>
+          <span>{name}</span>
           {aquaAccent && (
             <span
               aria-hidden="true"

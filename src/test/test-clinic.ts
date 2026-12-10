@@ -77,6 +77,17 @@ export interface EncounterGraph {
 /** Builders that write through the clinic's scope as the app role, leaving `clinic_id` to its default. */
 export interface TestClinicFixtures {
   user(options?: { readonly roles?: readonly UserRole[] }): Promise<string>;
+  /**
+   * Makes an existing account a member of this clinic: `roles` here and, with `councilType`, a
+   * professional profile of its own in this clinic. Returns that profile's id (or `null`).
+   */
+  member(
+    userId: string,
+    options: {
+      readonly roles: readonly UserRole[];
+      readonly councilType?: Extract<CouncilType, "CRM" | "CRP">;
+    },
+  ): Promise<string | null>;
   room(): Promise<string>;
   specialty(options?: { readonly recordDomain?: RecordDomain }): Promise<string>;
   professional(options?: { readonly councilType?: Extract<CouncilType, "CRM" | "CRP"> }): Promise<ProfessionalFixture>;
@@ -161,6 +172,14 @@ function buildFixtures(scope: TenantScope): TestClinicFixtures {
     councilType: Extract<CouncilType, "CRM" | "CRP">,
   ): Promise<ProfessionalFixture> {
     const userId = await insertUser(tx, [councilType === "CRP" ? "PSYCHOLOGIST" : "DOCTOR"]);
+    return { userId, professionalId: await insertProfessionalProfile(tx, userId, councilType) };
+  }
+
+  async function insertProfessionalProfile(
+    tx: TenantTx,
+    userId: string,
+    councilType: Extract<CouncilType, "CRM" | "CRP">,
+  ): Promise<string> {
     const professionalId = generateUuidV7();
     await tx.insert(professionals).values({
       id: professionalId,
@@ -170,7 +189,7 @@ function buildFixtures(scope: TenantScope): TestClinicFixtures {
       cboCode: councilType === "CRP" ? "251510" : "225125",
       signatureTitlePt: councilType === "CRP" ? "Psicóloga" : "Médico",
     });
-    return { userId, professionalId };
+    return professionalId;
   }
 
   async function insertRoom(tx: TenantTx): Promise<string> {
@@ -230,6 +249,15 @@ function buildFixtures(scope: TenantScope): TestClinicFixtures {
 
   return {
     user: (options) => scope.run((tx) => insertUser(tx, options?.roles ?? ["SECRETARY"])),
+    member: (userId, options) =>
+      scope.run(async (tx) => {
+        for (const role of options.roles) {
+          await tx.insert(userRoles).values({ userId, role });
+        }
+        return options.councilType === undefined
+          ? null
+          : insertProfessionalProfile(tx, userId, options.councilType);
+      }),
     room: () => scope.run(insertRoom),
     specialty: (options) => scope.run((tx) => insertSpecialty(tx, options?.recordDomain ?? "MEDICAL")),
     professional: (options) => scope.run((tx) => insertProfessional(tx, options?.councilType ?? "CRM")),

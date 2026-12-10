@@ -5,7 +5,7 @@ import { changeOwnPassword, changePasswordSchema } from "@/lib/auth/password-cha
 import {
   SESSION_COOKIE_NAME,
   extractRequestClientMetadata,
-  getSessionActor,
+  resolveSessionContext,
 } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
 import { getRateLimitStore, rateLimitKey } from "@/lib/rate-limit/rate-limit-store";
@@ -22,13 +22,18 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     const token = (await cookies()).get(SESSION_COOKIE_NAME)?.value ?? "";
     // The forced password change comes before a mandatory MFA enrollment.
-    const actor = await getSessionActor(token, {
+    const session = await resolveSessionContext(token, {
       includePendingPasswordChange: true,
       includePendingMfaEnrollment: true,
     });
-    if (actor === null) {
+    if (session.kind === "UNAUTHENTICATED") {
       return respond({ error: "Sessão expirada. Entre novamente." }, 401);
     }
+    // The password belongs to the account: it can change before a clinic is chosen, with no roles.
+    const actor =
+      session.kind === "NO_CLINIC"
+        ? { userId: session.identity.userId, roles: [], professionalId: null, councilType: null, councilNumber: null }
+        : session.actor;
 
     const limit = await getRateLimitStore().consume(rateLimitKey(PASSWORD_ROUTE, actor.userId), {
       maxRequests: MAX_ATTEMPTS,

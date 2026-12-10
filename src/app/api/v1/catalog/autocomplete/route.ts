@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { ZodError, z } from "zod";
-import { getCurrentActor } from "@/lib/auth/session";
 import {
   searchAllergens,
   searchConditions,
   searchExams,
   searchMedications,
 } from "@/lib/catalogs/br-clinical-catalogs";
+import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { logger } from "@/lib/logger";
 
 const NO_STORE_HEADERS = {
@@ -29,13 +29,11 @@ function errorJsonResponse(body: unknown, status: number): NextResponse {
 }
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
-  const actor = await getCurrentActor();
-  if (actor === null) {
-    return errorJsonResponse(
-      { error: { code: "UNAUTHORIZED", message: "Autenticação necessária." } },
-      401,
-    );
+  const tenant = await requireTenantContext(request);
+  if (!tenant.ok) {
+    return tenant.response;
   }
+  const { actor } = tenant;
 
   try {
     const rawQuery: Record<string, string> = {};

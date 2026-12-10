@@ -99,6 +99,7 @@ export async function POST(request: NextRequest) {
         unlockCurrentSession: parsed.data.unlockCurrentSession === true,
         ...(parsed.data.totpCode !== undefined ? { totpCode: parsed.data.totpCode } : {}),
         ...(parsed.data.recoveryCode !== undefined ? { recoveryCode: parsed.data.recoveryCode } : {}),
+        ...(parsed.data.clinicId !== undefined ? { clinicId: parsed.data.clinicId } : {}),
       },
       {
         currentSessionToken: request.cookies.get(SESSION_COOKIE_NAME)?.value ?? "",
@@ -122,7 +123,7 @@ export async function POST(request: NextRequest) {
         );
       case "NO_ROLES":
         return NextResponse.json(
-          { error: "Usuário sem perfis de acesso configurados." },
+          { error: "Usuário sem acesso a nenhuma clínica ativa." },
           { status: 403, headers: NO_STORE_HEADERS },
         );
       case "MFA_REQUIRED":
@@ -147,6 +148,12 @@ export async function POST(request: NextRequest) {
         const response = NextResponse.json(
           {
             actor: outcome.actor,
+            clinic:
+              outcome.clinic === null
+                ? null
+                : { id: outcome.clinic.clinicId, displayName: outcome.clinic.displayName },
+            /** Several clinics and none chosen: the UI continues at /selecionar-clinica. */
+            clinicSelectionRequired: outcome.clinic === null,
             mustChangePassword: outcome.mustChangePassword,
             mfaSetupRequired: outcome.mfaSetupRequired,
           },

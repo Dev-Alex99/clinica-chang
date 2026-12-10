@@ -1,11 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { AuditAction } from "../lib/audit/audit-actions";
 import type { AuditResourceType } from "../lib/audit/audit-resource-types";
 import { hashPassword } from "../lib/auth/password";
 import { computeSha256Hex, encryptPsychologyPayload } from "../lib/psychology/crypto";
 import { isValidCns, isValidCpf } from "../lib/validators/br";
+import { LEGACY_CLINIC_ID } from "./clinic-id";
 import { closeDbPool, getDb } from "./index";
 import {
   appointments,
@@ -1704,11 +1705,8 @@ async function seed(): Promise<void> {
       for (const role of staff.roles) {
         await db
           .insert(userRoles)
-          .values({
-            userId: userRow.id,
-            role,
-          })
-          .onConflictDoNothing({ target: [userRoles.userId, userRoles.role] });
+          .values({ clinicId: LEGACY_CLINIC_ID, userId: userRow.id, role })
+          .onConflictDoNothing({ target: [userRoles.clinicId, userRoles.userId, userRoles.role] });
       }
 
       if (staff.professional !== undefined) {
@@ -1717,6 +1715,7 @@ async function seed(): Promise<void> {
         await db
           .insert(professionals)
           .values({
+            clinicId: LEGACY_CLINIC_ID,
             userId: userRow.id,
             councilType: staff.professional.councilType,
             councilNumber: staff.professional.councilNumber,
@@ -1726,12 +1725,12 @@ async function seed(): Promise<void> {
             defaultRoomId,
             signatureTitlePt: staff.professional.signatureTitlePt,
           })
-          .onConflictDoNothing({ target: professionals.userId });
+          .onConflictDoNothing({ target: [professionals.clinicId, professionals.userId] });
 
         const [profRow] = await db
           .select({ id: professionals.id })
           .from(professionals)
-          .where(eq(professionals.userId, userRow.id))
+          .where(and(eq(professionals.clinicId, LEGACY_CLINIC_ID), eq(professionals.userId, userRow.id)))
           .limit(1);
 
         if (profRow === undefined) {

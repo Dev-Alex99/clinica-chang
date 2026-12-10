@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getActiveClinicId } from "./clinic-context";
 
 const loginErrorSchema = z.object({ error: z.string(), code: z.string().optional() });
 const loginSuccessSchema = z.object({ actor: z.object({ userId: z.string() }) });
@@ -25,12 +26,14 @@ export async function signInAgain(
   expectedUserId: string,
   secondFactor?: SignInSecondFactor,
 ): Promise<SignInAgainResult> {
+  const clinicId = getActiveClinicId();
   try {
     const response = await fetch("/api/auth/login", {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ identifier, password, ...secondFactor }),
+      // Keep the clinic this tab works in, so its unsaved work is still saved there.
+      body: JSON.stringify({ identifier, password, ...secondFactor, ...(clinicId !== null ? { clinicId } : {}) }),
     });
     const body: unknown = await response.json().catch(() => null);
     if (!response.ok) {

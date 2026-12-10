@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
+import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { mfaRetryHeaders } from "@/lib/auth/mfa/mfa-http";
 import { MfaError, mfaCodeSchema, resetUserMfa } from "@/lib/auth/mfa/mfa-service";
 import { AuthorizationError } from "@/lib/auth/rbac";
-import { extractRequestClientMetadata, getCurrentActor } from "@/lib/auth/session";
+import { extractRequestClientMetadata } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const;
@@ -23,10 +24,11 @@ interface RouteContext {
 
 /** ADMIN only: clears another user's second factor after the admin proves their own TOTP. */
 export async function POST(request: NextRequest, context: RouteContext): Promise<NextResponse> {
-  const actor = await getCurrentActor();
-  if (actor === null) {
-    return jsonResponse({ error: { code: "UNAUTHORIZED", message: "Autenticação necessária." } }, 401);
+  const tenant = await requireTenantContext(request);
+  if (!tenant.ok) {
+    return tenant.response;
   }
+  const { actor } = tenant;
 
   const { id } = await context.params;
   if (!z.string().uuid().safeParse(id).success) {

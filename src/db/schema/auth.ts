@@ -14,7 +14,7 @@ import {
 import { generateUuidV7 } from "../uuid";
 import { bytea } from "./custom-types";
 import { userRoleEnum } from "./enums";
-import { tenantColumn } from "./tenancy";
+import { clinics, tenantColumn } from "./tenancy";
 
 export const users = pgTable("users", {
   id: uuid("id")
@@ -55,7 +55,6 @@ export const userRoles = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
-    uniqueIndex("uq_user_roles_user_role").on(table.userId, table.role),
     uniqueIndex("uq_user_roles_clinic_user_role").on(table.clinicId, table.userId, table.role),
   ],
 );
@@ -92,6 +91,8 @@ export const sessions = pgTable(
     expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
     revokedAt: timestamp("revoked_at", { withTimezone: true, mode: "date" }),
     lockedAt: timestamp("locked_at", { withTimezone: true, mode: "date" }),
+    /** Clinic the session works in; NULL until a user with several clinics picks one. */
+    activeClinicId: uuid("active_clinic_id").references(() => clinics.id),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [

@@ -4,16 +4,13 @@ import { RecepcaoWorkspace } from "@/components/recepcao/recepcao-workspace";
 import type { ClinicCatalogDto } from "@/components/recepcao/types";
 import { getClinicCatalog } from "@/lib/appointments/appointment-service";
 import { hasAnyRole } from "@/lib/auth/roles";
-import { getCurrentActor } from "@/lib/auth/session";
+import { requireTenantPageContext } from "@/lib/auth/tenant-context";
 
 export const dynamic = "force-dynamic";
 
 export default async function RecepcaoPage() {
-  const actor = await getCurrentActor();
-
-  if (actor === null) {
-    redirect("/login");
-  }
+  const tenant = await requireTenantPageContext();
+  const { actor } = tenant;
 
   if (!hasAnyRole(actor, ["SECRETARY", "ADMIN"])) {
     redirect("/atendimento");
@@ -30,7 +27,7 @@ export default async function RecepcaoPage() {
   };
 
   return (
-    <AppShell actor={actor} activePath="/recepcao">
+    <AppShell actor={actor} clinic={tenant.shellClinic} activePath="/recepcao">
       <RecepcaoWorkspace initialCatalog={initialCatalog} />
     </AppShell>
   );

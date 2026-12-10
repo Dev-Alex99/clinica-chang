@@ -10,7 +10,8 @@ import { getDb } from "@/db";
 import { encounters, patients, rooms, specialties } from "@/db/schema";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { hasRole } from "@/lib/auth/roles";
-import { extractRequestClientMetadata, getCurrentActor } from "@/lib/auth/session";
+import { extractRequestClientMetadata } from "@/lib/auth/session";
+import { requireTenantPageContext } from "@/lib/auth/tenant-context";
 import { formKeyForPayloadSchemaKey } from "@/lib/clinical/specialty-form-key";
 
 export const metadata: Metadata = {
@@ -29,10 +30,8 @@ export default async function AtendimentoEncounterPage({
 }: AtendimentoEncounterPageProps) {
   const { encounterId } = await params;
 
-  const actor = await getCurrentActor();
-  if (actor === null) {
-    redirect("/login");
-  }
+  const tenant = await requireTenantPageContext();
+  const { actor } = tenant;
 
   const isDoctor = hasRole(actor, "DOCTOR");
   const isPsychologist = hasRole(actor, "PSYCHOLOGIST");
@@ -127,7 +126,7 @@ export default async function AtendimentoEncounterPage({
   };
 
   return (
-    <AppShell actor={actor} activePath="/atendimento">
+    <AppShell actor={actor} clinic={tenant.shellClinic} activePath="/atendimento">
       <ClinicalEncounterWorkspace encounter={encounterData} />
     </AppShell>
   );

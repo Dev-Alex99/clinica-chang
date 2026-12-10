@@ -235,7 +235,7 @@ async function ensureBootstrapAdmin(client) {
       await client.query(
         `INSERT INTO user_roles (id, user_id, role)
          VALUES ($1, $2, $3)
-         ON CONFLICT (user_id, role) DO NOTHING`,
+         ON CONFLICT (clinic_id, user_id, role) DO NOTHING`,
         [generateUuidV7(), userId, role],
       );
     }

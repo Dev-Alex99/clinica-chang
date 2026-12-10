@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { ZodError } from "zod";
+import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { AuthorizationError } from "@/lib/auth/rbac";
-import { extractRequestClientMetadata, getCurrentActor } from "@/lib/auth/session";
+import { extractRequestClientMetadata } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
 import { PatientNotFoundError } from "@/lib/patients/patient-service";
 import {
@@ -40,18 +41,11 @@ function formatZodIssues(error: ZodError): Array<{ path: string; message: string
 }
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
-  const actor = await getCurrentActor();
-  if (actor === null) {
-    return NextResponse.json(
-      {
-        error: {
-          code: "UNAUTHORIZED",
-          message: "Autenticação obrigatória.",
-        },
-      },
-      { status: 401, headers: NO_STORE_HEADERS },
-    );
+  const tenant = await requireTenantContext(request);
+  if (!tenant.ok) {
+    return tenant.response;
   }
+  const { actor } = tenant;
 
   try {
     const rawParams: Record<string, string> = {};
@@ -112,18 +106,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 }
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
-  const actor = await getCurrentActor();
-  if (actor === null) {
-    return NextResponse.json(
-      {
-        error: {
-          code: "UNAUTHORIZED",
-          message: "Autenticação obrigatória.",
-        },
-      },
-      { status: 401, headers: NO_STORE_HEADERS },
-    );
+  const tenant = await requireTenantContext(request);
+  if (!tenant.ok) {
+    return tenant.response;
   }
+  const { actor } = tenant;
 
   let rawBody: unknown;
   try {

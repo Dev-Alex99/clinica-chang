@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { getCurrentActor } from "@/lib/auth/session";
+import type { NextRequest } from "next/server";
+import { findTenantContext } from "@/lib/auth/tenant-context";
 import { logger } from "@/lib/logger";
 import { getCurrentTvDevice } from "@/lib/painel/tv-device-service";
 
@@ -11,11 +12,11 @@ function jsonResponse(body: unknown, status: number): NextResponse {
   return NextResponse.json(body, { status, headers: NO_STORE_HEADERS });
 }
 
-export async function GET(): Promise<NextResponse> {
+export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
     const [tvDevice, actor] = await Promise.all([
       getCurrentTvDevice(),
-      getCurrentActor(),
+      findTenantContext(request).then((tenant) => tenant?.actor ?? null),
     ]);
 
     if (tvDevice !== null) {

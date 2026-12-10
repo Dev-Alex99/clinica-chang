@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { ZodError } from "zod";
+import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { listPendingAllergyReports } from "@/lib/clinical/allergy-report-service";
-import { extractRequestClientMetadata, getCurrentActor } from "@/lib/auth/session";
+import { extractRequestClientMetadata } from "@/lib/auth/session";
 import {
   createAllergySchema,
   patchAllergyBodySchema,
@@ -92,13 +93,11 @@ export async function GET(
   request: NextRequest,
   context: PatientAllergiesRouteContext,
 ): Promise<NextResponse> {
-  const actor = await getCurrentActor();
-  if (actor === null) {
-    return jsonResponse(
-      { error: { code: "UNAUTHORIZED", message: "Autenticação necessária." } },
-      401,
-    );
+  const tenant = await requireTenantContext(request);
+  if (!tenant.ok) {
+    return tenant.response;
   }
+  const { actor } = tenant;
 
   try {
     const { id } = await context.params;
@@ -121,13 +120,11 @@ export async function POST(
   request: NextRequest,
   context: PatientAllergiesRouteContext,
 ): Promise<NextResponse> {
-  const actor = await getCurrentActor();
-  if (actor === null) {
-    return jsonResponse(
-      { error: { code: "UNAUTHORIZED", message: "Autenticação necessária." } },
-      401,
-    );
+  const tenant = await requireTenantContext(request);
+  if (!tenant.ok) {
+    return tenant.response;
   }
+  const { actor } = tenant;
 
   let body: unknown;
   try {
@@ -160,13 +157,11 @@ export async function PATCH(
   request: NextRequest,
   context: PatientAllergiesRouteContext,
 ): Promise<NextResponse> {
-  const actor = await getCurrentActor();
-  if (actor === null) {
-    return jsonResponse(
-      { error: { code: "UNAUTHORIZED", message: "Autenticação necessária." } },
-      401,
-    );
+  const tenant = await requireTenantContext(request);
+  if (!tenant.ok) {
+    return tenant.response;
   }
+  const { actor } = tenant;
 
   let body: unknown;
   try {

@@ -1,14 +1,19 @@
-import { eq, or, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { AppDatabase } from "@/db";
-import { professionals, userRoles, users } from "@/db/schema";
+import type { ClinicId } from "@/db/clinic-id";
+import { users } from "@/db/schema";
+import { createTenantScope } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
+import type { AppTransaction } from "@/lib/audit/audit-service";
+import { listUserClinics, resolveClinicActorProfile } from "@/lib/auth/clinic-membership";
+import type { ClinicMembership } from "@/lib/auth/clinic-membership";
 import { assertValidTotp, defaultMfaDependencies, MfaError, redeemRecoveryCode } from "@/lib/auth/mfa/mfa-service";
 import type { MfaDependencies } from "@/lib/auth/mfa/mfa-service";
 import { isMfaRequiredForRoles } from "@/lib/auth/mfa/mfa-policy";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import type { Role } from "@/lib/auth/roles";
-import { createSession, getSessionActor, revokeSession } from "@/lib/auth/session";
+import { createSession, findSessionIdentity, recordClinicSelected, revokeSession } from "@/lib/auth/session";
 import type { CreatedSession, RequestClientMetadata } from "@/lib/auth/session";
 
 const DEFAULT_USERNAME_DOMAIN = "clinicachang.cloud";
@@ -21,6 +26,8 @@ export const loginBodySchema = z
     password: z.string().min(1, "Senha obrigatória."),
     totpCode: z.string().trim().min(1).max(16).optional(),
     recoveryCode: z.string().trim().min(1).max(32).optional(),
+    /** Clinic of the tab that signs in again; kept when the user still belongs to it. */
+    clinicId: z.string().uuid().optional(),
   })
   .refine(
     (value) =>
@@ -38,6 +45,8 @@ export interface PasswordLoginInput {
   readonly unlockCurrentSession: boolean;
   readonly totpCode?: string;
   readonly recoveryCode?: string;
+  /** Preferred active clinic (the tab that signs in again); ignored unless the user belongs to it. */
+  readonly clinicId?: string;
 }
 
 export interface PasswordLoginContext {
@@ -69,7 +78,11 @@ export type PasswordLoginOutcome =
   | {
       readonly kind: "SUCCESS";
       readonly session: CreatedSession;
+      /** Roles and professional profile come from `clinic`; without a clinic the roles are empty. */
       readonly actor: LoggedInActor;
+      /** Clinic the session starts in; `null` while a user with several clinics has to pick one. */
+      readonly clinic: ClinicMembership | null;
+      readonly clinics: readonly ClinicMembership[];
       readonly mustChangePassword: boolean;
       /** The role requires MFA and none is enrolled: only the enrollment flow accepts this session. */
       readonly mfaSetupRequired: boolean;
@@ -106,6 +119,8 @@ interface FoundLoginUser {
   readonly user: LoginUserRow | undefined;
   /** Resolved from the caller's own (locked) session rather than from a typed identifier. */
   readonly viaCurrentSession: boolean;
+  /** Clinic the unlocked session was working in; the new session stays there. */
+  readonly currentClinicId: ClinicId | null;
 }
 
 async function findLoginUser(
@@ -114,24 +129,27 @@ async function findLoginUser(
   currentSessionToken: string,
 ): Promise<FoundLoginUser | "SESSION_EXPIRED"> {
   if (input.identifier.length === 0 && input.unlockCurrentSession) {
-    const currentActor = await getSessionActor(currentSessionToken, {
+    const current = await findSessionIdentity(currentSessionToken, {
       db,
       includeLocked: true,
       includePendingPasswordChange: true,
-      includePendingMfaEnrollment: true,
     });
-    if (currentActor === null) {
+    if (current === null) {
       return "SESSION_EXPIRED";
     }
     const [sessionUser] = await db
       .select(loginUserColumns)
       .from(users)
-      .where(eq(users.id, currentActor.userId))
+      .where(eq(users.id, current.userId))
       .limit(1);
-    return { user: sessionUser, viaCurrentSession: true };
+    return { user: sessionUser, viaCurrentSession: true, currentClinicId: current.activeClinicId };
   }
 
-  return { user: await findUserByIdentifier(db, input.identifier), viaCurrentSession: false };
+  return {
+    user: await findUserByIdentifier(db, input.identifier),
+    viaCurrentSession: false,
+    currentClinicId: null,
+  };
 }
 
 async function findUserByIdentifier(db: AppDatabase, identifier: string): Promise<LoginUserRow | undefined> {
@@ -145,25 +163,14 @@ async function findUserByIdentifier(db: AppDatabase, identifier: string): Promis
     return exactMatch;
   }
 
-  const defaultDomainEmail = `${identifier}@${DEFAULT_USERNAME_DOMAIN}`;
-  const candidates = await db
+  // A bare user name is only a shortcut for the default domain. Matching the local part of any
+  // e-mail would be ambiguous across clinics and would let anyone probe for accounts (spec 02, D2).
+  const [defaultDomainMatch] = await db
     .select(loginUserColumns)
     .from(users)
-    .where(
-      or(
-        sql`lower(${users.email}) = ${defaultDomainEmail}`,
-        sql`split_part(lower(${users.email}), '@', 1) = ${identifier}`,
-      ),
-    );
-
-  const activeCandidates = candidates.filter((candidate) => candidate.isActive);
-  if (activeCandidates.length === 1) {
-    return activeCandidates[0];
-  }
-  if (activeCandidates.length > 1) {
-    return activeCandidates.find((candidate) => candidate.email.toLowerCase() === defaultDomainEmail);
-  }
-  return candidates.length === 1 ? candidates[0] : undefined;
+    .where(sql`lower(${users.email}) = ${`${identifier}@${DEFAULT_USERNAME_DOMAIN}`}`)
+    .limit(1);
+  return defaultDomainMatch;
 }
 
 type SecondFactorResult = "VERIFIED" | "MFA_REQUIRED" | "MFA_INVALID" | { readonly retryAfterSeconds: number };
@@ -246,38 +253,28 @@ export async function loginWithPassword(
     }
   }
 
-  const [roleRows, professionalRows] = await Promise.all([
-    db.select({ role: userRoles.role }).from(userRoles).where(eq(userRoles.userId, userRow.id)),
-    db
-      .select({
-        id: professionals.id,
-        councilType: professionals.councilType,
-        councilNumber: professionals.councilNumber,
-        isActive: professionals.isActive,
-      })
-      .from(professionals)
-      .where(eq(professionals.userId, userRow.id))
-      .limit(1),
-  ]);
-
-  const roles = roleRows.map((row) => row.role);
-  if (roles.length === 0) {
+  const clinics = await listUserClinics(db, userRow.id);
+  const activeClinic = pickLoginClinic(clinics, input.clinicId ?? found.currentClinicId);
+  const profile =
+    activeClinic === null ? null : await resolveClinicActorProfile(db, userRow.id, activeClinic.clinicId);
+  if (clinics.length === 0 || (activeClinic !== null && profile === null)) {
     await recordAuditEvent(db, {
       actorId: userRow.id,
       action: "LOGIN_FAILED",
       resourceType: "auth",
       ipAddress,
       userAgent,
-      metadata: { reason: "no_assigned_roles" },
+      metadata: { reason: "no_active_clinic" },
     });
     return { kind: "NO_ROLES" };
   }
 
+  const roles = profile?.roles ?? [];
   const mfaSetupRequired = !userRow.mfaEnabled && isMfaRequiredForRoles(roles);
-  const session = await db.transaction(async (tx) => {
+  const openSession = async (tx: AppTransaction): Promise<CreatedSession> => {
     // Rotate: the session being replaced (including a locked one) must not stay usable.
     await revokeSession(context.currentSessionToken, tx);
-    const created = await createSession(userRow.id, ipAddress, userAgent, tx);
+    const created = await createSession(userRow.id, ipAddress, userAgent, tx, activeClinic?.clinicId ?? null);
     await tx
       .update(users)
       .set({ lastLoginAt: new Date(), updatedAt: new Date() })
@@ -293,24 +290,49 @@ export async function loginWithPassword(
       metadata: { roles, mfa: userRow.mfaEnabled ? "verified" : mfaSetupRequired ? "setup_required" : "not_enrolled" },
     });
     return created;
-  });
+  };
+  // A session born inside a clinic opens, and audits, inside that clinic's scope.
+  const session =
+    activeClinic === null
+      ? await db.transaction(openSession)
+      : await createTenantScope(activeClinic.clinicId, db).run(async (tx) => {
+          const created = await openSession(tx);
+          await recordClinicSelected(tx, { sessionId: created.sessionId, userId: userRow.id }, roles, context.clientMeta, "login");
+          return created;
+        });
 
-  const professional = professionalRows[0];
   return {
     kind: "SUCCESS",
     session,
     mustChangePassword: userRow.mustChangePassword,
     mfaSetupRequired,
+    clinic: activeClinic,
+    clinics,
     actor: {
       userId: userRow.id,
       email: userRow.email,
       fullName: userRow.fullName,
       roles,
       isActive: userRow.isActive,
-      professionalId: professional?.id ?? null,
-      councilType: professional?.councilType ?? null,
-      councilNumber: professional?.councilNumber ?? null,
-      ...(professional !== undefined ? { councilActive: professional.isActive } : {}),
+      professionalId: profile?.professionalId ?? null,
+      councilType: profile?.councilType ?? null,
+      councilNumber: profile?.councilNumber ?? null,
+      ...(profile?.councilActive !== undefined ? { councilActive: profile.councilActive } : {}),
     },
   };
+}
+
+/**
+ * The clinic a new session starts in: the only one, or the preferred one (the clinic of the tab
+ * that signs in again, or of the session being unlocked) when the user still belongs to it.
+ * `null` sends a user with several clinics to the picker.
+ */
+function pickLoginClinic(
+  clinics: readonly ClinicMembership[],
+  preferredClinicId: string | null | undefined,
+): ClinicMembership | null {
+  if (clinics.length === 1) {
+    return clinics[0] ?? null;
+  }
+  return clinics.find((clinic) => clinic.clinicId === preferredClinicId) ?? null;
 }

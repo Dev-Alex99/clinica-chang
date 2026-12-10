@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import {
   extractRequestClientMetadata,
-  getSessionActor,
+  findSessionIdentity,
   SESSION_COOKIE_NAME,
 } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
@@ -206,8 +206,9 @@ async function staffUserId(request: NextRequest): Promise<string | null> {
   if (sessionToken === undefined) {
     return null;
   }
-  const actor = await getSessionActor(sessionToken);
-  return actor?.userId ?? null;
+  // Per account, whatever clinic the session works in.
+  const identity = await findSessionIdentity(sessionToken);
+  return identity?.userId ?? null;
 }
 
 /**

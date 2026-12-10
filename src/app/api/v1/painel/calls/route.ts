@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
 import { AuthorizationError } from "@/lib/auth/rbac";
-import { getCurrentActor } from "@/lib/auth/session";
+import { findTenantContext } from "@/lib/auth/tenant-context";
 import { logger } from "@/lib/logger";
 import {
   getPainelCalls,
@@ -16,8 +17,8 @@ function jsonResponse(body: unknown, status: number): NextResponse {
   return NextResponse.json(body, { status, headers: NO_STORE_HEADERS });
 }
 
-export async function GET(): Promise<NextResponse> {
-  const actor = await getCurrentActor();
+export async function GET(request: NextRequest): Promise<NextResponse> {
+  const actor = (await findTenantContext(request))?.actor ?? null;
 
   if (actor !== null) {
     try {

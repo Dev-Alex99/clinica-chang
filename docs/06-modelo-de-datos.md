@@ -94,6 +94,7 @@ Una fila por clínica de la plataforma. Tabla global (sin `clinic_id`); su propi
 - Toda tabla nueva de clínica usa `tenantColumn()` y llama a `CALL enable_tenant_isolation('<tabla>')` en su migración. El test de clasificación (`src/db/__tests__/tenancy-classification.integration.test.ts`) falla si una tabla de `public` no está en la lista de globales y le falta la columna, el default, la RLS o las políticas canónicas.
 - Psicología: `enable_tenant_isolation(..., open_rows => false)` añade solo la política *restrictive*; la permissive sigue siendo la del propietario, así que la regla es clínica **y** psicóloga.
 - **Unicidad por clínica** (creada junto a la global, que cada lote elimina): `patients (clinic_id, cpf)` y `(clinic_id, cns)` parciales, `rooms (clinic_id, code)`, `specialties (clinic_id, code)`, `service_prices (clinic_id, name)`, `payments (clinic_id, receipt_number)`, `professionals (clinic_id, user_id)` y `(clinic_id, council_type, council_number, council_uf)`, `user_roles (clinic_id, user_id, role)`.
+- **Identidad entre clínicas** (migraciones `0021`/`0022`, spec 02 ticket 02): ya no existen los únicos globales `user_roles (user_id, role)`, `professionals (user_id)` ni el del consejo profesional. `sessions.active_clinic_id` (`FK -> clinics(id) NULL`) guarda la clínica activa de cada sesión; las sesiones vivas al migrar quedaron en la nº 1. La función `SECURITY DEFINER` `list_user_clinics(user_id)` devuelve solo `clinic_id` y `display_name` de las clínicas `ACTIVE` donde la cuenta tiene algún rol; la usan el login y el selector de clínica, que corren antes de existir un scope.
 
 ### 3.1 Identidad, Accesos y Estructura de la Clínica
 
@@ -125,7 +126,7 @@ Asignación de roles por usuario (permite roles compuestos, p. ej., médico que 
 | `granted_by` | `UUID` | `FK -> users(id) NULL` | Administrador que otorgó el rol |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha de asignación |
 
-- **Restricciones e Índices**: `UNIQUE (user_id, role)`.
+- **Restricciones e Índices**: `UNIQUE (clinic_id, user_id, role)`. Ser miembro de una clínica es tener al menos un rol en ella (spec 02, D2): la misma cuenta puede ser `DOCTOR` en una clínica y solo `SECRETARY` en otra.
 - **Mapeo con documentación funcional (`03`)**: `ADMIN` = `ADMIN`, `SECRETARY` = `SECRETARIA`, `DOCTOR` = `MEDICO`, `PSYCHOLOGIST` = `PSICOLOGO`.
 - **Nota CRP/LGPD**: El rol `ADMIN` **no** otorga acceso automático al contenido de `clinical_records` ni de `psychology_records`; únicamente administra cuentas, agenda, consultorios y auditoría.
 
@@ -159,7 +160,7 @@ Perfil regulatorio de médicos, psicólogos y otros profesionales de salud (3 a 
 | Columna | Tipo | Restricciones | Descripción |
 |---|---|---|---|
 | `id` | `UUID` | `PK` (UUIDv7) | Identificador único |
-| `user_id` | `UUID` | `UNIQUE NOT NULL FK -> users(id)` | Vínculo 1:1 con la cuenta de usuario |
+| `user_id` | `UUID` | `NOT NULL FK -> users(id)` | Cuenta del profesional; una fila por clínica en la que trabaja |
 | `council_type` | `VARCHAR(10)` | `NOT NULL CHECK (council_type IN ('CRM','CRP','CRO','CREFITO','CRN'))` | Consejo profesional brasileño |
 | `council_number` | `VARCHAR(20)` | `NOT NULL` | Número de registro (sin máscara) |
 | `council_uf` | `CHAR(2)` | `NOT NULL DEFAULT 'BA'` | Estado emisor del registro |
@@ -171,7 +172,7 @@ Perfil regulatorio de médicos, psicólogos y otros profesionales de salud (3 a 
 | `is_active` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | Disponible para atención |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha de creación |
 
-- **Restricciones**: `UNIQUE (council_type, council_number, council_uf)`.
+- **Restricciones**: `UNIQUE (clinic_id, user_id)` y `UNIQUE (clinic_id, council_type, council_number, council_uf)`. El perfil es por clínica: quien trabaja en dos clínicas tiene una fila en cada una (sala, especialidades, horarios y estado propios).
 - **Tabla puente `professional_specialties`**: `(professional_id UUID FK, specialty_id UUID FK, is_primary BOOLEAN DEFAULT FALSE, PRIMARY KEY (professional_id, specialty_id))` para soportar profesionales que atienden más de una especialidad (p. ej., Medicina Geral y Alergologia).
 
 #### `professional_schedules`

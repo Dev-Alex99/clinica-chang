@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { ZodError } from "zod";
 import { ATTACHMENT_CATEGORIES } from "@/db/schema/enums";
+import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { checkMutationRequest, UPLOAD_BODY_LIMIT_BYTES } from "@/lib/http/request-guard";
 import type { AttachmentCategory } from "@/db/schema/enums";
 import {
@@ -15,7 +16,7 @@ import {
   uploadAttachment,
 } from "@/lib/attachments/attachment-service";
 import { AuthorizationError } from "@/lib/auth/rbac";
-import { extractRequestClientMetadata, getCurrentActor } from "@/lib/auth/session";
+import { extractRequestClientMetadata } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
 
 const NO_STORE_HEADERS = {
@@ -98,13 +99,11 @@ function isAttachmentCategory(value: string): value is AttachmentCategory {
 }
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
-  const actor = await getCurrentActor();
-  if (actor === null) {
-    return jsonResponse(
-      { error: { code: "UNAUTHORIZED", message: "Autenticação necessária." } },
-      401,
-    );
+  const tenant = await requireTenantContext(request);
+  if (!tenant.ok) {
+    return tenant.response;
   }
+  const { actor } = tenant;
 
   try {
     const rawQuery: Record<string, string> = {};
@@ -123,13 +122,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 }
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
-  const actor = await getCurrentActor();
-  if (actor === null) {
-    return jsonResponse(
-      { error: { code: "UNAUTHORIZED", message: "Autenticação necessária." } },
-      401,
-    );
+  const tenant = await requireTenantContext(request);
+  if (!tenant.ok) {
+    return tenant.response;
   }
+  const { actor } = tenant;
 
   const rejection = checkMutationRequest(request.method, request.headers, UPLOAD_BODY_LIMIT_BYTES);
   if (rejection !== null) {

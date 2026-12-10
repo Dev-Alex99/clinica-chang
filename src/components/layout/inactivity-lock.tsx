@@ -20,6 +20,13 @@ import {
 } from "@/lib/client/screen-lock";
 import { notifySessionRestored, setScreenLockActive } from "@/lib/client/session-store";
 import { signInAgain } from "@/lib/client/sign-in-again";
+import { getActiveClinicId } from "@/lib/client/clinic-context";
+
+/** A full sign-in from a locked tab stays in the clinic the tab works in. */
+function preferredClinic(): { readonly clinicId?: string } {
+  const clinicId = getActiveClinicId();
+  return clinicId === null ? {} : { clinicId };
+}
 
 export const DEFAULT_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 const ACTIVITY_THROTTLE_MS = 1_000;
@@ -302,7 +309,7 @@ export function InactivityLock({
     const trimmedEmail = actorEmail?.trim() ?? "";
     const payload =
       trimmedEmail.length > 0
-        ? { identifier: trimmedEmail, password }
+        ? { identifier: trimmedEmail, password, ...preferredClinic() }
         : { unlockCurrentSession: true, password };
 
     try {

@@ -1,9 +1,7 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
-import {
-  extractRequestClientMetadata,
-  getCurrentActor,
-} from "@/lib/auth/session";
+import { requireTenantContext } from "@/lib/auth/tenant-context";
+import { extractRequestClientMetadata } from "@/lib/auth/session";
 import {
   mapEncounterRouteError,
   transitionEncounter,
@@ -15,19 +13,11 @@ export async function POST(
   context: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   try {
-    const actor = await getCurrentActor();
-    if (actor === null) {
-      return NextResponse.json(
-        {
-          type: "about:blank",
-          title: "Unauthorized",
-          status: 401,
-          code: "UNAUTHORIZED",
-          detail: "Sessão expirada ou não autenticada.",
-        },
-        { status: 401, headers: { "Cache-Control": "no-store" } },
-      );
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
     }
+    const { actor } = tenant;
 
     let body: unknown;
     try {

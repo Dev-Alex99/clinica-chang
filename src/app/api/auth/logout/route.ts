@@ -7,7 +7,7 @@ import {
   SESSION_COOKIE_NAME,
   extractRequestClientMetadata,
   getClearSessionCookieOptions,
-  getSessionActor,
+  resolveSessionContext,
   revokeSession,
 } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
@@ -25,11 +25,15 @@ export async function POST(request: NextRequest) {
 
     if (token !== undefined && token.trim().length > 0) {
       // Attribute the logout even when the session still owes a password change or MFA enrollment.
-      const actor = await getSessionActor(token, {
+      const session = await resolveSessionContext(token, {
         includeLocked: true,
         includePendingPasswordChange: true,
         includePendingMfaEnrollment: true,
       });
+      const actor =
+        session.kind === "UNAUTHENTICATED"
+          ? null
+          : { userId: session.identity.userId, roles: session.kind === "NO_CLINIC" ? [] : session.actor.roles };
       const db = getDb();
 
       await db.transaction(async (tx) => {

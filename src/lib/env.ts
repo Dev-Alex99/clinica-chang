@@ -48,6 +48,26 @@ const serverEnvSchema = z.object({
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 
+/** Placeholder until the platform's final name is decided. */
+const DEFAULT_PLATFORM_NAME = "Clínica Chang";
+
+const platformNameSchema = z.preprocess(
+  emptyToUndefined,
+  z.string().trim().min(1).max(80).default(DEFAULT_PLATFORM_NAME),
+);
+
+/**
+ * Name of the platform itself, shown where no clinic is chosen yet (login, clinic picker).
+ * Clinic screens show the clinic's own name instead. Configured with `PLATFORM_NAME`.
+ */
+export function getPlatformName(): string {
+  const parsed = platformNameSchema.safeParse(process.env.PLATFORM_NAME);
+  if (!parsed.success) {
+    throw new Error("Invalid server environment variable: PLATFORM_NAME");
+  }
+  return parsed.data;
+}
+
 let cachedEnv: ServerEnv | null = null;
 
 export function getClinicProfile(): ClinicProfile {
