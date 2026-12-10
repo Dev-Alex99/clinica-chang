@@ -9,6 +9,10 @@ On 2026-11-28, this historical project wiki was initialized to record dated proj
 - [Doctor-First Program](./decisions/doctor-first-program.md) — 2026-12-10 platform audit of `90e226a`, Alejandro's decisions (local-markdown tickets, `program/doctor-first` branch, multi-tenant prefactor, Claude API under DPA) and the spec order 00–06.
 - [Brand Identity and Theme](./decisions/brand-identity-and-theme.md) — Clínica Chang logo palette (`#263547`, `#9ED8DF`, `#E6F6F8`, `#1E7A84`), `Plus Jakarta Sans`, and `<ClinicaChangLogo />` standardized on 2026-11-28 (`clinica-chang@74ad33c`).
 
+## Environment
+
+- [Agent Worktrees and Test Isolation](./environment/agent-worktrees.md) — Per-worktree test databases and `pnpm verify` (2026-12-10, `ad9f50a`), and the pitfalls agent worktrees hit.
+
 ## Compliance
 
 - [Brazil Healthcare Invariants](./compliance/brazil-healthcare-invariants.md) — Non-negotiable e-SUS APS/CadSUS, CFM, CFP/CRP, and LGPD Art. 11 invariants documented on 2026-11-26.
