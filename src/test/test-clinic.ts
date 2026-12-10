@@ -4,14 +4,12 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { inject } from "vitest";
 import type { AppDatabase } from "@/db";
-import { LEGACY_CLINIC_ID, parseClinicId } from "@/db/clinic-id";
+import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
 import type { ClinicId } from "@/db/clinic-id";
-import { extractPgErrorCode } from "@/db/pg-error";
 import * as schema from "@/db/schema";
 import {
   appointments,
   clinicalRecords,
-  clinics,
   encounters,
   patientAllergies,
   patients,
@@ -29,10 +27,13 @@ import { createTenantScope } from "@/db/tenant-scope";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
+import { setClinicStatus } from "@/lib/platform/clinic-operations";
+import { ClinicProvisioningError, provisionClinic } from "@/lib/platform/clinic-provisioning";
 import { buildValidCpf } from "./cpf";
 
-const UNIQUE_VIOLATION = "23505";
 const PREFIX_ATTEMPTS = 20;
+const TEST_CLINIC_CNPJ = "11.444.777/0001-61";
+const TEST_CLINIC_CNES = "1234567";
 const DUMMY_PASSWORD_HASH =
   "scrypt$N=16384,r=8,p=1$00112233445566778899aabbccddeeff$00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
 
@@ -150,26 +151,34 @@ function randomVerificationPrefix(): string {
   return Array.from({ length: 4 }, () => String.fromCharCode(65 + randomInt(26))).join("");
 }
 
+/**
+ * Provisions a clinic the way `clinic:create` does (shared `provisionClinic`), without the template
+ * catalog or an ADMIN: suites build the fixtures they need.
+ */
 async function insertClinic(
   owner: AppDatabase,
   options: { readonly status?: ClinicStatus },
 ): Promise<ClinicId> {
   for (let attempt = 0; attempt < PREFIX_ATTEMPTS; attempt += 1) {
-    const id = generateUuidV7();
     const suffix = uniqueSuffix();
     try {
-      await owner.insert(clinics).values({
-        id,
+      const { clinicId } = await provisionClinic(owner, {
         slug: `test-${suffix}`,
         displayName: `Clínica Teste ${suffix}`,
         legalName: `Clínica Teste ${suffix} Ltda`,
+        cnpj: TEST_CLINIC_CNPJ,
+        cnes: TEST_CLINIC_CNES,
         verificationPrefix: randomVerificationPrefix(),
-        status: options.status ?? "ACTIVE",
+        seedTemplate: false,
+        source: "test",
       });
-      return parseClinicId(id);
+      if (options.status === "SUSPENDED") {
+        await setClinicStatus(owner, { clinic: clinicId, status: "SUSPENDED", source: "test" });
+      }
+      return clinicId;
     } catch (error: unknown) {
       // Test clinics accumulate in the worktree database, so a random prefix may already be taken.
-      if (extractPgErrorCode(error) !== UNIQUE_VIOLATION) {
+      if (!(error instanceof ClinicProvisioningError && error.code === "PREFIX_TAKEN")) {
         throw error;
       }
     }
@@ -390,7 +399,7 @@ export function legacyClinicScope(database: AppDatabase): TenantScope {
 }
 
 /**
- * Creates a clinic with a random id (as schema owner, the way provisioning will) and returns its
+ * Creates a clinic with a random id (as schema owner, through `provisionClinic`) and returns its
  * scope on the app-role pool. Each test file creates its own clinics, so files stay isolated from
  * each other even though they share the worktree database.
  */

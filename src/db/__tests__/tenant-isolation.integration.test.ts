@@ -143,7 +143,8 @@ describe("strict tenant isolation (clinica_chang_test)", () => {
   it("shows clinic A its own rows inside its scope", async () => {
     expect(await countOfClinic("patients", clinicA.clinicId, clinicA)).toBe(1);
     expect(await countOfClinic("encounters", clinicA.clinicId, clinicA)).toBe(2);
-    expect(await countOfClinic("audit_logs", clinicA.clinicId, clinicA)).toBe(1);
+    // Its PLATFORM_CLINIC_CREATED event, written when the clinic was provisioned, and the fixture's.
+    expect(await countOfClinic("audit_logs", clinicA.clinicId, clinicA)).toBe(2);
   });
 
   it("files an insert without clinic_id under the clinic of the open scope", async () => {

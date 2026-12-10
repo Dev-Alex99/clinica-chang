@@ -3,7 +3,9 @@ import {
   cnsSchema,
   cpfSchema,
   formatCns,
+  formatCnpj,
   formatCpf,
+  isValidCnpj,
   isValidCns,
   isValidCpf,
   stripNonDigits,
@@ -150,5 +152,23 @@ describe("Brazilian document validators (CPF & CNS)", () => {
         expect(result.error.issues[0]?.message).toBe("CNS inválido");
       }
     });
+  });
+});
+
+describe("CNPJ", () => {
+  it("accepts CNPJs with valid check digits, formatted or not", () => {
+    expect(isValidCnpj("11.222.333/0001-81")).toBe(true);
+    expect(isValidCnpj("11444777000161")).toBe(true);
+  });
+
+  it("rejects wrong check digits, wrong lengths and repeated digits", () => {
+    expect(isValidCnpj("11.222.333/0001-82")).toBe(false);
+    expect(isValidCnpj("1122233300018")).toBe(false);
+    expect(isValidCnpj("00.000.000/0000-00")).toBe(false);
+  });
+
+  it("formats 14 digits as 00.000.000/0000-00", () => {
+    expect(formatCnpj("11444777000161")).toBe("11.444.777/0001-61");
+    expect(formatCnpj("123")).toBe("123");
   });
 });

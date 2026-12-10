@@ -26,6 +26,11 @@ export interface OrphanReconciliationOptions {
   readonly apply: boolean;
   readonly minAgeMs?: number;
   readonly now?: Date;
+  /**
+   * Judge only the objects of these clinics; the objects of any other clinic are counted in
+   * `outsideClinics` and never touched. Without it, every clinic a key names is judged.
+   */
+  readonly clinicIds?: readonly ClinicId[];
 }
 
 export interface OrphanReconciliationReport {
@@ -34,6 +39,8 @@ export interface OrphanReconciliationReport {
   /** Unreferenced objects skipped because they are younger than `minAgeMs`. */
   readonly recentUnreferenced: number;
   readonly deleted: readonly string[];
+  /** Document objects left out because their clinic is not in `clinicIds`. */
+  readonly outsideClinics: number;
 }
 
 /** Opens the scope of the clinic that owns a key; the CLI passes one on its own pool. */
@@ -160,9 +167,11 @@ export async function reconcileOrphanDocumentObjects(
     ...(await janitor.list(LEGACY_DOCUMENT_OBJECTS_PREFIX)),
     ...(await janitor.list(CLINIC_OBJECTS_PREFIX)),
   ];
-  const objects = listed
+  const documentObjects = listed
     .map(parseDocumentObject)
     .filter((object): object is DocumentObject => object !== null);
+  const selected = options.clinicIds === undefined ? null : new Set<ClinicId>(options.clinicIds);
+  const objects = documentObjects.filter((object) => selected === null || selected.has(object.clinicId));
 
   const unreferenced: DocumentObject[] = [];
   for (const [clinicId, group] of groupByClinic(objects)) {
@@ -190,5 +199,6 @@ export async function reconcileOrphanDocumentObjects(
     orphans: orphans.map((orphan) => orphan.summary),
     recentUnreferenced: unreferenced.length - orphans.length,
     deleted,
+    outsideClinics: documentObjects.length - objects.length,
   };
 }

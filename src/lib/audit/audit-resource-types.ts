@@ -58,6 +58,7 @@ export const AUDIT_RESOURCE_TYPES = {
   payments: "Pagamentos",
 
   // Administration
+  clinic: "Clínica",
   clinic_config: "Configuração da clínica",
   clinic_settings: "Dados da clínica",
   users: "Equipe e usuários",

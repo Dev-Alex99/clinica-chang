@@ -5,6 +5,7 @@ import type { AuditAction } from "../lib/audit/audit-actions";
 import type { AuditResourceType } from "../lib/audit/audit-resource-types";
 import { hashPassword } from "../lib/auth/password";
 import { computeSha256Hex, encryptPsychologyPayload } from "../lib/psychology/crypto";
+import { seedClinicTemplate } from "../lib/platform/clinic-template";
 import { isValidCns, isValidCpf } from "../lib/validators/br";
 import { LEGACY_CLINIC_ID } from "./clinic-id";
 import { closeDbPool, getPlatformDb } from "./index";
@@ -31,6 +32,7 @@ import {
   users,
 } from "./schema";
 import { isDisposableDatabaseUrl } from "./disposable-database";
+import { seedDemoClinics } from "./seed-clinics";
 import { reportSeedCounts, requireMapId, seedDemoWorkingHours } from "./seed-demo-support";
 import type {
   AllergyCategory,
@@ -44,8 +46,6 @@ import type {
   EncounterStatus,
   NewAuditLog,
   RaceColor,
-  RecordDomain,
-  RoomType,
   UserRole,
 } from "./schema";
 
@@ -81,58 +81,6 @@ function loadLocalEnvIfNeeded(): void {
     }
   }
 }
-
-interface SpecialtySeed {
-  readonly code: string;
-  readonly namePt: string;
-  readonly recordDomain: RecordDomain;
-  readonly payloadSchemaKey: string;
-  readonly defaultDurationMin: number;
-}
-
-const SPECIALTY_SEEDS: readonly SpecialtySeed[] = [
-  {
-    code: "GENERAL_MEDICINE",
-    namePt: "Clínica Geral",
-    recordDomain: "MEDICAL",
-    payloadSchemaKey: "general_medicine_v1",
-    defaultDurationMin: 30,
-  },
-  {
-    code: "PSYCHOLOGY",
-    namePt: "Psicologia",
-    recordDomain: "PSYCHOLOGY",
-    payloadSchemaKey: "psychology_v1",
-    defaultDurationMin: 50,
-  },
-  {
-    code: "ALLERGY_IMMUNOLOGY",
-    namePt: "Alergologia e Imunologia",
-    recordDomain: "MEDICAL",
-    payloadSchemaKey: "allergy_immunology_v1",
-    defaultDurationMin: 40,
-  },
-  {
-    code: "ULTRASOUND",
-    namePt: "Ultrassonografia",
-    recordDomain: "MEDICAL",
-    payloadSchemaKey: "ultrasound_v1",
-    defaultDurationMin: 30,
-  },
-];
-
-interface RoomSeed {
-  readonly code: string;
-  readonly namePt: string;
-  readonly roomType: RoomType;
-}
-
-const ROOM_SEEDS: readonly RoomSeed[] = [
-  { code: "CONS-01", namePt: "Consultório 1", roomType: "GENERAL" },
-  { code: "CONS-02", namePt: "Consultório 2", roomType: "GENERAL" },
-  { code: "PSI-01", namePt: "Consultório 3 - Psicologia", roomType: "PSYCHOLOGY" },
-  { code: "USG-01", namePt: "Sala de Ultrassom", roomType: "ULTRASOUND" },
-];
 
 interface Cid10Seed {
   readonly code: string;
@@ -1601,31 +1549,8 @@ async function seed(): Promise<void> {
   // Clinic nº 1's catalog, staff and demo data are written inside its scope: clinic tables
   // have no default clinic (spec 02, contract). Global catalogs and accounts ride along.
   await createTenantScope(LEGACY_CLINIC_ID, getPlatformDb()).run(async (db) => {
-    // 1. Specialties
-    await db
-      .insert(specialties)
-      .values(
-        SPECIALTY_SEEDS.map((item) => ({
-          code: item.code,
-          namePt: item.namePt,
-          recordDomain: item.recordDomain,
-          payloadSchemaKey: item.payloadSchemaKey,
-          defaultDurationMin: item.defaultDurationMin,
-        })),
-      )
-      .onConflictDoNothing({ target: [specialties.clinicId, specialties.code] });
-
-    // 2. Rooms
-    await db
-      .insert(rooms)
-      .values(
-        ROOM_SEEDS.map((item) => ({
-          code: item.code,
-          namePt: item.namePt,
-          roomType: item.roomType,
-        })),
-      )
-      .onConflictDoNothing({ target: [rooms.clinicId, rooms.code] });
+    // 1–2. Template specialties and rooms, shared with clinic:create (spec 02, D15)
+    await seedClinicTemplate(db);
 
     // 3. CID-10 & CIAP-2 Reference Catalogs
     await db
@@ -1762,6 +1687,10 @@ async function seed(): Promise<void> {
     }
   });
 
+  if (process.env.NODE_ENV !== "production") {
+    // A second clinic and an account working in both, to try multi-tenancy locally.
+    await seedDemoClinics(getPlatformDb());
+  }
   await reportSeedCounts(getPlatformDb());
 }
 

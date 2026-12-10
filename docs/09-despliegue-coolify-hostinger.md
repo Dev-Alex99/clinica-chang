@@ -7,7 +7,7 @@ Esta guía describe cómo desplegar **Clínica Chang** en producción sobre **Ho
 ## 1. Arquitectura de Despliegue
 
 - **Aplicación (`app`)**: Next.js 15 con `output: "standalone"` sobre `node:22-alpine`, ejecutándose como usuario no-root (`nextjs:nodejs`), con límite de memoria de `1g` (`mem_limit: 1g`).
-- **Migraciones y bootstrap automáticos**: Al iniciar el contenedor, `docker/entrypoint.sh` ejecuta `node /app/docker/migrate.mjs` (usando `drizzle-orm/node-postgres/migrator`, sin `devDependencies`), luego `node /app/docker/bootstrap.mjs` (siembra idempotente de especialidades, salas, catálogos CID-10/CIAP-2 y usuario administrador inicial si se configuró `BOOTSTRAP_ADMIN_PASSWORD`) y finalmente levanta `node /app/server.js`.
+- **Migraciones y bootstrap automáticos**: Al iniciar el contenedor, `docker/entrypoint.sh` ejecuta `node /app/docker/migrate.mjs` (usando `drizzle-orm/node-postgres/migrator`, sin `devDependencies`), luego `node /app/docker/bootstrap.mjs` (siembra idempotente de los catálogos CID-10/CIAP-2 y, para la clínica nº 1, de las especialidades y salas de la plantilla mientras no tenga ninguna y del usuario administrador inicial si se configuró `BOOTSTRAP_ADMIN_PASSWORD`; esta parte usa el mismo módulo de provisión que `clinic-admin create`) y finalmente levanta `node /app/server.js`.
 - **Base de datos (`db`)**: `postgres:16-alpine` en red interna privada (sin puertos expuestos al host), con límite de `512m`, volumen persistente `clinica_chang_pgdata` e inicialización automática de las extensiones `pg_trgm` y `pgcrypto` (`docker/postgres/init.prod.sql`).
 - **Adjuntos clínicos**: Volumen persistente `clinica_chang_attachments` montado en `/app/storage/attachments`.
 - **Healthcheck**: `GET /api/health` en `http://127.0.0.1:3000/api/health`.
@@ -72,7 +72,7 @@ openssl rand -hex 32
 
 > Los datos de la clínica (nombre, CNPJ, CNES, dirección, teléfono, correo) ya no son variables de entorno: viven en la tabla `clinics` y se editan en Configurações. Las antiguas `CLINIC_*` se ignoran desde el *contract* de la spec 02.
 
-> `docker-compose.coolify.yml` construye dos conexiones al host interno `db:5432`: `MIGRATION_DATABASE_URL` (propietario, solo migraciones y bootstrap) y `DATABASE_URL` (rol `clinica_chang_app`). El arranque elimina las credenciales del propietario antes de iniciar el servidor web.
+> `docker-compose.coolify.yml` construye dos conexiones al host interno `db:5432`: `MIGRATION_DATABASE_URL` (propietario: migraciones, bootstrap y las CLI de operador de la sección 6) y `DATABASE_URL` (rol `clinica_chang_app`). El arranque elimina las credenciales del propietario antes de iniciar el servidor web.
 >
 > **Respaldo de `PSYCHOLOGY_ENCRYPTION_KEY`:** Guarda una copia offline cifrada (por ejemplo, en un gestor de contraseñas institucional). Si se pierde esta clave, las notas de psicología cifradas no podrán descifrarse.
 >
@@ -160,27 +160,71 @@ La imagen incluye una CLI compilada, sin `tsx` ni código fuente: `/app/docker/d
 En Coolify, abre **Terminal** en el servicio `app`, o desde el VPS localiza el contenedor con `docker ps --filter name=app`:
 
 ```bash
+# Cada comando exige elegir la clínica: --clinic <uuid> (una) o --all-clinics (todas, listadas
+# con las credenciales del propietario, MIGRATION_DATABASE_URL). Sin ninguna de las dos, o con
+# las dos, imprime el uso y termina con 2. `clinic-admin list` muestra el uuid de cada clínica.
+
 # Backfill de los documentos emitidos antes del almacenamiento inmutable (ticket 02).
 # Idempotente: una segunda ejecución debe imprimir "0 archived, 0 failed".
-# Trabaja en una clínica: por defecto la nº 1, la única con documentos anteriores
-# al almacenamiento inmutable (otra con --clinic-id <uuid>).
-docker exec <contenedor-app> node /app/docker/documents-maintenance.cjs backfill-pdfs
+# Solo la clínica nº 1 tiene documentos anteriores al almacenamiento inmutable.
+docker exec <contenedor-app> node /app/docker/documents-maintenance.cjs backfill-pdfs \
+  --clinic 00000000-0000-7000-8000-000000000001
 
 # Reintentar solo los documentos que una ejecución anterior listó como "failed".
 docker exec <contenedor-app> node /app/docker/documents-maintenance.cjs backfill-pdfs \
-  --document-id <uuid> --document-id <uuid>
+  --clinic <uuid> --document-id <uuid> --document-id <uuid>
 
 # Reconciliación de objetos huérfanos: sin --apply solo los lista y no borra nada.
-docker exec <contenedor-app> node /app/docker/documents-maintenance.cjs reconcile-orphans
+docker exec <contenedor-app> node /app/docker/documents-maintenance.cjs reconcile-orphans --all-clinics
 
-# Borrado de los huérfanos listados (cada uno queda auditado).
-docker exec <contenedor-app> node /app/docker/documents-maintenance.cjs reconcile-orphans --apply
+# Borrado de los huérfanos listados (cada uno queda auditado en su clínica).
+docker exec <contenedor-app> node /app/docker/documents-maintenance.cjs reconcile-orphans --all-clinics --apply
 ```
 
 - **Backfill.** Cada documento sin archivo se renderiza una vez con los datos actuales de la clínica y del paciente, y se guarda como `LEGACY_REGENERATED_PDF` con la auditoría `DOCUMENT_PDF_BACKFILLED`. Ese PDF no coincide con el `pdf_sha256` original. El código de salida es `1` si algún documento falla; los demás se archivan igualmente.
 - **Huérfanos.** Son objetos del almacén sin fila en `clinical_document_files`, porque la transacción de emisión falló después de escribirlos. Cada objeto se juzga en la clínica que nombra su clave (`clinics/<clinicId>/documents/…`; las claves sin prefijo son de la clínica nº 1), así que una fila de una clínica nunca protege ni condena un objeto de otra. La reconciliación nunca toca un objeto referenciado.
- Tampoco informa de objetos con menos de 60 minutos, cuya emisión podría seguir en curso (`--min-age-minutes <n>` cambia ese margen). Antes de `--apply`, confirma que hay un respaldo reciente que incluya el volumen de documentos.
+ Tampoco informa de objetos con menos de 60 minutos, cuya emisión podría seguir en curso (`--min-age-minutes <n>` cambia ese margen). Antes de `--apply`, confirma que hay un respaldo reciente que incluya el volumen de documentos. Con `--clinic` solo se juzgan los objetos de esa clínica. Con `--all-clinics`, los objetos cuya clave nombra una clínica que no existe se cuentan aparte ("object(s) of unlisted clinics left untouched") y nunca se borran.
 - **Códigos de salida.** `0` correcto, `1` fallo (de algún documento o de configuración), `2` comando u opción inválidos (imprime el uso).
+
+### Alta, suspensión y miembros de clínicas (operador)
+
+No hay panel web de plataforma: es la superficie más privilegiada del sistema, porque cruza clínicas. Las clínicas se gestionan con la CLI compilada `/app/docker/clinic-admin.cjs`, que usa las credenciales del propietario (`MIGRATION_DATABASE_URL`). El servidor web nunca las tiene, porque el entrypoint las elimina antes de arrancarlo, pero las sesiones de `docker exec` en el contenedor sí las reciben. En local, los mismos comandos son `pnpm clinic:create`, `pnpm clinic:add-member`, `pnpm clinic:suspend`, `pnpm clinic:reactivate`, `pnpm clinic:update-account` y `pnpm clinic:list`, con `MIGRATION_DATABASE_URL` exportada.
+
+**Requisito previo: DPA firmado.** Cada clínica es controladora de los datos de sus pacientes (LGPD) y la plataforma es operadora. Antes de dar de alta una clínica nueva tiene que estar firmado su contrato de tratamiento de datos (DPA). Sin DPA firmado no se ejecuta `create`.
+
+**Requisito técnico: contract aplicado.** `create` (y el resto de comandos que cambian clínicas) se niega a ejecutarse si la base no tiene aplicadas las migraciones del contract de multi-tenancy (0031/0032) y lo indica con un mensaje claro. Antes del contract, el código sin migrar podría mezclar los datos de las clínicas.
+
+```bash
+# 1. Alta: slug, nombres, CNPJ, CNES (7 dígitos) y prefijo de verificación único (2-4 letras),
+#    más la primera ADMIN. Siembra las especialidades y salas de la plantilla de la clínica nº 1.
+docker exec <contenedor-app> node /app/docker/clinic-admin.cjs create \
+  --slug clinica-exemplo --display-name "Clínica Exemplo" --legal-name "Clínica Exemplo Ltda" \
+  --cnpj 11.444.777/0001-61 --cnes 1234567 --prefix EX \
+  --admin-email admin@exemplo.com.br --admin-name "Nome Sobrenome"
+
+# 2. Más miembros (cuenta nueva o existente); --role se repite: SECRETARY, DOCTOR, PSYCHOLOGIST, ADMIN.
+docker exec <contenedor-app> node /app/docker/clinic-admin.cjs add-member \
+  --clinic clinica-exemplo --email medica@exemplo.com.br --name "Dra. Nome" --role DOCTOR
+
+# 3. Suspensión y reactivación (--clinic acepta el slug o el uuid).
+docker exec <contenedor-app> node /app/docker/clinic-admin.cjs suspend --clinic clinica-exemplo
+docker exec <contenedor-app> node /app/docker/clinic-admin.cjs reactivate --clinic clinica-exemplo
+
+# 4. Datos globales de una cuenta compartida entre clínicas (nombre, contraseña temporal).
+docker exec <contenedor-app> node /app/docker/clinic-admin.cjs update-account \
+  --email medica@exemplo.com.br --name "Dra. Nome Correto" --reset-password
+
+# Lista de clínicas: uuid, slug y estado.
+docker exec <contenedor-app> node /app/docker/clinic-admin.cjs list
+```
+
+- **Primera ADMIN.** Si el correo no tiene cuenta, se crea con una contraseña temporal que la CLI imprime **una sola vez**. Entrégala en persona: en el primer acceso la cuenta tiene que cambiarla (`must_change_password`) y activar la verificación en dos etapas. Si el correo ya tiene cuenta (por ejemplo, de otra clínica), solo se le añade la pertenencia, sin tocar su nombre ni su contraseña. Después, la ADMIN completa en Configurações la dirección y el teléfono de la clínica, y el perfil profesional de los médicos y psicólogas.
+- **Rechazos.** Un slug o un prefijo de verificación que ya usa otra clínica se rechazan sin crear nada (código de salida `1`). Un dato inválido (CNPJ, CNES, prefijo, correo) imprime el campo y termina con `2`.
+- **Suspensión.** Mientras una clínica está suspendida, las sesiones de sus miembros se quedan sin clínica: la API responde `409` y las páginas llevan al selector de clínica. Sus enlaces públicos (pre-cadastro, TCLE, documentos compartidos) responden como inválidos y sus TV dejan de mostrar el panel. `reactivate` lo revierte sin que nadie tenga que volver a iniciar sesión ni emparejar las TV. Ningún dato se borra.
+- **Cuentas compartidas.** La ADMIN de una clínica no puede cambiar el nombre ni la contraseña de una cuenta que también pertenece a otra clínica. El usuario cambia su contraseña en "Trocar senha"; para el nombre, o si olvidó la contraseña, se usa `update-account`. `--reset-password` imprime una contraseña temporal una sola vez y revoca todas las sesiones abiertas de la cuenta.
+- **Auditoría.** Cada operación queda en `audit_logs` con una acción `PLATFORM_*` (`PLATFORM_CLINIC_CREATED`, `PLATFORM_CLINIC_MEMBER_ADDED`, `PLATFORM_CLINIC_SUSPENDED`, `PLATFORM_CLINIC_REACTIVATED`) y el `clinic_id` de la clínica afectada, así que su ADMIN la ve en la consola de auditoría. `PLATFORM_ACCOUNT_UPDATED` es un evento de plataforma (`clinic_id` nulo), porque la cuenta no es de una sola clínica.
+- **Códigos de salida.** `0` correcto, `1` rechazado (contract no aplicado, duplicado, clínica o cuenta inexistente, falta `MIGRATION_DATABASE_URL`), `2` comando, opción o dato inválidos.
+- **Zona horaria.** Toda la lógica usa todavía `APP_TIMEZONE` (UTC−03), así que por ahora solo se dan de alta clínicas en UTC−03 (Bahía, São Paulo).
 
 ---
 

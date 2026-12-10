@@ -117,6 +117,42 @@ export function formatCns(raw: string): string {
   return `${digits.slice(0, 3)} ${digits.slice(3, 7)} ${digits.slice(7, 11)} ${digits.slice(11, 15)}`;
 }
 
+const CNPJ_FIRST_WEIGHTS = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] as const;
+const CNPJ_SECOND_WEIGHTS = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] as const;
+
+function cnpjCheckDigit(digits: string, weights: readonly number[]): number {
+  const sum = weights.reduce((total, weight, index) => total + digitAt(digits, index) * weight, 0);
+  const remainder = sum % 11;
+  return remainder < 2 ? 0 : 11 - remainder;
+}
+
+/**
+ * Validates a Brazilian CNPJ (Cadastro Nacional da Pessoa Jurídica) with the official Mod-11
+ * check digits. Accepts formatted or digits-only input.
+ */
+export function isValidCnpj(raw: string): boolean {
+  const digits = stripNonDigits(raw);
+  if (digits.length !== 14 || ALL_SAME_DIGIT_REGEX.test(digits)) {
+    return false;
+  }
+  return (
+    digitAt(digits, 12) === cnpjCheckDigit(digits, CNPJ_FIRST_WEIGHTS) &&
+    digitAt(digits, 13) === cnpjCheckDigit(digits, CNPJ_SECOND_WEIGHTS)
+  );
+}
+
+/**
+ * Formats a 14-digit CNPJ as 00.000.000/0000-00.
+ * Returns the original input unchanged if it does not contain 14 digits.
+ */
+export function formatCnpj(raw: string): string {
+  const digits = stripNonDigits(raw);
+  if (digits.length !== 14) {
+    return raw;
+  }
+  return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12)}`;
+}
+
 export const cpfSchema = z
   .string()
   .transform(stripNonDigits)

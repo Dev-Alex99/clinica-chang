@@ -13,3 +13,17 @@ export function extractPgErrorCode(error: unknown): string | undefined {
   }
   return undefined;
 }
+
+/** Name of the constraint a PostgreSQL error names, whether thrown directly or wrapped by Drizzle as `cause`. */
+export function extractPgConstraint(error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null) {
+    return undefined;
+  }
+  if ("constraint" in error && typeof error.constraint === "string") {
+    return error.constraint;
+  }
+  if ("cause" in error) {
+    return extractPgConstraint(error.cause);
+  }
+  return undefined;
+}
