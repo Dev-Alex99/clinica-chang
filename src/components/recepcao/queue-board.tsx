@@ -262,7 +262,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
       patientId: "",
       professionalId: firstProf?.id ?? "",
       specialtyId: firstProf?.specialtyIds[0] ?? catalog.specialties[0]?.id ?? "",
-      roomId: firstProf?.defaultRoomId ?? catalog.rooms[0]?.id ?? "",
+      roomId: firstProf?.defaultRoomId ?? "",
       priorityLevel: "NORMAL",
     };
   });
@@ -565,8 +565,6 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
       matchedProf?.specialtyIds[0] ??
       catalog.specialties[0]?.id ??
       "";
-    const matchedRoomId =
-      matchedProf?.defaultRoomId ?? catalog.rooms[0]?.id ?? "";
 
     setPatientSearchTerm(referral.patientDisplayName);
     setSelectedPatientLabel(referral.patientDisplayName);
@@ -577,7 +575,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
       patientId: referral.patientId,
       professionalId: matchedProf?.id ?? "",
       specialtyId: matchedSpecId,
-      roomId: matchedRoomId,
+      roomId: matchedProf?.defaultRoomId ?? "",
       priorityLevel: "NORMAL",
     });
     setIsWalkInModalOpen(true);
@@ -695,7 +693,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
       patientId: "",
       professionalId: defaultProf?.id ?? "",
       specialtyId: defaultProf?.specialtyIds[0] ?? catalog.specialties[0]?.id ?? "",
-      roomId: defaultProf?.defaultRoomId ?? catalog.rooms[0]?.id ?? "",
+      roomId: defaultProf?.defaultRoomId ?? "",
       priorityLevel: "NORMAL",
     });
     setIsWalkInModalOpen(true);
@@ -725,7 +723,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
       ...prev,
       professionalId: nextProfId,
       specialtyId: prof?.specialtyIds[0] ?? prev.specialtyId,
-      roomId: prof?.defaultRoomId ?? prev.roomId,
+      roomId: prof?.defaultRoomId ?? "",
     }));
   }
 
@@ -1859,6 +1857,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
                 </label>
                 <select
                   id="walkin-room"
+                  required
                   value={walkInForm.roomId}
                   onChange={(event) =>
                     setWalkInForm((prev) => ({
@@ -1868,6 +1867,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
                   }
                   className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                 >
+                  <option value="" disabled>Selecione o consultório</option>
                   {catalog.rooms.map((room) => (
                     <option key={room.id} value={room.id}>
                       {room.namePt}
