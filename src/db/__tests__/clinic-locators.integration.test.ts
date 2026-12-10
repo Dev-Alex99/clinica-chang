@@ -3,6 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   clinicalDocuments,
+  clinicInvitations,
   clinics,
   consentTerms,
   documentShareLinks,
@@ -109,12 +110,29 @@ describe("public token locators", () => {
     return deviceTokenHash;
   }
 
+  /** A pending invitation to join the clinic; returns the hash of its code. */
+  async function invitationIn(clinic: TestClinic): Promise<string> {
+    const codeHash = newTokenHash();
+    const invitedBy = await clinic.fixtures.user({ roles: ["ADMIN"] });
+    await clinic.scope.run((tx) =>
+      tx.insert(clinicInvitations).values({
+        email: `convite.${randomBytes(5).toString("hex")}@clinicachang.local`,
+        codeHash,
+        membership: { schemaVersion: 1, roles: ["SECRETARY"], professional: null },
+        invitedBy,
+        expiresAt: new Date(Date.now() + 60 * 60_000),
+      }),
+    );
+    return codeHash;
+  }
+
   const fixtureOf: Record<ClinicLocator, (clinic: TestClinic) => Promise<string>> = {
     onboardingToken: onboardingLinkIn,
     consentToken: consentTermIn,
     shareToken: shareLinkIn,
     verificationCode: async (clinic) => (await documentIn(clinic)).verificationCode,
     tvDeviceToken: pairedTvIn,
+    invitationCode: invitationIn,
   };
 
   beforeAll(async () => {

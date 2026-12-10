@@ -62,6 +62,7 @@ export const AUDIT_RESOURCE_TYPES = {
   clinic_config: "Configuração da clínica",
   clinic_settings: "Dados da clínica",
   users: "Equipe e usuários",
+  clinic_invitation: "Convite de membro",
   tv_display_device: "TV do painel",
 } as const satisfies Readonly<Record<string, string>>;
 

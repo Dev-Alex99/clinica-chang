@@ -1,12 +1,18 @@
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
-import { clinics } from "@/db/schema";
+import { clinicInvitations, clinics, users } from "@/db/schema";
 import { CLINIC_LOCATORS, locateTenantScope } from "@/db/tenant-scope";
 import type { ClinicLocator } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
+import { listAdminUsers } from "@/lib/admin/users-service";
+import { listUserClinics } from "@/lib/auth/clinic-membership";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
+import { createSession } from "@/lib/auth/session";
+import { acceptClinicInvitation } from "@/lib/invitations/invitation-acceptance";
+import { hashInvitationCode } from "@/lib/invitations/invitation-code";
+import { inviteClinicMember } from "@/lib/invitations/invitation-service";
 import { getPublicConsentByToken } from "@/lib/consents/consent-service";
 import { findSharedDocumentClinicName, getPublicDocumentShareMeta } from "@/lib/documents/share-service";
 import { checkInEncounter } from "@/lib/encounters/encounter-service";
@@ -43,6 +49,8 @@ function locatorKey(locator: ClinicLocator, tokens: ClinicGraphTokens): string {
       return sha256(tokens.tvDevice);
     case "verificationCode":
       return tokens.verificationCode;
+    case "invitationCode":
+      return hashInvitationCode(tokens.invitation);
   }
 }
 
@@ -92,7 +100,7 @@ describe("cross-tenant isolation: tokens, queue events and psychology (clinica_c
         located[locator] = scopes.map((scope) => scope?.clinicId ?? null);
       }
 
-      expect(LOCATORS).toHaveLength(5);
+      expect(LOCATORS).toHaveLength(6);
       expect(located).toEqual(
         Object.fromEntries(LOCATORS.map((locator) => [locator, [graphA.clinic.clinicId, graphB.clinic.clinicId]])),
       );
@@ -150,6 +158,55 @@ describe("cross-tenant isolation: tokens, queue events and psychology (clinica_c
       expect(refusals).toEqual(["OnboardingLinkInvalidError", "ConsentTermNotFoundError", "DocumentShareGoneError"]);
       expect(await findSharedDocumentClinicName(suspended.tokens.share, databases.app)).toBeNull();
       expect(await getTvDeviceByToken(suspended.tokens.tvDevice, databases.app)).toBeNull();
+    });
+  });
+
+  describe("invitation codes", () => {
+    const allowEveryAttempt = () => Promise.resolve({ allowed: true, count: 1, remaining: 1, retryAfterSeconds: 0 });
+
+    /** A new account invited to `graph`'s clinic, with a session of its own and the code. */
+    async function invitedAccount(graph: ClinicGraph, email: string) {
+      const { invitation } = await inviteClinicMember(
+        graph.clinic.scope,
+        graph.actors.admin,
+        { identifier: email, fullName: `Convidada ${graph.tag}`, password: "SenhaTemporaria!2026", roles: ["SECRETARY"] },
+        META,
+      );
+      const [account] = await databases.owner.select({ id: users.id }).from(users).where(eq(users.email, email));
+      const userId = account?.id ?? "";
+      await databases.owner.update(users).set({ mustChangePassword: false }).where(eq(users.id, userId));
+      return { userId, code: invitation.code };
+    }
+
+    it("makes a member of the inviting clinic only, and refuses a suspended clinic's code", async () => {
+      const email = `iso.convidada.${generateUuidV7().slice(-12)}@clinicachang.local`;
+      const intoA = await invitedAccount(graphA, email);
+      const intoSuspended = await invitedAccount(suspended, email);
+      const session = await createSession(intoA.userId, null, null, databases.app);
+      const deps = { db: databases.app, limiter: allowEveryAttempt, clock: () => new Date() };
+
+      expect(await acceptClinicInvitation(session.token, { code: intoSuspended.code }, META, deps)).toEqual({
+        kind: "INVALID_CODE",
+      });
+      expect(await acceptClinicInvitation(session.token, { code: intoA.code }, META, deps)).toMatchObject({
+        kind: "ACCEPTED",
+        clinic: { clinicId: graphA.clinic.clinicId },
+      });
+
+      expect((await listUserClinics(databases.app, intoA.userId)).map((clinic) => clinic.clinicId)).toEqual([
+        graphA.clinic.clinicId,
+      ]);
+      expect((await listAdminUsers(graphB.clinic.scope, graphB.actors.admin)).map((user) => user.id)).not.toContain(
+        intoA.userId,
+      );
+      // Clinic B's pending invitation is not touched by A's code being accepted.
+      const [pendingInB] = await graphB.clinic.scope.run((tx) =>
+        tx
+          .select({ acceptedAt: clinicInvitations.acceptedAt })
+          .from(clinicInvitations)
+          .where(eq(clinicInvitations.id, graphB.ids.invitationId)),
+      );
+      expect(pendingInB).toEqual({ acceptedAt: null });
     });
   });
 

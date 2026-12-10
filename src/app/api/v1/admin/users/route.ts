@@ -4,10 +4,10 @@ import { ZodError } from "zod";
 import {
   AdminUserConflictError,
   AdminUserValidationError,
-  createAdminUser,
   createAdminUserSchema,
   listAdminUsers,
 } from "@/lib/admin/users-service";
+import { inviteClinicMember } from "@/lib/invitations/invitation-service";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
@@ -111,8 +111,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     const parsed = createAdminUserSchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const created = await createAdminUser(scope, actor, parsed, clientMeta);
-    return jsonResponse(created, 201);
+    // Spec 02, ticket 14: the same status and shape whether or not the email had an account.
+    const { invitation } = await inviteClinicMember(scope, actor, parsed, clientMeta);
+    return jsonResponse(
+      {
+        message: "Convite criado; entregue o código ao profissional.",
+        invitation: { email: invitation.email, code: invitation.code, expiresAt: invitation.expiresAt.toISOString() },
+      },
+      201,
+    );
   } catch (error: unknown) {
     return handleAdminUsersError(error, "POST /api/v1/admin/users", actor.userId);
   }

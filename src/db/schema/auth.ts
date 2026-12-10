@@ -32,6 +32,11 @@ export const users = pgTable("users", {
   mfaSecretEnc: bytea("mfa_secret_enc"),
   /** Last TOTP step accepted, so a code cannot be replayed within its window. */
   mfaLastUsedStep: bigint("mfa_last_used_step", { mode: "number" }),
+  /**
+   * The account must keep a second factor whatever its roles. Set when an accepted invitation
+   * first makes it span several clinics (spec 02, ticket 14); never cleared.
+   */
+  mfaRequired: boolean("mfa_required").notNull().default(false),
   isActive: boolean("is_active").notNull().default(true),
   /** Set when someone else chose the password; the owner must replace it before working. */
   mustChangePassword: boolean("must_change_password").notNull().default(false),

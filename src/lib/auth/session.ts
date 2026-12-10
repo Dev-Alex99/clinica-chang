@@ -13,7 +13,7 @@ import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { DbOrTx } from "@/lib/audit/audit-service";
 import { listUserClinics, resolveClinicActorProfile } from "@/lib/auth/clinic-membership";
 import type { ClinicMembership } from "@/lib/auth/clinic-membership";
-import { isMfaRequiredForRoles } from "@/lib/auth/mfa/mfa-policy";
+import { isMfaRequired } from "@/lib/auth/mfa/mfa-policy";
 import type { AuthActor, Role } from "@/lib/auth/roles";
 
 export const SESSION_COOKIE_NAME = "cc_session";
@@ -162,6 +162,8 @@ export interface SessionIdentity {
   readonly sessionId: string;
   readonly userId: string;
   readonly mfaEnabled: boolean;
+  /** The account must keep a second factor whatever its roles (it spans several clinics). */
+  readonly mfaRequired: boolean;
   readonly activeClinicId: ClinicId | null;
 }
 
@@ -191,6 +193,7 @@ export async function findSessionIdentity(
       sessionId: sessions.id,
       userId: users.id,
       mfaEnabled: users.mfaEnabled,
+      mfaRequired: users.mfaRequired,
       activeClinicId: sessions.activeClinicId,
     })
     .from(sessions)
@@ -216,6 +219,7 @@ export async function findSessionIdentity(
     sessionId: row.sessionId,
     userId: row.userId,
     mfaEnabled: row.mfaEnabled,
+    mfaRequired: row.mfaRequired,
     activeClinicId: row.activeClinicId === null ? null : parseClinicId(row.activeClinicId),
   };
 }
@@ -268,7 +272,7 @@ export async function resolveSessionContext(
   }
 
   const actor: AuthActor = { ...profile, isActive: true };
-  const mustEnroll = !identity.mfaEnabled && isMfaRequiredForRoles(actor.roles);
+  const mustEnroll = !identity.mfaEnabled && isMfaRequired(identity, actor.roles);
   return {
     kind: mustEnroll && options.includePendingMfaEnrollment !== true ? "MFA_ENROLLMENT_REQUIRED" : "ACTIVE",
     identity,
@@ -340,7 +344,7 @@ export async function selectActiveClinic(
     kind: "SELECTED",
     clinic,
     actor: { ...profile, isActive: true },
-    mfaSetupRequired: !identity.mfaEnabled && isMfaRequiredForRoles(profile.roles),
+    mfaSetupRequired: !identity.mfaEnabled && isMfaRequired(identity, profile.roles),
   };
 }
 
@@ -353,7 +357,7 @@ export async function recordClinicSelected(
   session: { readonly sessionId: string; readonly userId: string },
   roles: readonly Role[],
   clientMeta: RequestClientMetadata,
-  via: "login" | "picker",
+  via: "login" | "picker" | "invitation",
 ): Promise<void> {
   await recordAuditEvent(tx, {
     actorId: session.userId,

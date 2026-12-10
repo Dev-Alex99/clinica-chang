@@ -48,6 +48,8 @@ export const CLINIC_LOCATORS = {
   shareToken: "locate_clinic_by_share_token",
   /** `clinical_documents.verification_code` as printed on the PDF. */
   verificationCode: "locate_clinic_by_verification_code",
+  /** `clinic_invitations.code_hash` (sha-256 hex of the normalised code), while not yet accepted. */
+  invitationCode: "locate_clinic_by_invitation_code",
 } as const;
 
 export type ClinicLocator = keyof typeof CLINIC_LOCATORS;

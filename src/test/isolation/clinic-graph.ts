@@ -1,6 +1,8 @@
 import { randomBytes, randomInt } from "node:crypto";
+import { eq } from "drizzle-orm";
 import {
   appointments,
+  clinicInvitations,
   clinics,
   encounters,
   patientAllergies,
@@ -24,6 +26,7 @@ import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { addClinicalRecordAddendum, createClinicalRecord, signClinicalRecord } from "@/lib/clinical/clinical-service";
+import { generateInvitationCode, hashInvitationCode } from "@/lib/invitations/invitation-code";
 import { hashOnboardingToken } from "@/lib/onboarding/onboarding-service";
 import {
   addPsychologyAddendum,
@@ -73,6 +76,9 @@ export interface ClinicGraphIds {
   readonly paymentId: string;
   readonly scheduleBlockId: string;
   readonly tvDeviceId: string;
+  readonly invitationId: string;
+  /** Email of the doctor's account: what "Adicionar membro" of another clinic would type. */
+  readonly doctorEmail: string;
 }
 
 /** Raw public secrets of the clinic's token-located rows (the database keeps only their hashes). */
@@ -82,6 +88,8 @@ export interface ClinicGraphTokens {
   readonly share: string;
   readonly tvDevice: string;
   readonly verificationCode: string;
+  /** Code of a pending invitation to join the clinic. */
+  readonly invitation: string;
 }
 
 export interface ClinicGraphActors {
@@ -317,6 +325,20 @@ async function insertVisit(
   return { appointmentId, encounterId, psychologyEncounterId };
 }
 
+/** A pending invitation to join the clinic, for an email no account has. */
+async function insertInvitation(tx: TenantTx, adminUserId: string, code: string): Promise<string> {
+  const id = generateUuidV7();
+  await tx.insert(clinicInvitations).values({
+    id,
+    email: `iso.convite.${suffix()}@clinicachang.local`,
+    codeHash: hashInvitationCode(code),
+    membership: { schemaVersion: 1, roles: ["SECRETARY"], professional: null },
+    invitedBy: adminUserId,
+    expiresAt: new Date(Date.now() + 72 * 60 * 60 * 1000),
+  });
+  return id;
+}
+
 function newTokens(verificationPrefix: string): ClinicGraphTokens {
   const block = (): string => randomBytes(2).toString("hex").toUpperCase();
   return {
@@ -325,6 +347,7 @@ function newTokens(verificationPrefix: string): ClinicGraphTokens {
     share: randomBytes(32).toString("base64url"),
     tvDevice: randomBytes(32).toString("base64url"),
     verificationCode: `${verificationPrefix}-${block()}-${block()}-${block()}`,
+    invitation: generateInvitationCode(),
   };
 }
 
@@ -346,6 +369,9 @@ export async function buildClinicGraph(clinic: TestClinic): Promise<ClinicGraph>
   const tokens = newTokens(own.verificationPrefix);
   const rows = await clinic.scope.run(async (tx) => {
     const team = await insertTeam(tx, tag);
+    const invitationId = await insertInvitation(tx, team.adminUserId, tokens.invitation);
+    const [doctorAccount] = await tx.select({ email: users.email }).from(users).where(eq(users.id, team.doctor.userId));
+    const doctorEmail = doctorAccount?.email ?? "";
     const chart = await insertPatientChart(tx, tag, team, tokens.onboarding);
     const visit = await insertVisit(tx, team, chart.patientId);
     const paperwork = await insertPaperwork(tx, {
@@ -363,9 +389,9 @@ export async function buildClinicGraph(clinic: TestClinic): Promise<ClinicGraph>
       resourceId: chart.patientId,
       patientId: chart.patientId,
     });
-    return { team, chart, visit, paperwork };
+    return { team, invitationId, doctorEmail, chart, visit, paperwork };
   });
-  const { team, chart, visit, paperwork } = rows;
+  const { team, invitationId, doctorEmail, chart, visit, paperwork } = rows;
   const actors: ClinicGraphActors = {
     admin: staffActor(team.adminUserId, "ADMIN", null),
     secretary: staffActor(team.secretaryUserId, "SECRETARY", null),
@@ -430,6 +456,8 @@ export async function buildClinicGraph(clinic: TestClinic): Promise<ClinicGraph>
       specialtyId: team.specialtyId,
       psychologySpecialtyId: team.psychologySpecialtyId,
       scheduleId: team.scheduleId,
+      invitationId,
+      doctorEmail,
       ...chart,
       ...visit,
       clinicalRecordId: record.id,

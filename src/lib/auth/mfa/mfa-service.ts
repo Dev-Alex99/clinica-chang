@@ -13,7 +13,7 @@ import { hashSessionToken } from "@/lib/auth/session";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { defaultMfaAttemptLimiter } from "./attempt-limiter";
 import type { MfaAttemptLimiter } from "./attempt-limiter";
-import { isMfaRequiredForRoles } from "./mfa-policy";
+import { isMfaRequired } from "./mfa-policy";
 import { generateRecoveryCodes, hashRecoveryCode } from "./recovery-codes";
 import { decryptMfaSecret, encryptMfaSecret } from "./secret-crypto";
 import { buildOtpauthUri, encodeBase32, generateTotpSecret, matchTotpStep } from "./totp";
@@ -137,7 +137,12 @@ async function acceptTotpCode(
 
 async function loadMfaState(db: AppDatabase, userId: string) {
   const [row] = await db
-    .select({ email: users.email, mfaEnabled: users.mfaEnabled, mfaSecretEnc: users.mfaSecretEnc })
+    .select({
+      email: users.email,
+      mfaEnabled: users.mfaEnabled,
+      mfaSecretEnc: users.mfaSecretEnc,
+      mfaRequired: users.mfaRequired,
+    })
     .from(users)
     .where(eq(users.id, userId))
     .limit(1);
@@ -235,7 +240,7 @@ export async function getMfaStatus(
   const enabled = state?.mfaEnabled === true;
   return {
     enabled,
-    required: isMfaRequiredForRoles(actor.roles),
+    required: isMfaRequired({ mfaRequired: state?.mfaRequired === true }, actor.roles),
     recoveryCodesRemaining: enabled ? await countUnusedRecoveryCodes(deps.db, actor.userId) : 0,
   };
 }
