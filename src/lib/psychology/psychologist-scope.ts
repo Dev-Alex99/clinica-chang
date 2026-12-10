@@ -1,7 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { psychologyRecords } from "@/db/schema";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
-import type { DbOrTx } from "@/lib/audit/audit-service";
 
 /**
  * Narrows a clinic transaction to one psychologist: sets `app.psychologist_id` for the rest of
@@ -30,17 +29,16 @@ export function runAsPsychologist<T>(
  * The only psychology fact other modules may learn: whether the encounter's psychologist
  * has signed a record for it. Returns nothing but a boolean.
  *
- * Runs on the caller's transaction as a savepoint, so a caller never waits for a second pooled
- * connection, and inherits the caller's `app.clinic_id`: from a TenantTx the answer is clinic
- * AND psychologist. The psychologist's RLS scope is set only for this query and the previous
- * scope is restored before the savepoint is released; on an error the savepoint rollback
- * undoes it.
+ * Runs on the caller's clinic transaction as a savepoint, so a caller never waits for a second
+ * pooled connection, and inherits its `app.clinic_id`: the answer is clinic AND psychologist.
+ * The psychologist's RLS scope is set only for this query and the previous scope is restored
+ * before the savepoint is released; on an error the savepoint rollback undoes it.
  */
 export async function hasSignedPsychologyRecordForEncounter(
   params: { readonly encounterId: string; readonly psychologistId: string },
-  dbOrTx: DbOrTx,
+  clinicTx: TenantTx,
 ): Promise<boolean> {
-  return dbOrTx.transaction(async (tx) => {
+  return clinicTx.transaction(async (tx) => {
     const previous = await tx.execute<{ scope: string | null }>(
       sql`SELECT current_setting('app.psychologist_id', true) AS scope`,
     );

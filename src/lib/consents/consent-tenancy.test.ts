@@ -128,9 +128,9 @@ describe("TCLE across clinics", () => {
   it("does not let clinic B list, export or reissue clinic A's terms", async () => {
     const created = await issueTerm(a);
 
-    expect(
-      await listPatientConsents(b.clinic.scope, b.doctor, { patientId: a.patientId }, staffMeta),
-    ).toEqual([]);
+    await expect(
+      listPatientConsents(b.clinic.scope, b.doctor, { patientId: a.patientId }, staffMeta),
+    ).rejects.toBeInstanceOf(ConsentTermNotFoundError);
     await expect(
       renderConsentTermPdf(b.clinic.scope, b.doctor, created.consent.id, staffMeta),
     ).rejects.toBeInstanceOf(ConsentTermNotFoundError);

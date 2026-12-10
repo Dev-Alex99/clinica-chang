@@ -1,7 +1,7 @@
 import { and, eq, gt, gte, isNull, lt, lte, ne, notInArray, or, sql } from "drizzle-orm";
 import { appointments, professionalSchedules, scheduleBlocks } from "@/db/schema";
 import type { AppointmentStatus } from "@/db/schema";
-import type { DbOrTx } from "@/lib/audit/audit-service";
+import type { TenantTx } from "@/db/tenant-scope";
 import { timeStringToMinutes } from "@/lib/schedules/schedule-service";
 import { scheduleInForceOn } from "@/lib/schedules/schedule-validity";
 import { AppointmentValidationError, ScheduleConflictError } from "./appointment-errors";
@@ -36,7 +36,7 @@ function toBahiaMoment(instant: Date): BahiaMoment {
 
 /** Returns the reason of a holiday/unavailability block overlapping the interval, if any. */
 async function findBlockingReason(
-  tx: DbOrTx,
+  tx: TenantTx,
   professionalId: string,
   start: Date,
   end: Date,
@@ -76,7 +76,7 @@ async function findBlockingReason(
  * serialized per room. The professional's own appointments are the overlap rule's concern.
  */
 async function findRoomConflict(
-  tx: DbOrTx,
+  tx: TenantTx,
   slot: BookingSlot & { readonly roomId: string },
 ): Promise<string | null> {
   await tx.execute(
@@ -119,7 +119,7 @@ export interface BookingSlot {
  * Calendar blocks and rooms taken by another professional always refuse the slot; encaixe only
  * waives the professional's own overlapping appointments and working hours.
  */
-export async function assertSlotBookable(tx: DbOrTx, slot: BookingSlot): Promise<void> {
+export async function assertSlotBookable(tx: TenantTx, slot: BookingSlot): Promise<void> {
   await tx.execute(
     sql`SELECT pg_advisory_xact_lock(hashtextextended(${slot.professionalId}, 0))`,
   );
@@ -179,7 +179,7 @@ export async function assertSlotBookable(tx: DbOrTx, slot: BookingSlot): Promise
  * that weekday in America/Bahia and that is in force on that date. A professional without
  * configured hours has no availability.
  */
-async function isWithinWorkingHours(tx: DbOrTx, slot: BookingSlot): Promise<boolean> {
+async function isWithinWorkingHours(tx: TenantTx, slot: BookingSlot): Promise<boolean> {
   const from = toBahiaMoment(slot.start);
   const to = toBahiaMoment(slot.end);
   if (from.date !== to.date) {

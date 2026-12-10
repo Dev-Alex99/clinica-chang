@@ -10,10 +10,9 @@ import {
 } from "@/db/schema";
 import type { PatientCondition } from "@/db/schema";
 import { CONDITION_STATUSES } from "@/db/schema/enums";
-import type { TenantScope } from "@/db/tenant-scope";
+import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
-import type { DbOrTx } from "@/lib/audit/audit-service";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
@@ -174,7 +173,7 @@ function requireActorProfessionalId(
 }
 
 async function validateConditionCatalogCodes(
-  dbOrTx: DbOrTx,
+  dbOrTx: TenantTx,
   cid10Code: string | null | undefined,
   ciap2Code: string | null | undefined,
 ): Promise<void> {
@@ -208,7 +207,7 @@ async function validateConditionCatalogCodes(
 }
 
 async function loadProfessionalSummary(
-  dbOrTx: DbOrTx,
+  dbOrTx: TenantTx,
   professionalId: string,
 ): Promise<ProfessionalSummary> {
   const [profRow] = await dbOrTx

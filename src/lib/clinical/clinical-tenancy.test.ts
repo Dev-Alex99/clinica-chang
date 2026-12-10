@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { clinicalRecordAddendums, clinicalRecords, examOrders, patientMedications } from "@/db/schema";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { EncounterNotFoundError } from "@/lib/encounters/encounter-service";
 import { PatientNotFoundError } from "@/lib/patients/patient-service";
 import {
   createReferral,
@@ -116,6 +117,26 @@ describe("The medical record of one clinic is invisible to every other clinic", 
     // Its own clinic still reads it.
     const own = await getClinicalRecordById(clinicA.scope, doctorOfA, recordId, CLIENT_META);
     expect(own.id).toBe(recordId);
+  });
+
+  it("answers 404 when a doctor of B opens a record on an encounter of A, and writes nothing", async () => {
+    const error = await createClinicalRecord(
+      clinicB.scope,
+      doctorOfB,
+      { encounterId: graphA.encounterId, specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 } },
+      CLIENT_META,
+    ).then(
+      () => null,
+      (rejection: unknown) => rejection,
+    );
+
+    expect(error).toBeInstanceOf(EncounterNotFoundError);
+    expect(error).toMatchObject({ statusCode: 404 });
+    const records = await databases.owner
+      .select({ id: clinicalRecords.id })
+      .from(clinicalRecords)
+      .where(eq(clinicalRecords.encounterId, graphA.encounterId));
+    expect(records).toEqual([{ id: graphA.clinicalRecordId }]);
   });
 
   it("keeps a patient's conditions, medications and exam orders inside the patient's clinic", async () => {

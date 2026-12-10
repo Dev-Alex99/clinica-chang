@@ -18,7 +18,6 @@ import {
   formatDateInClinicTimezone,
 } from "@/lib/appointments/appointment-schemas";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
-import type { DbOrTx } from "@/lib/audit/audit-service";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import { hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
@@ -679,7 +678,7 @@ export async function listProfessionalSchedules(
 
 /** Weekly blocks in force on `date`, ordered by `professionalId`, `dayOfWeek`, `startTime`. */
 async function selectBlocksInForce(
-  db: DbOrTx,
+  db: TenantTx,
   professionalId: string | undefined,
   date: string,
 ): Promise<ProfessionalScheduleBlockItem[]> {

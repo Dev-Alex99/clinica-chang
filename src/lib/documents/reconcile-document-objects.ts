@@ -4,9 +4,8 @@ import { isClinicId, LEGACY_CLINIC_ID } from "@/db/clinic-id";
 import type { ClinicId } from "@/db/clinic-id";
 import { clinicalDocumentFiles } from "@/db/schema";
 import { createTenantScope } from "@/db/tenant-scope";
-import type { TenantScope } from "@/db/tenant-scope";
+import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
-import type { DbOrTx } from "@/lib/audit/audit-service";
 import type { ObjectStoreJanitor, StoredObjectSummary } from "@/lib/storage/object-store";
 
 /** Objects stored before multi-tenancy (all of clinic nº 1) and those stored since, per clinic. */
@@ -73,7 +72,7 @@ function parseDocumentObject(summary: StoredObjectSummary): DocumentObject | nul
 }
 
 async function findReferencedKeys(
-  dbOrTx: DbOrTx,
+  dbOrTx: TenantTx,
   bucketName: string,
   keys: readonly string[],
 ): Promise<Set<string>> {

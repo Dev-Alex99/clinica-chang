@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { encounters, specialties } from "@/db/schema";
-import type { DbOrTx } from "@/lib/audit/audit-service";
+import type { TenantTx } from "@/db/tenant-scope";
 import { ClinicalValidationError } from "./clinical-errors";
 import { specialtyPayloadSchema } from "./clinical-schemas";
 import type { SpecialtyPayload } from "./clinical-schemas";
@@ -9,7 +9,7 @@ import type { MedicalFormKey } from "./specialty-form-key";
 
 /** The clinical form configured for the specialty of an encounter, or `null` if it has none. */
 export async function encounterFormKey(
-  tx: DbOrTx,
+  tx: TenantTx,
   encounterId: string,
 ): Promise<MedicalFormKey | null> {
   const [specialty] = await tx
@@ -26,7 +26,7 @@ export async function encounterFormKey(
  * configured for the specialty of its encounter. The prontuário never chooses its own form.
  */
 export async function assertPayloadMatchesEncounterForm(
-  tx: DbOrTx,
+  tx: TenantTx,
   encounterId: string,
   payload: SpecialtyPayload,
 ): Promise<void> {

@@ -7,10 +7,9 @@ import {
   users,
 } from "@/db/schema";
 import type { PatientMedication } from "@/db/schema";
-import type { TenantScope } from "@/db/tenant-scope";
+import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
-import type { DbOrTx } from "@/lib/audit/audit-service";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
@@ -146,7 +145,7 @@ function requireActorProfessionalId(
 }
 
 async function loadProfessionalSummary(
-  dbOrTx: DbOrTx,
+  dbOrTx: TenantTx,
   professionalId: string,
 ): Promise<ProfessionalSummary> {
   const [profRow] = await dbOrTx

@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomInt } from "node:crypto";
 import { desc, eq, lt } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { z } from "zod";
-import { getDb } from "@/db";
+import { getPlatformDb } from "@/db";
 import type { AppDatabase } from "@/db";
 import { extractPgErrorCode } from "@/db/pg-error";
 import { tvDisplayDevices, tvPairingRequests } from "@/db/schema";
@@ -220,7 +220,7 @@ export function getTvDeviceCookieOptions(): {
  * lives in the global `tv_pairing_requests` until a clinic claims it by code.
  */
 export async function requestTvPairing(
-  database: AppDatabase = getDb(),
+  database: AppDatabase = getPlatformDb(),
   now: Date = new Date(),
 ): Promise<RequestedTvPairing> {
   const expiresAt = new Date(now.getTime() + TV_PAIRING_TTL_MS);
@@ -266,7 +266,7 @@ export async function requestTvPairing(
  */
 export async function getTvDeviceByToken(
   rawToken: string,
-  database: AppDatabase = getDb(),
+  database: AppDatabase = getPlatformDb(),
   now: Date = new Date(),
 ): Promise<TvDeviceLookup | null> {
   if (rawToken.trim().length === 0) {
@@ -321,7 +321,7 @@ export async function getTvDeviceByToken(
  * and resolves the TV (or `null`).
  */
 export async function getCurrentTvDevice(
-  database: AppDatabase = getDb(),
+  database: AppDatabase = getPlatformDb(),
   now: Date = new Date(),
 ): Promise<TvDeviceLookup | null> {
   const cookieStore = await cookies();

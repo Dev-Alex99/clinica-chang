@@ -1,11 +1,9 @@
 import { sql } from "drizzle-orm";
 import { Client } from "pg";
 import { z } from "zod";
-import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
 import type { ClinicId } from "@/db/clinic-id";
 import { ENCOUNTER_STATUSES } from "@/db/schema/enums";
 import type { TenantTx } from "@/db/tenant-scope";
-import type { DbOrTx } from "@/lib/audit/audit-service";
 import { getServerEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 
@@ -67,30 +65,6 @@ export async function emitQueueNotification(tx: TenantTx, event: QueueEventInput
   const payload = JSON.stringify(validated);
 
   await tx.execute(sql`SELECT pg_notify(${CLINIC_QUEUE_CHANNEL}, ${payload})`);
-}
-
-/**
- * @deprecated Only for services not yet migrated to a TenantScope (spec 02, D14). Stamps the
- * clinic the database gives unscoped rows (`app.clinic_id`, else clinic nº 1), which is the
- * clinic the encounter itself landed in. Use {@link emitQueueNotification} from a TenantTx.
- */
-export async function emitUnscopedQueueNotification(
-  dbOrTx: DbOrTx,
-  event: QueueEventInput,
-): Promise<void> {
-  const validated = queueEventPayloadSchema.parse({ ...event, clinicId: LEGACY_CLINIC_ID });
-  const payload = JSON.stringify(validated);
-
-  await dbOrTx.execute(
-    sql`SELECT pg_notify(
-      ${CLINIC_QUEUE_CHANNEL},
-      jsonb_set(
-        ${payload}::jsonb,
-        '{clinicId}',
-        to_jsonb(COALESCE(app_current_clinic_id(), ${LEGACY_CLINIC_ID}::uuid)::text)
-      )::text
-    )`,
-  );
 }
 
 export interface QueueSseHubOptions {

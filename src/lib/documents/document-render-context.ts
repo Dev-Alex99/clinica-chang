@@ -1,13 +1,13 @@
 import { eq } from "drizzle-orm";
 import { patients, professionals, users } from "@/db/schema";
-import type { DbOrTx } from "@/lib/audit/audit-service";
+import type { TenantTx } from "@/db/tenant-scope";
 import type { RenderClinicalDocumentPdfInput } from "./pdf-renderer";
 
 export type RenderPatient = RenderClinicalDocumentPdfInput["patient"];
 export type RenderProfessional = RenderClinicalDocumentPdfInput["professional"];
 
 export async function loadRenderPatient(
-  dbOrTx: DbOrTx,
+  dbOrTx: TenantTx,
   patientId: string,
 ): Promise<RenderPatient | undefined> {
   const [row] = await dbOrTx
@@ -32,7 +32,7 @@ export async function loadRenderPatient(
 }
 
 export async function loadRenderProfessional(
-  dbOrTx: DbOrTx,
+  dbOrTx: TenantTx,
   professionalId: string,
 ): Promise<RenderProfessional | undefined> {
   const [row] = await dbOrTx

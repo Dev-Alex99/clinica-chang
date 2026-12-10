@@ -7,7 +7,7 @@ import { hashPassword } from "../lib/auth/password";
 import { computeSha256Hex, encryptPsychologyPayload } from "../lib/psychology/crypto";
 import { isValidCns, isValidCpf } from "../lib/validators/br";
 import { LEGACY_CLINIC_ID } from "./clinic-id";
-import { closeDbPool, getDb } from "./index";
+import { closeDbPool, getPlatformDb } from "./index";
 import {
   appointments,
   auditLogs,
@@ -611,7 +611,7 @@ interface DevDemoContext {
 }
 
 async function seedDevDemoData(ctx: DevDemoContext): Promise<void> {
-  const db = getDb();
+  const db = getPlatformDb();
 
   const secretaryUserId = requireMapId(
     ctx.userIdByEmail,
@@ -1597,7 +1597,7 @@ function assertDisposableDatabase(databaseUrl: string | undefined): void {
 }
 
 async function countRows(tableName: string): Promise<number> {
-  const db = getDb();
+  const db = getPlatformDb();
   const result = await db.execute<{ count: string }>(
     sql.raw(`SELECT COUNT(*)::text AS count FROM "${tableName}"`),
   );
@@ -1607,7 +1607,7 @@ async function countRows(tableName: string): Promise<number> {
 
 async function seed(): Promise<void> {
   loadLocalEnvIfNeeded();
-  const db = getDb();
+  const db = getPlatformDb();
 
   // 1. Specialties
   await db

@@ -106,6 +106,25 @@ describe("identity across clinics: login, active clinic and the request seam", (
     expect(tenant.ok && tenant.shellClinic.canSwitchClinic).toBe(false);
   });
 
+  it("files logins as platform events (no clinic) and the clinic entered at login under that clinic", async () => {
+    const account = await createAccount();
+    await clinicA.fixtures.member(account.id, { roles: ["SECRETARY"] });
+
+    expect((await login({ ...account, password: "senha-errada-123" })).kind).toBe("INVALID_CREDENTIALS");
+    expect((await login(account)).kind).toBe("SUCCESS");
+
+    const events = await databases.owner
+      .select({ action: auditLogs.action, clinicId: auditLogs.clinicId })
+      .from(auditLogs)
+      .where(eq(auditLogs.actorId, account.id))
+      .orderBy(auditLogs.createdAt);
+    expect(events).toEqual([
+      { action: "LOGIN_FAILED", clinicId: null },
+      { action: "LOGIN_SUCCESS", clinicId: null },
+      { action: "CLINIC_SELECTED", clinicId: clinicA.clinicId },
+    ]);
+  });
+
   it("makes a user with two clinics pick one, then answers with that clinic and its roles", async () => {
     const account = await doctorInAAndSecretaryInB();
 

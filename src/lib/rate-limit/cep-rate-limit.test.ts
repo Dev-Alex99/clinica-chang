@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, it, vi } from "vitest";
 import { GET as lookupCep } from "@/app/api/public/cep/[cep]/route";
-import { closeDbPool, getDb } from "@/db";
+import { closeDbPool, getPlatformDb } from "@/db";
 import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
 import { userRoles, users } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
@@ -34,7 +34,7 @@ describe("CEP lookup rate limit", () => {
 
   beforeAll(async () => {
     vi.stubEnv("DATABASE_URL", inject("testDatabaseUrl"));
-    const db = getDb();
+    const db = getPlatformDb();
     await db.insert(users).values({
       id: secretaryUserId,
       email: `secretaria.cep.${secretaryUserId}@clinicachang.local`,
@@ -48,7 +48,7 @@ describe("CEP lookup rate limit", () => {
   });
 
   afterAll(async () => {
-    await getDb().delete(users).where(eq(users.id, secretaryUserId));
+    await getPlatformDb().delete(users).where(eq(users.id, secretaryUserId));
     await closeDbPool();
     vi.unstubAllEnvs();
   });

@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
 import { and, eq, gt, isNull } from "drizzle-orm";
-import { getDb } from "@/db";
+import { getPlatformDb } from "@/db";
 import type { AppDatabase } from "@/db";
 import { parseClinicId } from "@/db/clinic-id";
 import type { ClinicId } from "@/db/clinic-id";
@@ -122,7 +122,7 @@ export async function createSession(
   userId: string,
   ipAddress: string | null = null,
   userAgent: string | null = null,
-  dbOrTx: DbOrTx = getDb(),
+  dbOrTx: DbOrTx = getPlatformDb(),
   activeClinicId: ClinicId | null = null,
 ): Promise<CreatedSession> {
   const sessionId = generateUuidV7();
@@ -185,7 +185,7 @@ export async function findSessionIdentity(
     return null;
   }
 
-  const db = options.db ?? getDb();
+  const db = options.db ?? getPlatformDb();
   const [row] = await db
     .select({
       sessionId: sessions.id,
@@ -253,7 +253,7 @@ export async function resolveSessionContext(
   token: string,
   options: SessionContextOptions = {},
 ): Promise<SessionContext> {
-  const db = options.db ?? getDb();
+  const db = options.db ?? getPlatformDb();
   const identity = await findSessionIdentity(token, { ...options, db });
   if (identity === null) {
     return { kind: "UNAUTHENTICATED" };
@@ -312,7 +312,7 @@ export async function selectActiveClinic(
   token: string,
   clinicId: string,
   clientMeta: RequestClientMetadata,
-  db: AppDatabase = getDb(),
+  db: AppDatabase = getPlatformDb(),
 ): Promise<ClinicSelectionOutcome> {
   const identity = await findSessionIdentity(token, { db });
   if (identity === null) {
@@ -373,7 +373,7 @@ export async function recordClinicSelected(
  */
 export async function revokeSession(
   token: string,
-  dbOrTx: DbOrTx = getDb(),
+  dbOrTx: DbOrTx = getPlatformDb(),
 ): Promise<boolean> {
   if (token.trim().length === 0) {
     return false;
@@ -396,7 +396,7 @@ export async function revokeSession(
 export async function lockSession(
   token: string,
   clientMeta: RequestClientMetadata,
-  db: AppDatabase = getDb(),
+  db: AppDatabase = getPlatformDb(),
 ): Promise<boolean> {
   const context = await resolveSessionContext(token, { db });
   if (context.kind !== "ACTIVE") {

@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { clinicalRecords, specialties } from "@/db/schema";
 import type { Encounter } from "@/db/schema";
-import type { DbOrTx } from "@/lib/audit/audit-service";
+import type { TenantTx } from "@/db/tenant-scope";
 import { hasSignedPsychologyRecordForEncounter } from "@/lib/psychology/psychology-service";
 
 export class EncounterRecordNotSignedError extends Error {
@@ -15,7 +15,7 @@ export class EncounterRecordNotSignedError extends Error {
   }
 }
 
-async function hasSignedClinicalRecord(tx: DbOrTx, encounterId: string): Promise<boolean> {
+async function hasSignedClinicalRecord(tx: TenantTx, encounterId: string): Promise<boolean> {
   const [signed] = await tx
     .select({ id: clinicalRecords.id })
     .from(clinicalRecords)
@@ -30,7 +30,7 @@ async function hasSignedClinicalRecord(tx: DbOrTx, encounterId: string): Promise
  * psychologist's RLS scope, within a savepoint of this same transaction.
  */
 export async function assertEncounterRecordSigned(
-  tx: DbOrTx,
+  tx: TenantTx,
   encounter: Pick<Encounter, "id" | "specialtyId" | "professionalId">,
 ): Promise<void> {
   const [specialty] = await tx

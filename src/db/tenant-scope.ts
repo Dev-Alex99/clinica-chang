@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { AppTransaction } from "@/lib/audit/audit-service";
 import { parseClinicId } from "./clinic-id";
 import type { ClinicId } from "./clinic-id";
-import { getDb } from "./index";
+import { getPlatformDb } from "./index";
 import type { AppDatabase } from "./index";
 
 export type { ClinicId } from "./clinic-id";
@@ -24,7 +24,7 @@ export interface TenantScope {
  * `set_config(..., true)`, so the setting ends with the transaction and never leaks to the next
  * request that reuses the pooled connection.
  */
-export function createTenantScope(clinicId: ClinicId, database: AppDatabase = getDb()): TenantScope {
+export function createTenantScope(clinicId: ClinicId, database: AppDatabase = getPlatformDb()): TenantScope {
   return {
     clinicId,
     run(operation) {
@@ -61,7 +61,7 @@ const locatedClinicSchema = z.object({ clinic_id: z.string().nullable() });
 export async function locateTenantScope(
   locator: ClinicLocator,
   key: string,
-  database: AppDatabase = getDb(),
+  database: AppDatabase = getPlatformDb(),
 ): Promise<TenantScope | null> {
   const result = await database.execute(
     sql`SELECT ${sql.identifier(CLINIC_LOCATORS[locator])}(${key}) AS clinic_id`,
