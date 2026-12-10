@@ -98,23 +98,23 @@ describe("Postgres rate limit store", () => {
       now: () => new Date(Date.UTC(2020, 0, 1, 12, 0, 30)),
     });
     await pastStore.consume(staleKey, rule);
-    expect((await pastStore.consume(staleKey, rule)).count).toBe(2);
 
     const presentStore = createPostgresRateLimitStore(dbA);
     await presentStore.consume(rateLimitKey("fresh", uniqueSubject()), rule);
 
-    // Back in that long-expired window, the counter starts over because it was pruned.
+    // Back in that long-expired window, the counter starts over because it was pruned. (Only
+    // one hit before the prune: parallel test files prune too, and may do it first.)
     expect((await pastStore.consume(staleKey, rule)).count).toBe(1);
   });
 
-  it("keeps a counter that expired less than an hour before another instance's clock", async () => {
+  it("never prunes a live counter because another instance's clock runs ahead", async () => {
     const rule = { maxRequests: 5, windowMs: 60_000 };
     const key = rateLimitKey("skewed", uniqueSubject());
     const store = createPostgresRateLimitStore(dbA, { now: () => new Date(WINDOW_START_MS + 30_000) });
     await store.consume(key, rule);
 
     const aheadStore = createPostgresRateLimitStore(dbB, {
-      now: () => new Date(WINDOW_START_MS + 30 * 60_000),
+      now: () => new Date(WINDOW_START_MS + 24 * 60 * 60_000),
     });
     await aheadStore.consume(rateLimitKey("fresh", uniqueSubject()), rule);
 

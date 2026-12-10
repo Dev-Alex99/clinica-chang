@@ -33,11 +33,12 @@ export interface PostgresRateLimitStoreOptions {
 const SHA256_HEX = /^[0-9a-f]{64}$/;
 
 /**
- * How long an expired counter is kept before pruning. Instances (and test runs with fake clocks)
- * do not share one clock; without this margin, one running ahead would delete counters that are
- * still live for the others and reset their limits.
+ * How long an expired counter is kept before pruning, measured on the database clock. Pruning
+ * never uses the caller's clock: instances (and parallel test files with fake clocks) do not share
+ * one, and a caller running ahead would delete counters still live for the others, resetting their
+ * limits. The grace absorbs an instance whose clock runs behind the database's.
  */
-const PRUNE_GRACE_MS = 60 * 60_000;
+const PRUNE_GRACE_SECONDS = 60 * 60;
 
 function isRateLimitKey(value: string): value is RateLimitKey {
   return SHA256_HEX.test(value);
@@ -64,7 +65,7 @@ function assertValidRule(rule: RateLimitRule): void {
 /**
  * Fixed-window counters in `rate_limit_counters`, incremented with one atomic upsert, so every
  * app instance sees the same count. Each time a key opens a new window, rows that expired more
- * than {@link PRUNE_GRACE_MS} ago are pruned.
+ * than {@link PRUNE_GRACE_SECONDS} before the database's `now()` are pruned.
  */
 export function createPostgresRateLimitStore(
   db: AppDatabase,
@@ -101,7 +102,12 @@ export function createPostgresRateLimitStore(
       if (row.hits === 1) {
         await db
           .delete(rateLimitCounters)
-          .where(lt(rateLimitCounters.expiresAt, new Date(nowMs - PRUNE_GRACE_MS)));
+          .where(
+            lt(
+              rateLimitCounters.expiresAt,
+              sql`now() - make_interval(secs => ${PRUNE_GRACE_SECONDS})`,
+            ),
+          );
       }
 
       if (row.hits > rule.maxRequests) {
