@@ -18,6 +18,8 @@ import { generateUuidV7 } from "@/db/uuid";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { listAuditLogs } from "@/lib/admin/admin-service";
+import { AUDIT_ACTION_OPTIONS } from "@/lib/audit/audit-actions";
 import {
   checkInEncounter,
   InvalidTransitionError,
@@ -528,5 +530,67 @@ describe("encounter-service integration tests (clinica_chang_test)", () => {
         db,
       ),
     ).rejects.toBeInstanceOf(AuthorizationError);
+  });
+  it("lets ADMIN filter the audit console by the pt-BR check-in and status-change options and find the events checkInEncounter and transitionEncounter wrote", async () => {
+    const adminActor: AuthActor = {
+      userId: secretary1UserId,
+      roles: ["ADMIN"],
+      isActive: true,
+      professionalId: null,
+      councilType: null,
+      councilNumber: null,
+    };
+    const walkInPatientId = generateUuidV7();
+    await db.insert(patients).values({
+      id: walkInPatientId,
+      fullName: `Paciente Auditoria ${runSuffix}`,
+      birthDate: "1980-01-15",
+      biologicalSex: "FEMALE",
+      phone: "71966665555",
+      createdBy: secretary1UserId,
+    });
+
+    const checkedIn = await checkInEncounter(
+      secretary1Actor,
+      {
+        patientId: walkInPatientId,
+        professionalId: doctor2ProfId,
+        specialtyId,
+        roomId: room2Id,
+      },
+      CLIENT_META,
+      db,
+    );
+    const called = await transitionEncounter(
+      doctor2Actor,
+      checkedIn.id,
+      { targetStatus: "CALLED", version: checkedIn.version },
+      CLIENT_META,
+      db,
+    );
+
+    const checkInOption = AUDIT_ACTION_OPTIONS.find((option) => option.label === "Check-in realizado");
+    const statusChangeOption = AUDIT_ACTION_OPTIONS.find(
+      (option) => option.label === "Status de atendimento alterado",
+    );
+    expect(checkInOption).toBeDefined();
+    expect(statusChangeOption).toBeDefined();
+    if (checkInOption === undefined || statusChangeOption === undefined) {
+      return;
+    }
+
+    const checkInResult = await listAuditLogs(
+      adminActor,
+      { action: checkInOption.value, resourceType: "encounter", limit: 200 },
+      db,
+    );
+    expect(checkInResult.items.some((item) => item.resourceId === checkedIn.id)).toBe(true);
+
+    const statusChangeResult = await listAuditLogs(
+      adminActor,
+      { action: statusChangeOption.value, resourceType: "encounter", limit: 200 },
+      db,
+    );
+    expect(statusChangeResult.items.some((item) => item.resourceId === called.id)).toBe(true);
   });
 });

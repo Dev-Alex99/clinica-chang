@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { eq, sql } from "drizzle-orm";
+import type { AuditAction } from "../lib/audit/audit-actions";
 import { hashPassword } from "../lib/auth/password";
 import { computeSha256Hex, encryptPsychologyPayload } from "../lib/psychology/crypto";
 import { isValidCns, isValidCpf } from "../lib/validators/br";
@@ -36,6 +37,7 @@ import type {
   CouncilType,
   EncounterPriority,
   EncounterStatus,
+  NewAuditLog,
   RaceColor,
   RecordDomain,
   RoomType,
@@ -1579,7 +1581,7 @@ async function seedDevDemoData(ctx: DevDemoContext): Promise<void> {
         metadata: { clinicalRecordId: DEMO_IDS.clinicalRecords.todayMarcosSigned },
         createdAt: bahiaTimestamp(todayBa, "08:28"),
       },
-    ])
+    ] satisfies (NewAuditLog & { readonly action: AuditAction })[])
     .onConflictDoNothing();
 }
 
