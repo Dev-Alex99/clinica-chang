@@ -9,17 +9,13 @@ import type {
   UltrassonografiaPayload,
   VitalsInput,
 } from "@/lib/clinical/clinical-schemas";
+import { MEDICAL_FORM_KEY_LABELS } from "@/lib/clinical/specialty-form-key";
 import {
   GestationalAgeCalculator,
   PediatricDoseCalculator,
 } from "./clinical-calculators";
-import {
-  createDefaultSpecialtyPayload,
-  extractApiErrorMessage,
-  formatDateTimeBahia,
-  formatFileSize,
-} from "./types";
-import type { AttachmentDto, MedicalSpecialtyKey } from "./types";
+import { extractApiErrorMessage, formatDateTimeBahia, formatFileSize } from "./types";
+import type { AttachmentDto } from "./types";
 import { VoiceDictationButton } from "./voice-dictation-button";
 import { apiFetch } from "@/lib/client/api-fetch";
 
@@ -43,15 +39,6 @@ interface SpecialtyFormsProps {
   readonly disabled: boolean;
   readonly onChange: (next: SpecialtyPayload) => void;
 }
-
-const SPECIALTY_TABS: readonly {
-  readonly key: MedicalSpecialtyKey;
-  readonly label: string;
-}[] = [
-  { key: "CLINICA_GERAL", label: "Clínica Geral" },
-  { key: "ALERGOLOGIA", label: "Alergologia e Imunologia" },
-  { key: "ULTRASSONOGRAFIA", label: "Ultrassonografia" },
-];
 
 interface UltrasoundTemplate {
   readonly label: string;
@@ -175,13 +162,6 @@ export function SpecialtyForms({
   disabled,
   onChange,
 }: SpecialtyFormsProps) {
-  function handleSwitchSpecialty(nextKey: MedicalSpecialtyKey): void {
-    if (disabled || payload.specialty === nextKey) {
-      return;
-    }
-    onChange(createDefaultSpecialtyPayload(nextKey));
-  }
-
   return (
     <section className="rounded-2xl border border-[#C3E7EC] bg-white p-4 shadow-2xs">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#E6F6F8] pb-2.5">
@@ -194,34 +174,10 @@ export function SpecialtyForms({
           </p>
         </div>
 
-        <div
-          role="tablist"
-          aria-label="Selecionar formulário de especialidade"
-          className="flex flex-wrap gap-1.5"
-        >
-          {SPECIALTY_TABS.map((tab) => {
-            const isSelected = payload.specialty === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={isSelected}
-                disabled={disabled && !isSelected}
-                onClick={() => {
-                  handleSwitchSpecialty(tab.key);
-                }}
-                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors ${
-                  isSelected
-                    ? "bg-[#263547] text-white shadow-2xs"
-                    : "border border-[#C3E7EC] bg-[#F4FAFB] text-[#263547] hover:bg-[#E6F6F8] disabled:cursor-not-allowed disabled:opacity-50"
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
+        {/* The form comes from the specialty's configuration in /admin; it is not chosen here. */}
+        <span className="rounded-lg bg-[#263547] px-2.5 py-1 text-xs font-semibold text-white shadow-2xs">
+          {`Formulário: ${MEDICAL_FORM_KEY_LABELS[payload.specialty]}`}
+        </span>
       </div>
 
       {payload.specialty === "CLINICA_GERAL" && (

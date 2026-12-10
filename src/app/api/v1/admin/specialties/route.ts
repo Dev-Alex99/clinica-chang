@@ -1,11 +1,8 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { ZodError } from "zod";
-import {
-  createSpecialty,
-  createSpecialtySchema,
-  SpecialtyAlreadyExistsError,
-} from "@/lib/admin/admin-service";
+import { createSpecialty, SpecialtyAlreadyExistsError } from "@/lib/admin/admin-service";
+import { createSpecialtySchema } from "@/lib/admin/specialty-schemas";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata, getCurrentActor } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
