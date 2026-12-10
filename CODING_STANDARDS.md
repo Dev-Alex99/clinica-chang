@@ -139,6 +139,14 @@ npm run build
 
 *(Ejecutar `npm run test:e2e` en cambios que toquen flujos de recepción, SSE, prontuário o PDFs, y siempre en CI antes de merge a `main`.)*
 
+### 5.3 Tests de componentes (`*.test.tsx`)
+`pnpm test` ejecuta dos proyectos de Vitest en la misma pasada: `node` (`*.test.ts`, con la base de datos de test del worktree) y `components` (`*.test.tsx`, en jsdom y sin base de datos). Para iterar solo sobre UI: `pnpm test:components`. Ejemplo canónico: `src/components/atendimento/clinical/allergies-banner.test.tsx`.
+- Colocar el test junto al componente y renderizarlo con `@testing-library/react`. Interactuar con `userEvent.setup()` (teclado y clics reales), nunca con `fireEvent` ni llamando a handlers.
+- Consultar como lo haría el usuario: `getByRole` con el nombre accesible en `pt-BR` y `findBy*` para lo que llega tras un `fetch`. Si un elemento no se puede encontrar por rol y nombre, suele ser un defecto de accesibilidad del componente.
+- La única frontera que se simula es la red: `vi.stubGlobal("fetch", ...)` con un fake en memoria del endpoint y respuestas que respeten el contrato real de la API. No se mockean módulos internos ni hooks. El setup (`src/test/component-setup.ts`) limpia el DOM y los stubs después de cada test.
+- jsdom no tiene layout ni *top layer*. El setup solo aporta `scrollIntoView` (sin efecto) y `show`/`showModal`/`close` de `<dialog>` (atributo `open` y evento `close`). La trampa de foco, `Escape` y el scroll se prueban en E2E.
+- Las aserciones usan `expect` de Vitest (no se usa `jest-dom`): `getBy*` ya falla si el elemento no existe, y la ausencia se comprueba con `expect(queryBy*(...)).toBeNull()`.
+
 ---
 
 ## 6. Regla "Sin Atajos" (*No Workarounds*)

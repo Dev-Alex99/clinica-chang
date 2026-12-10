@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
 import { ModalDialog } from "@/components/shared/modal-dialog";
+import { AUDIT_ACTION_OPTIONS, getAuditActionLabel } from "@/lib/audit/audit-actions";
 import { apiFetch } from "@/lib/client/api-fetch";
 
 const BAHIA_TIMEZONE = "America/Bahia";
@@ -238,52 +239,6 @@ type DeleteTarget =
   | { readonly kind: "specialty"; readonly specialty: SpecialtyDto }
   | { readonly kind: "user"; readonly user: AdminUserDto };
 
-const ACTION_FILTER_OPTIONS: readonly { readonly value: string; readonly label: string }[] = [
-  { value: "", label: "Todas as atividades" },
-  { value: "LOGIN_SUCCESS", label: "Login bem-sucedido" },
-  { value: "LOGIN_FAILED", label: "Falha de login" },
-  { value: "ACCESS_DENIED", label: "Acesso negado" },
-  { value: "PATIENT_CREATED", label: "Paciente cadastrado" },
-  { value: "PATIENT_VIEWED", label: "Paciente visualizado" },
-  { value: "ENCOUNTER_CHECKED_IN", label: "Check-in realizado" },
-  { value: "ENCOUNTER_TRANSITIONED", label: "Status de atendimento alterado" },
-  { value: "CLINICAL_RECORD_CREATED", label: "Prontuário médico criado" },
-  { value: "CLINICAL_RECORD_SIGNED", label: "Prontuário médico assinado" },
-  { value: "PSYCHOLOGY_RECORDS_VIEWED", label: "Prontuário psicológico acessado" },
-  { value: "PSYCHOLOGY_RECORD_CREATED", label: "Prontuário psicológico criado" },
-  { value: "PSYCHOLOGY_RECORD_SIGNED", label: "Prontuário psicológico assinado" },
-  { value: "DOCUMENT_CREATED", label: "Documento PDF emitido" },
-  { value: "DOCUMENT_EXPORTED", label: "Documento PDF exportado" },
-  { value: "DOCUMENT_REVOKED", label: "Documento anulado" },
-  { value: "DOCUMENT_SHARE_CREATED", label: "Link de documento compartilhado" },
-  { value: "DOCUMENT_SHARE_DOWNLOADED", label: "Documento compartilhado baixado" },
-  { value: "EXAM_ORDER_CREATED", label: "Exame solicitado" },
-  { value: "EXAM_ORDER_UPDATED", label: "Resultado de exame registrado" },
-  { value: "ONBOARDING_LINK_CREATED", label: "Link de pré-cadastro criado" },
-  { value: "ONBOARDING_LINK_COMPLETED", label: "Pré-cadastro concluído" },
-  { value: "INTERNAL_REFERRAL_CREATED", label: "Encaminhamento interno criado" },
-  { value: "REPORT_EXPORTED", label: "Relatório exportado" },
-  { value: "CLINIC_SETTINGS_UPDATED", label: "Dados da clínica atualizados" },
-  { value: "PROFESSIONAL_SCHEDULE_UPDATED", label: "Horários atualizados" },
-  { value: "TV_DEVICE_PAIRED", label: "TV vinculada" },
-  { value: "TV_DEVICE_REVOKED", label: "TV desvinculada" },
-  { value: "ROOM_CREATED", label: "Consultório cadastrado" },
-  { value: "ROOM_UPDATED", label: "Consultório atualizado" },
-  { value: "ROOM_STATUS_UPDATED", label: "Status de consultório alterado" },
-  { value: "ROOM_DELETED", label: "Consultório excluído" },
-  { value: "SPECIALTY_CREATED", label: "Especialidade cadastrada" },
-  { value: "SPECIALTY_UPDATED", label: "Especialidade atualizada" },
-  { value: "SPECIALTY_DELETED", label: "Especialidade excluída" },
-  { value: "USER_CREATED", label: "Usuário cadastrado" },
-  { value: "USER_UPDATED", label: "Usuário atualizado" },
-  { value: "USER_PASSWORD_RESET", label: "Senha redefinida" },
-  { value: "USER_DELETED", label: "Usuário excluído" },
-];
-
-const ACTION_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
-  ACTION_FILTER_OPTIONS.filter((opt) => opt.value.length > 0).map((opt) => [opt.value, opt.label]),
-);
-
 const RESOURCE_TYPE_OPTIONS: readonly { readonly value: string; readonly label: string }[] = [
   { value: "", label: "Todas as áreas" },
   { value: "auth", label: "Autenticação" },
@@ -375,8 +330,8 @@ function getActionBadgeClasses(action: string): string {
     return "bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200";
   }
   if (
-    action.includes("UPDATED") ||
-    action.includes("TRANSITIONED") ||
+    action.includes("UPDATE") ||
+    action.includes("CHANGE") ||
     action.includes("RESET")
   ) {
     return "bg-amber-50 text-amber-800 ring-1 ring-amber-200";
@@ -3208,7 +3163,8 @@ export function AdminDashboardClient() {
               }}
               className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
             >
-              {ACTION_FILTER_OPTIONS.map((opt) => (
+              <option value="">Todas as atividades</option>
+              {AUDIT_ACTION_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>
@@ -3309,7 +3265,7 @@ export function AdminDashboardClient() {
                           log.action,
                         )}`}
                       >
-                        {ACTION_LABELS[log.action] ?? log.action}
+                        {getAuditActionLabel(log.action)}
                       </span>
                     </td>
                     <td className="px-2.5 py-2">
