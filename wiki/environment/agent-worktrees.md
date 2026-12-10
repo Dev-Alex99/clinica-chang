@@ -13,6 +13,17 @@
 - On 2026-12-10, copying `.env.example` into a worktree set `DATABASE_URL_TEST` explicitly and put tests back on the shared database. Worktrees must not get a `.env`.
 - On 2026-12-10, nothing cleaned up the per-worktree databases (`clinica_chang_*_test`) left after a worktree was removed. A cleanup script was proposed.
 
+### 2026-12-10 — Spec 00 guardrails landed (`clinica-chang@5cf1893`)
+- On 2026-12-10, as of `clinica-chang@5cf1893`, spec 00 was complete on `integ/00-environment` with 301 tests passing in 41 files. It added:
+  - Typed audit registries `AUDIT_ACTIONS` and `AUDIT_RESOURCE_TYPES` (`src/lib/audit/`). Historical audit rows are matched through a legacy alias map, never updated.
+  - jsdom component tests for `*.test.tsx`, with no database (CODING_STANDARDS §5.3).
+  - A Playwright smoke run via `pnpm test:e2e`. Each run uses its own `*_e2e_test` database and a port hashed from the worktree path, and the app runs under `next dev`.
+  - Lint ratchets `clinica/max-lines-ratchet` (new files ≤600 lines, 41 legacy files frozen) and `clinica/no-api-json-cast` (13 legacy files). Caps live in `eslint-rules/ratchets.json`.
+- On 2026-12-10, the chief of staff set the ratchet policy:
+  - Implementers extract new code into new modules instead of growing a legacy file.
+  - Implementers run `pnpm lint:ratchets` after shrinking a file.
+  - Only the chief of staff may run `--rebaseline`.
+
 ### 2026-12-10 — Spec 00 review resolved (`clinica-chang@b623da5`)
 - On 2026-12-10, a `high`-level code review of spec 00 found 16 issues; 14 were fixed and 1 was declined (source: `.scratch/00-environment/review.md`). As of `clinica-chang@306c10e`:
   - ESLint ignores `.claude/**`, so agent worktrees no longer break lint in the main checkout.
@@ -22,6 +33,11 @@
 - On 2026-12-10, as of `clinica-chang@306c10e`, CI fails when any cap in `eslint-rules/ratchets.json` is higher than at the merge-base, unless a commit in the range carries the trailer `Ratchet-Rebaseline: approved`. The chief of staff approved the initial baseline in the empty commit `b623da5`.
 - On 2026-12-10, worktree isolation prevented an agent from writing to the main checkout (`.scratch/`) in one case. Other agents could tick ticket files.
 - On 2026-12-10, conflicts in `eslint-rules/ratchets.json` were resolved by taking the per-file minimum (helper `research/tools/resolve-ratchets.py`) until ticket 00/07 (merge driver) lands.
+
+### 2026-12-10 — Merge driver and self-healing test DBs
+- On 2026-12-10, as of `clinica-chang@978ea3a` (ticket 00/07), `eslint-rules/ratchets.json` merges through a git merge driver, `scripts/merge-ratchets.mjs`, assigned in `.gitattributes`. For each file it keeps the lower cap, and it drops any entry missing on either side, so a rebaseline on one branch does not survive a merge. `pnpm setup:git` registers the driver; the chief of staff ran it in the main checkout on 2026-12-10, and linked worktrees share that config. The manual helper `research/tools/resolve-ratchets.py` was superseded by the driver that day.
+- On 2026-12-10, as of `clinica-chang@7034b3e` (ticket 00/08), Vitest global setup drops and recreates a per-worktree `*_test` database whose applied migration history is no longer a prefix of the journal (`src/test/migration-history.ts`). A diverged `*_dev` database is refused instead. This replaced the manual `recreateTestDatabase` step that tickets 01/13, 01/14 and 01/06 had needed after renumbering a migration.
+- On 2026-12-10, running about 10 agents at once pushed the load average to about 43 on 14 cores, and one E2E run failed with a DB connection timeout. The chief of staff then limited concurrency to about 5 implementers.
 
 ## Related Pages
 - [Doctor-First Program](../decisions/doctor-first-program.md)

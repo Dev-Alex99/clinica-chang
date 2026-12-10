@@ -41,6 +41,7 @@ import {
   updateAllergySchema,
   updateClinicalRecordSchema,
 } from "./clinical-schemas";
+import { insertPatientAllergyWithAudit } from "./patient-allergy-insert";
 import type {
   CreateAddendumInput,
   CreateAllergyInput,
@@ -51,6 +52,11 @@ import type {
   UpdateAllergyInput,
   UpdateClinicalRecordInput,
 } from "./clinical-schemas";
+import { ClinicalValidationError } from "./clinical-errors";
+import { assertPayloadMatchesEncounterForm } from "./specialty-form-guard";
+import { schemaVersionKeyFor } from "./specialty-form-key";
+
+export { ClinicalValidationError };
 
 /**
  * Typed domain error mapped to HTTP 404 Not Found when a clinical record does not exist.
@@ -95,21 +101,6 @@ export class ClinicalRecordImmutableError extends Error {
     super(`Clinical record ${recordId} is SIGNED and immutable`);
     this.name = "ClinicalRecordImmutableError";
     this.recordId = recordId;
-  }
-}
-
-/**
- * Typed domain error mapped to HTTP 422 Unprocessable Entity for clinical domain rule violations.
- */
-export class ClinicalValidationError extends Error {
-  public readonly statusCode = 422 as const;
-  public readonly code = "CLINICAL_VALIDATION_ERROR" as const;
-  public readonly userMessagePtBr: string;
-
-  constructor(userMessagePtBr: string, internalMessage?: string) {
-    super(internalMessage ?? userMessagePtBr);
-    this.name = "ClinicalValidationError";
-    this.userMessagePtBr = userMessagePtBr;
   }
 }
 
@@ -201,16 +192,6 @@ function escapeLikePattern(value: string): string {
   return value.replace(/[\\%_]/g, (char) => `\\${char}`);
 }
 
-function deriveSchemaVersionKey(payload: SpecialtyPayload): string {
-  switch (payload.specialty) {
-    case "CLINICA_GERAL":
-      return `general_medicine_v${payload.schemaVersion}`;
-    case "ALERGOLOGIA":
-      return `allergy_immunology_v${payload.schemaVersion}`;
-    case "ULTRASSONOGRAFIA":
-      return `ultrasound_v${payload.schemaVersion}`;
-  }
-}
 
 /**
  * Recursively produces a deterministic JSON representation with sorted object keys
@@ -614,11 +595,10 @@ export async function createClinicalRecord(
         );
       }
 
-      const targetSpecialtyId = parsed.specialtyId ?? encounter.specialtyId;
       const [specialty] = await tx
         .select()
         .from(specialties)
-        .where(eq(specialties.id, targetSpecialtyId))
+        .where(eq(specialties.id, encounter.specialtyId))
         .limit(1);
 
       if (specialty === undefined) {
@@ -630,6 +610,8 @@ export async function createClinicalRecord(
           "Registros de psicologia devem ser armazenados no prontuário psicológico isolado.",
         );
       }
+
+      await assertPayloadMatchesEncounterForm(tx, encounter.id, parsed.specialtyPayload);
 
       const [existingForEncounter] = await tx
         .select({ id: clinicalRecords.id })
@@ -651,7 +633,7 @@ export async function createClinicalRecord(
       await validateCiap2CodesExist(tx, parsed.ciap2Codes);
 
       const recordId = generateUuidV7();
-      const schemaVersion = deriveSchemaVersionKey(parsed.specialtyPayload);
+      const schemaVersion = schemaVersionKeyFor(parsed.specialtyPayload);
       const resolvedVitalSigns =
         parsed.vitalSigns !== undefined
           ? parsed.vitalSigns
@@ -761,6 +743,10 @@ export async function updateClinicalRecord(
       throw new ClinicalRecordStaleError(recordId);
     }
 
+    if (parsed.specialtyPayload !== undefined) {
+      await assertPayloadMatchesEncounterForm(tx, existing.encounterId, parsed.specialtyPayload);
+    }
+
     await validateCid10CodesExist(
       tx,
       parsed.primaryCid10Code,
@@ -796,7 +782,7 @@ export async function updateClinicalRecord(
     if (parsed.ciap2Codes !== undefined) assign("ciap2Codes", parsed.ciap2Codes);
     if (parsed.specialtyPayload !== undefined) {
       assign("specialtyPayload", parsed.specialtyPayload);
-      assign("schemaVersion", deriveSchemaVersionKey(parsed.specialtyPayload));
+      assign("schemaVersion", schemaVersionKeyFor(parsed.specialtyPayload));
       if (
         parsed.vitalSigns === undefined &&
         parsed.specialtyPayload.specialty === "CLINICA_GERAL" &&
@@ -1123,40 +1109,14 @@ export async function createPatientAllergy(
       throw new PatientNotFoundError(patientId);
     }
 
-    const allergyId = generateUuidV7();
-    const [created] = await tx
-      .insert(patientAllergies)
-      .values({
-        id: allergyId,
-        patientId,
-        category: parsed.category,
-        substance: parsed.substance,
-        reaction: parsed.reaction ?? null,
-        severity: parsed.severity,
-        status: parsed.status,
-        recordedBy,
-      })
-      .returning();
-
-    if (created === undefined) {
-      throw new Error("Patient allergy insert returned no row");
-    }
-
-    await recordAuditEvent(tx, {
-      actorId: actor.userId,
-      actorRole: resolveActorRole(actor),
-      action: "PATIENT_ALLERGY_CREATED",
-      resourceType: "patient_allergy",
-      resourceId: created.id,
+    const created = await insertPatientAllergyWithAudit(
+      tx,
+      actor,
       patientId,
-      ipAddress: clientMeta?.ipAddress ?? null,
-      userAgent: clientMeta?.userAgent ?? null,
-      metadata: {
-        category: created.category,
-        severity: created.severity,
-        status: created.status,
-      },
-    });
+      recordedBy,
+      parsed,
+      clientMeta,
+    );
 
     const [profRow] = await tx
       .select({

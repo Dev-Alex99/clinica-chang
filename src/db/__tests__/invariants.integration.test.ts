@@ -12,6 +12,8 @@ import {
   clinicalRecordAddendums,
   clinicalRecords,
   encounters,
+  patientAllergyReports,
+  patientOnboardingLinks,
   patients,
   professionals,
   rooms,
@@ -317,6 +319,77 @@ describe("PostgreSQL immutability, retention, and atomic audit invariants", () =
       () => db.delete(patients).where(eq(patients.id, patientId)),
       "42501",
     );
+  });
+
+  it("lets a patient allergy report leave PENDING_REVIEW exactly once and never be deleted", async () => {
+    const linkId = generateUuidV7();
+    await db.insert(patientOnboardingLinks).values({
+      id: linkId,
+      tokenHash: createHash("sha256").update(`invariant-link-${linkId}`).digest("hex"),
+      createdByUserId: userId,
+      expiresAt: new Date(Date.now() + 60_000),
+      usedAt: new Date(),
+      patientId,
+    });
+    const reportId = generateUuidV7();
+    await db.insert(patientAllergyReports).values({
+      id: reportId,
+      patientId,
+      source: "ONBOARDING",
+      onboardingLinkId: linkId,
+      reportedText: "Dipirona e pólen",
+    });
+
+    await expectPgErrorCode(
+      () =>
+        db
+          .update(patientAllergyReports)
+          .set({ reportedText: "Nenhuma" })
+          .where(eq(patientAllergyReports.id, reportId)),
+      "42501",
+    );
+    await expectPgErrorCode(
+      () => db.delete(patientAllergyReports).where(eq(patientAllergyReports.id, reportId)),
+      "42501",
+    );
+
+    await db
+      .update(patientAllergyReports)
+      .set({
+        status: "DISMISSED",
+        reviewedByProfessionalId: professionalId,
+        reviewedAt: new Date(),
+        dismissReason: "Relato duplicado",
+      })
+      .where(eq(patientAllergyReports.id, reportId));
+
+    await expectPgErrorCode(
+      () =>
+        db
+          .update(patientAllergyReports)
+          .set({ status: "PENDING_REVIEW", reviewedByProfessionalId: null, reviewedAt: null, dismissReason: null })
+          .where(eq(patientAllergyReports.id, reportId)),
+      "42501",
+    );
+    await expectPgErrorCode(
+      () =>
+        db
+          .update(patientAllergyReports)
+          .set({ dismissReason: "Outro motivo" })
+          .where(eq(patientAllergyReports.id, reportId)),
+      "42501",
+    );
+
+    const [stored] = await db
+      .select({ status: patientAllergyReports.status, dismissReason: patientAllergyReports.dismissReason })
+      .from(patientAllergyReports)
+      .where(eq(patientAllergyReports.id, reportId));
+    expect(stored).toEqual({ status: "DISMISSED", dismissReason: "Relato duplicado" });
+
+    const privileges = await db.execute<{ can_delete: boolean }>(sql`
+      SELECT has_table_privilege('clinica_chang_app', 'patient_allergy_reports', 'DELETE') AS can_delete
+    `);
+    expect(privileges.rows).toEqual([{ can_delete: false }]);
   });
 
   it("writes audit_logs atomically inside a transaction and rolls back when the outer transaction aborts", async () => {

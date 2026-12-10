@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { ZodError } from "zod";
 import { AuthorizationError } from "@/lib/auth/rbac";
+import { listPendingAllergyReports } from "@/lib/clinical/allergy-report-service";
 import { extractRequestClientMetadata, getCurrentActor } from "@/lib/auth/session";
 import {
   createAllergySchema,
@@ -104,8 +105,9 @@ export async function GET(
     const patientId = patientIdParamSchema.parse(id);
     const clientMeta = extractRequestClientMetadata(request.headers);
     const allergies = await listPatientAllergies(actor, patientId, clientMeta);
+    const patientReported = await listPendingAllergyReports(actor, patientId, clientMeta);
 
-    return jsonResponse({ data: allergies }, 200);
+    return jsonResponse({ data: allergies, patientReported }, 200);
   } catch (error: unknown) {
     return handleAllergiesRouteError(
       error,

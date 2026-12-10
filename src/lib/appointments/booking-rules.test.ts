@@ -27,6 +27,7 @@ const SUNDAY = "2028-02-06";
 const MONDAY = "2028-02-07";
 const TUESDAY = "2028-02-08";
 const WEDNESDAY = "2028-02-09";
+const THURSDAY = "2028-02-10";
 
 function at(date: string, hhmm: string): Date {
   return new Date(`${date}T${hhmm}:00-03:00`);
@@ -42,9 +43,11 @@ describe("booking rules: encaixe scope and professional working hours (clinica_c
   const doctorAUserId = generateUuidV7();
   const doctorBUserId = generateUuidV7();
   const unconfiguredUserId = generateUuidV7();
+  const temporaryUserId = generateUuidV7();
   const doctorAId = generateUuidV7();
   const doctorBId = generateUuidV7();
   const unconfiguredId = generateUuidV7();
+  const temporaryId = generateUuidV7();
   const specialtyId = generateUuidV7();
   const roomAId = generateUuidV7();
   const roomBId = generateUuidV7();
@@ -91,6 +94,7 @@ describe("booking rules: encaixe scope and professional working hours (clinica_c
       { id: doctorAUserId, email: `br.doca.${runSuffix}@clinicachang.local`, passwordHash: DUMMY_HASH, fullName: "Dra. Ana Horário" },
       { id: doctorBUserId, email: `br.docb.${runSuffix}@clinicachang.local`, passwordHash: DUMMY_HASH, fullName: "Dr. Bruno Sala" },
       { id: unconfiguredUserId, email: `br.docu.${runSuffix}@clinicachang.local`, passwordHash: DUMMY_HASH, fullName: "Dr. Caio Sem Agenda" },
+      { id: temporaryUserId, email: `br.doct.${runSuffix}@clinicachang.local`, passwordHash: DUMMY_HASH, fullName: "Dra. Tânia Temporária" },
     ]);
 
     await db.insert(rooms).values([
@@ -111,6 +115,7 @@ describe("booking rules: encaixe scope and professional working hours (clinica_c
         { id: doctorAId, userId: doctorAUserId, roomId: roomAId, code: "A" },
         { id: doctorBId, userId: doctorBUserId, roomId: roomBId, code: "B" },
         { id: unconfiguredId, userId: unconfiguredUserId, roomId: roomAId, code: "U" },
+        { id: temporaryId, userId: temporaryUserId, roomId: roomBId, code: "T" },
       ].map((prof) => ({
         id: prof.id,
         userId: prof.userId,
@@ -140,6 +145,13 @@ describe("booking rules: encaixe scope and professional working hours (clinica_c
         { days: MONDAY_TO_FRIDAY, startTime: "08:00", endTime: "12:00" },
         { days: MONDAY_TO_FRIDAY, startTime: "14:00", endTime: "18:00" },
       ],
+    );
+
+    // A locum whose hours are only in force from Tuesday to Wednesday.
+    await configureWorkingHours(
+      db,
+      [temporaryId],
+      [{ days: MONDAY_TO_FRIDAY, startTime: "08:00", endTime: "18:00", validFrom: TUESDAY, validUntil: WEDNESDAY }],
     );
 
     await createScheduleBlock(
@@ -256,6 +268,45 @@ describe("booking rules: encaixe scope and professional working hours (clinica_c
           db,
         ),
       ).rejects.toMatchObject({ statusCode: 422, userMessagePtBr: "Horário bloqueado na agenda: Feriado de teste." });
+    });
+  });
+
+  describe("validity period of the working hours", () => {
+    const outsideWorkingHours = { statusCode: 422, userMessagePtBr: OUTSIDE_WORKING_HOURS_MESSAGE };
+
+    function bookLocum(date: string, hhmm: string) {
+      const start = at(date, hhmm);
+      return book({ professionalId: temporaryId, roomId: roomBId, start, end: new Date(start.getTime() + 30 * 60_000) });
+    }
+
+    it("refuses a booking before the hours come into force", async () => {
+      await expect(bookLocum(MONDAY, "10:00")).rejects.toMatchObject(outsideWorkingHours);
+    });
+
+    it("refuses a booking after the hours expire", async () => {
+      await expect(bookLocum(THURSDAY, "10:00")).rejects.toMatchObject(outsideWorkingHours);
+    });
+
+    it("accepts bookings on the first and the last day the hours are in force", async () => {
+      const first = await bookLocum(TUESDAY, "10:00");
+      const last = await bookLocum(WEDNESDAY, "10:00");
+
+      expect(first.status).toBe("SCHEDULED");
+      expect(last.status).toBe("SCHEDULED");
+    });
+
+    it("refuses rescheduling onto a day the hours are no longer in force", async () => {
+      const appointment = await bookLocum(TUESDAY, "15:00");
+
+      await expect(
+        updateAppointment(
+          secretary,
+          appointment.id,
+          { scheduledStart: at(THURSDAY, "15:00"), scheduledEnd: at(THURSDAY, "15:30") },
+          CLIENT_META,
+          db,
+        ),
+      ).rejects.toMatchObject(outsideWorkingHours);
     });
   });
 });

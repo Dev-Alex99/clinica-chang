@@ -13,6 +13,8 @@ import {
   auditLogs,
   clinicalDocuments,
   encounters,
+  patientAllergyReports,
+  patientOnboardingLinks,
   patients,
   professionals,
   rooms,
@@ -372,6 +374,44 @@ describe("prescription issuance safety (server-side)", () => {
       }),
     ).rejects.toBeInstanceOf(ZodError);
     expect(await documentsOf(target.encounterId)).toHaveLength(0);
+  });
+
+  it("raises an unverified alert for a pending patient-reported allergy and issues only with the override", async () => {
+    const target = await newPatientInConsultation();
+    const linkId = generateUuidV7();
+    await db.insert(patientOnboardingLinks).values({
+      id: linkId,
+      tokenHash: sha256(`rx-onboarding-${linkId}`),
+      createdByUserId: secretaryUserId,
+      expiresAt: new Date(Date.now() + 60_000),
+      usedAt: new Date(),
+      patientId: target.patientId,
+    });
+    await db.insert(patientAllergyReports).values({
+      patientId: target.patientId,
+      source: "ONBOARDING",
+      onboardingLinkId: linkId,
+      reportedText: "Dipirona e pólen",
+    });
+
+    const rejection = await issueRejection(prescribe(target, ["Dipirona 500 mg (comprimido)"]));
+
+    expect(rejection.alerts.map(({ kind, severity, titlePt }) => ({ kind, severity, titlePt }))).toEqual([
+      {
+        kind: "ALLERGY_DIRECT",
+        severity: "CRITICAL",
+        titlePt: "Alergia direta registrada: Dipirona e pólen (relatada pelo paciente, não verificada)",
+      },
+    ]);
+    expect(await documentsOf(target.encounterId)).toHaveLength(0);
+
+    const created = await prescribe(target, ["Dipirona 500 mg (comprimido)"], {
+      safetyOverride: {
+        acknowledgedAlertIds: rejection.alerts.map((alert) => alert.id),
+        justification: JUSTIFICATION,
+      },
+    });
+    expect(await documentsOf(target.encounterId)).toEqual([{ id: created.id }]);
   });
 
   describe("Portaria SVS/MS nº 344/1998", () => {

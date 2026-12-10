@@ -129,6 +129,43 @@ describe("decidePrescriptionIssuance", () => {
       { kind: "DRUG_INTERACTION", severity: "WARNING" },
     ]);
   });
+
+  it("treats a pending patient-reported allergy as an allergy of unknown severity, marked unverified", () => {
+    const decision = decidePrescriptionIssuance(
+      rx(["Dipirona 500 mg (comprimido)"]),
+      factsWith({
+        activeAllergies: [{ substance: "Dipirona e pólen", severity: null, patientReported: true }],
+      }),
+    );
+
+    expect(decision.outcome).toBe("SAFETY_ACK_REQUIRED");
+    if (decision.outcome !== "SAFETY_ACK_REQUIRED") {
+      return;
+    }
+    expect(decision.alerts).toHaveLength(1);
+    expect(decision.alerts[0]).toMatchObject({
+      kind: "ALLERGY_DIRECT",
+      severity: "CRITICAL",
+      conflictingWith: "Dipirona e pólen",
+      titlePt: "Alergia direta registrada: Dipirona e pólen (relatada pelo paciente, não verificada)",
+    });
+  });
+
+  it("keeps an alert unmarked when the same substance is also a recorded allergy", () => {
+    const decision = decidePrescriptionIssuance(
+      rx(["Dipirona 500 mg (comprimido)"]),
+      factsWith({
+        activeAllergies: [
+          { substance: "Dipirona", severity: "SEVERE" },
+          { substance: "Dipirona", severity: null, patientReported: true },
+        ],
+      }),
+    );
+
+    expect(decision.outcome === "SAFETY_ACK_REQUIRED" ? decision.alerts.map((alert) => alert.titlePt) : []).toEqual([
+      "Alergia direta registrada: Dipirona",
+    ]);
+  });
 });
 
 const C1_SERTRALINE = { list: "C1", requiredForm: "RECEITA_CONTROLE_ESPECIAL", substanceDcb: "sertralina" };

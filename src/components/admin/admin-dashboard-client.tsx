@@ -7,9 +7,12 @@ import { extractApiErrorMessage } from "@/components/admin/admin-api-errors";
 import { ResetMfaDialog, ResetPasswordDialog } from "@/components/admin/user-credentials-dialogs";
 import { ModalDialog } from "@/components/shared/modal-dialog";
 import { ClinicSettingsScopeNotice, ClinicSettingsSummary } from "./clinic-settings-notices";
+import { auditActionTone, type AuditActionTone } from "@/lib/audit/audit-action-tone";
 import { AUDIT_ACTION_OPTIONS, getAuditActionLabel } from "@/lib/audit/audit-actions";
 import { AUDIT_RESOURCE_TYPE_OPTIONS, getAuditResourceTypeLabel } from "@/lib/audit/audit-resource-types";
 import { apiFetch } from "@/lib/client/api-fetch";
+import { DEFAULT_MEDICAL_FORM_KEY, formKeyForPayloadSchemaKey } from "@/lib/clinical/specialty-form-key";
+import { formatSpecialtyForm, SpecialtyFormFields } from "./specialty-form-fields";
 
 const BAHIA_TIMEZONE = "America/Bahia";
 const AUDIT_PAGE_SIZE = 25;
@@ -19,6 +22,7 @@ const specialtyDtoSchema = z.object({
   code: z.string(),
   namePt: z.string(),
   recordDomain: z.enum(["MEDICAL", "PSYCHOLOGY"]),
+  payloadSchemaKey: z.string(),
   defaultDurationMin: z.number().int(),
   isActive: z.boolean(),
 });
@@ -283,34 +287,16 @@ function formatMinutesMetric(minutes: number | null): string {
   return `${minutes} min`;
 }
 
+const ACTION_BADGE_CLASSES: Record<AuditActionTone, string> = {
+  danger: "bg-rose-50 text-rose-800 ring-1 ring-rose-200",
+  success: "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200",
+  psychology: "bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200",
+  change: "bg-amber-50 text-amber-800 ring-1 ring-amber-200",
+  neutral: "bg-[#E6F6F8] text-[#1E7A84] ring-1 ring-[#C3E7EC]",
+};
+
 function getActionBadgeClasses(action: string): string {
-  if (
-    action.includes("DENIED") ||
-    action.includes("FAILED") ||
-    action.includes("REVOKED") ||
-    action.includes("DELETED")
-  ) {
-    return "bg-rose-50 text-rose-800 ring-1 ring-rose-200";
-  }
-  if (
-    action.includes("SIGNED") ||
-    action.includes("CREATED") ||
-    action.includes("COMPLETED") ||
-    action.includes("PAIRED")
-  ) {
-    return "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200";
-  }
-  if (action.includes("PSYCHOLOGY")) {
-    return "bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200";
-  }
-  if (
-    action.includes("UPDATE") ||
-    action.includes("CHANGE") ||
-    action.includes("RESET")
-  ) {
-    return "bg-amber-50 text-amber-800 ring-1 ring-amber-200";
-  }
-  return "bg-[#E6F6F8] text-[#1E7A84] ring-1 ring-[#C3E7EC]";
+  return ACTION_BADGE_CLASSES[auditActionTone(action)];
 }
 
 export function AdminDashboardClient() {
@@ -341,12 +327,14 @@ export function AdminDashboardClient() {
   const [newSpecialtyName, setNewSpecialtyName] = useState("");
   const [newSpecialtyDuration, setNewSpecialtyDuration] = useState("30");
   const [newSpecialtyDomain, setNewSpecialtyDomain] = useState<RecordDomain>("MEDICAL");
+  const [newSpecialtyFormKey, setNewSpecialtyFormKey] = useState(DEFAULT_MEDICAL_FORM_KEY);
   const [isCreatingSpecialty, setIsCreatingSpecialty] = useState(false);
   const [createSpecialtyError, setCreateSpecialtyError] = useState<string | null>(null);
   const [editingSpecialtyId, setEditingSpecialtyId] = useState<string | null>(null);
   const [editSpecialtyName, setEditSpecialtyName] = useState("");
   const [editSpecialtyDuration, setEditSpecialtyDuration] = useState("30");
   const [editSpecialtyDomain, setEditSpecialtyDomain] = useState<RecordDomain>("MEDICAL");
+  const [editSpecialtyFormKey, setEditSpecialtyFormKey] = useState(DEFAULT_MEDICAL_FORM_KEY);
   const [isSavingSpecialtyEdit, setIsSavingSpecialtyEdit] = useState(false);
   const [editSpecialtyError, setEditSpecialtyError] = useState<string | null>(null);
   const [togglingSpecialtyId, setTogglingSpecialtyId] = useState<string | null>(null);
@@ -850,6 +838,7 @@ export function AdminDashboardClient() {
           defaultDurationMinutes: durationNum,
           recordDomain: newSpecialtyDomain,
           requiresCouncilType: newSpecialtyDomain === "PSYCHOLOGY" ? "CRP" : "CRM",
+          formKey: newSpecialtyDomain === "MEDICAL" ? newSpecialtyFormKey : undefined,
         }),
       });
       const json: unknown = await response.json();
@@ -875,6 +864,7 @@ export function AdminDashboardClient() {
       setNewSpecialtyName("");
       setNewSpecialtyDuration("30");
       setNewSpecialtyDomain("MEDICAL");
+      setNewSpecialtyFormKey(DEFAULT_MEDICAL_FORM_KEY);
       setIsCreateSpecialtyOpen(false);
       setSpecialtyFeedback({
         kind: "success",
@@ -896,6 +886,7 @@ export function AdminDashboardClient() {
     setEditSpecialtyName(spec.namePt);
     setEditSpecialtyDuration(String(spec.defaultDurationMin));
     setEditSpecialtyDomain(spec.recordDomain);
+    setEditSpecialtyFormKey(formKeyForPayloadSchemaKey(spec.payloadSchemaKey) ?? DEFAULT_MEDICAL_FORM_KEY);
     setEditSpecialtyError(null);
     setSpecialtyFeedback(null);
   }
@@ -905,6 +896,7 @@ export function AdminDashboardClient() {
     setEditSpecialtyName("");
     setEditSpecialtyDuration("30");
     setEditSpecialtyDomain("MEDICAL");
+    setEditSpecialtyFormKey(DEFAULT_MEDICAL_FORM_KEY);
     setEditSpecialtyError(null);
   }
 
@@ -942,6 +934,7 @@ export function AdminDashboardClient() {
           name: trimmedName,
           defaultDurationMinutes: durationNum,
           recordDomain: editSpecialtyDomain,
+          formKey: editSpecialtyDomain === "MEDICAL" ? editSpecialtyFormKey : undefined,
         }),
       });
       const json: unknown = await response.json();
@@ -2655,6 +2648,7 @@ export function AdminDashboardClient() {
 
           {isCreateSpecialtyOpen && (
             <form
+              aria-label="Cadastrar Especialidade"
               onSubmit={(event) => {
                 void handleCreateSpecialty(event);
               }}
@@ -2693,50 +2687,15 @@ export function AdminDashboardClient() {
                 />
               </div>
 
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="newSpecialtyDuration"
-                    className="block text-[11px] font-semibold text-[#263547]"
-                  >
-                    Duração padrão (min) <span className="text-rose-600">*</span>
-                  </label>
-                  <input
-                    id="newSpecialtyDuration"
-                    type="number"
-                    required
-                    min={5}
-                    max={240}
-                    step={5}
-                    value={newSpecialtyDuration}
-                    onChange={(e) => setNewSpecialtyDuration(e.target.value)}
-                    className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="newSpecialtyDomain"
-                    className="block text-[11px] font-semibold text-[#263547]"
-                  >
-                    Tipo de Prontuário <span className="text-rose-600">*</span>
-                  </label>
-                  <select
-                    id="newSpecialtyDomain"
-                    value={newSpecialtyDomain}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      if (value === "MEDICAL" || value === "PSYCHOLOGY") {
-                        setNewSpecialtyDomain(value);
-                      }
-                    }}
-                    className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
-                  >
-                    <option value="MEDICAL">Médico (CRM)</option>
-                    <option value="PSYCHOLOGY">Psicológico (CRP)</option>
-                  </select>
-                </div>
-              </div>
+              <SpecialtyFormFields
+                idPrefix="newSpecialty"
+                duration={newSpecialtyDuration}
+                onDurationChange={setNewSpecialtyDuration}
+                recordDomain={newSpecialtyDomain}
+                onRecordDomainChange={setNewSpecialtyDomain}
+                formKey={newSpecialtyFormKey}
+                onFormKeyChange={setNewSpecialtyFormKey}
+              />
 
               <div className="flex items-center justify-end gap-2 pt-0.5">
                 <button
@@ -2785,6 +2744,7 @@ export function AdminDashboardClient() {
                 editingSpecialtyId === spec.id ? (
                   <form
                     key={spec.id}
+                    aria-label="Editar Especialidade"
                     onSubmit={(event) => {
                       void handleSaveSpecialtyEdit(event, spec);
                     }}
@@ -2824,50 +2784,15 @@ export function AdminDashboardClient() {
                       />
                     </div>
 
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      <div>
-                        <label
-                          htmlFor={`editSpecialtyDuration-${spec.id}`}
-                          className="block text-[11px] font-semibold text-[#263547]"
-                        >
-                          Duração padrão (min) <span className="text-rose-600">*</span>
-                        </label>
-                        <input
-                          id={`editSpecialtyDuration-${spec.id}`}
-                          type="number"
-                          required
-                          min={5}
-                          max={240}
-                          step={5}
-                          value={editSpecialtyDuration}
-                          onChange={(e) => setEditSpecialtyDuration(e.target.value)}
-                          className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
-                        />
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor={`editSpecialtyDomain-${spec.id}`}
-                          className="block text-[11px] font-semibold text-[#263547]"
-                        >
-                          Tipo de Prontuário <span className="text-rose-600">*</span>
-                        </label>
-                        <select
-                          id={`editSpecialtyDomain-${spec.id}`}
-                          value={editSpecialtyDomain}
-                          onChange={(e) => {
-                            const value = e.target.value;
-                            if (value === "MEDICAL" || value === "PSYCHOLOGY") {
-                              setEditSpecialtyDomain(value);
-                            }
-                          }}
-                          className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
-                        >
-                          <option value="MEDICAL">Médico (CRM)</option>
-                          <option value="PSYCHOLOGY">Psicológico (CRP)</option>
-                        </select>
-                      </div>
-                    </div>
+                    <SpecialtyFormFields
+                      idPrefix={`editSpecialty-${spec.id}-`}
+                      duration={editSpecialtyDuration}
+                      onDurationChange={setEditSpecialtyDuration}
+                      recordDomain={editSpecialtyDomain}
+                      onRecordDomainChange={setEditSpecialtyDomain}
+                      formKey={editSpecialtyFormKey}
+                      onFormKeyChange={setEditSpecialtyFormKey}
+                    />
 
                     <div className="flex items-center justify-end gap-2 pt-0.5">
                       <button
@@ -2908,7 +2833,7 @@ export function AdminDashboardClient() {
                         </span>
                       </div>
                       <p className="mt-0.5 text-[11px] tabular-nums text-slate-500">
-                        Duração padrão: {spec.defaultDurationMin} min
+                        Duração padrão: {spec.defaultDurationMin} min{formatSpecialtyForm(spec)}
                       </p>
                     </div>
 

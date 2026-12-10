@@ -7,7 +7,6 @@ import {
   CLINICAL_RECORD_STATUSES,
   CLINICAL_TEMPLATE_CATEGORIES,
   CONSENT_SIGNER_ROLES,
-  CONSENT_TERM_STATUSES,
   ENCOUNTER_STATUSES,
 } from "@/db/schema/enums";
 import {
@@ -16,6 +15,8 @@ import {
   controlledClassificationSchema,
 } from "@/lib/catalogs/controlled-substances";
 import { specialtyPayloadSchema } from "@/lib/clinical/clinical-schemas";
+import { MEDICAL_FORM_KEYS } from "@/lib/clinical/specialty-form-key";
+import { CONSENT_TERM_LIST_STATUSES } from "@/lib/consents/consent-term-status";
 import { PRESCRIPTION_CATEGORIES } from "@/lib/documents/prescription-issuance-policy";
 
 /**
@@ -250,7 +251,7 @@ export const consentTermDtoSchema = z.object({
   encounterId: z.string().nullable(),
   templateKey: z.string(),
   title: z.string(),
-  status: z.enum(CONSENT_TERM_STATUSES),
+  status: z.enum(CONSENT_TERM_LIST_STATUSES),
   signerName: z.string().nullable(),
   signerRole: z.enum(CONSENT_SIGNER_ROLES).nullable(),
   signerIdentityVerified: z.boolean().nullable(),
@@ -273,6 +274,9 @@ export const createdConsentTermResponseSchema = z.object({
 // ---------------------------------------------------------------------------
 // Encounter (atendimento) transition and clinic catalog
 // ---------------------------------------------------------------------------
+
+/** The encounter's `formKey`: the clinical form configured for its specialty. */
+export const encounterFormKeySchema = z.enum(MEDICAL_FORM_KEYS);
 
 export const encounterTransitionResponseSchema = z.object({
   data: z.object({
@@ -309,8 +313,16 @@ export const patientAllergyDtoSchema = z.object({
   updatedAt: z.string(),
 });
 
+/** A pending allergy the patient declared (e.g. in pre-registration); not verified yet. */
+export const patientAllergyReportDtoSchema = z.object({
+  id: z.string(),
+  reportedText: z.string(),
+  reportedAt: z.string(),
+});
+
 export const patientAllergyListResponseSchema = z.object({
   data: z.array(patientAllergyDtoSchema),
+  patientReported: z.array(patientAllergyReportDtoSchema),
 });
 
 export type ProfessionalDto = z.infer<typeof professionalDtoSchema>;
@@ -325,3 +337,4 @@ export type CatalogSpecialtyOption = z.infer<
   typeof catalogSpecialtiesResponseSchema
 >["data"]["specialties"][number];
 export type PatientAllergyDto = z.infer<typeof patientAllergyDtoSchema>;
+export type PatientAllergyReportDto = z.infer<typeof patientAllergyReportDtoSchema>;

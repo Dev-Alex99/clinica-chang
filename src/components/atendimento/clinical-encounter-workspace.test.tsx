@@ -37,6 +37,7 @@ const encounter: EncounterWorkspaceData = {
     cns: null,
   },
   specialty: { id: SPECIALTY_ID, code: "CLINICA_GERAL", namePt: "Clínica Geral" },
+  formKey: "CLINICA_GERAL",
   roomNamePt: "Consultório 1",
 };
 
@@ -91,13 +92,20 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+const ALLERGIES_URL = `/api/v1/patients/${PATIENT_ID}/allergies`;
+
+/** An empty side panel, shaped like the real endpoint (allergies also list pending reports). */
+function emptySidePanelResponse(url: string): Response {
+  return jsonResponse(url === ALLERGIES_URL ? { data: [], patientReported: [] } : { data: [] });
+}
+
 /** Answers the prontuário request with `recordBody`; every side panel gets an empty list. */
 function fakeWorkspaceApi(recordBody: unknown): void {
   const fetchMock = vi.fn<typeof fetch>(async (input) => {
     if (String(input) === RECORD_URL) {
       return jsonResponse(recordBody);
     }
-    return jsonResponse({ data: [] });
+    return emptySidePanelResponse(String(input));
   });
   vi.stubGlobal("fetch", fetchMock);
 }
@@ -125,7 +133,7 @@ function fakeSignAndFinishApi(signResponse: () => Response): RequestInit[] {
         transitions.push(init ?? {});
         return jsonResponse({ data: { ...encounter, status: "FINISHED", version: 4 } });
       }
-      return jsonResponse({ data: [] });
+      return emptySidePanelResponse(url);
     }),
   );
   return transitions;
@@ -159,6 +167,73 @@ describe("ClinicalEncounterWorkspace", () => {
     await screen.findByText(UNEXPECTED_RESPONSE);
     expect(screen.queryByRole("textbox", { name: "S — Subjetivo" })).toBeNull();
     expect(screen.queryByDisplayValue("Dor torácica há dois dias")).toBeNull();
+  });
+
+  it("opens the configured form of a Ginecologia encounter as a read-only label, never Ultrassom", async () => {
+    fakeWorkspaceApi({ data: [] });
+    const ginecologia: EncounterWorkspaceData = {
+      ...encounter,
+      specialty: { id: SPECIALTY_ID, code: "GINECOLOGIA", namePt: "Ginecologia" },
+      formKey: "CLINICA_GERAL",
+    };
+
+    render(<ClinicalEncounterWorkspace encounter={ginecologia} />);
+
+    await screen.findByRole("textbox", { name: "S — Subjetivo" });
+    expect(screen.getByText("Formulário: Clínica Geral")).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Sinais Vitais e Antropometria" })).toBeDefined();
+    expect(screen.queryByRole("heading", { name: "Achados por Região Anatômica" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Ultrassonografia" })).toBeNull();
+  });
+
+  it("opens the Ultrassom form when the encounter's specialty is configured for it", async () => {
+    fakeWorkspaceApi({ data: [] });
+
+    render(<ClinicalEncounterWorkspace encounter={{ ...encounter, formKey: "ULTRASSONOGRAFIA" }} />);
+
+    await screen.findByRole("textbox", { name: "S — Subjetivo" });
+    expect(screen.getByText("Formulário: Ultrassonografia")).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Achados por Região Anatômica" })).toBeDefined();
+  });
+
+  it("shows the pt-BR error and no form when the encounter's form key is not a known form", async () => {
+    fakeWorkspaceApi({ data: [serverDraftRecord()] });
+
+    render(<ClinicalEncounterWorkspace encounter={{ ...encounter, formKey: "PEDIATRIA" }} />);
+
+    await screen.findByText(UNEXPECTED_RESPONSE);
+    expect(screen.queryByRole("textbox", { name: "S — Subjetivo" })).toBeNull();
+  });
+
+  it("creates the prontuário without a specialtyId: the server takes the encounter's specialty", async () => {
+    const requests: { url: string; body: unknown }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (input, init) => {
+        const url = String(input);
+        if (init?.method === "POST" && url === "/api/v1/clinical-records") {
+          requests.push({ url, body: JSON.parse(String(init.body)) });
+          return jsonResponse({ data: serverDraftRecord() }, 201);
+        }
+        return jsonResponse({ data: [] });
+      }),
+    );
+    const user = userEvent.setup();
+
+    render(<ClinicalEncounterWorkspace encounter={encounter} />);
+    await user.type(
+      await screen.findByRole("textbox", { name: "S — Subjetivo" }),
+      "Dor torácica",
+    );
+    await user.click(screen.getByRole("button", { name: "Salvar Rascunho" }));
+
+    await screen.findByText("Rascunho do prontuário salvo com sucesso.");
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.body).not.toHaveProperty("specialtyId");
+    expect(requests[0]?.body).toMatchObject({
+      encounterId: ENCOUNTER_ID,
+      specialtyPayload: { specialty: "CLINICA_GERAL" },
+    });
   });
 
   it("signs the prontuário and then finishes the encounter with \"Assinar e finalizar\"", async () => {

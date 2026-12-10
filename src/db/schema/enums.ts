@@ -55,6 +55,14 @@ export const ALLERGY_STATUSES = ["ACTIVE", "RESOLVED", "REFUTED"] as const;
 export type AllergyStatus = (typeof ALLERGY_STATUSES)[number];
 export const allergyStatusEnum = pgEnum("allergy_status", ALLERGY_STATUSES);
 
+export const ALLERGY_REPORT_SOURCES = ["ONBOARDING"] as const;
+export type AllergyReportSource = (typeof ALLERGY_REPORT_SOURCES)[number];
+export const allergyReportSourceEnum = pgEnum("allergy_report_source", ALLERGY_REPORT_SOURCES);
+
+export const ALLERGY_REPORT_STATUSES = ["PENDING_REVIEW", "CONFIRMED", "DISMISSED"] as const;
+export type AllergyReportStatus = (typeof ALLERGY_REPORT_STATUSES)[number];
+export const allergyReportStatusEnum = pgEnum("allergy_report_status", ALLERGY_REPORT_STATUSES);
+
 export const CONDITION_STATUSES = ["ACTIVE", "REMISSION", "RESOLVED"] as const;
 export type ConditionStatus = (typeof CONDITION_STATUSES)[number];
 export const conditionStatusEnum = pgEnum("condition_status", CONDITION_STATUSES);

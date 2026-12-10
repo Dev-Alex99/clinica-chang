@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { patientAllergies, patientMedications } from "@/db/schema";
 import type { DbOrTx } from "@/lib/audit/audit-service";
+import { loadPendingAllergyReports } from "@/lib/clinical/allergy-report-service";
 import type { RenderPatient } from "./document-render-context";
 import type { PersistedDocumentPayload } from "./document-schemas";
 import {
@@ -91,25 +92,33 @@ async function loadPatientSafetyFacts(
   dbOrTx: DbOrTx,
   patientId: string,
 ): Promise<PatientSafetyFacts> {
-  const [allergyRows, medicationRows] = await Promise.all([
+  const [allergyRows, pendingReports, medicationRows] = await Promise.all([
     dbOrTx
       .select({ substance: patientAllergies.substance, severity: patientAllergies.severity })
       .from(patientAllergies)
       .where(and(eq(patientAllergies.patientId, patientId), eq(patientAllergies.status, "ACTIVE"))),
+    loadPendingAllergyReports(dbOrTx, patientId),
     dbOrTx
       .select({ medicationName: patientMedications.medicationName })
       .from(patientMedications)
       .where(and(eq(patientMedications.patientId, patientId), eq(patientMedications.isActive, true))),
   ]);
   return {
-    activeAllergies: allergyRows,
+    activeAllergies: [
+      ...allergyRows,
+      ...pendingReports.map((report) => ({
+        substance: report.reportedText,
+        severity: null,
+        patientReported: true,
+      })),
+    ],
     activeMedications: medicationRows.map((row) => row.medicationName),
   };
 }
 
 /**
- * Applies the issuance policy with the patient's active allergies and medications as stored
- * now. Throws `PrescriptionIssuanceRejectedError` (422) when a Portaria 344 / RDC 471 rule
+ * Applies the issuance policy with the patient's active allergies, pending patient-reported
+ * allergies and medications as stored now. Throws `PrescriptionIssuanceRejectedError` (422) when a Portaria 344 / RDC 471 rule
  * is broken, and `PrescriptionSafetyAckRequiredError` (422) when a CRITICAL alert is not
  * covered by the request's override.
  */

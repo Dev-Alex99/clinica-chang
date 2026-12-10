@@ -38,6 +38,8 @@ export interface EncounterWorkspaceData {
     readonly code: string;
     readonly namePt: string;
   };
+  /** Clinical form of the encounter's specialty; the workspace validates it with `encounterFormKeySchema`. */
+  readonly formKey: string | null;
   readonly roomNamePt: string;
 }
 
@@ -147,21 +149,6 @@ export function formatFileSize(bytes: number): string {
     return `${(bytes / 1024).toFixed(1)} KB`;
   }
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
-
-export function inferSpecialtyKey(code: string, namePt: string): MedicalSpecialtyKey {
-  const normalized = `${code} ${namePt}`
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toUpperCase();
-
-  if (normalized.includes("ALERG") || normalized.includes("IMUN")) {
-    return "ALERGOLOGIA";
-  }
-  if (normalized.includes("ULTRA") || normalized.includes("USG") || normalized.includes("ECO")) {
-    return "ULTRASSONOGRAFIA";
-  }
-  return "CLINICA_GERAL";
 }
 
 export function createDefaultSpecialtyPayload(specialty: MedicalSpecialtyKey): SpecialtyPayload {

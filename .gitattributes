@@ -1,0 +1,2 @@
+# Lint ratchet caps merge to the per-file minimum. Register the driver once with `pnpm setup:git`.
+eslint-rules/ratchets.json merge=ratchets

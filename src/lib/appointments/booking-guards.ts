@@ -3,6 +3,7 @@ import { appointments, professionalSchedules, scheduleBlocks } from "@/db/schema
 import type { AppointmentStatus } from "@/db/schema";
 import type { DbOrTx } from "@/lib/audit/audit-service";
 import { timeStringToMinutes } from "@/lib/schedules/schedule-service";
+import { scheduleInForceOn } from "@/lib/schedules/schedule-validity";
 import { AppointmentValidationError, ScheduleConflictError } from "./appointment-errors";
 
 const BAHIA_TIMEZONE = "America/Bahia";
@@ -175,7 +176,8 @@ export async function assertSlotBookable(tx: DbOrTx, slot: BookingSlot): Promise
 
 /**
  * True when the slot fits entirely inside one active working window the professional has for
- * that weekday in America/Bahia. A professional without configured hours has no availability.
+ * that weekday in America/Bahia and that is in force on that date. A professional without
+ * configured hours has no availability.
  */
 async function isWithinWorkingHours(tx: DbOrTx, slot: BookingSlot): Promise<boolean> {
   const from = toBahiaMoment(slot.start);
@@ -195,6 +197,7 @@ async function isWithinWorkingHours(tx: DbOrTx, slot: BookingSlot): Promise<bool
         eq(professionalSchedules.professionalId, slot.professionalId),
         eq(professionalSchedules.dayOfWeek, new Date(`${from.date}T12:00:00Z`).getUTCDay()),
         eq(professionalSchedules.isActive, true),
+        scheduleInForceOn(from.date),
       ),
     );
 
