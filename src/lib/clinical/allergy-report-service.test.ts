@@ -137,7 +137,22 @@ describe("patient-reported allergies (allergy report service)", () => {
       .where(and(eq(auditLogs.resourceId, reportId), eq(auditLogs.action, "PATIENT_ALLERGY_REPORT_REVIEWED")));
   }
 
-  it("shows pending reports only to whoever may read allergies, and audits the read", async () => {
+  /** Who got `ACCESS_DENIED` on this patient's allergy reports, sorted. */
+  async function deniedActorsOn(patientId: string): Promise<(string | null)[]> {
+    const denied = await db
+      .select({ actorId: auditLogs.actorId })
+      .from(auditLogs)
+      .where(
+        and(
+          eq(auditLogs.patientId, patientId),
+          eq(auditLogs.action, "ACCESS_DENIED"),
+          eq(auditLogs.resourceType, "patient_allergy_report"),
+        ),
+      );
+    return denied.map((row) => row.actorId).sort();
+  }
+
+  it("shows pending reports only to whoever may read allergies, auditing the read and every denial", async () => {
     const { patientId } = await patientWhoReported("Dipirona e pólen");
 
     const reports = await listPendingAllergyReports(doctorActor, patientId, CLIENT_META, db);
@@ -157,6 +172,9 @@ describe("patient-reported allergies (allergy report service)", () => {
       .from(auditLogs)
       .where(and(eq(auditLogs.patientId, patientId), eq(auditLogs.action, "PATIENT_ALLERGY_REPORTS_VIEWED")));
     expect(readAudits).toContainEqual({ actorId: doctorActor.userId, metadata: { resultCount: 1 } });
+    expect(await deniedActorsOn(patientId)).toEqual(
+      [secretaryActor.userId, psychologistActor.userId].sort(),
+    );
   });
 
   it("confirms a report into a recorded allergy exactly once, auditing who reviewed it", async () => {
@@ -253,5 +271,6 @@ describe("patient-reported allergies (allergy report service)", () => {
       ),
     ).rejects.toBeInstanceOf(AllergyReportNotFoundError);
     expect(await reviewAuditsOf(reportId)).toEqual([]);
+    expect(await deniedActorsOn(patientId)).toEqual([secretaryActor.userId]);
   });
 });
