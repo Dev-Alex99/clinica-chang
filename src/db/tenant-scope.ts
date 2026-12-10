@@ -1,5 +1,7 @@
 import { sql } from "drizzle-orm";
+import { z } from "zod";
 import type { AppTransaction } from "@/lib/audit/audit-service";
+import { parseClinicId } from "./clinic-id";
 import type { ClinicId } from "./clinic-id";
 import { getDb } from "./index";
 import type { AppDatabase } from "./index";
@@ -32,4 +34,32 @@ export function createTenantScope(clinicId: ClinicId, database: AppDatabase = ge
       });
     },
   };
+}
+
+/**
+ * `SECURITY DEFINER` functions that map a public token (its hash) to the clinic that issued it
+ * (spec 02, D10). Each returns only the `clinic_id`, and only while that clinic is ACTIVE.
+ */
+export const CLINIC_LOCATORS = {
+  tvDeviceToken: "locate_clinic_by_tv_device_token",
+} as const;
+
+export type ClinicLocator = keyof typeof CLINIC_LOCATORS;
+
+const locatedClinicSchema = z.object({ clinic_id: z.string().nullable() });
+
+/**
+ * Finds the clinic behind a public token with its locator and opens that clinic's scope, or
+ * returns `null` for an unknown token or a suspended clinic. Callers then read under RLS.
+ */
+export async function locateTenantScope(
+  locator: ClinicLocator,
+  key: string,
+  database: AppDatabase = getDb(),
+): Promise<TenantScope | null> {
+  const result = await database.execute(
+    sql`SELECT ${sql.identifier(CLINIC_LOCATORS[locator])}(${key}) AS clinic_id`,
+  );
+  const clinicId = locatedClinicSchema.parse(result.rows[0] ?? { clinic_id: null }).clinic_id;
+  return clinicId === null ? null : createTenantScope(parseClinicId(clinicId), database);
 }

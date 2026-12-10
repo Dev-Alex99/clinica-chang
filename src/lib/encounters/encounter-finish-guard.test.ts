@@ -10,6 +10,7 @@ import type { RequestClientMetadata } from "@/lib/auth/session";
 import { createPsychologyRecord, signPsychologyRecord } from "@/lib/psychology/psychology-service";
 import { signMinimalClinicalRecord } from "@/test/clinical-record-fixtures";
 import { mapEncounterRouteError, transitionEncounter } from "./encounter-service";
+import { legacyClinicScope } from "@/test/test-clinic";
 
 const CLIENT_META: RequestClientMetadata = {
   ipAddress: "127.0.0.1",
@@ -89,11 +90,11 @@ describe("finishing an encounter requires a signed prontuário (clinica_chang_te
 
   async function finish(actor: AuthActor, encounterId: string) {
     return transitionEncounter(
+      legacyClinicScope(db),
       actor,
       encounterId,
       { targetStatus: "FINISHED", version: 1 },
       CLIENT_META,
-      db,
     );
   }
 
@@ -260,11 +261,11 @@ describe("finishing an encounter requires a signed prontuário (clinica_chang_te
 
     try {
       const finished = await transitionEncounter(
+        legacyClinicScope(drizzle(singlePool, { schema })),
         psychologistActor,
         encounterId,
         { targetStatus: "FINISHED", version: 1 },
         CLIENT_META,
-        drizzle(singlePool, { schema }),
       );
 
       expect(finished.status).toBe("FINISHED");

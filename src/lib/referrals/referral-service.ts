@@ -28,7 +28,7 @@ import { assertAuthorized, canAccessResource, AuthorizationError } from "@/lib/a
 import { hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { emitQueueNotification } from "@/lib/encounters/sse-hub";
+import { emitUnscopedQueueNotification } from "@/lib/encounters/sse-hub";
 import { PatientNotFoundError } from "@/lib/patients/patient-service";
 
 function normalizeOptionalText(value: unknown): unknown {
@@ -458,7 +458,7 @@ export async function createReferral(
     });
 
     if (sourceEncounter !== null) {
-      await emitQueueNotification(tx, {
+      await emitUnscopedQueueNotification(tx, {
         type: "ENCOUNTER_UPDATED",
         encounterId: sourceEncounter.id,
         professionalId: sourceEncounter.professionalId,
@@ -553,7 +553,7 @@ export async function resolveReferral(
         .limit(1);
 
       if (sourceEncounter !== undefined) {
-        await emitQueueNotification(tx, {
+        await emitUnscopedQueueNotification(tx, {
           type: "ENCOUNTER_UPDATED",
           encounterId: sourceEncounter.id,
           professionalId: sourceEncounter.professionalId,

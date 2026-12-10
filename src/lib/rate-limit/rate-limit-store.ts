@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { lt, sql } from "drizzle-orm";
 import type { AppDatabase } from "@/db";
 import { getDb } from "@/db";
+import type { ClinicId } from "@/db/clinic-id";
 import { rateLimitCounters } from "@/db/schema";
 
 /** SHA-256 of (route, subject): the only form in which a rate-limited subject (IP, account) is stored. */
@@ -44,9 +45,38 @@ function isRateLimitKey(value: string): value is RateLimitKey {
   return SHA256_HEX.test(value);
 }
 
-/** Builds the storage key for `subject` (an IP, an account id) on `route`, hashing both together. */
-export function rateLimitKey(route: string, subject: string): RateLimitKey {
-  const digest = createHash("sha256").update(`${route}\u0000${subject}`).digest("hex");
+/**
+ * Whose budget a counter spends (spec 02, D12). `platform`: limits that apply before any clinic is
+ * known or across clinics (login, account, public routes before locating the clinic). `clinic`:
+ * limits inside one clinic, so a noisy clinic never exhausts the others' budget.
+ */
+export type RateLimitKeyScope =
+  | { readonly kind: "platform" }
+  | { readonly kind: "clinic"; readonly clinicId: ClinicId };
+
+export const PLATFORM_RATE_LIMIT_SCOPE: RateLimitKeyScope = { kind: "platform" };
+
+export function clinicRateLimitScope(clinicId: ClinicId): RateLimitKeyScope {
+  return { kind: "clinic", clinicId };
+}
+
+function scopeNamespace(scope: RateLimitKeyScope): string {
+  switch (scope.kind) {
+    case "platform":
+      return "platform";
+    case "clinic":
+      return `clinic:${scope.clinicId}`;
+  }
+}
+
+/**
+ * Builds the storage key for `subject` (an IP, an account id) on `route` within `scope`, hashing
+ * the three together. The same route and subject count separately in each clinic.
+ */
+export function rateLimitKey(scope: RateLimitKeyScope, route: string, subject: string): RateLimitKey {
+  const digest = createHash("sha256")
+    .update(`${scopeNamespace(scope)}\u0000${route}\u0000${subject}`)
+    .digest("hex");
   if (!isRateLimitKey(digest)) {
     throw new Error("Unexpected SHA-256 digest format.");
   }

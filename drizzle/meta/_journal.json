@@ -162,6 +162,20 @@
       "when": 1796925694363,
       "tag": "0022_identity_clinic_membership",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796927427031,
+      "tag": "0023_scheduling_tenancy_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796927427703,
+      "tag": "0024_tv_pairing_locator",
+      "breakpoints": true
     }
   ]
 }

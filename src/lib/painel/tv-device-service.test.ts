@@ -1,18 +1,14 @@
-import { getPainelCalls } from "@/lib/painel/painel-service";
-import { and, eq, inArray } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
-import type { AppDatabase } from "@/db";
-import * as schema from "@/db/schema";
-import { auditLogs, tvDisplayDevices, users } from "@/db/schema";
+import { and, eq } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { auditLogs, tvDisplayDevices, tvPairingRequests } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import { AuthorizationError } from "@/lib/auth/rbac";
-import type { AuthActor } from "@/lib/auth/roles";
+import type { AuthActor, Role } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { getPainelCallsForTvDevice } from "@/lib/painel/painel-service";
+import { getPainelCalls, getPainelCallsForTvDevice } from "@/lib/painel/painel-service";
+import type { TestClinic, TestDatabases } from "@/test/test-clinic";
+import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import {
-  TV_DEVICE_IDLE_EXPIRY_MS,
   DEFAULT_TV_DEVICE_LABEL,
   getTvDeviceByToken,
   hashTvDeviceToken,
@@ -21,18 +17,27 @@ import {
   requestTvPairing,
   revokeTvDevice,
   touchTvDeviceLastSeen,
+  TV_DEVICE_IDLE_EXPIRY_MS,
   TV_PAIRING_INVALID_MESSAGE_PT_BR,
   TvDeviceNotFoundError,
   TvPairingCodeError,
 } from "./tv-device-service";
 
-describe("TV display device pairing service integration tests", () => {
-  let pool: Pool;
-  let db: AppDatabase;
+const clientMeta: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-tv-device-service",
+};
 
-  const runSuffix = generateUuidV7().replace(/-/g, "").slice(-10);
-  const createdDeviceIds: string[] = [];
-  const createdUserIds: string[] = [];
+function pairingCodeError(statusCode: 404 | 410) {
+  return (error: unknown): boolean =>
+    error instanceof TvPairingCodeError &&
+    error.statusCode === statusCode &&
+    error.userMessagePtBr === TV_PAIRING_INVALID_MESSAGE_PT_BR;
+}
+
+describe("TV display device pairing service integration tests", () => {
+  let databases: TestDatabases;
+  let clinic: TestClinic;
 
   let secretaryActor: AuthActor;
   let adminActor: AuthActor;
@@ -40,147 +45,52 @@ describe("TV display device pairing service integration tests", () => {
   let psychologistActor: AuthActor;
   let inactiveSecretaryActor: AuthActor;
 
-  const clientMeta: RequestClientMetadata = {
-    ipAddress: "127.0.0.1",
-    userAgent: "vitest-tv-device-service",
-  };
+  async function staff(role: Role, isActive = true): Promise<AuthActor> {
+    return {
+      userId: await clinic.fixtures.user({ roles: [role] }),
+      roles: [role],
+      activeRole: role,
+      isActive,
+      professionalId: null,
+      councilType: null,
+      councilNumber: null,
+    };
+  }
 
   beforeAll(async () => {
-    pool = new Pool({
-      connectionString: inject("testDatabaseUrl"),
-    });
-    db = drizzle(pool, { schema });
-
-    const secretaryUserId = generateUuidV7();
-    const adminUserId = generateUuidV7();
-    const doctorUserId = generateUuidV7();
-    const psychologistUserId = generateUuidV7();
-    const inactiveSecretaryUserId = generateUuidV7();
-
-    createdUserIds.push(
-      secretaryUserId,
-      adminUserId,
-      doctorUserId,
-      psychologistUserId,
-      inactiveSecretaryUserId,
-    );
-
-    await db.insert(users).values([
-      {
-        id: secretaryUserId,
-        email: `tv-sec-${runSuffix}@clinicachang.test`,
-        passwordHash: "not-used-in-service-test",
-        fullName: "Secretária Teste TV",
-        isActive: true,
-      },
-      {
-        id: adminUserId,
-        email: `tv-admin-${runSuffix}@clinicachang.test`,
-        passwordHash: "not-used-in-service-test",
-        fullName: "Admin Teste TV",
-        isActive: true,
-      },
-      {
-        id: doctorUserId,
-        email: `tv-doc-${runSuffix}@clinicachang.test`,
-        passwordHash: "not-used-in-service-test",
-        fullName: "Médico Teste TV",
-        isActive: true,
-      },
-      {
-        id: psychologistUserId,
-        email: `tv-psy-${runSuffix}@clinicachang.test`,
-        passwordHash: "not-used-in-service-test",
-        fullName: "Psicóloga Teste TV",
-        isActive: true,
-      },
-      {
-        id: inactiveSecretaryUserId,
-        email: `tv-inactive-${runSuffix}@clinicachang.test`,
-        passwordHash: "not-used-in-service-test",
-        fullName: "Secretária Inativa Teste TV",
-        isActive: false,
-      },
-    ]);
-
-    secretaryActor = {
-      userId: secretaryUserId,
-      roles: ["SECRETARY"],
-      isActive: true,
-      professionalId: null,
-      councilType: null,
-      councilNumber: null,
-    };
-
-    adminActor = {
-      userId: adminUserId,
-      roles: ["ADMIN"],
-      isActive: true,
-      professionalId: null,
-      councilType: null,
-      councilNumber: null,
-    };
-
-    doctorActor = {
-      userId: doctorUserId,
-      roles: ["DOCTOR"],
-      isActive: true,
-      professionalId: generateUuidV7(),
-      councilType: "CRM",
-      councilNumber: "12345-BA",
-      councilActive: true,
-    };
-
-    psychologistActor = {
-      userId: psychologistUserId,
-      roles: ["PSYCHOLOGIST"],
-      isActive: true,
-      professionalId: generateUuidV7(),
-      councilType: "CRP",
-      councilNumber: "03/12345",
-      councilActive: true,
-    };
-
-    inactiveSecretaryActor = {
-      userId: inactiveSecretaryUserId,
-      roles: ["SECRETARY"],
-      isActive: false,
-      professionalId: null,
-      councilType: null,
-      councilNumber: null,
-    };
+    databases = openTestDatabases();
+    clinic = await createTestClinic(databases);
+    secretaryActor = await staff("SECRETARY");
+    adminActor = await staff("ADMIN");
+    doctorActor = await staff("DOCTOR");
+    psychologistActor = await staff("PSYCHOLOGIST");
+    inactiveSecretaryActor = await staff("SECRETARY", false);
   });
 
   afterAll(async () => {
-    if (createdDeviceIds.length > 0) {
-      await db
-        .delete(tvDisplayDevices)
-        .where(inArray(tvDisplayDevices.id, createdDeviceIds));
-    }
-    if (createdUserIds.length > 0) {
-      // Note: audit_logs is append-only (immutability trigger), so users referenced by
-      // audit_logs.actor_id cannot be deleted if FK is RESTRICT, but actor_id is nullable/FK.
-      // Let's only delete users not referenced by audit_logs.
-      for (const uid of createdUserIds) {
-        const [auditRow] = await db
-          .select({ id: auditLogs.id })
-          .from(auditLogs)
-          .where(eq(auditLogs.actorId, uid))
-          .limit(1);
-        if (auditRow === undefined) {
-          await db.delete(users).where(eq(users.id, uid));
-        }
-      }
-    }
-    await pool.end();
+    await databases.end();
   });
+
+  async function auditOf(action: "TV_DEVICE_PAIRED" | "TV_DEVICE_REVOKED", deviceId: string) {
+    const [row] = await databases.owner
+      .select({ actorId: auditLogs.actorId, actorRole: auditLogs.actorRole, clinicId: auditLogs.clinicId })
+      .from(auditLogs)
+      .where(
+        and(
+          eq(auditLogs.action, action),
+          eq(auditLogs.resourceType, "tv_display_device"),
+          eq(auditLogs.resourceId, deviceId),
+        ),
+      )
+      .limit(1);
+    return row;
+  }
 
   it("executes full TV pairing lifecycle: PENDING -> PAIRED -> authorized painel read -> REVOKED with audit logs", async () => {
     const t0 = new Date("2026-11-28T15:00:00.000Z");
 
-    // 1. Request pairing
-    const requested = await requestTvPairing(db, t0);
-    createdDeviceIds.push(requested.id);
+    // 1. Request pairing: a global request, before any clinic claims the TV
+    const requested = await requestTvPairing(databases.app, t0);
 
     expect(requested.pairingCodeFormatted).toMatch(
       /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{3}-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{3}$/,
@@ -188,248 +98,179 @@ describe("TV display device pairing service integration tests", () => {
     expect(requested.rawToken.length).toBeGreaterThanOrEqual(40);
     expect(requested.expiresAt.getTime()).toBe(t0.getTime() + 15 * 60 * 1000);
 
-    // Verify stored token hash matches SHA-256 (never raw token)
-    const [dbRow] = await db
+    // The request stores only the SHA-256 of the token, never the raw token
+    const [requestRow] = await databases.owner
       .select()
-      .from(tvDisplayDevices)
-      .where(eq(tvDisplayDevices.id, requested.id))
+      .from(tvPairingRequests)
+      .where(eq(tvPairingRequests.id, requested.id))
       .limit(1);
-    expect(dbRow).toBeDefined();
-    expect(dbRow?.deviceTokenHash).toBe(hashTvDeviceToken(requested.rawToken));
-    expect(dbRow?.deviceTokenHash).not.toBe(requested.rawToken);
-    expect(dbRow?.status).toBe("PENDING");
-    expect(dbRow?.label).toBe(DEFAULT_TV_DEVICE_LABEL);
+    expect(requestRow?.deviceTokenHash).toBe(hashTvDeviceToken(requested.rawToken));
+    expect(requestRow?.deviceTokenHash).not.toBe(requested.rawToken);
 
     // 2. Lookup by token while PENDING
-    const pendingLookup = await getTvDeviceByToken(requested.rawToken, db, t0);
-    expect(pendingLookup).not.toBeNull();
-    expect(pendingLookup?.status).toBe("PENDING");
-    expect(pendingLookup?.pairingCodeFormatted).toBe(requested.pairingCodeFormatted);
-
-    // PENDING TV cannot access painel calls yet
-    if (pendingLookup !== null) {
-      await expect(
-        getPainelCallsForTvDevice(pendingLookup, db, t0),
-      ).rejects.toBeInstanceOf(AuthorizationError);
-    }
+    const pendingLookup = await getTvDeviceByToken(requested.rawToken, databases.app, t0);
+    expect(pendingLookup).toEqual({
+      status: "PENDING",
+      pairingCodeFormatted: requested.pairingCodeFormatted,
+      pairingExpiresAt: requested.expiresAt,
+    });
 
     // 3. Secretary pairs by code (with hyphen and mixed case/spaces)
     const tPair = new Date("2026-11-28T15:03:00.000Z");
     const messyCode = `  ${requested.pairingCodeFormatted.toLowerCase()}  `;
     const paired = await pairTvDeviceByCode(
+      clinic.scope,
       secretaryActor,
       { code: messyCode, label: "TV Recepção Térreo" },
       clientMeta,
-      db,
       tPair,
     );
 
-    expect(paired.id).toBe(requested.id);
     expect(paired.status).toBe("PAIRED");
     expect(paired.label).toBe("TV Recepção Térreo");
     expect(paired.pairedByUserId).toBe(secretaryActor.userId);
     expect(paired.pairedAt?.toISOString()).toBe(tPair.toISOString());
     expect("deviceTokenHash" in paired).toBe(false);
 
-    // Verify TV_DEVICE_PAIRED audit log
-    const [pairedAudit] = await db
-      .select()
-      .from(auditLogs)
-      .where(
-        and(
-          eq(auditLogs.action, "TV_DEVICE_PAIRED"),
-          eq(auditLogs.resourceType, "tv_display_device"),
-          eq(auditLogs.resourceId, requested.id),
-        ),
-      )
-      .limit(1);
-    expect(pairedAudit).toBeDefined();
-    expect(pairedAudit?.actorId).toBe(secretaryActor.userId);
-    expect(pairedAudit?.actorRole).toBe("SECRETARY");
+    const pairedAudit = await auditOf("TV_DEVICE_PAIRED", paired.id);
+    expect(pairedAudit).toEqual({
+      actorId: secretaryActor.userId,
+      actorRole: "SECRETARY",
+      clinicId: clinic.clinicId,
+    });
 
     // 4. Token validates as PAIRED and can read painel calls + updates lastSeenAt
-    const pairedLookup = await getTvDeviceByToken(requested.rawToken, db, tPair);
-    expect(pairedLookup?.status).toBe("PAIRED");
-    expect(pairedLookup?.label).toBe("TV Recepção Térreo");
+    const pairedLookup = await getTvDeviceByToken(requested.rawToken, databases.app, tPair);
+    if (pairedLookup?.status !== "PAIRED") {
+      throw new Error("Expected the TV to be paired");
+    }
+    expect(pairedLookup.id).toBe(paired.id);
+    expect(pairedLookup.label).toBe("TV Recepção Térreo");
 
     const tPoll = new Date("2026-11-28T15:05:00.000Z");
-    if (pairedLookup !== null) {
-      const painelPayload = await getPainelCallsForTvDevice(pairedLookup, db, tPoll);
-      expect(painelPayload.dateBahia).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    }
+    const painelPayload = await getPainelCallsForTvDevice(pairedLookup, tPoll);
+    expect(painelPayload.dateBahia).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 
-    // Verify listed by secretary & lastSeenAt updated & no tokenHash leaked
-    const activeDevices = await listTvDevices(secretaryActor, db);
-    const listed = activeDevices.find((d) => d.id === requested.id);
-    expect(listed).toBeDefined();
+    const activeDevices = await listTvDevices(clinic.scope, secretaryActor);
+    const listed = activeDevices.find((d) => d.id === paired.id);
     expect(listed?.lastSeenAt?.toISOString()).toBe(tPoll.toISOString());
     expect(listed !== undefined && "deviceTokenHash" in listed).toBe(false);
 
-    // Re-pairing an already-paired code must fail with 410
+    // The code was consumed: pairing it again finds nothing
     await expect(
       pairTvDeviceByCode(
+        clinic.scope,
         secretaryActor,
         { code: requested.pairingCodeFormatted },
         clientMeta,
-        db,
         tPoll,
       ),
-    ).rejects.toSatisfy((error: unknown) => {
-      return (
-        error instanceof TvPairingCodeError &&
-        error.statusCode === 410 &&
-        error.userMessagePtBr === TV_PAIRING_INVALID_MESSAGE_PT_BR
-      );
-    });
+    ).rejects.toSatisfy(pairingCodeError(404));
 
     // 5. Secretary revokes the TV
     const tRevoke = new Date("2026-11-28T15:10:00.000Z");
-    const revoked = await revokeTvDevice(
-      secretaryActor,
-      requested.id,
-      clientMeta,
-      db,
-      tRevoke,
-    );
+    const revoked = await revokeTvDevice(clinic.scope, secretaryActor, paired.id, clientMeta, tRevoke);
     expect(revoked.status).toBe("REVOKED");
     expect(revoked.revokedAt?.toISOString()).toBe(tRevoke.toISOString());
 
-    // Verify TV_DEVICE_REVOKED audit log
-    const [revokedAudit] = await db
-      .select()
-      .from(auditLogs)
-      .where(
-        and(
-          eq(auditLogs.action, "TV_DEVICE_REVOKED"),
-          eq(auditLogs.resourceType, "tv_display_device"),
-          eq(auditLogs.resourceId, requested.id),
-        ),
-      )
-      .limit(1);
-    expect(revokedAudit).toBeDefined();
-    expect(revokedAudit?.actorId).toBe(secretaryActor.userId);
-    expect(revokedAudit?.actorRole).toBe("SECRETARY");
+    const revokedAudit = await auditOf("TV_DEVICE_REVOKED", paired.id);
+    expect(revokedAudit).toEqual({
+      actorId: secretaryActor.userId,
+      actorRole: "SECRETARY",
+      clinicId: clinic.clinicId,
+    });
 
     // Revoked token resolves as REVOKED and is denied painel calls
-    const revokedLookup = await getTvDeviceByToken(requested.rawToken, db, tRevoke);
-    expect(revokedLookup?.status).toBe("REVOKED");
-    if (revokedLookup !== null) {
-      await expect(
-        getPainelCallsForTvDevice(revokedLookup, db, tRevoke),
-      ).rejects.toBeInstanceOf(AuthorizationError);
+    const revokedLookup = await getTvDeviceByToken(requested.rawToken, databases.app, tRevoke);
+    if (revokedLookup?.status !== "REVOKED") {
+      throw new Error("Expected the TV to be revoked");
     }
+    await expect(getPainelCallsForTvDevice(revokedLookup, tRevoke)).rejects.toBeInstanceOf(
+      AuthorizationError,
+    );
 
-    // Revoked TV is no longer in active paired list
-    const afterRevokeList = await listTvDevices(adminActor, db);
-    expect(afterRevokeList.some((d) => d.id === requested.id)).toBe(false);
+    const afterRevokeList = await listTvDevices(clinic.scope, adminActor);
+    expect(afterRevokeList.some((d) => d.id === paired.id)).toBe(false);
   });
 
   it("treats expired PENDING codes as null on lookup and rejects pairing with 410", async () => {
     const t0 = new Date("2026-11-28T14:00:00.000Z");
-    const requested = await requestTvPairing(db, t0);
-    createdDeviceIds.push(requested.id);
+    const requested = await requestTvPairing(databases.app, t0);
 
     const tExpired = new Date(t0.getTime() + 16 * 60 * 1000);
-    const expiredLookup = await getTvDeviceByToken(requested.rawToken, db, tExpired);
-    expect(expiredLookup).toBeNull();
+    expect(await getTvDeviceByToken(requested.rawToken, databases.app, tExpired)).toBeNull();
 
     await expect(
       pairTvDeviceByCode(
+        clinic.scope,
         adminActor,
         { code: requested.pairingCodeFormatted },
         clientMeta,
-        db,
         tExpired,
       ),
-    ).rejects.toSatisfy((error: unknown) => {
-      return (
-        error instanceof TvPairingCodeError &&
-        error.statusCode === 410 &&
-        error.userMessagePtBr === TV_PAIRING_INVALID_MESSAGE_PT_BR
-      );
-    });
+    ).rejects.toSatisfy(pairingCodeError(410));
 
-    // Missing code rejects with 404
     await expect(
-      pairTvDeviceByCode(
-        secretaryActor,
-        { code: "ZZZ-999" },
-        clientMeta,
-        db,
-        t0,
-      ),
-    ).rejects.toSatisfy((error: unknown) => {
-      return (
-        error instanceof TvPairingCodeError &&
-        error.statusCode === 404 &&
-        error.userMessagePtBr === TV_PAIRING_INVALID_MESSAGE_PT_BR
-      );
-    });
+      pairTvDeviceByCode(clinic.scope, secretaryActor, { code: "ZZZ-999" }, clientMeta, t0),
+    ).rejects.toSatisfy(pairingCodeError(404));
 
-    // Revoking non-existent device throws 404
     await expect(
-      revokeTvDevice(secretaryActor, generateUuidV7(), clientMeta, db, t0),
+      revokeTvDevice(clinic.scope, secretaryActor, generateUuidV7(), clientMeta, t0),
     ).rejects.toBeInstanceOf(TvDeviceNotFoundError);
   });
 
   it("forbids DOCTOR, PSYCHOLOGIST, and inactive SECRETARY with 403", async () => {
-    const requested = await requestTvPairing(db);
-    createdDeviceIds.push(requested.id);
+    const requested = await requestTvPairing(databases.app);
+    const paired = await pairTvDeviceByCode(clinic.scope, secretaryActor, {
+      code: requested.pairingCodeFormatted,
+    });
 
-    for (const unauthorizedActor of [
-      doctorActor,
-      psychologistActor,
-      inactiveSecretaryActor,
-    ]) {
-      await expect(listTvDevices(unauthorizedActor, db)).rejects.toBeInstanceOf(
+    for (const unauthorizedActor of [doctorActor, psychologistActor, inactiveSecretaryActor]) {
+      await expect(listTvDevices(clinic.scope, unauthorizedActor)).rejects.toBeInstanceOf(
         AuthorizationError,
       );
       await expect(
-        pairTvDeviceByCode(
-          unauthorizedActor,
-          { code: requested.pairingCodeFormatted },
-          clientMeta,
-          db,
-        ),
+        pairTvDeviceByCode(clinic.scope, unauthorizedActor, { code: requested.pairingCodeFormatted }),
       ).rejects.toBeInstanceOf(AuthorizationError);
       await expect(
-        revokeTvDevice(unauthorizedActor, requested.id, clientMeta, db),
+        revokeTvDevice(clinic.scope, unauthorizedActor, paired.id, clientMeta),
       ).rejects.toBeInstanceOf(AuthorizationError);
     }
 
-    // Touching lastSeenAt works cleanly on valid ID
-    const touchAt = new Date("2026-11-28T16:00:00.000Z");
-    await touchTvDeviceLastSeen(requested.id, db, touchAt);
-    const [touchedRow] = await db
-      .select({ lastSeenAt: tvDisplayDevices.lastSeenAt })
+    const device = await getTvDeviceByToken(requested.rawToken, databases.app);
+    if (device?.status !== "PAIRED") {
+      throw new Error("Expected the TV to be paired");
+    }
+    const touchAt = new Date();
+    await touchTvDeviceLastSeen(device, touchAt);
+    const [touchedRow] = await databases.owner
+      .select({ lastSeenAt: tvDisplayDevices.lastSeenAt, label: tvDisplayDevices.label })
       .from(tvDisplayDevices)
-      .where(eq(tvDisplayDevices.id, requested.id))
+      .where(eq(tvDisplayDevices.id, paired.id))
       .limit(1);
-    expect(touchedRow?.lastSeenAt?.toISOString()).toBe(touchAt.toISOString());
+    expect(touchedRow).toEqual({ lastSeenAt: touchAt, label: DEFAULT_TV_DEVICE_LABEL });
   });
 
   it("keeps full names off the panel by default and expires idle paired TVs", async () => {
     const pairedAt = new Date();
-    const requested = await requestTvPairing(db, pairedAt);
-    createdDeviceIds.push(requested.id);
+    const requested = await requestTvPairing(databases.app, pairedAt);
     await pairTvDeviceByCode(
+      clinic.scope,
       secretaryActor,
       { code: requested.pairingCodeFormatted },
       clientMeta,
-      db,
       pairedAt,
     );
 
-    const device = await getTvDeviceByToken(requested.rawToken, db, pairedAt);
+    const device = await getTvDeviceByToken(requested.rawToken, databases.app, pairedAt);
     expect(device?.status).toBe("PAIRED");
-    const payload = await getPainelCalls(secretaryActor, db);
+    const payload = await getPainelCalls(clinic.scope, secretaryActor);
     expect(payload.fullNamesAllowed).toBe(false);
     for (const item of payload.recentCalls) {
       expect(item.fullDisplayName).toBe(item.privacyDisplayName);
     }
 
     const muchLater = new Date(pairedAt.getTime() + TV_DEVICE_IDLE_EXPIRY_MS + 1_000);
-    await expect(getTvDeviceByToken(requested.rawToken, db, muchLater)).resolves.toBeNull();
+    await expect(getTvDeviceByToken(requested.rawToken, databases.app, muchLater)).resolves.toBeNull();
   });
 });
-

@@ -10,6 +10,7 @@ import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { createScheduleBlock } from "@/lib/schedules/schedule-blocks-service";
 import { configureWorkingHours, MONDAY_TO_FRIDAY } from "@/test/fixtures/working-hours";
+import { legacyClinicScope } from "@/test/test-clinic";
 
 const CLIENT_META: RequestClientMetadata = {
   ipAddress: "127.0.0.1",
@@ -70,6 +71,7 @@ describe("booking rules: encaixe scope and professional working hours (clinica_c
     readonly encaixe?: boolean;
   }) {
     return createAppointment(
+      legacyClinicScope(db),
       secretary,
       {
         patientId,
@@ -81,7 +83,6 @@ describe("booking rules: encaixe scope and professional working hours (clinica_c
         ...(params.encaixe === true ? { isWalkIn: true, allowOverlap: true } : {}),
       },
       CLIENT_META,
-      db,
     );
   }
 
@@ -243,15 +244,15 @@ describe("booking rules: encaixe scope and professional working hours (clinica_c
       const evening = { scheduledStart: at(TUESDAY, "19:00"), scheduledEnd: at(TUESDAY, "19:30") };
 
       await expect(
-        updateAppointment(secretary, appointment.id, evening, CLIENT_META, db),
+        updateAppointment(legacyClinicScope(db), secretary, appointment.id, evening, CLIENT_META),
       ).rejects.toMatchObject(outsideWorkingHours);
 
       const moved = await updateAppointment(
+        legacyClinicScope(db),
         secretary,
         appointment.id,
         { ...evening, allowOverlap: true },
         CLIENT_META,
-        db,
       );
       expect(moved.scheduledStart).toEqual(evening.scheduledStart);
     });
@@ -261,11 +262,11 @@ describe("booking rules: encaixe scope and professional working hours (clinica_c
 
       await expect(
         updateAppointment(
+          legacyClinicScope(db),
           secretary,
           appointment.id,
           { scheduledStart: at(WEDNESDAY, "09:00"), scheduledEnd: at(WEDNESDAY, "09:30"), allowOverlap: true },
           CLIENT_META,
-          db,
         ),
       ).rejects.toMatchObject({ statusCode: 422, userMessagePtBr: "Horário bloqueado na agenda: Feriado de teste." });
     });
@@ -300,11 +301,11 @@ describe("booking rules: encaixe scope and professional working hours (clinica_c
 
       await expect(
         updateAppointment(
+          legacyClinicScope(db),
           secretary,
           appointment.id,
           { scheduledStart: at(THURSDAY, "15:00"), scheduledEnd: at(THURSDAY, "15:30") },
           CLIENT_META,
-          db,
         ),
       ).rejects.toMatchObject(outsideWorkingHours);
     });

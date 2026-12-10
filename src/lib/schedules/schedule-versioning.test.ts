@@ -15,6 +15,7 @@ import {
   saveProfessionalSchedules,
 } from "@/lib/schedules/schedule-service";
 import type { SaveProfessionalSchedulesInput } from "@/lib/schedules/schedule-service";
+import { legacyClinicScope } from "@/test/test-clinic";
 
 const CLIENT_META: RequestClientMetadata = {
   ipAddress: "127.0.0.1",
@@ -92,6 +93,7 @@ describe("saving working hours versions them instead of rewriting history (clini
 
   function book(professionalId: string, date: string, start: string, end: string) {
     return createAppointment(
+      legacyClinicScope(db),
       secretary,
       {
         patientId,
@@ -102,7 +104,6 @@ describe("saving working hours versions them instead of rewriting history (clini
         scheduledEnd: at(date, end),
       },
       CLIENT_META,
-      db,
     );
   }
 

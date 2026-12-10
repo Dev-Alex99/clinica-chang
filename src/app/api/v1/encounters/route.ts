@@ -22,7 +22,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     if (!tenant.ok) {
       return tenant.response;
     }
-    const { actor } = tenant;
+    const { actor, scope } = tenant;
 
     const searchParams = request.nextUrl.searchParams;
     const rawDate = searchParams.get("date");
@@ -54,7 +54,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       ...(rawMineOnly === "true" || rawMineOnly === "1" ? { mineOnly: true } : {}),
     };
 
-    const items = await listEncounters(actor, filters);
+    const items = await listEncounters(scope, actor, filters);
     return NextResponse.json(
       { data: items },
       { status: 200, headers: { "Cache-Control": "no-store" } },
@@ -70,7 +70,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     if (!tenant.ok) {
       return tenant.response;
     }
-    const { actor } = tenant;
+    const { actor, scope } = tenant;
 
     let body: unknown;
     try {
@@ -90,7 +90,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     const parsedInput = checkInEncounterInputSchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const created = await checkInEncounter(actor, parsedInput, clientMeta);
+    const created = await checkInEncounter(scope, actor, parsedInput, clientMeta);
 
     return NextResponse.json(
       { data: created },
