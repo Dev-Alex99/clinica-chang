@@ -24,6 +24,7 @@
     "documents:backfill-pdfs": "tsx src/cli/documents-maintenance-main.ts backfill-pdfs",
     "documents:reconcile-orphans": "tsx src/cli/documents-maintenance-main.ts reconcile-orphans",
     "lint:ratchets": "node scripts/lint-ratchets.mjs",
+    "setup:git": "node scripts/setup-git.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {

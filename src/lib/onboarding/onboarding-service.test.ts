@@ -10,6 +10,7 @@ import { generateUuidV7 } from "@/db/uuid";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { listPendingAllergyReports } from "@/lib/clinical/allergy-report-service";
 import {
   createOnboardingLink,
   hashOnboardingToken,
@@ -337,6 +338,17 @@ describe("Patient onboarding links service integration tests", () => {
     expect(completedAudits).toHaveLength(1);
     expect(completedAudits[0]?.patientId).toBe(submission.patientId);
     expect(completedAudits[0]?.actorId).toBeNull();
+    expect(JSON.stringify(completedAudits[0]?.metadata)).not.toMatch(/dipirona|pólen/i);
+
+    const pendingReports = await listPendingAllergyReports(
+      doctorActor,
+      submission.patientId!,
+      clientMeta,
+      db,
+    );
+    expect(pendingReports.map(({ reportedText, source }) => ({ reportedText, source }))).toEqual([
+      { reportedText: "Dipirona e pólen", source: "ONBOARDING" },
+    ]);
 
     let replayError: unknown;
     try {
@@ -381,6 +393,7 @@ describe("Patient onboarding links service integration tests", () => {
         biologicalSex: "FEMALE",
         motherName: "Outra Mãe",
         phone: "(71) 98888-0000",
+        reportedAllergies: "Látex",
         lgpdConsent: true,
       },
       clientMeta,
@@ -408,6 +421,25 @@ describe("Patient onboarding links service integration tests", () => {
 
     expect(usedLink?.usedAt).not.toBeNull();
     expect(usedLink?.patientId).toBe(originalPatient?.id);
+
+    const pendingReports = await listPendingAllergyReports(
+      doctorActor,
+      originalPatient!.id,
+      clientMeta,
+      db,
+    );
+    expect(pendingReports.map((report) => report.reportedText)).toEqual([
+      "Dipirona e pólen",
+      "Látex",
+    ]);
+
+    const [completedAudit] = await db
+      .select({ metadata: auditLogs.metadata })
+      .from(auditLogs)
+      .where(
+        and(eq(auditLogs.resourceId, link.id), eq(auditLogs.action, "ONBOARDING_LINK_COMPLETED")),
+      );
+    expect(JSON.stringify(completedAudit?.metadata)).not.toMatch(/látex/i);
   });
 
   it("rejects expired onboarding tokens on both validation and submission with 410", async () => {

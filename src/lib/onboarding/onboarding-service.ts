@@ -7,6 +7,7 @@ import { patientOnboardingLinks, patients } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { AuthorizationError, canAccessResource } from "@/lib/auth/rbac";
+import { recordOnboardingAllergyReport } from "@/lib/clinical/allergy-report-service";
 import { hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
@@ -361,10 +362,9 @@ export async function validateOnboardingToken(
  * to an existing patient on CPF/CNS match without overwriting or exposing existing data),
  * burning the token, and recording a fail-closed `ONBOARDING_LINK_COMPLETED` audit event.
  *
- * Note on `reportedAllergies`: `patient_allergies.recorded_by` requires a `professionals.id` FK
- * and `patients` has no `notes` column. We validate `reportedAllergies` at the boundary and record
- * only a non-PHI boolean (`hasReportedAllergies`) in `audit_logs.metadata` so clinical staff can
- * formally validate and register allergies during triage/consultation.
+ * `reportedAllergies` becomes a pending `patient_allergy_reports` row for either patient (new or
+ * matched), which a doctor later confirms or dismisses. The audit metadata only says whether one
+ * was reported (`hasReportedAllergies`), never the text.
  */
 export async function submitOnboardingRegistration(
   rawToken: string,
@@ -437,6 +437,15 @@ export async function submitOnboardingRegistration(
           patientId: existingPatientId,
         })
         .where(eq(patientOnboardingLinks.id, link.id));
+
+      if (reportedAllergies !== null) {
+        await recordOnboardingAllergyReport(tx, {
+          patientId: existingPatientId,
+          onboardingLinkId: link.id,
+          reportedText: reportedAllergies,
+          reportedAt: now,
+        });
+      }
 
       await recordAuditEvent(tx, {
         actorId: null,
@@ -517,6 +526,15 @@ export async function submitOnboardingRegistration(
         patientId: createdPatient.id,
       })
       .where(eq(patientOnboardingLinks.id, link.id));
+
+    if (reportedAllergies !== null) {
+      await recordOnboardingAllergyReport(tx, {
+        patientId: createdPatient.id,
+        onboardingLinkId: link.id,
+        reportedText: reportedAllergies,
+        reportedAt: now,
+      });
+    }
 
     await recordAuditEvent(tx, {
       actorId: null,

@@ -21,7 +21,7 @@ import {
 } from "../eslint-rules/index.mjs";
 import { countLines } from "../eslint-rules/max-lines-ratchet.mjs";
 import { relativeLintPath } from "../eslint-rules/ratchet-paths.mjs";
-import { parseRatchets } from "../eslint-rules/ratchets-file.mjs";
+import { formatRatchets, parseRatchets } from "../eslint-rules/ratchets-file.mjs";
 
 /** @typedef {import("../eslint-rules/index.mjs").Ratchets} Ratchets */
 
@@ -29,21 +29,9 @@ const repoRoot = path.resolve(import.meta.dirname, "..");
 
 const mode = process.argv.includes("--rebaseline") ? "rebaseline" : "tighten";
 
-/**
- * @param {Record<string, number>} entries
- * @returns {Record<string, number>}
- */
-function sortedEntries(entries) {
-  return Object.fromEntries(Object.entries(entries).sort(([a], [b]) => a.localeCompare(b)));
-}
-
 /** @param {Ratchets} ratchets */
 function writeRatchets(ratchets) {
-  const sorted = {
-    maxLines: sortedEntries(ratchets.maxLines),
-    apiJsonCasts: sortedEntries(ratchets.apiJsonCasts),
-  };
-  writeFileSync(RATCHETS_FILE, `${JSON.stringify(sorted, null, 2)}\n`);
+  writeFileSync(RATCHETS_FILE, formatRatchets(ratchets));
 }
 
 /**

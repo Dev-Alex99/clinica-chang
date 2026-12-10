@@ -1,11 +1,12 @@
 import { z } from "zod";
-import type { ActiveAllergyInput } from "@/lib/clinical/prescription-safety";
+import type { SafetyAllergyInput } from "@/lib/clinical/reported-allergy-safety";
 import { apiFetch } from "./api-fetch";
 
 const allergiesSchema = z.object({
   data: z.array(
     z.object({ substance: z.string(), severity: z.string().nullish(), status: z.string() }),
   ),
+  patientReported: z.array(z.object({ reportedText: z.string() })),
 });
 
 const medicationsSchema = z.object({
@@ -13,7 +14,8 @@ const medicationsSchema = z.object({
 });
 
 export interface PatientSafetyContext {
-  readonly allergies: readonly ActiveAllergyInput[];
+  /** Recorded active allergies, then pending patient reports (`patientReported: true`). */
+  readonly allergies: readonly SafetyAllergyInput[];
   readonly medications: readonly string[];
 }
 
@@ -36,9 +38,16 @@ export async function fetchPatientSafetyContext(
       getJson(`${base}/medications`).then((body) => medicationsSchema.parse(body)),
     ]);
     return {
-      allergies: allergies.data
-        .filter((item) => item.status === "ACTIVE" && item.substance.trim().length > 0)
-        .map((item) => ({ substance: item.substance, severity: item.severity ?? null })),
+      allergies: [
+        ...allergies.data
+          .filter((item) => item.status === "ACTIVE" && item.substance.trim().length > 0)
+          .map((item) => ({ substance: item.substance, severity: item.severity ?? null })),
+        ...allergies.patientReported.map((report) => ({
+          substance: report.reportedText,
+          severity: null,
+          patientReported: true,
+        })),
+      ],
       medications: medications.data
         .filter((item) => item.isActive && item.medicationName.trim().length > 0)
         .map((item) => item.medicationName),
