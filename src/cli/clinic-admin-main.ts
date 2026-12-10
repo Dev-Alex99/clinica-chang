@@ -1,0 +1,44 @@
+import { runClinicAdmin } from "./clinic-admin";
+import { MissingOwnerCredentialsError, openOwnerDatabase } from "./owner-database";
+
+/** Error name and, for system and driver errors, their code; never the message (may carry PII). */
+function describeError(error: unknown): string {
+  if (!(error instanceof Error)) {
+    return "UnknownError";
+  }
+  const code = "code" in error && typeof error.code === "string" ? ` (${error.code})` : "";
+  return `${error.name}${code}`;
+}
+
+/**
+ * Entry point of the clinic admin CLI. Bundled by `pnpm build:cli` into
+ * `.next/cli/clinic-admin.cjs`, which the production image ships as
+ * `/app/docker/clinic-admin.cjs` (no `tsx` needed there).
+ */
+async function main(): Promise<void> {
+  let owner: ReturnType<typeof openOwnerDatabase>;
+  try {
+    owner = openOwnerDatabase(process.env);
+  } catch (error: unknown) {
+    process.stderr.write(
+      `Clinic admin could not start: ${error instanceof MissingOwnerCredentialsError ? error.message : describeError(error)}\n`,
+    );
+    process.exitCode = 1;
+    return;
+  }
+
+  try {
+    process.exitCode = await runClinicAdmin(process.argv.slice(2), {
+      owner: owner.db,
+      stdout: process.stdout,
+      stderr: process.stderr,
+    });
+  } catch (error: unknown) {
+    process.stderr.write(`Clinic admin failed: ${describeError(error)}\n`);
+    process.exitCode = 1;
+  } finally {
+    await owner.end();
+  }
+}
+
+void main();

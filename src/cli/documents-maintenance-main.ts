@@ -4,8 +4,10 @@ import {
   createDocumentObjectStore,
   createDocumentObjectStoreJanitor,
 } from "@/lib/storage/document-object-store";
+import { listClinics } from "@/lib/platform/clinic-operations";
 import { runDocumentsMaintenance } from "./documents-maintenance";
 import type { DocumentsMaintenanceDependencies } from "./documents-maintenance";
+import { MissingOwnerCredentialsError, openOwnerDatabase } from "./owner-database";
 
 /** Error name and, for system and driver errors, their code; never the message (may carry PHI). */
 function describeError(error: unknown): string {
@@ -22,10 +24,17 @@ function describeError(error: unknown): string {
  * as `/app/docker/documents-maintenance.cjs` (no `tsx` needed there).
  */
 async function main(): Promise<void> {
+  // Opened only for --all-clinics: listing every clinic needs the owner's credentials.
+  const ownerHandles: ReturnType<typeof openOwnerDatabase>[] = [];
   let deps: DocumentsMaintenanceDependencies;
   try {
     deps = {
       openScope: (clinicId) => createTenantScope(clinicId),
+      listClinics: async () => {
+        const owner = openOwnerDatabase(process.env);
+        ownerHandles.push(owner);
+        return (await listClinics(owner.db)).map((clinic) => clinic.clinicId);
+      },
       documentStore: createDocumentObjectStore(),
       janitor: createDocumentObjectStoreJanitor(),
       stdout: process.stdout,
@@ -43,9 +52,13 @@ async function main(): Promise<void> {
   try {
     process.exitCode = await runDocumentsMaintenance(process.argv.slice(2), deps);
   } catch (error: unknown) {
-    process.stderr.write(`Documents maintenance failed: ${describeError(error)}\n`);
+    const detail = error instanceof MissingOwnerCredentialsError ? error.message : describeError(error);
+    process.stderr.write(`Documents maintenance failed: ${detail}\n`);
     process.exitCode = 1;
   } finally {
+    for (const owner of ownerHandles) {
+      await owner.end();
+    }
     await closeDbPool();
   }
 }

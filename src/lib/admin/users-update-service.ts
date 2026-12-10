@@ -253,7 +253,7 @@ export async function updateAdminUser(
         throw new AdminUserValidationError(
           "SHARED_ACCOUNT",
           "The account also belongs to another clinic; its global data cannot be edited here",
-          "Esta conta também pertence a outra clínica: nome e senha só podem ser alterados pelo próprio usuário.",
+          "Esta conta também pertence a outra clínica: a senha só pode ser alterada pelo próprio usuário, e o nome pelo suporte da plataforma.",
         );
       }
       if (shared && parsed.isActive === false) {

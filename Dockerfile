@@ -43,8 +43,12 @@ COPY --from=builder --chown=nextjs:nodejs /app/docker/migrate.mjs ./docker/migra
 COPY --from=builder --chown=nextjs:nodejs /app/docker/bootstrap.mjs ./docker/bootstrap.mjs
 COPY --from=builder --chown=nextjs:nodejs /app/docker/cid-ciap-catalog.json ./docker/cid-ciap-catalog.json
 COPY --from=builder --chown=nextjs:nodejs /app/docker/entrypoint.sh ./docker/entrypoint.sh
-# Self-contained operator CLI (backfill-pdfs, reconcile-orphans), bundled by `pnpm build:cli`.
+# Self-contained operator CLIs, bundled by `pnpm build:cli`: documents maintenance
+# (backfill-pdfs, reconcile-orphans), clinic admin (create, add-member, suspend, ...) and the
+# clinic nº 1 part of docker/bootstrap.mjs.
 COPY --from=builder --chown=nextjs:nodejs /app/.next/cli/documents-maintenance.cjs ./docker/documents-maintenance.cjs
+COPY --from=builder --chown=nextjs:nodejs /app/.next/cli/clinic-admin.cjs ./docker/clinic-admin.cjs
+COPY --from=builder --chown=nextjs:nodejs /app/.next/cli/clinic-bootstrap.cjs ./docker/clinic-bootstrap.cjs
 
 RUN mkdir -p /app/storage/attachments /app/storage/documents && \
     chown -R nextjs:nodejs /app/storage && \

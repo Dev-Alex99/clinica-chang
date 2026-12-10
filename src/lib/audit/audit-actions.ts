@@ -131,6 +131,14 @@ export const AUDIT_ACTIONS = {
   USER_DELETED: "Usuário excluído",
   TV_DEVICE_PAIRED: "TV vinculada",
   TV_DEVICE_REVOKED: "TV desvinculada",
+
+  // Platform operator (clinic provisioning CLI, spec 02 D15)
+  PLATFORM_CLINIC_CREATED: "Clínica cadastrada pela plataforma",
+  PLATFORM_CLINIC_MEMBER_ADDED: "Membro adicionado pela plataforma",
+  PLATFORM_CLINIC_SUSPENDED: "Clínica suspensa pela plataforma",
+  PLATFORM_CLINIC_REACTIVATED: "Clínica reativada pela plataforma",
+  PLATFORM_ACCOUNT_UPDATED: "Conta atualizada pela plataforma",
+  PLATFORM_ADMIN_BOOTSTRAPPED: "Administrador inicial criado na implantação",
 } as const satisfies Readonly<Record<string, string>>;
 
 export type AuditAction = keyof typeof AUDIT_ACTIONS;

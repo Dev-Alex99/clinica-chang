@@ -35,7 +35,8 @@ describe("clinic branding printed on PDFs (clinica_chang_app)", () => {
       .where(eq(clinics.id, clinicB.clinicId));
     await databases.owner
       .update(clinics)
-      .set({ displayName: "Clínica Alfa", addressStreet: "Rua das Flores, 10 - Itabuna/BA", city: "Itabuna/BA" })
+      // Like clinic nº 1 when its settings were copied: a typed address and no CNPJ.
+      .set({ displayName: "Clínica Alfa", cnpj: null, addressStreet: "Rua das Flores, 10 - Itabuna/BA", city: "Itabuna/BA" })
       .where(eq(clinics.id, clinicA.clinicId));
   });
 

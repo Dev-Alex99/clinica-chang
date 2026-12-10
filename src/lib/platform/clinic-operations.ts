@@ -1,0 +1,201 @@
+import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
+import { z } from "zod";
+import type { AppDatabase } from "@/db";
+import { isClinicId, parseClinicId } from "@/db/clinic-id";
+import type { ClinicId } from "@/db/clinic-id";
+import { CLINIC_STATUSES, clinics, sessions, users } from "@/db/schema";
+import type { ClinicStatus, UserRole } from "@/db/schema";
+import { createTenantScope } from "@/db/tenant-scope";
+import { recordAuditEvent } from "@/lib/audit/audit-service";
+import { hashPassword } from "@/lib/auth/password";
+import {
+  assertTenantContractApplied,
+  ClinicProvisioningError,
+  findOrCreateAccount,
+  generateTemporaryPassword,
+  grantClinicRoles,
+  PLATFORM_ACTOR_ROLE,
+  userRolesSchema,
+} from "./clinic-provisioning";
+import type { ProvisioningSource } from "./clinic-provisioning";
+
+/**
+ * Operator commands on existing clinics and accounts (spec 02, D15), run as the schema owner like
+ * `provisionClinic`. Each change is audited as `PLATFORM_*`.
+ */
+
+export interface ClinicSummary {
+  readonly clinicId: ClinicId;
+  readonly slug: string;
+  readonly status: ClinicStatus;
+}
+
+const emailSchema = z.string().trim().toLowerCase().email("Invalid e-mail.").max(255);
+
+/** Every clinic, in slug order. Only the owner sees them all: the app role sees none unscoped. */
+export async function listClinics(owner: AppDatabase): Promise<readonly ClinicSummary[]> {
+  const rows = await owner
+    .select({ id: clinics.id, slug: clinics.slug, status: clinics.status })
+    .from(clinics)
+    .orderBy(asc(clinics.slug));
+  return rows.map((row) => ({ clinicId: parseClinicId(row.id), slug: row.slug, status: row.status }));
+}
+
+/** The clinic an operator names by id or by slug. */
+export async function findClinic(owner: AppDatabase, reference: string): Promise<ClinicSummary> {
+  const normalized = reference.trim().toLowerCase();
+  const [row] = await owner
+    .select({ id: clinics.id, slug: clinics.slug, status: clinics.status })
+    .from(clinics)
+    .where(isClinicId(normalized) ? eq(clinics.id, normalized) : eq(clinics.slug, normalized))
+    .limit(1);
+  if (row === undefined) {
+    throw new ClinicProvisioningError("CLINIC_NOT_FOUND");
+  }
+  return { clinicId: parseClinicId(row.id), slug: row.slug, status: row.status };
+}
+
+const addClinicMemberSchema = z.object({
+  clinic: z.string().trim().min(1),
+  email: emailSchema,
+  fullName: z.string().trim().min(3, "Full name is too short.").max(200).optional(),
+  roles: userRolesSchema,
+});
+
+export type AddClinicMemberInput = z.input<typeof addClinicMemberSchema> & {
+  readonly source: ProvisioningSource;
+};
+
+export interface AddedClinicMember {
+  readonly clinicId: ClinicId;
+  readonly userId: string;
+  /** Set only for an account created now; it must be replaced at first login. */
+  readonly temporaryPassword: string | null;
+  /** Roles granted now; roles the account already held in the clinic are not repeated. */
+  readonly grantedRoles: readonly UserRole[];
+}
+
+/**
+ * Makes the account with this e-mail a member of the clinic with `roles`, creating the account
+ * (with a temporary password) when the e-mail has none. An existing account keeps its name and
+ * password. A professional profile is completed afterwards by the clinic's ADMIN.
+ */
+export async function addClinicMember(owner: AppDatabase, input: AddClinicMemberInput): Promise<AddedClinicMember> {
+  const parsed = addClinicMemberSchema.parse(input);
+  await assertTenantContractApplied(owner);
+  const { clinicId } = await findClinic(owner, parsed.clinic);
+  return createTenantScope(clinicId, owner).run(async (tx) => {
+    const account = await findOrCreateAccount(tx, {
+      email: parsed.email,
+      ...(parsed.fullName === undefined ? {} : { fullName: parsed.fullName }),
+    });
+    const grantedRoles = await grantClinicRoles(tx, account.userId, parsed.roles);
+    await recordAuditEvent(tx, {
+      actorRole: PLATFORM_ACTOR_ROLE,
+      action: "PLATFORM_CLINIC_MEMBER_ADDED",
+      resourceType: "users",
+      resourceId: account.userId,
+      metadata: { source: input.source, roles: grantedRoles, accountCreated: account.temporaryPassword !== null },
+    });
+    return { clinicId, ...account, grantedRoles };
+  });
+}
+
+const setClinicStatusSchema = z.object({
+  clinic: z.string().trim().min(1),
+  status: z.enum(CLINIC_STATUSES),
+});
+
+export type SetClinicStatusInput = z.input<typeof setClinicStatusSchema> & {
+  readonly source: ProvisioningSource;
+};
+
+/**
+ * Suspends or reactivates a clinic. While it is suspended its members' sessions have no clinic
+ * (the API answers 409, pages go to the clinic picker) and its public links and TVs stop resolving
+ * (the locators only answer for ACTIVE clinics). Sessions are left as they are, so reactivating
+ * restores them. Setting the status a clinic already has changes and audits nothing.
+ */
+export async function setClinicStatus(
+  owner: AppDatabase,
+  input: SetClinicStatusInput,
+): Promise<{ readonly changed: boolean }> {
+  const parsed = setClinicStatusSchema.parse(input);
+  await assertTenantContractApplied(owner);
+  const { clinicId } = await findClinic(owner, parsed.clinic);
+  return createTenantScope(clinicId, owner).run(async (tx) => {
+    const updated = await tx
+      .update(clinics)
+      .set({ status: parsed.status, updatedAt: new Date() })
+      .where(and(eq(clinics.id, clinicId), ne(clinics.status, parsed.status)))
+      .returning({ id: clinics.id });
+    if (updated.length === 0) {
+      return { changed: false };
+    }
+    await recordAuditEvent(tx, {
+      actorRole: PLATFORM_ACTOR_ROLE,
+      action: parsed.status === "SUSPENDED" ? "PLATFORM_CLINIC_SUSPENDED" : "PLATFORM_CLINIC_REACTIVATED",
+      resourceType: "clinic",
+      resourceId: clinicId,
+      metadata: { source: input.source },
+    });
+    return { changed: true };
+  });
+}
+
+const updatePlatformAccountSchema = z
+  .object({
+    email: emailSchema,
+    fullName: z.string().trim().min(3, "Full name is too short.").max(200).optional(),
+    resetPassword: z.boolean().default(false),
+  })
+  .refine((value) => value.fullName !== undefined || value.resetPassword, {
+    message: "Give a new full name, a password reset, or both.",
+  });
+
+export type UpdatePlatformAccountInput = z.input<typeof updatePlatformAccountSchema> & {
+  readonly source: ProvisioningSource;
+};
+
+/**
+ * Changes an account's global data, which no clinic's ADMIN may edit once the account belongs to
+ * several clinics (D2): its full name and, on request, a temporary password that must be replaced
+ * at the next login (every open session is revoked). Audited as a platform event (no clinic).
+ */
+export async function updatePlatformAccount(
+  owner: AppDatabase,
+  input: UpdatePlatformAccountInput,
+): Promise<{ readonly userId: string; readonly temporaryPassword: string | null }> {
+  const parsed = updatePlatformAccountSchema.parse(input);
+  const temporaryPassword = parsed.resetPassword ? generateTemporaryPassword() : null;
+  const passwordHash = temporaryPassword === null ? null : await hashPassword(temporaryPassword);
+  return owner.transaction(async (tx) => {
+    const now = new Date();
+    const [updated] = await tx
+      .update(users)
+      .set({
+        updatedAt: now,
+        ...(parsed.fullName === undefined ? {} : { fullName: parsed.fullName }),
+        ...(passwordHash === null ? {} : { passwordHash, mustChangePassword: true }),
+      })
+      .where(sql`lower(${users.email}) = ${parsed.email}`)
+      .returning({ id: users.id });
+    if (updated === undefined) {
+      throw new ClinicProvisioningError("ACCOUNT_NOT_FOUND");
+    }
+    if (passwordHash !== null) {
+      await tx
+        .update(sessions)
+        .set({ revokedAt: now })
+        .where(and(eq(sessions.userId, updated.id), isNull(sessions.revokedAt)));
+    }
+    await recordAuditEvent(tx, {
+      actorRole: PLATFORM_ACTOR_ROLE,
+      action: "PLATFORM_ACCOUNT_UPDATED",
+      resourceType: "users",
+      resourceId: updated.id,
+      metadata: { source: input.source, nameChanged: parsed.fullName !== undefined, passwordReset: parsed.resetPassword },
+    });
+    return { userId: updated.id, temporaryPassword };
+  });
+}

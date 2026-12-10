@@ -1,0 +1,242 @@
+import { parseArgs } from "node:util";
+import { ZodError } from "zod";
+import type { AppDatabase } from "@/db";
+import {
+  addClinicMember,
+  findClinic,
+  listClinics,
+  setClinicStatus,
+  updatePlatformAccount,
+} from "@/lib/platform/clinic-operations";
+import { ClinicProvisioningError, provisionClinic } from "@/lib/platform/clinic-provisioning";
+
+export interface TextSink {
+  write(text: string): void;
+}
+
+export interface ClinicAdminDependencies {
+  /** The schema owner's handle (`MIGRATION_DATABASE_URL`); the web server never holds it. */
+  readonly owner: AppDatabase;
+  readonly stdout: TextSink;
+  readonly stderr: TextSink;
+}
+
+export const CLINIC_ADMIN_USAGE = `Usage:
+  clinic-admin create --slug <slug> --display-name <name> --legal-name <name>
+                      --cnpj <cnpj> --cnes <7 digits> --prefix <2-4 letters>
+                      --admin-email <e-mail> [--admin-name <full name>]
+      Creates a clinic with the template specialties and rooms and its first ADMIN.
+      A new account gets a temporary password, shown once, to replace at first login;
+      an existing account is linked and keeps its password. Sign the clinic's DPA first.
+  clinic-admin add-member --clinic <id|slug> --email <e-mail> [--name <full name>]
+                          --role <SECRETARY|DOCTOR|PSYCHOLOGIST|ADMIN>...
+      Grants roles in the clinic, creating the account (temporary password) if needed.
+  clinic-admin suspend --clinic <id|slug>
+  clinic-admin reactivate --clinic <id|slug>
+      A suspended clinic has no working sessions, public links or TVs until reactivated.
+  clinic-admin update-account --email <e-mail> [--name <full name>] [--reset-password]
+      Renames an account or gives it a temporary password (revoking its sessions):
+      the global data no clinic's ADMIN may edit on an account shared between clinics.
+  clinic-admin list
+      Lists every clinic with its id, slug and status.
+`;
+
+const EXIT_OK = 0;
+const EXIT_REFUSED = 1;
+const EXIT_USAGE = 2;
+
+const OPTIONS = {
+  slug: { type: "string" },
+  "display-name": { type: "string" },
+  "legal-name": { type: "string" },
+  cnpj: { type: "string" },
+  cnes: { type: "string" },
+  prefix: { type: "string" },
+  "admin-email": { type: "string" },
+  "admin-name": { type: "string" },
+  clinic: { type: "string" },
+  email: { type: "string" },
+  name: { type: "string" },
+  role: { type: "string", multiple: true },
+  "reset-password": { type: "boolean" },
+} as const;
+
+type OptionName = keyof typeof OPTIONS;
+
+/** Options each command accepts; any other option is a usage error. */
+const COMMAND_OPTIONS: Readonly<Record<string, readonly OptionName[]>> = {
+  create: ["slug", "display-name", "legal-name", "cnpj", "cnes", "prefix", "admin-email", "admin-name"],
+  "add-member": ["clinic", "email", "name", "role"],
+  suspend: ["clinic"],
+  reactivate: ["clinic"],
+  "update-account": ["email", "name", "reset-password"],
+  list: [],
+};
+
+class UsageError extends Error {
+  constructor() {
+    super("Invalid clinic admin arguments");
+    this.name = "UsageError";
+  }
+}
+
+type ParsedValues = ReturnType<typeof parseCommandArgs>["values"];
+
+function parseCommandArgs(argv: readonly string[]) {
+  try {
+    return parseArgs({ args: [...argv], allowPositionals: true, strict: true, options: OPTIONS });
+  } catch {
+    throw new UsageError();
+  }
+}
+
+function required(values: ParsedValues, name: Exclude<OptionName, "role" | "reset-password">): string {
+  const value = values[name];
+  if (value === undefined) {
+    throw new UsageError();
+  }
+  return value;
+}
+
+async function runCreate(values: ParsedValues, deps: ClinicAdminDependencies): Promise<number> {
+  const adminName = values["admin-name"];
+  const result = await provisionClinic(deps.owner, {
+    slug: required(values, "slug"),
+    displayName: required(values, "display-name"),
+    legalName: required(values, "legal-name"),
+    cnpj: required(values, "cnpj"),
+    cnes: required(values, "cnes"),
+    verificationPrefix: required(values, "prefix"),
+    admin: { email: required(values, "admin-email"), ...(adminName === undefined ? {} : { fullName: adminName }) },
+    source: "cli",
+  });
+  deps.stdout.write(
+    `Clinic created: id=${result.clinicId} slug=${result.slug} prefix=${result.verificationPrefix}\n`,
+  );
+  if (result.admin?.temporaryPassword) {
+    deps.stdout.write(
+      `First ADMIN: new account; temporary password (shown once): ${result.admin.temporaryPassword}\n` +
+        "Hand it over in person; the account must replace it and enroll MFA at first login.\n",
+    );
+  } else {
+    deps.stdout.write("First ADMIN: existing account linked; its password is unchanged.\n");
+  }
+  return EXIT_OK;
+}
+
+async function runAddMember(values: ParsedValues, deps: ClinicAdminDependencies): Promise<number> {
+  const roles = values.role;
+  if (roles === undefined) {
+    throw new UsageError();
+  }
+  const member = await addClinicMember(deps.owner, {
+    clinic: required(values, "clinic"),
+    email: required(values, "email"),
+    ...(values.name === undefined ? {} : { fullName: values.name }),
+    roles,
+    source: "cli",
+  });
+  deps.stdout.write(
+    member.grantedRoles.length === 0
+      ? "Member already held every given role; nothing changed.\n"
+      : `Member added: roles ${member.grantedRoles.join(", ")}\n`,
+  );
+  if (member.temporaryPassword !== null) {
+    deps.stdout.write(`New account; temporary password (shown once): ${member.temporaryPassword}\n`);
+  }
+  return EXIT_OK;
+}
+
+async function runSetStatus(
+  values: ParsedValues,
+  status: "ACTIVE" | "SUSPENDED",
+  deps: ClinicAdminDependencies,
+): Promise<number> {
+  const clinic = await findClinic(deps.owner, required(values, "clinic"));
+  const { changed } = await setClinicStatus(deps.owner, { clinic: clinic.clinicId, status, source: "cli" });
+  deps.stdout.write(
+    changed ? `Clinic ${clinic.slug} is now ${status}.\n` : `Clinic ${clinic.slug} was already ${status}; nothing changed.\n`,
+  );
+  return EXIT_OK;
+}
+
+async function runUpdateAccount(values: ParsedValues, deps: ClinicAdminDependencies): Promise<number> {
+  const resetPassword = values["reset-password"] === true;
+  const result = await updatePlatformAccount(deps.owner, {
+    email: required(values, "email"),
+    ...(values.name === undefined ? {} : { fullName: values.name }),
+    resetPassword,
+    source: "cli",
+  });
+  const changes = [values.name === undefined ? null : "name changed", resetPassword ? "password reset" : null];
+  deps.stdout.write(`Account updated: ${changes.filter((change) => change !== null).join(", ")}.\n`);
+  if (result.temporaryPassword !== null) {
+    deps.stdout.write(
+      `Temporary password (shown once): ${result.temporaryPassword}\nEvery open session of the account was revoked.\n`,
+    );
+  }
+  return EXIT_OK;
+}
+
+async function runList(deps: ClinicAdminDependencies): Promise<number> {
+  for (const clinic of await listClinics(deps.owner)) {
+    deps.stdout.write(`${clinic.clinicId}  ${clinic.slug}  ${clinic.status}\n`);
+  }
+  return EXIT_OK;
+}
+
+function runCommand(command: string, values: ParsedValues, deps: ClinicAdminDependencies): Promise<number> {
+  switch (command) {
+    case "create":
+      return runCreate(values, deps);
+    case "add-member":
+      return runAddMember(values, deps);
+    case "suspend":
+      return runSetStatus(values, "SUSPENDED", deps);
+    case "reactivate":
+      return runSetStatus(values, "ACTIVE", deps);
+    case "update-account":
+      return runUpdateAccount(values, deps);
+    case "list":
+      return runList(deps);
+    default:
+      throw new UsageError();
+  }
+}
+
+/**
+ * Operator commands that provision and manage clinics (spec 02, D15), run from the production
+ * image (`node /app/docker/clinic-admin.cjs <command>`) or with `pnpm clinic:<command>`. Prints
+ * technical ids, slugs and statuses; a temporary password only once, for a new account. Returns
+ * the process exit code: 0 done, 1 refused (contract missing, duplicate, not found), 2 usage.
+ */
+export async function runClinicAdmin(argv: readonly string[], deps: ClinicAdminDependencies): Promise<number> {
+  try {
+    const { values, positionals } = parseCommandArgs(argv);
+    const [command] = positionals;
+    const allowed = command === undefined ? undefined : COMMAND_OPTIONS[command];
+    if (positionals.length !== 1 || command === undefined || allowed === undefined) {
+      throw new UsageError();
+    }
+    if (Object.keys(values).some((name) => !allowed.some((option) => option === name))) {
+      throw new UsageError();
+    }
+    return await runCommand(command, values, deps);
+  } catch (error: unknown) {
+    if (error instanceof UsageError) {
+      deps.stderr.write(CLINIC_ADMIN_USAGE);
+      return EXIT_USAGE;
+    }
+    if (error instanceof ZodError) {
+      for (const issue of error.issues) {
+        deps.stderr.write(`${issue.path.join(".") || "input"}: ${issue.message}\n`);
+      }
+      return EXIT_USAGE;
+    }
+    if (error instanceof ClinicProvisioningError) {
+      deps.stderr.write(`${error.message}\n`);
+      return EXIT_REFUSED;
+    }
+    throw error;
+  }
+}
