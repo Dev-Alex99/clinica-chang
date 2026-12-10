@@ -24,6 +24,10 @@ import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { DbOrTx } from "@/lib/audit/audit-service";
 import { findBlockingReason, findRoomConflict } from "@/lib/appointments/booking-guards";
+import {
+  assertValidAppointmentTransition,
+  InvalidAppointmentTransitionError,
+} from "@/lib/appointments/appointment-transitions";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import { hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
@@ -42,21 +46,15 @@ import type {
   UpdateAppointmentInput,
 } from "./appointment-schemas";
 
+export {
+  assertValidAppointmentTransition,
+  InvalidAppointmentTransitionError,
+} from "@/lib/appointments/appointment-transitions";
+
 const INACTIVE_APPOINTMENT_STATUSES: readonly AppointmentStatus[] = [
   "CANCELLED",
   "NO_SHOW",
 ];
-
-const VALID_APPOINTMENT_TRANSITIONS: Readonly<
-  Record<AppointmentStatus, readonly AppointmentStatus[]>
-> = {
-  SCHEDULED: ["CONFIRMED", "CANCELLED", "NO_SHOW"],
-  CONFIRMED: ["CANCELLED", "NO_SHOW"],
-  CHECKED_IN: [],
-  CANCELLED: [],
-  NO_SHOW: [],
-  COMPLETED: [],
-};
 
 async function assertRoomAndCalendarAvailable(
   tx: DbOrTx,
@@ -138,36 +136,6 @@ export class AppointmentNotFoundError extends Error {
 }
 
 /**
- * Typed 409 Conflict error raised when an appointment status transition or mutation
- * is not permitted by the appointment state machine.
- */
-export class InvalidAppointmentTransitionError extends Error {
-  public readonly statusCode = 409 as const;
-  public readonly code = "INVALID_APPOINTMENT_TRANSITION" as const;
-  public readonly fromStatus: AppointmentStatus;
-  public readonly toStatus: AppointmentStatus;
-  public readonly userMessagePtBr: string;
-
-  constructor(params: {
-    fromStatus: AppointmentStatus;
-    toStatus: AppointmentStatus;
-    message?: string;
-    userMessagePtBr?: string;
-  }) {
-    super(
-      params.message ??
-        `Invalid appointment status transition from ${params.fromStatus} to ${params.toStatus}`,
-    );
-    this.name = "InvalidAppointmentTransitionError";
-    this.fromStatus = params.fromStatus;
-    this.toStatus = params.toStatus;
-    this.userMessagePtBr =
-      params.userMessagePtBr ??
-      "Transição de status não permitida para este agendamento.";
-  }
-}
-
-/**
  * Typed 422 Unprocessable Entity error for domain-level appointment validation failures.
  */
 export class AppointmentValidationError extends Error {
@@ -179,23 +147,6 @@ export class AppointmentValidationError extends Error {
     super(message);
     this.name = "AppointmentValidationError";
     this.userMessagePtBr = userMessagePtBr;
-  }
-}
-
-export function assertValidAppointmentTransition(
-  fromStatus: AppointmentStatus,
-  toStatus: AppointmentStatus,
-): void {
-  if (fromStatus === toStatus) {
-    return;
-  }
-
-  const allowedTargets = VALID_APPOINTMENT_TRANSITIONS[fromStatus];
-  if (!allowedTargets.includes(toStatus)) {
-    throw new InvalidAppointmentTransitionError({
-      fromStatus,
-      toStatus,
-    });
   }
 }
 
