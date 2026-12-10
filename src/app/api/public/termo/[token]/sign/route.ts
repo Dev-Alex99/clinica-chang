@@ -6,9 +6,12 @@ import {
   ConsentSignatureInvalidError,
   ConsentTermGoneError,
   ConsentTermNotFoundError,
+} from "@/lib/consents/consent-service";
+import {
+  ConsentSignerIdentityError,
   signPublicConsentByToken,
   signPublicConsentSchema,
-} from "@/lib/consents/consent-service";
+} from "@/lib/consents/consent-signing";
 import { logger } from "@/lib/logger";
 import { PUBLIC_RATE_LIMITS, withTokenRateLimit } from "@/lib/rate-limit/public-route";
 
@@ -49,7 +52,8 @@ async function signConsent(
     if (
       error instanceof ConsentTermNotFoundError ||
       error instanceof ConsentTermGoneError ||
-      error instanceof ConsentSignatureInvalidError
+      error instanceof ConsentSignatureInvalidError ||
+      error instanceof ConsentSignerIdentityError
     ) {
       return jsonResponse(
         { error: { code: error.code, message: error.userMessagePtBr } },
