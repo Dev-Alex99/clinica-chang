@@ -1,3 +1,5 @@
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { ESLint } from "eslint";
@@ -113,6 +115,71 @@ describe("API response cast ratchet", () => {
     expect(castFindings(await ruleIdsFor(componentPath, code))).toBe(0);
   });
 
+  it.each([
+    [
+      "a typed variable",
+      [
+        "export async function loadPatient(res: Response): Promise<string> {",
+        "  const data: PatientDto = await res.json();",
+        "  return data.id;",
+        "}",
+      ],
+    ],
+    [
+      "a typed variable assigned later",
+      [
+        "export async function loadPatient(res: Response): Promise<string> {",
+        "  let data: PatientDto | null = null;",
+        "  data = await res.json();",
+        "  return data?.id ?? '';",
+        "}",
+      ],
+    ],
+    [
+      "a typed `.then` callback parameter",
+      [
+        "export function loadPatient(): Promise<string> {",
+        '  return fetch("/api/patient").then((r) => r.json()).then((data: PatientDto) => data.id);',
+        "}",
+      ],
+    ],
+    [
+      "a function with a declared return type",
+      [
+        "export async function loadPatient(res: Response): Promise<PatientDto> {",
+        "  return res.json();",
+        "}",
+      ],
+    ],
+    [
+      "an arrow function with a declared return type",
+      ["export const loadPatient = async (res: Response): Promise<PatientDto> => res.json();"],
+    ],
+  ])("fails when the parsed response is given a type through %s, without `as`", async (_label, lines) => {
+    const code = ["type PatientDto = { readonly id: string };", ...lines, ""].join("\n");
+
+    expect(castFindings(await ruleIdsFor(componentPath, code))).toBe(1);
+  });
+
+  it("allows typing the response as unknown, and typing the Response object itself", async () => {
+    const code = [
+      "export async function load(): Promise<unknown> {",
+      '  const res: Response = await fetch("/api/patient");',
+      "  const body: unknown = await res.json();",
+      "  return body;",
+      "}",
+      "export function raw(res: Response): Promise<unknown> {",
+      "  return res.json();",
+      "}",
+      "export function ping(): Promise<boolean> {",
+      '  return fetch("/api/ping").then((response: Response) => response.ok);',
+      "}",
+      "",
+    ].join("\n");
+
+    expect(castFindings(await ruleIdsFor(componentPath, code))).toBe(0);
+  });
+
   it("fails when a legacy file adds one more cast than it is allowed", async () => {
     const source = await readFile(path.join(repoRoot, legacyPath), "utf8");
     const extraCast = [
@@ -125,4 +192,130 @@ describe("API response cast ratchet", () => {
     expect(castFindings(await ruleIdsFor(legacyPath, source))).toBe(0);
     expect(castFindings(await ruleIdsFor(legacyPath, `${source}${extraCast}`))).toBeGreaterThan(0);
   });
+});
+
+const NO_DISABLE_RULE = "clinica/no-ratchet-disable";
+const castLines = [
+  "type PatientDto = { readonly id: string };",
+  "export async function loadPatient(res: Response): Promise<PatientDto> {",
+];
+
+describe("inline directives against the ratchets", () => {
+  it.each([
+    [
+      "an eslint-disable-next-line naming a clinica rule",
+      [...castLines, "  // eslint-disable-next-line clinica/no-api-json-cast", "  return (await res.json()) as PatientDto;", "}"],
+    ],
+    [
+      "an eslint-disable-line naming a clinica rule",
+      [...castLines, "  return (await res.json()) as PatientDto; // eslint-disable-line clinica/no-api-json-cast", "}"],
+    ],
+    ["a block eslint-disable naming a clinica rule", ["/* eslint-disable clinica/max-lines-ratchet */", "export {};"]],
+    ["a blanket block eslint-disable", ["/* eslint-disable */", "export {};"]],
+    [
+      "a blanket eslint-disable-line",
+      [...castLines, "  return (await res.json()) as PatientDto; // eslint-disable-line", "}"],
+    ],
+    [
+      "a directive that also disables this rule",
+      ["/* eslint-disable clinica/no-ratchet-disable, clinica/max-lines-ratchet */", "export {};"],
+    ],
+    ["an inline config comment turning a clinica rule off", ['/* eslint clinica/max-lines-ratchet: "off" */', "export {};"]],
+  ])("rejects %s", async (_label, lines) => {
+    expect(await ruleIdsFor(componentPath, `${lines.join("\n")}\n`)).toContain(NO_DISABLE_RULE);
+  });
+
+  it("still allows naming other rules", async () => {
+    const code = ["export function warn(): void {", "  // eslint-disable-next-line no-console", '  console.warn("x");', "}", ""];
+
+    expect(await ruleIdsFor(componentPath, code.join("\n"))).toEqual([]);
+  });
+
+  it("fails on a disable directive that suppresses nothing", async () => {
+    const code = ["// eslint-disable-next-line no-console", "export const answer = 42;", ""];
+    const [result] = await eslint.lintText(code.join("\n"), { filePath: path.join(repoRoot, componentPath) });
+
+    expect(result?.errorCount).toBe(1);
+    expect(result?.messages[0]?.message).toMatch(/Unused eslint-disable directive/);
+  });
+});
+
+describe("audit_logs writes", () => {
+  const directInsert = [
+    'import { db } from "@/db";',
+    'import { auditLogs } from "@/db/schema";',
+    "export async function log(): Promise<void> {",
+    '  await db.insert(auditLogs).values({ action: "ANYTHING", resourceType: "x" });',
+    "}",
+    "",
+  ].join("\n");
+  const namespacedInsert = [
+    'import { db } from "@/db";',
+    'import * as schema from "@/db/schema";',
+    "export async function log(): Promise<void> {",
+    '  await db.transaction(async (tx) => tx.insert(schema.auditLogs).values({ action: "X", resourceType: "x" }));',
+    "}",
+    "",
+  ].join("\n");
+
+  it.each([
+    ["a direct insert", directInsert],
+    ["an insert through the schema namespace", namespacedInsert],
+  ])("rejects %s outside the audit service", async (_label, code) => {
+    expect(await ruleIdsFor("src/lib/patients/patient-notes.ts", code)).toContain("no-restricted-syntax");
+  });
+
+  it.each(["src/lib/audit/audit-service.ts", "src/db/seed.ts", "src/lib/audit/audit-history.test.ts"])(
+    "allows it in %s",
+    async (relativePath) => {
+      expect(await ruleIdsFor(relativePath, directInsert)).not.toContain("no-restricted-syntax");
+    },
+  );
+});
+
+describe("measurement for `pnpm lint:ratchets`", () => {
+  /** Lints `code` as if it lived at `relativePath`, the way `scripts/lint-ratchets.mjs` measures. */
+  function measuredRuleIds(relativePath: string, code: string): string[] {
+    const run = spawnSync("pnpm", ["exec", "eslint", "--format", "json", "--stdin", "--stdin-filename", relativePath], {
+      cwd: repoRoot,
+      input: code,
+      encoding: "utf8",
+      env: { ...process.env, CLINICA_RATCHETS_MEASURE: "1" },
+    });
+    const results: unknown = JSON.parse(run.stdout);
+    if (!Array.isArray(results)) throw new Error("Unexpected ESLint output");
+    return results.flatMap((result: { messages: Array<{ ruleId: string | null }> }) =>
+      result.messages.map((message) => message.ruleId ?? "fatal"),
+    );
+  }
+
+  /** A legacy file that still has a recorded `apiJsonCasts` allowance in `ratchets.json`. */
+  const legacyCastPath = "src/components/public/onboarding-form.tsx";
+
+  const castCode = [
+    "type Dto = { readonly id: string };",
+    "export async function load(res: Response): Promise<Dto> {",
+    "  return (await res.json()) as Dto;",
+    "}",
+    "",
+  ].join("\n");
+
+  it("counts every cast in application code, ignoring the recorded allowances", () => {
+    const source = readFileSync(path.join(repoRoot, legacyCastPath), "utf8");
+
+    expect(measuredRuleIds(legacyCastPath, source)).toContain(API_CAST_RULE);
+  });
+
+  it("counts nothing where the lint does not apply the rule (e2e, scripts)", () => {
+    expect(measuredRuleIds("e2e/helpers/load.ts", castCode)).not.toContain(API_CAST_RULE);
+  });
+});
+
+describe("lint scope", () => {
+  it.each([".claude/worktrees/agent-x/src/db/seed.ts", ".scratch/00-environment/notes.ts"])(
+    "does not lint nested agent worktrees or scratch files (%s)",
+    async (relativePath) => {
+      expect(await eslint.isPathIgnored(path.join(repoRoot, relativePath))).toBe(true);
+    },
+  );
 });

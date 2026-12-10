@@ -124,8 +124,15 @@
     {
       "idx": 17,
       "version": "7",
-      "when": 1796916603649,
-      "tag": "0017_patient_allergy_reports",
+      "when": 1796916329244,
+      "tag": "0017_specialty_payload_schema_key",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796917099347,
+      "tag": "0018_patient_allergy_reports",
       "breakpoints": true
     }
   ]

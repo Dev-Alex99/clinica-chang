@@ -7,8 +7,8 @@ import {
   SpecialtyAlreadyExistsError,
   SpecialtyNotFoundError,
   updateSpecialty,
-  updateSpecialtySchema,
 } from "@/lib/admin/admin-service";
+import { updateSpecialtySchema } from "@/lib/admin/specialty-schemas";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata, getCurrentActor } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";

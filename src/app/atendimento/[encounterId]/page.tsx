@@ -11,6 +11,7 @@ import { encounters, patients, rooms, specialties } from "@/db/schema";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { hasRole } from "@/lib/auth/roles";
 import { extractRequestClientMetadata, getCurrentActor } from "@/lib/auth/session";
+import { formKeyForPayloadSchemaKey } from "@/lib/clinical/specialty-form-key";
 
 export const metadata: Metadata = {
   title: "Atendimento Clínico — Clínica Chang",
@@ -68,6 +69,7 @@ export default async function AtendimentoEncounterPage({
       specialtyId: specialties.id,
       specialtyCode: specialties.code,
       specialtyNamePt: specialties.namePt,
+      specialtyPayloadSchemaKey: specialties.payloadSchemaKey,
       roomNamePt: rooms.namePt,
     })
     .from(encounters)
@@ -120,6 +122,7 @@ export default async function AtendimentoEncounterPage({
       code: row.specialtyCode,
       namePt: row.specialtyNamePt,
     },
+    formKey: formKeyForPayloadSchemaKey(row.specialtyPayloadSchemaKey),
     roomNamePt: row.roomNamePt,
   };
 

@@ -14,7 +14,7 @@ import {
   users,
 } from "@/db/schema";
 import type { Room, Specialty } from "@/db/schema";
-import { COUNCIL_TYPES, RECORD_DOMAINS, ROOM_TYPES } from "@/db/schema/enums";
+import { ROOM_TYPES } from "@/db/schema/enums";
 import type { RecordDomain } from "@/db/schema/enums";
 import { generateUuidV7 } from "@/db/uuid";
 import { auditActionSchema } from "@/lib/audit/audit-actions";
@@ -26,6 +26,9 @@ import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { payloadSchemaKeyFor } from "@/lib/clinical/specialty-form-key";
+import { createSpecialtySchema, updateSpecialtySchema } from "./specialty-schemas";
+import type { CreateSpecialtyInput, UpdateSpecialtyInput } from "./specialty-schemas";
 
 const FORBIDDEN_METADATA_KEYS = new Set([
   "subjective",
@@ -89,45 +92,6 @@ export const updateRoomSchema = z
   );
 
 export type UpdateRoomInput = z.input<typeof updateRoomSchema>;
-
-export const createSpecialtySchema = z.object({
-  name: z.string().trim().min(2, "Informe o nome da especialidade.").max(120),
-  code: z.string().trim().min(2).max(40).optional(),
-  defaultDurationMinutes: z.coerce
-    .number()
-    .int("A duração padrão deve ser um número inteiro.")
-    .min(5, "A duração mínima é de 5 minutos.")
-    .max(240, "A duração máxima é de 240 minutos.")
-    .optional()
-    .default(30),
-  requiresCouncilType: z.enum(COUNCIL_TYPES).optional(),
-  recordDomain: z.enum(RECORD_DOMAINS).optional(),
-});
-
-export type CreateSpecialtyInput = z.input<typeof createSpecialtySchema>;
-
-export const updateSpecialtySchema = z
-  .object({
-    name: z.string().trim().min(2, "Informe o nome da especialidade.").max(120).optional(),
-    defaultDurationMinutes: z.coerce
-      .number()
-      .int("A duração padrão deve ser um número inteiro.")
-      .min(5, "A duração mínima é de 5 minutos.")
-      .max(240, "A duração máxima é de 240 minutos.")
-      .optional(),
-    isActive: z.boolean().optional(),
-    recordDomain: z.enum(RECORD_DOMAINS).optional(),
-  })
-  .refine(
-    (value) =>
-      value.name !== undefined ||
-      value.defaultDurationMinutes !== undefined ||
-      value.isActive !== undefined ||
-      value.recordDomain !== undefined,
-    { message: "Informe ao menos uma alteração para a especialidade." },
-  );
-
-export type UpdateSpecialtyInput = z.input<typeof updateSpecialtySchema>;
 
 export class RoomNotFoundError extends Error {
   public readonly statusCode = 404 as const;
@@ -986,6 +950,7 @@ export async function createSpecialty(
           code: specialtyCode,
           namePt: parsed.name,
           recordDomain,
+          payloadSchemaKey: payloadSchemaKeyFor(recordDomain, parsed.formKey),
           defaultDurationMin: parsed.defaultDurationMinutes,
           isActive: true,
         })
@@ -1007,6 +972,7 @@ export async function createSpecialty(
         metadata: {
           specialtyCode: created.code,
           recordDomain: created.recordDomain,
+          payloadSchemaKey: created.payloadSchemaKey,
           defaultDurationMin: created.defaultDurationMin,
         },
       });
@@ -1093,6 +1059,7 @@ export async function updateSpecialty(
         defaultDurationMin?: number;
         isActive?: boolean;
         recordDomain?: RecordDomain;
+        payloadSchemaKey?: string;
       } = {
         updatedAt: new Date(),
       };
@@ -1113,6 +1080,14 @@ export async function updateSpecialty(
       if (parsed.recordDomain !== undefined) {
         updateValues.recordDomain = parsed.recordDomain;
         updatedFields.push("recordDomain");
+      }
+      if (parsed.recordDomain !== undefined || parsed.formKey !== undefined) {
+        updateValues.payloadSchemaKey = payloadSchemaKeyFor(
+          parsed.recordDomain ?? existing.recordDomain,
+          parsed.formKey,
+          existing.payloadSchemaKey,
+        );
+        updatedFields.push("payloadSchemaKey");
       }
 
       const [updated] = await tx
@@ -1140,6 +1115,7 @@ export async function updateSpecialty(
           isActive: updated.isActive,
           defaultDurationMin: updated.defaultDurationMin,
           recordDomain: updated.recordDomain,
+          payloadSchemaKey: updated.payloadSchemaKey,
         },
       });
 

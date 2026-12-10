@@ -109,7 +109,7 @@ Catálogo extensible de especialidades ofrecidas por la clínica.
 | `code` | `VARCHAR(40)` | `UNIQUE NOT NULL` | Slug técnico: `GENERAL_MEDICINE`, `PSYCHOLOGY`, `ALLERGY_IMMUNOLOGY`, `ULTRASOUND` |
 | `name_pt` | `TEXT` | `NOT NULL` | Nombre en interfaz PT-BR (p. ej., *Clínica Geral*, *Psicologia*, *Alergologia e Imunologia*, *Ultrassonografia*) |
 | `record_domain` | `VARCHAR(20)` | `NOT NULL CHECK (record_domain IN ('MEDICAL','PSYCHOLOGY'))` | Define si el prontuário va a `clinical_records` o a `psychology_records` |
-| `payload_schema_key` | `VARCHAR(60)` | `NULL` | Identificador del esquema Zod para `specialty_payload` (p. ej., `allergy_immunology_v1`) |
+| `payload_schema_key` | `VARCHAR(60)` | `NOT NULL DEFAULT 'general_medicine_v1'` | Formulario clínico de la especialidad y esquema Zod de `specialty_payload`. Mapeo cerrado: `general_medicine_v1` → Clínica Geral, `allergy_immunology_v1` → Alergologia, `ultrasound_v1` → Ultrassonografia (solo `MEDICAL`); `psychology_v1` (solo `PSYCHOLOGY`). Lo garantiza `chk_specialties_payload_schema_key`. Nunca se deduce del nombre. |
 | `default_duration_min` | `SMALLINT` | `NOT NULL DEFAULT 30` | Duración estándar de la consulta en minutos |
 | `is_active` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | Disponibilidad para agenda |
 
@@ -569,7 +569,7 @@ Registro *append-only* de toda lectura, creación, modificación, exportación o
 | `id` | `UUID` | `PK` (UUIDv7) | Identificador único |
 | `actor_id` | `UUID` | `FK -> users(id) NULL` | Usuario autenticado (`NULL` si fallo pre-auth) |
 | `actor_role` | `VARCHAR(30)` | `NULL` | Rol activo en la operación |
-| `action` | `VARCHAR(60)` | `NOT NULL` | Verbo normalizado: `PATIENT_VIEW`, `CLINICAL_RECORD_SIGN`, `PSYCHOLOGY_RECORD_VIEW`, `DOCUMENT_PDF_DOWNLOAD`, `AUTH_LOGIN_FAILED`, etc. |
+| `action` | `VARCHAR(60)` | `NOT NULL` | Código de la acción (`PATIENT_VIEWED`, `CLINICAL_RECORD_SIGNED`, `PSYCHOLOGY_RECORD_VIEWED`, `DOCUMENT_EXPORTED`, `LOGIN_FAILED`, etc.). Los valores válidos salen del registro tipado `AUDIT_ACTIONS` (`src/lib/audit/audit-actions.ts`), y solo `recordAuditEvent` escribe filas. |
 | `resource_type` | `VARCHAR(40)` | `NOT NULL` | Entidad afectada (`patient`, `clinical_record`, `psychology_record`, etc.). Los valores válidos salen del registro tipado `AUDIT_RESOURCE_TYPES` (`src/lib/audit/audit-resource-types.ts`). Las variantes históricas (p. ej. `PATIENT`) no se reescriben: se mapean al tipo canónico al filtrar y al mostrar. |
 | `resource_id` | `UUID` | `NULL` | ID del recurso afectado |
 | `patient_id` | `UUID` | `NULL` | ID del paciente titular (facilita reportes LGPD de acceso por titular) |

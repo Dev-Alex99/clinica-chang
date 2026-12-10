@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "packageManager": "pnpm@11.17.0",
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build && pnpm build:cli",
@@ -21,6 +24,7 @@
     "documents:backfill-pdfs": "tsx src/cli/documents-maintenance-main.ts backfill-pdfs",
     "documents:reconcile-orphans": "tsx src/cli/documents-maintenance-main.ts reconcile-orphans",
     "lint:ratchets": "node scripts/lint-ratchets.mjs",
+    "setup:git": "node scripts/setup-git.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {
@@ -29,6 +33,7 @@
     "next": "^15.2.4",
     "pdf-lib": "^1.17.1",
     "pg": "^8.14.1",
+    "pg-connection-string": "^2.14.1",
     "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -55,6 +60,6 @@
     "tailwindcss": "^4.0.17",
     "tsx": "^4.19.3",
     "typescript": "^5.8.2",
-    "vitest": "^3.1.1"
+    "vitest": "^3.2.0"
   }
 }

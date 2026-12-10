@@ -1,5 +1,5 @@
 {
-  "id": "785594be-3917-49f0-99c9-d890227d7a02",
+  "id": "80177ad0-6ba6-4dd0-bd85-8c04e9734c47",
   "prevId": "f4a64c75-8a3e-4de0-b7f4-bd4655eb3fe5",
   "version": "7",
   "dialect": "postgresql",
@@ -884,7 +884,8 @@
           "name": "payload_schema_key",
           "type": "varchar(60)",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": "'general_medicine_v1'"
         },
         "default_duration_min": {
           "name": "default_duration_min",
@@ -928,7 +929,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "chk_specialties_payload_schema_key": {
+          "name": "chk_specialties_payload_schema_key",
+          "value": "(\"specialties\".\"record_domain\" = 'MEDICAL' AND \"specialties\".\"payload_schema_key\" IN ('general_medicine_v1', 'allergy_immunology_v1', 'ultrasound_v1')) OR (\"specialties\".\"record_domain\" = 'PSYCHOLOGY' AND \"specialties\".\"payload_schema_key\" = 'psychology_v1')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.ciap2_codes": {
@@ -5437,155 +5443,6 @@
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
-    },
-    "public.patient_allergy_reports": {
-      "name": "patient_allergy_reports",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "patient_id": {
-          "name": "patient_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "allergy_report_source",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "onboarding_link_id": {
-          "name": "onboarding_link_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reported_text": {
-          "name": "reported_text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reported_at": {
-          "name": "reported_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "status": {
-          "name": "status",
-          "type": "allergy_report_status",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'PENDING_REVIEW'"
-        },
-        "reviewed_by_professional_id": {
-          "name": "reviewed_by_professional_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reviewed_at": {
-          "name": "reviewed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "dismiss_reason": {
-          "name": "dismiss_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "confirmed_allergy_ids": {
-          "name": "confirmed_allergy_ids",
-          "type": "uuid[]",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "idx_patient_allergy_reports_pending": {
-          "name": "idx_patient_allergy_reports_pending",
-          "columns": [
-            {
-              "expression": "patient_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"patient_allergy_reports\".\"status\" = 'PENDING_REVIEW'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "patient_allergy_reports_patient_id_patients_id_fk": {
-          "name": "patient_allergy_reports_patient_id_patients_id_fk",
-          "tableFrom": "patient_allergy_reports",
-          "tableTo": "patients",
-          "columnsFrom": [
-            "patient_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "patient_allergy_reports_onboarding_link_id_patient_onboarding_links_id_fk": {
-          "name": "patient_allergy_reports_onboarding_link_id_patient_onboarding_links_id_fk",
-          "tableFrom": "patient_allergy_reports",
-          "tableTo": "patient_onboarding_links",
-          "columnsFrom": [
-            "onboarding_link_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "patient_allergy_reports_reviewed_by_professional_id_professionals_id_fk": {
-          "name": "patient_allergy_reports_reviewed_by_professional_id_professionals_id_fk",
-          "tableFrom": "patient_allergy_reports",
-          "tableTo": "professionals",
-          "columnsFrom": [
-            "reviewed_by_professional_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "chk_patient_allergy_reports_onboarding_link": {
-          "name": "chk_patient_allergy_reports_onboarding_link",
-          "value": "\"patient_allergy_reports\".\"source\" <> 'ONBOARDING' OR \"patient_allergy_reports\".\"onboarding_link_id\" IS NOT NULL"
-        },
-        "chk_patient_allergy_reports_review_state": {
-          "name": "chk_patient_allergy_reports_review_state",
-          "value": "(\n        \"patient_allergy_reports\".\"status\" = 'PENDING_REVIEW'\n        AND \"patient_allergy_reports\".\"reviewed_by_professional_id\" IS NULL\n        AND \"patient_allergy_reports\".\"reviewed_at\" IS NULL\n        AND \"patient_allergy_reports\".\"dismiss_reason\" IS NULL\n        AND \"patient_allergy_reports\".\"confirmed_allergy_ids\" IS NULL\n      ) OR (\n        \"patient_allergy_reports\".\"status\" = 'CONFIRMED'\n        AND \"patient_allergy_reports\".\"reviewed_by_professional_id\" IS NOT NULL\n        AND \"patient_allergy_reports\".\"reviewed_at\" IS NOT NULL\n        AND \"patient_allergy_reports\".\"dismiss_reason\" IS NULL\n        AND cardinality(\"patient_allergy_reports\".\"confirmed_allergy_ids\") > 0\n      ) OR (\n        \"patient_allergy_reports\".\"status\" = 'DISMISSED'\n        AND \"patient_allergy_reports\".\"reviewed_by_professional_id\" IS NOT NULL\n        AND \"patient_allergy_reports\".\"reviewed_at\" IS NOT NULL\n        AND \"patient_allergy_reports\".\"dismiss_reason\" IS NOT NULL\n        AND \"patient_allergy_reports\".\"confirmed_allergy_ids\" IS NULL\n      )"
-        }
-      },
-      "isRLSEnabled": false
     }
   },
   "enums": {
@@ -5599,22 +5456,6 @@
         "LATEX",
         "CONTRAST",
         "OTHER"
-      ]
-    },
-    "public.allergy_report_source": {
-      "name": "allergy_report_source",
-      "schema": "public",
-      "values": [
-        "ONBOARDING"
-      ]
-    },
-    "public.allergy_report_status": {
-      "name": "allergy_report_status",
-      "schema": "public",
-      "values": [
-        "PENDING_REVIEW",
-        "CONFIRMED",
-        "DISMISSED"
       ]
     },
     "public.allergy_severity": {
