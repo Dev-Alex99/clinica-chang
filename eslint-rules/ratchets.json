@@ -39,7 +39,7 @@
     "src/lib/psychology/psychology-service.ts": 940,
     "src/lib/schedules/schedule-blocks-service.test.ts": 649,
     "src/lib/schedules/schedule-service.test.ts": 739,
-    "src/lib/schedules/schedule-service.ts": 1301
+    "src/lib/schedules/schedule-service.ts": 1259
   },
   "apiJsonCasts": {
     "src/components/atendimento/clinical/conditions-strip.tsx": 1,
