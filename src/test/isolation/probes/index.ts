@@ -1,0 +1,18 @@
+import type { ServiceProbe } from "../service-probe";
+import { ADMIN_PROBES } from "./admin.probes";
+import { CLINICAL_PROBES } from "./clinical.probes";
+import { DOCUMENT_PROBES } from "./documents.probes";
+import { PATIENT_PROBES } from "./patients.probes";
+import { SCHEDULING_PROBES } from "./scheduling.probes";
+
+/**
+ * Every service probe, by area. A new clinic service export goes into the file of its area;
+ * the coverage test names any export left without a probe.
+ */
+export const SERVICE_PROBES: readonly ServiceProbe[] = [
+  ...ADMIN_PROBES,
+  ...SCHEDULING_PROBES,
+  ...PATIENT_PROBES,
+  ...CLINICAL_PROBES,
+  ...DOCUMENT_PROBES,
+];
