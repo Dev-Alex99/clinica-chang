@@ -125,6 +125,11 @@ export const ATTACHMENT_CATEGORIES = [
 export type AttachmentCategory = (typeof ATTACHMENT_CATEGORIES)[number];
 export const attachmentCategoryEnum = pgEnum("attachment_category", ATTACHMENT_CATEGORIES);
 
+/** Files stored for an issued clinical document. Spec 05 adds `PADES_SIGNED`. */
+export const DOCUMENT_FILE_KINDS = ["ISSUED_PDF", "LEGACY_REGENERATED_PDF"] as const;
+export type DocumentFileKind = (typeof DOCUMENT_FILE_KINDS)[number];
+export const documentFileKindEnum = pgEnum("document_file_kind", DOCUMENT_FILE_KINDS);
+
 export const INTERNAL_REFERRAL_KINDS = ["INTERNAL_REFERRAL", "RETURN_SUGGESTION"] as const;
 export type InternalReferralKind = (typeof INTERNAL_REFERRAL_KINDS)[number];
 export const internalReferralKindEnum = pgEnum("internal_referral_kind", INTERNAL_REFERRAL_KINDS);

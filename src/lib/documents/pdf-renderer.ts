@@ -1,7 +1,6 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import type { PDFFont, PDFPage, RGB } from "pdf-lib";
 import type { ClinicalDocumentType } from "@/db/schema/enums";
-import { getClinicProfile } from "@/lib/env";
 import type { ClinicProfile } from "@/lib/env";
 
 /**
@@ -104,7 +103,7 @@ export interface RenderClinicalDocumentPdfInput {
   readonly documentType: ClinicalDocumentType;
   readonly verificationCode: string;
   readonly issuedAt: Date;
-  readonly clinic?: ClinicProfile | undefined;
+  readonly clinic: ClinicProfile;
   readonly patient: {
     readonly fullName: string;
     readonly socialName: string | null;
@@ -1088,14 +1087,14 @@ interface DocumentViaConfig {
 }
 
 /**
- * Generates a branded `application/pdf` binary (`Uint8Array`) for a Clínica Chang
- * clinical document using `pdf-lib` with zero native binary dependencies.
+ * Generates a branded clinical document PDF with `pdf-lib`. Deterministic: no
+ * clock-based metadata (both dates are `issuedAt`), so equal input gives equal bytes.
  */
 export async function renderClinicalDocumentPdfBytes(
   input: RenderClinicalDocumentPdfInput,
 ): Promise<Uint8Array> {
-  const clinic = input.clinic ?? getClinicProfile();
-  const pdfDoc = await PDFDocument.create();
+  const { clinic } = input;
+  const pdfDoc = await PDFDocument.create({ updateMetadata: false });
   const titlePt = resolveDocumentTitlePt(input.documentType, input.payload);
 
   pdfDoc.setTitle(sanitizeWinAnsi(`${titlePt} - ${clinic.name}`));
@@ -1103,6 +1102,7 @@ export async function renderClinicalDocumentPdfBytes(
   pdfDoc.setCreator("Clínica Chang EHR");
   pdfDoc.setProducer("Clínica Chang PDF Engine");
   pdfDoc.setCreationDate(input.issuedAt);
+  pdfDoc.setModificationDate(input.issuedAt);
 
   const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);

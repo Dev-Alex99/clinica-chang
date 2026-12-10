@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
 import { ModalDialog } from "@/components/shared/modal-dialog";
+import { ClinicSettingsScopeNotice, ClinicSettingsSummary } from "./clinic-settings-notices";
 import { AUDIT_ACTION_OPTIONS, getAuditActionLabel } from "@/lib/audit/audit-actions";
 import { AUDIT_RESOURCE_TYPE_OPTIONS, getAuditResourceTypeLabel } from "@/lib/audit/audit-resource-types";
 import { apiFetch } from "@/lib/client/api-fetch";
@@ -2017,15 +2018,13 @@ export function AdminDashboardClient() {
           </button>
         </div>
 
+        <ClinicSettingsScopeNotice />
         {!isClinicSettingsExpanded && clinicSettings !== null && (
-          <p className="mt-2 truncate text-xs text-slate-600">
-            <span className="font-semibold text-[#263547]">{clinicSettings.clinicName}</span>
-            {" • "}
-            {clinicSettings.city}
-            {clinicSettings.cnpj !== null && clinicSettings.cnpj.length > 0
-              ? ` • CNPJ ${clinicSettings.cnpj}`
-              : ""}
-          </p>
+          <ClinicSettingsSummary
+            clinicName={clinicSettings.clinicName}
+            city={clinicSettings.city}
+            cnpj={clinicSettings.cnpj}
+          />
         )}
 
         {isClinicSettingsExpanded && (

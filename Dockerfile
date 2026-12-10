@@ -44,7 +44,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/docker/bootstrap.mjs ./docker/boo
 COPY --from=builder --chown=nextjs:nodejs /app/docker/cid-ciap-catalog.json ./docker/cid-ciap-catalog.json
 COPY --from=builder --chown=nextjs:nodejs /app/docker/entrypoint.sh ./docker/entrypoint.sh
 
-RUN mkdir -p /app/storage/attachments && \
+RUN mkdir -p /app/storage/attachments /app/storage/documents && \
     chown -R nextjs:nodejs /app/storage && \
     chmod +x /app/docker/entrypoint.sh
 
