@@ -34,6 +34,11 @@
 - On 2026-12-10, worktree isolation prevented an agent from writing to the main checkout (`.scratch/`) in one case. Other agents could tick ticket files.
 - On 2026-12-10, conflicts in `eslint-rules/ratchets.json` were resolved by taking the per-file minimum (helper `research/tools/resolve-ratchets.py`) until ticket 00/07 (merge driver) lands.
 
+### 2026-12-10 — Merge driver and self-healing test DBs
+- On 2026-12-10, as of `clinica-chang@978ea3a` (ticket 00/07), `eslint-rules/ratchets.json` merges through a git merge driver, `scripts/merge-ratchets.mjs`, assigned in `.gitattributes`. For each file it keeps the lower cap, and it drops any entry missing on either side, so a rebaseline on one branch does not survive a merge. `pnpm setup:git` registers the driver; the chief of staff ran it in the main checkout on 2026-12-10, and linked worktrees share that config. The manual helper `research/tools/resolve-ratchets.py` was superseded by the driver that day.
+- On 2026-12-10, as of `clinica-chang@7034b3e` (ticket 00/08), Vitest global setup drops and recreates a per-worktree `*_test` database whose applied migration history is no longer a prefix of the journal (`src/test/migration-history.ts`). A diverged `*_dev` database is refused instead. This replaced the manual `recreateTestDatabase` step that tickets 01/13, 01/14 and 01/06 had needed after renumbering a migration.
+- On 2026-12-10, running about 10 agents at once pushed the load average to about 43 on 14 cores, and one E2E run failed with a DB connection timeout. The chief of staff then limited concurrency to about 5 implementers.
+
 ## Related Pages
 - [Doctor-First Program](../decisions/doctor-first-program.md)
 - [Wiki Index](../index.md)
