@@ -17,19 +17,11 @@ import {
 import { extractApiErrorMessage, formatDateTimeBahia, formatFileSize } from "./types";
 import type { AttachmentDto } from "./types";
 import { VoiceDictationButton } from "./voice-dictation-button";
+import { applyUltrasoundTemplate, hasWrittenFindings, ULTRASOUND_TEMPLATES } from "./ultrasound-templates";
+import type { UltrasoundTemplate } from "./ultrasound-templates";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { apiFetch } from "@/lib/client/api-fetch";
-
-function appendDictatedText(current: string | null | undefined, chunk: string): string {
-  const cleanChunk = chunk.trim();
-  const base = current ?? "";
-  if (cleanChunk.length === 0) {
-    return base;
-  }
-  if (base.trim().length === 0) {
-    return cleanChunk;
-  }
-  return /\s$/.test(base) ? `${base}${cleanChunk}` : `${base} ${cleanChunk}`;
-}
+import { appendDictatedText } from "./text-append";
 
 interface SpecialtyFormsProps {
   readonly patientId: string;
@@ -39,85 +31,6 @@ interface SpecialtyFormsProps {
   readonly disabled: boolean;
   readonly onChange: (next: SpecialtyPayload) => void;
 }
-
-interface UltrasoundTemplate {
-  readonly label: string;
-  readonly examType: string;
-  readonly probe: string;
-  readonly findingsByRegion: readonly { readonly region: string; readonly description: string }[];
-  readonly conclusion: string;
-}
-
-const ULTRASOUND_TEMPLATES: readonly UltrasoundTemplate[] = [
-  {
-    label: "Abdome Total",
-    examType: "Ultrassonografia de Abdome Total",
-    probe: "Convexo 3,5 MHz",
-    findingsByRegion: [
-      {
-        region: "Fígado",
-        description:
-          "Dimensões normais, contornos regulares e ecotextura homogênea, sem lesões focais.",
-      },
-      {
-        region: "Vesícula Biliar",
-        description:
-          "Normodistendida, paredes finas e regulares, conteúdo anecogênico, sem cálculos.",
-      },
-      {
-        region: "Pâncreas e Baço",
-        description: "Morfologia, dimensões e ecotextura preservadas.",
-      },
-      {
-        region: "Rins e Bexiga",
-        description:
-          "Rins tópicos, dimensões preservadas, sem dilatação pielocalicial ou litíase. Bexiga de paredes regulares.",
-      },
-    ],
-    conclusion: "Exame ultrassonográfico do abdome total dentro dos limites da normalidade.",
-  },
-  {
-    label: "Tireoide",
-    examType: "Ultrassonografia da Tireoide",
-    probe: "Linear de alta frequência 7,5–12 MHz",
-    findingsByRegion: [
-      {
-        region: "Lobo Direito",
-        description: "Dimensões normais, contornos regulares, ecotextura homogênea.",
-      },
-      {
-        region: "Lobo Esquerdo",
-        description: "Dimensões normais, contornos regulares, ecotextura homogênea.",
-      },
-      {
-        region: "Istmo e Linfonodos Cervicais",
-        description: "Istmo de espessura preservada. Ausência de linfonodomegalias suspeitas.",
-      },
-    ],
-    conclusion: "Glândula tireoide de aspecto ultrassonográfico normal.",
-  },
-  {
-    label: "Obstétrico",
-    examType: "Ultrassonografia Obstétrica",
-    probe: "Convexo 3,5–5 MHz",
-    findingsByRegion: [
-      {
-        region: "Feto / Biometria",
-        description:
-          "Feto único, situação longitudinal, apresentação cefálica, batimentos cardíacos fetais presentes e rítmicos.",
-      },
-      {
-        region: "Placenta",
-        description: "Inserção tópica, ecotextura homogênea, grau compatível com idade gestacional.",
-      },
-      {
-        region: "Líquido Amniótico",
-        description: "Volume normal para a idade gestacional (ILA adequado).",
-      },
-    ],
-    conclusion: "Gestação tópica única, feto vivo com vitalidade e crescimento preservados.",
-  },
-];
 
 function parseOptionalInt(value: string): number | null {
   const trimmed = value.trim();
@@ -863,6 +776,7 @@ function UltrassonografiaForm({
   const [isLoadingAttachments, setIsLoadingAttachments] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [pendingTemplate, setPendingTemplate] = useState<UltrasoundTemplate | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const loadAttachments = useCallback(async (): Promise<void> => {
@@ -899,20 +813,15 @@ function UltrassonografiaForm({
     void loadAttachments();
   }, [loadAttachments]);
 
-  function applyTemplate(template: UltrasoundTemplate): void {
+  function requestTemplate(template: UltrasoundTemplate): void {
     if (disabled) {
       return;
     }
-    onChange({
-      ...payload,
-      examType: template.examType,
-      probe: template.probe,
-      findingsByRegion: template.findingsByRegion.map((item) => ({
-        region: item.region,
-        description: item.description,
-      })),
-      conclusion: template.conclusion,
-    });
+    if (hasWrittenFindings(payload)) {
+      setPendingTemplate(template);
+      return;
+    }
+    onChange(applyUltrasoundTemplate(payload, template));
   }
 
   function handleAddFinding(): void {
@@ -995,7 +904,7 @@ function UltrassonografiaForm({
               key={tpl.label}
               type="button"
               onClick={() => {
-                applyTemplate(tpl);
+                requestTemplate(tpl);
               }}
               className="rounded-lg border border-[#9ED8DF] bg-white px-3 py-1 text-xs font-semibold text-[#1E7A84] transition-colors hover:bg-[#263547] hover:text-white"
             >
@@ -1003,6 +912,20 @@ function UltrassonografiaForm({
             </button>
           ))}
         </div>
+      )}
+      {pendingTemplate !== null && (
+        <ConfirmDialog
+          title="Substituir os achados atuais pelo modelo?"
+          message={`Os achados e a conclusão já escritos serão trocados pelo modelo "${pendingTemplate.label}".`}
+          confirmLabel="Substituir"
+          onConfirm={() => {
+            onChange(applyUltrasoundTemplate(payload, pendingTemplate));
+            setPendingTemplate(null);
+          }}
+          onCancel={() => {
+            setPendingTemplate(null);
+          }}
+        />
       )}
 
       {/* Exam metadata */}

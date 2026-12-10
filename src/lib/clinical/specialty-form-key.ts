@@ -51,6 +51,41 @@ export function payloadSchemaKeyFor(
   return MEDICAL_PAYLOAD_SCHEMA_KEYS[resolved];
 }
 
+/** An empty payload of a clinical form, as a new prontuário starts. */
+export function createDefaultSpecialtyPayload(formKey: MedicalFormKey): SpecialtyPayload {
+  switch (formKey) {
+    case "CLINICA_GERAL":
+      return {
+        specialty: "CLINICA_GERAL",
+        schemaVersion: 1,
+        vitals: {},
+        physicalExam: null,
+        followUpDays: null,
+      };
+    case "ALERGOLOGIA":
+      return {
+        specialty: "ALERGOLOGIA",
+        schemaVersion: 1,
+        triggers: [],
+        prickTestResults: [],
+        immunotherapyProtocol: null,
+        anaphylaxisActionPlan: null,
+      };
+    case "ULTRASSONOGRAFIA":
+      return {
+        specialty: "ULTRASSONOGRAFIA",
+        schemaVersion: 1,
+        examType: "Ultrassonografia",
+        clinicalIndication: null,
+        equipment: null,
+        probe: null,
+        findingsByRegion: [],
+        conclusion: null,
+        recommendations: null,
+      };
+  }
+}
+
 /** The versioned schema key stored in `clinical_records.schema_version` for a payload. */
 export function schemaVersionKeyFor(payload: SpecialtyPayload): string {
   switch (payload.specialty) {

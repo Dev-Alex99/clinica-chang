@@ -146,6 +146,7 @@ flowchart LR
 | `GET` | `/patients/:id/clinical-records` | `DOCTOR` | Historial cronológico de prontuários médicos del paciente (con adendas). |
 | `GET` | `/encounters/:id/clinical-record` | `DOCTOR` | Obtiene el prontuário asociado a un encuentro (o estado vacío si no iniciado). |
 | `PUT` | `/encounters/:id/clinical-record` | `DOCTOR` | Crea o guarda borrador (`DRAFT`) de SOAP + `specialty_payload` validado por Zod según especialidad. Rechaza con `409` si ya está `SIGNED`. |
+| `POST` | `/clinical-records/:id/convert-form` | `DOCTOR` (autor) | Solo para un borrador cuyo `specialty_payload` no es el formulario de la especialidad del atendimento (al guardarlo, `422 SPECIALTY_FORM_MISMATCH`). Sustituye el formulario por uno vacío del formulario correcto y conserva el texto SOAP y los códigos. Exige confirmación explícita en la UI y queda auditado como `CLINICAL_RECORD_FORM_CONVERTED` (formulario de origen, de destino y nombres de los campos descartados, sin contenido clínico). |
 | `POST` | `/clinical-records/:id/sign` | `DOCTOR` (autor) | Firma y bloquea definitivamente el prontuário (`SIGNED`), calculando `content_hash` SHA-256 y `signed_at`. |
 | `POST` | `/clinical-records/:id/addendums` | `DOCTOR` | Agrega una adenda inmutable (*append-only*) a un prontuário ya firmado. |
 
