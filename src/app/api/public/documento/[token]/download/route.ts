@@ -9,6 +9,7 @@ import {
   downloadSharedDocumentPdf,
 } from "@/lib/documents/share-service";
 import { logger } from "@/lib/logger";
+import { PUBLIC_RATE_LIMITS, withPublicRateLimit } from "@/lib/rate-limit/public-route";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -22,7 +23,7 @@ interface PublicDocumentDownloadRouteContext {
   readonly params: Promise<{ readonly token: string }>;
 }
 
-export async function POST(
+async function downloadSharedDocument(
   request: NextRequest,
   context: PublicDocumentDownloadRouteContext,
 ): Promise<NextResponse> {
@@ -98,3 +99,5 @@ export async function POST(
     );
   }
 }
+
+export const POST = withPublicRateLimit(PUBLIC_RATE_LIMITS.documentShareDownload, downloadSharedDocument);

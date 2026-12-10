@@ -1,8 +1,8 @@
 {
   "maxLines": {
     "src/components/admin/admin-dashboard-client.tsx": 3881,
-    "src/components/atendimento/clinical-encounter-workspace.tsx": 1695,
-    "src/components/atendimento/clinical/documents-panel.tsx": 3088,
+    "src/components/atendimento/clinical-encounter-workspace.tsx": 1677,
+    "src/components/atendimento/clinical/documents-panel.tsx": 3040,
     "src/components/atendimento/clinical/exams-panel.tsx": 821,
     "src/components/atendimento/clinical/specialty-forms.tsx": 1399,
     "src/components/atendimento/doctor-queue-client.tsx": 1241,
@@ -12,7 +12,7 @@
     "src/components/painel/tv-panel-client.tsx": 1238,
     "src/components/public/consent-sign-client.tsx": 1098,
     "src/components/public/onboarding-form.tsx": 1437,
-    "src/components/recepcao/agenda-panel.tsx": 3180,
+    "src/components/recepcao/agenda-panel.tsx": 3147,
     "src/components/recepcao/patient-panel.tsx": 1874,
     "src/components/recepcao/queue-board.tsx": 1980,
     "src/components/recepcao/schedule-config-modal.tsx": 1451,
@@ -32,7 +32,7 @@
     "src/lib/documents/document-service.test.ts": 1201,
     "src/lib/documents/document-service.ts": 1157,
     "src/lib/documents/pdf-renderer.ts": 1580,
-    "src/lib/encounters/encounter-service.ts": 1070,
+    "src/lib/encounters/encounter-service.ts": 1064,
     "src/lib/finance/finance-service.ts": 990,
     "src/lib/finance/receipt-pdf.ts": 784,
     "src/lib/patients/prontuario-export.ts": 1937,
@@ -43,12 +43,8 @@
     "src/lib/schedules/schedule-service.ts": 1301
   },
   "apiJsonCasts": {
-    "src/components/atendimento/clinical-encounter-workspace.tsx": 4,
-    "src/components/atendimento/clinical/allergies-banner.tsx": 1,
     "src/components/atendimento/clinical/conditions-strip.tsx": 1,
-    "src/components/atendimento/clinical/documents-panel.tsx": 5,
     "src/components/atendimento/clinical/exams-panel.tsx": 1,
-    "src/components/atendimento/clinical/history-panel.tsx": 1,
     "src/components/atendimento/clinical/medications-strip.tsx": 1,
     "src/components/atendimento/clinical/specialty-forms.tsx": 1,
     "src/components/financeiro/financeiro-client.tsx": 4,
