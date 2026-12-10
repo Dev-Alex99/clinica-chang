@@ -61,7 +61,7 @@ Todo dato que cruza una frontera de confianza **debe** validarse con un esquema 
 | Regla | Qué exige | Excepción heredada |
 | :--- | :--- | :--- |
 | `clinica/max-lines-ratchet` | Ningún archivo nuevo supera **600 líneas** (contando líneas en blanco y comentarios). | `maxLines`: tope individual igual al tamaño del archivo cuando se registró. |
-| `clinica/no-api-json-cast` | En `src/`, no se aplica `as Tipo` sobre el resultado de `res.json()` o de `fetch`, ni sobre variables, propiedades o desestructuraciones que lo contengan. Se permiten `as unknown` y `as const`. La respuesta se valida con un esquema Zod o con un *type guard*. | `apiJsonCasts`: número de casts que tenía cada archivo. |
+| `clinica/no-api-json-cast` | En `src/`, no se aplica `as Tipo` sobre el resultado de `res.json()` o de `fetch`, ni sobre variables, propiedades o desestructuraciones que lo contengan. Se permiten `as unknown` y `as const`. Como `res.json()` devuelve `any`, tampoco se le da tipo sin `as`: la regla también rechaza que su resultado llegue a una variable con anotación (`const data: Foo = await res.json()`), al primer parámetro tipado de un *callback* de `.then` o al `return` de una función con tipo de retorno declarado. Se permiten `unknown` y `Promise<unknown>`. La respuesta se valida con un esquema Zod o con un *type guard*. | `apiJsonCasts`: número de casts y anotaciones de este tipo que tenía cada archivo. |
 
 Las listas funcionan como un trinquete: **solo pueden bajar**.
 - Si un archivo heredado crece, o suma un cast, el lint falla. Hay que extraer código o validar la respuesta. No se sube el tope.

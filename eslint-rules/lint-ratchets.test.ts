@@ -113,6 +113,71 @@ describe("API response cast ratchet", () => {
     expect(castFindings(await ruleIdsFor(componentPath, code))).toBe(0);
   });
 
+  it.each([
+    [
+      "a typed variable",
+      [
+        "export async function loadPatient(res: Response): Promise<string> {",
+        "  const data: PatientDto = await res.json();",
+        "  return data.id;",
+        "}",
+      ],
+    ],
+    [
+      "a typed variable assigned later",
+      [
+        "export async function loadPatient(res: Response): Promise<string> {",
+        "  let data: PatientDto | null = null;",
+        "  data = await res.json();",
+        "  return data?.id ?? '';",
+        "}",
+      ],
+    ],
+    [
+      "a typed `.then` callback parameter",
+      [
+        "export function loadPatient(): Promise<string> {",
+        '  return fetch("/api/patient").then((r) => r.json()).then((data: PatientDto) => data.id);',
+        "}",
+      ],
+    ],
+    [
+      "a function with a declared return type",
+      [
+        "export async function loadPatient(res: Response): Promise<PatientDto> {",
+        "  return res.json();",
+        "}",
+      ],
+    ],
+    [
+      "an arrow function with a declared return type",
+      ["export const loadPatient = async (res: Response): Promise<PatientDto> => res.json();"],
+    ],
+  ])("fails when the parsed response is given a type through %s, without `as`", async (_label, lines) => {
+    const code = ["type PatientDto = { readonly id: string };", ...lines, ""].join("\n");
+
+    expect(castFindings(await ruleIdsFor(componentPath, code))).toBe(1);
+  });
+
+  it("allows typing the response as unknown, and typing the Response object itself", async () => {
+    const code = [
+      "export async function load(): Promise<unknown> {",
+      '  const res: Response = await fetch("/api/patient");',
+      "  const body: unknown = await res.json();",
+      "  return body;",
+      "}",
+      "export function raw(res: Response): Promise<unknown> {",
+      "  return res.json();",
+      "}",
+      "export function ping(): Promise<boolean> {",
+      '  return fetch("/api/ping").then((response: Response) => response.ok);',
+      "}",
+      "",
+    ].join("\n");
+
+    expect(castFindings(await ruleIdsFor(componentPath, code))).toBe(0);
+  });
+
   it("fails when a legacy file adds one more cast than it is allowed", async () => {
     const source = await readFile(path.join(repoRoot, legacyPath), "utf8");
     const extraCast = [
