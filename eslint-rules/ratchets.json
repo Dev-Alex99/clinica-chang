@@ -17,12 +17,12 @@
     "src/components/recepcao/queue-board.tsx": 1980,
     "src/components/recepcao/schedule-config-modal.tsx": 1451,
     "src/components/shared/quick-schedule-modal.tsx": 1075,
-    "src/db/seed.ts": 1813,
+    "src/db/seed.ts": 1809,
     "src/lib/admin/admin-service.ts": 1264,
     "src/lib/admin/users-service.test.ts": 612,
     "src/lib/admin/users-service.ts": 1155,
-    "src/lib/appointments/appointment-service.test.ts": 760,
-    "src/lib/appointments/appointment-service.ts": 759,
+    "src/lib/appointments/appointment-service.test.ts": 757,
+    "src/lib/appointments/appointment-service.ts": 627,
     "src/lib/catalogs/br-clinical-catalogs.ts": 2573,
     "src/lib/clinical/clinical-service.test.ts": 860,
     "src/lib/clinical/clinical-service.ts": 1365,
@@ -39,8 +39,8 @@
     "src/lib/psychology/psychology-service.test.ts": 628,
     "src/lib/psychology/psychology-service.ts": 952,
     "src/lib/schedules/schedule-blocks-service.test.ts": 649,
-    "src/lib/schedules/schedule-service.test.ts": 743,
-    "src/lib/schedules/schedule-service.ts": 1316
+    "src/lib/schedules/schedule-service.test.ts": 739,
+    "src/lib/schedules/schedule-service.ts": 1301
   },
   "apiJsonCasts": {
     "src/components/atendimento/clinical-encounter-workspace.tsx": 4,

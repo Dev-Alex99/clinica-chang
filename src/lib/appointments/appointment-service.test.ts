@@ -23,11 +23,11 @@ import {
   getClinicCatalog,
   InvalidAppointmentTransitionError,
   listAppointments,
-  ScheduleConflictError,
   updateAppointment,
 } from "@/lib/appointments/appointment-service";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
+import { configureWorkingHours } from "@/test/fixtures/working-hours";
 
 describe("Clinic Catalog & Appointments Service (Integration)", () => {
   let pool: Pool;
@@ -235,6 +235,8 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
         isPrimary: true,
       },
     ]);
+
+    await configureWorkingHours(db, [doctor1ProfId, doctor2ProfId]);
 
     await db.insert(patients).values([
       {
@@ -464,9 +466,8 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
       createdAppointmentIds.push(first.id);
 
       // Overlapping by 15 minutes without allowOverlap -> 409 ScheduleConflictError
-      let caughtError: unknown;
-      try {
-        await createAppointment(
+      await expect(
+        createAppointment(
           secretaryActor,
           {
             patientId: patientLegalNameOnlyId,
@@ -478,16 +479,12 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
           },
           clientMeta,
           db,
-        );
-      } catch (error: unknown) {
-        caughtError = error;
-      }
-
-      expect(caughtError).toBeInstanceOf(ScheduleConflictError);
-      if (caughtError instanceof ScheduleConflictError) {
-        expect(caughtError.statusCode).toBe(409);
-        expect(caughtError.conflictingAppointmentId).toBe(first.id);
-      }
+        ),
+      ).rejects.toMatchObject({
+        name: "ScheduleConflictError",
+        statusCode: 409,
+        conflictingAppointmentId: first.id,
+      });
 
       // Back-to-back slot (14:30-15:00) does NOT conflict
       const adjacent = await createAppointment(

@@ -28,6 +28,7 @@ import {
   users,
 } from "./schema";
 import { isDisposableDatabaseUrl } from "./disposable-database";
+import { requireMapId, seedDemoWorkingHours } from "./seed-demo-support";
 import type {
   AllergyCategory,
   AllergySeverity,
@@ -608,14 +609,6 @@ interface DevDemoContext {
   readonly profIdByEmail: ReadonlyMap<string, string>;
 }
 
-function requireMapId(map: ReadonlyMap<string, string>, key: string, label: string): string {
-  const id = map.get(key);
-  if (id === undefined) {
-    throw new Error(`Missing required ${label} in seed context: ${key}`);
-  }
-  return id;
-}
-
 async function seedDevDemoData(ctx: DevDemoContext): Promise<void> {
   const db = getDb();
 
@@ -650,6 +643,8 @@ async function seedDevDemoData(ctx: DevDemoContext): Promise<void> {
     "psicologa@clinicachang.local",
     "Dra. Beatriz professional",
   );
+
+  await seedDemoWorkingHours(db, [drCarlosProfId, draMarianaProfId, draBeatrizProfId]);
 
   const specGeneralId = requireMapId(ctx.specialtyByCode, "GENERAL_MEDICINE", "specialty");
   const specAllergyId = requireMapId(ctx.specialtyByCode, "ALLERGY_IMMUNOLOGY", "specialty");
@@ -1785,6 +1780,7 @@ async function seed(): Promise<void> {
     user_roles: await countRows("user_roles"),
     professionals: await countRows("professionals"),
     professional_specialties: await countRows("professional_specialties"),
+    professional_schedules: await countRows("professional_schedules"),
     patients: await countRows("patients"),
     patient_allergies: await countRows("patient_allergies"),
     patient_conditions: await countRows("patient_conditions"),

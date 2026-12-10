@@ -96,7 +96,7 @@ const professionalDaySlotGridSchema = z.object({
   worksToday: z.boolean(),
   blockedReason: z.string().nullable().optional(),
   blockType: z.enum(SCHEDULE_BLOCK_TYPES).nullable().optional(),
-  isDefaultSchedule: z.boolean(),
+  hasConfiguredSchedule: z.boolean(),
   slotDurationMinutes: z.number(),
   totalSlots: z.number(),
   bookedSlots: z.number(),
@@ -1846,7 +1846,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                               </span>
                             ) : (
                               <span className="inline-flex items-center rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                                Não atende neste dia
+                                {prof.hasConfiguredSchedule ? "Não atende neste dia" : "Agenda não configurada"}
                               </span>
                             )}
                           </div>
