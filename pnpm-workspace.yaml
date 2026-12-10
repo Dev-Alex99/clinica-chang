@@ -1,4 +1,6 @@
 allowBuilds:
   esbuild: true
+# Refuse to install on a Node version outside package.json "engines" (jsdom needs >=22.22.2).
+engineStrict: true
 overrides:
   postcss: ^8.5.34
