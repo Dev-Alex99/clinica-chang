@@ -12,6 +12,7 @@ import { AUDIT_ACTION_OPTIONS, getAuditActionLabel } from "@/lib/audit/audit-act
 import { AUDIT_RESOURCE_TYPE_OPTIONS, getAuditResourceTypeLabel } from "@/lib/audit/audit-resource-types";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { DEFAULT_MEDICAL_FORM_KEY, formKeyForPayloadSchemaKey } from "@/lib/clinical/specialty-form-key";
+import { memberInvitationMessage } from "./member-invitation-message";
 import { formatSpecialtyForm, SpecialtyFormFields } from "./specialty-form-fields";
 
 const BAHIA_TIMEZONE = "America/Bahia";
@@ -169,8 +170,6 @@ const adminUsersResponseSchema = z.object({
 
 const adminUserMutationResponseSchema = z.object({
   user: adminUserDtoSchema,
-  /** Set when the email already had an account on the platform: it was linked, not created. */
-  linkedExistingAccount: z.boolean().optional(),
 });
 
 const USER_ROLE_OPTIONS: readonly { readonly value: UserRole; readonly label: string }[] = [
@@ -1439,17 +1438,12 @@ export function AdminDashboardClient() {
         return;
       }
 
-      const parsed = adminUserMutationResponseSchema.parse(json);
+      const message = isEditMode
+        ? `Dados de ${adminUserMutationResponseSchema.parse(json).user.fullName} atualizados com sucesso.`
+        : memberInvitationMessage(json);
       resetUserForm();
       setIsUserModalOpen(false);
-      setUserFeedback({
-        kind: "success",
-        message: isEditMode
-          ? `Dados de ${parsed.user.fullName} atualizados com sucesso.`
-          : parsed.linkedExistingAccount === true
-            ? `${parsed.user.fullName} (${parsed.user.email}) já tinha conta e foi adicionado(a) à clínica; nome e senha não foram alterados.`
-            : `Usuário ${parsed.user.fullName} (${parsed.user.email}) cadastrado com sucesso.`,
-      });
+      setUserFeedback({ kind: "success", message });
       await Promise.all([
         loadUsers(),
         loadOverview(),

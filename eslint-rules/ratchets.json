@@ -1,6 +1,6 @@
 {
   "maxLines": {
-    "src/components/admin/admin-dashboard-client.tsx": 3274,
+    "src/components/admin/admin-dashboard-client.tsx": 3268,
     "src/components/atendimento/clinical-encounter-workspace.tsx": 1618,
     "src/components/atendimento/clinical/documents-panel.tsx": 2360,
     "src/components/atendimento/clinical/exams-panel.tsx": 821,

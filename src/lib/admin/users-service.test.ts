@@ -10,6 +10,8 @@ import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor, Role } from "@/lib/auth/roles";
 import { createSession } from "@/lib/auth/session";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { inviteClinicMember } from "@/lib/invitations/invitation-service";
+import { addMemberByInvitation } from "@/test/member-invitations";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import {
@@ -17,7 +19,6 @@ import {
   AdminUserInUseError,
   AdminUserNotFoundError,
   AdminUserValidationError,
-  createAdminUser,
   deleteAdminUser,
   getAdminUser,
   listAdminUsers,
@@ -27,6 +28,8 @@ import type { CreateAdminUserInput } from "./users-service";
 
 const clientMeta: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-admin-users-service" };
 const PASSWORD = "SenhaInicial!2026";
+/** The password a shared account's holder chose when it joined its second clinic. */
+const SHARED_PASSWORD = "SenhaDaTitular!2026";
 
 function actorOf(userId: string, role: Role): AuthActor {
   return { userId, roles: [role], isActive: true, professionalId: null, councilType: null, councilNumber: null };
@@ -60,37 +63,32 @@ describe("clinic team: users are memberships of the active clinic (clinica_chang
     await databases.end();
   });
 
-  async function secretaryOf(clinic: TestClinic, admin: AuthActor) {
-    const { user } = await createAdminUser(
-      clinic.scope,
-      admin,
-      { identifier: `rec.${suffix()}`, fullName: "Secretária de Teste", password: PASSWORD, roles: ["SECRETARY"] },
-      clientMeta,
-    );
-    return user;
+  function secretaryOf(clinic: TestClinic, admin: AuthActor) {
+    return addMemberByInvitation(databases, clinic, admin, {
+      identifier: `rec.${suffix()}`,
+      fullName: "Secretária de Teste",
+      password: PASSWORD,
+      roles: ["SECRETARY"],
+    });
   }
 
   /** An account that works in both clinics: SECRETARY in A, DOCTOR in B. */
   async function sharedMember() {
-    const inB = await createAdminUser(
-      clinicB.scope,
-      adminB,
-      {
-        identifier: `compartilhada.${suffix()}@clinicachang.local`,
-        fullName: "Dra. Compartilhada",
-        password: PASSWORD,
-        roles: ["DOCTOR"],
-        councilNumber: `S${suffix()}`,
-      },
-      clientMeta,
-    );
-    const inA = await createAdminUser(
-      clinicA.scope,
+    const inB = await addMemberByInvitation(databases, clinicB, adminB, {
+      identifier: `compartilhada.${suffix()}@clinicachang.local`,
+      fullName: "Dra. Compartilhada",
+      password: PASSWORD,
+      roles: ["DOCTOR"],
+      councilNumber: `S${suffix()}`,
+    });
+    const inA = await addMemberByInvitation(
+      databases,
+      clinicA,
       adminA,
-      { identifier: inB.user.email, fullName: "Outro Nome", password: "OutraSenha!2026", roles: ["SECRETARY"] },
-      clientMeta,
+      { identifier: inB.email, fullName: "Outro Nome", password: "OutraSenha!2026", roles: ["SECRETARY"] },
+      { currentPassword: PASSWORD, newPassword: SHARED_PASSWORD },
     );
-    return { userId: inB.user.id, email: inB.user.email, linked: inA };
+    return { userId: inB.id, email: inB.email, linked: inA };
   }
 
   it("keeps doctors and the reception out of user management", async () => {
@@ -100,7 +98,7 @@ describe("clinic team: users are memberships of the active clinic (clinica_chang
     for (const actor of [doctor, secretary]) {
       await expect(listAdminUsers(clinicA.scope, actor)).rejects.toBeInstanceOf(AuthorizationError);
       await expect(
-        createAdminUser(
+        inviteClinicMember(
           clinicA.scope,
           actor,
           { identifier: `x.${suffix()}`, fullName: "Bloqueado", password: PASSWORD, roles: ["SECRETARY"] },
@@ -110,24 +108,28 @@ describe("clinic team: users are memberships of the active clinic (clinica_chang
     }
   });
 
-  it("creates a new account in the clinic with a temporary password and an audit trail there", async () => {
+  it("adds a new account with a temporary password once it accepts, with an audit trail in the clinic", async () => {
     const identifier = `rec.${suffix()}`;
-    const { user, linkedExistingAccount } = await createAdminUser(
-      clinicA.scope,
-      adminA,
-      { identifier, fullName: "Recepção Nova", password: PASSWORD, roles: ["SECRETARY"] },
-      clientMeta,
-    );
+    const user = await addMemberByInvitation(databases, clinicA, adminA, {
+      identifier,
+      fullName: "Recepção Nova",
+      password: PASSWORD,
+      roles: ["SECRETARY"],
+    });
 
-    expect(linkedExistingAccount).toBe(false);
-    expect(user).toMatchObject({ email: `${identifier}@clinicachang.cloud`, roles: ["SECRETARY"], isActive: true });
+    expect(user).toMatchObject({
+      email: `${identifier}@clinicachang.cloud`,
+      fullName: "Recepção Nova",
+      roles: ["SECRETARY"],
+      isActive: true,
+    });
     const [account] = await databases.owner.select().from(users).where(eq(users.id, user.id));
     expect(account?.mustChangePassword).toBe(true);
     const audited = await clinicA.scope.run((tx) =>
       tx
-        .select({ id: auditLogs.id })
+        .select({ action: auditLogs.action })
         .from(auditLogs)
-        .where(and(eq(auditLogs.resourceId, user.id), eq(auditLogs.action, "USER_CREATED"))),
+        .where(and(eq(auditLogs.actorId, user.id), eq(auditLogs.action, "INVITATION_ACCEPTED"))),
     );
     expect(audited).toHaveLength(1);
   });
@@ -145,24 +147,26 @@ describe("clinic team: users are memberships of the active clinic (clinica_chang
       councilUf: "BA",
     } satisfies Omit<CreateAdminUserInput, "identifier">;
 
-    const { user } = await createAdminUser(
-      clinicA.scope,
-      adminA,
-      { ...doctor, identifier: `doc.${suffix()}`, rqe: "4321", defaultRoomId: roomId, specialtyIds: [specialtyId] },
-      clientMeta,
-    );
+    const user = await addMemberByInvitation(databases, clinicA, adminA, {
+      ...doctor,
+      identifier: `doc.${suffix()}`,
+      rqe: "4321",
+      defaultRoomId: roomId,
+      specialtyIds: [specialtyId],
+    });
     expect(user.professional).toMatchObject({
       councilNumber,
       rqe: "4321",
       defaultRoomId: roomId,
       specialtyIds: [specialtyId],
+      signatureTitle: `Dr. Conselho — CRM-BA ${councilNumber} | RQE 4321`,
     });
 
     await expect(
-      createAdminUser(clinicA.scope, adminA, { ...doctor, identifier: `doc.${suffix()}` }, clientMeta),
+      inviteClinicMember(clinicA.scope, adminA, { ...doctor, identifier: `doc.${suffix()}` }, clientMeta),
     ).rejects.toSatisfy(hasCode("COUNCIL_ALREADY_EXISTS"));
-    const inB = await createAdminUser(clinicB.scope, adminB, { ...doctor, identifier: `doc.${suffix()}` }, clientMeta);
-    expect(inB.user.professional?.councilNumber).toBe(councilNumber);
+    const inB = await addMemberByInvitation(databases, clinicB, adminB, { ...doctor, identifier: `doc.${suffix()}` });
+    expect(inB.professional?.councilNumber).toBe(councilNumber);
   });
 
   it("refuses a room or specialty of another clinic for a professional profile", async () => {
@@ -176,10 +180,10 @@ describe("clinic team: users are memberships of the active clinic (clinica_chang
     } satisfies Omit<CreateAdminUserInput, "identifier">;
 
     await expect(
-      createAdminUser(clinicA.scope, adminA, { ...base, identifier: `r.${suffix()}`, defaultRoomId: roomOfB }, clientMeta),
+      inviteClinicMember(clinicA.scope, adminA, { ...base, identifier: `r.${suffix()}`, defaultRoomId: roomOfB }, clientMeta),
     ).rejects.toSatisfy(hasCode("INVALID_REFERENCE"));
     await expect(
-      createAdminUser(
+      inviteClinicMember(
         clinicA.scope,
         adminA,
         { ...base, identifier: `r.${suffix()}`, specialtyIds: [specialtyOfB] },
@@ -188,21 +192,20 @@ describe("clinic team: users are memberships of the active clinic (clinica_chang
     ).rejects.toSatisfy(hasCode("INVALID_REFERENCE"));
   });
 
-  it("adds an existing account by email without touching its name or password", async () => {
+  it("adds an existing account by email with its own name, and the password its holder chose on accepting", async () => {
     const { userId, linked } = await sharedMember();
 
-    expect(linked.linkedExistingAccount).toBe(true);
-    expect(linked.user).toMatchObject({ id: userId, fullName: "Dra. Compartilhada", roles: ["SECRETARY"] });
+    expect(linked).toMatchObject({ id: userId, fullName: "Dra. Compartilhada", roles: ["SECRETARY"] });
     const [account] = await databases.owner.select().from(users).where(eq(users.id, userId));
     expect(account?.fullName).toBe("Dra. Compartilhada");
-    expect(await verifyPassword(PASSWORD, account?.passwordHash ?? "")).toBe(true);
+    expect(await verifyPassword(SHARED_PASSWORD, account?.passwordHash ?? "")).toBe(true);
     expect((await getAdminUser(clinicB.scope, adminB, userId)).roles).toEqual(["DOCTOR"]);
 
     await expect(
-      createAdminUser(
+      inviteClinicMember(
         clinicA.scope,
         adminA,
-        { identifier: linked.user.email, fullName: "De Novo", password: PASSWORD, roles: ["ADMIN"] },
+        { identifier: linked.email, fullName: "De Novo", password: PASSWORD, roles: ["ADMIN"] },
         clientMeta,
       ),
     ).rejects.toSatisfy(hasCode("USER_ALREADY_EXISTS"));
@@ -355,9 +358,11 @@ describe("clinic team: users are memberships of the active clinic (clinica_chang
   });
 
   it("deletes an unused account, keeps one with history, and only removes a shared one from the clinic", async () => {
-    const unused = await secretaryOf(clinicA, adminA);
-    expect((await deleteAdminUser(clinicA.scope, adminA, unused.id, clientMeta)).id).toBe(unused.id);
-    expect(await databases.owner.select().from(users).where(eq(users.id, unused.id))).toHaveLength(0);
+    // Accepting an invitation is itself history (the holder signed in), so an unused member is a
+    // fixture account that never did anything.
+    const unused = await clinicA.fixtures.user({ roles: ["SECRETARY"] });
+    expect((await deleteAdminUser(clinicA.scope, adminA, unused, clientMeta)).id).toBe(unused);
+    expect(await databases.owner.select().from(users).where(eq(users.id, unused))).toHaveLength(0);
 
     const withHistory = await secretaryOf(clinicA, adminA);
     await clinicA.scope.run((tx) =>

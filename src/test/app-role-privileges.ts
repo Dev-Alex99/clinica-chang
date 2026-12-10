@@ -30,6 +30,7 @@ export const APP_ROLE_TABLE_PRIVILEGES: ReadonlyMap<string, readonly TablePrivil
   ["audit_logs", APPEND_ONLY],
   ["ciap2_codes", READ_ONLY],
   ["cid10_codes", READ_ONLY],
+  ["clinic_invitations", READ_WRITE],
   ["clinical_document_files", APPEND_ONLY],
   ["clinical_documents", READ_WRITE],
   ["clinical_record_addendums", APPEND_ONLY],
@@ -76,8 +77,10 @@ export const APP_ROLE_SEQUENCE_PRIVILEGES: ReadonlyMap<string, readonly Sequence
  * prints them. Trigger functions are left out: nobody can call them directly.
  */
 export const APP_ROLE_DEFINER_ROUTINES: ReadonlySet<string> = new Set([
+  "account_has_pending_invitation(uuid,timestamp with time zone)",
   "list_user_clinics(uuid)",
   "locate_clinic_by_consent_token(character)",
+  "locate_clinic_by_invitation_code(character)",
   "locate_clinic_by_onboarding_token(character)",
   "locate_clinic_by_share_token(text)",
   "locate_clinic_by_tv_device_token(character)",

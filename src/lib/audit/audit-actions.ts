@@ -129,6 +129,9 @@ export const AUDIT_ACTIONS = {
   USER_UPDATED: "Usuário atualizado",
   USER_PASSWORD_RESET: "Senha redefinida",
   USER_DELETED: "Usuário excluído",
+  MEMBER_INVITED: "Convite de membro criado",
+  INVITATION_ACCEPTED: "Convite aceito",
+  INVITATION_ACCEPT_FAILED: "Falha ao aceitar convite",
   TV_DEVICE_PAIRED: "TV vinculada",
   TV_DEVICE_REVOKED: "TV desvinculada",
 

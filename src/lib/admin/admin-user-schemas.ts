@@ -174,13 +174,6 @@ export class AdminUserConflictError extends Error {
   }
 }
 
-/** Result of adding a member: a new account, or an existing one linked to the clinic as it was. */
-export interface CreatedAdminUser {
-  readonly user: AdminUserSummary;
-  /** `true` when the email already had an account: its name and password were left untouched. */
-  readonly linkedExistingAccount: boolean;
-}
-
 export class AdminUserNotFoundError extends Error {
   public readonly statusCode = 404 as const;
   public readonly code = "USER_NOT_FOUND" as const;

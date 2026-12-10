@@ -10,7 +10,7 @@ import { listUserClinics, resolveClinicActorProfile } from "@/lib/auth/clinic-me
 import type { ClinicMembership } from "@/lib/auth/clinic-membership";
 import { assertValidTotp, defaultMfaDependencies, MfaError, redeemRecoveryCode } from "@/lib/auth/mfa/mfa-service";
 import type { MfaDependencies } from "@/lib/auth/mfa/mfa-service";
-import { isMfaRequiredForRoles } from "@/lib/auth/mfa/mfa-policy";
+import { isMfaRequired } from "@/lib/auth/mfa/mfa-policy";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import type { Role } from "@/lib/auth/roles";
 import { createSession, findSessionIdentity, recordClinicSelected, revokeSession } from "@/lib/auth/session";
@@ -96,6 +96,7 @@ const loginUserColumns = {
   isActive: users.isActive,
   mustChangePassword: users.mustChangePassword,
   mfaEnabled: users.mfaEnabled,
+  mfaRequired: users.mfaRequired,
 };
 
 type LoginUserRow = {
@@ -106,7 +107,21 @@ type LoginUserRow = {
   readonly isActive: boolean;
   readonly mustChangePassword: boolean;
   readonly mfaEnabled: boolean;
+  readonly mfaRequired: boolean;
 };
+
+const pendingInvitationRowSchema = z.object({ pending: z.boolean() });
+
+/**
+ * An account without any clinic may still sign in to accept an invitation it holds (a new account
+ * created by "Adicionar membro"); otherwise it has nothing to do here (spec 02, D3 and ticket 14).
+ */
+async function hasPendingInvitation(db: AppDatabase, userId: string, now: Date): Promise<boolean> {
+  const result = await db.execute(
+    sql`SELECT account_has_pending_invitation(${userId}::uuid, ${now.toISOString()}::timestamptz) AS pending`,
+  );
+  return pendingInvitationRowSchema.parse(result.rows[0]).pending;
+}
 
 // Verified when no account matches, so response time does not reveal which users exist.
 let decoyHash: Promise<string> | null = null;
@@ -257,7 +272,9 @@ export async function loginWithPassword(
   const activeClinic = pickLoginClinic(clinics, input.clinicId ?? found.currentClinicId);
   const profile =
     activeClinic === null ? null : await resolveClinicActorProfile(db, userRow.id, activeClinic.clinicId);
-  if (clinics.length === 0 || (activeClinic !== null && profile === null)) {
+  const noClinicToEnter =
+    clinics.length === 0 && !(await hasPendingInvitation(db, userRow.id, deps.clock()));
+  if (noClinicToEnter || (activeClinic !== null && profile === null)) {
     await recordAuditEvent(db, {
       actorId: userRow.id,
       action: "LOGIN_FAILED",
@@ -270,7 +287,7 @@ export async function loginWithPassword(
   }
 
   const roles = profile?.roles ?? [];
-  const mfaSetupRequired = !userRow.mfaEnabled && isMfaRequiredForRoles(roles);
+  const mfaSetupRequired = !userRow.mfaEnabled && isMfaRequired(userRow, roles);
   const openSession = async (tx: AppTransaction): Promise<CreatedSession> => {
     // Rotate: the session being replaced (including a locked one) must not stay usable.
     await revokeSession(context.currentSessionToken, tx);

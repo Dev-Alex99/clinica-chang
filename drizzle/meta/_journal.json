@@ -239,6 +239,20 @@
       "when": 1796931257540,
       "tag": "0033_app_role_explicit_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796931617557,
+      "tag": "0034_clinic_invitations",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796931623422,
+      "tag": "0035_clinic_invitation_locators",
+      "breakpoints": true
     }
   ]
 }

@@ -8,13 +8,13 @@ import { exportDailyOperationalReportCsv, getDailyOperationalReport } from "@/li
 import { createRoom, deleteRoom, toggleRoomActive, updateRoom } from "@/lib/admin/rooms-service";
 import { createSpecialty, deleteSpecialty, updateSpecialty } from "@/lib/admin/specialties-service";
 import {
-  createAdminUser,
   deleteAdminUser,
   getAdminUser,
   isClinicMember,
   listAdminUsers,
 } from "@/lib/admin/users-service";
 import { updateAdminUser } from "@/lib/admin/users-update-service";
+import { inviteClinicMember } from "@/lib/invitations/invitation-service";
 import { PROBE_CLIENT_META as META } from "../service-probe";
 import type { ServiceProbe } from "../service-probe";
 
@@ -169,12 +169,12 @@ export const ADMIN_PROBES: readonly ServiceProbe[] = [
     },
   },
   {
-    operation: createAdminUser,
-    scenario: "adds a new secretary with a fresh email",
+    operation: inviteClinicMember,
+    scenario: "invites a new secretary with a fresh email",
     expect: "noLeak",
-    withoutPositiveControl: "a new account names no other row",
+    withoutPositiveControl: "the answer is the typed email and a new code, the same for any email",
     run: (w) =>
-      createAdminUser(
+      inviteClinicMember(
         w.scope,
         w.actors.admin,
         {
@@ -187,11 +187,31 @@ export const ADMIN_PROBES: readonly ServiceProbe[] = [
       ),
   },
   {
-    operation: createAdminUser,
-    scenario: "adds a doctor with the other clinic's room and specialty",
+    operation: inviteClinicMember,
+    // Spec 02, ticket 14: an existing account of the other clinic gets the same answer as an email
+    // nobody has (the phantom run types a fresh user name), with nothing of that account in it.
+    scenario: "invites the other clinic's doctor by email",
+    expect: "noLeak",
+    withoutPositiveControl: "the answer is the typed email and a new code, the same for any email",
+    run: async (w) => {
+      const invited = await inviteClinicMember(
+        w.scope,
+        w.actors.admin,
+        { identifier: w.target.doctorEmail, fullName: "Nome Sonda", password: PROBE_PASSWORD, roles: ["SECRETARY"] },
+        META,
+      );
+      if (await isClinicMember(w.scope, w.target.doctorUserId)) {
+        throw new Error("Inviting linked the other clinic's doctor to the acting clinic.");
+      }
+      return { ...invited, keys: Object.keys(invited.invitation).sort() };
+    },
+  },
+  {
+    operation: inviteClinicMember,
+    scenario: "invites a doctor with the other clinic's room and specialty",
     expect: "refused",
     run: (w) =>
-      createAdminUser(
+      inviteClinicMember(
         w.scope,
         w.actors.admin,
         {

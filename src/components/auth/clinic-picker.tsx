@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { z } from "zod";
 import { ClinicaChangLogo } from "@/components/brand/clinica-chang-logo";
+import { InvitationCodeForm } from "./invitation-code-form";
 
 export interface PickableClinic {
   readonly clinicId: string;
@@ -89,7 +90,8 @@ export function ClinicPicker({ platformName, clinics, activeClinicId, navigate =
 
           {clinics.length === 0 ? (
             <p className="text-sm text-[#263547]/85">
-              Sua conta não tem acesso ativo a nenhuma clínica. Fale com a administração da clínica.
+              Sua conta ainda não tem acesso ativo a nenhuma clínica. Se recebeu um código de convite,
+              informe-o abaixo; caso contrário, fale com a administração da clínica.
             </p>
           ) : (
             <ul className="space-y-2">
@@ -116,6 +118,8 @@ export function ClinicPicker({ platformName, clinics, activeClinicId, navigate =
               })}
             </ul>
           )}
+
+          <InvitationCodeForm navigate={navigate} />
 
           <button
             type="button"
