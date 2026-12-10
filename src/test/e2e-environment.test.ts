@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { Pool } from "pg";
+import { describe, expect, inject, it } from "vitest";
 import { isDisposableDatabaseUrl } from "@/db/disposable-database";
-import { resolveE2eEnvironment } from "./e2e-environment";
+import { appRoleDatabaseUrl, resolveE2eEnvironment } from "./e2e-environment";
 import { resolveTestDatabaseUrl, type TestDatabaseContext } from "./test-database";
 
 const MAIN_ROOT = "/home/dev/clinica-chang";
@@ -87,9 +88,31 @@ describe("resolveE2eEnvironment", () => {
     expect(baseUrl).toBe("http://localhost:4555");
   });
 
+  it("serves the app on the same E2E database through the application role", () => {
+    const { databaseUrl, appDatabaseUrl } = resolveE2eEnvironment(linkedWorktree("/work/a/feature"));
+
+    expect(appDatabaseUrl).toBe(appRoleDatabaseUrl(databaseUrl));
+    expect(databaseName(appDatabaseUrl)).toBe(databaseName(databaseUrl));
+  });
+
   it("rejects an E2E_PORT that is not a TCP port", () => {
     expect(() =>
       resolveE2eEnvironment(linkedWorktree("/work/a/feature", { processEnv: { E2E_PORT: "http" } })),
     ).toThrow(/E2E_PORT/);
+  });
+});
+
+describe("appRoleDatabaseUrl", () => {
+  it("connects as clinica_chang_app, like production, so Row-Level Security applies to the app", async () => {
+    const pool = new Pool({ connectionString: appRoleDatabaseUrl(inject("testDatabaseUrl")), max: 1 });
+    try {
+      const { rows } = await pool.query<{ role: string; patients: number }>(
+        "SELECT current_user AS role, (SELECT count(*)::int FROM patients) AS patients",
+      );
+      // Without a clinic in the transaction, strict RLS hides every clinic row.
+      expect(rows).toEqual([{ role: "clinica_chang_app", patients: 0 }]);
+    } finally {
+      await pool.end();
+    }
   });
 });

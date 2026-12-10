@@ -4,8 +4,10 @@ import { resolveTestDatabaseUrl, type TestDatabaseContext } from "./test-databas
 
 /** Where one worktree's Playwright run keeps its app and data. */
 export interface E2eEnvironment {
-  /** Disposable database the app under test runs against; recreated on every run. */
+  /** Disposable database of the run, as the schema owner: it is recreated and seeded with this URL. */
   databaseUrl: string;
+  /** The same database as the application role: the URL the app under test serves with. */
+  appDatabaseUrl: string;
   port: number;
   baseUrl: string;
 }
@@ -23,6 +25,20 @@ function toE2eDatabaseUrl(testDatabaseUrl: string): string {
     throw new Error("The test database name must end in _test to derive the E2E database from it.");
   }
   url.pathname = `/${name.slice(0, -TEST_SUFFIX.length)}${E2E_SUFFIX}`;
+  return url.toString();
+}
+
+/** Role the deployed app connects as (`docker-compose.coolify.yml`); it is subject to RLS. */
+const APP_ROLE = "clinica_chang_app";
+
+/**
+ * The same database, acting as the application role. The E2E login is the owner (often a
+ * superuser, which bypasses Row-Level Security), so the session switches to the app role on
+ * connect: the app under test then sees exactly what the deployed app sees.
+ */
+export function appRoleDatabaseUrl(databaseUrl: string): string {
+  const url = new URL(databaseUrl);
+  url.searchParams.set("options", `-c role=${APP_ROLE}`);
   return url.toString();
 }
 
@@ -47,8 +63,10 @@ function resolvePort(context: TestDatabaseContext): number {
  */
 export function resolveE2eEnvironment(context: TestDatabaseContext): E2eEnvironment {
   const port = resolvePort(context);
+  const databaseUrl = toE2eDatabaseUrl(resolveTestDatabaseUrl(context));
   return {
-    databaseUrl: toE2eDatabaseUrl(resolveTestDatabaseUrl(context)),
+    databaseUrl,
+    appDatabaseUrl: appRoleDatabaseUrl(databaseUrl),
     port,
     baseUrl: `http://localhost:${port}`,
   };

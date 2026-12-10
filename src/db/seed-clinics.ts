@@ -7,6 +7,7 @@ import { LEGACY_CLINIC_ID, parseClinicId } from "./clinic-id";
 import type { ClinicId } from "./clinic-id";
 import type { AppDatabase } from "./index";
 import { clinics, professionalSpecialties, professionals, specialties, users } from "./schema";
+import { CLINIC_CHANG_QUEUE_PATIENT, DEMO_CLINIC_QUEUE_PATIENT, seedWaitingPatient } from "./seed-demo-queues";
 import { seedDemoWorkingHours } from "./seed-demo-support";
 import { createTenantScope } from "./tenant-scope";
 
@@ -14,10 +15,13 @@ import { createTenantScope } from "./tenant-scope";
 export const DEMO_CLINIC_ID: ClinicId = parseClinicId("00000000-0000-7000-8000-000000000002");
 
 // DEV-ONLY credentials — NEVER used in production (the seed only runs them outside production).
+/** The demo clinic's ADMIN, also a doctor there: a user of that clinic only. */
+export const DEMO_CLINIC_ADMIN_EMAIL = "admin@clinicademo.local";
 const DEMO_CLINIC_ADMIN = {
-  email: "admin@clinicademo.local",
+  email: DEMO_CLINIC_ADMIN_EMAIL,
   fullName: "Dra. Helena Prado",
   devPassword: "DevOnly!DemoAdmin2026",
+  councilNumber: "45678",
 } as const;
 
 /** An account that works in clinic nº 1 and in the demo clinic, so login shows the clinic picker. */
@@ -58,19 +62,32 @@ async function ensureDemoClinic(owner: AppDatabase): Promise<void> {
   });
 }
 
-/** A doctor profile of the account in `clinicId` (one per clinic, D2), with hours to book. */
-async function ensureDoctorProfile(owner: AppDatabase, clinicId: ClinicId, userId: string): Promise<void> {
-  await createTenantScope(clinicId, owner).run(async (tx) => {
+interface DemoDoctor {
+  readonly fullName: string;
+  readonly councilNumber: string;
+}
+
+/**
+ * A doctor profile of the account in `clinicId` (one per clinic, D2), with hours to book.
+ * Returns the profile's id.
+ */
+async function ensureDoctorProfile(
+  owner: AppDatabase,
+  clinicId: ClinicId,
+  userId: string,
+  doctor: DemoDoctor,
+): Promise<string> {
+  return createTenantScope(clinicId, owner).run(async (tx) => {
     // The owner bypasses RLS, so every read names the clinic.
     await tx
       .insert(professionals)
       .values({
         userId,
         councilType: "CRM",
-        councilNumber: MULTI_CLINIC_USER.councilNumber,
+        councilNumber: doctor.councilNumber,
         councilUf: "BA",
         cboCode: "225125",
-        signatureTitlePt: `${MULTI_CLINIC_USER.fullName} — CRM-BA ${MULTI_CLINIC_USER.councilNumber}`,
+        signatureTitlePt: `${doctor.fullName} — CRM-BA ${doctor.councilNumber}`,
       })
       .onConflictDoNothing({ target: [professionals.clinicId, professionals.userId] });
     const [profile] = await tx
@@ -89,27 +106,43 @@ async function ensureDoctorProfile(owner: AppDatabase, clinicId: ClinicId, userI
       .values({ professionalId: profile.id, specialtyId: generalMedicine.id, isPrimary: true })
       .onConflictDoNothing({ target: [professionalSpecialties.professionalId, professionalSpecialties.specialtyId] });
     await seedDemoWorkingHours(tx, [profile.id]);
+    return profile.id;
   });
 }
 
 /**
- * Dev seed of the clinics (spec 02, ticket 11): clinic nº 1 (Clínica Chang, created by the
- * migrations) with the template catalog, a second demo clinic provisioned like `clinic:create`
- * does, and one account that is a doctor in both. Idempotent: every run leaves the same state.
+ * Dev seed of the clinics (spec 02, tickets 11 and 12): clinic nº 1 (Clínica Chang, created by
+ * the migrations) with the template catalog, a second demo clinic provisioned like
+ * `clinic:create` does, whose ADMIN is also a doctor there, and one account that is a doctor in
+ * both with one waiting patient in each. Idempotent: every run leaves the same state.
  */
 export async function seedDemoClinics(owner: AppDatabase): Promise<void> {
   await createTenantScope(LEGACY_CLINIC_ID, owner).run(seedClinicTemplate);
   await upsertDevAccount(owner, DEMO_CLINIC_ADMIN);
   await ensureDemoClinic(owner);
+  const demoAdmin = await addClinicMember(owner, {
+    clinic: DEMO_CLINIC_ID,
+    email: DEMO_CLINIC_ADMIN.email,
+    roles: ["DOCTOR"],
+    source: "seed",
+  });
+  await ensureDoctorProfile(owner, DEMO_CLINIC_ID, demoAdmin.userId, DEMO_CLINIC_ADMIN);
 
   await upsertDevAccount(owner, MULTI_CLINIC_USER);
-  for (const clinicId of [LEGACY_CLINIC_ID, DEMO_CLINIC_ID]) {
+  const queues = [
+    { clinicId: LEGACY_CLINIC_ID, patient: CLINIC_CHANG_QUEUE_PATIENT },
+    { clinicId: DEMO_CLINIC_ID, patient: DEMO_CLINIC_QUEUE_PATIENT },
+  ];
+  for (const { clinicId, patient } of queues) {
     const member = await addClinicMember(owner, {
       clinic: clinicId,
       email: MULTI_CLINIC_USER.email,
       roles: ["DOCTOR"],
       source: "seed",
     });
-    await ensureDoctorProfile(owner, clinicId, member.userId);
+    const professionalId = await ensureDoctorProfile(owner, clinicId, member.userId, MULTI_CLINIC_USER);
+    await createTenantScope(clinicId, owner).run((tx) =>
+      seedWaitingPatient(tx, clinicId, patient, { professionalId, userId: member.userId }),
+    );
   }
 }
