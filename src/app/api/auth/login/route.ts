@@ -13,7 +13,12 @@ import { getRateLimitStore, rateLimitKey } from "@/lib/rate-limit/rate-limit-sto
 
 const LOGIN_IP_ROUTE = "POST /api/auth/login";
 const LOGIN_ACCOUNT_ROUTE = "POST /api/auth/login#account";
-const LOGIN_RATE_LIMIT_MAX_REQUESTS = 12;
+/**
+ * A ceiling for the clinic's shared public IP, not the brute-force guard: a login with
+ * MFA is two requests and unlocking the inactivity screen is one more, so a shift start
+ * easily passes 12. The real limits are per account (below) and per user for MFA codes.
+ */
+const LOGIN_RATE_LIMIT_MAX_REQUESTS = 60;
 const LOGIN_RATE_LIMIT_WINDOW_MS = 5 * 60_000;
 
 const ACCOUNT_RATE_LIMIT_MAX_REQUESTS = 10;
