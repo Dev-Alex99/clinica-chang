@@ -4,6 +4,7 @@ import path from "node:path";
 import process from "node:process";
 import { maxLinesRatchet } from "./max-lines-ratchet.mjs";
 import { noApiJsonCast } from "./no-api-json-cast.mjs";
+import { noConcurrentTransactionQueries } from "./no-concurrent-transaction-queries.mjs";
 import { noRatchetDisable } from "./no-ratchet-disable.mjs";
 import { parseRatchets } from "./ratchets-file.mjs";
 
@@ -13,6 +14,7 @@ export const MAX_LINES = 600;
 export const MAX_LINES_RULE = "clinica/max-lines-ratchet";
 export const API_JSON_CAST_RULE = "clinica/no-api-json-cast";
 export const NO_RATCHET_DISABLE_RULE = "clinica/no-ratchet-disable";
+export const CONCURRENT_TX_QUERIES_RULE = "clinica/no-concurrent-transaction-queries";
 
 /** Project source whose size is capped (root config files are left out). */
 export const MAX_LINES_FILES = ["src/**", "e2e/**", "scripts/**", "eslint-rules/**"];
@@ -30,6 +32,7 @@ export const clinicaPlugin = {
   rules: {
     "max-lines-ratchet": maxLinesRatchet,
     "no-api-json-cast": noApiJsonCast,
+    "no-concurrent-transaction-queries": noConcurrentTransactionQueries,
     "no-ratchet-disable": noRatchetDisable,
   },
 };
@@ -82,6 +85,13 @@ export function ratchetConfig(ratchets) {
       linterOptions: { reportUnusedDisableDirectives: "error" },
       rules: {
         [NO_RATCHET_DISABLE_RULE]: "error",
+      },
+    },
+    {
+      // pg runs one query at a time per client, so `Promise.all` over a transaction only hides order.
+      files: ["src/**/*.{ts,tsx}"],
+      rules: {
+        [CONCURRENT_TX_QUERIES_RULE]: "error",
       },
     },
     {

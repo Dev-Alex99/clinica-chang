@@ -92,17 +92,16 @@ async function loadPatientSafetyFacts(
   dbOrTx: DbOrTx,
   patientId: string,
 ): Promise<PatientSafetyFacts> {
-  const [allergyRows, pendingReports, medicationRows] = await Promise.all([
-    dbOrTx
-      .select({ substance: patientAllergies.substance, severity: patientAllergies.severity })
-      .from(patientAllergies)
-      .where(and(eq(patientAllergies.patientId, patientId), eq(patientAllergies.status, "ACTIVE"))),
-    loadPendingAllergyReports(dbOrTx, patientId),
-    dbOrTx
-      .select({ medicationName: patientMedications.medicationName })
-      .from(patientMedications)
-      .where(and(eq(patientMedications.patientId, patientId), eq(patientMedications.isActive, true))),
-  ]);
+  // One transaction client runs one query at a time, so these are awaited in order.
+  const allergyRows = await dbOrTx
+    .select({ substance: patientAllergies.substance, severity: patientAllergies.severity })
+    .from(patientAllergies)
+    .where(and(eq(patientAllergies.patientId, patientId), eq(patientAllergies.status, "ACTIVE")));
+  const pendingReports = await loadPendingAllergyReports(dbOrTx, patientId);
+  const medicationRows = await dbOrTx
+    .select({ medicationName: patientMedications.medicationName })
+    .from(patientMedications)
+    .where(and(eq(patientMedications.patientId, patientId), eq(patientMedications.isActive, true)));
   return {
     activeAllergies: [
       ...allergyRows,

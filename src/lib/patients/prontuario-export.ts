@@ -43,6 +43,8 @@ import {
 } from "@/lib/documents/pdf-renderer";
 import { getClinicProfile } from "@/lib/env";
 import type { ClinicProfile } from "@/lib/env";
+import { describeExportAllergyReport, loadExportAllergyReports } from "./prontuario-export-allergy-reports";
+import type { ExportAllergyReportItem } from "./prontuario-export-allergy-reports";
 import { patientIdParamSchema } from "./patient-schemas";
 import { PatientNotFoundError } from "./patient-service";
 
@@ -863,6 +865,7 @@ export async function exportPatientIntegralProntuarioPdf(
       .from(patientAllergies)
       .where(eq(patientAllergies.patientId, patientId))
       .orderBy(asc(patientAllergies.status), desc(patientAllergies.recordedAt));
+    const allergyReports = await loadExportAllergyReports(tx, patientId);
 
     const conditionsRows = await tx
       .select()
@@ -1052,6 +1055,7 @@ export async function exportPatientIntegralProntuarioPdf(
       exportingDoctor,
       exportedAt,
       allergies: allergiesRows,
+      allergyReports,
       conditions: conditionsRows,
       medications: medicationsRows,
       signedRecords,
@@ -1077,6 +1081,7 @@ export async function exportPatientIntegralProntuarioPdf(
         legalBasis: "LGPD_ART_18_CFM_1821_2007",
         excludedPsychologyRecords: true,
         allergiesCount: allergiesRows.length,
+        allergyReportsCount: allergyReports.length,
         conditionsCount: conditionsRows.length,
         medicationsCount: medicationsRows.length,
         signedRecordsCount: signedRecords.length,
@@ -1103,6 +1108,7 @@ interface RenderIntegralProntuarioInput {
   readonly exportingDoctor: ExportProfessionalIdentity | null;
   readonly exportedAt: Date;
   readonly allergies: readonly (typeof patientAllergies.$inferSelect)[];
+  readonly allergyReports: readonly ExportAllergyReportItem[];
   readonly conditions: readonly (typeof patientConditions.$inferSelect)[];
   readonly medications: readonly (typeof patientMedications.$inferSelect)[];
   readonly signedRecords: readonly ExportSignedRecordItem[];
@@ -1243,6 +1249,22 @@ async function renderIntegralProntuarioPdfBytes(
       color: TEXT_MUTED,
     });
     cursorY -= 16;
+  };
+
+  /** A list entry: a bold header, then a smaller detail paragraph. */
+  const drawBulletEntry = (header: string, detail: string | null, detailColor: RGB = TEXT_MUTED): void => {
+    const headerWrapped = wrapParagraph(header, fontBold, 8.8, CONTENT_WIDTH - 8);
+    const detailWrapped = detail === null ? [] : wrapParagraph(detail, fontRegular, 8.2, CONTENT_WIDTH - 12);
+    ensureSpace((headerWrapped.length + detailWrapped.length) * 12 + 4);
+    for (const line of headerWrapped) {
+      page.drawText(line, { x: MARGIN_X + 4, y: cursorY, size: 8.8, font: fontBold, color: BRAND_NAVY });
+      cursorY -= 12;
+    }
+    for (const line of detailWrapped) {
+      page.drawText(line, { x: MARGIN_X + 8, y: cursorY, size: 8.2, font: fontRegular, color: detailColor });
+      cursorY -= 11;
+    }
+    cursorY -= 4;
   };
 
   // --- Cover / Title Block ---
@@ -1386,34 +1408,22 @@ async function renderIntegralProntuarioPdfBytes(
         allergy.reaction !== null && allergy.reaction.trim().length > 0
           ? `  Reação: ${allergy.reaction.trim()} (Registrada em ${formatDateTimeBahiaPtBr(allergy.recordedAt)})`
           : `  Registrada em ${formatDateTimeBahiaPtBr(allergy.recordedAt)}`;
-      const lines = [
-        ...wrapParagraph(header, fontBold, 8.8, CONTENT_WIDTH - 8),
-        ...wrapParagraph(details, fontRegular, 8.2, CONTENT_WIDTH - 12),
-      ];
-      ensureSpace(lines.length * 12 + 4);
-      const headerWrapped = wrapParagraph(header, fontBold, 8.8, CONTENT_WIDTH - 8);
-      for (const l of headerWrapped) {
-        page.drawText(l, {
-          x: MARGIN_X + 4,
-          y: cursorY,
-          size: 8.8,
-          font: fontBold,
-          color: BRAND_NAVY,
-        });
-        cursorY -= 12;
-      }
-      const detailWrapped = wrapParagraph(details, fontRegular, 8.2, CONTENT_WIDTH - 12);
-      for (const l of detailWrapped) {
-        page.drawText(l, {
-          x: MARGIN_X + 8,
-          y: cursorY,
-          size: 8.2,
-          font: fontRegular,
-          color: TEXT_MUTED,
-        });
-        cursorY -= 11;
-      }
-      cursorY -= 4;
+      drawBulletEntry(header, details);
+    }
+  }
+  if (input.allergyReports.length > 0) {
+    ensureSpace(16);
+    page.drawText(sanitizeWinAnsi(`Relatadas pelo paciente (${input.allergyReports.length})`), {
+      x: MARGIN_X + 4,
+      y: cursorY,
+      size: 8.8,
+      font: fontBold,
+      color: BRAND_TEAL,
+    });
+    cursorY -= 14;
+    for (const report of input.allergyReports) {
+      const { header, detail } = describeExportAllergyReport(report);
+      drawBulletEntry(header, detail);
     }
   }
 
@@ -1439,34 +1449,7 @@ async function renderIntegralProntuarioPdfBytes(
       if (condition.notes !== null && condition.notes.trim().length > 0) {
         metaParts.push(`Observações: ${condition.notes.trim()}`);
       }
-
-      const headerWrapped = wrapParagraph(header, fontBold, 8.8, CONTENT_WIDTH - 8);
-      const metaWrapped =
-        metaParts.length > 0
-          ? wrapParagraph(`  ${metaParts.join("  |  ")}`, fontRegular, 8.2, CONTENT_WIDTH - 12)
-          : [];
-      ensureSpace((headerWrapped.length + metaWrapped.length) * 12 + 4);
-      for (const l of headerWrapped) {
-        page.drawText(l, {
-          x: MARGIN_X + 4,
-          y: cursorY,
-          size: 8.8,
-          font: fontBold,
-          color: BRAND_NAVY,
-        });
-        cursorY -= 12;
-      }
-      for (const l of metaWrapped) {
-        page.drawText(l, {
-          x: MARGIN_X + 8,
-          y: cursorY,
-          size: 8.2,
-          font: fontRegular,
-          color: TEXT_MUTED,
-        });
-        cursorY -= 11;
-      }
-      cursorY -= 4;
+      drawBulletEntry(header, metaParts.length > 0 ? `  ${metaParts.join("  |  ")}` : null);
     }
   }
 
@@ -1493,34 +1476,7 @@ async function renderIntegralProntuarioPdfBytes(
       if (med.notes !== null && med.notes.trim().length > 0) {
         metaParts.push(`Obs.: ${med.notes.trim()}`);
       }
-
-      const headerWrapped = wrapParagraph(header, fontBold, 8.8, CONTENT_WIDTH - 8);
-      const metaWrapped =
-        metaParts.length > 0
-          ? wrapParagraph(`  ${metaParts.join("  |  ")}`, fontRegular, 8.2, CONTENT_WIDTH - 12)
-          : [];
-      ensureSpace((headerWrapped.length + metaWrapped.length) * 12 + 4);
-      for (const l of headerWrapped) {
-        page.drawText(l, {
-          x: MARGIN_X + 4,
-          y: cursorY,
-          size: 8.8,
-          font: fontBold,
-          color: BRAND_NAVY,
-        });
-        cursorY -= 12;
-      }
-      for (const l of metaWrapped) {
-        page.drawText(l, {
-          x: MARGIN_X + 8,
-          y: cursorY,
-          size: 8.2,
-          font: fontRegular,
-          color: TEXT_MUTED,
-        });
-        cursorY -= 11;
-      }
-      cursorY -= 4;
+      drawBulletEntry(header, metaParts.length > 0 ? `  ${metaParts.join("  |  ")}` : null);
     }
   }
 
@@ -1799,35 +1755,7 @@ async function renderIntegralProntuarioPdfBytes(
         details.push(`Anexo: ${exam.attachmentFileName}`);
       }
 
-      const headerWrapped = wrapParagraph(header, fontBold, 8.8, CONTENT_WIDTH - 8);
-      const detailWrapped = wrapParagraph(
-        `  ${details.join("  |  ")}`,
-        fontRegular,
-        8.2,
-        CONTENT_WIDTH - 12,
-      );
-      ensureSpace((headerWrapped.length + detailWrapped.length) * 12 + 4);
-      for (const l of headerWrapped) {
-        page.drawText(l, {
-          x: MARGIN_X + 4,
-          y: cursorY,
-          size: 8.8,
-          font: fontBold,
-          color: BRAND_NAVY,
-        });
-        cursorY -= 12;
-      }
-      for (const l of detailWrapped) {
-        page.drawText(l, {
-          x: MARGIN_X + 8,
-          y: cursorY,
-          size: 8.2,
-          font: fontRegular,
-          color: TEXT_DARK,
-        });
-        cursorY -= 11;
-      }
-      cursorY -= 4;
+      drawBulletEntry(header, `  ${details.join("  |  ")}`, TEXT_DARK);
     }
   }
 

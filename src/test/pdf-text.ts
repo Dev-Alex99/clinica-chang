@@ -3,7 +3,8 @@ import { PDFDocument, PDFName, PDFRawStream } from "pdf-lib";
 
 /**
  * Extracts decompressed PDF content stream text (decoding pdf-lib `<HEX> Tj` strings)
- * so tests can assert what a rendered document prints.
+ * so tests can assert exact presence of medical data and total absence of segregated
+ * psychological data (CFP Res. 01/2009).
  */
 export async function extractPdfRawStreamText(pdfBytes: Uint8Array): Promise<string> {
   const pdfDoc = await PDFDocument.load(pdfBytes);

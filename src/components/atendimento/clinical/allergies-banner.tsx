@@ -1,22 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { AutocompleteInput } from "@/components/shared/autocomplete-input";
-import {
-  ALLERGY_CATEGORIES,
-  ALLERGY_SEVERITIES,
-} from "@/db/schema/enums";
-import type {
-  AllergyCategory,
-  AllergySeverity,
-  AllergyStatus,
-} from "@/db/schema/enums";
-import {
-  normalizeSearchText,
-  searchAllergens,
-} from "@/lib/catalogs/br-clinical-catalogs";
-import type { BrAllergenCatalogItem } from "@/lib/catalogs/br-clinical-catalogs";
+import type { AllergySeverity, AllergyStatus } from "@/db/schema/enums";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { notifyPatientSafetyChanged } from "@/lib/client/patient-safety";
 import { extractApiErrorMessage } from "./types";
@@ -24,10 +10,15 @@ import type { PatientAllergyDto } from "./types";
 import { patientAllergyListResponseSchema, UNEXPECTED_RESPONSE_MESSAGE } from "./api-schemas";
 import type { PatientAllergyReportDto } from "./api-schemas";
 import {
-  allergyReportReviewUrl,
-  DismissAllergyReportDialog,
-  ReportedAllergiesGroup,
-} from "./patient-reported-allergies";
+  AllergyFields,
+  allergyRequestFromDraft,
+  CATEGORY_LABELS,
+  emptyAllergyDraft,
+  SEVERITY_LABELS,
+  SUBSTANCE_REQUIRED_MESSAGE,
+} from "./allergy-fields";
+import { ConfirmAllergyReportForm } from "./confirm-allergy-report-form";
+import { DismissAllergyReportDialog, ReportedAllergiesGroup } from "./patient-reported-allergies";
 import { apiFetch } from "@/lib/client/api-fetch";
 
 interface AllergiesBannerProps {
@@ -35,49 +26,12 @@ interface AllergiesBannerProps {
   readonly embedded?: boolean;
 }
 
-const CATEGORY_LABELS: Readonly<Record<AllergyCategory, string>> = {
-  MEDICATION: "Medicamento",
-  FOOD: "Alimento",
-  ENVIRONMENTAL: "Ambiental",
-  LATEX: "Látex",
-  CONTRAST: "Contraste",
-  OTHER: "Outro",
-};
-
-const SEVERITY_LABELS: Readonly<Record<AllergySeverity, string>> = {
-  MILD: "Leve",
-  MODERATE: "Moderada",
-  SEVERE: "Grave",
-  LIFE_THREATENING: "Risco de Vida",
-};
-
 const SEVERITY_CHIP_CLASSES: Readonly<Record<AllergySeverity, string>> = {
   MILD: "border-red-300 bg-white text-red-900",
   MODERATE: "border-red-400 bg-red-100 text-red-950",
   SEVERE: "border-red-700 bg-red-600 text-white",
   LIFE_THREATENING: "border-red-950 bg-red-900 text-white font-bold",
 };
-
-function mapCatalogAllergenCategory(item: BrAllergenCatalogItem): AllergyCategory {
-  const normalizedName = normalizeSearchText(item.name);
-  if (normalizedName.includes("latex")) {
-    return "LATEX";
-  }
-  if (normalizedName.includes("contraste")) {
-    return "CONTRAST";
-  }
-  switch (item.category) {
-    case "Medicamento":
-      return "MEDICATION";
-    case "Alimento":
-      return "FOOD";
-    case "Ambiental":
-      return "ENVIRONMENTAL";
-    case "Inseto":
-    case "Contato":
-      return "OTHER";
-  }
-}
 
 export function AllergiesBanner({ patientId, embedded = false }: AllergiesBannerProps) {
   const [allergies, setAllergies] = useState<readonly PatientAllergyDto[]>([]);
@@ -93,15 +47,7 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
   const [confirmingReport, setConfirmingReport] = useState<PatientAllergyReportDto | null>(null);
   const [dismissingReport, setDismissingReport] = useState<PatientAllergyReportDto | null>(null);
 
-  const [category, setCategory] = useState<AllergyCategory>("MEDICATION");
-  const [substance, setSubstance] = useState("");
-  const [severity, setSeverity] = useState<AllergySeverity>("MODERATE");
-  const [reaction, setReaction] = useState("");
-
-  const allergenSuggestions = useMemo(
-    () => searchAllergens(substance, 12),
-    [substance],
-  );
+  const [draft, setDraft] = useState(emptyAllergyDraft);
 
   const loadAllergies = useCallback(async (): Promise<void> => {
     setIsLoading(true);
@@ -141,47 +87,27 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
 
   async function handleCreateAllergy(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    const trimmedSubstance = substance.trim();
-    if (trimmedSubstance.length === 0) {
-      setErrorMessage("Informe a substância alérgica.");
+    if (draft.substance.trim().length === 0) {
+      setErrorMessage(SUBSTANCE_REQUIRED_MESSAGE);
       return;
     }
 
     setIsSubmitting(true);
     setErrorMessage(null);
-    const allergy = {
-      category,
-      substance: trimmedSubstance,
-      severity,
-      reaction: reaction.trim().length > 0 ? reaction.trim() : null,
-      status: "ACTIVE",
-    };
     try {
-      // Registering a patient's report confirms it in the same request.
-      const response = await apiFetch(
-        confirmingReport === null
-          ? `/api/v1/patients/${patientId}/allergies`
-          : allergyReportReviewUrl(patientId, confirmingReport.id),
-        {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(
-            confirmingReport === null ? allergy : { outcome: "CONFIRMED", allergies: [allergy] },
-          ),
-        },
-      );
+      const response = await apiFetch(`/api/v1/patients/${patientId}/allergies`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(allergyRequestFromDraft(draft)),
+      });
       const json: unknown = await response.json().catch(() => null);
       if (!response.ok) {
         setErrorMessage(extractApiErrorMessage(json, "Não foi possível registrar a alergia."));
         return;
       }
-      setSubstance("");
-      setReaction("");
-      setCategory("MEDICATION");
-      setSeverity("MODERATE");
+      setDraft(emptyAllergyDraft());
       setShowForm(false);
-      setConfirmingReport(null);
       notifyPatientSafetyChanged();
       await loadAllergies();
     } catch {
@@ -228,11 +154,7 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
 
   function startConfirmingReport(report: PatientAllergyReportDto): void {
     setConfirmingReport(report);
-    setSubstance(report.reportedText);
-    setReaction("");
-    setCategory("MEDICATION");
-    setSeverity("MODERATE");
-    setShowForm(true);
+    setShowForm(false);
   }
 
   const wrapperClass = embedded
@@ -399,6 +321,21 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
         </div>
       )}
 
+      {confirmingReport !== null && (
+        <ConfirmAllergyReportForm
+          key={confirmingReport.id}
+          patientId={patientId}
+          report={confirmingReport}
+          onCancel={() => {
+            setConfirmingReport(null);
+          }}
+          onConfirmed={() => {
+            setConfirmingReport(null);
+            notifyPatientSafetyChanged();
+            void loadAllergies();
+          }}
+        />
+      )}
       {showForm && (
         <form
           onSubmit={(event) => {
@@ -406,131 +343,12 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
           }}
           className="mt-2 grid gap-2 rounded-xl border border-red-200 bg-white p-2.5 sm:grid-cols-2 lg:grid-cols-12"
         >
-          {confirmingReport !== null && (
-            <p className="text-[11px] text-amber-900 sm:col-span-2 lg:col-span-12">
-              Relato do paciente: “{confirmingReport.reportedText}”. Ajuste a substância antes de salvar.
-            </p>
-          )}
-          <div className="lg:col-span-3">
-            <label
-              htmlFor="allergy-substance"
-              className="mb-0.5 block text-[11px] font-semibold text-[#263547]"
-            >
-              Substância *
-            </label>
-            <AutocompleteInput<BrAllergenCatalogItem>
-              id="allergy-substance"
-              required
-              value={substance}
-              onChange={setSubstance}
-              items={allergenSuggestions}
-              onSelect={(item) => {
-                setSubstance(item.name);
-                setCategory(mapCatalogAllergenCategory(item));
-                if (
-                  reaction.trim().length === 0 &&
-                  item.defaultReaction !== undefined &&
-                  item.defaultReaction.trim().length > 0
-                ) {
-                  setReaction(item.defaultReaction);
-                }
-              }}
-              getSearchText={(item) => `${item.category} ${item.defaultReaction ?? ""}`}
-              placeholder="Ex.: Dipirona, Penicilina, Látex"
-              ariaLabel="Substância alérgica"
-              emptyMessage="Substância fora do catálogo — pressione Salvar para manter o texto."
-              className="!rounded-lg !border-slate-300 !px-2.5 !py-1 !pr-8 !text-xs !text-[#263547]"
-              renderOption={(item) => (
-                <div className="flex flex-col gap-0.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-xs font-semibold text-[#263547]">
-                      {item.name}
-                    </span>
-                    <span className="shrink-0 rounded bg-[#E6F6F8] px-1.5 py-0.5 text-[10px] font-semibold text-[#1E7A84]">
-                      {item.category}
-                    </span>
-                  </div>
-                  {item.defaultReaction !== undefined && (
-                    <span className="truncate text-[11px] text-[#263547]/65">
-                      Reação típica: {item.defaultReaction}
-                    </span>
-                  )}
-                </div>
-              )}
-            />
-          </div>
-
-          <div className="lg:col-span-2">
-            <label
-              htmlFor="allergy-category"
-              className="mb-0.5 block text-[11px] font-semibold text-[#263547]"
-            >
-              Categoria
-            </label>
-            <select
-              id="allergy-category"
-              value={category}
-              onChange={(event) => {
-                setCategory(event.target.value as AllergyCategory);
-              }}
-              className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
-            >
-              {ALLERGY_CATEGORIES.map((item) => (
-                <option key={item} value={item}>
-                  {CATEGORY_LABELS[item]}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="lg:col-span-2">
-            <label
-              htmlFor="allergy-severity"
-              className="mb-0.5 block text-[11px] font-semibold text-[#263547]"
-            >
-              Gravidade
-            </label>
-            <select
-              id="allergy-severity"
-              value={severity}
-              onChange={(event) => {
-                setSeverity(event.target.value as AllergySeverity);
-              }}
-              className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
-            >
-              {ALLERGY_SEVERITIES.map((item) => (
-                <option key={item} value={item}>
-                  {SEVERITY_LABELS[item]}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="lg:col-span-3">
-            <label
-              htmlFor="allergy-reaction"
-              className="mb-0.5 block text-[11px] font-semibold text-[#263547]"
-            >
-              Reação Observada
-            </label>
-            <input
-              id="allergy-reaction"
-              type="text"
-              value={reaction}
-              onChange={(event) => {
-                setReaction(event.target.value);
-              }}
-              placeholder="Ex.: Urticária, angioedema"
-              className="w-full rounded-lg border border-slate-300 px-2.5 py-1 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
-            />
-          </div>
-
+          <AllergyFields draft={draft} onChange={setDraft} />
           <div className="flex items-end justify-end gap-1.5 lg:col-span-2">
             <button
               type="button"
               onClick={() => {
                 setShowForm(false);
-                setConfirmingReport(null);
               }}
               className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-[#263547] hover:bg-slate-50"
             >
