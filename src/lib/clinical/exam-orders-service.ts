@@ -2,6 +2,7 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import {
   attachments,
+  clinicalDocuments,
   encounters,
   examOrders,
   patients,
@@ -351,6 +352,20 @@ export async function createExamOrder(
       if (encounter === undefined || encounter.patientId !== parsed.patientId) {
         throw new ClinicalValidationError(
           "Atendimento informado não encontrado para este paciente.",
+        );
+      }
+    }
+
+    if (parsed.sourceDocumentId !== undefined && parsed.sourceDocumentId !== null) {
+      const [sourceDocument] = await tx
+        .select({ patientId: clinicalDocuments.patientId })
+        .from(clinicalDocuments)
+        .where(eq(clinicalDocuments.id, parsed.sourceDocumentId))
+        .limit(1);
+
+      if (sourceDocument === undefined || sourceDocument.patientId !== parsed.patientId) {
+        throw new ClinicalValidationError(
+          "Documento de origem não encontrado para este paciente.",
         );
       }
     }
