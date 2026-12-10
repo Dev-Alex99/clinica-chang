@@ -1,15 +1,13 @@
 import { and, eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
 import { PDFDocument } from "pdf-lib";
-import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
-import type { AppDatabase } from "@/db";
-import * as schema from "@/db/schema";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { auditLogs, consentTerms, patients, professionals, users } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
+import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import {
   ConsentSignatureInvalidError,
   ConsentTermConflictError,
@@ -52,8 +50,8 @@ function buildValidCpf(nineDigitSeed: number): string {
 }
 
 describe("TCLE consent service & touch-signature PDF integration tests", () => {
-  let pool: Pool;
-  let db: AppDatabase;
+  let databases: TestDatabases;
+  let clinic: TestClinic;
 
   const runSuffix = generateUuidV7().replace(/-/g, "").slice(-10);
   const numericSeed = (Number.parseInt(runSuffix.slice(-7), 16) % 700_000_000) + 120_000_000;
@@ -77,145 +75,146 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
   };
 
   beforeAll(async () => {
-    pool = new Pool({
-      connectionString: inject("testDatabaseUrl"),
-    });
-    db = drizzle(pool, { schema });
+    databases = openTestDatabases();
+    clinic = await createTestClinic(databases);
 
-    const doctorUserId = generateUuidV7();
-    const doctorProfId = generateUuidV7();
-    const psyOwnerUserId = generateUuidV7();
-    const psyOwnerProfId = generateUuidV7();
-    const psyOtherUserId = generateUuidV7();
-    const psyOtherProfId = generateUuidV7();
-    const secretaryUserId = generateUuidV7();
+    // The fixtures are written as the app role inside the clinic's scope.
+    await clinic.scope.run(async (db) => {
+      const doctorUserId = generateUuidV7();
+      const doctorProfId = generateUuidV7();
+      const psyOwnerUserId = generateUuidV7();
+      const psyOwnerProfId = generateUuidV7();
+      const psyOtherUserId = generateUuidV7();
+      const psyOtherProfId = generateUuidV7();
+      const secretaryUserId = generateUuidV7();
 
-    const dummyHash =
-      "scrypt$N=16384,r=8,p=1$00112233445566778899aabbccddeeff$00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+      const dummyHash =
+        "scrypt$N=16384,r=8,p=1$00112233445566778899aabbccddeeff$00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
 
-    await db.insert(users).values([
-      {
-        id: doctorUserId,
-        email: `doc.tcle.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Dra. Renata Chang",
-      },
-      {
-        id: psyOwnerUserId,
-        email: `psy1.tcle.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Psi. Camila Souza",
-      },
-      {
-        id: psyOtherUserId,
-        email: `psy2.tcle.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Psi. Lucas Mendes",
-      },
-      {
-        id: secretaryUserId,
-        email: `sec.tcle.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Secretária TCLE",
-      },
-    ]);
+      await db.insert(users).values([
+        {
+          id: doctorUserId,
+          email: `doc.tcle.${runSuffix}@clinicachang.local`,
+          passwordHash: dummyHash,
+          fullName: "Dra. Renata Chang",
+        },
+        {
+          id: psyOwnerUserId,
+          email: `psy1.tcle.${runSuffix}@clinicachang.local`,
+          passwordHash: dummyHash,
+          fullName: "Psi. Camila Souza",
+        },
+        {
+          id: psyOtherUserId,
+          email: `psy2.tcle.${runSuffix}@clinicachang.local`,
+          passwordHash: dummyHash,
+          fullName: "Psi. Lucas Mendes",
+        },
+        {
+          id: secretaryUserId,
+          email: `sec.tcle.${runSuffix}@clinicachang.local`,
+          passwordHash: dummyHash,
+          fullName: "Secretária TCLE",
+        },
+      ]);
 
-    const crmNum = `7${runSuffix.slice(-8)}`;
-    const crp1Num = `03/${runSuffix.slice(-8)}A`;
-    const crp2Num = `03/${runSuffix.slice(-8)}B`;
+      const crmNum = `7${runSuffix.slice(-8)}`;
+      const crp1Num = `03/${runSuffix.slice(-8)}A`;
+      const crp2Num = `03/${runSuffix.slice(-8)}B`;
 
-    await db.insert(professionals).values([
-      {
-        id: doctorProfId,
+      await db.insert(professionals).values([
+        {
+          id: doctorProfId,
+          userId: doctorUserId,
+          councilType: "CRM",
+          councilNumber: crmNum,
+          councilUf: "BA",
+          rqeNumber: "19422",
+          cboCode: "225125",
+          signatureTitlePt: "Médica Alergologista e Imunologista",
+        },
+        {
+          id: psyOwnerProfId,
+          userId: psyOwnerUserId,
+          councilType: "CRP",
+          councilNumber: crp1Num,
+          councilUf: "BA",
+          cboCode: "251510",
+          signatureTitlePt: "Psicóloga Clínica",
+        },
+        {
+          id: psyOtherProfId,
+          userId: psyOtherUserId,
+          councilType: "CRP",
+          councilNumber: crp2Num,
+          councilUf: "BA",
+          cboCode: "251510",
+          signatureTitlePt: "Psicólogo Clínico",
+        },
+      ]);
+
+      doctorActor = {
         userId: doctorUserId,
+        roles: ["DOCTOR"],
+        activeRole: "DOCTOR",
+        isActive: true,
+        professionalId: doctorProfId,
         councilType: "CRM",
         councilNumber: crmNum,
-        councilUf: "BA",
-        rqeNumber: "19422",
-        cboCode: "225125",
-        signatureTitlePt: "Médica Alergologista e Imunologista",
-      },
-      {
-        id: psyOwnerProfId,
+        councilActive: true,
+      };
+
+      psychologistOwnerActor = {
         userId: psyOwnerUserId,
+        roles: ["PSYCHOLOGIST"],
+        activeRole: "PSYCHOLOGIST",
+        isActive: true,
+        professionalId: psyOwnerProfId,
         councilType: "CRP",
         councilNumber: crp1Num,
-        councilUf: "BA",
-        cboCode: "251510",
-        signatureTitlePt: "Psicóloga Clínica",
-      },
-      {
-        id: psyOtherProfId,
+        councilActive: true,
+      };
+
+      psychologistOtherActor = {
         userId: psyOtherUserId,
+        roles: ["PSYCHOLOGIST"],
+        activeRole: "PSYCHOLOGIST",
+        isActive: true,
+        professionalId: psyOtherProfId,
         councilType: "CRP",
         councilNumber: crp2Num,
-        councilUf: "BA",
-        cboCode: "251510",
-        signatureTitlePt: "Psicólogo Clínico",
-      },
-    ]);
+        councilActive: true,
+      };
 
-    doctorActor = {
-      userId: doctorUserId,
-      roles: ["DOCTOR"],
-      activeRole: "DOCTOR",
-      isActive: true,
-      professionalId: doctorProfId,
-      councilType: "CRM",
-      councilNumber: crmNum,
-      councilActive: true,
-    };
+      secretaryActor = {
+        userId: secretaryUserId,
+        roles: ["SECRETARY"],
+        activeRole: "SECRETARY",
+        isActive: true,
+        professionalId: null,
+        councilType: null,
+        councilNumber: null,
+      };
 
-    psychologistOwnerActor = {
-      userId: psyOwnerUserId,
-      roles: ["PSYCHOLOGIST"],
-      activeRole: "PSYCHOLOGIST",
-      isActive: true,
-      professionalId: psyOwnerProfId,
-      councilType: "CRP",
-      councilNumber: crp1Num,
-      councilActive: true,
-    };
+      patientId = generateUuidV7();
+      patientCpf = buildValidCpf(numericSeed);
 
-    psychologistOtherActor = {
-      userId: psyOtherUserId,
-      roles: ["PSYCHOLOGIST"],
-      activeRole: "PSYCHOLOGIST",
-      isActive: true,
-      professionalId: psyOtherProfId,
-      councilType: "CRP",
-      councilNumber: crp2Num,
-      councilActive: true,
-    };
-
-    secretaryActor = {
-      userId: secretaryUserId,
-      roles: ["SECRETARY"],
-      activeRole: "SECRETARY",
-      isActive: true,
-      professionalId: null,
-      councilType: null,
-      councilNumber: null,
-    };
-
-    patientId = generateUuidV7();
-    patientCpf = buildValidCpf(numericSeed);
-
-    await db.insert(patients).values({
-      id: patientId,
-      cpf: patientCpf,
-      fullName: "Maria Fernanda Oliveira Santos",
-      socialName: "Fernanda Santos",
-      birthDate: "1991-06-14",
-      biologicalSex: "FEMALE",
-      raceColor: "PARDA",
-      phone: "73999112233",
-      createdBy: secretaryUserId,
+      await db.insert(patients).values({
+        id: patientId,
+        cpf: patientCpf,
+        fullName: "Maria Fernanda Oliveira Santos",
+        socialName: "Fernanda Santos",
+        birthDate: "1991-06-14",
+        biologicalSex: "FEMALE",
+        raceColor: "PARDA",
+        phone: "73999112233",
+        createdBy: secretaryUserId,
+      });
     });
   });
 
   afterAll(async () => {
-    await pool.end();
+    await databases.end();
   });
 
   it("provides all 5 authentic Brazilian pt-BR TCLE templates", () => {
@@ -239,6 +238,7 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
 
     // 1. Create consent term
     const created = await createConsentTerm(
+      clinic.scope,
       doctorActor,
       {
         patientId,
@@ -247,7 +247,6 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
         bodyText: prickTemplate.bodyText,
       },
       staffMeta,
-      db,
     );
 
     expect(created.token.length).toBeGreaterThanOrEqual(32);
@@ -256,7 +255,7 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
     expect(created.consent.templateKey).toBe("ALERGOLOGIA_PRICK_TEST");
 
     // Verify only SHA-256 hash is stored in DB
-    const [storedRow] = await db
+    const [storedRow] = await databases.owner
       .select()
       .from(consentTerms)
       .where(eq(consentTerms.id, created.consent.id))
@@ -266,7 +265,7 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
     expect(storedRow?.tokenHash).not.toBe(created.token);
 
     // Verify CONSENT_TERM_CREATED audit log
-    const createdAudits = await db
+    const createdAudits = await databases.owner
       .select()
       .from(auditLogs)
       .where(
@@ -279,14 +278,14 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
 
     // Pending consent cannot export PDF yet (409)
     await expect(
-      renderConsentTermPdf(doctorActor, created.consent.id, staffMeta, db),
+      renderConsentTermPdf(clinic.scope, doctorActor, created.consent.id, staffMeta),
     ).rejects.toMatchObject({
       statusCode: 409,
       code: "CONSENT_TERM_NOT_SIGNED",
     });
 
     // 2. Public fetch returns safe metadata
-    const publicMeta = await getPublicConsentByToken(created.token, db);
+    const publicMeta = await getPublicConsentByToken(created.token, databases.app);
     expect(publicMeta.id).toBe(created.consent.id);
     expect(publicMeta.clinicName).toBeTruthy();
     expect(publicMeta.title).toBe(prickTemplate.title);
@@ -296,7 +295,7 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
     expect(publicMeta.councilLabel).toContain("CRM-BA");
 
     // Unknown token returns 404
-    await expect(getPublicConsentByToken("nonexistent-token-xyz", db)).rejects.toBeInstanceOf(
+    await expect(getPublicConsentByToken("nonexistent-token-xyz", databases.app)).rejects.toBeInstanceOf(
       ConsentTermNotFoundError,
     );
 
@@ -311,7 +310,7 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
           accepted: true,
         },
         publicPatientMeta,
-        db,
+        databases.app,
       ),
     ).rejects.toBeInstanceOf(ConsentSignatureInvalidError);
 
@@ -326,7 +325,7 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
         accepted: true,
       },
       publicPatientMeta,
-      db,
+      databases.app,
     );
 
     expect(signed.id).toBe(created.consent.id);
@@ -335,7 +334,7 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
     expect(signed.signedAt).toBeInstanceOf(Date);
 
     // Verify CONSENT_TERM_SIGNED audit event has actorId: null & actorRole: PATIENT_PUBLIC
-    const signedAudits = await db
+    const signedAudits = await databases.owner
       .select()
       .from(auditLogs)
       .where(
@@ -350,7 +349,7 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
     expect(signedAudits[0]?.ipAddress).toBe("192.168.10.42");
 
     // 4. Replay rejected with 410 on both GET and POST sign
-    await expect(getPublicConsentByToken(created.token, db)).rejects.toMatchObject({
+    await expect(getPublicConsentByToken(created.token, databases.app)).rejects.toMatchObject({
       statusCode: 410,
       code: "CONSENT_TERM_ALREADY_SIGNED",
     });
@@ -365,7 +364,7 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
           accepted: true,
         },
         publicPatientMeta,
-        db,
+        databases.app,
       ),
     ).rejects.toMatchObject({
       statusCode: 410,
@@ -374,10 +373,10 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
 
     // 5. Render PDF with embedded PNG
     const renderedPdf = await renderConsentTermPdf(
+      clinic.scope,
       doctorActor,
       created.consent.id,
       staffMeta,
-      db,
     );
 
     expect(renderedPdf.mimeType).toBe("application/pdf");
@@ -390,7 +389,7 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
     expect(loadedPdf.getPageCount()).toBeGreaterThanOrEqual(1);
 
     // Verify CONSENT_TERM_EXPORTED audit log
-    const exportedAudits = await db
+    const exportedAudits = await databases.owner
       .select()
       .from(auditLogs)
       .where(
@@ -406,6 +405,7 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
   it("rejects expired consent tokens with 410", async () => {
     const usTemplate = getTcleTemplate("ULTRASSONOGRAFIA_EXAME");
     const created = await createConsentTerm(
+      clinic.scope,
       doctorActor,
       {
         patientId,
@@ -414,19 +414,18 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
         bodyText: usTemplate.bodyText,
       },
       staffMeta,
-      db,
     );
 
     // Force expiry into the past
-    await db
+    await databases.owner
       .update(consentTerms)
       .set({ expiresAt: new Date(Date.now() - 60_000) })
       .where(eq(consentTerms.id, created.consent.id));
 
-    await expect(getPublicConsentByToken(created.token, db)).rejects.toBeInstanceOf(
+    await expect(getPublicConsentByToken(created.token, databases.app)).rejects.toBeInstanceOf(
       ConsentTermGoneError,
     );
-    await expect(getPublicConsentByToken(created.token, db)).rejects.toMatchObject({
+    await expect(getPublicConsentByToken(created.token, databases.app)).rejects.toMatchObject({
       statusCode: 410,
       code: "CONSENT_TERM_EXPIRED",
     });
@@ -441,7 +440,7 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
           accepted: true,
         },
         publicPatientMeta,
-        db,
+        databases.app,
       ),
     ).rejects.toMatchObject({
       statusCode: 410,
@@ -450,7 +449,7 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
 
     // Pending/expired PDF export fails with 409
     await expect(
-      renderConsentTermPdf(doctorActor, created.consent.id, staffMeta, db),
+      renderConsentTermPdf(clinic.scope, doctorActor, created.consent.id, staffMeta),
     ).rejects.toBeInstanceOf(ConsentTermConflictError);
   });
 
@@ -460,6 +459,7 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
     // Doctor cannot create a psychology TCLE (403)
     await expect(
       createConsentTerm(
+        clinic.scope,
         doctorActor,
         {
           patientId,
@@ -468,12 +468,12 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
           bodyText: psyTemplate.bodyText,
         },
         staffMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     // Owning psychologist with active CRP creates & patient signs
     const createdPsy = await createConsentTerm(
+      clinic.scope,
       psychologistOwnerActor,
       {
         patientId,
@@ -482,7 +482,6 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
         bodyText: psyTemplate.bodyText,
       },
       staffMeta,
-      db,
     );
 
     await signPublicConsentByToken(
@@ -495,48 +494,48 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
         accepted: true,
       },
       publicPatientMeta,
-      db,
+      databases.app,
     );
 
     // Owning psychologist sees it in list and can export PDF
     const ownerList = await listPatientConsents(
+      clinic.scope,
       psychologistOwnerActor,
       { patientId },
       staffMeta,
-      db,
     );
     expect(ownerList.some((item) => item.id === createdPsy.consent.id)).toBe(true);
 
     const ownerPdf = await renderConsentTermPdf(
+      clinic.scope,
       psychologistOwnerActor,
       createdPsy.consent.id,
       staffMeta,
-      db,
     );
     expect(Buffer.from(ownerPdf.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
 
     // Doctor CANNOT see psychology TCLE in list and gets 403 on PDF export
-    const doctorList = await listPatientConsents(doctorActor, { patientId }, staffMeta, db);
+    const doctorList = await listPatientConsents(clinic.scope, doctorActor, { patientId }, staffMeta);
     expect(doctorList.some((item) => item.id === createdPsy.consent.id)).toBe(false);
     expect(doctorList.some((item) => item.templateKey === "PSICOLOGIA_CONTRATO_SIGILO")).toBe(
       false,
     );
 
     await expect(
-      renderConsentTermPdf(doctorActor, createdPsy.consent.id, staffMeta, db),
+      renderConsentTermPdf(clinic.scope, doctorActor, createdPsy.consent.id, staffMeta),
     ).rejects.toMatchObject({ statusCode: 403 });
 
     // Another psychologist CANNOT see or export owning psychologist's TCLE
     const otherPsyList = await listPatientConsents(
+      clinic.scope,
       psychologistOtherActor,
       { patientId },
       staffMeta,
-      db,
     );
     expect(otherPsyList.some((item) => item.id === createdPsy.consent.id)).toBe(false);
 
     await expect(
-      renderConsentTermPdf(psychologistOtherActor, createdPsy.consent.id, staffMeta, db),
+      renderConsentTermPdf(clinic.scope, psychologistOtherActor, createdPsy.consent.id, staffMeta),
     ).rejects.toMatchObject({ statusCode: 403 });
   });
 
@@ -544,11 +543,12 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
     const clinicTemplate = getTcleTemplate("CLINICA_GERAL_PROCEDIMENTO");
 
     await expect(
-      listPatientConsents(secretaryActor, { patientId }, staffMeta, db),
+      listPatientConsents(clinic.scope, secretaryActor, { patientId }, staffMeta),
     ).rejects.toMatchObject({ statusCode: 403 });
 
     await expect(
       createConsentTerm(
+        clinic.scope,
         secretaryActor,
         {
           patientId,
@@ -557,15 +557,14 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
           bodyText: clinicTemplate.bodyText,
         },
         staffMeta,
-        db,
       ),
     ).rejects.toMatchObject({ statusCode: 403 });
 
     await expect(
-      renderConsentTermPdf(secretaryActor, generateUuidV7(), staffMeta, db),
+      renderConsentTermPdf(clinic.scope, secretaryActor, generateUuidV7(), staffMeta),
     ).rejects.toMatchObject({ statusCode: 403 });
 
-    const deniedLogs = await db
+    const deniedLogs = await databases.owner
       .select()
       .from(auditLogs)
       .where(

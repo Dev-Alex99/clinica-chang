@@ -29,7 +29,7 @@ export async function GET(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
     const { id } = await context.params;
@@ -37,6 +37,7 @@ export async function GET(
     const clientMeta = extractRequestClientMetadata(request.headers);
 
     const { pdfBytes, filename } = await exportPatientIntegralProntuarioPdf(
+      scope,
       actor,
       patientId,
       clientMeta,

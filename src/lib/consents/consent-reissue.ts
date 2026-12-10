@@ -1,8 +1,6 @@
 import { and, eq, gt, sql } from "drizzle-orm";
-import { getDb } from "@/db";
-import type { AppDatabase } from "@/db";
 import { auditLogs, consentTerms } from "@/db/schema";
-import type { AppTransaction } from "@/lib/audit/audit-service";
+import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { canAccessPsychologyRecord } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
@@ -21,7 +19,7 @@ const NOT_BLOCKED_MESSAGE =
  * Runs in the reissue's insert transaction with the blocked term locked (`FOR UPDATE`), so
  * two concurrent reissues are serialized: the second sees the first one's successor.
  */
-async function assertReissuable(tx: AppTransaction, previousId: string, patientId: string): Promise<void> {
+async function assertReissuable(tx: TenantTx, previousId: string, patientId: string): Promise<void> {
   const [locked] = await tx
     .select({
       status: consentTerms.status,
@@ -68,16 +66,16 @@ async function assertReissuable(tx: AppTransaction, previousId: string, patientI
  * including the CRP isolation of `PSICOLOGIA_CONTRATO_SIGILO`.
  */
 export async function reissueConsentTerm(
+  scope: TenantScope,
   actor: AuthActor,
   rawConsentId: string,
   clientMeta: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<CreatedConsentTermResult> {
   const isDoctor = isDoctorWithCrm(actor);
   const isPsychologist = isPsychologistWithCrp(actor);
 
   if (!isDoctor && !isPsychologist) {
-    await denyConsentAccess(db, actor, {
+    await denyConsentAccess(scope, actor, {
       resource: "medical_documents",
       action: "create",
       reason: "Non-clinical actor attempted to reissue a consent term",
@@ -88,22 +86,24 @@ export async function reissueConsentTerm(
   }
 
   const consentId = consentIdParamSchema.parse(rawConsentId);
-  const [previous] = await db
-    .select({
-      id: consentTerms.id,
-      patientId: consentTerms.patientId,
-      encounterId: consentTerms.encounterId,
-      professionalId: consentTerms.professionalId,
-      templateKey: consentTerms.templateKey,
-      title: consentTerms.title,
-      bodyText: consentTerms.bodyText,
-      status: consentTerms.status,
-      expiresAt: consentTerms.expiresAt,
-      failedSignAttempts: consentTerms.failedSignAttempts,
-    })
-    .from(consentTerms)
-    .where(eq(consentTerms.id, consentId))
-    .limit(1);
+  const [previous] = await scope.run((tx) =>
+    tx
+      .select({
+        id: consentTerms.id,
+        patientId: consentTerms.patientId,
+        encounterId: consentTerms.encounterId,
+        professionalId: consentTerms.professionalId,
+        templateKey: consentTerms.templateKey,
+        title: consentTerms.title,
+        bodyText: consentTerms.bodyText,
+        status: consentTerms.status,
+        expiresAt: consentTerms.expiresAt,
+        failedSignAttempts: consentTerms.failedSignAttempts,
+      })
+      .from(consentTerms)
+      .where(eq(consentTerms.id, consentId))
+      .limit(1),
+  );
 
   if (previous === undefined) {
     throw new ConsentTermNotFoundError();
@@ -111,7 +111,7 @@ export async function reissueConsentTerm(
 
   if (isPsychologyConsentTemplateKey(previous.templateKey)) {
     if (!canAccessPsychologyRecord(actor, previous.professionalId)) {
-      await denyConsentAccess(db, actor, {
+      await denyConsentAccess(scope, actor, {
         resource: "psychology_documents",
         action: "create",
         resourceId: previous.id,
@@ -122,7 +122,7 @@ export async function reissueConsentTerm(
       });
     }
   } else if (!isDoctor && actor.professionalId !== previous.professionalId) {
-    await denyConsentAccess(db, actor, {
+    await denyConsentAccess(scope, actor, {
       resource: "medical_documents",
       action: "create",
       resourceId: previous.id,
@@ -139,7 +139,7 @@ export async function reissueConsentTerm(
 
   const professionalId = actor.professionalId;
   if (professionalId === null) {
-    return await denyConsentAccess(db, actor, {
+    return await denyConsentAccess(scope, actor, {
       resource: "medical_documents",
       action: "create",
       resourceId: previous.id,
@@ -150,19 +150,21 @@ export async function reissueConsentTerm(
     });
   }
 
-  return issuePendingConsentTerm(
-    db,
-    actor,
-    {
-      patientId: previous.patientId,
-      encounterId: previous.encounterId,
-      professionalId,
-      templateKey: previous.templateKey,
-      title: previous.title,
-      bodyText: previous.bodyText,
-    },
-    { action: "CONSENT_TERM_REISSUED", previousConsentId: previous.id },
-    clientMeta,
-    (tx) => assertReissuable(tx, previous.id, previous.patientId),
-  );
+  return scope.run(async (tx) => {
+    await assertReissuable(tx, previous.id, previous.patientId);
+    return issuePendingConsentTerm(
+      tx,
+      actor,
+      {
+        patientId: previous.patientId,
+        encounterId: previous.encounterId,
+        professionalId,
+        templateKey: previous.templateKey,
+        title: previous.title,
+        bodyText: previous.bodyText,
+      },
+      { action: "CONSENT_TERM_REISSUED", previousConsentId: previous.id },
+      clientMeta,
+    );
+  });
 }

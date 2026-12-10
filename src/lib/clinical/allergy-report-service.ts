@@ -1,9 +1,8 @@
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
-import type { AppDatabase } from "@/db";
 import { patientAllergyReports, patients } from "@/db/schema";
 import type { AllergyReportSource, AllergyReportStatus } from "@/db/schema";
+import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { DbOrTx } from "@/lib/audit/audit-service";
@@ -145,12 +144,23 @@ export async function loadPendingAllergyReports(
     .orderBy(asc(patientAllergyReports.reportedAt), asc(patientAllergyReports.id));
 }
 
+async function assertPatientExists(tx: TenantTx, patientId: string): Promise<void> {
+  const [patient] = await tx
+    .select({ id: patients.id })
+    .from(patients)
+    .where(eq(patients.id, patientId))
+    .limit(1);
+  if (patient === undefined) {
+    throw new PatientNotFoundError(patientId);
+  }
+}
+
 /**
  * Runs the authorization `check`; when it refuses, records `ACCESS_DENIED` on the patient's
  * allergy reports (no PHI: the reason names the operation only) before rethrowing.
  */
 async function authorizeOrAuditDenial<T>(
-  db: AppDatabase,
+  scope: TenantScope,
   actor: AuthActor,
   rawPatientId: string,
   clientMeta: RequestClientMetadata | undefined,
@@ -162,47 +172,53 @@ async function authorizeOrAuditDenial<T>(
   } catch (error: unknown) {
     if (error instanceof AuthorizationError) {
       const patientId = patientIdParamSchema.safeParse(rawPatientId);
-      await recordAuditEvent(db, {
-        actorId: actor.userId,
-        actorRole: resolveActorRole(actor),
-        action: "ACCESS_DENIED",
-        resourceType: "patient_allergy_report",
-        resourceId: null,
-        patientId: patientId.success ? patientId.data : null,
-        ipAddress: clientMeta?.ipAddress ?? null,
-        userAgent: clientMeta?.userAgent ?? null,
-        metadata: { reason: `Actor denied ${operation} of patient-reported allergies` },
-      });
+      // Its own transaction, so the denial stays recorded although the operation fails.
+      await scope.run((tx) =>
+        recordAuditEvent(tx, {
+          actorId: actor.userId,
+          actorRole: resolveActorRole(actor),
+          action: "ACCESS_DENIED",
+          resourceType: "patient_allergy_report",
+          resourceId: null,
+          patientId: patientId.success ? patientId.data : null,
+          ipAddress: clientMeta?.ipAddress ?? null,
+          userAgent: clientMeta?.userAgent ?? null,
+          metadata: { reason: `Actor denied ${operation} of patient-reported allergies` },
+        }),
+      );
     }
     throw error;
   }
 }
 
-/** Lists a patient's pending reports; audited as `PATIENT_ALLERGY_REPORTS_VIEWED` (denials as `ACCESS_DENIED`). */
+/** Lists a patient of the clinic's pending reports (404 for an unknown patient); audited as `PATIENT_ALLERGY_REPORTS_VIEWED` (denials as `ACCESS_DENIED`). */
 export async function listPendingAllergyReports(
+  scope: TenantScope,
   actor: AuthActor,
   rawPatientId: string,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<readonly PendingAllergyReport[]> {
-  await authorizeOrAuditDenial(db, actor, rawPatientId, clientMeta, "list", () =>
+  await authorizeOrAuditDenial(scope, actor, rawPatientId, clientMeta, "list", () =>
     assertAuthorized(actor, "clinical_alerts", "read"),
   );
   const patientId = patientIdParamSchema.parse(rawPatientId);
 
-  const reports = await loadPendingAllergyReports(db, patientId);
-  await recordAuditEvent(db, {
-    actorId: actor.userId,
-    actorRole: resolveActorRole(actor),
-    action: "PATIENT_ALLERGY_REPORTS_VIEWED",
-    resourceType: "patient_allergy_report",
-    resourceId: null,
-    patientId,
-    ipAddress: clientMeta?.ipAddress ?? null,
-    userAgent: clientMeta?.userAgent ?? null,
-    metadata: { resultCount: reports.length },
+  return scope.run(async (tx) => {
+    await assertPatientExists(tx, patientId);
+    const reports = await loadPendingAllergyReports(tx, patientId);
+    await recordAuditEvent(tx, {
+      actorId: actor.userId,
+      actorRole: resolveActorRole(actor),
+      action: "PATIENT_ALLERGY_REPORTS_VIEWED",
+      resourceType: "patient_allergy_report",
+      resourceId: null,
+      patientId,
+      ipAddress: clientMeta?.ipAddress ?? null,
+      userAgent: clientMeta?.userAgent ?? null,
+      metadata: { resultCount: reports.length },
+    });
+    return reports;
   });
-  return reports;
 }
 
 /**
@@ -211,18 +227,18 @@ export async function listPendingAllergyReports(
  * a refused review is audited as `ACCESS_DENIED`.
  */
 export async function reviewAllergyReport(
+  scope: TenantScope,
   actor: AuthActor,
   rawPatientId: string,
   rawReportId: string,
   rawInput: ReviewAllergyReportInput,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<ReviewedAllergyReport> {
-  await authorizeOrAuditDenial(db, actor, rawPatientId, clientMeta, "review", () =>
+  await authorizeOrAuditDenial(scope, actor, rawPatientId, clientMeta, "review", () =>
     assertAuthorized(actor, "clinical_alerts", "update"),
   );
   const input = reviewAllergyReportSchema.parse(rawInput);
-  const reviewerId = await authorizeOrAuditDenial(db, actor, rawPatientId, clientMeta, "review", () => {
+  const reviewerId = await authorizeOrAuditDenial(scope, actor, rawPatientId, clientMeta, "review", () => {
     if (input.outcome === "CONFIRMED") {
       assertAuthorized(actor, "clinical_alerts", "create");
     }
@@ -231,15 +247,8 @@ export async function reviewAllergyReport(
   const patientId = patientIdParamSchema.parse(rawPatientId);
   const reportId = allergyReportIdParamSchema.parse(rawReportId);
 
-  return db.transaction(async (tx) => {
-    const [patient] = await tx
-      .select({ id: patients.id })
-      .from(patients)
-      .where(eq(patients.id, patientId))
-      .limit(1);
-    if (patient === undefined) {
-      throw new PatientNotFoundError(patientId);
-    }
+  return scope.run(async (tx) => {
+    await assertPatientExists(tx, patientId);
 
     const [report] = await tx
       .select({ id: patientAllergyReports.id, status: patientAllergyReports.status })

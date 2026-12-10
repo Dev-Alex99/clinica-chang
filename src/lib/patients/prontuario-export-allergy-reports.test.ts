@@ -1,11 +1,7 @@
 import { randomInt } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
-import type { AppDatabase } from "@/db";
-import * as schema from "@/db/schema";
-import { auditLogs, professionals, users } from "@/db/schema";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { auditLogs, users } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
@@ -13,6 +9,8 @@ import { listPendingAllergyReports, reviewAllergyReport } from "@/lib/clinical/a
 import { createOnboardingLink, submitOnboardingRegistration } from "@/lib/onboarding/onboarding-service";
 import { buildValidCpf } from "@/test/cpf";
 import { extractPdfRawStreamText } from "@/test/pdf-text";
+import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
+import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import { exportPatientIntegralProntuarioPdf } from "./prontuario-export";
 
 const CLIENT_META: RequestClientMetadata = {
@@ -21,8 +19,8 @@ const CLIENT_META: RequestClientMetadata = {
 };
 
 describe("LGPD integral export: allergies the patient reported", () => {
-  let pool: Pool;
-  let db: AppDatabase;
+  let databases: TestDatabases;
+  let clinic: TestClinic;
   let doctorActor: AuthActor;
   let secretaryActor: AuthActor;
   const runSuffix = generateUuidV7().replace(/-/g, "").slice(-10);
@@ -30,38 +28,24 @@ describe("LGPD integral export: allergies the patient reported", () => {
   const patientCpf = buildValidCpf(randomInt(100_000_000, 999_999_999));
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: inject("testDatabaseUrl") });
-    db = drizzle(pool, { schema });
+    databases = openTestDatabases();
+    clinic = await createTestClinic(databases);
 
-    const doctorUserId = generateUuidV7();
-    const secretaryUserId = generateUuidV7();
-    const doctorProfessionalId = generateUuidV7();
-    await db.insert(users).values([
-      { id: doctorUserId, email: `xr-doc-${runSuffix}@clinicachang.test`, passwordHash: "hash", fullName: doctorName },
-      { id: secretaryUserId, email: `xr-sec-${runSuffix}@clinicachang.test`, passwordHash: "hash", fullName: "Recepção" },
-    ]);
-    await db.insert(professionals).values({
-      id: doctorProfessionalId,
-      userId: doctorUserId,
-      councilType: "CRM",
-      councilNumber: `XR${runSuffix.slice(0, 6)}`,
-      councilUf: "BA",
-      cboCode: "225125",
-      signatureTitlePt: "Dra. Exporta — CRM-BA",
-    });
+    const doctor = await clinic.fixtures.professional({ councilType: "CRM" });
+    await databases.owner.update(users).set({ fullName: doctorName }).where(eq(users.id, doctor.userId));
 
     doctorActor = {
-      userId: doctorUserId,
+      userId: doctor.userId,
       roles: ["DOCTOR"],
       activeRole: "DOCTOR",
       isActive: true,
-      professionalId: doctorProfessionalId,
+      professionalId: doctor.professionalId,
       councilType: "CRM",
-      councilNumber: `XR${runSuffix.slice(0, 6)}`,
+      councilNumber: "TESTE-123",
       councilActive: true,
     };
     secretaryActor = {
-      userId: secretaryUserId,
+      userId: await clinic.fixtures.user({ roles: ["SECRETARY"] }),
       roles: ["SECRETARY"],
       isActive: true,
       professionalId: null,
@@ -71,7 +55,7 @@ describe("LGPD integral export: allergies the patient reported", () => {
   });
 
   afterAll(async () => {
-    await pool.end();
+    await databases.end();
   });
 
   /**
@@ -79,7 +63,7 @@ describe("LGPD integral export: allergies the patient reported", () => {
    * creates the patient; the later ones match it by CPF and do not reveal its id.
    */
   async function preRegister(reportedAllergies: string): Promise<string | null> {
-    const link = await createOnboardingLink(secretaryActor, {}, CLIENT_META, db);
+    const link = await createOnboardingLink(clinic.scope, secretaryActor, {}, CLIENT_META);
     const submission = await submitOnboardingRegistration(
       link.token,
       {
@@ -93,7 +77,7 @@ describe("LGPD integral export: allergies the patient reported", () => {
         lgpdConsent: true,
       },
       CLIENT_META,
-      db,
+      databases.app,
     );
     return submission.patientId;
   }
@@ -107,21 +91,22 @@ describe("LGPD integral export: allergies the patient reported", () => {
     await preRegister(dismissedText);
     await preRegister(confirmedText);
 
-    const pending = await listPendingAllergyReports(doctorActor, patientId, CLIENT_META, db);
+    const pending = await listPendingAllergyReports(clinic.scope, doctorActor, patientId, CLIENT_META);
     const idOf = (text: string): string => {
       const report = pending.find((item) => item.reportedText === text);
       if (report === undefined) throw new Error(`Missing report ${text}`);
       return report.id;
     };
     await reviewAllergyReport(
+      clinic.scope,
       doctorActor,
       patientId,
       idOf(dismissedText),
       { outcome: "DISMISSED", reason: "Paciente nega a alergia." },
       CLIENT_META,
-      db,
     );
     await reviewAllergyReport(
+      clinic.scope,
       doctorActor,
       patientId,
       idOf(confirmedText),
@@ -132,10 +117,9 @@ describe("LGPD integral export: allergies the patient reported", () => {
         ],
       },
       CLIENT_META,
-      db,
     );
 
-    const result = await exportPatientIntegralProntuarioPdf(doctorActor, patientId, CLIENT_META, db);
+    const result = await exportPatientIntegralProntuarioPdf(clinic.scope, doctorActor, patientId, CLIENT_META);
     const text = await extractPdfRawStreamText(result.pdfBytes);
 
     expect(text).toContain("Relatadas pelo paciente (3)");
@@ -146,7 +130,7 @@ describe("LGPD integral export: allergies the patient reported", () => {
     expect(text).toContain(`Registrada como: AMOXICILINA-${runSuffix}`);
     expect(text).toContain(`Revisada por ${doctorName}`);
 
-    const [audit] = await db
+    const [audit] = await databases.owner
       .select({ metadata: auditLogs.metadata })
       .from(auditLogs)
       .where(and(eq(auditLogs.action, "PATIENT_RECORD_EXPORTED"), eq(auditLogs.patientId, patientId)));

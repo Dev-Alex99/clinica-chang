@@ -1,5 +1,7 @@
 import { sql } from "drizzle-orm";
+import { z } from "zod";
 import type { AppTransaction } from "@/lib/audit/audit-service";
+import { parseClinicId } from "./clinic-id";
 import type { ClinicId } from "./clinic-id";
 import { getDb } from "./index";
 import type { AppDatabase } from "./index";
@@ -32,4 +34,34 @@ export function createTenantScope(clinicId: ClinicId, database: AppDatabase = ge
       });
     },
   };
+}
+
+/**
+ * `SECURITY DEFINER` locators of the public token routes (spec 02, D10). Each maps a token hash (or
+ * code) to the id of the clinic that issued it, and only while that clinic is `ACTIVE`; it never
+ * returns row data. A new public route adds its locator here and in a migration.
+ */
+const CLINIC_LOCATORS = {
+  onboardingToken: sql.identifier("locate_clinic_by_onboarding_token"),
+  consentToken: sql.identifier("locate_clinic_by_consent_token"),
+} as const;
+
+export type ClinicLocator = keyof typeof CLINIC_LOCATORS;
+
+const locatedClinicSchema = z.object({ clinic_id: z.string().nullable() });
+
+/**
+ * Scope of the clinic that issued a public token, for routes that run before any session or
+ * clinic is known (pre-cadastro, TCLE). `null` when the token is unknown or its clinic is not
+ * active; callers answer that with the same 404 as an invalid token. The work then runs in the
+ * returned scope, under RLS, like any other request.
+ */
+export async function locateTenantScope(
+  locator: ClinicLocator,
+  key: string,
+  database: AppDatabase = getDb(),
+): Promise<TenantScope | null> {
+  const result = await database.execute(sql`SELECT ${CLINIC_LOCATORS[locator]}(${key}) AS clinic_id`);
+  const { clinic_id: clinicId } = locatedClinicSchema.parse(result.rows[0]);
+  return clinicId === null ? null : createTenantScope(parseClinicId(clinicId), database);
 }

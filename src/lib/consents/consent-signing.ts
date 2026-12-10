@@ -1,7 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
 import type { AppDatabase } from "@/db";
 import { consentTerms, patients } from "@/db/schema";
 import { CONSENT_SIGNER_ROLES } from "@/db/schema/enums";
@@ -15,6 +14,7 @@ import {
   ConsentTermGoneError,
   ConsentTermNotFoundError,
   hashConsentToken,
+  scopeOfConsentToken,
 } from "./consent-service";
 import { MAX_FAILED_SIGN_ATTEMPTS } from "./consent-term-status";
 
@@ -225,12 +225,14 @@ type SignAttemptOutcome =
  * signer's identity against the patient record, and writes a fail-closed audit event. A failed
  * identity check is committed (counter + `CONSENT_TERM_SIGN_FAILED`) before the 422 is thrown;
  * the attempt that reaches `MAX_FAILED_SIGN_ATTEMPTS` blocks the term and answers 410.
+ * Everything runs in the clinic that issued the token (a suspended clinic's token is a 404), so
+ * the signed term and its audit stay in that clinic. `database` is the connection pool to use.
  */
 export async function signPublicConsentByToken(
   rawToken: string,
   rawInput: SignPublicConsentInput,
   clientMeta: RequestClientMetadata,
-  db: AppDatabase = getDb(),
+  database?: AppDatabase,
 ): Promise<SignedConsentResult> {
   const trimmedToken = rawToken.trim();
   if (trimmedToken.length === 0) {
@@ -241,8 +243,9 @@ export async function signPublicConsentByToken(
   validateAndDecodeSignaturePng(parsed.signatureDataUrl);
 
   const tokenHash = hashConsentToken(trimmedToken);
+  const scope = await scopeOfConsentToken(tokenHash, database);
 
-  const outcome = await db.transaction(async (tx): Promise<SignAttemptOutcome> => {
+  const outcome = await scope.run(async (tx): Promise<SignAttemptOutcome> => {
     const [consent] = await tx
       .select()
       .from(consentTerms)

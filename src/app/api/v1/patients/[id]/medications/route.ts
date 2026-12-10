@@ -93,13 +93,13 @@ export async function GET(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
     const { id } = await context.params;
     const patientId = patientIdParamSchema.parse(id);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const medications = await listPatientMedications(actor, patientId, clientMeta);
+    const medications = await listPatientMedications(scope, actor, patientId, clientMeta);
 
     return jsonResponse({ data: medications }, 200);
   } catch (error: unknown) {
@@ -119,7 +119,7 @@ export async function POST(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let body: unknown;
   try {
@@ -136,7 +136,7 @@ export async function POST(
     const patientId = patientIdParamSchema.parse(id);
     const parsedInput = createMedicationSchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const created = await createPatientMedication(actor, patientId, parsedInput, clientMeta);
+    const created = await createPatientMedication(scope, actor, patientId, parsedInput, clientMeta);
 
     return jsonResponse({ data: created }, 201);
   } catch (error: unknown) {
@@ -156,7 +156,7 @@ export async function PATCH(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let body: unknown;
   try {
@@ -173,7 +173,7 @@ export async function PATCH(
     const patientId = patientIdParamSchema.parse(id);
     const parsedInput = patchMedicationSchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const updated = await updatePatientMedication(actor, patientId, parsedInput, clientMeta);
+    const updated = await updatePatientMedication(scope, actor, patientId, parsedInput, clientMeta);
 
     return jsonResponse({ data: updated }, 200);
   } catch (error: unknown) {

@@ -21,10 +21,11 @@ import {
   specialties,
   users,
 } from "@/db/schema";
+import { createTenantScope, LEGACY_CLINIC_ID } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { createPatientAllergy } from "@/lib/clinical/clinical-service";
+import { createPatientAllergy } from "@/lib/clinical/allergies-service";
 import { createPatientMedication } from "@/lib/clinical/medications-service";
 import { LocalFilesystemObjectStore } from "@/lib/storage/local-object-store";
 import { extractPdfRawStreamText } from "@/test/pdf-text";
@@ -206,18 +207,20 @@ describe("prescription issuance safety (server-side)", () => {
     return { patientId, encounterId };
   }
 
+  // This file's fixtures still live in clinic nº 1 (unscoped legacy writes); the migrated patient
+  // services take that clinic's scope on the same pool.
   async function recordAllergy(patientId: string, substance: string): Promise<void> {
     await createPatientAllergy(
+      createTenantScope(LEGACY_CLINIC_ID, db),
       doctorActor,
       patientId,
       { category: "MEDICATION", substance, severity: "SEVERE" },
       CLIENT_META,
-      db,
     );
   }
 
   async function recordContinuousMedication(patientId: string, medicationName: string): Promise<void> {
-    await createPatientMedication(doctorActor, patientId, { medicationName }, CLIENT_META, db);
+    await createPatientMedication(createTenantScope(LEGACY_CLINIC_ID, db), doctorActor, patientId, { medicationName }, CLIENT_META);
   }
 
   function prescribe(

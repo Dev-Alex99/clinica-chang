@@ -34,7 +34,7 @@ export async function POST(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let body: unknown;
   try {
@@ -50,7 +50,7 @@ export async function POST(
     const { id, reportId } = await context.params;
     const input = reviewAllergyReportSchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const reviewed = await reviewAllergyReport(actor, id, reportId, input, clientMeta);
+    const reviewed = await reviewAllergyReport(scope, actor, id, reportId, input, clientMeta);
     return jsonResponse({ data: reviewed }, 200);
   } catch (error: unknown) {
     if (error instanceof AuthorizationError) {
