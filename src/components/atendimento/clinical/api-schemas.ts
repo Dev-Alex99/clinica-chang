@@ -10,7 +10,13 @@ import {
   CONSENT_TERM_STATUSES,
   ENCOUNTER_STATUSES,
 } from "@/db/schema/enums";
+import {
+  CONTROLLED_LISTS,
+  CONTROLLED_PRESCRIPTION_FORMS,
+  controlledClassificationSchema,
+} from "@/lib/catalogs/controlled-substances";
 import { specialtyPayloadSchema } from "@/lib/clinical/clinical-schemas";
+import { PRESCRIPTION_CATEGORIES } from "@/lib/documents/prescription-issuance-policy";
 
 /**
  * Zod schemas for the API responses the medical encounter workspace consumes.
@@ -89,6 +95,8 @@ export const clinicalRecordResponseSchema = z.object({
 
 export const prescriptionItemDtoSchema = z.object({
   medication: z.string(),
+  catalogId: z.string().optional(),
+  controlled: controlledClassificationSchema.nullable().optional(),
   dosage: z.string().optional(),
   pharmaceuticalForm: z.string().optional(),
   usageType: z.enum(["USO_INTERNO", "USO_EXTERNO"]).optional(),
@@ -104,7 +112,7 @@ export const clinicalDocumentPayloadDtoSchema = z.object({
   title: z.string().optional(),
   body: z.string(),
   releasedForReception: z.boolean(),
-  prescriptionCategory: z.enum(["SIMPLE", "ANTIMICROBIAL"]).optional(),
+  prescriptionCategory: z.enum(PRESCRIPTION_CATEGORIES).optional(),
   continuousUse: z.boolean().optional(),
   certificateKind: z.string().optional(),
   cid10Code: z.string().optional(),
@@ -164,6 +172,44 @@ export const prescriptionSafetyAckRequiredResponseSchema = z.object({
     alerts: z.array(prescriptionSafetyAlertDtoSchema),
   }),
 });
+
+/** 422 body of `POST /api/v1/documents` when the system cannot print a controlled medication. */
+export const controlledPrescriptionFormRequiredResponseSchema = z.object({
+  error: z.object({
+    code: z.literal("CONTROLLED_PRESCRIPTION_FORM_REQUIRED"),
+    message: z.string(),
+    blockedItems: z.array(
+      z.object({
+        itemIndex: z.number().int(),
+        medication: z.string(),
+        list: z.enum(CONTROLLED_LISTS),
+        requiredForm: z.enum(CONTROLLED_PRESCRIPTION_FORMS),
+      }),
+    ),
+  }),
+});
+
+export type ControlledPrescriptionBlockDto = z.infer<
+  typeof controlledPrescriptionFormRequiredResponseSchema
+>["error"];
+
+/** 422 body of `POST /api/v1/documents` when controlled and other items share one prescription. */
+export const prescriptionCategoryMixedResponseSchema = z.object({
+  error: z.object({
+    code: z.literal("PRESCRIPTION_CATEGORY_MIXED"),
+    message: z.string(),
+    groups: z.array(
+      z.object({
+        category: z.enum(PRESCRIPTION_CATEGORIES),
+        itemIndexes: z.array(z.number().int().nonnegative()),
+      }),
+    ),
+  }),
+});
+
+export type PrescriptionCategoryGroupDto = z.infer<
+  typeof prescriptionCategoryMixedResponseSchema
+>["error"]["groups"][number];
 
 export const clinicalDocumentListResponseSchema = z.object({
   data: z.array(clinicalDocumentDtoSchema),

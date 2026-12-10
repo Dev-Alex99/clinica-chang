@@ -1,3 +1,7 @@
+import { buildSearchIndex, runIndexedSearch } from "./catalog-search-index";
+import { CATALOG_CONTROLLED_CLASSIFICATIONS } from "./controlled-substances";
+import type { ControlledClassification } from "./controlled-substances";
+
 export type MedicationUsageType = "USO_INTERNO" | "USO_EXTERNO";
 
 export interface BrMedicationCatalogItem {
@@ -11,6 +15,8 @@ export interface BrMedicationCatalogItem {
   readonly usageType: MedicationUsageType;
   readonly isAntimicrobial: boolean;
   readonly category: string;
+  /** Portaria SVS/MS nº 344/1998 classification; `null` when not controlled. */
+  readonly controlled: ControlledClassification | null;
 }
 
 export type BrExamCategory =
@@ -53,20 +59,9 @@ export type ClinicalCatalogType =
   | "allergens"
   | "conditions";
 
-/**
- * Normalizes text for accent-insensitive, case-insensitive, whitespace-collapsed
- * Portuguese clinical search.
- */
-export function normalizeSearchText(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim()
-    .replace(/\s+/g, " ");
-}
+export { normalizeSearchText } from "./normalize-search-text";
 
-export const BR_MEDICATIONS_CATALOG: readonly BrMedicationCatalogItem[] = [
+const MEDICATION_ENTRIES: readonly Omit<BrMedicationCatalogItem, "controlled">[] = [
   // =========================================================================
   // Analgésicos e Antitérmicos
   // =========================================================================
@@ -1700,7 +1695,7 @@ export const BR_MEDICATIONS_CATALOG: readonly BrMedicationCatalogItem[] = [
     defaultDosage: "1 comprimido",
     defaultRoute: "Via Oral",
     defaultFrequency: "1x ao dia pela manhã",
-    defaultDuration: "Uso contínuo",
+    defaultDuration: "30 dias",
     defaultQuantity: "1 caixa (30 comprimidos)",
     usageType: "USO_INTERNO",
     isAntimicrobial: false,
@@ -1712,7 +1707,7 @@ export const BR_MEDICATIONS_CATALOG: readonly BrMedicationCatalogItem[] = [
     defaultDosage: "1 comprimido",
     defaultRoute: "Via Oral",
     defaultFrequency: "1x ao dia pela manhã",
-    defaultDuration: "Uso contínuo",
+    defaultDuration: "30 dias",
     defaultQuantity: "1 caixa (30 comprimidos)",
     usageType: "USO_INTERNO",
     isAntimicrobial: false,
@@ -1724,7 +1719,7 @@ export const BR_MEDICATIONS_CATALOG: readonly BrMedicationCatalogItem[] = [
     defaultDosage: "1 cápsula",
     defaultRoute: "Via Oral",
     defaultFrequency: "1x ao dia pela manhã",
-    defaultDuration: "Uso contínuo",
+    defaultDuration: "30 dias",
     defaultQuantity: "1 caixa (30 cápsulas)",
     usageType: "USO_INTERNO",
     isAntimicrobial: false,
@@ -1736,7 +1731,7 @@ export const BR_MEDICATIONS_CATALOG: readonly BrMedicationCatalogItem[] = [
     defaultDosage: "1 comprimido",
     defaultRoute: "Via Oral",
     defaultFrequency: "1x ao dia à noite",
-    defaultDuration: "Uso contínuo",
+    defaultDuration: "30 dias",
     defaultQuantity: "1 caixa (30 comprimidos)",
     usageType: "USO_INTERNO",
     isAntimicrobial: false,
@@ -1748,7 +1743,7 @@ export const BR_MEDICATIONS_CATALOG: readonly BrMedicationCatalogItem[] = [
     defaultDosage: "1 cápsula",
     defaultRoute: "Via Oral",
     defaultFrequency: "1x ao dia pela manhã",
-    defaultDuration: "Uso contínuo",
+    defaultDuration: "30 dias",
     defaultQuantity: "1 caixa (30 cápsulas)",
     usageType: "USO_INTERNO",
     isAntimicrobial: false,
@@ -1760,7 +1755,7 @@ export const BR_MEDICATIONS_CATALOG: readonly BrMedicationCatalogItem[] = [
     defaultDosage: "1 cápsula",
     defaultRoute: "Via Oral",
     defaultFrequency: "1x ao dia pela manhã",
-    defaultDuration: "Uso contínuo",
+    defaultDuration: "30 dias",
     defaultQuantity: "1 caixa (30 cápsulas)",
     usageType: "USO_INTERNO",
     isAntimicrobial: false,
@@ -1772,7 +1767,7 @@ export const BR_MEDICATIONS_CATALOG: readonly BrMedicationCatalogItem[] = [
     defaultDosage: "1 comprimido",
     defaultRoute: "Via Oral",
     defaultFrequency: "1x ao dia ao deitar",
-    defaultDuration: "Uso contínuo",
+    defaultDuration: "30 dias",
     defaultQuantity: "1 caixa (30 comprimidos)",
     usageType: "USO_INTERNO",
     isAntimicrobial: false,
@@ -1820,7 +1815,7 @@ export const BR_MEDICATIONS_CATALOG: readonly BrMedicationCatalogItem[] = [
     defaultDosage: "1 cápsula",
     defaultRoute: "Via Oral",
     defaultFrequency: "1x ao dia à noite (ou 12/12h)",
-    defaultDuration: "Uso contínuo",
+    defaultDuration: "30 dias",
     defaultQuantity: "1 caixa (30 cápsulas)",
     usageType: "USO_INTERNO",
     isAntimicrobial: false,
@@ -1832,7 +1827,7 @@ export const BR_MEDICATIONS_CATALOG: readonly BrMedicationCatalogItem[] = [
     defaultDosage: "1 cápsula",
     defaultRoute: "Via Oral",
     defaultFrequency: "1x ao dia à noite (titular conforme resposta)",
-    defaultDuration: "Uso contínuo",
+    defaultDuration: "30 dias",
     defaultQuantity: "1 caixa (30 cápsulas)",
     usageType: "USO_INTERNO",
     isAntimicrobial: false,
@@ -2164,6 +2159,10 @@ export const BR_MEDICATIONS_CATALOG: readonly BrMedicationCatalogItem[] = [
   },
 ];
 
+export const BR_MEDICATIONS_CATALOG: readonly BrMedicationCatalogItem[] = MEDICATION_ENTRIES.map(
+  (entry) => ({ ...entry, controlled: CATALOG_CONTROLLED_CLASSIFICATIONS[entry.id] ?? null }),
+);
+
 export const BR_EXAMS_CATALOG: readonly BrExamCatalogItem[] = [
   // =========================================================================
   // Laboratorial — Hematologia, Bioquímica e Metabolismo
@@ -2438,87 +2437,6 @@ export const BR_CONDITIONS_CATALOG: readonly BrConditionCatalogItem[] = [
   { id: "cond-gestacao", name: "Gestação em Acompanhamento (Pré-Natal)", cid10Code: "Z34.9", category: "Saúde da Mulher" },
   { id: "cond-endometriose", name: "Endometriose", cid10Code: "N80.9", category: "Saúde da Mulher" },
 ];
-
-interface IndexedCatalogEntry<T> {
-  readonly item: T;
-  readonly primaryNormalized: string;
-  readonly primaryWords: readonly string[];
-  readonly secondaryNormalized: readonly string[];
-}
-
-function buildSearchIndex<T>(
-  items: readonly T[],
-  getPrimaryText: (item: T) => string,
-  getSecondaryTexts: (item: T) => readonly string[] = () => [],
-): readonly IndexedCatalogEntry<T>[] {
-  return items.map((item) => {
-    const primaryNormalized = normalizeSearchText(getPrimaryText(item));
-    const primaryWords = primaryNormalized
-      .split(/[\s/+()-]+/)
-      .filter((word) => word.length > 0);
-    const secondaryNormalized = getSecondaryTexts(item)
-      .map((text) => normalizeSearchText(text))
-      .filter((text) => text.length > 0);
-
-    return {
-      item,
-      primaryNormalized,
-      primaryWords,
-      secondaryNormalized,
-    };
-  });
-}
-
-function runIndexedSearch<T>(
-  index: readonly IndexedCatalogEntry<T>[],
-  query: string,
-  limit = 10,
-): readonly T[] {
-  const safeLimit = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : 10;
-  if (safeLimit === 0) {
-    return [];
-  }
-
-  const normalizedQuery = normalizeSearchText(query);
-  if (normalizedQuery.length === 0) {
-    return index.slice(0, safeLimit).map((entry) => entry.item);
-  }
-
-  const startsWithMatches: T[] = [];
-  const wordStartsWithMatches: T[] = [];
-  const includesMatches: T[] = [];
-
-  for (const entry of index) {
-    if (
-      entry.primaryNormalized.startsWith(normalizedQuery) ||
-      entry.secondaryNormalized.some((secondary) =>
-        secondary.startsWith(normalizedQuery),
-      )
-    ) {
-      startsWithMatches.push(entry.item);
-      continue;
-    }
-
-    if (entry.primaryWords.some((word) => word.startsWith(normalizedQuery))) {
-      wordStartsWithMatches.push(entry.item);
-      continue;
-    }
-
-    if (
-      entry.primaryNormalized.includes(normalizedQuery) ||
-      entry.secondaryNormalized.some((secondary) =>
-        secondary.includes(normalizedQuery),
-      )
-    ) {
-      includesMatches.push(entry.item);
-    }
-  }
-
-  return [...startsWithMatches, ...wordStartsWithMatches, ...includesMatches].slice(
-    0,
-    safeLimit,
-  );
-}
 
 const MEDICATIONS_INDEX = buildSearchIndex(
   BR_MEDICATIONS_CATALOG,

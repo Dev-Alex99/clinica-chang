@@ -6,7 +6,7 @@ import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { ZodError } from "zod";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import type { AppDatabase } from "@/db";
 import * as schema from "@/db/schema";
 import {
@@ -25,9 +25,17 @@ import type { RequestClientMetadata } from "@/lib/auth/session";
 import { createPatientAllergy } from "@/lib/clinical/clinical-service";
 import { createPatientMedication } from "@/lib/clinical/medications-service";
 import { LocalFilesystemObjectStore } from "@/lib/storage/local-object-store";
-import { createClinicalDocument, listClinicalDocuments } from "./document-service";
+import { extractPdfRawStreamText } from "@/test/pdf-text";
+import {
+  createClinicalDocument,
+  downloadClinicalDocumentPdf,
+  listClinicalDocuments,
+} from "./document-service";
 import type { CreateClinicalDocumentInput } from "./document-service";
-import { PrescriptionSafetyAckRequiredError } from "./prescription-issuance-policy";
+import {
+  PrescriptionIssuanceRejectedError,
+  PrescriptionSafetyAckRequiredError,
+} from "./prescription-issuance-policy";
 
 const CLIENT_META: RequestClientMetadata = {
   ipAddress: "127.0.0.1",
@@ -39,6 +47,35 @@ const JUSTIFICATION = "Dessensibilização realizada; benefício supera o risco.
 
 function sha256(value: string): string {
   return createHash("sha256").update(value).digest("hex");
+}
+
+const FULL_ADDRESS = {
+  addressStreet: "Rua das Flores",
+  addressNumber: "10",
+  addressNeighborhood: "Centro",
+  addressCity: "Pau Brasil",
+  addressUf: "BA",
+  addressCep: "45890000",
+};
+
+const SERTRALINE_ITEM = {
+  medication: "Cloridrato de Sertralina 50 mg (comprimido)",
+  catalogId: "med-sertralina-50",
+  dosage: "1 comprimido",
+  frequency: "1x ao dia, pela manhã",
+  quantity: "1 caixa (30 comprimidos)",
+  duration: "30 dias",
+};
+
+async function legalRejection(issue: Promise<unknown>): Promise<PrescriptionIssuanceRejectedError> {
+  const error: unknown = await issue.then(
+    () => null,
+    (rejection: unknown) => rejection,
+  );
+  if (!(error instanceof PrescriptionIssuanceRejectedError)) {
+    throw new Error("Expected the prescription to be rejected by the issuance policy");
+  }
+  return error;
 }
 
 async function issueRejection(issue: Promise<unknown>): Promise<PrescriptionSafetyAckRequiredError> {
@@ -139,9 +176,12 @@ describe("prescription issuance safety (server-side)", () => {
     await pool.end();
   });
 
-  async function newPatientInConsultation(): Promise<{ patientId: string; encounterId: string }> {
+  async function newPatientInConsultation(
+    address: Partial<typeof FULL_ADDRESS> = {},
+  ): Promise<{ patientId: string; encounterId: string }> {
     const patientId = generateUuidV7();
     await db.insert(patients).values({
+      ...address,
       id: patientId,
       fullName: "Paciente Receita Teste",
       birthDate: "1985-03-02",
@@ -192,6 +232,20 @@ describe("prescription issuance safety (server-side)", () => {
         items: medications.map((medication) => ({ medication, frequency: "8/8h" })),
         ...extra,
       },
+      CLIENT_META,
+      documentStore,
+      db,
+    );
+  }
+
+  function prescribeItems(
+    target: { patientId: string; encounterId: string },
+    items: CreateClinicalDocumentInput["items"],
+    extra: Partial<CreateClinicalDocumentInput> = {},
+  ): Promise<schema.ClinicalDocument> {
+    return createClinicalDocument(
+      doctorActor,
+      { encounterId: target.encounterId, patientId: target.patientId, documentType: "PRESCRIPTION", items, ...extra },
       CLIENT_META,
       documentStore,
       db,
@@ -318,5 +372,101 @@ describe("prescription issuance safety (server-side)", () => {
       }),
     ).rejects.toBeInstanceOf(ZodError);
     expect(await documentsOf(target.encounterId)).toHaveLength(0);
+  });
+
+  describe("Portaria SVS/MS nº 344/1998", () => {
+    beforeAll(() => {
+      vi.stubEnv("CLINIC_PHONE", "(73) 3284-1234");
+    });
+
+    afterAll(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it("issues sertraline as a Receituário de Controle Especial in 2 vias, stored once and served byte for byte", async () => {
+      const target = await newPatientInConsultation(FULL_ADDRESS);
+
+      const created = await prescribeItems(target, [SERTRALINE_ITEM]);
+
+      const [listed] = await listClinicalDocuments(doctorActor, { encounterId: target.encounterId }, CLIENT_META, db);
+      const payload = listed !== undefined && "payload" in listed ? listed.payload : null;
+      expect(payload?.prescriptionCategory).toBe("CONTROLLED_SPECIAL");
+      expect(payload?.items).toEqual([
+        {
+          ...SERTRALINE_ITEM,
+          controlled: { list: "C1", requiredForm: "RECEITA_CONTROLE_ESPECIAL", substanceDcb: "sertralina" },
+        },
+      ]);
+
+      const pdf = await downloadClinicalDocumentPdf(doctorActor, created.id, CLIENT_META, documentStore, db);
+      expect(pdf.fileKind).toBe("ISSUED_PDF");
+      expect(pdf.sha256).toBe(created.pdfSha256);
+      const text = await extractPdfRawStreamText(pdf.bytes);
+      for (const expected of [
+        "RECEITUÁRIO DE CONTROLE ESPECIAL",
+        "1ª via - Retenção da Farmácia ou Drogaria",
+        "2ª via - Orientação ao Paciente",
+        "IDENTIFICAÇÃO DO EMITENTE",
+        "IDENTIFICAÇÃO DO COMPRADOR",
+        "IDENTIFICAÇÃO DO FORNECEDOR",
+        "Validade: 30 (trinta) dias a partir da data de emissão.",
+        "(73) 3284-1234",
+        "Rua das Flores, nº 10",
+        "Quantidade: 1 caixa (30 comprimidos), por extenso: uma caixa (trinta comprimidos)",
+      ]) {
+        expect(text).toContain(expected);
+      }
+    });
+
+    it("blocks clonazepam with 422, audits CONTROLLED_PRESCRIPTION_BLOCKED and issues nothing", async () => {
+      const target = await newPatientInConsultation(FULL_ADDRESS);
+
+      const rejection = await legalRejection(
+        prescribeItems(target, [
+          { medication: "Clonazepam 0,5 mg (comprimido)", catalogId: "med-clonazepam-0-5", quantity: "30 comprimidos" },
+        ]),
+      );
+
+      expect(rejection.statusCode).toBe(422);
+      expect(rejection.code).toBe("CONTROLLED_PRESCRIPTION_FORM_REQUIRED");
+      expect(rejection.userMessagePtBr).toBe(
+        "Clonazepam 0,5 mg (comprimido) pertence à lista B1 da Portaria SVS/MS nº 344/1998 e exige Notificação de Receita B, em talonário numerado fornecido pela Vigilância Sanitária. O sistema não pode emitir esta receita. Preencha a notificação no talonário e registre o medicamento na lista de medicações do paciente.",
+      );
+      expect(await documentsOf(target.encounterId)).toHaveLength(0);
+
+      const blockedAudits = await db
+        .select()
+        .from(auditLogs)
+        .where(and(eq(auditLogs.patientId, target.patientId), eq(auditLogs.action, "CONTROLLED_PRESCRIPTION_BLOCKED")));
+      expect(blockedAudits).toHaveLength(1);
+      expect(blockedAudits[0]?.actorId).toBe(doctorActor.userId);
+      expect(blockedAudits[0]?.metadata).toEqual({
+        encounterId: target.encounterId,
+        blocked: [{ list: "B1", requiredForm: "NOTIFICACAO_RECEITA_B" }],
+      });
+    });
+
+    it("rejects an antimicrobial sent as SIMPLE and a controlled item mixed with another", async () => {
+      const target = await newPatientInConsultation(FULL_ADDRESS);
+
+      const mismatch = await legalRejection(prescribe(target, [AMOXICILLIN], { prescriptionCategory: "SIMPLE" }));
+      const mixed = await legalRejection(
+        prescribeItems(target, [SERTRALINE_ITEM, { medication: "Dipirona Sódica 500 mg (comprimido)" }]),
+      );
+
+      expect([mismatch.code, mixed.code]).toEqual(["PRESCRIPTION_CATEGORY_MISMATCH", "PRESCRIPTION_CATEGORY_MIXED"]);
+      expect(await documentsOf(target.encounterId)).toHaveLength(0);
+    });
+
+    it("rejects a Receita de Controle Especial for a patient without an address, saying what is missing", async () => {
+      const target = await newPatientInConsultation();
+
+      const rejection = await legalRejection(prescribeItems(target, [SERTRALINE_ITEM]));
+
+      expect(rejection.code).toBe("CONTROLLED_PRESCRIPTION_INCOMPLETE");
+      expect(rejection.userMessagePtBr).toBe(
+        "A Receita de Controle Especial exige o endereço completo do paciente (logradouro, número, bairro, cidade e UF). Complete os dados para emitir.",
+      );
+    });
   });
 });

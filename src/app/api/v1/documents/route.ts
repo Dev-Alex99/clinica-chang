@@ -12,7 +12,10 @@ import {
   listClinicalDocuments,
   listClinicalDocumentsFilterSchema,
 } from "@/lib/documents/document-service";
-import { PrescriptionSafetyAckRequiredError } from "@/lib/documents/prescription-issuance-policy";
+import {
+  PrescriptionIssuanceRejectedError,
+  PrescriptionSafetyAckRequiredError,
+} from "@/lib/documents/prescription-issuance-policy";
 import { logger } from "@/lib/logger";
 import { createDocumentObjectStore } from "@/lib/storage/document-object-store";
 
@@ -57,6 +60,11 @@ function handleDocumentRouteError(
       { error: { code: error.code, message: error.userMessagePtBr, alerts: error.alerts } },
       error.statusCode,
     );
+  }
+
+  if (error instanceof PrescriptionIssuanceRejectedError) {
+    // The rejection carries its code, pt-BR message and details (blocked items, groups…).
+    return jsonResponse({ error: error.rejection }, error.statusCode);
   }
 
   if (

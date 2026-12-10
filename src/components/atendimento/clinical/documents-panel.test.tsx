@@ -157,4 +157,140 @@ describe("DocumentsPanel", () => {
       safetyOverride: { acknowledgedAlertIds: [criticalAlert.id], justification },
     });
   });
+
+  describe("Portaria SVS/MS nº 344/1998", () => {
+    const SERTRALINE = "Cloridrato de Sertralina 50 mg (comprimido)";
+    const DIPYRONE = "Dipirona Sódica 500 mg (comprimido)";
+    const CLONAZEPAM = "Clonazepam 0,5 mg (comprimido)";
+
+    interface RecordedRequest {
+      readonly url: string;
+      readonly body: unknown;
+    }
+
+    /** Fakes the API: `POST /api/v1/documents` answers from `issueResponses` in order. */
+    function fakeIssuingApi(issueResponses: readonly Response[]): RecordedRequest[] {
+      const requests: RecordedRequest[] = [];
+      let issued = 0;
+      vi.stubGlobal(
+        "fetch",
+        vi.fn<typeof fetch>(async (input, init) => {
+          const url = String(input);
+          if (init?.method !== "POST") {
+            return jsonResponse({ data: [] });
+          }
+          const body: unknown = JSON.parse(String(init.body));
+          requests.push({ url, body });
+          if (url === "/api/v1/documents") {
+            const response = issueResponses[issued];
+            issued += 1;
+            return response ?? jsonResponse({ data: serverPrescription() }, 201);
+          }
+          return jsonResponse({ data: { id: "0193a1b2-0000-7000-8000-000000000099" } }, 201);
+        }),
+      );
+      return requests;
+    }
+
+    async function addMedication(user: ReturnType<typeof userEvent.setup>, medication: string): Promise<void> {
+      const input = screen.getByRole("combobox", { name: "Buscar medicamento no catálogo" });
+      await user.clear(input);
+      await user.type(input, medication);
+      await user.click(screen.getByRole("button", { name: "+ Adicionar Medicamento" }));
+    }
+
+    function documentRequests(requests: readonly RecordedRequest[]): unknown[] {
+      return requests.filter((request) => request.url === "/api/v1/documents").map((request) => request.body);
+    }
+
+    it("explains a blocked controlled medication and registers it in the patient's list from the message", async () => {
+      const user = userEvent.setup();
+      const message =
+        "Clonazepam 0,5 mg (comprimido) pertence à lista B1 da Portaria SVS/MS nº 344/1998 e exige Notificação de Receita B, em talonário numerado fornecido pela Vigilância Sanitária. O sistema não pode emitir esta receita. Preencha a notificação no talonário e registre o medicamento na lista de medicações do paciente.";
+      const requests = fakeIssuingApi([
+        jsonResponse(
+          {
+            error: {
+              code: "CONTROLLED_PRESCRIPTION_FORM_REQUIRED",
+              message,
+              blockedItems: [
+                { itemIndex: 0, medication: CLONAZEPAM, list: "B1", requiredForm: "NOTIFICACAO_RECEITA_B" },
+              ],
+            },
+          },
+          422,
+        ),
+      ]);
+
+      renderPanel();
+      await addMedication(user, CLONAZEPAM);
+      await user.click(screen.getByRole("button", { name: "Emitir Documento (PDF)" }));
+
+      const alert = await screen.findByRole("alert", { name: "Receita bloqueada pela Portaria 344" });
+      within(alert).getByText(message);
+      await user.click(within(alert).getByRole("button", { name: "Registrar medicação prescrita em talonário" }));
+
+      await within(alert).findByText("Medicação registrada na lista de medicações do paciente.");
+      expect(requests.at(-1)).toEqual({
+        url: `/api/v1/patients/${PATIENT_ID}/medications`,
+        body: {
+          medicationName: CLONAZEPAM,
+          isContinuous: true,
+          notes: "Prescrito em Notificação de Receita B (talonário físico)",
+        },
+      });
+    });
+
+    it("splits a controlled item from the others in one click and issues each prescription in turn", async () => {
+      const user = userEvent.setup();
+      const requests = fakeIssuingApi([
+        jsonResponse(
+          {
+            error: {
+              code: "PRESCRIPTION_CATEGORY_MIXED",
+              message:
+                "Medicamentos de controle especial não podem ser emitidos na mesma receita que outros medicamentos. Separe em receitas distintas.",
+              groups: [
+                { category: "CONTROLLED_SPECIAL", itemIndexes: [0] },
+                { category: "SIMPLE", itemIndexes: [1] },
+              ],
+            },
+          },
+          422,
+        ),
+      ]);
+
+      renderPanel();
+      await addMedication(user, SERTRALINE);
+      await addMedication(user, DIPYRONE);
+      await user.click(screen.getByRole("button", { name: "Emitir Documento (PDF)" }));
+      await user.click(await screen.findByRole("button", { name: "Separar em receitas distintas" }));
+      await user.click(screen.getByRole("button", { name: "Emitir Documento (PDF)" }));
+      await screen.findByText(/Próxima receita separada carregada/);
+      await user.click(screen.getByRole("button", { name: "Emitir Documento (PDF)" }));
+      await screen.findByText("Documento emitido com sucesso e disponível em PDF.");
+
+      const issued = documentRequests(requests);
+      expect(issued).toHaveLength(3);
+      expect(issued[1]).toMatchObject({
+        prescriptionCategory: "CONTROLLED_SPECIAL",
+        items: [{ medication: SERTRALINE }],
+      });
+      expect(issued[2]).toMatchObject({ prescriptionCategory: "SIMPLE", items: [{ medication: DIPYRONE }] });
+    });
+
+    it("warns about a medication outside the catalog, but not about a catalog entry", async () => {
+      const user = userEvent.setup();
+      fakeIssuingApi([]);
+      const warning =
+        "Medicamento fora do catálogo: verifique se é sujeito a controle especial (Portaria 344/98).";
+
+      renderPanel();
+      await addMedication(user, DIPYRONE);
+      expect(screen.queryByText(warning, { exact: false })).toBeNull();
+
+      await addMedication(user, "Rivotril 2 mg");
+      screen.getByText(warning, { exact: false });
+    });
+  });
 });

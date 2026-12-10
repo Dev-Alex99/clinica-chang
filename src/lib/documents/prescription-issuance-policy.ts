@@ -1,4 +1,15 @@
 import { z } from "zod";
+import { CONTROLLED_FORM_LABELS_PT, isPrintableControlledForm } from "@/lib/catalogs/controlled-substances";
+import type {
+  ControlledClassification,
+  ControlledList,
+  ControlledPrescriptionForm,
+} from "@/lib/catalogs/controlled-substances";
+import {
+  classifyPrescribedMedication,
+  findControlledSubstances,
+} from "@/lib/catalogs/medication-classification";
+import { normalizeSearchText } from "@/lib/catalogs/normalize-search-text";
 import { evaluatePrescriptionSafety } from "@/lib/clinical/prescription-safety";
 import type {
   ActiveAllergyInput,
@@ -69,9 +80,22 @@ export class PrescriptionSafetyAckRequiredError extends Error {
   }
 }
 
+export const PRESCRIPTION_CATEGORIES = ["SIMPLE", "ANTIMICROBIAL", "CONTROLLED_SPECIAL"] as const;
+export type PrescriptionCategory = (typeof PRESCRIPTION_CATEGORIES)[number];
+
+export interface PrescriptionIssuanceItem {
+  /** Exactly as it will be printed. */
+  readonly medication: string;
+  readonly catalogId?: string | undefined;
+  readonly quantity?: string | undefined;
+  readonly duration?: string | undefined;
+}
+
 export interface PrescriptionIssuanceRequest {
-  /** Medication names exactly as they will be printed. */
-  readonly medications: readonly string[];
+  readonly items: readonly PrescriptionIssuanceItem[];
+  /** Free-text prescription body; scanned for controlled substances when there are no items. */
+  readonly body?: string | undefined;
+  readonly requestedCategory?: PrescriptionCategory | undefined;
   readonly safetyOverride?: PrescriptionSafetyOverride | undefined;
 }
 
@@ -81,33 +105,377 @@ export interface PatientSafetyFacts {
   readonly activeMedications: readonly string[];
 }
 
+export interface PatientAddressFacts {
+  readonly street?: string | null | undefined;
+  readonly number?: string | null | undefined;
+  readonly neighborhood?: string | null | undefined;
+  readonly city?: string | null | undefined;
+  readonly uf?: string | null | undefined;
+}
+
+/** Everything the policy reads besides the request, loaded by the server at issuance time. */
+export interface PrescriptionIssuanceFacts extends PatientSafetyFacts {
+  readonly patientAddress: PatientAddressFacts;
+  readonly clinicPhone: string | null | undefined;
+}
+
 export interface OverriddenAlert {
   readonly id: string;
   readonly kind: SafetyAlertKind;
 }
 
+/** Per-item snapshot stored with the prescription, so history never follows catalog edits. */
+export interface ClassifiedPrescriptionItem {
+  readonly catalogId: string | null;
+  readonly controlled: ControlledClassification | null;
+}
+
+export interface BlockedControlledItem {
+  /** Index in the request's items; -1 for a substance found in a free-text body. */
+  readonly itemIndex: number;
+  readonly medication: string;
+  readonly list: ControlledList;
+  readonly requiredForm: ControlledPrescriptionForm;
+}
+
+export type ControlledPrescriptionMissingField =
+  | "PATIENT_ADDRESS"
+  | "CLINIC_PHONE"
+  | "ITEM_QUANTITY"
+  | "ITEM_DURATION"
+  | "STRUCTURED_ITEMS";
+
+export interface PrescriptionCategoryGroup {
+  readonly category: PrescriptionCategory;
+  readonly itemIndexes: readonly number[];
+}
+
+export type PrescriptionIssuanceRejection =
+  | {
+      readonly code: "CONTROLLED_PRESCRIPTION_FORM_REQUIRED";
+      readonly message: string;
+      readonly blockedItems: readonly BlockedControlledItem[];
+    }
+  | {
+      readonly code: "PRESCRIPTION_CATEGORY_MIXED";
+      readonly message: string;
+      readonly groups: readonly PrescriptionCategoryGroup[];
+    }
+  | {
+      readonly code: "PRESCRIPTION_CATEGORY_MISMATCH";
+      readonly message: string;
+      readonly derivedCategory: PrescriptionCategory;
+    }
+  | {
+      readonly code: "CONTROLLED_PRESCRIPTION_INCOMPLETE";
+      readonly message: string;
+      readonly missing: readonly ControlledPrescriptionMissingField[];
+    }
+  | { readonly code: "CONTROLLED_TREATMENT_LIMIT_EXCEEDED"; readonly message: string };
+
+/** 422: the prescription breaks a Portaria 344 / RDC 471 rule; carries the pt-BR reason. */
+export class PrescriptionIssuanceRejectedError extends Error {
+  public readonly statusCode = 422 as const;
+  public readonly code: PrescriptionIssuanceRejection["code"];
+  public readonly userMessagePtBr: string;
+  public readonly rejection: PrescriptionIssuanceRejection;
+
+  constructor(rejection: PrescriptionIssuanceRejection) {
+    super(`Prescription rejected: ${rejection.code}`);
+    this.name = "PrescriptionIssuanceRejectedError";
+    this.code = rejection.code;
+    this.userMessagePtBr = rejection.message;
+    this.rejection = rejection;
+  }
+}
+
 export type PrescriptionIssuanceDecision =
   | {
       readonly outcome: "ISSUE";
+      readonly category: PrescriptionCategory;
+      /** Index-aligned with the request's items. */
+      readonly classifiedItems: readonly ClassifiedPrescriptionItem[];
       readonly safetyReview: PrescriptionSafetyReview;
       /** The CRITICAL alerts issued over; empty when nothing was overridden. */
       readonly overriddenAlerts: readonly OverriddenAlert[];
     }
+  | { readonly outcome: "REJECT"; readonly rejection: PrescriptionIssuanceRejection }
   | {
       readonly outcome: "SAFETY_ACK_REQUIRED";
       readonly alerts: readonly PrescriptionSafetyAlert[];
     };
 
+// ---------------------------------------------------------------------------
+// Portaria SVS/MS nº 344/1998 and RDC ANVISA nº 471/2021
+// ---------------------------------------------------------------------------
+
+const PORTARIA_344 = "Portaria SVS/MS nº 344/1998";
+
+/** Pending clinical validation: exceeding 60 days of treatment blocks (it is not a warning). */
+const MAX_CONTROLLED_TREATMENT_DAYS = 60;
+
+interface ClassifiedItem extends ClassifiedPrescriptionItem {
+  readonly category: PrescriptionCategory;
+}
+
+function classifyItem(item: PrescriptionIssuanceItem): ClassifiedItem {
+  const { catalogItem, controlled } = classifyPrescribedMedication(item.medication, item.catalogId);
+  const category: PrescriptionCategory =
+    controlled !== null
+      ? "CONTROLLED_SPECIAL"
+      : catalogItem?.isAntimicrobial === true
+        ? "ANTIMICROBIAL"
+        : "SIMPLE";
+  return { catalogId: catalogItem?.id ?? null, controlled, category };
+}
+
+function blockedFormSentence(item: BlockedControlledItem): string {
+  const prefix = `${item.medication} pertence à lista ${item.list} da ${PORTARIA_344} e exige`;
+  if (item.requiredForm === "NOT_SUPPORTED") {
+    return `${prefix} ${CONTROLLED_FORM_LABELS_PT.NOT_SUPPORTED}.`;
+  }
+  return `${prefix} ${CONTROLLED_FORM_LABELS_PT[item.requiredForm]}, em talonário numerado fornecido pela Vigilância Sanitária.`;
+}
+
+function formRequiredRejection(
+  blockedItems: readonly BlockedControlledItem[],
+): PrescriptionIssuanceRejection {
+  return {
+    code: "CONTROLLED_PRESCRIPTION_FORM_REQUIRED",
+    message: [
+      ...blockedItems.map(blockedFormSentence),
+      "O sistema não pode emitir esta receita. Preencha a notificação no talonário e registre o medicamento na lista de medicações do paciente.",
+    ].join(" "),
+    blockedItems,
+  };
+}
+
+const MISSING_FIELD_TEXT_PT: Readonly<Record<ControlledPrescriptionMissingField, string>> = {
+  PATIENT_ADDRESS: "o endereço completo do paciente (logradouro, número, bairro, cidade e UF)",
+  CLINIC_PHONE: "o telefone da clínica (configure em Administração)",
+  ITEM_QUANTITY: "a quantidade de cada medicamento",
+  ITEM_DURATION: "a duração do tratamento de cada medicamento (em dias, semanas ou meses)",
+  STRUCTURED_ITEMS: "os medicamentos como itens da receita, com quantidade e duração",
+};
+
+function joinPtBr(parts: readonly string[]): string {
+  const last = parts[parts.length - 1];
+  return parts.length <= 1 || last === undefined
+    ? parts.join("")
+    : `${parts.slice(0, -1).join(", ")} e ${last}`;
+}
+
+function incompleteRejection(
+  missing: readonly ControlledPrescriptionMissingField[],
+): PrescriptionIssuanceRejection {
+  const required = joinPtBr(missing.map((field) => MISSING_FIELD_TEXT_PT[field]));
+  return {
+    code: "CONTROLLED_PRESCRIPTION_INCOMPLETE",
+    message: `A Receita de Controle Especial exige ${required}. Complete os dados para emitir.`,
+    missing,
+  };
+}
+
+function capitalize(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+/** A prescription with no items is its free-text body. */
+function checkFreeTextBody(body: string): PrescriptionIssuanceRejection | null {
+  const substances = findControlledSubstances(body);
+  const blocked = substances.filter((substance) => !isPrintableControlledForm(substance.requiredForm));
+  if (blocked.length > 0) {
+    return formRequiredRejection(
+      blocked.map((substance) => ({
+        itemIndex: -1,
+        medication: capitalize(substance.substanceDcb),
+        list: substance.list,
+        requiredForm: substance.requiredForm,
+      })),
+    );
+  }
+  return substances.length > 0 ? incompleteRejection(["STRUCTURED_ITEMS"]) : null;
+}
+
+function hasText(value: string | null | undefined): boolean {
+  return value !== null && value !== undefined && value.trim().length > 0;
+}
+
+/** Treatment length in days from text such as "30 dias", "8 semanas" or "2 meses"; null when absent. */
+export function parseTreatmentDays(duration: string | undefined): number | null {
+  const match = /(\d+)\s*(dias?|semanas?|mes|meses)\b/.exec(normalizeSearchText(duration ?? ""));
+  if (match === null) {
+    return null;
+  }
+  const amount = Number(match[1]);
+  const unit = match[2] ?? "";
+  if (unit.startsWith("dia")) {
+    return amount;
+  }
+  return unit.startsWith("semana") ? amount * 7 : amount * 30;
+}
+
+/** The fields a Receita de Controle Especial must carry (spec 01, model of the Anexo XVII). */
+function checkRceCompleteness(
+  items: readonly PrescriptionIssuanceItem[],
+  facts: PrescriptionIssuanceFacts,
+): PrescriptionIssuanceRejection | null {
+  const missing: ControlledPrescriptionMissingField[] = [];
+  const address = facts.patientAddress;
+  const addressParts = [address.street, address.number, address.neighborhood, address.city, address.uf];
+  if (!addressParts.every(hasText)) {
+    missing.push("PATIENT_ADDRESS");
+  }
+  if (!hasText(facts.clinicPhone)) {
+    missing.push("CLINIC_PHONE");
+  }
+  if (items.some((item) => !/\d/.test(item.quantity ?? ""))) {
+    missing.push("ITEM_QUANTITY");
+  }
+  if (items.some((item) => parseTreatmentDays(item.duration) === null)) {
+    missing.push("ITEM_DURATION");
+  }
+  if (missing.length > 0) {
+    return incompleteRejection(missing);
+  }
+
+  const overLimit = items.filter(
+    (item) => (parseTreatmentDays(item.duration) ?? 0) > MAX_CONTROLLED_TREATMENT_DAYS,
+  );
+  if (overLimit.length === 0) {
+    return null;
+  }
+  const listed = overLimit.map((item) => `${item.medication} (${item.duration ?? ""})`).join("; ");
+  return {
+    code: "CONTROLLED_TREATMENT_LIMIT_EXCEEDED",
+    message: `A Receita de Controle Especial permite no máximo ${MAX_CONTROLLED_TREATMENT_DAYS} dias de tratamento (${PORTARIA_344}). Ajuste a duração de: ${listed}.`,
+  };
+}
+
+/** Indexed by the category the items require. */
+const CATEGORY_MISMATCH_MESSAGES_PT: Readonly<Record<PrescriptionCategory, string>> = {
+  ANTIMICROBIAL:
+    "Esta receita contém antimicrobiano e deve ser emitida como Receituário de Antimicrobianos (2 vias — RDC ANVISA nº 471/2021).",
+  CONTROLLED_SPECIAL: `Esta receita contém medicamento de controle especial e deve ser emitida como Receituário de Controle Especial (2 vias — ${PORTARIA_344}).`,
+  SIMPLE:
+    "O Receituário de Controle Especial só pode conter medicamentos das listas C1 ou C5 reconhecidos pelo sistema.",
+};
+
+type LegalAssessment =
+  | {
+      readonly ok: true;
+      readonly category: PrescriptionCategory;
+      readonly classifiedItems: readonly ClassifiedPrescriptionItem[];
+    }
+  | { readonly ok: false; readonly rejection: PrescriptionIssuanceRejection };
+
+function indexesWhere(
+  items: readonly ClassifiedItem[],
+  predicate: (item: ClassifiedItem) => boolean,
+): number[] {
+  return items.flatMap((item, index) => (predicate(item) ? [index] : []));
+}
+
+function blockedItemsOf(
+  request: PrescriptionIssuanceRequest,
+  classified: readonly ClassifiedItem[],
+): BlockedControlledItem[] {
+  return classified.flatMap((item, itemIndex): BlockedControlledItem[] => {
+    const controlled = item.controlled;
+    if (controlled === null || isPrintableControlledForm(controlled.requiredForm)) {
+      return [];
+    }
+    const medication = request.items[itemIndex]?.medication ?? "";
+    return [{ itemIndex, medication, list: controlled.list, requiredForm: controlled.requiredForm }];
+  });
+}
+
 /**
+ * Pending clinical validation: a Receita de Controle Especial carries only C1/C5 items,
+ * never mixed with other medications, and anything the system cannot print blocks.
+ */
+function assessControlledPrescription(
+  request: PrescriptionIssuanceRequest,
+  facts: PrescriptionIssuanceFacts,
+): LegalAssessment {
+  if (request.items.length === 0) {
+    const bodyRejection = checkFreeTextBody(request.body ?? "");
+    if (bodyRejection !== null) {
+      return { ok: false, rejection: bodyRejection };
+    }
+  }
+
+  const classified = request.items.map(classifyItem);
+  const blockedItems = blockedItemsOf(request, classified);
+  if (blockedItems.length > 0) {
+    return { ok: false, rejection: formRequiredRejection(blockedItems) };
+  }
+
+  const controlledIndexes = indexesWhere(classified, (item) => item.category === "CONTROLLED_SPECIAL");
+  const otherIndexes = indexesWhere(classified, (item) => item.category !== "CONTROLLED_SPECIAL");
+  const othersCategory: PrescriptionCategory = classified.some((item) => item.category === "ANTIMICROBIAL")
+    ? "ANTIMICROBIAL"
+    : "SIMPLE";
+  if (controlledIndexes.length > 0 && otherIndexes.length > 0) {
+    return {
+      ok: false,
+      rejection: {
+        code: "PRESCRIPTION_CATEGORY_MIXED",
+        message:
+          "Medicamentos de controle especial não podem ser emitidos na mesma receita que outros medicamentos. Separe em receitas distintas.",
+        groups: [
+          { category: "CONTROLLED_SPECIAL", itemIndexes: controlledIndexes },
+          { category: othersCategory, itemIndexes: otherIndexes },
+        ],
+      },
+    };
+  }
+
+  const derived: PrescriptionCategory = controlledIndexes.length > 0 ? "CONTROLLED_SPECIAL" : othersCategory;
+  const requested = request.requestedCategory ?? derived;
+  // The doctor may mark an antimicrobial the catalog does not know; nothing else may differ.
+  const category: PrescriptionCategory =
+    requested === "ANTIMICROBIAL" && derived === "SIMPLE" ? "ANTIMICROBIAL" : derived;
+  if (requested !== category) {
+    return {
+      ok: false,
+      rejection: {
+        code: "PRESCRIPTION_CATEGORY_MISMATCH",
+        message: CATEGORY_MISMATCH_MESSAGES_PT[derived],
+        derivedCategory: derived,
+      },
+    };
+  }
+
+  const incomplete = category === "CONTROLLED_SPECIAL" ? checkRceCompleteness(request.items, facts) : null;
+  if (incomplete !== null) {
+    return { ok: false, rejection: incomplete };
+  }
+
+  return {
+    ok: true,
+    category,
+    classifiedItems: classified.map(({ catalogId, controlled }) => ({ catalogId, controlled })),
+  };
+}
+
+/**
+ * Legal rules first (Portaria 344 forms, category, completeness of the RCE), then safety:
  * CRITICAL alerts (allergy, cross-reactivity or interaction) block issuance unless the
  * override acknowledges every one of them by id. WARNING alerts are recorded, never block.
  */
 export function decidePrescriptionIssuance(
   request: PrescriptionIssuanceRequest,
-  facts: PatientSafetyFacts,
+  facts: PrescriptionIssuanceFacts,
 ): PrescriptionIssuanceDecision {
+  const legal = assessControlledPrescription(request, facts);
+  if (!legal.ok) {
+    return { outcome: "REJECT", rejection: legal.rejection };
+  }
+  const { category, classifiedItems } = legal;
+
   const alerts = evaluatePrescriptionSafety({
-    prescribedMedications: request.medications,
+    prescribedMedications: request.items.map((item) => item.medication),
     activeAllergies: facts.activeAllergies,
     activeMedications: facts.activeMedications,
   });
@@ -120,11 +488,19 @@ export function decidePrescriptionIssuance(
 
   const reviewedAlerts = alerts.map(({ id, kind, severity }) => ({ id, kind, severity }));
   if (criticalAlerts.length === 0 || request.safetyOverride === undefined) {
-    return { outcome: "ISSUE", safetyReview: { alerts: reviewedAlerts }, overriddenAlerts: [] };
+    return {
+      outcome: "ISSUE",
+      category,
+      classifiedItems,
+      safetyReview: { alerts: reviewedAlerts },
+      overriddenAlerts: [],
+    };
   }
 
   return {
     outcome: "ISSUE",
+    category,
+    classifiedItems,
     safetyReview: {
       alerts: reviewedAlerts,
       override: {

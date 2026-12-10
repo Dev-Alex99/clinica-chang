@@ -80,6 +80,25 @@ Requisitos obligatorios incorporados en Clínica Chang:
    - **MVP (alineado a principios NGS1):** Autenticación individual segura, RBAC estricto, inmutabilidad con hash, *trilha de auditoria*, cifrado en tránsito/reposo y política de backups verificados.
    - **Fase 2 (NGS2):** Firma digital con certificado **ICP-Brasil** (A1/A3 o firma en nube como BirdID/Vidaas) para validez jurídica plena sin impresión en papel.
 
+#### 3.1.1 Receitas de controle especial (Portaria SVS/MS nº 344/1998)
+
+Cada medicamento del catálogo declara su clasificación (`controlled`: lista, impreso exigido y DCB) en `src/lib/catalogs/controlled-substances.ts`, y un test fija esa tabla. La política de emisión de receta (`src/lib/documents/prescription-issuance-policy.ts`) aplica las reglas en el servidor antes de la seguridad clínica:
+
+- **Clasificación del ítem.** Por `catalogId` (solo si el texto sigue siendo el nombre del catálogo), por nombre exacto del catálogo o por una DCB controlada conocida dentro del texto, con límites de palabra. Gana la clasificación más estricta. Un nombre comercial ("Rivotril") no es una DCB: queda sin clasificar y la interfaz avisa "Medicamento fora do catálogo". Cada ítem emitido guarda una instantánea de su clasificación.
+- **Impresión.** El sistema solo imprime el *Receituário de Controle Especial* en 2 vias ("1ª via – Retenção da Farmácia ou Drogaria" y "2ª via – Orientação ao Paciente"), con la identificación del emitente (nombre, CRM/UF, dirección y teléfono de la clínica), el nombre y la dirección completa del paciente, la cantidad en números y por extenso, los recuadros de comprador y proveedor y la validez de 30 días.
+- **Bloqueo.** Toda forma exigida que no sea la RCE (Notificação de Receita A, B o B2, retinoides, talidomida o receituario propio) responde 422 `CONTROLLED_PRESCRIPTION_FORM_REQUIRED`, se audita como `CONTROLLED_PRESCRIPTION_BLOCKED` (solo lista e impreso) y ofrece "Registrar medicação prescrita em talonário".
+- **Categoría derivada.** El servidor deriva `SIMPLE`, `ANTIMICROBIAL` o `CONTROLLED_SPECIAL` de los ítems. Rechaza un antimicrobiano o un controlado emitidos con otra categoría (`PRESCRIPTION_CATEGORY_MISMATCH`) y las mezclas (`PRESCRIPTION_CATEGORY_MIXED`, con los grupos para que el cliente separe las recetas). El médico sí puede marcar como antimicrobiano un medicamento fuera del catálogo.
+- **Datos obligatorios de la RCE.** Dirección completa del paciente (logradouro, número, bairro, cidade, UF), teléfono de la clínica, cantidad y duración de cada ítem (`CONTROLLED_PRESCRIPTION_INCOMPLETE`, con lo que falta).
+
+**Reglas conservadoras pendientes de validación clínica** (decisión de Alejandro del 2026-12-10, a validar con la Dra. Adalfa). Se localizan en el código buscando "pending clinical validation":
+
+1. Tramadol y paracetamol + codeína (A2): se bloquean como Notificação de Receita A hasta confirmar si el adendo permite la RCE.
+2. Zolpidem (B1): se bloquea como Notificação de Receita B en todas las dosis.
+3. Una RCE lleva solo ítems C1/C5 y nunca se mezcla con otros medicamentos.
+4. Más de 60 días de tratamiento bloquea la emisión (`CONTROLLED_TREATMENT_LIMIT_EXCEEDED`), también para los antiepilépticos (pregabalina, gabapentina). Una duración sin número de días, semanas o meses ("Uso contínuo") no se acepta en una RCE.
+5. La lista de DCB controladas fuera del catálogo (otros antidepresivos y antipsicóticos C1, anabolizantes C5, benzodiacepinas B1, sibutramina B2, opioides A1, metilfenidato A3, retinoides C2 y talidomida C3). Por ejemplo, una isotretinoína tópica también se bloquea.
+6. Una receta sin ítems cuyo texto libre nombra una sustancia controlada se bloquea o exige ítems estructurados.
+
 ---
 
 ### 3.2 Consejo Federal y Regional de Psicología (CFP / CRP-03 Bahia)

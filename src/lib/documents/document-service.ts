@@ -1,7 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
-import { z } from "zod";
 import { getDb } from "@/db";
 import type { AppDatabase } from "@/db";
 import {
@@ -12,7 +11,6 @@ import {
   users,
 } from "@/db/schema";
 import type { ClinicalDocument } from "@/db/schema";
-import { CLINICAL_DOCUMENT_TYPES } from "@/db/schema/enums";
 import type { ClinicalDocumentType } from "@/db/schema/enums";
 import { generateUuidV7 } from "@/db/uuid";
 import type { AuditResourceType } from "@/lib/audit/audit-resource-types";
@@ -38,11 +36,28 @@ import {
   DocumentPatientMismatchError,
   DocumentRevokedError,
 } from "./document-errors";
-import { approvePrescriptionIssuance, prescriptionSafetyOverrideAuditMetadata } from "./prescription-issuance";
 import {
-  prescriptionSafetyOverrideSchema,
-  prescriptionSafetyReviewSchema,
-} from "./prescription-issuance-policy";
+  approvePrescriptionIssuance,
+  controlledPrescriptionBlockedAuditMetadata,
+  patientAddressFactsOf,
+  prescriptionIssuanceRequestOf,
+  prescriptionSafetyOverrideAuditMetadata,
+  withApprovedPrescription,
+} from "./prescription-issuance";
+import { PrescriptionIssuanceRejectedError } from "./prescription-issuance-policy";
+import {
+  createClinicalDocumentSchema,
+  documentIdParamSchema,
+  listClinicalDocumentsFilterSchema,
+  persistedDocumentPayloadSchema,
+  revokeClinicalDocumentSchema,
+} from "./document-schemas";
+import type {
+  CreateClinicalDocumentInput,
+  ListClinicalDocumentsFilter,
+  PersistedDocumentPayload,
+  RevokeClinicalDocumentInput,
+} from "./document-schemas";
 
 const MEDICAL_DOCUMENT_TYPES: readonly ClinicalDocumentType[] = [
   "PRESCRIPTION",
@@ -52,195 +67,19 @@ const MEDICAL_DOCUMENT_TYPES: readonly ClinicalDocumentType[] = [
   "ULTRASOUND_REPORT",
 ];
 
-const prescriptionCategorySchema = z.enum(["SIMPLE", "ANTIMICROBIAL"]);
-const prescriptionUsageTypeSchema = z.enum(["USO_INTERNO", "USO_EXTERNO"]);
-const medicalCertificateKindSchema = z.enum([
-  "AFASTAMENTO",
-  "COMPARECIMENTO",
-  "ACOMPANHAMENTO",
-  "SAUDE",
-]);
-
-const prescriptionItemSchema = z.object({
-  medication: z.string().trim().min(1).max(200),
-  dosage: z.string().trim().max(120).optional(),
-  pharmaceuticalForm: z.string().trim().max(120).optional(),
-  usageType: prescriptionUsageTypeSchema.optional(),
-  route: z.string().trim().max(100).optional(),
-  quantity: z.string().trim().max(80).optional(),
-  frequency: z.string().trim().max(120).optional(),
-  duration: z.string().trim().max(120).optional(),
-  instructions: z.string().trim().max(500).optional(),
-});
-
-const findingsSchema = z.union([
-  z.string().trim().min(1).max(10_000),
-  z.array(z.string().trim().min(1).max(2000)).min(1).max(100),
-]);
-
-export const persistedDocumentPayloadSchema = z.object({
-  schemaVersion: z.literal(1),
-  title: z.string().trim().min(1).max(160).optional(),
-  body: z.string().trim().max(20_000).default(""),
-  releasedForReception: z.boolean().default(false),
-  prescriptionCategory: prescriptionCategorySchema.optional(),
-  continuousUse: z.boolean().optional(),
-  certificateKind: medicalCertificateKindSchema.optional(),
-  companionName: z.string().trim().min(1).max(200).optional(),
-  companionCpf: z.string().trim().min(1).max(20).optional(),
-  requesterName: z.string().trim().min(1).max(200).optional(),
-  followUpPeriod: z.string().trim().min(1).max(200).optional(),
-  examDate: z.string().trim().min(1).max(20).optional(),
-  equipment: z.string().trim().min(1).max(200).optional(),
-  cid10Code: z.string().trim().min(1).max(10).optional(),
-  includeCid10: z.boolean().optional(),
-  daysOff: z.number().int().min(1).max(365).optional(),
-  startDate: z.string().trim().min(1).max(20).optional(),
-  purpose: z.string().trim().min(1).max(300).optional(),
-  targetSpecialty: z.string().trim().min(1).max(160).optional(),
-  destination: z.string().trim().min(1).max(200).optional(),
-  examTitle: z.string().trim().min(1).max(200).optional(),
-  clinicalIndication: z.string().trim().min(1).max(2000).optional(),
-  requestingPhysician: z.string().trim().min(1).max(200).optional(),
-  technique: z.string().trim().min(1).max(2000).optional(),
-  findings: findingsSchema.optional(),
-  impression: z.string().trim().min(1).max(5000).optional(),
-  items: z.array(prescriptionItemSchema).max(50).optional(),
-  exams: z.array(z.string().trim().min(1).max(200)).max(50).optional(),
-  attendanceDate: z.string().trim().min(1).max(20).optional(),
-  startTime: z.string().trim().min(1).max(20).optional(),
-  endTime: z.string().trim().min(1).max(20).optional(),
-  observations: z.string().trim().max(4000).optional(),
-  safetyReview: prescriptionSafetyReviewSchema.optional(),
-});
-
-export type PersistedDocumentPayload = z.infer<typeof persistedDocumentPayloadSchema>;
-
-export const createClinicalDocumentSchema = z
-  .object({
-    encounterId: z.string().uuid("ID de atendimento inválido."),
-    patientId: z.string().uuid("ID de paciente inválido.").optional(),
-    documentType: z.enum(CLINICAL_DOCUMENT_TYPES),
-    title: z.string().trim().min(1).max(160).optional(),
-    body: z.string().trim().max(20_000).optional().default(""),
-    releasedForReception: z.boolean().optional().default(false),
-    prescriptionCategory: prescriptionCategorySchema.optional(),
-    continuousUse: z.boolean().optional(),
-    certificateKind: medicalCertificateKindSchema.optional(),
-    companionName: z.string().trim().min(1).max(200).optional(),
-    companionCpf: z.string().trim().min(1).max(20).optional(),
-    requesterName: z.string().trim().min(1).max(200).optional(),
-    followUpPeriod: z.string().trim().min(1).max(200).optional(),
-    examDate: z.string().trim().min(1).max(20).optional(),
-    equipment: z.string().trim().min(1).max(200).optional(),
-    cid10Code: z.string().trim().max(10).optional(),
-    includeCid10: z.boolean().optional(),
-    daysOff: z.number().int().min(1).max(365).optional(),
-    startDate: z.string().trim().min(1).max(20).optional(),
-    purpose: z.string().trim().min(1).max(300).optional(),
-    targetSpecialty: z.string().trim().min(1).max(160).optional(),
-    destination: z.string().trim().min(1).max(200).optional(),
-    examTitle: z.string().trim().min(1).max(200).optional(),
-    clinicalIndication: z.string().trim().min(1).max(2000).optional(),
-    requestingPhysician: z.string().trim().min(1).max(200).optional(),
-    technique: z.string().trim().min(1).max(2000).optional(),
-    findings: findingsSchema.optional(),
-    impression: z.string().trim().min(1).max(5000).optional(),
-    items: z.array(prescriptionItemSchema).max(50).optional(),
-    exams: z.array(z.string().trim().min(1).max(200)).max(50).optional(),
-    attendanceDate: z.string().trim().min(1).max(20).optional(),
-    startTime: z.string().trim().min(1).max(20).optional(),
-    endTime: z.string().trim().min(1).max(20).optional(),
-    observations: z.string().trim().max(4000).optional(),
-    safetyOverride: prescriptionSafetyOverrideSchema.optional(),
-  })
-  .superRefine((data, ctx) => {
-    const hasBody = data.body.trim().length > 0;
-    const hasPrescriptionItems =
-      data.documentType === "PRESCRIPTION" &&
-      data.items !== undefined &&
-      data.items.length > 0;
-    const hasExams =
-      data.documentType === "EXAM_REQUEST" &&
-      data.exams !== undefined &&
-      data.exams.length > 0;
-    const hasUltrasoundStructured =
-      data.documentType === "ULTRASOUND_REPORT" &&
-      (data.findings !== undefined ||
-        (data.impression !== undefined && data.impression.trim().length > 0));
-
-    if (!hasBody && !hasPrescriptionItems && !hasExams && !hasUltrasoundStructured) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["body"],
-        message: "O conteúdo do documento é obrigatório.",
-      });
-    }
-
-    const hasCid10Input =
-      data.includeCid10 === true ||
-      (data.cid10Code !== undefined && data.cid10Code.trim().length > 0);
-
-    // CFP Res. 06/2019 Art. 9º §2º: Declaração psicológica NEVER includes CID-10 or diagnosis
-    if (data.documentType === "PSYCHOLOGY_DECLARATION" && hasCid10Input) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["includeCid10"],
-        message:
-          "É vedada a inclusão de CID-10 ou diagnóstico em Declaração Psicológica (Resolução CFP nº 06/2019, Art. 9º, §2º).",
-      });
-      return;
-    }
-
-    // CFM Res. 2.381/2024 Art. 4º: Declaração de Comparecimento NEVER includes CID-10
-    if (
-      data.documentType === "MEDICAL_CERTIFICATE" &&
-      data.certificateKind === "COMPARECIMENTO" &&
-      hasCid10Input
-    ) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["includeCid10"],
-        message:
-          "É vedada a inclusão de CID-10 em Declaração de Comparecimento (Resolução CFM nº 2.381/2024, Art. 4º).",
-      });
-      return;
-    }
-
-    // CFM Res. 2.381/2024: includeCid10=true requires an explicit non-empty cid10Code
-    if (
-      data.includeCid10 === true &&
-      (data.cid10Code === undefined || data.cid10Code.trim().length === 0)
-    ) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["cid10Code"],
-        message:
-          "Informe o código CID-10 quando a inclusão estiver autorizada pelo paciente (Resolução CFM nº 2.381/2024).",
-      });
-    }
-  });
-
-export type CreateClinicalDocumentInput = z.input<typeof createClinicalDocumentSchema>;
-
-export const listClinicalDocumentsFilterSchema = z.object({
-  patientId: z.string().uuid("ID de paciente inválido.").optional(),
-  encounterId: z.string().uuid("ID de atendimento inválido.").optional(),
-});
-
-export type ListClinicalDocumentsFilter = z.input<typeof listClinicalDocumentsFilterSchema>;
-
-export const documentIdParamSchema = z.string().uuid("ID de documento inválido.");
-
-export const revokeClinicalDocumentSchema = z.object({
-  reason: z
-    .string()
-    .trim()
-    .min(3, "Informe o motivo da anulação (mínimo de 3 caracteres).")
-    .max(500, "O motivo da anulação deve ter no máximo 500 caracteres."),
-});
-
-export type RevokeClinicalDocumentInput = z.input<typeof revokeClinicalDocumentSchema>;
+export {
+  createClinicalDocumentSchema,
+  documentIdParamSchema,
+  listClinicalDocumentsFilterSchema,
+  persistedDocumentPayloadSchema,
+  revokeClinicalDocumentSchema,
+} from "./document-schemas";
+export type {
+  CreateClinicalDocumentInput,
+  ListClinicalDocumentsFilter,
+  PersistedDocumentPayload,
+  RevokeClinicalDocumentInput,
+} from "./document-schemas";
 
 export {
   ClinicalDocumentNotFoundError,
@@ -679,18 +518,19 @@ export async function createClinicalDocument(
   // Evaluate, render once and write once inside the transaction, then commit the rows.
   // If the transaction fails the stored object is an orphan, harmless because its key
   // holds the new UUIDv7.
-  return db.transaction(async (tx) => {
+  const issue = db.transaction(async (tx) => {
+    const clinic = await resolveEffectiveClinicProfile(tx);
     const prescription =
       parsed.documentType === "PRESCRIPTION"
-        ? await approvePrescriptionIssuance(tx, encounterRow.patientId, {
-            medications: (validatedPayload.items ?? []).map((item) => item.medication),
-            safetyOverride: parsed.safetyOverride,
-          })
+        ? await approvePrescriptionIssuance(
+            tx,
+            encounterRow.patientId,
+            prescriptionIssuanceRequestOf(validatedPayload, parsed.safetyOverride),
+            { patientAddress: patientAddressFactsOf(patient), clinicPhone: clinic.phone },
+          )
         : null;
     const payload =
-      prescription === null
-        ? validatedPayload
-        : { ...validatedPayload, safetyReview: prescription.safetyReview };
+      prescription === null ? validatedPayload : withApprovedPrescription(validatedPayload, prescription);
     const documentId = generateUuidV7();
     const verificationCode = generateVerificationCode();
     const issuedAt = new Date();
@@ -698,7 +538,7 @@ export async function createClinicalDocument(
       documentType: parsed.documentType,
       verificationCode,
       issuedAt,
-      clinic: await resolveEffectiveClinicProfile(tx),
+      clinic,
       patient,
       professional,
       payload,
@@ -782,6 +622,30 @@ export async function createClinicalDocument(
 
     return created;
   });
+
+  try {
+    return await issue;
+  } catch (error: unknown) {
+    // The refusal rolled the transaction back; the blocked attempt is still audited.
+    const blocked =
+      error instanceof PrescriptionIssuanceRejectedError
+        ? controlledPrescriptionBlockedAuditMetadata(error, encounterRow.id)
+        : null;
+    if (blocked !== null) {
+      await recordAuditEvent(db, {
+        actorId: actor.userId,
+        actorRole: resolveActorRole(actor),
+        action: "CONTROLLED_PRESCRIPTION_BLOCKED",
+        resourceType: resource,
+        resourceId: null,
+        patientId: encounterRow.patientId,
+        ipAddress: clientMeta.ipAddress,
+        userAgent: clientMeta.userAgent,
+        metadata: blocked,
+      });
+    }
+    throw error;
+  }
 }
 
 /**

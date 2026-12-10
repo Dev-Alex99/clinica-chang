@@ -2,20 +2,89 @@ import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { patientAllergies, patientMedications } from "@/db/schema";
 import type { DbOrTx } from "@/lib/audit/audit-service";
+import type { RenderPatient } from "./document-render-context";
+import type { PersistedDocumentPayload } from "./document-schemas";
 import {
   decidePrescriptionIssuance,
+  PrescriptionIssuanceRejectedError,
   PrescriptionSafetyAckRequiredError,
 } from "./prescription-issuance-policy";
 import type {
+  ClassifiedPrescriptionItem,
   OverriddenAlert,
+  PatientAddressFacts,
   PatientSafetyFacts,
+  PrescriptionCategory,
   PrescriptionIssuanceRequest,
+  PrescriptionSafetyOverride,
   PrescriptionSafetyReview,
 } from "./prescription-issuance-policy";
 
 export interface ApprovedPrescriptionIssuance {
+  readonly category: PrescriptionCategory;
+  readonly classifiedItems: readonly ClassifiedPrescriptionItem[];
   readonly safetyReview: PrescriptionSafetyReview;
   readonly overriddenAlerts: readonly OverriddenAlert[];
+}
+
+/** Issuance facts that come from the render context rather than the patient's clinical lists. */
+export interface PrescriptionIssuerContext {
+  readonly patientAddress: PatientAddressFacts;
+  readonly clinicPhone: string | null | undefined;
+}
+
+/** The policy's view of a prescription payload as the client sent it. */
+export function prescriptionIssuanceRequestOf(
+  payload: PersistedDocumentPayload,
+  safetyOverride: PrescriptionSafetyOverride | undefined,
+): PrescriptionIssuanceRequest {
+  return {
+    items: (payload.items ?? []).map(({ medication, catalogId, quantity, duration }) => ({
+      medication,
+      catalogId,
+      quantity,
+      duration,
+    })),
+    body: payload.body,
+    requestedCategory: payload.prescriptionCategory,
+    safetyOverride,
+  };
+}
+
+export function patientAddressFactsOf(patient: RenderPatient): PatientAddressFacts {
+  return {
+    street: patient.addressStreet,
+    number: patient.addressNumber,
+    neighborhood: patient.addressNeighborhood,
+    city: patient.addressCity,
+    uf: patient.addressUf,
+  };
+}
+
+/**
+ * The payload as issued: the derived category, and on every item the catalog id the
+ * server honoured plus the classification snapshot, so history never follows the catalog.
+ */
+export function withApprovedPrescription(
+  payload: PersistedDocumentPayload,
+  approved: ApprovedPrescriptionIssuance,
+): PersistedDocumentPayload {
+  const items = payload.items?.map((item, index) => {
+    const { catalogId: _requestedCatalogId, ...rest } = item;
+    const classified = approved.classifiedItems[index];
+    const catalogId = classified?.catalogId ?? null;
+    return {
+      ...rest,
+      ...(catalogId !== null ? { catalogId } : {}),
+      controlled: classified?.controlled ?? null,
+    };
+  });
+  return {
+    ...payload,
+    prescriptionCategory: approved.category,
+    ...(items !== undefined ? { items } : {}),
+    safetyReview: approved.safetyReview,
+  };
 }
 
 async function loadPatientSafetyFacts(
@@ -39,20 +108,32 @@ async function loadPatientSafetyFacts(
 }
 
 /**
- * Re-evaluates the prescription against the patient's active allergies and medications as
- * stored now. Throws `PrescriptionSafetyAckRequiredError` (422) when a CRITICAL alert is
- * not covered by the request's override.
+ * Applies the issuance policy with the patient's active allergies and medications as stored
+ * now. Throws `PrescriptionIssuanceRejectedError` (422) when a Portaria 344 / RDC 471 rule
+ * is broken, and `PrescriptionSafetyAckRequiredError` (422) when a CRITICAL alert is not
+ * covered by the request's override.
  */
 export async function approvePrescriptionIssuance(
   dbOrTx: DbOrTx,
   patientId: string,
   request: PrescriptionIssuanceRequest,
+  issuer: PrescriptionIssuerContext,
 ): Promise<ApprovedPrescriptionIssuance> {
-  const decision = decidePrescriptionIssuance(request, await loadPatientSafetyFacts(dbOrTx, patientId));
-  if (decision.outcome === "SAFETY_ACK_REQUIRED") {
-    throw new PrescriptionSafetyAckRequiredError(decision.alerts);
+  const safetyFacts = await loadPatientSafetyFacts(dbOrTx, patientId);
+  const decision = decidePrescriptionIssuance(request, { ...safetyFacts, ...issuer });
+  switch (decision.outcome) {
+    case "REJECT":
+      throw new PrescriptionIssuanceRejectedError(decision.rejection);
+    case "SAFETY_ACK_REQUIRED":
+      throw new PrescriptionSafetyAckRequiredError(decision.alerts);
+    case "ISSUE":
+      return {
+        category: decision.category,
+        classifiedItems: decision.classifiedItems,
+        safetyReview: decision.safetyReview,
+        overriddenAlerts: decision.overriddenAlerts,
+      };
   }
-  return { safetyReview: decision.safetyReview, overriddenAlerts: decision.overriddenAlerts };
 }
 
 /**
@@ -68,5 +149,23 @@ export function prescriptionSafetyOverrideAuditMetadata(
       idSha256: createHash("sha256").update(alert.id).digest("hex"),
       kind: alert.kind,
     })),
+  };
+}
+
+/**
+ * `CONTROLLED_PRESCRIPTION_BLOCKED` metadata, when the rejection is a form the system
+ * cannot print: the lists and forms only, never medication or patient names.
+ */
+export function controlledPrescriptionBlockedAuditMetadata(
+  error: PrescriptionIssuanceRejectedError,
+  encounterId: string,
+): Record<string, unknown> | null {
+  const rejection = error.rejection;
+  if (rejection.code !== "CONTROLLED_PRESCRIPTION_FORM_REQUIRED") {
+    return null;
+  }
+  return {
+    encounterId,
+    blocked: rejection.blockedItems.map(({ list, requiredForm }) => ({ list, requiredForm })),
   };
 }

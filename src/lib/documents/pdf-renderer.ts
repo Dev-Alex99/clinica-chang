@@ -1,26 +1,39 @@
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import type { PDFFont, PDFPage, RGB } from "pdf-lib";
+import { PDFDocument, StandardFonts } from "pdf-lib";
+import type { PDFFont, PDFPage } from "pdf-lib";
 import type { ClinicalDocumentType } from "@/db/schema/enums";
 import type { ClinicProfile } from "@/lib/env";
-
-/**
- * Clínica Chang brand palette (CODING_STANDARDS.md / Brand Identity).
- * - Deep Slate Navy: #263547
- * - Coastal Aqua:    #9ED8DF
- */
-const BRAND_NAVY: RGB = rgb(0x26 / 255, 0x35 / 255, 0x47 / 255);
-const BRAND_AQUA: RGB = rgb(0x9e / 255, 0xd8 / 255, 0xdf / 255);
-const TEXT_DARK: RGB = rgb(0x1e / 255, 0x29 / 255, 0x3b / 255);
-const TEXT_MUTED: RGB = rgb(0x47 / 255, 0x55 / 255, 0x69 / 255);
-const SURFACE_SOFT: RGB = rgb(0xf4 / 255, 0xf8 / 255, 0xfa / 255);
-const BORDER_LIGHT: RGB = rgb(0xcb / 255, 0xd5 / 255, 0xe1 / 255);
-const WHITE: RGB = rgb(1, 1, 1);
-
-const PAGE_WIDTH = 595.28; // A4 portrait (pt)
-const PAGE_HEIGHT = 841.89;
-const MARGIN_X = 48;
-const CONTENT_WIDTH = PAGE_WIDTH - MARGIN_X * 2;
-const FOOTER_SAFE_Y = 80;
+import {
+  BORDER_LIGHT,
+  BRAND_AQUA,
+  BRAND_NAVY,
+  CONTENT_WIDTH,
+  drawNoticeCallout,
+  drawViaBadge,
+  FOOTER_SAFE_Y,
+  MARGIN_X,
+  PAGE_HEIGHT,
+  PAGE_WIDTH,
+  sanitizeWinAnsi,
+  SURFACE_SOFT,
+  TEXT_DARK,
+  TEXT_MUTED,
+  WHITE,
+  wrapParagraph,
+} from "./pdf-primitives";
+import type { PrescriptionCategory } from "./prescription-issuance-policy";
+import type { PdfPrescriptionItemLine } from "./prescription-pdf-layout";
+import {
+  buildPrescriptionItemLines,
+  BUYER_SUPPLIER_BOXES_HEIGHT,
+  CONTROLLED_SPECIAL_TITLE_PT,
+  drawBuyerSupplierBoxes,
+  drawControlledEmitterBox,
+  drawPharmacyDispensingBox,
+  PHARMACY_DISPENSING_BOX_HEIGHT,
+  prescriptionValidityNotice,
+  resolveDocumentVias,
+  resolvePrescriptionCategory,
+} from "./prescription-pdf-layout";
 
 const CFM_CID10_AUTH_TEXT =
   "Autorizo expressamente a inserção do código CID-10 neste atestado, nos termos da Resolução CFM nº 2.381/2024.";
@@ -31,12 +44,6 @@ const CBR_CORRELATION_DISCLAIMER =
 const CFP_DECLARATION_NOTICE =
   "Declaração emitida conforme Resolução CFP nº 06/2019, sem registro de diagnóstico, sintomas ou estados psicológicos.";
 
-const ANTIMICROBIAL_VALIDITY_10_DAYS =
-  "Validade: 10 (dez) dias a partir da data de emissão (RDC ANVISA nº 471/2021).";
-
-const ANTIMICROBIAL_VALIDITY_90_DAYS =
-  "Validade: 90 (noventa) dias a partir da data de emissão — USO CONTÍNUO (RDC ANVISA nº 471/2021).";
-
 export const DOCUMENT_TITLE_PT: Readonly<Record<ClinicalDocumentType, string>> = {
   PRESCRIPTION: "RECEITUÁRIO MÉDICO",
   MEDICAL_CERTIFICATE: "ATESTADO MÉDICO",
@@ -46,7 +53,6 @@ export const DOCUMENT_TITLE_PT: Readonly<Record<ClinicalDocumentType, string>> =
   PSYCHOLOGY_DECLARATION: "DECLARAÇÃO",
 };
 
-export type PrescriptionCategory = "SIMPLE" | "ANTIMICROBIAL";
 export type PrescriptionUsageType = "USO_INTERNO" | "USO_EXTERNO";
 export type MedicalCertificateKind =
   | "AFASTAMENTO"
@@ -54,17 +60,7 @@ export type MedicalCertificateKind =
   | "ACOMPANHAMENTO"
   | "SAUDE";
 
-export interface PdfPrescriptionItem {
-  readonly medication: string;
-  readonly dosage?: string | undefined;
-  readonly pharmaceuticalForm?: string | undefined;
-  readonly usageType?: PrescriptionUsageType | undefined;
-  readonly route?: string | undefined;
-  readonly quantity?: string | undefined;
-  readonly frequency?: string | undefined;
-  readonly duration?: string | undefined;
-  readonly instructions?: string | undefined;
-}
+export type PdfPrescriptionItem = PdfPrescriptionItemLine;
 
 export interface PdfDocumentPayload {
   readonly title?: string | undefined;
@@ -135,6 +131,9 @@ export function resolveDocumentTitlePt(
   documentType: ClinicalDocumentType,
   payload: PdfDocumentPayload,
 ): string {
+  if (documentType === "PRESCRIPTION" && payload.prescriptionCategory === "CONTROLLED_SPECIAL") {
+    return CONTROLLED_SPECIAL_TITLE_PT;
+  }
   if (payload.title !== undefined && payload.title.trim().length > 0) {
     return payload.title.trim().toUpperCase();
   }
@@ -157,38 +156,6 @@ export function resolveDocumentTitlePt(
     }
   }
   return DOCUMENT_TITLE_PT[documentType];
-}
-
-/**
- * Standard PDF Type1 fonts use WinAnsi encoding (CP1252).
- * Preserves all Portuguese Latin-1 diacritics while safely replacing
- * unsupported Unicode symbols (e.g., emojis) so PDF generation never throws.
- */
-function sanitizeWinAnsi(input: string): string {
-  const normalized = input
-    .replace(/\r\n/g, "\n")
-    .replace(/\r/g, "\n")
-    .replace(/\t/g, "    ")
-    .replace(/[\u2018\u2019]/g, "'")
-    .replace(/[\u201C\u201D]/g, '"')
-    .replace(/\u2013/g, "-")
-    .replace(/\u2014/g, " - ")
-    .replace(/\u2022/g, "\u00B7")
-    .replace(/\u00A0/g, " ");
-
-  let result = "";
-  for (const char of normalized) {
-    const code = char.codePointAt(0);
-    if (code === undefined) {
-      continue;
-    }
-    if (code === 0x0a || (code >= 0x20 && code <= 0x7e) || (code >= 0xa0 && code <= 0xff)) {
-      result += char;
-    } else {
-      result += "?";
-    }
-  }
-  return result;
 }
 
 function formatCpfPtBr(cpf: string | null): string {
@@ -351,59 +318,6 @@ export function formatFormalDateBahiaPtBr(date: Date): string {
   return `${day} de ${month} de ${year}`;
 }
 
-function wrapParagraph(
-  text: string,
-  font: PDFFont,
-  fontSize: number,
-  maxWidth: number,
-): string[] {
-  const safe = sanitizeWinAnsi(text);
-  const rawLines = safe.split("\n");
-  const wrapped: string[] = [];
-
-  for (const rawLine of rawLines) {
-    const trimmed = rawLine.trimEnd();
-    if (trimmed.length === 0) {
-      wrapped.push("");
-      continue;
-    }
-
-    const words = trimmed.split(/\s+/);
-    let current = "";
-
-    for (const word of words) {
-      const candidate = current.length === 0 ? word : `${current} ${word}`;
-      if (font.widthOfTextAtSize(candidate, fontSize) <= maxWidth) {
-        current = candidate;
-      } else {
-        if (current.length > 0) {
-          wrapped.push(current);
-          current = word;
-        } else {
-          let chunk = "";
-          for (const ch of word) {
-            if (font.widthOfTextAtSize(chunk + ch, fontSize) <= maxWidth) {
-              chunk += ch;
-            } else {
-              if (chunk.length > 0) {
-                wrapped.push(chunk);
-              }
-              chunk = ch;
-            }
-          }
-          current = chunk;
-        }
-      }
-    }
-
-    if (current.length > 0) {
-      wrapped.push(current);
-    }
-  }
-
-  return wrapped;
-}
-
 interface BodySection {
   readonly heading?: string;
   readonly lines: readonly string[];
@@ -506,42 +420,10 @@ function buildBodySections(
     }
   } else if (documentType === "PRESCRIPTION") {
     if (payload.items !== undefined && payload.items.length > 0) {
-      const formattedItems = payload.items.map((item, idx) => {
-        const usageTag =
-          item.usageType === "USO_INTERNO"
-            ? "[Uso Interno] "
-            : item.usageType === "USO_EXTERNO"
-              ? "[Uso Externo] "
-              : "";
-        const headerParts = [`${idx + 1}. ${usageTag}${item.medication.trim()}`];
-        if (item.pharmaceuticalForm !== undefined && item.pharmaceuticalForm.trim().length > 0) {
-          headerParts.push(`(${item.pharmaceuticalForm.trim()})`);
-        }
-        if (item.dosage !== undefined && item.dosage.trim().length > 0) {
-          headerParts.push(`— ${item.dosage.trim()}`);
-        }
-        if (item.quantity !== undefined && item.quantity.trim().length > 0) {
-          headerParts.push(`— Qtd.: ${item.quantity.trim()}`);
-        }
-
-        const details: string[] = [];
-        if (item.route !== undefined && item.route.trim().length > 0) {
-          details.push(`Via: ${item.route.trim()}`);
-        }
-        if (item.frequency !== undefined && item.frequency.trim().length > 0) {
-          details.push(`Posologia: ${item.frequency.trim()}`);
-        }
-        if (item.duration !== undefined && item.duration.trim().length > 0) {
-          details.push(`Duração: ${item.duration.trim()}`);
-        }
-        if (item.instructions !== undefined && item.instructions.trim().length > 0) {
-          details.push(`Orientações: ${item.instructions.trim()}`);
-        }
-
-        return details.length > 0
-          ? `${headerParts.join(" ")}\n    ${details.join("  •  ")}`
-          : headerParts.join(" ");
-      });
+      const formattedItems = buildPrescriptionItemLines(
+        payload.items,
+        resolvePrescriptionCategory(documentType, payload.prescriptionCategory),
+      );
       sections.push({ heading: "Prescrição", lines: formattedItems });
     }
     if (trimmedBody.length > 0) {
@@ -944,148 +826,6 @@ function drawFooter(
   });
 }
 
-function drawNoticeCallout(
-  page: PDFPage,
-  fontRegular: PDFFont,
-  cursorY: number,
-  text: string,
-): number {
-  const fontSize = 8.5;
-  const lineHeight = 12;
-  const paddingX = 12;
-  const paddingY = 8;
-  const lines = wrapParagraph(text, fontRegular, fontSize, CONTENT_WIDTH - paddingX * 2);
-  const boxHeight = lines.length * lineHeight + paddingY * 2;
-  const boxBottomY = cursorY - boxHeight;
-
-  page.drawRectangle({
-    x: MARGIN_X,
-    y: boxBottomY,
-    width: CONTENT_WIDTH,
-    height: boxHeight,
-    color: SURFACE_SOFT,
-    borderColor: BORDER_LIGHT,
-    borderWidth: 0.7,
-  });
-
-  let textY = cursorY - paddingY - fontSize + 1;
-  for (const line of lines) {
-    page.drawText(line, {
-      x: MARGIN_X + paddingX,
-      y: textY,
-      size: fontSize,
-      font: fontRegular,
-      color: TEXT_MUTED,
-    });
-    textY -= lineHeight;
-  }
-
-  return boxBottomY - 14;
-}
-
-function drawViaBadge(
-  page: PDFPage,
-  fontBold: PDFFont,
-  cursorY: number,
-  label: string,
-): number {
-  const badgeHeight = 20;
-  const badgeBottomY = cursorY - badgeHeight;
-
-  page.drawRectangle({
-    x: MARGIN_X,
-    y: badgeBottomY,
-    width: CONTENT_WIDTH,
-    height: badgeHeight,
-    color: BRAND_NAVY,
-    borderColor: BRAND_AQUA,
-    borderWidth: 1,
-  });
-
-  const safeLabel = sanitizeWinAnsi(label);
-  const labelWidth = fontBold.widthOfTextAtSize(safeLabel, 8.5);
-  page.drawText(safeLabel, {
-    x: (PAGE_WIDTH - labelWidth) / 2,
-    y: badgeBottomY + 6.5,
-    size: 8.5,
-    font: fontBold,
-    color: WHITE,
-  });
-
-  return badgeBottomY - 14;
-}
-
-function drawPharmacyDispensingBox(
-  page: PDFPage,
-  fontRegular: PDFFont,
-  fontBold: PDFFont,
-  cursorY: number,
-): number {
-  const boxHeight = 86;
-  const boxBottomY = cursorY - boxHeight;
-
-  page.drawRectangle({
-    x: MARGIN_X,
-    y: boxBottomY,
-    width: CONTENT_WIDTH,
-    height: boxHeight,
-    color: SURFACE_SOFT,
-    borderColor: BRAND_NAVY,
-    borderWidth: 0.8,
-  });
-
-  page.drawText(
-    sanitizeWinAnsi("REGISTRO DE DISPENSAÇÃO (USO EXCLUSIVO DA FARMÁCIA — RDC ANVISA Nº 471/2021)"),
-    {
-      x: MARGIN_X + 12,
-      y: cursorY - 15,
-      size: 7.8,
-      font: fontBold,
-      color: BRAND_NAVY,
-    },
-  );
-
-  page.drawText(
-    sanitizeWinAnsi("Data da dispensação: ____/____/________       Quantidade aviada: ______________________"),
-    {
-      x: MARGIN_X + 12,
-      y: cursorY - 34,
-      size: 8.5,
-      font: fontRegular,
-      color: TEXT_DARK,
-    },
-  );
-
-  page.drawText(
-    sanitizeWinAnsi("Lote: _____________________________       Validade do lote: ____/____/________"),
-    {
-      x: MARGIN_X + 12,
-      y: cursorY - 52,
-      size: 8.5,
-      font: fontRegular,
-      color: TEXT_DARK,
-    },
-  );
-
-  page.drawText(
-    sanitizeWinAnsi("Carimbo e Rubrica do Farmacêutico: ________________________________________________"),
-    {
-      x: MARGIN_X + 12,
-      y: cursorY - 72,
-      size: 8.5,
-      font: fontRegular,
-      color: TEXT_DARK,
-    },
-  );
-
-  return boxBottomY - 14;
-}
-
-interface DocumentViaConfig {
-  readonly viaBadgeLabel: string | null;
-  readonly includePharmacyDispensingBox: boolean;
-}
-
 /**
  * Generates a branded clinical document PDF with `pdf-lib`. Deterministic: no
  * clock-based metadata (both dates are `issuedAt`), so equal input gives equal bytes.
@@ -1109,21 +849,12 @@ export async function renderClinicalDocumentPdfBytes(
 
   const pages: PDFPage[] = [];
   const sections = buildBodySections(input.documentType, input.payload);
-  const isAntimicrobial =
-    input.documentType === "PRESCRIPTION" && input.payload.prescriptionCategory === "ANTIMICROBIAL";
-
-  const vias: readonly DocumentViaConfig[] = isAntimicrobial
-    ? [
-        {
-          viaBadgeLabel: "1ª VIA — ORIENTAÇÃO AO PACIENTE (DEVOLVIDA AO PACIENTE)",
-          includePharmacyDispensingBox: false,
-        },
-        {
-          viaBadgeLabel: "2ª VIA — RETENÇÃO DA FARMÁCIA",
-          includePharmacyDispensingBox: true,
-        },
-      ]
-    : [{ viaBadgeLabel: null, includePharmacyDispensingBox: false }];
+  const prescriptionCategory = resolvePrescriptionCategory(
+    input.documentType,
+    input.payload.prescriptionCategory,
+  );
+  const vias = resolveDocumentVias(prescriptionCategory);
+  const validityNotice = prescriptionValidityNotice(prescriptionCategory, input.payload.continuousUse);
 
   const createNewPage = (): { page: PDFPage; cursorY: number } => {
     const page = pdfDoc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
@@ -1203,6 +934,20 @@ export async function renderClinicalDocumentPdfBytes(
       color: BRAND_AQUA,
     });
     cursorY -= 16;
+
+    // Receituário de Controle Especial: "Identificação do Emitente" (Portaria SVS/MS nº 344/1998)
+    if (via.includeControlledSpecialBoxes) {
+      cursorY = drawControlledEmitterBox(page, { regular: fontRegular, bold: fontBold }, cursorY, {
+        name: input.professional.fullName,
+        councilRegistration: formatCouncilRegistration(
+          input.professional.councilType,
+          input.professional.councilNumber,
+          input.professional.councilUf,
+        ),
+        address: `${clinic.address} - ${clinic.city}`,
+        phone: clinic.phone ?? "",
+      });
+    }
 
     // Patient Identification Box (Portaria MS nº 1.820/2009 — Social Name; RDC 471/2021; Lei 5.991/1973)
     const metaLines = wrapParagraph(patientMetaLine, fontRegular, 8.8, CONTENT_WIDTH - 24);
@@ -1337,14 +1082,10 @@ export async function renderClinicalDocumentPdfBytes(
       cursorY -= 8;
     }
 
-    // Antimicrobial validity callout (RDC ANVISA nº 471/2021)
-    if (isAntimicrobial) {
-      const validityText =
-        input.payload.continuousUse === true
-          ? ANTIMICROBIAL_VALIDITY_90_DAYS
-          : ANTIMICROBIAL_VALIDITY_10_DAYS;
+    // Prescription validity (RDC ANVISA nº 471/2021; Portaria SVS/MS nº 344/1998)
+    if (validityNotice !== null) {
       ensureSpace(46);
-      cursorY = drawNoticeCallout(page, fontBold, cursorY, validityText);
+      cursorY = drawNoticeCallout(page, fontBold, cursorY, validityNotice);
     }
 
     // Atestado Médico: CID-10 Box with explicit CFM Res. 2.381/2024 patient authorization
@@ -1562,8 +1303,14 @@ export async function renderClinicalDocumentPdfBytes(
 
     // 2ª VIA Antimicrobial: Pharmacy dispensing record box (RDC ANVISA nº 471/2021)
     if (via.includePharmacyDispensingBox) {
-      ensureSpace(94);
+      ensureSpace(PHARMACY_DISPENSING_BOX_HEIGHT);
       cursorY = drawPharmacyDispensingBox(page, fontRegular, fontBold, cursorY);
+    }
+
+    // Receituário de Controle Especial: buyer and supplier boxes (Portaria SVS/MS nº 344/1998)
+    if (via.includeControlledSpecialBoxes) {
+      ensureSpace(BUYER_SUPPLIER_BOXES_HEIGHT);
+      cursorY = drawBuyerSupplierBoxes(page, { regular: fontRegular, bold: fontBold }, cursorY);
     }
   }
 

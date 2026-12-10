@@ -464,7 +464,7 @@ Documentos emitidos al paciente: *Receitas* (simples/especiales), *Atestados*, *
 | `patient_id` | `UUID` | `FK -> patients(id) NOT NULL` | Paciente |
 | `professional_id` | `UUID` | `FK -> professionals(id) NOT NULL` | Profesional emisor |
 | `document_type` | `VARCHAR(30)` | `NOT NULL CHECK (document_type IN ('PRESCRIPTION','MEDICAL_CERTIFICATE','REFERRAL','EXAM_REQUEST','ULTRASOUND_REPORT','PSYCHOLOGY_DECLARATION'))` | Tipo de documento |
-| `payload` | `JSONB` | `NOT NULL` | Datos estructurados del documento (medicamentos, días de atestado, texto de laudo) |
+| `payload` | `JSONB` | `NOT NULL` | Datos estructurados del documento (medicamentos, días de atestado, texto de laudo). En recetas: `prescriptionCategory` (`SIMPLE`, `ANTIMICROBIAL`, `CONTROLLED_SPECIAL`, derivada por el servidor) y, en cada ítem, `catalogId` y la instantánea `controlled` de la clasificación de la Portaria 344 (ver doc 02, §3.1.1) |
 | `verification_code` | `VARCHAR(24)` | `UNIQUE NOT NULL` | Código alfanumérico corto para verificación de autenticidad / QR |
 | `pdf_sha256` | `CHAR(64)` | `NULL` | SHA-256 del PDF emitido (`ISSUED_PDF` en `clinical_document_files`). `NULL` solo en documentos antiguos sin archivo |
 | `issued_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha de emisión |
