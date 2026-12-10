@@ -10,6 +10,7 @@ import {
 } from "@/lib/documents/share-service";
 import { DocumentPdfIntegrityError, DocumentPdfNotStoredError } from "@/lib/documents/issued-document-pdf";
 import { logger } from "@/lib/logger";
+import { PUBLIC_RATE_LIMITS, withPublicRateLimit } from "@/lib/rate-limit/public-route";
 import { createDocumentObjectStore } from "@/lib/storage/document-object-store";
 
 const NO_STORE_HEADERS = {
@@ -24,7 +25,7 @@ interface PublicDocumentDownloadRouteContext {
   readonly params: Promise<{ readonly token: string }>;
 }
 
-export async function POST(
+async function downloadSharedDocument(
   request: NextRequest,
   context: PublicDocumentDownloadRouteContext,
 ): Promise<NextResponse> {
@@ -103,3 +104,5 @@ export async function POST(
     );
   }
 }
+
+export const POST = withPublicRateLimit(PUBLIC_RATE_LIMITS.documentShareDownload, downloadSharedDocument);

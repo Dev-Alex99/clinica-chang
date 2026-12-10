@@ -36,6 +36,14 @@ import {
   inferSpecialtyKey,
 } from "./clinical/types";
 import type { ClinicalRecordDto, EncounterWorkspaceData } from "./clinical/types";
+import {
+  catalogSpecialtiesResponseSchema,
+  clinicalRecordListResponseSchema,
+  clinicalRecordResponseSchema,
+  encounterTransitionResponseSchema,
+  UNEXPECTED_RESPONSE_MESSAGE,
+} from "./clinical/api-schemas";
+import type { CatalogSpecialtyOption } from "./clinical/api-schemas";
 
 interface ClinicalEncounterWorkspaceProps {
   readonly encounter: EncounterWorkspaceData;
@@ -43,12 +51,6 @@ interface ClinicalEncounterWorkspaceProps {
 
 type ContextSidebarTab = "history" | "exams" | "documents";
 type ReferralPopoverMode = "INTERNAL_REFERRAL" | "RETURN_SUGGESTION";
-
-interface CatalogSpecialtyOption {
-  readonly id: string;
-  readonly code: string;
-  readonly namePt: string;
-}
 
 interface SoapDraft {
   readonly subjective: string;
@@ -260,29 +262,15 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
           return;
         }
         const json: unknown = await response.json().catch(() => null);
-        if (
-          !cancelled &&
-          typeof json === "object" &&
-          json !== null &&
-          "data" in json &&
-          typeof json.data === "object" &&
-          json.data !== null &&
-          "specialties" in json.data &&
-          Array.isArray(json.data.specialties)
-        ) {
-          const parsed = json.data.specialties.filter(
-            (item): item is CatalogSpecialtyOption =>
-              typeof item === "object" &&
-              item !== null &&
-              "id" in item &&
-              typeof item.id === "string" &&
-              "code" in item &&
-              typeof item.code === "string" &&
-              "namePt" in item &&
-              typeof item.namePt === "string",
-          );
-          setCatalogSpecialties(parsed);
+        if (cancelled) {
+          return;
         }
+        const parsed = catalogSpecialtiesResponseSchema.safeParse(json);
+        if (!parsed.success) {
+          setReferralError(UNEXPECTED_RESPONSE_MESSAGE);
+          return;
+        }
+        setCatalogSpecialties(parsed.data.data.specialties);
       } catch {
         // Non-blocking catalog load
       } finally {
@@ -427,20 +415,19 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
         },
       );
       const json: unknown = await response.json().catch(() => null);
-      if (
-        !response.ok ||
-        typeof json !== "object" ||
-        json === null ||
-        !("data" in json) ||
-        !Array.isArray(json.data)
-      ) {
+      if (!response.ok) {
         reportFailure(
           extractApiErrorMessage(json, "Não foi possível carregar o prontuário deste atendimento."),
         );
         return;
       }
-      if (json.data.length > 0) {
-        const first = json.data[0] as ClinicalRecordDto;
+      const parsed = clinicalRecordListResponseSchema.safeParse(json);
+      if (!parsed.success) {
+        reportFailure(UNEXPECTED_RESPONSE_MESSAGE);
+        return;
+      }
+      const [first] = parsed.data.data;
+      if (first !== undefined) {
         hydrateFromRecord(first);
       }
       hasLoadedRecordRef.current = true;
@@ -519,11 +506,12 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
         );
       }
 
-      if (typeof json !== "object" || json === null || !("data" in json)) {
-        return fail("Resposta inesperada ao salvar o rascunho.", "retry");
+      const parsed = clinicalRecordResponseSchema.safeParse(json);
+      if (!parsed.success) {
+        return fail(UNEXPECTED_RESPONSE_MESSAGE, "rejected");
       }
 
-      const saved = json.data as ClinicalRecordDto;
+      const saved = parsed.data.data;
       recordRef.current = saved;
       setRecord(saved);
       setSaveProblem(null);
@@ -574,14 +562,16 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
         return;
       }
 
-      if (typeof json === "object" && json !== null && "data" in json) {
-        const signed = json.data as ClinicalRecordDto;
-        hydrateFromRecord(signed);
-        setFeedbackSuccess(
-          "Prontuário assinado com sucesso. Alterações futuras podem ser registradas como adendo.",
-        );
-      }
+      const parsed = clinicalRecordResponseSchema.safeParse(json);
       setShowSignConfirmModal(false);
+      if (!parsed.success) {
+        setFeedbackError(UNEXPECTED_RESPONSE_MESSAGE);
+        return;
+      }
+      hydrateFromRecord(parsed.data.data);
+      setFeedbackSuccess(
+        "Prontuário assinado com sucesso. Alterações futuras podem ser registradas como adendo.",
+      );
     } catch {
       setFeedbackSuccess(null);
       setFeedbackError("Erro de comunicação ao assinar o prontuário.");
@@ -668,21 +658,13 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
         return;
       }
 
-      if (
-        typeof json === "object" &&
-        json !== null &&
-        "data" in json &&
-        typeof json.data === "object" &&
-        json.data !== null
-      ) {
-        const updated = json.data as { status?: EncounterStatus; version?: number };
-        if (updated.status !== undefined) {
-          setEncounterStatus(updated.status);
-        }
-        if (updated.version !== undefined) {
-          setEncounterVersion(updated.version);
-        }
+      const parsed = encounterTransitionResponseSchema.safeParse(json);
+      if (!parsed.success) {
+        setFeedbackError(UNEXPECTED_RESPONSE_MESSAGE);
+        return;
       }
+      setEncounterStatus(parsed.data.data.status);
+      setEncounterVersion(parsed.data.data.version);
 
       if (targetStatus === "FINISHED") {
         setFeedbackSuccess("Atendimento finalizado com sucesso.");

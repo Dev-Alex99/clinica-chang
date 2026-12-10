@@ -471,7 +471,7 @@ Documentos emitidos al paciente: *Receitas* (simples/especiales), *Atestados*, *
 | `revoked_at` | `TIMESTAMPTZ` | `NULL` | Fecha de anulación (si fue emitido por error; nunca se borra) |
 | `revocation_reason` | `TEXT` | `NULL` | Motivo de anulación |
 
-La antigua columna `pdf_storage_key`, que nunca se escribió, se eliminó en la migración `0013`. El PDF ya no vive en `clinical_documents`, sino en `clinical_document_files`.
+La antigua columna `pdf_storage_key`, que nunca se escribió, se eliminó en la migración `0014`. El PDF ya no vive en `clinical_documents`, sino en `clinical_document_files`.
 
 #### `clinical_document_files`
 Archivos de un documento emitido. La tabla es *append-only*: trigger `BEFORE UPDATE OR DELETE` y `BEFORE TRUNCATE` (`prevent_append_only_mutation()`) más `REVOKE UPDATE, DELETE` al rol `clinica_chang_app`.

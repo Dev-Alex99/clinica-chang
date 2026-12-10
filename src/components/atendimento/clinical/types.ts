@@ -1,15 +1,21 @@
 import type {
-  AllergyCategory,
-  AllergySeverity,
-  AllergyStatus,
   AttachmentCategory,
-  ClinicalDocumentType,
-  ClinicalRecordStatus,
   ConditionStatus,
   EncounterPriority,
   EncounterStatus,
 } from "@/db/schema/enums";
-import type { SpecialtyPayload, VitalsInput } from "@/lib/clinical/clinical-schemas";
+import type { SpecialtyPayload } from "@/lib/clinical/clinical-schemas";
+import type { ProfessionalDto } from "./api-schemas";
+
+export type {
+  ClinicalAddendumDto,
+  ClinicalDocumentDto,
+  ClinicalDocumentPayloadDto,
+  ClinicalRecordDto,
+  PatientAllergyDto,
+  PrescriptionItemDto,
+  ProfessionalDto,
+} from "./api-schemas";
 
 export interface EncounterWorkspaceData {
   readonly id: string;
@@ -35,66 +41,6 @@ export interface EncounterWorkspaceData {
   readonly roomNamePt: string;
 }
 
-export interface ProfessionalDto {
-  readonly id: string;
-  readonly fullName: string;
-  readonly councilType: string;
-  readonly councilNumber: string;
-  readonly councilUf: string;
-  readonly signatureTitlePt: string;
-}
-
-export interface ClinicalAddendumDto {
-  readonly id: string;
-  readonly clinicalRecordId: string;
-  readonly authorProfessionalId: string;
-  readonly reason: string;
-  readonly content: string;
-  readonly contentHash: string;
-  readonly createdAt: string;
-  readonly author: ProfessionalDto;
-}
-
-export interface ClinicalRecordDto {
-  readonly id: string;
-  readonly encounterId: string;
-  readonly patientId: string;
-  readonly professionalId: string;
-  readonly specialtyId: string;
-  readonly subjective: string | null;
-  readonly objective: string | null;
-  readonly assessment: string | null;
-  readonly plan: string | null;
-  readonly vitalSigns: VitalsInput | null;
-  readonly primaryCid10Code: string | null;
-  readonly secondaryCid10Codes: readonly string[];
-  readonly ciap2Codes: readonly string[];
-  readonly schemaVersion: string;
-  readonly specialtyPayload: SpecialtyPayload;
-  readonly status: ClinicalRecordStatus;
-  readonly signedAt: string | null;
-  readonly contentHash: string | null;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-  readonly specialtyCode: string;
-  readonly specialtyNamePt: string;
-  readonly professional: ProfessionalDto;
-  readonly addendums: readonly ClinicalAddendumDto[];
-}
-
-export interface PatientAllergyDto {
-  readonly id: string;
-  readonly patientId: string;
-  readonly category: AllergyCategory;
-  readonly substance: string;
-  readonly reaction: string | null;
-  readonly severity: AllergySeverity;
-  readonly status: AllergyStatus;
-  readonly recordedAt: string;
-  readonly updatedAt: string;
-  readonly recordedByProfessional: ProfessionalDto;
-}
-
 export interface PatientConditionDto {
   readonly id: string;
   readonly patientId: string;
@@ -113,56 +59,6 @@ export interface PatientConditionDto {
 export interface ClinicalCodeOption {
   readonly code: string;
   readonly descriptionPt: string;
-}
-
-export interface PrescriptionItemDto {
-  readonly medication: string;
-  readonly dosage?: string;
-  readonly route?: string;
-  readonly quantity?: string;
-  readonly frequency?: string;
-  readonly duration?: string;
-  readonly instructions?: string;
-}
-
-export interface ClinicalDocumentPayloadDto {
-  readonly schemaVersion: 1;
-  readonly title?: string;
-  readonly body: string;
-  readonly releasedForReception: boolean;
-  readonly cid10Code?: string;
-  readonly includeCid10?: boolean;
-  readonly daysOff?: number;
-  readonly startDate?: string;
-  readonly purpose?: string;
-  readonly targetSpecialty?: string;
-  readonly destination?: string;
-  readonly examTitle?: string;
-  readonly clinicalIndication?: string;
-  readonly requestingPhysician?: string;
-  readonly technique?: string;
-  readonly findings?: string | readonly string[];
-  readonly impression?: string;
-  readonly items?: readonly PrescriptionItemDto[];
-  readonly exams?: readonly string[];
-  readonly attendanceDate?: string;
-  readonly startTime?: string;
-  readonly endTime?: string;
-  readonly observations?: string;
-}
-
-export interface ClinicalDocumentDto {
-  readonly id: string;
-  readonly encounterId: string;
-  readonly patientId: string;
-  readonly professionalId: string;
-  readonly documentType: ClinicalDocumentType;
-  readonly verificationCode: string;
-  readonly releasedForReception: boolean;
-  readonly pdfSha256: string | null;
-  readonly issuedAt: string;
-  readonly revokedAt: string | null;
-  readonly payload: ClinicalDocumentPayloadDto;
 }
 
 export interface AttachmentDto {

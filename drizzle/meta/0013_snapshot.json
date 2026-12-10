@@ -1,5 +1,5 @@
 {
-  "id": "ace7b7e5-eb5a-4cc7-9e5f-fe4f86c529f8",
+  "id": "7682868d-bebf-44a3-8a71-a2508e99961f",
   "prevId": "4d31f337-412a-488c-8464-fb71b197d89c",
   "version": "7",
   "dialect": "postgresql",
@@ -2220,104 +2220,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.clinical_document_files": {
-      "name": "clinical_document_files",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "document_id": {
-          "name": "document_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "document_file_kind",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "storage_bucket": {
-          "name": "storage_bucket",
-          "type": "varchar(100)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "storage_key": {
-          "name": "storage_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sha256": {
-          "name": "sha256",
-          "type": "char(64)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "byte_size": {
-          "name": "byte_size",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "clinical_document_files_document_id_clinical_documents_id_fk": {
-          "name": "clinical_document_files_document_id_clinical_documents_id_fk",
-          "tableFrom": "clinical_document_files",
-          "tableTo": "clinical_documents",
-          "columnsFrom": [
-            "document_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "clinical_document_files_storage_key_unique": {
-          "name": "clinical_document_files_storage_key_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "storage_key"
-          ]
-        },
-        "uq_clinical_document_files_document_kind": {
-          "name": "uq_clinical_document_files_document_kind",
-          "nullsNotDistinct": false,
-          "columns": [
-            "document_id",
-            "kind"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "chk_clinical_document_files_size_positive": {
-          "name": "chk_clinical_document_files_size_positive",
-          "value": "\"clinical_document_files\".\"byte_size\" > 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.clinical_documents": {
       "name": "clinical_documents",
       "schema": "",
@@ -2364,6 +2266,12 @@
           "type": "varchar(24)",
           "primaryKey": false,
           "notNull": true
+        },
+        "pdf_storage_key": {
+          "name": "pdf_storage_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "pdf_sha256": {
           "name": "pdf_sha256",
@@ -5265,6 +5173,67 @@
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
+    },
+    "public.rate_limit_counters": {
+      "name": "rate_limit_counters",
+      "schema": "",
+      "columns": {
+        "key_hash": {
+          "name": "key_hash",
+          "type": "char(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "window_start": {
+          "name": "window_start",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hits": {
+          "name": "hits",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "idx_rate_limit_counters_expires_at": {
+          "name": "idx_rate_limit_counters_expires_at",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "rate_limit_counters_key_hash_window_start_pk": {
+          "name": "rate_limit_counters_key_hash_window_start_pk",
+          "columns": [
+            "key_hash",
+            "window_start"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
     }
   },
   "enums": {
@@ -5400,14 +5369,6 @@
         "CRO",
         "CREFITO",
         "CRN"
-      ]
-    },
-    "public.document_file_kind": {
-      "name": "document_file_kind",
-      "schema": "public",
-      "values": [
-        "ISSUED_PDF",
-        "LEGACY_REGENERATED_PDF"
       ]
     },
     "public.encounter_priority": {
