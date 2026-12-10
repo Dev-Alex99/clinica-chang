@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { getPlatformDb } from "@/db";
-import type { AppDatabase } from "@/db";
+import type { PlatformDb } from "@/db";
 import { parseClinicId } from "@/db/clinic-id";
 import type { ClinicId } from "@/db/clinic-id";
 import { sessions, users } from "@/db/schema";
@@ -169,7 +169,7 @@ export interface SessionLookupOptions {
   readonly includeLocked?: boolean;
   /** Only the password change flow may act on a session that still owes a new password. */
   readonly includePendingPasswordChange?: boolean;
-  readonly db?: AppDatabase;
+  readonly db?: PlatformDb;
 }
 
 /**
@@ -312,7 +312,7 @@ export async function selectActiveClinic(
   token: string,
   clinicId: string,
   clientMeta: RequestClientMetadata,
-  db: AppDatabase = getPlatformDb(),
+  db: PlatformDb = getPlatformDb(),
 ): Promise<ClinicSelectionOutcome> {
   const identity = await findSessionIdentity(token, { db });
   if (identity === null) {
@@ -396,7 +396,7 @@ export async function revokeSession(
 export async function lockSession(
   token: string,
   clientMeta: RequestClientMetadata,
-  db: AppDatabase = getPlatformDb(),
+  db: PlatformDb = getPlatformDb(),
 ): Promise<boolean> {
   const context = await resolveSessionContext(token, { db });
   if (context.kind !== "ACTIVE") {

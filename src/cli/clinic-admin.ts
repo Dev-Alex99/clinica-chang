@@ -1,6 +1,6 @@
 import { parseArgs } from "node:util";
 import { ZodError } from "zod";
-import type { AppDatabase } from "@/db";
+import type { PlatformDb } from "@/db";
 import {
   addClinicMember,
   findClinic,
@@ -16,7 +16,7 @@ export interface TextSink {
 
 export interface ClinicAdminDependencies {
   /** The schema owner's handle (`MIGRATION_DATABASE_URL`); the web server never holds it. */
-  readonly owner: AppDatabase;
+  readonly owner: PlatformDb;
   readonly stdout: TextSink;
   readonly stderr: TextSink;
 }

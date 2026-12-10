@@ -240,12 +240,15 @@ describe("strict tenant isolation (clinica_chang_test)", () => {
   });
 
   it("binds the table owner too: a clinic table owned by a role without BYPASSRLS shows it nothing unscoped", async () => {
-    // Real tables belong to the migration superuser, which always bypasses RLS; a probe table owned
-    // by an ordinary role shows that enable_tenant_isolation forces the policies on the owner.
+    // Real tables belong to clinica_chang_owner, which has BYPASSRLS; a probe table owned by an
+    // ordinary role shows that enable_tenant_isolation forces the policies on the owner.
     const ownerRole = `tenancy_probe_owner_${generateUuidV7().replace(/-/g, "").slice(-12)}`;
     let visibleToOwner: { readonly unscoped?: number | undefined; readonly scoped?: number | undefined } = {};
     await databases.owner.transaction(async (tx) => {
       await tx.execute(sql`CREATE ROLE ${sql.identifier(ownerRole)} NOLOGIN NOSUPERUSER NOBYPASSRLS`);
+      // The schema owner may hand the table only to a role it is a member of, which can create in public.
+      await tx.execute(sql`GRANT ${sql.identifier(ownerRole)} TO CURRENT_USER`);
+      await tx.execute(sql`GRANT CREATE ON SCHEMA public TO ${sql.identifier(ownerRole)}`);
       await tx.execute(sql`
         CREATE TABLE tenancy_probe_forced (
           id uuid PRIMARY KEY,

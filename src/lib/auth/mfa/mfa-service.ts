@@ -1,8 +1,8 @@
 import { and, count, eq, isNull, ne, sql } from "drizzle-orm";
 import { toDataURL } from "qrcode";
 import { z } from "zod";
-import { getPlatformDb } from "@/db";
-import type { AppDatabase } from "@/db";
+import { getPlatformDb, platformTransaction } from "@/db";
+import type { AppDatabase, PlatformDb } from "@/db";
 import { sessions, userMfaRecoveryCodes, users } from "@/db/schema";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { AuditEventInput } from "@/lib/audit/audit-service";
@@ -58,7 +58,7 @@ export class MfaError extends Error {
 }
 
 export interface MfaDependencies {
-  readonly db: AppDatabase;
+  readonly db: PlatformDb;
   readonly limiter: MfaAttemptLimiter;
   readonly clock: () => Date;
 }
@@ -135,7 +135,7 @@ async function acceptTotpCode(
   return accepted.length > 0;
 }
 
-async function loadMfaState(db: AppDatabase, userId: string) {
+async function loadMfaState(db: PlatformDb, userId: string) {
   const [row] = await db
     .select({ email: users.email, mfaEnabled: users.mfaEnabled, mfaSecretEnc: users.mfaSecretEnc })
     .from(users)
@@ -180,7 +180,7 @@ export async function redeemRecoveryCode(
   deps: MfaDependencies,
 ): Promise<number | null> {
   await consumeAttempt(subject, "login", deps);
-  return deps.db.transaction(async (tx) => {
+  return platformTransaction(deps.db, async (tx) => {
     const spent = await tx
       .update(userMfaRecoveryCodes)
       .set({ usedAt: deps.clock() })
@@ -310,7 +310,7 @@ export async function confirmMfaEnrollment(
   }
 
   const recoveryCodes = generateRecoveryCodes();
-  await deps.db.transaction(async (tx) => {
+  await platformTransaction(deps.db, async (tx) => {
     const now = deps.clock();
     await tx.update(users).set({ mfaEnabled: true, updatedAt: now }).where(eq(users.id, actor.userId));
     await tx.delete(userMfaRecoveryCodes).where(eq(userMfaRecoveryCodes.userId, actor.userId));
@@ -366,7 +366,7 @@ export async function resetUserMfa(
   }
   await assertValidTotp(subject, code, "admin_reset", deps);
 
-  return deps.db.transaction(async (tx) => {
+  return platformTransaction(deps.db, async (tx) => {
     const now = deps.clock();
     const cleared = await tx
       .update(users)

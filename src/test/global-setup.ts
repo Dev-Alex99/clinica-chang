@@ -10,15 +10,16 @@ declare module "vitest" {
 
 /**
  * Resolves this worktree's disposable test database, creates and migrates it, and shares its URL.
- * A database whose applied migrations diverged from the journal is rebuilt, and the run says so.
+ * A stale database (built by a superuser, or whose applied migrations diverged from the journal)
+ * is rebuilt, and the run says why.
  */
 export default async function setup(project: TestProject): Promise<void> {
   const databaseUrl = resolveTestDatabaseUrl(loadTestDatabaseContext(process.cwd(), process.env));
-  const { recreated } = await prepareTestDatabase(databaseUrl);
-  if (recreated) {
+  const { reason } = await prepareTestDatabase(databaseUrl);
+  if (reason !== null) {
     const databaseName = new URL(databaseUrl).pathname.slice(1);
     process.stderr.write(
-      `Test database ${databaseName} was recreated: its applied migrations diverged from drizzle/meta/_journal.json.\n`,
+      `Test database ${databaseName} was recreated: ${reason}.\n`,
     );
   }
   project.provide("testDatabaseUrl", databaseUrl);

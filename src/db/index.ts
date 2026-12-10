@@ -7,8 +7,30 @@ import * as schema from "./schema";
 
 export type AppDatabase = NodePgDatabase<typeof schema>;
 
+export type AppTransaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
+
+/**
+ * Brand of the handles without a clinic (spec 02, D4). The symbol is not exported, so only this
+ * module mints it: no other code can forge a platform handle from a raw drizzle one, nor pass a
+ * `TenantTx` (which lacks the brand) where platform code expects a `PlatformTx`.
+ */
+const PLATFORM: unique symbol = Symbol("platform-handle");
+
+interface PlatformBrand {
+  readonly [PLATFORM]: true;
+}
+
+/** The pool without any clinic: under strict RLS it sees no row of a clinic table. */
+export type PlatformDb = AppDatabase & PlatformBrand;
+
+/**
+ * A platform handle or one of its transactions. Identity (users, sessions), platform audit events
+ * and operator commands use it; clinic code takes a `TenantTx` instead.
+ */
+export type PlatformTx = PlatformDb | (AppTransaction & PlatformBrand);
+
 let poolInstance: Pool | null = null;
-let dbInstance: AppDatabase | null = null;
+let dbInstance: PlatformDb | null = null;
 
 function getDbPool(): Pool {
   if (poolInstance === null) {
@@ -35,12 +57,26 @@ function getDbPool(): Pool {
  * locators, the seed and tests may import it (lint `clinica/no-raw-db-import`). Under strict RLS it
  * sees no row of a clinic table; clinic data is reached through a TenantScope (spec 02, D4).
  */
-export function getPlatformDb(): AppDatabase {
+export function getPlatformDb(): PlatformDb {
   if (dbInstance === null) {
-    dbInstance = drizzle(getDbPool(), { schema });
+    dbInstance = asPlatformDb(drizzle(getDbPool(), { schema }));
   }
 
   return dbInstance;
+}
+
+/**
+ * Marks a handle opened outside this module as a platform handle: the operator CLI's owner
+ * connection and test pools. Like `getPlatformDb`, only the modules the lint
+ * `clinica/no-raw-db-import` allows may import it.
+ */
+export function asPlatformDb(database: AppDatabase): PlatformDb {
+  return Object.assign(database, { [PLATFORM]: true as const });
+}
+
+/** Runs `operation` in one transaction of a platform handle; the transaction keeps the brand. */
+export function platformTransaction<T>(database: PlatformDb, operation: (tx: PlatformTx) => Promise<T>): Promise<T> {
+  return database.transaction((tx) => operation(Object.assign(tx, { [PLATFORM]: true as const })));
 }
 
 export async function closeDbPool(): Promise<void> {

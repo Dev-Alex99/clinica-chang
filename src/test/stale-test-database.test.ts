@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "pg";
 import { afterAll, describe, expect, inject, it } from "vitest";
+import { OWNER_ROLE } from "./database-owner";
 import { prepareTestDatabase } from "./test-database";
 
 interface FakeMigration {
@@ -108,6 +109,26 @@ describe("prepareTestDatabase with a stale migration history", () => {
     expect(second.recreated).toBe(false);
     expect(await tableExists(databaseUrl, "kept_sentinel")).toBe(true);
     expect(await tableExists(databaseUrl, "theirs_marker")).toBe(true);
+  });
+
+  it("recreates a disposable test database that a superuser migrated, so the schema owner applies every migration", async () => {
+    const databaseUrl = scratchDatabaseUrl("_test");
+    const maintenance = new URL(databaseUrl);
+    maintenance.pathname = "/postgres";
+    await query(maintenance.toString(), `CREATE DATABASE "${new URL(databaseUrl).pathname.slice(1)}"`);
+    await query(databaseUrl, "CREATE TABLE superuser_sentinel (id integer)");
+
+    const result = await prepareTestDatabase(databaseUrl, { migrationsFolder: journal("owner-a", [base]) });
+
+    expect(result.recreated).toBe(true);
+    expect(await tableExists(databaseUrl, "superuser_sentinel")).toBe(false);
+    const owners = await query(
+      databaseUrl,
+      `SELECT pg_get_userbyid(d.datdba) AS database_owner, pg_get_userbyid(c.relowner) AS table_owner
+       FROM pg_database d, pg_class c
+       WHERE d.datname = current_database() AND c.oid = 'public.base_marker'::regclass`,
+    );
+    expect(owners).toEqual([{ database_owner: OWNER_ROLE, table_owner: OWNER_ROLE }]);
   });
 
   it("refuses to drop a diverged database that is not a *_test database, leaving it untouched", async () => {

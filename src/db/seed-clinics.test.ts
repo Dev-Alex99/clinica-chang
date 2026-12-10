@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { asPlatformDb } from "@/db";
 import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
 import * as schema from "@/db/schema";
 import { clinics, rooms, users } from "@/db/schema";
@@ -49,7 +50,7 @@ describe("dev seed clinics", () => {
     }
 
     const [account] = await owner.select({ id: users.id }).from(users).where(eq(users.email, MULTI_CLINIC_USER_EMAIL));
-    const memberships = await listUserClinics(drizzle(appPool, { schema }), account?.id ?? "");
+    const memberships = await listUserClinics(asPlatformDb(drizzle(appPool, { schema })), account?.id ?? "");
     expect(memberships.map((membership) => membership.clinicId).sort()).toEqual([LEGACY_CLINIC_ID, DEMO_CLINIC_ID]);
   });
 });

@@ -1,6 +1,7 @@
 import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
-import type { AppDatabase } from "@/db";
+import { platformTransaction } from "@/db";
+import type { AppDatabase, PlatformDb } from "@/db";
 import { isClinicId, parseClinicId } from "@/db/clinic-id";
 import type { ClinicId } from "@/db/clinic-id";
 import { CLINIC_STATUSES, clinics, sessions, users } from "@/db/schema";
@@ -163,13 +164,13 @@ export type UpdatePlatformAccountInput = z.input<typeof updatePlatformAccountSch
  * at the next login (every open session is revoked). Audited as a platform event (no clinic).
  */
 export async function updatePlatformAccount(
-  owner: AppDatabase,
+  owner: PlatformDb,
   input: UpdatePlatformAccountInput,
 ): Promise<{ readonly userId: string; readonly temporaryPassword: string | null }> {
   const parsed = updatePlatformAccountSchema.parse(input);
   const temporaryPassword = parsed.resetPassword ? generateTemporaryPassword() : null;
   const passwordHash = temporaryPassword === null ? null : await hashPassword(temporaryPassword);
-  return owner.transaction(async (tx) => {
+  return platformTransaction(owner, async (tx) => {
     const now = new Date();
     const [updated] = await tx
       .update(users)

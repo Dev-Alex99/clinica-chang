@@ -3,7 +3,8 @@ import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
-import type { AppDatabase } from "@/db";
+import { asPlatformDb, platformTransaction } from "@/db";
+import type { PlatformDb } from "@/db";
 import * as schema from "@/db/schema";
 import {
   auditLogs,
@@ -60,7 +61,7 @@ async function expectPgErrorCode(
 
 describe("PostgreSQL immutability, retention, and atomic audit invariants", () => {
   let pool: Pool;
-  let db: AppDatabase;
+  let db: PlatformDb;
 
   const runSuffix = generateUuidV7().replace(/-/g, "").slice(-12);
   let userId: string;
@@ -79,7 +80,7 @@ describe("PostgreSQL immutability, retention, and atomic audit invariants", () =
       connectionString: inject("testDatabaseUrl"),
       options: clinicSessionOptions(LEGACY_CLINIC_ID),
     });
-    db = drizzle(pool, { schema });
+    db = asPlatformDb(drizzle(pool, { schema }));
 
     userId = generateUuidV7();
     professionalId = generateUuidV7();
@@ -309,7 +310,7 @@ describe("PostgreSQL immutability, retention, and atomic audit invariants", () =
     for (const table of [auditLogs, clinicalRecordAddendums, clinicalDocumentFiles]) {
       await expectPgErrorCode(
         () =>
-          db.transaction(async (tx) => {
+          platformTransaction(db, async (tx) => {
             await tx.execute(sql`TRUNCATE ${table}`);
           }),
         "42501",
@@ -397,7 +398,7 @@ describe("PostgreSQL immutability, retention, and atomic audit invariants", () =
 
   it("writes audit_logs atomically inside a transaction and rolls back when the outer transaction aborts", async () => {
     const committedResourceId = generateUuidV7();
-    const committedEvent = await db.transaction(async (tx) => {
+    const committedEvent = await platformTransaction(db, async (tx) => {
       return recordAuditEvent(tx, {
         actorId: userId,
         actorRole: "DOCTOR",
@@ -423,7 +424,7 @@ describe("PostgreSQL immutability, retention, and atomic audit invariants", () =
     let rolledBackEventId: string | undefined;
 
     await expect(
-      db.transaction(async (tx) => {
+      platformTransaction(db, async (tx) => {
         const event = await recordAuditEvent(tx, {
           actorId: userId,
           actorRole: "DOCTOR",

@@ -21,6 +21,26 @@ function sleep(ms) {
   });
 }
 
+/**
+ * The migrations must run as the schema owner (clinica_chang_owner, docs/09): every object they
+ * create belongs to the role that runs them, and the SECURITY DEFINER locators only see clinic
+ * rows under FORCE ROW LEVEL SECURITY if their owner has BYPASSRLS. A superuser would work but
+ * would own them instead, so it is refused like any role without BYPASSRLS.
+ */
+async function assertMigrationRole(pool) {
+  const { rows } = await pool.query(
+    "SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user",
+  );
+  const role = rows[0];
+  if (!role || role.rolsuper || !role.rolbypassrls) {
+    throw new Error(
+      "MIGRATION_DATABASE_URL must log in as the schema owner role clinica_chang_owner " +
+        "(BYPASSRLS, not a superuser). See docs/09-despliegue-coolify-hostinger.md, " +
+        "\"Rol propietario del esquema\".",
+    );
+  }
+}
+
 /** Lets the runtime log in as the least-privilege role created by the migrations. */
 async function enableApplicationRole(pool) {
   const password = process.env.APP_DB_PASSWORD?.trim();
@@ -67,6 +87,7 @@ async function runMigrations() {
       }
     }
 
+    await assertMigrationRole(pool);
     logInfo(`Applying Drizzle migrations from ${migrationsFolder}...`);
     const db = drizzle(pool);
     await migrate(db, { migrationsFolder });

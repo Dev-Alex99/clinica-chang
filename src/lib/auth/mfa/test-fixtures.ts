@@ -1,4 +1,4 @@
-import type { AppDatabase } from "@/db";
+import type { AppDatabase, PlatformDb } from "@/db";
 import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
 import type { ClinicId } from "@/db/clinic-id";
 import { userRoles, users } from "@/db/schema";
@@ -61,7 +61,7 @@ export function createTestClock(start: Date = new Date()): TestClock {
   };
 }
 
-export function createMfaTestDependencies(db: AppDatabase, clock: TestClock): MfaDependencies {
+export function createMfaTestDependencies(db: PlatformDb, clock: TestClock): MfaDependencies {
   // The real persistent limiter, on the test database and the test clock.
   return {
     db,

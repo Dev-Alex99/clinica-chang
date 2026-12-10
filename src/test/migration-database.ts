@@ -6,7 +6,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Client, Pool } from "pg";
 import { z } from "zod";
-import { prepareTestDatabase } from "./test-database";
+import { migrateAsOwner, prepareTestDatabase } from "./test-database";
 
 /**
  * Disposable databases for migration tests: built up to an older migration, seeded with the
@@ -75,11 +75,36 @@ export async function databaseAtMigration(
   }
 }
 
+/** Applies the remaining migrations as the schema owner, as production does. */
 export async function migrateToLatest(databaseUrl: string): Promise<void> {
-  const pool = new Pool({ connectionString: databaseUrl, max: 1 });
+  await migrateAsOwner(databaseUrl, MIGRATIONS_DIR);
+}
+
+/**
+ * Rebuilds the database as an instance deployed before ticket 13 holds it: created and migrated up
+ * to `tag` by the server's superuser, which therefore owns every object.
+ */
+export async function superuserDatabaseAtMigration(databaseUrl: string, tag: string): Promise<void> {
+  const folder = migrationsFolderUpTo(tag);
   try {
-    await migrate(drizzle(pool), { migrationsFolder: MIGRATIONS_DIR });
+    await dropDatabase(databaseUrl);
+    const maintenance = new URL(databaseUrl);
+    const name = maintenance.pathname.slice(1);
+    maintenance.pathname = "/postgres";
+    const client = new Client({ connectionString: maintenance.toString() });
+    await client.connect();
+    try {
+      await client.query(`CREATE DATABASE "${name}"`);
+    } finally {
+      await client.end();
+    }
+    const pool = new Pool({ connectionString: databaseUrl, max: 1 });
+    try {
+      await migrate(drizzle(pool), { migrationsFolder: folder });
+    } finally {
+      await pool.end();
+    }
   } finally {
-    await pool.end();
+    rmSync(folder, { recursive: true, force: true });
   }
 }
