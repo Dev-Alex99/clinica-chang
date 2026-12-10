@@ -187,4 +187,12 @@ describe("documents maintenance command", () => {
 
     expect(stderr.join("")).toContain("Usage:");
   });
+
+  it("prints the usage on stdout and succeeds when asked for --help", async () => {
+    expect(await runDocumentsMaintenance(["--help"], dependencies())).toBe(0);
+
+    expect(stdout.join("")).toContain("Usage:");
+    expect(stdout.join("")).toContain("documents-maintenance reconcile-orphans");
+    expect(stderr).toEqual([]);
+  });
 });

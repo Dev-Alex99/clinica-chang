@@ -26,6 +26,8 @@ export interface DocumentsMaintenanceDependencies {
 }
 
 export const DOCUMENTS_MAINTENANCE_USAGE = `Usage:
+  documents-maintenance --help
+      Prints this usage.
   documents-maintenance backfill-pdfs (--clinic <uuid> | --all-clinics) [--document-id <uuid>]...
       Archives a LEGACY_REGENERATED_PDF for every issued document of the clinic
       without a stored PDF (or only the given ones). Idempotent: a second run
@@ -171,6 +173,10 @@ export async function runDocumentsMaintenance(
   argv: readonly string[],
   deps: DocumentsMaintenanceDependencies,
 ): Promise<number> {
+  if (argv.length === 1 && argv[0] === "--help") {
+    deps.stdout.write(DOCUMENTS_MAINTENANCE_USAGE);
+    return EXIT_OK;
+  }
   try {
     const { values, positionals } = parseCommandArgs(argv);
     if (positionals.length !== 1) {

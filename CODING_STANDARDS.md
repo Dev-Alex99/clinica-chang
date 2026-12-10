@@ -156,6 +156,7 @@ Ninguna funcionalidad se considera terminada sin pruebas automatizadas proporcio
 | **Unitarios (`test:unit`)** | - Validación de dígitos verificadores de **CPF** y **CNS**.<br>- Guardias **RBAC** y verificación de **CRP**.<br>- Esquemas **Zod** de las 4 especialidades (válidos e inválidos).<br>- Ordenamiento de cola por prioridades legales brasileñas y transiciones de estado.<br>- Redacción de PII/PHI en el logger. | Rápidos, sin red, sin DB |
 | **Integración (`test:integration`)** | - Transiciones de `encounters` y concurrencia (doble check-in / doble llamado simultáneo).<br>- Trigger de PostgreSQL bloqueando `UPDATE`/`DELETE` sobre registros `SIGNED`.<br>- Aislamiento de `psychology_records` (probar con `ADMIN`, `SECRETARY`, `DOCTOR` y `PSYCHOLOGIST`).<br>- Inserción atómica en `audit_logs` (y rollback si falla la auditoría).<br>- Generación de PDFs clínicos y validación de CID-10 opcional en *Atestado*. | PostgreSQL real (Docker/CI) |
 | **E2E Smoke (`test:e2e`)** | - Flujo crítico completo: Secretaría crea paciente → agenda → check-in → evento SSE recibido por Profesional → *Chamar Paciente* → evolución SOAP + firma → verificación de inmutabilidad → generación de PDF. | App completa + navegador headless |
+| **Imagen Docker (`docker:smoke`)** | - Construye la imagen de producción, la arranca contra un PostgreSQL desechable (migraciones + `bootstrap.mjs`), espera `/api/health` y ejecuta dentro del contenedor los CLI empaquetados (`documents-maintenance.cjs --help`, `clinic-admin.cjs create`/`list`). Elimina todo lo que crea (contenedores, red, volumen y etiqueta de imagen). | Docker local / job `docker-smoke` de CI |
 
 ### 5.2 Puerta de verificación antes de cada PR / entrega
 Antes de abrir un PR o reportar una tarea como completada, ejecutar y confirmar salida exitosa (`exit code 0`) de:
@@ -169,6 +170,7 @@ npm run build
 ```
 
 *(Ejecutar `npm run test:e2e` en cambios que toquen flujos de recepción, SSE, prontuário o PDFs, y siempre en CI antes de merge a `main`.)*
+*(Ejecutar `pnpm docker:smoke` en cambios al `Dockerfile`, a `docker/` o a los bundles de `pnpm build:cli`; CI lo ejecuta en cada PR.)*
 
 ### 5.3 Tests de componentes (`*.test.tsx`)
 `pnpm test` ejecuta dos proyectos de Vitest en la misma pasada: `node` (`*.test.ts`, con la base de datos de test del worktree) y `components` (`*.test.tsx`, en jsdom y sin base de datos). Para iterar solo sobre UI: `pnpm test:components`. Ejemplo canónico: `src/components/atendimento/clinical/allergies-banner.test.tsx`.
