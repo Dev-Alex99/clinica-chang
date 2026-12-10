@@ -284,6 +284,17 @@ export async function signPublicConsentByToken(
 
     const identity = checkSignerIdentity(patient, parsed.signerRole, parsed.signerCpf, now);
 
+    // A blank CPF is a form mistake, not a failed identity check: it spends no attempt.
+    if (!identity.ok && identity.reason === "CPF_REQUIRED") {
+      return {
+        kind: "failed",
+        error: new ConsentSignerIdentityError(
+          identity.reason,
+          MAX_FAILED_SIGN_ATTEMPTS - consent.failedSignAttempts,
+        ),
+      };
+    }
+
     if (!identity.ok) {
       const failedSignAttempts = consent.failedSignAttempts + 1;
       const blocked = failedSignAttempts >= MAX_FAILED_SIGN_ATTEMPTS;
