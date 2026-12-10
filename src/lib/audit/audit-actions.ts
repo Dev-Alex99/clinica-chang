@@ -77,6 +77,7 @@ export const AUDIT_ACTIONS = {
   DOCUMENT_SHARE_DOWNLOADED: "Documento compartilhado baixado",
   DOCUMENT_PDF_INTEGRITY_FAILED: "Falha de integridade do PDF do documento",
   DOCUMENT_PDF_BACKFILLED: "PDF de documento antigo arquivado",
+  DOCUMENT_ORPHAN_OBJECT_DELETED: "Arquivo órfão de documento removido",
   ATTACHMENT_LISTED: "Anexos consultados",
   ATTACHMENT_UPLOADED: "Anexo enviado",
   ATTACHMENT_DOWNLOADED: "Anexo baixado",

@@ -11,8 +11,8 @@ import { AuthorizationError } from "@/lib/auth/rbac";
 import { hasActiveCouncil, hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { getClinicProfile } from "@/lib/env";
 import type { ImmutableObjectStore } from "@/lib/storage/object-store";
+import { resolveEffectiveClinicProfile } from "./document-render-context";
 import {
   ClinicalDocumentNotFoundError,
   documentIdParamSchema,
@@ -318,7 +318,7 @@ export async function createDocumentShareLink(
 
 /**
  * Public (unauthenticated) metadata lookup for a document share link.
- * Exposes ONLY non-sensitive metadata (clinic name, document type/title, patient initials,
+ * Exposes ONLY non-sensitive metadata (clinic name from `clinic_settings`, document type/title, patient initials,
  * and expiration timestamp). Never exposes full name, CPF, or clinical content.
  * Rejects expired, revoked, or locked (`failedAttempts >= 5`) links with HTTP 410.
  */
@@ -360,7 +360,7 @@ export async function getPublicDocumentShareMeta(
   }
 
   const parsedPayload = persistedDocumentPayloadSchema.parse(row.document.payload);
-  const clinic = getClinicProfile();
+  const clinic = await resolveEffectiveClinicProfile(db);
 
   return {
     valid: true as const,
