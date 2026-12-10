@@ -84,6 +84,11 @@ export const clinicalRecordResponseSchema = z.object({
   data: clinicalRecordDtoSchema,
 });
 
+/** 422 for a draft whose payload is not its encounter's clinical form (saved before ticket 06). */
+export const specialtyFormMismatchResponseSchema = z.object({
+  error: z.object({ code: z.literal("SPECIALTY_FORM_MISMATCH"), message: z.string().min(1) }),
+});
+
 // ---------------------------------------------------------------------------
 // Clinical documents
 // ---------------------------------------------------------------------------
