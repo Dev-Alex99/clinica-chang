@@ -1,9 +1,7 @@
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { ZodError } from "zod";
 import type { AppDatabase } from "@/db";
 import * as schema from "@/db/schema";
@@ -28,52 +26,6 @@ import {
   updatePatientCondition,
 } from "./conditions-service";
 
-function readLocalEnvFile(): Record<string, string> {
-  const envPath = resolve(process.cwd(), ".env");
-  if (!existsSync(envPath)) {
-    return {};
-  }
-
-  const parsed: Record<string, string> = {};
-  const lines = readFileSync(envPath, "utf8").split(/\r?\n/);
-  for (const rawLine of lines) {
-    const line = rawLine.trim();
-    if (line.length === 0 || line.startsWith("#")) {
-      continue;
-    }
-
-    const eqIndex = line.indexOf("=");
-    if (eqIndex <= 0) {
-      continue;
-    }
-
-    const key = line.slice(0, eqIndex).trim();
-    const value = line.slice(eqIndex + 1).trim();
-    parsed[key] = value;
-  }
-
-  return parsed;
-}
-
-function resolveTestDatabaseUrl(): string {
-  const fileEnv = readLocalEnvFile();
-  const explicitTestUrl = process.env.DATABASE_URL_TEST ?? fileEnv.DATABASE_URL_TEST;
-  if (explicitTestUrl !== undefined && explicitTestUrl.length > 0) {
-    return explicitTestUrl;
-  }
-
-  const baseUrl = process.env.DATABASE_URL ?? fileEnv.DATABASE_URL;
-  if (baseUrl === undefined || baseUrl.length === 0) {
-    throw new Error(
-      "Neither DATABASE_URL_TEST nor DATABASE_URL is configured for integration tests",
-    );
-  }
-
-  const url = new URL(baseUrl);
-  url.pathname = "/clinica_chang_test";
-  return url.toString();
-}
-
 describe("Patient chronic conditions service integration tests", () => {
   let pool: Pool;
   let db: AppDatabase;
@@ -93,7 +45,7 @@ describe("Patient chronic conditions service integration tests", () => {
 
   beforeAll(async () => {
     pool = new Pool({
-      connectionString: resolveTestDatabaseUrl(),
+      connectionString: inject("testDatabaseUrl"),
     });
     db = drizzle(pool, { schema });
 

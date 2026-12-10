@@ -26,8 +26,7 @@ This repository implements the clinical management and Electronic Health Record 
 Before reporting any task complete, run and confirm exit code `0`:
 
 ```bash
-pnpm typecheck
-pnpm lint
-pnpm test
-pnpm build
+pnpm verify   # typecheck → lint → test → build
 ```
+
+`pnpm test` needs no setup in any git worktree: the Vitest global setup gives each linked worktree its own disposable database (`clinica_chang_<worktree>_<hash>_test`, created and migrated automatically) on the server configured in the main checkout's `.env`. An explicit `DATABASE_URL_TEST` (environment or the worktree's own `.env`, as in CI) is used as-is. Non-local databases or names not ending in `_test`/`_dev` are always refused. Integration tests read the URL with `inject("testDatabaseUrl")`.

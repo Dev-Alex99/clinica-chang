@@ -1,0 +1,188 @@
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { basename, dirname, resolve } from "node:path";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { Client, DatabaseError, Pool } from "pg";
+import { isDisposableDatabaseUrl } from "../db/disposable-database";
+
+type EnvRecord = Readonly<Record<string, string | undefined>>;
+
+/** Everything needed to pick the test database for one git worktree. */
+export interface TestDatabaseContext {
+  processEnv: EnvRecord;
+  /** Absolute root of the worktree the tests run in. */
+  worktreeRoot: string;
+  /** Absolute root of the main checkout (equal to `worktreeRoot` outside linked worktrees). */
+  mainWorktreeRoot: string;
+  /** Parsed `.env` of the current worktree (empty when absent). */
+  worktreeEnvFile: EnvRecord;
+  /** Parsed `.env` of the main checkout (empty when absent). */
+  mainEnvFile: EnvRecord;
+}
+
+const SHARED_TEST_DATABASE = "clinica_chang_test";
+const DATABASE_PREFIX = "clinica_chang_";
+const DATABASE_SUFFIX = "_test";
+const MAX_SLUG_LENGTH = 30;
+// Postgres SQLSTATEs: the database does not exist / a concurrent run created it first.
+const INVALID_CATALOG_NAME = "3D000";
+const DUPLICATE_DATABASE = "42P04";
+
+function firstNonEmpty(...values: ReadonlyArray<string | undefined>): string | undefined {
+  return values.find((value): value is string => value !== undefined && value.length > 0);
+}
+
+/** Disposable database name owned by one linked worktree: readable slug plus a hash of its path. */
+function worktreeDatabaseName(worktreeRoot: string): string {
+  const slug = basename(worktreeRoot)
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, MAX_SLUG_LENGTH)
+    .replace(/_+$/, "");
+  const hash = createHash("sha256").update(resolve(worktreeRoot)).digest("hex").slice(0, 8);
+  return `${DATABASE_PREFIX}${slug.length > 0 ? `${slug}_` : ""}${hash}${DATABASE_SUFFIX}`;
+}
+
+/**
+ * Picks the database the test suite runs against.
+ *
+ * An explicit `DATABASE_URL_TEST` (process environment or the worktree's own `.env`) wins as-is.
+ * Otherwise the main checkout uses `clinica_chang_test`, and each linked worktree gets its own
+ * `clinica_chang_<worktree>_<hash>_test` on the server configured in the main checkout's `.env`.
+ */
+export function resolveTestDatabaseUrl(context: TestDatabaseContext): string {
+  const explicit = firstNonEmpty(context.processEnv.DATABASE_URL_TEST, context.worktreeEnvFile.DATABASE_URL_TEST);
+  if (explicit !== undefined) {
+    return explicit;
+  }
+
+  const isLinkedWorktree = resolve(context.worktreeRoot) !== resolve(context.mainWorktreeRoot);
+  const serverUrl = firstNonEmpty(
+    context.processEnv.DATABASE_URL,
+    context.worktreeEnvFile.DATABASE_URL,
+    isLinkedWorktree ? context.mainEnvFile.DATABASE_URL_TEST : undefined,
+    isLinkedWorktree ? context.mainEnvFile.DATABASE_URL : undefined,
+  );
+  if (serverUrl === undefined) {
+    throw new Error(
+      "Configure DATABASE_URL_TEST or DATABASE_URL (environment or the main checkout's .env) before running the tests.",
+    );
+  }
+
+  const url = new URL(serverUrl);
+  url.pathname = `/${isLinkedWorktree ? worktreeDatabaseName(context.worktreeRoot) : SHARED_TEST_DATABASE}`;
+  return url.toString();
+}
+
+function readEnvFile(directory: string): Record<string, string> {
+  const envPath = resolve(directory, ".env");
+  if (!existsSync(envPath)) {
+    return {};
+  }
+
+  const parsed: Record<string, string> = {};
+  for (const rawLine of readFileSync(envPath, "utf8").split(/\r?\n/)) {
+    const line = rawLine.trim();
+    const eqIndex = line.indexOf("=");
+    if (line.startsWith("#") || eqIndex <= 0) {
+      continue;
+    }
+    parsed[line.slice(0, eqIndex).trim()] = line.slice(eqIndex + 1).trim();
+  }
+  return parsed;
+}
+
+function locateWorktree(cwd: string): { worktreeRoot: string; mainWorktreeRoot: string } {
+  let output: string;
+  try {
+    output = execFileSync("git", ["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"], {
+      cwd,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+  } catch {
+    // Not inside a git checkout (e.g. an exported tarball): it is its own main checkout.
+    return { worktreeRoot: cwd, mainWorktreeRoot: cwd };
+  }
+
+  const [worktreeRoot, commonDir] = output.trim().split(/\r?\n/);
+  if (worktreeRoot === undefined || commonDir === undefined) {
+    throw new Error("Unexpected output from git rev-parse while locating the worktree.");
+  }
+  return { worktreeRoot, mainWorktreeRoot: dirname(commonDir) };
+}
+
+/** Reads git and `.env` files to build the context for {@link resolveTestDatabaseUrl}. */
+export function loadTestDatabaseContext(cwd: string, processEnv: EnvRecord): TestDatabaseContext {
+  const { worktreeRoot, mainWorktreeRoot } = locateWorktree(cwd);
+  return {
+    processEnv,
+    worktreeRoot,
+    mainWorktreeRoot,
+    worktreeEnvFile: readEnvFile(worktreeRoot),
+    mainEnvFile: readEnvFile(mainWorktreeRoot),
+  };
+}
+
+function isPostgresError(error: unknown, code: string): boolean {
+  return error instanceof DatabaseError && error.code === code;
+}
+
+async function databaseExists(databaseUrl: string): Promise<boolean> {
+  const client = new Client({ connectionString: databaseUrl });
+  try {
+    await client.connect();
+  } catch (error) {
+    if (isPostgresError(error, INVALID_CATALOG_NAME)) {
+      return false;
+    }
+    throw error;
+  }
+  await client.end();
+  return true;
+}
+
+async function createDatabaseIfMissing(databaseUrl: string): Promise<void> {
+  if (await databaseExists(databaseUrl)) {
+    return;
+  }
+
+  const databaseName = decodeURIComponent(new URL(databaseUrl).pathname.slice(1));
+  if (!/^[a-z0-9_]+$/.test(databaseName)) {
+    throw new Error("The test database name may only contain lowercase letters, digits and underscores.");
+  }
+
+  const maintenance = new URL(databaseUrl);
+  maintenance.pathname = "/postgres";
+  const client = new Client({ connectionString: maintenance.toString() });
+  await client.connect();
+  try {
+    await client.query(`CREATE DATABASE "${databaseName}"`);
+  } catch (error) {
+    if (!isPostgresError(error, DUPLICATE_DATABASE)) {
+      throw error;
+    }
+  } finally {
+    await client.end();
+  }
+}
+
+/** Refuses non-disposable databases, then creates the test database if needed and migrates it. */
+export async function prepareTestDatabase(databaseUrl: string): Promise<void> {
+  if (!isDisposableDatabaseUrl(databaseUrl)) {
+    throw new Error("Refusing to run tests: the test database must be local and end in _test or _dev.");
+  }
+
+  await createDatabaseIfMissing(databaseUrl);
+
+  const pool = new Pool({ connectionString: databaseUrl, max: 1 });
+  try {
+    await migrate(drizzle(pool), { migrationsFolder: resolve(process.cwd(), "drizzle") });
+  } finally {
+    await pool.end();
+  }
+}
