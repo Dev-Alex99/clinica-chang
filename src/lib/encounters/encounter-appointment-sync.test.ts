@@ -16,6 +16,7 @@ import {
 import { formatDateInClinicTimezone } from "@/lib/appointments/appointment-schemas";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { signMinimalClinicalRecord } from "@/test/clinical-record-fixtures";
 import { checkInEncounter, transitionEncounter } from "./encounter-service";
 
 const CLIENT_META: RequestClientMetadata = {
@@ -48,6 +49,16 @@ describe("encounter closure keeps the appointment in sync (clinica_chang_test)",
     professionalId: null,
     councilType: null,
     councilNumber: null,
+  };
+
+  const doctorActor: AuthActor = {
+    userId: doctorUserId,
+    roles: ["DOCTOR"],
+    isActive: true,
+    professionalId,
+    councilType: "CRM",
+    councilNumber: `SY${runSuffix.slice(0, 8)}`,
+    councilActive: true,
   };
 
   const adminActor: AuthActor = {
@@ -315,6 +326,9 @@ describe("encounter closure keeps the appointment in sync (clinica_chang_test)",
     );
     let encounter = checkedIn;
     for (const targetStatus of ["CALLED", "IN_PROGRESS", "FINISHED"] as const) {
+      if (targetStatus === "FINISHED") {
+        await signMinimalClinicalRecord(doctorActor, encounter.id, db);
+      }
       encounter = await transitionEncounter(
         secretaryActor,
         encounter.id,

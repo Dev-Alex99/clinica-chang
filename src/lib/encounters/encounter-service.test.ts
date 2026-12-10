@@ -20,6 +20,7 @@ import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { listAuditLogs } from "@/lib/admin/admin-service";
 import { AUDIT_ACTION_OPTIONS } from "@/lib/audit/audit-actions";
+import { signMinimalClinicalRecord } from "@/test/clinical-record-fixtures";
 import {
   checkInEncounter,
   InvalidTransitionError,
@@ -301,7 +302,8 @@ describe("encounter-service integration tests (clinica_chang_test)", () => {
     expect(inProgress.version).toBe(3);
     expect(inProgress.startedAt).not.toBeNull();
 
-    // IN_PROGRESS -> FINISHED by Doctor 1
+    // IN_PROGRESS -> FINISHED by Doctor 1, once the prontuário is signed
+    await signMinimalClinicalRecord(doctor1Actor, inProgress.id, db);
     const finished = await transitionEncounter(
       doctor1Actor,
       inProgress.id,
