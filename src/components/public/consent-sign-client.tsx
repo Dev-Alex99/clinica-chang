@@ -9,6 +9,16 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { ClinicaChangLogo } from "@/components/brand/clinica-chang-logo";
+import type { ConsentSignerRole } from "@/db/schema/enums";
+import {
+  AlertCircleIcon,
+  CheckCircleIcon,
+  ClockIcon,
+  PenLineIcon,
+  RotateCcwIcon,
+  ShieldCheckIcon,
+} from "./consent-sign-icons";
+import { ConsentSignerRoleField } from "./consent-signer-role-field";
 
 interface PublicConsentData {
   readonly id: string;
@@ -187,115 +197,6 @@ function formatFullTimestampPtBr(isoString: string): string {
   }).format(date);
 }
 
-function CheckCircleIcon({ className = "h-6 w-6" }: { readonly className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.85}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className={className}
-    >
-      <circle cx="12" cy="12" r="9.5" />
-      <path d="M8.5 12.3l2.4 2.4 4.8-5.2" />
-    </svg>
-  );
-}
-
-function AlertCircleIcon({ className = "h-5 w-5" }: { readonly className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.85}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className={className}
-    >
-      <circle cx="12" cy="12" r="9.5" />
-      <path d="M12 8v4.5" />
-      <circle cx="12" cy="16" r="0.6" fill="currentColor" />
-    </svg>
-  );
-}
-
-function ClockIcon({ className = "h-5 w-5" }: { readonly className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.85}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className={className}
-    >
-      <circle cx="12" cy="12" r="9.5" />
-      <path d="M12 7.5V12l3 2" />
-    </svg>
-  );
-}
-
-function PenLineIcon({ className = "h-4 w-4" }: { readonly className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.85}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className={className}
-    >
-      <path d="M12 20h9" />
-      <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
-    </svg>
-  );
-}
-
-function RotateCcwIcon({ className = "h-4 w-4" }: { readonly className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.85}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className={className}
-    >
-      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-      <path d="M3 3v5h5" />
-    </svg>
-  );
-}
-
-function ShieldCheckIcon({ className = "h-4 w-4" }: { readonly className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.85}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className={className}
-    >
-      <path d="M12 2.75l7.5 3.25v5.5c0 4.6-3.1 8.6-7.5 9.75-4.4-1.15-7.5-5.15-7.5-9.75V6L12 2.75Z" />
-      <path d="M9 12.2l2 2 4-4.2" />
-    </svg>
-  );
-}
-
 export interface ConsentSignClientProps {
   readonly token: string;
 }
@@ -303,6 +204,7 @@ export interface ConsentSignClientProps {
 export function ConsentSignClient({ token }: ConsentSignClientProps) {
   const [pageState, setPageState] = useState<PageState>({ kind: "loading" });
   const [signerName, setSignerName] = useState("");
+  const [signerRole, setSignerRole] = useState<ConsentSignerRole | null>(null);
   const [signerCpf, setSignerCpf] = useState("");
   const [accepted, setAccepted] = useState(false);
   const [hasDrawn, setHasDrawn] = useState(false);
@@ -587,6 +489,11 @@ export function ConsentSignClient({ token }: ConsentSignClientProps) {
         return;
       }
 
+      if (signerRole === null) {
+        setSubmitError("Informe quem está assinando o termo.");
+        return;
+      }
+
       if (!hasDrawn) {
         setSubmitError(
           "Desenhe sua assinatura na área indicada antes de confirmar.",
@@ -625,6 +532,7 @@ export function ConsentSignClient({ token }: ConsentSignClientProps) {
             },
             body: JSON.stringify({
               signerName: trimmedName,
+              signerRole,
               signerCpf: trimmedCpf.length > 0 ? trimmedCpf : null,
               signatureDataUrl,
               accepted: true,
@@ -682,7 +590,7 @@ export function ConsentSignClient({ token }: ConsentSignClientProps) {
         setIsSubmitting(false);
       }
     },
-    [accepted, hasDrawn, isSubmitting, pageState, signerCpf, signerName, token],
+    [accepted, hasDrawn, isSubmitting, pageState, signerCpf, signerName, signerRole, token],
   );
 
   if (pageState.kind === "loading") {
@@ -717,18 +625,23 @@ export function ConsentSignClient({ token }: ConsentSignClientProps) {
   if (pageState.kind === "error") {
     const isAlreadySigned = pageState.code === "CONSENT_TERM_ALREADY_SIGNED";
     const isExpired = pageState.code === "CONSENT_TERM_EXPIRED";
+    const isBlocked = pageState.code === "CONSENT_TERM_BLOCKED";
 
     const heading = isAlreadySigned
       ? "Este termo já foi assinado"
       : isExpired
         ? "Link de assinatura expirado"
-        : "Termo de consentimento indisponível";
+        : isBlocked
+          ? "Termo bloqueado"
+          : "Termo de consentimento indisponível";
 
     const recoveryText = isAlreadySigned
       ? "A assinatura já foi registrada e o documento encontra-se anexado ao prontuário na Clínica Chang. Não é necessário assinar novamente."
       : isExpired
         ? "Por segurança, cada link de assinatura é válido por 24 horas. Solicite um novo link à recepção ou ao profissional responsável."
-        : "Verifique se o endereço foi copiado por completo ou solicite um novo link de assinatura à equipe da Clínica Chang.";
+        : isBlocked
+          ? "Por segurança, este link não aceita novas tentativas. A equipe da clínica pode gerar um novo link de assinatura."
+          : "Verifique se o endereço foi copiado por completo ou solicite um novo link de assinatura à equipe da Clínica Chang.";
 
     return (
       <main className="min-h-screen bg-[#F4FAFB] px-4 py-8 sm:px-6 sm:py-12">
@@ -862,6 +775,7 @@ export function ConsentSignClient({ token }: ConsentSignClientProps) {
   const canSubmit =
     !isSubmitting &&
     signerName.trim().length >= 2 &&
+    signerRole !== null &&
     hasDrawn &&
     accepted;
 
@@ -922,6 +836,18 @@ export function ConsentSignClient({ token }: ConsentSignClientProps) {
               noValidate
               className="mt-7 space-y-5 border-t border-[#E6F6F8] pt-6"
             >
+              <ConsentSignerRoleField
+                value={signerRole}
+                disabled={isSubmitting}
+                onChange={(role) => {
+                  setSignerRole(role);
+                  if (role === "LEGAL_GUARDIAN" && signerName === data.patientDisplayName) {
+                    setSignerName("");
+                  }
+                  if (submitError !== null) setSubmitError(null);
+                }}
+              />
+
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="sm:col-span-2">
                   <label
@@ -959,7 +885,7 @@ export function ConsentSignClient({ token }: ConsentSignClientProps) {
                     htmlFor="signer-cpf"
                     className="block text-sm font-semibold text-[#263547]"
                   >
-                    CPF do assinante (opcional)
+                    CPF de quem está assinando
                   </label>
                   <input
                     id="signer-cpf"
@@ -968,6 +894,7 @@ export function ConsentSignClient({ token }: ConsentSignClientProps) {
                     inputMode="numeric"
                     autoComplete="off"
                     enterKeyHint="done"
+                    aria-describedby="signer-cpf-hint"
                     maxLength={14}
                     value={signerCpf}
                     onChange={(event) => {
@@ -978,6 +905,9 @@ export function ConsentSignClient({ token }: ConsentSignClientProps) {
                     placeholder="000.000.000-00"
                     className="mt-1.5 block min-h-[46px] w-full rounded-xl border border-[#C3E7EC] bg-white px-3.5 py-2.5 text-[15px] tabular-nums text-[#263547] placeholder:text-[#5B7485] caret-[#1E7A84] transition-colors focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:cursor-not-allowed disabled:bg-[#F4FAFB] sm:max-w-xs"
                   />
+                  <p id="signer-cpf-hint" className="mt-1 text-xs text-[#476072]">
+                    Obrigatório quando o CPF de quem assina consta no cadastro da clínica.
+                  </p>
                 </div>
               </div>
 

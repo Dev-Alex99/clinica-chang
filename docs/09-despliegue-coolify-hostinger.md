@@ -55,6 +55,7 @@ openssl rand -hex 32
 | `APP_DB_PASSWORD` | Sí | `<generada con openssl, distinta>` | Contraseña del rol restringido `clinica_chang_app` con el que corre la aplicación (sujeto a RLS) |
 | `POSTGRES_DB` | Sí | `clinica_chang` | Nombre de la base de datos |
 | `PSYCHOLOGY_ENCRYPTION_KEY` | Sí | `<64-char hex de openssl rand -hex 32>` | Clave maestra para cifrar notas de psicología (obligatoria en producción; falla en modo fail-closed si falta) |
+| `MFA_ENCRYPTION_KEY` | Sí | `<64-char hex de openssl rand -hex 32, distinta>` | Cifra en reposo los secretos TOTP de la verificación en dos pasos (obligatoria en producción; el arranque falla si falta) |
 | `BACKUP_REMOTE` | Recomendada | `offsite:mi-bucket/clinica` | Destino rclone para la réplica off-site cifrada (vacío = solo local) |
 | `BACKUP_PASSPHRASE` | Con `BACKUP_REMOTE` | `<openssl rand -hex 32>` | Frase de cifrado de las copias externas; guardar fuera del VPS |
 | `RCLONE_CONFIG_OFFSITE_ENDPOINT` | Con R2/S3 | `https://<cuenta>.r2.cloudflarestorage.com` | Endpoint del almacenamiento |
@@ -75,6 +76,10 @@ openssl rand -hex 32
 > `docker-compose.coolify.yml` construye dos conexiones al host interno `db:5432`: `MIGRATION_DATABASE_URL` (propietario, solo migraciones y bootstrap) y `DATABASE_URL` (rol `clinica_chang_app`). El arranque elimina las credenciales del propietario antes de iniciar el servidor web.
 >
 > **Respaldo de `PSYCHOLOGY_ENCRYPTION_KEY`:** Guarda una copia offline cifrada (por ejemplo, en un gestor de contraseñas institucional). Si se pierde esta clave, las notas de psicología cifradas no podrán descifrarse.
+>
+> **Respaldo de `MFA_ENCRYPTION_KEY`:** Guárdala junto a la anterior. Si se pierde o se cambia, ningún secreto TOTP podrá descifrarse y nadie con MFA podrá entrar: habría que reiniciar la MFA por SQL (`UPDATE users SET mfa_enabled = false, mfa_secret_enc = NULL, mfa_last_used_step = NULL` y borrar `user_mfa_recovery_codes`) y volver a configurarla. Todavía no admite rotación.
+>
+> **MFA en el primer acceso:** `ADMIN` y `PSYCHOLOGIST` deben configurar un aplicativo autenticador (TOTP) en su primer login, después del cambio de contraseña obligatorio. El administrador inicial lo hará al entrar por primera vez.
 >
 > **Seguridad de `BOOTSTRAP_ADMIN_PASSWORD`:** Una vez completado el primer arranque y verificado el acceso con `adalfa`, puedes eliminar `BOOTSTRAP_ADMIN_PASSWORD` de Coolify (el script es idempotente y nunca sobrescribe usuarios existentes).
 
@@ -147,6 +152,7 @@ pg_restore --no-owner --dbname=clinica_chang_restore db.dump
    ```
    Debe devolver HTTP `200` con `{"status":"ok","service":"clinica-chang",...}`.
 4. Inicia sesión en `https://clinicachang.cloud/login` con el usuario `adalfa` (o `adalfa@clinicachang.cloud`) y la contraseña definida en `BOOTSTRAP_ADMIN_PASSWORD`, y crea el resto de los usuarios (secretarias, médicos, psicólogos) desde el panel administrativo.
+5. **Configura el horario de atención de cada profesional real** (Agenda → "Horários") antes de agendar. No hay horario por defecto: un profesional sin horario no tiene disponibilidad, la grilla muestra "Agenda não configurada" y una cita normal fuera del horario se rechaza ("Fora do horário de atendimento do profissional"). Solo el encaixe puede agendarse fuera del horario; los bloqueos de calendario y las salas ocupadas por otro profesional se respetan siempre.
 
 ### Mantenimiento de los PDF de documentos emitidos
 

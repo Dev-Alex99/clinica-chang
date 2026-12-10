@@ -96,9 +96,11 @@ flowchart LR
 #### A. Autenticación y Sesión (`Auth`)
 | Método | Endpoint | Roles | Descripción |
 |---|---|---|---|
-| `POST` | `/auth/login` | Público | Autentica con email/contraseña; retorna sesión o desafío `MFA_REQUIRED`. |
-| `POST` | `/auth/mfa/verify` | Pre-auth | Verifica código TOTP de 6 dígitos y emite cookie de sesión. |
-| `POST` | `/auth/mfa/setup` | Autenticado | Genera secreto TOTP y códigos de recuperación. |
+| `POST` | `/auth/login` | Público | Autentica con email/contraseña. Si el usuario tiene MFA y no envía `totpCode` ni `recoveryCode`, responde 401 `MFA_REQUIRED`; el cliente reenvía las credenciales con el código y solo entonces se emite la cookie de sesión. Un código inválido da `MFA_INVALID` y el exceso de intentos, 429 `MFA_RATE_LIMITED`. |
+| `GET` | `/auth/mfa` | Autenticado | Estado de la MFA del usuario (activa, obligatoria, códigos de recuperación restantes). |
+| `POST` | `/auth/mfa/setup` | Autenticado | Genera un secreto TOTP pendiente y devuelve la clave, la URI `otpauth://` y el QR. |
+| `POST` | `/auth/mfa/enable` | Autenticado | Activa la MFA con un primer código válido, cierra las demás sesiones y devuelve una sola vez 10 códigos de recuperación. |
+| `POST` | `/v1/admin/users/:id/mfa-reset` | `ADMIN` | Reinicia la MFA de otro usuario. Exige el TOTP propio del administrador y cierra las sesiones del usuario. |
 | `POST` | `/auth/logout` | Autenticado | Revoca la sesión actual en base de datos y limpia cookie. |
 | `GET` | `/auth/me` | Autenticado | Devuelve perfil del usuario, roles activos y perfil `professional` si aplica. |
 | `POST` | `/auth/password` | Autenticado | Cambio de contraseña con validación de contraseña actual. |
@@ -206,9 +208,24 @@ flowchart LR
    - **Capa de Base de Datos (PostgreSQL RLS)**: Cada transacción establece `SET LOCAL app.current_user_id`, `app.current_role` y `app.current_professional_id`, reforzando el aislamiento de `psychology_records` incluso ante errores de programación.
 3. **Autenticación y Sesiones**:
    - Contraseñas hasheadas con **Argon2id**.
-   - **MFA (TOTP)** obligatorio para `PSYCHOLOGIST` y `ADMIN`, y fuertemente recomendado (configurable como obligatorio) para `DOCTOR`.
+   - **MFA (TOTP)** obligatorio para `PSYCHOLOGIST` y `ADMIN`, y opcional para los demás perfiles desde "Verificação em duas etapas". Mientras un perfil obligado no la configura, su sesión solo sirve para la pantalla de configuración (`/configurar-mfa`). El secreto se guarda cifrado con AES-256-GCM (`MFA_ENCRYPTION_KEY`), cada código se acepta una sola vez y los intentos se limitan a 5 cada 15 minutos por usuario. Los códigos de recuperación se guardan como SHA-256 y valen una sola vez. Una contraseña temporal definida por un `ADMIN` no reinicia la MFA del titular.
    - Expiración de sesión por inactividad: **30 minutos** en consultorios y **15 minutos** en terminales compartidos de recepción; expiración absoluta de **12 horas** (jornada laboral).
    - *Rate limiting* progresivo en `/auth/login` y `/documents/verify/:code`.
+4. **Límites de las rutas públicas (`/api/public/*`)**: Los contadores viven en PostgreSQL (`rate_limit_counters`, ventana fija, compartidos entre instancias; los contadores vencidos se podan con una hora de margen, para que una instancia con el reloj adelantado no borre contadores aún vigentes) y solo guardan el SHA-256 de (ruta, alcance, sujeto): nunca la IP, el token ni el usuario en claro. Al superar un límite se responde `429` con `Retry-After` y "Muitas tentativas. Aguarde alguns minutos e tente novamente."; el log registra la ruta, el alcance y el contador. Los valores viven en `PUBLIC_RATE_LIMITS` (`src/lib/rate-limit/public-route.ts`).
+
+   | Ruta | Por token | Techo por IP | Por usuario autenticado |
+   |---|---|---|---|
+   | `GET` pre-registro y TCLE (`cadastro`, `termo`) | 30 / 10 min | 300 / 10 min | — |
+   | `POST` pre-registro y firma de TCLE | 5 / 10 min | 60 / 10 min | — |
+   | Documento compartido (consulta y descarga, cada una) | 10 / 10 min | 100 / 10 min | — |
+   | CEP | — | 60 / min (anónimo) | 30 / min |
+   | Emparejamiento de TV (`painel/pair`) | — | 10 / 10 min | — |
+
+   **Justificación.**
+   - Todos los pacientes que firman el TCLE o se preregistran en la clínica (tablet o móvil en el Wi‑Fi) comparten una sola IP pública. Por eso las rutas con token se limitan **por token** (un enlace, un paciente): un token que falla la firma, el envío o el CPF se bloquea a los 5 intentos en 10 minutos, desde cualquier IP. El bloqueo definitivo del TCLE tras 5 firmas inválidas y el bloqueo por enlace del documento compartido siguen aplicándose por encima.
+   - El límite por IP es solo un **techo** contra el abuso masivo. Está dimensionado para un pico de 20 pacientes en 10 minutos, cada uno cargando la página varias veces y enviando hasta 3 veces (60 envíos, 300 cargas). Los tokens no son adivinables, así que el techo protege la base de datos frente a ráfagas, no frente a la enumeración.
+   - La consulta de CEP de una secretaria con sesión válida se cuenta **por usuario** y no consume la cuota por IP de los pacientes que completan su pre-registro en el mismo Wi‑Fi. Sin sesión, se cuenta por IP.
+   - `painel/status` queda fuera porque está autenticada por el dispositivo emparejado.
 
 ### 4.3 Estrategia de Backups y Recuperación ante Desastres (DR)
 

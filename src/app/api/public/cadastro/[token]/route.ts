@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 import { ZodError } from "zod";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
-import { PUBLIC_RATE_LIMITS, withPublicRateLimit } from "@/lib/rate-limit/public-route";
+import { PUBLIC_RATE_LIMITS, withTokenRateLimit } from "@/lib/rate-limit/public-route";
 import {
   OnboardingLinkInvalidError,
   submitOnboardingRegistration,
@@ -108,5 +108,5 @@ async function submitOnboarding(
   }
 }
 
-export const GET = withPublicRateLimit(PUBLIC_RATE_LIMITS.onboardingView, viewOnboarding);
-export const POST = withPublicRateLimit(PUBLIC_RATE_LIMITS.onboardingSubmit, submitOnboarding);
+export const GET = withTokenRateLimit(PUBLIC_RATE_LIMITS.onboardingView, viewOnboarding);
+export const POST = withTokenRateLimit(PUBLIC_RATE_LIMITS.onboardingSubmit, submitOnboarding);

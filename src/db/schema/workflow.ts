@@ -20,6 +20,7 @@ import { professionals, specialties } from "./clinic";
 import { attachments, clinicalDocuments } from "./clinical";
 import {
   clinicalTemplateCategoryEnum,
+  consentSignerRoleEnum,
   consentTermStatusEnum,
   examOrderStatusEnum,
   examResultClassificationEnum,
@@ -342,6 +343,10 @@ export const consentTerms = pgTable(
     signatureDataUrl: text("signature_data_url"),
     signerName: varchar("signer_name", { length: 160 }),
     signerCpf: varchar("signer_cpf", { length: 14 }),
+    signerRole: consentSignerRoleEnum("signer_role"),
+    /** `false` when the expected signer has no CPF on file, so the CPF could not be matched. */
+    signerIdentityVerified: boolean("signer_identity_verified"),
+    failedSignAttempts: integer("failed_sign_attempts").notNull().default(0),
     signerIp: inet("signer_ip"),
     contentHash: char("content_hash", { length: 64 }),
     expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
@@ -351,6 +356,10 @@ export const consentTerms = pgTable(
   (table) => [
     index("idx_consent_terms_patient_created").on(table.patientId, table.createdAt),
     index("idx_consent_terms_encounter").on(table.encounterId),
+    check(
+      "chk_consent_terms_failed_sign_attempts",
+      sql`${table.failedSignAttempts} >= 0`,
+    ),
   ],
 );
 
