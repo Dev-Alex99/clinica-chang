@@ -1,7 +1,8 @@
-import { eq } from "drizzle-orm";
+import { and, eq, gt, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import type { AppDatabase } from "@/db";
-import { consentTerms } from "@/db/schema";
+import { auditLogs, consentTerms } from "@/db/schema";
+import type { AppTransaction } from "@/lib/audit/audit-service";
 import { canAccessPsychologyRecord } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
@@ -13,14 +14,58 @@ import { consentIdParamSchema } from "./consent-service";
 import { resolveConsentTermListStatus } from "./consent-term-status";
 import { isPsychologyConsentTemplateKey } from "./tcle-templates";
 
+const NOT_BLOCKED_MESSAGE =
+  "Só é possível gerar um novo link para termos bloqueados por tentativas inválidas.";
+
+/**
+ * Runs in the reissue's insert transaction with the blocked term locked (`FOR UPDATE`), so
+ * two concurrent reissues are serialized: the second sees the first one's successor.
+ */
+async function assertReissuable(tx: AppTransaction, previousId: string, patientId: string): Promise<void> {
+  const [locked] = await tx
+    .select({
+      status: consentTerms.status,
+      expiresAt: consentTerms.expiresAt,
+      failedSignAttempts: consentTerms.failedSignAttempts,
+    })
+    .from(consentTerms)
+    .where(eq(consentTerms.id, previousId))
+    .for("update")
+    .limit(1);
+  if (locked === undefined || resolveConsentTermListStatus(locked, new Date()) !== "BLOCKED") {
+    throw new ConsentTermConflictError("CONSENT_TERM_NOT_BLOCKED", NOT_BLOCKED_MESSAGE);
+  }
+  const [pendingSuccessor] = await tx
+    .select({ id: consentTerms.id })
+    .from(auditLogs)
+    .innerJoin(consentTerms, eq(consentTerms.id, auditLogs.resourceId))
+    .where(
+      and(
+        eq(auditLogs.action, "CONSENT_TERM_REISSUED"),
+        eq(auditLogs.patientId, patientId),
+        sql`${auditLogs.metadata} ->> 'previousConsentId' = ${previousId}`,
+        eq(consentTerms.status, "PENDING"),
+        gt(consentTerms.expiresAt, new Date()),
+      ),
+    )
+    .limit(1);
+  if (pendingSuccessor !== undefined) {
+    throw new ConsentTermConflictError(
+      "CONSENT_TERM_ALREADY_REISSUED",
+      "Já existe um novo link pendente para este termo. Use o link gerado ou aguarde a expiração.",
+    );
+  }
+}
+
 /**
  * Issues a new signing link for a TCLE blocked by failed identity checks.
  *
  * The blocked term is left untouched as the record of the failed attempts; a new `PENDING`
  * term with the same patient, encounter, template, title and text is created for the acting
  * professional, audited as `CONSENT_TERM_REISSUED` with the blocked term's id. Only blocked
- * terms can be reissued (409 otherwise); access follows the PDF export rules, including the
- * CRP isolation of `PSICOLOGIA_CONTRATO_SIGILO`.
+ * terms can be reissued (409 otherwise), and only while no earlier reissue of the same term is
+ * still pending (409 `CONSENT_TERM_ALREADY_REISSUED`); access follows the PDF export rules,
+ * including the CRP isolation of `PSICOLOGIA_CONTRATO_SIGILO`.
  */
 export async function reissueConsentTerm(
   actor: AuthActor,
@@ -89,10 +134,7 @@ export async function reissueConsentTerm(
   }
 
   if (resolveConsentTermListStatus(previous, new Date()) !== "BLOCKED") {
-    throw new ConsentTermConflictError(
-      "CONSENT_TERM_NOT_BLOCKED",
-      "Só é possível gerar um novo link para termos bloqueados por tentativas inválidas.",
-    );
+    throw new ConsentTermConflictError("CONSENT_TERM_NOT_BLOCKED", NOT_BLOCKED_MESSAGE);
   }
 
   const professionalId = actor.professionalId;
@@ -121,5 +163,6 @@ export async function reissueConsentTerm(
     },
     { action: "CONSENT_TERM_REISSUED", previousConsentId: previous.id },
     clientMeta,
+    (tx) => assertReissuable(tx, previous.id, previous.patientId),
   );
 }

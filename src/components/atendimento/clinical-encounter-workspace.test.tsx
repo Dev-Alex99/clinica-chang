@@ -311,8 +311,15 @@ describe("ClinicalEncounterWorkspace with a draft saved in another clinical form
     };
   }
 
+  const PRESERVED_TEXT = [
+    "Dados do formulário anterior (Ultrassonografia), convertidos em 10/12/2026:",
+    "Tipo de exame: Ultrassonografia Transvaginal",
+    "Achados — Útero: Contornos regulares.",
+    "Conclusão: Sem alterações.",
+  ].join("\n");
+
   function convertedDraft() {
-    return { ...serverDraftRecord(), updatedAt: "2026-12-10T12:20:00.000Z" };
+    return { ...serverDraftRecord(), objective: PRESERVED_TEXT, updatedAt: "2026-12-10T12:20:00.000Z" };
   }
 
   /** Refuses every save until the draft is converted; records the requests the workspace sent. */
@@ -327,7 +334,7 @@ describe("ClinicalEncounterWorkspace with a draft saved in another clinical form
         }
         if (url === CONVERT_URL && init?.method === "POST") {
           calls.conversions += 1;
-          return jsonResponse({ data: convertedDraft() });
+          return jsonResponse({ data: convertedDraft(), preservedText: PRESERVED_TEXT });
         }
         if (url === SAVE_URL && init?.method === "PATCH") {
           const body: unknown = JSON.parse(String(init.body));
@@ -346,13 +353,15 @@ describe("ClinicalEncounterWorkspace with a draft saved in another clinical form
     return calls;
   }
 
-  it("shows the 422 in pt-BR, keeps the SOAP text and converts only after an explicit confirmation", async () => {
+  it("shows the 422 in pt-BR, keeps the SOAP text and, after an explicit confirmation, converts keeping the old fields in the Objetivo", async () => {
     const calls = fakeLegacyDraftApi();
     const user = userEvent.setup();
 
     render(<ClinicalEncounterWorkspace encounter={encounter} />);
     const subjective = await screen.findByRole("textbox", { name: "S — Subjetivo" });
+    const objective = screen.getByRole("textbox", { name: "O — Objetivo" });
     await user.type(subjective, ", piora à noite");
+    await user.type(objective, "Abdome flácido.");
     await user.click(screen.getByRole("button", { name: "Salvar Rascunho" }));
 
     const notice = await screen.findByRole("alert", { name: "Formulário clínico incompatível" });
@@ -361,6 +370,7 @@ describe("ClinicalEncounterWorkspace with a draft saved in another clinical form
 
     await user.click(within(notice).getByRole("button", { name: CONVERT_LABEL }));
     const dialog = screen.getByRole("dialog", { name: `${CONVERT_LABEL}?` });
+    within(dialog).getByText(/serão copiados como texto para o campo Objetivo/);
     await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
     expect(calls.conversions).toBe(0);
     screen.getByText("Formulário: Ultrassonografia");
@@ -376,11 +386,13 @@ describe("ClinicalEncounterWorkspace with a draft saved in another clinical form
     expect(calls.conversions).toBe(1);
     expect(screen.queryByRole("alert", { name: "Formulário clínico incompatível" })).toBeNull();
     expect(subjective).toHaveProperty("value", "Dor torácica há dois dias, piora à noite");
+    expect(objective).toHaveProperty("value", `Abdome flácido.\n${PRESERVED_TEXT}`);
 
     await user.click(screen.getByRole("button", { name: "Salvar Rascunho" }));
     await screen.findByText("Rascunho do prontuário salvo com sucesso.");
     expect(calls.saves.at(-1)).toMatchObject({
       subjective: "Dor torácica há dois dias, piora à noite",
+      objective: `Abdome flácido.\n${PRESERVED_TEXT}`,
       specialtyPayload: { specialty: "CLINICA_GERAL" },
       expectedUpdatedAt: "2026-12-10T12:20:00.000Z",
     });

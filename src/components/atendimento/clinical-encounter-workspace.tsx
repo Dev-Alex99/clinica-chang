@@ -482,8 +482,9 @@ function EncounterWorkspace({
   }
 
   /** Keeps the on-screen SOAP text: it stays dirty against the converted draft and is saved next. */
-  function handleFormConverted(converted: ClinicalRecordDto): void {
+  function handleFormConverted(converted: ClinicalRecordDto, preservedText: string | null): void {
     recordRef.current = converted;
+    setObjective((current) => appendObjectiveLine(current, preservedText ?? ""));
     setRecord(converted);
     setSpecialtyPayload(converted.specialtyPayload);
     resetBaseline(serializeDraft(draftFromRecord(converted)));
@@ -1103,12 +1104,7 @@ function EncounterWorkspace({
       )}
 
       {formMismatch !== null && record !== null && !isSigned && (
-        <FormMismatchNotice
-          recordId={record.id}
-          formKey={formKey}
-          message={formMismatch}
-          onConverted={handleFormConverted}
-        />
+        <FormMismatchNotice recordId={record.id} formKey={formKey} message={formMismatch} onConverted={handleFormConverted} />
       )}
 
       {feedbackSuccess !== null && (

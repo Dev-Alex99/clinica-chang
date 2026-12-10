@@ -45,7 +45,8 @@ export class ConsentTermGoneError extends Error {
 export type ConsentTermConflictCode =
   | "CONSENT_TERM_NOT_SIGNED"
   | "CONSENT_ENCOUNTER_MISMATCH"
-  | "CONSENT_TERM_NOT_BLOCKED";
+  | "CONSENT_TERM_NOT_BLOCKED"
+  | "CONSENT_TERM_ALREADY_REISSUED";
 
 export class ConsentTermConflictError extends Error {
   public readonly statusCode = 409 as const;

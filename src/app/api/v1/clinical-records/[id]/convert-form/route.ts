@@ -39,8 +39,8 @@ export async function POST(
   try {
     const { id } = await context.params;
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const converted = await convertClinicalRecordForm(actor, id, clientMeta);
-    return jsonResponse({ data: converted }, 200);
+    const { record, preservedText } = await convertClinicalRecordForm(actor, id, clientMeta);
+    return jsonResponse({ data: record, preservedText }, 200);
   } catch (error: unknown) {
     if (error instanceof AuthorizationError) {
       return jsonResponse(

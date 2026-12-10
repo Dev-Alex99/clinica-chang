@@ -246,4 +246,30 @@ describe("finishing an encounter requires a signed prontuário (clinica_chang_te
 
     expect(finished.status).toBe("FINISHED");
   });
+
+  it("finishes a psychology encounter on a single pooled connection: the check never waits for a second one", async () => {
+    const encounterId = await inProgressEncounter("PSYCHOLOGY");
+    const recordId = await createPsychologyDraft(encounterId);
+    await signPsychologyRecord(psychologistActor, recordId, CLIENT_META, db);
+    const singlePool = new Pool({
+      connectionString: inject("testDatabaseUrl"),
+      options: "-c role=clinica_chang_app",
+      max: 1,
+      connectionTimeoutMillis: 2_000,
+    });
+
+    try {
+      const finished = await transitionEncounter(
+        psychologistActor,
+        encounterId,
+        { targetStatus: "FINISHED", version: 1 },
+        CLIENT_META,
+        drizzle(singlePool, { schema }),
+      );
+
+      expect(finished.status).toBe("FINISHED");
+    } finally {
+      await singlePool.end();
+    }
+  });
 });

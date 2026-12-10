@@ -31,9 +31,25 @@ export interface DocumentPdfBackfillResult {
   readonly failed: readonly { readonly documentId: string; readonly errorName: string }[];
 }
 
+/** The write-once key already holds other bytes than the PDF rendered now. */
+export class StoredObjectMismatchError extends Error {
+  constructor() {
+    super("The stored object differs from the rendered PDF");
+    this.name = "StoredObjectMismatchError";
+  }
+}
+
+function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
+  return Buffer.from(left.buffer, left.byteOffset, left.byteLength).equals(
+    Buffer.from(right.buffer, right.byteOffset, right.byteLength),
+  );
+}
+
 /**
  * Stores the object, or adopts the one a previous interrupted run already wrote
- * (the store is write-once, so a retry can never replace it).
+ * (the store is write-once, so a retry can never replace it). The render is
+ * deterministic, so the existing object is adopted only when it is byte for byte
+ * the PDF rendered now; anything else is reported and gets no file row.
  */
 async function storeOrAdopt(
   store: ImmutableObjectStore,
@@ -47,6 +63,9 @@ async function storeOrAdopt(
       throw error;
     }
     const existing = await store.get(error.key);
+    if (!sameBytes(existing, bytes)) {
+      throw new StoredObjectMismatchError();
+    }
     return describeDocumentFile(store, documentId, "LEGACY_REGENERATED_PDF", existing);
   }
 }

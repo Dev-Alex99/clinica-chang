@@ -1,4 +1,4 @@
-import { mkdtemp, rm, stat } from "node:fs/promises";
+import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -41,6 +41,16 @@ describe("LocalFilesystemObjectStore (write-once)", () => {
     ).rejects.toBeInstanceOf(ObjectAlreadyExistsError);
 
     expect(Buffer.from(await store.get(key)).toString("utf8")).toBe("%PDF-original");
+  });
+
+  it("publishes only the complete object and leaves no temporary file behind, even when the key exists", async () => {
+    const directory = "documents/0190a1b2-0000-7000-8000-000000000005";
+    await store.putImmutable(`${directory}/issued.pdf`, new TextEncoder().encode("%PDF-whole"), "application/pdf");
+    await expect(
+      store.putImmutable(`${directory}/issued.pdf`, new TextEncoder().encode("%PDF-again"), "application/pdf"),
+    ).rejects.toBeInstanceOf(ObjectAlreadyExistsError);
+
+    expect(await readdir(join(baseDir, directory))).toEqual(["issued.pdf"]);
   });
 
   it("stores objects as read-only files", async () => {

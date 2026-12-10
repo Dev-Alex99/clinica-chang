@@ -240,13 +240,21 @@ describe("TCLE public signing: signer identity", () => {
     expect(serializedMetadata).not.toContain(formatCpf(wrongCpf));
   });
 
-  it("requires the CPF when the expected signer has one on file", async () => {
+  it("requires the CPF when the expected signer has one on file, without spending an attempt", async () => {
     const patientId = await insertPatient({ birthDate: isoBirthDateYearsAgo(35), cpf: nextCpf() });
     const term = await issueTerm(patientId);
 
     await expect(
       signPublicConsentByToken(term.token, signInput({ signerRole: "PATIENT" }), tabletMeta, db),
-    ).rejects.toMatchObject({ statusCode: 422, code: "CONSENT_SIGNER_CPF_REQUIRED" });
+    ).rejects.toMatchObject({
+      statusCode: 422,
+      code: "CONSENT_SIGNER_CPF_REQUIRED",
+      userMessagePtBr: expect.stringContaining("Restam 5 tentativas."),
+    });
+
+    const [row] = await db.select().from(consentTerms).where(eq(consentTerms.id, term.id));
+    expect(row?.failedSignAttempts).toBe(0);
+    expect(await failureAudits(term.id)).toEqual([]);
   });
 
   it("blocks the term on the fifth failed attempt", async () => {
