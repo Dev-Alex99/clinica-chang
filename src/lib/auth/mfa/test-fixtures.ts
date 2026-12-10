@@ -3,7 +3,8 @@ import { userRoles, users } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import { hashPassword } from "@/lib/auth/password";
 import type { AuthActor, Role } from "@/lib/auth/roles";
-import { defaultMfaAttemptLimiter } from "./attempt-limiter";
+import { createPostgresRateLimitStore } from "@/lib/rate-limit/rate-limit-store";
+import { createMfaAttemptLimiter } from "./attempt-limiter";
 import type { MfaDependencies } from "./mfa-service";
 
 export interface StaffFixture {
@@ -52,5 +53,10 @@ export function createTestClock(start: Date = new Date()): TestClock {
 }
 
 export function createMfaTestDependencies(db: AppDatabase, clock: TestClock): MfaDependencies {
-  return { db, limiter: defaultMfaAttemptLimiter, clock: clock.now };
+  // The real persistent limiter, on the test database and the test clock.
+  return {
+    db,
+    limiter: createMfaAttemptLimiter(createPostgresRateLimitStore(db, { now: clock.now })),
+    clock: clock.now,
+  };
 }

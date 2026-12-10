@@ -152,6 +152,7 @@ pg_restore --no-owner --dbname=clinica_chang_restore db.dump
    ```
    Debe devolver HTTP `200` con `{"status":"ok","service":"clinica-chang",...}`.
 4. Inicia sesión en `https://clinicachang.cloud/login` con el usuario `adalfa` (o `adalfa@clinicachang.cloud`) y la contraseña definida en `BOOTSTRAP_ADMIN_PASSWORD`, y crea el resto de los usuarios (secretarias, médicos, psicólogos) desde el panel administrativo.
+5. **Configura el horario de atención de cada profesional real** (Agenda → "Horários") antes de agendar. No hay horario por defecto: un profesional sin horario no tiene disponibilidad, la grilla muestra "Agenda não configurada" y una cita normal fuera del horario se rechaza ("Fora do horário de atendimento do profissional"). Solo el encaixe puede agendarse fuera del horario; los bloqueos de calendario y las salas ocupadas por otro profesional se respetan siempre.
 
 ---
 

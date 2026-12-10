@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { ZodError } from "zod";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
+import { PUBLIC_RATE_LIMITS, withTokenRateLimit } from "@/lib/rate-limit/public-route";
 import {
   OnboardingLinkInvalidError,
   submitOnboardingRegistration,
@@ -61,7 +62,7 @@ interface PublicOnboardingRouteContext {
   readonly params: Promise<{ readonly token: string }>;
 }
 
-export async function GET(
+async function viewOnboarding(
   _request: NextRequest,
   context: PublicOnboardingRouteContext,
 ): Promise<NextResponse> {
@@ -74,7 +75,7 @@ export async function GET(
   }
 }
 
-export async function POST(
+async function submitOnboarding(
   request: NextRequest,
   context: PublicOnboardingRouteContext,
 ): Promise<NextResponse> {
@@ -106,3 +107,6 @@ export async function POST(
     return handlePublicOnboardingError(error, "POST /api/public/cadastro/[token]");
   }
 }
+
+export const GET = withTokenRateLimit(PUBLIC_RATE_LIMITS.onboardingView, viewOnboarding);
+export const POST = withTokenRateLimit(PUBLIC_RATE_LIMITS.onboardingSubmit, submitOnboarding);

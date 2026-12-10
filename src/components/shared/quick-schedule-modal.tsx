@@ -53,6 +53,7 @@ const professionalDaySlotGridSchema = z.object({
   defaultRoomId: z.string().nullable(),
   defaultRoomName: z.string().nullable(),
   worksToday: z.boolean(),
+  hasConfiguredSchedule: z.boolean(),
   blockedReason: z.string().nullable().optional(),
   blockType: z.string().nullable().optional(),
   slotDurationMinutes: z.number(),
@@ -908,8 +909,7 @@ export function QuickScheduleModal({
                     <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-100/80 px-2.5 py-0.5 text-xs font-semibold text-amber-950">
                       Bloqueado •{" "}
                       {dayBlockedReason ??
-                        dayGrid.slots.find((slot) => slot.status === "BLOCKED")
-                          ?.blockedReason ??
+                        dayGrid.slots.find((slot) => slot.status === "BLOCKED")?.blockedReason ??
                         "Horários bloqueados"}
                     </span>
                     <p className="text-xs text-amber-950/80">
@@ -923,7 +923,7 @@ export function QuickScheduleModal({
                 ) : (
                   <>
                     <p className="text-sm font-semibold text-[#263547]">
-                      Não atende neste dia
+                      {dayGrid.hasConfiguredSchedule ? "Não atende neste dia" : "Agenda não configurada"}
                     </p>
                     <p className="text-xs text-[#263547]/70">
                       {dayGrid.professionalName} não possui grade configurada para{" "}

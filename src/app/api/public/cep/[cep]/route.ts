@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { logger } from "@/lib/logger";
+import { PUBLIC_RATE_LIMITS, withPublicRateLimit } from "@/lib/rate-limit/public-route";
 import { stripNonDigits } from "@/lib/validators/br";
 
 const VIACEP_TIMEOUT_MS = 4000;
@@ -39,7 +40,7 @@ interface PublicCepRouteContext {
   readonly params: Promise<{ readonly cep: string }>;
 }
 
-export async function GET(
+async function lookupCep(
   _request: NextRequest,
   context: PublicCepRouteContext,
 ): Promise<NextResponse> {
@@ -137,3 +138,5 @@ export async function GET(
     );
   }
 }
+
+export const GET = withPublicRateLimit(PUBLIC_RATE_LIMITS.cepLookup, lookupCep);

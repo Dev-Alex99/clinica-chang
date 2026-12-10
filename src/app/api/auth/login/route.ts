@@ -1,17 +1,18 @@
-import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { loginBodySchema, loginWithPassword } from "@/lib/auth/login-service";
-import { checkRateLimit } from "@/lib/auth/rate-limit";
 import {
   SESSION_COOKIE_NAME,
   extractRequestClientMetadata,
   getSessionCookieOptions,
 } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
+import { getRateLimitStore, rateLimitKey } from "@/lib/rate-limit/rate-limit-store";
 
+const LOGIN_IP_ROUTE = "POST /api/auth/login";
+const LOGIN_ACCOUNT_ROUTE = "POST /api/auth/login#account";
 const LOGIN_RATE_LIMIT_MAX_REQUESTS = 12;
 const LOGIN_RATE_LIMIT_WINDOW_MS = 5 * 60_000;
 
@@ -49,47 +50,46 @@ export async function POST(request: NextRequest) {
   const clientIp = ipAddress ?? "unknown";
 
   try {
-    if (process.env.NODE_ENV !== "test") {
-      const rateLimit = checkRateLimit(`login:${clientIp}`, {
-        maxRequests: LOGIN_RATE_LIMIT_MAX_REQUESTS,
-        windowMs: LOGIN_RATE_LIMIT_WINDOW_MS,
+    const rateLimitStore = getRateLimitStore();
+    const rateLimit = await rateLimitStore.consume(rateLimitKey(LOGIN_IP_ROUTE, clientIp), {
+      maxRequests: LOGIN_RATE_LIMIT_MAX_REQUESTS,
+      windowMs: LOGIN_RATE_LIMIT_WINDOW_MS,
+    });
+
+    const accountLimit =
+      rateLimit.allowed && normalizedIdentifier.length > 0
+        ? await rateLimitStore.consume(rateLimitKey(LOGIN_ACCOUNT_ROUTE, normalizedIdentifier), {
+            maxRequests: ACCOUNT_RATE_LIMIT_MAX_REQUESTS,
+            windowMs: ACCOUNT_RATE_LIMIT_WINDOW_MS,
+          })
+        : null;
+    const blocked = !rateLimit.allowed ? rateLimit : accountLimit?.allowed === false ? accountLimit : null;
+
+    if (blocked !== null) {
+      await recordAuditEvent(db, {
+        actorId: null,
+        action: "LOGIN_RATE_LIMITED",
+        resourceType: "auth",
+        ipAddress,
+        userAgent,
+        metadata: {
+          retryAfterSeconds: blocked.retryAfterSeconds,
+        },
       });
 
-      const accountLimit =
-        rateLimit.allowed && normalizedIdentifier.length > 0
-          ? checkRateLimit(`login-account:${normalizedIdentifier}`, {
-              maxRequests: ACCOUNT_RATE_LIMIT_MAX_REQUESTS,
-              windowMs: ACCOUNT_RATE_LIMIT_WINDOW_MS,
-            })
-          : null;
-      const blocked = !rateLimit.allowed ? rateLimit : accountLimit?.allowed === false ? accountLimit : null;
-
-      if (blocked !== null) {
-        await recordAuditEvent(db, {
-          actorId: null,
-          action: "LOGIN_RATE_LIMITED",
-          resourceType: "auth",
-          ipAddress,
-          userAgent,
-          metadata: {
-            retryAfterSeconds: blocked.retryAfterSeconds,
+      return NextResponse.json(
+        {
+          error:
+            "Muitas tentativas de acesso. Aguarde alguns minutos e tente novamente.",
+        },
+        {
+          status: 429,
+          headers: {
+            ...NO_STORE_HEADERS,
+            "Retry-After": String(blocked.retryAfterSeconds),
           },
-        });
-
-        return NextResponse.json(
-          {
-            error:
-              "Muitas tentativas de acesso. Aguarde alguns minutos e tente novamente.",
-          },
-          {
-            status: 429,
-            headers: {
-              ...NO_STORE_HEADERS,
-              "Retry-After": String(blocked.retryAfterSeconds),
-            },
-          },
-        );
-      }
+        },
+      );
     }
 
     const outcome = await loginWithPassword(
@@ -101,7 +101,7 @@ export async function POST(request: NextRequest) {
         ...(parsed.data.recoveryCode !== undefined ? { recoveryCode: parsed.data.recoveryCode } : {}),
       },
       {
-        currentSessionToken: (await cookies()).get(SESSION_COOKIE_NAME)?.value ?? "",
+        currentSessionToken: request.cookies.get(SESSION_COOKIE_NAME)?.value ?? "",
         clientMeta: { ipAddress, userAgent },
       },
     );

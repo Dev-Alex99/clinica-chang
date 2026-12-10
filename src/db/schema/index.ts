@@ -8,3 +8,4 @@ export * from "./clinical";
 export * from "./psychology";
 export * from "./audit";
 export * from "./workflow";
+export * from "./rate-limit";

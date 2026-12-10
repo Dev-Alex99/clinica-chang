@@ -13,6 +13,7 @@ import {
   listClinicalDocumentsFilterSchema,
 } from "@/lib/documents/document-service";
 import { logger } from "@/lib/logger";
+import { createDocumentObjectStore } from "@/lib/storage/document-object-store";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -125,7 +126,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     const parsedInput = createClinicalDocumentSchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const created = await createClinicalDocument(actor, parsedInput, clientMeta);
+    const created = await createClinicalDocument(
+      actor,
+      parsedInput,
+      clientMeta,
+      createDocumentObjectStore(),
+    );
 
     return jsonResponse({ data: created }, 201);
   } catch (error: unknown) {

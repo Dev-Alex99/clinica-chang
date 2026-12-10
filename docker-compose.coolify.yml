@@ -40,6 +40,8 @@ services:
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
     volumes:
       - clinica_chang_attachments:/app/storage/attachments
+      # Issued clinical document PDFs: write-once files, never re-rendered.
+      - clinica_chang_documents:/app/storage/documents
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health >/dev/null 2>&1 || exit 1"]
       interval: 30s
@@ -97,6 +99,7 @@ services:
       RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY: ${RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY:-}
     volumes:
       - clinica_chang_attachments:/data/attachments:ro
+      - clinica_chang_documents:/data/documents:ro
       - clinica_chang_backups:/backups
     networks:
       - clinica_chang_internal
@@ -104,6 +107,7 @@ services:
 volumes:
   clinica_chang_pgdata:
   clinica_chang_attachments:
+  clinica_chang_documents:
   clinica_chang_backups:
 
 networks:

@@ -10,6 +10,7 @@ import {
   signPublicConsentSchema,
 } from "@/lib/consents/consent-service";
 import { logger } from "@/lib/logger";
+import { PUBLIC_RATE_LIMITS, withTokenRateLimit } from "@/lib/rate-limit/public-route";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -23,7 +24,7 @@ interface PublicConsentSignRouteContext {
   readonly params: Promise<{ readonly token: string }>;
 }
 
-export async function POST(
+async function signConsent(
   request: NextRequest,
   context: PublicConsentSignRouteContext,
 ): Promise<NextResponse> {
@@ -88,3 +89,5 @@ export async function POST(
     );
   }
 }
+
+export const POST = withTokenRateLimit(PUBLIC_RATE_LIMITS.consentSign, signConsent);
