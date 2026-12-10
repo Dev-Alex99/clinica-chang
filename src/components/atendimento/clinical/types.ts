@@ -151,40 +151,6 @@ export function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-export function createDefaultSpecialtyPayload(specialty: MedicalSpecialtyKey): SpecialtyPayload {
-  switch (specialty) {
-    case "CLINICA_GERAL":
-      return {
-        specialty: "CLINICA_GERAL",
-        schemaVersion: 1,
-        vitals: {},
-        physicalExam: null,
-        followUpDays: null,
-      };
-    case "ALERGOLOGIA":
-      return {
-        specialty: "ALERGOLOGIA",
-        schemaVersion: 1,
-        triggers: [],
-        prickTestResults: [],
-        immunotherapyProtocol: null,
-        anaphylaxisActionPlan: null,
-      };
-    case "ULTRASSONOGRAFIA":
-      return {
-        specialty: "ULTRASSONOGRAFIA",
-        schemaVersion: 1,
-        examType: "Ultrassonografia",
-        clinicalIndication: null,
-        equipment: null,
-        probe: null,
-        findingsByRegion: [],
-        conclusion: null,
-        recommendations: null,
-      };
-  }
-}
-
 export function extractApiErrorMessage(body: unknown, fallback: string): string {
   if (typeof body !== "object" || body === null) {
     return fallback;

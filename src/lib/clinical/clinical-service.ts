@@ -310,7 +310,7 @@ function parsePersistedSpecialtyPayload(rawPayload: Record<string, unknown>): Sp
   return parsed.data;
 }
 
-async function hydrateClinicalRecords(
+export async function hydrateClinicalRecords(
   dbOrTx: DbOrTx,
   whereClause: SQL | undefined,
   options?: { readonly limit?: number; readonly offset?: number },
