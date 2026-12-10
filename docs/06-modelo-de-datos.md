@@ -29,6 +29,7 @@ erDiagram
     professionals ||--o{ professional_schedules : defines
 
     patients ||--o{ patient_allergies : has
+    patients ||--o{ patient_allergy_reports : declares
     patients ||--o{ patient_conditions : has
     patients ||--o{ appointments : schedules
     patients ||--o{ encounters : attends
@@ -230,6 +231,27 @@ Resumen persistente de alergias del paciente, visible de forma transversal en to
 | `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Última actualización |
 
 - **Índices**: `INDEX idx_patient_allergies_active ON patient_allergies (patient_id) WHERE status = 'ACTIVE';`
+
+#### `patient_allergy_reports`
+Alergias que el paciente declara fuera de la consulta (hoy, en el pre-registro público). No son alergias registradas: quedan como informe **no verificado** hasta que un médico lo confirma (crea una o varias filas en `patient_allergies`) o lo descarta con un motivo. Mientras está pendiente, la política de emisión de receta lo evalúa como una alergia de severidad desconocida y la alerta lleva la marca "(relatada pelo paciente, não verificada)".
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | Identificador único |
+| `patient_id` | `UUID` | `FK -> patients(id) NOT NULL` | Paciente (nuevo o coincidente por CPF/CNS en el pre-registro) |
+| `source` | `allergy_report_source` | `NOT NULL` (`ONBOARDING`) | Origen del informe |
+| `onboarding_link_id` | `UUID` | `FK -> patient_onboarding_links(id)`; obligatorio si `source = 'ONBOARDING'` | Enlace de pre-registro que lo originó |
+| `reported_text` | `TEXT` | `NOT NULL` (máx. 500 en la API) | Texto libre del paciente |
+| `reported_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Momento de la declaración |
+| `status` | `allergy_report_status` | `NOT NULL DEFAULT 'PENDING_REVIEW'` (`PENDING_REVIEW`, `CONFIRMED`, `DISMISSED`) | Estado de la revisión |
+| `reviewed_by_professional_id` | `UUID` | `FK -> professionals(id)` | Médico que revisó |
+| `reviewed_at` | `TIMESTAMPTZ` | `NULL` | Momento de la revisión |
+| `dismiss_reason` | `TEXT` | Obligatorio si `DISMISSED` | Motivo del descarte (nunca va a la auditoría) |
+| `confirmed_allergy_ids` | `UUID[]` | No vacío si `CONFIRMED` | Alergias creadas al confirmar |
+
+- **Índices**: `INDEX idx_patient_allergy_reports_pending ON patient_allergy_reports (patient_id) WHERE status = 'PENDING_REVIEW';`
+- **Integridad**: el `CHECK chk_patient_allergy_reports_review_state` exige columnas de revisión coherentes con el estado. El trigger `enforce_allergy_report_single_review()` solo admite una transición, de `PENDING_REVIEW` a `CONFIRMED` o `DISMISSED`, y únicamente sobre las columnas de revisión; bloquea `DELETE` y `TRUNCATE`, y el rol de la aplicación no tiene `DELETE`.
+- **Acceso y auditoría**: misma visibilidad (RBAC `clinical_alerts`) que `patient_allergies`. La lectura se audita como `PATIENT_ALLERGY_REPORTS_VIEWED` y la revisión como `PATIENT_ALLERGY_REPORT_REVIEWED`, cuya metadata solo lleva el resultado y el número de alergias creadas. La auditoría del pre-registro (`ONBOARDING_LINK_COMPLETED`) solo indica `hasReportedAllergies`.
 
 #### `patient_conditions`
 Lista persistente de problemas, diagnósticos crónicos y comorbilidades (resumen clínico longitudinal).
@@ -574,6 +596,7 @@ Registro *append-only* de toda lectura, creación, modificación, exportación o
 | Adendas estrictamente *append-only* | Trigger + `REVOKE UPDATE, DELETE` en `*_addendums` | CFM / Lei nº 13.787/2018 |
 | Aislamiento de Psicología | Tabla segregada + `FORCE ROW LEVEL SECURITY` + cifrado AES-256-GCM en app | CRP Res. nº 001/2009 |
 | Prohibido eliminar pacientes con historial | Trigger `BEFORE DELETE` en `patients` verificando registros clínicos/psicológicos | CFM (20 años) + LGPD Art. 16 |
+| Alergia declarada revisada una sola vez | Trigger `BEFORE UPDATE OR DELETE` + `REVOKE DELETE` en `patient_allergy_reports` | Trazabilidad clínica (CFM) |
 | Auditoría inalterable | `REVOKE UPDATE, DELETE` en `audit_logs` | LGPD Art. 37 y Art. 46 |
 | PDF emitido inmutable | Trigger + `REVOKE UPDATE, DELETE` en `clinical_document_files`; almacén de escritura única; SHA-256 verificado en cada descarga | CFM Res. nº 2.381/2024 / ICP-Brasil (spec 05) |
 | Cero colisiones entre secretarias | `version` optimista + `EXCLUDE USING gist` en `appointments` | Operación concurrente |

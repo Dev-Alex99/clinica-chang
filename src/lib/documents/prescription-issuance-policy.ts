@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { evaluatePrescriptionSafety } from "@/lib/clinical/prescription-safety";
 import type {
-  ActiveAllergyInput,
   PrescriptionSafetyAlert,
   SafetyAlertKind,
   SafetyAlertSeverity,
 } from "@/lib/clinical/prescription-safety";
+import { evaluatePrescriptionSafetyWithReports } from "@/lib/clinical/reported-allergy-safety";
+import type { SafetyAllergyInput } from "@/lib/clinical/reported-allergy-safety";
 
 /**
  * Prescription issuance policy: the single seam every prescription passes through before
@@ -77,7 +77,8 @@ export interface PrescriptionIssuanceRequest {
 
 /** The patient's clinical facts as loaded by the server at issuance time. */
 export interface PatientSafetyFacts {
-  readonly activeAllergies: readonly ActiveAllergyInput[];
+  /** Recorded active allergies plus pending patient reports (`patientReported`, unknown severity). */
+  readonly activeAllergies: readonly SafetyAllergyInput[];
   readonly activeMedications: readonly string[];
 }
 
@@ -106,7 +107,7 @@ export function decidePrescriptionIssuance(
   request: PrescriptionIssuanceRequest,
   facts: PatientSafetyFacts,
 ): PrescriptionIssuanceDecision {
-  const alerts = evaluatePrescriptionSafety({
+  const alerts = evaluatePrescriptionSafetyWithReports({
     prescribedMedications: request.medications,
     activeAllergies: facts.activeAllergies,
     activeMedications: facts.activeMedications,

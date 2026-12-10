@@ -26,6 +26,20 @@ const newAllergySchema = z.object({
 
 const statusChangeSchema = z.object({ id: z.string(), status: z.string() });
 
+const reviewSchema = z.discriminatedUnion("outcome", [
+  z.object({ outcome: z.literal("CONFIRMED"), allergies: z.array(newAllergySchema) }),
+  z.object({ outcome: z.literal("DISMISSED"), reason: z.string() }),
+]);
+
+interface FakeReport {
+  readonly id: string;
+  readonly reportedText: string;
+}
+
+function reviewUrl(reportId: string): string {
+  return `/api/v1/patients/${PATIENT_ID}/allergy-reports/${reportId}/review`;
+}
+
 function allergy(
   id: string,
   substance: string,
@@ -56,10 +70,23 @@ function jsonResponse(body: unknown, status = 200): Response {
  * In-memory stand-in for `/api/v1/patients/:id/allergies`, installed as the global `fetch`.
  * Returns the request bodies the component sent so tests can assert on the API contract.
  */
-function fakeAllergiesApi(initial: readonly FakeAllergy[]) {
+function fakeAllergiesApi(initial: readonly FakeAllergy[], initialReports: readonly FakeReport[] = []) {
   const stored: FakeAllergy[] = [...initial];
+  let reports: FakeReport[] = [...initialReports];
   const postedBodies: unknown[] = [];
+  const reviewBodies: unknown[] = [];
   const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
+    const report = reports.find((item) => String(input) === reviewUrl(item.id));
+    if (report !== undefined && init?.method === "POST" && typeof init.body === "string") {
+      const body: unknown = JSON.parse(init.body);
+      reviewBodies.push(body);
+      const review = reviewSchema.parse(body);
+      if (review.outcome === "CONFIRMED") {
+        review.allergies.forEach((created) => stored.push({ id: `new-${stored.length}`, ...created }));
+      }
+      reports = reports.filter((item) => item.id !== report.id);
+      return jsonResponse({ data: { id: report.id, status: review.outcome, confirmedAllergyIds: [] } });
+    }
     if (String(input) !== ALLERGIES_URL) {
       return jsonResponse({ error: { message: "Not found" } }, 404);
     }
@@ -80,10 +107,18 @@ function fakeAllergiesApi(initial: readonly FakeAllergy[]) {
       stored[index] = { ...current, status: change.status };
       return jsonResponse({ data: null });
     }
-    return jsonResponse({ data: stored.map(toDto) });
+    return jsonResponse({
+      data: stored.map(toDto),
+      patientReported: reports.map((item) => ({
+        ...item,
+        patientId: PATIENT_ID,
+        source: "ONBOARDING",
+        reportedAt: "2026-12-09T15:00:00.000Z",
+      })),
+    });
   });
   vi.stubGlobal("fetch", fetchMock);
-  return { postedBodies };
+  return { postedBodies, reviewBodies };
 }
 
 describe("AllergiesBanner", () => {
@@ -149,5 +184,78 @@ describe("AllergiesBanner", () => {
     await screen.findByText("Sem alergias ativas");
     await user.click(screen.getByRole("button", { name: "Inativas (1)" }));
     screen.getByRole("button", { name: "Reativar" });
+  });
+
+  it("lists the patient's unverified reports apart from the confirmed allergies", async () => {
+    fakeAllergiesApi(
+      [allergy("a1", "Penicilina", "MILD")],
+      [{ id: "r1", reportedText: "Dipirona e pólen" }],
+    );
+    render(<AllergiesBanner patientId={PATIENT_ID} />);
+
+    const reported = await screen.findByRole("group", {
+      name: "Relatadas pelo paciente — não verificadas",
+    });
+    within(reported).getByText("Dipirona e pólen");
+    expect(within(reported).queryByText(/Penicilina/)).toBeNull();
+    expect(within(screen.getByText("Penicilina · Leve").parentElement!).queryByText(/Dipirona/)).toBeNull();
+  });
+
+  it("registers a reported allergy from the prefilled form and confirms the report", async () => {
+    const user = userEvent.setup();
+    const api = fakeAllergiesApi([], [{ id: "r1", reportedText: "Dipirona e pólen" }]);
+    render(<AllergiesBanner patientId={PATIENT_ID} />);
+
+    const reported = await screen.findByRole("group", {
+      name: "Relatadas pelo paciente — não verificadas",
+    });
+    await user.click(within(reported).getByRole("button", { name: "Registrar alergia" }));
+
+    const substance = screen.getByRole("combobox", { name: "Substância alérgica" });
+    expect(substance).toHaveProperty("value", "Dipirona e pólen");
+    await user.clear(substance);
+    await user.type(substance, "Dipirona");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Gravidade" }), "Grave");
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
+
+    await screen.findByText("Dipirona · Grave");
+    expect(screen.queryByRole("group", { name: "Relatadas pelo paciente — não verificadas" })).toBeNull();
+    expect(api.postedBodies).toEqual([]);
+    expect(api.reviewBodies).toEqual([
+      {
+        outcome: "CONFIRMED",
+        allergies: [
+          { category: "MEDICATION", substance: "Dipirona", severity: "SEVERE", reaction: null, status: "ACTIVE" },
+        ],
+      },
+    ]);
+  });
+
+  it("dismisses a reported allergy only once the doctor gives a reason", async () => {
+    const user = userEvent.setup();
+    const api = fakeAllergiesApi([], [{ id: "r1", reportedText: "Camarão" }]);
+    render(<AllergiesBanner patientId={PATIENT_ID} />);
+
+    const reported = await screen.findByRole("group", {
+      name: "Relatadas pelo paciente — não verificadas",
+    });
+    await user.click(within(reported).getByRole("button", { name: "Descartar" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Descartar alergia relatada?" });
+    await user.click(within(dialog).getByRole("button", { name: "Descartar relato" }));
+    within(dialog).getByText("Informe o motivo do descarte (mínimo de 5 caracteres).");
+    expect(api.reviewBodies).toEqual([]);
+
+    await user.type(
+      within(dialog).getByRole("textbox", { name: "Motivo do descarte" }),
+      "Paciente nega alergia na consulta.",
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Descartar relato" }));
+
+    await screen.findByText("Sem alergias ativas");
+    expect(screen.queryByRole("group", { name: "Relatadas pelo paciente — não verificadas" })).toBeNull();
+    expect(api.reviewBodies).toEqual([
+      { outcome: "DISMISSED", reason: "Paciente nega alergia na consulta." },
+    ]);
   });
 });
