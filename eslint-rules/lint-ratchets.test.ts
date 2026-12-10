@@ -240,6 +240,39 @@ describe("inline directives against the ratchets", () => {
   });
 });
 
+describe("audit_logs writes", () => {
+  const directInsert = [
+    'import { db } from "@/db";',
+    'import { auditLogs } from "@/db/schema";',
+    "export async function log(): Promise<void> {",
+    '  await db.insert(auditLogs).values({ action: "ANYTHING", resourceType: "x" });',
+    "}",
+    "",
+  ].join("\n");
+  const namespacedInsert = [
+    'import { db } from "@/db";',
+    'import * as schema from "@/db/schema";',
+    "export async function log(): Promise<void> {",
+    '  await db.transaction(async (tx) => tx.insert(schema.auditLogs).values({ action: "X", resourceType: "x" }));',
+    "}",
+    "",
+  ].join("\n");
+
+  it.each([
+    ["a direct insert", directInsert],
+    ["an insert through the schema namespace", namespacedInsert],
+  ])("rejects %s outside the audit service", async (_label, code) => {
+    expect(await ruleIdsFor("src/lib/patients/patient-notes.ts", code)).toContain("no-restricted-syntax");
+  });
+
+  it.each(["src/lib/audit/audit-service.ts", "src/db/seed.ts", "src/lib/audit/audit-history.test.ts"])(
+    "allows it in %s",
+    async (relativePath) => {
+      expect(await ruleIdsFor(relativePath, directInsert)).not.toContain("no-restricted-syntax");
+    },
+  );
+});
+
 describe("measurement for `pnpm lint:ratchets`", () => {
   /** Lints `code` as if it lived at `relativePath`, the way `scripts/lint-ratchets.mjs` measures. */
   function measuredRuleIds(relativePath: string, code: string): string[] {

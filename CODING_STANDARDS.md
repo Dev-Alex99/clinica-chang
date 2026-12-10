@@ -102,6 +102,7 @@ Estas cuatro invariantes son **reglas de arquitectura no negociables**. Deben cu
   2. **Lecturas:** Los servicios de lectura de datos clínicos invocan un wrapper obligatorio (`withClinicalReadAudit(...)`) que escribe el log antes de devolver los datos al cliente.
   3. **Inmutabilidad de auditoría:** La tabla `audit_logs` es estrictamente *append-only* (trigger en PostgreSQL que bloquea `UPDATE` y `DELETE`).
   4. **Campos mínimos:** `id`, `created_at` (`TIMESTAMPTZ` UTC), `actor_id`, `actor_role`, `action`, `resource_type`, `resource_id`, `patient_id`, `ip_address`, `user_agent`, `metadata` (sin PHI).
+  5. **Un único punto de escritura:** las filas se insertan solo con `recordAuditEvent` (`src/lib/audit/audit-service.ts`), que tipa `action` y `resource_type`. El lint (`no-restricted-syntax`) rechaza `insert(auditLogs)` en cualquier otro archivo de `src/`, salvo el seed y los tests.
 
 ### 3.4 Cero PII/PHI en logs de aplicación y servidor
 - **Regla:** **Nunca** registrar datos personales o clínicos en logs de consola, archivos de log, trazas de error o sistemas de monitoreo.

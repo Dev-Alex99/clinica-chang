@@ -40,6 +40,22 @@ const eslintConfig = [
       "no-console": "error",
     },
   },
+  {
+    // audit_logs rows are written only through recordAuditEvent, which types the action and
+    // resource codes. The seed writes fixed demo rows; tests insert legacy rows on purpose.
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/lib/audit/audit-service.ts", "src/db/seed.ts", "src/**/*.test.{ts,tsx}", "src/**/__tests__/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "CallExpression[callee.property.name='insert']:matches([arguments.0.name='auditLogs'], [arguments.0.property.name='auditLogs'])",
+          message: "Write audit_logs through recordAuditEvent (src/lib/audit/audit-service.ts), not with a direct insert.",
+        },
+      ],
+    },
+  },
   ...ratchetConfig(ratchetsForLint(__dirname)),
 ];
 
