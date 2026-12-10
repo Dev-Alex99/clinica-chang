@@ -29,6 +29,8 @@ Before reporting any task complete, run and confirm exit code `0`:
 pnpm verify   # typecheck → lint → test → build
 ```
 
+`pnpm verify` prints only a short summary (each phase's exit code, duration and the test counts, plus the first error lines of a failing phase) and stops at the first failing phase with its exit code. The full output of each phase is in `.verify/<phase>.log` of the worktree that ran it (git-ignored), so don't redirect it to a shared scratch path; report test counts from your own `.verify/test.log`. With `CI` set, the whole log of the failing phase is printed.
+
 `pnpm test` needs no setup in any git worktree: the Vitest global setup gives each linked worktree its own disposable database (`clinica_chang_<worktree>_<hash>_test`, created and migrated automatically) on the server configured in the main checkout's `.env`. If a `*_test` database's applied migrations stop being a prefix of `drizzle/meta/_journal.json` (for example after renumbering a migration during a merge), the setup drops, recreates and migrates it, and prints a line saying so. An explicit `DATABASE_URL_TEST` (environment or the worktree's own `.env`, as in CI) is used as-is. Non-local databases or names not ending in `_test`/`_dev` are always refused. Integration tests read the URL with `inject("testDatabaseUrl")`.
 
 `pnpm test:e2e` runs the Playwright smoke (reception check-in → doctor call → SOAP → prescription PDF) and has its own CI job. It recreates and seeds a separate `*_e2e_test` database next to the worktree's test database and serves the app on a port derived from the worktree path (override with `E2E_PORT`), so worktrees can run it concurrently. Install the browser once with `pnpm exec playwright install chromium`.

@@ -17,7 +17,7 @@ export default defineConfig({
         test: {
           name: "node",
           environment: "node",
-          include: ["src/**/*.test.ts", "eslint-rules/**/*.test.ts"],
+          include: ["src/**/*.test.ts", "eslint-rules/**/*.test.ts", "scripts/**/*.test.ts"],
           globalSetup: ["./src/test/global-setup.ts"],
         },
       },

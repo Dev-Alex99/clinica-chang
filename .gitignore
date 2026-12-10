@@ -27,6 +27,8 @@ coverage/
 .vitest/
 playwright-report/
 test-results/
+# `pnpm verify` phase logs, per worktree
+.verify/
 
 # Logs
 *.log
