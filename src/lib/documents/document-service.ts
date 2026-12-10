@@ -6,7 +6,6 @@ import { getDb } from "@/db";
 import type { AppDatabase } from "@/db";
 import {
   clinicalDocuments,
-  documentShareLinks,
   encounters,
   examOrders,
   professionals,
@@ -29,6 +28,7 @@ import {
   loadRenderProfessional,
   resolveEffectiveClinicProfile,
 } from "./document-render-context";
+import { cascadeDocumentRevocation } from "./document-revocation-cascade";
 import { getIssuedDocumentPdf, insertDocumentFileRow, storeDocumentPdf } from "./issued-document-pdf";
 import type { IssuedDocumentPdf } from "./issued-document-pdf";
 import { renderClinicalDocumentPdfBytes, resolveDocumentTitlePt } from "./pdf-renderer";
@@ -786,8 +786,9 @@ export async function createClinicalDocument(
 
 /**
  * Revokes an issued clinical document, cascades revocation to all active
- * `document_share_links` for that document, and records a fail-closed
- * `DOCUMENT_REVOKED` audit event within a single DB transaction.
+ * `document_share_links` (and, for `EXAM_REQUEST`, cancels its `PENDING`
+ * `exam_orders`), and records a fail-closed `DOCUMENT_REVOKED` audit event
+ * within a single DB transaction.
  *
  * RBAC:
  * - `PSYCHOLOGY_DECLARATION`: strictly owner `PSYCHOLOGIST` (active CRP) only.
@@ -869,16 +870,7 @@ export async function revokeClinicalDocument(
       throw new DocumentRevokedError(validDocumentId);
     }
 
-    const revokedShareLinks = await tx
-      .update(documentShareLinks)
-      .set({ revokedAt: now })
-      .where(
-        and(
-          eq(documentShareLinks.documentId, validDocumentId),
-          isNull(documentShareLinks.revokedAt),
-        ),
-      )
-      .returning({ id: documentShareLinks.id });
+    const cascadeMetadata = await cascadeDocumentRevocation(tx, revoked, now);
 
     await recordAuditEvent(tx, {
       actorId: actor.userId,
@@ -893,7 +885,7 @@ export async function revokeClinicalDocument(
         documentType: revoked.documentType,
         encounterId: revoked.encounterId,
         verificationCode: revoked.verificationCode,
-        revokedShareLinksCount: revokedShareLinks.length,
+        ...cascadeMetadata,
       },
     });
 

@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, it, vi } from "vitest";
+import { GET as viewConsent } from "@/app/api/public/termo/[token]/route";
 import { POST as signConsent } from "@/app/api/public/termo/[token]/sign/route";
 import { closeDbPool } from "@/db";
 import { generateUuidV7 } from "@/db/uuid";
@@ -12,8 +13,23 @@ function uniqueIpv4(): string {
   return `10.${octets.join(".")}`;
 }
 
-function signRequest(ipAddress: string): NextRequest {
-  return new NextRequest("http://localhost/api/public/termo/unknown-token/sign", {
+function uniqueToken(): string {
+  return `unknown-${generateUuidV7()}`;
+}
+
+function tokenContext(token: string): { readonly params: Promise<{ readonly token: string }> } {
+  return { params: Promise.resolve({ token }) };
+}
+
+function viewRequest(ipAddress: string, token: string): NextRequest {
+  return new NextRequest(`http://localhost/api/public/termo/${token}`, {
+    method: "GET",
+    headers: { "x-forwarded-for": ipAddress },
+  });
+}
+
+function signRequest(ipAddress: string, token: string): NextRequest {
+  return new NextRequest(`http://localhost/api/public/termo/${token}/sign`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -56,16 +72,27 @@ describe("Public route rate limit (TCLE signing)", () => {
     vi.useRealTimers();
   });
 
-  it("answers the sixth signature from the same IP within 10 minutes with 429 and Retry-After", async () => {
-    const ipAddress = uniqueIpv4();
-    const context = { params: Promise.resolve({ token: "unknown-token" }) };
+  it("lets twenty patients sign their TCLE from the clinic's single IP within 10 minutes", async () => {
+    const clinicIp = uniqueIpv4();
+
+    for (let patient = 1; patient <= 20; patient += 1) {
+      const token = uniqueToken();
+      const view = await viewConsent(viewRequest(clinicIp, token), tokenContext(token));
+      expect(view.status).not.toBe(429);
+      const signed = await signConsent(signRequest(clinicIp, token), tokenContext(token));
+      expect(signed.status).not.toBe(429);
+    }
+  });
+
+  it("answers the sixth signature attempt on one token within 10 minutes with 429, whatever the IP", async () => {
+    const token = uniqueToken();
 
     for (let attempt = 1; attempt <= 5; attempt += 1) {
-      const response = await signConsent(signRequest(ipAddress), context);
+      const response = await signConsent(signRequest(uniqueIpv4(), token), tokenContext(token));
       expect(response.status).not.toBe(429);
     }
 
-    const limited = await signConsent(signRequest(ipAddress), context);
+    const limited = await signConsent(signRequest(uniqueIpv4(), token), tokenContext(token));
 
     expect(limited.status).toBe(429);
     expect(limited.headers.get("Retry-After")).toBe("599");
@@ -76,21 +103,39 @@ describe("Public route rate limit (TCLE signing)", () => {
       },
     });
 
-    const otherIp = await signConsent(signRequest(uniqueIpv4()), context);
-    expect(otherIp.status).not.toBe(429);
+    const otherToken = uniqueToken();
+    const otherPatient = await signConsent(signRequest(uniqueIpv4(), otherToken), tokenContext(otherToken));
+    expect(otherPatient.status).not.toBe(429);
   });
 
-  it("logs the route and counter of a 429, never the client IP", async () => {
+  it("still blocks one IP that walks through many tokens once it passes the IP ceiling", async () => {
     const ipAddress = uniqueIpv4();
-    const context = { params: Promise.resolve({ token: "unknown-token" }) };
+
+    for (let attempt = 1; attempt <= 60; attempt += 1) {
+      const token = uniqueToken();
+      const response = await signConsent(signRequest(ipAddress, token), tokenContext(token));
+      expect(response.status).not.toBe(429);
+    }
+
+    const token = uniqueToken();
+    const limited = await signConsent(signRequest(ipAddress, token), tokenContext(token));
+
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get("Retry-After")).toBe("599");
+  });
+
+  it("logs the route and counter of a 429, never the client IP or the token", async () => {
+    const ipAddress = uniqueIpv4();
+    const token = uniqueToken();
 
     for (let attempt = 1; attempt <= 6; attempt += 1) {
-      await signConsent(signRequest(ipAddress), context);
+      await signConsent(signRequest(ipAddress, token), tokenContext(token));
     }
 
     const output = logged.join("");
     expect(output).toContain("POST /api/public/termo/[token]/sign");
     expect(output).toContain('"count":6');
     expect(output).not.toContain(ipAddress);
+    expect(output).not.toContain(token);
   });
 });

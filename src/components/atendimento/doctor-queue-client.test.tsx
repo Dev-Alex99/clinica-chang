@@ -1,0 +1,87 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import type { AuthActor } from "@/lib/auth/roles";
+import { DoctorQueueClient } from "./doctor-queue-client";
+
+const ENCOUNTER_ID = "0193a1b2-0000-7000-8000-000000000011";
+const PROFESSIONAL_ID = "0193a1b2-0000-7000-8000-000000000013";
+const NOT_SIGNED_MESSAGE = "Assine o prontuário antes de finalizar o atendimento.";
+
+const doctor: AuthActor = {
+  userId: "0193a1b2-0000-7000-8000-000000000014",
+  roles: ["DOCTOR"],
+  activeRole: "DOCTOR",
+  isActive: true,
+  professionalId: PROFESSIONAL_ID,
+  councilType: "CRM",
+  councilNumber: "12345",
+  councilActive: true,
+};
+
+/** An encounter exactly as `GET /api/v1/encounters` serializes it. */
+const inProgressEncounter = {
+  id: ENCOUNTER_ID,
+  appointmentId: null,
+  patientId: "0193a1b2-0000-7000-8000-000000000012",
+  patientDisplayName: "Maria da Silva",
+  professionalId: PROFESSIONAL_ID,
+  professionalName: "Dr. João Chang",
+  specialtyId: "0193a1b2-0000-7000-8000-000000000015",
+  specialtyCode: "CLINICA_GERAL",
+  specialtyName: "Clínica Geral",
+  roomId: "0193a1b2-0000-7000-8000-000000000016",
+  roomCode: "C1",
+  roomName: "Consultório 1",
+  queueNumber: "N001",
+  priorityLevel: "NORMAL",
+  status: "IN_PROGRESS",
+  checkedInAt: "2026-12-10T12:00:00.000Z",
+  calledAt: "2026-12-10T12:10:00.000Z",
+  startedAt: "2026-12-10T12:11:00.000Z",
+  finishedAt: null,
+  checkedInBy: "0193a1b2-0000-7000-8000-000000000017",
+  version: 3,
+  createdAt: "2026-12-10T12:00:00.000Z",
+  updatedAt: "2026-12-10T12:11:00.000Z",
+};
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+describe("DoctorQueueClient", () => {
+  it("explains that the prontuário must be signed and links to it when finishing is refused", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (input, init) => {
+        if (String(input) === `/api/v1/encounters/${ENCOUNTER_ID}/transition`) {
+          expect(init?.method).toBe("POST");
+          return jsonResponse(
+            {
+              type: "about:blank",
+              title: "Conflict",
+              status: 409,
+              code: "ENCOUNTER_RECORD_NOT_SIGNED",
+              detail: NOT_SIGNED_MESSAGE,
+            },
+            409,
+          );
+        }
+        return jsonResponse({ data: [inProgressEncounter] });
+      }),
+    );
+    const user = userEvent.setup();
+
+    render(<DoctorQueueClient actor={doctor} />);
+    await user.click(await screen.findByRole("button", { name: "Finalizar" }));
+
+    const alert = await screen.findByRole("alert");
+    within(alert).getByText(NOT_SIGNED_MESSAGE);
+    const link = within(alert).getByRole("link", { name: "Abrir prontuário" });
+    expect(link.getAttribute("href")).toBe(`/atendimento/${ENCOUNTER_ID}`);
+  });
+});

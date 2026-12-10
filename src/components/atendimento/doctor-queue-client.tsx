@@ -8,6 +8,8 @@ import type { AuthActor } from "@/lib/auth/roles";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { useQueueStream } from "@/lib/client/use-queue-stream";
 import { ConnectionNotice } from "@/components/shared/connection-notice";
+import { QueueAlertBanner } from "./queue-alert-banner";
+import type { QueueAlert } from "./queue-alert-banner";
 import { useLatestRequest } from "@/lib/client/use-latest-request";
 
 const BAHIA_TIMEZONE = "America/Bahia";
@@ -79,11 +81,6 @@ const sseEventPayloadSchema = z.object({
   version: z.number().int().positive(),
   timestamp: z.string().datetime(),
 });
-
-interface AlertBanner {
-  readonly kind: "conflict" | "error" | "info";
-  readonly message: string;
-}
 
 interface NewArrivalNotice {
   readonly encounterId: string;
@@ -234,7 +231,7 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
   const [encounters, setEncounters] = useState<readonly EncounterQueueItemDto[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
-  const [alert, setAlert] = useState<AlertBanner | null>(null);
+  const [alert, setAlert] = useState<QueueAlert | null>(null);
   const [newArrival, setNewArrival] = useState<NewArrivalNotice | null>(null);
   const [highlightedIds, setHighlightedIds] = useState<ReadonlySet<string>>(new Set());
   const [pendingActionId, setPendingActionId] = useState<string | null>(null);
@@ -251,10 +248,11 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
     hasRole(actor, "PSYCHOLOGIST") || actor.councilType === "CRP";
   const isPsychologistOnly = isPsychologist && !isDoctor;
 
-  const getClinicalRecordHref = (encounterId: string): string =>
-    isPsychologistOnly
-      ? `/atendimento/${encounterId}/psicologia`
-      : `/atendimento/${encounterId}`;
+  const getClinicalRecordHref = useCallback(
+    (encounterId: string): string =>
+      isPsychologistOnly ? `/atendimento/${encounterId}/psicologia` : `/atendimento/${encounterId}`,
+    [isPsychologistOnly],
+  );
 
   const openRecordPrimaryLabel = isPsychologistOnly
     ? "Abrir Prontuário Psicológico (CRP)"
@@ -456,8 +454,17 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
 
         const rawJson: unknown = await response.json();
 
+        const parsedErr = apiErrorResponseSchema.safeParse(rawJson);
+        if (parsedErr.success && parsedErr.data.code === "ENCOUNTER_RECORD_NOT_SIGNED") {
+          setAlert({
+            kind: "conflict",
+            message: parsedErr.data.detail ?? "Assine o prontuário antes de finalizar o atendimento.",
+            action: { href: getClinicalRecordHref(encounter.id), label: "Abrir prontuário" },
+          });
+          return;
+        }
+
         if (response.status === 409) {
-          const parsedErr = apiErrorResponseSchema.safeParse(rawJson);
           setAlert({
             kind: "conflict",
             message:
@@ -478,7 +485,6 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
         }
 
         if (!response.ok) {
-          const parsedErr = apiErrorResponseSchema.safeParse(rawJson);
           setAlert({
             kind: "error",
             message:
@@ -512,7 +518,7 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
         setPendingActionId(null);
       }
     },
-    [fetchQueue, newArrival?.encounterId],
+    [fetchQueue, getClinicalRecordHref, newArrival?.encounterId],
   );
 
   const waitingEncounters = useMemo(
@@ -723,42 +729,7 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
       )}
 
       {/* Conflict / Error Alert Banner */}
-      {alert !== null && (
-        <div
-          role="alert"
-          className={`flex items-start justify-between gap-4 rounded-xl border px-4 py-2.5 text-xs ${
-            alert.kind === "conflict"
-              ? "border-amber-200 bg-amber-50 text-amber-900"
-              : alert.kind === "error"
-                ? "border-rose-200 bg-rose-50 text-rose-900"
-                : "border-[#C3E7EC] bg-[#E6F6F8] text-[#263547]"
-          }`}
-        >
-          <div className="flex items-start gap-2">
-            <svg
-              className="mt-0.5 h-4 w-4 shrink-0"
-              viewBox="0 0 20 20"
-              fill="currentColor"
-              aria-hidden="true"
-            >
-              <path
-                fillRule="evenodd"
-                d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-8-5a.75.75 0 0 1 .75.75v4.5a.75.75 0 0 1-1.5 0v-4.5A.75.75 0 0 1 10 5Zm0 10a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"
-                clipRule="evenodd"
-              />
-            </svg>
-            <p className="font-medium">{alert.message}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setAlert(null)}
-            className="shrink-0 rounded-md px-2 py-0.5 text-xs font-medium opacity-75 transition hover:opacity-100"
-            aria-label="Fechar aviso"
-          >
-            Fechar
-          </button>
-        </div>
-      )}
+      {alert !== null && <QueueAlertBanner alert={alert} onDismiss={() => setAlert(null)} />}
 
       {/* Subtle New Arrival Banner */}
       {newArrival !== null && (

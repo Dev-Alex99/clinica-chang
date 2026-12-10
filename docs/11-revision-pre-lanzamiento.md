@@ -16,7 +16,7 @@ Resultado de la auditoría de seguridad/API, frontend UI/UX y datos/despliegue, 
 
 **Datos y despliegue** (migraciones `0007`, `0008`)
 - Inmutabilidad de documentos emitidos, TCLE firmados y adjuntos; bloqueo de `TRUNCATE`.
-- Senhas de fila sin colisiones; la agenda respeta bloqueos y sala ocupada (salvo encaixe).
+- Senhas de fila sin colisiones; la agenda respeta bloqueos y sala ocupada, también en un encaixe. El encaixe solo omite el solapamiento con otras citas del mismo profesional y su horario de atención.
 - Pool con timeouts, health check contra la base, validación de entorno al arrancar.
 - Bootstrap solo crea (nunca sobrescribe); `db:seed` y los tests rechazan bases no descartables.
 - Servicio `backup` diario, CI en GitHub Actions, versión de pnpm fijada.
@@ -42,7 +42,8 @@ Resultado de la auditoría de seguridad/API, frontend UI/UX y datos/despliegue, 
 
 1. **Configurar la réplica off-site** (variables en [09](09-despliegue-coolify-hostinger.md)) y probar una restauración desde el bucket. Guardar offline `PSYCHOLOGY_ENCRYPTION_KEY` y `BACKUP_PASSPHRASE`.
 2. Revisión visual manual de modales, TV real (audio), tablet, bloqueo con dos pestañas y caducidad de sesión.
-3. Un `ADMIN` con acceso aún puede definir una contraseña temporal y usarla antes que su titular (queda auditado y el titular lo nota al no poder entrar). Cerrarlo del todo requiere MFA.
+3. **Configurar el horario de atención de cada profesional** (Agenda → "Horários"). Un profesional sin horario no tiene disponibilidad: la grilla muestra "Agenda não configurada" y solo admite encaixes.
+4. Un `ADMIN` con acceso aún puede definir una contraseña temporal y usarla antes que su titular (queda auditado y el titular lo nota al no poder entrar). Cerrarlo del todo requiere MFA.
 
 ## Pendiente posterior
 

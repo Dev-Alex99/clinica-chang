@@ -83,6 +83,7 @@ export const AUDIT_ACTIONS = {
   ATTACHMENT_DOWNLOADED: "Anexo baixado",
   CONSENT_TERM_CREATED: "Termo de consentimento criado",
   CONSENT_TERM_SIGNED: "Termo de consentimento assinado",
+  CONSENT_TERM_SIGN_FAILED: "Falha na identificação do assinante do termo",
   CONSENT_TERM_EXPORTED: "Termo de consentimento exportado",
 
   // Internal referrals
