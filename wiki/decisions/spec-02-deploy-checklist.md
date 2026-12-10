@@ -10,6 +10,7 @@ Steps the production deploy must include once `integ/02-multi-tenant` reaches `m
 - On 2026-12-10, migration `0030` (ticket 02/03) copied into clinic nº 1 any edits made in `clinic_settings` after the expand. Deploying the whole spec at once avoids that intermediate window.
 - On 2026-12-10, `PLATFORM_NAME` (default "Clínica Chang") was set as the name shown on the login and clinic picker. The final name was still pending Alejandro's decision.
 - On 2026-12-10, existing PDFs and attachments kept their unprefixed object keys, which are readable only by clinic nº 1. New objects go under `clinics/<clinicId>/`.
+- On 2026-12-10, ticket 02/13 found that `main` (and so presumably production) was only at migration `0006`; launch-hardening (`0007`–`0011`) was never merged into `main`. Deploying the program means applying `0007` through `0035`+ in one go. Before that deploy, run `docker/postgres/adopt-owner-role.sql` (ticket 02/13, steps in `docs/09`) so that the dedicated `clinica_chang_owner` role (non-superuser, BYPASSRLS) owns the schema. A full backup and a rehearsal on a production copy are strongly advised.
 
 ## Related Pages
 - [Spec 01 Deploy Checklist](./spec-01-deploy-checklist.md)
