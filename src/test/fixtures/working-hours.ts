@@ -9,7 +9,17 @@ export interface WorkingHoursWindow {
   readonly days: readonly number[];
   readonly startTime: string;
   readonly endTime: string;
+  /** First calendar date (YYYY-MM-DD, America/Bahia) on which the window is in force. */
+  readonly validFrom?: string;
+  /** Last calendar date on which the window is in force; open-ended when omitted. */
+  readonly validUntil?: string;
 }
+
+/**
+ * Explicit start of validity: the column default (`CURRENT_DATE`) follows the database session's
+ * time zone, which is already the next day in UTC from 21:00 in America/Bahia.
+ */
+const ALWAYS_VALID_FROM = "2000-01-01";
 
 const WHOLE_CLINIC_DAY: WorkingHoursWindow = {
   days: EVERY_WEEKDAY,
@@ -34,6 +44,8 @@ export async function configureWorkingHours(
           dayOfWeek,
           startTime: window.startTime,
           endTime: window.endTime,
+          validFrom: window.validFrom ?? ALWAYS_VALID_FROM,
+          validUntil: window.validUntil ?? null,
         })),
       ),
     ),
