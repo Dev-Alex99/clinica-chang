@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import type { AppDatabase } from "@/db";
 import * as schema from "@/db/schema";
+import { rateLimitCounters } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import { createPostgresRateLimitStore, rateLimitKey } from "./rate-limit-store";
 
@@ -94,16 +96,21 @@ describe("Postgres rate limit store", () => {
   it("prunes expired counters when it opens a new window", async () => {
     const rule = { maxRequests: 5, windowMs: 60_000 };
     const staleKey = rateLimitKey("stale", uniqueSubject());
-    const pastStore = createPostgresRateLimitStore(dbA, {
-      now: () => new Date(Date.UTC(2020, 0, 1, 12, 0, 30)),
+    // Seeded directly: a store opening this long-expired window would prune it at once.
+    await dbA.insert(rateLimitCounters).values({
+      keyHash: staleKey,
+      windowStart: new Date(Date.UTC(2020, 0, 1, 12, 0)),
+      hits: 2,
+      expiresAt: new Date(Date.UTC(2020, 0, 1, 12, 1)),
     });
-    await pastStore.consume(staleKey, rule);
 
     const presentStore = createPostgresRateLimitStore(dbA);
     await presentStore.consume(rateLimitKey("fresh", uniqueSubject()), rule);
 
-    // Back in that long-expired window, the counter starts over because it was pruned. (Only
-    // one hit before the prune: parallel test files prune too, and may do it first.)
+    // Back in that long-expired window, the counter starts over because it was pruned.
+    const pastStore = createPostgresRateLimitStore(dbA, {
+      now: () => new Date(Date.UTC(2020, 0, 1, 12, 0, 30)),
+    });
     expect((await pastStore.consume(staleKey, rule)).count).toBe(1);
   });
 
@@ -119,6 +126,54 @@ describe("Postgres rate limit store", () => {
     await aheadStore.consume(rateLimitKey("fresh", uniqueSubject()), rule);
 
     expect((await store.consume(key, rule)).count).toBe(2);
+  });
+
+  it("never waits on expired counters that another instance is pruning", async () => {
+    const rule = { maxRequests: 5, windowMs: 60_000 };
+    const staleKey = rateLimitKey("stale-locked", uniqueSubject());
+    // Seeded directly: a store opening this long-expired window would prune it at once.
+    await dbB.insert(rateLimitCounters).values({
+      keyHash: staleKey,
+      windowStart: new Date(Date.UTC(2020, 0, 1, 12, 0)),
+      hits: 1,
+      expiresAt: new Date(Date.UTC(2020, 0, 1, 12, 1)),
+    });
+    const presentStore = createPostgresRateLimitStore(dbA);
+
+    let consumed: Promise<"consumed"> | undefined;
+    const outcome = await dbB.transaction(async (tx) => {
+      // Another instance is midway through pruning the stale counter, holding its row lock.
+      await tx.delete(rateLimitCounters).where(eq(rateLimitCounters.keyHash, staleKey));
+      const pruner = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`);
+      const prunerPid = pruner.rows[0]?.pid;
+
+      let settled = false;
+      consumed = presentStore
+        .consume(rateLimitKey("fresh", uniqueSubject()), rule)
+        .then(() => "consumed" as const);
+      // Resolves as soon as any session waits on the pruner's lock.
+      const blocked = (async (): Promise<"blocked" | "not blocked"> => {
+        while (!settled) {
+          const waiting = await dbA.execute<{ waiting: number }>(
+            sql`SELECT count(*)::int AS waiting FROM pg_stat_activity
+                WHERE ${prunerPid}::int = ANY (pg_blocking_pids(pid))`,
+          );
+          if ((waiting.rows[0]?.waiting ?? 0) > 0) {
+            return "blocked";
+          }
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        return "not blocked";
+      })();
+
+      const first = await Promise.race([consumed, blocked]);
+      settled = true;
+      await blocked;
+      return first;
+    });
+    await consumed;
+
+    expect(outcome).toBe("consumed");
   });
 
   it("rejects invalid rules", async () => {

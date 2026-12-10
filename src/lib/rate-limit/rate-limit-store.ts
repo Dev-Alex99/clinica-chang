@@ -63,6 +63,26 @@ function assertValidRule(rule: RateLimitRule): void {
 }
 
 /**
+ * Deletes counters that expired more than {@link PRUNE_GRACE_SECONDS} before the database's
+ * `now()`. Rows another instance is already pruning (or counting) are skipped rather than waited
+ * on: concurrent prunes that locked the same rows in different orders used to deadlock, and the
+ * aborted one failed the request it was serving.
+ */
+async function pruneExpiredCounters(db: AppDatabase): Promise<void> {
+  const expired = db
+    .select({ keyHash: rateLimitCounters.keyHash, windowStart: rateLimitCounters.windowStart })
+    .from(rateLimitCounters)
+    .where(
+      lt(rateLimitCounters.expiresAt, sql`now() - make_interval(secs => ${PRUNE_GRACE_SECONDS})`),
+    )
+    .for("update", { skipLocked: true });
+
+  await db
+    .delete(rateLimitCounters)
+    .where(sql`(${rateLimitCounters.keyHash}, ${rateLimitCounters.windowStart}) IN ${expired}`);
+}
+
+/**
  * Fixed-window counters in `rate_limit_counters`, incremented with one atomic upsert, so every
  * app instance sees the same count. Each time a key opens a new window, rows that expired more
  * than {@link PRUNE_GRACE_SECONDS} before the database's `now()` are pruned.
@@ -100,14 +120,7 @@ export function createPostgresRateLimitStore(
       }
 
       if (row.hits === 1) {
-        await db
-          .delete(rateLimitCounters)
-          .where(
-            lt(
-              rateLimitCounters.expiresAt,
-              sql`now() - make_interval(secs => ${PRUNE_GRACE_SECONDS})`,
-            ),
-          );
+        await pruneExpiredCounters(db);
       }
 
       if (row.hits > rule.maxRequests) {
