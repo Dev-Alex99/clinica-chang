@@ -376,7 +376,7 @@ describe("Patient onboarding links service integration tests", () => {
     }
   });
 
-  it("does not overwrite or expose existing patient data when CPF already exists", async () => {
+  it("does not overwrite or expose existing patient data when CPF already exists, nor attach allergies without a matching birth date", async () => {
     const link = await createOnboardingLink(
       secretaryActor,
       { expectedName: `Paciente Existente ${runSuffix}` },
@@ -428,10 +428,7 @@ describe("Patient onboarding links service integration tests", () => {
       clientMeta,
       db,
     );
-    expect(pendingReports.map((report) => report.reportedText)).toEqual([
-      "Dipirona e pólen",
-      "Látex",
-    ]);
+    expect(pendingReports.map((report) => report.reportedText)).toEqual(["Dipirona e pólen"]);
 
     const [completedAudit] = await db
       .select({ metadata: auditLogs.metadata })
@@ -439,7 +436,46 @@ describe("Patient onboarding links service integration tests", () => {
       .where(
         and(eq(auditLogs.resourceId, link.id), eq(auditLogs.action, "ONBOARDING_LINK_COMPLETED")),
       );
+    expect(completedAudit?.metadata).toMatchObject({
+      matchedExistingPatient: true,
+      hasReportedAllergies: true,
+      allergyReportAttached: false,
+    });
     expect(JSON.stringify(completedAudit?.metadata)).not.toMatch(/látex/i);
+  });
+
+  it("attaches reported allergies to an existing patient only when CPF and birth date both match", async () => {
+    const link = await createOnboardingLink(secretaryActor, {}, clientMeta, db);
+
+    const result = await submitOnboardingRegistration(
+      link.token,
+      {
+        cpf: createdPatientCpf,
+        fullName: `João Onboarding ${runSuffix}`,
+        birthDate: "1990-05-14",
+        biologicalSex: "MALE",
+        motherName: "Maria Onboarding",
+        phone: "(71) 99123-4567",
+        reportedAllergies: "Amendoim",
+        lgpdConsent: true,
+      },
+      clientMeta,
+      db,
+    );
+
+    expect(result.status).toBe("EXISTING_PATIENT");
+    const [originalPatient] = await db
+      .select({ id: patients.id })
+      .from(patients)
+      .where(eq(patients.cpf, createdPatientCpf))
+      .limit(1);
+    const pendingReports = await listPendingAllergyReports(doctorActor, originalPatient!.id, clientMeta, db);
+    expect(pendingReports.map((report) => report.reportedText)).toContain("Amendoim");
+    const [completedAudit] = await db
+      .select({ metadata: auditLogs.metadata })
+      .from(auditLogs)
+      .where(and(eq(auditLogs.resourceId, link.id), eq(auditLogs.action, "ONBOARDING_LINK_COMPLETED")));
+    expect(completedAudit?.metadata).toMatchObject({ allergyReportAttached: true });
   });
 
   it("rejects expired onboarding tokens on both validation and submission with 410", async () => {

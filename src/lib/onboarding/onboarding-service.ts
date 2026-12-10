@@ -362,9 +362,12 @@ export async function validateOnboardingToken(
  * to an existing patient on CPF/CNS match without overwriting or exposing existing data),
  * burning the token, and recording a fail-closed `ONBOARDING_LINK_COMPLETED` audit event.
  *
- * `reportedAllergies` becomes a pending `patient_allergy_reports` row for either patient (new or
- * matched), which a doctor later confirms or dismisses. The audit metadata only says whether one
- * was reported (`hasReportedAllergies`), never the text.
+ * `reportedAllergies` becomes a pending `patient_allergy_reports` row, which a doctor later
+ * confirms or dismisses: always for a new patient, and for a matched one only when the match is
+ * complete (the link's own patient, or CPF/CNS plus birth date on an anonymous link). Knowing a
+ * CPF must not be enough to put alerts on someone else's prescriptions. The audit metadata says
+ * whether one was reported and attached (`hasReportedAllergies`, `allergyReportAttached`), never
+ * the text, so reception can follow up a withheld report.
  */
 export async function submitOnboardingRegistration(
   rawToken: string,
@@ -401,35 +404,31 @@ export async function submitOnboardingRegistration(
       throw new OnboardingLinkInvalidError("EXPIRED");
     }
 
-    let existingPatientId: string | null = null;
+    let existing: { readonly id: string; readonly birthDate: string } | undefined;
 
     if (parsedPatient.cpf !== undefined && parsedPatient.cpf !== null) {
-      const [existingByCpf] = await tx
-        .select({ id: patients.id })
+      [existing] = await tx
+        .select({ id: patients.id, birthDate: patients.birthDate })
         .from(patients)
         .where(eq(patients.cpf, parsedPatient.cpf))
         .limit(1);
-      if (existingByCpf !== undefined) {
-        existingPatientId = existingByCpf.id;
-      }
     }
 
-    if (
-      existingPatientId === null &&
-      parsedPatient.cns !== undefined &&
-      parsedPatient.cns !== null
-    ) {
-      const [existingByCns] = await tx
-        .select({ id: patients.id })
+    if (existing === undefined && parsedPatient.cns !== undefined && parsedPatient.cns !== null) {
+      [existing] = await tx
+        .select({ id: patients.id, birthDate: patients.birthDate })
         .from(patients)
         .where(eq(patients.cns, parsedPatient.cns))
         .limit(1);
-      if (existingByCns !== undefined) {
-        existingPatientId = existingByCns.id;
-      }
     }
 
-    if (existingPatientId !== null) {
+    if (existing !== undefined) {
+      const existingPatientId = existing.id;
+      const isCompleteMatch =
+        link.patientId !== null
+          ? link.patientId === existingPatientId
+          : existing.birthDate === parsedPatient.birthDate;
+      const attachReport = reportedAllergies !== null && isCompleteMatch;
       await tx
         .update(patientOnboardingLinks)
         .set({
@@ -438,7 +437,7 @@ export async function submitOnboardingRegistration(
         })
         .where(eq(patientOnboardingLinks.id, link.id));
 
-      if (reportedAllergies !== null) {
+      if (attachReport) {
         await recordOnboardingAllergyReport(tx, {
           patientId: existingPatientId,
           onboardingLinkId: link.id,
@@ -460,6 +459,7 @@ export async function submitOnboardingRegistration(
           matchedExistingPatient: true,
           createdByUserId: link.createdByUserId,
           hasReportedAllergies: reportedAllergies !== null,
+          allergyReportAttached: attachReport,
         },
       });
 
