@@ -122,6 +122,14 @@ Estas cuatro invariantes son **reglas de arquitectura no negociables**. Deben cu
   - Usar un logger estructurado centralizado (`logger`) configurado con lista de redacción automática y que en producción solo acepte IDs técnicos (`requestId`, `userId`, `patientId`, `encounterId`, `statusCode`, `durationMs`).
   - Al capturar errores de validación Zod o errores de DB, **nunca** volcar el objeto `input` crudo ni `err.detail` de PostgreSQL en los logs si puede contener valores de columnas sensibles.
 
+### 3.5 Aislamiento entre clínicas (tenencia, spec 02)
+- **Regla:** una clínica nunca ve, cambia ni referencia datos de otra. Un id de otra clínica se responde igual que un id que no existe (**404**, nunca 403), para no servir de oráculo de existencia.
+- **Implementación obligatoria:**
+  1. Toda tabla de clínica declara `clinic_id` con `tenantColumn()` y se protege con `CALL enable_tenant_isolation('<tabla>')` en su migración: RLS forzada, política RESTRICTIVE `tenant_isolation` y permissive `tenant_rows` (o la de propietario en psicología). Las FK entre tablas de clínica son compuestas `(clinic_id, x_id)`.
+  2. El código de negocio solo llega a esas tablas con un `TenantScope` (`src/db/tenant-scope.ts`); los servicios lo reciben como primer parámetro. Las rutas públicas localizan la clínica por el token con un localizador `SECURITY DEFINER` y después abren su scope.
+  3. Las tablas globales (`users`, `sessions`, catálogos, `tv_pairing_requests`) están en `GLOBAL_TABLES` (`src/test/tenancy-classification.ts`), cada una con su motivo; el test de clasificación rechaza cualquier otra tabla sin tenencia.
+- **Prueba:** la suite de aislamiento entre clínicas (§5.4) es la puerta de aceptación de esta invariante.
+
 ---
 
 ## 4. Patrones de Arquitectura ("Pit of Success")
@@ -177,6 +185,15 @@ npm run build
 - La única frontera que se simula es la red: `vi.stubGlobal("fetch", ...)` con un fake en memoria del endpoint y respuestas que respeten el contrato real de la API. No se mockean módulos internos ni hooks. El setup (`src/test/component-setup.ts`) limpia el DOM y los stubs después de cada test.
 - jsdom no tiene layout ni *top layer*. El setup solo aporta `scrollIntoView` (sin efecto) y `show`/`showModal`/`close` de `<dialog>` (atributo `open` y evento `close`). La trampa de foco, `Escape` y el scroll se prueban en E2E.
 - Las aserciones usan `expect` de Vitest (no se usa `jest-dom`): `getBy*` ya falla si el elemento no existe, y la ausencia se comprueba con `expect(queryBy*(...)).toBeNull()`.
+
+### 5.4 Suite de aislamiento entre clínicas (`src/test/isolation/`)
+La suite crea dos clínicas con un grafo completo (`buildClinicGraph`: una fila en cada tabla de clínica, escrita en su scope) y demuestra que la clínica B no ve ni cambia nada de la A. Corre en `pnpm test` y en CI. Cada spec nueva la amplía así:
+- **Tabla nueva de clínica:** con `tenantColumn()` y `enable_tenant_isolation` ya entra en las sondas SQL, que se generan desde el catálogo (`catalog-probes.ts`, `reference-probes.ts`): visibilidad desde otro scope, cero filas sin scope, INSERT/UPDATE con un `clinic_id` ajeno y FK cruzadas. Solo hay que añadirle una fila en `clinic-graph.ts` (o `clinic-graph-paperwork.ts`); si falta, el test de completitud falla nombrando la tabla.
+- **Operación nueva de servicio:** toda función exportada en `src/lib` cuyo primer parámetro es un `TenantScope` necesita al menos una sonda en `src/test/isolation/probes/<área>.probes.ts`; `service-coverage.test.ts` falla nombrando `módulo#export` si falta. La sonda se escribe una vez contra `world.target` (ids de la clínica A) y la suite la ejecuta también con ids fantasma:
+  - `expect: "notFound"` para operaciones cuyo objetivo es un id (leer, editar, firmar, borrar, o crear sobre un paciente o atendimiento ajeno): deben responder 404, igual que para un id inexistente, y la huella de la clínica A (sus filas, su fila de `clinics` y las cuentas y sesiones de sus miembros) no cambia.
+  - `expect: "refused"` cuando el id ajeno va como referencia dentro del cuerpo (sala, especialidad o profesional de un formulario): basta un 4xx de validación, pero debe ser idéntico al de una referencia inexistente, y la huella de A tampoco cambia. Un error de base sin código HTTP (500) no vale: el servicio tiene que validar la referencia.
+  - `expect: "noLeak"` para listados y resúmenes: el resultado no contiene ningún id ni texto de la clínica A, y el control positivo (la misma llamada dentro de A) sí los encuentra. Solo se omite el control (`withoutPositiveControl`, con el motivo) cuando la operación no devuelve datos de clínica.
+- **Superficies sin sesión:** cada localizador de token nuevo entra solo (`CLINIC_LOCATORS`); su ruta pública se añade a `surfaces-isolation.integration.test.ts`, que también cubre el hub SSE y la psicología con dos clínicas y dos psicólogas.
 
 ---
 

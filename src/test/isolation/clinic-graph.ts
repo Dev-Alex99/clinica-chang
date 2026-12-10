@@ -200,6 +200,8 @@ async function insertTeam(tx: TenantTx, tag: string): Promise<TeamRows> {
     dayOfWeek: 1,
     startTime: "08:00",
     endTime: "12:00",
+    // The column defaults to the server's CURRENT_DATE, a day ahead of Bahia late in the evening.
+    validFrom: "2020-01-01",
   });
   return { adminUserId, secretaryUserId, doctor, psychologist, roomId, specialtyId, psychologySpecialtyId, scheduleId };
 }
@@ -308,6 +310,9 @@ async function insertVisit(
     roomId: team.roomId,
     queueNumber: `P${randomInt(1000)}`,
     checkedInBy: team.secretaryUserId,
+    // Called today, so the waiting-room panel has something to show.
+    status: "CALLED",
+    calledAt: new Date(),
   });
   return { appointmentId, encounterId, psychologyEncounterId };
 }

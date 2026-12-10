@@ -119,6 +119,12 @@ describe("cross-tenant isolation: every clinic service operation (clinica_chang_
         expect(refusalIdentity(foreign), "refusal differs from a phantom id's").toBe(refusalIdentity(phantom));
         return;
       }
+      if (probe.expect === "refused") {
+        const status = foreign.kind === "rejected" ? foreign.statusCode : null;
+        expect(status !== null && status >= 400 && status < 500, describeOutcome(foreign)).toBe(true);
+        expect(refusalIdentity(foreign), "refusal differs from a phantom reference's").toBe(refusalIdentity(phantom));
+        return;
+      }
       expect(describeOutcome(foreign)).toBe("resolved");
       expect(describeOutcome(phantom)).toBe("resolved");
       const leaks = foreign.kind === "resolved" ? findLeaks(serializeOutcome(foreign.value), victim, echoed) : [];

@@ -49,6 +49,15 @@ export interface NotFoundProbe extends ProbeBase {
 }
 
 /**
+ * The operation names one of clinic A's rows as a reference inside its input (a room or specialty
+ * in a form body): it must be refused (4xx), exactly as for a reference that exists nowhere, and
+ * leave clinic A unchanged. A validation error is fine here; telling the two apart is not.
+ */
+export interface RefusedProbe extends ProbeBase {
+  readonly expect: "refused";
+}
+
+/**
  * The operation lists or summarises (no id of clinic A that it must resolve): it succeeds and its
  * result holds nothing of clinic A. Its positive control runs the same call inside clinic A and
  * must find clinic A's data there, so the probe is known to reach the rows it filters.
@@ -59,7 +68,7 @@ export interface NoLeakProbe extends ProbeBase {
   readonly withoutPositiveControl?: string;
 }
 
-export type ServiceProbe = NotFoundProbe | NoLeakProbe;
+export type ServiceProbe = NotFoundProbe | RefusedProbe | NoLeakProbe;
 
 /** A tag no clinic wrote, the phantom counterpart of a graph's tag. */
 export function phantomTag(): string {
