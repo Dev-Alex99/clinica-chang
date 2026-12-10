@@ -16,6 +16,7 @@ import { spawnSync } from "node:child_process";
 import { API_JSON_CAST_RULE, MAX_LINES, RATCHETS_FILE } from "../eslint-rules/index.mjs";
 import { countLines } from "../eslint-rules/max-lines-ratchet.mjs";
 import { relativeLintPath } from "../eslint-rules/ratchet-paths.mjs";
+import { parseRatchets } from "../eslint-rules/ratchets-file.mjs";
 
 /** @typedef {import("../eslint-rules/index.mjs").Ratchets} Ratchets */
 
@@ -141,8 +142,7 @@ function tighten(current, measured, label) {
   return next;
 }
 
-/** @type {Ratchets} */
-const stored = JSON.parse(readFileSync(RATCHETS_FILE, "utf8"));
+const stored = parseRatchets(readFileSync(RATCHETS_FILE, "utf8"));
 // ESLint refuses to load the config while the list names deleted files, so prune them first.
 writeRatchets({
   maxLines: withoutMissingFiles(stored.maxLines),

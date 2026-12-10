@@ -14,29 +14,16 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { parseRatchets, RATCHETS_PATH } from "../eslint-rules/ratchets-file.mjs";
 
-const RATCHETS_PATH = "eslint-rules/ratchets.json";
 const APPROVAL_TRAILER = "Ratchet-Rebaseline";
 const APPROVAL_VALUE = "approved";
 
-/** @typedef {{ maxLines: Record<string, number>, apiJsonCasts: Record<string, number> }} Ratchets */
+/** @typedef {import("../eslint-rules/ratchets-file.mjs").Ratchets} Ratchets */
 
 /** @param {ReadonlyArray<string>} args */
 function git(...args) {
   return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-}
-
-/**
- * @param {string} text
- * @param {string} source
- * @returns {Ratchets}
- */
-function parse(text, source) {
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new Error(`${source} is not valid JSON.`);
-  }
 }
 
 /**
@@ -67,9 +54,9 @@ function main() {
   let base = { maxLines: {}, apiJsonCasts: {} };
   const existsAtBase = git("ls-tree", "--name-only", mergeBase, "--", RATCHETS_PATH).trim().length > 0;
   if (existsAtBase) {
-    base = parse(git("show", `${mergeBase}:${RATCHETS_PATH}`), `${RATCHETS_PATH} at ${mergeBase.slice(0, 12)}`);
+    base = parseRatchets(git("show", `${mergeBase}:${RATCHETS_PATH}`), `${RATCHETS_PATH} at ${mergeBase.slice(0, 12)}`);
   }
-  const head = parse(readFileSync(path.join(repoRoot, RATCHETS_PATH), "utf8"), RATCHETS_PATH);
+  const head = parseRatchets(readFileSync(path.join(repoRoot, RATCHETS_PATH), "utf8"), RATCHETS_PATH);
 
   const raised = [
     ...raisedCaps(base.maxLines, head.maxLines, "maxLines"),
