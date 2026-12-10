@@ -21,6 +21,7 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { notifyPatientSafetyChanged } from "@/lib/client/patient-safety";
 import { extractApiErrorMessage } from "./types";
 import type { PatientAllergyDto } from "./types";
+import { patientAllergyListResponseSchema, UNEXPECTED_RESPONSE_MESSAGE } from "./api-schemas";
 import { apiFetch } from "@/lib/client/api-fetch";
 
 interface AllergiesBannerProps {
@@ -109,16 +110,13 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
         setErrorMessage(extractApiErrorMessage(json, "Não foi possível carregar as alergias."));
         return;
       }
-      if (
-        typeof json === "object" &&
-        json !== null &&
-        "data" in json &&
-        Array.isArray(json.data)
-      ) {
-        setAllergies(json.data as readonly PatientAllergyDto[]);
-      } else {
+      const parsed = patientAllergyListResponseSchema.safeParse(json);
+      if (!parsed.success) {
         setHasLoadFailed(true);
+        setErrorMessage(UNEXPECTED_RESPONSE_MESSAGE);
+        return;
       }
+      setAllergies(parsed.data.data);
     } catch {
       setHasLoadFailed(true);
       setErrorMessage("Erro de comunicação ao carregar alergias do paciente.");
