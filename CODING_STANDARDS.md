@@ -62,6 +62,7 @@ Todo dato que cruza una frontera de confianza **debe** validarse con un esquema 
 | :--- | :--- | :--- |
 | `clinica/max-lines-ratchet` | Ningún archivo nuevo supera **600 líneas** (contando líneas en blanco y comentarios). | `maxLines`: tope individual igual al tamaño del archivo cuando se registró. |
 | `clinica/no-api-json-cast` | En `src/`, no se aplica `as Tipo` sobre el resultado de `res.json()` o de `fetch`, ni sobre variables, propiedades o desestructuraciones que lo contengan. Se permiten `as unknown` y `as const`. Como `res.json()` devuelve `any`, tampoco se le da tipo sin `as`: la regla también rechaza que su resultado llegue a una variable con anotación (`const data: Foo = await res.json()`), al primer parámetro tipado de un *callback* de `.then` o al `return` de una función con tipo de retorno declarado. Se permiten `unknown` y `Promise<unknown>`. La respuesta se valida con un esquema Zod o con un *type guard*. | `apiJsonCasts`: número de casts y anotaciones de este tipo que tenía cada archivo. |
+| `clinica/no-raw-db-import` | En `src/` y `e2e/`, nadie importa el handle crudo de base de datos (`getDb`, `getDbPool` de `@/db`, también por *namespace*, reexportación o `import()`). Los datos de clínica pasan por un `TenantScope` (`src/db/tenant-scope.ts`, ADR 0001). Solo el propio módulo (`src/db/index.ts`, `src/db/tenant-scope.ts`) queda fuera. | `rawDbImports`: importaciones del handle crudo que tenía cada archivo al adoptar la regla (spec 02). Cada lote de migración a `TenantScope` la reduce. |
 
 Las listas funcionan como un trinquete: **solo pueden bajar**.
 - Si un archivo heredado crece, o suma un cast, el lint falla. Hay que extraer código o validar la respuesta. No se sube el tope.
@@ -77,6 +78,7 @@ Estas normas no dependen solo de la disciplina:
 **Merges de `ratchets.json`.** Cuando dos ramas bajan topes distintos, el archivo se fusiona sin conflicto gracias a un *driver* de merge versionado (`scripts/merge-ratchets.mjs`, asignado en `.gitattributes`):
 - Si un archivo figura en ambos lados, queda el tope **menor** de los dos. El resultado nunca sube un tope.
 - Si un archivo falta en alguno de los lados, se elimina, porque ese lado ya pagó la deuda. Por la misma razón no se adopta una entrada que solo añadió un lado (por ejemplo, un *rebaseline*). Si hace falta, quien aprueba los *rebaselines* lo repite tras el merge.
+- Si un lado no tiene la sección `rawDbImports` (una rama anterior a esa regla), se conserva la del otro lado. Por la misma razón, `pnpm lint:ratchets` registra la deuda actual cuando la sección aún no existe, y el chequeo de CI solo compara esa sección cuando el *merge-base* ya la tenía.
 - Si algún lado no es un `ratchets.json` válido, el *driver* falla y git marca el conflicto de la forma habitual.
 - Después del merge, `pnpm lint:ratchets` baja los topes que el código fusionado ya no alcanza.
 

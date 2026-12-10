@@ -14,7 +14,8 @@ Este documento define el modelo entidad-relación (MER), el esquema físico en *
    - **CFM (Res. nº 1.821/2007 y Lei nº 13.787/2018)**: Retención mínima de **20 años** e inmutabilidad estricta del prontuário médico tras la firma (`SIGNED`), permitiendo únicamente correcciones *append-only* mediante `clinical_record_addendums`.
    - **CRP (Res. CFP nº 001/2009 y nº 006/2019)**: Aislamiento físico y lógico de `psychology_records` con acceso restringido exclusivamente a profesionales de Psicología autorizados y cifrado adicional a nivel de aplicación.
    - **LGPD (Lei nº 13.709/2018, Art. 11 y Art. 37)**: Registro inmutable de accesos y mutaciones sobre datos sensibles de salud (`audit_logs`).
-5. **Extensibilidad sin Facturación en MVP**: El MVP no incluye módulos financieros ni pagos; sin embargo, `appointments` y `encounters` actúan como anclas limpias a las que en fases futuras podrán vincularse tablas de `health_insurances`, `price_tables` o `invoices` sin refactorizar el núcleo clínico.
+5. **Multi-clínica (tenencia por `clinic_id`)**: la plataforma sirve a varias clínicas (ADR [0001](./adr/0001-multi-tenancy-por-pertenencia-y-rls-transaccional.md), spec 02). Cada tabla de datos de una clínica lleva `clinic_id NOT NULL` hacia `clinics(id)` y RLS con la política *restrictive* `tenant_isolation`, que compara `clinic_id` con `app_current_clinic_id()` (el ajuste de transacción `app.clinic_id` que abre `TenantScope`). Solo son globales `clinics`, las tablas de identidad (`users`, `sessions`, `user_mfa_recovery_codes`), los catálogos (`cid10_codes`, `ciap2_codes`), `rate_limit_counters` y `clinic_settings` (heredada; desaparece en el *contract*). `audit_logs` es mixta: `clinic_id` anulable, `NULL` = evento de plataforma. Ver §3.0.
+6. **Extensibilidad sin Facturación en MVP**: El MVP no incluye módulos financieros ni pagos; sin embargo, `appointments` y `encounters` actúan como anclas limpias a las que en fases futuras podrán vincularse tablas de `health_insurances`, `price_tables` o `invoices` sin refactorizar el núcleo clínico.
 
 ---
 
@@ -60,11 +61,39 @@ erDiagram
     ciap2_codes ||--o{ patient_conditions : classifies
 
     users ||--o{ audit_logs : performs
+
+    clinics ||--o{ user_roles : "clinic_id (todas las tablas de clínica)"
 ```
 
 ---
 
 ## 3. Definición Detallada de Tablas (PostgreSQL)
+
+### 3.0 Clínicas (tenants)
+
+#### `clinics`
+Una fila por clínica de la plataforma. Tabla global (sin `clinic_id`); su propia RLS (`clinic_self`) deja que una clínica se lea solo a sí misma. El rol de la app no tiene `INSERT` ni `DELETE`: las clínicas se dan de alta con el rol propietario (CLI de provisión, spec 02 ticket 11).
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | La clínica nº 1 (Clínica Chang) usa el id fijo `00000000-0000-7000-8000-000000000001` (`LEGACY_CLINIC_ID`) |
+| `slug` | `VARCHAR(60)` | `UNIQUE NOT NULL`, `^[a-z0-9]+(-[a-z0-9]+)*$` | Identificador legible |
+| `display_name` / `legal_name` | `TEXT` | `NOT NULL` | Nombre visible y razón social |
+| `cnpj` / `cnes` | `VARCHAR(32)` | `NULL` | Datos legales impresos en los PDF |
+| `address_street`, `address_number`, `address_complement`, `address_neighborhood`, `address_cep`, `address_uf`, `city` | `TEXT` / `VARCHAR` | `NULL` (`address_cep` 8 dígitos) | Dirección por campos |
+| `phone` / `email` | `VARCHAR` | `NULL` | Contacto |
+| `verification_prefix` | `VARCHAR(4)` | `UNIQUE NOT NULL`, `^[A-Z]{2,4}$` | Prefijo de los códigos de verificación (`CC` para la nº 1) |
+| `status` | `clinic_status` | `NOT NULL DEFAULT 'ACTIVE'` | `ACTIVE` o `SUSPENDED` |
+| `timezone` | `VARCHAR(64)` | `NOT NULL DEFAULT 'America/Bahia'` | Reservado; la lógica sigue usando `APP_TIMEZONE` |
+| `created_at` / `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Auditoría temporal |
+
+#### Columna `clinic_id` en las tablas de clínica
+- Se declara con el helper `tenantColumn()` (`src/db/schema/tenancy.ts`): `UUID NOT NULL REFERENCES clinics(id)`.
+- **Fase *expand*** (migraciones `0019`/`0020`): el default es `COALESCE(app_current_clinic_id(), LEGACY_CLINIC_ID)`, de modo que el código aún sin `TenantScope` sigue escribiendo en la clínica nº 1. La política `tenant_isolation` está en **modo legado**: `app_current_clinic_id() IS NULL OR clinic_id = app_current_clinic_id()`, así que sin scope se ve todo, como antes. Con scope, el aislamiento ya es real.
+- **Fase *contract*** (ticket 09): el default pasa a ser solo `app_current_clinic_id()`, desaparece la salida `IS NULL` y las FK entre tablas de clínica pasan a ser compuestas `(clinic_id, x_id)`.
+- Toda tabla nueva de clínica usa `tenantColumn()` y llama a `CALL enable_tenant_isolation('<tabla>')` en su migración. El test de clasificación (`src/db/__tests__/tenancy-classification.integration.test.ts`) falla si una tabla de `public` no está en la lista de globales y le falta la columna, el default, la RLS o las políticas canónicas.
+- Psicología: `enable_tenant_isolation(..., open_rows => false)` añade solo la política *restrictive*; la permissive sigue siendo la del propietario, así que la regla es clínica **y** psicóloga.
+- **Unicidad por clínica** (creada junto a la global, que cada lote elimina): `patients (clinic_id, cpf)` y `(clinic_id, cns)` parciales, `rooms (clinic_id, code)`, `specialties (clinic_id, code)`, `service_prices (clinic_id, name)`, `payments (clinic_id, receipt_number)`, `professionals (clinic_id, user_id)` y `(clinic_id, council_type, council_number, council_uf)`, `user_roles (clinic_id, user_id, role)`.
 
 ### 3.1 Identidad, Accesos y Estructura de la Clínica
 
@@ -568,6 +597,7 @@ Registro *append-only* de toda lectura, creación, modificación, exportación o
 | Columna | Tipo | Restricciones | Descripción |
 |---|---|---|---|
 | `id` | `UUID` | `PK` (UUIDv7) | Identificador único |
+| `clinic_id` | `UUID` | `FK -> clinics(id) NULL` | Clínica del evento; `NULL` = evento de plataforma (login, CLI). Política `tenant_isolation` con `IS NOT DISTINCT FROM`: una clínica ve solo sus eventos |
 | `actor_id` | `UUID` | `FK -> users(id) NULL` | Usuario autenticado (`NULL` si fallo pre-auth) |
 | `actor_role` | `VARCHAR(30)` | `NULL` | Rol activo en la operación |
 | `action` | `VARCHAR(60)` | `NOT NULL` | Código de la acción (`PATIENT_VIEWED`, `CLINICAL_RECORD_SIGNED`, `PSYCHOLOGY_RECORD_VIEWED`, `DOCUMENT_EXPORTED`, `LOGIN_FAILED`, etc.). Los valores válidos salen del registro tipado `AUDIT_ACTIONS` (`src/lib/audit/audit-actions.ts`), y solo `recordAuditEvent` escribe filas. |
@@ -599,5 +629,6 @@ Registro *append-only* de toda lectura, creación, modificación, exportación o
 | Prohibido eliminar pacientes con historial | Trigger `BEFORE DELETE` en `patients` verificando registros clínicos/psicológicos | CFM (20 años) + LGPD Art. 16 |
 | Alergia declarada revisada una sola vez | Trigger `BEFORE UPDATE OR DELETE` + `REVOKE DELETE` en `patient_allergy_reports` | Trazabilidad clínica (CFM) |
 | Auditoría inalterable | `REVOKE UPDATE, DELETE` en `audit_logs` | LGPD Art. 37 y Art. 46 |
+| Aislamiento entre clínicas | `clinic_id` + RLS `tenant_isolation` (*restrictive*) en cada tabla de clínica; ajuste de transacción `app.clinic_id` | LGPD (cada clínica es controladora) |
 | PDF emitido inmutable | Trigger + `REVOKE UPDATE, DELETE` en `clinical_document_files`; almacén de escritura única; SHA-256 verificado en cada descarga | CFM Res. nº 2.381/2024 / ICP-Brasil (spec 05) |
 | Cero colisiones entre secretarias | `version` optimista + `EXCLUDE USING gist` en `appointments` | Operación concurrente |

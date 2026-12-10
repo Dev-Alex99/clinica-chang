@@ -6,6 +6,7 @@ import { maxLinesRatchet } from "./max-lines-ratchet.mjs";
 import { noApiJsonCast } from "./no-api-json-cast.mjs";
 import { noConcurrentTransactionQueries } from "./no-concurrent-transaction-queries.mjs";
 import { noRatchetDisable } from "./no-ratchet-disable.mjs";
+import { noRawDbImport } from "./no-raw-db-import.mjs";
 import { parseRatchets } from "./ratchets-file.mjs";
 
 /** Default cap for any file that is not in the legacy list. */
@@ -15,12 +16,19 @@ export const MAX_LINES_RULE = "clinica/max-lines-ratchet";
 export const API_JSON_CAST_RULE = "clinica/no-api-json-cast";
 export const NO_RATCHET_DISABLE_RULE = "clinica/no-ratchet-disable";
 export const CONCURRENT_TX_QUERIES_RULE = "clinica/no-concurrent-transaction-queries";
+export const RAW_DB_IMPORT_RULE = "clinica/no-raw-db-import";
 
 /** Project source whose size is capped (root config files are left out). */
 export const MAX_LINES_FILES = ["src/**", "e2e/**", "scripts/**", "eslint-rules/**"];
 
 /** Application code that consumes API responses. */
 export const API_JSON_CAST_FILES = ["src/**/*.{ts,tsx}"];
+
+/** Code that could query clinic tables; it must go through a TenantScope (spec 02, D4). */
+export const RAW_DB_IMPORT_FILES = ["src/**/*.{ts,tsx}", "e2e/**/*.ts"];
+
+/** The database module itself: it defines the raw handle and builds TenantScope on it. */
+export const RAW_DB_HANDLE_OWNERS = ["src/db/index.ts", "src/db/tenant-scope.ts"];
 
 export const RATCHETS_FILE = path.join(import.meta.dirname, "ratchets.json");
 
@@ -34,6 +42,7 @@ export const clinicaPlugin = {
     "no-api-json-cast": noApiJsonCast,
     "no-concurrent-transaction-queries": noConcurrentTransactionQueries,
     "no-ratchet-disable": noRatchetDisable,
+    "no-raw-db-import": noRawDbImport,
   },
 };
 
@@ -43,7 +52,11 @@ export const clinicaPlugin = {
  */
 export function readRatchets(repoRoot) {
   const ratchets = parseRatchets(readFileSync(RATCHETS_FILE, "utf8"));
-  const missing = [...Object.keys(ratchets.maxLines), ...Object.keys(ratchets.apiJsonCasts)].filter(
+  const missing = [
+    ...Object.keys(ratchets.maxLines),
+    ...Object.keys(ratchets.apiJsonCasts),
+    ...Object.keys(ratchets.rawDbImports ?? {}),
+  ].filter(
     (relativePath) => !existsSync(path.join(repoRoot, relativePath)),
   );
   if (missing.length > 0) {
@@ -68,7 +81,9 @@ export const RATCHETS_MEASURE_ENV = "CLINICA_RATCHETS_MEASURE";
  * @returns {Ratchets}
  */
 export function ratchetsForLint(repoRoot) {
-  return process.env[RATCHETS_MEASURE_ENV] === "1" ? { maxLines: {}, apiJsonCasts: {} } : readRatchets(repoRoot);
+  return process.env[RATCHETS_MEASURE_ENV] === "1"
+    ? { maxLines: {}, apiJsonCasts: {}, rawDbImports: {} }
+    : readRatchets(repoRoot);
 }
 
 /**
@@ -104,6 +119,13 @@ export function ratchetConfig(ratchets) {
       files: API_JSON_CAST_FILES,
       rules: {
         [API_JSON_CAST_RULE]: ["error", { legacy: ratchets.apiJsonCasts }],
+      },
+    },
+    {
+      files: RAW_DB_IMPORT_FILES,
+      ignores: RAW_DB_HANDLE_OWNERS,
+      rules: {
+        [RAW_DB_IMPORT_RULE]: ["error", { legacy: ratchets.rawDbImports ?? {} }],
       },
     },
   ];

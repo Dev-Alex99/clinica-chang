@@ -16,6 +16,7 @@ import { spawnSync } from "node:child_process";
 import {
   API_JSON_CAST_RULE,
   MAX_LINES_RULE,
+  RAW_DB_IMPORT_RULE,
   RATCHETS_FILE,
   RATCHETS_MEASURE_ENV,
 } from "../eslint-rules/index.mjs";
@@ -80,7 +81,7 @@ function measure() {
   }
 
   /** @type {Ratchets} */
-  const measured = { maxLines: {}, apiJsonCasts: {} };
+  const measured = { maxLines: {}, apiJsonCasts: {}, rawDbImports: {} };
   for (const result of parsed) {
     const relativePath = relativeLintPath(repoRoot, result.filePath);
     if (result.messages.some((message) => message.ruleId === MAX_LINES_RULE)) {
@@ -89,6 +90,10 @@ function measure() {
     const casts = result.messages.filter((message) => message.ruleId === API_JSON_CAST_RULE).length;
     if (casts > 0) {
       measured.apiJsonCasts[relativePath] = casts;
+    }
+    const rawImports = result.messages.filter((message) => message.ruleId === RAW_DB_IMPORT_RULE).length;
+    if (rawImports > 0) {
+      measured.rawDbImports[relativePath] = rawImports;
     }
   }
   return measured;
@@ -137,5 +142,10 @@ if (mode === "rebaseline") {
   writeRatchets({
     maxLines: tighten(stored.maxLines, measured.maxLines, "max-lines"),
     apiJsonCasts: tighten(stored.apiJsonCasts, measured.apiJsonCasts, "api-json-casts"),
+    // A ratchet not adopted yet starts from today's debt; once recorded it can only shrink.
+    rawDbImports:
+      stored.rawDbImports === undefined
+        ? measured.rawDbImports
+        : tighten(stored.rawDbImports, measured.rawDbImports, "raw-db-imports"),
   });
 }

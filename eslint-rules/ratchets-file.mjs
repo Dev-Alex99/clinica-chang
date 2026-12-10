@@ -10,6 +10,8 @@ const ratchetsSchema = z
   .object({
     maxLines: allowances,
     apiJsonCasts: allowances,
+    // Optional: absent means "not adopted yet" (a branch older than the ratchet), not "no debt".
+    rawDbImports: allowances.optional(),
   })
   .strict();
 
@@ -37,7 +39,7 @@ export function parseRatchets(text, source = RATCHETS_PATH) {
       (issue) => `${issue.path.length > 0 ? issue.path.join(".") : "(root)"}: ${issue.message}`,
     );
     throw new Error(
-      `${source} must be { maxLines, apiJsonCasts } mapping file paths to integers >= 1. ${problems.join("; ")}`,
+      `${source} must be { maxLines, apiJsonCasts, rawDbImports? } mapping file paths to integers >= 1. ${problems.join("; ")}`,
     );
   }
   return result.data;
@@ -62,6 +64,7 @@ export function formatRatchets(ratchets) {
   const sorted = {
     maxLines: sortedEntries(ratchets.maxLines),
     apiJsonCasts: sortedEntries(ratchets.apiJsonCasts),
+    ...(ratchets.rawDbImports === undefined ? {} : { rawDbImports: sortedEntries(ratchets.rawDbImports) }),
   };
   return `${JSON.stringify(sorted, null, 2)}\n`;
 }

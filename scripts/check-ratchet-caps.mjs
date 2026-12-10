@@ -61,6 +61,10 @@ function main() {
   const raised = [
     ...raisedCaps(base.maxLines, head.maxLines, "maxLines"),
     ...raisedCaps(base.apiJsonCasts, head.apiJsonCasts, "apiJsonCasts"),
+    // Compared only once the base has adopted the ratchet: the adopting branch records today's debt.
+    ...(base.rawDbImports === undefined
+      ? []
+      : raisedCaps(base.rawDbImports, head.rawDbImports ?? {}, "rawDbImports")),
   ];
   if (raised.length === 0) {
     process.stdout.write("Ratchet caps: none raised.\n");

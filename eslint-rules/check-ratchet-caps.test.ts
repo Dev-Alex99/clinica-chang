@@ -9,6 +9,7 @@ const script = path.resolve(__dirname, "../scripts/check-ratchet-caps.mjs");
 interface Ratchets {
   maxLines: Record<string, number>;
   apiJsonCasts: Record<string, number>;
+  rawDbImports?: Record<string, number>;
 }
 
 const BASE: Ratchets = {
@@ -82,6 +83,27 @@ describe("check-ratchet-caps", () => {
 
     expect(status).toBe(1);
     expect(output).toContain("src/new.tsx");
+  });
+
+  it("lets the branch that adopts the raw-handle ratchet record today's importers", () => {
+    writeRatchets({ ...BASE, rawDbImports: { "src/big.tsx": 1, "src/other.ts": 2 } });
+    commit("feat(lint): adopt the raw database handle ratchet");
+
+    expect(checkAgainstMain().status).toBe(0);
+  });
+
+  it("fails when a file gains a raw-handle allowance after the ratchet was adopted", () => {
+    git("checkout", "-q", "main");
+    writeRatchets({ ...BASE, rawDbImports: { "src/big.tsx": 1 } });
+    commit("feat(lint): adopt the raw database handle ratchet");
+    git("checkout", "-q", "-B", "feature");
+    writeRatchets({ ...BASE, rawDbImports: { "src/big.tsx": 1, "src/new.ts": 1 } });
+    commit("feat: new raw import");
+
+    const { status, output } = checkAgainstMain();
+
+    expect(status).toBe(1);
+    expect(output).toContain("rawDbImports: src/new.ts gained an allowance of 1");
   });
 
   it("compares against the merge-base, so caps lowered on the target branch later do not count", () => {

@@ -17,6 +17,7 @@ const DRIVER_FILES = [
 interface Ratchets {
   maxLines: Record<string, number>;
   apiJsonCasts: Record<string, number>;
+  rawDbImports?: Record<string, number>;
 }
 
 const BASE: Ratchets = {
@@ -138,6 +139,34 @@ describe("ratchets.json merge driver", () => {
       maxLines: { "src/a.tsx": 900, "src/b.tsx": 800 },
       apiJsonCasts: { "src/a.tsx": 3 },
     });
+  });
+
+  it("keeps the raw-handle list of the side that has it when the other branch predates that ratchet", () => {
+    runSetup();
+
+    const { status, output } = mergeBranches(
+      { ...BASE, rawDbImports: { "src/a.tsx": 1, "src/b.tsx": 2 } },
+      { ...BASE, maxLines: { ...BASE.maxLines, "src/c.tsx": 650 } },
+    );
+
+    expect(status, output).toBe(0);
+    expect(readRatchets()).toEqual({
+      maxLines: { "src/a.tsx": 900, "src/b.tsx": 800, "src/c.tsx": 650 },
+      apiJsonCasts: BASE.apiJsonCasts,
+      rawDbImports: { "src/a.tsx": 1, "src/b.tsx": 2 },
+    });
+  });
+
+  it("lowers the raw-handle list like any other ratchet when both sides have it", () => {
+    runSetup();
+
+    const { status, output } = mergeBranches(
+      { ...BASE, rawDbImports: { "src/a.tsx": 1, "src/b.tsx": 2 } },
+      { ...BASE, rawDbImports: { "src/b.tsx": 1 } },
+    );
+
+    expect(status, output).toBe(0);
+    expect(readRatchets()).toEqual({ ...BASE, rawDbImports: { "src/b.tsx": 1 } });
   });
 
   it("reports a conflict, naming the problem, when a side is not a valid ratchets file", () => {
