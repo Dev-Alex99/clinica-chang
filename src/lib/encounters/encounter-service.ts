@@ -15,6 +15,8 @@ import {
 import { ENCOUNTER_PRIORITIES, ENCOUNTER_STATUSES } from "@/db/schema/enums";
 import type { EncounterPriority, EncounterStatus } from "@/db/schema/enums";
 import { generateUuidV7 } from "@/db/uuid";
+import { syncAppointmentWithClosedEncounter } from "@/lib/appointments/appointment-encounter-sync";
+import { InvalidAppointmentTransitionError } from "@/lib/appointments/appointment-transitions";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { DbOrTx } from "@/lib/audit/audit-service";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
@@ -684,7 +686,7 @@ export async function checkInEncounter(
 /**
  * Transitions an encounter to a new lifecycle state with strict RBAC,
  * state-machine enforcement, optimistic locking (`version`), automatic
- * timestamps, appointment completion sync, fail-closed audit, and `pg_notify`.
+ * timestamps, appointment sync on closure, fail-closed audit, and `pg_notify`.
  */
 export async function transitionEncounter(
   actor: AuthActor,
@@ -756,16 +758,8 @@ export async function transitionEncounter(
       throw new OptimisticLockError(existing.id, input.version);
     }
 
-    if (input.targetStatus === "FINISHED" && updated.appointmentId !== null) {
-      await tx
-        .update(appointments)
-        .set({
-          status: "COMPLETED",
-          version: sql`${appointments.version} + 1`,
-          updatedAt: now,
-        })
-        .where(eq(appointments.id, updated.appointmentId));
-    }
+    const syncContext = { actorId: actor.userId, actorRole: resolveActorRole(actor), clientMeta, now };
+    await syncAppointmentWithClosedEncounter(tx, updated, syncContext);
 
     await recordAuditEvent(tx, {
       actorId: actor.userId,
@@ -972,7 +966,11 @@ export function mapEncounterRouteError(error: unknown): NextResponse {
     );
   }
 
-  if (error instanceof OptimisticLockError || error instanceof EncounterConflictError) {
+  if (
+    error instanceof OptimisticLockError ||
+    error instanceof EncounterConflictError ||
+    error instanceof InvalidAppointmentTransitionError
+  ) {
     return NextResponse.json(
       {
         type: "about:blank",
