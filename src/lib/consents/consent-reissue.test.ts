@@ -231,6 +231,28 @@ describe("TCLE blocked state and link reissue", () => {
     });
   });
 
+  it("issues a single new link when the same blocked term is reissued twice at once", async () => {
+    const patientId = await insertAdultPatient();
+    const blocked = await issueTerm(patientId);
+    await blockTerm(blocked.token);
+
+    const outcomes = await Promise.allSettled([
+      reissueConsentTerm(doctorActor, blocked.id, staffMeta, db),
+      reissueConsentTerm(doctorActor, blocked.id, staffMeta, db),
+    ]);
+
+    expect(outcomes.filter((outcome) => outcome.status === "fulfilled")).toHaveLength(1);
+    const refusal = outcomes.find((outcome) => outcome.status === "rejected");
+    expect(refusal?.status === "rejected" ? refusal.reason : null).toMatchObject({
+      statusCode: 409,
+      code: "CONSENT_TERM_ALREADY_REISSUED",
+      userMessagePtBr:
+        "Já existe um novo link pendente para este termo. Use o link gerado ou aguarde a expiração.",
+    });
+    const listed = await listPatientConsents(doctorActor, { patientId }, staffMeta, db);
+    expect(listed.map((consent) => consent.status).sort()).toEqual(["BLOCKED", "PENDING"]);
+  });
+
   it("refuses to reissue a term that is not blocked with 409", async () => {
     const patientId = await insertAdultPatient();
     const pending = await issueTerm(patientId);

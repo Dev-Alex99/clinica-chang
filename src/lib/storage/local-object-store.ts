@@ -1,4 +1,5 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { link, mkdir, open, readFile, unlink } from "node:fs/promises";
 import { dirname, resolve, sep } from "node:path";
 import type { ImmutableObjectStore } from "./object-store";
 import {
@@ -26,9 +27,20 @@ export function resolveObjectPath(baseDir: string, key: string): string {
   return fullPath;
 }
 
+/** Flushes a directory entry (a new link) to disk. */
+async function syncDirectory(directory: string): Promise<void> {
+  const handle = await open(directory, "r");
+  try {
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+}
+
 /**
- * Local filesystem adapter: each object is created exclusively (`wx`) and
- * read-only, so neither the app nor a retry can overwrite an issued file.
+ * Local filesystem adapter: each object is read-only and published atomically,
+ * so neither the app nor a retry can overwrite an issued file, and a crash never
+ * leaves a partial file under the object's key.
  */
 export class LocalFilesystemObjectStore implements ImmutableObjectStore {
   public readonly bucketName: string;
@@ -43,16 +55,34 @@ export class LocalFilesystemObjectStore implements ImmutableObjectStore {
     return resolveObjectPath(this.baseDir, key);
   }
 
+  /**
+   * Writes and fsyncs a temporary file in the target directory, publishes it with
+   * `link` (which fails atomically with `EEXIST` when the key exists), then removes
+   * the temporary name and fsyncs the directory. A crash leaves at most an unreferenced
+   * `*.partial` file, which the orphan reconciliation removes.
+   */
   public async putImmutable(key: string, bytes: Uint8Array, _contentType: string): Promise<void> {
     const targetPath = this.resolveSafePath(key);
-    await mkdir(dirname(targetPath), { recursive: true });
+    const directory = dirname(targetPath);
+    const temporaryPath = `${targetPath}.${randomUUID()}.partial`;
+    await mkdir(directory, { recursive: true });
+    const handle = await open(temporaryPath, "wx", READ_ONLY_FILE_MODE);
     try {
-      await writeFile(targetPath, bytes, { flag: "wx", mode: READ_ONLY_FILE_MODE });
+      await handle.writeFile(bytes);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    try {
+      await link(temporaryPath, targetPath);
     } catch (error: unknown) {
       if (hasErrorCode(error, "EEXIST")) {
         throw new ObjectAlreadyExistsError(key);
       }
       throw error;
+    } finally {
+      await unlink(temporaryPath);
+      await syncDirectory(directory);
     }
   }
 

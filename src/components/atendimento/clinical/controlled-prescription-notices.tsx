@@ -95,7 +95,7 @@ export function PrescriptionCategoryPicker({
   );
 }
 
-/** The category a medication calls for, from the catalog and the known controlled DCBs. */
+/** The category a medication calls for, from the catalog and the known controlled and antimicrobial DCBs. */
 export function suggestedPrescriptionCategory(
   medication: string,
   catalogId: string | undefined,
@@ -104,13 +104,13 @@ export function suggestedPrescriptionCategory(
   if (classification.controlled?.requiredForm === "RECEITA_CONTROLE_ESPECIAL") {
     return "CONTROLLED_SPECIAL";
   }
-  return classification.catalogItem?.isAntimicrobial === true ? "ANTIMICROBIAL" : null;
+  return classification.isAntimicrobial ? "ANTIMICROBIAL" : null;
 }
 
 export const OUT_OF_CATALOG_WARNING =
   "Medicamento fora do catálogo: verifique se é sujeito a controle especial (Portaria 344/98).";
 
-/** Items neither in the catalog nor naming a known controlled substance. */
+/** Items neither in the catalog nor naming a known controlled or antimicrobial substance. */
 export function OutOfCatalogNotice({ items }: { readonly items: readonly PrescriptionItemDto[] }) {
   const unrecognized = items
     .filter((item) => classifyPrescribedMedication(item.medication, item.catalogId).isUnrecognized)

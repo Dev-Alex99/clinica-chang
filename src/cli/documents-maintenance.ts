@@ -134,7 +134,7 @@ async function runReconcile(
 
 /**
  * Operator commands for the issued-document store, run from the production
- * image (`node /app/docker/documents-maintenance.mjs <command>`) or with
+ * image (`node /app/docker/documents-maintenance.cjs <command>`) or with
  * `pnpm documents:<command>`. Prints only counts, opaque keys and technical
  * IDs (no PHI). Returns the process exit code.
  */

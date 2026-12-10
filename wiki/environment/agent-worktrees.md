@@ -39,6 +39,13 @@
 - On 2026-12-10, as of `clinica-chang@7034b3e` (ticket 00/08), Vitest global setup drops and recreates a per-worktree `*_test` database whose applied migration history is no longer a prefix of the journal (`src/test/migration-history.ts`). A diverged `*_dev` database is refused instead. This replaced the manual `recreateTestDatabase` step that tickets 01/13, 01/14 and 01/06 had needed after renumbering a migration.
 - On 2026-12-10, running about 10 agents at once pushed the load average to about 43 on 14 cores, and one E2E run failed with a DB connection timeout. The chief of staff then limited concurrency to about 5 implementers.
 
+### 2026-12-10 — Incident: main checkout switched to `main` by a non-isolated agent
+- On 2026-12-10, a non-isolated subagent (a reviewer or spec writer reading code in the main checkout) ran `checkout: moving from integ/01-launch-defects to main`, according to the reflog. The chief of staff's next fast-forward merge then advanced `main` to `a054233` by mistake. It was reset to its original commit `b9551a9` within minutes, and `integ/01-launch-defects` was moved to `a054233`. No work was lost.
+- On 2026-12-10, two mitigations were adopted:
+  - Merges now go through `research/tools/merge-into.sh <integ> <src>`. It locates the worktree where the integration branch is checked out, asserts the branch, and refuses `main`.
+  - Spec-02 integration lives in its own worktree, `.claude/worktrees/integ-02`.
+  - Non-isolated agents (reviewers, spec writers) are told to read through `git show`/`git diff <range>` and never run checkout or switch.
+
 ## Related Pages
 - [Doctor-First Program](../decisions/doctor-first-program.md)
 - [Wiki Index](../index.md)

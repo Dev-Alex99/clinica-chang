@@ -23,6 +23,7 @@ import { generateUuidV7 } from "@/db/uuid";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { LocalFilesystemObjectStore } from "@/lib/storage/local-object-store";
+import type { ImmutableObjectStore } from "@/lib/storage/object-store";
 import { LocalFilesystemObjectStoreJanitor } from "@/lib/storage/local-object-store-janitor";
 import { backfillMissingDocumentPdfs } from "./backfill-document-pdfs";
 import { createClinicalDocument } from "./document-service";
@@ -278,22 +279,46 @@ describe("Document PDF maintenance: legacy backfill and orphan reconciliation", 
       expect(afterSecond).toEqual(afterFirst);
     });
 
-    it("adopts the object an interrupted run already stored instead of failing on the write-once key", async () => {
+    it("adopts the object an interrupted run already stored when it is exactly the rendered PDF", async () => {
       const legacyId = await insertLegacyDocument();
-      const interruptedBytes = new TextEncoder().encode("%PDF-1.7 stored before the crash");
+      // The run dies after storing the object and before recording its row.
+      const crashingStore: ImmutableObjectStore = {
+        bucketName: store.bucketName,
+        get: (key) => store.get(key),
+        putImmutable: async (key, bytes, contentType) => {
+          await store.putImmutable(key, bytes, contentType);
+          throw new Error("process killed");
+        },
+      };
+      const interrupted = await backfillMissingDocumentPdfs(crashingStore, db, { documentIds: [legacyId] });
+
+      const run = await backfillMissingDocumentPdfs(store, db, { documentIds: [legacyId] });
+      const archive = await snapshotArchive([legacyId]);
+
+      expect(interrupted.failed.map((failure) => failure.documentId)).toEqual([legacyId]);
+      expect(run).toEqual({ backfilled: [legacyId], failed: [] });
+      expect(archive.files).toHaveLength(1);
+      expect(archive.storedHashes).toEqual([archive.files[0]?.sha256]);
+      expect(archive.auditCount).toBe(1);
+    });
+
+    it("never adopts an object that differs from the rendered PDF, such as a truncated write", async () => {
+      const legacyId = await insertLegacyDocument();
       await store.putImmutable(
         `documents/${legacyId}/legacy-regenerated.pdf`,
-        interruptedBytes,
+        new TextEncoder().encode("%PDF-1.7 trunc"),
         "application/pdf",
       );
 
       const run = await backfillMissingDocumentPdfs(store, db, { documentIds: [legacyId] });
       const archive = await snapshotArchive([legacyId]);
 
-      expect(run).toEqual({ backfilled: [legacyId], failed: [] });
-      expect(archive.files).toHaveLength(1);
-      expect(archive.files[0]?.sha256).toBe(sha256Hex(interruptedBytes));
-      expect(archive.auditCount).toBe(1);
+      expect(run).toEqual({
+        backfilled: [],
+        failed: [{ documentId: legacyId, errorName: "StoredObjectMismatchError" }],
+      });
+      expect(archive.files).toEqual([]);
+      expect(archive.auditCount).toBe(0);
     });
   });
 

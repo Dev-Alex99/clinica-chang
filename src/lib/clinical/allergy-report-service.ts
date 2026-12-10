@@ -145,14 +145,49 @@ export async function loadPendingAllergyReports(
     .orderBy(asc(patientAllergyReports.reportedAt), asc(patientAllergyReports.id));
 }
 
-/** Lists a patient's pending reports; audited as `PATIENT_ALLERGY_REPORTS_VIEWED`. */
+/**
+ * Runs the authorization `check`; when it refuses, records `ACCESS_DENIED` on the patient's
+ * allergy reports (no PHI: the reason names the operation only) before rethrowing.
+ */
+async function authorizeOrAuditDenial<T>(
+  db: AppDatabase,
+  actor: AuthActor,
+  rawPatientId: string,
+  clientMeta: RequestClientMetadata | undefined,
+  operation: "list" | "review",
+  check: () => T,
+): Promise<T> {
+  try {
+    return check();
+  } catch (error: unknown) {
+    if (error instanceof AuthorizationError) {
+      const patientId = patientIdParamSchema.safeParse(rawPatientId);
+      await recordAuditEvent(db, {
+        actorId: actor.userId,
+        actorRole: resolveActorRole(actor),
+        action: "ACCESS_DENIED",
+        resourceType: "patient_allergy_report",
+        resourceId: null,
+        patientId: patientId.success ? patientId.data : null,
+        ipAddress: clientMeta?.ipAddress ?? null,
+        userAgent: clientMeta?.userAgent ?? null,
+        metadata: { reason: `Actor denied ${operation} of patient-reported allergies` },
+      });
+    }
+    throw error;
+  }
+}
+
+/** Lists a patient's pending reports; audited as `PATIENT_ALLERGY_REPORTS_VIEWED` (denials as `ACCESS_DENIED`). */
 export async function listPendingAllergyReports(
   actor: AuthActor,
   rawPatientId: string,
   clientMeta?: RequestClientMetadata,
   db: AppDatabase = getDb(),
 ): Promise<readonly PendingAllergyReport[]> {
-  assertAuthorized(actor, "clinical_alerts", "read");
+  await authorizeOrAuditDenial(db, actor, rawPatientId, clientMeta, "list", () =>
+    assertAuthorized(actor, "clinical_alerts", "read"),
+  );
   const patientId = patientIdParamSchema.parse(rawPatientId);
 
   const reports = await loadPendingAllergyReports(db, patientId);
@@ -172,7 +207,8 @@ export async function listPendingAllergyReports(
 
 /**
  * Confirms a pending report into one or more recorded allergies, or dismisses it with a reason.
- * Both outcomes are final and audited as `PATIENT_ALLERGY_REPORT_REVIEWED` (no PHI in metadata).
+ * Both outcomes are final and audited as `PATIENT_ALLERGY_REPORT_REVIEWED` (no PHI in metadata);
+ * a refused review is audited as `ACCESS_DENIED`.
  */
 export async function reviewAllergyReport(
   actor: AuthActor,
@@ -182,12 +218,16 @@ export async function reviewAllergyReport(
   clientMeta?: RequestClientMetadata,
   db: AppDatabase = getDb(),
 ): Promise<ReviewedAllergyReport> {
-  assertAuthorized(actor, "clinical_alerts", "update");
+  await authorizeOrAuditDenial(db, actor, rawPatientId, clientMeta, "review", () =>
+    assertAuthorized(actor, "clinical_alerts", "update"),
+  );
   const input = reviewAllergyReportSchema.parse(rawInput);
-  if (input.outcome === "CONFIRMED") {
-    assertAuthorized(actor, "clinical_alerts", "create");
-  }
-  const reviewerId = requireReviewerProfessionalId(actor);
+  const reviewerId = await authorizeOrAuditDenial(db, actor, rawPatientId, clientMeta, "review", () => {
+    if (input.outcome === "CONFIRMED") {
+      assertAuthorized(actor, "clinical_alerts", "create");
+    }
+    return requireReviewerProfessionalId(actor);
+  });
   const patientId = patientIdParamSchema.parse(rawPatientId);
   const reportId = allergyReportIdParamSchema.parse(rawReportId);
 

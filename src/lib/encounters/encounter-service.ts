@@ -734,7 +734,7 @@ export async function transitionEncounter(
     } else if (input.targetStatus === "IN_PROGRESS") {
       timestampPatch.startedAt = now;
     } else if (input.targetStatus === "FINISHED") {
-      await assertEncounterRecordSigned(tx, existing, db);
+      await assertEncounterRecordSigned(tx, existing);
       timestampPatch.finishedAt = now;
     }
 

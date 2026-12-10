@@ -2,7 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import type { AppDatabase } from "@/db";
 import { psychologyRecords } from "@/db/schema";
-import type { AppTransaction } from "@/lib/audit/audit-service";
+import type { AppTransaction, DbOrTx } from "@/lib/audit/audit-service";
 
 /**
  * Runs `operation` in a transaction scoped to one psychologist. PostgreSQL Row-Level
@@ -21,14 +21,22 @@ export async function withPsychologistScope<T>(
 
 /**
  * The only psychology fact other modules may learn: whether the encounter's psychologist
- * has signed a record for it. Runs inside that psychologist's RLS scope, in its own
- * transaction, and returns nothing but a boolean.
+ * has signed a record for it. Returns nothing but a boolean.
+ *
+ * Runs on the caller's connection: inside `dbOrTx`'s transaction as a savepoint (or in a new
+ * transaction on the pool), so a caller holding a transaction never waits for a second pooled
+ * connection. The psychologist's RLS scope is set only for this query and the previous scope
+ * is restored before the savepoint is released; on an error the savepoint rollback undoes it.
  */
 export async function hasSignedPsychologyRecordForEncounter(
   params: { readonly encounterId: string; readonly psychologistId: string },
-  db: AppDatabase = getDb(),
+  dbOrTx: DbOrTx = getDb(),
 ): Promise<boolean> {
-  return withPsychologistScope(db, params.psychologistId, async (tx) => {
+  return dbOrTx.transaction(async (tx) => {
+    const previous = await tx.execute<{ scope: string | null }>(
+      sql`SELECT current_setting('app.psychologist_id', true) AS scope`,
+    );
+    await tx.execute(sql`SELECT set_config('app.psychologist_id', ${params.psychologistId}, true)`);
     const [signed] = await tx
       .select({ id: psychologyRecords.id })
       .from(psychologyRecords)
@@ -39,6 +47,9 @@ export async function hasSignedPsychologyRecordForEncounter(
         ),
       )
       .limit(1);
+    await tx.execute(
+      sql`SELECT set_config('app.psychologist_id', ${previous.rows[0]?.scope ?? ""}, true)`,
+    );
     return signed !== undefined;
   });
 }

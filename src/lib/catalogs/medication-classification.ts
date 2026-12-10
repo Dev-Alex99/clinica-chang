@@ -1,3 +1,4 @@
+import { ANTIMICROBIAL_SUBSTANCES } from "./antimicrobial-substances";
 import { BR_MEDICATIONS_CATALOG } from "./br-clinical-catalogs";
 import type { BrMedicationCatalogItem } from "./br-clinical-catalogs";
 import {
@@ -15,7 +16,9 @@ export interface MedicationClassification {
   /** The catalog entry the text resolves to, by id (when the text still matches) or by exact name. */
   readonly catalogItem: BrMedicationCatalogItem | null;
   readonly controlled: ControlledClassification | null;
-  /** True when neither the catalog nor a known controlled DCB recognises the text. */
+  /** RDC 471/2021: a catalog antimicrobial, or an antimicrobial DCB named in the text. */
+  readonly isAntimicrobial: boolean;
+  /** True when neither the catalog nor a known controlled or antimicrobial DCB recognises the text. */
   readonly isUnrecognized: boolean;
 }
 
@@ -38,15 +41,16 @@ const KNOWN_CONTROLLED_SUBSTANCES: readonly ControlledClassification[] = [
   ...ADDITIONAL_CONTROLLED_SUBSTANCES,
 ];
 
-/** Whole-word matchers on normalized text, so "escitalopram" never matches "citalopram". */
+/** Whole-word pattern on normalized text, so "escitalopram" never matches "citalopram". */
+function wholeWordPattern(term: string): RegExp {
+  return new RegExp(`(^|[^a-z0-9])${escapeRegExp(normalizeSearchText(term))}($|[^a-z0-9])`);
+}
+
 const SUBSTANCE_MATCHERS: readonly SubstanceMatcher[] = KNOWN_CONTROLLED_SUBSTANCES.map(
-  (classification) => ({
-    pattern: new RegExp(
-      `(^|[^a-z0-9])${escapeRegExp(normalizeSearchText(classification.substanceDcb))}($|[^a-z0-9])`,
-    ),
-    classification,
-  }),
+  (classification) => ({ pattern: wholeWordPattern(classification.substanceDcb), classification }),
 );
+
+const ANTIMICROBIAL_PATTERNS: readonly RegExp[] = ANTIMICROBIAL_SUBSTANCES.map(wholeWordPattern);
 
 /** Stricter first: a form the system cannot print outranks the printable RCE. */
 function strictest(
@@ -72,6 +76,12 @@ export function findControlledSubstances(text: string): readonly ControlledClass
   );
 }
 
+/** True when `text` names, as a whole word, an antimicrobial DCB. */
+export function mentionsAntimicrobial(text: string): boolean {
+  const normalized = normalizeSearchText(text);
+  return ANTIMICROBIAL_PATTERNS.some((pattern) => pattern.test(normalized));
+}
+
 /**
  * A `catalogId` is honoured only while the text still equals that entry's name; otherwise
  * the text is matched by exact normalized name. Any controlled DCB in the text also counts,
@@ -88,9 +98,11 @@ export function classifyPrescribedMedication(
       ? byId
       : (CATALOG_BY_NORMALIZED_NAME.get(normalized) ?? null);
   const substances = findControlledSubstances(medication);
+  const namesAntimicrobial = mentionsAntimicrobial(medication);
   return {
     catalogItem,
     controlled: strictest([catalogItem?.controlled ?? null, ...substances]),
-    isUnrecognized: catalogItem === null && substances.length === 0,
+    isAntimicrobial: catalogItem?.isAntimicrobial === true || namesAntimicrobial,
+    isUnrecognized: catalogItem === null && substances.length === 0 && !namesAntimicrobial,
   };
 }

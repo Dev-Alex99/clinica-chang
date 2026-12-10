@@ -42,10 +42,11 @@ describe("Login rate limit on the persistent store", () => {
     vi.useRealTimers();
   });
 
-  it("answers the 13th attempt from one IP within 5 minutes with 429 and Retry-After", async () => {
+  it("lets the clinic's shared IP make 60 attempts in 5 minutes and answers the 61st with 429 and Retry-After", async () => {
+    // Ten staff logging in with MFA at the start of a shift already send 20 requests.
     const ipAddress = uniqueIpv4();
 
-    for (let attempt = 1; attempt <= 12; attempt += 1) {
+    for (let attempt = 1; attempt <= 60; attempt += 1) {
       const response = await login(loginRequest(ipAddress, `nobody.${generateUuidV7()}`));
       expect(response.status).toBe(401);
     }
