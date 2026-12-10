@@ -69,6 +69,11 @@ Las listas funcionan como un trinquete: **solo pueden bajar**.
 - `pnpm lint:ratchets --rebaseline` registra la deuda actual tal cual, y por tanto puede añadir entradas o subir topes. Solo se usa al adoptar el trinquete en una rama que ya traía esa deuda, por ejemplo al integrar una rama larga. Su diff en `ratchets.json` se revisa como cualquier otro cambio de código.
 - No se edita `ratchets.json` a mano ni se desactivan estas reglas con `eslint-disable`.
 
+Estas normas no dependen solo de la disciplina:
+- **CI rechaza cualquier tope que suba.** `node scripts/check-ratchet-caps.mjs --base <rama destino>` compara `ratchets.json` con el del *merge-base* y falla si un tope es mayor o si un archivo gana una excepción que no tenía. Solo pasa si algún commit del rango lleva el *trailer* de git `Ratchet-Rebaseline: approved`, que añade únicamente quien aprueba el *rebaseline* tras revisarlo.
+- **El lint rechaza las directivas que apagan los trinquetes.** La regla `clinica/no-ratchet-disable` da error ante cualquier comentario `eslint-disable*` o `/* eslint … */` que nombre una regla `clinica/*`, y ante los `eslint-disable` sin lista de reglas, porque también las apagan. Para otras reglas hay que nombrarlas explícitamente. Además, `reportUnusedDisableDirectives` está en `error`: una directiva que no suprime nada hace fallar el lint.
+- `ratchets.json` se valida con Zod al cargarse. Si un *merge* lo deja mal formado, el error indica la entrada rota.
+
 ---
 
 ## 3. Invariantes de Seguridad y Cumplimiento Normativo

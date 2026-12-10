@@ -127,6 +127,52 @@ describe("API response cast ratchet", () => {
   });
 });
 
+const NO_DISABLE_RULE = "clinica/no-ratchet-disable";
+const castLines = [
+  "type PatientDto = { readonly id: string };",
+  "export async function loadPatient(res: Response): Promise<PatientDto> {",
+];
+
+describe("inline directives against the ratchets", () => {
+  it.each([
+    [
+      "an eslint-disable-next-line naming a clinica rule",
+      [...castLines, "  // eslint-disable-next-line clinica/no-api-json-cast", "  return (await res.json()) as PatientDto;", "}"],
+    ],
+    [
+      "an eslint-disable-line naming a clinica rule",
+      [...castLines, "  return (await res.json()) as PatientDto; // eslint-disable-line clinica/no-api-json-cast", "}"],
+    ],
+    ["a block eslint-disable naming a clinica rule", ["/* eslint-disable clinica/max-lines-ratchet */", "export {};"]],
+    ["a blanket block eslint-disable", ["/* eslint-disable */", "export {};"]],
+    [
+      "a blanket eslint-disable-line",
+      [...castLines, "  return (await res.json()) as PatientDto; // eslint-disable-line", "}"],
+    ],
+    [
+      "a directive that also disables this rule",
+      ["/* eslint-disable clinica/no-ratchet-disable, clinica/max-lines-ratchet */", "export {};"],
+    ],
+    ["an inline config comment turning a clinica rule off", ['/* eslint clinica/max-lines-ratchet: "off" */', "export {};"]],
+  ])("rejects %s", async (_label, lines) => {
+    expect(await ruleIdsFor(componentPath, `${lines.join("\n")}\n`)).toContain(NO_DISABLE_RULE);
+  });
+
+  it("still allows naming other rules", async () => {
+    const code = ["export function warn(): void {", "  // eslint-disable-next-line no-console", '  console.warn("x");', "}", ""];
+
+    expect(await ruleIdsFor(componentPath, code.join("\n"))).toEqual([]);
+  });
+
+  it("fails on a disable directive that suppresses nothing", async () => {
+    const code = ["// eslint-disable-next-line no-console", "export const answer = 42;", ""];
+    const [result] = await eslint.lintText(code.join("\n"), { filePath: path.join(repoRoot, componentPath) });
+
+    expect(result?.errorCount).toBe(1);
+    expect(result?.messages[0]?.message).toMatch(/Unused eslint-disable directive/);
+  });
+});
+
 describe("lint scope", () => {
   it.each([".claude/worktrees/agent-x/src/db/seed.ts", ".scratch/00-environment/notes.ts"])(
     "does not lint nested agent worktrees or scratch files (%s)",

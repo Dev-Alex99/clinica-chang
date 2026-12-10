@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { maxLinesRatchet } from "./max-lines-ratchet.mjs";
 import { noApiJsonCast } from "./no-api-json-cast.mjs";
+import { noRatchetDisable } from "./no-ratchet-disable.mjs";
 import { parseRatchets } from "./ratchets-file.mjs";
 
 /** Default cap for any file that is not in the legacy list. */
@@ -10,6 +11,7 @@ export const MAX_LINES = 600;
 
 export const MAX_LINES_RULE = "clinica/max-lines-ratchet";
 export const API_JSON_CAST_RULE = "clinica/no-api-json-cast";
+export const NO_RATCHET_DISABLE_RULE = "clinica/no-ratchet-disable";
 
 /** Project source whose size is capped (root config files are left out). */
 export const MAX_LINES_FILES = ["src/**", "e2e/**", "scripts/**", "eslint-rules/**"];
@@ -27,6 +29,7 @@ export const clinicaPlugin = {
   rules: {
     "max-lines-ratchet": maxLinesRatchet,
     "no-api-json-cast": noApiJsonCast,
+    "no-ratchet-disable": noRatchetDisable,
   },
 };
 
@@ -58,6 +61,11 @@ export function ratchetConfig(ratchets) {
   return [
     {
       plugins: { clinica: clinicaPlugin },
+      // A directive that suppresses nothing is an error, so stale exemptions cannot pile up.
+      linterOptions: { reportUnusedDisableDirectives: "error" },
+      rules: {
+        [NO_RATCHET_DISABLE_RULE]: "error",
+      },
     },
     {
       files: MAX_LINES_FILES,
