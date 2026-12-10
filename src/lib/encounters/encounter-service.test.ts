@@ -32,7 +32,7 @@ import {
 } from "./encounter-service";
 import { CLINIC_QUEUE_CHANNEL, queueEventPayloadSchema } from "./sse-hub";
 import type { QueueEventPayload } from "./sse-hub";
-import { legacyClinicScope } from "@/test/test-clinic";
+import { clinicSessionOptions, legacyClinicScope } from "@/test/test-clinic";
 
 const CLIENT_META: RequestClientMetadata = {
   ipAddress: "127.0.0.1",
@@ -66,7 +66,7 @@ describe("encounter-service integration tests (clinica_chang_test)", () => {
 
   beforeAll(async () => {
     const connectionString = inject("testDatabaseUrl");
-    pool = new Pool({ connectionString });
+    pool = new Pool({ connectionString, options: clinicSessionOptions(LEGACY_CLINIC_ID) });
     db = drizzle(pool, { schema });
 
     listenerClient = new Client({ connectionString });
@@ -305,7 +305,7 @@ describe("encounter-service integration tests (clinica_chang_test)", () => {
     expect(inProgress.startedAt).not.toBeNull();
 
     // IN_PROGRESS -> FINISHED by Doctor 1, once the prontuário is signed
-    await signMinimalClinicalRecord(doctor1Actor, inProgress.id, db);
+    await signMinimalClinicalRecord(legacyClinicScope(db), doctor1Actor, inProgress.id);
     const finished = await transitionEncounter(
       legacyClinicScope(db),
       doctor1Actor,

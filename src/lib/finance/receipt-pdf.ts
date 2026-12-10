@@ -63,7 +63,7 @@ export interface RenderPaymentReceiptPdfInput {
     readonly cpf: string | null;
   };
   readonly receivedByName: string;
-  readonly clinic?: ReceiptClinicProfile | undefined;
+  readonly clinic: ReceiptClinicProfile;
 }
 
 /**

@@ -8,6 +8,8 @@ import type { AppDatabase } from "@/db";
 import * as schema from "@/db/schema";
 import { specialties } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
+import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
+import { clinicSessionOptions } from "@/test/test-clinic";
 
 const CHECK_VIOLATION = "23514";
 const MIGRATIONS_DIR = resolve(process.cwd(), "drizzle");
@@ -58,7 +60,7 @@ describe("specialties.payload_schema_key (clinica_chang_test)", () => {
   }
 
   beforeAll(() => {
-    pool = new Pool({ connectionString: inject("testDatabaseUrl") });
+    pool = new Pool({ connectionString: inject("testDatabaseUrl"), options: clinicSessionOptions(LEGACY_CLINIC_ID) });
     db = drizzle(pool, { schema });
   });
 

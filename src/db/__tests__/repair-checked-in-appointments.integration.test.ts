@@ -18,6 +18,8 @@ import {
 } from "@/db/schema";
 import type { AppointmentStatus, EncounterStatus } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
+import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
+import { clinicSessionOptions } from "@/test/test-clinic";
 
 const REPAIR_MIGRATION = resolve(
   process.cwd(),
@@ -70,7 +72,7 @@ describe("0012 repair of appointments stuck in CHECKED_IN (clinica_chang_test)",
   }
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: inject("testDatabaseUrl") });
+    pool = new Pool({ connectionString: inject("testDatabaseUrl"), options: clinicSessionOptions(LEGACY_CLINIC_ID) });
     db = drizzle(pool, { schema });
 
     await db.insert(users).values({

@@ -28,16 +28,12 @@ services:
       PSYCHOLOGY_ENCRYPTION_PREVIOUS_KEYS: ${PSYCHOLOGY_ENCRYPTION_PREVIOUS_KEYS:-}
       PSYCHOLOGY_ENCRYPTION_KEY: ${PSYCHOLOGY_ENCRYPTION_KEY:?Defina PSYCHOLOGY_ENCRYPTION_KEY (openssl rand -hex 32)}
       MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?Defina MFA_ENCRYPTION_KEY (openssl rand -hex 32)}
-      CLINIC_NAME: ${CLINIC_NAME:-Clínica Chang}
-      CLINIC_ADDRESS: ${CLINIC_ADDRESS:-Rua Roque Reinaldo, nº 11 - Bairro Ruy Falcão - Pau Brasil - BA - CEP 45890-000}
-      CLINIC_CITY: ${CLINIC_CITY:-Pau Brasil/BA}
-      CLINIC_PHONE: ${CLINIC_PHONE:-}
-      CLINIC_CNPJ: ${CLINIC_CNPJ:-51.534.778/0001-11}
-      CLINIC_CNES: ${CLINIC_CNES:-}
-      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-adalfa@clinicachang.cloud}
-      BOOTSTRAP_ADMIN_NAME: ${BOOTSTRAP_ADMIN_NAME:-Adalfa Chang Gomez}
-      BOOTSTRAP_ADMIN_CRM: ${BOOTSTRAP_ADMIN_CRM:-30656}
-      BOOTSTRAP_ADMIN_SIGNATURE_TITLE: ${BOOTSTRAP_ADMIN_SIGNATURE_TITLE:-Dra. Adalfa Chang Gomez}
+      # Clinic data (name, CNPJ, address...) lives in the database (clinics), edited in Configurações.
+      # First admin of clinic nº 1, created once on an empty database; all four are needed together.
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      BOOTSTRAP_ADMIN_NAME: ${BOOTSTRAP_ADMIN_NAME:-}
+      BOOTSTRAP_ADMIN_CRM: ${BOOTSTRAP_ADMIN_CRM:-}
+      BOOTSTRAP_ADMIN_SIGNATURE_TITLE: ${BOOTSTRAP_ADMIN_SIGNATURE_TITLE:-}
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
     volumes:
       - clinica_chang_attachments:/app/storage/attachments

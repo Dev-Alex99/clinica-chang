@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, it, vi } from "vitest";
 import { GET as lookupCep } from "@/app/api/public/cep/[cep]/route";
 import { closeDbPool, getDb } from "@/db";
+import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
 import { userRoles, users } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import { createSession, SESSION_COOKIE_NAME } from "@/lib/auth/session";
@@ -41,7 +42,7 @@ describe("CEP lookup rate limit", () => {
         "scrypt$N=16384,r=8,p=1$00112233445566778899aabbccddeeff$00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
       fullName: "Secretária Teste CEP",
     });
-    await db.insert(userRoles).values({ id: generateUuidV7(), userId: secretaryUserId, role: "SECRETARY" });
+    await db.insert(userRoles).values({ id: generateUuidV7(), clinicId: LEGACY_CLINIC_ID, userId: secretaryUserId, role: "SECRETARY" });
     const session = await createSession(secretaryUserId, null, "vitest", db);
     secretarySessionToken = session.token;
   });

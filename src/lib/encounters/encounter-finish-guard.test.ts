@@ -11,7 +11,7 @@ import type { RequestClientMetadata } from "@/lib/auth/session";
 import { createPsychologyRecord, signPsychologyRecord } from "@/lib/psychology/psychology-service";
 import { signMinimalClinicalRecord } from "@/test/clinical-record-fixtures";
 import { mapEncounterRouteError, transitionEncounter } from "./encounter-service";
-import { legacyClinicScope } from "@/test/test-clinic";
+import { clinicSessionOptions, legacyClinicScope } from "@/test/test-clinic";
 
 const CLIENT_META: RequestClientMetadata = {
   ipAddress: "127.0.0.1",
@@ -134,7 +134,7 @@ describe("finishing an encounter requires a signed prontuário (clinica_chang_te
 
   beforeAll(async () => {
     const connectionString = inject("testDatabaseUrl");
-    ownerPool = new Pool({ connectionString });
+    ownerPool = new Pool({ connectionString, options: clinicSessionOptions(LEGACY_CLINIC_ID) });
     ownerDb = drizzle(ownerPool, { schema });
     appPool = new Pool({ connectionString, options: "-c role=clinica_chang_app" });
     db = drizzle(appPool, { schema });
@@ -225,7 +225,7 @@ describe("finishing an encounter requires a signed prontuário (clinica_chang_te
 
   it("finishes a medical encounter once its prontuário is signed", async () => {
     const encounterId = await inProgressEncounter("MEDICAL");
-    await signMinimalClinicalRecord(doctorActor, encounterId, db);
+    await signMinimalClinicalRecord(legacyClinicScope(db), doctorActor, encounterId);
 
     const finished = await finish(secretaryActor, encounterId);
 

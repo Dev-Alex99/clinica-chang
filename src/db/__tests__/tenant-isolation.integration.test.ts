@@ -1,21 +1,32 @@
-import { eq, sql } from "drizzle-orm";
+import { eq, sql, TransactionRollbackError } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { psychologyRecords, rooms } from "@/db/schema";
+import { encounters, psychologyRecords, rooms } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import { extractPgErrorCode } from "@/db/pg-error";
-import { GLOBAL_TABLES } from "@/test/tenancy-classification";
+import { GLOBAL_TABLES, MIXED_TABLES } from "@/test/tenancy-classification";
 import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 
 const INSUFFICIENT_PRIVILEGE = "42501";
+const NOT_NULL_VIOLATION = "23502";
+const FOREIGN_KEY_VIOLATION = "23503";
 
-describe("tenant isolation in expand (legacy) mode (clinica_chang_test)", () => {
+async function rejectionOf(operation: () => Promise<unknown>): Promise<unknown> {
+  return operation().then(
+    () => null,
+    (rejection: unknown) => rejection,
+  );
+}
+
+describe("strict tenant isolation (clinica_chang_test)", () => {
   let databases: TestDatabases;
   let clinicA: TestClinic;
   let clinicB: TestClinic;
   let clinicTables: readonly string[];
   let psychologistA: { readonly userId: string; readonly professionalId: string };
   let psychologyRecordA: string;
+  let graphA: Awaited<ReturnType<TestClinic["fixtures"]["encounterGraph"]>>;
+  let graphB: Awaited<ReturnType<TestClinic["fixtures"]["encounterGraph"]>>;
 
   beforeAll(async () => {
     databases = openTestDatabases();
@@ -24,6 +35,7 @@ describe("tenant isolation in expand (legacy) mode (clinica_chang_test)", () => 
 
     // Clinic A gets a small graph through its own scope; clinic B keeps only its own rows.
     const graph = await clinicA.fixtures.encounterGraph();
+    graphA = graph;
     await clinicA.fixtures.auditEvent({ patientId: graph.patientId });
     psychologistA = await clinicA.fixtures.professional({ councilType: "CRP" });
     psychologyRecordA = await clinicA.fixtures.psychologyRecord({
@@ -38,7 +50,7 @@ describe("tenant isolation in expand (legacy) mode (clinica_chang_test)", () => 
         })
       ),
     });
-    await clinicB.fixtures.encounterGraph();
+    graphB = await clinicB.fixtures.encounterGraph();
 
     const tables = await databases.owner.execute<{ table_name: string }>(sql`
       SELECT c.relname AS table_name
@@ -78,24 +90,54 @@ describe("tenant isolation in expand (legacy) mode (clinica_chang_test)", () => 
     expect(leaks).toEqual([]);
   });
 
-  it("still shows clinic A's rows to the app role when no scope is open (legacy mode)", async () => {
-    const hidden: string[] = [];
+  it("shows the app role no row of any clinic table when no scope is open", async () => {
+    const visible: string[] = [];
     for (const table of clinicTables) {
-      const owner = await databases.owner.execute<{ rows: number }>(
-        sql`SELECT count(*)::int AS rows FROM ${sql.identifier(table)} WHERE clinic_id = ${clinicA.clinicId}`,
+      // audit_logs also holds platform events (clinic_id NULL), which are visible without a scope.
+      const clinicRows = MIXED_TABLES.has(table) ? sql` WHERE clinic_id IS NOT NULL` : sql``;
+      const result = await databases.app.execute<{ rows: number }>(
+        sql`SELECT count(*)::int AS rows FROM ${sql.identifier(table)}${clinicRows}`,
       );
-      // Psychology rows also need the psychologist's own scope, as before multi-tenancy.
-      if (table.startsWith("psychology_")) {
-        continue;
-      }
-      if ((owner.rows[0]?.rows ?? 0) !== (await countOfClinic(table, clinicA.clinicId))) {
-        hidden.push(table);
+      if ((result.rows[0]?.rows ?? 0) !== 0) {
+        visible.push(table);
       }
     }
 
-    expect(await countOfClinic("patients", clinicA.clinicId)).toBeGreaterThan(0);
-    expect(await countOfClinic("audit_logs", clinicA.clinicId)).toBeGreaterThan(0);
-    expect(hidden).toEqual([]);
+    expect(await countOfClinic("patients", clinicA.clinicId, clinicA)).toBe(1);
+    expect(visible).toEqual([]);
+  });
+
+  it("refuses an insert into a clinic table outside any scope: the policy stops the app role, NOT NULL the owner", async () => {
+    const insertRoom = (database: TestDatabases["app"]) => {
+      const roomId = generateUuidV7();
+      return database.insert(rooms).values({ id: roomId, code: `R${roomId.slice(-12)}`, namePt: "Sala sem clínica" });
+    };
+
+    expect(extractPgErrorCode(await rejectionOf(() => insertRoom(databases.app)))).toBe(INSUFFICIENT_PRIVILEGE);
+    expect(extractPgErrorCode(await rejectionOf(() => insertRoom(databases.owner)))).toBe(NOT_NULL_VIOLATION);
+  });
+
+  it("refuses an encounter of clinic A that references a patient of clinic B, even as the owner without RLS", async () => {
+    const crossClinicEncounter = (patientId: string) => ({
+      id: generateUuidV7(),
+      clinicId: clinicA.clinicId,
+      patientId,
+      professionalId: graphA.professionalId,
+      specialtyId: graphA.specialtyId,
+      roomId: graphA.roomId,
+      queueNumber: "X1",
+      checkedInBy: graphA.userId,
+    });
+
+    const asOwner = await rejectionOf(() =>
+      databases.owner.insert(encounters).values(crossClinicEncounter(graphB.patientId)),
+    );
+    const inScope = await rejectionOf(() =>
+      clinicA.scope.run((tx) => tx.insert(encounters).values(crossClinicEncounter(graphB.patientId))),
+    );
+
+    expect(extractPgErrorCode(asOwner)).toBe(FOREIGN_KEY_VIOLATION);
+    expect(extractPgErrorCode(inScope)).toBe(FOREIGN_KEY_VIOLATION);
   });
 
   it("shows clinic A its own rows inside its scope", async () => {
@@ -139,7 +181,7 @@ describe("tenant isolation in expand (legacy) mode (clinica_chang_test)", () => 
     expect(stored).toBeUndefined();
   });
 
-  it("lets clinic A see only itself in clinics, and all clinics without a scope", async () => {
+  it("lets clinic A see only itself in clinics, and no clinic without a scope", async () => {
     const visible = await clinicA.scope.run(async (tx) => {
       const result = await tx.execute<{ id: string }>(
         sql`SELECT id FROM clinics WHERE id IN (${clinicA.clinicId}, ${clinicB.clinicId})`,
@@ -151,7 +193,7 @@ describe("tenant isolation in expand (legacy) mode (clinica_chang_test)", () => 
     );
 
     expect(visible).toEqual([clinicA.clinicId]);
-    expect(unscoped.rows).toHaveLength(2);
+    expect(unscoped.rows).toEqual([]);
   });
 
   describe("psychology: clinic AND psychologist", () => {
@@ -186,5 +228,44 @@ describe("tenant isolation in expand (legacy) mode (clinica_chang_test)", () => 
       expect(await recordsVisibleTo(clinicB)).toEqual([]);
       expect(await ownershipSeenFrom(clinicB)).toBe(0);
     });
+
+    it("reports no ownership metadata without a clinic scope", async () => {
+      const result = await databases.app.execute(
+        sql`SELECT * FROM psychology_record_ownership(${psychologyRecordA})`,
+      );
+
+      expect(result.rows).toEqual([]);
+    });
+  });
+
+  it("binds the table owner too: a clinic table owned by a role without BYPASSRLS shows it nothing unscoped", async () => {
+    // Real tables belong to the migration superuser, which always bypasses RLS; a probe table owned
+    // by an ordinary role shows that enable_tenant_isolation forces the policies on the owner.
+    const ownerRole = `tenancy_probe_owner_${generateUuidV7().replace(/-/g, "").slice(-12)}`;
+    let visibleToOwner: { readonly unscoped?: number | undefined; readonly scoped?: number | undefined } = {};
+    await databases.owner.transaction(async (tx) => {
+      await tx.execute(sql`CREATE ROLE ${sql.identifier(ownerRole)} NOLOGIN NOSUPERUSER NOBYPASSRLS`);
+      await tx.execute(sql`
+        CREATE TABLE tenancy_probe_forced (
+          id uuid PRIMARY KEY,
+          clinic_id uuid NOT NULL DEFAULT app_current_clinic_id() REFERENCES clinics(id)
+        )`);
+      await tx.execute(sql`CALL enable_tenant_isolation('tenancy_probe_forced')`);
+      await tx.execute(sql`INSERT INTO tenancy_probe_forced VALUES (${generateUuidV7()}, ${clinicA.clinicId})`);
+      await tx.execute(sql`ALTER TABLE tenancy_probe_forced OWNER TO ${sql.identifier(ownerRole)}`);
+      await tx.execute(sql`SET LOCAL ROLE ${sql.identifier(ownerRole)}`);
+      const unscoped = await tx.execute<{ rows: number }>(sql`SELECT count(*)::int AS rows FROM tenancy_probe_forced`);
+      await tx.execute(sql`SELECT set_config('app.clinic_id', ${clinicA.clinicId}, true)`);
+      const scoped = await tx.execute<{ rows: number }>(sql`SELECT count(*)::int AS rows FROM tenancy_probe_forced`);
+      visibleToOwner = { unscoped: unscoped.rows[0]?.rows, scoped: scoped.rows[0]?.rows };
+      // Leaves no probe table or role behind.
+      tx.rollback();
+    }).catch((rejection: unknown) => {
+      if (!(rejection instanceof TransactionRollbackError)) {
+        throw rejection;
+      }
+    });
+
+    expect(visibleToOwner).toEqual({ unscoped: 0, scoped: 1 });
   });
 });

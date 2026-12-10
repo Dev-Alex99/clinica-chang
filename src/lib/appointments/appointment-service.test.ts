@@ -28,7 +28,7 @@ import { getClinicCatalog } from "@/lib/appointments/clinic-catalog";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import { configureWorkingHours } from "@/test/fixtures/working-hours";
-import { legacyClinicScope } from "@/test/test-clinic";
+import { LEGACY_CLINIC_SESSION_OPTIONS, legacyClinicScope } from "@/test/test-clinic";
 
 describe("Clinic Catalog & Appointments Service (Integration)", () => {
   let pool: Pool;
@@ -70,9 +70,7 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
   } as const;
 
   beforeAll(async () => {
-    pool = new Pool({
-      connectionString: inject("testDatabaseUrl"),
-    });
+    pool = new Pool({ connectionString: inject("testDatabaseUrl"), options: LEGACY_CLINIC_SESSION_OPTIONS });
     db = drizzle(pool, { schema });
 
     secretaryUserId = generateUuidV7();

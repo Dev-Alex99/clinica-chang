@@ -1,4 +1,6 @@
 import type { AppDatabase } from "@/db";
+import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
+import type { ClinicId } from "@/db/clinic-id";
 import { userRoles, users } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import { hashPassword } from "@/lib/auth/password";
@@ -14,8 +16,15 @@ export interface StaffFixture {
   readonly actor: AuthActor;
 }
 
-/** Inserts an active staff user with a real password hash, for MFA and login tests. */
-export async function insertStaffUser(db: AppDatabase, roles: readonly Role[]): Promise<StaffFixture> {
+/**
+ * Inserts an active staff user with a real password hash, for MFA and login tests. Its roles belong
+ * to `clinicId` (clinic nº 1 unless given), written with an explicit `clinic_id` as the owner.
+ */
+export async function insertStaffUser(
+  db: AppDatabase,
+  roles: readonly Role[],
+  clinicId: ClinicId = LEGACY_CLINIC_ID,
+): Promise<StaffFixture> {
   const id = generateUuidV7();
   const email = `mfa.${id.replace(/-/g, "").slice(-12)}@clinicachang.local`;
   const password = `Senha-Teste-${id.slice(-6)}`;
@@ -25,7 +34,7 @@ export async function insertStaffUser(db: AppDatabase, roles: readonly Role[]): 
     passwordHash: await hashPassword(password),
     fullName: "Usuário de Teste MFA",
   });
-  await db.insert(userRoles).values(roles.map((role) => ({ userId: id, role })));
+  await db.insert(userRoles).values(roles.map((role) => ({ clinicId, userId: id, role })));
   return {
     id,
     email,

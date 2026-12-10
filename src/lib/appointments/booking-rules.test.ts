@@ -10,7 +10,8 @@ import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { createScheduleBlock } from "@/lib/schedules/schedule-blocks-service";
 import { configureWorkingHours, MONDAY_TO_FRIDAY } from "@/test/fixtures/working-hours";
-import { legacyClinicScope } from "@/test/test-clinic";
+import { clinicSessionOptions, legacyClinicScope } from "@/test/test-clinic";
+import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
 
 const CLIENT_META: RequestClientMetadata = {
   ipAddress: "127.0.0.1",
@@ -87,7 +88,7 @@ describe("booking rules: encaixe scope and professional working hours (clinica_c
   }
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: inject("testDatabaseUrl") });
+    pool = new Pool({ connectionString: inject("testDatabaseUrl"), options: clinicSessionOptions(LEGACY_CLINIC_ID) });
     db = drizzle(pool, { schema });
 
     await db.insert(users).values([

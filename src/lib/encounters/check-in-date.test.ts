@@ -9,7 +9,8 @@ import { formatDateInClinicTimezone } from "@/lib/appointments/appointment-schem
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { checkInEncounter, mapEncounterRouteError } from "./encounter-service";
-import { legacyClinicScope } from "@/test/test-clinic";
+import { clinicSessionOptions, legacyClinicScope } from "@/test/test-clinic";
+import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
 
 const CLIENT_META: RequestClientMetadata = {
   ipAddress: "127.0.0.1",
@@ -71,7 +72,7 @@ describe("check-in only accepts appointments scheduled for today in America/Bahi
   }
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: inject("testDatabaseUrl") });
+    pool = new Pool({ connectionString: inject("testDatabaseUrl"), options: clinicSessionOptions(LEGACY_CLINIC_ID) });
     db = drizzle(pool, { schema });
 
     await db.insert(users).values([

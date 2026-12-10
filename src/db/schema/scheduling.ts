@@ -1,11 +1,13 @@
 import { sql } from "drizzle-orm";
 import {
   check,
+  foreignKey,
   index,
   integer,
   pgTable,
   text,
   timestamp,
+  unique,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
@@ -29,15 +31,12 @@ export const appointments = pgTable(
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
     patientId: uuid("patient_id")
-      .notNull()
-      .references(() => patients.id),
+      .notNull(),
     professionalId: uuid("professional_id")
-      .notNull()
-      .references(() => professionals.id),
+      .notNull(),
     specialtyId: uuid("specialty_id")
-      .notNull()
-      .references(() => specialties.id),
-    roomId: uuid("room_id").references(() => rooms.id),
+      .notNull(),
+    roomId: uuid("room_id"),
     scheduledStart: timestamp("scheduled_start", { withTimezone: true, mode: "date" }).notNull(),
     scheduledEnd: timestamp("scheduled_end", { withTimezone: true, mode: "date" }).notNull(),
     appointmentType: appointmentTypeEnum("appointment_type").notNull().default("FIRST_VISIT"),
@@ -52,13 +51,31 @@ export const appointments = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
+    unique("uq_appointments_clinic_id_id").on(table.clinicId, table.id),
+    foreignKey({
+      name: "fk_appointments_patient_id",
+      columns: [table.clinicId, table.patientId],
+      foreignColumns: [patients.clinicId, patients.id],
+    }),
+    foreignKey({
+      name: "fk_appointments_professional_id",
+      columns: [table.clinicId, table.professionalId],
+      foreignColumns: [professionals.clinicId, professionals.id],
+    }),
+    foreignKey({
+      name: "fk_appointments_specialty_id",
+      columns: [table.clinicId, table.specialtyId],
+      foreignColumns: [specialties.clinicId, specialties.id],
+    }),
+    foreignKey({
+      name: "fk_appointments_room_id",
+      columns: [table.clinicId, table.roomId],
+      foreignColumns: [rooms.clinicId, rooms.id],
+    }),
     check("chk_appointments_time_range", sql`${table.scheduledEnd} > ${table.scheduledStart}`),
     index("idx_appointments_prof_range")
       .on(table.professionalId, table.scheduledStart, table.scheduledEnd)
       .where(sql`${table.status} NOT IN ('CANCELLED', 'NO_SHOW')`),
-    // Date-only index kept until the contract: the expand-mode policy (`IS NULL OR clinic_id = …`)
-    // cannot use clinic_id as an index condition, so the clinic-led index only pays off once strict.
-    index("idx_appointments_date_status").on(table.scheduledStart, table.status),
     index("idx_appointments_clinic_date_status").on(
       table.clinicId,
       table.scheduledStart,
@@ -75,20 +92,15 @@ export const encounters = pgTable(
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
     appointmentId: uuid("appointment_id")
-      .unique()
-      .references(() => appointments.id),
+      .unique(),
     patientId: uuid("patient_id")
-      .notNull()
-      .references(() => patients.id),
+      .notNull(),
     professionalId: uuid("professional_id")
-      .notNull()
-      .references(() => professionals.id),
+      .notNull(),
     specialtyId: uuid("specialty_id")
-      .notNull()
-      .references(() => specialties.id),
+      .notNull(),
     roomId: uuid("room_id")
-      .notNull()
-      .references(() => rooms.id),
+      .notNull(),
     queueNumber: varchar("queue_number", { length: 16 }).notNull(),
     priorityLevel: encounterPriorityEnum("priority_level").notNull().default("NORMAL"),
     status: encounterStatusEnum("status").notNull().default("WAITING"),
@@ -106,11 +118,35 @@ export const encounters = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
+    unique("uq_encounters_clinic_id_id").on(table.clinicId, table.id),
+    foreignKey({
+      name: "fk_encounters_appointment_id",
+      columns: [table.clinicId, table.appointmentId],
+      foreignColumns: [appointments.clinicId, appointments.id],
+    }),
+    foreignKey({
+      name: "fk_encounters_patient_id",
+      columns: [table.clinicId, table.patientId],
+      foreignColumns: [patients.clinicId, patients.id],
+    }),
+    foreignKey({
+      name: "fk_encounters_professional_id",
+      columns: [table.clinicId, table.professionalId],
+      foreignColumns: [professionals.clinicId, professionals.id],
+    }),
+    foreignKey({
+      name: "fk_encounters_specialty_id",
+      columns: [table.clinicId, table.specialtyId],
+      foreignColumns: [specialties.clinicId, specialties.id],
+    }),
+    foreignKey({
+      name: "fk_encounters_room_id",
+      columns: [table.clinicId, table.roomId],
+      foreignColumns: [rooms.clinicId, rooms.id],
+    }),
     index("idx_encounters_active_queue")
       .on(table.professionalId, table.status, table.priorityLevel, table.checkedInAt)
       .where(sql`${table.status} IN ('WAITING', 'CALLED', 'IN_PROGRESS')`),
-    // Kept until the contract, like idx_appointments_date_status.
-    index("idx_encounters_checked_in_at").on(table.checkedInAt),
     index("idx_encounters_clinic_checked_in_at").on(table.clinicId, table.checkedInAt),
     index("idx_encounters_clinic_called_at")
       .on(table.clinicId, table.calledAt)
