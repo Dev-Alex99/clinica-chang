@@ -2,14 +2,13 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { ZodError } from "zod";
 import { getAdminOverview } from "@/lib/admin/admin-overview-service";
+import { RoomAlreadyExistsError, RoomNotFoundError } from "@/lib/admin/clinic-catalog-errors";
 import {
   createRoom,
   createRoomSchema,
-  RoomAlreadyExistsError,
-  RoomNotFoundError,
   toggleRoomActive,
   toggleRoomActiveSchema,
-} from "@/lib/admin/admin-service";
+} from "@/lib/admin/rooms-service";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
@@ -95,7 +94,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let body: unknown;
   try {
@@ -110,7 +109,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     const parsed = createRoomSchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const createdRoom = await createRoom(actor, parsed, clientMeta);
+    const createdRoom = await createRoom(scope, actor, parsed, clientMeta);
 
     return jsonResponse({ data: createdRoom }, 201);
   } catch (error: unknown) {
@@ -123,7 +122,7 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let body: unknown;
   try {
@@ -138,7 +137,7 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
   try {
     const parsed = toggleRoomActiveSchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const updatedRoom = await toggleRoomActive(actor, parsed.roomId, parsed.isActive, clientMeta);
+    const updatedRoom = await toggleRoomActive(scope, actor, parsed.roomId, parsed.isActive, clientMeta);
 
     return jsonResponse({ data: updatedRoom }, 200);
   } catch (error: unknown) {

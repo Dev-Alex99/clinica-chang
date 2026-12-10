@@ -1,8 +1,5 @@
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import { afterAll, afterEach, beforeAll, describe, expect, inject, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AppDatabase } from "@/db";
-import * as schema from "@/db/schema";
 import { patients, professionals, rooms, specialties, users } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import { createAppointment } from "@/lib/appointments/appointment-service";
@@ -15,7 +12,8 @@ import {
   saveProfessionalSchedules,
 } from "@/lib/schedules/schedule-service";
 import type { SaveProfessionalSchedulesInput } from "@/lib/schedules/schedule-service";
-import { legacyClinicScope } from "@/test/test-clinic";
+import { createTestClinic, openClinicOwnerDatabase, openTestDatabases } from "@/test/test-clinic";
+import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 
 const CLIENT_META: RequestClientMetadata = {
   ipAddress: "127.0.0.1",
@@ -46,7 +44,9 @@ function weekdayHours(startTime: string, endTime: string) {
 }
 
 describe("saving working hours versions them instead of rewriting history (clinica_chang_test)", () => {
-  let pool: Pool;
+  let databases: TestDatabases;
+  let clinic: TestClinic;
+  let owner: ReturnType<typeof openClinicOwnerDatabase>;
   let db: AppDatabase;
 
   const runSuffix = generateUuidV7().replace(/-/g, "").slice(-10);
@@ -88,12 +88,12 @@ describe("saving working hours versions them instead of rewriting history (clini
   }
 
   function saveHours(professionalId: string, blocks: SaveProfessionalSchedulesInput["blocks"]) {
-    return saveProfessionalSchedules(secretary, { professionalId, blocks }, CLIENT_META, db);
+    return saveProfessionalSchedules(clinic.scope, secretary, { professionalId, blocks }, CLIENT_META);
   }
 
   function book(professionalId: string, date: string, start: string, end: string) {
     return createAppointment(
-      legacyClinicScope(db),
+      clinic.scope,
       secretary,
       {
         patientId,
@@ -108,13 +108,16 @@ describe("saving working hours versions them instead of rewriting history (clini
   }
 
   async function dayGrid(professionalId: string, date: string) {
-    const grid = await getDaySlotsGrid(secretary, { date, professionalId }, db);
+    const grid = await getDaySlotsGrid(clinic.scope, secretary, { date, professionalId });
     return grid.professionals[0];
   }
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: inject("testDatabaseUrl") });
-    db = drizzle(pool, { schema });
+    databases = openTestDatabases();
+    clinic = await createTestClinic(databases);
+    // Fixtures and the services of other batches, still unscoped, write into this clinic.
+    owner = openClinicOwnerDatabase(clinic.clinicId);
+    db = owner.db;
 
     await db.insert(users).values({
       id: secretaryUserId,
@@ -146,7 +149,8 @@ describe("saving working hours versions them instead of rewriting history (clini
   });
 
   afterAll(async () => {
-    await pool.end();
+    await owner.end();
+    await databases.end();
   });
 
   afterEach(() => {
@@ -221,7 +225,7 @@ describe("saving working hours versions them instead of rewriting history (clini
     setClinicToday(TUESDAY);
     await saveHours(professionalId, [{ ...monday, startTime: "09:00", endTime: "11:00" }, wednesday]);
 
-    const listed = await listProfessionalSchedules(secretary, { professionalId }, db);
+    const listed = await listProfessionalSchedules(clinic.scope, secretary, { professionalId });
     expect(listed.map((block) => [block.dayOfWeek, block.startTime, block.endTime])).toEqual([
       [1, "09:00", "11:00"],
       [3, "08:00", "10:00"],
@@ -238,9 +242,9 @@ describe("saving working hours versions them instead of rewriting history (clini
       { dayOfWeek: 1, startTime: "08:00", endTime: "09:00", slotDurationMinutes: 30 },
     ]);
     setClinicToday(TUESDAY);
-    await deleteProfessionalScheduleBlock(secretary, mondayWindow?.id ?? "", CLIENT_META, db);
+    await deleteProfessionalScheduleBlock(clinic.scope, secretary, mondayWindow?.id ?? "", CLIENT_META);
 
-    expect(await listProfessionalSchedules(secretary, { professionalId }, db)).toEqual([]);
+    expect(await listProfessionalSchedules(clinic.scope, secretary, { professionalId })).toEqual([]);
     expect((await dayGrid(professionalId, MONDAY))?.slots.map((slot) => slot.startLabel)).toEqual(["08:00", "08:30"]);
     expect((await dayGrid(professionalId, NEXT_MONDAY))?.slots).toEqual([]);
   });

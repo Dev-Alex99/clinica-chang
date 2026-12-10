@@ -6,12 +6,13 @@ import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { ZodError } from "zod";
-import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import type { AppDatabase } from "@/db";
 import * as schema from "@/db/schema";
 import {
   auditLogs,
   clinicalDocuments,
+  clinics,
   encounters,
   patientAllergyReports,
   patientOnboardingLinks,
@@ -21,6 +22,7 @@ import {
   specialties,
   users,
 } from "@/db/schema";
+import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
 import { generateUuidV7 } from "@/db/uuid";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
@@ -453,12 +455,17 @@ describe("prescription issuance safety (server-side)", () => {
       ]);
     });
 
-    beforeAll(() => {
-      vi.stubEnv("CLINIC_PHONE", "(73) 3284-1234");
+    // The Receita de Controle Especial prints the clinic's phone; this suite issues in clinic nº 1.
+    let previousPhone: string | null = null;
+
+    beforeAll(async () => {
+      const [legacy] = await db.select({ phone: clinics.phone }).from(clinics).where(eq(clinics.id, LEGACY_CLINIC_ID));
+      previousPhone = legacy?.phone ?? null;
+      await db.update(clinics).set({ phone: "(73) 3284-1234" }).where(eq(clinics.id, LEGACY_CLINIC_ID));
     });
 
-    afterAll(() => {
-      vi.unstubAllEnvs();
+    afterAll(async () => {
+      await db.update(clinics).set({ phone: previousPhone }).where(eq(clinics.id, LEGACY_CLINIC_ID));
     });
 
     it("issues sertraline as a Receituário de Controle Especial in 2 vias, stored once and served byte for byte", async () => {

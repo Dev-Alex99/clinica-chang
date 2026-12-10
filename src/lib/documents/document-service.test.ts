@@ -20,12 +20,11 @@ import {
   specialties,
   users,
 } from "@/db/schema";
-import { createTenantScope, LEGACY_CLINIC_ID } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
 import { ZodError } from "zod";
 import { getAdminOverview } from "@/lib/admin/admin-overview-service";
-import { createRoom, RoomAlreadyExistsError, toggleRoomActive } from "@/lib/admin/admin-service";
 import { listAuditLogs } from "@/lib/admin/audit-console-service";
+import { createRoom, RoomAlreadyExistsError, toggleRoomActive } from "@/lib/admin/rooms-service";
 import {
   AttachmentTooLargeError,
   AttachmentUnsupportedMediaTypeError,
@@ -46,6 +45,7 @@ import {
   downloadClinicalDocumentPdf,
   revokeClinicalDocument,
 } from "./document-service";
+import { legacyClinicScope } from "@/test/test-clinic";
 
 const CLIENT_META: RequestClientMetadata = {
   ipAddress: "127.0.0.1",
@@ -868,13 +868,13 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
 
   it("allows ADMIN to inspect audit logs, operational overview, and toggle rooms while denying non-ADMIN", async () => {
     // This suite's rows were written without a scope, so they live in clinic nº 1.
-    const legacyScope = createTenantScope(LEGACY_CLINIC_ID, db);
+    const legacyScope = legacyClinicScope(db);
     // Non-ADMIN denied audit logs and admin overview
     await expect(listAuditLogs(legacyScope, doctorActor, {})).rejects.toBeInstanceOf(AuthorizationError);
     await expect(listAuditLogs(legacyScope, secretaryActor, {})).rejects.toBeInstanceOf(AuthorizationError);
     await expect(getAdminOverview(legacyScope, doctorActor)).rejects.toBeInstanceOf(AuthorizationError);
     await expect(
-      toggleRoomActive(secretaryActor, roomId, false, CLIENT_META, db),
+      toggleRoomActive(legacyClinicScope(db), secretaryActor, roomId, false, CLIENT_META),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     // ADMIN retrieves filtered audit logs
@@ -900,10 +900,10 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
     expect(overview.todayOperationalCounts.inProgress).toBeGreaterThanOrEqual(1);
 
     // ADMIN toggles room active status with audit trail
-    const deactivated = await toggleRoomActive(adminActor, roomId, false, CLIENT_META, db);
+    const deactivated = await toggleRoomActive(legacyClinicScope(db), adminActor, roomId, false, CLIENT_META);
     expect(deactivated.isActive).toBe(false);
 
-    const reactivated = await toggleRoomActive(adminActor, roomId, true, CLIENT_META, db);
+    const reactivated = await toggleRoomActive(legacyClinicScope(db), adminActor, roomId, true, CLIENT_META);
     expect(reactivated.isActive).toBe(true);
 
     const roomAuditRows = await db
@@ -920,23 +920,23 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
     // Non-ADMIN denied creating a room
     await expect(
       createRoom(
+        legacyClinicScope(db),
         secretaryActor,
         { name: `Consultório Negado ${runSuffix}` },
         CLIENT_META,
-        db,
       ),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     // ADMIN creates a new room with fail-closed ROOM_CREATED audit log
     const newRoomName = `Consultório Alergologia ${runSuffix}`;
     const createdRoom = await createRoom(
+      legacyClinicScope(db),
       adminActor,
       {
         name: newRoomName,
         description: "Sala equipada para testes alérgicos",
       },
       CLIENT_META,
-      db,
     );
     expect(createdRoom.namePt).toBe(newRoomName);
     expect(createdRoom.isActive).toBe(true);
@@ -955,10 +955,10 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
     // Duplicate room name rejects with RoomAlreadyExistsError (409)
     await expect(
       createRoom(
+        legacyClinicScope(db),
         adminActor,
         { name: newRoomName },
         CLIENT_META,
-        db,
       ),
     ).rejects.toBeInstanceOf(RoomAlreadyExistsError);
   });

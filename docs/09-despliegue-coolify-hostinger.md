@@ -64,7 +64,7 @@ openssl rand -hex 32
 | `TV_SHOW_FULL_NAMES` | No | `false` | Permite mostrar nombres completos en la TV de la sala (por defecto «Maria C.») |
 | `PSYCHOLOGY_ENCRYPTION_KEY_ID` / `PSYCHOLOGY_ENCRYPTION_PREVIOUS_KEYS` | No | `env-v2` / `env-v1:<clave anterior>` | Solo para rotar la clave de psicología |
 | `APP_TIMEZONE` | No | `America/Bahia` | Zona horaria clínica para UI y PDFs (la DB usa UTC) |
-| `CLINIC_NAME` | No | `Clínica Chang` | Nombre institucional para encabezados y PDFs |
+| `CLINIC_NAME` | No | `Clínica Chang` | Obsoleta: los PDF toman la marca de cada clínica de Configurações (tabla `clinics`); las `CLINIC_*` desaparecen en el *contract* de la spec 02 |
 | `CLINIC_ADDRESS` | No | `Salvador - BA` | Dirección de la clínica |
 | `CLINIC_PHONE` | No | `+55 71 99999-9999` | Teléfono de contacto |
 | `CLINIC_CNPJ` | No | `00.000.000/0001-00` | CNPJ institucional |

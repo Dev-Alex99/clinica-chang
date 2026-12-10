@@ -6,7 +6,7 @@ import { z } from "zod";
 import { extractApiErrorMessage } from "@/components/admin/admin-api-errors";
 import { ResetMfaDialog, ResetPasswordDialog } from "@/components/admin/user-credentials-dialogs";
 import { ModalDialog } from "@/components/shared/modal-dialog";
-import { ClinicSettingsScopeNotice, ClinicSettingsSummary } from "./clinic-settings-notices";
+import { ClinicSettingsPanel } from "./clinic-settings-panel";
 import { auditActionTone, type AuditActionTone } from "@/lib/audit/audit-action-tone";
 import { AUDIT_ACTION_OPTIONS, getAuditActionLabel } from "@/lib/audit/audit-actions";
 import { AUDIT_RESOURCE_TYPE_OPTIONS, getAuditResourceTypeLabel } from "@/lib/audit/audit-resource-types";
@@ -169,26 +169,8 @@ const adminUsersResponseSchema = z.object({
 
 const adminUserMutationResponseSchema = z.object({
   user: adminUserDtoSchema,
-});
-
-const clinicSettingsDtoSchema = z.object({
-  id: z.string(),
-  clinicName: z.string(),
-  address: z.string(),
-  city: z.string(),
-  phone: z.string().nullable(),
-  email: z.string().nullable(),
-  cnpj: z.string().nullable(),
-  cnes: z.string().nullable(),
-  updatedAt: z.string().nullable(),
-  updatedByUserId: z.string().nullable(),
-  source: z.enum(["database", "env_default"]),
-});
-
-type ClinicSettingsDto = z.infer<typeof clinicSettingsDtoSchema>;
-
-const clinicSettingsResponseSchema = z.object({
-  settings: clinicSettingsDtoSchema,
+  /** Set when the email already had an account on the platform: it was linked, not created. */
+  linkedExistingAccount: z.boolean().optional(),
 });
 
 const USER_ROLE_OPTIONS: readonly { readonly value: UserRole; readonly label: string }[] = [
@@ -384,22 +366,7 @@ export function AdminDashboardClient() {
   const [isSavingUser, setIsSavingUser] = useState(false);
   const [userFormError, setUserFormError] = useState<string | null>(null);
 
-  const [clinicSettings, setClinicSettings] = useState<ClinicSettingsDto | null>(null);
-  const [isLoadingClinicSettings, setIsLoadingClinicSettings] = useState(true);
-  const [clinicSettingsError, setClinicSettingsError] = useState<string | null>(null);
-  const [isClinicSettingsExpanded, setIsClinicSettingsExpanded] = useState(true);
-  const [clinicName, setClinicName] = useState("");
-  const [clinicCity, setClinicCity] = useState("");
-  const [clinicAddress, setClinicAddress] = useState("");
-  const [clinicPhone, setClinicPhone] = useState("");
-  const [clinicEmail, setClinicEmail] = useState("");
-  const [clinicCnpj, setClinicCnpj] = useState("");
-  const [clinicCnes, setClinicCnes] = useState("");
-  const [isSavingClinicSettings, setIsSavingClinicSettings] = useState(false);
-  const [clinicSettingsFeedback, setClinicSettingsFeedback] = useState<{
-    readonly kind: "success" | "error";
-    readonly message: string;
-  } | null>(null);
+  const [clinicSettingsRefreshKey, setClinicSettingsRefreshKey] = useState(0);
 
   const [credentialsDialog, setCredentialsDialog] = useState<{
     readonly kind: "password" | "mfa";
@@ -543,46 +510,9 @@ export function AdminDashboardClient() {
     }
   }, []);
 
-  const loadClinicSettings = useCallback(async () => {
-    setIsLoadingClinicSettings(true);
-    setClinicSettingsError(null);
-    try {
-      const response = await apiFetch("/api/v1/admin/settings", {
-        method: "GET",
-        credentials: "same-origin",
-        cache: "no-store",
-      });
-      const json: unknown = await response.json();
-      if (!response.ok) {
-        throw new Error(
-          extractApiErrorMessage(json, "Não foi possível carregar os dados da clínica."),
-        );
-      }
-      const parsed = clinicSettingsResponseSchema.parse(json);
-      setClinicSettings(parsed.settings);
-      setClinicName(parsed.settings.clinicName);
-      setClinicCity(parsed.settings.city);
-      setClinicAddress(parsed.settings.address);
-      setClinicPhone(parsed.settings.phone ?? "");
-      setClinicEmail(parsed.settings.email ?? "");
-      setClinicCnpj(parsed.settings.cnpj ?? "");
-      setClinicCnes(parsed.settings.cnes ?? "");
-    } catch (error: unknown) {
-      setClinicSettingsError(
-        error instanceof Error ? error.message : "Erro ao carregar os dados da clínica.",
-      );
-    } finally {
-      setIsLoadingClinicSettings(false);
-    }
-  }, []);
-
   useEffect(() => {
     void loadOverview();
   }, [loadOverview]);
-
-  useEffect(() => {
-    void loadClinicSettings();
-  }, [loadClinicSettings]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -1516,7 +1446,9 @@ export function AdminDashboardClient() {
         kind: "success",
         message: isEditMode
           ? `Dados de ${parsed.user.fullName} atualizados com sucesso.`
-          : `Usuário ${parsed.user.fullName} (${parsed.user.email}) cadastrado com sucesso.`,
+          : parsed.linkedExistingAccount === true
+            ? `${parsed.user.fullName} (${parsed.user.email}) já tinha conta e foi adicionado(a) à clínica; nome e senha não foram alterados.`
+            : `Usuário ${parsed.user.fullName} (${parsed.user.email}) cadastrado com sucesso.`,
       });
       await Promise.all([
         loadUsers(),
@@ -1531,94 +1463,6 @@ export function AdminDashboardClient() {
       );
     } finally {
       setIsSavingUser(false);
-    }
-  }
-
-  async function handleSaveClinicSettings(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
-    if (isSavingClinicSettings) {
-      return;
-    }
-
-    const trimmedName = clinicName.trim();
-    const trimmedCity = clinicCity.trim();
-    const trimmedAddress = clinicAddress.trim();
-    const trimmedPhone = clinicPhone.trim();
-    const trimmedEmail = clinicEmail.trim();
-    const trimmedCnpj = clinicCnpj.trim();
-    const trimmedCnes = clinicCnes.trim();
-
-    if (trimmedName.length < 2) {
-      setClinicSettingsFeedback({
-        kind: "error",
-        message: "Informe o nome da clínica (mínimo de 2 caracteres).",
-      });
-      return;
-    }
-    if (trimmedCity.length < 2) {
-      setClinicSettingsFeedback({
-        kind: "error",
-        message: "Informe a cidade/UF da clínica.",
-      });
-      return;
-    }
-    if (trimmedAddress.length < 5) {
-      setClinicSettingsFeedback({
-        kind: "error",
-        message: "Informe o endereço completo da clínica.",
-      });
-      return;
-    }
-
-    setIsSavingClinicSettings(true);
-    setClinicSettingsFeedback(null);
-
-    try {
-      const response = await apiFetch("/api/v1/admin/settings", {
-        method: "PATCH",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          clinicName: trimmedName,
-          city: trimmedCity,
-          address: trimmedAddress,
-          phone: trimmedPhone.length > 0 ? trimmedPhone : null,
-          email: trimmedEmail.length > 0 ? trimmedEmail : null,
-          cnpj: trimmedCnpj.length > 0 ? trimmedCnpj : null,
-          cnes: trimmedCnes.length > 0 ? trimmedCnes : null,
-        }),
-      });
-      const json: unknown = await response.json();
-
-      if (!response.ok) {
-        setClinicSettingsFeedback({
-          kind: "error",
-          message: extractApiErrorMessage(json, "Não foi possível salvar os dados da clínica."),
-        });
-        return;
-      }
-
-      const parsed = clinicSettingsResponseSchema.parse(json);
-      setClinicSettings(parsed.settings);
-      setClinicName(parsed.settings.clinicName);
-      setClinicCity(parsed.settings.city);
-      setClinicAddress(parsed.settings.address);
-      setClinicPhone(parsed.settings.phone ?? "");
-      setClinicEmail(parsed.settings.email ?? "");
-      setClinicCnpj(parsed.settings.cnpj ?? "");
-      setClinicCnes(parsed.settings.cnes ?? "");
-      setClinicSettingsFeedback({
-        kind: "success",
-        message: "Dados atualizados — todos os novos PDFs já usarão estas informações.",
-      });
-      void loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter);
-    } catch {
-      setClinicSettingsFeedback({
-        kind: "error",
-        message: "Erro de comunicação ao salvar os dados da clínica.",
-      });
-    } finally {
-      setIsSavingClinicSettings(false);
     }
   }
 
@@ -1720,7 +1564,7 @@ export function AdminDashboardClient() {
               type="button"
               onClick={() => {
                 void loadOverview();
-                void loadClinicSettings();
+                setClinicSettingsRefreshKey((key) => key + 1);
                 void loadDailyReport(reportDate);
                 void loadUsers();
                 void loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter);
@@ -1918,228 +1762,10 @@ export function AdminDashboardClient() {
       </section>
 
       {/* Dados da Clínica (PDFs) */}
-      <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-4 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-bold text-[#263547]">Dados da Clínica (PDFs)</h2>
-            {clinicSettings !== null && (
-              <span className="rounded-full bg-[#E6F6F8] px-2.5 py-0.5 text-[11px] font-semibold text-[#1E7A84]">
-                {clinicSettings.source === "database"
-                  ? "Cabeçalho personalizado"
-                  : "Padrão do sistema"}
-              </span>
-            )}
-          </div>
-
-          <button
-            type="button"
-            aria-expanded={isClinicSettingsExpanded}
-            onClick={() => setIsClinicSettingsExpanded((prev) => !prev)}
-            className="inline-flex min-h-7 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#263547] transition-colors hover:bg-slate-50"
-          >
-            {isClinicSettingsExpanded ? "Recolher" : "Expandir"}
-          </button>
-        </div>
-
-        <ClinicSettingsScopeNotice />
-        {!isClinicSettingsExpanded && clinicSettings !== null && (
-          <ClinicSettingsSummary
-            clinicName={clinicSettings.clinicName}
-            city={clinicSettings.city}
-            cnpj={clinicSettings.cnpj}
-          />
-        )}
-
-        {isClinicSettingsExpanded && (
-          <div className="mt-3 border-t border-slate-100 pt-3">
-            {clinicSettingsError !== null && (
-              <div
-                role="alert"
-                className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900"
-              >
-                {clinicSettingsError}
-              </div>
-            )}
-
-            {clinicSettingsFeedback !== null && (
-              <div
-                role="status"
-                className={`mb-3 rounded-lg border px-3 py-2 text-xs font-medium ${
-                  clinicSettingsFeedback.kind === "success"
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                    : "border-rose-200 bg-rose-50 text-rose-900"
-                }`}
-              >
-                {clinicSettingsFeedback.message}
-              </div>
-            )}
-
-            {isLoadingClinicSettings ? (
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                <div className="h-9 animate-pulse rounded-lg bg-slate-100" />
-                <div className="h-9 animate-pulse rounded-lg bg-slate-100" />
-                <div className="h-9 animate-pulse rounded-lg bg-slate-100 sm:col-span-2" />
-              </div>
-            ) : (
-              <form
-                onSubmit={(event) => {
-                  void handleSaveClinicSettings(event);
-                }}
-                className="space-y-3"
-              >
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <div>
-                    <label
-                      htmlFor="clinicSettingsName"
-                      className="block text-[11px] font-semibold text-[#263547]"
-                    >
-                      Nome da Clínica <span className="text-rose-600">*</span>
-                    </label>
-                    <input
-                      id="clinicSettingsName"
-                      type="text"
-                      required
-                      minLength={2}
-                      maxLength={160}
-                      value={clinicName}
-                      onChange={(e) => setClinicName(e.target.value)}
-                      placeholder="Ex.: Clínica Médica Chang"
-                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="clinicSettingsCity"
-                      className="block text-[11px] font-semibold text-[#263547]"
-                    >
-                      Cidade/UF <span className="text-rose-600">*</span>
-                    </label>
-                    <input
-                      id="clinicSettingsCity"
-                      type="text"
-                      required
-                      minLength={2}
-                      maxLength={120}
-                      value={clinicCity}
-                      onChange={(e) => setClinicCity(e.target.value)}
-                      placeholder="Ex.: Salvador/BA"
-                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
-                    />
-                  </div>
-
-                  <div className="sm:col-span-2">
-                    <label
-                      htmlFor="clinicSettingsAddress"
-                      className="block text-[11px] font-semibold text-[#263547]"
-                    >
-                      Endereço completo <span className="text-rose-600">*</span>
-                    </label>
-                    <input
-                      id="clinicSettingsAddress"
-                      type="text"
-                      required
-                      minLength={5}
-                      maxLength={500}
-                      value={clinicAddress}
-                      onChange={(e) => setClinicAddress(e.target.value)}
-                      placeholder="Ex.: Av. Tancredo Neves, 1000 — Caminho das Árvores, CEP 41820-020"
-                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="clinicSettingsPhone"
-                      className="block text-[11px] font-semibold text-[#263547]"
-                    >
-                      Telefone
-                    </label>
-                    <input
-                      id="clinicSettingsPhone"
-                      type="text"
-                      maxLength={40}
-                      value={clinicPhone}
-                      onChange={(e) => setClinicPhone(e.target.value)}
-                      placeholder="Ex.: (71) 3333-4444"
-                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="clinicSettingsEmail"
-                      className="block text-[11px] font-semibold text-[#263547]"
-                    >
-                      E-mail
-                    </label>
-                    <input
-                      id="clinicSettingsEmail"
-                      type="email"
-                      maxLength={160}
-                      value={clinicEmail}
-                      onChange={(e) => setClinicEmail(e.target.value)}
-                      placeholder="Ex.: contato@clinicachang.com.br"
-                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="clinicSettingsCnpj"
-                      className="block text-[11px] font-semibold text-[#263547]"
-                    >
-                      CNPJ
-                    </label>
-                    <input
-                      id="clinicSettingsCnpj"
-                      type="text"
-                      maxLength={32}
-                      value={clinicCnpj}
-                      onChange={(e) => setClinicCnpj(e.target.value)}
-                      placeholder="Ex.: 00.000.000/0001-00"
-                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="clinicSettingsCnes"
-                      className="block text-[11px] font-semibold text-[#263547]"
-                    >
-                      CNES (opcional)
-                    </label>
-                    <input
-                      id="clinicSettingsCnes"
-                      type="text"
-                      maxLength={32}
-                      value={clinicCnes}
-                      onChange={(e) => setClinicCnes(e.target.value)}
-                      placeholder="Ex.: 1234567"
-                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
-                  <p className="text-[11px] text-slate-500">
-                    {clinicSettings?.updatedAt !== null && clinicSettings?.updatedAt !== undefined
-                      ? `Última atualização: ${formatDateTimeBahia(clinicSettings.updatedAt)}`
-                      : "Estas informações aparecem no cabeçalho dos documentos PDF emitidos."}
-                  </p>
-                  <button
-                    type="submit"
-                    disabled={isSavingClinicSettings}
-                    className="inline-flex min-h-8 items-center rounded-lg bg-[#1E7A84] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#176169] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9ED8DF] focus-visible:ring-offset-1 disabled:opacity-60"
-                  >
-                    {isSavingClinicSettings ? "Salvando..." : "Salvar Dados"}
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        )}
-      </section>
+      <ClinicSettingsPanel
+        refreshKey={clinicSettingsRefreshKey}
+        onSaved={() => void loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter)}
+      />
 
       {/* Equipe e Usuários */}
       <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-4 shadow-xs">

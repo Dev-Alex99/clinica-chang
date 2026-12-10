@@ -3,12 +3,10 @@ import type { NextRequest } from "next/server";
 import { ZodError } from "zod";
 import {
   AdminResourceInUseError,
-  deleteRoom,
   RoomAlreadyExistsError,
   RoomNotFoundError,
-  updateRoom,
-  updateRoomSchema,
-} from "@/lib/admin/admin-service";
+} from "@/lib/admin/clinic-catalog-errors";
+import { deleteRoom, updateRoom, updateRoomSchema } from "@/lib/admin/rooms-service";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
@@ -92,7 +90,7 @@ export async function PATCH(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let body: unknown;
   try {
@@ -109,7 +107,7 @@ export async function PATCH(
   try {
     const parsed = updateRoomSchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const updatedRoom = await updateRoom(actor, id, parsed, clientMeta);
+    const updatedRoom = await updateRoom(scope, actor, id, parsed, clientMeta);
     return jsonResponse({ data: updatedRoom }, 200);
   } catch (error: unknown) {
     return handleAdminRoomError(error, "PATCH /api/v1/admin/rooms/[id]", actor.userId, id);
@@ -124,13 +122,13 @@ export async function DELETE(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   const { id } = await context.params;
 
   try {
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const deletedRoom = await deleteRoom(actor, id, clientMeta);
+    const deletedRoom = await deleteRoom(scope, actor, id, clientMeta);
     return jsonResponse({ data: deletedRoom }, 200);
   } catch (error: unknown) {
     return handleAdminRoomError(error, "DELETE /api/v1/admin/rooms/[id]", actor.userId, id);

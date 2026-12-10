@@ -44,7 +44,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
     const rawParams: Record<string, string> = {};
@@ -55,7 +55,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     }
 
     const parsedQuery = listSchedulesQuerySchema.parse(rawParams);
-    const items = await listProfessionalSchedules(actor, parsedQuery);
+    const items = await listProfessionalSchedules(scope, actor, parsedQuery);
 
     return NextResponse.json(
       { data: items },
@@ -109,7 +109,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let rawBody: unknown;
   try {
@@ -129,7 +129,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     const parsedBody = saveProfessionalSchedulesSchema.parse(rawBody);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const saved = await saveProfessionalSchedules(actor, parsedBody, clientMeta);
+    const saved = await saveProfessionalSchedules(scope, actor, parsedBody, clientMeta);
 
     return NextResponse.json(
       { data: saved },

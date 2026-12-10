@@ -4,13 +4,10 @@ import type { AppDatabase } from "@/db";
 import { clinicalDocumentFiles, clinicalDocuments } from "@/db/schema";
 import type { ClinicalDocument } from "@/db/schema";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
+import { getClinicBranding } from "@/lib/clinic/clinic-branding";
 import type { ImmutableObjectStore } from "@/lib/storage/object-store";
 import { ObjectAlreadyExistsError } from "@/lib/storage/object-store";
-import {
-  loadRenderPatient,
-  loadRenderProfessional,
-  resolveEffectiveClinicProfile,
-} from "./document-render-context";
+import { loadRenderPatient, loadRenderProfessional } from "./document-render-context";
 import { persistedDocumentPayloadSchema, resolveDocumentResource } from "./document-service";
 import {
   describeDocumentFile,
@@ -87,7 +84,7 @@ async function backfillOne(
     documentType: document.documentType,
     verificationCode: document.verificationCode,
     issuedAt: document.issuedAt,
-    clinic: await resolveEffectiveClinicProfile(db),
+    clinic: await getClinicBranding(db),
     patient,
     professional,
     payload: persistedDocumentPayloadSchema.parse(document.payload),

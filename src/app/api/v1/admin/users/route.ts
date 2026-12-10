@@ -81,10 +81,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
-    const users = await listAdminUsers(actor);
+    const users = await listAdminUsers(scope, actor);
     return jsonResponse({ users }, 200);
   } catch (error: unknown) {
     return handleAdminUsersError(error, "GET /api/v1/admin/users", actor.userId);
@@ -96,7 +96,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let body: unknown;
   try {
@@ -111,8 +111,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     const parsed = createAdminUserSchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const user = await createAdminUser(actor, parsed, clientMeta);
-    return jsonResponse({ user }, 201);
+    const created = await createAdminUser(scope, actor, parsed, clientMeta);
+    return jsonResponse(created, 201);
   } catch (error: unknown) {
     return handleAdminUsersError(error, "POST /api/v1/admin/users", actor.userId);
   }

@@ -1,21 +1,23 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
-import type { AppDatabase } from "@/db";
-import { clinicSettings } from "@/db/schema";
+import { parseClinicId } from "@/db/clinic-id";
+import type { ClinicId } from "@/db/clinic-id";
+import { extractPgErrorCode } from "@/db/pg-error";
+import { clinics } from "@/db/schema";
+import type { Clinic } from "@/db/schema";
+import type { TenantScope } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
-import type { DbOrTx } from "@/lib/audit/audit-service";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import { hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { getClinicProfile } from "@/lib/env";
+import { BRAZILIAN_UFS } from "@/lib/patients/patient-schemas";
 
-export const CLINIC_SETTINGS_DEFAULT_ID = "default" as const;
-
+const UNIQUE_VIOLATION = "23505";
 const EMAIL_CHECK_SCHEMA = z.string().email().max(160);
 
-function optionalNullableText(maxLength: number, maxMessage: string) {
+/** Trimmed text; empty, null or absent becomes `null`. */
+function optionalText(maxLength: number, maxMessage: string) {
   return z
     .string()
     .transform((value) => value.trim())
@@ -26,54 +28,123 @@ function optionalNullableText(maxLength: number, maxMessage: string) {
     .transform((value) => value ?? null);
 }
 
-const optionalNullableEmail = z
+const optionalEmail = z
   .string()
   .transform((value) => value.trim())
-  .refine(
-    (value) => value.length === 0 || EMAIL_CHECK_SCHEMA.safeParse(value).success,
-    { message: "Informe um e-mail válido." },
-  )
+  .refine((value) => value.length === 0 || EMAIL_CHECK_SCHEMA.safeParse(value).success, {
+    message: "Informe um e-mail válido.",
+  })
+  .transform((value) => (value.length === 0 ? null : value))
+  .nullable()
+  .optional()
+  .transform((value) => value ?? null);
+
+const optionalCep = z
+  .string()
+  .transform((value) => value.replace(/\D/g, ""))
+  .refine((value) => value.length === 0 || value.length === 8, { message: "CEP deve ter 8 dígitos." })
+  .transform((value) => (value.length === 0 ? null : value))
+  .nullable()
+  .optional()
+  .transform((value) => value ?? null);
+
+const ufSet: ReadonlySet<string> = new Set(BRAZILIAN_UFS);
+
+const optionalUf = z
+  .string()
+  .transform((value) => value.trim().toUpperCase())
+  .refine((value) => value.length === 0 || ufSet.has(value), { message: "Informe uma UF válida." })
   .transform((value) => (value.length === 0 ? null : value))
   .nullable()
   .optional()
   .transform((value) => value ?? null);
 
 export const updateClinicSettingsSchema = z.object({
-  clinicName: z
+  displayName: z
     .string()
     .trim()
     .min(2, "Informe o nome da clínica (mínimo 2 caracteres).")
     .max(160, "Nome da clínica muito longo."),
-  address: z
+  legalName: z
     .string()
     .trim()
-    .min(5, "Informe o endereço completo da clínica.")
+    .min(2, "Informe a razão social da clínica (mínimo 2 caracteres).")
+    .max(200, "Razão social muito longa."),
+  cnpj: optionalText(32, "CNPJ muito longo."),
+  cnes: optionalText(32, "CNES muito longo."),
+  addressStreet: z
+    .string()
+    .trim()
+    .min(2, "Informe o logradouro da clínica.")
     .max(500, "Endereço muito longo."),
-  city: z
+  addressNumber: optionalText(20, "Número muito longo."),
+  addressComplement: optionalText(120, "Complemento muito longo."),
+  addressNeighborhood: optionalText(120, "Bairro muito longo."),
+  addressCep: optionalCep,
+  addressUf: optionalUf,
+  city: z.string().trim().min(2, "Informe a cidade da clínica.").max(120, "Cidade muito longa."),
+  phone: optionalText(40, "Telefone muito longo."),
+  email: optionalEmail,
+  verificationPrefix: z
     .string()
     .trim()
-    .min(2, "Informe a cidade/UF da clínica.")
-    .max(120, "Cidade muito longa."),
-  phone: optionalNullableText(40, "Telefone muito longo."),
-  email: optionalNullableEmail,
-  cnpj: optionalNullableText(32, "CNPJ muito longo."),
-  cnes: optionalNullableText(32, "CNES muito longo."),
+    .transform((value) => value.toUpperCase())
+    .pipe(z.string().regex(/^[A-Z]{2,4}$/, "O prefixo de verificação deve ter de 2 a 4 letras.")),
 });
 
 export type UpdateClinicSettingsInput = z.input<typeof updateClinicSettingsSchema>;
 
-export interface EffectiveClinicSettings {
-  readonly id: typeof CLINIC_SETTINGS_DEFAULT_ID;
-  readonly clinicName: string;
-  readonly address: string;
-  readonly city: string;
-  readonly phone: string | null;
-  readonly email: string | null;
+/** The clinic's own legal and contact data, as edited in Configurações. */
+export interface ClinicSettings {
+  readonly clinicId: ClinicId;
+  readonly displayName: string;
+  readonly legalName: string;
   readonly cnpj: string | null;
   readonly cnes: string | null;
-  readonly updatedAt: Date | null;
-  readonly updatedByUserId: string | null;
-  readonly source: "database" | "env_default";
+  readonly addressStreet: string | null;
+  readonly addressNumber: string | null;
+  readonly addressComplement: string | null;
+  readonly addressNeighborhood: string | null;
+  readonly addressCep: string | null;
+  readonly addressUf: string | null;
+  readonly city: string | null;
+  readonly phone: string | null;
+  readonly email: string | null;
+  readonly verificationPrefix: string;
+  readonly updatedAt: Date;
+}
+
+export class ClinicSettingsConflictError extends Error {
+  public readonly statusCode = 409 as const;
+  public readonly code = "VERIFICATION_PREFIX_TAKEN" as const;
+  public readonly userMessagePtBr =
+    "Este prefixo de verificação já é usado por outra clínica. Escolha outro.";
+
+  constructor() {
+    super("Verification prefix already taken by another clinic");
+    this.name = "ClinicSettingsConflictError";
+  }
+}
+
+function toClinicSettings(row: Clinic): ClinicSettings {
+  return {
+    clinicId: parseClinicId(row.id),
+    displayName: row.displayName,
+    legalName: row.legalName,
+    cnpj: row.cnpj,
+    cnes: row.cnes,
+    addressStreet: row.addressStreet,
+    addressNumber: row.addressNumber,
+    addressComplement: row.addressComplement,
+    addressNeighborhood: row.addressNeighborhood,
+    addressCep: row.addressCep,
+    addressUf: row.addressUf,
+    city: row.city,
+    phone: row.phone,
+    email: row.email,
+    verificationPrefix: row.verificationPrefix,
+    updatedAt: row.updatedAt,
+  };
 }
 
 function resolveActorRole(actor: AuthActor): string {
@@ -81,10 +152,7 @@ function resolveActorRole(actor: AuthActor): string {
 }
 
 function assertCanReadClinicSettings(actor: AuthActor): void {
-  const allowed =
-    actor.isActive !== false &&
-    (hasRole(actor, "ADMIN") || hasRole(actor, "SECRETARY"));
-
+  const allowed = actor.isActive !== false && (hasRole(actor, "ADMIN") || hasRole(actor, "SECRETARY"));
   if (!allowed) {
     throw new AuthorizationError({
       actorId: actor.userId,
@@ -96,178 +164,101 @@ function assertCanReadClinicSettings(actor: AuthActor): void {
   }
 }
 
-/**
- * Returns the effective clinic profile, merging the persisted `clinic_settings`
- * row (`id = 'default'`) over `getClinicProfile()` environment defaults.
- * Allowed for `ADMIN` and read-only for `SECRETARY`.
- */
-export async function getClinicSettings(
-  actor: AuthActor,
-  db: DbOrTx = getDb(),
-): Promise<EffectiveClinicSettings> {
+/** The clinic's settings. `ADMIN` reads to edit them; `SECRETARY` reads them. */
+export async function getClinicSettings(scope: TenantScope, actor: AuthActor): Promise<ClinicSettings> {
   assertCanReadClinicSettings(actor);
-
-  const defaults = getClinicProfile();
-  const [row] = await db
-    .select({
-      id: clinicSettings.id,
-      clinicName: clinicSettings.clinicName,
-      address: clinicSettings.address,
-      city: clinicSettings.city,
-      phone: clinicSettings.phone,
-      email: clinicSettings.email,
-      cnpj: clinicSettings.cnpj,
-      cnes: clinicSettings.cnes,
-      updatedAt: clinicSettings.updatedAt,
-      updatedByUserId: clinicSettings.updatedByUserId,
-    })
-    .from(clinicSettings)
-    .where(eq(clinicSettings.id, CLINIC_SETTINGS_DEFAULT_ID))
-    .limit(1);
-
-  if (row !== undefined) {
-    return {
-      id: CLINIC_SETTINGS_DEFAULT_ID,
-      clinicName: row.clinicName,
-      address: row.address,
-      city: row.city,
-      phone: row.phone,
-      email: row.email,
-      cnpj: row.cnpj,
-      cnes: row.cnes,
-      updatedAt: row.updatedAt,
-      updatedByUserId: row.updatedByUserId,
-      source: "database",
-    };
-  }
-
-  return {
-    id: CLINIC_SETTINGS_DEFAULT_ID,
-    clinicName: defaults.name,
-    address: defaults.address,
-    city: defaults.city,
-    phone: defaults.phone ?? null,
-    email: defaults.email ?? null,
-    cnpj: defaults.cnpj,
-    cnes: defaults.cnes ?? null,
-    updatedAt: null,
-    updatedByUserId: null,
-    source: "env_default",
-  };
+  return scope.run(async (tx) => {
+    const [row] = await tx.select().from(clinics).where(eq(clinics.id, scope.clinicId)).limit(1);
+    if (row === undefined) {
+      throw new Error("The clinic of the current scope does not exist");
+    }
+    return toClinicSettings(row);
+  });
 }
 
 /**
- * Upserts the `clinic_settings` singleton row (`id = 'default'`) and writes a
- * fail-closed `CLINIC_SETTINGS_UPDATED` audit log inside a single transaction.
- * Strictly `ADMIN`-only.
+ * Saves the clinic's legal and contact data and its verification prefix, with a fail-closed
+ * `CLINIC_SETTINGS_UPDATED` audit event in the same transaction. Strictly `ADMIN`-only. Issued
+ * PDFs are stored once, so only documents issued from now on carry the new data.
  */
 export async function updateClinicSettings(
+  scope: TenantScope,
   actor: AuthActor,
   input: UpdateClinicSettingsInput,
   clientMeta: RequestClientMetadata,
-  db: AppDatabase = getDb(),
-): Promise<EffectiveClinicSettings> {
+): Promise<ClinicSettings> {
   try {
     assertAuthorized(actor, "clinic_config", "update");
   } catch (error: unknown) {
     if (error instanceof AuthorizationError) {
-      await recordAuditEvent(db, {
-        actorId: actor.userId,
-        actorRole: resolveActorRole(actor),
-        action: "ACCESS_DENIED",
-        resourceType: "clinic_settings",
-        resourceId: null,
-        patientId: null,
-        ipAddress: clientMeta.ipAddress,
-        userAgent: clientMeta.userAgent,
-        metadata: { reason: "Denied clinic settings update" },
-      });
+      await scope.run((tx) =>
+        recordAuditEvent(tx, {
+          actorId: actor.userId,
+          actorRole: resolveActorRole(actor),
+          action: "ACCESS_DENIED",
+          resourceType: "clinic_settings",
+          resourceId: null,
+          patientId: null,
+          ipAddress: clientMeta.ipAddress,
+          userAgent: clientMeta.userAgent,
+          metadata: { reason: "Denied clinic settings update" },
+        }),
+      );
     }
     throw error;
   }
 
   const parsed = updateClinicSettingsSchema.parse(input);
 
-  return db.transaction(async (tx) => {
-    const now = new Date();
-    const [saved] = await tx
-      .insert(clinicSettings)
-      .values({
-        id: CLINIC_SETTINGS_DEFAULT_ID,
-        clinicName: parsed.clinicName,
-        address: parsed.address,
-        city: parsed.city,
-        phone: parsed.phone,
-        email: parsed.email,
-        cnpj: parsed.cnpj,
-        cnes: parsed.cnes,
-        updatedByUserId: actor.userId,
-        updatedAt: now,
-      })
-      .onConflictDoUpdate({
-        target: clinicSettings.id,
-        set: {
-          clinicName: parsed.clinicName,
-          address: parsed.address,
-          city: parsed.city,
-          phone: parsed.phone,
-          email: parsed.email,
-          cnpj: parsed.cnpj,
-          cnes: parsed.cnes,
-          updatedByUserId: actor.userId,
-          updatedAt: now,
+  try {
+    return await scope.run(async (tx) => {
+      const [saved] = await tx
+        .update(clinics)
+        .set({ ...parsed, updatedAt: new Date() })
+        .where(eq(clinics.id, scope.clinicId))
+        .returning();
+      if (saved === undefined) {
+        throw new Error("The clinic of the current scope does not exist");
+      }
+
+      const optionalFields = [
+        "cnpj",
+        "cnes",
+        "addressNumber",
+        "addressComplement",
+        "addressNeighborhood",
+        "addressCep",
+        "addressUf",
+        "phone",
+        "email",
+      ] as const;
+      await recordAuditEvent(tx, {
+        actorId: actor.userId,
+        actorRole: resolveActorRole(actor),
+        action: "CLINIC_SETTINGS_UPDATED",
+        resourceType: "clinic_settings",
+        resourceId: scope.clinicId,
+        patientId: null,
+        ipAddress: clientMeta.ipAddress,
+        userAgent: clientMeta.userAgent,
+        metadata: {
+          updatedFields: [
+            "displayName",
+            "legalName",
+            "addressStreet",
+            "city",
+            "verificationPrefix",
+            ...optionalFields.filter((field) => parsed[field] !== null),
+          ],
         },
-      })
-      .returning({
-        id: clinicSettings.id,
-        clinicName: clinicSettings.clinicName,
-        address: clinicSettings.address,
-        city: clinicSettings.city,
-        phone: clinicSettings.phone,
-        email: clinicSettings.email,
-        cnpj: clinicSettings.cnpj,
-        cnes: clinicSettings.cnes,
-        updatedAt: clinicSettings.updatedAt,
-        updatedByUserId: clinicSettings.updatedByUserId,
       });
 
-    if (saved === undefined) {
-      throw new Error("Clinic settings upsert returned no row");
-    }
-
-    const populatedOptionalFields: string[] = [];
-    if (parsed.phone !== null) populatedOptionalFields.push("phone");
-    if (parsed.email !== null) populatedOptionalFields.push("email");
-    if (parsed.cnpj !== null) populatedOptionalFields.push("cnpj");
-    if (parsed.cnes !== null) populatedOptionalFields.push("cnes");
-
-    await recordAuditEvent(tx, {
-      actorId: actor.userId,
-      actorRole: resolveActorRole(actor),
-      action: "CLINIC_SETTINGS_UPDATED",
-      resourceType: "clinic_settings",
-      resourceId: null,
-      patientId: null,
-      ipAddress: clientMeta.ipAddress,
-      userAgent: clientMeta.userAgent,
-      metadata: {
-        settingsId: CLINIC_SETTINGS_DEFAULT_ID,
-        updatedFields: ["clinicName", "address", "city", ...populatedOptionalFields],
-      },
+      return toClinicSettings(saved);
     });
-
-    return {
-      id: CLINIC_SETTINGS_DEFAULT_ID,
-      clinicName: saved.clinicName,
-      address: saved.address,
-      city: saved.city,
-      phone: saved.phone,
-      email: saved.email,
-      cnpj: saved.cnpj,
-      cnes: saved.cnes,
-      updatedAt: saved.updatedAt,
-      updatedByUserId: saved.updatedByUserId,
-      source: "database",
-    };
-  });
+  } catch (error: unknown) {
+    if (extractPgErrorCode(error) === UNIQUE_VIOLATION) {
+      throw new ClinicSettingsConflictError();
+    }
+    throw error;
+  }
 }

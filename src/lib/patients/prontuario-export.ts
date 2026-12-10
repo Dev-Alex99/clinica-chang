@@ -6,7 +6,6 @@ import { getDb } from "@/db";
 import type { AppDatabase } from "@/db";
 import {
   attachments,
-  clinicSettings,
   clinicalDocuments,
   clinicalRecordAddendums,
   clinicalRecords,
@@ -31,7 +30,6 @@ import type {
   RaceColor,
 } from "@/db/schema/enums";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
-import type { DbOrTx } from "@/lib/audit/audit-service";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { hasActiveCouncil, hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
@@ -41,7 +39,7 @@ import {
   formatDateTimeBahiaPtBr,
   formatFormalDateBahiaPtBr,
 } from "@/lib/documents/pdf-renderer";
-import { getClinicProfile } from "@/lib/env";
+import { getClinicBranding } from "@/lib/clinic/clinic-branding";
 import type { ClinicProfile } from "@/lib/env";
 import { describeExportAllergyReport, loadExportAllergyReports } from "./prontuario-export-allergy-reports";
 import type { ExportAllergyReportItem } from "./prontuario-export-allergy-reports";
@@ -697,46 +695,6 @@ function drawPageFooter(
   }
 }
 
-async function resolveEffectiveClinicProfile(dbOrTx: DbOrTx): Promise<ClinicProfile> {
-  const defaults = getClinicProfile();
-  const [settings] = await dbOrTx
-    .select()
-    .from(clinicSettings)
-    .where(eq(clinicSettings.id, "default"))
-    .limit(1);
-
-  if (settings === undefined) {
-    return defaults;
-  }
-
-  const pickRequired = (value: string | null | undefined, fallback: string): string => {
-    const trimmed = value?.trim() ?? "";
-    return trimmed.length > 0 ? trimmed : fallback;
-  };
-
-  const pickOptional = (
-    value: string | null | undefined,
-    fallback: string | undefined,
-  ): string | undefined => {
-    const trimmed = value?.trim() ?? "";
-    return trimmed.length > 0 ? trimmed : fallback;
-  };
-
-  const phone = pickOptional(settings.phone, defaults.phone);
-  const email = pickOptional(settings.email, defaults.email);
-  const cnes = pickOptional(settings.cnes, defaults.cnes);
-
-  return {
-    name: pickRequired(settings.clinicName, defaults.name),
-    address: pickRequired(settings.address, defaults.address),
-    city: pickRequired(settings.city, defaults.city),
-    cnpj: pickRequired(settings.cnpj, defaults.cnpj),
-    ...(phone !== undefined ? { phone } : {}),
-    ...(email !== undefined ? { email } : {}),
-    ...(cnes !== undefined ? { cnes } : {}),
-  };
-}
-
 function extractDocumentTitleFromPayload(
   documentType: ClinicalDocumentType,
   payload: Record<string, unknown>,
@@ -836,7 +794,7 @@ export async function exportPatientIntegralProntuarioPdf(
       throw new PatientNotFoundError(patientId);
     }
 
-    const clinic = await resolveEffectiveClinicProfile(tx);
+    const clinic = await getClinicBranding(tx);
 
     // Load exporting doctor details (if professionalId is present)
     let exportingDoctor: ExportProfessionalIdentity | null = null;

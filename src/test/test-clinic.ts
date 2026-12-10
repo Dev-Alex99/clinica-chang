@@ -58,6 +58,20 @@ export function openTestDatabases(): TestDatabases {
   };
 }
 
+/**
+ * Schema-owner handle whose connections carry `app.clinic_id` for their whole session, so rows it
+ * writes without a `clinic_id` default into `clinicId`. For fixtures, and for calling services of
+ * batches not yet migrated to a TenantScope, which still run unscoped, against a test clinic.
+ */
+export function openClinicOwnerDatabase(clinicId: ClinicId): { readonly db: AppDatabase; end(): Promise<void> } {
+  const pool = new Pool({
+    connectionString: inject("testDatabaseUrl"),
+    max: 2,
+    options: `-c app.clinic_id=${clinicId}`,
+  });
+  return { db: drizzle(pool, { schema }), end: () => pool.end() };
+}
+
 export interface ProfessionalFixture {
   readonly userId: string;
   readonly professionalId: string;

@@ -259,7 +259,7 @@ export const servicePrices = pgTable(
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
-    name: varchar("name", { length: 160 }).notNull().unique(),
+    name: varchar("name", { length: 160 }).notNull(),
     specialtyId: uuid("specialty_id").references(() => specialties.id),
     amountCents: integer("amount_cents").notNull(),
     isActive: boolean("is_active").notNull().default(true),

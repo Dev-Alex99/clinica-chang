@@ -1,255 +1,144 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
-import type { AppDatabase } from "@/db";
-import * as schema from "@/db/schema";
-import { auditLogs, clinicSettings, userRoles, users } from "@/db/schema";
-import type { ClinicSettings } from "@/db/schema";
-import { generateUuidV7 } from "@/db/uuid";
+import { and, eq } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { auditLogs } from "@/db/schema";
 import { AuthorizationError } from "@/lib/auth/rbac";
-import type { AuthActor } from "@/lib/auth/roles";
+import type { AuthActor, Role } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { getClinicProfile } from "@/lib/env";
+import { getClinicBranding } from "@/lib/clinic/clinic-branding";
+import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
+import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import {
-  CLINIC_SETTINGS_DEFAULT_ID,
+  ClinicSettingsConflictError,
   getClinicSettings,
   updateClinicSettings,
 } from "./clinic-settings-service";
+import type { UpdateClinicSettingsInput } from "./clinic-settings-service";
 
-describe("Clinic settings service integration tests", () => {
-  let pool: Pool;
-  let db: AppDatabase;
+const clientMeta: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-clinic-settings-service",
+};
 
-  const runSuffix = generateUuidV7().replace(/-/g, "").slice(-10);
+function actorOf(userId: string, role: Role): AuthActor {
+  return { userId, roles: [role], isActive: true, professionalId: null, councilType: null, councilNumber: null };
+}
 
-  let adminActor: AuthActor;
-  let secretaryActor: AuthActor;
-  let doctorActor: AuthActor;
-  let previousSettings: ClinicSettings | null = null;
-  const createdUserIds: string[] = [];
-
-  const clientMeta: RequestClientMetadata = {
-    ipAddress: "127.0.0.1",
-    userAgent: "vitest-clinic-settings-service",
+function settingsInput(overrides: Partial<UpdateClinicSettingsInput> = {}): UpdateClinicSettingsInput {
+  return {
+    displayName: "Clínica Alfa",
+    legalName: "Clínica Alfa Serviços Médicos Ltda",
+    cnpj: "51.534.778/0001-11",
+    cnes: "1234567",
+    addressStreet: "Rua Roque Reinaldo",
+    addressNumber: "11",
+    addressComplement: null,
+    addressNeighborhood: "Ruy Falcão",
+    addressCep: "45890-000",
+    addressUf: "ba",
+    city: "Pau Brasil",
+    phone: "(73) 99999-1234",
+    email: "contato@alfa.example",
+    verificationPrefix: "alf",
+    ...overrides,
   };
+}
+
+describe("clinic settings: each clinic edits only its own legal and contact data (clinica_chang_app)", () => {
+  let databases: TestDatabases;
+  let clinicA: TestClinic;
+  let clinicB: TestClinic;
+  let adminA: AuthActor;
+  let secretaryA: AuthActor;
+  let doctorA: AuthActor;
+  let adminB: AuthActor;
 
   beforeAll(async () => {
-    pool = new Pool({
-      connectionString: inject("testDatabaseUrl"),
-    });
-    db = drizzle(pool, { schema });
-
-    const [existingRow] = await db
-      .select()
-      .from(clinicSettings)
-      .where(eq(clinicSettings.id, CLINIC_SETTINGS_DEFAULT_ID))
-      .limit(1);
-
-    previousSettings = existingRow ?? null;
-
-    await db
-      .delete(clinicSettings)
-      .where(eq(clinicSettings.id, CLINIC_SETTINGS_DEFAULT_ID));
-
-    const adminUserId = generateUuidV7();
-    const secretaryUserId = generateUuidV7();
-    const doctorUserId = generateUuidV7();
-    const dummyHash =
-      "scrypt$N=16384,r=8,p=1$00112233445566778899aabbccddeeff$00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
-
-    await db.insert(users).values([
-      {
-        id: adminUserId,
-        email: `admin.cfg.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Admin Config Teste",
-      },
-      {
-        id: secretaryUserId,
-        email: `sec.cfg.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Secretária Config Teste",
-      },
-      {
-        id: doctorUserId,
-        email: `doc.cfg.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Médico Config Teste",
-      },
-    ]);
-
-    createdUserIds.push(adminUserId, secretaryUserId, doctorUserId);
-
-    await db.insert(userRoles).values([
-      { id: generateUuidV7(), userId: adminUserId, role: "ADMIN" },
-      { id: generateUuidV7(), userId: secretaryUserId, role: "SECRETARY" },
-      { id: generateUuidV7(), userId: doctorUserId, role: "DOCTOR" },
-    ]);
-
-    adminActor = {
-      userId: adminUserId,
-      roles: ["ADMIN"],
-      isActive: true,
-      professionalId: null,
-      councilType: null,
-      councilNumber: null,
-    };
-
-    secretaryActor = {
-      userId: secretaryUserId,
-      roles: ["SECRETARY"],
-      isActive: true,
-      professionalId: null,
-      councilType: null,
-      councilNumber: null,
-    };
-
-    doctorActor = {
-      userId: doctorUserId,
-      roles: ["DOCTOR"],
-      isActive: true,
-      professionalId: null,
-      councilType: "CRM",
-      councilNumber: `C${runSuffix.slice(0, 6)}`,
-      councilActive: true,
-    };
+    databases = openTestDatabases();
+    clinicA = await createTestClinic(databases);
+    clinicB = await createTestClinic(databases);
+    adminA = actorOf(await clinicA.fixtures.user({ roles: ["ADMIN"] }), "ADMIN");
+    secretaryA = actorOf(await clinicA.fixtures.user({ roles: ["SECRETARY"] }), "SECRETARY");
+    doctorA = actorOf(await clinicA.fixtures.user({ roles: ["DOCTOR"] }), "DOCTOR");
+    adminB = actorOf(await clinicB.fixtures.user({ roles: ["ADMIN"] }), "ADMIN");
   });
 
   afterAll(async () => {
-    await db
-      .delete(clinicSettings)
-      .where(eq(clinicSettings.id, CLINIC_SETTINGS_DEFAULT_ID));
-
-    if (previousSettings !== null) {
-      await db.insert(clinicSettings).values(previousSettings);
-    }
-
-    if (createdUserIds.length > 0) {
-      await db.delete(userRoles).where(inArray(userRoles.userId, createdUserIds));
-    }
-
-    await pool.end();
+    await databases.end();
   });
 
-  it("returns env defaults for ADMIN and SECRETARY when clinic_settings row does not exist, and blocks DOCTOR", async () => {
-    const envDefaults = getClinicProfile();
+  it("saves the clinic's data for the PDFs of that clinic only", async () => {
+    const before = await getClinicSettings(clinicB.scope, adminB);
+    const prefix = (await getClinicSettings(clinicA.scope, adminA)).verificationPrefix;
 
-    const adminSettings = await getClinicSettings(adminActor, db);
-    expect(adminSettings.id).toBe("default");
-    expect(adminSettings.clinicName).toBe(envDefaults.name);
-    expect(adminSettings.address).toBe(envDefaults.address);
-    expect(adminSettings.city).toBe(envDefaults.city);
-    expect(adminSettings.source).toBe("env_default");
-    expect(adminSettings.updatedAt).toBeNull();
-
-    const secretarySettings = await getClinicSettings(secretaryActor, db);
-    expect(secretarySettings.clinicName).toBe(envDefaults.name);
-    expect(secretarySettings.source).toBe("env_default");
-
-    await expect(getClinicSettings(doctorActor, db)).rejects.toSatisfy(
-      (err: unknown) => err instanceof AuthorizationError && err.statusCode === 403,
-    );
-  });
-
-  it("blocks non-admin actors (SECRETARY and DOCTOR) from updating settings with 403 and logs ACCESS_DENIED", async () => {
-    const payload = {
-      clinicName: "Clínica Bloqueada",
-      address: "Rua Bloqueada, 123 - Centro",
-      city: "Pau Brasil/BA",
-    };
-
-    await expect(
-      updateClinicSettings(secretaryActor, payload, clientMeta, db),
-    ).rejects.toSatisfy(
-      (err: unknown) => err instanceof AuthorizationError && err.statusCode === 403,
-    );
-
-    await expect(
-      updateClinicSettings(doctorActor, payload, clientMeta, db),
-    ).rejects.toSatisfy(
-      (err: unknown) => err instanceof AuthorizationError && err.statusCode === 403,
-    );
-
-    const [deniedAudit] = await db
-      .select()
-      .from(auditLogs)
-      .where(
-        and(
-          eq(auditLogs.actorId, secretaryActor.userId),
-          eq(auditLogs.action, "ACCESS_DENIED"),
-          eq(auditLogs.resourceType, "clinic_settings"),
-        ),
-      )
-      .orderBy(desc(auditLogs.createdAt))
-      .limit(1);
-
-    expect(deniedAudit).toBeDefined();
-  });
-
-  it("upserts clinic_settings row 'default' as ADMIN, updates on subsequent call, and writes CLINIC_SETTINGS_UPDATED audit log", async () => {
-    const created = await updateClinicSettings(
-      adminActor,
-      {
-        clinicName: "Clínica Chang Especialidades",
-        address: "Rua Roque Reinaldo, 11 - Centro - Pau Brasil/BA",
-        city: "Pau Brasil/BA",
-        phone: "(73) 99999-1234",
-        email: "contato@clinicachang.cloud",
-        cnpj: "51.534.778/0001-11",
-        cnes: "1234567",
-      },
+    const saved = await updateClinicSettings(
+      clinicA.scope,
+      adminA,
+      settingsInput({ verificationPrefix: prefix.toLowerCase() }),
       clientMeta,
-      db,
     );
 
-    expect(created.id).toBe("default");
-    expect(created.clinicName).toBe("Clínica Chang Especialidades");
-    expect(created.phone).toBe("(73) 99999-1234");
-    expect(created.email).toBe("contato@clinicachang.cloud");
-    expect(created.cnes).toBe("1234567");
-    expect(created.updatedByUserId).toBe(adminActor.userId);
-    expect(created.source).toBe("database");
+    expect(saved).toMatchObject({
+      clinicId: clinicA.clinicId,
+      displayName: "Clínica Alfa",
+      addressCep: "45890000",
+      addressUf: "BA",
+      verificationPrefix: prefix,
+    });
+    const branding = await clinicA.scope.run((tx) => getClinicBranding(tx));
+    expect(branding.address).toBe("Rua Roque Reinaldo, nº 11 - Bairro Ruy Falcão - Pau Brasil - BA - CEP 45890-000");
+    expect(branding.cnpj).toBe("51.534.778/0001-11");
+    expect(await getClinicSettings(clinicB.scope, adminB)).toEqual(before);
 
-    const updated = await updateClinicSettings(
-      adminActor,
-      {
-        clinicName: "Clínica Chang — Unidade Central",
-        address: "Rua Nova, 45 - Centro - Pau Brasil/BA",
-        city: "Pau Brasil/BA",
+    const audited = await clinicA.scope.run((tx) =>
+      tx
+        .select({ id: auditLogs.id })
+        .from(auditLogs)
+        .where(and(eq(auditLogs.actorId, adminA.userId), eq(auditLogs.action, "CLINIC_SETTINGS_UPDATED"))),
+    );
+    expect(audited).toHaveLength(1);
+  });
+
+  it("clears the optional fields that are sent empty", async () => {
+    const saved = await updateClinicSettings(
+      clinicA.scope,
+      adminA,
+      settingsInput({
+        verificationPrefix: (await getClinicSettings(clinicA.scope, adminA)).verificationPrefix,
         phone: "",
         email: null,
-        cnpj: "51.534.778/0001-11",
         cnes: null,
-      },
+      }),
       clientMeta,
-      db,
     );
 
-    expect(updated.clinicName).toBe("Clínica Chang — Unidade Central");
-    expect(updated.phone).toBeNull();
-    expect(updated.email).toBeNull();
-    expect(updated.cnes).toBeNull();
+    expect(saved.phone).toBeNull();
+    expect(saved.email).toBeNull();
+    expect(saved.cnes).toBeNull();
+  });
 
-    const fetchedBySecretary = await getClinicSettings(secretaryActor, db);
-    expect(fetchedBySecretary.clinicName).toBe("Clínica Chang — Unidade Central");
-    expect(fetchedBySecretary.address).toBe("Rua Nova, 45 - Centro - Pau Brasil/BA");
-    expect(fetchedBySecretary.phone).toBeNull();
-    expect(fetchedBySecretary.source).toBe("database");
+  it("refuses a verification prefix another clinic already prints", async () => {
+    const prefixOfB = (await getClinicSettings(clinicB.scope, adminB)).verificationPrefix;
 
-    const [auditRow] = await db
-      .select()
-      .from(auditLogs)
-      .where(
-        and(
-          eq(auditLogs.actorId, adminActor.userId),
-          eq(auditLogs.action, "CLINIC_SETTINGS_UPDATED"),
-          eq(auditLogs.resourceType, "clinic_settings"),
-        ),
-      )
-      .orderBy(desc(auditLogs.createdAt))
-      .limit(1);
+    await expect(
+      updateClinicSettings(clinicA.scope, adminA, settingsInput({ verificationPrefix: prefixOfB }), clientMeta),
+    ).rejects.toBeInstanceOf(ClinicSettingsConflictError);
+    expect((await getClinicSettings(clinicB.scope, adminB)).verificationPrefix).toBe(prefixOfB);
+  });
 
-    expect(auditRow).toBeDefined();
+  it("lets the reception read but not edit, and keeps doctors out", async () => {
+    expect((await getClinicSettings(clinicA.scope, secretaryA)).clinicId).toBe(clinicA.clinicId);
+    await expect(getClinicSettings(clinicA.scope, doctorA)).rejects.toBeInstanceOf(AuthorizationError);
+
+    await expect(
+      updateClinicSettings(clinicA.scope, secretaryA, settingsInput({ verificationPrefix: "ZZ" }), clientMeta),
+    ).rejects.toSatisfy((error: unknown) => error instanceof AuthorizationError && error.statusCode === 403);
+
+    const denied = await clinicA.scope.run((tx) =>
+      tx
+        .select({ id: auditLogs.id })
+        .from(auditLogs)
+        .where(and(eq(auditLogs.actorId, secretaryA.userId), eq(auditLogs.action, "ACCESS_DENIED"))),
+    );
+    expect(denied).toHaveLength(1);
   });
 });

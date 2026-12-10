@@ -1,0 +1,88 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { ClinicSettingsPanel } from "./clinic-settings-panel";
+
+const SETTINGS = {
+  clinicId: "00000000-0000-7000-8000-000000000001",
+  displayName: "Clínica Chang",
+  legalName: "Clínica Chang",
+  cnpj: "51.534.778/0001-11",
+  cnes: null,
+  addressStreet: "Rua Roque Reinaldo",
+  addressNumber: "11",
+  addressComplement: null,
+  addressNeighborhood: "Ruy Falcão",
+  addressCep: "45890000",
+  addressUf: "BA",
+  city: "Pau Brasil",
+  phone: null,
+  email: null,
+  verificationPrefix: "CC",
+  updatedAt: "2026-12-10T12:00:00.000Z",
+};
+
+/** In-memory fake of GET/PATCH /api/v1/admin/settings; a prefix of another clinic is taken. */
+function stubSettingsApi(): { readonly patches: unknown[] } {
+  const patches: unknown[] = [];
+  let current = SETTINGS;
+  vi.stubGlobal("fetch", (_input: string, init?: RequestInit) => {
+    if (init?.method !== "PATCH") {
+      return Promise.resolve(Response.json({ settings: current }));
+    }
+    const body: unknown = JSON.parse(String(init.body));
+    patches.push(body);
+    if (typeof body === "object" && body !== null && "verificationPrefix" in body && body.verificationPrefix === "XY") {
+      return Promise.resolve(
+        Response.json(
+          {
+            error: {
+              code: "VERIFICATION_PREFIX_TAKEN",
+              message: "Este prefixo de verificação já é usado por outra clínica. Escolha outro.",
+            },
+          },
+          { status: 409 },
+        ),
+      );
+    }
+    current = { ...current, addressNumber: "12", updatedAt: "2026-12-10T13:00:00.000Z" };
+    return Promise.resolve(Response.json({ settings: current }));
+  });
+  return { patches };
+}
+
+describe("ClinicSettingsPanel", () => {
+  it("edits the clinic's structured address and reports the save", async () => {
+    const api = stubSettingsApi();
+    const onSaved = vi.fn();
+    const user = userEvent.setup();
+    render(<ClinicSettingsPanel refreshKey={0} onSaved={onSaved} />);
+
+    const number = await screen.findByRole("textbox", { name: "Número" });
+    expect(screen.getByRole("textbox", { name: "CEP" })).toBe(screen.getByDisplayValue("45890000"));
+    await user.clear(number);
+    await user.type(number, "12");
+    await user.click(screen.getByRole("button", { name: "Salvar dados da clínica" }));
+
+    expect(await screen.findByText("Dados atualizados — os novos PDFs já usarão estas informações.")).toBeDefined();
+    expect(api.patches).toEqual([
+      expect.objectContaining({ addressStreet: "Rua Roque Reinaldo", addressNumber: "12", addressUf: "BA", cnes: "" }),
+    ]);
+    expect(onSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the server's refusal of a verification prefix another clinic uses", async () => {
+    stubSettingsApi();
+    const user = userEvent.setup();
+    render(<ClinicSettingsPanel refreshKey={0} onSaved={() => undefined} />);
+
+    const prefix = await screen.findByRole("textbox", { name: "Prefixo de verificação" });
+    await user.clear(prefix);
+    await user.type(prefix, "XY");
+    await user.click(screen.getByRole("button", { name: "Salvar dados da clínica" }));
+
+    expect(
+      await screen.findByText("Este prefixo de verificação já é usado por outra clínica. Escolha outro."),
+    ).toBeDefined();
+  });
+});

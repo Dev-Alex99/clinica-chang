@@ -156,6 +156,7 @@ describe("booking rules: encaixe scope and professional working hours (clinica_c
     );
 
     await createScheduleBlock(
+      legacyClinicScope(db),
       secretary,
       {
         professionalId: doctorAId,
@@ -165,7 +166,6 @@ describe("booking rules: encaixe scope and professional working hours (clinica_c
         reason: "Feriado de teste",
       },
       CLIENT_META,
-      db,
     );
   });
 

@@ -1,6 +1,6 @@
 {
   "maxLines": {
-    "src/components/admin/admin-dashboard-client.tsx": 3648,
+    "src/components/admin/admin-dashboard-client.tsx": 3274,
     "src/components/atendimento/clinical-encounter-workspace.tsx": 1618,
     "src/components/atendimento/clinical/documents-panel.tsx": 2360,
     "src/components/atendimento/clinical/exams-panel.tsx": 821,
@@ -18,26 +18,23 @@
     "src/components/recepcao/schedule-config-modal.tsx": 1451,
     "src/components/shared/quick-schedule-modal.tsx": 1075,
     "src/db/seed.ts": 1807,
-    "src/lib/admin/admin-service.ts": 927,
-    "src/lib/admin/users-service.test.ts": 612,
-    "src/lib/admin/users-service.ts": 1151,
     "src/lib/appointments/appointment-service.test.ts": 753,
     "src/lib/catalogs/br-clinical-catalogs.ts": 2491,
     "src/lib/clinical/clinical-service.test.ts": 860,
     "src/lib/clinical/clinical-service.ts": 1315,
     "src/lib/clinical/prescription-safety.ts": 844,
-    "src/lib/consents/consent-pdf.ts": 900,
+    "src/lib/consents/consent-pdf.ts": 862,
     "src/lib/documents/document-service.test.ts": 1154,
     "src/lib/documents/document-service.ts": 847,
     "src/lib/documents/pdf-renderer.ts": 1327,
     "src/lib/encounters/encounter-service.ts": 1015,
-    "src/lib/finance/finance-service.ts": 846,
-    "src/lib/finance/receipt-pdf.ts": 784,
-    "src/lib/patients/prontuario-export.ts": 1865,
+    "src/lib/finance/finance-service.ts": 838,
+    "src/lib/finance/receipt-pdf.ts": 758,
+    "src/lib/patients/prontuario-export.ts": 1823,
     "src/lib/psychology/psychology-service.ts": 891,
-    "src/lib/schedules/schedule-blocks-service.test.ts": 645,
-    "src/lib/schedules/schedule-service.test.ts": 735,
-    "src/lib/schedules/schedule-service.ts": 1259
+    "src/lib/schedules/schedule-blocks-service.test.ts": 624,
+    "src/lib/schedules/schedule-service.test.ts": 716,
+    "src/lib/schedules/schedule-service.ts": 1258
   },
   "apiJsonCasts": {
     "src/components/atendimento/clinical/conditions-strip.tsx": 1,
@@ -58,9 +55,6 @@
     "src/app/documento/[token]/page.tsx": 1,
     "src/cli/documents-maintenance-main.ts": 1,
     "src/db/seed.ts": 1,
-    "src/lib/admin/admin-service.ts": 1,
-    "src/lib/admin/clinic-settings-service.ts": 1,
-    "src/lib/admin/users-service.ts": 1,
     "src/lib/attachments/attachment-service.ts": 1,
     "src/lib/auth/mfa/mfa-service.ts": 1,
     "src/lib/auth/password-change-service.ts": 1,
@@ -85,8 +79,6 @@
     "src/lib/rate-limit/cep-rate-limit.test.ts": 1,
     "src/lib/rate-limit/rate-limit-store.ts": 1,
     "src/lib/referrals/referral-service.ts": 1,
-    "src/lib/schedules/schedule-blocks-service.ts": 1,
-    "src/lib/schedules/schedule-service.ts": 1,
     "src/lib/templates/template-service.ts": 1
   }
 }

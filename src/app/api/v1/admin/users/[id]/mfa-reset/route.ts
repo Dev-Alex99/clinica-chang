@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
+import { isClinicMember } from "@/lib/admin/users-service";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { mfaRetryHeaders } from "@/lib/auth/mfa/mfa-http";
 import { MfaError, mfaCodeSchema, resetUserMfa } from "@/lib/auth/mfa/mfa-service";
@@ -28,10 +29,11 @@ export async function POST(request: NextRequest, context: RouteContext): Promise
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   const { id } = await context.params;
-  if (!z.string().uuid().safeParse(id).success) {
+  // Only a member of the active clinic: a user of another clinic does not exist here.
+  if (!z.string().uuid().safeParse(id).success || !(await isClinicMember(scope, id))) {
     return jsonResponse({ error: { code: "MFA_USER_NOT_FOUND", message: "Usuário não encontrado." } }, 404);
   }
   const parsed = mfaCodeSchema.safeParse(await request.json().catch(() => null));

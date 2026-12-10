@@ -1,19 +1,13 @@
-import { and, eq, inArray } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ZodError } from "zod";
 import type { AppDatabase } from "@/db";
-import * as schema from "@/db/schema";
 import {
-  appointments,
   auditLogs,
   patients,
   professionals,
-  professionalSchedules,
   professionalSpecialties,
   rooms,
-  scheduleBlocks,
   specialties,
   users,
 } from "@/db/schema";
@@ -33,15 +27,16 @@ import {
   getWeekOccupancy,
   saveProfessionalSchedules,
 } from "@/lib/schedules/schedule-service";
-import { legacyClinicScope } from "@/test/test-clinic";
+import { createTestClinic, openClinicOwnerDatabase, openTestDatabases } from "@/test/test-clinic";
+import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 
 describe("Schedule Blocks (Holidays & Vacations) Service + Slot Grid Integration", () => {
-  let pool: Pool;
+  let databases: TestDatabases;
+  let clinic: TestClinic;
+  let owner: ReturnType<typeof openClinicOwnerDatabase>;
   let db: AppDatabase;
 
   const runSuffix = generateUuidV7().replace(/-/g, "").slice(-12);
-  const createdBlockIds: string[] = [];
-  const createdAppointmentIds: string[] = [];
 
   let secretaryUserId: string;
   let adminUserId: string;
@@ -74,10 +69,11 @@ describe("Schedule Blocks (Holidays & Vacations) Service + Slot Grid Integration
   const WEDNESDAY_DATE = "2027-05-12"; // dayOfWeek = 3
 
   beforeAll(async () => {
-    pool = new Pool({
-      connectionString: inject("testDatabaseUrl"),
-    });
-    db = drizzle(pool, { schema });
+    databases = openTestDatabases();
+    clinic = await createTestClinic(databases);
+    // Fixtures and the services of other batches, still unscoped, write into this clinic.
+    owner = openClinicOwnerDatabase(clinic.clinicId);
+    db = owner.db;
 
     secretaryUserId = generateUuidV7();
     adminUserId = generateUuidV7();
@@ -260,6 +256,7 @@ describe("Schedule Blocks (Holidays & Vacations) Service + Slot Grid Integration
     // Configure both doctors with Mon/Tue/Wed 08:00-10:00 (4 slots of 30 min)
     for (const profId of [doc1ProfId, doc2ProfId]) {
       await saveProfessionalSchedules(
+        clinic.scope,
         secretaryActor,
         {
           professionalId: profId,
@@ -270,34 +267,19 @@ describe("Schedule Blocks (Holidays & Vacations) Service + Slot Grid Integration
           ],
         },
         clientMeta,
-        db,
       );
     }
   });
 
   afterAll(async () => {
-    if (createdBlockIds.length > 0) {
-      await db
-        .delete(scheduleBlocks)
-        .where(inArray(scheduleBlocks.id, createdBlockIds));
-    }
-    if (createdAppointmentIds.length > 0) {
-      await db
-        .delete(appointments)
-        .where(inArray(appointments.id, createdAppointmentIds));
-    }
-    await db
-      .delete(professionalSchedules)
-      .where(
-        inArray(professionalSchedules.professionalId, [doc1ProfId, doc2ProfId, psychProfId]),
-      );
-    await pool.end();
+    await owner.end();
+    await databases.end();
   });
 
   describe("Clinic-wide holiday block, slot grid, week occupancy & deletion restoration", () => {
     it("blocks all doctors in getDaySlotsGrid & getWeekOccupancy, preserves booked appointments in offGridAppointments, and restores free slots upon deletion", async () => {
       // Pre-existing appointment on Monday 08:30 for doc1
-      const existingAppt = await createAppointment(legacyClinicScope(db), secretaryActor, {
+      const existingAppt = await createAppointment(clinic.scope, secretaryActor, {
         patientId,
         professionalId: doc1ProfId,
         specialtyId,
@@ -305,10 +287,10 @@ describe("Schedule Blocks (Holidays & Vacations) Service + Slot Grid Integration
         scheduledStart: `${MONDAY_DATE}T08:30:00-03:00`,
         scheduledEnd: `${MONDAY_DATE}T09:00:00-03:00`,
       }, clientMeta);
-      createdAppointmentIds.push(existingAppt.id);
 
       // Create clinic-wide holiday block on Monday (professionalId: null, full-day)
       const holiday = await createScheduleBlock(
+        clinic.scope,
         secretaryActor,
         {
           professionalId: null,
@@ -318,9 +300,7 @@ describe("Schedule Blocks (Holidays & Vacations) Service + Slot Grid Integration
           reason: "Feriado Municipal",
         },
         clientMeta,
-        db,
       );
-      createdBlockIds.push(holiday.id);
 
       expect(holiday.professionalId).toBeNull();
       expect(holiday.professionalName).toBe("Toda a Clínica");
@@ -344,24 +324,24 @@ describe("Schedule Blocks (Holidays & Vacations) Service + Slot Grid Integration
 
       // List is readable by DOCTOR and PSYCHOLOGIST as well
       const docListed = await listScheduleBlocks(
+        clinic.scope,
         doc1Actor,
         { fromDate: MONDAY_DATE, toDate: MONDAY_DATE },
-        db,
       );
       expect(docListed.some((b) => b.id === holiday.id && b.professionalName === "Toda a Clínica")).toBe(true);
 
       const psychListed = await listScheduleBlocks(
+        clinic.scope,
         psychActor,
         { fromDate: MONDAY_DATE, toDate: MONDAY_DATE },
-        db,
       );
       expect(psychListed.some((b) => b.id === holiday.id)).toBe(true);
 
       // Check getDaySlotsGrid for doc1 and doc2 on Monday
       const doc1DayGrid = await getDaySlotsGrid(
+        clinic.scope,
         secretaryActor,
         { date: MONDAY_DATE, professionalId: doc1ProfId },
-        db,
       );
       const doc1Grid = doc1DayGrid.professionals[0];
       expect(doc1Grid).toBeDefined();
@@ -376,9 +356,9 @@ describe("Schedule Blocks (Holidays & Vacations) Service + Slot Grid Integration
       expect(doc1Grid?.offGridAppointments[0]?.id).toBe(existingAppt.id);
 
       const doc2DayGrid = await getDaySlotsGrid(
+        clinic.scope,
         secretaryActor,
         { date: MONDAY_DATE, professionalId: doc2ProfId },
-        db,
       );
       const doc2Grid = doc2DayGrid.professionals[0];
       expect(doc2Grid?.worksToday).toBe(false);
@@ -389,9 +369,9 @@ describe("Schedule Blocks (Holidays & Vacations) Service + Slot Grid Integration
 
       // Check getWeekOccupancy reflects blocked Monday for both doctors
       const weekDoc1 = await getWeekOccupancy(
+        clinic.scope,
         secretaryActor,
         { date: MONDAY_DATE, professionalId: doc1ProfId },
-        db,
       );
       const monDoc1 = weekDoc1.days.find((d) => d.date === MONDAY_DATE)?.professionals[0];
       expect(monDoc1?.worksToday).toBe(false);
@@ -405,7 +385,7 @@ describe("Schedule Blocks (Holidays & Vacations) Service + Slot Grid Integration
       expect(tueDoc1?.freeSlots).toBe(4);
 
       // Delete the holiday block (by ADMIN) and verify audit log + restoration of free slots
-      const deleted = await deleteScheduleBlock(adminActor, holiday.id, clientMeta, db);
+      const deleted = await deleteScheduleBlock(clinic.scope, adminActor, holiday.id, clientMeta);
       expect(deleted.id).toBe(holiday.id);
       expect(deleted.professionalName).toBe("Toda a Clínica");
 
@@ -424,9 +404,9 @@ describe("Schedule Blocks (Holidays & Vacations) Service + Slot Grid Integration
 
       // Verify slots are restored after deletion
       const restoredDoc1 = await getDaySlotsGrid(
+        clinic.scope,
         secretaryActor,
         { date: MONDAY_DATE, professionalId: doc1ProfId },
-        db,
       );
       expect(restoredDoc1.professionals[0]?.worksToday).toBe(true);
       expect(restoredDoc1.professionals[0]?.blockedReason).toBeNull();
@@ -435,9 +415,9 @@ describe("Schedule Blocks (Holidays & Vacations) Service + Slot Grid Integration
       expect(restoredDoc1.professionals[0]?.freeSlots).toBe(3);
 
       const restoredDoc2 = await getDaySlotsGrid(
+        clinic.scope,
         secretaryActor,
         { date: MONDAY_DATE, professionalId: doc2ProfId },
-        db,
       );
       expect(restoredDoc2.professionals[0]?.worksToday).toBe(true);
       expect(restoredDoc2.professionals[0]?.freeSlots).toBe(4);
@@ -448,6 +428,7 @@ describe("Schedule Blocks (Holidays & Vacations) Service + Slot Grid Integration
     it("marks only overlapping slots as BLOCKED without counting them as freeSlots, scoped to the professional", async () => {
       // Partial block on Tuesday 08:30-09:30 for doc1 only (overlaps 08:30-09:00 and 09:00-09:30)
       const partialBlock = await createScheduleBlock(
+        clinic.scope,
         secretaryActor,
         {
           professionalId: doc1ProfId,
@@ -459,17 +440,15 @@ describe("Schedule Blocks (Holidays & Vacations) Service + Slot Grid Integration
           reason: "Reunião clínica",
         },
         clientMeta,
-        db,
       );
-      createdBlockIds.push(partialBlock.id);
 
       expect(partialBlock.professionalId).toBe(doc1ProfId);
       expect(partialBlock.professionalName).toBe(`Dra. Helena Bloqueio ${runSuffix}`);
 
       const doc1GridResult = await getDaySlotsGrid(
+        clinic.scope,
         secretaryActor,
         { date: TUESDAY_DATE, professionalId: doc1ProfId },
-        db,
       );
       const doc1Grid = doc1GridResult.professionals[0];
       expect(doc1Grid).toBeDefined();
@@ -496,9 +475,9 @@ describe("Schedule Blocks (Holidays & Vacations) Service + Slot Grid Integration
 
       // Week occupancy also reflects freeSlots = 2 for doc1 on Tuesday
       const weekDoc1 = await getWeekOccupancy(
+        clinic.scope,
         secretaryActor,
         { date: TUESDAY_DATE, professionalId: doc1ProfId },
-        db,
       );
       const tueSummary = weekDoc1.days.find((d) => d.date === TUESDAY_DATE)?.professionals[0];
       expect(tueSummary?.worksToday).toBe(true);
@@ -507,19 +486,19 @@ describe("Schedule Blocks (Holidays & Vacations) Service + Slot Grid Integration
 
       // doc2 is unaffected by doc1's block
       const doc2GridResult = await getDaySlotsGrid(
+        clinic.scope,
         secretaryActor,
         { date: TUESDAY_DATE, professionalId: doc2ProfId },
-        db,
       );
       expect(doc2GridResult.professionals[0]?.freeSlots).toBe(4);
       expect(doc2GridResult.professionals[0]?.slots.every((s) => s.status === "FREE")).toBe(true);
 
       // Deleting partial block restores all 4 free slots
-      await deleteScheduleBlock(secretaryActor, partialBlock.id, clientMeta, db);
+      await deleteScheduleBlock(clinic.scope, secretaryActor, partialBlock.id, clientMeta);
       const restored = await getDaySlotsGrid(
+        clinic.scope,
         secretaryActor,
         { date: TUESDAY_DATE, professionalId: doc1ProfId },
-        db,
       );
       expect(restored.professionals[0]?.freeSlots).toBe(4);
       expect(restored.professionals[0]?.slots.every((s) => s.status === "FREE")).toBe(true);
@@ -531,6 +510,7 @@ describe("Schedule Blocks (Holidays & Vacations) Service + Slot Grid Integration
       // endDate < startDate
       await expect(
         createScheduleBlock(
+          clinic.scope,
           secretaryActor,
           {
             startDate: WEDNESDAY_DATE,
@@ -539,13 +519,13 @@ describe("Schedule Blocks (Holidays & Vacations) Service + Slot Grid Integration
             reason: "Datas invertidas",
           },
           clientMeta,
-          db,
         ),
       ).rejects.toBeInstanceOf(ZodError);
 
       // Only startTime without endTime
       await expect(
         createScheduleBlock(
+          clinic.scope,
           secretaryActor,
           {
             startDate: WEDNESDAY_DATE,
@@ -555,13 +535,13 @@ describe("Schedule Blocks (Holidays & Vacations) Service + Slot Grid Integration
             reason: "Sem horário final",
           },
           clientMeta,
-          db,
         ),
       ).rejects.toBeInstanceOf(ZodError);
 
       // endTime <= startTime
       await expect(
         createScheduleBlock(
+          clinic.scope,
           secretaryActor,
           {
             startDate: WEDNESDAY_DATE,
@@ -572,13 +552,13 @@ describe("Schedule Blocks (Holidays & Vacations) Service + Slot Grid Integration
             reason: "Horários invertidos",
           },
           clientMeta,
-          db,
         ),
       ).rejects.toBeInstanceOf(ZodError);
 
       // Unknown professionalId
       await expect(
         createScheduleBlock(
+          clinic.scope,
           secretaryActor,
           {
             professionalId: generateUuidV7(),
@@ -588,19 +568,19 @@ describe("Schedule Blocks (Holidays & Vacations) Service + Slot Grid Integration
             reason: "Profissional inexistente",
           },
           clientMeta,
-          db,
         ),
       ).rejects.toBeInstanceOf(CalendarScheduleBlockValidationError);
 
       // Deleting unknown ID throws 404
       await expect(
-        deleteScheduleBlock(secretaryActor, generateUuidV7(), clientMeta, db),
+        deleteScheduleBlock(clinic.scope, secretaryActor, generateUuidV7(), clientMeta),
       ).rejects.toBeInstanceOf(CalendarScheduleBlockNotFoundError);
     });
 
     it("enforces RBAC: denies DOCTOR and PSYCHOLOGIST from creating or deleting blocks", async () => {
       await expect(
         createScheduleBlock(
+          clinic.scope,
           doc1Actor,
           {
             professionalId: doc1ProfId,
@@ -610,12 +590,12 @@ describe("Schedule Blocks (Holidays & Vacations) Service + Slot Grid Integration
             reason: "Tentativa médico",
           },
           clientMeta,
-          db,
         ),
       ).rejects.toBeInstanceOf(AuthorizationError);
 
       await expect(
         createScheduleBlock(
+          clinic.scope,
           psychActor,
           {
             professionalId: psychProfId,
@@ -625,20 +605,19 @@ describe("Schedule Blocks (Holidays & Vacations) Service + Slot Grid Integration
             reason: "Tentativa psicólogo",
           },
           clientMeta,
-          db,
         ),
       ).rejects.toBeInstanceOf(AuthorizationError);
 
       await expect(
-        deleteScheduleBlock(doc1Actor, generateUuidV7(), clientMeta, db),
+        deleteScheduleBlock(clinic.scope, doc1Actor, generateUuidV7(), clientMeta),
       ).rejects.toBeInstanceOf(AuthorizationError);
 
       await expect(
-        deleteScheduleBlock(psychActor, generateUuidV7(), clientMeta, db),
+        deleteScheduleBlock(clinic.scope, psychActor, generateUuidV7(), clientMeta),
       ).rejects.toBeInstanceOf(AuthorizationError);
 
       await expect(
-        listScheduleBlocks(inactiveActor, {}, db),
+        listScheduleBlocks(clinic.scope, inactiveActor, {}),
       ).rejects.toBeInstanceOf(AuthorizationError);
     });
   });

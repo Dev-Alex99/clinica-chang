@@ -1,7 +1,6 @@
 import { and, asc, eq, gte, lte } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
-import type { AppDatabase } from "@/db";
 import {
   professionals,
   SCHEDULE_BLOCK_TYPES,
@@ -9,6 +8,7 @@ import {
   users,
 } from "@/db/schema";
 import type { ScheduleBlockType } from "@/db/schema";
+import type { TenantScope } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { assertAuthorized } from "@/lib/auth/rbac";
@@ -172,14 +172,14 @@ export interface ScheduleBlockItem {
  * Readable by `SECRETARY`, `ADMIN`, `DOCTOR`, and `PSYCHOLOGIST`.
  */
 export async function listScheduleBlocks(
+  scope: TenantScope,
   actor: AuthActor,
   rawQuery: ListScheduleBlocksQueryInput = {},
-  db: AppDatabase = getDb(),
 ): Promise<ScheduleBlockItem[]> {
   assertAuthorized(actor, "appointments", "read");
 
   const query = listScheduleBlocksQuerySchema.parse(rawQuery);
-  const conditions = [];
+  const conditions: SQL[] = [];
 
   if (query.fromDate !== undefined) {
     conditions.push(gte(scheduleBlocks.endDate, query.fromDate));
@@ -191,29 +191,31 @@ export async function listScheduleBlocks(
     conditions.push(eq(scheduleBlocks.professionalId, query.professionalId));
   }
 
-  const rows = await db
-    .select({
-      id: scheduleBlocks.id,
-      professionalId: scheduleBlocks.professionalId,
-      professionalName: users.fullName,
-      startDate: scheduleBlocks.startDate,
-      endDate: scheduleBlocks.endDate,
-      startTime: scheduleBlocks.startTime,
-      endTime: scheduleBlocks.endTime,
-      blockType: scheduleBlocks.blockType,
-      reason: scheduleBlocks.reason,
-      createdByUserId: scheduleBlocks.createdByUserId,
-      createdAt: scheduleBlocks.createdAt,
-    })
-    .from(scheduleBlocks)
-    .leftJoin(professionals, eq(scheduleBlocks.professionalId, professionals.id))
-    .leftJoin(users, eq(professionals.userId, users.id))
-    .where(conditions.length > 0 ? and(...conditions) : undefined)
-    .orderBy(
-      asc(scheduleBlocks.startDate),
-      asc(scheduleBlocks.startTime),
-      asc(scheduleBlocks.createdAt),
-    );
+  const rows = await scope.run((tx) =>
+    tx
+      .select({
+        id: scheduleBlocks.id,
+        professionalId: scheduleBlocks.professionalId,
+        professionalName: users.fullName,
+        startDate: scheduleBlocks.startDate,
+        endDate: scheduleBlocks.endDate,
+        startTime: scheduleBlocks.startTime,
+        endTime: scheduleBlocks.endTime,
+        blockType: scheduleBlocks.blockType,
+        reason: scheduleBlocks.reason,
+        createdByUserId: scheduleBlocks.createdByUserId,
+        createdAt: scheduleBlocks.createdAt,
+      })
+      .from(scheduleBlocks)
+      .leftJoin(professionals, eq(scheduleBlocks.professionalId, professionals.id))
+      .leftJoin(users, eq(professionals.userId, users.id))
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(
+        asc(scheduleBlocks.startDate),
+        asc(scheduleBlocks.startTime),
+        asc(scheduleBlocks.createdAt),
+      ),
+  );
 
   return rows.map((row) => ({
     id: row.id,
@@ -239,10 +241,10 @@ export async function listScheduleBlocks(
  * Allowed for `SECRETARY` and `ADMIN` only.
  */
 export async function createScheduleBlock(
+  scope: TenantScope,
   actor: AuthActor,
   rawInput: CreateScheduleBlockInput,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<ScheduleBlockItem> {
   assertAuthorized(actor, "appointments", "update");
 
@@ -251,7 +253,7 @@ export async function createScheduleBlock(
   const startTime = parsed.startTime ?? null;
   const endTime = parsed.endTime ?? null;
 
-  return db.transaction(async (tx) => {
+  return scope.run(async (tx) => {
     let professionalName: string = CLINIC_WIDE_LABEL_PT;
 
     if (professionalId !== null) {
@@ -335,16 +337,16 @@ export async function createScheduleBlock(
  * Allowed for `SECRETARY` and `ADMIN` only.
  */
 export async function deleteScheduleBlock(
+  scope: TenantScope,
   actor: AuthActor,
   rawId: string,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<ScheduleBlockItem> {
   assertAuthorized(actor, "appointments", "delete");
 
   const { id } = scheduleBlockEntryIdParamSchema.parse({ id: rawId });
 
-  return db.transaction(async (tx) => {
+  return scope.run(async (tx) => {
     const [deleted] = await tx
       .delete(scheduleBlocks)
       .where(eq(scheduleBlocks.id, id))

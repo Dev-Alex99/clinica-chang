@@ -3,11 +3,10 @@ import type { NextRequest } from "next/server";
 import { ZodError } from "zod";
 import {
   AdminResourceInUseError,
-  deleteSpecialty,
   SpecialtyAlreadyExistsError,
   SpecialtyNotFoundError,
-  updateSpecialty,
-} from "@/lib/admin/admin-service";
+} from "@/lib/admin/clinic-catalog-errors";
+import { deleteSpecialty, updateSpecialty } from "@/lib/admin/specialties-service";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { updateSpecialtySchema } from "@/lib/admin/specialty-schemas";
 import { AuthorizationError } from "@/lib/auth/rbac";
@@ -92,7 +91,7 @@ export async function PATCH(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let body: unknown;
   try {
@@ -109,7 +108,7 @@ export async function PATCH(
   try {
     const parsed = updateSpecialtySchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const updatedSpecialty = await updateSpecialty(actor, id, parsed, clientMeta);
+    const updatedSpecialty = await updateSpecialty(scope, actor, id, parsed, clientMeta);
     return jsonResponse({ data: updatedSpecialty }, 200);
   } catch (error: unknown) {
     return handleAdminSpecialtyError(
@@ -129,13 +128,13 @@ export async function DELETE(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   const { id } = await context.params;
 
   try {
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const deletedSpecialty = await deleteSpecialty(actor, id, clientMeta);
+    const deletedSpecialty = await deleteSpecialty(scope, actor, id, clientMeta);
     return jsonResponse({ data: deletedSpecialty }, 200);
   } catch (error: unknown) {
     return handleAdminSpecialtyError(

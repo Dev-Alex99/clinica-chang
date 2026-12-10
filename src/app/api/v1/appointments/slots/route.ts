@@ -26,7 +26,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
     const rawParams: Record<string, string> = {};
@@ -46,14 +46,14 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     }
 
     if (parsedQuery.mode === "week") {
-      const result = await getWeekOccupancy(actor, serviceQuery);
+      const result = await getWeekOccupancy(scope, actor, serviceQuery);
       return NextResponse.json(
         { data: result },
         { status: 200, headers: NO_STORE_HEADERS },
       );
     }
 
-    const result = await getDaySlotsGrid(actor, serviceQuery);
+    const result = await getDaySlotsGrid(scope, actor, serviceQuery);
     return NextResponse.json(
       { data: result },
       { status: 200, headers: NO_STORE_HEADERS },

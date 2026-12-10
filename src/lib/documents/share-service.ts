@@ -11,8 +11,8 @@ import { AuthorizationError } from "@/lib/auth/rbac";
 import { hasActiveCouncil, hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { getClinicBranding } from "@/lib/clinic/clinic-branding";
 import type { ImmutableObjectStore } from "@/lib/storage/object-store";
-import { resolveEffectiveClinicProfile } from "./document-render-context";
 import {
   ClinicalDocumentNotFoundError,
   documentIdParamSchema,
@@ -360,7 +360,7 @@ export async function getPublicDocumentShareMeta(
   }
 
   const parsedPayload = persistedDocumentPayloadSchema.parse(row.document.payload);
-  const clinic = await resolveEffectiveClinicProfile(db);
+  const clinic = await getClinicBranding(db);
 
   return {
     valid: true as const,

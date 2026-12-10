@@ -1,13 +1,12 @@
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import { afterAll, afterEach, beforeAll, describe, expect, inject, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AppDatabase } from "@/db";
-import * as schema from "@/db/schema";
 import { professionals, users } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import type { AuthActor } from "@/lib/auth/roles";
 import { getDaySlotsGrid, getWeekOccupancy, saveProfessionalSchedules } from "@/lib/schedules/schedule-service";
 import { configureWorkingHours, MONDAY_TO_FRIDAY } from "@/test/fixtures/working-hours";
+import { createTestClinic, openClinicOwnerDatabase, openTestDatabases } from "@/test/test-clinic";
+import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 
 const DUMMY_HASH =
   "scrypt$N=16384,r=8,p=1$00112233445566778899aabbccddeeff$00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
@@ -19,7 +18,9 @@ const WEDNESDAY = "2028-05-17";
 const THURSDAY = "2028-05-18";
 
 describe("agenda grid honours the validity period of working hours (clinica_chang_test)", () => {
-  let pool: Pool;
+  let databases: TestDatabases;
+  let clinic: TestClinic;
+  let owner: ReturnType<typeof openClinicOwnerDatabase>;
   let db: AppDatabase;
 
   const runSuffix = generateUuidV7().replace(/-/g, "").slice(-10);
@@ -39,8 +40,11 @@ describe("agenda grid honours the validity period of working hours (clinica_chan
   };
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: inject("testDatabaseUrl") });
-    db = drizzle(pool, { schema });
+    databases = openTestDatabases();
+    clinic = await createTestClinic(databases);
+    // Fixtures and the services of other batches, still unscoped, write into this clinic.
+    owner = openClinicOwnerDatabase(clinic.clinicId);
+    db = owner.db;
 
     await db.insert(users).values([
       { id: secretaryUserId, email: `sv.sec.${runSuffix}@clinicachang.local`, passwordHash: DUMMY_HASH, fullName: "Rita Vigência" },
@@ -72,7 +76,8 @@ describe("agenda grid honours the validity period of working hours (clinica_chan
   });
 
   afterAll(async () => {
-    await pool.end();
+    await owner.end();
+    await databases.end();
   });
 
   afterEach(() => {
@@ -80,7 +85,7 @@ describe("agenda grid honours the validity period of working hours (clinica_chan
   });
 
   async function dayGrid(date: string) {
-    const grid = await getDaySlotsGrid(secretary, { date, professionalId: locumId }, db);
+    const grid = await getDaySlotsGrid(clinic.scope, secretary, { date, professionalId: locumId });
     return grid.professionals[0];
   }
 
@@ -110,7 +115,7 @@ describe("agenda grid honours the validity period of working hours (clinica_chan
   });
 
   it("counts week occupancy only on the days the hours are in force", async () => {
-    const week = await getWeekOccupancy(secretary, { date: WEDNESDAY, professionalId: locumId }, db);
+    const week = await getWeekOccupancy(clinic.scope, secretary, { date: WEDNESDAY, professionalId: locumId });
 
     expect(
       week.days.map((day) => [day.date, day.professionals[0]?.totalSlots]),
@@ -131,12 +136,12 @@ describe("agenda grid honours the validity period of working hours (clinica_chan
     vi.setSystemTime(new Date(`${savedOn}T22:30:00-03:00`));
 
     await saveProfessionalSchedules(
+      clinic.scope,
       secretary,
       { professionalId: newcomerId, blocks: [{ dayOfWeek: 1, startTime: "23:00", endTime: "23:30" }] },
       undefined,
-      db,
     );
-    const grid = await getDaySlotsGrid(secretary, { date: savedOn, professionalId: newcomerId }, db);
+    const grid = await getDaySlotsGrid(clinic.scope, secretary, { date: savedOn, professionalId: newcomerId });
 
     expect(grid.professionals[0]?.slots.map((slot) => slot.startLabel)).toEqual(["23:00"]);
   });

@@ -6,7 +6,7 @@ import type { AppDatabase } from "@/db";
 import * as schema from "@/db/schema";
 import { encounters, patients, professionals, rooms, specialties, users } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
-import { createSpecialty } from "@/lib/admin/admin-service";
+import { createSpecialty } from "@/lib/admin/specialties-service";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import type { SpecialtyPayload } from "./clinical-schemas";
@@ -16,6 +16,7 @@ import {
   updateClinicalRecord,
 } from "./clinical-service";
 import { formKeyForPayloadSchemaKey } from "./specialty-form-key";
+import { legacyClinicScope } from "@/test/test-clinic";
 
 const CLIENT_META: RequestClientMetadata = {
   ipAddress: "127.0.0.1",
@@ -204,10 +205,10 @@ describe("prontuário specialty payload must match the encounter's clinical form
 
   it("opens Clínica Geral, never Ultrassom, for a Ginecologia created in /admin without choosing a form", async () => {
     const ginecologia = await createSpecialty(
+      legacyClinicScope(db),
       adminActor,
       { name: `Ginecologia ${runSuffix}`, code: `GINECO_${runSuffix}` },
       CLIENT_META,
-      db,
     );
     expect(formKeyForPayloadSchemaKey(ginecologia.payloadSchemaKey)).toBe("CLINICA_GERAL");
 

@@ -3,19 +3,17 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import type { AppDatabase } from "@/db";
 import {
-  clinicSettings,
   consentTerms,
   encounters,
   patients,
   professionals,
   users,
 } from "@/db/schema";
-import { CLINIC_SETTINGS_DEFAULT_ID } from "@/lib/admin/clinic-settings-service";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { canAccessPsychologyRecord } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { getClinicProfile } from "@/lib/env";
+import { getClinicBranding, toClinicContactBlock } from "@/lib/clinic/clinic-branding";
 import {
   denyConsentAccess,
   isDoctorWithCrm,
@@ -102,42 +100,7 @@ export interface RenderedConsentPdf {
 }
 
 async function loadEffectiveClinicProfile(db: AppDatabase): Promise<ConsentClinicProfile> {
-  const defaults = getClinicProfile();
-  const [row] = await db
-    .select({
-      clinicName: clinicSettings.clinicName,
-      address: clinicSettings.address,
-      city: clinicSettings.city,
-      phone: clinicSettings.phone,
-      email: clinicSettings.email,
-      cnpj: clinicSettings.cnpj,
-      cnes: clinicSettings.cnes,
-    })
-    .from(clinicSettings)
-    .where(eq(clinicSettings.id, CLINIC_SETTINGS_DEFAULT_ID))
-    .limit(1);
-
-  if (row !== undefined) {
-    return {
-      clinicName: row.clinicName,
-      address: row.address,
-      city: row.city,
-      phone: row.phone,
-      email: row.email,
-      cnpj: row.cnpj,
-      cnes: row.cnes,
-    };
-  }
-
-  return {
-    clinicName: defaults.name,
-    address: defaults.address,
-    city: defaults.city,
-    phone: defaults.phone ?? null,
-    email: defaults.email ?? null,
-    cnpj: defaults.cnpj,
-    cnes: defaults.cnes ?? null,
-  };
+  return toClinicContactBlock(await getClinicBranding(db));
 }
 
 /**

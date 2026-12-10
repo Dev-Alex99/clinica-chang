@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { ZodError } from "zod";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
-import { createSpecialty, SpecialtyAlreadyExistsError } from "@/lib/admin/admin-service";
+import { SpecialtyAlreadyExistsError } from "@/lib/admin/clinic-catalog-errors";
+import { createSpecialty } from "@/lib/admin/specialties-service";
 import { createSpecialtySchema } from "@/lib/admin/specialty-schemas";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
@@ -21,7 +22,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let body: unknown;
   try {
@@ -36,7 +37,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     const parsed = createSpecialtySchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const createdSpecialty = await createSpecialty(actor, parsed, clientMeta);
+    const createdSpecialty = await createSpecialty(scope, actor, parsed, clientMeta);
     return jsonResponse({ data: createdSpecialty }, 201);
   } catch (error: unknown) {
     if (error instanceof AuthorizationError) {

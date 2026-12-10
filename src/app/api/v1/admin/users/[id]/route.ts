@@ -7,6 +7,7 @@ import {
   AdminUserNotFoundError,
   AdminUserValidationError,
   deleteAdminUser,
+  getAdminUser,
   updateAdminUser,
   updateAdminUserSchema,
 } from "@/lib/admin/users-service";
@@ -27,6 +28,38 @@ interface RouteContext {
   readonly params: Promise<{ readonly id: string }>;
 }
 
+/** One member of the active clinic; a user who is not a member here is not found (404). */
+export async function GET(request: NextRequest, context: RouteContext): Promise<NextResponse> {
+  const tenant = await requireTenantContext(request);
+  if (!tenant.ok) {
+    return tenant.response;
+  }
+  const { actor, scope } = tenant;
+  const { id } = await context.params;
+
+  try {
+    const user = await getAdminUser(scope, actor, id);
+    return jsonResponse({ user }, 200);
+  } catch (error: unknown) {
+    if (error instanceof AuthorizationError || error instanceof AdminUserNotFoundError) {
+      return jsonResponse(
+        { error: { code: error.code, message: error.userMessagePtBr } },
+        error.statusCode,
+      );
+    }
+    logger.error("Unhandled error in admin user read API route", {
+      route: "GET /api/v1/admin/users/[id]",
+      actorId: actor.userId,
+      targetUserId: id,
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+    return jsonResponse(
+      { error: { code: "INTERNAL_ERROR", message: "Erro interno ao carregar usuário." } },
+      500,
+    );
+  }
+}
+
 export async function PATCH(
   request: NextRequest,
   context: RouteContext,
@@ -35,7 +68,7 @@ export async function PATCH(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let body: unknown;
   try {
@@ -52,7 +85,7 @@ export async function PATCH(
   try {
     const parsed = updateAdminUserSchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const user = await updateAdminUser(actor, id, parsed, clientMeta);
+    const user = await updateAdminUser(scope, actor, id, parsed, clientMeta);
     return jsonResponse({ user }, 200);
   } catch (error: unknown) {
     if (error instanceof AuthorizationError) {
@@ -116,13 +149,13 @@ export async function DELETE(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   const { id } = await context.params;
 
   try {
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const deleted = await deleteAdminUser(actor, id, clientMeta);
+    const deleted = await deleteAdminUser(scope, actor, id, clientMeta);
     return jsonResponse({ data: deleted }, 200);
   } catch (error: unknown) {
     if (error instanceof AuthorizationError) {

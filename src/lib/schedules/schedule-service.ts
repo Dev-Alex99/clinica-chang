@@ -1,7 +1,5 @@
 import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
-import type { AppDatabase } from "@/db";
 import {
   appointments,
   patients,
@@ -14,6 +12,7 @@ import {
   users,
 } from "@/db/schema";
 import type { AppointmentStatus, AppointmentType, ScheduleBlockType } from "@/db/schema";
+import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import {
   CLINIC_TIMEZONE,
   formatDateInClinicTimezone,
@@ -668,14 +667,14 @@ function buildProfessionalDayGrid(params: {
  * Allowed for `SECRETARY`, `ADMIN`, `DOCTOR`, and `PSYCHOLOGIST`.
  */
 export async function listProfessionalSchedules(
+  scope: TenantScope,
   actor: AuthActor,
   rawQuery: ListSchedulesQueryInput = {},
-  db: AppDatabase = getDb(),
 ): Promise<ProfessionalScheduleBlockItem[]> {
   assertAuthorized(actor, "appointments", "read");
 
   const query = listSchedulesQuerySchema.parse(rawQuery);
-  return selectBlocksInForce(db, query.professionalId, formatDateInClinicTimezone(new Date()));
+  return scope.run((tx) => selectBlocksInForce(tx, query.professionalId, formatDateInClinicTimezone(new Date())));
 }
 
 /** Weekly blocks in force on `date`, ordered by `professionalId`, `dayOfWeek`, `startTime`. */
@@ -729,22 +728,45 @@ async function selectBlocksInForce(
 }
 
 /**
+ * Rooms and specialties of the windows must belong to the clinic. Foreign keys do not see RLS,
+ * so an id of another clinic would otherwise be stored; under the clinic's scope it is not found.
+ */
+async function assertScheduleReferencesInClinic(
+  tx: TenantTx,
+  blocks: SaveProfessionalSchedulesInput["blocks"],
+): Promise<void> {
+  const roomIds = [...new Set(blocks.flatMap((block) => (block.roomId ? [block.roomId] : [])))];
+  const specialtyIds = [...new Set(blocks.flatMap((block) => (block.specialtyId ? [block.specialtyId] : [])))];
+  const foundRooms = roomIds.length === 0 ? [] : await tx.select({ id: rooms.id }).from(rooms).where(inArray(rooms.id, roomIds));
+  const foundSpecialties =
+    specialtyIds.length === 0
+      ? []
+      : await tx.select({ id: specialties.id }).from(specialties).where(inArray(specialties.id, specialtyIds));
+  if (foundRooms.length !== roomIds.length || foundSpecialties.length !== specialtyIds.length) {
+    throw new ScheduleValidationError(
+      "Schedule references a room or specialty outside the clinic",
+      "Sala ou especialidade não encontrada.",
+    );
+  }
+}
+
+/**
  * Makes the given weekly blocks the professional's working hours from today (America/Bahia) on,
  * keeping earlier versions for past days (see `saveScheduleVersion`). A save that changes
  * something records a fail-closed `PROFESSIONAL_SCHEDULE_UPDATED` audit event.
  * Allowed for `SECRETARY` and `ADMIN`.
  */
 export async function saveProfessionalSchedules(
+  scope: TenantScope,
   actor: AuthActor,
   rawInput: SaveProfessionalSchedulesInput,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<ProfessionalScheduleBlockItem[]> {
   assertAuthorized(actor, "appointments", "update");
 
   const parsed = saveProfessionalSchedulesSchema.parse(rawInput);
 
-  return db.transaction(async (tx) => {
+  return scope.run(async (tx) => {
     // Serialize concurrent schedule updates for the same professional.
     await tx.execute(
       sql`SELECT pg_advisory_xact_lock(hashtextextended(${parsed.professionalId}, 1))`,
@@ -762,6 +784,7 @@ export async function saveProfessionalSchedules(
         "Profissional não encontrado.",
       );
     }
+    await assertScheduleReferencesInClinic(tx, parsed.blocks);
 
     const today = formatDateInClinicTimezone(new Date());
     const change = await saveScheduleVersion(
@@ -811,16 +834,16 @@ export async function saveProfessionalSchedules(
  * Allowed for `SECRETARY` and `ADMIN`.
  */
 export async function deleteProfessionalScheduleBlock(
+  scope: TenantScope,
   actor: AuthActor,
   rawId: string,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<ProfessionalScheduleBlockItem> {
   assertAuthorized(actor, "appointments", "delete");
 
   const { id } = scheduleBlockIdParamSchema.parse({ id: rawId });
 
-  return db.transaction(async (tx) => {
+  return scope.run(async (tx) => {
     const deleted = await retireScheduleWindow(tx, id, formatDateInClinicTimezone(new Date()));
 
     if (deleted === undefined) {
@@ -861,7 +884,7 @@ export async function deleteProfessionalScheduleBlock(
 }
 
 async function loadProfessionalsAndSchedules(
-  db: AppDatabase,
+  db: TenantTx,
   effectiveProfessionalId: string | undefined,
 ): Promise<{
   readonly activeProfessionals: readonly InternalProfessionalRow[];
@@ -902,43 +925,41 @@ async function loadProfessionalsAndSchedules(
 
   const profIds = activeProfessionals.map((prof) => prof.id);
 
-  const [specialtyLinks, scheduleRows] = await Promise.all([
-    db
-      .select({
-        professionalId: professionalSpecialties.professionalId,
-        specialtyId: specialties.id,
-        specialtyName: specialties.namePt,
-        isPrimary: professionalSpecialties.isPrimary,
-      })
-      .from(professionalSpecialties)
-      .innerJoin(specialties, eq(professionalSpecialties.specialtyId, specialties.id))
-      .where(
-        and(
-          inArray(professionalSpecialties.professionalId, profIds),
-          eq(specialties.isActive, true),
-        ),
-      )
-      .orderBy(asc(specialties.namePt)),
-    db
-      .select({
-        professionalId: professionalSchedules.professionalId,
-        dayOfWeek: professionalSchedules.dayOfWeek,
-        startTime: professionalSchedules.startTime,
-        endTime: professionalSchedules.endTime,
-        slotDurationMinutes: professionalSchedules.slotDurationMin,
-        roomId: professionalSchedules.roomId,
-        validFrom: professionalSchedules.validFrom,
-        validUntil: professionalSchedules.validUntil,
-      })
-      .from(professionalSchedules)
-      .where(
-        and(
-          inArray(professionalSchedules.professionalId, profIds),
-          eq(professionalSchedules.isActive, true),
-        ),
-      )
-      .orderBy(asc(professionalSchedules.dayOfWeek), asc(professionalSchedules.startTime)),
-  ]);
+  const specialtyLinks = await db
+    .select({
+      professionalId: professionalSpecialties.professionalId,
+      specialtyId: specialties.id,
+      specialtyName: specialties.namePt,
+      isPrimary: professionalSpecialties.isPrimary,
+    })
+    .from(professionalSpecialties)
+    .innerJoin(specialties, eq(professionalSpecialties.specialtyId, specialties.id))
+    .where(
+      and(
+        inArray(professionalSpecialties.professionalId, profIds),
+        eq(specialties.isActive, true),
+      ),
+    )
+    .orderBy(asc(specialties.namePt));
+  const scheduleRows = await db
+    .select({
+      professionalId: professionalSchedules.professionalId,
+      dayOfWeek: professionalSchedules.dayOfWeek,
+      startTime: professionalSchedules.startTime,
+      endTime: professionalSchedules.endTime,
+      slotDurationMinutes: professionalSchedules.slotDurationMin,
+      roomId: professionalSchedules.roomId,
+      validFrom: professionalSchedules.validFrom,
+      validUntil: professionalSchedules.validUntil,
+    })
+    .from(professionalSchedules)
+    .where(
+      and(
+        inArray(professionalSchedules.professionalId, profIds),
+        eq(professionalSchedules.isActive, true),
+      ),
+    )
+    .orderBy(asc(professionalSchedules.dayOfWeek), asc(professionalSchedules.startTime));
 
   const defaultSpecialtyByProf = new Map<
     string,
@@ -968,15 +989,91 @@ async function loadProfessionalsAndSchedules(
   };
 }
 
+/** Non-cancelled appointments of the professionals starting within `[start, end]`. */
+async function selectAppointmentsInRange(
+  db: TenantTx,
+  profIds: readonly string[],
+  start: Date,
+  end: Date,
+): Promise<InternalAppointmentRow[]> {
+  return db
+    .select({
+      id: appointments.id,
+      patientId: appointments.patientId,
+      patientFullName: patients.fullName,
+      patientSocialName: patients.socialName,
+      professionalId: appointments.professionalId,
+      specialtyId: appointments.specialtyId,
+      specialtyName: specialties.namePt,
+      roomId: appointments.roomId,
+      roomName: rooms.namePt,
+      scheduledStart: appointments.scheduledStart,
+      scheduledEnd: appointments.scheduledEnd,
+      appointmentType: appointments.appointmentType,
+      status: appointments.status,
+      notesReception: appointments.notesReception,
+      version: appointments.version,
+    })
+    .from(appointments)
+    .innerJoin(patients, eq(appointments.patientId, patients.id))
+    .innerJoin(specialties, eq(appointments.specialtyId, specialties.id))
+    .leftJoin(rooms, eq(appointments.roomId, rooms.id))
+    .where(
+      and(
+        inArray(appointments.professionalId, [...profIds]),
+        gte(appointments.scheduledStart, start),
+        lte(appointments.scheduledStart, end),
+        ne(appointments.status, "CANCELLED"),
+      ),
+    )
+    .orderBy(asc(appointments.scheduledStart), asc(appointments.createdAt));
+}
+
+/** Calendar blocks (clinic-wide or of the professionals) overlapping `[fromDate, toDate]`. */
+async function selectCalendarBlocksInRange(
+  db: TenantTx,
+  profIds: readonly string[],
+  fromDate: string,
+  toDate: string,
+) {
+  return db
+    .select({
+      professionalId: scheduleBlocks.professionalId,
+      startDate: scheduleBlocks.startDate,
+      endDate: scheduleBlocks.endDate,
+      startTime: scheduleBlocks.startTime,
+      endTime: scheduleBlocks.endTime,
+      blockType: scheduleBlocks.blockType,
+      reason: scheduleBlocks.reason,
+    })
+    .from(scheduleBlocks)
+    .where(
+      and(
+        lte(scheduleBlocks.startDate, toDate),
+        gte(scheduleBlocks.endDate, fromDate),
+        or(isNull(scheduleBlocks.professionalId), inArray(scheduleBlocks.professionalId, [...profIds])),
+      ),
+    )
+    .orderBy(asc(scheduleBlocks.startDate), asc(scheduleBlocks.createdAt));
+}
+
 /**
  * Generates the smart day slot grid for active professionals on the requested
  * `America/Bahia` calendar date, matching non-cancelled appointments to slots
  * and identifying off-grid / `encaixe` appointments.
  */
 export async function getDaySlotsGrid(
+  scope: TenantScope,
   actor: AuthActor,
   rawQuery: { readonly date?: string; readonly professionalId?: string } = {},
-  db: AppDatabase = getDb(),
+): Promise<DaySlotsGridResult> {
+  return scope.run((tx) => getDaySlotsGridInScope(tx, actor, rawQuery));
+}
+
+async function getDaySlotsGridInScope(
+  db: TenantTx,
+  actor: AuthActor,
+  rawQuery: { readonly date?: string; readonly professionalId?: string },
 ): Promise<DaySlotsGridResult> {
   const parsed = slotsQuerySchema.parse(rawQuery);
   const effectiveProfessionalId = resolveScopedProfessionalIdForRead(
@@ -1003,62 +1100,9 @@ export async function getDaySlotsGrid(
   const dayEnd = new Date(`${dateStr}T23:59:59.999${BAHIA_UTC_OFFSET}`);
   const profIds = activeProfessionals.map((prof) => prof.id);
 
-  const [dayAppointmentRows, dayCalendarBlockRows] = await Promise.all([
-    db
-      .select({
-        id: appointments.id,
-        patientId: appointments.patientId,
-        patientFullName: patients.fullName,
-        patientSocialName: patients.socialName,
-        professionalId: appointments.professionalId,
-        specialtyId: appointments.specialtyId,
-        specialtyName: specialties.namePt,
-        roomId: appointments.roomId,
-        roomName: rooms.namePt,
-        scheduledStart: appointments.scheduledStart,
-        scheduledEnd: appointments.scheduledEnd,
-        appointmentType: appointments.appointmentType,
-        status: appointments.status,
-        notesReception: appointments.notesReception,
-        version: appointments.version,
-      })
-      .from(appointments)
-      .innerJoin(patients, eq(appointments.patientId, patients.id))
-      .innerJoin(specialties, eq(appointments.specialtyId, specialties.id))
-      .leftJoin(rooms, eq(appointments.roomId, rooms.id))
-      .where(
-        and(
-          inArray(appointments.professionalId, profIds),
-          gte(appointments.scheduledStart, dayStart),
-          lte(appointments.scheduledStart, dayEnd),
-          ne(appointments.status, "CANCELLED"),
-        ),
-      )
-      .orderBy(asc(appointments.scheduledStart), asc(appointments.createdAt)),
-    db
-      .select({
-        professionalId: scheduleBlocks.professionalId,
-        startDate: scheduleBlocks.startDate,
-        endDate: scheduleBlocks.endDate,
-        startTime: scheduleBlocks.startTime,
-        endTime: scheduleBlocks.endTime,
-        blockType: scheduleBlocks.blockType,
-        reason: scheduleBlocks.reason,
-      })
-      .from(scheduleBlocks)
-      .where(
-        and(
-          lte(scheduleBlocks.startDate, dateStr),
-          gte(scheduleBlocks.endDate, dateStr),
-          or(
-            isNull(scheduleBlocks.professionalId),
-            inArray(scheduleBlocks.professionalId, profIds),
-          ),
-        ),
-      )
-      .orderBy(asc(scheduleBlocks.startDate), asc(scheduleBlocks.createdAt)),
-  ]);
 
+  const dayAppointmentRows = await selectAppointmentsInRange(db, profIds, dayStart, dayEnd);
+  const dayCalendarBlockRows = await selectCalendarBlocksInRange(db, profIds, dateStr, dateStr);
   const appointmentsByProf = new Map<string, InternalAppointmentRow[]>();
   for (const row of dayAppointmentRows) {
     const list = appointmentsByProf.get(row.professionalId) ?? [];
@@ -1093,9 +1137,17 @@ export async function getDaySlotsGrid(
  * week containing `date`.
  */
 export async function getWeekOccupancy(
+  scope: TenantScope,
   actor: AuthActor,
   rawQuery: { readonly date?: string; readonly professionalId?: string } = {},
-  db: AppDatabase = getDb(),
+): Promise<WeekOccupancyResult> {
+  return scope.run((tx) => getWeekOccupancyInScope(tx, actor, rawQuery));
+}
+
+async function getWeekOccupancyInScope(
+  db: TenantTx,
+  actor: AuthActor,
+  rawQuery: { readonly date?: string; readonly professionalId?: string },
 ): Promise<WeekOccupancyResult> {
   const parsed = slotsQuerySchema.parse(rawQuery);
   const effectiveProfessionalId = resolveScopedProfessionalIdForRead(
@@ -1142,62 +1194,9 @@ export async function getWeekOccupancy(
   const rangeEnd = new Date(`${saturdayStr}T23:59:59.999${BAHIA_UTC_OFFSET}`);
   const profIds = activeProfessionals.map((prof) => prof.id);
 
-  const [weekAppointments, weekCalendarBlockRows] = await Promise.all([
-    db
-      .select({
-        id: appointments.id,
-        patientId: appointments.patientId,
-        patientFullName: patients.fullName,
-        patientSocialName: patients.socialName,
-        professionalId: appointments.professionalId,
-        specialtyId: appointments.specialtyId,
-        specialtyName: specialties.namePt,
-        roomId: appointments.roomId,
-        roomName: rooms.namePt,
-        scheduledStart: appointments.scheduledStart,
-        scheduledEnd: appointments.scheduledEnd,
-        appointmentType: appointments.appointmentType,
-        status: appointments.status,
-        notesReception: appointments.notesReception,
-        version: appointments.version,
-      })
-      .from(appointments)
-      .innerJoin(patients, eq(appointments.patientId, patients.id))
-      .innerJoin(specialties, eq(appointments.specialtyId, specialties.id))
-      .leftJoin(rooms, eq(appointments.roomId, rooms.id))
-      .where(
-        and(
-          inArray(appointments.professionalId, profIds),
-          gte(appointments.scheduledStart, rangeStart),
-          lte(appointments.scheduledStart, rangeEnd),
-          ne(appointments.status, "CANCELLED"),
-        ),
-      )
-      .orderBy(asc(appointments.scheduledStart), asc(appointments.createdAt)),
-    db
-      .select({
-        professionalId: scheduleBlocks.professionalId,
-        startDate: scheduleBlocks.startDate,
-        endDate: scheduleBlocks.endDate,
-        startTime: scheduleBlocks.startTime,
-        endTime: scheduleBlocks.endTime,
-        blockType: scheduleBlocks.blockType,
-        reason: scheduleBlocks.reason,
-      })
-      .from(scheduleBlocks)
-      .where(
-        and(
-          lte(scheduleBlocks.startDate, saturdayStr),
-          gte(scheduleBlocks.endDate, mondayStr),
-          or(
-            isNull(scheduleBlocks.professionalId),
-            inArray(scheduleBlocks.professionalId, profIds),
-          ),
-        ),
-      )
-      .orderBy(asc(scheduleBlocks.startDate), asc(scheduleBlocks.createdAt)),
-  ]);
 
+  const weekAppointments = await selectAppointmentsInRange(db, profIds, rangeStart, rangeEnd);
+  const weekCalendarBlockRows = await selectCalendarBlocksInRange(db, profIds, mondayStr, saturdayStr);
   // Index appointments by `${dateStr}:${professionalId}`
   const appointmentsByDayAndProf = new Map<string, InternalAppointmentRow[]>();
   for (const row of weekAppointments) {

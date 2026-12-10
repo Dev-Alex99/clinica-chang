@@ -20,11 +20,11 @@ import type { Resource } from "@/lib/auth/rbac";
 import { hasActiveCouncil, hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { getClinicBranding } from "@/lib/clinic/clinic-branding";
 import type { ImmutableObjectStore } from "@/lib/storage/object-store";
 import {
   loadRenderPatient,
   loadRenderProfessional,
-  resolveEffectiveClinicProfile,
 } from "./document-render-context";
 import { cascadeDocumentRevocation } from "./document-revocation-cascade";
 import { getIssuedDocumentPdf, insertDocumentFileRow, storeDocumentPdf } from "./issued-document-pdf";
@@ -519,7 +519,7 @@ export async function createClinicalDocument(
   // If the transaction fails the stored object is an orphan, harmless because its key
   // holds the new UUIDv7.
   const issue = db.transaction(async (tx) => {
-    const clinic = await resolveEffectiveClinicProfile(tx);
+    const clinic = await getClinicBranding(tx);
     const prescription =
       parsed.documentType === "PRESCRIPTION"
         ? await approvePrescriptionIssuance(

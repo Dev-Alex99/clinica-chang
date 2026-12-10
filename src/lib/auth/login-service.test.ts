@@ -16,6 +16,7 @@ import { getSessionActor, lockSession } from "@/lib/auth/session";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { loginWithPassword } from "./login-service";
 import type { PasswordLoginInput } from "./login-service";
+import { legacyClinicScope } from "@/test/test-clinic";
 
 const clientMeta: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-login-service" };
 
@@ -155,7 +156,7 @@ describe("password login with a second factor", () => {
     const { user: owner } = await enrolledUser(["SECRETARY"]);
     const temporaryPassword = "Temporaria-2026!";
 
-    await updateAdminUser(admin.actor, owner.id, { newPassword: temporaryPassword }, clientMeta, db);
+    await updateAdminUser(legacyClinicScope(db), admin.actor, owner.id, { newPassword: temporaryPassword }, clientMeta);
 
     expect(await login(owner, { password: temporaryPassword })).toEqual({ kind: "MFA_REQUIRED" });
     expect(await activeSessionCount(owner.id)).toBe(0);

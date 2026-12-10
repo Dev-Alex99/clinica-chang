@@ -11,7 +11,7 @@ import type { AppDatabase } from "@/db";
 import * as schema from "@/db/schema";
 import {
   auditLogs,
-  clinicSettings,
+  clinics,
   clinicalDocumentFiles,
   clinicalDocuments,
   encounters,
@@ -21,6 +21,7 @@ import {
   specialties,
   users,
 } from "@/db/schema";
+import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
 import { generateUuidV7 } from "@/db/uuid";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
@@ -34,7 +35,7 @@ import {
   getPublicDocumentShareMeta,
 } from "./share-service";
 
-type ClinicSettingsRow = typeof clinicSettings.$inferSelect;
+type ClinicRow = typeof clinics.$inferSelect;
 
 const CLIENT_META: RequestClientMetadata = {
   ipAddress: "127.0.0.1",
@@ -82,22 +83,21 @@ describe("Issued document PDFs are stored once and served byte for byte", () => 
     return pdfBytes;
   }
 
+  /** Edits the branding of clinic nº 1, where this suite's unscoped services issue documents. */
   async function setClinicSettings(values: {
     clinicName: string;
     address: string;
     city: string;
   }): Promise<void> {
     await db
-      .insert(clinicSettings)
-      .values({ id: "default", ...values })
-      .onConflictDoUpdate({ target: clinicSettings.id, set: values });
+      .update(clinics)
+      .set({ displayName: values.clinicName, addressStreet: values.address, city: values.city })
+      .where(eq(clinics.id, LEGACY_CLINIC_ID));
   }
 
-  async function restoreClinicSettings(previous: ClinicSettingsRow | undefined): Promise<void> {
-    if (previous === undefined) {
-      await db.delete(clinicSettings).where(eq(clinicSettings.id, "default"));
-    } else {
-      await db.update(clinicSettings).set(previous).where(eq(clinicSettings.id, "default"));
+  async function restoreClinicSettings(previous: ClinicRow | undefined): Promise<void> {
+    if (previous !== undefined) {
+      await db.update(clinics).set(previous).where(eq(clinics.id, LEGACY_CLINIC_ID));
     }
   }
 
@@ -236,7 +236,7 @@ describe("Issued document PDFs are stored once and served byte for byte", () => 
     const created = await issueReleasedPrescription();
     const before = await downloadClinicalDocumentPdf(doctorActor, created.id, CLIENT_META, store, db);
 
-    const [previousSettings] = await db.select().from(clinicSettings).where(eq(clinicSettings.id, "default"));
+    const [previousSettings] = await db.select().from(clinics).where(eq(clinics.id, LEGACY_CLINIC_ID));
     try {
       const changedName = `Clínica Nova ${runSuffix}`;
       await setClinicSettings({ clinicName: changedName, address: "Av. Nova, 1", city: "Itabuna/BA" });
@@ -261,11 +261,11 @@ describe("Issued document PDFs are stored once and served byte for byte", () => 
     }
   });
 
-  it("names the clinic from clinic_settings on the shared-link page, not from the environment", async () => {
+  it("names the clinic from its branding on the shared-link page, not from the environment", async () => {
     const created = await issueReleasedPrescription();
     const share = await createDocumentShareLink(doctorActor, created.id, {}, CLIENT_META, db);
 
-    const [previousSettings] = await db.select().from(clinicSettings).where(eq(clinicSettings.id, "default"));
+    const [previousSettings] = await db.select().from(clinics).where(eq(clinics.id, LEGACY_CLINIC_ID));
     try {
       const configuredName = `Clínica Configurada ${runSuffix}`;
       await setClinicSettings({ clinicName: configuredName, address: "Av. Central, 10", city: "Pau Brasil/BA" });

@@ -1621,7 +1621,7 @@ async function seed(): Promise<void> {
         defaultDurationMin: item.defaultDurationMin,
       })),
     )
-    .onConflictDoNothing({ target: specialties.code });
+    .onConflictDoNothing({ target: [specialties.clinicId, specialties.code] });
 
   // 2. Rooms
   await db
@@ -1633,7 +1633,7 @@ async function seed(): Promise<void> {
         roomType: item.roomType,
       })),
     )
-    .onConflictDoNothing({ target: rooms.code });
+    .onConflictDoNothing({ target: [rooms.clinicId, rooms.code] });
 
   // 3. CID-10 & CIAP-2 Reference Catalogs
   await db
@@ -1663,10 +1663,10 @@ async function seed(): Promise<void> {
   const isProduction = process.env.NODE_ENV === "production";
   if (!isProduction) {
     assertDisposableDatabase(process.env.DATABASE_URL);
-    const allSpecialties = await db.select().from(specialties);
+    const allSpecialties = await db.select().from(specialties).where(eq(specialties.clinicId, LEGACY_CLINIC_ID));
     const specialtyByCode = new Map(allSpecialties.map((row) => [row.code, row.id]));
 
-    const allRooms = await db.select().from(rooms);
+    const allRooms = await db.select().from(rooms).where(eq(rooms.clinicId, LEGACY_CLINIC_ID));
     const roomByCode = new Map(allRooms.map((row) => [row.code, row.id]));
 
     const userIdByEmail = new Map<string, string>();

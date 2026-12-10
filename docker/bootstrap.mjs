@@ -44,6 +44,13 @@ const SPECIALTY_SEEDS = [
   },
 ];
 
+/**
+ * Clinic nº 1 (Clínica Chang), the clinic every pre-multi-tenancy row belongs to. Same value as
+ * `LEGACY_CLINIC_ID` in src/db/clinic-id.ts. Bootstrap seeds and provisions only this clinic; other
+ * clinics are provisioned with their own catalog (spec 02, D15).
+ */
+const LEGACY_CLINIC_ID = "00000000-0000-7000-8000-000000000001";
+
 const ROOM_SEEDS = [
   { code: "CONS-01", namePt: "Consultório 1", roomType: "GENERAL" },
   { code: "CONS-02", namePt: "Consultório 2", roomType: "GENERAL" },
@@ -118,15 +125,19 @@ function hashPassword(plainPassword) {
 }
 
 async function ensureCatalogs(client) {
-  const specCountRes = await client.query("SELECT COUNT(*)::int AS count FROM specialties");
+  const specCountRes = await client.query(
+    "SELECT COUNT(*)::int AS count FROM specialties WHERE clinic_id = $1",
+    [LEGACY_CLINIC_ID],
+  );
   if (specCountRes.rows[0].count === 0) {
     for (const spec of SPECIALTY_SEEDS) {
       await client.query(
-        `INSERT INTO specialties (id, code, name_pt, record_domain, payload_schema_key, default_duration_min, is_active)
-         VALUES ($1, $2, $3, $4, $5, $6, TRUE)
-         ON CONFLICT (code) DO NOTHING`,
+        `INSERT INTO specialties (id, clinic_id, code, name_pt, record_domain, payload_schema_key, default_duration_min, is_active)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE)
+         ON CONFLICT (clinic_id, code) DO NOTHING`,
         [
           generateUuidV7(),
+          LEGACY_CLINIC_ID,
           spec.code,
           spec.namePt,
           spec.recordDomain,
@@ -138,14 +149,17 @@ async function ensureCatalogs(client) {
     logInfo(`Seeded ${SPECIALTY_SEEDS.length} base specialties.`);
   }
 
-  const roomCountRes = await client.query("SELECT COUNT(*)::int AS count FROM rooms");
+  const roomCountRes = await client.query(
+    "SELECT COUNT(*)::int AS count FROM rooms WHERE clinic_id = $1",
+    [LEGACY_CLINIC_ID],
+  );
   if (roomCountRes.rows[0].count === 0) {
     for (const room of ROOM_SEEDS) {
       await client.query(
-        `INSERT INTO rooms (id, code, name_pt, room_type, is_active)
-         VALUES ($1, $2, $3, $4, TRUE)
-         ON CONFLICT (code) DO NOTHING`,
-        [generateUuidV7(), room.code, room.namePt, room.roomType],
+        `INSERT INTO rooms (id, clinic_id, code, name_pt, room_type, is_active)
+         VALUES ($1, $2, $3, $4, $5, TRUE)
+         ON CONFLICT (clinic_id, code) DO NOTHING`,
+        [generateUuidV7(), LEGACY_CLINIC_ID, room.code, room.namePt, room.roomType],
       );
     }
     logInfo(`Seeded ${ROOM_SEEDS.length} default rooms.`);
@@ -241,8 +255,8 @@ async function ensureBootstrapAdmin(client) {
     }
 
     const roomRes = await client.query(
-      "SELECT id FROM rooms WHERE code = $1 LIMIT 1",
-      ["CONS-01"],
+      "SELECT id FROM rooms WHERE clinic_id = $1 AND code = $2 LIMIT 1",
+      [LEGACY_CLINIC_ID, "CONS-01"],
     );
     const defaultRoomId = roomRes.rows[0]?.id ?? null;
 
@@ -262,7 +276,8 @@ async function ensureBootstrapAdmin(client) {
     );
 
     const specRes = await client.query(
-      "SELECT id, code FROM specialties WHERE code IN ('GENERAL_MEDICINE', 'ALLERGY_IMMUNOLOGY')",
+      "SELECT id, code FROM specialties WHERE clinic_id = $1 AND code IN ('GENERAL_MEDICINE', 'ALLERGY_IMMUNOLOGY')",
+      [LEGACY_CLINIC_ID],
     );
     for (const row of specRes.rows) {
       await client.query(

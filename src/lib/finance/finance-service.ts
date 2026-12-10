@@ -13,13 +13,13 @@ import { extractPgErrorCode } from "@/db/pg-error";
 import type { PaymentMethod } from "@/db/schema/enums";
 import type { TenantScope } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
-import { getClinicSettings } from "@/lib/admin/clinic-settings-service";
 import { escapeCsvCell } from "@/lib/admin/reports-service";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { getClinicBranding, toClinicContactBlock } from "@/lib/clinic/clinic-branding";
 import {
   formatBrlCents,
   PAYMENT_METHOD_LABELS_PT,
@@ -791,7 +791,7 @@ export async function generatePaymentReceiptPdf(
       throw new FinanceNotFoundError("Pagamento não encontrado.");
     }
 
-    return { row: payment, effectiveClinic: await getClinicSettings(actor, tx) };
+    return { row: payment, effectiveClinic: await getClinicBranding(tx) };
   });
 
   const bytes = await renderPaymentReceiptPdf({
@@ -810,15 +810,7 @@ export async function generatePaymentReceiptPdf(
       cpf: row.patientCpf,
     },
     receivedByName: row.receivedByName,
-    clinic: {
-      clinicName: effectiveClinic.clinicName,
-      address: effectiveClinic.address,
-      city: effectiveClinic.city,
-      phone: effectiveClinic.phone,
-      email: effectiveClinic.email,
-      cnpj: effectiveClinic.cnpj,
-      cnes: effectiveClinic.cnes,
-    },
+    clinic: toClinicContactBlock(effectiveClinic),
   });
 
   await scope.run((tx) =>

@@ -27,7 +27,7 @@ export const specialties = pgTable(
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
-    code: varchar("code", { length: 40 }).notNull().unique(),
+    code: varchar("code", { length: 40 }).notNull(),
     namePt: text("name_pt").notNull(),
     recordDomain: recordDomainEnum("record_domain").notNull(),
     /** Selects the clinical form (see `src/lib/clinical/specialty-form-key.ts`); never inferred from the name. */
@@ -55,7 +55,7 @@ export const rooms = pgTable(
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
-    code: varchar("code", { length: 20 }).notNull().unique(),
+    code: varchar("code", { length: 20 }).notNull(),
     namePt: text("name_pt").notNull(),
     roomType: roomTypeEnum("room_type").notNull().default("GENERAL"),
     isActive: boolean("is_active").notNull().default(true),

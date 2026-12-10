@@ -1,8 +1,7 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import type { PDFFont, PDFPage, RGB } from "pdf-lib";
 import type { PaymentMethod, PaymentStatus } from "@/db/schema/enums";
-import type { ClinicProfile } from "@/lib/env";
-import { getClinicProfile } from "@/lib/env";
+import { normalizeClinicContactBlock } from "@/lib/clinic/clinic-contact-block";
 
 /**
  * Clínica Chang brand palette (CODING_STANDARDS.md / Brand Identity).
@@ -315,31 +314,6 @@ function drawStethoscopeLogoMark(page: PDFPage, centerX: number, centerY: number
   });
 }
 
-function resolveEffectiveClinic(clinic?: ReceiptClinicProfile): ReceiptClinicProfile {
-  const envDefaults: ClinicProfile = getClinicProfile();
-  if (clinic === undefined) {
-    return {
-      clinicName: envDefaults.name,
-      address: envDefaults.address,
-      city: envDefaults.city,
-      phone: envDefaults.phone ?? null,
-      email: envDefaults.email ?? null,
-      cnpj: envDefaults.cnpj,
-      cnes: envDefaults.cnes ?? null,
-    };
-  }
-
-  return {
-    clinicName: clinic.clinicName.trim().length > 0 ? clinic.clinicName.trim() : envDefaults.name,
-    address: clinic.address.trim().length > 0 ? clinic.address.trim() : envDefaults.address,
-    city: clinic.city.trim().length > 0 ? clinic.city.trim() : envDefaults.city,
-    phone: clinic.phone !== null && clinic.phone.trim().length > 0 ? clinic.phone.trim() : (envDefaults.phone ?? null),
-    email: clinic.email !== null && clinic.email.trim().length > 0 ? clinic.email.trim() : (envDefaults.email ?? null),
-    cnpj: clinic.cnpj !== null && clinic.cnpj.trim().length > 0 ? clinic.cnpj.trim() : envDefaults.cnpj,
-    cnes: clinic.cnes !== null && clinic.cnes.trim().length > 0 ? clinic.cnes.trim() : (envDefaults.cnes ?? null),
-  };
-}
-
 function buildClinicLegalLine(clinic: ReceiptClinicProfile): string {
   const parts: string[] = [clinic.address];
   if (clinic.phone !== null) {
@@ -372,7 +346,7 @@ function resolvePatientDisplayName(patient: RenderPaymentReceiptPdfInput["patien
 export async function renderPaymentReceiptPdf(
   input: RenderPaymentReceiptPdfInput,
 ): Promise<Uint8Array> {
-  const clinic = resolveEffectiveClinic(input.clinic);
+  const clinic = normalizeClinicContactBlock(input.clinic);
   const pdfDoc = await PDFDocument.create();
   pdfDoc.setTitle(sanitizeWinAnsi(`Recibo ${input.receiptNumber} - ${clinic.clinicName}`));
   pdfDoc.setAuthor(sanitizeWinAnsi(clinic.clinicName));

@@ -11,7 +11,7 @@ import { recordOnboardingAllergyReport } from "@/lib/clinical/allergy-report-ser
 import { hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { getClinicProfile } from "@/lib/env";
+import { getClinicBranding } from "@/lib/clinic/clinic-branding";
 import { createPatientSchema } from "@/lib/patients/patient-schemas";
 import type { CreatePatientInput, ParsedCreatePatientInput } from "@/lib/patients/patient-schemas";
 import { stripNonDigits } from "@/lib/validators/br";
@@ -348,10 +348,10 @@ export async function validateOnboardingToken(
     throw new OnboardingLinkInvalidError("EXPIRED");
   }
 
-  const clinicProfile = getClinicProfile();
+  const clinicBranding = await getClinicBranding(db);
   return {
     valid: true,
-    clinicName: clinicProfile.name,
+    clinicName: clinicBranding.name,
     expectedName: link.expectedName,
     expiresAt: link.expiresAt,
   };

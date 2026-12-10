@@ -30,14 +30,14 @@ export async function DELETE(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
     const rawParams = await context.params;
     const { id } = scheduleBlockEntryIdParamSchema.parse(rawParams);
     const clientMeta = extractRequestClientMetadata(request.headers);
 
-    const deleted = await deleteScheduleBlock(actor, id, clientMeta);
+    const deleted = await deleteScheduleBlock(scope, actor, id, clientMeta);
 
     return NextResponse.json(
       { data: deleted },

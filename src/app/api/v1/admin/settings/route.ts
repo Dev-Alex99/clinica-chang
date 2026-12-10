@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { ZodError } from "zod";
 import {
+  ClinicSettingsConflictError,
   getClinicSettings,
   updateClinicSettings,
   updateClinicSettingsSchema,
@@ -47,6 +48,13 @@ function handleClinicSettingsError(
     );
   }
 
+  if (error instanceof ClinicSettingsConflictError) {
+    return jsonResponse(
+      { error: { code: error.code, message: error.userMessagePtBr } },
+      error.statusCode,
+    );
+  }
+
   logger.error("Unhandled error in admin clinic settings API route", {
     route,
     actorId,
@@ -69,10 +77,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
-    const settings = await getClinicSettings(actor);
+    const settings = await getClinicSettings(scope, actor);
     return jsonResponse({ settings }, 200);
   } catch (error: unknown) {
     return handleClinicSettingsError(error, "GET /api/v1/admin/settings", actor.userId);
@@ -84,7 +92,7 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let body: unknown;
   try {
@@ -99,7 +107,7 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
   try {
     const parsed = updateClinicSettingsSchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const settings = await updateClinicSettings(actor, parsed, clientMeta);
+    const settings = await updateClinicSettings(scope, actor, parsed, clientMeta);
     return jsonResponse({ settings }, 200);
   } catch (error: unknown) {
     return handleClinicSettingsError(
