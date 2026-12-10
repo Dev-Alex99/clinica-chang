@@ -518,7 +518,7 @@ Documentos emitidos al paciente: *Receitas* (simples/especiales), *Atestados*, *
 | `professional_id` | `UUID` | `FK -> professionals(id) NOT NULL` | Profesional emisor |
 | `document_type` | `VARCHAR(30)` | `NOT NULL CHECK (document_type IN ('PRESCRIPTION','MEDICAL_CERTIFICATE','REFERRAL','EXAM_REQUEST','ULTRASOUND_REPORT','PSYCHOLOGY_DECLARATION'))` | Tipo de documento |
 | `payload` | `JSONB` | `NOT NULL` | Datos estructurados del documento (medicamentos, días de atestado, texto de laudo). En recetas: `prescriptionCategory` (`SIMPLE`, `ANTIMICROBIAL`, `CONTROLLED_SPECIAL`, derivada por el servidor) y, en cada ítem, `catalogId` y la instantánea `controlled` de la clasificación de la Portaria 344 (ver doc 02, §3.1.1) |
-| `verification_code` | `VARCHAR(24)` | `UNIQUE NOT NULL` | Código alfanumérico corto para verificación de autenticidad / QR |
+| `verification_code` | `VARCHAR(24)` | `UNIQUE NOT NULL` | Código de verificación `<PREFIJO>-XXXX-XXXX-XXXX`: el `verification_prefix` de la clínica emisora (`CC` en la nº 1) y 48 bits aleatorios. Único entre clínicas, de modo que `locate_clinic_by_verification_code` encuentra la clínica a partir del código completo |
 | `pdf_sha256` | `CHAR(64)` | `NULL` | SHA-256 del PDF emitido (`ISSUED_PDF` en `clinical_document_files`). `NULL` solo en documentos antiguos sin archivo |
 | `issued_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha de emisión |
 | `revoked_at` | `TIMESTAMPTZ` | `NULL` | Fecha de anulación (si fue emitido por error; nunca se borra) |
@@ -535,7 +535,7 @@ Archivos de un documento emitido. La tabla es *append-only*: trigger `BEFORE UPD
 | `document_id` | `UUID` | `FK -> clinical_documents(id) NOT NULL` | Documento al que pertenece |
 | `kind` | `document_file_kind` | `NOT NULL`, `UNIQUE (document_id, kind)` | `ISSUED_PDF` o `LEGACY_REGENERATED_PDF`. La spec 05 añadirá `PADES_SIGNED` |
 | `storage_bucket` | `VARCHAR(100)` | `NOT NULL` | Almacén (volumen local hoy, S3 con Object Lock en el futuro) |
-| `storage_key` | `TEXT` | `UNIQUE NOT NULL` | Clave opaca sin PHI (`documents/{document_id}/issued.pdf`), con prefijo de *namespace* opcional para el `clinic_id` de la spec 02 |
+| `storage_key` | `TEXT` | `UNIQUE NOT NULL` | Clave opaca sin PHI: `clinics/{clinic_id}/documents/{document_id}/issued.pdf` desde la spec 02. Las claves anteriores, sin prefijo (`documents/{document_id}/…`), siguen siendo válidas y solo las lee la clínica nº 1. El almacén de la clínica rechaza, antes de leer, una clave de otra clínica |
 | `sha256` | `CHAR(64)` | `NOT NULL` | SHA-256 de los bytes almacenados. Se recalcula en cada descarga |
 | `byte_size` | `BIGINT` | `NOT NULL CHECK (byte_size > 0)` | Tamaño en bytes |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha de escritura |
@@ -560,7 +560,8 @@ Archivos binarios clínicos almacenados en Object Storage privado cifrado (imág
 | `mime_type` | `VARCHAR(100)` | `NOT NULL` | Tipo MIME validado (`image/jpeg`, `image/png`, `application/pdf`) |
 | `size_bytes` | `BIGINT` | `NOT NULL CHECK (size_bytes > 0)` | Tamaño en bytes |
 | `storage_bucket` | `VARCHAR(100)` | `NOT NULL` | Bucket S3 privado |
-| `storage_key` | `TEXT` | `UNIQUE NOT NULL` | Ruta opaca en S3 (`patients/{patient_id}/{year}/{uuid}.{ext}`) |
+| `storage_key` | `TEXT` | `UNIQUE NOT NULL` | Ruta opaca sin PHI: `clinics/{clinic_id}/{categoría}/{uuid}.{ext}` desde la spec 02 (antes, `{categoría}/{uuid}.{ext}`, que sigue siendo válida solo para la clínica nº 1). Una descarga rechaza una clave de otra clínica |
+
 | `sha256_checksum` | `CHAR(64)` | `NOT NULL` | Integridad del archivo |
 | `uploaded_by` | `UUID` | `FK -> users(id) NOT NULL` | Usuario que subió el archivo |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha de carga |
