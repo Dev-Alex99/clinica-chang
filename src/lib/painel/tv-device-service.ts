@@ -1,11 +1,14 @@
 import { createHash, randomBytes, randomInt } from "node:crypto";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, lt } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { getDb } from "@/db";
 import type { AppDatabase } from "@/db";
-import { tvDisplayDevices } from "@/db/schema";
+import { extractPgErrorCode } from "@/db/pg-error";
+import { tvDisplayDevices, tvPairingRequests } from "@/db/schema";
 import type { TvDeviceStatus } from "@/db/schema/enums";
+import { locateTenantScope } from "@/db/tenant-scope";
+import type { TenantScope } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { AuthorizationError } from "@/lib/auth/rbac";
@@ -82,13 +85,32 @@ export interface RequestedTvPairing {
   readonly expiresAt: Date;
 }
 
-export interface TvDeviceLookup {
-  readonly id: string;
-  readonly status: TvDeviceStatus;
-  readonly label: string;
-  readonly pairingCodeFormatted: string | null;
+/** A TV still waiting for a clinic to pair it: it only knows its code. */
+export interface PendingTvDevice {
+  readonly status: "PENDING";
+  readonly pairingCodeFormatted: string;
   readonly pairingExpiresAt: Date;
 }
+
+interface ClinicTvDeviceBase {
+  readonly id: string;
+  readonly label: string;
+  /** Scope of the clinic that paired the TV, found by `locate_clinic_by_tv_device_token`. */
+  readonly scope: TenantScope;
+}
+
+export interface PairedTvDevice extends ClinicTvDeviceBase {
+  readonly status: "PAIRED";
+}
+
+export interface RevokedTvDevice extends ClinicTvDeviceBase {
+  readonly status: "REVOKED";
+}
+
+/** A TV a clinic has paired (or since revoked), with that clinic's scope. */
+export type ClinicTvDevice = PairedTvDevice | RevokedTvDevice;
+
+export type TvDeviceLookup = PendingTvDevice | ClinicTvDevice;
 
 export interface TvDeviceSummary {
   readonly id: string;
@@ -100,6 +122,20 @@ export interface TvDeviceSummary {
   readonly revokedAt: Date | null;
   readonly createdAt: Date;
 }
+
+const TV_DEVICE_SUMMARY_COLUMNS = {
+  id: tvDisplayDevices.id,
+  label: tvDisplayDevices.label,
+  status: tvDisplayDevices.status,
+  pairedByUserId: tvDisplayDevices.pairedByUserId,
+  pairedAt: tvDisplayDevices.pairedAt,
+  lastSeenAt: tvDisplayDevices.lastSeenAt,
+  revokedAt: tvDisplayDevices.revokedAt,
+  createdAt: tvDisplayDevices.createdAt,
+} as const;
+
+/** Expired pairing requests are kept this long before a new request prunes them. */
+const PAIRING_REQUEST_PRUNE_GRACE_MS = 60 * 60 * 1000;
 
 export function hashTvDeviceToken(rawToken: string): string {
   return createHash("sha256").update(rawToken).digest("hex");
@@ -133,13 +169,8 @@ function generateRawDeviceToken(): string {
   return randomBytes(TV_DEVICE_TOKEN_BYTES).toString("base64url");
 }
 
-function isUniqueViolationError(error: unknown): boolean {
-  if (typeof error !== "object" || error === null) {
-    return false;
-  }
-  const pgError = error as { code?: unknown; cause?: { code?: unknown } };
-  return pgError.code === "23505" || pgError.cause?.code === "23505";
-}
+
+const UNIQUE_VIOLATION = "23505";
 
 function resolvePrimaryActorRole(actor: AuthActor): string {
   if (actor.roles.includes("SECRETARY")) {
@@ -182,30 +213,32 @@ export function getTvDeviceCookieOptions(): {
   };
 }
 
+
 /**
- * Creates a new PENDING TV pairing request with an unambiguous 6-char code
- * (displayed as `XXX-XXX`) and a 256-bit opaque device token stored only as SHA-256.
+ * Creates a pairing request with an unambiguous 6-char code (displayed as `XXX-XXX`) and a
+ * 256-bit opaque device token stored only as SHA-256. The request belongs to no clinic yet: it
+ * lives in the global `tv_pairing_requests` until a clinic claims it by code.
  */
 export async function requestTvPairing(
-  db: AppDatabase = getDb(),
+  database: AppDatabase = getDb(),
   now: Date = new Date(),
 ): Promise<RequestedTvPairing> {
   const expiresAt = new Date(now.getTime() + TV_PAIRING_TTL_MS);
+  await database
+    .delete(tvPairingRequests)
+    .where(lt(tvPairingRequests.expiresAt, new Date(now.getTime() - PAIRING_REQUEST_PRUNE_GRACE_MS)));
 
   for (let attempt = 0; attempt < MAX_PAIRING_CODE_ATTEMPTS; attempt += 1) {
     const id = generateUuidV7();
     const normalizedCode = generatePairingCode();
     const rawToken = generateRawDeviceToken();
-    const deviceTokenHash = hashTvDeviceToken(rawToken);
 
     try {
-      await db.insert(tvDisplayDevices).values({
+      await database.insert(tvPairingRequests).values({
         id,
         pairingCode: normalizedCode,
-        deviceTokenHash,
-        label: DEFAULT_TV_DEVICE_LABEL,
-        status: "PENDING",
-        pairingExpiresAt: expiresAt,
+        deviceTokenHash: hashTvDeviceToken(rawToken),
+        expiresAt,
       });
 
       return {
@@ -215,7 +248,7 @@ export async function requestTvPairing(
         expiresAt,
       };
     } catch (error: unknown) {
-      if (isUniqueViolationError(error) && attempt < MAX_PAIRING_CODE_ATTEMPTS - 1) {
+      if (extractPgErrorCode(error) === UNIQUE_VIOLATION && attempt < MAX_PAIRING_CODE_ATTEMPTS - 1) {
         continue;
       }
       throw error;
@@ -226,12 +259,14 @@ export async function requestTvPairing(
 }
 
 /**
- * Looks up a TV device by its opaque token (SHA-256 hashed).
- * Returns `null` if missing or if `PENDING` and `pairingExpiresAt < now`.
+ * Resolves a TV by its opaque token (SHA-256 hashed). A paired or revoked TV is found through
+ * `locate_clinic_by_tv_device_token` and read in its clinic's scope; otherwise the token may
+ * still be a pending pairing request. Returns `null` for an unknown token, an expired request,
+ * a TV idle for too long, or a TV whose clinic is suspended.
  */
 export async function getTvDeviceByToken(
   rawToken: string,
-  db: AppDatabase = getDb(),
+  database: AppDatabase = getDb(),
   now: Date = new Date(),
 ): Promise<TvDeviceLookup | null> {
   if (rawToken.trim().length === 0) {
@@ -239,51 +274,54 @@ export async function getTvDeviceByToken(
   }
 
   const tokenHash = hashTvDeviceToken(rawToken);
-  const [row] = await db
-    .select({
-      id: tvDisplayDevices.id,
-      status: tvDisplayDevices.status,
-      label: tvDisplayDevices.label,
-      pairingCode: tvDisplayDevices.pairingCode,
-      pairingExpiresAt: tvDisplayDevices.pairingExpiresAt,
-      lastSeenAt: tvDisplayDevices.lastSeenAt,
-    })
-    .from(tvDisplayDevices)
-    .where(eq(tvDisplayDevices.deviceTokenHash, tokenHash))
+  const scope = await locateTenantScope("tvDeviceToken", tokenHash, database);
+  if (scope !== null) {
+    const [row] = await scope.run((tx) =>
+      tx
+        .select({
+          id: tvDisplayDevices.id,
+          status: tvDisplayDevices.status,
+          label: tvDisplayDevices.label,
+          lastSeenAt: tvDisplayDevices.lastSeenAt,
+        })
+        .from(tvDisplayDevices)
+        .where(eq(tvDisplayDevices.deviceTokenHash, tokenHash))
+        .limit(1),
+    );
+    if (row === undefined || row.status === "PENDING") {
+      return null;
+    }
+    if (
+      row.status === "PAIRED" &&
+      row.lastSeenAt !== null &&
+      now.getTime() - row.lastSeenAt.getTime() > TV_DEVICE_IDLE_EXPIRY_MS
+    ) {
+      return null;
+    }
+    return { status: row.status, id: row.id, label: row.label, scope };
+  }
+
+  const [request] = await database
+    .select({ pairingCode: tvPairingRequests.pairingCode, expiresAt: tvPairingRequests.expiresAt })
+    .from(tvPairingRequests)
+    .where(eq(tvPairingRequests.deviceTokenHash, tokenHash))
     .limit(1);
-
-  if (row === undefined) {
+  if (request === undefined || request.expiresAt.getTime() < now.getTime()) {
     return null;
   }
-
-  if (row.status === "PENDING" && row.pairingExpiresAt.getTime() < now.getTime()) {
-    return null;
-  }
-
-  if (
-    row.status === "PAIRED" &&
-    row.lastSeenAt !== null &&
-    now.getTime() - row.lastSeenAt.getTime() > TV_DEVICE_IDLE_EXPIRY_MS
-  ) {
-    return null;
-  }
-
   return {
-    id: row.id,
-    status: row.status,
-    label: row.label,
-    pairingCodeFormatted:
-      row.pairingCode !== null ? formatPairingCode(row.pairingCode) : null,
-    pairingExpiresAt: row.pairingExpiresAt,
+    status: "PENDING",
+    pairingCodeFormatted: formatPairingCode(request.pairingCode),
+    pairingExpiresAt: request.expiresAt,
   };
 }
 
 /**
  * Reads the `cc_tv_device` HttpOnly cookie from the current Next.js request
- * and resolves the TV device record (or `null`).
+ * and resolves the TV (or `null`).
  */
 export async function getCurrentTvDevice(
-  db: AppDatabase = getDb(),
+  database: AppDatabase = getDb(),
   now: Date = new Date(),
 ): Promise<TvDeviceLookup | null> {
   const cookieStore = await cookies();
@@ -292,61 +330,63 @@ export async function getCurrentTvDevice(
     return null;
   }
 
-  return getTvDeviceByToken(rawToken, db, now);
+  return getTvDeviceByToken(rawToken, database, now);
+}
+
+/** True while the TV is still paired in its clinic (it may have been revoked since it was resolved). */
+export async function isTvDeviceStillPaired(device: ClinicTvDevice): Promise<boolean> {
+  const [row] = await device.scope.run((tx) =>
+    tx
+      .select({ status: tvDisplayDevices.status })
+      .from(tvDisplayDevices)
+      .where(eq(tvDisplayDevices.id, device.id))
+      .limit(1),
+  );
+  return row?.status === "PAIRED";
 }
 
 /**
- * Updates `lastSeenAt` for a paired TV device.
+ * Updates `lastSeenAt` for a paired TV device, in its clinic.
  */
 export async function touchTvDeviceLastSeen(
-  id: string,
-  db: AppDatabase = getDb(),
+  device: ClinicTvDevice,
   now: Date = new Date(),
 ): Promise<void> {
-  await db
-    .update(tvDisplayDevices)
-    .set({ lastSeenAt: now })
-    .where(eq(tvDisplayDevices.id, id));
+  await device.scope.run((tx) =>
+    tx.update(tvDisplayDevices).set({ lastSeenAt: now }).where(eq(tvDisplayDevices.id, device.id)),
+  );
 }
 
 /**
- * Lists active `PAIRED` TV devices ordered by `pairedAt DESC`.
+ * Lists the clinic's active `PAIRED` TV devices ordered by `pairedAt DESC`.
  * Restricted to `SECRETARY` and `ADMIN`. Never exposes `deviceTokenHash`.
  */
 export async function listTvDevices(
+  scope: TenantScope,
   actor: AuthActor,
-  db: AppDatabase = getDb(),
 ): Promise<TvDeviceSummary[]> {
   assertCanManageTvDevices(actor, "read");
 
-  const rows = await db
-    .select({
-      id: tvDisplayDevices.id,
-      label: tvDisplayDevices.label,
-      status: tvDisplayDevices.status,
-      pairedByUserId: tvDisplayDevices.pairedByUserId,
-      pairedAt: tvDisplayDevices.pairedAt,
-      lastSeenAt: tvDisplayDevices.lastSeenAt,
-      revokedAt: tvDisplayDevices.revokedAt,
-      createdAt: tvDisplayDevices.createdAt,
-    })
-    .from(tvDisplayDevices)
-    .where(eq(tvDisplayDevices.status, "PAIRED"))
-    .orderBy(desc(tvDisplayDevices.pairedAt), desc(tvDisplayDevices.createdAt));
-
-  return rows;
+  return scope.run((tx) =>
+    tx
+      .select(TV_DEVICE_SUMMARY_COLUMNS)
+      .from(tvDisplayDevices)
+      .where(eq(tvDisplayDevices.status, "PAIRED"))
+      .orderBy(desc(tvDisplayDevices.pairedAt), desc(tvDisplayDevices.createdAt)),
+  );
 }
 
 /**
- * Pairs a `PENDING` TV device by its 6-character code (case/hyphen-insensitive).
- * Locks the row `FOR UPDATE`, rejects missing/expired/already-used codes with 404/410,
- * and records a fail-closed `TV_DEVICE_PAIRED` audit event in the same transaction.
+ * Pairs the TV showing `code` (case/hyphen-insensitive) with the scope's clinic: the pending
+ * request is locked `FOR UPDATE`, becomes this clinic's `tv_display_devices` row with the same
+ * token hash, and is deleted, so no other clinic can claim the TV afterwards. Unknown or already
+ * claimed codes answer 404, expired ones 410. Writes a fail-closed `TV_DEVICE_PAIRED` audit event.
  */
 export async function pairTvDeviceByCode(
+  scope: TenantScope,
   actor: AuthActor,
   rawInput: unknown,
   clientMeta: RequestClientMetadata = { ipAddress: null, userAgent: null },
-  db: AppDatabase = getDb(),
   now: Date = new Date(),
 ): Promise<TvDeviceSummary> {
   assertCanManageTvDevices(actor, "update");
@@ -362,20 +402,19 @@ export async function pairTvDeviceByCode(
     });
   }
 
-  return db.transaction(async (tx) => {
-    const [device] = await tx
+  return scope.run(async (tx) => {
+    const [request] = await tx
       .select({
-        id: tvDisplayDevices.id,
-        label: tvDisplayDevices.label,
-        status: tvDisplayDevices.status,
-        pairingExpiresAt: tvDisplayDevices.pairingExpiresAt,
+        id: tvPairingRequests.id,
+        deviceTokenHash: tvPairingRequests.deviceTokenHash,
+        expiresAt: tvPairingRequests.expiresAt,
       })
-      .from(tvDisplayDevices)
-      .where(eq(tvDisplayDevices.pairingCode, normalizedCode))
+      .from(tvPairingRequests)
+      .where(eq(tvPairingRequests.pairingCode, normalizedCode))
       .for("update")
       .limit(1);
 
-    if (device === undefined) {
+    if (request === undefined) {
       throw new TvPairingCodeError({
         statusCode: 404,
         code: "TV_PAIRING_CODE_NOT_FOUND",
@@ -383,80 +422,68 @@ export async function pairTvDeviceByCode(
       });
     }
 
-    if (
-      device.status !== "PENDING" ||
-      device.pairingExpiresAt.getTime() < now.getTime()
-    ) {
+    if (request.expiresAt.getTime() < now.getTime()) {
       throw new TvPairingCodeError({
         statusCode: 410,
         code: "TV_PAIRING_CODE_EXPIRED",
-        message: "TV pairing code is expired or already used",
+        message: "TV pairing code is expired",
       });
     }
 
-    const nextLabel =
-      parsed.label !== undefined && parsed.label.length > 0
-        ? parsed.label
-        : device.label || DEFAULT_TV_DEVICE_LABEL;
-
-    const [updated] = await tx
-      .update(tvDisplayDevices)
-      .set({
+    const [paired] = await tx
+      .insert(tvDisplayDevices)
+      .values({
+        id: generateUuidV7(),
+        deviceTokenHash: request.deviceTokenHash,
+        label: parsed.label ?? DEFAULT_TV_DEVICE_LABEL,
         status: "PAIRED",
-        label: nextLabel,
+        pairingExpiresAt: request.expiresAt,
         pairedByUserId: actor.userId,
         pairedAt: now,
         lastSeenAt: now,
       })
-      .where(eq(tvDisplayDevices.id, device.id))
-      .returning({
-        id: tvDisplayDevices.id,
-        label: tvDisplayDevices.label,
-        status: tvDisplayDevices.status,
-        pairedByUserId: tvDisplayDevices.pairedByUserId,
-        pairedAt: tvDisplayDevices.pairedAt,
-        lastSeenAt: tvDisplayDevices.lastSeenAt,
-        revokedAt: tvDisplayDevices.revokedAt,
-        createdAt: tvDisplayDevices.createdAt,
-      });
+      .returning(TV_DEVICE_SUMMARY_COLUMNS);
 
-    if (updated === undefined) {
-      throw new Error("Failed to update TV device during pairing");
+    if (paired === undefined) {
+      throw new Error("TV device insert returned no row during pairing");
     }
+
+    await tx.delete(tvPairingRequests).where(eq(tvPairingRequests.id, request.id));
 
     await recordAuditEvent(tx, {
       actorId: actor.userId,
       actorRole: resolvePrimaryActorRole(actor),
       action: "TV_DEVICE_PAIRED",
       resourceType: "tv_display_device",
-      resourceId: updated.id,
+      resourceId: paired.id,
       ipAddress: clientMeta.ipAddress,
       userAgent: clientMeta.userAgent,
       metadata: {
-        label: updated.label,
+        label: paired.label,
       },
     });
 
-    return updated;
+    return paired;
   });
 }
 
 /**
- * Revokes a TV device by ID, immediately invalidating its access to `/api/v1/painel/calls`
- * and `/api/v1/encounters/stream`, and writes a fail-closed `TV_DEVICE_REVOKED` audit event.
+ * Revokes one of the clinic's TV devices by ID, immediately invalidating its access to
+ * `/api/v1/painel/calls` and `/api/v1/encounters/stream`, and writes a fail-closed
+ * `TV_DEVICE_REVOKED` audit event. Another clinic's TV is not found.
  */
 export async function revokeTvDevice(
+  scope: TenantScope,
   actor: AuthActor,
   id: string,
   clientMeta: RequestClientMetadata = { ipAddress: null, userAgent: null },
-  db: AppDatabase = getDb(),
   now: Date = new Date(),
 ): Promise<TvDeviceSummary> {
   assertCanManageTvDevices(actor, "delete");
 
   const parsedId = tvDeviceIdSchema.parse(id);
 
-  return db.transaction(async (tx) => {
+  return scope.run(async (tx) => {
     const [existing] = await tx
       .select({
         id: tvDisplayDevices.id,
@@ -479,16 +506,7 @@ export async function revokeTvDevice(
         revokedAt: now,
       })
       .where(eq(tvDisplayDevices.id, existing.id))
-      .returning({
-        id: tvDisplayDevices.id,
-        label: tvDisplayDevices.label,
-        status: tvDisplayDevices.status,
-        pairedByUserId: tvDisplayDevices.pairedByUserId,
-        pairedAt: tvDisplayDevices.pairedAt,
-        lastSeenAt: tvDisplayDevices.lastSeenAt,
-        revokedAt: tvDisplayDevices.revokedAt,
-        createdAt: tvDisplayDevices.createdAt,
-      });
+      .returning(TV_DEVICE_SUMMARY_COLUMNS);
 
     if (updated === undefined) {
       throw new Error("Failed to update TV device during revocation");

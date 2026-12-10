@@ -9,7 +9,11 @@ import {
   getSessionCookieOptions,
 } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
-import { getRateLimitStore, rateLimitKey } from "@/lib/rate-limit/rate-limit-store";
+import {
+  getRateLimitStore,
+  PLATFORM_RATE_LIMIT_SCOPE,
+  rateLimitKey,
+} from "@/lib/rate-limit/rate-limit-store";
 
 const LOGIN_IP_ROUTE = "POST /api/auth/login";
 const LOGIN_ACCOUNT_ROUTE = "POST /api/auth/login#account";
@@ -56,14 +60,16 @@ export async function POST(request: NextRequest) {
 
   try {
     const rateLimitStore = getRateLimitStore();
-    const rateLimit = await rateLimitStore.consume(rateLimitKey(LOGIN_IP_ROUTE, clientIp), {
+    const ipKey = rateLimitKey(PLATFORM_RATE_LIMIT_SCOPE, LOGIN_IP_ROUTE, clientIp);
+    const accountKey = rateLimitKey(PLATFORM_RATE_LIMIT_SCOPE, LOGIN_ACCOUNT_ROUTE, normalizedIdentifier);
+    const rateLimit = await rateLimitStore.consume(ipKey, {
       maxRequests: LOGIN_RATE_LIMIT_MAX_REQUESTS,
       windowMs: LOGIN_RATE_LIMIT_WINDOW_MS,
     });
 
     const accountLimit =
       rateLimit.allowed && normalizedIdentifier.length > 0
-        ? await rateLimitStore.consume(rateLimitKey(LOGIN_ACCOUNT_ROUTE, normalizedIdentifier), {
+        ? await rateLimitStore.consume(accountKey, {
             maxRequests: ACCOUNT_RATE_LIMIT_MAX_REQUESTS,
             windowMs: ACCOUNT_RATE_LIMIT_WINDOW_MS,
           })

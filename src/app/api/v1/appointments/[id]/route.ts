@@ -51,7 +51,7 @@ export async function PATCH(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let rawBody: unknown;
   try {
@@ -74,7 +74,7 @@ export async function PATCH(
     const parsedBody = updateAppointmentSchema.parse(rawBody);
     const clientMeta = extractRequestClientMetadata(request.headers);
 
-    const updated = await updateAppointment(actor, id, parsedBody, clientMeta);
+    const updated = await updateAppointment(scope, actor, id, parsedBody, clientMeta);
 
     return NextResponse.json(
       { data: updated },

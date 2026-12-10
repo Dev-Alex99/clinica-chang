@@ -20,6 +20,7 @@ import type { RequestClientMetadata } from "@/lib/auth/session";
 import { signMinimalClinicalRecord } from "@/test/clinical-record-fixtures";
 import { configureWorkingHours } from "@/test/fixtures/working-hours";
 import { checkInEncounter, transitionEncounter } from "./encounter-service";
+import { legacyClinicScope } from "@/test/test-clinic";
 
 const CLIENT_META: RequestClientMetadata = {
   ipAddress: "127.0.0.1",
@@ -82,7 +83,7 @@ describe("encounter closure keeps the appointment in sync (clinica_chang_test)",
   }
 
   async function appointmentStatusOf(appointmentId: string): Promise<AppointmentStatus | undefined> {
-    const items = await listAppointments(secretaryActor, { date: today, professionalId }, db);
+    const items = await listAppointments(legacyClinicScope(db), secretaryActor, { date: today, professionalId });
     return items.find((item) => item.id === appointmentId)?.status;
   }
 
@@ -93,6 +94,7 @@ describe("encounter closure keeps the appointment in sync (clinica_chang_test)",
   ): Promise<{ readonly appointmentId: string }> {
     const slot = todaySlot(hour);
     const appointment = await createAppointment(
+      legacyClinicScope(db),
       secretaryActor,
       {
         patientId,
@@ -103,22 +105,21 @@ describe("encounter closure keeps the appointment in sync (clinica_chang_test)",
         scheduledEnd: slot.end,
       },
       CLIENT_META,
-      db,
     );
 
     const checkedIn = await checkInEncounter(
+      legacyClinicScope(db),
       secretaryActor,
       { appointmentId: appointment.id, priorityLevel: "NORMAL" },
       CLIENT_META,
-      db,
     );
 
     await transitionEncounter(
+      legacyClinicScope(db),
       secretaryActor,
       checkedIn.id,
       { targetStatus: closingStatus, version: checkedIn.version },
       CLIENT_META,
-      db,
     );
 
     return { appointmentId: appointment.id };
@@ -204,6 +205,7 @@ describe("encounter closure keeps the appointment in sync (clinica_chang_test)",
 
     const slot = todaySlot(9);
     const rebooked = await createAppointment(
+      legacyClinicScope(db),
       secretaryActor,
       {
         patientId: otherPatientId,
@@ -214,7 +216,6 @@ describe("encounter closure keeps the appointment in sync (clinica_chang_test)",
         scheduledEnd: slot.end,
       },
       CLIENT_META,
-      db,
     );
     expect(rebooked.status).toBe("SCHEDULED");
 
@@ -244,6 +245,7 @@ describe("encounter closure keeps the appointment in sync (clinica_chang_test)",
 
     const slot = todaySlot(10);
     const rebooked = await createAppointment(
+      legacyClinicScope(db),
       secretaryActor,
       {
         patientId: otherPatientId,
@@ -254,7 +256,6 @@ describe("encounter closure keeps the appointment in sync (clinica_chang_test)",
         scheduledEnd: slot.end,
       },
       CLIENT_META,
-      db,
     );
     expect(rebooked.status).toBe("SCHEDULED");
 
@@ -279,6 +280,7 @@ describe("encounter closure keeps the appointment in sync (clinica_chang_test)",
   it("keeps a CHECKED_IN appointment locked against manual status changes from the appointments API", async () => {
     const slot = todaySlot(11);
     const appointment = await createAppointment(
+      legacyClinicScope(db),
       secretaryActor,
       {
         patientId,
@@ -289,18 +291,17 @@ describe("encounter closure keeps the appointment in sync (clinica_chang_test)",
         scheduledEnd: slot.end,
       },
       CLIENT_META,
-      db,
     );
     await checkInEncounter(
+      legacyClinicScope(db),
       secretaryActor,
       { appointmentId: appointment.id, priorityLevel: "NORMAL" },
       CLIENT_META,
-      db,
     );
 
     for (const status of ["CANCELLED", "NO_SHOW"] as const) {
       await expect(
-        updateAppointment(secretaryActor, appointment.id, { status }, CLIENT_META, db),
+        updateAppointment(legacyClinicScope(db), secretaryActor, appointment.id, { status }, CLIENT_META),
       ).rejects.toBeInstanceOf(InvalidAppointmentTransitionError);
     }
     expect(await appointmentStatusOf(appointment.id)).toBe("CHECKED_IN");
@@ -310,6 +311,7 @@ describe("encounter closure keeps the appointment in sync (clinica_chang_test)",
     const startedAt = new Date();
     const slot = todaySlot(13);
     const appointment = await createAppointment(
+      legacyClinicScope(db),
       secretaryActor,
       {
         patientId,
@@ -320,13 +322,12 @@ describe("encounter closure keeps the appointment in sync (clinica_chang_test)",
         scheduledEnd: slot.end,
       },
       CLIENT_META,
-      db,
     );
     const checkedIn = await checkInEncounter(
+      legacyClinicScope(db),
       secretaryActor,
       { appointmentId: appointment.id, priorityLevel: "NORMAL" },
       CLIENT_META,
-      db,
     );
     let encounter = checkedIn;
     for (const targetStatus of ["CALLED", "IN_PROGRESS", "FINISHED"] as const) {
@@ -334,11 +335,11 @@ describe("encounter closure keeps the appointment in sync (clinica_chang_test)",
         await signMinimalClinicalRecord(doctorActor, encounter.id, db);
       }
       encounter = await transitionEncounter(
+        legacyClinicScope(db),
         secretaryActor,
         encounter.id,
         { targetStatus, version: encounter.version },
         CLIENT_META,
-        db,
       );
     }
 

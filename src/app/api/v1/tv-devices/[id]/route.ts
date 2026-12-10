@@ -27,12 +27,12 @@ export async function DELETE(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
     const { id } = await context.params;
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const revoked = await revokeTvDevice(actor, id, clientMeta);
+    const revoked = await revokeTvDevice(scope, actor, id, clientMeta);
     return jsonResponse({ data: revoked }, 200);
   } catch (error: unknown) {
     if (error instanceof AuthorizationError) {

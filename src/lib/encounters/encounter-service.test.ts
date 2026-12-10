@@ -32,6 +32,7 @@ import {
 } from "./encounter-service";
 import { CLINIC_QUEUE_CHANNEL, queueEventPayloadSchema } from "./sse-hub";
 import type { QueueEventPayload } from "./sse-hub";
+import { legacyClinicScope } from "@/test/test-clinic";
 
 const CLIENT_META: RequestClientMetadata = {
   ipAddress: "127.0.0.1",
@@ -254,13 +255,13 @@ describe("encounter-service integration tests (clinica_chang_test)", () => {
 
     // Check-in by secretary
     const checkedIn = await checkInEncounter(
+      legacyClinicScope(db),
       secretary1Actor,
       {
         appointmentId,
         priorityLevel: "PRIORITY_LEGAL",
       },
       CLIENT_META,
-      db,
     );
 
     expect(checkedIn.status).toBe("WAITING");
@@ -281,11 +282,11 @@ describe("encounter-service integration tests (clinica_chang_test)", () => {
 
     // WAITING -> CALLED by Doctor 1
     const called = await transitionEncounter(
+      legacyClinicScope(db),
       doctor1Actor,
       checkedIn.id,
       { targetStatus: "CALLED", version: checkedIn.version },
       CLIENT_META,
-      db,
     );
     expect(called.status).toBe("CALLED");
     expect(called.version).toBe(2);
@@ -293,11 +294,11 @@ describe("encounter-service integration tests (clinica_chang_test)", () => {
 
     // CALLED -> IN_PROGRESS by Doctor 1
     const inProgress = await transitionEncounter(
+      legacyClinicScope(db),
       doctor1Actor,
       called.id,
       { targetStatus: "IN_PROGRESS", version: called.version },
       CLIENT_META,
-      db,
     );
     expect(inProgress.status).toBe("IN_PROGRESS");
     expect(inProgress.version).toBe(3);
@@ -306,11 +307,11 @@ describe("encounter-service integration tests (clinica_chang_test)", () => {
     // IN_PROGRESS -> FINISHED by Doctor 1, once the prontuário is signed
     await signMinimalClinicalRecord(doctor1Actor, inProgress.id, db);
     const finished = await transitionEncounter(
+      legacyClinicScope(db),
       doctor1Actor,
       inProgress.id,
       { targetStatus: "FINISHED", version: inProgress.version },
       CLIENT_META,
-      db,
     );
     expect(finished.status).toBe("FINISHED");
     expect(finished.version).toBe(4);
@@ -326,11 +327,11 @@ describe("encounter-service integration tests (clinica_chang_test)", () => {
     // Further transition from FINISHED must throw InvalidTransitionError (422)
     await expect(
       transitionEncounter(
+        legacyClinicScope(db),
         doctor1Actor,
         finished.id,
         { targetStatus: "WAITING", version: finished.version },
         CLIENT_META,
-        db,
       ),
     ).rejects.toBeInstanceOf(InvalidTransitionError);
 
@@ -367,6 +368,7 @@ describe("encounter-service integration tests (clinica_chang_test)", () => {
 
   it("re-routes an encounter (reassignEncounter) from CALLED back to WAITING with new professional, room, and priority", async () => {
     const walkIn = await checkInEncounter(
+      legacyClinicScope(db),
       secretary1Actor,
       {
         patientId: patient2Id,
@@ -376,21 +378,21 @@ describe("encounter-service integration tests (clinica_chang_test)", () => {
         priorityLevel: "NORMAL",
       },
       CLIENT_META,
-      db,
     );
 
     const called = await transitionEncounter(
+      legacyClinicScope(db),
       doctor1Actor,
       walkIn.id,
       { targetStatus: "CALLED", version: walkIn.version },
       CLIENT_META,
-      db,
     );
     expect(called.status).toBe("CALLED");
     expect(called.calledAt).not.toBeNull();
 
     // Secretary reassigns to Doctor 2 / Room 2 / URGENT
     const reassigned = await reassignEncounter(
+      legacyClinicScope(db),
       secretary2Actor,
       called.id,
       {
@@ -401,7 +403,6 @@ describe("encounter-service integration tests (clinica_chang_test)", () => {
         reason: "Atraso no consultório 01",
       },
       CLIENT_META,
-      db,
     );
 
     expect(reassigned.status).toBe("WAITING");
@@ -412,10 +413,10 @@ describe("encounter-service integration tests (clinica_chang_test)", () => {
     expect(reassigned.version).toBe(3);
 
     // Doctor 2 sees it in their queue; Doctor 1 no longer sees it
-    const doc2Queue = await listEncounters(doctor2Actor, { mineOnly: true }, db);
+    const doc2Queue = await listEncounters(legacyClinicScope(db), doctor2Actor, { mineOnly: true });
     expect(doc2Queue.some((item) => item.id === reassigned.id)).toBe(true);
 
-    const doc1Queue = await listEncounters(doctor1Actor, { mineOnly: true }, db);
+    const doc1Queue = await listEncounters(legacyClinicScope(db), doctor1Actor, { mineOnly: true });
     expect(doc1Queue.some((item) => item.id === reassigned.id)).toBe(false);
 
     // Verify ENCOUNTER_REASSIGNED notification contains previousProfessionalId
@@ -430,6 +431,7 @@ describe("encounter-service integration tests (clinica_chang_test)", () => {
 
   it("enforces multi-secretary optimistic locking (409 OptimisticLockError) on stale and concurrent mutations", async () => {
     const enc = await checkInEncounter(
+      legacyClinicScope(db),
       secretary1Actor,
       {
         patientId: patient2Id,
@@ -439,25 +441,24 @@ describe("encounter-service integration tests (clinica_chang_test)", () => {
         priorityLevel: "NORMAL",
       },
       CLIENT_META,
-      db,
     );
     expect(enc.version).toBe(1);
 
     // Concurrent race: Secretary 1 calls while Secretary 2 cancels using the same version=1
     const [res1, res2] = await Promise.allSettled([
       transitionEncounter(
+        legacyClinicScope(db),
         secretary1Actor,
         enc.id,
         { targetStatus: "CALLED", version: 1 },
         CLIENT_META,
-        db,
       ),
       transitionEncounter(
+        legacyClinicScope(db),
         secretary2Actor,
         enc.id,
         { targetStatus: "CANCELLED", version: 1 },
         CLIENT_META,
-        db,
       ),
     ]);
 
@@ -479,11 +480,11 @@ describe("encounter-service integration tests (clinica_chang_test)", () => {
     // Sequential stale-version reassign must also fail with 409 OptimisticLockError
     await expect(
       reassignEncounter(
+        legacyClinicScope(db),
         secretary2Actor,
         enc.id,
         { version: 1, roomId: room2Id },
         CLIENT_META,
-        db,
       ),
     ).rejects.toBeInstanceOf(OptimisticLockError);
 
@@ -498,6 +499,7 @@ describe("encounter-service integration tests (clinica_chang_test)", () => {
   it("enforces RBAC: doctors cannot check in encounters or mutate another professional's encounter", async () => {
     await expect(
       checkInEncounter(
+        legacyClinicScope(db),
         doctor1Actor,
         {
           patientId: patient1Id,
@@ -507,11 +509,11 @@ describe("encounter-service integration tests (clinica_chang_test)", () => {
           priorityLevel: "NORMAL",
         },
         CLIENT_META,
-        db,
       ),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     const encForDoc1 = await checkInEncounter(
+      legacyClinicScope(db),
       secretary1Actor,
       {
         patientId: patient1Id,
@@ -521,16 +523,15 @@ describe("encounter-service integration tests (clinica_chang_test)", () => {
         priorityLevel: "NORMAL",
       },
       CLIENT_META,
-      db,
     );
 
     await expect(
       transitionEncounter(
+        legacyClinicScope(db),
         doctor2Actor,
         encForDoc1.id,
         { targetStatus: "CALLED", version: encForDoc1.version },
         CLIENT_META,
-        db,
       ),
     ).rejects.toBeInstanceOf(AuthorizationError);
   });
@@ -554,6 +555,7 @@ describe("encounter-service integration tests (clinica_chang_test)", () => {
     });
 
     const checkedIn = await checkInEncounter(
+      legacyClinicScope(db),
       secretary1Actor,
       {
         patientId: walkInPatientId,
@@ -562,14 +564,13 @@ describe("encounter-service integration tests (clinica_chang_test)", () => {
         roomId: room2Id,
       },
       CLIENT_META,
-      db,
     );
     const called = await transitionEncounter(
+      legacyClinicScope(db),
       doctor2Actor,
       checkedIn.id,
       { targetStatus: "CALLED", version: checkedIn.version },
       CLIENT_META,
-      db,
     );
 
     const checkInOption = AUDIT_ACTION_OPTIONS.find((option) => option.label === "Check-in realizado");

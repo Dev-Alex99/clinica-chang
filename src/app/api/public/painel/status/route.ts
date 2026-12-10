@@ -37,10 +37,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
           {
             data: {
               status: "PENDING" as const,
-              label: tvDevice.label,
-              ...(tvDevice.pairingCodeFormatted !== null
-                ? { pairingCode: tvDevice.pairingCodeFormatted }
-                : {}),
+              pairingCode: tvDevice.pairingCodeFormatted,
               expiresAt: tvDevice.pairingExpiresAt.toISOString(),
             },
           },

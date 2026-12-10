@@ -1,5 +1,5 @@
 {
-  "id": "4af28c83-6703-4df3-9309-ae9bf13a775a",
+  "id": "21a1a458-dd45-45c3-9e93-da5e3c1106d2",
   "prevId": "df4c5860-8706-4276-b093-2aa972bedc9a",
   "version": "7",
   "dialect": "postgresql",
@@ -2242,6 +2242,33 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "idx_appointments_clinic_date_status": {
+          "name": "idx_appointments_clinic_date_status",
+          "columns": [
+            {
+              "expression": "clinic_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "scheduled_start",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -2503,6 +2530,49 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_encounters_clinic_checked_in_at": {
+          "name": "idx_encounters_clinic_checked_in_at",
+          "columns": [
+            {
+              "expression": "clinic_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "checked_in_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_encounters_clinic_called_at": {
+          "name": "idx_encounters_clinic_called_at",
+          "columns": [
+            {
+              "expression": "clinic_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "called_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"encounters\".\"called_at\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -5750,17 +5820,17 @@
           "method": "btree",
           "with": {}
         },
-        "idx_payments_clinic_paid_at": {
-          "name": "idx_payments_clinic_paid_at",
+        "idx_payments_paid_at_status": {
+          "name": "idx_payments_paid_at_status",
           "columns": [
             {
-              "expression": "clinic_id",
+              "expression": "paid_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "paid_at",
+              "expression": "status",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -5855,7 +5925,15 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "payments_receipt_number_unique": {
+          "name": "payments_receipt_number_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "receipt_number"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
         "chk_payments_amount_positive": {
@@ -6566,6 +6644,81 @@
           "value": "(\n        \"patient_allergy_reports\".\"status\" = 'PENDING_REVIEW'\n        AND \"patient_allergy_reports\".\"reviewed_by_professional_id\" IS NULL\n        AND \"patient_allergy_reports\".\"reviewed_at\" IS NULL\n        AND \"patient_allergy_reports\".\"dismiss_reason\" IS NULL\n        AND \"patient_allergy_reports\".\"confirmed_allergy_ids\" IS NULL\n      ) OR (\n        \"patient_allergy_reports\".\"status\" = 'CONFIRMED'\n        AND \"patient_allergy_reports\".\"reviewed_by_professional_id\" IS NOT NULL\n        AND \"patient_allergy_reports\".\"reviewed_at\" IS NOT NULL\n        AND \"patient_allergy_reports\".\"dismiss_reason\" IS NULL\n        AND cardinality(\"patient_allergy_reports\".\"confirmed_allergy_ids\") > 0\n      ) OR (\n        \"patient_allergy_reports\".\"status\" = 'DISMISSED'\n        AND \"patient_allergy_reports\".\"reviewed_by_professional_id\" IS NOT NULL\n        AND \"patient_allergy_reports\".\"reviewed_at\" IS NOT NULL\n        AND \"patient_allergy_reports\".\"dismiss_reason\" IS NOT NULL\n        AND \"patient_allergy_reports\".\"confirmed_allergy_ids\" IS NULL\n      )"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.tv_pairing_requests": {
+      "name": "tv_pairing_requests",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "pairing_code": {
+          "name": "pairing_code",
+          "type": "varchar(12)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "device_token_hash": {
+          "name": "device_token_hash",
+          "type": "char(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "idx_tv_pairing_requests_expires_at": {
+          "name": "idx_tv_pairing_requests_expires_at",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "tv_pairing_requests_pairing_code_unique": {
+          "name": "tv_pairing_requests_pairing_code_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "pairing_code"
+          ]
+        },
+        "tv_pairing_requests_device_token_hash_unique": {
+          "name": "tv_pairing_requests_device_token_hash_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "device_token_hash"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

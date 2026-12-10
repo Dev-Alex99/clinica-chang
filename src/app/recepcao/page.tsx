@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
 import { RecepcaoWorkspace } from "@/components/recepcao/recepcao-workspace";
 import type { ClinicCatalogDto } from "@/components/recepcao/types";
-import { getClinicCatalog } from "@/lib/appointments/appointment-service";
+import { getClinicCatalog } from "@/lib/appointments/clinic-catalog";
 import { hasAnyRole } from "@/lib/auth/roles";
 import { requireTenantPageContext } from "@/lib/auth/tenant-context";
 
@@ -16,7 +16,7 @@ export default async function RecepcaoPage() {
     redirect("/atendimento");
   }
 
-  const rawCatalog = await getClinicCatalog(actor);
+  const rawCatalog = await getClinicCatalog(tenant.scope, actor);
   const initialCatalog: ClinicCatalogDto = {
     specialties: [...rawCatalog.specialties],
     rooms: [...rawCatalog.rooms],

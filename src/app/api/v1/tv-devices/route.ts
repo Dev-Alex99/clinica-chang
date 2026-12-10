@@ -76,10 +76,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
-    const devices = await listTvDevices(actor);
+    const devices = await listTvDevices(scope, actor);
     return jsonResponse({ data: devices }, 200);
   } catch (error: unknown) {
     return handleTvDevicesError(error, "GET /api/v1/tv-devices", actor.userId);
@@ -91,7 +91,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let body: unknown;
   try {
@@ -105,7 +105,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   try {
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const paired = await pairTvDeviceByCode(actor, body, clientMeta);
+    const paired = await pairTvDeviceByCode(scope, actor, body, clientMeta);
     return jsonResponse({ data: paired }, 200);
   } catch (error: unknown) {
     return handleTvDevicesError(error, "POST /api/v1/tv-devices", actor.userId);

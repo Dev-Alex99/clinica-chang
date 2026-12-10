@@ -166,8 +166,22 @@
     {
       "idx": 23,
       "version": "7",
-      "when": 1796927270631,
-      "tag": "0023_finance_receipt_per_clinic",
+      "when": 1796927427031,
+      "tag": "0023_scheduling_tenancy_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796927427703,
+      "tag": "0024_tv_pairing_locator",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796927792849,
+      "tag": "0025_finance_receipt_per_clinic",
       "breakpoints": true
     }
   ]

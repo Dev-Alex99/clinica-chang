@@ -8,7 +8,11 @@ import {
   resolveSessionContext,
 } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
-import { getRateLimitStore, rateLimitKey } from "@/lib/rate-limit/rate-limit-store";
+import {
+  getRateLimitStore,
+  PLATFORM_RATE_LIMIT_SCOPE,
+  rateLimitKey,
+} from "@/lib/rate-limit/rate-limit-store";
 
 const PASSWORD_ROUTE = "POST /api/auth/password";
 const MAX_ATTEMPTS = 5;
@@ -35,7 +39,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         ? { userId: session.identity.userId, roles: [], professionalId: null, councilType: null, councilNumber: null }
         : session.actor;
 
-    const limit = await getRateLimitStore().consume(rateLimitKey(PASSWORD_ROUTE, actor.userId), {
+    const limitKey = rateLimitKey(PLATFORM_RATE_LIMIT_SCOPE, PASSWORD_ROUTE, actor.userId);
+    const limit = await getRateLimitStore().consume(limitKey, {
       maxRequests: MAX_ATTEMPTS,
       windowMs: ATTEMPT_WINDOW_MS,
     });
