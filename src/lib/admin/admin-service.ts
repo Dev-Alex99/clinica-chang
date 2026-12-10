@@ -18,6 +18,10 @@ import { COUNCIL_TYPES, RECORD_DOMAINS, ROOM_TYPES } from "@/db/schema/enums";
 import type { RecordDomain } from "@/db/schema/enums";
 import { generateUuidV7 } from "@/db/uuid";
 import { auditActionSchema } from "@/lib/audit/audit-actions";
+import {
+  auditResourceTypeSchema,
+  getStoredAuditResourceTypeVariants,
+} from "@/lib/audit/audit-resource-types";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
@@ -39,7 +43,7 @@ const FORBIDDEN_METADATA_KEYS = new Set([
 
 export const listAuditLogsFilterSchema = z.object({
   action: auditActionSchema.optional(),
-  resourceType: z.string().trim().min(1).max(40).optional(),
+  resourceType: auditResourceTypeSchema.optional(),
   actorId: z.string().uuid("ID do ator inválido.").optional(),
   from: z.coerce.date().optional(),
   to: z.coerce.date().optional(),
@@ -315,7 +319,10 @@ export async function listAuditLogs(
     conditions.push(eq(auditLogs.action, parsed.action));
   }
   if (parsed.resourceType !== undefined) {
-    conditions.push(eq(auditLogs.resourceType, parsed.resourceType));
+    // `audit_logs` is append-only: legacy spellings are matched, never rewritten.
+    conditions.push(
+      inArray(auditLogs.resourceType, getStoredAuditResourceTypeVariants(parsed.resourceType)),
+    );
   }
   if (parsed.actorId !== undefined) {
     conditions.push(eq(auditLogs.actorId, parsed.actorId));

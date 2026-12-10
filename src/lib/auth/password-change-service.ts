@@ -4,6 +4,7 @@ import { getDb } from "@/db";
 import type { AppDatabase } from "@/db";
 import { sessions, users } from "@/db/schema";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
+import type { AuditEventInput } from "@/lib/audit/audit-service";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/auth/password-policy";
 import type { AuthActor } from "@/lib/auth/roles";
@@ -55,7 +56,7 @@ export async function changeOwnPassword(
     resourceId: actor.userId,
     ipAddress: clientMeta.ipAddress,
     userAgent: clientMeta.userAgent,
-  };
+  } satisfies Omit<AuditEventInput, "action">;
 
   if (!matches) {
     await recordAuditEvent(db, { ...auditBase, action: "PASSWORD_CHANGE_FAILED" });

@@ -527,7 +527,7 @@ Registro *append-only* de toda lectura, creación, modificación, exportación o
 | `actor_id` | `UUID` | `FK -> users(id) NULL` | Usuario autenticado (`NULL` si fallo pre-auth) |
 | `actor_role` | `VARCHAR(30)` | `NULL` | Rol activo en la operación |
 | `action` | `VARCHAR(60)` | `NOT NULL` | Verbo normalizado: `PATIENT_VIEW`, `CLINICAL_RECORD_SIGN`, `PSYCHOLOGY_RECORD_VIEW`, `DOCUMENT_PDF_DOWNLOAD`, `AUTH_LOGIN_FAILED`, etc. |
-| `resource_type` | `VARCHAR(40)` | `NOT NULL` | Entidad afectada (`patients`, `clinical_records`, `psychology_records`, etc.) |
+| `resource_type` | `VARCHAR(40)` | `NOT NULL` | Entidad afectada (`patient`, `clinical_record`, `psychology_record`, etc.). Los valores válidos salen del registro tipado `AUDIT_RESOURCE_TYPES` (`src/lib/audit/audit-resource-types.ts`). Las variantes históricas (p. ej. `PATIENT`) no se reescriben: se mapean al tipo canónico al filtrar y al mostrar. |
 | `resource_id` | `UUID` | `NULL` | ID del recurso afectado |
 | `patient_id` | `UUID` | `NULL` | ID del paciente titular (facilita reportes LGPD de acceso por titular) |
 | `ip_address` | `INET` | `NULL` | Dirección IP del cliente |

@@ -5,6 +5,7 @@ import type { FormEvent } from "react";
 import { z } from "zod";
 import { ModalDialog } from "@/components/shared/modal-dialog";
 import { AUDIT_ACTION_OPTIONS, getAuditActionLabel } from "@/lib/audit/audit-actions";
+import { AUDIT_RESOURCE_TYPE_OPTIONS, getAuditResourceTypeLabel } from "@/lib/audit/audit-resource-types";
 import { apiFetch } from "@/lib/client/api-fetch";
 
 const BAHIA_TIMEZONE = "America/Bahia";
@@ -238,24 +239,6 @@ type DeleteTarget =
   | { readonly kind: "room"; readonly room: RoomDto }
   | { readonly kind: "specialty"; readonly specialty: SpecialtyDto }
   | { readonly kind: "user"; readonly user: AdminUserDto };
-
-const RESOURCE_TYPE_OPTIONS: readonly { readonly value: string; readonly label: string }[] = [
-  { value: "", label: "Todas as áreas" },
-  { value: "auth", label: "Autenticação" },
-  { value: "patient", label: "Paciente" },
-  { value: "encounter", label: "Atendimento" },
-  { value: "clinical_record", label: "Prontuário Médico" },
-  { value: "psychology_record", label: "Prontuário Psicológico" },
-  { value: "medical_documents", label: "Documentos Médicos" },
-  { value: "psychology_documents", label: "Documentos Psicológicos" },
-  { value: "clinic_config", label: "Configuração da Clínica" },
-  { value: "clinic_settings", label: "Dados da Clínica" },
-  { value: "user", label: "Equipe e Usuários" },
-];
-
-const RESOURCE_TYPE_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
-  RESOURCE_TYPE_OPTIONS.filter((opt) => opt.value.length > 0).map((opt) => [opt.value, opt.label]),
-);
 
 const ROLE_LABELS: Readonly<Record<string, string>> = {
   ADMIN: "Administração",
@@ -3184,7 +3167,8 @@ export function AdminDashboardClient() {
               }}
               className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
             >
-              {RESOURCE_TYPE_OPTIONS.map((opt) => (
+              <option value="">Todas as áreas</option>
+              {AUDIT_RESOURCE_TYPE_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>
@@ -3270,7 +3254,7 @@ export function AdminDashboardClient() {
                     </td>
                     <td className="px-2.5 py-2">
                       <p className="font-semibold text-[#263547]">
-                        {RESOURCE_TYPE_LABELS[log.resourceType] ?? log.resourceType}
+                        {getAuditResourceTypeLabel(log.resourceType)}
                       </p>
                     </td>
                     <td className="py-2 pl-2.5 text-right text-[11px] tabular-nums whitespace-nowrap text-slate-600">

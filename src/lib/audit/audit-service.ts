@@ -5,6 +5,8 @@ import type { AuditLog } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import { auditActionSchema } from "@/lib/audit/audit-actions";
 import type { AuditAction } from "@/lib/audit/audit-actions";
+import { auditResourceTypeSchema } from "@/lib/audit/audit-resource-types";
+import type { AuditResourceType } from "@/lib/audit/audit-resource-types";
 import { logger } from "@/lib/logger";
 
 export type AppTransaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
@@ -14,7 +16,7 @@ const auditEventInputSchema = z.object({
   actorId: z.string().uuid().nullable().optional(),
   actorRole: z.string().min(1).max(30).nullable().optional(),
   action: auditActionSchema,
-  resourceType: z.string().min(1).max(40),
+  resourceType: auditResourceTypeSchema,
   resourceId: z.string().uuid().nullable().optional(),
   patientId: z.string().uuid().nullable().optional(),
   ipAddress: z.string().min(1).max(45).nullable().optional(),
@@ -26,7 +28,7 @@ export interface AuditEventInput {
   readonly actorId?: string | null;
   readonly actorRole?: string | null;
   readonly action: AuditAction;
-  readonly resourceType: string;
+  readonly resourceType: AuditResourceType;
   readonly resourceId?: string | null;
   readonly patientId?: string | null;
   readonly ipAddress?: string | null;

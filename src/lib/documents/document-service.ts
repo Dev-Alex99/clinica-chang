@@ -18,6 +18,7 @@ import type { ClinicalDocument } from "@/db/schema";
 import { CLINICAL_DOCUMENT_TYPES } from "@/db/schema/enums";
 import type { ClinicalDocumentType } from "@/db/schema/enums";
 import { generateUuidV7 } from "@/db/uuid";
+import type { AuditResourceType } from "@/lib/audit/audit-resource-types";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { DbOrTx } from "@/lib/audit/audit-service";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
@@ -320,11 +321,17 @@ function resolveActorRole(actor: AuthActor): string {
   return actor.activeRole ?? actor.roles[0] ?? "UNKNOWN";
 }
 
+/** RBAC resources that guard clinical documents; each is also an audit resource type. */
+export type DocumentResource = Extract<
+  Resource,
+  "medical_documents" | "psychology_documents" | "ultrasound_reports"
+>;
+
 /**
  * Maps a `clinical_documents.document_type` to its corresponding RBAC resource
  * defined in `src/lib/auth/rbac.ts`.
  */
-export function resolveDocumentResource(documentType: ClinicalDocumentType): Resource {
+export function resolveDocumentResource(documentType: ClinicalDocumentType): DocumentResource {
   switch (documentType) {
     case "PSYCHOLOGY_DECLARATION":
       return "psychology_documents";
@@ -359,7 +366,7 @@ function buildSafePdfFileName(
 async function recordAccessDenied(
   db: AppDatabase,
   actor: AuthActor,
-  resourceType: string,
+  resourceType: AuditResourceType,
   resourceId: string | null,
   patientId: string | null,
   clientMeta: RequestClientMetadata,

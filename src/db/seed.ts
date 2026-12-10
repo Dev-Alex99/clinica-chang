@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { eq, sql } from "drizzle-orm";
 import type { AuditAction } from "../lib/audit/audit-actions";
+import type { AuditResourceType } from "../lib/audit/audit-resource-types";
 import { hashPassword } from "../lib/auth/password";
 import { computeSha256Hex, encryptPsychologyPayload } from "../lib/psychology/crypto";
 import { isValidCns, isValidCpf } from "../lib/validators/br";
@@ -1482,7 +1483,7 @@ async function seedDevDemoData(ctx: DevDemoContext): Promise<void> {
         actorId: secretaryUserId,
         actorRole: "SECRETARY",
         action: "PATIENT_CREATED",
-        resourceType: "PATIENT",
+        resourceType: "patient",
         resourceId: DEMO_IDS.patients.mariaClara,
         patientId: DEMO_IDS.patients.mariaClara,
         ipAddress: "127.0.0.1",
@@ -1495,7 +1496,7 @@ async function seedDevDemoData(ctx: DevDemoContext): Promise<void> {
         actorId: draBeatrizUserId,
         actorRole: "PSYCHOLOGIST",
         action: "PSYCHOLOGY_RECORD_SIGNED",
-        resourceType: "PSYCHOLOGY_RECORD",
+        resourceType: "psychology_record",
         resourceId: DEMO_IDS.psychologyRecords.histLucasSigned,
         patientId: DEMO_IDS.patients.lucasAlmeida,
         ipAddress: "127.0.0.1",
@@ -1508,7 +1509,7 @@ async function seedDevDemoData(ctx: DevDemoContext): Promise<void> {
         actorId: secretaryUserId,
         actorRole: "SECRETARY",
         action: "APPOINTMENT_CREATE",
-        resourceType: "APPOINTMENT",
+        resourceType: "appointment",
         resourceId: DEMO_IDS.appointments.todayMariaCheckedIn,
         patientId: DEMO_IDS.patients.mariaClara,
         ipAddress: "127.0.0.1",
@@ -1521,7 +1522,7 @@ async function seedDevDemoData(ctx: DevDemoContext): Promise<void> {
         actorId: secretaryUserId,
         actorRole: "SECRETARY",
         action: "ENCOUNTER_CHECK_IN",
-        resourceType: "ENCOUNTER",
+        resourceType: "encounter",
         resourceId: DEMO_IDS.encounters.todayCamilaWaitingPriority,
         patientId: DEMO_IDS.patients.camilaRibeiro,
         ipAddress: "127.0.0.1",
@@ -1534,7 +1535,7 @@ async function seedDevDemoData(ctx: DevDemoContext): Promise<void> {
         actorId: drCarlosUserId,
         actorRole: "DOCTOR",
         action: "PATIENT_ALLERGY_CREATED",
-        resourceType: "PATIENT_ALLERGY",
+        resourceType: "patient_allergy",
         resourceId: DEMO_IDS.allergies.mariaDipirona,
         patientId: DEMO_IDS.patients.mariaClara,
         ipAddress: "127.0.0.1",
@@ -1547,7 +1548,7 @@ async function seedDevDemoData(ctx: DevDemoContext): Promise<void> {
         actorId: drCarlosUserId,
         actorRole: "DOCTOR",
         action: "CLINICAL_RECORD_SIGNED",
-        resourceType: "CLINICAL_RECORD",
+        resourceType: "clinical_record",
         resourceId: DEMO_IDS.clinicalRecords.todayMarcosSigned,
         patientId: DEMO_IDS.patients.marcosVinicius,
         ipAddress: "127.0.0.1",
@@ -1560,7 +1561,7 @@ async function seedDevDemoData(ctx: DevDemoContext): Promise<void> {
         actorId: drCarlosUserId,
         actorRole: "DOCTOR",
         action: "DOCUMENT_CREATED",
-        resourceType: "CLINICAL_DOCUMENT",
+        resourceType: "medical_documents",
         resourceId: DEMO_IDS.clinicalDocuments.todayMarcosPrescription,
         patientId: DEMO_IDS.patients.marcosVinicius,
         ipAddress: "127.0.0.1",
@@ -1573,7 +1574,7 @@ async function seedDevDemoData(ctx: DevDemoContext): Promise<void> {
         actorId: drCarlosUserId,
         actorRole: "DOCTOR",
         action: "CLINICAL_ADDENDUM_CREATED",
-        resourceType: "CLINICAL_RECORD_ADDENDUM",
+        resourceType: "clinical_record_addendum",
         resourceId: DEMO_IDS.addendums.todayMarcosAddendum,
         patientId: DEMO_IDS.patients.marcosVinicius,
         ipAddress: "127.0.0.1",
@@ -1581,7 +1582,10 @@ async function seedDevDemoData(ctx: DevDemoContext): Promise<void> {
         metadata: { clinicalRecordId: DEMO_IDS.clinicalRecords.todayMarcosSigned },
         createdAt: bahiaTimestamp(todayBa, "08:28"),
       },
-    ] satisfies (NewAuditLog & { readonly action: AuditAction })[])
+    ] satisfies (NewAuditLog & {
+      readonly action: AuditAction;
+      readonly resourceType: AuditResourceType;
+    })[])
     .onConflictDoNothing();
 }
 
