@@ -17,7 +17,7 @@
     "src/components/recepcao/queue-board.tsx": 1980,
     "src/components/recepcao/schedule-config-modal.tsx": 1451,
     "src/components/shared/quick-schedule-modal.tsx": 1075,
-    "src/db/seed.ts": 1809,
+    "src/db/seed.ts": 1808,
     "src/lib/admin/admin-service.ts": 1264,
     "src/lib/admin/users-service.test.ts": 612,
     "src/lib/admin/users-service.ts": 1155,
