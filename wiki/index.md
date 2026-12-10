@@ -7,6 +7,7 @@ On 2026-11-28, this historical project wiki was initialized to record dated proj
 - [Project Identity and Scope](./decisions/project-identity-and-scope.md) — Origin of the clinic management application, MVP boundaries (2026-11-26), and the rename from `Farol Clínica` to `Clínica Chang` (2026-11-28).
 - [Tech Stack and Architecture](./decisions/tech-stack-and-architecture.md) — Core technology stack selected on 2026-11-26 and rationale for SSE with PostgreSQL `LISTEN/NOTIFY` over WebSockets/Redis.
 - [Doctor-First Program](./decisions/doctor-first-program.md) — 2026-12-10 platform audit of `90e226a`, Alejandro's decisions (local-markdown tickets, `program/doctor-first` branch, multi-tenant prefactor, Claude API under DPA) and the spec order 00–06.
+- [Spec 01 Deploy Checklist](./decisions/spec-01-deploy-checklist.md) — Production steps collected on 2026-12-10 while merging the launch-defect tickets: schedules must be configured, `MFA_ENCRYPTION_KEY`, PDF backfill, repair migration `0012`.
 - [Brand Identity and Theme](./decisions/brand-identity-and-theme.md) — Clínica Chang logo palette (`#263547`, `#9ED8DF`, `#E6F6F8`, `#1E7A84`), `Plus Jakarta Sans`, and `<ClinicaChangLogo />` standardized on 2026-11-28 (`clinica-chang@74ad33c`).
 
 ## Environment
