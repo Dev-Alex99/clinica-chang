@@ -85,6 +85,13 @@
       "when": 1796487601164,
       "tag": "0011_draft_editor",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796914746980,
+      "tag": "0012_mfa_totp",
+      "breakpoints": true
     }
   ]
 }
