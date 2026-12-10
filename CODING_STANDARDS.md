@@ -74,6 +74,14 @@ Estas normas no dependen solo de la disciplina:
 - **El lint rechaza las directivas que apagan los trinquetes.** La regla `clinica/no-ratchet-disable` da error ante cualquier comentario `eslint-disable*` o `/* eslint … */` que nombre una regla `clinica/*`, y ante los `eslint-disable` sin lista de reglas, porque también las apagan. Para otras reglas hay que nombrarlas explícitamente. Además, `reportUnusedDisableDirectives` está en `error`: una directiva que no suprime nada hace fallar el lint.
 - `ratchets.json` se valida con Zod al cargarse. Si un *merge* lo deja mal formado, el error indica la entrada rota.
 
+**Merges de `ratchets.json`.** Cuando dos ramas bajan topes distintos, el archivo se fusiona sin conflicto gracias a un *driver* de merge versionado (`scripts/merge-ratchets.mjs`, asignado en `.gitattributes`):
+- Si un archivo figura en ambos lados, queda el tope **menor** de los dos. El resultado nunca sube un tope.
+- Si un archivo falta en alguno de los lados, se elimina, porque ese lado ya pagó la deuda. Por la misma razón no se adopta una entrada que solo añadió un lado (por ejemplo, un *rebaseline*). Si hace falta, quien aprueba los *rebaselines* lo repite tras el merge.
+- Si algún lado no es un `ratchets.json` válido, el *driver* falla y git marca el conflicto de la forma habitual.
+- Después del merge, `pnpm lint:ratchets` baja los topes que el código fusionado ya no alcanza.
+
+El *driver* se registra una sola vez por clon con `pnpm setup:git`, que escribe `merge.ratchets.*` en `.git/config`. Los *worktrees* comparten esa configuración. Sin ese registro, git ignora el atributo y el archivo vuelve a dar conflictos normales.
+
 ---
 
 ## 3. Invariantes de Seguridad y Cumplimiento Normativo

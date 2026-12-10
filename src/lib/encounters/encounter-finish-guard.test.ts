@@ -175,6 +175,7 @@ describe("finishing an encounter requires a signed prontuário (clinica_chang_te
         code: `FG_PSI_${runSuffix}`,
         namePt: `Psicologia Fechamento ${runSuffix}`,
         recordDomain: "PSYCHOLOGY",
+        payloadSchemaKey: "psychology_v1",
         defaultDurationMin: 50,
       },
     ]);
