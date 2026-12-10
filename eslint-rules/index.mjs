@@ -10,6 +10,9 @@ export const MAX_LINES = 600;
 export const MAX_LINES_RULE = "clinica/max-lines-ratchet";
 export const API_JSON_CAST_RULE = "clinica/no-api-json-cast";
 
+/** Project source whose size is capped (root config files are left out). */
+export const MAX_LINES_FILES = ["src/**", "e2e/**", "scripts/**", "eslint-rules/**"];
+
 /** Application code that consumes API responses. */
 export const API_JSON_CAST_FILES = ["src/**/*.{ts,tsx}"];
 
@@ -57,6 +60,9 @@ export function ratchetConfig(ratchets) {
   return [
     {
       plugins: { clinica: clinicaPlugin },
+    },
+    {
+      files: MAX_LINES_FILES,
       rules: {
         [MAX_LINES_RULE]: ["error", { max: MAX_LINES, legacy: ratchets.maxLines }],
       },

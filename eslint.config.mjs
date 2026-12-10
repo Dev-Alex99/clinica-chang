@@ -12,7 +12,18 @@ const compat = new FlatCompat({
 
 const eslintConfig = [
   {
-    ignores: [".next/**", "node_modules/**", "coverage/**", "playwright-report/**", "test-results/**","drizzle/**", "next-env.d.ts"],
+    ignores: [
+      ".next/**",
+      "node_modules/**",
+      "coverage/**",
+      "playwright-report/**",
+      "test-results/**",
+      "drizzle/**",
+      "next-env.d.ts",
+      // Agent worktrees are full copies of the repo; scratch notes are not code.
+      ".claude/**",
+      ".scratch/**",
+    ],
   },
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   {

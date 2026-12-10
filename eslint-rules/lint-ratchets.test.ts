@@ -126,3 +126,12 @@ describe("API response cast ratchet", () => {
     expect(castFindings(await ruleIdsFor(legacyPath, `${source}${extraCast}`))).toBeGreaterThan(0);
   });
 });
+
+describe("lint scope", () => {
+  it.each([".claude/worktrees/agent-x/src/db/seed.ts", ".scratch/00-environment/notes.ts"])(
+    "does not lint nested agent worktrees or scratch files (%s)",
+    async (relativePath) => {
+      expect(await eslint.isPathIgnored(path.join(repoRoot, relativePath))).toBe(true);
+    },
+  );
+});
