@@ -8,7 +8,9 @@ import {
   downloadSharedDocumentBodySchema,
   downloadSharedDocumentPdf,
 } from "@/lib/documents/share-service";
+import { DocumentPdfIntegrityError, DocumentPdfNotStoredError } from "@/lib/documents/issued-document-pdf";
 import { logger } from "@/lib/logger";
+import { createDocumentObjectStore } from "@/lib/storage/document-object-store";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -44,6 +46,7 @@ export async function POST(
       token,
       parsedBody.cpfLast4,
       clientMeta,
+      createDocumentObjectStore(),
     );
 
     return new NextResponse(Buffer.from(pdfBytes), {
@@ -74,7 +77,9 @@ export async function POST(
 
     if (
       error instanceof DocumentShareGoneError ||
-      error instanceof DocumentSharePinMismatchError
+      error instanceof DocumentSharePinMismatchError ||
+      error instanceof DocumentPdfNotStoredError ||
+      error instanceof DocumentPdfIntegrityError
     ) {
       return jsonResponse(
         { error: { code: error.code, message: error.userMessagePtBr } },

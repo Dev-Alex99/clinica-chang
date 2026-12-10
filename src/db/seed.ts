@@ -1419,7 +1419,6 @@ async function seedDevDemoData(ctx: DevDemoContext): Promise<void> {
       documentType: "PRESCRIPTION",
       payload: prescriptionPayload,
       verificationCode: "CC-DEMO-2026-RX01",
-      pdfStorageKey: null,
       pdfSha256: null,
       issuedAt: bahiaTimestamp(todayBa, "08:26"),
     })

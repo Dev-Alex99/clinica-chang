@@ -1,5 +1,5 @@
 #!/bin/sh
-# Daily backup of the database and clinical attachments into /backups, optionally
+# Daily backup of the database, clinical attachments and issued document PDFs into /backups, optionally
 # replicated off-site. Off-site copies are always encrypted before leaving the server.
 #   BACKUP_REMOTE      rclone destination, e.g. offsite:bucket/clinica (empty = disabled)
 #   BACKUP_PASSPHRASE  required when BACKUP_REMOTE is set; keep a copy outside the server
@@ -35,13 +35,16 @@ run_backup() {
   stamp=$(date -u +%Y%m%dT%H%M%SZ)
   database="$BACKUP_DIR/db-$stamp.dump"
   attachments="$BACKUP_DIR/attachments-$stamp.tar.gz"
+  documents="$BACKUP_DIR/documents-$stamp.tar.gz"
 
   # Steps are chained with && so a failed backup or upload never prunes older copies.
   pg_dump --format=custom --file="$database.partial" &&
     mv "$database.partial" "$database" &&
     tar -czf "$attachments.partial" -C /data attachments &&
     mv "$attachments.partial" "$attachments" &&
-    replicate "$database" "$attachments" &&
+    tar -czf "$documents.partial" -C /data documents &&
+    mv "$documents.partial" "$documents" &&
+    replicate "$database" "$attachments" "$documents" &&
     find "$BACKUP_DIR" -type f -mtime "+$BACKUP_RETENTION_DAYS" -delete
 }
 

@@ -1,6 +1,6 @@
 {
   "maxLines": {
-    "src/components/admin/admin-dashboard-client.tsx": 3881,
+    "src/components/admin/admin-dashboard-client.tsx": 3880,
     "src/components/atendimento/clinical-encounter-workspace.tsx": 1695,
     "src/components/atendimento/clinical/documents-panel.tsx": 3088,
     "src/components/atendimento/clinical/exams-panel.tsx": 821,
@@ -17,7 +17,7 @@
     "src/components/recepcao/queue-board.tsx": 1980,
     "src/components/recepcao/schedule-config-modal.tsx": 1451,
     "src/components/shared/quick-schedule-modal.tsx": 1075,
-    "src/db/seed.ts": 1813,
+    "src/db/seed.ts": 1812,
     "src/lib/admin/admin-service.ts": 1264,
     "src/lib/admin/users-service.test.ts": 612,
     "src/lib/admin/users-service.ts": 1155,
@@ -29,8 +29,8 @@
     "src/lib/clinical/prescription-safety.ts": 844,
     "src/lib/consents/consent-pdf.ts": 913,
     "src/lib/consents/consent-service.ts": 964,
-    "src/lib/documents/document-service.test.ts": 1201,
-    "src/lib/documents/document-service.ts": 1157,
+    "src/lib/documents/document-service.test.ts": 1154,
+    "src/lib/documents/document-service.ts": 1001,
     "src/lib/documents/pdf-renderer.ts": 1580,
     "src/lib/encounters/encounter-service.ts": 1070,
     "src/lib/finance/finance-service.ts": 990,

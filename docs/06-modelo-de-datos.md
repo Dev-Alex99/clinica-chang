@@ -466,11 +466,32 @@ Documentos emitidos al paciente: *Receitas* (simples/especiales), *Atestados*, *
 | `document_type` | `VARCHAR(30)` | `NOT NULL CHECK (document_type IN ('PRESCRIPTION','MEDICAL_CERTIFICATE','REFERRAL','EXAM_REQUEST','ULTRASOUND_REPORT','PSYCHOLOGY_DECLARATION'))` | Tipo de documento |
 | `payload` | `JSONB` | `NOT NULL` | Datos estructurados del documento (medicamentos, días de atestado, texto de laudo) |
 | `verification_code` | `VARCHAR(24)` | `UNIQUE NOT NULL` | Código alfanumérico corto para verificación de autenticidad / QR |
-| `pdf_storage_key` | `TEXT` | `NULL` | Clave S3 del PDF generado e inmutable |
-| `pdf_sha256` | `CHAR(64)` | `NULL` | Checksum SHA-256 del PDF |
+| `pdf_sha256` | `CHAR(64)` | `NULL` | SHA-256 del PDF emitido (`ISSUED_PDF` en `clinical_document_files`). `NULL` solo en documentos antiguos sin archivo |
 | `issued_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha de emisión |
 | `revoked_at` | `TIMESTAMPTZ` | `NULL` | Fecha de anulación (si fue emitido por error; nunca se borra) |
 | `revocation_reason` | `TEXT` | `NULL` | Motivo de anulación |
+
+La antigua columna `pdf_storage_key`, que nunca se escribió, se eliminó en la migración `0013`. El PDF ya no vive en `clinical_documents`, sino en `clinical_document_files`.
+
+#### `clinical_document_files`
+Archivos de un documento emitido. La tabla es *append-only*: trigger `BEFORE UPDATE OR DELETE` y `BEFORE TRUNCATE` (`prevent_append_only_mutation()`) más `REVOKE UPDATE, DELETE` al rol `clinica_chang_app`.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | Identificador único |
+| `document_id` | `UUID` | `FK -> clinical_documents(id) NOT NULL` | Documento al que pertenece |
+| `kind` | `document_file_kind` | `NOT NULL`, `UNIQUE (document_id, kind)` | `ISSUED_PDF` o `LEGACY_REGENERATED_PDF`. La spec 05 añadirá `PADES_SIGNED` |
+| `storage_bucket` | `VARCHAR(100)` | `NOT NULL` | Almacén (volumen local hoy, S3 con Object Lock en el futuro) |
+| `storage_key` | `TEXT` | `UNIQUE NOT NULL` | Clave opaca sin PHI (`documents/{document_id}/issued.pdf`), con prefijo de *namespace* opcional para el `clinic_id` de la spec 02 |
+| `sha256` | `CHAR(64)` | `NOT NULL` | SHA-256 de los bytes almacenados. Se recalcula en cada descarga |
+| `byte_size` | `BIGINT` | `NOT NULL CHECK (byte_size > 0)` | Tamaño en bytes |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha de escritura |
+
+Reglas:
+- **Emisión.** El PDF se renderiza una sola vez y de forma determinista (`CreationDate` y `ModDate` son `issued_at`). Se escribe en un almacén de escritura única (`putImmutable` falla si la clave existe) y después, en una transacción, se insertan el documento, la fila `ISSUED_PDF` y la auditoría `DOCUMENT_CREATED`. Si la transacción falla, queda un objeto huérfano inofensivo, porque su clave lleva el UUIDv7 del documento. Queda pendiente una reconciliación futura.
+- **Descarga.** La descarga autenticada y la del enlace compartido usan la misma función (`getIssuedDocumentPdf`). Sirve los bytes almacenados y nunca vuelve a renderizar. Si el SHA-256 no coincide con la fila (o, en `ISSUED_PDF`, con `clinical_documents.pdf_sha256`), responde 500 ("Falha de integridade do documento. Contate o administrador.") y audita `DOCUMENT_PDF_INTEGRITY_FAILED`. Un documento sin archivo responde 409.
+- **Documentos antiguos.** `pnpm documents:backfill-pdfs` es idempotente. Renderiza una vez cada documento sin archivo, con los datos actuales de la clínica y del paciente, y lo guarda como `LEGACY_REGENERATED_PDF` con la auditoría `DOCUMENT_PDF_BACKFILLED`. Por construcción, ese archivo no coincide con el `pdf_sha256` original.
+- **Firma PAdES (spec 05).** La firma será una actualización incremental sobre los bytes de `ISSUED_PDF`, guardada como un archivo nuevo. El original no cambia y su hash sigue siendo verificable a través del `ByteRange`.
 
 #### `attachments`
 Archivos binarios clínicos almacenados en Object Storage privado cifrado (imágenes DICOM/JPEG/PNG de Ultrassom, PDFs de exámenes externos).
@@ -554,4 +575,5 @@ Registro *append-only* de toda lectura, creación, modificación, exportación o
 | Aislamiento de Psicología | Tabla segregada + `FORCE ROW LEVEL SECURITY` + cifrado AES-256-GCM en app | CRP Res. nº 001/2009 |
 | Prohibido eliminar pacientes con historial | Trigger `BEFORE DELETE` en `patients` verificando registros clínicos/psicológicos | CFM (20 años) + LGPD Art. 16 |
 | Auditoría inalterable | `REVOKE UPDATE, DELETE` en `audit_logs` | LGPD Art. 37 y Art. 46 |
+| PDF emitido inmutable | Trigger + `REVOKE UPDATE, DELETE` en `clinical_document_files`; almacén de escritura única; SHA-256 verificado en cada descarga | CFM Res. nº 2.381/2024 / ICP-Brasil (spec 05) |
 | Cero colisiones entre secretarias | `version` optimista + `EXCLUDE USING gist` en `appointments` | Operación concurrente |
