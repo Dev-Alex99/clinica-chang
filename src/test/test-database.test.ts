@@ -80,6 +80,12 @@ describe("resolveTestDatabaseUrl", () => {
     expect(isDisposableDatabaseUrl(url)).toBe(true);
   });
 
+  it("drops accents from the worktree folder name instead of splitting words", () => {
+    const url = resolveTestDatabaseUrl(linkedWorktree("/work/revisão-ação"));
+
+    expect(databaseName(url)).toMatch(/^clinica_chang_revisao_acao_[0-9a-f]{8}_test$/);
+  });
+
   it("respects an explicit DATABASE_URL_TEST in the process environment as-is (CI)", () => {
     const ciUrl = "postgresql://clinica_chang:ci@localhost:5432/clinica_chang_test";
     const url = resolveTestDatabaseUrl(

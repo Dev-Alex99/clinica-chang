@@ -38,6 +38,7 @@ function firstNonEmpty(...values: ReadonlyArray<string | undefined>): string | u
 function worktreeDatabaseName(worktreeRoot: string): string {
   const slug = basename(worktreeRoot)
     .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_+|_+$/g, "")
