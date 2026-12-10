@@ -7,11 +7,11 @@ import {
   CLINICAL_RECORD_STATUSES,
   CLINICAL_TEMPLATE_CATEGORIES,
   CONSENT_SIGNER_ROLES,
-  CONSENT_TERM_STATUSES,
   ENCOUNTER_STATUSES,
 } from "@/db/schema/enums";
 import { specialtyPayloadSchema } from "@/lib/clinical/clinical-schemas";
 import { MEDICAL_FORM_KEYS } from "@/lib/clinical/specialty-form-key";
+import { CONSENT_TERM_LIST_STATUSES } from "@/lib/consents/consent-term-status";
 
 /**
  * Zod schemas for the API responses the medical encounter workspace consumes.
@@ -205,7 +205,7 @@ export const consentTermDtoSchema = z.object({
   encounterId: z.string().nullable(),
   templateKey: z.string(),
   title: z.string(),
-  status: z.enum(CONSENT_TERM_STATUSES),
+  status: z.enum(CONSENT_TERM_LIST_STATUSES),
   signerName: z.string().nullable(),
   signerRole: z.enum(CONSENT_SIGNER_ROLES).nullable(),
   signerIdentityVerified: z.boolean().nullable(),

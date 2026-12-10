@@ -1,4 +1,4 @@
-import type { ConsentTermStatus } from "@/db/schema/enums";
+import type { ConsentTermListStatus } from "@/lib/consents/consent-term-status";
 import {
   CONSENT_SIGNER_ROLE_LABELS,
   UNVERIFIED_SIGNER_IDENTITY_LABEL,
@@ -7,7 +7,7 @@ import type { ConsentTermDto } from "./api-schemas";
 import { formatDateTimeBahia } from "./types";
 
 const CONSENT_STATUS_META: Readonly<
-  Record<ConsentTermStatus, { readonly label: string; readonly className: string }>
+  Record<ConsentTermListStatus, { readonly label: string; readonly className: string }>
 > = {
   PENDING: {
     label: "Pendente",
@@ -21,10 +21,24 @@ const CONSENT_STATUS_META: Readonly<
     label: "Expirado",
     className: "border-slate-300 bg-slate-100 text-slate-700",
   },
+  BLOCKED: {
+    label: "Bloqueado (identidade não confirmada)",
+    className: "border-red-300 bg-red-50 text-red-900",
+  },
 };
 
-/** One TCLE in the patient's consent list: status, signer and, once signed, the PDF link. */
-export function ConsentTermListItem({ consent }: { readonly consent: ConsentTermDto }) {
+interface ConsentTermListItemProps {
+  readonly consent: ConsentTermDto;
+  /** Requests a new signing link for a blocked term; the blocked term itself stays unchanged. */
+  readonly onReissue: (consentId: string) => void;
+  readonly isReissuing: boolean;
+}
+
+/**
+ * One TCLE in the patient's consent list: status, signer and, once signed, the PDF link.
+ * A term blocked by failed identity checks offers "Gerar novo link" instead.
+ */
+export function ConsentTermListItem({ consent, onReissue, isReissuing }: ConsentTermListItemProps) {
   const statusMeta = CONSENT_STATUS_META[consent.status];
   const referenceDate =
     consent.status === "SIGNED" && consent.signedAt !== null
@@ -69,6 +83,19 @@ export function ConsentTermListItem({ consent }: { readonly consent: ConsentTerm
         >
           PDF Assinado
         </a>
+      )}
+
+      {consent.status === "BLOCKED" && (
+        <button
+          type="button"
+          disabled={isReissuing}
+          onClick={() => {
+            onReissue(consent.id);
+          }}
+          className="shrink-0 rounded-lg bg-[#1E7A84] px-2.5 py-1 text-[11px] font-semibold text-white shadow-2xs transition-colors hover:bg-[#17626A] disabled:cursor-not-allowed disabled:opacity-55"
+        >
+          {isReissuing ? "Gerando novo link..." : "Gerar novo link"}
+        </button>
       )}
     </li>
   );

@@ -27,7 +27,11 @@ const securityHeaders = [
 
 const privatePageHeaders = [{ key: "X-Robots-Tag", value: "noindex, nofollow" }];
 
+// `pnpm test:e2e` sets NEXT_DIST_DIR so its dev server never shares `.next` with a running `pnpm dev`.
+const distDir = process.env.NEXT_DIST_DIR?.trim();
+
 const nextConfig: NextConfig = {
+  distDir: distDir !== undefined && distDir.length > 0 ? distDir : ".next",
   output: "standalone",
   reactStrictMode: true,
   poweredByHeader: false,
