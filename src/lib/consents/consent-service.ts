@@ -1,4 +1,3 @@
-import { createHash, randomBytes } from "node:crypto";
 import { and, desc, eq, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
@@ -11,101 +10,44 @@ import {
   professionals,
   users,
 } from "@/db/schema";
-import type { ConsentSignerRole, ConsentTermStatus } from "@/db/schema/enums";
-import { generateUuidV7 } from "@/db/uuid";
 import { CLINIC_SETTINGS_DEFAULT_ID } from "@/lib/admin/clinic-settings-service";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
-import { AuthorizationError, canAccessPsychologyRecord } from "@/lib/auth/rbac";
-import { hasActiveCouncil, hasRole } from "@/lib/auth/roles";
+import { canAccessPsychologyRecord } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { getClinicProfile } from "@/lib/env";
+import {
+  denyConsentAccess,
+  isDoctorWithCrm,
+  isPsychologistWithCrp,
+  resolveActorRole,
+} from "./consent-access";
+import {
+  ConsentTermConflictError,
+  ConsentTermGoneError,
+  ConsentTermNotFoundError,
+} from "./consent-errors";
+import { hashConsentToken, issuePendingConsentTerm } from "./consent-issuance";
+import type { ConsentTermSummary, CreatedConsentTermResult } from "./consent-issuance";
 import {
   formatCouncilRegistration,
   renderConsentTermPdfBytes,
   type ConsentClinicProfile,
 } from "./consent-pdf";
+import { MAX_FAILED_SIGN_ATTEMPTS, resolveConsentTermListStatus } from "./consent-term-status";
 import {
   isPsychologyConsentTemplateKey,
   PSYCHOLOGY_CONSENT_TEMPLATE_KEY,
 } from "./tcle-templates";
 
-const CONSENT_TOKEN_BYTES = 32;
-const CONSENT_EXPIRY_MS = 24 * 60 * 60 * 1000; // 24 hours
-/** Failed identity checks a term tolerates; the attempt that reaches this number blocks it. */
-export const MAX_FAILED_SIGN_ATTEMPTS = 5;
-
-export class ConsentTermNotFoundError extends Error {
-  public readonly statusCode = 404 as const;
-  public readonly code = "CONSENT_TERM_NOT_FOUND" as const;
-  public readonly userMessagePtBr: string;
-
-  constructor(userMessagePtBr = "Termo de consentimento não encontrado.") {
-    super("Consent term not found");
-    this.name = "ConsentTermNotFoundError";
-    this.userMessagePtBr = userMessagePtBr;
-  }
-}
-
-export type ConsentTermGoneReason = "SIGNED" | "EXPIRED" | "BLOCKED";
-
-const GONE_CODES = {
-  SIGNED: "CONSENT_TERM_ALREADY_SIGNED",
-  EXPIRED: "CONSENT_TERM_EXPIRED",
-  BLOCKED: "CONSENT_TERM_BLOCKED",
-} as const satisfies Record<ConsentTermGoneReason, string>;
-
-const GONE_MESSAGES: Readonly<Record<ConsentTermGoneReason, string>> = {
-  SIGNED: "Este termo de consentimento já foi assinado.",
-  EXPIRED: "Este link de assinatura do termo de consentimento expirou.",
-  BLOCKED:
-    "Este termo foi bloqueado por tentativas inválidas. Solicite um novo link à clínica.",
-};
-
-export class ConsentTermGoneError extends Error {
-  public readonly statusCode = 410 as const;
-  public readonly code: (typeof GONE_CODES)[ConsentTermGoneReason];
-  public readonly reason: ConsentTermGoneReason;
-  public readonly userMessagePtBr: string;
-
-  constructor(reason: ConsentTermGoneReason) {
-    super(`Consent term is no longer available (${reason})`);
-    this.name = "ConsentTermGoneError";
-    this.code = GONE_CODES[reason];
-    this.reason = reason;
-    this.userMessagePtBr = GONE_MESSAGES[reason];
-  }
-}
-
-export class ConsentTermConflictError extends Error {
-  public readonly statusCode = 409 as const;
-  public readonly code: "CONSENT_TERM_NOT_SIGNED" | "CONSENT_ENCOUNTER_MISMATCH";
-  public readonly userMessagePtBr: string;
-
-  constructor(
-    code: "CONSENT_TERM_NOT_SIGNED" | "CONSENT_ENCOUNTER_MISMATCH",
-    userMessagePtBr: string,
-  ) {
-    super(`Consent term conflict (${code})`);
-    this.name = "ConsentTermConflictError";
-    this.code = code;
-    this.userMessagePtBr = userMessagePtBr;
-  }
-}
-
-export class ConsentSignatureInvalidError extends Error {
-  public readonly statusCode = 422 as const;
-  public readonly code = "INVALID_SIGNATURE_IMAGE" as const;
-  public readonly userMessagePtBr: string;
-
-  constructor(
-    userMessagePtBr = "A assinatura enviada é inválida. Assine novamente na área indicada.",
-  ) {
-    super("Invalid PNG signature data URL");
-    this.name = "ConsentSignatureInvalidError";
-    this.userMessagePtBr = userMessagePtBr;
-  }
-}
+export {
+  ConsentSignatureInvalidError,
+  ConsentTermConflictError,
+  ConsentTermGoneError,
+  ConsentTermNotFoundError,
+  type ConsentTermGoneReason,
+} from "./consent-errors";
+export { hashConsentToken };
 
 export const consentIdParamSchema = z
   .string()
@@ -140,31 +82,7 @@ export const createConsentTermSchema = z.object({
 
 export type CreateConsentTermInput = z.input<typeof createConsentTermSchema>;
 
-export interface ConsentTermSummary {
-  readonly id: string;
-  readonly patientId: string;
-  readonly encounterId: string | null;
-  readonly professionalId: string;
-  readonly professionalName: string;
-  readonly councilLabel: string;
-  readonly templateKey: string;
-  readonly title: string;
-  readonly status: ConsentTermStatus;
-  readonly signerName: string | null;
-  readonly signerRole: ConsentSignerRole | null;
-  readonly signerCpf: string | null;
-  readonly signerIdentityVerified: boolean | null;
-  readonly contentHash: string | null;
-  readonly expiresAt: Date;
-  readonly signedAt: Date | null;
-  readonly createdAt: Date;
-}
-
-export interface CreatedConsentTermResult {
-  readonly consent: ConsentTermSummary;
-  readonly token: string;
-  readonly path: string;
-}
+export type { ConsentTermSummary, CreatedConsentTermResult } from "./consent-issuance";
 
 export interface PublicConsentMetadata {
   readonly id: string;
@@ -181,49 +99,6 @@ export interface RenderedConsentPdf {
   readonly bytes: Uint8Array;
   readonly mimeType: "application/pdf";
   readonly fileName: string;
-}
-
-export function hashConsentToken(token: string): string {
-  return createHash("sha256").update(token).digest("hex");
-}
-
-function generateRawConsentToken(): string {
-  return randomBytes(CONSENT_TOKEN_BYTES).toString("base64url");
-}
-
-function resolveActorRole(actor: AuthActor): string {
-  return actor.activeRole ?? actor.roles[0] ?? "UNKNOWN";
-}
-
-function isDoctorWithCrm(actor: AuthActor): boolean {
-  return (
-    actor.isActive !== false &&
-    hasRole(actor, "DOCTOR") &&
-    hasActiveCouncil(actor, "CRM") &&
-    actor.professionalId !== null &&
-    actor.professionalId.trim().length > 0
-  );
-}
-
-function isPsychologistWithCrp(actor: AuthActor): boolean {
-  return (
-    actor.isActive !== false &&
-    hasRole(actor, "PSYCHOLOGIST") &&
-    hasActiveCouncil(actor, "CRP") &&
-    actor.professionalId !== null &&
-    actor.professionalId.trim().length > 0
-  );
-}
-
-function computeEffectiveStatus(
-  status: ConsentTermStatus,
-  expiresAt: Date,
-  now: Date,
-): ConsentTermStatus {
-  if (status === "PENDING" && expiresAt.getTime() <= now.getTime()) {
-    return "EXPIRED";
-  }
-  return status;
 }
 
 async function loadEffectiveClinicProfile(db: AppDatabase): Promise<ConsentClinicProfile> {
@@ -265,44 +140,6 @@ async function loadEffectiveClinicProfile(db: AppDatabase): Promise<ConsentClini
   };
 }
 
-async function denyAccess(
-  db: AppDatabase,
-  actor: AuthActor,
-  params: {
-    readonly resource: "medical_documents" | "psychology_documents";
-    readonly action: "create" | "read" | "export";
-    readonly resourceId?: string | null;
-    readonly patientId?: string | null;
-    readonly reason: string;
-    readonly userMessagePtBr: string;
-    readonly clientMeta?: RequestClientMetadata | undefined;
-  },
-): Promise<never> {
-  await recordAuditEvent(db, {
-    actorId: actor.userId,
-    actorRole: resolveActorRole(actor),
-    action: "ACCESS_DENIED",
-    resourceType: "consent_term",
-    resourceId: params.resourceId ?? null,
-    patientId: params.patientId ?? null,
-    ipAddress: params.clientMeta?.ipAddress ?? null,
-    userAgent: params.clientMeta?.userAgent ?? null,
-    metadata: {
-      reason: params.reason,
-      resource: params.resource,
-      action: params.action,
-    },
-  });
-
-  throw new AuthorizationError({
-    actorId: actor.userId,
-    resource: params.resource,
-    action: params.action,
-    message: params.reason,
-    userMessagePtBr: params.userMessagePtBr,
-  });
-}
-
 /**
  * Lists consent terms for a patient (optionally filtered by encounter).
  * Restricted to active clinical roles (`DOCTOR` w/ CRM, `PSYCHOLOGIST` w/ CRP).
@@ -318,7 +155,7 @@ export async function listPatientConsents(
   const isPsychologist = isPsychologistWithCrp(actor);
 
   if (!isDoctor && !isPsychologist) {
-    await denyAccess(db, actor, {
+    await denyConsentAccess(db, actor, {
       resource: "medical_documents",
       action: "read",
       reason: "Non-clinical actor attempted to list patient consent terms",
@@ -365,6 +202,7 @@ export async function listPatientConsents(
       templateKey: consentTerms.templateKey,
       title: consentTerms.title,
       status: consentTerms.status,
+      failedSignAttempts: consentTerms.failedSignAttempts,
       signerName: consentTerms.signerName,
       signerRole: consentTerms.signerRole,
       signerCpf: consentTerms.signerCpf,
@@ -390,7 +228,7 @@ export async function listPatientConsents(
     councilLabel: formatCouncilRegistration(row.councilType, row.councilNumber, row.councilUf),
     templateKey: row.templateKey,
     title: row.title,
-    status: computeEffectiveStatus(row.status, row.expiresAt, now),
+    status: resolveConsentTermListStatus(row, now),
     signerName: row.signerName,
     signerRole: row.signerRole,
     signerCpf: row.signerCpf,
@@ -416,7 +254,7 @@ export async function createConsentTerm(
   const isPsychologist = isPsychologistWithCrp(actor);
 
   if (!isDoctor && !isPsychologist) {
-    await denyAccess(db, actor, {
+    await denyConsentAccess(db, actor, {
       resource: "medical_documents",
       action: "create",
       reason: "Non-clinical actor attempted to create a consent term",
@@ -428,7 +266,7 @@ export async function createConsentTerm(
   const parsed = createConsentTermSchema.parse(rawInput);
 
   if (isPsychologyConsentTemplateKey(parsed.templateKey) && !isPsychologist) {
-    await denyAccess(db, actor, {
+    await denyConsentAccess(db, actor, {
       resource: "psychology_documents",
       action: "create",
       patientId: parsed.patientId,
@@ -441,7 +279,7 @@ export async function createConsentTerm(
 
   const professionalId = actor.professionalId;
   if (professionalId === null || professionalId.trim().length === 0) {
-    return await denyAccess(db, actor, {
+    return await denyConsentAccess(db, actor, {
       resource: "medical_documents",
       action: "create",
       patientId: parsed.patientId,
@@ -483,94 +321,20 @@ export async function createConsentTerm(
     }
   }
 
-  // Fetch professional display details for response summary
-  const [profRow] = await db
-    .select({
-      fullName: users.fullName,
-      councilType: professionals.councilType,
-      councilNumber: professionals.councilNumber,
-      councilUf: professionals.councilUf,
-    })
-    .from(professionals)
-    .innerJoin(users, eq(professionals.userId, users.id))
-    .where(eq(professionals.id, professionalId))
-    .limit(1);
-
-  if (profRow === undefined) {
-    throw new ConsentTermNotFoundError("Profissional responsável não encontrado.");
-  }
-
-  const id = generateUuidV7();
-  const token = generateRawConsentToken();
-  const tokenHash = hashConsentToken(token);
-  const expiresAt = new Date(Date.now() + CONSENT_EXPIRY_MS);
-
-  const created = await db.transaction(async (tx) => {
-    const [inserted] = await tx
-      .insert(consentTerms)
-      .values({
-        id,
-        patientId: parsed.patientId,
-        encounterId,
-        professionalId,
-        templateKey: parsed.templateKey,
-        title: parsed.title,
-        bodyText: parsed.bodyText,
-        tokenHash,
-        status: "PENDING",
-        expiresAt,
-      })
-      .returning();
-
-    if (inserted === undefined) {
-      throw new Error("Consent term insert returned no row");
-    }
-
-    await recordAuditEvent(tx, {
-      actorId: actor.userId,
-      actorRole: resolveActorRole(actor),
-      action: "CONSENT_TERM_CREATED",
-      resourceType: "consent_term",
-      resourceId: inserted.id,
-      patientId: inserted.patientId,
-      ipAddress: clientMeta.ipAddress,
-      userAgent: clientMeta.userAgent,
-      metadata: {
-        templateKey: inserted.templateKey,
-        hasEncounter: inserted.encounterId !== null,
-      },
-    });
-
-    return inserted;
-  });
-
-  return {
-    consent: {
-      id: created.id,
-      patientId: created.patientId,
-      encounterId: created.encounterId,
-      professionalId: created.professionalId,
-      professionalName: profRow.fullName,
-      councilLabel: formatCouncilRegistration(
-        profRow.councilType,
-        profRow.councilNumber,
-        profRow.councilUf,
-      ),
-      templateKey: created.templateKey,
-      title: created.title,
-      status: created.status,
-      signerName: created.signerName,
-      signerRole: created.signerRole,
-      signerCpf: created.signerCpf,
-      signerIdentityVerified: created.signerIdentityVerified,
-      contentHash: created.contentHash,
-      expiresAt: created.expiresAt,
-      signedAt: created.signedAt,
-      createdAt: created.createdAt,
+  return issuePendingConsentTerm(
+    db,
+    actor,
+    {
+      patientId: parsed.patientId,
+      encounterId,
+      professionalId,
+      templateKey: parsed.templateKey,
+      title: parsed.title,
+      bodyText: parsed.bodyText,
     },
-    token,
-    path: `/termo/${token}`,
-  };
+    { action: "CONSENT_TERM_CREATED" },
+    clientMeta,
+  );
 }
 
 /**
@@ -656,7 +420,7 @@ export async function renderConsentTermPdf(
   const isPsychologist = isPsychologistWithCrp(actor);
 
   if (!isDoctor && !isPsychologist) {
-    await denyAccess(db, actor, {
+    await denyConsentAccess(db, actor, {
       resource: "medical_documents",
       action: "export",
       reason: "Non-clinical actor attempted to export consent term PDF",
@@ -708,7 +472,7 @@ export async function renderConsentTermPdf(
 
   if (isPsychologyConsentTemplateKey(row.templateKey)) {
     if (!canAccessPsychologyRecord(actor, row.professionalId)) {
-      await denyAccess(db, actor, {
+      await denyConsentAccess(db, actor, {
         resource: "psychology_documents",
         action: "export",
         resourceId: row.id,
@@ -719,7 +483,7 @@ export async function renderConsentTermPdf(
       });
     }
   } else if (!isDoctor && actor.professionalId !== row.professionalId) {
-    await denyAccess(db, actor, {
+    await denyConsentAccess(db, actor, {
       resource: "medical_documents",
       action: "export",
       resourceId: row.id,
