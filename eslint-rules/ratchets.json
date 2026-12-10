@@ -17,7 +17,7 @@
     "src/components/recepcao/queue-board.tsx": 1980,
     "src/components/recepcao/schedule-config-modal.tsx": 1451,
     "src/components/shared/quick-schedule-modal.tsx": 1075,
-    "src/db/seed.ts": 1807,
+    "src/db/seed.ts": 1776,
     "src/lib/appointments/appointment-service.test.ts": 751,
     "src/lib/catalogs/br-clinical-catalogs.ts": 2491,
     "src/lib/clinical/clinical-service.test.ts": 767,
