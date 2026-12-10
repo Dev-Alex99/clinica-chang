@@ -18,11 +18,12 @@ function jsonResponse(body: unknown, status: number): NextResponse {
 }
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
-  const actor = (await findTenantContext(request))?.actor ?? null;
+  const tenant = await findTenantContext(request);
 
-  if (actor !== null) {
+  if (tenant !== null) {
+    const { actor, scope } = tenant;
     try {
-      const payload = await getPainelCalls(actor);
+      const payload = await getPainelCalls(scope, actor);
       return jsonResponse({ data: payload }, 200);
     } catch (error: unknown) {
       if (error instanceof AuthorizationError) {

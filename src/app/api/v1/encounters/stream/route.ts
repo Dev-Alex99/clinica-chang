@@ -4,6 +4,7 @@ import { assertAuthorized } from "@/lib/auth/rbac";
 import { hasAnyRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import { cookies } from "next/headers";
+import type { ClinicId } from "@/db/clinic-id";
 import { resolveSessionContext, SESSION_COOKIE_NAME } from "@/lib/auth/session";
 import { findTenantContext } from "@/lib/auth/tenant-context";
 import { mapEncounterRouteError } from "@/lib/encounters/encounter-service";
@@ -47,9 +48,11 @@ export async function GET(request: NextRequest): Promise<Response> {
     const tenant = await findTenantContext(request);
     const actor = tenant?.actor ?? null;
     let isPairedTvDevice = false;
+    let clinicId: ClinicId;
 
-    if (actor !== null) {
-      assertAuthorized(actor, "encounters", "read");
+    if (tenant !== null) {
+      assertAuthorized(tenant.actor, "encounters", "read");
+      clinicId = tenant.clinicId;
     } else {
       const tvDevice = await getCurrentTvDevice();
       if (tvDevice === null || tvDevice.status !== "PAIRED") {
@@ -66,7 +69,8 @@ export async function GET(request: NextRequest): Promise<Response> {
       }
 
       isPairedTvDevice = true;
-      void touchTvDeviceLastSeen(tvDevice.id).catch(() => {
+      clinicId = tvDevice.scope.clinicId;
+      void touchTvDeviceLastSeen(tvDevice).catch(() => {
         // Non-fatal heartbeat update
       });
     }
@@ -78,9 +82,10 @@ export async function GET(request: NextRequest): Promise<Response> {
       if (actor !== null) {
         // A switch to another clinic (in any tab) ends this clinic's stream.
         const session = await resolveSessionContext(credential);
-        return session.kind === "ACTIVE" && session.clinic.clinicId === tenant?.clinicId;
+        return session.kind === "ACTIVE" && session.clinic.clinicId === clinicId;
       }
-      return (await getTvDeviceByToken(credential))?.status === "PAIRED";
+      const device = await getTvDeviceByToken(credential);
+      return device?.status === "PAIRED" && device.scope.clinicId === clinicId;
     };
 
     const encoder = new TextEncoder();
@@ -103,7 +108,8 @@ export async function GET(request: NextRequest): Promise<Response> {
           }
         };
 
-        const unsubscribe = hub.subscribe((event) => {
+        // Only this clinic's events reach the stream; the hub never crosses clinics.
+        const unsubscribe = hub.subscribe(clinicId, (event) => {
           if (!isPairedTvDevice && actor !== null && !shouldDeliverEventToActor(actor, event)) {
             return;
           }

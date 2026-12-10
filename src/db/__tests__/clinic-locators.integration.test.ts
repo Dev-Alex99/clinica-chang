@@ -13,9 +13,9 @@ function newTokenHash(): string {
 }
 
 /**
- * Public routes find their clinic from the token through SECURITY DEFINER locators (spec 02,
- * D10): the app role cannot read another clinic's rows, so the locator answers only with the
- * clinic id, and only for an active clinic.
+ * Pre-cadastro and TCLE routes find their clinic from the token through SECURITY DEFINER
+ * locators (spec 02, D10): the app role cannot read another clinic's rows, so the locator answers
+ * only with the clinic id, and only for an active clinic.
  */
 describe("public token locators", () => {
   let databases: TestDatabases;
@@ -56,7 +56,7 @@ describe("public token locators", () => {
     return tokenHash;
   }
 
-  const fixtureOf: Record<ClinicLocator, (clinic: TestClinic) => Promise<string>> = {
+  const fixtureOf: Record<Exclude<ClinicLocator, "tvDeviceToken">, (clinic: TestClinic) => Promise<string>> = {
     onboardingToken: onboardingLinkIn,
     consentToken: consentTermIn,
   };

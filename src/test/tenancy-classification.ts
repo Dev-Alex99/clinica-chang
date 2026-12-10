@@ -13,6 +13,7 @@ export const GLOBAL_TABLES: ReadonlyMap<string, string> = new Map([
   ["cid10_codes", "shared clinical catalogue"],
   ["ciap2_codes", "shared clinical catalogue"],
   ["rate_limit_counters", "hashed keys; the key builder declares a platform or clinic scope"],
+  ["tv_pairing_requests", "a TV asks to pair before any clinic claims it; code, token hash and expiry only"],
   ["clinic_settings", "legacy single-clinic settings, copied into clinics; dropped by the contract"],
 ]);
 

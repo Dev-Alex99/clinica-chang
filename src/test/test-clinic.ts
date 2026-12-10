@@ -4,7 +4,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { inject } from "vitest";
 import type { AppDatabase } from "@/db";
-import { parseClinicId } from "@/db/clinic-id";
+import { LEGACY_CLINIC_ID, parseClinicId } from "@/db/clinic-id";
 import type { ClinicId } from "@/db/clinic-id";
 import { extractPgErrorCode } from "@/db/pg-error";
 import * as schema from "@/db/schema";
@@ -354,6 +354,14 @@ function buildFixtures(scope: TenantScope): TestClinicFixtures {
         };
       }),
   };
+}
+
+/**
+ * Scope of clinic nº 1 on `database`, for suites that still write their fixtures without a scope
+ * (those rows land in clinic nº 1 while the expand phase lasts). New suites use createTestClinic.
+ */
+export function legacyClinicScope(database: AppDatabase): TenantScope {
+  return createTenantScope(LEGACY_CLINIC_ID, database);
 }
 
 /**

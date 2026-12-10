@@ -37,13 +37,13 @@ export function createTenantScope(clinicId: ClinicId, database: AppDatabase = ge
 }
 
 /**
- * `SECURITY DEFINER` locators of the public token routes (spec 02, D10). Each maps a token hash (or
- * code) to the id of the clinic that issued it, and only while that clinic is `ACTIVE`; it never
- * returns row data. A new public route adds its locator here and in a migration.
+ * `SECURITY DEFINER` functions that map a public token (its hash) to the clinic that issued it
+ * (spec 02, D10). Each returns only the `clinic_id`, and only while that clinic is ACTIVE.
  */
-const CLINIC_LOCATORS = {
-  onboardingToken: sql.identifier("locate_clinic_by_onboarding_token"),
-  consentToken: sql.identifier("locate_clinic_by_consent_token"),
+export const CLINIC_LOCATORS = {
+  onboardingToken: "locate_clinic_by_onboarding_token",
+  consentToken: "locate_clinic_by_consent_token",
+  tvDeviceToken: "locate_clinic_by_tv_device_token",
 } as const;
 
 export type ClinicLocator = keyof typeof CLINIC_LOCATORS;
@@ -51,17 +51,17 @@ export type ClinicLocator = keyof typeof CLINIC_LOCATORS;
 const locatedClinicSchema = z.object({ clinic_id: z.string().nullable() });
 
 /**
- * Scope of the clinic that issued a public token, for routes that run before any session or
- * clinic is known (pre-cadastro, TCLE). `null` when the token is unknown or its clinic is not
- * active; callers answer that with the same 404 as an invalid token. The work then runs in the
- * returned scope, under RLS, like any other request.
+ * Finds the clinic behind a public token with its locator and opens that clinic's scope, or
+ * returns `null` for an unknown token or a suspended clinic. Callers then read under RLS.
  */
 export async function locateTenantScope(
   locator: ClinicLocator,
   key: string,
   database: AppDatabase = getDb(),
 ): Promise<TenantScope | null> {
-  const result = await database.execute(sql`SELECT ${CLINIC_LOCATORS[locator]}(${key}) AS clinic_id`);
-  const { clinic_id: clinicId } = locatedClinicSchema.parse(result.rows[0]);
+  const result = await database.execute(
+    sql`SELECT ${sql.identifier(CLINIC_LOCATORS[locator])}(${key}) AS clinic_id`,
+  );
+  const clinicId = locatedClinicSchema.parse(result.rows[0] ?? { clinic_id: null }).clinic_id;
   return clinicId === null ? null : createTenantScope(parseClinicId(clinicId), database);
 }

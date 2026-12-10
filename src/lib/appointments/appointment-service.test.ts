@@ -20,14 +20,15 @@ import { generateUuidV7 } from "@/db/uuid";
 import {
   AppointmentNotFoundError,
   createAppointment,
-  getClinicCatalog,
   InvalidAppointmentTransitionError,
   listAppointments,
   updateAppointment,
 } from "@/lib/appointments/appointment-service";
+import { getClinicCatalog } from "@/lib/appointments/clinic-catalog";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import { configureWorkingHours } from "@/test/fixtures/working-hours";
+import { legacyClinicScope } from "@/test/test-clinic";
 
 describe("Clinic Catalog & Appointments Service (Integration)", () => {
   let pool: Pool;
@@ -327,7 +328,7 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
 
   describe("getClinicCatalog", () => {
     it("returns active specialties, active rooms, and active professionals with linked specialty IDs", async () => {
-      const catalog = await getClinicCatalog(secretaryActor, db);
+      const catalog = await getClinicCatalog(legacyClinicScope(db), secretaryActor);
 
       expect(catalog.specialties.some((s) => s.id === activeSpecialtyId)).toBe(true);
       expect(catalog.specialties.some((s) => s.id === inactiveSpecialtyId)).toBe(false);
@@ -346,7 +347,7 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
     });
 
     it("rejects inactive actors with AuthorizationError (403)", async () => {
-      await expect(getClinicCatalog(inactiveActor, db)).rejects.toBeInstanceOf(
+      await expect(getClinicCatalog(legacyClinicScope(db), inactiveActor)).rejects.toBeInstanceOf(
         AuthorizationError,
       );
     });
@@ -355,6 +356,7 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
   describe("createAppointment & listAppointments", () => {
     it("creates a regular appointment, records an atomic audit log, and joins display names", async () => {
       const created = await createAppointment(
+        legacyClinicScope(db),
         secretaryActor,
         {
           patientId: patientWithSocialNameId,
@@ -366,7 +368,6 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
           notes: "Confirmar documento com foto na recepção",
         },
         clientMeta,
-        db,
       );
       createdAppointmentIds.push(created.id);
 
@@ -390,9 +391,9 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
       expect(auditRow?.patientId).toBe(patientWithSocialNameId);
 
       const listed = await listAppointments(
+        legacyClinicScope(db),
         secretaryActor,
         { date: "2027-03-10", professionalId: doctor1ProfId },
-        db,
       );
 
       const match = listed.find((item) => item.id === created.id);
@@ -406,6 +407,7 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
 
     it("falls back to fullName when patient has no socialName and allows optional roomId", async () => {
       const created = await createAppointment(
+        legacyClinicScope(db),
         adminActor,
         {
           patientId: patientLegalNameOnlyId,
@@ -415,14 +417,13 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
           scheduledEnd: "2027-03-10T10:30:00-03:00",
         },
         clientMeta,
-        db,
       );
       createdAppointmentIds.push(created.id);
 
       const listed = await listAppointments(
+        legacyClinicScope(db),
         adminActor,
         { date: "2027-03-10", professionalId: doctor2ProfId },
-        db,
       );
       const match = listed.find((item) => item.id === created.id);
       expect(match?.patientDisplayName).toBe(`Maria Oliveira ${runSuffix}`);
@@ -433,6 +434,7 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
     it("rejects scheduledEnd <= scheduledStart with ZodError", async () => {
       await expect(
         createAppointment(
+          legacyClinicScope(db),
           secretaryActor,
           {
             patientId: patientLegalNameOnlyId,
@@ -442,7 +444,6 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
             scheduledEnd: "2027-03-11T10:00:00-03:00",
           },
           clientMeta,
-          db,
         ),
       ).rejects.toBeInstanceOf(ZodError);
     });
@@ -451,6 +452,7 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
   describe("overlap detection & encaixe override", () => {
     it("throws ScheduleConflictError (409) on overlapping slot and allows override with allowOverlap (encaixe)", async () => {
       const first = await createAppointment(
+        legacyClinicScope(db),
         secretaryActor,
         {
           patientId: patientWithSocialNameId,
@@ -461,13 +463,13 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
           scheduledEnd: "2027-03-12T14:30:00-03:00",
         },
         clientMeta,
-        db,
       );
       createdAppointmentIds.push(first.id);
 
       // Overlapping by 15 minutes without allowOverlap -> 409 ScheduleConflictError
       await expect(
         createAppointment(
+          legacyClinicScope(db),
           secretaryActor,
           {
             patientId: patientLegalNameOnlyId,
@@ -478,7 +480,6 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
             scheduledEnd: "2027-03-12T14:45:00-03:00",
           },
           clientMeta,
-          db,
         ),
       ).rejects.toMatchObject({
         name: "ScheduleConflictError",
@@ -488,6 +489,7 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
 
       // Back-to-back slot (14:30-15:00) does NOT conflict
       const adjacent = await createAppointment(
+        legacyClinicScope(db),
         secretaryActor,
         {
           patientId: patientLegalNameOnlyId,
@@ -497,12 +499,12 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
           scheduledEnd: "2027-03-12T15:00:00-03:00",
         },
         clientMeta,
-        db,
       );
       createdAppointmentIds.push(adjacent.id);
 
       // Overlapping encaixe with allowOverlap: true succeeds
       const encaixe = await createAppointment(
+        legacyClinicScope(db),
         secretaryActor,
         {
           patientId: patientLegalNameOnlyId,
@@ -516,7 +518,6 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
           notes: "Encaixe autorizado pela recepção",
         },
         clientMeta,
-        db,
       );
       createdAppointmentIds.push(encaixe.id);
 
@@ -527,6 +528,7 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
   describe("updateAppointment (status transitions, rescheduling, cancellation)", () => {
     it("confirms, reschedules, cancels with audit trail, and blocks invalid transitions", async () => {
       const appt = await createAppointment(
+        legacyClinicScope(db),
         secretaryActor,
         {
           patientId: patientWithSocialNameId,
@@ -537,23 +539,18 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
           scheduledEnd: "2027-03-15T08:30:00-03:00",
         },
         clientMeta,
-        db,
       );
       createdAppointmentIds.push(appt.id);
 
       // Confirm appointment
-      const confirmed = await updateAppointment(
-        secretaryActor,
-        appt.id,
-        { status: "CONFIRMED" },
-        clientMeta,
-        db,
-      );
+      const scope = legacyClinicScope(db);
+      const confirmed = await updateAppointment(scope, secretaryActor, appt.id, { status: "CONFIRMED" }, clientMeta);
       expect(confirmed.status).toBe("CONFIRMED");
       expect(confirmed.version).toBe(2);
 
       // Reschedule and switch room
       const rescheduled = await updateAppointment(
+        legacyClinicScope(db),
         secretaryActor,
         appt.id,
         {
@@ -563,13 +560,13 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
           notes: "Paciente solicitou remarcação para 09h",
         },
         clientMeta,
-        db,
       );
       expect(rescheduled.roomId).toBe(activeRoom2Id);
       expect(rescheduled.version).toBe(3);
 
       // Cancel appointment
       const cancelled = await updateAppointment(
+        legacyClinicScope(db),
         secretaryActor,
         appt.id,
         {
@@ -577,7 +574,6 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
           cancellationReason: "Imprevisto pessoal do paciente",
         },
         clientMeta,
-        db,
       );
       expect(cancelled.status).toBe("CANCELLED");
       expect(cancelled.cancellationReason).toBe("Imprevisto pessoal do paciente");
@@ -585,6 +581,7 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
 
       // Cancelled slot is now free for a new appointment without allowOverlap
       const rebooked = await createAppointment(
+        legacyClinicScope(db),
         secretaryActor,
         {
           patientId: patientLegalNameOnlyId,
@@ -595,18 +592,17 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
           scheduledEnd: "2027-03-15T09:30:00-03:00",
         },
         clientMeta,
-        db,
       );
       createdAppointmentIds.push(rebooked.id);
 
       // Transition from terminal CANCELLED state is blocked (409)
       await expect(
         updateAppointment(
+          legacyClinicScope(db),
           secretaryActor,
           appt.id,
           { status: "CONFIRMED" },
           clientMeta,
-          db,
         ),
       ).rejects.toBeInstanceOf(InvalidAppointmentTransitionError);
 
@@ -629,11 +625,11 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
     it("throws AppointmentNotFoundError (404) for unknown appointment ID", async () => {
       await expect(
         updateAppointment(
+          legacyClinicScope(db),
           secretaryActor,
           generateUuidV7(),
           { status: "NO_SHOW" },
           clientMeta,
-          db,
         ),
       ).rejects.toBeInstanceOf(AppointmentNotFoundError);
     });
@@ -659,6 +655,7 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
 
       // DOCTOR can directly book a return appointment and atomically resolve the pending referral
       const doctorBooking = await createAppointment(
+        legacyClinicScope(db),
         doctor1Actor,
         {
           patientId: patientWithSocialNameId,
@@ -671,7 +668,6 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
           referralId,
         },
         clientMeta,
-        db,
       );
       createdAppointmentIds.push(doctorBooking.id);
       expect(doctorBooking.status).toBe("SCHEDULED");
@@ -706,6 +702,7 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
 
       // PSYCHOLOGIST can also create a follow-up appointment
       const psyBooking = await createAppointment(
+        legacyClinicScope(db),
         psychologistActor,
         {
           patientId: patientLegalNameOnlyId,
@@ -716,7 +713,6 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
           appointmentType: "FOLLOW_UP",
         },
         clientMeta,
-        db,
       );
       createdAppointmentIds.push(psyBooking.id);
       expect(psyBooking.status).toBe("SCHEDULED");
@@ -725,20 +721,20 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
       // Clinicians still cannot update existing appointments (403)
       await expect(
         updateAppointment(
+          legacyClinicScope(db),
           doctor1Actor,
           generateUuidV7(),
           { status: "CONFIRMED" },
           clientMeta,
-          db,
         ),
       ).rejects.toBeInstanceOf(AuthorizationError);
     });
 
     it("scopes DOCTOR appointment listing to their own professionalId and denies querying another professional", async () => {
       const ownAppointments = await listAppointments(
+        legacyClinicScope(db),
         doctor1Actor,
         { date: "2027-03-10" },
-        db,
       );
       expect(ownAppointments.length).toBeGreaterThanOrEqual(1);
       expect(
@@ -747,9 +743,9 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
 
       await expect(
         listAppointments(
+          legacyClinicScope(db),
           doctor1Actor,
           { date: "2027-03-10", professionalId: doctor2ProfId },
-          db,
         ),
       ).rejects.toBeInstanceOf(AuthorizationError);
     });

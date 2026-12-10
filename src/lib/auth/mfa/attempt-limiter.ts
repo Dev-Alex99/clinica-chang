@@ -1,4 +1,8 @@
-import { getRateLimitStore, rateLimitKey } from "@/lib/rate-limit/rate-limit-store";
+import {
+  getRateLimitStore,
+  PLATFORM_RATE_LIMIT_SCOPE,
+  rateLimitKey,
+} from "@/lib/rate-limit/rate-limit-store";
 import type { RateLimitDecision, RateLimitStore } from "@/lib/rate-limit/rate-limit-store";
 
 /** Second-factor attempts allowed per user in each window (TOTP and recovery codes alike). */
@@ -16,7 +20,7 @@ export type MfaAttemptLimiter = (userId: string) => Promise<RateLimitDecision>;
 /** Binds MFA attempts to a rate-limit store, keyed per user (not per IP). */
 export function createMfaAttemptLimiter(store: RateLimitStore): MfaAttemptLimiter {
   return (userId) =>
-    store.consume(rateLimitKey(MFA_ATTEMPT_SCOPE, userId), {
+    store.consume(rateLimitKey(PLATFORM_RATE_LIMIT_SCOPE, MFA_ATTEMPT_SCOPE, userId), {
       maxRequests: MFA_MAX_ATTEMPTS,
       windowMs: MFA_ATTEMPT_WINDOW_MS,
     });

@@ -7,7 +7,7 @@ import {
 } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
 import type { RateLimitDecision, RateLimitRule, RateLimitStore } from "./rate-limit-store";
-import { getRateLimitStore, rateLimitKey } from "./rate-limit-store";
+import { getRateLimitStore, PLATFORM_RATE_LIMIT_SCOPE, rateLimitKey } from "./rate-limit-store";
 
 /** Limits of a public route that is not addressed by a token. */
 export interface PublicRateLimitPolicy {
@@ -138,7 +138,9 @@ async function charge(
   charges: readonly RateLimitCharge[],
 ): Promise<RateLimitOutcome | null> {
   for (const { scope, subject, rule } of charges) {
-    const decision = await store.consume(rateLimitKey(`${route} per ${scope}`, subject), rule);
+    // Charged before the token is resolved to a clinic, so these are platform-wide counters.
+    const key = rateLimitKey(PLATFORM_RATE_LIMIT_SCOPE, `${route} per ${scope}`, subject);
+    const decision = await store.consume(key, rule);
     if (!decision.allowed) {
       return { scope, rule, decision };
     }

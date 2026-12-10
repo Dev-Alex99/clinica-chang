@@ -56,7 +56,14 @@ export const appointments = pgTable(
     index("idx_appointments_prof_range")
       .on(table.professionalId, table.scheduledStart, table.scheduledEnd)
       .where(sql`${table.status} NOT IN ('CANCELLED', 'NO_SHOW')`),
+    // Date-only index kept until the contract: the expand-mode policy (`IS NULL OR clinic_id = …`)
+    // cannot use clinic_id as an index condition, so the clinic-led index only pays off once strict.
     index("idx_appointments_date_status").on(table.scheduledStart, table.status),
+    index("idx_appointments_clinic_date_status").on(
+      table.clinicId,
+      table.scheduledStart,
+      table.status,
+    ),
   ],
 );
 
@@ -102,7 +109,12 @@ export const encounters = pgTable(
     index("idx_encounters_active_queue")
       .on(table.professionalId, table.status, table.priorityLevel, table.checkedInAt)
       .where(sql`${table.status} IN ('WAITING', 'CALLED', 'IN_PROGRESS')`),
+    // Kept until the contract, like idx_appointments_date_status.
     index("idx_encounters_checked_in_at").on(table.checkedInAt),
+    index("idx_encounters_clinic_checked_in_at").on(table.clinicId, table.checkedInAt),
+    index("idx_encounters_clinic_called_at")
+      .on(table.clinicId, table.calledAt)
+      .where(sql`${table.calledAt} IS NOT NULL`),
     index("idx_encounters_patient_history").on(table.patientId, table.checkedInAt),
   ],
 );

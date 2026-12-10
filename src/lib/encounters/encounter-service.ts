@@ -1,8 +1,7 @@
 import { and, count, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getDb } from "@/db";
-import type { AppDatabase } from "@/db";
 import {
   appointments,
   encounters,
@@ -15,9 +14,15 @@ import {
 import { ENCOUNTER_PRIORITIES, ENCOUNTER_STATUSES } from "@/db/schema/enums";
 import type { EncounterPriority, EncounterStatus } from "@/db/schema/enums";
 import { extractPgErrorCode } from "@/db/pg-error";
+import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
 import { syncAppointmentWithClosedEncounter } from "@/lib/appointments/appointment-encounter-sync";
 import { formatDateInClinicTimezone } from "@/lib/appointments/appointment-schemas";
+import {
+  CLINIC_REFERENCE_NOT_FOUND_PT_BR,
+  findMissingClinicReference,
+} from "@/lib/appointments/clinic-references";
+import type { ClinicReferences } from "@/lib/appointments/clinic-references";
 import { InvalidAppointmentTransitionError } from "@/lib/appointments/appointment-transitions";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { DbOrTx } from "@/lib/audit/audit-service";
@@ -240,16 +245,30 @@ function priorityQueuePrefix(priority: EncounterPriority): string {
   }
 }
 
+/** Refuses ids that do not exist in the scope's clinic (another clinic's rows are invisible). */
+async function assertReferencesInClinic(tx: TenantTx, references: ClinicReferences): Promise<void> {
+  const missing = await findMissingClinicReference(tx, references);
+  if (missing !== null) {
+    throw new EncounterValidationError(
+      `Referenced ${missing} not found in the clinic`,
+      CLINIC_REFERENCE_NOT_FOUND_PT_BR[missing],
+    );
+  }
+}
+
 async function generateQueueNumber(
-  tx: DbOrTx,
+  tx: TenantTx,
   priorityLevel: EncounterPriority,
   now: Date,
 ): Promise<string> {
   const todayStr = formatDateInClinicTimezone(now);
   const { start, nextDayStart } = getBahiaDayBounds(todayStr);
 
-  // Serialize numbering per clinic day so concurrent check-ins cannot share a ticket.
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`queue:${todayStr}`}, 0))`);
+  // Serialize numbering per clinic and day so concurrent check-ins cannot share a ticket; the
+  // count below only sees this clinic's encounters, so each clinic numbers its own queue.
+  await tx.execute(
+    sql`SELECT pg_advisory_xact_lock(hashtextextended(${`queue:${tx.__tenant}:${todayStr}`}, 0))`,
+  );
 
   const [row] = await tx
     .select({ total: count() })
@@ -290,11 +309,9 @@ async function assertNotAlreadyQueued(
   }
 }
 
-async function loadHydratedEncounter(
-  dbOrTx: DbOrTx,
-  encounterId: string,
-): Promise<EncounterQueueItem> {
-  const [row] = await dbOrTx
+/** The queue view of encounters matching `where`, with patient, professional, specialty and room names. */
+async function queryQueueItems(dbOrTx: DbOrTx, where: SQL | undefined): Promise<EncounterQueueItem[]> {
+  const rows = await dbOrTx
     .select({
       id: encounters.id,
       appointmentId: encounters.appointmentId,
@@ -327,14 +344,9 @@ async function loadHydratedEncounter(
     .innerJoin(users, eq(professionals.userId, users.id))
     .innerJoin(specialties, eq(encounters.specialtyId, specialties.id))
     .innerJoin(rooms, eq(encounters.roomId, rooms.id))
-    .where(eq(encounters.id, encounterId))
-    .limit(1);
+    .where(where);
 
-  if (row === undefined) {
-    throw new EncounterNotFoundError(encounterId);
-  }
-
-  return {
+  return rows.map((row) => ({
     id: row.id,
     appointmentId: row.appointmentId,
     patientId: row.patientId,
@@ -361,7 +373,15 @@ async function loadHydratedEncounter(
     version: row.version,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
-  };
+  }));
+}
+
+async function loadHydratedEncounter(dbOrTx: DbOrTx, encounterId: string): Promise<EncounterQueueItem> {
+  const [item] = await queryQueueItems(dbOrTx, eq(encounters.id, encounterId));
+  if (item === undefined) {
+    throw new EncounterNotFoundError(encounterId);
+  }
+  return item;
 }
 
 /**
@@ -370,9 +390,9 @@ async function loadHydratedEncounter(
  * and FIFO `checkedInAt`.
  */
 export async function listEncounters(
+  scope: TenantScope,
   actor: AuthActor,
   rawFilters: ListEncountersFilters = {},
-  db: AppDatabase = getDb(),
 ): Promise<EncounterQueueItem[]> {
   assertAuthorized(actor, "encounters", "read");
 
@@ -413,71 +433,9 @@ export async function listEncounters(
     conditions.push(eq(encounters.status, filters.status));
   }
 
-  const rows = await db
-    .select({
-      id: encounters.id,
-      appointmentId: encounters.appointmentId,
-      patientId: encounters.patientId,
-      patientFullName: patients.fullName,
-      patientSocialName: patients.socialName,
-      professionalId: encounters.professionalId,
-      professionalName: users.fullName,
-      specialtyId: encounters.specialtyId,
-      specialtyCode: specialties.code,
-      specialtyName: specialties.namePt,
-      roomId: encounters.roomId,
-      roomCode: rooms.code,
-      roomName: rooms.namePt,
-      queueNumber: encounters.queueNumber,
-      priorityLevel: encounters.priorityLevel,
-      status: encounters.status,
-      checkedInAt: encounters.checkedInAt,
-      calledAt: encounters.calledAt,
-      startedAt: encounters.startedAt,
-      finishedAt: encounters.finishedAt,
-      checkedInBy: encounters.checkedInBy,
-      version: encounters.version,
-      createdAt: encounters.createdAt,
-      updatedAt: encounters.updatedAt,
-    })
-    .from(encounters)
-    .innerJoin(patients, eq(encounters.patientId, patients.id))
-    .innerJoin(professionals, eq(encounters.professionalId, professionals.id))
-    .innerJoin(users, eq(professionals.userId, users.id))
-    .innerJoin(specialties, eq(encounters.specialtyId, specialties.id))
-    .innerJoin(rooms, eq(encounters.roomId, rooms.id))
-    .where(and(...conditions));
+  const items = await scope.run((tx) => queryQueueItems(tx, and(...conditions)));
 
-  const hydrated: EncounterQueueItem[] = rows.map((row) => ({
-    id: row.id,
-    appointmentId: row.appointmentId,
-    patientId: row.patientId,
-    patientDisplayName:
-      row.patientSocialName !== null && row.patientSocialName.trim().length > 0
-        ? row.patientSocialName
-        : row.patientFullName,
-    professionalId: row.professionalId,
-    professionalName: row.professionalName,
-    specialtyId: row.specialtyId,
-    specialtyCode: row.specialtyCode,
-    specialtyName: row.specialtyName,
-    roomId: row.roomId,
-    roomCode: row.roomCode,
-    roomName: row.roomName,
-    queueNumber: row.queueNumber,
-    priorityLevel: row.priorityLevel,
-    status: row.status,
-    checkedInAt: row.checkedInAt,
-    calledAt: row.calledAt,
-    startedAt: row.startedAt,
-    finishedAt: row.finishedAt,
-    checkedInBy: row.checkedInBy,
-    version: row.version,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-  }));
-
-  return sortEncounterQueue(hydrated);
+  return sortEncounterQueue(items);
 }
 
 /**
@@ -486,17 +444,17 @@ export async function listEncounters(
  * Writes an atomic fail-closed audit log and emits `ENCOUNTER_CREATED` via `pg_notify`.
  */
 export async function checkInEncounter(
+  scope: TenantScope,
   actor: AuthActor,
   rawInput: CheckInEncounterInput,
   clientMeta: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<EncounterQueueItem> {
   assertAuthorized(actor, "encounters", "create");
 
   const input = checkInEncounterInputSchema.parse(rawInput);
   const now = new Date();
 
-  return db.transaction(async (tx) => {
+  return scope.run(async (tx) => {
     let patientId: string;
     let professionalId: string;
     let specialtyId: string;
@@ -536,6 +494,7 @@ export async function checkInEncounter(
       }
 
       assertAppointmentIsToday(appointment, now);
+      await assertReferencesInClinic(tx, { roomId: input.roomId });
 
       const [existingForAppointment] = await tx
         .select({ id: encounters.id })
@@ -607,6 +566,7 @@ export async function checkInEncounter(
           "Paciente, profissional, especialidade e consultório são obrigatórios para o check-in.",
         );
       }
+      await assertReferencesInClinic(tx, input);
       patientId = input.patientId;
       professionalId = input.professionalId;
       specialtyId = input.specialtyId;
@@ -685,11 +645,11 @@ export async function checkInEncounter(
  * timestamps, appointment sync on closure, fail-closed audit, and `pg_notify`.
  */
 export async function transitionEncounter(
+  scope: TenantScope,
   actor: AuthActor,
   encounterId: string,
   rawInput: TransitionEncounterInput,
   clientMeta: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<EncounterQueueItem> {
   const parsedId = uuidSchema.safeParse(encounterId);
   if (!parsedId.success) {
@@ -702,7 +662,7 @@ export async function transitionEncounter(
   const input = transitionEncounterInputSchema.parse(rawInput);
   const now = new Date();
 
-  return db.transaction(async (tx) => {
+  return scope.run(async (tx) => {
     const [existing] = await tx
       .select()
       .from(encounters)
@@ -797,11 +757,11 @@ export async function transitionEncounter(
  * recording fail-closed audit, and emitting `ENCOUNTER_REASSIGNED`.
  */
 export async function reassignEncounter(
+  scope: TenantScope,
   actor: AuthActor,
   encounterId: string,
   rawInput: ReassignEncounterInput,
   clientMeta: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<EncounterQueueItem> {
   const parsedId = uuidSchema.safeParse(encounterId);
   if (!parsedId.success) {
@@ -814,7 +774,7 @@ export async function reassignEncounter(
   const input = reassignEncounterInputSchema.parse(rawInput);
   const now = new Date();
 
-  return db.transaction(async (tx) => {
+  return scope.run(async (tx) => {
     const [existing] = await tx
       .select()
       .from(encounters)
@@ -840,6 +800,8 @@ export async function reassignEncounter(
         "Somente atendimentos aguardando ou chamados podem ser reencaminhados.",
       );
     }
+
+    await assertReferencesInClinic(tx, { professionalId: input.professionalId, roomId: input.roomId });
 
     const nextProfessionalId = input.professionalId ?? existing.professionalId;
     const nextRoomId = input.roomId ?? existing.roomId;

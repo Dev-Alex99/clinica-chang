@@ -28,6 +28,7 @@ import {
   saveProfessionalSchedules,
   ScheduleBlockNotFoundError,
 } from "@/lib/schedules/schedule-service";
+import { legacyClinicScope } from "@/test/test-clinic";
 
 describe("Professional Schedules & Smart Slot Grid Service (Integration)", () => {
   let pool: Pool;
@@ -478,6 +479,7 @@ describe("Professional Schedules & Smart Slot Grid Service (Integration)", () =>
     it("generates FREE & OCCUPIED slots, excludes CANCELLED appointments, and captures off-grid encaixes", async () => {
       // Book 08:30-09:00 on Monday (on-grid)
       const onGridAppt = await createAppointment(
+        legacyClinicScope(db),
         secretaryActor,
         {
           patientId,
@@ -488,12 +490,12 @@ describe("Professional Schedules & Smart Slot Grid Service (Integration)", () =>
           scheduledEnd: `${MONDAY_DATE}T09:00:00-03:00`,
         },
         clientMeta,
-        db,
       );
       createdAppointmentIds.push(onGridAppt.id);
 
       // Book 09:00-09:30 and cancel it (should NOT occupy slot)
       const cancelledAppt = await createAppointment(
+        legacyClinicScope(db),
         secretaryActor,
         {
           patientId,
@@ -504,19 +506,14 @@ describe("Professional Schedules & Smart Slot Grid Service (Integration)", () =>
           scheduledEnd: `${MONDAY_DATE}T09:30:00-03:00`,
         },
         clientMeta,
-        db,
       );
       createdAppointmentIds.push(cancelledAppt.id);
-      await updateAppointment(
-        secretaryActor,
-        cancelledAppt.id,
-        { status: "CANCELLED", cancellationReason: "Paciente desmarcou" },
-        clientMeta,
-        db,
-      );
+      const cancellation = { status: "CANCELLED", cancellationReason: "Paciente desmarcou" } as const;
+      await updateAppointment(legacyClinicScope(db), secretaryActor, cancelledAppt.id, cancellation, clientMeta);
 
       // Book an off-grid encaixe during lunch (12:30-13:00)
       const lunchEncaixe = await createAppointment(
+        legacyClinicScope(db),
         secretaryActor,
         {
           patientId,
@@ -529,7 +526,6 @@ describe("Professional Schedules & Smart Slot Grid Service (Integration)", () =>
           allowOverlap: true,
         },
         clientMeta,
-        db,
       );
       createdAppointmentIds.push(lunchEncaixe.id);
 
@@ -581,6 +577,7 @@ describe("Professional Schedules & Smart Slot Grid Service (Integration)", () =>
     it("marks worksToday: false on configured off-days while still showing off-day encaixe appointments", async () => {
       // Configured doctor only works Mon (1) & Wed (3), so Tuesday (2) is an off-day
       const offDayEncaixe = await createAppointment(
+        legacyClinicScope(db),
         secretaryActor,
         {
           patientId,
@@ -593,7 +590,6 @@ describe("Professional Schedules & Smart Slot Grid Service (Integration)", () =>
           allowOverlap: true,
         },
         clientMeta,
-        db,
       );
       createdAppointmentIds.push(offDayEncaixe.id);
 

@@ -1,12 +1,11 @@
 import { and, desc, eq, gte, inArray, isNotNull, lte } from "drizzle-orm";
-import { getDb } from "@/db";
-import type { AppDatabase } from "@/db";
 import { encounters, patients, rooms } from "@/db/schema";
+import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { hasAnyRole } from "@/lib/auth/roles";
 import type { AuthActor, Role } from "@/lib/auth/roles";
-import { touchTvDeviceLastSeen } from "@/lib/painel/tv-device-service";
-import type { TvDeviceLookup } from "@/lib/painel/tv-device-service";
+import { isTvDeviceStillPaired, touchTvDeviceLastSeen } from "@/lib/painel/tv-device-service";
+import type { ClinicTvDevice } from "@/lib/painel/tv-device-service";
 
 const PAINEL_ALLOWED_ROLES: readonly Role[] = [
   "SECRETARY",
@@ -101,12 +100,12 @@ function isPainelCallStatus(status: string): status is PainelCallStatus {
 }
 
 async function queryPainelCalls(
-  db: AppDatabase,
+  tx: TenantTx,
   now: Date,
 ): Promise<PainelCallsPayload> {
   const { dateBahia, startUtc, endUtc } = getTodayBahiaUtcRange(now);
 
-  const rows = await db
+  const rows = await tx
     .select({
       id: encounters.id,
       queueNumber: encounters.queueNumber,
@@ -174,8 +173,8 @@ async function queryPainelCalls(
  * Never exposes specialty, CPF, CNS, or any clinical/psychological information.
  */
 export async function getPainelCalls(
+  scope: TenantScope,
   actor: AuthActor,
-  db: AppDatabase = getDb(),
   now: Date = new Date(),
 ): Promise<PainelCallsPayload> {
   if (!hasAnyRole(actor, PAINEL_ALLOWED_ROLES)) {
@@ -187,19 +186,18 @@ export async function getPainelCalls(
     });
   }
 
-  return queryPainelCalls(db, now);
+  return scope.run((tx) => queryPainelCalls(tx, now));
 }
 
 /**
- * Queries today's (`America/Bahia`) called encounters for a `PAIRED` waiting-room TV device
- * and updates its `lastSeenAt` timestamp.
+ * Queries today's (`America/Bahia`) called encounters of the TV's clinic for a waiting-room TV
+ * that is still `PAIRED` there, and updates its `lastSeenAt` timestamp.
  */
 export async function getPainelCallsForTvDevice(
-  device: TvDeviceLookup,
-  db: AppDatabase = getDb(),
+  device: ClinicTvDevice,
   now: Date = new Date(),
 ): Promise<PainelCallsPayload> {
-  if (device.status !== "PAIRED") {
+  if (device.status !== "PAIRED" || !(await isTvDeviceStillPaired(device))) {
     throw new AuthorizationError({
       actorId: device.id,
       resource: "encounters",
@@ -208,7 +206,7 @@ export async function getPainelCallsForTvDevice(
     });
   }
 
-  const payload = await queryPainelCalls(db, now);
-  await touchTvDeviceLastSeen(device.id, db, now);
+  const payload = await device.scope.run((tx) => queryPainelCalls(tx, now));
+  await touchTvDeviceLastSeen(device, now);
   return payload;
 }

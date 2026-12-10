@@ -166,15 +166,29 @@
     {
       "idx": 23,
       "version": "7",
-      "when": 1796926844295,
-      "tag": "0023_drop_global_patient_identifiers",
+      "when": 1796927427031,
+      "tag": "0023_scheduling_tenancy_indexes",
       "breakpoints": true
     },
     {
       "idx": 24,
       "version": "7",
-      "when": 1796926915775,
-      "tag": "0024_public_token_locators",
+      "when": 1796927427703,
+      "tag": "0024_tv_pairing_locator",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796927782291,
+      "tag": "0025_drop_global_patient_identifiers",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796927782951,
+      "tag": "0026_public_token_locators",
       "breakpoints": true
     }
   ]
