@@ -115,7 +115,35 @@ describe("resolveTestDatabaseUrl", () => {
   });
 });
 
+describe("isDisposableDatabaseUrl", () => {
+  it.each([
+    "postgresql://u:p@localhost:5432/clinica_chang_test",
+    "postgresql://u:p@127.0.0.1:5433/clinica_chang_dev",
+    "postgresql://u:p@[::1]:5432/clinica_chang_test",
+    "postgresql://u:p@localhost/clinica_chang_test?host=/var/run/postgresql",
+  ])("accepts the local disposable database %s", (url) => {
+    expect(isDisposableDatabaseUrl(url)).toBe(true);
+  });
+
+  it.each([
+    ["a remote host", "postgresql://u:p@db.example.com:5432/clinica_chang_test"],
+    ["a ?host= override pointing at a remote server", "postgresql://u:p@localhost:5432/clinica_chang_test?host=db.prod.example.com&port=6543"],
+    ["an empty host (pg falls back to PGHOST)", "postgresql://u:p@/clinica_chang_test"],
+    ["a database not named *_test or *_dev", "postgresql://u:p@localhost:5432/clinica_chang"],
+  ])("refuses %s", (_label, url) => {
+    expect(isDisposableDatabaseUrl(url)).toBe(false);
+  });
+});
+
 describe("prepareTestDatabase", () => {
+  it("refuses a local URL whose ?host= parameter sends pg to a remote server", async () => {
+    await expect(
+      prepareTestDatabase(
+        "postgresql://clinica_chang:secret@localhost:5432/clinica_chang_test?host=db.prod.example.com&port=6543",
+      ),
+    ).rejects.toThrow(/Refusing to run tests/);
+  });
+
   it("refuses a remote database", async () => {
     await expect(
       prepareTestDatabase("postgresql://clinica_chang:secret@db.example.com:5432/clinica_chang_test"),
@@ -133,12 +161,17 @@ describe("recreateTestDatabase", () => {
   it("refuses to drop a remote database", async () => {
     await expect(
       recreateTestDatabase("postgresql://clinica_chang:secret@db.example.com:5432/clinica_chang_e2e_test"),
-    ).rejects.toThrow(/Refusing to run tests/);
+    ).rejects.toThrow(/Refusing to drop/);
   });
 
-  it("refuses to drop a local database that is not named *_test or *_dev", async () => {
+  it.each([
+    ["the development database", "clinica_chang_dev"],
+    ["the shared test database", "clinica_chang_test"],
+    ["a worktree test database", "clinica_chang_agent_x_0123abcd_test"],
+    ["a database without a disposable suffix", "clinica_chang"],
+  ])("refuses to drop %s: only *_e2e_test databases are recreated", async (_label, name) => {
     await expect(
-      recreateTestDatabase("postgresql://clinica_chang:secret@localhost:5432/clinica_chang"),
-    ).rejects.toThrow(/Refusing to run tests/);
+      recreateTestDatabase(`postgresql://clinica_chang:secret@localhost:1/${name}`),
+    ).rejects.toThrow(/Refusing to drop/);
   });
 });

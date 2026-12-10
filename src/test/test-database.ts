@@ -5,7 +5,7 @@ import { basename, dirname, resolve } from "node:path";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Client, DatabaseError, Pool } from "pg";
-import { isDisposableDatabaseUrl } from "../db/disposable-database";
+import { connectionTarget, isDisposableDatabaseUrl } from "../db/disposable-database";
 
 type EnvRecord = Readonly<Record<string, string | undefined>>;
 
@@ -25,6 +25,7 @@ export interface TestDatabaseContext {
 const SHARED_TEST_DATABASE = "clinica_chang_test";
 const DATABASE_PREFIX = "clinica_chang_";
 const DATABASE_SUFFIX = "_test";
+const E2E_DATABASE_SUFFIX = "_e2e_test";
 const MAX_SLUG_LENGTH = 30;
 // Postgres SQLSTATEs: the database does not exist / a concurrent run created it first.
 const INVALID_CATALOG_NAME = "3D000";
@@ -161,7 +162,7 @@ async function createDatabaseIfMissing(databaseUrl: string): Promise<void> {
 }
 
 function safeDatabaseName(databaseUrl: string): string {
-  const databaseName = decodeURIComponent(new URL(databaseUrl).pathname.slice(1));
+  const databaseName = connectionTarget(databaseUrl).database ?? "";
   if (!/^[a-z0-9_]+$/.test(databaseName)) {
     throw new Error("The test database name may only contain lowercase letters, digits and underscores.");
   }
@@ -187,9 +188,15 @@ function assertDisposable(databaseUrl: string): void {
   }
 }
 
-/** Drops a disposable database (closing its open connections), then prepares it again from scratch. */
+/**
+ * Drops an E2E database (closing its open connections), then prepares it again from scratch.
+ * Only local `*_e2e_test` databases qualify, so a stray `DATABASE_URL` can never drop the
+ * development database or a worktree's unit-test database.
+ */
 export async function recreateTestDatabase(databaseUrl: string): Promise<void> {
-  assertDisposable(databaseUrl);
+  if (!isDisposableDatabaseUrl(databaseUrl) || !safeDatabaseName(databaseUrl).endsWith(E2E_DATABASE_SUFFIX)) {
+    throw new Error("Refusing to drop the database: only local databases ending in _e2e_test are recreated.");
+  }
   await onMaintenanceDatabase(databaseUrl, `DROP DATABASE IF EXISTS "${safeDatabaseName(databaseUrl)}" WITH (FORCE)`);
   await prepareTestDatabase(databaseUrl);
 }
