@@ -526,6 +526,7 @@ describe("Professional Schedules & Smart Slot Grid Service (Integration)", () =>
           scheduledStart: `${MONDAY_DATE}T12:30:00-03:00`,
           scheduledEnd: `${MONDAY_DATE}T13:00:00-03:00`,
           isWalkIn: true,
+          allowOverlap: true,
         },
         clientMeta,
         db,
@@ -550,7 +551,7 @@ describe("Professional Schedules & Smart Slot Grid Service (Integration)", () =>
 
       // Monday has 08:00-10:00 (4 slots) + 14:00-15:00 (2 slots) = 6 slots
       expect(docGrid.worksToday).toBe(true);
-      expect(docGrid.isDefaultSchedule).toBe(false);
+      expect(docGrid.hasConfiguredSchedule).toBe(true);
       expect(docGrid.slotDurationMinutes).toBe(30);
       expect(docGrid.totalSlots).toBe(6);
       expect(docGrid.bookedSlots).toBe(1);
@@ -589,6 +590,7 @@ describe("Professional Schedules & Smart Slot Grid Service (Integration)", () =>
           scheduledStart: `${TUESDAY_DATE}T10:00:00-03:00`,
           scheduledEnd: `${TUESDAY_DATE}T10:30:00-03:00`,
           isWalkIn: true,
+          allowOverlap: true,
         },
         clientMeta,
         db,
@@ -604,7 +606,7 @@ describe("Professional Schedules & Smart Slot Grid Service (Integration)", () =>
       const docGrid = grid.professionals[0];
       expect(docGrid).toBeDefined();
       expect(docGrid?.worksToday).toBe(false);
-      expect(docGrid?.isDefaultSchedule).toBe(false);
+      expect(docGrid?.hasConfiguredSchedule).toBe(true);
       expect(docGrid?.slots).toEqual([]);
       expect(docGrid?.totalSlots).toBe(0);
       expect(docGrid?.bookedSlots).toBe(0);
@@ -614,7 +616,7 @@ describe("Professional Schedules & Smart Slot Grid Service (Integration)", () =>
       expect(docGrid?.offGridAppointments[0]?.isEncaixe).toBe(true);
     });
 
-    it("generates fallback default slots (08:00-12:00 & 14:00-17:30, 30 min) for unconfigured doctors", async () => {
+    it("offers no availability to a professional without configured working hours", async () => {
       const grid = await getDaySlotsGrid(
         secretaryActor,
         { date: TUESDAY_DATE, professionalId: unconfiguredProfId },
@@ -622,16 +624,10 @@ describe("Professional Schedules & Smart Slot Grid Service (Integration)", () =>
       );
 
       const docGrid = grid.professionals[0];
-      expect(docGrid).toBeDefined();
-      expect(docGrid?.worksToday).toBe(true);
-      expect(docGrid?.isDefaultSchedule).toBe(true);
-      expect(docGrid?.slotDurationMinutes).toBe(30);
-      // 08:00-12:00 = 8 slots, 14:00-17:30 = 7 slots -> 15 slots total
-      expect(docGrid?.totalSlots).toBe(15);
-      expect(docGrid?.bookedSlots).toBe(0);
-      expect(docGrid?.freeSlots).toBe(15);
-      expect(docGrid?.slots[0]?.startLabel).toBe("08:00");
-      expect(docGrid?.slots[docGrid.slots.length - 1]?.endLabel).toBe("17:30");
+      expect(docGrid?.hasConfiguredSchedule).toBe(false);
+      expect(docGrid?.worksToday).toBe(false);
+      expect(docGrid?.slots).toEqual([]);
+      expect(docGrid?.freeSlots).toBe(0);
     });
   });
 

@@ -1,16 +1,14 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import type { AppDatabase } from "@/db";
 import {
-  clinicSettings,
   clinicalDocuments,
   documentShareLinks,
   encounters,
   examOrders,
-  patients,
   professionals,
   users,
 } from "@/db/schema";
@@ -20,14 +18,19 @@ import type { ClinicalDocumentType } from "@/db/schema/enums";
 import { generateUuidV7 } from "@/db/uuid";
 import type { AuditResourceType } from "@/lib/audit/audit-resource-types";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
-import type { DbOrTx } from "@/lib/audit/audit-service";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import type { Resource } from "@/lib/auth/rbac";
 import { hasActiveCouncil, hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { getClinicProfile } from "@/lib/env";
-import type { ClinicProfile } from "@/lib/env";
+import type { ImmutableObjectStore } from "@/lib/storage/object-store";
+import {
+  loadRenderPatient,
+  loadRenderProfessional,
+  resolveEffectiveClinicProfile,
+} from "./document-render-context";
+import { getIssuedDocumentPdf, insertDocumentFileRow, storeDocumentPdf } from "./issued-document-pdf";
+import type { IssuedDocumentPdf } from "./issued-document-pdf";
 import { renderClinicalDocumentPdfBytes, resolveDocumentTitlePt } from "./pdf-renderer";
 
 const MEDICAL_DOCUMENT_TYPES: readonly ClinicalDocumentType[] = [
@@ -309,13 +312,11 @@ export type ClinicalDocumentListItem =
   | ClinicalDocumentSummary
   | ReceptionClinicalDocumentSummary;
 
-export interface RenderedClinicalDocumentPdf {
-  readonly bytes: Uint8Array;
+export type DownloadedClinicalDocumentPdf = IssuedDocumentPdf & {
   readonly fileName: string;
   readonly mimeType: "application/pdf";
   readonly verificationCode: string;
-  readonly sha256: string;
-}
+};
 
 function resolveActorRole(actor: AuthActor): string {
   return actor.activeRole ?? actor.roles[0] ?? "UNKNOWN";
@@ -348,10 +349,6 @@ export function resolveDocumentResource(documentType: ClinicalDocumentType): Doc
 function generateVerificationCode(): string {
   const hex = randomBytes(6).toString("hex").toUpperCase();
   return `CC-${hex.slice(0, 4)}-${hex.slice(4, 8)}-${hex.slice(8, 12)}`;
-}
-
-function sha256Hex(data: Uint8Array): string {
-  return createHash("sha256").update(data).digest("hex");
 }
 
 function buildSafePdfFileName(
@@ -387,51 +384,6 @@ async function recordAccessDenied(
 
 function parsePersistedPayload(raw: Record<string, unknown>): PersistedDocumentPayload {
   return persistedDocumentPayloadSchema.parse(raw);
-}
-
-/**
- * Loads live clinic profile settings from `clinic_settings` (`id = 'default'`)
- * and merges non-empty fields over `getClinicProfile()` env defaults so edits
- * in `/admin` immediately appear in every generated PDF.
- */
-async function resolveEffectiveClinicProfile(dbOrTx: DbOrTx): Promise<ClinicProfile> {
-  const defaults = getClinicProfile();
-  const [settings] = await dbOrTx
-    .select()
-    .from(clinicSettings)
-    .where(eq(clinicSettings.id, "default"))
-    .limit(1);
-
-  if (settings === undefined) {
-    return defaults;
-  }
-
-  const pickRequired = (value: string | null | undefined, fallback: string): string => {
-    const trimmed = value?.trim() ?? "";
-    return trimmed.length > 0 ? trimmed : fallback;
-  };
-
-  const pickOptional = (
-    value: string | null | undefined,
-    fallback: string | undefined,
-  ): string | undefined => {
-    const trimmed = value?.trim() ?? "";
-    return trimmed.length > 0 ? trimmed : fallback;
-  };
-
-  const phone = pickOptional(settings.phone, defaults.phone);
-  const email = pickOptional(settings.email, defaults.email);
-  const cnes = pickOptional(settings.cnes, defaults.cnes);
-
-  return {
-    name: pickRequired(settings.clinicName, defaults.name),
-    address: pickRequired(settings.address, defaults.address),
-    city: pickRequired(settings.city, defaults.city),
-    cnpj: pickRequired(settings.cnpj, defaults.cnpj),
-    ...(phone !== undefined ? { phone } : {}),
-    ...(email !== undefined ? { email } : {}),
-    ...(cnes !== undefined ? { cnes } : {}),
-  };
 }
 
 /**
@@ -614,13 +566,15 @@ export async function listClinicalDocuments(
 }
 
 /**
- * Creates a clinical document in `clinical_documents` with a unique verification code,
- * deterministic SHA-256 PDF hash, and fail-closed `DOCUMENT_CREATED` audit event.
+ * Issues a clinical document: renders its PDF once (deterministically), writes it to
+ * the write-once `documentStore`, then inserts the document, its `ISSUED_PDF` file row
+ * and the fail-closed `DOCUMENT_CREATED` audit event in one transaction.
  */
 export async function createClinicalDocument(
   actor: AuthActor,
   input: CreateClinicalDocumentInput,
   clientMeta: RequestClientMetadata,
+  documentStore: ImmutableObjectStore,
   db: AppDatabase = getDb(),
 ): Promise<ClinicalDocument> {
   const parsed = createClinicalDocumentSchema.parse(input);
@@ -725,113 +679,53 @@ export async function createClinicalDocument(
     ...(parsed.observations !== undefined ? { observations: parsed.observations } : {}),
   });
 
-  return db.transaction(async (tx) => {
-    const [encounterRow] = await tx
-      .select({
-        id: encounters.id,
-        patientId: encounters.patientId,
-      })
-      .from(encounters)
-      .where(eq(encounters.id, parsed.encounterId))
-      .limit(1);
+  const [encounterRow] = await db
+    .select({ id: encounters.id, patientId: encounters.patientId })
+    .from(encounters)
+    .where(eq(encounters.id, parsed.encounterId))
+    .limit(1);
 
-    if (encounterRow === undefined) {
-      throw new DocumentEncounterNotFoundError(parsed.encounterId);
-    }
+  if (encounterRow === undefined) {
+    throw new DocumentEncounterNotFoundError(parsed.encounterId);
+  }
 
-    if (parsed.patientId !== undefined && parsed.patientId !== encounterRow.patientId) {
-      throw new DocumentPatientMismatchError();
-    }
+  if (parsed.patientId !== undefined && parsed.patientId !== encounterRow.patientId) {
+    throw new DocumentPatientMismatchError();
+  }
 
-    const [patientRow] = await tx
-      .select({
-        id: patients.id,
-        fullName: patients.fullName,
-        socialName: patients.socialName,
-        cpf: patients.cpf,
-        birthDate: patients.birthDate,
-        biologicalSex: patients.biologicalSex,
-        addressStreet: patients.addressStreet,
-        addressNumber: patients.addressNumber,
-        addressComplement: patients.addressComplement,
-        addressNeighborhood: patients.addressNeighborhood,
-        addressCity: patients.addressCity,
-        addressUf: patients.addressUf,
-        addressCep: patients.addressCep,
-      })
-      .from(patients)
-      .where(eq(patients.id, encounterRow.patientId))
-      .limit(1);
+  const patient = await loadRenderPatient(db, encounterRow.patientId);
+  if (patient === undefined) {
+    throw new DocumentEncounterNotFoundError(parsed.encounterId);
+  }
 
-    if (patientRow === undefined) {
-      throw new DocumentEncounterNotFoundError(parsed.encounterId);
-    }
-
-    const [professionalRow] = await tx
-      .select({
-        id: professionals.id,
-        fullName: users.fullName,
-        email: users.email,
-        phone: users.phone,
-        signatureTitlePt: professionals.signatureTitlePt,
-        councilType: professionals.councilType,
-        councilNumber: professionals.councilNumber,
-        councilUf: professionals.councilUf,
-        rqeNumber: professionals.rqeNumber,
-      })
-      .from(professionals)
-      .innerJoin(users, eq(professionals.userId, users.id))
-      .where(eq(professionals.id, issuingProfessionalId))
-      .limit(1);
-
-    if (professionalRow === undefined) {
-      throw new AuthorizationError({
-        actorId: actor.userId,
-        resource,
-        action: "create",
-        userMessagePtBr: "Profissional emissor não encontrado ou inativo.",
-      });
-    }
-
-    const documentId = generateUuidV7();
-    const verificationCode = generateVerificationCode();
-    const issuedAt = new Date();
-    const clinicProfile = await resolveEffectiveClinicProfile(tx);
-
-    const pdfBytes = await renderClinicalDocumentPdfBytes({
-      documentType: parsed.documentType,
-      verificationCode,
-      issuedAt,
-      clinic: clinicProfile,
-      patient: {
-        fullName: patientRow.fullName,
-        socialName: patientRow.socialName,
-        cpf: patientRow.cpf,
-        birthDate: patientRow.birthDate,
-        biologicalSex: patientRow.biologicalSex,
-        addressStreet: patientRow.addressStreet,
-        addressNumber: patientRow.addressNumber,
-        addressComplement: patientRow.addressComplement,
-        addressNeighborhood: patientRow.addressNeighborhood,
-        addressCity: patientRow.addressCity,
-        addressUf: patientRow.addressUf,
-        addressCep: patientRow.addressCep,
-      },
-      professional: {
-        fullName: professionalRow.fullName,
-        signatureTitlePt: professionalRow.signatureTitlePt,
-        councilType: professionalRow.councilType,
-        councilNumber: professionalRow.councilNumber,
-        councilUf: professionalRow.councilUf,
-        rqeNumber: professionalRow.rqeNumber,
-        email: professionalRow.email,
-        phone: professionalRow.phone,
-      },
-      payload: validatedPayload,
+  const professional = await loadRenderProfessional(db, issuingProfessionalId);
+  if (professional === undefined) {
+    throw new AuthorizationError({
+      actorId: actor.userId,
+      resource,
+      action: "create",
+      userMessagePtBr: "Profissional emissor não encontrado ou inativo.",
     });
+  }
 
-    const pdfSha256 = sha256Hex(pdfBytes);
+  // Render once, write once, then commit the rows. If the transaction fails the
+  // stored object is an orphan, harmless because its key holds the new UUIDv7.
+  const documentId = generateUuidV7();
+  const verificationCode = generateVerificationCode();
+  const issuedAt = new Date();
+  const pdfBytes = await renderClinicalDocumentPdfBytes({
+    documentType: parsed.documentType,
+    verificationCode,
+    issuedAt,
+    clinic: await resolveEffectiveClinicProfile(db),
+    patient,
+    professional,
+    payload: validatedPayload,
+  });
+  const issuedFile = await storeDocumentPdf(documentStore, documentId, "ISSUED_PDF", pdfBytes);
+  const pdfSha256 = issuedFile.sha256;
 
+  return db.transaction(async (tx) => {
     const [created] = await tx
       .insert(clinicalDocuments)
       .values({
@@ -850,6 +744,8 @@ export async function createClinicalDocument(
     if (created === undefined) {
       throw new Error("Clinical document insert returned no row");
     }
+
+    await insertDocumentFileRow(tx, issuedFile);
 
     let createdExamOrdersCount = 0;
     if (
@@ -1016,62 +912,38 @@ export async function revokeClinicalDocument(
 }
 
 /**
- * Renders the branded Clínica Chang PDF for an existing clinical document after
- * verifying RBAC (including `releasedForReception` for `SECRETARY` and strict
- * CFP/CRP owner isolation for `PSYCHOLOGY_DECLARATION`) and recording a
- * fail-closed `DOCUMENT_EXPORTED` audit event.
+ * Serves the stored PDF of an issued document after verifying RBAC (including
+ * `releasedForReception` for `SECRETARY` and strict CFP/CRP owner isolation for
+ * `PSYCHOLOGY_DECLARATION`) and recording a fail-closed `DOCUMENT_EXPORTED` audit
+ * event. Never re-renders: the bytes come from `getIssuedDocumentPdf`.
  */
-export async function renderClinicalDocumentPdf(
+export async function downloadClinicalDocumentPdf(
   actor: AuthActor,
   documentId: string,
   clientMeta: RequestClientMetadata,
+  documentStore: ImmutableObjectStore,
   db: AppDatabase = getDb(),
-): Promise<RenderedClinicalDocumentPdf> {
+): Promise<DownloadedClinicalDocumentPdf> {
   const validDocumentId = documentIdParamSchema.parse(documentId);
 
-  const [row] = await db
-    .select({
-      document: clinicalDocuments,
-      patientFullName: patients.fullName,
-      patientSocialName: patients.socialName,
-      patientCpf: patients.cpf,
-      patientBirthDate: patients.birthDate,
-      patientBiologicalSex: patients.biologicalSex,
-      patientAddressStreet: patients.addressStreet,
-      patientAddressNumber: patients.addressNumber,
-      patientAddressComplement: patients.addressComplement,
-      patientAddressNeighborhood: patients.addressNeighborhood,
-      patientAddressCity: patients.addressCity,
-      patientAddressUf: patients.addressUf,
-      patientAddressCep: patients.addressCep,
-      professionalFullName: users.fullName,
-      professionalEmail: users.email,
-      professionalPhone: users.phone,
-      signatureTitlePt: professionals.signatureTitlePt,
-      councilType: professionals.councilType,
-      councilNumber: professionals.councilNumber,
-      councilUf: professionals.councilUf,
-      rqeNumber: professionals.rqeNumber,
-    })
+  const [document] = await db
+    .select()
     .from(clinicalDocuments)
-    .innerJoin(patients, eq(clinicalDocuments.patientId, patients.id))
-    .innerJoin(professionals, eq(clinicalDocuments.professionalId, professionals.id))
-    .innerJoin(users, eq(professionals.userId, users.id))
     .where(eq(clinicalDocuments.id, validDocumentId))
     .limit(1);
 
-  if (row === undefined) {
+  if (document === undefined) {
     throw new ClinicalDocumentNotFoundError(validDocumentId);
   }
 
-  const parsedPayload = parsePersistedPayload(row.document.payload);
-  const resource = resolveDocumentResource(row.document.documentType);
+  const parsedPayload = parsePersistedPayload(document.payload);
+  const resource = resolveDocumentResource(document.documentType);
 
   try {
     assertAuthorized(actor, resource, "export", {
-      recordOwnerProfessionalId: row.document.professionalId,
+      recordOwnerProfessionalId: document.professionalId,
       releasedForReception:
-        row.document.documentType === "PSYCHOLOGY_DECLARATION"
+        document.documentType === "PSYCHOLOGY_DECLARATION"
           ? false
           : parsedPayload.releasedForReception,
     });
@@ -1081,8 +953,8 @@ export async function renderClinicalDocumentPdf(
         db,
         actor,
         resource,
-        row.document.id,
-        row.document.patientId,
+        document.id,
+        document.patientId,
         clientMeta,
         `Denied PDF export on ${resource}`,
       );
@@ -1090,68 +962,40 @@ export async function renderClinicalDocumentPdf(
     throw error;
   }
 
-  if (row.document.revokedAt !== null) {
-    throw new DocumentRevokedError(row.document.id);
+  if (document.revokedAt !== null) {
+    throw new DocumentRevokedError(document.id);
   }
 
-  const clinicProfile = await resolveEffectiveClinicProfile(db);
-
-  const bytes = await renderClinicalDocumentPdfBytes({
-    documentType: row.document.documentType,
-    verificationCode: row.document.verificationCode,
-    issuedAt: row.document.issuedAt,
-    clinic: clinicProfile,
-    patient: {
-      fullName: row.patientFullName,
-      socialName: row.patientSocialName,
-      cpf: row.patientCpf,
-      birthDate: row.patientBirthDate,
-      biologicalSex: row.patientBiologicalSex,
-      addressStreet: row.patientAddressStreet,
-      addressNumber: row.patientAddressNumber,
-      addressComplement: row.patientAddressComplement,
-      addressNeighborhood: row.patientAddressNeighborhood,
-      addressCity: row.patientAddressCity,
-      addressUf: row.patientAddressUf,
-      addressCep: row.patientAddressCep,
-    },
-    professional: {
-      fullName: row.professionalFullName,
-      signatureTitlePt: row.signatureTitlePt,
-      councilType: row.councilType,
-      councilNumber: row.councilNumber,
-      councilUf: row.councilUf,
-      rqeNumber: row.rqeNumber,
-      email: row.professionalEmail,
-      phone: row.professionalPhone,
-    },
-    payload: parsedPayload,
+  const pdf = await getIssuedDocumentPdf(db, documentStore, document, {
+    actorId: actor.userId,
+    actorRole: resolveActorRole(actor),
+    resourceType: resource,
+    ipAddress: clientMeta.ipAddress,
+    userAgent: clientMeta.userAgent,
   });
-
-  const sha256 = sha256Hex(bytes);
 
   await recordAuditEvent(db, {
     actorId: actor.userId,
     actorRole: resolveActorRole(actor),
     action: "DOCUMENT_EXPORTED",
     resourceType: resource,
-    resourceId: row.document.id,
-    patientId: row.document.patientId,
+    resourceId: document.id,
+    patientId: document.patientId,
     ipAddress: clientMeta.ipAddress,
     userAgent: clientMeta.userAgent,
     metadata: {
-      documentType: row.document.documentType,
-      verificationCode: row.document.verificationCode,
+      documentType: document.documentType,
+      verificationCode: document.verificationCode,
       releasedForReception: parsedPayload.releasedForReception,
-      pdfSha256: sha256,
+      fileKind: pdf.fileKind,
+      pdfSha256: pdf.sha256,
     },
   });
 
   return {
-    bytes,
-    fileName: buildSafePdfFileName(row.document.documentType, row.document.verificationCode),
+    ...pdf,
+    fileName: buildSafePdfFileName(document.documentType, document.verificationCode),
     mimeType: "application/pdf",
-    verificationCode: row.document.verificationCode,
-    sha256,
+    verificationCode: document.verificationCode,
   };
 }

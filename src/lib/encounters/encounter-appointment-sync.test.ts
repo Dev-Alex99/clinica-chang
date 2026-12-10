@@ -17,6 +17,7 @@ import { formatDateInClinicTimezone } from "@/lib/appointments/appointment-schem
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { signMinimalClinicalRecord } from "@/test/clinical-record-fixtures";
+import { configureWorkingHours } from "@/test/fixtures/working-hours";
 import { checkInEncounter, transitionEncounter } from "./encounter-service";
 
 const CLIENT_META: RequestClientMetadata = {
@@ -167,6 +168,8 @@ describe("encounter closure keeps the appointment in sync (clinica_chang_test)",
       defaultRoomId: roomId,
       signatureTitlePt: `Dr. Paulo Sincronia — CRM-BA SY${runSuffix.slice(0, 8)}`,
     });
+
+    await configureWorkingHours(db, [professionalId]);
 
     await db.insert(patients).values([
       {

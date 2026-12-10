@@ -8,6 +8,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
@@ -19,6 +20,7 @@ import {
   attachmentCategoryEnum,
   clinicalDocumentTypeEnum,
   clinicalRecordStatusEnum,
+  documentFileKindEnum,
 } from "./enums";
 import { patients } from "./patients";
 import { encounters } from "./scheduling";
@@ -119,7 +121,6 @@ export const clinicalDocuments = pgTable(
     documentType: clinicalDocumentTypeEnum("document_type").notNull(),
     payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
     verificationCode: varchar("verification_code", { length: 24 }).notNull().unique(),
-    pdfStorageKey: text("pdf_storage_key"),
     pdfSha256: char("pdf_sha256", { length: 64 }),
     issuedAt: timestamp("issued_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     revokedAt: timestamp("revoked_at", { withTimezone: true, mode: "date" }),
@@ -128,6 +129,32 @@ export const clinicalDocuments = pgTable(
   (table) => [
     index("idx_clinical_documents_patient").on(table.patientId, table.issuedAt),
     index("idx_clinical_documents_encounter").on(table.encounterId),
+  ],
+);
+
+/**
+ * Append-only files of an issued document (trigger + `REVOKE UPDATE, DELETE`).
+ * `ISSUED_PDF` holds the bytes hashed into `clinical_documents.pdf_sha256`.
+ */
+export const clinicalDocumentFiles = pgTable(
+  "clinical_document_files",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .$defaultFn(() => generateUuidV7()),
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => clinicalDocuments.id),
+    kind: documentFileKindEnum("kind").notNull(),
+    storageBucket: varchar("storage_bucket", { length: 100 }).notNull(),
+    storageKey: text("storage_key").notNull().unique(),
+    sha256: char("sha256", { length: 64 }).notNull(),
+    byteSize: bigint("byte_size", { mode: "number" }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique("uq_clinical_document_files_document_kind").on(table.documentId, table.kind),
+    check("chk_clinical_document_files_size_positive", sql`${table.byteSize} > 0`),
   ],
 );
 
@@ -165,4 +192,5 @@ export type ClinicalRecord = typeof clinicalRecords.$inferSelect;
 export type NewClinicalRecord = typeof clinicalRecords.$inferInsert;
 export type ClinicalRecordAddendum = typeof clinicalRecordAddendums.$inferSelect;
 export type ClinicalDocument = typeof clinicalDocuments.$inferSelect;
+export type ClinicalDocumentFile = typeof clinicalDocumentFiles.$inferSelect;
 export type Attachment = typeof attachments.$inferSelect;

@@ -8,8 +8,10 @@ import {
   downloadSharedDocumentBodySchema,
   downloadSharedDocumentPdf,
 } from "@/lib/documents/share-service";
+import { DocumentPdfIntegrityError, DocumentPdfNotStoredError } from "@/lib/documents/issued-document-pdf";
 import { logger } from "@/lib/logger";
-import { PUBLIC_RATE_LIMITS, withPublicRateLimit } from "@/lib/rate-limit/public-route";
+import { PUBLIC_RATE_LIMITS, withTokenRateLimit } from "@/lib/rate-limit/public-route";
+import { createDocumentObjectStore } from "@/lib/storage/document-object-store";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -45,6 +47,7 @@ async function downloadSharedDocument(
       token,
       parsedBody.cpfLast4,
       clientMeta,
+      createDocumentObjectStore(),
     );
 
     return new NextResponse(Buffer.from(pdfBytes), {
@@ -75,7 +78,9 @@ async function downloadSharedDocument(
 
     if (
       error instanceof DocumentShareGoneError ||
-      error instanceof DocumentSharePinMismatchError
+      error instanceof DocumentSharePinMismatchError ||
+      error instanceof DocumentPdfNotStoredError ||
+      error instanceof DocumentPdfIntegrityError
     ) {
       return jsonResponse(
         { error: { code: error.code, message: error.userMessagePtBr } },
@@ -100,4 +105,4 @@ async function downloadSharedDocument(
   }
 }
 
-export const POST = withPublicRateLimit(PUBLIC_RATE_LIMITS.documentShareDownload, downloadSharedDocument);
+export const POST = withTokenRateLimit(PUBLIC_RATE_LIMITS.documentShareDownload, downloadSharedDocument);

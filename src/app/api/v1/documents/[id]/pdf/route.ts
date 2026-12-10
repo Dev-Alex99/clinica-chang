@@ -5,9 +5,12 @@ import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata, getCurrentActor } from "@/lib/auth/session";
 import {
   ClinicalDocumentNotFoundError,
+  DocumentRevokedError,
   documentIdParamSchema,
-  renderClinicalDocumentPdf,
+  downloadClinicalDocumentPdf,
 } from "@/lib/documents/document-service";
+import { DocumentPdfIntegrityError, DocumentPdfNotStoredError } from "@/lib/documents/issued-document-pdf";
+import { createDocumentObjectStore } from "@/lib/storage/document-object-store";
 import { logger } from "@/lib/logger";
 
 const NO_STORE_HEADERS = {
@@ -38,7 +41,12 @@ export async function GET(
     const { id } = await context.params;
     const documentId = documentIdParamSchema.parse(id);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const rendered = await renderClinicalDocumentPdf(actor, documentId, clientMeta);
+    const rendered = await downloadClinicalDocumentPdf(
+      actor,
+      documentId,
+      clientMeta,
+      createDocumentObjectStore(),
+    );
 
     return new NextResponse(Buffer.from(rendered.bytes), {
       status: 200,
@@ -69,7 +77,12 @@ export async function GET(
       );
     }
 
-    if (error instanceof ClinicalDocumentNotFoundError) {
+    if (
+      error instanceof ClinicalDocumentNotFoundError ||
+      error instanceof DocumentRevokedError ||
+      error instanceof DocumentPdfNotStoredError ||
+      error instanceof DocumentPdfIntegrityError
+    ) {
       return jsonResponse(
         { error: { code: error.code, message: error.userMessagePtBr } },
         error.statusCode,

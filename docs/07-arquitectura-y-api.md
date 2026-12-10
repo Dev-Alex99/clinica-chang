@@ -209,6 +209,21 @@ flowchart LR
    - **MFA (TOTP)** obligatorio para `PSYCHOLOGIST` y `ADMIN`, y fuertemente recomendado (configurable como obligatorio) para `DOCTOR`.
    - Expiración de sesión por inactividad: **30 minutos** en consultorios y **15 minutos** en terminales compartidos de recepción; expiración absoluta de **12 horas** (jornada laboral).
    - *Rate limiting* progresivo en `/auth/login` y `/documents/verify/:code`.
+4. **Límites de las rutas públicas (`/api/public/*`)**: Los contadores viven en PostgreSQL (`rate_limit_counters`, ventana fija, compartidos entre instancias; los contadores vencidos se podan con una hora de margen, para que una instancia con el reloj adelantado no borre contadores aún vigentes) y solo guardan el SHA-256 de (ruta, alcance, sujeto): nunca la IP, el token ni el usuario en claro. Al superar un límite se responde `429` con `Retry-After` y "Muitas tentativas. Aguarde alguns minutos e tente novamente."; el log registra la ruta, el alcance y el contador. Los valores viven en `PUBLIC_RATE_LIMITS` (`src/lib/rate-limit/public-route.ts`).
+
+   | Ruta | Por token | Techo por IP | Por usuario autenticado |
+   |---|---|---|---|
+   | `GET` pre-registro y TCLE (`cadastro`, `termo`) | 30 / 10 min | 300 / 10 min | — |
+   | `POST` pre-registro y firma de TCLE | 5 / 10 min | 60 / 10 min | — |
+   | Documento compartido (consulta y descarga, cada una) | 10 / 10 min | 100 / 10 min | — |
+   | CEP | — | 60 / min (anónimo) | 30 / min |
+   | Emparejamiento de TV (`painel/pair`) | — | 10 / 10 min | — |
+
+   **Justificación.**
+   - Todos los pacientes que firman el TCLE o se preregistran en la clínica (tablet o móvil en el Wi‑Fi) comparten una sola IP pública. Por eso las rutas con token se limitan **por token** (un enlace, un paciente): un token que falla la firma, el envío o el CPF se bloquea a los 5 intentos en 10 minutos, desde cualquier IP. El bloqueo definitivo del TCLE tras 5 firmas inválidas y el bloqueo por enlace del documento compartido siguen aplicándose por encima.
+   - El límite por IP es solo un **techo** contra el abuso masivo. Está dimensionado para un pico de 20 pacientes en 10 minutos, cada uno cargando la página varias veces y enviando hasta 3 veces (60 envíos, 300 cargas). Los tokens no son adivinables, así que el techo protege la base de datos frente a ráfagas, no frente a la enumeración.
+   - La consulta de CEP de una secretaria con sesión válida se cuenta **por usuario** y no consume la cuota por IP de los pacientes que completan su pre-registro en el mismo Wi‑Fi. Sin sesión, se cuenta por IP.
+   - `painel/status` queda fuera porque está autenticada por el dispositivo emparejado.
 
 ### 4.3 Estrategia de Backups y Recuperación ante Desastres (DR)
 

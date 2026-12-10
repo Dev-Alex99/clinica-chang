@@ -11,7 +11,6 @@ import type { AppDatabase } from "@/db";
 import * as schema from "@/db/schema";
 import {
   auditLogs,
-  clinicSettings,
   documentShareLinks,
   encounters,
   examOrders,
@@ -39,6 +38,7 @@ import {
   MAX_ATTACHMENT_SIZE_BYTES,
   uploadAttachment,
 } from "@/lib/attachments/attachment-service";
+import { LocalFilesystemObjectStore } from "@/lib/storage/local-object-store";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
@@ -46,7 +46,7 @@ import {
   createClinicalDocument,
   DocumentRevokedError,
   listClinicalDocuments,
-  renderClinicalDocumentPdf,
+  downloadClinicalDocumentPdf,
   revokeClinicalDocument,
 } from "./document-service";
 
@@ -60,6 +60,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
   let db: AppDatabase;
   let tempStorageDir: string;
   let storage: LocalFilesystemAttachmentStorage;
+  let documentStore: LocalFilesystemObjectStore;
 
   const runSuffix = generateUuidV7().replace(/-/g, "").slice(-10);
 
@@ -91,6 +92,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
 
     tempStorageDir = await mkdtemp(join(tmpdir(), "clinica-chang-att-test-"));
     storage = new LocalFilesystemAttachmentStorage(tempStorageDir);
+    documentStore = new LocalFilesystemObjectStore(join(tempStorageDir, "documents"), "test-documents");
 
     adminUserId = generateUuidV7();
     secretaryUserId = generateUuidV7();
@@ -299,6 +301,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
         ],
       },
       CLIENT_META,
+      documentStore,
       db,
     );
 
@@ -319,7 +322,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
     expect(createdAudits[0]?.patientId).toBe(patientId);
 
     // Render PDF as DOCTOR
-    const rendered = await renderClinicalDocumentPdf(doctorActor, created.id, CLIENT_META, db);
+    const rendered = await downloadClinicalDocumentPdf(doctorActor, created.id, CLIENT_META, documentStore, db);
     expect(rendered.mimeType).toBe("application/pdf");
     expect(rendered.bytes.byteLength).toBeGreaterThan(500);
 
@@ -346,12 +349,12 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
 
     // SECRETARY must be DENIED export for unreleased document
     await expect(
-      renderClinicalDocumentPdf(secretaryActor, created.id, CLIENT_META, db),
+      downloadClinicalDocumentPdf(secretaryActor, created.id, CLIENT_META, documentStore, db),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     // ADMIN must be DENIED export for clinical document
     await expect(
-      renderClinicalDocumentPdf(adminActor, created.id, CLIENT_META, db),
+      downloadClinicalDocumentPdf(adminActor, created.id, CLIENT_META, documentStore, db),
     ).rejects.toBeInstanceOf(AuthorizationError);
   });
 
@@ -366,6 +369,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
           body: "Tentativa não autorizada",
         },
         CLIENT_META,
+        documentStore,
         db,
       ),
     ).rejects.toBeInstanceOf(AuthorizationError);
@@ -394,6 +398,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
         releasedForReception: true,
       },
       CLIENT_META,
+      documentStore,
       db,
     );
 
@@ -415,10 +420,11 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
       expect(item).toHaveProperty("title");
     }
 
-    const renderedForSecretary = await renderClinicalDocumentPdf(
+    const renderedForSecretary = await downloadClinicalDocumentPdf(
       secretaryActor,
       releasedReport.id,
       CLIENT_META,
+      documentStore,
       db,
     );
     expect(Buffer.from(renderedForSecretary.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
@@ -439,6 +445,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
           includeCid10: true,
         },
         CLIENT_META,
+        documentStore,
         db,
       ),
     ).rejects.toBeInstanceOf(ZodError);
@@ -455,6 +462,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
         cid10Code: "J06.9",
       },
       CLIENT_META,
+      documentStore,
       db,
     );
     expect(certWithoutCid.payload).not.toHaveProperty("cid10Code");
@@ -473,9 +481,10 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
         cid10Code: "J06.9",
       },
       CLIENT_META,
+      documentStore,
       db,
     );
-    const certPdf = await renderClinicalDocumentPdf(doctorActor, certWithCid.id, CLIENT_META, db);
+    const certPdf = await downloadClinicalDocumentPdf(doctorActor, certWithCid.id, CLIENT_META, documentStore, db);
     expect(Buffer.from(certPdf.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
 
     // Structured PRESCRIPTION with items[] (including route & quantity) and empty body succeeds
@@ -498,12 +507,14 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
         ],
       },
       CLIENT_META,
+      documentStore,
       db,
     );
-    const rxPdf = await renderClinicalDocumentPdf(
+    const rxPdf = await downloadClinicalDocumentPdf(
       doctorActor,
       structuredPrescription.id,
       CLIENT_META,
+      documentStore,
       db,
     );
     expect(Buffer.from(rxPdf.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
@@ -521,12 +532,14 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
         body: "Paciente com hipertensão resistente para avaliação especializada.",
       },
       CLIENT_META,
+      documentStore,
       db,
     );
-    const referralPdf = await renderClinicalDocumentPdf(
+    const referralPdf = await downloadClinicalDocumentPdf(
       doctorActor,
       referralDoc.id,
       CLIENT_META,
+      documentStore,
       db,
     );
     expect(Buffer.from(referralPdf.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
@@ -543,6 +556,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
           body: "Tentativa indevida por médico",
         },
         CLIENT_META,
+        documentStore,
         db,
       ),
     ).rejects.toBeInstanceOf(AuthorizationError);
@@ -561,6 +575,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
         releasedForReception: true,
       },
       CLIENT_META,
+      documentStore,
       db,
     );
 
@@ -577,25 +592,26 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
     );
 
     // Owner PSYCHOLOGIST can export PDF
-    const renderedOwn = await renderClinicalDocumentPdf(
+    const renderedOwn = await downloadClinicalDocumentPdf(
       psychologistActor,
       psyDoc.id,
       CLIENT_META,
+      documentStore,
       db,
     );
     expect(Buffer.from(renderedOwn.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
 
     // Another PSYCHOLOGIST without care transfer is DENIED
     await expect(
-      renderClinicalDocumentPdf(otherPsychologistActor, psyDoc.id, CLIENT_META, db),
+      downloadClinicalDocumentPdf(otherPsychologistActor, psyDoc.id, CLIENT_META, documentStore, db),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     // DOCTOR, SECRETARY, and ADMIN are DENIED
     await expect(
-      renderClinicalDocumentPdf(doctorActor, psyDoc.id, CLIENT_META, db),
+      downloadClinicalDocumentPdf(doctorActor, psyDoc.id, CLIENT_META, documentStore, db),
     ).rejects.toBeInstanceOf(AuthorizationError);
     await expect(
-      renderClinicalDocumentPdf(secretaryActor, psyDoc.id, CLIENT_META, db),
+      downloadClinicalDocumentPdf(secretaryActor, psyDoc.id, CLIENT_META, documentStore, db),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     // DOCTOR listing documents for patient NEVER sees PSYCHOLOGY_DECLARATION
@@ -634,12 +650,14 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
         ],
       },
       CLIENT_META,
+      documentStore,
       db,
     );
-    const antimicrobialPdf = await renderClinicalDocumentPdf(
+    const antimicrobialPdf = await downloadClinicalDocumentPdf(
       doctorActor,
       antimicrobialRx.id,
       CLIENT_META,
+      documentStore,
       db,
     );
     expect(Buffer.from(antimicrobialPdf.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
@@ -658,6 +676,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
           cid10Code: "F41.1",
         },
         CLIENT_META,
+        documentStore,
         db,
       ),
     ).rejects.toBeInstanceOf(ZodError);
@@ -674,12 +693,14 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
         body: "Declaro para os devidos fins que o(a) paciente encontra-se em acompanhamento psicológico.",
       },
       CLIENT_META,
+      documentStore,
       db,
     );
-    const psyDeclPdf = await renderClinicalDocumentPdf(
+    const psyDeclPdf = await downloadClinicalDocumentPdf(
       psychologistActor,
       psyDeclWithMeta.id,
       CLIENT_META,
+      documentStore,
       db,
     );
     expect(Buffer.from(psyDeclPdf.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
@@ -700,6 +721,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
           cid10Code: "J06.9",
         },
         CLIENT_META,
+        documentStore,
         db,
       ),
     ).rejects.toBeInstanceOf(ZodError);
@@ -721,12 +743,14 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
         body: "Atesto para os devidos fins que o acompanhante esteve presente durante o atendimento médico.",
       },
       CLIENT_META,
+      documentStore,
       db,
     );
-    const companionPdf = await renderClinicalDocumentPdf(
+    const companionPdf = await downloadClinicalDocumentPdf(
       doctorActor,
       companionCert.id,
       CLIENT_META,
+      documentStore,
       db,
     );
     expect(Buffer.from(companionPdf.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
@@ -745,12 +769,14 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
         body: "",
       },
       CLIENT_META,
+      documentStore,
       db,
     );
-    const usgMetaPdf = await renderClinicalDocumentPdf(
+    const usgMetaPdf = await downloadClinicalDocumentPdf(
       doctorActor,
       usgWithMetadata.id,
       CLIENT_META,
+      documentStore,
       db,
     );
     expect(Buffer.from(usgMetaPdf.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
@@ -949,6 +975,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
         body: indication,
       },
       CLIENT_META,
+      documentStore,
       db,
     );
 
@@ -981,6 +1008,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
         items: [{ medication: "Dipirona 500mg", dosage: "1 comprimido" }],
       },
       CLIENT_META,
+      documentStore,
       db,
     );
 
@@ -1070,7 +1098,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
 
     // Subsequent PDF render throws DocumentRevokedError (410)
     await expect(
-      renderClinicalDocumentPdf(doctorActor, medicalDoc.id, CLIENT_META, db),
+      downloadClinicalDocumentPdf(doctorActor, medicalDoc.id, CLIENT_META, documentStore, db),
     ).rejects.toSatisfy(
       (err: unknown) => err instanceof DocumentRevokedError && err.statusCode === 410,
     );
@@ -1084,6 +1112,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
         body: "Declaração psicológica para teste de anulação.",
       },
       CLIENT_META,
+      documentStore,
       db,
     );
 
@@ -1119,83 +1148,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
     expect(revokedPsy.revokedAt).toBeInstanceOf(Date);
 
     await expect(
-      renderClinicalDocumentPdf(psychologistActor, psyDoc.id, CLIENT_META, db),
+      downloadClinicalDocumentPdf(psychologistActor, psyDoc.id, CLIENT_META, documentStore, db),
     ).rejects.toBeInstanceOf(DocumentRevokedError);
-  });
-
-  it("merges live clinic_settings ('default') over env defaults when rendering clinical document PDFs", async () => {
-    const [previousSettings] = await db
-      .select()
-      .from(clinicSettings)
-      .where(eq(clinicSettings.id, "default"))
-      .limit(1);
-
-    const customClinicName = `Clínica Chang Live ${runSuffix.slice(0, 6)}`;
-
-    try {
-      await db
-        .insert(clinicSettings)
-        .values({
-          id: "default",
-          clinicName: customClinicName,
-          address: "Av. Central, nº 100 - Pau Brasil - BA",
-          city: "Pau Brasil/BA",
-          phone: "(73) 99999-1234",
-          email: "contato@clinicachang.test",
-          cnpj: "51.534.778/0001-11",
-          cnes: "1234567",
-          updatedByUserId: adminUserId,
-        })
-        .onConflictDoUpdate({
-          target: clinicSettings.id,
-          set: {
-            clinicName: customClinicName,
-            address: "Av. Central, nº 100 - Pau Brasil - BA",
-            city: "Pau Brasil/BA",
-            phone: "(73) 99999-1234",
-            email: "contato@clinicachang.test",
-            cnpj: "51.534.778/0001-11",
-            cnes: "1234567",
-            updatedByUserId: adminUserId,
-            updatedAt: new Date(),
-          },
-        });
-
-      const doc = await createClinicalDocument(
-        doctorActor,
-        {
-          encounterId,
-          patientId,
-          documentType: "REFERRAL",
-          targetSpecialty: "Endocrinologia",
-          body: "Encaminho para avaliação especializada.",
-        },
-        CLIENT_META,
-        db,
-      );
-
-      const rendered = await renderClinicalDocumentPdf(doctorActor, doc.id, CLIENT_META, db);
-      const parsedPdf = await PDFDocument.load(rendered.bytes);
-      expect(parsedPdf.getTitle()).toContain(customClinicName);
-    } finally {
-      if (previousSettings !== undefined) {
-        await db
-          .update(clinicSettings)
-          .set({
-            clinicName: previousSettings.clinicName,
-            address: previousSettings.address,
-            city: previousSettings.city,
-            phone: previousSettings.phone,
-            email: previousSettings.email,
-            cnpj: previousSettings.cnpj,
-            cnes: previousSettings.cnes,
-            updatedByUserId: previousSettings.updatedByUserId,
-            updatedAt: previousSettings.updatedAt,
-          })
-          .where(eq(clinicSettings.id, "default"));
-      } else {
-        await db.delete(clinicSettings).where(eq(clinicSettings.id, "default"));
-      }
-    }
   });
 });
