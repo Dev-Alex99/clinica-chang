@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { extractApiErrorMessage, formatDateTimeBahia } from "./types";
 import type { ClinicalRecordDto } from "./types";
+import { clinicalRecordListResponseSchema, UNEXPECTED_RESPONSE_MESSAGE } from "./api-schemas";
 import { apiFetch } from "@/lib/client/api-fetch";
 
 interface HistoryPanelProps {
@@ -40,16 +41,13 @@ export function HistoryPanel({
         );
         return;
       }
-      if (
-        typeof json === "object" &&
-        json !== null &&
-        "data" in json &&
-        Array.isArray(json.data)
-      ) {
-        const list = json.data as readonly ClinicalRecordDto[];
-        setRecords(list);
-        onCountChange?.(list.length);
+      const parsed = clinicalRecordListResponseSchema.safeParse(json);
+      if (!parsed.success) {
+        setErrorMessage(UNEXPECTED_RESPONSE_MESSAGE);
+        return;
       }
+      setRecords(parsed.data.data);
+      onCountChange?.(parsed.data.data.length);
     } catch {
       setErrorMessage("Erro de comunicação ao carregar o histórico clínico do paciente.");
     } finally {
