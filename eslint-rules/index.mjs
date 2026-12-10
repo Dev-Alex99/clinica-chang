@@ -1,23 +1,28 @@
 // @ts-check
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import process from "node:process";
 import { maxLinesRatchet } from "./max-lines-ratchet.mjs";
 import { noApiJsonCast } from "./no-api-json-cast.mjs";
+import { noRatchetDisable } from "./no-ratchet-disable.mjs";
+import { parseRatchets } from "./ratchets-file.mjs";
 
 /** Default cap for any file that is not in the legacy list. */
 export const MAX_LINES = 600;
 
 export const MAX_LINES_RULE = "clinica/max-lines-ratchet";
 export const API_JSON_CAST_RULE = "clinica/no-api-json-cast";
+export const NO_RATCHET_DISABLE_RULE = "clinica/no-ratchet-disable";
+
+/** Project source whose size is capped (root config files are left out). */
+export const MAX_LINES_FILES = ["src/**", "e2e/**", "scripts/**", "eslint-rules/**"];
 
 /** Application code that consumes API responses. */
 export const API_JSON_CAST_FILES = ["src/**/*.{ts,tsx}"];
 
 export const RATCHETS_FILE = path.join(import.meta.dirname, "ratchets.json");
 
-/**
- * @typedef {{ maxLines: Record<string, number>, apiJsonCasts: Record<string, number> }} Ratchets
- */
+/** @typedef {import("./ratchets-file.mjs").Ratchets} Ratchets */
 
 /** @type {import("eslint").ESLint.Plugin} */
 export const clinicaPlugin = {
@@ -25,6 +30,7 @@ export const clinicaPlugin = {
   rules: {
     "max-lines-ratchet": maxLinesRatchet,
     "no-api-json-cast": noApiJsonCast,
+    "no-ratchet-disable": noRatchetDisable,
   },
 };
 
@@ -33,8 +39,7 @@ export const clinicaPlugin = {
  * @returns {Ratchets}
  */
 export function readRatchets(repoRoot) {
-  /** @type {Ratchets} */
-  const ratchets = JSON.parse(readFileSync(RATCHETS_FILE, "utf8"));
+  const ratchets = parseRatchets(readFileSync(RATCHETS_FILE, "utf8"));
   const missing = [...Object.keys(ratchets.maxLines), ...Object.keys(ratchets.apiJsonCasts)].filter(
     (relativePath) => !existsSync(path.join(repoRoot, relativePath)),
   );
@@ -48,6 +53,22 @@ export function readRatchets(repoRoot) {
 }
 
 /**
+ * Set to `1` by `pnpm lint:ratchets`: the lint then runs with no legacy allowances, so every
+ * oversized file and every finding is reported (and counted) within the rules' real file scopes.
+ */
+export const RATCHETS_MEASURE_ENV = "CLINICA_RATCHETS_MEASURE";
+
+/**
+ * The allowances the lint should apply: the recorded ones, or none while measuring.
+ *
+ * @param {string} repoRoot
+ * @returns {Ratchets}
+ */
+export function ratchetsForLint(repoRoot) {
+  return process.env[RATCHETS_MEASURE_ENV] === "1" ? { maxLines: {}, apiJsonCasts: {} } : readRatchets(repoRoot);
+}
+
+/**
  * Flat-config entries for the debt ratchets.
  *
  * @param {Ratchets} ratchets
@@ -57,6 +78,14 @@ export function ratchetConfig(ratchets) {
   return [
     {
       plugins: { clinica: clinicaPlugin },
+      // A directive that suppresses nothing is an error, so stale exemptions cannot pile up.
+      linterOptions: { reportUnusedDisableDirectives: "error" },
+      rules: {
+        [NO_RATCHET_DISABLE_RULE]: "error",
+      },
+    },
+    {
+      files: MAX_LINES_FILES,
       rules: {
         [MAX_LINES_RULE]: ["error", { max: MAX_LINES, legacy: ratchets.maxLines }],
       },
