@@ -11,7 +11,7 @@ import {
   professionals,
   users,
 } from "@/db/schema";
-import type { ConsentTermStatus } from "@/db/schema/enums";
+import type { ConsentSignerRole, ConsentTermStatus } from "@/db/schema/enums";
 import { generateUuidV7 } from "@/db/uuid";
 import { CLINIC_SETTINGS_DEFAULT_ID } from "@/lib/admin/clinic-settings-service";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
@@ -20,7 +20,6 @@ import { hasActiveCouncil, hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { getClinicProfile } from "@/lib/env";
-import { formatCpf, isValidCpf, stripNonDigits } from "@/lib/validators/br";
 import {
   formatCouncilRegistration,
   renderConsentTermPdfBytes,
@@ -33,10 +32,8 @@ import {
 
 const CONSENT_TOKEN_BYTES = 32;
 const CONSENT_EXPIRY_MS = 24 * 60 * 60 * 1000; // 24 hours
-const MAX_SIGNATURE_PNG_BYTES = 300 * 1024; // 300 KB
-const PNG_DATA_URL_PREFIX = "data:image/png;base64,";
-const PNG_MAGIC_BYTES = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;
-const BASE64_REGEX = /^[A-Za-z0-9+/]+={0,2}$/;
+/** Failed identity checks a term tolerates; the attempt that reaches this number blocks it. */
+export const MAX_FAILED_SIGN_ATTEMPTS = 5;
 
 export class ConsentTermNotFoundError extends Error {
   public readonly statusCode = 404 as const;
@@ -50,26 +47,33 @@ export class ConsentTermNotFoundError extends Error {
   }
 }
 
-export type ConsentTermGoneReason = "SIGNED" | "EXPIRED";
+export type ConsentTermGoneReason = "SIGNED" | "EXPIRED" | "BLOCKED";
+
+const GONE_CODES = {
+  SIGNED: "CONSENT_TERM_ALREADY_SIGNED",
+  EXPIRED: "CONSENT_TERM_EXPIRED",
+  BLOCKED: "CONSENT_TERM_BLOCKED",
+} as const satisfies Record<ConsentTermGoneReason, string>;
+
+const GONE_MESSAGES: Readonly<Record<ConsentTermGoneReason, string>> = {
+  SIGNED: "Este termo de consentimento já foi assinado.",
+  EXPIRED: "Este link de assinatura do termo de consentimento expirou.",
+  BLOCKED:
+    "Este termo foi bloqueado por tentativas inválidas. Solicite um novo link à clínica.",
+};
 
 export class ConsentTermGoneError extends Error {
   public readonly statusCode = 410 as const;
-  public readonly code: "CONSENT_TERM_ALREADY_SIGNED" | "CONSENT_TERM_EXPIRED";
+  public readonly code: (typeof GONE_CODES)[ConsentTermGoneReason];
   public readonly reason: ConsentTermGoneReason;
   public readonly userMessagePtBr: string;
 
   constructor(reason: ConsentTermGoneReason) {
-    const code =
-      reason === "SIGNED" ? "CONSENT_TERM_ALREADY_SIGNED" : "CONSENT_TERM_EXPIRED";
-    const userMessagePtBr =
-      reason === "SIGNED"
-        ? "Este termo de consentimento já foi assinado."
-        : "Este link de assinatura do termo de consentimento expirou.";
     super(`Consent term is no longer available (${reason})`);
     this.name = "ConsentTermGoneError";
-    this.code = code;
+    this.code = GONE_CODES[reason];
     this.reason = reason;
-    this.userMessagePtBr = userMessagePtBr;
+    this.userMessagePtBr = GONE_MESSAGES[reason];
   }
 }
 
@@ -136,39 +140,6 @@ export const createConsentTermSchema = z.object({
 
 export type CreateConsentTermInput = z.input<typeof createConsentTermSchema>;
 
-const optionalSignerCpfSchema = z
-  .string()
-  .trim()
-  .transform((value) => (value.length === 0 ? null : value))
-  .refine((value) => value === null || isValidCpf(value), {
-    message: "CPF inválido. Verifique os dígitos informados.",
-  })
-  .transform((value) => (value === null ? null : formatCpf(stripNonDigits(value))))
-  .nullable()
-  .optional()
-  .transform((value) => value ?? null);
-
-export const signPublicConsentSchema = z.object({
-  signerName: z
-    .string()
-    .trim()
-    .min(2, "Informe o nome completo de quem está assinando.")
-    .max(160, "Nome do assinante muito longo."),
-  signerCpf: optionalSignerCpfSchema,
-  signatureDataUrl: z
-    .string()
-    .trim()
-    .min(PNG_DATA_URL_PREFIX.length + 1, "Desenhe sua assinatura antes de confirmar.")
-    .max(400_000, "Assinatura muito grande. Limpe o quadro e assine novamente."),
-  accepted: z.literal(true, {
-    errorMap: () => ({
-      message: "É obrigatório confirmar a leitura e o aceite do termo para assinar.",
-    }),
-  }),
-});
-
-export type SignPublicConsentInput = z.input<typeof signPublicConsentSchema>;
-
 export interface ConsentTermSummary {
   readonly id: string;
   readonly patientId: string;
@@ -180,7 +151,9 @@ export interface ConsentTermSummary {
   readonly title: string;
   readonly status: ConsentTermStatus;
   readonly signerName: string | null;
+  readonly signerRole: ConsentSignerRole | null;
   readonly signerCpf: string | null;
+  readonly signerIdentityVerified: boolean | null;
   readonly contentHash: string | null;
   readonly expiresAt: Date;
   readonly signedAt: Date | null;
@@ -202,13 +175,6 @@ export interface PublicConsentMetadata {
   readonly professionalName: string;
   readonly councilLabel: string;
   readonly expiresAt: Date;
-}
-
-export interface SignedConsentResult {
-  readonly id: string;
-  readonly status: "SIGNED";
-  readonly signedAt: Date;
-  readonly contentHash: string;
 }
 
 export interface RenderedConsentPdf {
@@ -258,61 +224,6 @@ function computeEffectiveStatus(
     return "EXPIRED";
   }
   return status;
-}
-
-function validateAndDecodeSignaturePng(dataUrl: string): Buffer {
-  if (!dataUrl.startsWith(PNG_DATA_URL_PREFIX)) {
-    throw new ConsentSignatureInvalidError(
-      "Formato de assinatura inválido. Apenas imagens PNG são aceitas.",
-    );
-  }
-
-  const base64Payload = dataUrl.slice(PNG_DATA_URL_PREFIX.length).replace(/\s+/g, "");
-  if (
-    base64Payload.length === 0 ||
-    base64Payload.length % 4 !== 0 ||
-    !BASE64_REGEX.test(base64Payload)
-  ) {
-    throw new ConsentSignatureInvalidError("Codificação base64 da assinatura é inválida.");
-  }
-
-  const decoded = Buffer.from(base64Payload, "base64");
-  if (decoded.byteLength === 0) {
-    throw new ConsentSignatureInvalidError("A imagem da assinatura está vazia.");
-  }
-
-  if (decoded.byteLength > MAX_SIGNATURE_PNG_BYTES) {
-    throw new ConsentSignatureInvalidError(
-      "A imagem da assinatura excede o limite máximo de 300 KB.",
-    );
-  }
-
-  if (decoded.byteLength < PNG_MAGIC_BYTES.length) {
-    throw new ConsentSignatureInvalidError("A imagem da assinatura não é um PNG válido.");
-  }
-
-  for (let i = 0; i < PNG_MAGIC_BYTES.length; i += 1) {
-    if (decoded[i] !== PNG_MAGIC_BYTES[i]) {
-      throw new ConsentSignatureInvalidError("A imagem da assinatura não é um PNG válido.");
-    }
-  }
-
-  return decoded;
-}
-
-function computeConsentContentHash(payload: {
-  readonly consentId: string;
-  readonly patientId: string;
-  readonly professionalId: string;
-  readonly templateKey: string;
-  readonly title: string;
-  readonly bodyText: string;
-  readonly signerName: string;
-  readonly signerCpf: string | null;
-  readonly signatureDataUrl: string;
-  readonly signedAtIso: string;
-}): string {
-  return createHash("sha256").update(JSON.stringify(payload)).digest("hex");
 }
 
 async function loadEffectiveClinicProfile(db: AppDatabase): Promise<ConsentClinicProfile> {
@@ -455,7 +366,9 @@ export async function listPatientConsents(
       title: consentTerms.title,
       status: consentTerms.status,
       signerName: consentTerms.signerName,
+      signerRole: consentTerms.signerRole,
       signerCpf: consentTerms.signerCpf,
+      signerIdentityVerified: consentTerms.signerIdentityVerified,
       contentHash: consentTerms.contentHash,
       expiresAt: consentTerms.expiresAt,
       signedAt: consentTerms.signedAt,
@@ -479,7 +392,9 @@ export async function listPatientConsents(
     title: row.title,
     status: computeEffectiveStatus(row.status, row.expiresAt, now),
     signerName: row.signerName,
+    signerRole: row.signerRole,
     signerCpf: row.signerCpf,
+    signerIdentityVerified: row.signerIdentityVerified,
     contentHash: row.contentHash,
     expiresAt: row.expiresAt,
     signedAt: row.signedAt,
@@ -645,7 +560,9 @@ export async function createConsentTerm(
       title: created.title,
       status: created.status,
       signerName: created.signerName,
+      signerRole: created.signerRole,
       signerCpf: created.signerCpf,
+      signerIdentityVerified: created.signerIdentityVerified,
       contentHash: created.contentHash,
       expiresAt: created.expiresAt,
       signedAt: created.signedAt,
@@ -677,6 +594,7 @@ export async function getPublicConsentByToken(
       bodyText: consentTerms.bodyText,
       status: consentTerms.status,
       expiresAt: consentTerms.expiresAt,
+      failedSignAttempts: consentTerms.failedSignAttempts,
       patientFullName: patients.fullName,
       patientSocialName: patients.socialName,
       professionalName: users.fullName,
@@ -703,6 +621,10 @@ export async function getPublicConsentByToken(
     throw new ConsentTermGoneError("EXPIRED");
   }
 
+  if (row.failedSignAttempts >= MAX_FAILED_SIGN_ATTEMPTS) {
+    throw new ConsentTermGoneError("BLOCKED");
+  }
+
   const clinic = await loadEffectiveClinicProfile(db);
   const socialName = row.patientSocialName?.trim() ?? "";
   const patientDisplayName = socialName.length > 0 ? socialName : row.patientFullName.trim();
@@ -717,99 +639,6 @@ export async function getPublicConsentByToken(
     councilLabel: formatCouncilRegistration(row.councilType, row.councilNumber, row.councilUf),
     expiresAt: row.expiresAt,
   };
-}
-
-/**
- * Publicly signs a pending TCLE consent term with a touch-drawn PNG signature.
- * Locks the row `FOR UPDATE`, rejects replays/expired tokens with 410, computes
- * SHA-256 `contentHash`, and writes a fail-closed `CONSENT_TERM_SIGNED` audit event.
- */
-export async function signPublicConsentByToken(
-  rawToken: string,
-  rawInput: SignPublicConsentInput,
-  clientMeta: RequestClientMetadata,
-  db: AppDatabase = getDb(),
-): Promise<SignedConsentResult> {
-  const trimmedToken = rawToken.trim();
-  if (trimmedToken.length === 0) {
-    throw new ConsentTermNotFoundError();
-  }
-
-  const parsed = signPublicConsentSchema.parse(rawInput);
-  validateAndDecodeSignaturePng(parsed.signatureDataUrl);
-
-  const tokenHash = hashConsentToken(trimmedToken);
-
-  return db.transaction(async (tx) => {
-    const [consent] = await tx
-      .select()
-      .from(consentTerms)
-      .where(eq(consentTerms.tokenHash, tokenHash))
-      .for("update")
-      .limit(1);
-
-    if (consent === undefined) {
-      throw new ConsentTermNotFoundError();
-    }
-
-    if (consent.status === "SIGNED") {
-      throw new ConsentTermGoneError("SIGNED");
-    }
-
-    const now = new Date();
-    if (consent.status === "EXPIRED" || consent.expiresAt.getTime() <= now.getTime()) {
-      throw new ConsentTermGoneError("EXPIRED");
-    }
-
-    const contentHash = computeConsentContentHash({
-      consentId: consent.id,
-      patientId: consent.patientId,
-      professionalId: consent.professionalId,
-      templateKey: consent.templateKey,
-      title: consent.title,
-      bodyText: consent.bodyText,
-      signerName: parsed.signerName,
-      signerCpf: parsed.signerCpf,
-      signatureDataUrl: parsed.signatureDataUrl,
-      signedAtIso: now.toISOString(),
-    });
-
-    await tx
-      .update(consentTerms)
-      .set({
-        status: "SIGNED",
-        signedAt: now,
-        signerName: parsed.signerName,
-        signerCpf: parsed.signerCpf,
-        signatureDataUrl: parsed.signatureDataUrl,
-        signerIp: clientMeta.ipAddress,
-        contentHash,
-      })
-      .where(eq(consentTerms.id, consent.id));
-
-    await recordAuditEvent(tx, {
-      actorId: null,
-      actorRole: "PATIENT_PUBLIC",
-      action: "CONSENT_TERM_SIGNED",
-      resourceType: "consent_term",
-      resourceId: consent.id,
-      patientId: consent.patientId,
-      ipAddress: clientMeta.ipAddress,
-      userAgent: clientMeta.userAgent,
-      metadata: {
-        templateKey: consent.templateKey,
-        contentHash,
-        hasSignerCpf: parsed.signerCpf !== null,
-      },
-    });
-
-    return {
-      id: consent.id,
-      status: "SIGNED",
-      signedAt: now,
-      contentHash,
-    };
-  });
 }
 
 /**
@@ -849,7 +678,9 @@ export async function renderConsentTermPdf(
       status: consentTerms.status,
       signatureDataUrl: consentTerms.signatureDataUrl,
       signerName: consentTerms.signerName,
+      signerRole: consentTerms.signerRole,
       signerCpf: consentTerms.signerCpf,
+      signerIdentityVerified: consentTerms.signerIdentityVerified,
       signerIp: consentTerms.signerIp,
       contentHash: consentTerms.contentHash,
       signedAt: consentTerms.signedAt,
@@ -919,7 +750,9 @@ export async function renderConsentTermPdf(
     title: row.title,
     bodyText: row.bodyText,
     signerName: row.signerName,
+    signerRole: row.signerRole,
     signerCpf: row.signerCpf,
+    signerIdentityVerified: row.signerIdentityVerified,
     signerIp: row.signerIp,
     signatureDataUrl: row.signatureDataUrl,
     contentHash: row.contentHash,

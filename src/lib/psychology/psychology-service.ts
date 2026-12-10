@@ -9,7 +9,7 @@ import {
 } from "@/db/schema";
 import type { PsychologyRecord, PsychologyRecordAddendum } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
-import { recordAuditEvent, type AppTransaction } from "@/lib/audit/audit-service";
+import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { assertPsychologyRecordAccess, AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
@@ -33,6 +33,9 @@ import type {
   PsychologySessionContent,
   UpdatePsychologyRecordInput,
 } from "./psychology-schemas";
+import { withPsychologistScope } from "./psychologist-scope";
+
+export { hasSignedPsychologyRecordForEncounter } from "./psychologist-scope";
 
 /**
  * Typed domain error mapped to HTTP 404 Not Found.
@@ -212,21 +215,6 @@ interface RecordOwnership {
   readonly patientId: string;
   readonly psychologistId: string;
   readonly status: PsychologyRecord["status"];
-}
-
-/**
- * Runs `operation` in a transaction scoped to one psychologist. PostgreSQL Row-Level
- * Security hides every psychology row outside this scope from the application role.
- */
-async function withPsychologistScope<T>(
-  db: AppDatabase,
-  psychologistId: string,
-  operation: (tx: AppTransaction) => Promise<T>,
-): Promise<T> {
-  return db.transaction(async (tx) => {
-    await tx.execute(sql`SELECT set_config('app.psychologist_id', ${psychologistId}, true)`);
-    return operation(tx);
-  });
 }
 
 /** Resolves who owns a record without reading any of its content. */

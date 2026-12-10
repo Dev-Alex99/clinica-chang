@@ -1,0 +1,75 @@
+import type { ConsentTermStatus } from "@/db/schema/enums";
+import {
+  CONSENT_SIGNER_ROLE_LABELS,
+  UNVERIFIED_SIGNER_IDENTITY_LABEL,
+} from "@/lib/consents/consent-signer-labels";
+import type { ConsentTermDto } from "./api-schemas";
+import { formatDateTimeBahia } from "./types";
+
+const CONSENT_STATUS_META: Readonly<
+  Record<ConsentTermStatus, { readonly label: string; readonly className: string }>
+> = {
+  PENDING: {
+    label: "Pendente",
+    className: "border-amber-300 bg-amber-50 text-amber-900",
+  },
+  SIGNED: {
+    label: "Assinado",
+    className: "border-emerald-300 bg-emerald-50 text-emerald-900",
+  },
+  EXPIRED: {
+    label: "Expirado",
+    className: "border-slate-300 bg-slate-100 text-slate-700",
+  },
+};
+
+/** One TCLE in the patient's consent list: status, signer and, once signed, the PDF link. */
+export function ConsentTermListItem({ consent }: { readonly consent: ConsentTermDto }) {
+  const statusMeta = CONSENT_STATUS_META[consent.status];
+  const referenceDate =
+    consent.status === "SIGNED" && consent.signedAt !== null
+      ? consent.signedAt
+      : consent.createdAt;
+  const signerRoleSuffix =
+    consent.signerRole === null ? "" : ` (${CONSENT_SIGNER_ROLE_LABELS[consent.signerRole]})`;
+
+  return (
+    <li className="flex items-start justify-between gap-2 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB]/70 p-2.5">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span
+            className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusMeta.className}`}
+          >
+            {statusMeta.label}
+          </span>
+          <span className="text-[10px] tabular-nums text-[#263547]/70">
+            {formatDateTimeBahia(referenceDate)}
+          </span>
+        </div>
+        <p className="mt-1 truncate text-xs font-bold text-[#263547]">{consent.title}</p>
+        {consent.status === "SIGNED" && consent.signerName !== null && (
+          <p className="mt-0.5 truncate text-[11px] text-[#263547]/75">
+            Assinado por {consent.signerName}
+            {signerRoleSuffix}
+          </p>
+        )}
+        {consent.status === "SIGNED" && consent.signerIdentityVerified === false && (
+          <span className="mt-1 inline-flex rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
+            {UNVERIFIED_SIGNER_IDENTITY_LABEL}
+          </span>
+        )}
+      </div>
+
+      {consent.status === "SIGNED" && (
+        <a
+          href={`/api/v1/consents/${encodeURIComponent(consent.id)}/pdf`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="shrink-0 rounded-lg bg-[#1E7A84] px-2.5 py-1 text-[11px] font-semibold text-white shadow-2xs transition-colors hover:bg-[#17626A]"
+        >
+          PDF Assinado
+        </a>
+      )}
+    </li>
+  );
+}
