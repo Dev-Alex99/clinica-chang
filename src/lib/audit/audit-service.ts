@@ -3,6 +3,8 @@ import type { AppDatabase } from "@/db";
 import { auditLogs } from "@/db/schema";
 import type { AuditLog } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
+import { auditActionSchema } from "@/lib/audit/audit-actions";
+import type { AuditAction } from "@/lib/audit/audit-actions";
 import { logger } from "@/lib/logger";
 
 export type AppTransaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
@@ -11,7 +13,7 @@ export type DbOrTx = AppDatabase | AppTransaction;
 const auditEventInputSchema = z.object({
   actorId: z.string().uuid().nullable().optional(),
   actorRole: z.string().min(1).max(30).nullable().optional(),
-  action: z.string().min(1).max(60),
+  action: auditActionSchema,
   resourceType: z.string().min(1).max(40),
   resourceId: z.string().uuid().nullable().optional(),
   patientId: z.string().uuid().nullable().optional(),
@@ -23,7 +25,7 @@ const auditEventInputSchema = z.object({
 export interface AuditEventInput {
   readonly actorId?: string | null;
   readonly actorRole?: string | null;
-  readonly action: string;
+  readonly action: AuditAction;
   readonly resourceType: string;
   readonly resourceId?: string | null;
   readonly patientId?: string | null;

@@ -1,0 +1,147 @@
+import { z } from "zod";
+
+/**
+ * Single registry of every action written to `audit_logs`, keyed by the stored
+ * action code and mapped to its pt-BR label for the admin audit console.
+ *
+ * `recordAuditEvent` only accepts keys of this registry, and the admin audit
+ * filters are built from it, so the codes written and the codes filtered on
+ * cannot drift apart. This module has no server dependencies so client
+ * components can import it.
+ */
+export const AUDIT_ACTIONS = {
+  // Authentication and access control
+  LOGIN_SUCCESS: "Login bem-sucedido",
+  LOGIN_FAILED: "Falha de login",
+  LOGIN_RATE_LIMITED: "Login bloqueado por excesso de tentativas",
+  LOGOUT: "Logout",
+  SESSION_LOCKED: "Sessão bloqueada",
+  PASSWORD_CHANGED: "Senha alterada",
+  PASSWORD_CHANGE_FAILED: "Falha ao alterar senha",
+  ACCESS_DENIED: "Acesso negado",
+
+  // Patients and pre-registration
+  PATIENTS_LISTED: "Lista de pacientes consultada",
+  PATIENT_VIEWED: "Paciente visualizado",
+  PATIENT_CREATED: "Paciente cadastrado",
+  PATIENT_UPDATED: "Paciente atualizado",
+  PATIENT_RECORD_EXPORTED: "Prontuário do paciente exportado",
+  ONBOARDING_LINK_CREATED: "Link de pré-cadastro criado",
+  ONBOARDING_LINK_COMPLETED: "Pré-cadastro concluído",
+
+  // Appointments and reception queue
+  APPOINTMENT_CREATE: "Agendamento criado",
+  APPOINTMENT_UPDATE: "Agendamento atualizado",
+  APPOINTMENT_STATUS_CHANGE: "Status de agendamento alterado",
+  ENCOUNTER_CHECK_IN: "Check-in realizado",
+  ENCOUNTER_STATUS_CHANGE: "Status de atendimento alterado",
+  ENCOUNTER_REASSIGNED: "Atendimento redirecionado",
+  ENCOUNTER_VIEWED: "Atendimento acessado",
+
+  // Medical record
+  CLINICAL_RECORD_VIEWED: "Prontuário médico acessado",
+  CLINICAL_RECORD_CREATED: "Prontuário médico criado",
+  CLINICAL_RECORD_UPDATED: "Prontuário médico atualizado",
+  CLINICAL_RECORD_SIGNED: "Prontuário médico assinado",
+  CLINICAL_ADDENDUM_CREATED: "Adendo ao prontuário médico registrado",
+  PATIENT_ALLERGIES_VIEWED: "Alergias do paciente consultadas",
+  PATIENT_ALLERGY_CREATED: "Alergia registrada",
+  PATIENT_ALLERGY_UPDATED: "Alergia atualizada",
+  PATIENT_CONDITIONS_VIEWED: "Problemas de saúde consultados",
+  PATIENT_CONDITION_CREATED: "Problema de saúde registrado",
+  PATIENT_CONDITION_UPDATED: "Problema de saúde atualizado",
+  PATIENT_MEDICATIONS_VIEWED: "Medicamentos em uso consultados",
+  PATIENT_MEDICATION_CREATED: "Medicamento em uso registrado",
+  PATIENT_MEDICATION_UPDATED: "Medicamento em uso atualizado",
+  EXAM_ORDERS_VIEWED: "Exames solicitados consultados",
+  EXAM_ORDER_CREATED: "Exame solicitado",
+  EXAM_ORDER_UPDATED: "Resultado de exame registrado",
+  CLINICAL_TEMPLATE_CREATED: "Modelo clínico criado",
+  CLINICAL_TEMPLATE_DELETED: "Modelo clínico excluído",
+
+  // Psychology record (CRP only)
+  PSYCHOLOGY_RECORDS_VIEWED: "Prontuários psicológicos acessados",
+  PSYCHOLOGY_RECORD_VIEWED: "Prontuário psicológico acessado",
+  PSYCHOLOGY_RECORD_CREATED: "Prontuário psicológico criado",
+  PSYCHOLOGY_RECORD_UPDATED: "Prontuário psicológico atualizado",
+  PSYCHOLOGY_RECORD_SIGNED: "Prontuário psicológico assinado",
+  PSYCHOLOGY_ADDENDUM_CREATED: "Adendo ao prontuário psicológico registrado",
+
+  // Documents, attachments and consent terms
+  DOCUMENT_LISTED: "Documentos consultados",
+  DOCUMENT_CREATED: "Documento PDF emitido",
+  DOCUMENT_REVOKED: "Documento anulado",
+  DOCUMENT_EXPORTED: "Documento PDF exportado",
+  DOCUMENT_SHARE_CREATED: "Link de documento compartilhado",
+  DOCUMENT_SHARE_FAILED: "Falha ao acessar documento compartilhado",
+  DOCUMENT_SHARE_DOWNLOADED: "Documento compartilhado baixado",
+  ATTACHMENT_LISTED: "Anexos consultados",
+  ATTACHMENT_UPLOADED: "Anexo enviado",
+  ATTACHMENT_DOWNLOADED: "Anexo baixado",
+  CONSENT_TERM_CREATED: "Termo de consentimento criado",
+  CONSENT_TERM_SIGNED: "Termo de consentimento assinado",
+  CONSENT_TERM_EXPORTED: "Termo de consentimento exportado",
+
+  // Internal referrals
+  INTERNAL_REFERRAL_CREATED: "Encaminhamento interno criado",
+  INTERNAL_REFERRAL_RESOLVED: "Encaminhamento interno resolvido",
+
+  // Schedules
+  PROFESSIONAL_SCHEDULE_UPDATED: "Horários atualizados",
+  PROFESSIONAL_SCHEDULE_DELETED: "Horários excluídos",
+  SCHEDULE_BLOCK_CREATED: "Bloqueio de agenda criado",
+  SCHEDULE_BLOCK_DELETED: "Bloqueio de agenda excluído",
+
+  // Finance
+  SERVICE_PRICE_UPDATED: "Preço de serviço atualizado",
+  PAYMENT_RECORDED: "Pagamento registrado",
+  PAYMENT_CANCELLED: "Pagamento cancelado",
+  PAYMENT_RECEIPT_GENERATED: "Recibo de pagamento emitido",
+  FINANCE_REPORT_EXPORTED: "Relatório financeiro exportado",
+
+  // Administration
+  REPORT_EXPORTED: "Relatório exportado",
+  CLINIC_SETTINGS_UPDATED: "Dados da clínica atualizados",
+  ROOM_CREATED: "Consultório cadastrado",
+  ROOM_UPDATED: "Consultório atualizado",
+  ROOM_STATUS_UPDATED: "Status de consultório alterado",
+  ROOM_DELETED: "Consultório excluído",
+  SPECIALTY_CREATED: "Especialidade cadastrada",
+  SPECIALTY_UPDATED: "Especialidade atualizada",
+  SPECIALTY_DELETED: "Especialidade excluída",
+  USER_CREATED: "Usuário cadastrado",
+  USER_UPDATED: "Usuário atualizado",
+  USER_PASSWORD_RESET: "Senha redefinida",
+  USER_DELETED: "Usuário excluído",
+  TV_DEVICE_PAIRED: "TV vinculada",
+  TV_DEVICE_REVOKED: "TV desvinculada",
+} as const satisfies Readonly<Record<string, string>>;
+
+export type AuditAction = keyof typeof AUDIT_ACTIONS;
+
+export interface AuditActionOption {
+  readonly value: AuditAction;
+  readonly label: string;
+}
+
+export function isAuditAction(value: string): value is AuditAction {
+  return Object.hasOwn(AUDIT_ACTIONS, value);
+}
+
+export const auditActionSchema = z
+  .string()
+  .trim()
+  .refine(isAuditAction, { message: "Ação de auditoria desconhecida." });
+
+/** Filter options for the admin audit console, in registry order. */
+export const AUDIT_ACTION_OPTIONS: readonly AuditActionOption[] = Object.entries(
+  AUDIT_ACTIONS,
+).flatMap(([value, label]) => (isAuditAction(value) ? [{ value, label }] : []));
+
+/**
+ * pt-BR label for a stored action code. `audit_logs` is append-only, so rows
+ * written before an action was registered fall back to the raw code.
+ */
+export function getAuditActionLabel(action: string): string {
+  return isAuditAction(action) ? AUDIT_ACTIONS[action] : action;
+}

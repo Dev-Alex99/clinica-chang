@@ -174,7 +174,7 @@ describe("PostgreSQL immutability, retention, and atomic audit invariants", () =
     const createdAudit = await recordAuditEvent(db, {
       actorId: userId,
       actorRole: "DOCTOR",
-      action: "SIGN",
+      action: "CLINICAL_RECORD_SIGNED",
       resourceType: "clinical_record",
       resourceId: signedClinicalRecordId,
       patientId,
@@ -269,7 +269,7 @@ describe("PostgreSQL immutability, retention, and atomic audit invariants", () =
       return recordAuditEvent(tx, {
         actorId: userId,
         actorRole: "DOCTOR",
-        action: "VIEW",
+        action: "CLINICAL_RECORD_VIEWED",
         resourceType: "clinical_record",
         resourceId: committedResourceId,
         patientId,
@@ -295,7 +295,7 @@ describe("PostgreSQL immutability, retention, and atomic audit invariants", () =
         const event = await recordAuditEvent(tx, {
           actorId: userId,
           actorRole: "DOCTOR",
-          action: "VIEW",
+          action: "CLINICAL_RECORD_VIEWED",
           resourceType: "clinical_record",
           resourceId: rolledBackResourceId,
           patientId,
