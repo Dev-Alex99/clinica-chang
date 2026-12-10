@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 import type { ConsentTermDto } from "./api-schemas";
 import { ConsentTermListItem } from "./consent-term-list-item";
 
@@ -21,10 +22,27 @@ function signedConsent(overrides: Partial<ConsentTermDto>): ConsentTermDto {
   };
 }
 
-function renderItem(consent: ConsentTermDto): void {
+function blockedConsent(): ConsentTermDto {
+  return signedConsent({
+    status: "BLOCKED",
+    signerName: null,
+    signerRole: null,
+    signerIdentityVerified: null,
+    signedAt: null,
+  });
+}
+
+function renderItem(
+  consent: ConsentTermDto,
+  props: { onReissue?: (consentId: string) => void; isReissuing?: boolean } = {},
+): void {
   render(
     <ul>
-      <ConsentTermListItem consent={consent} />
+      <ConsentTermListItem
+        consent={consent}
+        onReissue={props.onReissue ?? (() => undefined)}
+        isReissuing={props.isReissuing ?? false}
+      />
     </ul>,
   );
 }
@@ -41,5 +59,38 @@ describe("ConsentTermListItem", () => {
     renderItem(signedConsent({ signerRole: "PATIENT", signerIdentityVerified: false }));
 
     screen.getByText("Identidade não verificada por CPF");
+  });
+
+  it("shows a term blocked by failed identity checks as blocked, not pending", () => {
+    renderItem(blockedConsent());
+
+    screen.getByText("Bloqueado (identidade não confirmada)");
+    expect(screen.queryByText("Pendente")).toBeNull();
+    expect(screen.queryByText("PDF Assinado")).toBeNull();
+  });
+
+  it("offers a new link for a blocked term and hands its id to onReissue", async () => {
+    const onReissue = vi.fn<(consentId: string) => void>();
+    renderItem(blockedConsent(), { onReissue });
+
+    await userEvent.click(screen.getByRole("button", { name: "Gerar novo link" }));
+
+    expect(onReissue).toHaveBeenCalledWith("0193a1b2-0000-7000-8000-0000000000c1");
+  });
+
+  it("disables the new-link button while the reissue is in flight", () => {
+    renderItem(blockedConsent(), { isReissuing: true });
+
+    expect(screen.getByRole("button", { name: "Gerando novo link..." })).toHaveProperty(
+      "disabled",
+      true,
+    );
+  });
+
+  it("offers no new link for terms that are not blocked", () => {
+    renderItem(signedConsent({}));
+    renderItem(signedConsent({ status: "PENDING", signedAt: null, signerName: null }));
+
+    expect(screen.queryByRole("button", { name: "Gerar novo link" })).toBeNull();
   });
 });

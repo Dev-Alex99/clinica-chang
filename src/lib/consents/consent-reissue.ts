@@ -1,0 +1,125 @@
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db";
+import type { AppDatabase } from "@/db";
+import { consentTerms } from "@/db/schema";
+import { canAccessPsychologyRecord } from "@/lib/auth/rbac";
+import type { AuthActor } from "@/lib/auth/roles";
+import type { RequestClientMetadata } from "@/lib/auth/session";
+import { denyConsentAccess, isDoctorWithCrm, isPsychologistWithCrp } from "./consent-access";
+import { ConsentTermConflictError, ConsentTermNotFoundError } from "./consent-errors";
+import { issuePendingConsentTerm } from "./consent-issuance";
+import type { CreatedConsentTermResult } from "./consent-issuance";
+import { consentIdParamSchema } from "./consent-service";
+import { resolveConsentTermListStatus } from "./consent-term-status";
+import { isPsychologyConsentTemplateKey } from "./tcle-templates";
+
+/**
+ * Issues a new signing link for a TCLE blocked by failed identity checks.
+ *
+ * The blocked term is left untouched as the record of the failed attempts; a new `PENDING`
+ * term with the same patient, encounter, template, title and text is created for the acting
+ * professional, audited as `CONSENT_TERM_REISSUED` with the blocked term's id. Only blocked
+ * terms can be reissued (409 otherwise); access follows the PDF export rules, including the
+ * CRP isolation of `PSICOLOGIA_CONTRATO_SIGILO`.
+ */
+export async function reissueConsentTerm(
+  actor: AuthActor,
+  rawConsentId: string,
+  clientMeta: RequestClientMetadata,
+  db: AppDatabase = getDb(),
+): Promise<CreatedConsentTermResult> {
+  const isDoctor = isDoctorWithCrm(actor);
+  const isPsychologist = isPsychologistWithCrp(actor);
+
+  if (!isDoctor && !isPsychologist) {
+    await denyConsentAccess(db, actor, {
+      resource: "medical_documents",
+      action: "create",
+      reason: "Non-clinical actor attempted to reissue a consent term",
+      userMessagePtBr:
+        "Apenas profissionais clínicos habilitados podem emitir termos de consentimento.",
+      clientMeta,
+    });
+  }
+
+  const consentId = consentIdParamSchema.parse(rawConsentId);
+  const [previous] = await db
+    .select({
+      id: consentTerms.id,
+      patientId: consentTerms.patientId,
+      encounterId: consentTerms.encounterId,
+      professionalId: consentTerms.professionalId,
+      templateKey: consentTerms.templateKey,
+      title: consentTerms.title,
+      bodyText: consentTerms.bodyText,
+      status: consentTerms.status,
+      expiresAt: consentTerms.expiresAt,
+      failedSignAttempts: consentTerms.failedSignAttempts,
+    })
+    .from(consentTerms)
+    .where(eq(consentTerms.id, consentId))
+    .limit(1);
+
+  if (previous === undefined) {
+    throw new ConsentTermNotFoundError();
+  }
+
+  if (isPsychologyConsentTemplateKey(previous.templateKey)) {
+    if (!canAccessPsychologyRecord(actor, previous.professionalId)) {
+      await denyConsentAccess(db, actor, {
+        resource: "psychology_documents",
+        action: "create",
+        resourceId: previous.id,
+        patientId: previous.patientId,
+        reason: "Actor denied reissue of isolated psychology consent term",
+        userMessagePtBr: "Acesso restrito ao psicólogo responsável com registro CRP ativo.",
+        clientMeta,
+      });
+    }
+  } else if (!isDoctor && actor.professionalId !== previous.professionalId) {
+    await denyConsentAccess(db, actor, {
+      resource: "medical_documents",
+      action: "create",
+      resourceId: previous.id,
+      patientId: previous.patientId,
+      reason: "Actor denied reissue of medical consent term",
+      userMessagePtBr: "Acesso negado para gerar novo link deste termo de consentimento.",
+      clientMeta,
+    });
+  }
+
+  if (resolveConsentTermListStatus(previous, new Date()) !== "BLOCKED") {
+    throw new ConsentTermConflictError(
+      "CONSENT_TERM_NOT_BLOCKED",
+      "Só é possível gerar um novo link para termos bloqueados por tentativas inválidas.",
+    );
+  }
+
+  const professionalId = actor.professionalId;
+  if (professionalId === null) {
+    return await denyConsentAccess(db, actor, {
+      resource: "medical_documents",
+      action: "create",
+      resourceId: previous.id,
+      patientId: previous.patientId,
+      reason: "Actor missing professionalId for consent term reissue",
+      userMessagePtBr: "Cadastro profissional incompleto para emissão de termo de consentimento.",
+      clientMeta,
+    });
+  }
+
+  return issuePendingConsentTerm(
+    db,
+    actor,
+    {
+      patientId: previous.patientId,
+      encounterId: previous.encounterId,
+      professionalId,
+      templateKey: previous.templateKey,
+      title: previous.title,
+      bodyText: previous.bodyText,
+    },
+    { action: "CONSENT_TERM_REISSUED", previousConsentId: previous.id },
+    clientMeta,
+  );
+}
