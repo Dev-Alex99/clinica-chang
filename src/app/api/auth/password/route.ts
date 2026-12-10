@@ -2,14 +2,15 @@ import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { changeOwnPassword, changePasswordSchema } from "@/lib/auth/password-change-service";
-import { checkRateLimit } from "@/lib/auth/rate-limit";
 import {
   SESSION_COOKIE_NAME,
   extractRequestClientMetadata,
   getSessionActor,
 } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
+import { getRateLimitStore, rateLimitKey } from "@/lib/rate-limit/rate-limit-store";
 
+const PASSWORD_ROUTE = "POST /api/auth/password";
 const MAX_ATTEMPTS = 5;
 const ATTEMPT_WINDOW_MS = 15 * 60_000;
 
@@ -25,12 +26,18 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return respond({ error: "Sessão expirada. Entre novamente." }, 401);
     }
 
-    const limit = checkRateLimit(`password:${actor.userId}`, {
+    const limit = await getRateLimitStore().consume(rateLimitKey(PASSWORD_ROUTE, actor.userId), {
       maxRequests: MAX_ATTEMPTS,
       windowMs: ATTEMPT_WINDOW_MS,
     });
     if (!limit.allowed) {
-      return respond({ error: "Muitas tentativas. Aguarde alguns minutos." }, 429);
+      return NextResponse.json(
+        { error: "Muitas tentativas. Aguarde alguns minutos e tente novamente." },
+        {
+          status: 429,
+          headers: { "Cache-Control": "no-store", "Retry-After": String(limit.retryAfterSeconds) },
+        },
+      );
     }
 
     const body: unknown = await request.json().catch(() => null);

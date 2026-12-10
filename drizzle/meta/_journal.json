@@ -85,6 +85,13 @@
       "when": 1796487601164,
       "tag": "0011_draft_editor",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796914665480,
+      "tag": "0012_rate_limit_counters",
+      "breakpoints": true
     }
   ]
 }
