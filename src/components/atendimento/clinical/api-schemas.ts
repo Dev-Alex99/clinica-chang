@@ -10,6 +10,7 @@ import {
   ENCOUNTER_STATUSES,
 } from "@/db/schema/enums";
 import { specialtyPayloadSchema } from "@/lib/clinical/clinical-schemas";
+import { MEDICAL_FORM_KEYS } from "@/lib/clinical/specialty-form-key";
 import { CONSENT_TERM_LIST_STATUSES } from "@/lib/consents/consent-term-status";
 
 /**
@@ -227,6 +228,9 @@ export const createdConsentTermResponseSchema = z.object({
 // ---------------------------------------------------------------------------
 // Encounter (atendimento) transition and clinic catalog
 // ---------------------------------------------------------------------------
+
+/** The encounter's `formKey`: the clinical form configured for its specialty. */
+export const encounterFormKeySchema = z.enum(MEDICAL_FORM_KEYS);
 
 export const encounterTransitionResponseSchema = z.object({
   data: z.object({

@@ -131,6 +131,7 @@ describe("Admin daily operational report service integration tests", () => {
         code: `PSI_RPT_${runSuffix.toUpperCase()}`,
         namePt: "Psicologia (Teste)",
         recordDomain: "PSYCHOLOGY",
+        payloadSchemaKey: "psychology_v1",
       },
     ]);
 

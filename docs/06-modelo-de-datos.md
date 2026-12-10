@@ -108,7 +108,7 @@ Catálogo extensible de especialidades ofrecidas por la clínica.
 | `code` | `VARCHAR(40)` | `UNIQUE NOT NULL` | Slug técnico: `GENERAL_MEDICINE`, `PSYCHOLOGY`, `ALLERGY_IMMUNOLOGY`, `ULTRASOUND` |
 | `name_pt` | `TEXT` | `NOT NULL` | Nombre en interfaz PT-BR (p. ej., *Clínica Geral*, *Psicologia*, *Alergologia e Imunologia*, *Ultrassonografia*) |
 | `record_domain` | `VARCHAR(20)` | `NOT NULL CHECK (record_domain IN ('MEDICAL','PSYCHOLOGY'))` | Define si el prontuário va a `clinical_records` o a `psychology_records` |
-| `payload_schema_key` | `VARCHAR(60)` | `NULL` | Identificador del esquema Zod para `specialty_payload` (p. ej., `allergy_immunology_v1`) |
+| `payload_schema_key` | `VARCHAR(60)` | `NOT NULL DEFAULT 'general_medicine_v1'` | Formulario clínico de la especialidad y esquema Zod de `specialty_payload`. Mapeo cerrado: `general_medicine_v1` → Clínica Geral, `allergy_immunology_v1` → Alergologia, `ultrasound_v1` → Ultrassonografia (solo `MEDICAL`); `psychology_v1` (solo `PSYCHOLOGY`). Lo garantiza `chk_specialties_payload_schema_key`. Nunca se deduce del nombre. |
 | `default_duration_min` | `SMALLINT` | `NOT NULL DEFAULT 30` | Duración estándar de la consulta en minutos |
 | `is_active` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | Disponibilidad para agenda |
 

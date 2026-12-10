@@ -224,6 +224,7 @@ describe("LGPD Integral Medical Record PDF Export integration tests", () => {
         code: `PSICO_${runSuffix}`,
         namePt: "Psicologia Clínica",
         recordDomain: "PSYCHOLOGY",
+        payloadSchemaKey: "psychology_v1",
       },
     ]);
 

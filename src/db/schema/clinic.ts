@@ -19,19 +19,31 @@ import { generateUuidV7 } from "../uuid";
 import { users } from "./auth";
 import { councilTypeEnum, recordDomainEnum, roomTypeEnum } from "./enums";
 
-export const specialties = pgTable("specialties", {
-  id: uuid("id")
-    .primaryKey()
-    .$defaultFn(() => generateUuidV7()),
-  code: varchar("code", { length: 40 }).notNull().unique(),
-  namePt: text("name_pt").notNull(),
-  recordDomain: recordDomainEnum("record_domain").notNull(),
-  payloadSchemaKey: varchar("payload_schema_key", { length: 60 }),
-  defaultDurationMin: smallint("default_duration_min").notNull().default(30),
-  isActive: boolean("is_active").notNull().default(true),
-  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
-});
+export const specialties = pgTable(
+  "specialties",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .$defaultFn(() => generateUuidV7()),
+    code: varchar("code", { length: 40 }).notNull().unique(),
+    namePt: text("name_pt").notNull(),
+    recordDomain: recordDomainEnum("record_domain").notNull(),
+    /** Selects the clinical form (see `src/lib/clinical/specialty-form-key.ts`); never inferred from the name. */
+    payloadSchemaKey: varchar("payload_schema_key", { length: 60 })
+      .notNull()
+      .default("general_medicine_v1"),
+    defaultDurationMin: smallint("default_duration_min").notNull().default(30),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [
+    check(
+      "chk_specialties_payload_schema_key",
+      sql`(${table.recordDomain} = 'MEDICAL' AND ${table.payloadSchemaKey} IN ('general_medicine_v1', 'allergy_immunology_v1', 'ultrasound_v1')) OR (${table.recordDomain} = 'PSYCHOLOGY' AND ${table.payloadSchemaKey} = 'psychology_v1')`,
+    ),
+  ],
+);
 
 export const rooms = pgTable("rooms", {
   id: uuid("id")
