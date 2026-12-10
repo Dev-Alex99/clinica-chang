@@ -1,5 +1,5 @@
 {
-  "id": "031d0415-9140-4739-9181-0daeb9b85699",
+  "id": "6f12baad-587e-4549-8cc9-6647bea4175f",
   "prevId": "4fe9f517-e48b-4870-93a3-d3720c62df55",
   "version": "7",
   "dialect": "postgresql",
@@ -1171,7 +1171,15 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "rooms_code_unique": {
+          "name": "rooms_code_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "code"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -1287,7 +1295,15 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "specialties_code_unique": {
+          "name": "specialties_code_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "code"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
         "chk_specialties_payload_schema_key": {
@@ -1915,38 +1931,6 @@
         }
       },
       "indexes": {
-        "uq_patients_cpf": {
-          "name": "uq_patients_cpf",
-          "columns": [
-            {
-              "expression": "cpf",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"patients\".\"cpf\" IS NOT NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "uq_patients_cns": {
-          "name": "uq_patients_cns",
-          "columns": [
-            {
-              "expression": "cns",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"patients\".\"cns\" IS NOT NULL",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "uq_patients_clinic_cpf": {
           "name": "uq_patients_clinic_cpf",
           "columns": [
@@ -6205,7 +6189,15 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "service_prices_name_unique": {
+          "name": "service_prices_name_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "name"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
         "chk_service_prices_amount_positive": {

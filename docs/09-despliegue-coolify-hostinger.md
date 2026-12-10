@@ -163,6 +163,8 @@ En Coolify, abre **Terminal** en el servicio `app`, o desde el VPS localiza el c
 ```bash
 # Backfill de los documentos emitidos antes del almacenamiento inmutable (ticket 02).
 # Idempotente: una segunda ejecución debe imprimir "0 archived, 0 failed".
+# Trabaja en una clínica: por defecto la nº 1, la única con documentos anteriores
+# al almacenamiento inmutable (otra con --clinic-id <uuid>).
 docker exec <contenedor-app> node /app/docker/documents-maintenance.cjs backfill-pdfs
 
 # Reintentar solo los documentos que una ejecución anterior listó como "failed".
@@ -177,7 +179,8 @@ docker exec <contenedor-app> node /app/docker/documents-maintenance.cjs reconcil
 ```
 
 - **Backfill.** Cada documento sin archivo se renderiza una vez con los datos actuales de la clínica y del paciente, y se guarda como `LEGACY_REGENERATED_PDF` con la auditoría `DOCUMENT_PDF_BACKFILLED`. Ese PDF no coincide con el `pdf_sha256` original. El código de salida es `1` si algún documento falla; los demás se archivan igualmente.
-- **Huérfanos.** Son objetos del almacén sin fila en `clinical_document_files`, porque la transacción de emisión falló después de escribirlos. La reconciliación nunca toca un objeto referenciado. Tampoco informa de objetos con menos de 60 minutos, cuya emisión podría seguir en curso (`--min-age-minutes <n>` cambia ese margen). Antes de `--apply`, confirma que hay un respaldo reciente que incluya el volumen de documentos.
+- **Huérfanos.** Son objetos del almacén sin fila en `clinical_document_files`, porque la transacción de emisión falló después de escribirlos. Cada objeto se juzga en la clínica que nombra su clave (`clinics/<clinicId>/documents/…`; las claves sin prefijo son de la clínica nº 1), así que una fila de una clínica nunca protege ni condena un objeto de otra. La reconciliación nunca toca un objeto referenciado.
+ Tampoco informa de objetos con menos de 60 minutos, cuya emisión podría seguir en curso (`--min-age-minutes <n>` cambia ese margen). Antes de `--apply`, confirma que hay un respaldo reciente que incluya el volumen de documentos.
 - **Códigos de salida.** `0` correcto, `1` fallo (de algún documento o de configuración), `2` comando u opción inválidos (imprime el uso).
 
 ---

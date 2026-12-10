@@ -7,7 +7,8 @@ import { generateUuidV7 } from "@/db/uuid";
 import type { AuditResourceType } from "@/lib/audit/audit-resource-types";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { DbOrTx } from "@/lib/audit/audit-service";
-import type { ImmutableObjectStore } from "@/lib/storage/object-store";
+import type { ClinicObjectStore } from "@/lib/storage/clinic-object-store";
+import { ObjectKeyOutOfScopeError } from "@/lib/storage/clinic-object-store";
 import { ObjectNotFoundError } from "@/lib/storage/object-store";
 
 export const DOCUMENT_PDF_CONTENT_TYPE = "application/pdf";
@@ -48,17 +49,12 @@ export function sha256Hex(bytes: Uint8Array): string {
 }
 
 /**
- * Opaque, PHI-free key. The UUIDv7 `documentId` keeps it unique, so an object
- * orphaned by a failed transaction never collides. `namespace` is reserved for
- * the tenant prefix of spec 02.
+ * Opaque, PHI-free path of a document file; the clinic store puts it under
+ * `clinics/<clinicId>/`. The UUIDv7 `documentId` keeps it unique, so an object
+ * orphaned by a failed transaction never collides.
  */
-export function buildDocumentFileKey(
-  documentId: string,
-  kind: DocumentFileKind,
-  namespace?: string,
-): string {
-  const key = `documents/${documentId}/${FILE_NAME_BY_KIND[kind]}`;
-  return namespace === undefined ? key : `${namespace}/${key}`;
+export function documentFilePath(documentId: string, kind: DocumentFileKind): string {
+  return `documents/${documentId}/${FILE_NAME_BY_KIND[kind]}`;
 }
 
 export interface StoredDocumentFile {
@@ -73,7 +69,7 @@ export interface StoredDocumentFile {
 
 /** Describes the `clinical_document_files` row for bytes stored under the kind's key. */
 export function describeDocumentFile(
-  store: ImmutableObjectStore,
+  store: ClinicObjectStore,
   documentId: string,
   kind: DocumentFileKind,
   bytes: Uint8Array,
@@ -83,7 +79,7 @@ export function describeDocumentFile(
     documentId,
     kind,
     storageBucket: store.bucketName,
-    storageKey: buildDocumentFileKey(documentId, kind),
+    storageKey: store.keyFor(documentFilePath(documentId, kind)),
     sha256: sha256Hex(bytes),
     byteSize: bytes.byteLength,
   };
@@ -91,7 +87,7 @@ export function describeDocumentFile(
 
 /** Writes rendered bytes to the write-once store and describes the row to insert. */
 export async function storeDocumentPdf(
-  store: ImmutableObjectStore,
+  store: ClinicObjectStore,
   documentId: string,
   kind: DocumentFileKind,
   bytes: Uint8Array,
@@ -142,7 +138,7 @@ type IntegrityCheck =
   | { readonly ok: false; readonly reason: string };
 
 async function readAndVerify(
-  store: ImmutableObjectStore,
+  store: ClinicObjectStore,
   document: IssuedDocumentRef,
   file: ClinicalDocumentFile,
 ): Promise<IntegrityCheck> {
@@ -152,6 +148,10 @@ async function readAndVerify(
   } catch (error: unknown) {
     if (error instanceof ObjectNotFoundError) {
       return { ok: false, reason: "OBJECT_MISSING" };
+    }
+    // The row names another clinic's object: never served, reported like tampering.
+    if (error instanceof ObjectKeyOutOfScopeError) {
+      return { ok: false, reason: "OBJECT_OUT_OF_SCOPE" };
     }
     throw error;
   }
@@ -172,7 +172,7 @@ async function readAndVerify(
  */
 export async function getIssuedDocumentPdf(
   dbOrTx: DbOrTx,
-  store: ImmutableObjectStore,
+  store: ClinicObjectStore,
   document: IssuedDocumentRef,
   audit: DocumentPdfReadAudit,
 ): Promise<IssuedDocumentPdf> {

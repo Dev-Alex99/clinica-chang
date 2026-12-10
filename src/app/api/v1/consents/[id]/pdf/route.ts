@@ -32,13 +32,13 @@ export async function GET(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
     const { id } = await context.params;
     const consentId = consentIdParamSchema.parse(id);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const rendered = await renderConsentTermPdf(actor, consentId, clientMeta);
+    const rendered = await renderConsentTermPdf(scope, actor, consentId, clientMeta);
 
     return new NextResponse(Buffer.from(rendered.bytes), {
       status: 200,

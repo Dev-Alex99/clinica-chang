@@ -4,7 +4,7 @@ import { ZodError } from "zod";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { searchCodesQuerySchema } from "@/lib/clinical/clinical-schemas";
-import { searchClinicalCodes } from "@/lib/clinical/clinical-service";
+import { searchClinicalCodes } from "@/lib/clinical/clinical-code-search";
 import { logger } from "@/lib/logger";
 
 const NO_STORE_HEADERS = {
@@ -20,7 +20,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
     const rawQuery: Record<string, string> = {};
@@ -29,7 +29,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     });
 
     const parsedQuery = searchCodesQuerySchema.parse(rawQuery);
-    const result = await searchClinicalCodes(actor, parsedQuery);
+    const result = await searchClinicalCodes(scope, actor, parsedQuery);
 
     return jsonResponse({ system: result.system, data: result.items }, 200);
   } catch (error: unknown) {

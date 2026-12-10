@@ -69,10 +69,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
-    const links = await listOnboardingLinks(actor);
+    const links = await listOnboardingLinks(scope, actor);
     return jsonResponse({ data: links }, 200);
   } catch (error: unknown) {
     return handleOnboardingLinksError(error, "GET /api/v1/onboarding-links", actor.userId);
@@ -84,7 +84,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let body: unknown = {};
   const rawText = await request.text();
@@ -102,7 +102,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     const parsedInput = createOnboardingLinkSchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const created = await createOnboardingLink(actor, parsedInput, clientMeta);
+    const created = await createOnboardingLink(scope, actor, parsedInput, clientMeta);
 
     return jsonResponse({ data: created }, 201);
   } catch (error: unknown) {

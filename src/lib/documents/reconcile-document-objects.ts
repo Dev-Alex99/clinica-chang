@@ -1,13 +1,17 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
-import type { AppDatabase } from "@/db";
+import { isClinicId, LEGACY_CLINIC_ID } from "@/db/clinic-id";
+import type { ClinicId } from "@/db/clinic-id";
 import { clinicalDocumentFiles } from "@/db/schema";
+import { createTenantScope } from "@/db/tenant-scope";
+import type { TenantScope } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { DbOrTx } from "@/lib/audit/audit-service";
 import type { ObjectStoreJanitor, StoredObjectSummary } from "@/lib/storage/object-store";
 
-const DOCUMENT_OBJECTS_PREFIX = "documents";
+/** Objects stored before multi-tenancy (all of clinic nº 1) and those stored since, per clinic. */
+const LEGACY_DOCUMENT_OBJECTS_PREFIX = "documents";
+const CLINIC_OBJECTS_PREFIX = "clinics";
 
 /**
  * Objects younger than this may belong to an issue whose transaction has not
@@ -33,12 +37,39 @@ export interface OrphanReconciliationReport {
   readonly deleted: readonly string[];
 }
 
-const documentIdFromKeySchema = z.string().uuid();
+/** Opens the scope of the clinic that owns a key; the CLI passes one on its own pool. */
+export type OpenClinicScope = (clinicId: ClinicId) => TenantScope;
 
-/** The `documentId` segment of `documents/<documentId>/<file>`, when it is one. */
-function documentIdFromKey(key: string): string | null {
-  const parsed = documentIdFromKeySchema.safeParse(key.split("/")[1]);
-  return parsed.success ? parsed.data : null;
+const documentIdSchema = z.string().uuid();
+
+interface DocumentObject {
+  readonly clinicId: ClinicId;
+  readonly documentId: string | null;
+  readonly summary: StoredObjectSummary;
+}
+
+/**
+ * The clinic and document of a stored key: `documents/<documentId>/<file>` (before
+ * multi-tenancy, clinic nº 1) or `clinics/<clinicId>/documents/<documentId>/<file>`.
+ * Anything else is not a document object and is never touched.
+ */
+function parseDocumentObject(summary: StoredObjectSummary): DocumentObject | null {
+  const segments = summary.key.split("/");
+  const documentIdOf = (segment: string | undefined) => {
+    const parsed = documentIdSchema.safeParse(segment);
+    return parsed.success ? parsed.data : null;
+  };
+  if (segments[0] === LEGACY_DOCUMENT_OBJECTS_PREFIX) {
+    return { clinicId: LEGACY_CLINIC_ID, documentId: documentIdOf(segments[1]), summary };
+  }
+  const clinicId = segments[1];
+  if (segments[0] !== CLINIC_OBJECTS_PREFIX || clinicId === undefined || !isClinicId(clinicId)) {
+    return null;
+  }
+  if (segments[2] !== LEGACY_DOCUMENT_OBJECTS_PREFIX) {
+    return null;
+  }
+  return { clinicId, documentId: documentIdOf(segments[3]), summary };
 }
 
 async function findReferencedKeys(
@@ -65,17 +96,17 @@ async function findReferencedKeys(
 }
 
 /**
- * Deletes one orphan with its `DOCUMENT_ORPHAN_OBJECT_DELETED` audit, after
- * checking again, in the same transaction, that no file row references it.
- * Returns false when a row appeared in the meantime.
+ * Deletes one orphan with its `DOCUMENT_ORPHAN_OBJECT_DELETED` audit (in the
+ * owning clinic), after checking again, in the same transaction, that no file
+ * row references it. Returns false when a row appeared in the meantime.
  */
 async function deleteOrphan(
   janitor: ObjectStoreJanitor,
-  db: AppDatabase,
-  orphan: StoredObjectSummary,
+  scope: TenantScope,
+  orphan: DocumentObject,
 ): Promise<boolean> {
-  return db.transaction(async (tx) => {
-    const stillReferenced = await findReferencedKeys(tx, janitor.bucketName, [orphan.key]);
+  return scope.run(async (tx) => {
+    const stillReferenced = await findReferencedKeys(tx, janitor.bucketName, [orphan.summary.key]);
     if (stillReferenced.size > 0) {
       return false;
     }
@@ -84,54 +115,80 @@ async function deleteOrphan(
       actorRole: "SYSTEM",
       action: "DOCUMENT_ORPHAN_OBJECT_DELETED",
       resourceType: "clinical_documents",
-      resourceId: documentIdFromKey(orphan.key),
+      resourceId: orphan.documentId,
       metadata: {
         storageBucket: janitor.bucketName,
-        storageKey: orphan.key,
-        byteSize: orphan.byteSize,
-        lastModified: orphan.lastModified.toISOString(),
+        storageKey: orphan.summary.key,
+        byteSize: orphan.summary.byteSize,
+        lastModified: orphan.summary.lastModified.toISOString(),
       },
     });
-    await janitor.remove(orphan.key);
+    await janitor.remove(orphan.summary.key);
     return true;
   });
+}
+
+function groupByClinic(objects: readonly DocumentObject[]): Map<ClinicId, DocumentObject[]> {
+  const byClinic = new Map<ClinicId, DocumentObject[]>();
+  for (const object of objects) {
+    const group = byClinic.get(object.clinicId);
+    if (group === undefined) {
+      byClinic.set(object.clinicId, [object]);
+    } else {
+      group.push(object);
+    }
+  }
+  return byClinic;
 }
 
 /**
  * Finds the document objects that no `clinical_document_files` row references
  * (left behind when an issue transaction failed after the write) and, only with
- * `apply`, deletes them. A referenced object is never touched, and recent
- * objects are left alone because their transaction may still commit.
+ * `apply`, deletes them. Each object is judged inside the scope of the clinic its
+ * key names, so a row of one clinic never vouches for another clinic's object. A
+ * referenced object is never touched, and recent objects are left alone because
+ * their transaction may still commit.
  */
 export async function reconcileOrphanDocumentObjects(
   janitor: ObjectStoreJanitor,
   options: OrphanReconciliationOptions,
-  db: AppDatabase = getDb(),
+  openScope: OpenClinicScope = (clinicId) => createTenantScope(clinicId),
 ): Promise<OrphanReconciliationReport> {
   const now = options.now ?? new Date();
   const cutoff = now.getTime() - (options.minAgeMs ?? DEFAULT_ORPHAN_MIN_AGE_MS);
 
-  const objects = await janitor.list(DOCUMENT_OBJECTS_PREFIX);
-  const referenced = await findReferencedKeys(
-    db,
-    janitor.bucketName,
-    objects.map((object) => object.key),
-  );
-  const unreferenced = objects.filter((object) => !referenced.has(object.key));
-  const orphans = unreferenced.filter((object) => object.lastModified.getTime() <= cutoff);
+  const listed = [
+    ...(await janitor.list(LEGACY_DOCUMENT_OBJECTS_PREFIX)),
+    ...(await janitor.list(CLINIC_OBJECTS_PREFIX)),
+  ];
+  const objects = listed
+    .map(parseDocumentObject)
+    .filter((object): object is DocumentObject => object !== null);
+
+  const unreferenced: DocumentObject[] = [];
+  for (const [clinicId, group] of groupByClinic(objects)) {
+    const keys = group.map((object) => object.summary.key);
+    const referenced = await openScope(clinicId).run((tx) =>
+      findReferencedKeys(tx, janitor.bucketName, keys),
+    );
+    unreferenced.push(...group.filter((object) => !referenced.has(object.summary.key)));
+  }
+  const orphans = unreferenced
+    .filter((object) => object.summary.lastModified.getTime() <= cutoff)
+    .sort((left, right) => left.summary.key.localeCompare(right.summary.key));
 
   const deleted: string[] = [];
   if (options.apply) {
     for (const orphan of orphans) {
-      if (await deleteOrphan(janitor, db, orphan)) {
-        deleted.push(orphan.key);
+      if (await deleteOrphan(janitor, openScope(orphan.clinicId), orphan)) {
+        deleted.push(orphan.summary.key);
       }
     }
   }
 
   return {
     scanned: objects.length,
-    orphans,
+    orphans: orphans.map((orphan) => orphan.summary),
     recentUnreferenced: unreferenced.length - orphans.length,
     deleted,
   };

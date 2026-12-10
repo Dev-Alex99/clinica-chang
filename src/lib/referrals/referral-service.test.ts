@@ -1,10 +1,7 @@
 import { and, eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ZodError } from "zod";
 import type { AppDatabase } from "@/db";
-import * as schema from "@/db/schema";
 import {
   auditLogs,
   encounters,
@@ -15,6 +12,9 @@ import {
   users,
 } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
+import type { TenantScope } from "@/db/tenant-scope";
+import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
+import type { TestDatabases } from "@/test/test-clinic";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
@@ -29,7 +29,8 @@ import {
 } from "./referral-service";
 
 describe("Internal referrals & return suggestions service integration tests", () => {
-  let pool: Pool;
+  let databases: TestDatabases;
+  let scope: TenantScope;
   let db: AppDatabase;
 
   const runSuffix = generateUuidV7().replace(/-/g, "").slice(-10);
@@ -54,10 +55,9 @@ describe("Internal referrals & return suggestions service integration tests", ()
   };
 
   beforeAll(async () => {
-    pool = new Pool({
-      connectionString: inject("testDatabaseUrl"),
-    });
-    db = drizzle(pool, { schema });
+    databases = openTestDatabases();
+    db = databases.owner;
+    scope = (await createTestClinic(databases)).scope;
 
     const doctorUserId = generateUuidV7();
     doctorProfId = generateUuidV7();
@@ -69,105 +69,117 @@ describe("Internal referrals & return suggestions service integration tests", ()
     const dummyHash =
       "scrypt$N=16384,r=8,p=1$00112233445566778899aabbccddeeff$00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
 
-    await db.insert(users).values([
-      {
-        id: doctorUserId,
-        email: `doc.ref.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Dr. Carlos Chang Encaminhamento",
-      },
-      {
-        id: targetUserId,
-        email: `psy.ref.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Dra. Beatriz Psicóloga Destino",
-      },
-      {
-        id: secretaryUserId,
-        email: `sec.ref.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Secretária Encaminhamento Teste",
-      },
-      {
-        id: adminUserId,
-        email: `adm.ref.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Admin Encaminhamento Teste",
-      },
-    ]);
+    await scope.run((tx) =>
+      tx.insert(users).values([
+        {
+          id: doctorUserId,
+          email: `doc.ref.${runSuffix}@clinicachang.local`,
+          passwordHash: dummyHash,
+          fullName: "Dr. Carlos Chang Encaminhamento",
+        },
+        {
+          id: targetUserId,
+          email: `psy.ref.${runSuffix}@clinicachang.local`,
+          passwordHash: dummyHash,
+          fullName: "Dra. Beatriz Psicóloga Destino",
+        },
+        {
+          id: secretaryUserId,
+          email: `sec.ref.${runSuffix}@clinicachang.local`,
+          passwordHash: dummyHash,
+          fullName: "Secretária Encaminhamento Teste",
+        },
+        {
+          id: adminUserId,
+          email: `adm.ref.${runSuffix}@clinicachang.local`,
+          passwordHash: dummyHash,
+          fullName: "Admin Encaminhamento Teste",
+        },
+      ]),
+    );
 
     const roomId = generateUuidV7();
-    await db.insert(rooms).values({
-      id: roomId,
-      code: `R${runSuffix.slice(-6)}`,
-      namePt: `Consultório Ref ${runSuffix.slice(-4)}`,
-      roomType: "GENERAL",
-    });
+    await scope.run((tx) =>
+      tx.insert(rooms).values({
+        id: roomId,
+        code: `R${runSuffix.slice(-6)}`,
+        namePt: `Consultório Ref ${runSuffix.slice(-4)}`,
+        roomType: "GENERAL",
+      }),
+    );
 
     const sourceSpecialtyId = generateUuidV7();
     targetSpecialtyId = generateUuidV7();
-    await db.insert(specialties).values([
-      {
-        id: sourceSpecialtyId,
-        code: `CG_${runSuffix.slice(-6)}`,
-        namePt: "Clínica Geral",
-        recordDomain: "MEDICAL",
-      },
-      {
-        id: targetSpecialtyId,
-        code: `USG_${runSuffix.slice(-6)}`,
-        namePt: "Ultrassonografia",
-        recordDomain: "MEDICAL",
-      },
-    ]);
+    await scope.run((tx) =>
+      tx.insert(specialties).values([
+        {
+          id: sourceSpecialtyId,
+          code: `CG_${runSuffix.slice(-6)}`,
+          namePt: "Clínica Geral",
+          recordDomain: "MEDICAL",
+        },
+        {
+          id: targetSpecialtyId,
+          code: `USG_${runSuffix.slice(-6)}`,
+          namePt: "Ultrassonografia",
+          recordDomain: "MEDICAL",
+        },
+      ]),
+    );
 
-    await db.insert(professionals).values([
-      {
-        id: doctorProfId,
-        userId: doctorUserId,
-        councilType: "CRM",
-        councilNumber: `M${runSuffix.slice(-6)}`,
-        councilUf: "BA",
-        cboCode: "225125",
-        defaultRoomId: roomId,
-        signatureTitlePt: `Dr. Carlos Chang — CRM-BA M${runSuffix.slice(-6)}`,
-      },
-      {
-        id: targetProfId,
-        userId: targetUserId,
-        councilType: "CRP",
-        councilNumber: `P${runSuffix.slice(-6)}`,
-        councilUf: "BA",
-        cboCode: "251510",
-        defaultRoomId: roomId,
-        signatureTitlePt: `Dra. Beatriz — CRP-BA P${runSuffix.slice(-6)}`,
-      },
-    ]);
+    await scope.run((tx) =>
+      tx.insert(professionals).values([
+        {
+          id: doctorProfId,
+          userId: doctorUserId,
+          councilType: "CRM",
+          councilNumber: `M${runSuffix.slice(-6)}`,
+          councilUf: "BA",
+          cboCode: "225125",
+          defaultRoomId: roomId,
+          signatureTitlePt: `Dr. Carlos Chang — CRM-BA M${runSuffix.slice(-6)}`,
+        },
+        {
+          id: targetProfId,
+          userId: targetUserId,
+          councilType: "CRP",
+          councilNumber: `P${runSuffix.slice(-6)}`,
+          councilUf: "BA",
+          cboCode: "251510",
+          defaultRoomId: roomId,
+          signatureTitlePt: `Dra. Beatriz — CRP-BA P${runSuffix.slice(-6)}`,
+        },
+      ]),
+    );
 
     patientId = generateUuidV7();
-    await db.insert(patients).values({
-      id: patientId,
-      fullName: `João Legal ${runSuffix}`,
-      socialName: `João Social ${runSuffix}`,
-      birthDate: "1985-04-12",
-      biologicalSex: "MALE",
-      motherName: "Maria Teste",
-      phone: "71999997777",
-      createdBy: secretaryUserId,
-    });
+    await scope.run((tx) =>
+      tx.insert(patients).values({
+        id: patientId,
+        fullName: `João Legal ${runSuffix}`,
+        socialName: `João Social ${runSuffix}`,
+        birthDate: "1985-04-12",
+        biologicalSex: "MALE",
+        motherName: "Maria Teste",
+        phone: "71999997777",
+        createdBy: secretaryUserId,
+      }),
+    );
 
     sourceEncounterId = generateUuidV7();
-    await db.insert(encounters).values({
-      id: sourceEncounterId,
-      patientId,
-      professionalId: doctorProfId,
-      specialtyId: sourceSpecialtyId,
-      roomId,
-      queueNumber: `N${runSuffix.slice(-4)}`,
-      priorityLevel: "NORMAL",
-      status: "IN_PROGRESS",
-      checkedInBy: secretaryUserId,
-    });
+    await scope.run((tx) =>
+      tx.insert(encounters).values({
+        id: sourceEncounterId,
+        patientId,
+        professionalId: doctorProfId,
+        specialtyId: sourceSpecialtyId,
+        roomId,
+        queueNumber: `N${runSuffix.slice(-4)}`,
+        priorityLevel: "NORMAL",
+        status: "IN_PROGRESS",
+        checkedInBy: secretaryUserId,
+      }),
+    );
 
     doctorActor = {
       userId: doctorUserId,
@@ -209,11 +221,12 @@ describe("Internal referrals & return suggestions service integration tests", ()
   });
 
   afterAll(async () => {
-    await pool.end();
+    await databases.end();
   });
 
   it("allows doctor to create a same-day internal referral and a 30-day return suggestion with atomic audit logs", async () => {
     const returnSuggestion = await createReferral(
+      scope,
       doctorActor,
       {
         patientId,
@@ -224,7 +237,6 @@ describe("Internal referrals & return suggestions service integration tests", ()
         notes: "Retorno em 30 dias com exames laboratoriais.",
       },
       clientMeta,
-      db,
     );
 
     returnSuggestionId = returnSuggestion.id;
@@ -241,6 +253,7 @@ describe("Internal referrals & return suggestions service integration tests", ()
     expect(returnSuggestion.resolvedAt).toBeNull();
 
     const sameDayReferral = await createReferral(
+      scope,
       doctorActor,
       {
         patientId,
@@ -252,7 +265,6 @@ describe("Internal referrals & return suggestions service integration tests", ()
         notes: "Avaliação complementar no mesmo dia.",
       },
       clientMeta,
-      db,
     );
 
     sameDayReferralId = sameDayReferral.id;
@@ -279,7 +291,7 @@ describe("Internal referrals & return suggestions service integration tests", ()
   });
 
   it("allows secretary to list pending items ordered SAME_DAY first and resolve them", async () => {
-    const pendingList = await listReferrals(secretaryActor, {}, db);
+    const pendingList = await listReferrals(scope, secretaryActor, {});
     const relevant = pendingList.filter((item) => item.patientId === patientId);
 
     expect(relevant).toHaveLength(2);
@@ -289,37 +301,37 @@ describe("Internal referrals & return suggestions service integration tests", ()
     expect(relevant[1]?.urgency).toBe("SCHEDULED");
 
     const onlyReturnSuggestions = await listReferrals(
+      scope,
       secretaryActor,
       { status: "PENDING", kind: "RETURN_SUGGESTION" },
-      db,
     );
     expect(onlyReturnSuggestions.some((item) => item.id === returnSuggestionId)).toBe(true);
     expect(onlyReturnSuggestions.some((item) => item.id === sameDayReferralId)).toBe(false);
 
     const enqueued = await resolveReferral(
+      scope,
       secretaryActor,
       sameDayReferralId,
       { status: "ENQUEUED" },
       clientMeta,
-      db,
     );
     expect(enqueued.status).toBe("ENQUEUED");
     expect(enqueued.resolvedByUserId).toBe(secretaryActor.userId);
     expect(enqueued.resolvedAt).toBeInstanceOf(Date);
 
     const scheduled = await resolveReferral(
+      scope,
       adminActor,
       returnSuggestionId,
       { status: "SCHEDULED" },
       clientMeta,
-      db,
     );
     expect(scheduled.status).toBe("SCHEDULED");
     expect(scheduled.resolvedByUserId).toBe(adminActor.userId);
     expect(scheduled.resolvedAt).toBeInstanceOf(Date);
 
     await expect(
-      resolveReferral(secretaryActor, sameDayReferralId, { status: "DISMISSED" }, clientMeta, db),
+      resolveReferral(scope, secretaryActor, sameDayReferralId, { status: "DISMISSED" }, clientMeta),
     ).rejects.toBeInstanceOf(ReferralAlreadyResolvedError);
 
     const resolvedAudits = await db
@@ -337,6 +349,7 @@ describe("Internal referrals & return suggestions service integration tests", ()
   it("enforces RBAC: secretary cannot create, doctor/psychologist cannot resolve", async () => {
     await expect(
       createReferral(
+        scope,
         secretaryActor,
         {
           patientId,
@@ -344,12 +357,12 @@ describe("Internal referrals & return suggestions service integration tests", ()
           urgency: "SAME_DAY",
         },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     await expect(
       createReferral(
+        scope,
         adminActor,
         {
           patientId,
@@ -358,11 +371,11 @@ describe("Internal referrals & return suggestions service integration tests", ()
           suggestedDays: 15,
         },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     const psychologistReferral = await createReferral(
+      scope,
       psychologistActor,
       {
         patientId,
@@ -372,35 +385,34 @@ describe("Internal referrals & return suggestions service integration tests", ()
         notes: "Retorno quinzenal de acompanhamento.",
       },
       clientMeta,
-      db,
     );
 
     await expect(
       resolveReferral(
+        scope,
         doctorActor,
         psychologistReferral.id,
         { status: "SCHEDULED" },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     await expect(
       resolveReferral(
+        scope,
         psychologistActor,
         psychologistReferral.id,
         { status: "DISMISSED" },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     const dismissed = await resolveReferral(
+      scope,
       secretaryActor,
       psychologistReferral.id,
       { status: "DISMISSED" },
       clientMeta,
-      db,
     );
     expect(dismissed.status).toBe("DISMISSED");
   });
@@ -408,6 +420,7 @@ describe("Internal referrals & return suggestions service integration tests", ()
   it("rejects invalid references, unknown IDs, and malformed payloads", async () => {
     await expect(
       createReferral(
+        scope,
         doctorActor,
         {
           patientId: generateUuidV7(),
@@ -415,12 +428,12 @@ describe("Internal referrals & return suggestions service integration tests", ()
           urgency: "SAME_DAY",
         },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(PatientNotFoundError);
 
     await expect(
       createReferral(
+        scope,
         doctorActor,
         {
           patientId,
@@ -429,12 +442,12 @@ describe("Internal referrals & return suggestions service integration tests", ()
           urgency: "SAME_DAY",
         },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(ReferralValidationError);
 
     await expect(
       createReferral(
+        scope,
         doctorActor,
         {
           patientId,
@@ -443,17 +456,16 @@ describe("Internal referrals & return suggestions service integration tests", ()
           suggestedDays: 0,
         },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(ZodError);
 
     await expect(
       resolveReferral(
+        scope,
         secretaryActor,
         generateUuidV7(),
         { status: "ENQUEUED" },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(ReferralNotFoundError);
   });

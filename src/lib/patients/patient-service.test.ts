@@ -1,15 +1,16 @@
+import { randomInt } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ZodError } from "zod";
-import type { AppDatabase } from "@/db";
-import * as schema from "@/db/schema";
-import { auditLogs, patientAllergies, professionals, users } from "@/db/schema";
+import { auditLogs, patientAllergies } from "@/db/schema";
+import type { TenantScope } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { buildValidCpf } from "@/test/cpf";
+import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
+import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import {
   createPatient,
   DuplicatePatientError,
@@ -18,32 +19,6 @@ import {
   searchPatients,
   updatePatient,
 } from "./patient-service";
-
-/**
- * Generates a mathematically valid 11-digit Brazilian CPF from a 9-digit numeric seed.
- */
-function buildValidCpf(nineDigitSeed: number): string {
-  const base = String(nineDigitSeed).padStart(9, "0").slice(-9);
-  const digits = base.split("").map((ch) => Number(ch));
-
-  let firstSum = 0;
-  for (let i = 0; i < 9; i += 1) {
-    firstSum += (digits[i] ?? 0) * (10 - i);
-  }
-  const firstRem = (firstSum * 10) % 11;
-  const firstDv = firstRem === 10 ? 0 : firstRem;
-  digits.push(firstDv);
-
-  let secondSum = 0;
-  for (let i = 0; i < 10; i += 1) {
-    secondSum += (digits[i] ?? 0) * (11 - i);
-  }
-  const secondRem = (secondSum * 10) % 11;
-  const secondDv = secondRem === 10 ? 0 : secondRem;
-  digits.push(secondDv);
-
-  return digits.join("");
-}
 
 /**
  * Generates a mathematically valid 15-digit definitive CNS (starts with 1) from a 10-digit numeric seed.
@@ -74,25 +49,72 @@ function formatCpfString(digits: string): string {
   return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9, 11)}`;
 }
 
-describe("Patients backend service (e-SUS APS / CadSUS) integration tests", () => {
-  let pool: Pool;
-  let db: AppDatabase;
+const clientMeta: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-patient-service",
+};
 
+function secretaryOf(userId: string): AuthActor {
+  return {
+    userId,
+    roles: ["SECRETARY"],
+    isActive: true,
+    professionalId: null,
+    councilType: null,
+    councilNumber: null,
+  };
+}
+
+async function clinicalActor(clinic: TestClinic, councilType: "CRM" | "CRP"): Promise<AuthActor> {
+  const { userId, professionalId } = await clinic.fixtures.professional({ councilType });
+  return {
+    userId,
+    roles: [councilType === "CRM" ? "DOCTOR" : "PSYCHOLOGIST"],
+    isActive: true,
+    professionalId,
+    councilType,
+    councilNumber: "TESTE-123",
+    councilActive: true,
+  };
+}
+
+function minimalPatient(fullName: string, cpf: string) {
+  return {
+    cpf,
+    fullName,
+    birthDate: "1990-01-01",
+    biologicalSex: "MALE" as const,
+    motherName: "Mãe Teste",
+    phone: "71992223333",
+  };
+}
+
+async function auditRowsOf(scope: TenantScope, resourceId: string, action: "PATIENT_CREATED" | "PATIENT_VIEWED" | "PATIENT_UPDATED") {
+  return scope.run((tx) =>
+    tx
+      .select()
+      .from(auditLogs)
+      .where(and(eq(auditLogs.resourceId, resourceId), eq(auditLogs.action, action))),
+  );
+}
+
+describe("Patients backend service (e-SUS APS / CadSUS) integration tests", () => {
+  let databases: TestDatabases;
+  let clinicA: TestClinic;
+  let clinicB: TestClinic;
+
+  const numericSeed = randomInt(100_000_000, 899_999_999);
   const runSuffix = generateUuidV7().replace(/-/g, "").slice(-10);
-  const numericSeed = Number.parseInt(runSuffix.slice(-7), 16) % 800_000_000 + 100_000_000;
 
   let secretaryActor: AuthActor;
   let doctorActor: AuthActor;
   let psychologistActor: AuthActor;
   let adminActor: AuthActor;
   let inactiveSecretaryActor: AuthActor;
-
-  const clientMeta: RequestClientMetadata = {
-    ipAddress: "127.0.0.1",
-    userAgent: "vitest-patient-service",
-  };
+  let secretaryOfB: AuthActor;
 
   let createdAdultPatientId: string;
+  let samePersonInBId: string;
   let adultCpf: string;
   let adultCns: string;
   let secondCpf: string;
@@ -100,111 +122,19 @@ describe("Patients backend service (e-SUS APS / CadSUS) integration tests", () =
   let uniqueSocialName: string;
 
   beforeAll(async () => {
-    pool = new Pool({
-      connectionString: inject("testDatabaseUrl"),
-    });
-    db = drizzle(pool, { schema });
+    databases = openTestDatabases();
+    clinicA = await createTestClinic(databases);
+    clinicB = await createTestClinic(databases);
 
-    const secretaryUserId = generateUuidV7();
-    const doctorUserId = generateUuidV7();
-    const doctorProfessionalId = generateUuidV7();
-    const psychologistUserId = generateUuidV7();
-    const psychologistProfessionalId = generateUuidV7();
-    const adminUserId = generateUuidV7();
-
-    const dummyHash =
-      "scrypt$N=16384,r=8,p=1$00112233445566778899aabbccddeeff$00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
-
-    await db.insert(users).values([
-      {
-        id: secretaryUserId,
-        email: `sec.pat.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Secretária Teste",
-      },
-      {
-        id: doctorUserId,
-        email: `doc.pat.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Dr. Médico Teste",
-      },
-      {
-        id: psychologistUserId,
-        email: `psy.pat.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Psicóloga Teste",
-      },
-      {
-        id: adminUserId,
-        email: `adm.pat.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Admin Teste",
-      },
-    ]);
-
-    await db.insert(professionals).values([
-      {
-        id: doctorProfessionalId,
-        userId: doctorUserId,
-        councilType: "CRM",
-        councilNumber: `P${runSuffix}`,
-        councilUf: "BA",
-        cboCode: "225125",
-        signatureTitlePt: `Dr. Médico Teste — CRM-BA P${runSuffix}`,
-      },
-      {
-        id: psychologistProfessionalId,
-        userId: psychologistUserId,
-        councilType: "CRP",
-        councilNumber: `03/${runSuffix.slice(-6)}`,
-        councilUf: "BA",
-        cboCode: "251510",
-        signatureTitlePt: `Psicóloga Teste — CRP-03/${runSuffix.slice(-6)}`,
-      },
-    ]);
-
-    secretaryActor = {
-      userId: secretaryUserId,
-      roles: ["SECRETARY"],
-      isActive: true,
-      professionalId: null,
-      councilType: null,
-      councilNumber: null,
-    };
-
-    doctorActor = {
-      userId: doctorUserId,
-      roles: ["DOCTOR"],
-      isActive: true,
-      professionalId: doctorProfessionalId,
-      councilType: "CRM",
-      councilNumber: `P${runSuffix}`,
-      councilActive: true,
-    };
-
-    psychologistActor = {
-      userId: psychologistUserId,
-      roles: ["PSYCHOLOGIST"],
-      isActive: true,
-      professionalId: psychologistProfessionalId,
-      councilType: "CRP",
-      councilNumber: `03/${runSuffix.slice(-6)}`,
-      councilActive: true,
-    };
-
+    secretaryActor = secretaryOf(await clinicA.fixtures.user({ roles: ["SECRETARY"] }));
+    doctorActor = await clinicalActor(clinicA, "CRM");
+    psychologistActor = await clinicalActor(clinicA, "CRP");
     adminActor = {
-      userId: adminUserId,
+      ...secretaryOf(await clinicA.fixtures.user({ roles: ["ADMIN"] })),
       roles: ["ADMIN"],
-      isActive: true,
-      professionalId: null,
-      councilType: null,
-      councilNumber: null,
     };
-
-    inactiveSecretaryActor = {
-      ...secretaryActor,
-      isActive: false,
-    };
+    inactiveSecretaryActor = { ...secretaryActor, isActive: false };
+    secretaryOfB = secretaryOf(await clinicB.fixtures.user({ roles: ["SECRETARY"] }));
 
     adultCpf = buildValidCpf(numericSeed);
     secondCpf = buildValidCpf(numericSeed + 17);
@@ -214,11 +144,12 @@ describe("Patients backend service (e-SUS APS / CadSUS) integration tests", () =
   });
 
   afterAll(async () => {
-    await pool.end();
+    await databases.end();
   });
 
   it("creates an adult patient with normalized CPF, CNS, CEP, phone and atomic PATIENT_CREATED audit log", async () => {
     const created = await createPatient(
+      clinicA.scope,
       secretaryActor,
       {
         cpf: formatCpfString(adultCpf),
@@ -241,7 +172,6 @@ describe("Patients backend service (e-SUS APS / CadSUS) integration tests", () =
         addressUf: "ba",
       },
       clientMeta,
-      db,
     );
 
     createdAdultPatientId = created.id;
@@ -253,25 +183,19 @@ describe("Patients backend service (e-SUS APS / CadSUS) integration tests", () =
     expect(created.addressUf).toBe("BA");
     expect(created.email).toBe("maria.clara@example.com");
     expect(created.createdBy).toBe(secretaryActor.userId);
+    expect(created.clinicId).toBe(clinicA.clinicId);
 
-    const auditRows = await db
-      .select()
-      .from(auditLogs)
-      .where(
-        and(
-          eq(auditLogs.resourceId, created.id),
-          eq(auditLogs.action, "PATIENT_CREATED"),
-        ),
-      );
-
+    const auditRows = await auditRowsOf(clinicA.scope, created.id, "PATIENT_CREATED");
     expect(auditRows).toHaveLength(1);
     expect(auditRows[0]?.actorId).toBe(secretaryActor.userId);
     expect(auditRows[0]?.patientId).toBe(created.id);
+    expect(auditRows[0]?.clinicId).toBe(clinicA.clinicId);
   });
 
   it("enforces e-SUS/CadSUS motherName or explicit motherNameUnknown flag and minor guardian fields", async () => {
     await expect(
       createPatient(
+        clinicA.scope,
         secretaryActor,
         {
           fullName: `Sem Mae ${runSuffix}`,
@@ -280,11 +204,11 @@ describe("Patients backend service (e-SUS APS / CadSUS) integration tests", () =
           phone: "71991112222",
         },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(ZodError);
 
     const unknownMotherPatient = await createPatient(
+      clinicA.scope,
       secretaryActor,
       {
         fullName: `Mae Desconhecida ${runSuffix}`,
@@ -294,12 +218,12 @@ describe("Patients backend service (e-SUS APS / CadSUS) integration tests", () =
         phone: "71991112223",
       },
       clientMeta,
-      db,
     );
     expect(unknownMotherPatient.motherName).toBeNull();
 
     await expect(
       createPatient(
+        clinicA.scope,
         secretaryActor,
         {
           fullName: `Menor Sem Responsavel ${runSuffix}`,
@@ -309,11 +233,11 @@ describe("Patients backend service (e-SUS APS / CadSUS) integration tests", () =
           phone: "71991112224",
         },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(ZodError);
 
     const minorPatient = await createPatient(
+      clinicA.scope,
       secretaryActor,
       {
         fullName: `Menor Com Responsavel ${runSuffix}`,
@@ -326,56 +250,39 @@ describe("Patients backend service (e-SUS APS / CadSUS) integration tests", () =
         guardianRelationship: "MAE",
       },
       clientMeta,
-      db,
     );
     expect(minorPatient.guardianName).toBe("Joana Silva");
     expect(minorPatient.guardianCpf).toBe(secondCpf);
   });
 
-  it("throws DuplicatePatientError (409) when creating a patient with a duplicate CPF or CNS", async () => {
-    let cpfError: unknown;
-    try {
-      await createPatient(
-        secretaryActor,
-        {
-          cpf: adultCpf,
-          fullName: `Duplicado CPF ${runSuffix}`,
-          birthDate: "1990-01-01",
-          biologicalSex: "MALE",
-          motherName: "Mãe Duplicada",
-          phone: "71992223333",
-        },
-        clientMeta,
-        db,
-      );
-    } catch (error: unknown) {
-      cpfError = error;
-    }
+  it("throws DuplicatePatientError (409) with the pt-BR message when the CPF or CNS already exists in the same clinic", async () => {
+    const cpfError = await createPatient(
+      clinicA.scope,
+      secretaryActor,
+      minimalPatient(`Duplicado CPF ${runSuffix}`, adultCpf),
+      clientMeta,
+    ).catch((error: unknown) => error);
 
     expect(cpfError).toBeInstanceOf(DuplicatePatientError);
     if (cpfError instanceof DuplicatePatientError) {
       expect(cpfError.statusCode).toBe(409);
       expect(cpfError.field).toBe("cpf");
+      expect(cpfError.userMessagePtBr).toBe("Já existe um paciente cadastrado com este CPF.");
     }
 
-    let cnsError: unknown;
-    try {
-      await createPatient(
-        secretaryActor,
-        {
-          cns: adultCns,
-          fullName: `Duplicado CNS ${runSuffix}`,
-          birthDate: "1990-01-01",
-          biologicalSex: "MALE",
-          motherName: "Mãe Duplicada",
-          phone: "71992223334",
-        },
-        clientMeta,
-        db,
-      );
-    } catch (error: unknown) {
-      cnsError = error;
-    }
+    const cnsError = await createPatient(
+      clinicA.scope,
+      secretaryActor,
+      {
+        cns: adultCns,
+        fullName: `Duplicado CNS ${runSuffix}`,
+        birthDate: "1990-01-01",
+        biologicalSex: "MALE",
+        motherName: "Mãe Duplicada",
+        phone: "71992223334",
+      },
+      clientMeta,
+    ).catch((error: unknown) => error);
 
     expect(cnsError).toBeInstanceOf(DuplicatePatientError);
     if (cnsError instanceof DuplicatePatientError) {
@@ -384,140 +291,134 @@ describe("Patients backend service (e-SUS APS / CadSUS) integration tests", () =
     }
   });
 
-  it("searches patients by formatted CPF, raw CPF, CNS, fullName, socialName, and phone with pagination", async () => {
-    const byFormattedCpf = await searchPatients(
-      secretaryActor,
-      { q: formatCpfString(adultCpf) },
-      db,
+  it("registers in clinic B a patient whose CPF and CNS already exist in clinic A", async () => {
+    const inB = await createPatient(
+      clinicB.scope,
+      secretaryOfB,
+      { ...minimalPatient(`Mesmo CPF em B ${runSuffix}`, adultCpf), cns: adultCns },
+      clientMeta,
     );
-    expect(byFormattedCpf.items.some((p) => p.id === createdAdultPatientId)).toBe(true);
 
-    const byCpfParam = await searchPatients(
-      doctorActor,
-      { cpf: adultCpf },
-      db,
-    );
+    expect(inB.id).not.toBe(createdAdultPatientId);
+    expect(inB.cpf).toBe(adultCpf);
+    expect(inB.cns).toBe(adultCns);
+    expect(inB.clinicId).toBe(clinicB.clinicId);
+    samePersonInBId = inB.id;
+  });
+
+  it("searches patients by formatted CPF, raw CPF, CNS, fullName, socialName, and phone with pagination", async () => {
+    const byFormattedCpf = await searchPatients(clinicA.scope, secretaryActor, { q: formatCpfString(adultCpf) });
+    expect(byFormattedCpf.items.map((p) => p.id)).toEqual([createdAdultPatientId]);
+
+    const byCpfParam = await searchPatients(clinicA.scope, doctorActor, { cpf: adultCpf });
     expect(byCpfParam.items).toHaveLength(1);
     expect(byCpfParam.items[0]?.id).toBe(createdAdultPatientId);
     expect(byCpfParam.total).toBe(1);
 
-    const byCnsParam = await searchPatients(
-      adminActor,
-      { cns: adultCns },
-      db,
-    );
+    const byCnsParam = await searchPatients(clinicA.scope, adminActor, { cns: adultCns });
     expect(byCnsParam.items).toHaveLength(1);
     expect(byCnsParam.items[0]?.id).toBe(createdAdultPatientId);
 
-    const byFullName = await searchPatients(
-      psychologistActor,
-      { q: uniqueFullName.toLowerCase(), limit: 10, offset: 0 },
-      db,
-    );
+    const byFullName = await searchPatients(clinicA.scope, psychologistActor, {
+      q: uniqueFullName.toLowerCase(),
+      limit: 10,
+      offset: 0,
+    });
     expect(byFullName.items.some((p) => p.id === createdAdultPatientId)).toBe(true);
 
-    const bySocialName = await searchPatients(
-      secretaryActor,
-      { q: uniqueSocialName.slice(0, 14).toUpperCase() },
-      db,
-    );
+    const bySocialName = await searchPatients(clinicA.scope, secretaryActor, {
+      q: uniqueSocialName.slice(0, 14).toUpperCase(),
+    });
     expect(bySocialName.items.some((p) => p.id === createdAdultPatientId)).toBe(true);
   });
 
+  it("never returns clinic A's patients to a search in clinic B, not even by exact CPF", async () => {
+    const byExactCpf = await searchPatients(clinicB.scope, secretaryOfB, { cpf: adultCpf });
+    expect(byExactCpf.items.map((p) => p.id)).toEqual([samePersonInBId]);
+    expect(byExactCpf.total).toBe(1);
+
+    const byName = await searchPatients(clinicB.scope, secretaryOfB, { q: uniqueSocialName });
+    expect(byName.items).toEqual([]);
+    expect(byName.total).toBe(0);
+
+    const everything = await searchPatients(clinicB.scope, secretaryOfB, { includeInactive: true, limit: 50 });
+    expect(everything.items.map((p) => p.id)).toEqual([samePersonInBId]);
+  });
+
   it("returns active allergies only for clinical roles authorized to read clinical_alerts and audits PATIENT_VIEWED", async () => {
-    expect(doctorActor.professionalId).not.toBeNull();
+    const doctorProfessionalId = doctorActor.professionalId;
+    if (doctorProfessionalId === null) {
+      throw new Error("doctor fixture without professional profile");
+    }
     const allergyId = generateUuidV7();
-    await db.insert(patientAllergies).values({
-      id: allergyId,
-      patientId: createdAdultPatientId,
-      category: "MEDICATION",
-      substance: "Dipirona",
-      reaction: "Urticária",
-      severity: "MODERATE",
-      status: "ACTIVE",
-      recordedBy: doctorActor.professionalId!,
-    });
-
-    const doctorView = await getPatientById(
-      doctorActor,
-      createdAdultPatientId,
-      clientMeta,
-      db,
+    await clinicA.scope.run((tx) =>
+      tx.insert(patientAllergies).values({
+        id: allergyId,
+        patientId: createdAdultPatientId,
+        category: "MEDICATION",
+        substance: "Dipirona",
+        reaction: "Urticária",
+        severity: "MODERATE",
+        status: "ACTIVE",
+        recordedBy: doctorProfessionalId,
+      }),
     );
+
+    const doctorView = await getPatientById(clinicA.scope, doctorActor, createdAdultPatientId, clientMeta);
     expect(doctorView.id).toBe(createdAdultPatientId);
-    expect(doctorView.allergies).not.toBeNull();
-    expect(doctorView.allergies?.some((a) => a.id === allergyId && a.substance === "Dipirona")).toBe(
-      true,
-    );
+    expect(doctorView.allergies?.some((a) => a.id === allergyId && a.substance === "Dipirona")).toBe(true);
 
-    const secretaryView = await getPatientById(
-      secretaryActor,
-      createdAdultPatientId,
-      clientMeta,
-      db,
-    );
+    const secretaryView = await getPatientById(clinicA.scope, secretaryActor, createdAdultPatientId, clientMeta);
     expect(secretaryView.id).toBe(createdAdultPatientId);
     expect(secretaryView.allergies).toBeNull();
 
-    const adminView = await getPatientById(
-      adminActor,
-      createdAdultPatientId,
-      clientMeta,
-      db,
-    );
+    const adminView = await getPatientById(clinicA.scope, adminActor, createdAdultPatientId, clientMeta);
     expect(adminView.allergies).toBeNull();
 
-    const viewAudits = await db
-      .select()
-      .from(auditLogs)
-      .where(
-        and(
-          eq(auditLogs.resourceId, createdAdultPatientId),
-          eq(auditLogs.action, "PATIENT_VIEWED"),
-        ),
-      );
+    const viewAudits = await auditRowsOf(clinicA.scope, createdAdultPatientId, "PATIENT_VIEWED");
     expect(viewAudits.length).toBeGreaterThanOrEqual(3);
 
     await expect(
-      getPatientById(secretaryActor, generateUuidV7(), clientMeta, db),
+      getPatientById(clinicA.scope, secretaryActor, generateUuidV7(), clientMeta),
     ).rejects.toBeInstanceOf(PatientNotFoundError);
   });
 
   it("updates patient fields transactionally for SECRETARY and DOCTOR with PATIENT_UPDATED audit log", async () => {
     const updatedBySecretary = await updatePatient(
+      clinicA.scope,
       secretaryActor,
       createdAdultPatientId,
-      {
-        phone: "(71) 98765-4321",
-        addressCity: "Lauro de Freitas",
-      },
+      { phone: "(71) 98765-4321", addressCity: "Lauro de Freitas" },
       clientMeta,
-      db,
     );
     expect(updatedBySecretary.phone).toBe("71987654321");
     expect(updatedBySecretary.addressCity).toBe("Lauro de Freitas");
 
     const updatedByDoctor = await updatePatient(
+      clinicA.scope,
       doctorActor,
       createdAdultPatientId,
-      {
-        occupation: "Professora",
-      },
+      { occupation: "Professora" },
       clientMeta,
-      db,
     );
     expect(updatedByDoctor.occupation).toBe("Professora");
 
-    const updateAudits = await db
-      .select()
-      .from(auditLogs)
-      .where(
-        and(
-          eq(auditLogs.resourceId, createdAdultPatientId),
-          eq(auditLogs.action, "PATIENT_UPDATED"),
-        ),
-      );
+    const updateAudits = await auditRowsOf(clinicA.scope, createdAdultPatientId, "PATIENT_UPDATED");
     expect(updateAudits.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("answers NotFound when clinic B reads or updates a patient of clinic A, and changes nothing", async () => {
+    await expect(
+      getPatientById(clinicB.scope, secretaryOfB, createdAdultPatientId, clientMeta),
+    ).rejects.toBeInstanceOf(PatientNotFoundError);
+
+    await expect(
+      updatePatient(clinicB.scope, secretaryOfB, createdAdultPatientId, { occupation: "Invasor" }, clientMeta),
+    ).rejects.toBeInstanceOf(PatientNotFoundError);
+
+    const unchanged = await getPatientById(clinicA.scope, secretaryActor, createdAdultPatientId, clientMeta);
+    expect(unchanged.occupation).toBe("Professora");
+    expect(await auditRowsOf(clinicB.scope, createdAdultPatientId, "PATIENT_VIEWED")).toEqual([]);
   });
 
   it("enforces RBAC on create, read, and update operations", async () => {
@@ -529,32 +430,26 @@ describe("Patients backend service (e-SUS APS / CadSUS) integration tests", () =
       phone: "71993334444",
     };
 
+    await expect(createPatient(clinicA.scope, doctorActor, validPayload, clientMeta)).rejects.toBeInstanceOf(
+      AuthorizationError,
+    );
+    await expect(createPatient(clinicA.scope, psychologistActor, validPayload, clientMeta)).rejects.toBeInstanceOf(
+      AuthorizationError,
+    );
+    await expect(createPatient(clinicA.scope, adminActor, validPayload, clientMeta)).rejects.toBeInstanceOf(
+      AuthorizationError,
+    );
     await expect(
-      createPatient(doctorActor, validPayload, clientMeta, db),
+      updatePatient(clinicA.scope, psychologistActor, createdAdultPatientId, { occupation: "Outro" }, clientMeta),
     ).rejects.toBeInstanceOf(AuthorizationError);
-
     await expect(
-      createPatient(psychologistActor, validPayload, clientMeta, db),
+      updatePatient(clinicA.scope, adminActor, createdAdultPatientId, { occupation: "Outro" }, clientMeta),
     ).rejects.toBeInstanceOf(AuthorizationError);
-
     await expect(
-      createPatient(adminActor, validPayload, clientMeta, db),
+      searchPatients(clinicA.scope, inactiveSecretaryActor, { q: "Maria" }),
     ).rejects.toBeInstanceOf(AuthorizationError);
-
     await expect(
-      updatePatient(psychologistActor, createdAdultPatientId, { occupation: "Outro" }, clientMeta, db),
-    ).rejects.toBeInstanceOf(AuthorizationError);
-
-    await expect(
-      updatePatient(adminActor, createdAdultPatientId, { occupation: "Outro" }, clientMeta, db),
-    ).rejects.toBeInstanceOf(AuthorizationError);
-
-    await expect(
-      searchPatients(inactiveSecretaryActor, { q: "Maria" }, db),
-    ).rejects.toBeInstanceOf(AuthorizationError);
-
-    await expect(
-      getPatientById(inactiveSecretaryActor, createdAdultPatientId, clientMeta, db),
+      getPatientById(clinicA.scope, inactiveSecretaryActor, createdAdultPatientId, clientMeta),
     ).rejects.toBeInstanceOf(AuthorizationError);
   });
 });

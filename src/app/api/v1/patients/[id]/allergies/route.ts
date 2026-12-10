@@ -12,11 +12,11 @@ import {
 } from "@/lib/clinical/clinical-schemas";
 import {
   AllergyNotFoundError,
-  ClinicalValidationError,
   createPatientAllergy,
   listPatientAllergies,
   updatePatientAllergy,
-} from "@/lib/clinical/clinical-service";
+} from "@/lib/clinical/allergies-service";
+import { ClinicalValidationError } from "@/lib/clinical/clinical-service";
 import { logger } from "@/lib/logger";
 import { patientIdParamSchema } from "@/lib/patients/patient-schemas";
 import { PatientNotFoundError } from "@/lib/patients/patient-service";
@@ -97,14 +97,14 @@ export async function GET(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
     const { id } = await context.params;
     const patientId = patientIdParamSchema.parse(id);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const allergies = await listPatientAllergies(actor, patientId, clientMeta);
-    const patientReported = await listPendingAllergyReports(actor, patientId, clientMeta);
+    const allergies = await listPatientAllergies(scope, actor, patientId, clientMeta);
+    const patientReported = await listPendingAllergyReports(scope, actor, patientId, clientMeta);
 
     return jsonResponse({ data: allergies, patientReported }, 200);
   } catch (error: unknown) {
@@ -124,7 +124,7 @@ export async function POST(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let body: unknown;
   try {
@@ -141,7 +141,7 @@ export async function POST(
     const patientId = patientIdParamSchema.parse(id);
     const parsedInput = createAllergySchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const created = await createPatientAllergy(actor, patientId, parsedInput, clientMeta);
+    const created = await createPatientAllergy(scope, actor, patientId, parsedInput, clientMeta);
 
     return jsonResponse({ data: created }, 201);
   } catch (error: unknown) {
@@ -161,7 +161,7 @@ export async function PATCH(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let body: unknown;
   try {
@@ -192,6 +192,7 @@ export async function PATCH(
 
     const clientMeta = extractRequestClientMetadata(request.headers);
     const updated = await updatePatientAllergy(
+      scope,
       actor,
       patientId,
       targetAllergyId,

@@ -1,11 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
-import type { AppDatabase } from "@/db";
 import { consentTerms, professionals, users } from "@/db/schema";
 import type { ConsentSignerRole } from "@/db/schema/enums";
+import type { TenantTx } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
-import type { AppTransaction } from "@/lib/audit/audit-service";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { resolveActorRole } from "./consent-access";
@@ -67,19 +66,18 @@ function generateRawConsentToken(): string {
 
 /**
  * Inserts a `PENDING` TCLE with a single-use 256-bit base64url token (persisting only its
- * SHA-256 hash) and a 24h expiry, and records the given audit action in the same transaction
- * so the term never exists without its audit trail. `beforeInsert` runs first in that
- * transaction, for checks that must hold when the term is inserted (locks, uniqueness).
+ * SHA-256 hash) and a 24h expiry, and records the given audit action on the caller's clinic
+ * transaction, so the term never exists without its audit trail. Checks that must hold when the
+ * term is inserted (locks, uniqueness) run on that same transaction before this call.
  */
 export async function issuePendingConsentTerm(
-  db: AppDatabase,
+  tx: TenantTx,
   actor: AuthActor,
   content: PendingConsentTermContent,
   audit: ConsentIssuanceAudit,
   clientMeta: RequestClientMetadata,
-  beforeInsert?: (tx: AppTransaction) => Promise<void>,
 ): Promise<CreatedConsentTermResult> {
-  const [profRow] = await db
+  const [profRow] = await tx
     .select({
       fullName: users.fullName,
       councilType: professionals.councilType,
@@ -97,47 +95,42 @@ export async function issuePendingConsentTerm(
 
   const token = generateRawConsentToken();
 
-  const created = await db.transaction(async (tx) => {
-    await beforeInsert?.(tx);
-    const [inserted] = await tx
-      .insert(consentTerms)
-      .values({
-        id: generateUuidV7(),
-        patientId: content.patientId,
-        encounterId: content.encounterId,
-        professionalId: content.professionalId,
-        templateKey: content.templateKey,
-        title: content.title,
-        bodyText: content.bodyText,
-        tokenHash: hashConsentToken(token),
-        status: "PENDING",
-        expiresAt: new Date(Date.now() + CONSENT_EXPIRY_MS),
-      })
-      .returning();
+  const [created] = await tx
+    .insert(consentTerms)
+    .values({
+      id: generateUuidV7(),
+      patientId: content.patientId,
+      encounterId: content.encounterId,
+      professionalId: content.professionalId,
+      templateKey: content.templateKey,
+      title: content.title,
+      bodyText: content.bodyText,
+      tokenHash: hashConsentToken(token),
+      status: "PENDING",
+      expiresAt: new Date(Date.now() + CONSENT_EXPIRY_MS),
+    })
+    .returning();
 
-    if (inserted === undefined) {
-      throw new Error("Consent term insert returned no row");
-    }
+  if (created === undefined) {
+    throw new Error("Consent term insert returned no row");
+  }
 
-    await recordAuditEvent(tx, {
-      actorId: actor.userId,
-      actorRole: resolveActorRole(actor),
-      action: audit.action,
-      resourceType: "consent_term",
-      resourceId: inserted.id,
-      patientId: inserted.patientId,
-      ipAddress: clientMeta.ipAddress,
-      userAgent: clientMeta.userAgent,
-      metadata: {
-        templateKey: inserted.templateKey,
-        hasEncounter: inserted.encounterId !== null,
-        ...(audit.action === "CONSENT_TERM_REISSUED"
-          ? { previousConsentId: audit.previousConsentId }
-          : {}),
-      },
-    });
-
-    return inserted;
+  await recordAuditEvent(tx, {
+    actorId: actor.userId,
+    actorRole: resolveActorRole(actor),
+    action: audit.action,
+    resourceType: "consent_term",
+    resourceId: created.id,
+    patientId: created.patientId,
+    ipAddress: clientMeta.ipAddress,
+    userAgent: clientMeta.userAgent,
+    metadata: {
+      templateKey: created.templateKey,
+      hasEncounter: created.encounterId !== null,
+      ...(audit.action === "CONSENT_TERM_REISSUED"
+        ? { previousConsentId: audit.previousConsentId }
+        : {}),
+    },
   });
 
   return {

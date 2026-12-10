@@ -1,10 +1,7 @@
 import { and, eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ZodError } from "zod";
 import type { AppDatabase } from "@/db";
-import * as schema from "@/db/schema";
 import {
   auditLogs,
   ciap2Codes,
@@ -17,6 +14,9 @@ import {
   users,
 } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
+import type { TenantScope } from "@/db/tenant-scope";
+import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
+import type { TestDatabases } from "@/test/test-clinic";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
@@ -27,18 +27,15 @@ import {
   ClinicalValidationError,
   computeClinicalRecordContentHash,
   createClinicalRecord,
-  createPatientAllergy,
   getClinicalRecordById,
   listClinicalRecords,
-  listPatientAllergies,
-  searchClinicalCodes,
   signClinicalRecord,
   updateClinicalRecord,
-  updatePatientAllergy,
 } from "./clinical-service";
 
-describe("Clinical records, allergies, addendums, and catalog codes integration tests", () => {
-  let pool: Pool;
+describe("Clinical records and addendums integration tests", () => {
+  let databases: TestDatabases;
+  let scope: TenantScope;
   let db: AppDatabase;
 
   const runSuffix = generateUuidV7().replace(/-/g, "").slice(-10);
@@ -67,10 +64,9 @@ describe("Clinical records, allergies, addendums, and catalog codes integration 
   };
 
   beforeAll(async () => {
-    pool = new Pool({
-      connectionString: inject("testDatabaseUrl"),
-    });
-    db = drizzle(pool, { schema });
+    databases = openTestDatabases();
+    db = databases.owner;
+    scope = (await createTestClinic(databases)).scope;
 
     const doctorUserId = generateUuidV7();
     const doctorProfId = generateUuidV7();
@@ -82,103 +78,111 @@ describe("Clinical records, allergies, addendums, and catalog codes integration 
     const dummyHash =
       "scrypt$N=16384,r=8,p=1$00112233445566778899aabbccddeeff$00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
 
-    await db.insert(users).values([
-      {
-        id: doctorUserId,
-        email: `doc1.clin.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Dr. Carlos Chang Teste",
-      },
-      {
-        id: secondDoctorUserId,
-        email: `doc2.clin.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Dra. Mariana Oliveira Teste",
-      },
-      {
-        id: secretaryUserId,
-        email: `sec.clin.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Secretária Clínica Teste",
-      },
-      {
-        id: adminUserId,
-        email: `adm.clin.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Admin Clínico Teste",
-      },
-    ]);
+    await scope.run((tx) =>
+      tx.insert(users).values([
+        {
+          id: doctorUserId,
+          email: `doc1.clin.${runSuffix}@clinicachang.local`,
+          passwordHash: dummyHash,
+          fullName: "Dr. Carlos Chang Teste",
+        },
+        {
+          id: secondDoctorUserId,
+          email: `doc2.clin.${runSuffix}@clinicachang.local`,
+          passwordHash: dummyHash,
+          fullName: "Dra. Mariana Oliveira Teste",
+        },
+        {
+          id: secretaryUserId,
+          email: `sec.clin.${runSuffix}@clinicachang.local`,
+          passwordHash: dummyHash,
+          fullName: "Secretária Clínica Teste",
+        },
+        {
+          id: adminUserId,
+          email: `adm.clin.${runSuffix}@clinicachang.local`,
+          passwordHash: dummyHash,
+          fullName: "Admin Clínico Teste",
+        },
+      ]),
+    );
 
     roomId = generateUuidV7();
-    await db.insert(rooms).values({
-      id: roomId,
-      code: `CLN-${runSuffix.slice(0, 8)}`,
-      namePt: `Consultório Clínico ${runSuffix}`,
-      roomType: "GENERAL",
-    });
+    await scope.run((tx) =>
+      tx.insert(rooms).values({
+        id: roomId,
+        code: `CLN-${runSuffix.slice(0, 8)}`,
+        namePt: `Consultório Clínico ${runSuffix}`,
+        roomType: "GENERAL",
+      }),
+    );
 
     generalSpecialtyId = generateUuidV7();
     allergySpecialtyId = generateUuidV7();
     ultrasoundSpecialtyId = generateUuidV7();
     psychologySpecialtyId = generateUuidV7();
 
-    await db.insert(specialties).values([
-      {
-        id: generalSpecialtyId,
-        code: `GEN_${runSuffix}`,
-        namePt: "Clínica Geral",
-        recordDomain: "MEDICAL",
-        payloadSchemaKey: "general_medicine_v1",
-        defaultDurationMin: 30,
-      },
-      {
-        id: allergySpecialtyId,
-        code: `ALG_${runSuffix}`,
-        namePt: "Alergologia e Imunologia",
-        recordDomain: "MEDICAL",
-        payloadSchemaKey: "allergy_immunology_v1",
-        defaultDurationMin: 40,
-      },
-      {
-        id: ultrasoundSpecialtyId,
-        code: `USG_${runSuffix}`,
-        namePt: "Ultrassonografia",
-        recordDomain: "MEDICAL",
-        payloadSchemaKey: "ultrasound_v1",
-        defaultDurationMin: 30,
-      },
-      {
-        id: psychologySpecialtyId,
-        code: `PSI_${runSuffix}`,
-        namePt: "Psicologia",
-        recordDomain: "PSYCHOLOGY",
-        payloadSchemaKey: "psychology_v1",
-        defaultDurationMin: 50,
-      },
-    ]);
+    await scope.run((tx) =>
+      tx.insert(specialties).values([
+        {
+          id: generalSpecialtyId,
+          code: `GEN_${runSuffix}`,
+          namePt: "Clínica Geral",
+          recordDomain: "MEDICAL",
+          payloadSchemaKey: "general_medicine_v1",
+          defaultDurationMin: 30,
+        },
+        {
+          id: allergySpecialtyId,
+          code: `ALG_${runSuffix}`,
+          namePt: "Alergologia e Imunologia",
+          recordDomain: "MEDICAL",
+          payloadSchemaKey: "allergy_immunology_v1",
+          defaultDurationMin: 40,
+        },
+        {
+          id: ultrasoundSpecialtyId,
+          code: `USG_${runSuffix}`,
+          namePt: "Ultrassonografia",
+          recordDomain: "MEDICAL",
+          payloadSchemaKey: "ultrasound_v1",
+          defaultDurationMin: 30,
+        },
+        {
+          id: psychologySpecialtyId,
+          code: `PSI_${runSuffix}`,
+          namePt: "Psicologia",
+          recordDomain: "PSYCHOLOGY",
+          payloadSchemaKey: "psychology_v1",
+          defaultDurationMin: 50,
+        },
+      ]),
+    );
 
-    await db.insert(professionals).values([
-      {
-        id: doctorProfId,
-        userId: doctorUserId,
-        councilType: "CRM",
-        councilNumber: `C1${runSuffix.slice(-6)}`,
-        councilUf: "BA",
-        cboCode: "225125",
-        defaultRoomId: roomId,
-        signatureTitlePt: `Dr. Carlos Chang Teste — CRM-BA C1${runSuffix.slice(-6)}`,
-      },
-      {
-        id: secondDoctorProfId,
-        userId: secondDoctorUserId,
-        councilType: "CRM",
-        councilNumber: `C2${runSuffix.slice(-6)}`,
-        councilUf: "BA",
-        cboCode: "225320",
-        defaultRoomId: roomId,
-        signatureTitlePt: `Dra. Mariana Oliveira Teste — CRM-BA C2${runSuffix.slice(-6)}`,
-      },
-    ]);
+    await scope.run((tx) =>
+      tx.insert(professionals).values([
+        {
+          id: doctorProfId,
+          userId: doctorUserId,
+          councilType: "CRM",
+          councilNumber: `C1${runSuffix.slice(-6)}`,
+          councilUf: "BA",
+          cboCode: "225125",
+          defaultRoomId: roomId,
+          signatureTitlePt: `Dr. Carlos Chang Teste — CRM-BA C1${runSuffix.slice(-6)}`,
+        },
+        {
+          id: secondDoctorProfId,
+          userId: secondDoctorUserId,
+          councilType: "CRM",
+          councilNumber: `C2${runSuffix.slice(-6)}`,
+          councilUf: "BA",
+          cboCode: "225320",
+          defaultRoomId: roomId,
+          signatureTitlePt: `Dra. Mariana Oliveira Teste — CRM-BA C2${runSuffix.slice(-6)}`,
+        },
+      ]),
+    );
 
     // Ensure CID-10 and CIAP-2 test codes exist in test DB
     await db
@@ -221,67 +225,71 @@ describe("Clinical records, allergies, addendums, and catalog codes integration 
       .onConflictDoNothing({ target: ciap2Codes.code });
 
     patientId = generateUuidV7();
-    await db.insert(patients).values({
-      id: patientId,
-      fullName: `Paciente Clínico ${runSuffix}`,
-      birthDate: "1988-04-12",
-      biologicalSex: "FEMALE",
-      motherName: "Maria Teste",
-      phone: "71999997777",
-      createdBy: secretaryUserId,
-    });
+    await scope.run((tx) =>
+      tx.insert(patients).values({
+        id: patientId,
+        fullName: `Paciente Clínico ${runSuffix}`,
+        birthDate: "1988-04-12",
+        biologicalSex: "FEMALE",
+        motherName: "Maria Teste",
+        phone: "71999997777",
+        createdBy: secretaryUserId,
+      }),
+    );
 
     encounterGeneralId = generateUuidV7();
     encounterAllergyId = generateUuidV7();
     encounterUltrasoundId = generateUuidV7();
     encounterPsychologyId = generateUuidV7();
 
-    await db.insert(encounters).values([
-      {
-        id: encounterGeneralId,
-        patientId,
-        professionalId: doctorProfId,
-        specialtyId: generalSpecialtyId,
-        roomId,
-        queueNumber: `G${runSuffix.slice(-5)}`,
-        priorityLevel: "NORMAL",
-        status: "IN_PROGRESS",
-        checkedInBy: secretaryUserId,
-      },
-      {
-        id: encounterAllergyId,
-        patientId,
-        professionalId: doctorProfId,
-        specialtyId: allergySpecialtyId,
-        roomId,
-        queueNumber: `A${runSuffix.slice(-5)}`,
-        priorityLevel: "NORMAL",
-        status: "IN_PROGRESS",
-        checkedInBy: secretaryUserId,
-      },
-      {
-        id: encounterUltrasoundId,
-        patientId,
-        professionalId: secondDoctorProfId,
-        specialtyId: ultrasoundSpecialtyId,
-        roomId,
-        queueNumber: `U${runSuffix.slice(-5)}`,
-        priorityLevel: "NORMAL",
-        status: "IN_PROGRESS",
-        checkedInBy: secretaryUserId,
-      },
-      {
-        id: encounterPsychologyId,
-        patientId,
-        professionalId: doctorProfId,
-        specialtyId: psychologySpecialtyId,
-        roomId,
-        queueNumber: `P${runSuffix.slice(-5)}`,
-        priorityLevel: "NORMAL",
-        status: "IN_PROGRESS",
-        checkedInBy: secretaryUserId,
-      },
-    ]);
+    await scope.run((tx) =>
+      tx.insert(encounters).values([
+        {
+          id: encounterGeneralId,
+          patientId,
+          professionalId: doctorProfId,
+          specialtyId: generalSpecialtyId,
+          roomId,
+          queueNumber: `G${runSuffix.slice(-5)}`,
+          priorityLevel: "NORMAL",
+          status: "IN_PROGRESS",
+          checkedInBy: secretaryUserId,
+        },
+        {
+          id: encounterAllergyId,
+          patientId,
+          professionalId: doctorProfId,
+          specialtyId: allergySpecialtyId,
+          roomId,
+          queueNumber: `A${runSuffix.slice(-5)}`,
+          priorityLevel: "NORMAL",
+          status: "IN_PROGRESS",
+          checkedInBy: secretaryUserId,
+        },
+        {
+          id: encounterUltrasoundId,
+          patientId,
+          professionalId: secondDoctorProfId,
+          specialtyId: ultrasoundSpecialtyId,
+          roomId,
+          queueNumber: `U${runSuffix.slice(-5)}`,
+          priorityLevel: "NORMAL",
+          status: "IN_PROGRESS",
+          checkedInBy: secretaryUserId,
+        },
+        {
+          id: encounterPsychologyId,
+          patientId,
+          professionalId: doctorProfId,
+          specialtyId: psychologySpecialtyId,
+          roomId,
+          queueNumber: `P${runSuffix.slice(-5)}`,
+          priorityLevel: "NORMAL",
+          status: "IN_PROGRESS",
+          checkedInBy: secretaryUserId,
+        },
+      ]),
+    );
 
     doctorActor = {
       userId: doctorUserId,
@@ -323,11 +331,12 @@ describe("Clinical records, allergies, addendums, and catalog codes integration 
   });
 
   afterAll(async () => {
-    await pool.end();
+    await databases.end();
   });
 
   it("creates and updates a DRAFT clinical record (CLINICA_GERAL) with atomic audit logs", async () => {
     const created = await createClinicalRecord(
+      scope,
       doctorActor,
       {
         encounterId: encounterGeneralId,
@@ -356,7 +365,6 @@ describe("Clinical records, allergies, addendums, and catalog codes integration 
         },
       },
       clientMeta,
-      db,
     );
 
     createdGeneralRecordId = created.id;
@@ -374,22 +382,22 @@ describe("Clinical records, allergies, addendums, and catalog codes integration 
     // Rejects another doctor trying to edit someone else's DRAFT
     await expect(
       updateClinicalRecord(
+        scope,
         secondDoctorActor,
         created.id,
         { assessment: "Tentativa de outro médico" },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     // Rejects a write based on an outdated version of the draft
     await expect(
       updateClinicalRecord(
+        scope,
         doctorActor,
         created.id,
         { expectedUpdatedAt: new Date(0).toISOString(), assessment: "Versão antiga" },
         clientMeta,
-        db,
       ),
     ).rejects.toMatchObject({ code: "CLINICAL_RECORD_STALE" });
 
@@ -397,24 +405,25 @@ describe("Clinical records, allergies, addendums, and catalog codes integration 
     const editorId = generateUuidV7();
     const staleVersion = new Date(0).toISOString();
     await updateClinicalRecord(
+      scope,
       doctorActor,
       created.id,
       { editorId, objective: "Primeira tentativa" },
       clientMeta,
-      db,
     );
     await expect(
       updateClinicalRecord(
+        scope,
         doctorActor,
         created.id,
         { editorId, expectedUpdatedAt: staleVersion, objective: "Nova tentativa" },
         clientMeta,
-        db,
       ),
     ).resolves.toMatchObject({ objective: "Nova tentativa" });
 
     // Owner updates DRAFT successfully
     const updated = await updateClinicalRecord(
+      scope,
       doctorActor,
       created.id,
       {
@@ -436,7 +445,6 @@ describe("Clinical records, allergies, addendums, and catalog codes integration 
         },
       },
       clientMeta,
-      db,
     );
 
     expect(updated.status).toBe("DRAFT");
@@ -456,6 +464,7 @@ describe("Clinical records, allergies, addendums, and catalog codes integration 
 
   it("supports ALERGOLOGIA and ULTRASSONOGRAFIA versioned specialty payloads and blocks PSYCHOLOGY domain", async () => {
     const allergyRecord = await createClinicalRecord(
+      scope,
       doctorActor,
       {
         encounterId: encounterAllergyId,
@@ -482,13 +491,13 @@ describe("Clinical records, allergies, addendums, and catalog codes integration 
         },
       },
       clientMeta,
-      db,
     );
 
     expect(allergyRecord.schemaVersion).toBe("allergy_immunology_v1");
     expect(allergyRecord.specialtyPayload.specialty).toBe("ALERGOLOGIA");
 
     const usgRecord = await createClinicalRecord(
+      scope,
       secondDoctorActor,
       {
         encounterId: encounterUltrasoundId,
@@ -510,7 +519,6 @@ describe("Clinical records, allergies, addendums, and catalog codes integration 
         },
       },
       clientMeta,
-      db,
     );
 
     expect(usgRecord.schemaVersion).toBe("ultrasound_v1");
@@ -519,6 +527,7 @@ describe("Clinical records, allergies, addendums, and catalog codes integration 
     // Must block creating a PSYCHOLOGY specialty record in medical clinical_records
     await expect(
       createClinicalRecord(
+        scope,
         doctorActor,
         {
           encounterId: encounterPsychologyId,
@@ -528,13 +537,13 @@ describe("Clinical records, allergies, addendums, and catalog codes integration 
           },
         },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(ClinicalValidationError);
 
     // Invalid payload schemaVersion must fail Zod validation
     await expect(
       createClinicalRecord(
+        scope,
         doctorActor,
         {
           encounterId: encounterGeneralId,
@@ -545,7 +554,6 @@ describe("Clinical records, allergies, addendums, and catalog codes integration 
           },
         },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(ZodError);
   });
@@ -554,6 +562,7 @@ describe("Clinical records, allergies, addendums, and catalog codes integration 
     // Addendum on DRAFT must be rejected
     await expect(
       addClinicalRecordAddendum(
+        scope,
         doctorActor,
         createdGeneralRecordId,
         {
@@ -561,16 +570,15 @@ describe("Clinical records, allergies, addendums, and catalog codes integration 
           content: "Não deve permitir adendo em rascunho.",
         },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(ClinicalValidationError);
 
     // Sign record
     const signed = await signClinicalRecord(
+      scope,
       doctorActor,
       createdGeneralRecordId,
       clientMeta,
-      db,
     );
 
     expect(signed.status).toBe("SIGNED");
@@ -600,11 +608,11 @@ describe("Clinical records, allergies, addendums, and catalog codes integration 
     let updateErr: unknown;
     try {
       await updateClinicalRecord(
+        scope,
         doctorActor,
         createdGeneralRecordId,
         { assessment: "Tentativa de alteração pós-assinatura" },
         clientMeta,
-        db,
       );
     } catch (error: unknown) {
       updateErr = error;
@@ -620,11 +628,12 @@ describe("Clinical records, allergies, addendums, and catalog codes integration 
 
     // Re-signing a SIGNED record must also fail with ClinicalRecordImmutableError (409)
     await expect(
-      signClinicalRecord(doctorActor, createdGeneralRecordId, clientMeta, db),
+      signClinicalRecord(scope, doctorActor, createdGeneralRecordId, clientMeta),
     ).rejects.toBeInstanceOf(ClinicalRecordImmutableError);
 
     // Append-only addendum on SIGNED record succeeds
     const addendum = await addClinicalRecordAddendum(
+      scope,
       doctorActor,
       createdGeneralRecordId,
       {
@@ -632,7 +641,6 @@ describe("Clinical records, allergies, addendums, and catalog codes integration 
         content: "Paciente orientada a aferir PA diariamente e trazer diário no retorno.",
       },
       clientMeta,
-      db,
     );
 
     expect(addendum.clinicalRecordId).toBe(createdGeneralRecordId);
@@ -641,29 +649,29 @@ describe("Clinical records, allergies, addendums, and catalog codes integration 
 
     // Get by ID and List include addendums and write CLINICAL_RECORD_VIEWED audit logs
     const detail = await getClinicalRecordById(
+      scope,
       doctorActor,
       createdGeneralRecordId,
       clientMeta,
-      db,
     );
     expect(detail.addendums).toHaveLength(1);
     expect(detail.addendums[0]?.id).toBe(addendum.id);
 
     const listedByPatient = await listClinicalRecords(
+      scope,
       doctorActor,
       { patientId },
       clientMeta,
-      db,
     );
     expect(listedByPatient.length).toBeGreaterThanOrEqual(3);
     const matchingRecord = listedByPatient.find((r) => r.id === createdGeneralRecordId);
     expect(matchingRecord?.addendums).toHaveLength(1);
 
     const listedByEncounter = await listClinicalRecords(
+      scope,
       doctorActor,
       { encounterId: encounterGeneralId },
       clientMeta,
-      db,
     );
     expect(listedByEncounter).toHaveLength(1);
     expect(listedByEncounter[0]?.id).toBe(createdGeneralRecordId);
@@ -702,101 +710,23 @@ describe("Clinical records, allergies, addendums, and catalog codes integration 
     expect(viewedAudits.length).toBeGreaterThanOrEqual(3);
 
     await expect(
-      getClinicalRecordById(doctorActor, generateUuidV7(), clientMeta, db),
+      getClinicalRecordById(scope, doctorActor, generateUuidV7(), clientMeta),
     ).rejects.toBeInstanceOf(ClinicalRecordNotFoundError);
   });
 
-  it("performs patient allergy CRUD with audit logs", async () => {
-    const created = await createPatientAllergy(
-      doctorActor,
-      patientId,
-      {
-        category: "MEDICATION",
-        substance: "Dipirona sódica",
-        reaction: "Angioedema periorbital",
-        severity: "SEVERE",
-      },
-      clientMeta,
-      db,
-    );
-
-    expect(created.substance).toBe("Dipirona sódica");
-    expect(created.severity).toBe("SEVERE");
-    expect(created.status).toBe("ACTIVE");
-    expect(created.recordedByProfessional.fullName).toBe("Dr. Carlos Chang Teste");
-
-    const listed = await listPatientAllergies(doctorActor, patientId, clientMeta, db);
-    expect(listed.some((a) => a.id === created.id)).toBe(true);
-
-    const updated = await updatePatientAllergy(
-      doctorActor,
-      patientId,
-      created.id,
-      {
-        severity: "LIFE_THREATENING",
-        status: "ACTIVE",
-        reaction: "Angioedema e broncoespasmo",
-      },
-      clientMeta,
-      db,
-    );
-
-    expect(updated.severity).toBe("LIFE_THREATENING");
-    expect(updated.reaction).toBe("Angioedema e broncoespasmo");
-
-    const allergyAudits = await db
-      .select()
-      .from(auditLogs)
-      .where(eq(auditLogs.resourceId, created.id));
-    const actions = allergyAudits.map((a) => a.action);
-    expect(actions).toContain("PATIENT_ALLERGY_CREATED");
-    expect(actions).toContain("PATIENT_ALLERGY_UPDATED");
-  });
-
-  it("searches CID-10 and CIAP-2 reference catalogs by code and Portuguese description", async () => {
-    const cidByCode = await searchClinicalCodes(
-      doctorActor,
-      { system: "CID10", q: "J30" },
-      db,
-    );
-    expect(cidByCode.system).toBe("CID10");
-    expect(cidByCode.items.some((item) => item.code === "J30.4")).toBe(true);
-
-    const cidByDesc = await searchClinicalCodes(
-      doctorActor,
-      { system: "CID10", q: "Hipertensão" },
-      db,
-    );
-    expect(cidByDesc.items.some((item) => item.code === "I10")).toBe(true);
-
-    const ciapByCode = await searchClinicalCodes(
-      doctorActor,
-      { system: "CIAP2", q: "R97" },
-      db,
-    );
-    expect(ciapByCode.system).toBe("CIAP2");
-    expect(ciapByCode.items.some((item) => item.code === "R97")).toBe(true);
-
-    const ciapByDesc = await searchClinicalCodes(
-      doctorActor,
-      { system: "CIAP2", q: "Rinite" },
-      db,
-    );
-    expect(ciapByDesc.items.some((item) => item.code === "R97")).toBe(true);
-  });
-
-  it("enforces 403 RBAC denial for SECRETARY and ADMIN-only across clinical records, allergies, and catalogs", async () => {
+  it("enforces 403 RBAC denial for SECRETARY and ADMIN-only across clinical records", async () => {
     for (const deniedActor of [secretaryActor, adminActor]) {
       await expect(
-        listClinicalRecords(deniedActor, { patientId }, clientMeta, db),
+        listClinicalRecords(scope, deniedActor, { patientId }, clientMeta),
       ).rejects.toBeInstanceOf(AuthorizationError);
 
       await expect(
-        getClinicalRecordById(deniedActor, createdGeneralRecordId, clientMeta, db),
+        getClinicalRecordById(scope, deniedActor, createdGeneralRecordId, clientMeta),
       ).rejects.toBeInstanceOf(AuthorizationError);
 
       await expect(
         createClinicalRecord(
+          scope,
           deniedActor,
           {
             encounterId: encounterGeneralId,
@@ -806,54 +736,31 @@ describe("Clinical records, allergies, addendums, and catalog codes integration 
             },
           },
           clientMeta,
-          db,
         ),
       ).rejects.toBeInstanceOf(AuthorizationError);
 
       await expect(
         updateClinicalRecord(
+          scope,
           deniedActor,
           createdGeneralRecordId,
           { assessment: "Proibido" },
           clientMeta,
-          db,
         ),
       ).rejects.toBeInstanceOf(AuthorizationError);
 
       await expect(
-        signClinicalRecord(deniedActor, createdGeneralRecordId, clientMeta, db),
+        signClinicalRecord(scope, deniedActor, createdGeneralRecordId, clientMeta),
       ).rejects.toBeInstanceOf(AuthorizationError);
 
       await expect(
         addClinicalRecordAddendum(
+          scope,
           deniedActor,
           createdGeneralRecordId,
           { reason: "Proibido", content: "Sem permissão" },
           clientMeta,
-          db,
         ),
-      ).rejects.toBeInstanceOf(AuthorizationError);
-
-      await expect(
-        listPatientAllergies(deniedActor, patientId, clientMeta, db),
-      ).rejects.toBeInstanceOf(AuthorizationError);
-
-      await expect(
-        createPatientAllergy(
-          deniedActor,
-          patientId,
-          {
-            category: "FOOD",
-            substance: "Camarão",
-            severity: "MODERATE",
-          },
-          clientMeta,
-          db,
-        ),
-      ).rejects.toBeInstanceOf(AuthorizationError);
-
-      await expect(
-        searchClinicalCodes(deniedActor, { system: "CID10", q: "I10" }, db),
       ).rejects.toBeInstanceOf(AuthorizationError);
     }
   });

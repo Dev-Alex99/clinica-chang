@@ -1,7 +1,5 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
-import type { AppDatabase } from "@/db";
 import {
   attachments,
   encounters,
@@ -16,6 +14,7 @@ import {
   EXAM_RESULT_CLASSIFICATIONS,
 } from "@/db/schema/enums";
 import { generateUuidV7 } from "@/db/uuid";
+import type { TenantScope } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { DbOrTx } from "@/lib/audit/audit-service";
 import { AuthorizationError } from "@/lib/auth/rbac";
@@ -215,10 +214,10 @@ async function loadExamOrderDetail(
  * - Writes a fail-closed `EXAM_ORDERS_VIEWED` audit event.
  */
 export async function listExamOrders(
+  scope: TenantScope,
   actor: AuthActor,
   rawQuery: ListExamOrdersInput,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<readonly ExamOrderDetail[]> {
   const clinicalAccess = isDoctorWithActiveCrm(actor);
   const receptionOnly = isReceptionOnlyActor(actor);
@@ -234,76 +233,78 @@ export async function listExamOrders(
 
   const parsed = listExamOrdersQuerySchema.parse(rawQuery);
 
-  const [patient] = await db
-    .select({ id: patients.id })
-    .from(patients)
-    .where(eq(patients.id, parsed.patientId))
-    .limit(1);
+  return scope.run(async (tx) => {
+    const [patient] = await tx
+      .select({ id: patients.id })
+      .from(patients)
+      .where(eq(patients.id, parsed.patientId))
+      .limit(1);
 
-  if (patient === undefined) {
-    throw new PatientNotFoundError(parsed.patientId);
-  }
+    if (patient === undefined) {
+      throw new PatientNotFoundError(parsed.patientId);
+    }
 
-  const conditions = [eq(examOrders.patientId, parsed.patientId)];
+    const conditions = [eq(examOrders.patientId, parsed.patientId)];
 
-  if (receptionOnly) {
-    conditions.push(inArray(examOrders.status, [...RECEPTION_VISIBLE_STATUSES]));
-  }
+    if (receptionOnly) {
+      conditions.push(inArray(examOrders.status, [...RECEPTION_VISIBLE_STATUSES]));
+    }
 
-  if (parsed.status !== undefined) {
-    conditions.push(eq(examOrders.status, parsed.status));
-  }
+    if (parsed.status !== undefined) {
+      conditions.push(eq(examOrders.status, parsed.status));
+    }
 
-  const rows = await db
-    .select({
-      order: examOrders,
-      requestedByProfessionalName: users.fullName,
-      attachmentId: attachments.id,
-      attachmentFileName: attachments.fileName,
-      attachmentMimeType: attachments.mimeType,
-    })
-    .from(examOrders)
-    .innerJoin(professionals, eq(examOrders.requestedByProfessionalId, professionals.id))
-    .innerJoin(users, eq(professionals.userId, users.id))
-    .leftJoin(attachments, eq(examOrders.resultAttachmentId, attachments.id))
-    .where(and(...conditions))
-    .orderBy(desc(examOrders.createdAt));
+    const rows = await tx
+      .select({
+        order: examOrders,
+        requestedByProfessionalName: users.fullName,
+        attachmentId: attachments.id,
+        attachmentFileName: attachments.fileName,
+        attachmentMimeType: attachments.mimeType,
+      })
+      .from(examOrders)
+      .innerJoin(professionals, eq(examOrders.requestedByProfessionalId, professionals.id))
+      .innerJoin(users, eq(professionals.userId, users.id))
+      .leftJoin(attachments, eq(examOrders.resultAttachmentId, attachments.id))
+      .where(and(...conditions))
+      .orderBy(desc(examOrders.createdAt));
 
-  await recordAuditEvent(db, {
-    actorId: actor.userId,
-    actorRole: resolveActorRole(actor),
-    action: "EXAM_ORDERS_VIEWED",
-    resourceType: "exam_order",
-    resourceId: null,
-    patientId: parsed.patientId,
-    ipAddress: clientMeta?.ipAddress ?? null,
-    userAgent: clientMeta?.userAgent ?? null,
-    metadata: {
-      resultCount: rows.length,
-      statusFilter: parsed.status ?? null,
-      restrictedView: receptionOnly,
-    },
-  });
+    await recordAuditEvent(tx, {
+      actorId: actor.userId,
+      actorRole: resolveActorRole(actor),
+      action: "EXAM_ORDERS_VIEWED",
+      resourceType: "exam_order",
+      resourceId: null,
+      patientId: parsed.patientId,
+      ipAddress: clientMeta?.ipAddress ?? null,
+      userAgent: clientMeta?.userAgent ?? null,
+      metadata: {
+        resultCount: rows.length,
+        statusFilter: parsed.status ?? null,
+        restrictedView: receptionOnly,
+      },
+    });
 
-  return rows.map((row) => {
-    const resultAttachment: ExamOrderAttachmentMetadata | null =
-      row.attachmentId !== null &&
-      row.attachmentFileName !== null &&
-      row.attachmentMimeType !== null
-        ? {
-            id: row.attachmentId,
-            fileName: row.attachmentFileName,
-            mimeType: row.attachmentMimeType,
-          }
-        : null;
+    return rows.map((row) => {
+      const resultAttachment: ExamOrderAttachmentMetadata | null =
+        row.attachmentId !== null &&
+        row.attachmentFileName !== null &&
+        row.attachmentMimeType !== null
+          ? {
+              id: row.attachmentId,
+              fileName: row.attachmentFileName,
+              mimeType: row.attachmentMimeType,
+            }
+          : null;
 
-    const detail: ExamOrderDetail = {
-      ...row.order,
-      requestedByProfessionalName: row.requestedByProfessionalName,
-      resultAttachment,
-    };
+      const detail: ExamOrderDetail = {
+        ...row.order,
+        requestedByProfessionalName: row.requestedByProfessionalName,
+        resultAttachment,
+      };
 
-    return receptionOnly ? redactForReception(detail) : detail;
+      return receptionOnly ? redactForReception(detail) : detail;
+    });
   });
 }
 
@@ -313,10 +314,10 @@ export async function listExamOrders(
  * Executes insert + `EXAM_ORDER_CREATED` audit log atomically (fail-closed).
  */
 export async function createExamOrder(
+  scope: TenantScope,
   actor: AuthActor,
   rawInput: CreateExamOrderInput,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<ExamOrderDetail> {
   if (!isDoctorWithActiveCrm(actor) || actor.professionalId === null) {
     throw new AuthorizationError({
@@ -330,7 +331,7 @@ export async function createExamOrder(
   const requestedByProfessionalId = actor.professionalId;
   const parsed = createExamOrderSchema.parse(rawInput);
 
-  return db.transaction(async (tx) => {
+  return scope.run(async (tx) => {
     const [patient] = await tx
       .select({ id: patients.id })
       .from(patients)
@@ -407,11 +408,11 @@ export async function createExamOrder(
  * - Executes update + `EXAM_ORDER_UPDATED` audit log atomically (fail-closed).
  */
 export async function updateExamOrder(
+  scope: TenantScope,
   actor: AuthActor,
   rawId: string,
   rawInput: UpdateExamOrderInput,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<ExamOrderDetail> {
   const isDoctor = isDoctorWithActiveCrm(actor);
   const isSecretary = !isDoctor && hasRole(actor, "SECRETARY");
@@ -452,7 +453,7 @@ export async function updateExamOrder(
     }
   }
 
-  return db.transaction(async (tx) => {
+  return scope.run(async (tx) => {
     const [existing] = await tx
       .select()
       .from(examOrders)

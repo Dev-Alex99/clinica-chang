@@ -1,6 +1,5 @@
 import { and, desc, eq, ne, or } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
 import type { AppDatabase } from "@/db";
 import {
   consentTerms,
@@ -9,6 +8,8 @@ import {
   professionals,
   users,
 } from "@/db/schema";
+import { locateTenantScope } from "@/db/tenant-scope";
+import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { canAccessPsychologyRecord } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
@@ -99,8 +100,8 @@ export interface RenderedConsentPdf {
   readonly fileName: string;
 }
 
-async function loadEffectiveClinicProfile(db: AppDatabase): Promise<ConsentClinicProfile> {
-  return toClinicContactBlock(await getClinicBranding(db));
+async function loadEffectiveClinicProfile(tx: TenantTx): Promise<ConsentClinicProfile> {
+  return toClinicContactBlock(await getClinicBranding(tx));
 }
 
 /**
@@ -109,16 +110,16 @@ async function loadEffectiveClinicProfile(db: AppDatabase): Promise<ConsentClini
  * Strictly isolates `PSICOLOGIA_CONTRATO_SIGILO` to the owning CRP `PSYCHOLOGIST`.
  */
 export async function listPatientConsents(
+  scope: TenantScope,
   actor: AuthActor,
   rawFilter: ListPatientConsentsFilter,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<readonly ConsentTermSummary[]> {
   const isDoctor = isDoctorWithCrm(actor);
   const isPsychologist = isPsychologistWithCrp(actor);
 
   if (!isDoctor && !isPsychologist) {
-    await denyConsentAccess(db, actor, {
+    await denyConsentAccess(scope, actor, {
       resource: "medical_documents",
       action: "read",
       reason: "Non-clinical actor attempted to list patient consent terms",
@@ -152,34 +153,36 @@ export async function listPatientConsents(
     conditions.push(ne(consentTerms.templateKey, PSYCHOLOGY_CONSENT_TEMPLATE_KEY));
   }
 
-  const rows = await db
-    .select({
-      id: consentTerms.id,
-      patientId: consentTerms.patientId,
-      encounterId: consentTerms.encounterId,
-      professionalId: consentTerms.professionalId,
-      professionalName: users.fullName,
-      councilType: professionals.councilType,
-      councilNumber: professionals.councilNumber,
-      councilUf: professionals.councilUf,
-      templateKey: consentTerms.templateKey,
-      title: consentTerms.title,
-      status: consentTerms.status,
-      failedSignAttempts: consentTerms.failedSignAttempts,
-      signerName: consentTerms.signerName,
-      signerRole: consentTerms.signerRole,
-      signerCpf: consentTerms.signerCpf,
-      signerIdentityVerified: consentTerms.signerIdentityVerified,
-      contentHash: consentTerms.contentHash,
-      expiresAt: consentTerms.expiresAt,
-      signedAt: consentTerms.signedAt,
-      createdAt: consentTerms.createdAt,
-    })
-    .from(consentTerms)
-    .innerJoin(professionals, eq(consentTerms.professionalId, professionals.id))
-    .innerJoin(users, eq(professionals.userId, users.id))
-    .where(and(...conditions))
-    .orderBy(desc(consentTerms.createdAt));
+  const rows = await scope.run((tx) =>
+    tx
+      .select({
+        id: consentTerms.id,
+        patientId: consentTerms.patientId,
+        encounterId: consentTerms.encounterId,
+        professionalId: consentTerms.professionalId,
+        professionalName: users.fullName,
+        councilType: professionals.councilType,
+        councilNumber: professionals.councilNumber,
+        councilUf: professionals.councilUf,
+        templateKey: consentTerms.templateKey,
+        title: consentTerms.title,
+        status: consentTerms.status,
+        failedSignAttempts: consentTerms.failedSignAttempts,
+        signerName: consentTerms.signerName,
+        signerRole: consentTerms.signerRole,
+        signerCpf: consentTerms.signerCpf,
+        signerIdentityVerified: consentTerms.signerIdentityVerified,
+        contentHash: consentTerms.contentHash,
+        expiresAt: consentTerms.expiresAt,
+        signedAt: consentTerms.signedAt,
+        createdAt: consentTerms.createdAt,
+      })
+      .from(consentTerms)
+      .innerJoin(professionals, eq(consentTerms.professionalId, professionals.id))
+      .innerJoin(users, eq(professionals.userId, users.id))
+      .where(and(...conditions))
+      .orderBy(desc(consentTerms.createdAt)),
+  );
 
   const now = new Date();
   return rows.map((row) => ({
@@ -208,16 +211,16 @@ export async function listPatientConsents(
  * (persisting only its SHA-256 hash), 24h expiry, and fail-closed `CONSENT_TERM_CREATED` audit log.
  */
 export async function createConsentTerm(
+  scope: TenantScope,
   actor: AuthActor,
   rawInput: CreateConsentTermInput,
   clientMeta: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<CreatedConsentTermResult> {
   const isDoctor = isDoctorWithCrm(actor);
   const isPsychologist = isPsychologistWithCrp(actor);
 
   if (!isDoctor && !isPsychologist) {
-    await denyConsentAccess(db, actor, {
+    await denyConsentAccess(scope, actor, {
       resource: "medical_documents",
       action: "create",
       reason: "Non-clinical actor attempted to create a consent term",
@@ -229,7 +232,7 @@ export async function createConsentTerm(
   const parsed = createConsentTermSchema.parse(rawInput);
 
   if (isPsychologyConsentTemplateKey(parsed.templateKey) && !isPsychologist) {
-    await denyConsentAccess(db, actor, {
+    await denyConsentAccess(scope, actor, {
       resource: "psychology_documents",
       action: "create",
       patientId: parsed.patientId,
@@ -242,7 +245,7 @@ export async function createConsentTerm(
 
   const professionalId = actor.professionalId;
   if (professionalId === null || professionalId.trim().length === 0) {
-    return await denyConsentAccess(db, actor, {
+    return await denyConsentAccess(scope, actor, {
       resource: "medical_documents",
       action: "create",
       patientId: parsed.patientId,
@@ -252,61 +255,77 @@ export async function createConsentTerm(
     });
   }
 
-  // Verify patient exists
-  const [patientRow] = await db
-    .select({ id: patients.id })
-    .from(patients)
-    .where(eq(patients.id, parsed.patientId))
-    .limit(1);
-
-  if (patientRow === undefined) {
-    throw new ConsentTermNotFoundError("Paciente não encontrado.");
-  }
-
-  // Verify encounter if provided
-  const encounterId = parsed.encounterId ?? null;
-  if (encounterId !== null) {
-    const [encounterRow] = await db
-      .select({ id: encounters.id, patientId: encounters.patientId })
-      .from(encounters)
-      .where(eq(encounters.id, encounterId))
+  return scope.run(async (tx) => {
+    // Verify patient exists
+    const [patientRow] = await tx
+      .select({ id: patients.id })
+      .from(patients)
+      .where(eq(patients.id, parsed.patientId))
       .limit(1);
 
-    if (encounterRow === undefined) {
-      throw new ConsentTermNotFoundError("Atendimento não encontrado.");
+    if (patientRow === undefined) {
+      throw new ConsentTermNotFoundError("Paciente não encontrado.");
     }
 
-    if (encounterRow.patientId !== parsed.patientId) {
-      throw new ConsentTermConflictError(
-        "CONSENT_ENCOUNTER_MISMATCH",
-        "O atendimento informado não pertence ao paciente selecionado.",
-      );
-    }
-  }
+    // Verify encounter if provided
+    const encounterId = parsed.encounterId ?? null;
+    if (encounterId !== null) {
+      const [encounterRow] = await tx
+        .select({ id: encounters.id, patientId: encounters.patientId })
+        .from(encounters)
+        .where(eq(encounters.id, encounterId))
+        .limit(1);
 
-  return issuePendingConsentTerm(
-    db,
-    actor,
-    {
-      patientId: parsed.patientId,
-      encounterId,
-      professionalId,
-      templateKey: parsed.templateKey,
-      title: parsed.title,
-      bodyText: parsed.bodyText,
-    },
-    { action: "CONSENT_TERM_CREATED" },
-    clientMeta,
-  );
+      if (encounterRow === undefined) {
+        throw new ConsentTermNotFoundError("Atendimento não encontrado.");
+      }
+
+      if (encounterRow.patientId !== parsed.patientId) {
+        throw new ConsentTermConflictError(
+          "CONSENT_ENCOUNTER_MISMATCH",
+          "O atendimento informado não pertence ao paciente selecionado.",
+        );
+      }
+    }
+
+    return issuePendingConsentTerm(
+      tx,
+      actor,
+      {
+        patientId: parsed.patientId,
+        encounterId,
+        professionalId,
+        templateKey: parsed.templateKey,
+        title: parsed.title,
+        bodyText: parsed.bodyText,
+      },
+      { action: "CONSENT_TERM_CREATED" },
+      clientMeta,
+    );
+  });
 }
 
 /**
- * Public check validating a TCLE signature link token and returning safe display metadata.
- * Throws 404 when unknown/malformed, or 410 when already signed or expired.
+ * Scope of the clinic that issued a TCLE signing token (`locate_clinic_by_consent_token`). The
+ * public route has no session: the link alone decides the clinic. An unknown token, or one of a
+ * suspended clinic, is the same 404 as a malformed one. `database` is the connection pool to use
+ * (tests pass the app-role pool).
+ */
+export async function scopeOfConsentToken(tokenHash: string, database?: AppDatabase): Promise<TenantScope> {
+  const scope = await locateTenantScope("consentToken", tokenHash, database);
+  if (scope === null) {
+    throw new ConsentTermNotFoundError();
+  }
+  return scope;
+}
+
+/**
+ * Public check validating a TCLE signature link token and returning safe display metadata of the
+ * clinic that issued it. Throws 404 when unknown/malformed, or 410 when already signed or expired.
  */
 export async function getPublicConsentByToken(
   rawToken: string,
-  db: AppDatabase = getDb(),
+  database?: AppDatabase,
 ): Promise<PublicConsentMetadata> {
   const trimmedToken = rawToken.trim();
   if (trimmedToken.length === 0) {
@@ -314,58 +333,62 @@ export async function getPublicConsentByToken(
   }
 
   const tokenHash = hashConsentToken(trimmedToken);
-  const [row] = await db
-    .select({
-      id: consentTerms.id,
-      title: consentTerms.title,
-      bodyText: consentTerms.bodyText,
-      status: consentTerms.status,
-      expiresAt: consentTerms.expiresAt,
-      failedSignAttempts: consentTerms.failedSignAttempts,
-      patientFullName: patients.fullName,
-      patientSocialName: patients.socialName,
-      professionalName: users.fullName,
-      councilType: professionals.councilType,
-      councilNumber: professionals.councilNumber,
-      councilUf: professionals.councilUf,
-    })
-    .from(consentTerms)
-    .innerJoin(patients, eq(consentTerms.patientId, patients.id))
-    .innerJoin(professionals, eq(consentTerms.professionalId, professionals.id))
-    .innerJoin(users, eq(professionals.userId, users.id))
-    .where(eq(consentTerms.tokenHash, tokenHash))
-    .limit(1);
+  const scope = await scopeOfConsentToken(tokenHash, database);
 
-  if (row === undefined) {
-    throw new ConsentTermNotFoundError();
-  }
+  return scope.run(async (tx) => {
+    const [row] = await tx
+      .select({
+        id: consentTerms.id,
+        title: consentTerms.title,
+        bodyText: consentTerms.bodyText,
+        status: consentTerms.status,
+        expiresAt: consentTerms.expiresAt,
+        failedSignAttempts: consentTerms.failedSignAttempts,
+        patientFullName: patients.fullName,
+        patientSocialName: patients.socialName,
+        professionalName: users.fullName,
+        councilType: professionals.councilType,
+        councilNumber: professionals.councilNumber,
+        councilUf: professionals.councilUf,
+      })
+      .from(consentTerms)
+      .innerJoin(patients, eq(consentTerms.patientId, patients.id))
+      .innerJoin(professionals, eq(consentTerms.professionalId, professionals.id))
+      .innerJoin(users, eq(professionals.userId, users.id))
+      .where(eq(consentTerms.tokenHash, tokenHash))
+      .limit(1);
 
-  if (row.status === "SIGNED") {
-    throw new ConsentTermGoneError("SIGNED");
-  }
+    if (row === undefined) {
+      throw new ConsentTermNotFoundError();
+    }
 
-  if (row.status === "EXPIRED" || row.expiresAt.getTime() <= Date.now()) {
-    throw new ConsentTermGoneError("EXPIRED");
-  }
+    if (row.status === "SIGNED") {
+      throw new ConsentTermGoneError("SIGNED");
+    }
 
-  if (row.failedSignAttempts >= MAX_FAILED_SIGN_ATTEMPTS) {
-    throw new ConsentTermGoneError("BLOCKED");
-  }
+    if (row.status === "EXPIRED" || row.expiresAt.getTime() <= Date.now()) {
+      throw new ConsentTermGoneError("EXPIRED");
+    }
 
-  const clinic = await loadEffectiveClinicProfile(db);
-  const socialName = row.patientSocialName?.trim() ?? "";
-  const patientDisplayName = socialName.length > 0 ? socialName : row.patientFullName.trim();
+    if (row.failedSignAttempts >= MAX_FAILED_SIGN_ATTEMPTS) {
+      throw new ConsentTermGoneError("BLOCKED");
+    }
 
-  return {
-    id: row.id,
-    clinicName: clinic.clinicName,
-    title: row.title,
-    bodyText: row.bodyText,
-    patientDisplayName,
-    professionalName: row.professionalName,
-    councilLabel: formatCouncilRegistration(row.councilType, row.councilNumber, row.councilUf),
-    expiresAt: row.expiresAt,
-  };
+    const clinic = await loadEffectiveClinicProfile(tx);
+    const socialName = row.patientSocialName?.trim() ?? "";
+    const patientDisplayName = socialName.length > 0 ? socialName : row.patientFullName.trim();
+
+    return {
+      id: row.id,
+      clinicName: clinic.clinicName,
+      title: row.title,
+      bodyText: row.bodyText,
+      patientDisplayName,
+      professionalName: row.professionalName,
+      councilLabel: formatCouncilRegistration(row.councilType, row.councilNumber, row.councilUf),
+      expiresAt: row.expiresAt,
+    };
+  });
 }
 
 /**
@@ -374,16 +397,16 @@ export async function getPublicConsentByToken(
  * requires `status === 'SIGNED'` (409 otherwise), and records `CONSENT_TERM_EXPORTED`.
  */
 export async function renderConsentTermPdf(
+  scope: TenantScope,
   actor: AuthActor,
   rawConsentId: string,
   clientMeta: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<RenderedConsentPdf> {
   const isDoctor = isDoctorWithCrm(actor);
   const isPsychologist = isPsychologistWithCrp(actor);
 
   if (!isDoctor && !isPsychologist) {
-    await denyConsentAccess(db, actor, {
+    await denyConsentAccess(scope, actor, {
       resource: "medical_documents",
       action: "export",
       reason: "Non-clinical actor attempted to export consent term PDF",
@@ -394,7 +417,107 @@ export async function renderConsentTermPdf(
 
   const consentId = consentIdParamSchema.parse(rawConsentId);
 
-  const [row] = await db
+  const row = await scope.run((tx) => loadSignedConsentForExport(tx, consentId));
+
+  if (row === undefined) {
+    throw new ConsentTermNotFoundError();
+  }
+
+  if (isPsychologyConsentTemplateKey(row.templateKey)) {
+    if (!canAccessPsychologyRecord(actor, row.professionalId)) {
+      await denyConsentAccess(scope, actor, {
+        resource: "psychology_documents",
+        action: "export",
+        resourceId: row.id,
+        patientId: row.patientId,
+        reason: "Actor denied export of isolated psychology consent term",
+        userMessagePtBr: "Acesso restrito ao psicólogo responsável com registro CRP ativo.",
+        clientMeta,
+      });
+    }
+  } else if (!isDoctor && actor.professionalId !== row.professionalId) {
+    await denyConsentAccess(scope, actor, {
+      resource: "medical_documents",
+      action: "export",
+      resourceId: row.id,
+      patientId: row.patientId,
+      reason: "Actor denied export of medical consent term",
+      userMessagePtBr: "Acesso negado para exportar este termo de consentimento.",
+      clientMeta,
+    });
+  }
+
+  if (
+    row.status !== "SIGNED" ||
+    row.signatureDataUrl === null ||
+    row.signedAt === null ||
+    row.signerName === null ||
+    row.contentHash === null
+  ) {
+    throw new ConsentTermConflictError(
+      "CONSENT_TERM_NOT_SIGNED",
+      "O termo de consentimento ainda não foi assinado pelo paciente.",
+    );
+  }
+  const { signatureDataUrl, signedAt, signerName, contentHash } = row;
+
+  return scope.run(async (tx) => {
+    const clinic = await loadEffectiveClinicProfile(tx);
+    const bytes = await renderConsentTermPdfBytes({
+      consentId: row.id,
+      templateKey: row.templateKey,
+      title: row.title,
+      bodyText: row.bodyText,
+      signerName,
+      signerRole: row.signerRole,
+      signerCpf: row.signerCpf,
+      signerIdentityVerified: row.signerIdentityVerified,
+      signerIp: row.signerIp,
+      signatureDataUrl,
+      contentHash,
+      signedAt,
+      patient: {
+        fullName: row.patientFullName,
+        socialName: row.patientSocialName,
+        cpf: row.patientCpf,
+        birthDate: row.patientBirthDate,
+      },
+      professional: {
+        fullName: row.professionalName,
+        signatureTitlePt: row.signatureTitlePt,
+        councilType: row.councilType,
+        councilNumber: row.councilNumber,
+        councilUf: row.councilUf,
+        rqeNumber: row.rqeNumber,
+      },
+      clinic,
+    });
+
+    await recordAuditEvent(tx, {
+      actorId: actor.userId,
+      actorRole: resolveActorRole(actor),
+      action: "CONSENT_TERM_EXPORTED",
+      resourceType: "consent_term",
+      resourceId: row.id,
+      patientId: row.patientId,
+      ipAddress: clientMeta.ipAddress,
+      userAgent: clientMeta.userAgent,
+      metadata: {
+        templateKey: row.templateKey,
+        contentHash,
+      },
+    });
+
+    return {
+      bytes,
+      mimeType: "application/pdf",
+      fileName: `tcle-${row.id.slice(0, 8)}.pdf`,
+    };
+  });
+}
+
+async function loadSignedConsentForExport(tx: TenantTx, consentId: string) {
+  const [row] = await tx
     .select({
       id: consentTerms.id,
       patientId: consentTerms.patientId,
@@ -428,97 +551,5 @@ export async function renderConsentTermPdf(
     .innerJoin(users, eq(professionals.userId, users.id))
     .where(eq(consentTerms.id, consentId))
     .limit(1);
-
-  if (row === undefined) {
-    throw new ConsentTermNotFoundError();
-  }
-
-  if (isPsychologyConsentTemplateKey(row.templateKey)) {
-    if (!canAccessPsychologyRecord(actor, row.professionalId)) {
-      await denyConsentAccess(db, actor, {
-        resource: "psychology_documents",
-        action: "export",
-        resourceId: row.id,
-        patientId: row.patientId,
-        reason: "Actor denied export of isolated psychology consent term",
-        userMessagePtBr: "Acesso restrito ao psicólogo responsável com registro CRP ativo.",
-        clientMeta,
-      });
-    }
-  } else if (!isDoctor && actor.professionalId !== row.professionalId) {
-    await denyConsentAccess(db, actor, {
-      resource: "medical_documents",
-      action: "export",
-      resourceId: row.id,
-      patientId: row.patientId,
-      reason: "Actor denied export of medical consent term",
-      userMessagePtBr: "Acesso negado para exportar este termo de consentimento.",
-      clientMeta,
-    });
-  }
-
-  if (
-    row.status !== "SIGNED" ||
-    row.signatureDataUrl === null ||
-    row.signedAt === null ||
-    row.signerName === null ||
-    row.contentHash === null
-  ) {
-    throw new ConsentTermConflictError(
-      "CONSENT_TERM_NOT_SIGNED",
-      "O termo de consentimento ainda não foi assinado pelo paciente.",
-    );
-  }
-
-  const clinic = await loadEffectiveClinicProfile(db);
-  const bytes = await renderConsentTermPdfBytes({
-    consentId: row.id,
-    templateKey: row.templateKey,
-    title: row.title,
-    bodyText: row.bodyText,
-    signerName: row.signerName,
-    signerRole: row.signerRole,
-    signerCpf: row.signerCpf,
-    signerIdentityVerified: row.signerIdentityVerified,
-    signerIp: row.signerIp,
-    signatureDataUrl: row.signatureDataUrl,
-    contentHash: row.contentHash,
-    signedAt: row.signedAt,
-    patient: {
-      fullName: row.patientFullName,
-      socialName: row.patientSocialName,
-      cpf: row.patientCpf,
-      birthDate: row.patientBirthDate,
-    },
-    professional: {
-      fullName: row.professionalName,
-      signatureTitlePt: row.signatureTitlePt,
-      councilType: row.councilType,
-      councilNumber: row.councilNumber,
-      councilUf: row.councilUf,
-      rqeNumber: row.rqeNumber,
-    },
-    clinic,
-  });
-
-  await recordAuditEvent(db, {
-    actorId: actor.userId,
-    actorRole: resolveActorRole(actor),
-    action: "CONSENT_TERM_EXPORTED",
-    resourceType: "consent_term",
-    resourceId: row.id,
-    patientId: row.patientId,
-    ipAddress: clientMeta.ipAddress,
-    userAgent: clientMeta.userAgent,
-    metadata: {
-      templateKey: row.templateKey,
-      contentHash: row.contentHash,
-    },
-  });
-
-  return {
-    bytes,
-    mimeType: "application/pdf",
-    fileName: `tcle-${row.id.slice(0, 8)}.pdf`,
-  };
+  return row;
 }

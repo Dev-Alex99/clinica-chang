@@ -101,7 +101,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
     const rawQuery: Record<string, string> = {};
@@ -111,7 +111,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
     const parsedFilter = listClinicalDocumentsFilterSchema.parse(rawQuery);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const documents = await listClinicalDocuments(actor, parsedFilter, clientMeta);
+    const documents = await listClinicalDocuments(scope, actor, parsedFilter, clientMeta);
 
     return jsonResponse({ data: documents }, 200);
   } catch (error: unknown) {
@@ -124,7 +124,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let body: unknown;
   try {
@@ -140,6 +140,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const parsedInput = createClinicalDocumentSchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
     const created = await createClinicalDocument(
+      scope,
       actor,
       parsedInput,
       clientMeta,

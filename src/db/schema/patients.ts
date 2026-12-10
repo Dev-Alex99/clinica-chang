@@ -83,12 +83,7 @@ export const patients = pgTable(
       "chk_patients_guardian_cpf_format",
       sql`${table.guardianCpf} IS NULL OR ${table.guardianCpf} ~ '^[0-9]{11}$'`,
     ),
-    uniqueIndex("uq_patients_cpf")
-      .on(table.cpf)
-      .where(sql`${table.cpf} IS NOT NULL`),
-    uniqueIndex("uq_patients_cns")
-      .on(table.cns)
-      .where(sql`${table.cns} IS NOT NULL`),
+    // CPF and CNS are unique per clinic only: each clinic keeps its own record (spec 02, D7).
     uniqueIndex("uq_patients_clinic_cpf")
       .on(table.clinicId, table.cpf)
       .where(sql`${table.cpf} IS NOT NULL`),

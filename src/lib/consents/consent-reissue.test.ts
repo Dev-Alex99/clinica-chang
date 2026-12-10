@@ -1,13 +1,11 @@
 import { and, eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
-import type { AppDatabase } from "@/db";
-import * as schema from "@/db/schema";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { auditLogs, patients, professionals, users } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
+import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import { reissueConsentTerm } from "./consent-reissue";
 import { createConsentTerm, getPublicConsentByToken, listPatientConsents } from "./consent-service";
 import { signPublicConsentByToken } from "./consent-signing";
@@ -34,8 +32,8 @@ function buildValidCpf(nineDigitSeed: number): string {
 }
 
 describe("TCLE blocked state and link reissue", () => {
-  let pool: Pool;
-  let db: AppDatabase;
+  let databases: TestDatabases;
+  let clinic: TestClinic;
   let doctorActor: AuthActor;
   let secretaryActor: AuthActor;
 
@@ -55,26 +53,28 @@ describe("TCLE blocked state and link reissue", () => {
 
   async function insertAdultPatient(): Promise<string> {
     const id = generateUuidV7();
-    await db.insert(patients).values({
-      id,
-      cpf: nextCpf(),
-      fullName: `Paciente Reemissão ${runSuffix} ${id.slice(-4)}`,
-      birthDate: "1988-03-15",
-      biologicalSex: "FEMALE",
-      raceColor: "PARDA",
-      phone: "73999112233",
-      createdBy: secretaryActor.userId,
-    });
+    await clinic.scope.run((tx) =>
+      tx.insert(patients).values({
+        id,
+        cpf: nextCpf(),
+        fullName: `Paciente Reemissão ${runSuffix} ${id.slice(-4)}`,
+        birthDate: "1988-03-15",
+        biologicalSex: "FEMALE",
+        raceColor: "PARDA",
+        phone: "73999112233",
+        createdBy: secretaryActor.userId,
+      }),
+    );
     return id;
   }
 
   async function issueTerm(patientId: string): Promise<{ id: string; token: string }> {
     const template = getTcleTemplate("ALERGOLOGIA_PRICK_TEST");
     const created = await createConsentTerm(
+      clinic.scope,
       doctorActor,
       { patientId, templateKey: template.key, title: template.title, bodyText: template.bodyText },
       staffMeta,
-      db,
     );
     return { id: created.consent.id, token: created.token };
   }
@@ -92,72 +92,75 @@ describe("TCLE blocked state and link reissue", () => {
             accepted: true,
           },
           tabletMeta,
-          db,
+          databases.app,
         ),
       ).rejects.toMatchObject({ statusCode: attempt < 5 ? 422 : 410 });
     }
   }
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: inject("testDatabaseUrl") });
-    db = drizzle(pool, { schema });
+    databases = openTestDatabases();
+    clinic = await createTestClinic(databases);
 
-    const doctorUserId = generateUuidV7();
-    const doctorProfId = generateUuidV7();
-    const secretaryUserId = generateUuidV7();
-    const dummyHash =
-      "scrypt$N=16384,r=8,p=1$00112233445566778899aabbccddeeff$00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+    // The fixtures are written as the app role inside the clinic's scope.
+    await clinic.scope.run(async (db) => {
+      const doctorUserId = generateUuidV7();
+      const doctorProfId = generateUuidV7();
+      const secretaryUserId = generateUuidV7();
+      const dummyHash =
+        "scrypt$N=16384,r=8,p=1$00112233445566778899aabbccddeeff$00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
 
-    await db.insert(users).values([
-      {
-        id: doctorUserId,
-        email: `doc.reissue.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Dra. Renata Chang",
-      },
-      {
-        id: secretaryUserId,
-        email: `sec.reissue.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Secretária Reemissão",
-      },
-    ]);
+      await db.insert(users).values([
+        {
+          id: doctorUserId,
+          email: `doc.reissue.${runSuffix}@clinicachang.local`,
+          passwordHash: dummyHash,
+          fullName: "Dra. Renata Chang",
+        },
+        {
+          id: secretaryUserId,
+          email: `sec.reissue.${runSuffix}@clinicachang.local`,
+          passwordHash: dummyHash,
+          fullName: "Secretária Reemissão",
+        },
+      ]);
 
-    const crmNum = `9${runSuffix.slice(-8)}`;
-    await db.insert(professionals).values({
-      id: doctorProfId,
-      userId: doctorUserId,
-      councilType: "CRM",
-      councilNumber: crmNum,
-      councilUf: "BA",
-      cboCode: "225125",
-      signatureTitlePt: "Médica Alergologista e Imunologista",
+      const crmNum = `9${runSuffix.slice(-8)}`;
+      await db.insert(professionals).values({
+        id: doctorProfId,
+        userId: doctorUserId,
+        councilType: "CRM",
+        councilNumber: crmNum,
+        councilUf: "BA",
+        cboCode: "225125",
+        signatureTitlePt: "Médica Alergologista e Imunologista",
+      });
+
+      doctorActor = {
+        userId: doctorUserId,
+        roles: ["DOCTOR"],
+        activeRole: "DOCTOR",
+        isActive: true,
+        professionalId: doctorProfId,
+        councilType: "CRM",
+        councilNumber: crmNum,
+        councilActive: true,
+      };
+      secretaryActor = {
+        userId: secretaryUserId,
+        roles: ["SECRETARY"],
+        activeRole: "SECRETARY",
+        isActive: true,
+        professionalId: null,
+        councilType: null,
+        councilNumber: null,
+        councilActive: false,
+      };
     });
-
-    doctorActor = {
-      userId: doctorUserId,
-      roles: ["DOCTOR"],
-      activeRole: "DOCTOR",
-      isActive: true,
-      professionalId: doctorProfId,
-      councilType: "CRM",
-      councilNumber: crmNum,
-      councilActive: true,
-    };
-    secretaryActor = {
-      userId: secretaryUserId,
-      roles: ["SECRETARY"],
-      activeRole: "SECRETARY",
-      isActive: true,
-      professionalId: null,
-      councilType: null,
-      councilNumber: null,
-      councilActive: false,
-    };
   });
 
   afterAll(async () => {
-    await pool.end();
+    await databases.end();
   });
 
   it("lists a term blocked by failed identity checks as BLOCKED", async () => {
@@ -166,7 +169,7 @@ describe("TCLE blocked state and link reissue", () => {
     const pending = await issueTerm(patientId);
     await blockTerm(blocked.token);
 
-    const listed = await listPatientConsents(doctorActor, { patientId }, staffMeta, db);
+    const listed = await listPatientConsents(clinic.scope, doctorActor, { patientId }, staffMeta);
 
     expect(listed.find((consent) => consent.id === blocked.id)?.status).toBe("BLOCKED");
     expect(listed.find((consent) => consent.id === pending.id)?.status).toBe("PENDING");
@@ -177,12 +180,12 @@ describe("TCLE blocked state and link reissue", () => {
     const blocked = await issueTerm(patientId);
     await blockTerm(blocked.token);
     const findBlocked = async () =>
-      (await listPatientConsents(doctorActor, { patientId }, staffMeta, db)).find(
+      (await listPatientConsents(clinic.scope, doctorActor, { patientId }, staffMeta)).find(
         (consent) => consent.id === blocked.id,
       );
     const blockedBefore = await findBlocked();
 
-    const reissued = await reissueConsentTerm(doctorActor, blocked.id, staffMeta, db);
+    const reissued = await reissueConsentTerm(clinic.scope, doctorActor, blocked.id, staffMeta);
 
     const template = getTcleTemplate("ALERGOLOGIA_PRICK_TEST");
     expect(reissued.consent.id).not.toBe(blocked.id);
@@ -196,11 +199,11 @@ describe("TCLE blocked state and link reissue", () => {
     });
     expect(reissued.path).toBe(`/termo/${reissued.token}`);
 
-    const publicView = await getPublicConsentByToken(reissued.token, db);
+    const publicView = await getPublicConsentByToken(reissued.token, databases.app);
     expect(publicView).toMatchObject({ id: reissued.consent.id, bodyText: template.bodyText });
 
     expect(await findBlocked()).toEqual(blockedBefore);
-    await expect(getPublicConsentByToken(blocked.token, db)).rejects.toMatchObject({
+    await expect(getPublicConsentByToken(blocked.token, databases.app)).rejects.toMatchObject({
       statusCode: 410,
       code: "CONSENT_TERM_BLOCKED",
     });
@@ -211,9 +214,9 @@ describe("TCLE blocked state and link reissue", () => {
     const blocked = await issueTerm(patientId);
     await blockTerm(blocked.token);
 
-    const reissued = await reissueConsentTerm(doctorActor, blocked.id, staffMeta, db);
+    const reissued = await reissueConsentTerm(clinic.scope, doctorActor, blocked.id, staffMeta);
 
-    const audits = await db
+    const audits = await databases.owner
       .select()
       .from(auditLogs)
       .where(
@@ -237,8 +240,8 @@ describe("TCLE blocked state and link reissue", () => {
     await blockTerm(blocked.token);
 
     const outcomes = await Promise.allSettled([
-      reissueConsentTerm(doctorActor, blocked.id, staffMeta, db),
-      reissueConsentTerm(doctorActor, blocked.id, staffMeta, db),
+      reissueConsentTerm(clinic.scope, doctorActor, blocked.id, staffMeta),
+      reissueConsentTerm(clinic.scope, doctorActor, blocked.id, staffMeta),
     ]);
 
     expect(outcomes.filter((outcome) => outcome.status === "fulfilled")).toHaveLength(1);
@@ -249,7 +252,7 @@ describe("TCLE blocked state and link reissue", () => {
       userMessagePtBr:
         "Já existe um novo link pendente para este termo. Use o link gerado ou aguarde a expiração.",
     });
-    const listed = await listPatientConsents(doctorActor, { patientId }, staffMeta, db);
+    const listed = await listPatientConsents(clinic.scope, doctorActor, { patientId }, staffMeta);
     expect(listed.map((consent) => consent.status).sort()).toEqual(["BLOCKED", "PENDING"]);
   });
 
@@ -258,14 +261,14 @@ describe("TCLE blocked state and link reissue", () => {
     const pending = await issueTerm(patientId);
 
     await expect(
-      reissueConsentTerm(doctorActor, pending.id, staffMeta, db),
+      reissueConsentTerm(clinic.scope, doctorActor, pending.id, staffMeta),
     ).rejects.toMatchObject({
       statusCode: 409,
       code: "CONSENT_TERM_NOT_BLOCKED",
       userMessagePtBr:
         "Só é possível gerar um novo link para termos bloqueados por tentativas inválidas.",
     });
-    const listed = await listPatientConsents(doctorActor, { patientId }, staffMeta, db);
+    const listed = await listPatientConsents(clinic.scope, doctorActor, { patientId }, staffMeta);
     expect(listed).toHaveLength(1);
   });
 
@@ -275,9 +278,9 @@ describe("TCLE blocked state and link reissue", () => {
     await blockTerm(blocked.token);
 
     await expect(
-      reissueConsentTerm(secretaryActor, blocked.id, staffMeta, db),
+      reissueConsentTerm(clinic.scope, secretaryActor, blocked.id, staffMeta),
     ).rejects.toMatchObject({ statusCode: 403 });
-    const listed = await listPatientConsents(doctorActor, { patientId }, staffMeta, db);
+    const listed = await listPatientConsents(clinic.scope, doctorActor, { patientId }, staffMeta);
     expect(listed).toHaveLength(1);
   });
 });

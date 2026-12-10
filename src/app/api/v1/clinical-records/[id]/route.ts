@@ -95,13 +95,13 @@ export async function GET(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
     const { id } = await context.params;
     const recordId = clinicalRecordIdParamSchema.parse(id);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const record = await getClinicalRecordById(actor, recordId, clientMeta);
+    const record = await getClinicalRecordById(scope, actor, recordId, clientMeta);
 
     return jsonResponse({ data: record }, 200);
   } catch (error: unknown) {
@@ -121,7 +121,7 @@ export async function PATCH(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let body: unknown;
   try {
@@ -138,7 +138,7 @@ export async function PATCH(
     const recordId = clinicalRecordIdParamSchema.parse(id);
     const parsedInput = updateClinicalRecordSchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const updated = await updateClinicalRecord(actor, recordId, parsedInput, clientMeta);
+    const updated = await updateClinicalRecord(scope, actor, recordId, parsedInput, clientMeta);
 
     return jsonResponse({ data: updated }, 200);
   } catch (error: unknown) {

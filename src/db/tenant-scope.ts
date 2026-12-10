@@ -41,7 +41,13 @@ export function createTenantScope(clinicId: ClinicId, database: AppDatabase = ge
  * (spec 02, D10). Each returns only the `clinic_id`, and only while that clinic is ACTIVE.
  */
 export const CLINIC_LOCATORS = {
+  onboardingToken: "locate_clinic_by_onboarding_token",
+  consentToken: "locate_clinic_by_consent_token",
   tvDeviceToken: "locate_clinic_by_tv_device_token",
+  /** `document_share_links.token_hash` (sha-256 hex of the shared link token). */
+  shareToken: "locate_clinic_by_share_token",
+  /** `clinical_documents.verification_code` as printed on the PDF. */
+  verificationCode: "locate_clinic_by_verification_code",
 } as const;
 
 export type ClinicLocator = keyof typeof CLINIC_LOCATORS;

@@ -187,15 +187,36 @@
     {
       "idx": 26,
       "version": "7",
-      "when": 1796927954724,
-      "tag": "0026_clinic_configuration_uniques",
+      "when": 1796927932548,
+      "tag": "0026_drop_global_patient_identifiers",
       "breakpoints": true
     },
     {
       "idx": 27,
       "version": "7",
-      "when": 1796927955447,
-      "tag": "0027_clinic_configuration_membership",
+      "when": 1796927933210,
+      "tag": "0027_public_token_locators",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796928063288,
+      "tag": "0028_document_clinic_locators",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796928403099,
+      "tag": "0029_clinic_configuration_uniques",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796928403774,
+      "tag": "0030_clinic_configuration_membership",
       "breakpoints": true
     }
   ]

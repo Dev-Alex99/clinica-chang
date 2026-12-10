@@ -1,8 +1,6 @@
-import { randomBytes } from "node:crypto";
 import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
-import { getDb } from "@/db";
-import type { AppDatabase } from "@/db";
+import type { TenantScope } from "@/db/tenant-scope";
 import {
   clinicalDocuments,
   encounters,
@@ -21,13 +19,19 @@ import { hasActiveCouncil, hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { getClinicBranding } from "@/lib/clinic/clinic-branding";
+import { scopeObjectStore } from "@/lib/storage/clinic-object-store";
 import type { ImmutableObjectStore } from "@/lib/storage/object-store";
 import {
   loadRenderPatient,
   loadRenderProfessional,
 } from "./document-render-context";
 import { cascadeDocumentRevocation } from "./document-revocation-cascade";
-import { getIssuedDocumentPdf, insertDocumentFileRow, storeDocumentPdf } from "./issued-document-pdf";
+import {
+  DocumentPdfIntegrityError,
+  getIssuedDocumentPdf,
+  insertDocumentFileRow,
+  storeDocumentPdf,
+} from "./issued-document-pdf";
 import type { IssuedDocumentPdf } from "./issued-document-pdf";
 import { renderClinicalDocumentPdfBytes, resolveDocumentTitlePt } from "./pdf-renderer";
 import {
@@ -45,6 +49,8 @@ import {
   withApprovedPrescription,
 } from "./prescription-issuance";
 import { PrescriptionIssuanceRejectedError } from "./prescription-issuance-policy";
+import { generateVerificationCode } from "./verification-code";
+import { buildIssuedDocumentPayload } from "./issued-document-payload";
 import {
   createClinicalDocumentSchema,
   documentIdParamSchema,
@@ -153,11 +159,6 @@ export function resolveDocumentResource(documentType: ClinicalDocumentType): Doc
   }
 }
 
-function generateVerificationCode(): string {
-  const hex = randomBytes(6).toString("hex").toUpperCase();
-  return `CC-${hex.slice(0, 4)}-${hex.slice(4, 8)}-${hex.slice(8, 12)}`;
-}
-
 function buildSafePdfFileName(
   documentType: ClinicalDocumentType,
   verificationCode: string,
@@ -167,8 +168,9 @@ function buildSafePdfFileName(
   return `clinica-chang-${slug}-${code}.pdf`;
 }
 
+/** Commits the ACCESS_DENIED audit in its own transaction, so it survives the error that follows. */
 async function recordAccessDenied(
-  db: AppDatabase,
+  scope: TenantScope,
   actor: AuthActor,
   resourceType: AuditResourceType,
   resourceId: string | null,
@@ -176,21 +178,34 @@ async function recordAccessDenied(
   clientMeta: RequestClientMetadata,
   reason: string,
 ): Promise<void> {
-  await recordAuditEvent(db, {
-    actorId: actor.userId,
-    actorRole: resolveActorRole(actor),
-    action: "ACCESS_DENIED",
-    resourceType,
-    resourceId,
-    patientId,
-    ipAddress: clientMeta.ipAddress,
-    userAgent: clientMeta.userAgent,
-    metadata: { reason },
-  });
+  await scope.run((tx) =>
+    recordAuditEvent(tx, {
+      actorId: actor.userId,
+      actorRole: resolveActorRole(actor),
+      action: "ACCESS_DENIED",
+      resourceType,
+      resourceId,
+      patientId,
+      ipAddress: clientMeta.ipAddress,
+      userAgent: clientMeta.userAgent,
+      metadata: { reason },
+    }),
+  );
 }
 
 function parsePersistedPayload(raw: Record<string, unknown>): PersistedDocumentPayload {
   return persistedDocumentPayloadSchema.parse(raw);
+}
+
+/** The document as the scope's clinic sees it; another clinic's id is simply not found (404). */
+async function findClinicalDocument(scope: TenantScope, documentId: string): Promise<ClinicalDocument> {
+  const [document] = await scope.run((tx) =>
+    tx.select().from(clinicalDocuments).where(eq(clinicalDocuments.id, documentId)).limit(1),
+  );
+  if (document === undefined) {
+    throw new ClinicalDocumentNotFoundError(documentId);
+  }
+  return document;
 }
 
 /**
@@ -205,10 +220,10 @@ function parsePersistedPayload(raw: Record<string, unknown>): PersistedDocumentP
  * - `ADMIN` (without clinical/secretary role): denied (403 + `ACCESS_DENIED` audit log).
  */
 export async function listClinicalDocuments(
+  scope: TenantScope,
   actor: AuthActor,
   filters: ListClinicalDocumentsFilter,
   clientMeta: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<readonly ClinicalDocumentListItem[]> {
   const parsedFilters = listClinicalDocumentsFilterSchema.parse(filters);
 
@@ -218,7 +233,7 @@ export async function listClinicalDocuments(
 
   if (!isDoctor && !isPsychologist && !isSecretary) {
     await recordAccessDenied(
-      db,
+      scope,
       actor,
       "clinical_documents",
       null,
@@ -235,58 +250,111 @@ export async function listClinicalDocuments(
     });
   }
 
-  // Reception listing: strictly non-psychology, releasedForReception=true, non-revoked, safe metadata only
-  if (isSecretary && !isDoctor && !isPsychologist) {
-    const receptionConditions: SQL[] = [
-      inArray(clinicalDocuments.documentType, [...MEDICAL_DOCUMENT_TYPES]),
-      ne(clinicalDocuments.documentType, "PSYCHOLOGY_DECLARATION"),
-      isNull(clinicalDocuments.revokedAt),
-    ];
+  return scope.run(async (tx) => {
+    // Reception listing: strictly non-psychology, releasedForReception=true, non-revoked, safe metadata only
+    if (isSecretary && !isDoctor && !isPsychologist) {
+      const receptionConditions: SQL[] = [
+        inArray(clinicalDocuments.documentType, [...MEDICAL_DOCUMENT_TYPES]),
+        ne(clinicalDocuments.documentType, "PSYCHOLOGY_DECLARATION"),
+        isNull(clinicalDocuments.revokedAt),
+      ];
+
+      if (parsedFilters.patientId !== undefined) {
+        receptionConditions.push(eq(clinicalDocuments.patientId, parsedFilters.patientId));
+      }
+      if (parsedFilters.encounterId !== undefined) {
+        receptionConditions.push(eq(clinicalDocuments.encounterId, parsedFilters.encounterId));
+      }
+
+      const rows = await tx
+        .select({
+          id: clinicalDocuments.id,
+          encounterId: clinicalDocuments.encounterId,
+          patientId: clinicalDocuments.patientId,
+          documentType: clinicalDocuments.documentType,
+          verificationCode: clinicalDocuments.verificationCode,
+          issuedAt: clinicalDocuments.issuedAt,
+          payload: clinicalDocuments.payload,
+          professionalName: users.fullName,
+        })
+        .from(clinicalDocuments)
+        .innerJoin(professionals, eq(clinicalDocuments.professionalId, professionals.id))
+        .innerJoin(users, eq(professionals.userId, users.id))
+        .where(and(...receptionConditions))
+        .orderBy(desc(clinicalDocuments.issuedAt));
+
+      const releasedItems: ReceptionClinicalDocumentSummary[] = [];
+      for (const row of rows) {
+        const parsedPayload = parsePersistedPayload(row.payload);
+        if (parsedPayload.releasedForReception !== true) {
+          continue;
+        }
+        releasedItems.push({
+          id: row.id,
+          encounterId: row.encounterId,
+          patientId: row.patientId,
+          documentType: row.documentType,
+          title: parsedPayload.title ?? resolveDocumentTitlePt(row.documentType, parsedPayload),
+          verificationCode: row.verificationCode,
+          issuedAt: row.issuedAt,
+          releasedForReception: true,
+          professionalName: row.professionalName,
+        });
+      }
+
+      await recordAuditEvent(tx, {
+        actorId: actor.userId,
+        actorRole: resolveActorRole(actor),
+        action: "DOCUMENT_LISTED",
+        resourceType: "clinical_documents",
+        resourceId: null,
+        patientId: parsedFilters.patientId ?? null,
+        ipAddress: clientMeta.ipAddress,
+        userAgent: clientMeta.userAgent,
+        metadata: {
+          encounterId: parsedFilters.encounterId ?? null,
+          receptionReleasedOnly: true,
+          resultCount: releasedItems.length,
+        },
+      });
+
+      return releasedItems;
+    }
+
+    const conditions: SQL[] = [];
 
     if (parsedFilters.patientId !== undefined) {
-      receptionConditions.push(eq(clinicalDocuments.patientId, parsedFilters.patientId));
+      conditions.push(eq(clinicalDocuments.patientId, parsedFilters.patientId));
     }
     if (parsedFilters.encounterId !== undefined) {
-      receptionConditions.push(eq(clinicalDocuments.encounterId, parsedFilters.encounterId));
+      conditions.push(eq(clinicalDocuments.encounterId, parsedFilters.encounterId));
     }
 
-    const rows = await db
-      .select({
-        id: clinicalDocuments.id,
-        encounterId: clinicalDocuments.encounterId,
-        patientId: clinicalDocuments.patientId,
-        documentType: clinicalDocuments.documentType,
-        verificationCode: clinicalDocuments.verificationCode,
-        issuedAt: clinicalDocuments.issuedAt,
-        payload: clinicalDocuments.payload,
-        professionalName: users.fullName,
-      })
+    if (isPsychologist && !isDoctor) {
+      // Strict CFP/CRP isolation: psychologist sees ONLY their own psychology declarations
+      if (actor.professionalId === null) {
+        throw new AuthorizationError({
+          actorId: actor.userId,
+          resource: "psychology_documents",
+          action: "read",
+          userMessagePtBr: "Acesso restrito ao psicólogo responsável com registro CRP ativo.",
+        });
+      }
+      conditions.push(eq(clinicalDocuments.documentType, "PSYCHOLOGY_DECLARATION"));
+      conditions.push(eq(clinicalDocuments.professionalId, actor.professionalId));
+    } else {
+      // Physicians never see psychology declarations (CFP/CRP isolation)
+      conditions.push(inArray(clinicalDocuments.documentType, [...MEDICAL_DOCUMENT_TYPES]));
+      conditions.push(ne(clinicalDocuments.documentType, "PSYCHOLOGY_DECLARATION"));
+    }
+
+    const rows = await tx
+      .select()
       .from(clinicalDocuments)
-      .innerJoin(professionals, eq(clinicalDocuments.professionalId, professionals.id))
-      .innerJoin(users, eq(professionals.userId, users.id))
-      .where(and(...receptionConditions))
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
       .orderBy(desc(clinicalDocuments.issuedAt));
 
-    const releasedItems: ReceptionClinicalDocumentSummary[] = [];
-    for (const row of rows) {
-      const parsedPayload = parsePersistedPayload(row.payload);
-      if (parsedPayload.releasedForReception !== true) {
-        continue;
-      }
-      releasedItems.push({
-        id: row.id,
-        encounterId: row.encounterId,
-        patientId: row.patientId,
-        documentType: row.documentType,
-        title: parsedPayload.title ?? resolveDocumentTitlePt(row.documentType, parsedPayload),
-        verificationCode: row.verificationCode,
-        issuedAt: row.issuedAt,
-        releasedForReception: true,
-        professionalName: row.professionalName,
-      });
-    }
-
-    await recordAuditEvent(db, {
+    await recordAuditEvent(tx, {
       actorId: actor.userId,
       actorRole: resolveActorRole(actor),
       action: "DOCUMENT_LISTED",
@@ -297,78 +365,27 @@ export async function listClinicalDocuments(
       userAgent: clientMeta.userAgent,
       metadata: {
         encounterId: parsedFilters.encounterId ?? null,
-        receptionReleasedOnly: true,
-        resultCount: releasedItems.length,
+        resultCount: rows.length,
       },
     });
 
-    return releasedItems;
-  }
-
-  const conditions: SQL[] = [];
-
-  if (parsedFilters.patientId !== undefined) {
-    conditions.push(eq(clinicalDocuments.patientId, parsedFilters.patientId));
-  }
-  if (parsedFilters.encounterId !== undefined) {
-    conditions.push(eq(clinicalDocuments.encounterId, parsedFilters.encounterId));
-  }
-
-  if (isPsychologist && !isDoctor) {
-    // Strict CFP/CRP isolation: psychologist sees ONLY their own psychology declarations
-    if (actor.professionalId === null) {
-      throw new AuthorizationError({
-        actorId: actor.userId,
-        resource: "psychology_documents",
-        action: "read",
-        userMessagePtBr: "Acesso restrito ao psicólogo responsável com registro CRP ativo.",
-      });
-    }
-    conditions.push(eq(clinicalDocuments.documentType, "PSYCHOLOGY_DECLARATION"));
-    conditions.push(eq(clinicalDocuments.professionalId, actor.professionalId));
-  } else {
-    // Physicians never see psychology declarations (CFP/CRP isolation)
-    conditions.push(inArray(clinicalDocuments.documentType, [...MEDICAL_DOCUMENT_TYPES]));
-    conditions.push(ne(clinicalDocuments.documentType, "PSYCHOLOGY_DECLARATION"));
-  }
-
-  const rows = await db
-    .select()
-    .from(clinicalDocuments)
-    .where(conditions.length > 0 ? and(...conditions) : undefined)
-    .orderBy(desc(clinicalDocuments.issuedAt));
-
-  await recordAuditEvent(db, {
-    actorId: actor.userId,
-    actorRole: resolveActorRole(actor),
-    action: "DOCUMENT_LISTED",
-    resourceType: "clinical_documents",
-    resourceId: null,
-    patientId: parsedFilters.patientId ?? null,
-    ipAddress: clientMeta.ipAddress,
-    userAgent: clientMeta.userAgent,
-    metadata: {
-      encounterId: parsedFilters.encounterId ?? null,
-      resultCount: rows.length,
-    },
-  });
-
-  return rows.map((row) => {
-    const parsedPayload = parsePersistedPayload(row.payload);
-    return {
-      id: row.id,
-      encounterId: row.encounterId,
-      patientId: row.patientId,
-      professionalId: row.professionalId,
-      documentType: row.documentType,
-      verificationCode: row.verificationCode,
-      releasedForReception: parsedPayload.releasedForReception,
-      pdfSha256: row.pdfSha256,
-      issuedAt: row.issuedAt,
-      revokedAt: row.revokedAt,
-      revocationReason: row.revocationReason,
-      payload: parsedPayload,
-    };
+    return rows.map((row) => {
+      const parsedPayload = parsePersistedPayload(row.payload);
+      return {
+        id: row.id,
+        encounterId: row.encounterId,
+        patientId: row.patientId,
+        professionalId: row.professionalId,
+        documentType: row.documentType,
+        verificationCode: row.verificationCode,
+        releasedForReception: parsedPayload.releasedForReception,
+        pdfSha256: row.pdfSha256,
+        issuedAt: row.issuedAt,
+        revokedAt: row.revokedAt,
+        revocationReason: row.revocationReason,
+        payload: parsedPayload,
+      };
+    });
   });
 }
 
@@ -378,11 +395,11 @@ export async function listClinicalDocuments(
  * and the fail-closed `DOCUMENT_CREATED` audit event in one transaction.
  */
 export async function createClinicalDocument(
+  scope: TenantScope,
   actor: AuthActor,
   input: CreateClinicalDocumentInput,
   clientMeta: RequestClientMetadata,
   documentStore: ImmutableObjectStore,
-  db: AppDatabase = getDb(),
 ): Promise<ClinicalDocument> {
   const parsed = createClinicalDocumentSchema.parse(input);
   const resource = resolveDocumentResource(parsed.documentType);
@@ -394,7 +411,7 @@ export async function createClinicalDocument(
   } catch (error: unknown) {
     if (error instanceof AuthorizationError) {
       await recordAccessDenied(
-        db,
+        scope,
         actor,
         resource,
         null,
@@ -408,7 +425,7 @@ export async function createClinicalDocument(
 
   if (actor.professionalId === null || actor.professionalId.trim().length === 0) {
     await recordAccessDenied(
-      db,
+      scope,
       actor,
       resource,
       null,
@@ -426,99 +443,45 @@ export async function createClinicalDocument(
 
   const issuingProfessionalId = actor.professionalId;
 
-  // Psychology declarations are NEVER released to reception (CFP/CRP isolation)
-  const effectiveReleasedForReception =
-    parsed.documentType === "PSYCHOLOGY_DECLARATION" ? false : parsed.releasedForReception;
+  const validatedPayload = buildIssuedDocumentPayload(parsed);
 
-  // CFM Res. 2.381/2024 & CFP Res. 06/2019: strip CID-10 on prohibited types or when includeCid10 !== true
-  const isCid10Prohibited =
-    parsed.documentType === "PSYCHOLOGY_DECLARATION" ||
-    (parsed.documentType === "MEDICAL_CERTIFICATE" && parsed.certificateKind === "COMPARECIMENTO");
-  const effectiveIncludeCid10 = isCid10Prohibited ? false : parsed.includeCid10 === true;
-  const effectiveCid10Code =
-    !isCid10Prohibited &&
-    effectiveIncludeCid10 &&
-    parsed.cid10Code !== undefined &&
-    parsed.cid10Code.trim().length > 0
-      ? parsed.cid10Code.trim().toUpperCase()
-      : undefined;
+  const { encounterRow, patient, professional } = await scope.run(async (tx) => {
+    const [encounterRow] = await tx
+      .select({ id: encounters.id, patientId: encounters.patientId })
+      .from(encounters)
+      .where(eq(encounters.id, parsed.encounterId))
+      .limit(1);
 
-  const validatedPayload = persistedDocumentPayloadSchema.parse({
-    schemaVersion: 1,
-    ...(parsed.title !== undefined ? { title: parsed.title } : {}),
-    body: parsed.body,
-    releasedForReception: effectiveReleasedForReception,
-    ...(parsed.prescriptionCategory !== undefined
-      ? { prescriptionCategory: parsed.prescriptionCategory }
-      : {}),
-    ...(parsed.continuousUse !== undefined ? { continuousUse: parsed.continuousUse } : {}),
-    ...(parsed.certificateKind !== undefined ? { certificateKind: parsed.certificateKind } : {}),
-    ...(parsed.companionName !== undefined ? { companionName: parsed.companionName } : {}),
-    ...(parsed.companionCpf !== undefined ? { companionCpf: parsed.companionCpf } : {}),
-    ...(parsed.requesterName !== undefined ? { requesterName: parsed.requesterName } : {}),
-    ...(parsed.followUpPeriod !== undefined ? { followUpPeriod: parsed.followUpPeriod } : {}),
-    ...(parsed.examDate !== undefined ? { examDate: parsed.examDate } : {}),
-    ...(parsed.equipment !== undefined ? { equipment: parsed.equipment } : {}),
-    ...(effectiveCid10Code !== undefined ? { cid10Code: effectiveCid10Code } : {}),
-    ...(!isCid10Prohibited && parsed.includeCid10 !== undefined
-      ? { includeCid10: effectiveIncludeCid10 }
-      : {}),
-    ...(parsed.daysOff !== undefined ? { daysOff: parsed.daysOff } : {}),
-    ...(parsed.startDate !== undefined ? { startDate: parsed.startDate } : {}),
-    ...(parsed.purpose !== undefined ? { purpose: parsed.purpose } : {}),
-    ...(parsed.targetSpecialty !== undefined ? { targetSpecialty: parsed.targetSpecialty } : {}),
-    ...(parsed.destination !== undefined ? { destination: parsed.destination } : {}),
-    ...(parsed.examTitle !== undefined ? { examTitle: parsed.examTitle } : {}),
-    ...(parsed.clinicalIndication !== undefined
-      ? { clinicalIndication: parsed.clinicalIndication }
-      : {}),
-    ...(parsed.requestingPhysician !== undefined
-      ? { requestingPhysician: parsed.requestingPhysician }
-      : {}),
-    ...(parsed.technique !== undefined ? { technique: parsed.technique } : {}),
-    ...(parsed.findings !== undefined ? { findings: parsed.findings } : {}),
-    ...(parsed.impression !== undefined ? { impression: parsed.impression } : {}),
-    ...(parsed.items !== undefined ? { items: parsed.items } : {}),
-    ...(parsed.exams !== undefined ? { exams: parsed.exams } : {}),
-    ...(parsed.attendanceDate !== undefined ? { attendanceDate: parsed.attendanceDate } : {}),
-    ...(parsed.startTime !== undefined ? { startTime: parsed.startTime } : {}),
-    ...(parsed.endTime !== undefined ? { endTime: parsed.endTime } : {}),
-    ...(parsed.observations !== undefined ? { observations: parsed.observations } : {}),
+    if (encounterRow === undefined) {
+      throw new DocumentEncounterNotFoundError(parsed.encounterId);
+    }
+
+    if (parsed.patientId !== undefined && parsed.patientId !== encounterRow.patientId) {
+      throw new DocumentPatientMismatchError();
+    }
+
+    const patient = await loadRenderPatient(tx, encounterRow.patientId);
+    if (patient === undefined) {
+      throw new DocumentEncounterNotFoundError(parsed.encounterId);
+    }
+
+    const professional = await loadRenderProfessional(tx, issuingProfessionalId);
+    if (professional === undefined) {
+      throw new AuthorizationError({
+        actorId: actor.userId,
+        resource,
+        action: "create",
+        userMessagePtBr: "Profissional emissor não encontrado ou inativo.",
+      });
+    }
+    return { encounterRow, patient, professional };
   });
-
-  const [encounterRow] = await db
-    .select({ id: encounters.id, patientId: encounters.patientId })
-    .from(encounters)
-    .where(eq(encounters.id, parsed.encounterId))
-    .limit(1);
-
-  if (encounterRow === undefined) {
-    throw new DocumentEncounterNotFoundError(parsed.encounterId);
-  }
-
-  if (parsed.patientId !== undefined && parsed.patientId !== encounterRow.patientId) {
-    throw new DocumentPatientMismatchError();
-  }
-
-  const patient = await loadRenderPatient(db, encounterRow.patientId);
-  if (patient === undefined) {
-    throw new DocumentEncounterNotFoundError(parsed.encounterId);
-  }
-
-  const professional = await loadRenderProfessional(db, issuingProfessionalId);
-  if (professional === undefined) {
-    throw new AuthorizationError({
-      actorId: actor.userId,
-      resource,
-      action: "create",
-      userMessagePtBr: "Profissional emissor não encontrado ou inativo.",
-    });
-  }
 
   // Evaluate, render once and write once inside the transaction, then commit the rows.
   // If the transaction fails the stored object is an orphan, harmless because its key
   // holds the new UUIDv7.
-  const issue = db.transaction(async (tx) => {
+  const clinicStore = scopeObjectStore(documentStore, scope.clinicId);
+  const issue = scope.run(async (tx) => {
     const clinic = await getClinicBranding(tx);
     const prescription =
       parsed.documentType === "PRESCRIPTION"
@@ -532,7 +495,7 @@ export async function createClinicalDocument(
     const payload =
       prescription === null ? validatedPayload : withApprovedPrescription(validatedPayload, prescription);
     const documentId = generateUuidV7();
-    const verificationCode = generateVerificationCode();
+    const verificationCode = await generateVerificationCode(tx);
     const issuedAt = new Date();
     const pdfBytes = await renderClinicalDocumentPdfBytes({
       documentType: parsed.documentType,
@@ -543,7 +506,7 @@ export async function createClinicalDocument(
       professional,
       payload,
     });
-    const issuedFile = await storeDocumentPdf(documentStore, documentId, "ISSUED_PDF", pdfBytes);
+    const issuedFile = await storeDocumentPdf(clinicStore, documentId, "ISSUED_PDF", pdfBytes);
     const pdfSha256 = issuedFile.sha256;
 
     const [created] = await tx
@@ -607,7 +570,7 @@ export async function createClinicalDocument(
         documentType: created.documentType,
         encounterId: created.encounterId,
         verificationCode: created.verificationCode,
-        releasedForReception: effectiveReleasedForReception,
+        releasedForReception: validatedPayload.releasedForReception,
         pdfSha256,
         ...(createdExamOrdersCount > 0 ? { createdExamOrdersCount } : {}),
       },
@@ -632,17 +595,19 @@ export async function createClinicalDocument(
         ? controlledPrescriptionBlockedAuditMetadata(error, encounterRow.id)
         : null;
     if (blocked !== null) {
-      await recordAuditEvent(db, {
-        actorId: actor.userId,
-        actorRole: resolveActorRole(actor),
-        action: "CONTROLLED_PRESCRIPTION_BLOCKED",
-        resourceType: resource,
-        resourceId: null,
-        patientId: encounterRow.patientId,
-        ipAddress: clientMeta.ipAddress,
-        userAgent: clientMeta.userAgent,
-        metadata: blocked,
-      });
+      await scope.run((tx) =>
+        recordAuditEvent(tx, {
+          actorId: actor.userId,
+          actorRole: resolveActorRole(actor),
+          action: "CONTROLLED_PRESCRIPTION_BLOCKED",
+          resourceType: resource,
+          resourceId: null,
+          patientId: encounterRow.patientId,
+          ipAddress: clientMeta.ipAddress,
+          userAgent: clientMeta.userAgent,
+          metadata: blocked,
+        }),
+      );
     }
     throw error;
   }
@@ -661,25 +626,15 @@ export async function createClinicalDocument(
  * - `SECRETARY` and `ADMIN`-only actors are ALWAYS denied (403 + `ACCESS_DENIED`).
  */
 export async function revokeClinicalDocument(
+  scope: TenantScope,
   actor: AuthActor,
   documentId: string,
   input: RevokeClinicalDocumentInput,
   clientMeta: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<ClinicalDocument> {
   const validDocumentId = documentIdParamSchema.parse(documentId);
   const parsedInput = revokeClinicalDocumentSchema.parse(input);
-
-  const [existing] = await db
-    .select()
-    .from(clinicalDocuments)
-    .where(eq(clinicalDocuments.id, validDocumentId))
-    .limit(1);
-
-  if (existing === undefined) {
-    throw new ClinicalDocumentNotFoundError(validDocumentId);
-  }
-
+  const existing = await findClinicalDocument(scope, validDocumentId);
   const resource = resolveDocumentResource(existing.documentType);
   const isDoctor = hasRole(actor, "DOCTOR") && hasActiveCouncil(actor, "CRM");
   const isPsychologist = hasRole(actor, "PSYCHOLOGIST") && hasActiveCouncil(actor, "CRP");
@@ -695,7 +650,7 @@ export async function revokeClinicalDocument(
 
   if (!canRevoke) {
     await recordAccessDenied(
-      db,
+      scope,
       actor,
       resource,
       existing.id,
@@ -718,7 +673,7 @@ export async function revokeClinicalDocument(
     throw new DocumentRevokedError(existing.id);
   }
 
-  return db.transaction(async (tx) => {
+  return scope.run(async (tx) => {
     const now = new Date();
 
     const [revoked] = await tx
@@ -764,24 +719,13 @@ export async function revokeClinicalDocument(
  * event. Never re-renders: the bytes come from `getIssuedDocumentPdf`.
  */
 export async function downloadClinicalDocumentPdf(
+  scope: TenantScope,
   actor: AuthActor,
   documentId: string,
   clientMeta: RequestClientMetadata,
   documentStore: ImmutableObjectStore,
-  db: AppDatabase = getDb(),
 ): Promise<DownloadedClinicalDocumentPdf> {
-  const validDocumentId = documentIdParamSchema.parse(documentId);
-
-  const [document] = await db
-    .select()
-    .from(clinicalDocuments)
-    .where(eq(clinicalDocuments.id, validDocumentId))
-    .limit(1);
-
-  if (document === undefined) {
-    throw new ClinicalDocumentNotFoundError(validDocumentId);
-  }
-
+  const document = await findClinicalDocument(scope, documentIdParamSchema.parse(documentId));
   const parsedPayload = parsePersistedPayload(document.payload);
   const resource = resolveDocumentResource(document.documentType);
 
@@ -796,7 +740,7 @@ export async function downloadClinicalDocumentPdf(
   } catch (error: unknown) {
     if (error instanceof AuthorizationError) {
       await recordAccessDenied(
-        db,
+        scope,
         actor,
         resource,
         document.id,
@@ -812,31 +756,47 @@ export async function downloadClinicalDocumentPdf(
     throw new DocumentRevokedError(document.id);
   }
 
-  const pdf = await getIssuedDocumentPdf(db, documentStore, document, {
-    actorId: actor.userId,
-    actorRole: resolveActorRole(actor),
-    resourceType: resource,
-    ipAddress: clientMeta.ipAddress,
-    userAgent: clientMeta.userAgent,
+  const clinicStore = scopeObjectStore(documentStore, scope.clinicId);
+  const outcome = await scope.run(async (tx) => {
+    let pdf: IssuedDocumentPdf;
+    try {
+      pdf = await getIssuedDocumentPdf(tx, clinicStore, document, {
+        actorId: actor.userId,
+        actorRole: resolveActorRole(actor),
+        resourceType: resource,
+        ipAddress: clientMeta.ipAddress,
+        userAgent: clientMeta.userAgent,
+      });
+    } catch (error: unknown) {
+      if (error instanceof DocumentPdfIntegrityError) {
+        // Return normally so the transaction COMMITS the integrity audit event.
+        return { integrityError: error };
+      }
+      throw error;
+    }
+    await recordAuditEvent(tx, {
+      actorId: actor.userId,
+      actorRole: resolveActorRole(actor),
+      action: "DOCUMENT_EXPORTED",
+      resourceType: resource,
+      resourceId: document.id,
+      patientId: document.patientId,
+      ipAddress: clientMeta.ipAddress,
+      userAgent: clientMeta.userAgent,
+      metadata: {
+        documentType: document.documentType,
+        verificationCode: document.verificationCode,
+        releasedForReception: parsedPayload.releasedForReception,
+        fileKind: pdf.fileKind,
+        pdfSha256: pdf.sha256,
+      },
+    });
+    return { pdf };
   });
-
-  await recordAuditEvent(db, {
-    actorId: actor.userId,
-    actorRole: resolveActorRole(actor),
-    action: "DOCUMENT_EXPORTED",
-    resourceType: resource,
-    resourceId: document.id,
-    patientId: document.patientId,
-    ipAddress: clientMeta.ipAddress,
-    userAgent: clientMeta.userAgent,
-    metadata: {
-      documentType: document.documentType,
-      verificationCode: document.verificationCode,
-      releasedForReception: parsedPayload.releasedForReception,
-      fileKind: pdf.fileKind,
-      pdfSha256: pdf.sha256,
-    },
-  });
+  if ("integrityError" in outcome) {
+    throw outcome.integrityError;
+  }
+  const { pdf } = outcome;
 
   return {
     ...pdf,

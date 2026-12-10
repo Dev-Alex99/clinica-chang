@@ -1,7 +1,6 @@
 import { eq } from "drizzle-orm";
-import { getDb } from "@/db";
-import type { AppDatabase } from "@/db";
 import { clinicalRecords } from "@/db/schema";
+import type { TenantScope } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { assertAuthorized } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
@@ -57,15 +56,15 @@ function isFilled(value: unknown): boolean {
  * are recorded in `CLINICAL_RECORD_FORM_CONVERTED`, never their clinical content.
  */
 export async function convertClinicalRecordForm(
+  scope: TenantScope,
   actor: AuthActor,
   rawId: string,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<ClinicalRecordFormConversion> {
   assertAuthorized(actor, "clinical_records", "update");
   const recordId = clinicalRecordIdParamSchema.parse(rawId);
 
-  return db.transaction(async (tx) => {
+  return scope.run(async (tx) => {
     const [existing] = await tx
       .select()
       .from(clinicalRecords)

@@ -2,8 +2,6 @@ import { createHash } from "node:crypto";
 import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import type { PDFFont, PDFPage, RGB } from "pdf-lib";
-import { getDb } from "@/db";
-import type { AppDatabase } from "@/db";
 import {
   attachments,
   clinicalDocuments,
@@ -18,6 +16,7 @@ import {
   specialties,
   users,
 } from "@/db/schema";
+import type { TenantScope } from "@/db/tenant-scope";
 import type {
   AllergyCategory,
   AllergySeverity,
@@ -748,28 +747,28 @@ function buildPatientAddress(patient: {
  * - Records a fail-closed `PATIENT_RECORD_EXPORTED` audit log inside a PostgreSQL transaction.
  */
 export async function exportPatientIntegralProntuarioPdf(
+  scope: TenantScope,
   actor: AuthActor,
   rawPatientId: string,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<IntegralProntuarioExportResult> {
   const parsedPatientIdCheck = patientIdParamSchema.safeParse(rawPatientId);
   const safeAuditPatientId = parsedPatientIdCheck.success ? parsedPatientIdCheck.data : null;
 
   if (!isDoctorWithActiveCrm(actor)) {
-    await recordAuditEvent(db, {
-      actorId: actor.userId,
-      actorRole: resolveActorRole(actor),
-      action: "ACCESS_DENIED",
-      resourceType: "patient_integral_record",
-      resourceId: safeAuditPatientId,
-      patientId: safeAuditPatientId,
-      ipAddress: clientMeta?.ipAddress ?? null,
-      userAgent: clientMeta?.userAgent ?? null,
-      metadata: {
-        reason: "Only active-CRM DOCTOR may export integral medical record PDF",
-      },
-    });
+    await scope.run((tx) =>
+      recordAuditEvent(tx, {
+        actorId: actor.userId,
+        actorRole: resolveActorRole(actor),
+        action: "ACCESS_DENIED",
+        resourceType: "patient_integral_record",
+        resourceId: safeAuditPatientId,
+        patientId: safeAuditPatientId,
+        ipAddress: clientMeta?.ipAddress ?? null,
+        userAgent: clientMeta?.userAgent ?? null,
+        metadata: { reason: "Only active-CRM DOCTOR may export integral medical record PDF" },
+      }),
+    );
 
     throw new AuthorizationError({
       actorId: actor.userId,
@@ -783,7 +782,7 @@ export async function exportPatientIntegralProntuarioPdf(
   const patientId = patientIdParamSchema.parse(rawPatientId);
   const exportedAt = new Date();
 
-  const snapshot = await db.transaction(async (tx) => {
+  const snapshot = await scope.run(async (tx) => {
     const [patient] = await tx
       .select()
       .from(patients)

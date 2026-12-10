@@ -36,7 +36,7 @@ export async function POST(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let rawBody: unknown = {};
   const rawText = await request.text();
@@ -58,6 +58,7 @@ export async function POST(
     const clientMeta = extractRequestClientMetadata(request.headers);
 
     const created = await createDocumentShareLink(
+      scope,
       actor,
       validDocumentId,
       parsedOptions,

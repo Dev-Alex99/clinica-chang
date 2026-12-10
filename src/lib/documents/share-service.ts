@@ -1,9 +1,10 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
 import type { AppDatabase } from "@/db";
 import { clinicalDocuments, documentShareLinks, patients } from "@/db/schema";
+import { locateTenantScope } from "@/db/tenant-scope";
+import type { TenantScope } from "@/db/tenant-scope";
 import type { ClinicalDocumentType } from "@/db/schema/enums";
 import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
@@ -12,6 +13,7 @@ import { hasActiveCouncil, hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { getClinicBranding } from "@/lib/clinic/clinic-branding";
+import { scopeObjectStore } from "@/lib/storage/clinic-object-store";
 import type { ImmutableObjectStore } from "@/lib/storage/object-store";
 import {
   ClinicalDocumentNotFoundError,
@@ -165,6 +167,26 @@ function normalizeRawToken(rawToken: string): string | null {
   return trimmed;
 }
 
+/**
+ * The clinic that issued a shared link, found by its token hash (spec 02, D10). A malformed or
+ * unknown token, or one of a suspended clinic, is the same 410 as an expired link.
+ */
+async function locateShareLink(
+  rawToken: string,
+  database: AppDatabase | undefined,
+): Promise<{ readonly scope: TenantScope; readonly tokenHash: string }> {
+  const normalizedToken = normalizeRawToken(rawToken);
+  if (normalizedToken === null) {
+    throw new DocumentShareGoneError("Invalid share token format");
+  }
+  const tokenHash = hashShareToken(normalizedToken);
+  const scope = await locateTenantScope("shareToken", tokenHash, database);
+  if (scope === null) {
+    throw new DocumentShareGoneError();
+  }
+  return { scope, tokenHash };
+}
+
 function isLinkUnavailable(link: {
   readonly revokedAt: Date | null;
   readonly expiresAt: Date;
@@ -189,24 +211,26 @@ function isLinkUnavailable(link: {
  * - Records a fail-closed `DOCUMENT_SHARE_CREATED` audit event.
  */
 export async function createDocumentShareLink(
+  scope: TenantScope,
   actor: AuthActor,
   documentId: string,
   options: CreateDocumentShareLinkOptions = {},
   clientMeta: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<CreatedDocumentShareLink> {
   const validDocumentId = documentIdParamSchema.parse(documentId);
   const parsedOptions = createDocumentShareLinkOptionsSchema.parse(options);
 
-  const [row] = await db
-    .select({
-      document: clinicalDocuments,
-      patientCpf: patients.cpf,
-    })
-    .from(clinicalDocuments)
-    .innerJoin(patients, eq(clinicalDocuments.patientId, patients.id))
-    .where(eq(clinicalDocuments.id, validDocumentId))
-    .limit(1);
+  const [row] = await scope.run((tx) =>
+    tx
+      .select({
+        document: clinicalDocuments,
+        patientCpf: patients.cpf,
+      })
+      .from(clinicalDocuments)
+      .innerJoin(patients, eq(clinicalDocuments.patientId, patients.id))
+      .where(eq(clinicalDocuments.id, validDocumentId))
+      .limit(1),
+  );
 
   if (row === undefined) {
     throw new ClinicalDocumentNotFoundError(validDocumentId);
@@ -242,17 +266,20 @@ export async function createDocumentShareLink(
   }
 
   if (!authorized) {
-    await recordAuditEvent(db, {
-      actorId: actor.userId,
-      actorRole: resolveActorRole(actor),
-      action: "ACCESS_DENIED",
-      resourceType: resource,
-      resourceId: row.document.id,
-      patientId: row.document.patientId,
-      ipAddress: clientMeta.ipAddress,
-      userAgent: clientMeta.userAgent,
-      metadata: { reason: denialReason },
-    });
+    // Own transaction: the denial stays audited although the request fails.
+    await scope.run((tx) =>
+      recordAuditEvent(tx, {
+        actorId: actor.userId,
+        actorRole: resolveActorRole(actor),
+        action: "ACCESS_DENIED",
+        resourceType: resource,
+        resourceId: row.document.id,
+        patientId: row.document.patientId,
+        ipAddress: clientMeta.ipAddress,
+        userAgent: clientMeta.userAgent,
+        metadata: { reason: denialReason },
+      }),
+    );
 
     throw new AuthorizationError({
       actorId: actor.userId,
@@ -271,7 +298,7 @@ export async function createDocumentShareLink(
   const tokenHash = hashShareToken(token);
   const expiresAt = new Date(Date.now() + parsedOptions.expiresInHours * 60 * 60 * 1000);
 
-  return db.transaction(async (tx) => {
+  return scope.run(async (tx) => {
     const id = generateUuidV7();
     const [created] = await tx
       .insert(documentShareLinks)
@@ -324,52 +351,68 @@ export async function createDocumentShareLink(
  */
 export async function getPublicDocumentShareMeta(
   rawToken: string,
-  db: AppDatabase = getDb(),
+  database?: AppDatabase,
 ): Promise<PublicDocumentShareMeta> {
+  const { scope, tokenHash } = await locateShareLink(rawToken, database);
+
+  return scope.run(async (tx) => {
+    const [row] = await tx
+      .select({
+        link: {
+          id: documentShareLinks.id,
+          expiresAt: documentShareLinks.expiresAt,
+          failedAttempts: documentShareLinks.failedAttempts,
+          revokedAt: documentShareLinks.revokedAt,
+        },
+        document: {
+          documentType: clinicalDocuments.documentType,
+          payload: clinicalDocuments.payload,
+          revokedAt: clinicalDocuments.revokedAt,
+        },
+        patientFullName: patients.fullName,
+        patientSocialName: patients.socialName,
+      })
+      .from(documentShareLinks)
+      .innerJoin(clinicalDocuments, eq(documentShareLinks.documentId, clinicalDocuments.id))
+      .innerJoin(patients, eq(clinicalDocuments.patientId, patients.id))
+      .where(eq(documentShareLinks.tokenHash, tokenHash))
+      .limit(1);
+
+    if (row === undefined || row.document.revokedAt !== null || isLinkUnavailable(row.link)) {
+      throw new DocumentShareGoneError();
+    }
+
+    const parsedPayload = persistedDocumentPayloadSchema.parse(row.document.payload);
+    const clinic = await getClinicBranding(tx);
+
+    return {
+      valid: true as const,
+      clinicName: clinic.name,
+      documentType: row.document.documentType,
+      title: parsedPayload.title ?? DOCUMENT_TITLE_PT[row.document.documentType],
+      patientInitials: extractInitials(row.patientFullName, row.patientSocialName),
+      expiresAt: row.link.expiresAt,
+    };
+  });
+}
+
+/**
+ * Name of the clinic that issued a shared link, for the public page's title; `null` when the
+ * token is malformed, unknown or belongs to a suspended clinic. Says nothing about the document.
+ */
+export async function findSharedDocumentClinicName(
+  rawToken: string,
+  database?: AppDatabase,
+): Promise<string | null> {
   const normalizedToken = normalizeRawToken(rawToken);
   if (normalizedToken === null) {
-    throw new DocumentShareGoneError("Invalid share token format");
+    return null;
   }
-
-  const tokenHash = hashShareToken(normalizedToken);
-
-  const [row] = await db
-    .select({
-      link: {
-        id: documentShareLinks.id,
-        expiresAt: documentShareLinks.expiresAt,
-        failedAttempts: documentShareLinks.failedAttempts,
-        revokedAt: documentShareLinks.revokedAt,
-      },
-      document: {
-        documentType: clinicalDocuments.documentType,
-        payload: clinicalDocuments.payload,
-        revokedAt: clinicalDocuments.revokedAt,
-      },
-      patientFullName: patients.fullName,
-      patientSocialName: patients.socialName,
-    })
-    .from(documentShareLinks)
-    .innerJoin(clinicalDocuments, eq(documentShareLinks.documentId, clinicalDocuments.id))
-    .innerJoin(patients, eq(clinicalDocuments.patientId, patients.id))
-    .where(eq(documentShareLinks.tokenHash, tokenHash))
-    .limit(1);
-
-  if (row === undefined || row.document.revokedAt !== null || isLinkUnavailable(row.link)) {
-    throw new DocumentShareGoneError();
+  const scope = await locateTenantScope("shareToken", hashShareToken(normalizedToken), database);
+  if (scope === null) {
+    return null;
   }
-
-  const parsedPayload = persistedDocumentPayloadSchema.parse(row.document.payload);
-  const clinic = await getClinicBranding(db);
-
-  return {
-    valid: true as const,
-    clinicName: clinic.name,
-    documentType: row.document.documentType,
-    title: parsedPayload.title ?? DOCUMENT_TITLE_PT[row.document.documentType],
-    patientInitials: extractInitials(row.patientFullName, row.patientSocialName),
-    expiresAt: row.link.expiresAt,
-  };
+  return scope.run(async (tx) => (await getClinicBranding(tx)).name);
 }
 
 /**
@@ -386,22 +429,18 @@ export async function downloadSharedDocumentPdf(
   cpfLast4: string,
   clientMeta: RequestClientMetadata,
   documentStore: ImmutableObjectStore,
-  db: AppDatabase = getDb(),
+  database?: AppDatabase,
 ): Promise<DownloadedSharedDocumentPdf> {
   const validCpfLast4 = cpfLast4Schema.parse(cpfLast4);
-  const normalizedToken = normalizeRawToken(rawToken);
-  if (normalizedToken === null) {
-    throw new DocumentShareGoneError("Invalid share token format");
-  }
-
-  const tokenHash = hashShareToken(normalizedToken);
+  const { scope, tokenHash } = await locateShareLink(rawToken, database);
+  const clinicStore = scopeObjectStore(documentStore, scope.clinicId);
 
   type TxOutcome =
     | { readonly matched: false }
     | { readonly matched: true; readonly integrityError: DocumentPdfIntegrityError }
     | { readonly matched: true; readonly pdfBytes: Uint8Array; readonly filename: string };
 
-  const outcome = await db.transaction<TxOutcome>(async (tx) => {
+  const outcome = await scope.run<TxOutcome>(async (tx) => {
     const [linkRow] = await tx
       .select()
       .from(documentShareLinks)
@@ -464,7 +503,7 @@ export async function downloadSharedDocumentPdf(
 
     let pdfBytes: Uint8Array;
     try {
-      const pdf = await getIssuedDocumentPdf(tx, documentStore, docRow.document, {
+      const pdf = await getIssuedDocumentPdf(tx, clinicStore, docRow.document, {
         actorId: null,
         actorRole: "PUBLIC_PATIENT",
         resourceType: resolveDocumentResource(docRow.document.documentType),

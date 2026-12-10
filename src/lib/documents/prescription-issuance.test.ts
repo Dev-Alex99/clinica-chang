@@ -3,12 +3,9 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { and, eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
 import { ZodError } from "zod";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { AppDatabase } from "@/db";
-import * as schema from "@/db/schema";
 import {
   auditLogs,
   clinicalDocuments,
@@ -22,11 +19,14 @@ import {
   specialties,
   users,
 } from "@/db/schema";
-import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
+import type { ClinicalDocument } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
+import type { TenantScope } from "@/db/tenant-scope";
+import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
+import type { TestDatabases } from "@/test/test-clinic";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { createPatientAllergy } from "@/lib/clinical/clinical-service";
+import { createPatientAllergy } from "@/lib/clinical/allergies-service";
 import { createPatientMedication } from "@/lib/clinical/medications-service";
 import { LocalFilesystemObjectStore } from "@/lib/storage/local-object-store";
 import { extractPdfRawStreamText } from "@/test/pdf-text";
@@ -94,7 +94,8 @@ async function issueRejection(issue: Promise<unknown>): Promise<PrescriptionSafe
 }
 
 describe("prescription issuance safety (server-side)", () => {
-  let pool: Pool;
+  let databases: TestDatabases;
+  let scope: TenantScope;
   let db: AppDatabase;
   let tempDir: string;
   let documentStore: LocalFilesystemObjectStore;
@@ -107,61 +108,70 @@ describe("prescription issuance safety (server-side)", () => {
   const runSuffix = generateUuidV7().replace(/-/g, "").slice(-10);
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: inject("testDatabaseUrl") });
-    db = drizzle(pool, { schema });
+    databases = openTestDatabases();
+    db = databases.owner;
+    scope = (await createTestClinic(databases)).scope;
     tempDir = await mkdtemp(join(tmpdir(), "clinica-chang-rx-safety-"));
     documentStore = new LocalFilesystemObjectStore(join(tempDir, "documents"), "test-documents");
 
     const doctorUserId = generateUuidV7();
     secretaryUserId = generateUuidV7();
-    await db.insert(users).values([
-      {
-        id: doctorUserId,
-        email: `rx-doc-${runSuffix}@clinicachang.test`,
-        passwordHash: "scrypt$test$hash",
-        fullName: "Dra. Helena Chang",
-        isActive: true,
-      },
-      {
-        id: secretaryUserId,
-        email: `rx-sec-${runSuffix}@clinicachang.test`,
-        passwordHash: "scrypt$test$hash",
-        fullName: "Secretária Teste",
-        isActive: true,
-      },
-    ]);
+    await scope.run((tx) =>
+      tx.insert(users).values([
+        {
+          id: doctorUserId,
+          email: `rx-doc-${runSuffix}@clinicachang.test`,
+          passwordHash: "scrypt$test$hash",
+          fullName: "Dra. Helena Chang",
+          isActive: true,
+        },
+        {
+          id: secretaryUserId,
+          email: `rx-sec-${runSuffix}@clinicachang.test`,
+          passwordHash: "scrypt$test$hash",
+          fullName: "Secretária Teste",
+          isActive: true,
+        },
+      ]),
+    );
 
     specialtyId = generateUuidV7();
-    await db.insert(specialties).values({
-      id: specialtyId,
-      code: `CG_RX_${runSuffix}`,
-      namePt: "Clínica Geral Teste",
-      recordDomain: "MEDICAL",
-      defaultDurationMin: 30,
-      isActive: true,
-    });
+    await scope.run((tx) =>
+      tx.insert(specialties).values({
+        id: specialtyId,
+        code: `CG_RX_${runSuffix}`,
+        namePt: "Clínica Geral Teste",
+        recordDomain: "MEDICAL",
+        defaultDurationMin: 30,
+        isActive: true,
+      }),
+    );
 
     roomId = generateUuidV7();
-    await db.insert(rooms).values({
-      id: roomId,
-      code: `RX-${runSuffix.slice(0, 6)}`,
-      namePt: "Consultório Teste",
-      roomType: "GENERAL",
-      isActive: true,
-    });
+    await scope.run((tx) =>
+      tx.insert(rooms).values({
+        id: roomId,
+        code: `RX-${runSuffix.slice(0, 6)}`,
+        namePt: "Consultório Teste",
+        roomType: "GENERAL",
+        isActive: true,
+      }),
+    );
 
     doctorProfId = generateUuidV7();
-    await db.insert(professionals).values({
-      id: doctorProfId,
-      userId: doctorUserId,
-      councilType: "CRM",
-      councilNumber: `88${runSuffix.slice(0, 5)}`,
-      councilUf: "BA",
-      cboCode: "225125",
-      defaultRoomId: roomId,
-      signatureTitlePt: "Médica — Clínica Geral",
-      isActive: true,
-    });
+    await scope.run((tx) =>
+      tx.insert(professionals).values({
+        id: doctorProfId,
+        userId: doctorUserId,
+        councilType: "CRM",
+        councilNumber: `88${runSuffix.slice(0, 5)}`,
+        councilUf: "BA",
+        cboCode: "225125",
+        defaultRoomId: roomId,
+        signatureTitlePt: "Médica — Clínica Geral",
+        isActive: true,
+      }),
+    );
 
     doctorActor = {
       userId: doctorUserId,
@@ -177,57 +187,62 @@ describe("prescription issuance safety (server-side)", () => {
 
   afterAll(async () => {
     await rm(tempDir, { recursive: true, force: true });
-    await pool.end();
+    await databases.end();
   });
 
   async function newPatientInConsultation(
     address: Partial<typeof FULL_ADDRESS> = {},
   ): Promise<{ patientId: string; encounterId: string }> {
     const patientId = generateUuidV7();
-    await db.insert(patients).values({
-      ...address,
-      id: patientId,
-      fullName: "Paciente Receita Teste",
-      birthDate: "1985-03-02",
-      biologicalSex: "FEMALE",
-      phone: "71999990002",
-      createdBy: secretaryUserId,
-    });
+    await scope.run((tx) =>
+      tx.insert(patients).values({
+        ...address,
+        id: patientId,
+        fullName: "Paciente Receita Teste",
+        birthDate: "1985-03-02",
+        biologicalSex: "FEMALE",
+        phone: "71999990002",
+        createdBy: secretaryUserId,
+      }),
+    );
     const encounterId = generateUuidV7();
-    await db.insert(encounters).values({
-      id: encounterId,
-      patientId,
-      professionalId: doctorProfId,
-      specialtyId,
-      roomId,
-      queueNumber: `R-${generateUuidV7().slice(-4)}`,
-      priorityLevel: "NORMAL",
-      status: "IN_PROGRESS",
-      checkedInBy: secretaryUserId,
-    });
+    await scope.run((tx) =>
+      tx.insert(encounters).values({
+        id: encounterId,
+        patientId,
+        professionalId: doctorProfId,
+        specialtyId,
+        roomId,
+        queueNumber: `R-${generateUuidV7().slice(-4)}`,
+        priorityLevel: "NORMAL",
+        status: "IN_PROGRESS",
+        checkedInBy: secretaryUserId,
+      }),
+    );
     return { patientId, encounterId };
   }
 
   async function recordAllergy(patientId: string, substance: string): Promise<void> {
     await createPatientAllergy(
+      scope,
       doctorActor,
       patientId,
       { category: "MEDICATION", substance, severity: "SEVERE" },
       CLIENT_META,
-      db,
     );
   }
 
   async function recordContinuousMedication(patientId: string, medicationName: string): Promise<void> {
-    await createPatientMedication(doctorActor, patientId, { medicationName }, CLIENT_META, db);
+    await createPatientMedication(scope, doctorActor, patientId, { medicationName }, CLIENT_META);
   }
 
   function prescribe(
     target: { patientId: string; encounterId: string },
     medications: readonly string[],
     extra: Partial<CreateClinicalDocumentInput> = {},
-  ): Promise<schema.ClinicalDocument> {
+  ): Promise<ClinicalDocument> {
     return createClinicalDocument(
+      scope,
       doctorActor,
       {
         encounterId: target.encounterId,
@@ -238,7 +253,6 @@ describe("prescription issuance safety (server-side)", () => {
       },
       CLIENT_META,
       documentStore,
-      db,
     );
   }
 
@@ -246,13 +260,13 @@ describe("prescription issuance safety (server-side)", () => {
     target: { patientId: string; encounterId: string },
     items: CreateClinicalDocumentInput["items"],
     extra: Partial<CreateClinicalDocumentInput> = {},
-  ): Promise<schema.ClinicalDocument> {
+  ): Promise<ClinicalDocument> {
     return createClinicalDocument(
+      scope,
       doctorActor,
       { encounterId: target.encounterId, patientId: target.patientId, documentType: "PRESCRIPTION", items, ...extra },
       CLIENT_META,
       documentStore,
-      db,
     );
   }
 
@@ -285,10 +299,10 @@ describe("prescription issuance safety (server-side)", () => {
     });
 
     const [listed] = await listClinicalDocuments(
+      scope,
       doctorActor,
       { encounterId: target.encounterId },
       CLIENT_META,
-      db,
     );
     expect(listed?.id).toBe(created.id);
     expect(listed !== undefined && "payload" in listed ? listed.payload.safetyReview : null).toEqual({
@@ -382,20 +396,24 @@ describe("prescription issuance safety (server-side)", () => {
   it("raises an unverified alert for a pending patient-reported allergy and issues only with the override", async () => {
     const target = await newPatientInConsultation();
     const linkId = generateUuidV7();
-    await db.insert(patientOnboardingLinks).values({
-      id: linkId,
-      tokenHash: sha256(`rx-onboarding-${linkId}`),
-      createdByUserId: secretaryUserId,
-      expiresAt: new Date(Date.now() + 60_000),
-      usedAt: new Date(),
-      patientId: target.patientId,
-    });
-    await db.insert(patientAllergyReports).values({
-      patientId: target.patientId,
-      source: "ONBOARDING",
-      onboardingLinkId: linkId,
-      reportedText: "Dipirona e pólen",
-    });
+    await scope.run((tx) =>
+      tx.insert(patientOnboardingLinks).values({
+        id: linkId,
+        tokenHash: sha256(`rx-onboarding-${linkId}`),
+        createdByUserId: secretaryUserId,
+        expiresAt: new Date(Date.now() + 60_000),
+        usedAt: new Date(),
+        patientId: target.patientId,
+      }),
+    );
+    await scope.run((tx) =>
+      tx.insert(patientAllergyReports).values({
+        patientId: target.patientId,
+        source: "ONBOARDING",
+        onboardingLinkId: linkId,
+        reportedText: "Dipirona e pólen",
+      }),
+    );
 
     const rejection = await issueRejection(prescribe(target, ["Dipirona 500 mg (comprimido)"]));
 
@@ -455,17 +473,9 @@ describe("prescription issuance safety (server-side)", () => {
       ]);
     });
 
-    // The Receita de Controle Especial prints the clinic's phone; this suite issues in clinic nº 1.
-    let previousPhone: string | null = null;
-
+    // The Receita de Controle Especial prints the issuing clinic's phone, set in Configurações.
     beforeAll(async () => {
-      const [legacy] = await db.select({ phone: clinics.phone }).from(clinics).where(eq(clinics.id, LEGACY_CLINIC_ID));
-      previousPhone = legacy?.phone ?? null;
-      await db.update(clinics).set({ phone: "(73) 3284-1234" }).where(eq(clinics.id, LEGACY_CLINIC_ID));
-    });
-
-    afterAll(async () => {
-      await db.update(clinics).set({ phone: previousPhone }).where(eq(clinics.id, LEGACY_CLINIC_ID));
+      await db.update(clinics).set({ phone: "(73) 3284-1234" }).where(eq(clinics.id, scope.clinicId));
     });
 
     it("issues sertraline as a Receituário de Controle Especial in 2 vias, stored once and served byte for byte", async () => {
@@ -473,7 +483,7 @@ describe("prescription issuance safety (server-side)", () => {
 
       const created = await prescribeItems(target, [SERTRALINE_ITEM]);
 
-      const [listed] = await listClinicalDocuments(doctorActor, { encounterId: target.encounterId }, CLIENT_META, db);
+      const [listed] = await listClinicalDocuments(scope, doctorActor, { encounterId: target.encounterId }, CLIENT_META);
       const payload = listed !== undefined && "payload" in listed ? listed.payload : null;
       expect(payload?.prescriptionCategory).toBe("CONTROLLED_SPECIAL");
       expect(payload?.items).toEqual([
@@ -483,7 +493,7 @@ describe("prescription issuance safety (server-side)", () => {
         },
       ]);
 
-      const pdf = await downloadClinicalDocumentPdf(doctorActor, created.id, CLIENT_META, documentStore, db);
+      const pdf = await downloadClinicalDocumentPdf(scope, doctorActor, created.id, CLIENT_META, documentStore);
       expect(pdf.fileKind).toBe("ISSUED_PDF");
       expect(pdf.sha256).toBe(created.pdfSha256);
       const text = await extractPdfRawStreamText(pdf.bytes);

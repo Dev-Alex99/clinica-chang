@@ -3,13 +3,10 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { and, eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
 import { PDFDocument } from "pdf-lib";
-import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ZodError } from "zod";
 import type { AppDatabase } from "@/db";
-import * as schema from "@/db/schema";
 import {
   auditLogs,
   clinicalDocuments,
@@ -22,6 +19,9 @@ import {
   users,
 } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
+import type { TenantScope } from "@/db/tenant-scope";
+import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
+import type { TestDatabases } from "@/test/test-clinic";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
@@ -51,13 +51,14 @@ const CLIENT_META: RequestClientMetadata = {
 };
 
 describe("CPF-Protected Document Share Links integration tests (clinica_chang_test)", () => {
-  let pool: Pool;
+  let databases: TestDatabases;
+  let scope: TenantScope;
   let db: AppDatabase;
   let storageDir: string;
   let documentStore: LocalFilesystemObjectStore;
 
   const issueDocument = (actor: AuthActor, input: CreateClinicalDocumentInput) =>
-    createClinicalDocument(actor, input, CLIENT_META, documentStore, db);
+    createClinicalDocument(scope, actor, input, CLIENT_META, documentStore);
 
   const runSuffix = generateUuidV7().replace(/-/g, "").slice(-10);
 
@@ -87,10 +88,11 @@ describe("CPF-Protected Document Share Links integration tests (clinica_chang_te
   const patientCpfLast4 = "4821";
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: inject("testDatabaseUrl") });
+    databases = openTestDatabases();
+    scope = (await createTestClinic(databases)).scope;
     storageDir = await mkdtemp(join(tmpdir(), "clinica-chang-share-docs-"));
     documentStore = new LocalFilesystemObjectStore(storageDir, "test-documents");
-    db = drizzle(pool, { schema });
+    db = databases.owner;
 
     adminUserId = generateUuidV7();
     secretaryUserId = generateUuidV7();
@@ -98,157 +100,169 @@ describe("CPF-Protected Document Share Links integration tests (clinica_chang_te
     psychologistUserId = generateUuidV7();
     otherPsychologistUserId = generateUuidV7();
 
-    await db.insert(users).values([
-      {
-        id: adminUserId,
-        email: `admin-shr-${runSuffix}@clinicachang.test`,
-        passwordHash: "scrypt$test$hash",
-        fullName: "Admin Share",
-        isActive: true,
-      },
-      {
-        id: secretaryUserId,
-        email: `sec-shr-${runSuffix}@clinicachang.test`,
-        passwordHash: "scrypt$test$hash",
-        fullName: "Secretária Share",
-        isActive: true,
-      },
-      {
-        id: doctorUserId,
-        email: `doc-shr-${runSuffix}@clinicachang.test`,
-        passwordHash: "scrypt$test$hash",
-        fullName: "Dra. Helena Chang",
-        isActive: true,
-      },
-      {
-        id: psychologistUserId,
-        email: `psi-shr-${runSuffix}@clinicachang.test`,
-        passwordHash: "scrypt$test$hash",
-        fullName: "Psi. Marina Costa",
-        isActive: true,
-      },
-      {
-        id: otherPsychologistUserId,
-        email: `psi2-shr-${runSuffix}@clinicachang.test`,
-        passwordHash: "scrypt$test$hash",
-        fullName: "Psi. Lucas Mendes",
-        isActive: true,
-      },
-    ]);
+    await scope.run((tx) =>
+      tx.insert(users).values([
+        {
+          id: adminUserId,
+          email: `admin-shr-${runSuffix}@clinicachang.test`,
+          passwordHash: "scrypt$test$hash",
+          fullName: "Admin Share",
+          isActive: true,
+        },
+        {
+          id: secretaryUserId,
+          email: `sec-shr-${runSuffix}@clinicachang.test`,
+          passwordHash: "scrypt$test$hash",
+          fullName: "Secretária Share",
+          isActive: true,
+        },
+        {
+          id: doctorUserId,
+          email: `doc-shr-${runSuffix}@clinicachang.test`,
+          passwordHash: "scrypt$test$hash",
+          fullName: "Dra. Helena Chang",
+          isActive: true,
+        },
+        {
+          id: psychologistUserId,
+          email: `psi-shr-${runSuffix}@clinicachang.test`,
+          passwordHash: "scrypt$test$hash",
+          fullName: "Psi. Marina Costa",
+          isActive: true,
+        },
+        {
+          id: otherPsychologistUserId,
+          email: `psi2-shr-${runSuffix}@clinicachang.test`,
+          passwordHash: "scrypt$test$hash",
+          fullName: "Psi. Lucas Mendes",
+          isActive: true,
+        },
+      ]),
+    );
 
     specialtyId = generateUuidV7();
-    await db.insert(specialties).values({
-      id: specialtyId,
-      code: `SHR_${runSuffix}`,
-      namePt: "Clínica Geral Share",
-      recordDomain: "MEDICAL",
-      defaultDurationMin: 30,
-      isActive: true,
-    });
+    await scope.run((tx) =>
+      tx.insert(specialties).values({
+        id: specialtyId,
+        code: `SHR_${runSuffix}`,
+        namePt: "Clínica Geral Share",
+        recordDomain: "MEDICAL",
+        defaultDurationMin: 30,
+        isActive: true,
+      }),
+    );
 
     roomId = generateUuidV7();
-    await db.insert(rooms).values({
-      id: roomId,
-      code: `SH-${runSuffix.slice(0, 6)}`,
-      namePt: "Consultório Share",
-      roomType: "GENERAL",
-      isActive: true,
-    });
+    await scope.run((tx) =>
+      tx.insert(rooms).values({
+        id: roomId,
+        code: `SH-${runSuffix.slice(0, 6)}`,
+        namePt: "Consultório Share",
+        roomType: "GENERAL",
+        isActive: true,
+      }),
+    );
 
     doctorProfId = generateUuidV7();
     psychologistProfId = generateUuidV7();
     otherPsychologistProfId = generateUuidV7();
 
-    await db.insert(professionals).values([
-      {
-        id: doctorProfId,
-        userId: doctorUserId,
-        councilType: "CRM",
-        councilNumber: `66${runSuffix.slice(0, 5)}`,
-        councilUf: "BA",
-        cboCode: "225125",
-        defaultRoomId: roomId,
-        signatureTitlePt: "Médica — Clínica Geral",
-        isActive: true,
-      },
-      {
-        id: psychologistProfId,
-        userId: psychologistUserId,
-        councilType: "CRP",
-        councilNumber: `03/${runSuffix.slice(0, 5)}`,
-        councilUf: "BA",
-        cboCode: "251510",
-        defaultRoomId: roomId,
-        signatureTitlePt: "Psicóloga Clínica",
-        isActive: true,
-      },
-      {
-        id: otherPsychologistProfId,
-        userId: otherPsychologistUserId,
-        councilType: "CRP",
-        councilNumber: `03/8${runSuffix.slice(0, 4)}`,
-        councilUf: "BA",
-        cboCode: "251510",
-        defaultRoomId: roomId,
-        signatureTitlePt: "Psicólogo Clínico",
-        isActive: true,
-      },
-    ]);
+    await scope.run((tx) =>
+      tx.insert(professionals).values([
+        {
+          id: doctorProfId,
+          userId: doctorUserId,
+          councilType: "CRM",
+          councilNumber: `66${runSuffix.slice(0, 5)}`,
+          councilUf: "BA",
+          cboCode: "225125",
+          defaultRoomId: roomId,
+          signatureTitlePt: "Médica — Clínica Geral",
+          isActive: true,
+        },
+        {
+          id: psychologistProfId,
+          userId: psychologistUserId,
+          councilType: "CRP",
+          councilNumber: `03/${runSuffix.slice(0, 5)}`,
+          councilUf: "BA",
+          cboCode: "251510",
+          defaultRoomId: roomId,
+          signatureTitlePt: "Psicóloga Clínica",
+          isActive: true,
+        },
+        {
+          id: otherPsychologistProfId,
+          userId: otherPsychologistUserId,
+          councilType: "CRP",
+          councilNumber: `03/8${runSuffix.slice(0, 4)}`,
+          councilUf: "BA",
+          cboCode: "251510",
+          defaultRoomId: roomId,
+          signatureTitlePt: "Psicólogo Clínico",
+          isActive: true,
+        },
+      ]),
+    );
 
     patientWithCpfId = generateUuidV7();
     patientWithoutCpfId = generateUuidV7();
     const uniqueCpf = generateUniqueNumericCpf(runSuffix);
 
-    await db.insert(patients).values([
-      {
-        id: patientWithCpfId,
-        fullName: "Carlos Eduardo Oliveira",
-        socialName: null,
-        cpf: uniqueCpf,
-        birthDate: "1985-03-20",
-        biologicalSex: "MALE",
-        phone: "71999990100",
-        createdBy: secretaryUserId,
-      },
-      {
-        id: patientWithoutCpfId,
-        fullName: "Ana Paula Sem Cpf",
-        socialName: null,
-        cpf: null,
-        birthDate: "1992-08-11",
-        biologicalSex: "FEMALE",
-        phone: "71999990101",
-        createdBy: secretaryUserId,
-      },
-    ]);
+    await scope.run((tx) =>
+      tx.insert(patients).values([
+        {
+          id: patientWithCpfId,
+          fullName: "Carlos Eduardo Oliveira",
+          socialName: null,
+          cpf: uniqueCpf,
+          birthDate: "1985-03-20",
+          biologicalSex: "MALE",
+          phone: "71999990100",
+          createdBy: secretaryUserId,
+        },
+        {
+          id: patientWithoutCpfId,
+          fullName: "Ana Paula Sem Cpf",
+          socialName: null,
+          cpf: null,
+          birthDate: "1992-08-11",
+          biologicalSex: "FEMALE",
+          phone: "71999990101",
+          createdBy: secretaryUserId,
+        },
+      ]),
+    );
 
     encounterWithCpfId = generateUuidV7();
     encounterWithoutCpfId = generateUuidV7();
 
-    await db.insert(encounters).values([
-      {
-        id: encounterWithCpfId,
-        patientId: patientWithCpfId,
-        professionalId: doctorProfId,
-        specialtyId,
-        roomId,
-        queueNumber: `S-${runSuffix.slice(0, 4)}`,
-        priorityLevel: "NORMAL",
-        status: "IN_PROGRESS",
-        checkedInBy: secretaryUserId,
-      },
-      {
-        id: encounterWithoutCpfId,
-        patientId: patientWithoutCpfId,
-        professionalId: doctorProfId,
-        specialtyId,
-        roomId,
-        queueNumber: `N-${runSuffix.slice(0, 4)}`,
-        priorityLevel: "NORMAL",
-        status: "IN_PROGRESS",
-        checkedInBy: secretaryUserId,
-      },
-    ]);
+    await scope.run((tx) =>
+      tx.insert(encounters).values([
+        {
+          id: encounterWithCpfId,
+          patientId: patientWithCpfId,
+          professionalId: doctorProfId,
+          specialtyId,
+          roomId,
+          queueNumber: `S-${runSuffix.slice(0, 4)}`,
+          priorityLevel: "NORMAL",
+          status: "IN_PROGRESS",
+          checkedInBy: secretaryUserId,
+        },
+        {
+          id: encounterWithoutCpfId,
+          patientId: patientWithoutCpfId,
+          professionalId: doctorProfId,
+          specialtyId,
+          roomId,
+          queueNumber: `N-${runSuffix.slice(0, 4)}`,
+          priorityLevel: "NORMAL",
+          status: "IN_PROGRESS",
+          checkedInBy: secretaryUserId,
+        },
+      ]),
+    );
 
     adminActor = {
       userId: adminUserId,
@@ -306,7 +320,7 @@ describe("CPF-Protected Document Share Links integration tests (clinica_chang_te
 
   afterAll(async () => {
     await rm(storageDir, { recursive: true, force: true });
-    await pool.end();
+    await databases.end();
   });
 
   it("creates a SHA-256 hashed share link, exposes only safe public metadata, and downloads real PDF after CPF PIN verification", async () => {
@@ -319,7 +333,7 @@ describe("CPF-Protected Document Share Links integration tests (clinica_chang_te
       releasedForReception: true,
     });
 
-    const share = await createDocumentShareLink(doctorActor, doc.id, {}, CLIENT_META, db);
+    const share = await createDocumentShareLink(scope, doctorActor, doc.id, {}, CLIENT_META);
     expect(share.token.length).toBeGreaterThanOrEqual(40);
     expect(share.path).toBe(`/documento/${share.token}`);
     expect(share.expiresAt.getTime()).toBeGreaterThan(Date.now() + 71 * 60 * 60 * 1000);
@@ -348,7 +362,7 @@ describe("CPF-Protected Document Share Links integration tests (clinica_chang_te
     expect(createdAudits[0]?.metadata).not.toHaveProperty("token");
 
     // Public metadata exposes ONLY safe fields (no full name, CPF, or clinical body)
-    const meta = await getPublicDocumentShareMeta(share.token, db);
+    const meta = await getPublicDocumentShareMeta(share.token, databases.app);
     expect(meta.valid).toBe(true);
     expect(meta.documentType).toBe("PRESCRIPTION");
     expect(meta.title).toBe("Receita Controle Alérgico");
@@ -361,12 +375,12 @@ describe("CPF-Protected Document Share Links integration tests (clinica_chang_te
 
     // Invalid cpfLast4 format rejects with ZodError
     await expect(
-      downloadSharedDocumentPdf(share.token, "12", CLIENT_META, documentStore, db),
+      downloadSharedDocumentPdf(share.token, "12", CLIENT_META, documentStore, databases.app),
     ).rejects.toBeInstanceOf(ZodError);
 
     // Wrong PIN rejects with 403 and commits failedAttempts increment + audit
     await expect(
-      downloadSharedDocumentPdf(share.token, "0000", CLIENT_META, documentStore, db),
+      downloadSharedDocumentPdf(share.token, "0000", CLIENT_META, documentStore, databases.app),
     ).rejects.toSatisfy(
       (err: unknown) =>
         err instanceof DocumentSharePinMismatchError &&
@@ -387,10 +401,10 @@ describe("CPF-Protected Document Share Links integration tests (clinica_chang_te
       patientCpfLast4,
       CLIENT_META,
       documentStore,
-      db,
+      databases.app,
     );
     expect(Buffer.from(downloaded.pdfBytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
-    expect(downloaded.filename).toMatch(/^clinica-chang-prescription-CC-.*\.pdf$/);
+    expect(downloaded.filename).toMatch(/^clinica-chang-prescription-[A-Z]{2,4}-.*\.pdf$/);
     const parsedPdf = await PDFDocument.load(downloaded.pdfBytes);
     expect(parsedPdf.getPageCount()).toBeGreaterThanOrEqual(1);
 
@@ -441,42 +455,42 @@ describe("CPF-Protected Document Share Links integration tests (clinica_chang_te
 
     // SECRETARY denied on unreleased medical doc and on PSYCHOLOGY_DECLARATION
     await expect(
-      createDocumentShareLink(secretaryActor, unreleasedMedicalDoc.id, {}, CLIENT_META, db),
+      createDocumentShareLink(scope, secretaryActor, unreleasedMedicalDoc.id, {}, CLIENT_META),
     ).rejects.toBeInstanceOf(AuthorizationError);
     await expect(
-      createDocumentShareLink(secretaryActor, psyDoc.id, {}, CLIENT_META, db),
+      createDocumentShareLink(scope, secretaryActor, psyDoc.id, {}, CLIENT_META),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     // ADMIN denied on all clinical documents
     await expect(
-      createDocumentShareLink(adminActor, releasedMedicalDoc.id, {}, CLIENT_META, db),
+      createDocumentShareLink(scope, adminActor, releasedMedicalDoc.id, {}, CLIENT_META),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     // SECRETARY allowed on releasedForReception=true medical doc
     const secShare = await createDocumentShareLink(
+      scope,
       secretaryActor,
       releasedMedicalDoc.id,
       { expiresInHours: 24 },
       CLIENT_META,
-      db,
     );
     expect(secShare.path).toBe(`/documento/${secShare.token}`);
 
     // DOCTOR and other PSYCHOLOGIST denied on PSYCHOLOGY_DECLARATION
     await expect(
-      createDocumentShareLink(doctorActor, psyDoc.id, {}, CLIENT_META, db),
+      createDocumentShareLink(scope, doctorActor, psyDoc.id, {}, CLIENT_META),
     ).rejects.toBeInstanceOf(AuthorizationError);
     await expect(
-      createDocumentShareLink(otherPsychologistActor, psyDoc.id, {}, CLIENT_META, db),
+      createDocumentShareLink(scope, otherPsychologistActor, psyDoc.id, {}, CLIENT_META),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     // Owning CRP PSYCHOLOGIST allowed on own PSYCHOLOGY_DECLARATION
     const psyShare = await createDocumentShareLink(
+      scope,
       psychologistActor,
       psyDoc.id,
       {},
       CLIENT_META,
-      db,
     );
     expect(psyShare.path).toBe(`/documento/${psyShare.token}`);
   });
@@ -492,7 +506,7 @@ describe("CPF-Protected Document Share Links integration tests (clinica_chang_te
     });
 
     await expect(
-      createDocumentShareLink(doctorActor, noCpfDoc.id, {}, CLIENT_META, db),
+      createDocumentShareLink(scope, doctorActor, noCpfDoc.id, {}, CLIENT_META),
     ).rejects.toSatisfy(
       (err: unknown) =>
         err instanceof DocumentShareMissingCpfError &&
@@ -513,7 +527,7 @@ describe("CPF-Protected Document Share Links integration tests (clinica_chang_te
       .where(eq(clinicalDocuments.id, revokedDoc.id));
 
     await expect(
-      createDocumentShareLink(doctorActor, revokedDoc.id, {}, CLIENT_META, db),
+      createDocumentShareLink(scope, doctorActor, revokedDoc.id, {}, CLIENT_META),
     ).rejects.toBeInstanceOf(DocumentRevokedError);
 
     // Brute-force lockout after MAX_SHARE_FAILED_ATTEMPTS (5)
@@ -523,19 +537,19 @@ describe("CPF-Protected Document Share Links integration tests (clinica_chang_te
       documentType: "MEDICAL_CERTIFICATE",
       body: "Atestado para teste de bloqueio.",
     });
-    const lockShare = await createDocumentShareLink(doctorActor, lockDoc.id, {}, CLIENT_META, db);
+    const lockShare = await createDocumentShareLink(scope, doctorActor, lockDoc.id, {}, CLIENT_META);
 
     for (let attempt = 1; attempt <= MAX_SHARE_FAILED_ATTEMPTS; attempt += 1) {
       await expect(
-        downloadSharedDocumentPdf(lockShare.token, "9999", CLIENT_META, documentStore, db),
+        downloadSharedDocumentPdf(lockShare.token, "9999", CLIENT_META, documentStore, databases.app),
       ).rejects.toBeInstanceOf(DocumentSharePinMismatchError);
     }
 
     // 6th attempt (even with correct PIN!) and metadata check must both return 410
     await expect(
-      downloadSharedDocumentPdf(lockShare.token, patientCpfLast4, CLIENT_META, documentStore, db),
+      downloadSharedDocumentPdf(lockShare.token, patientCpfLast4, CLIENT_META, documentStore, databases.app),
     ).rejects.toBeInstanceOf(DocumentShareGoneError);
-    await expect(getPublicDocumentShareMeta(lockShare.token, db)).rejects.toBeInstanceOf(
+    await expect(getPublicDocumentShareMeta(lockShare.token, databases.app)).rejects.toBeInstanceOf(
       DocumentShareGoneError,
     );
 
@@ -552,22 +566,22 @@ describe("CPF-Protected Document Share Links integration tests (clinica_chang_te
 
     // Expired link -> 410
     const expiredShare = await createDocumentShareLink(
+      scope,
       doctorActor,
       lockDoc.id,
       {},
       CLIENT_META,
-      db,
     );
     await db
       .update(documentShareLinks)
       .set({ expiresAt: new Date(Date.now() - 60_000) })
       .where(eq(documentShareLinks.id, expiredShare.id));
 
-    await expect(getPublicDocumentShareMeta(expiredShare.token, db)).rejects.toBeInstanceOf(
+    await expect(getPublicDocumentShareMeta(expiredShare.token, databases.app)).rejects.toBeInstanceOf(
       DocumentShareGoneError,
     );
     await expect(
-      downloadSharedDocumentPdf(expiredShare.token, patientCpfLast4, CLIENT_META, documentStore, db),
+      downloadSharedDocumentPdf(expiredShare.token, patientCpfLast4, CLIENT_META, documentStore, databases.app),
     ).rejects.toBeInstanceOf(DocumentShareGoneError);
   });
 });

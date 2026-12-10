@@ -84,7 +84,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
     const searchParams = request.nextUrl.searchParams;
@@ -95,7 +95,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     });
 
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const orders = await listExamOrders(actor, parsedQuery, clientMeta);
+    const orders = await listExamOrders(scope, actor, parsedQuery, clientMeta);
 
     return jsonResponse({ data: orders }, 200);
   } catch (error: unknown) {
@@ -108,7 +108,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let body: unknown;
   try {
@@ -123,7 +123,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     const parsedInput = createExamOrderSchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const created = await createExamOrder(actor, parsedInput, clientMeta);
+    const created = await createExamOrder(scope, actor, parsedInput, clientMeta);
 
     return jsonResponse({ data: created }, 201);
   } catch (error: unknown) {

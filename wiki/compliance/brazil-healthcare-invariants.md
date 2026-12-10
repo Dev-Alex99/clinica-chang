@@ -16,6 +16,9 @@ On 2026-11-26, the non-negotiable Brazilian healthcare compliance invariants wer
 - [03-roles-y-permisos.md](../../docs/03-roles-y-permisos.md) — Role-based access control and `psychology_records` isolation rules.
 - [CODING_STANDARDS.md](../../CODING_STANDARDS.md) — Engineering enforcement rules for immutability, fail-closed `audit_logs`, and zero PII/PHI logging.
 
+### 2026-12-10 — Pitfall: SQL function parameters shadowed by columns
+- On 2026-12-10, while building the tenant locator functions in spec 02 ticket 04 (`clinica-chang@edf5321`), a SECURITY DEFINER function whose parameter had the same name as a column (`token_hash`) was found to match any row: inside the WHERE clause the column shadowed the parameter. Parameters must have distinct names (e.g. `target_token_hash`). Every locator needs a test showing that a wrong token returns NotFound.
+
 ## Related Pages
 
 - [Wiki Index](../index.md)

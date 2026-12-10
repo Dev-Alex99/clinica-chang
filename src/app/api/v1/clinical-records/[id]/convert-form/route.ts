@@ -33,12 +33,12 @@ export async function POST(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
     const { id } = await context.params;
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const { record, preservedText } = await convertClinicalRecordForm(actor, id, clientMeta);
+    const { record, preservedText } = await convertClinicalRecordForm(scope, actor, id, clientMeta);
     return jsonResponse({ data: record, preservedText }, 200);
   } catch (error: unknown) {
     if (error instanceof AuthorizationError) {

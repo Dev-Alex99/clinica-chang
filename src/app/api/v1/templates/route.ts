@@ -70,14 +70,14 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
     const rawCategory = request.nextUrl.searchParams.get("category");
     const parsedFilter = listTemplatesFilterSchema.parse(
       rawCategory !== null && rawCategory.trim().length > 0 ? { category: rawCategory } : {},
     );
-    const templates = await listTemplates(actor, parsedFilter);
+    const templates = await listTemplates(scope, actor, parsedFilter);
 
     return jsonResponse({ data: templates }, 200);
   } catch (error: unknown) {
@@ -90,7 +90,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let body: unknown;
   try {
@@ -105,7 +105,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     const parsedInput = createClinicalTemplateSchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const created = await createTemplate(actor, parsedInput, clientMeta);
+    const created = await createTemplate(scope, actor, parsedInput, clientMeta);
 
     return jsonResponse({ data: created }, 201);
   } catch (error: unknown) {

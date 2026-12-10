@@ -32,13 +32,13 @@ export async function GET(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
     const { id } = await context.params;
     const attachmentId = attachmentIdParamSchema.parse(id);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const downloaded = await downloadAttachment(actor, attachmentId, clientMeta);
+    const downloaded = await downloadAttachment(scope, actor, attachmentId, clientMeta);
 
     return new NextResponse(Buffer.from(downloaded.data), {
       status: 200,

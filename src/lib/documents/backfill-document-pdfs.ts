@@ -1,10 +1,11 @@
 import { and, asc, eq, inArray, notExists } from "drizzle-orm";
-import { getDb } from "@/db";
-import type { AppDatabase } from "@/db";
 import { clinicalDocumentFiles, clinicalDocuments } from "@/db/schema";
 import type { ClinicalDocument } from "@/db/schema";
+import type { TenantScope } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { getClinicBranding } from "@/lib/clinic/clinic-branding";
+import { scopeObjectStore } from "@/lib/storage/clinic-object-store";
+import type { ClinicObjectStore } from "@/lib/storage/clinic-object-store";
 import type { ImmutableObjectStore } from "@/lib/storage/object-store";
 import { ObjectAlreadyExistsError } from "@/lib/storage/object-store";
 import { loadRenderPatient, loadRenderProfessional } from "./document-render-context";
@@ -19,7 +20,7 @@ import type { StoredDocumentFile } from "./issued-document-pdf";
 import { renderClinicalDocumentPdfBytes } from "./pdf-renderer";
 
 /** Restricts a run to some documents, e.g. to retry the ones a previous run reported. */
-export interface DocumentPdfBackfillScope {
+export interface DocumentPdfBackfillFilter {
   readonly documentIds?: readonly string[];
 }
 
@@ -49,7 +50,7 @@ function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
  * the PDF rendered now; anything else is reported and gets no file row.
  */
 async function storeOrAdopt(
-  store: ImmutableObjectStore,
+  store: ClinicObjectStore,
   documentId: string,
   bytes: Uint8Array,
 ): Promise<StoredDocumentFile> {
@@ -68,30 +69,32 @@ async function storeOrAdopt(
 }
 
 async function backfillOne(
-  db: AppDatabase,
-  store: ImmutableObjectStore,
+  scope: TenantScope,
+  store: ClinicObjectStore,
   document: ClinicalDocument,
 ): Promise<boolean> {
-  const patient = await loadRenderPatient(db, document.patientId);
-  const professional = await loadRenderProfessional(db, document.professionalId);
-  if (patient === undefined || professional === undefined) {
-    throw new Error("Document parties not found");
-  }
-
   // Legacy documents were never stored, so this render uses today's clinic and
   // patient data: it is archived as LEGACY_REGENERATED_PDF, never as ISSUED_PDF.
-  const bytes = await renderClinicalDocumentPdfBytes({
-    documentType: document.documentType,
-    verificationCode: document.verificationCode,
-    issuedAt: document.issuedAt,
-    clinic: await getClinicBranding(db),
-    patient,
-    professional,
-    payload: persistedDocumentPayloadSchema.parse(document.payload),
+  const renderInput = await scope.run(async (tx) => {
+    const patient = await loadRenderPatient(tx, document.patientId);
+    const professional = await loadRenderProfessional(tx, document.professionalId);
+    if (patient === undefined || professional === undefined) {
+      throw new Error("Document parties not found");
+    }
+    return {
+      documentType: document.documentType,
+      verificationCode: document.verificationCode,
+      issuedAt: document.issuedAt,
+      clinic: await getClinicBranding(tx),
+      patient,
+      professional,
+      payload: persistedDocumentPayloadSchema.parse(document.payload),
+    };
   });
+  const bytes = await renderClinicalDocumentPdfBytes(renderInput);
   const file = await storeOrAdopt(store, document.id, bytes);
 
-  return db.transaction(async (tx) => {
+  return scope.run(async (tx) => {
     const [alreadyStored] = await tx
       .select({ id: clinicalDocumentFiles.id })
       .from(clinicalDocumentFiles)
@@ -122,42 +125,46 @@ async function backfillOne(
 }
 
 /**
- * Idempotent backfill for documents issued before PDFs were stored: renders each
- * one once and archives it as `LEGACY_REGENERATED_PDF` with a
- * `DOCUMENT_PDF_BACKFILLED` audit event. Documents with any stored file are skipped,
- * and one failing document does not stop the others.
+ * Idempotent backfill, for one clinic, of the documents issued before PDFs were
+ * stored: renders each one once and archives it as `LEGACY_REGENERATED_PDF`
+ * (under the clinic's key prefix) with a `DOCUMENT_PDF_BACKFILLED` audit event.
+ * Documents with any stored file are skipped, and one failing document does not
+ * stop the others.
  */
 export async function backfillMissingDocumentPdfs(
+  scope: TenantScope,
   store: ImmutableObjectStore,
-  db: AppDatabase = getDb(),
-  scope: DocumentPdfBackfillScope = {},
+  filter: DocumentPdfBackfillFilter = {},
 ): Promise<DocumentPdfBackfillResult> {
-  if (scope.documentIds?.length === 0) {
+  if (filter.documentIds?.length === 0) {
     return { backfilled: [], failed: [] };
   }
-  const pending = await db
-    .select()
-    .from(clinicalDocuments)
-    .where(
-      and(
-        notExists(
-          db
-            .select({ id: clinicalDocumentFiles.id })
-            .from(clinicalDocumentFiles)
-            .where(eq(clinicalDocumentFiles.documentId, clinicalDocuments.id)),
+  const pending = await scope.run((tx) =>
+    tx
+      .select()
+      .from(clinicalDocuments)
+      .where(
+        and(
+          notExists(
+            tx
+              .select({ id: clinicalDocumentFiles.id })
+              .from(clinicalDocumentFiles)
+              .where(eq(clinicalDocumentFiles.documentId, clinicalDocuments.id)),
+          ),
+          filter.documentIds === undefined
+            ? undefined
+            : inArray(clinicalDocuments.id, [...filter.documentIds]),
         ),
-        scope.documentIds === undefined
-          ? undefined
-          : inArray(clinicalDocuments.id, [...scope.documentIds]),
-      ),
-    )
-    .orderBy(asc(clinicalDocuments.issuedAt));
+      )
+      .orderBy(asc(clinicalDocuments.issuedAt)),
+  );
 
+  const clinicStore = scopeObjectStore(store, scope.clinicId);
   const backfilled: string[] = [];
   const failed: { documentId: string; errorName: string }[] = [];
   for (const document of pending) {
     try {
-      if (await backfillOne(db, store, document)) {
+      if (await backfillOne(scope, clinicStore, document)) {
         backfilled.push(document.id);
       }
     } catch (error: unknown) {
