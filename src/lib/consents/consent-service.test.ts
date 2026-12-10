@@ -20,8 +20,8 @@ import {
   hashConsentToken,
   listPatientConsents,
   renderConsentTermPdf,
-  signPublicConsentByToken,
 } from "./consent-service";
+import { signPublicConsentByToken } from "./consent-signing";
 import { getTcleTemplate, TCLE_TEMPLATES } from "./tcle-templates";
 
 // Valid minimal 1x1 PNG image encoded as base64 data URL
@@ -65,7 +65,6 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
 
   let patientId: string;
   let patientCpf: string;
-  let signerCpf: string;
 
   const staffMeta: RequestClientMetadata = {
     ipAddress: "127.0.0.1",
@@ -201,7 +200,6 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
 
     patientId = generateUuidV7();
     patientCpf = buildValidCpf(numericSeed);
-    signerCpf = buildValidCpf(numericSeed + 17);
 
     await db.insert(patients).values({
       id: patientId,
@@ -308,6 +306,7 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
         created.token,
         {
           signerName: "Maria Fernanda Oliveira Santos",
+          signerRole: "PATIENT",
           signatureDataUrl: "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
           accepted: true,
         },
@@ -321,7 +320,8 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
       created.token,
       {
         signerName: "Maria Fernanda Oliveira Santos",
-        signerCpf,
+        signerRole: "PATIENT",
+        signerCpf: patientCpf,
         signatureDataUrl: VALID_1X1_PNG_DATA_URL,
         accepted: true,
       },
@@ -360,6 +360,7 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
         created.token,
         {
           signerName: "Replay Attacker",
+          signerRole: "PATIENT",
           signatureDataUrl: VALID_1X1_PNG_DATA_URL,
           accepted: true,
         },
@@ -435,6 +436,7 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
         created.token,
         {
           signerName: "Maria Fernanda",
+          signerRole: "PATIENT",
           signatureDataUrl: VALID_1X1_PNG_DATA_URL,
           accepted: true,
         },
@@ -487,6 +489,8 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
       createdPsy.token,
       {
         signerName: "Fernanda Santos",
+        signerRole: "PATIENT",
+        signerCpf: patientCpf,
         signatureDataUrl: VALID_1X1_PNG_DATA_URL,
         accepted: true,
       },

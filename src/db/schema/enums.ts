@@ -201,3 +201,7 @@ export const scheduleBlockTypeEnum = pgEnum("schedule_block_type", SCHEDULE_BLOC
 export const CONSENT_TERM_STATUSES = ["PENDING", "SIGNED", "EXPIRED"] as const;
 export type ConsentTermStatus = (typeof CONSENT_TERM_STATUSES)[number];
 export const consentTermStatusEnum = pgEnum("consent_term_status", CONSENT_TERM_STATUSES);
+
+export const CONSENT_SIGNER_ROLES = ["PATIENT", "LEGAL_GUARDIAN"] as const;
+export type ConsentSignerRole = (typeof CONSENT_SIGNER_ROLES)[number];
+export const consentSignerRoleEnum = pgEnum("consent_signer_role", CONSENT_SIGNER_ROLES);
