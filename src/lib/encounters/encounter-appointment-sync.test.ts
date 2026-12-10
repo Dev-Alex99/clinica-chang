@@ -20,7 +20,7 @@ import type { RequestClientMetadata } from "@/lib/auth/session";
 import { signMinimalClinicalRecord } from "@/test/clinical-record-fixtures";
 import { configureWorkingHours } from "@/test/fixtures/working-hours";
 import { checkInEncounter, transitionEncounter } from "./encounter-service";
-import { legacyClinicScope } from "@/test/test-clinic";
+import { clinicSessionOptions, legacyClinicScope } from "@/test/test-clinic";
 
 const CLIENT_META: RequestClientMetadata = {
   ipAddress: "127.0.0.1",
@@ -126,7 +126,7 @@ describe("encounter closure keeps the appointment in sync (clinica_chang_test)",
   }
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: inject("testDatabaseUrl") });
+    pool = new Pool({ connectionString: inject("testDatabaseUrl"), options: clinicSessionOptions(LEGACY_CLINIC_ID) });
     db = drizzle(pool, { schema });
 
     await db.insert(users).values([
@@ -332,7 +332,7 @@ describe("encounter closure keeps the appointment in sync (clinica_chang_test)",
     let encounter = checkedIn;
     for (const targetStatus of ["CALLED", "IN_PROGRESS", "FINISHED"] as const) {
       if (targetStatus === "FINISHED") {
-        await signMinimalClinicalRecord(doctorActor, encounter.id, db);
+        await signMinimalClinicalRecord(legacyClinicScope(db), doctorActor, encounter.id);
       }
       encounter = await transitionEncounter(
         legacyClinicScope(db),

@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { patientAllergies, patientMedications } from "@/db/schema";
-import type { DbOrTx } from "@/lib/audit/audit-service";
+import type { TenantTx } from "@/db/tenant-scope";
 import { loadPendingAllergyReports } from "@/lib/clinical/allergy-report-service";
 import type { RenderPatient } from "./document-render-context";
 import type { PersistedDocumentPayload } from "./document-schemas";
@@ -93,7 +93,7 @@ export function withApprovedPrescription(
 }
 
 async function loadPatientSafetyFacts(
-  dbOrTx: DbOrTx,
+  dbOrTx: TenantTx,
   patientId: string,
 ): Promise<PatientSafetyFacts> {
   // One transaction client runs one query at a time, so these are awaited in order.
@@ -126,7 +126,7 @@ async function loadPatientSafetyFacts(
  * covered by the request's override.
  */
 export async function approvePrescriptionIssuance(
-  dbOrTx: DbOrTx,
+  dbOrTx: TenantTx,
   patientId: string,
   request: PrescriptionIssuanceRequest,
   issuer: PrescriptionIssuerContext,

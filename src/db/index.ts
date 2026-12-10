@@ -10,7 +10,7 @@ export type AppDatabase = NodePgDatabase<typeof schema>;
 let poolInstance: Pool | null = null;
 let dbInstance: AppDatabase | null = null;
 
-export function getDbPool(): Pool {
+function getDbPool(): Pool {
   if (poolInstance === null) {
     const env = getServerEnv();
     poolInstance = new Pool({
@@ -30,7 +30,12 @@ export function getDbPool(): Pool {
   return poolInstance;
 }
 
-export function getDb(): AppDatabase {
+/**
+ * The platform handle: the pool without any clinic. Only the identity module, health, the token
+ * locators, the seed and tests may import it (lint `clinica/no-raw-db-import`). Under strict RLS it
+ * sees no row of a clinic table; clinic data is reached through a TenantScope (spec 02, D4).
+ */
+export function getPlatformDb(): AppDatabase {
   if (dbInstance === null) {
     dbInstance = drizzle(getDbPool(), { schema });
   }

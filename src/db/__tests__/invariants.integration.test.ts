@@ -22,6 +22,8 @@ import {
 } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
+import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
+import { clinicSessionOptions } from "@/test/test-clinic";
 
 function extractPgErrorCode(error: unknown): string | undefined {
   if (typeof error !== "object" || error === null) {
@@ -75,6 +77,7 @@ describe("PostgreSQL immutability, retention, and atomic audit invariants", () =
   beforeAll(async () => {
     pool = new Pool({
       connectionString: inject("testDatabaseUrl"),
+      options: clinicSessionOptions(LEGACY_CLINIC_ID),
     });
     db = drizzle(pool, { schema });
 

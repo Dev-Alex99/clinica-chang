@@ -1,8 +1,15 @@
 import { createHash, randomBytes } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { clinicalDocuments, clinics, consentTerms, documentShareLinks, patientOnboardingLinks } from "@/db/schema";
-import { locateTenantScope } from "@/db/tenant-scope";
+import {
+  clinicalDocuments,
+  clinics,
+  consentTerms,
+  documentShareLinks,
+  patientOnboardingLinks,
+  tvDisplayDevices,
+} from "@/db/schema";
+import { CLINIC_LOCATORS, locateTenantScope } from "@/db/tenant-scope";
 import type { ClinicLocator } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
@@ -88,11 +95,26 @@ describe("public token locators", () => {
     return tokenHash;
   }
 
-  const fixtureOf: Record<Exclude<ClinicLocator, "tvDeviceToken">, (clinic: TestClinic) => Promise<string>> = {
+  /** A TV paired to the clinic; returns the hash of its device cookie. */
+  async function pairedTvIn(clinic: TestClinic): Promise<string> {
+    const deviceTokenHash = newTokenHash();
+    await clinic.scope.run((tx) =>
+      tx.insert(tvDisplayDevices).values({
+        deviceTokenHash,
+        status: "PAIRED",
+        pairingExpiresAt: new Date(),
+        pairedAt: new Date(),
+      }),
+    );
+    return deviceTokenHash;
+  }
+
+  const fixtureOf: Record<ClinicLocator, (clinic: TestClinic) => Promise<string>> = {
     onboardingToken: onboardingLinkIn,
     consentToken: consentTermIn,
     shareToken: shareLinkIn,
     verificationCode: async (clinic) => (await documentIn(clinic)).verificationCode,
+    tvDeviceToken: pairedTvIn,
   };
 
   beforeAll(async () => {
@@ -106,7 +128,13 @@ describe("public token locators", () => {
     await databases.end();
   });
 
-  for (const locator of ["onboardingToken", "consentToken", "shareToken", "verificationCode"] as const) {
+  const locators = Object.keys(CLINIC_LOCATORS).filter((name): name is ClinicLocator => name in fixtureOf);
+
+  it("covers every locator function", () => {
+    expect(locators).toEqual(Object.keys(CLINIC_LOCATORS));
+  });
+
+  for (const locator of locators) {
     describe(locator, () => {
       it("opens the scope of the clinic that issued the token, never another one", async () => {
         const hashOfA = await fixtureOf[locator](clinicA);
@@ -116,7 +144,10 @@ describe("public token locators", () => {
         expect((await locateTenantScope(locator, hashOfB, databases.app))?.clinicId).toBe(clinicB.clinicId);
       });
 
-      it("finds nothing for an unknown token or a token of a suspended clinic", async () => {
+      it("finds nothing for a wrong token while other tokens exist, nor for a suspended clinic's token", async () => {
+        // A parameter shadowed by a column would match every row; real rows must exist to catch it.
+        await fixtureOf[locator](clinicA);
+
         const hashOfSuspended = await fixtureOf[locator](suspended);
         await databases.owner.update(clinics).set({ status: "SUSPENDED" }).where(eq(clinics.id, suspended.clinicId));
 

@@ -20,9 +20,8 @@ import type {
   InternalReferralUrgency,
 } from "@/db/schema/enums";
 import { generateUuidV7 } from "@/db/uuid";
-import type { TenantScope } from "@/db/tenant-scope";
+import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
-import type { DbOrTx } from "@/lib/audit/audit-service";
 import { assertAuthorized, canAccessResource, AuthorizationError } from "@/lib/auth/rbac";
 import { hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
@@ -211,7 +210,7 @@ function requireActorProfessionalId(actor: AuthActor): string {
 }
 
 async function queryReferralItems(
-  dbOrTx: DbOrTx,
+  dbOrTx: TenantTx,
   whereClause: ReturnType<typeof and>,
 ): Promise<readonly InternalReferralItem[]> {
   const fromProfessional = alias(professionals, "from_professional");
@@ -278,7 +277,7 @@ async function queryReferralItems(
 }
 
 async function loadReferralItemById(
-  dbOrTx: DbOrTx,
+  dbOrTx: TenantTx,
   referralId: string,
 ): Promise<InternalReferralItem> {
   const [item] = await queryReferralItems(dbOrTx, eq(internalReferrals.id, referralId));

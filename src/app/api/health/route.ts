@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
+import { getPlatformDb } from "@/db";
 import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   let isHealthy = true;
   try {
-    await getDb().execute(sql`SELECT 1`);
+    await getPlatformDb().execute(sql`SELECT 1`);
   } catch (error: unknown) {
     isHealthy = false;
     logger.error("Health check could not reach the database", {

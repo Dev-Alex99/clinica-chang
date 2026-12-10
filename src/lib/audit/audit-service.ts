@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { AppDatabase } from "@/db";
+import type { TenantTx } from "@/db/tenant-scope";
 import { auditLogs } from "@/db/schema";
 import type { AuditLog } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
@@ -10,7 +11,18 @@ import type { AuditResourceType } from "@/lib/audit/audit-resource-types";
 import { logger } from "@/lib/logger";
 
 export type AppTransaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
-export type DbOrTx = AppDatabase | AppTransaction;
+
+/**
+ * The platform handle (`getPlatformDb()`) or one of its transactions: no clinic is set, so strict
+ * RLS shows it no clinic row. Identity (users, sessions) and platform audit events use it.
+ */
+export type PlatformTx = AppDatabase | AppTransaction;
+
+/**
+ * A handle for the few helpers shared by clinic and platform code (audit, sessions). Clinic
+ * modules take a `TenantTx` instead (spec 02, D4).
+ */
+export type DbOrTx = TenantTx | PlatformTx;
 
 const auditEventInputSchema = z.object({
   actorId: z.string().uuid().nullable().optional(),

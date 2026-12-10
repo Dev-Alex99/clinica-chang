@@ -4,6 +4,7 @@ import {
   char,
   check,
   date,
+  foreignKey,
   index,
   pgTable,
   primaryKey,
@@ -11,6 +12,7 @@ import {
   text,
   time,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
   varchar,
@@ -40,6 +42,7 @@ export const specialties = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
+    unique("uq_specialties_clinic_id_id").on(table.clinicId, table.id),
     uniqueIndex("uq_specialties_clinic_code").on(table.clinicId, table.code),
     check(
       "chk_specialties_payload_schema_key",
@@ -62,7 +65,10 @@ export const rooms = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
-  (table) => [uniqueIndex("uq_rooms_clinic_code").on(table.clinicId, table.code)],
+  (table) => [
+    unique("uq_rooms_clinic_id_id").on(table.clinicId, table.id),
+    uniqueIndex("uq_rooms_clinic_code").on(table.clinicId, table.code),
+  ],
 );
 
 export const professionals = pgTable(
@@ -81,13 +87,19 @@ export const professionals = pgTable(
     rqeNumber: varchar("rqe_number", { length: 20 }),
     cboCode: varchar("cbo_code", { length: 10 }).notNull(),
     cnsProfessional: char("cns_professional", { length: 15 }),
-    defaultRoomId: uuid("default_room_id").references(() => rooms.id),
+    defaultRoomId: uuid("default_room_id"),
     signatureTitlePt: text("signature_title_pt").notNull(),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
+    unique("uq_professionals_clinic_id_id").on(table.clinicId, table.id),
+    foreignKey({
+      name: "fk_professionals_default_room_id",
+      columns: [table.clinicId, table.defaultRoomId],
+      foreignColumns: [rooms.clinicId, rooms.id],
+    }),
     uniqueIndex("uq_professionals_clinic_user").on(table.clinicId, table.userId),
     uniqueIndex("uq_professionals_clinic_council").on(
       table.clinicId,
@@ -103,14 +115,24 @@ export const professionalSpecialties = pgTable(
   {
     clinicId: tenantColumn(),
     professionalId: uuid("professional_id")
-      .notNull()
-      .references(() => professionals.id, { onDelete: "cascade" }),
+      .notNull(),
     specialtyId: uuid("specialty_id")
-      .notNull()
-      .references(() => specialties.id, { onDelete: "cascade" }),
+      .notNull(),
     isPrimary: boolean("is_primary").notNull().default(false),
   },
-  (table) => [primaryKey({ columns: [table.professionalId, table.specialtyId] })],
+  (table) => [
+    primaryKey({ columns: [table.professionalId, table.specialtyId] }),
+    foreignKey({
+      name: "fk_professional_specialties_professional_id",
+      columns: [table.clinicId, table.professionalId],
+      foreignColumns: [professionals.clinicId, professionals.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "fk_professional_specialties_specialty_id",
+      columns: [table.clinicId, table.specialtyId],
+      foreignColumns: [specialties.clinicId, specialties.id],
+    }).onDelete("cascade"),
+  ],
 );
 
 export const professionalSchedules = pgTable(
@@ -121,10 +143,9 @@ export const professionalSchedules = pgTable(
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
     professionalId: uuid("professional_id")
-      .notNull()
-      .references(() => professionals.id, { onDelete: "cascade" }),
-    specialtyId: uuid("specialty_id").references(() => specialties.id),
-    roomId: uuid("room_id").references(() => rooms.id),
+      .notNull(),
+    specialtyId: uuid("specialty_id"),
+    roomId: uuid("room_id"),
     dayOfWeek: smallint("day_of_week").notNull(),
     startTime: time("start_time").notNull(),
     endTime: time("end_time").notNull(),
@@ -136,6 +157,21 @@ export const professionalSchedules = pgTable(
     isActive: boolean("is_active").notNull().default(true),
   },
   (table) => [
+    foreignKey({
+      name: "fk_professional_schedules_professional_id",
+      columns: [table.clinicId, table.professionalId],
+      foreignColumns: [professionals.clinicId, professionals.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "fk_professional_schedules_specialty_id",
+      columns: [table.clinicId, table.specialtyId],
+      foreignColumns: [specialties.clinicId, specialties.id],
+    }),
+    foreignKey({
+      name: "fk_professional_schedules_room_id",
+      columns: [table.clinicId, table.roomId],
+      foreignColumns: [rooms.clinicId, rooms.id],
+    }),
     check("chk_prof_schedules_day_of_week", sql`${table.dayOfWeek} BETWEEN 0 AND 6`),
     check("chk_prof_schedules_time_range", sql`${table.endTime} > ${table.startTime}`),
     index("idx_prof_schedules_lookup")

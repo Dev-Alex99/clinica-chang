@@ -1,5 +1,4 @@
 import type { ClientBase } from "pg";
-import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
 
 /**
  * Tables without `clinic_id`, each with the reason. Every other table of `public` is a clinic table
@@ -14,7 +13,6 @@ export const GLOBAL_TABLES: ReadonlyMap<string, string> = new Map([
   ["ciap2_codes", "shared clinical catalogue"],
   ["rate_limit_counters", "hashed keys; the key builder declares a platform or clinic scope"],
   ["tv_pairing_requests", "a TV asks to pair before any clinic claims it; code, token hash and expiry only"],
-  ["clinic_settings", "legacy single-clinic settings, copied into clinics; dropped by the contract"],
 ]);
 
 /** Clinic tables whose `clinic_id` may be NULL (platform events) and compare with IS NOT DISTINCT FROM. */
@@ -29,16 +27,16 @@ export const OWNER_SCOPED_TABLES: ReadonlySet<string> = new Set([
   "psychology_record_addendums",
 ]);
 
-/** `clinic_id` default of every clinic table during the expand phase, as PostgreSQL prints it. */
-export const CANONICAL_TENANT_DEFAULT = `COALESCE(app_current_clinic_id(), '${LEGACY_CLINIC_ID}'::uuid)`;
+/** `clinic_id` default of every clinic table, as PostgreSQL prints it: the scope's clinic, or NULL. */
+export const CANONICAL_TENANT_DEFAULT = "app_current_clinic_id()";
 
 /** `tenant_isolation` expression (USING and WITH CHECK) of clinic tables, as PostgreSQL prints it. */
 export const CANONICAL_ISOLATION_EXPRESSION =
-  "((( SELECT app_current_clinic_id() AS app_current_clinic_id) IS NULL) OR (clinic_id = ( SELECT app_current_clinic_id() AS app_current_clinic_id)))";
+  "(clinic_id = ( SELECT app_current_clinic_id() AS app_current_clinic_id))";
 
 /** `tenant_isolation` expression of mixed tables, as PostgreSQL prints it. */
 export const CANONICAL_MIXED_ISOLATION_EXPRESSION =
-  "((( SELECT app_current_clinic_id() AS app_current_clinic_id) IS NULL) OR (NOT (clinic_id IS DISTINCT FROM ( SELECT app_current_clinic_id() AS app_current_clinic_id))))";
+  "(NOT (clinic_id IS DISTINCT FROM ( SELECT app_current_clinic_id() AS app_current_clinic_id)))";
 
 export interface TenancyViolation {
   readonly table: string;
@@ -48,6 +46,7 @@ export interface TenancyViolation {
 interface TableRow {
   readonly table_name: string;
   readonly rls_enabled: boolean;
+  readonly rls_forced: boolean;
   readonly clinic_id_present: boolean;
   readonly clinic_id_not_null: boolean | null;
   readonly clinic_id_default: string | null;
@@ -66,6 +65,7 @@ interface PolicyRow {
 const TABLES_SQL = `
   SELECT c.relname AS table_name,
          c.relrowsecurity AS rls_enabled,
+         c.relforcerowsecurity AS rls_forced,
          a.attnum IS NOT NULL AS clinic_id_present,
          a.attnotnull AS clinic_id_not_null,
          pg_get_expr(d.adbin, d.adrelid) AS clinic_id_default,
@@ -93,6 +93,40 @@ const POLICIES_SQL = `
   JOIN pg_namespace n ON n.oid = c.relnamespace
   WHERE n.nspname = 'public'
   ORDER BY c.relname, p.polname`;
+
+interface ForeignKeyRow {
+  readonly table_name: string;
+  readonly constraint_name: string;
+  readonly parent_table: string;
+  readonly through_clinic_id: boolean;
+}
+
+/** Foreign keys between two tables that both carry `clinic_id`, and whether they pair it up. */
+const FOREIGN_KEYS_SQL = `
+  SELECT child.relname AS table_name,
+         k.conname AS constraint_name,
+         parent.relname AS parent_table,
+         EXISTS (
+           SELECT 1
+           FROM unnest(k.conkey, k.confkey) AS pair(child_attnum, parent_attnum)
+           JOIN pg_attribute ca ON ca.attrelid = k.conrelid AND ca.attnum = pair.child_attnum
+           JOIN pg_attribute pa ON pa.attrelid = k.confrelid AND pa.attnum = pair.parent_attnum
+           WHERE ca.attname = 'clinic_id' AND pa.attname = 'clinic_id'
+         ) AS through_clinic_id
+  FROM pg_constraint k
+  JOIN pg_class child ON child.oid = k.conrelid
+  JOIN pg_class parent ON parent.oid = k.confrelid
+  JOIN pg_namespace n ON n.oid = child.relnamespace
+  WHERE k.contype = 'f' AND n.nspname = 'public'
+    AND EXISTS (
+      SELECT 1 FROM pg_attribute a
+      WHERE a.attrelid = k.conrelid AND a.attname = 'clinic_id' AND NOT a.attisdropped
+    )
+    AND EXISTS (
+      SELECT 1 FROM pg_attribute a
+      WHERE a.attrelid = k.confrelid AND a.attname = 'clinic_id' AND NOT a.attisdropped
+    )
+  ORDER BY child.relname, k.conname`;
 
 /** `polcmd` of a policy that applies to every command. */
 const ALL_COMMANDS = "*";
@@ -167,12 +201,14 @@ function permissiveProblems(tableName: string, policies: readonly PolicyRow[]): 
 
 /**
  * Inspects the catalogue through `client` (so a caller's open transaction is included) and lists
- * every clinic table that lacks the tenant column, RLS or the canonical policies. Empty means the
- * schema honours spec 02 (D4, D6).
+ * every clinic table that lacks the tenant column, forced RLS or the canonical policies, and every
+ * reference between clinic tables that does not pair `clinic_id` with its parent's. Empty means the
+ * schema honours spec 02 (D4, D5, D6).
  */
 export async function findTenancyViolations(client: ClientBase): Promise<TenancyViolation[]> {
   const tables = await client.query<TableRow>(TABLES_SQL);
   const policies = await client.query<PolicyRow>(POLICIES_SQL);
+  const foreignKeys = await client.query<ForeignKeyRow>(FOREIGN_KEYS_SQL);
 
   const violations: TenancyViolation[] = [];
   for (const table of tables.rows) {
@@ -183,10 +219,19 @@ export async function findTenancyViolations(client: ClientBase): Promise<Tenancy
     const problems = [
       ...columnProblems(table),
       ...(table.rls_enabled ? [] : ["row-level security is disabled"]),
+      ...(table.rls_forced ? [] : ["row-level security is not forced on the table owner"]),
       ...isolationProblems(table.table_name, tablePolicies),
       ...permissiveProblems(table.table_name, tablePolicies),
     ];
     violations.push(...problems.map((problem) => ({ table: table.table_name, problem })));
+  }
+  for (const foreignKey of foreignKeys.rows) {
+    if (!GLOBAL_TABLES.has(foreignKey.table_name) && !foreignKey.through_clinic_id) {
+      violations.push({
+        table: foreignKey.table_name,
+        problem: `foreign key ${foreignKey.constraint_name} to ${foreignKey.parent_table} does not pair clinic_id`,
+      });
+    }
   }
   return violations;
 }

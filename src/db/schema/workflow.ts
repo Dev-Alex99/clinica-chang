@@ -4,6 +4,7 @@ import {
   char,
   check,
   date,
+  foreignKey,
   index,
   inet,
   integer,
@@ -11,6 +12,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
   varchar,
@@ -50,10 +52,16 @@ export const patientOnboardingLinks = pgTable(
     expectedPhone: varchar("expected_phone", { length: 20 }),
     expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
     usedAt: timestamp("used_at", { withTimezone: true, mode: "date" }),
-    patientId: uuid("patient_id").references(() => patients.id),
+    patientId: uuid("patient_id"),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
+    unique("uq_patient_onboarding_links_clinic_id_id").on(table.clinicId, table.id),
+    foreignKey({
+      name: "fk_patient_onboarding_links_patient_id",
+      columns: [table.clinicId, table.patientId],
+      foreignColumns: [patients.clinicId, patients.id],
+    }),
     index("idx_patient_onboarding_links_expires_at").on(table.expiresAt),
     index("idx_patient_onboarding_links_patient").on(table.patientId),
   ],
@@ -67,14 +75,12 @@ export const internalReferrals = pgTable(
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
     patientId: uuid("patient_id")
-      .notNull()
-      .references(() => patients.id),
-    sourceEncounterId: uuid("source_encounter_id").references(() => encounters.id),
+      .notNull(),
+    sourceEncounterId: uuid("source_encounter_id"),
     fromProfessionalId: uuid("from_professional_id")
-      .notNull()
-      .references(() => professionals.id),
-    targetSpecialtyId: uuid("target_specialty_id").references(() => specialties.id),
-    targetProfessionalId: uuid("target_professional_id").references(() => professionals.id),
+      .notNull(),
+    targetSpecialtyId: uuid("target_specialty_id"),
+    targetProfessionalId: uuid("target_professional_id"),
     kind: internalReferralKindEnum("kind").notNull(),
     urgency: internalReferralUrgencyEnum("urgency").notNull().default("SAME_DAY"),
     suggestedDays: integer("suggested_days"),
@@ -85,6 +91,31 @@ export const internalReferrals = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
+    foreignKey({
+      name: "fk_internal_referrals_patient_id",
+      columns: [table.clinicId, table.patientId],
+      foreignColumns: [patients.clinicId, patients.id],
+    }),
+    foreignKey({
+      name: "fk_internal_referrals_source_encounter_id",
+      columns: [table.clinicId, table.sourceEncounterId],
+      foreignColumns: [encounters.clinicId, encounters.id],
+    }),
+    foreignKey({
+      name: "fk_internal_referrals_from_professional_id",
+      columns: [table.clinicId, table.fromProfessionalId],
+      foreignColumns: [professionals.clinicId, professionals.id],
+    }),
+    foreignKey({
+      name: "fk_internal_referrals_target_specialty_id",
+      columns: [table.clinicId, table.targetSpecialtyId],
+      foreignColumns: [specialties.clinicId, specialties.id],
+    }),
+    foreignKey({
+      name: "fk_internal_referrals_target_professional_id",
+      columns: [table.clinicId, table.targetProfessionalId],
+      foreignColumns: [professionals.clinicId, professionals.id],
+    }),
     check(
       "chk_internal_referrals_suggested_days",
       sql`${table.suggestedDays} IS NULL OR ${table.suggestedDays} > 0`,
@@ -103,8 +134,7 @@ export const clinicalTemplates = pgTable(
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
     professionalId: uuid("professional_id")
-      .notNull()
-      .references(() => professionals.id, { onDelete: "cascade" }),
+      .notNull(),
     category: clinicalTemplateCategoryEnum("category").notNull(),
     title: varchar("title", { length: 160 }).notNull(),
     content: jsonb("content").$type<Record<string, unknown>>().notNull(),
@@ -112,6 +142,11 @@ export const clinicalTemplates = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
+    foreignKey({
+      name: "fk_clinical_templates_professional_id",
+      columns: [table.clinicId, table.professionalId],
+      foreignColumns: [professionals.clinicId, professionals.id],
+    }).onDelete("cascade"),
     index("idx_clinical_templates_prof_category").on(table.professionalId, table.category),
   ],
 );
@@ -124,8 +159,7 @@ export const documentShareLinks = pgTable(
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
     documentId: uuid("document_id")
-      .notNull()
-      .references(() => clinicalDocuments.id),
+      .notNull(),
     tokenHash: char("token_hash", { length: 64 }).notNull().unique(),
     createdByUserId: uuid("created_by_user_id")
       .notNull()
@@ -137,6 +171,11 @@ export const documentShareLinks = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
+    foreignKey({
+      name: "fk_document_share_links_document_id",
+      columns: [table.clinicId, table.documentId],
+      foreignColumns: [clinicalDocuments.clinicId, clinicalDocuments.id],
+    }),
     check(
       "chk_document_share_links_counts",
       sql`${table.accessCount} >= 0 AND ${table.failedAttempts} >= 0`,
@@ -178,13 +217,11 @@ export const examOrders = pgTable(
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
     patientId: uuid("patient_id")
-      .notNull()
-      .references(() => patients.id),
-    encounterId: uuid("encounter_id").references(() => encounters.id),
-    sourceDocumentId: uuid("source_document_id").references(() => clinicalDocuments.id),
+      .notNull(),
+    encounterId: uuid("encounter_id"),
+    sourceDocumentId: uuid("source_document_id"),
     requestedByProfessionalId: uuid("requested_by_professional_id")
-      .notNull()
-      .references(() => professionals.id),
+      .notNull(),
     examName: varchar("exam_name", { length: 200 }).notNull(),
     examCategory: varchar("exam_category", { length: 80 }),
     clinicalIndication: text("clinical_indication"),
@@ -192,16 +229,44 @@ export const examOrders = pgTable(
     resultSummary: text("result_summary"),
     resultClassification: examResultClassificationEnum("result_classification"),
     resultDate: date("result_date"),
-    resultAttachmentId: uuid("result_attachment_id").references(() => attachments.id),
+    resultAttachmentId: uuid("result_attachment_id"),
     recordedByUserId: uuid("recorded_by_user_id").references(() => users.id),
-    reviewedByProfessionalId: uuid("reviewed_by_professional_id").references(
-      () => professionals.id,
-    ),
+    reviewedByProfessionalId: uuid("reviewed_by_professional_id"),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true, mode: "date" }),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
+    foreignKey({
+      name: "fk_exam_orders_patient_id",
+      columns: [table.clinicId, table.patientId],
+      foreignColumns: [patients.clinicId, patients.id],
+    }),
+    foreignKey({
+      name: "fk_exam_orders_encounter_id",
+      columns: [table.clinicId, table.encounterId],
+      foreignColumns: [encounters.clinicId, encounters.id],
+    }),
+    foreignKey({
+      name: "fk_exam_orders_source_document_id",
+      columns: [table.clinicId, table.sourceDocumentId],
+      foreignColumns: [clinicalDocuments.clinicId, clinicalDocuments.id],
+    }),
+    foreignKey({
+      name: "fk_exam_orders_requested_by_professional_id",
+      columns: [table.clinicId, table.requestedByProfessionalId],
+      foreignColumns: [professionals.clinicId, professionals.id],
+    }),
+    foreignKey({
+      name: "fk_exam_orders_result_attachment_id",
+      columns: [table.clinicId, table.resultAttachmentId],
+      foreignColumns: [attachments.clinicId, attachments.id],
+    }),
+    foreignKey({
+      name: "fk_exam_orders_reviewed_by_professional_id",
+      columns: [table.clinicId, table.reviewedByProfessionalId],
+      foreignColumns: [professionals.clinicId, professionals.id],
+    }),
     index("idx_exam_orders_patient_status_created").on(
       table.patientId,
       table.status,
@@ -219,8 +284,7 @@ export const patientMedications = pgTable(
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
     patientId: uuid("patient_id")
-      .notNull()
-      .references(() => patients.id),
+      .notNull(),
     medicationName: varchar("medication_name", { length: 200 }).notNull(),
     dosage: varchar("dosage", { length: 120 }),
     frequency: varchar("frequency", { length: 120 }),
@@ -231,26 +295,24 @@ export const patientMedications = pgTable(
     stoppedAt: date("stopped_at"),
     notes: text("notes"),
     recordedByProfessionalId: uuid("recorded_by_professional_id")
-      .notNull()
-      .references(() => professionals.id),
+      .notNull(),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
-  (table) => [index("idx_patient_medications_patient_active").on(table.patientId, table.isActive)],
+  (table) => [
+    index("idx_patient_medications_patient_active").on(table.patientId, table.isActive),
+    foreignKey({
+      name: "fk_patient_medications_patient_id",
+      columns: [table.clinicId, table.patientId],
+      foreignColumns: [patients.clinicId, patients.id],
+    }),
+    foreignKey({
+      name: "fk_patient_medications_recorded_by_professional_id",
+      columns: [table.clinicId, table.recordedByProfessionalId],
+      foreignColumns: [professionals.clinicId, professionals.id],
+    }),
+  ],
 );
-
-export const clinicSettings = pgTable("clinic_settings", {
-  id: varchar("id", { length: 32 }).primaryKey().default("default"),
-  clinicName: varchar("clinic_name", { length: 160 }).notNull(),
-  address: text("address").notNull(),
-  city: varchar("city", { length: 120 }).notNull(),
-  phone: varchar("phone", { length: 40 }),
-  email: varchar("email", { length: 160 }),
-  cnpj: varchar("cnpj", { length: 32 }),
-  cnes: varchar("cnes", { length: 32 }),
-  updatedByUserId: uuid("updated_by_user_id").references(() => users.id),
-  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
-});
 
 export const servicePrices = pgTable(
   "service_prices",
@@ -260,13 +322,18 @@ export const servicePrices = pgTable(
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
     name: varchar("name", { length: 160 }).notNull(),
-    specialtyId: uuid("specialty_id").references(() => specialties.id),
+    specialtyId: uuid("specialty_id"),
     amountCents: integer("amount_cents").notNull(),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
+    foreignKey({
+      name: "fk_service_prices_specialty_id",
+      columns: [table.clinicId, table.specialtyId],
+      foreignColumns: [specialties.clinicId, specialties.id],
+    }),
     check("chk_service_prices_amount_positive", sql`${table.amountCents} > 0`),
     uniqueIndex("uq_service_prices_clinic_name").on(table.clinicId, table.name),
     index("idx_service_prices_active_name").on(table.isActive, table.name),
@@ -283,10 +350,9 @@ export const payments = pgTable(
     // Unique per clinic (uq_payments_clinic_receipt_number): each clinic numbers its own receipts.
     receiptNumber: varchar("receipt_number", { length: 32 }).notNull(),
     patientId: uuid("patient_id")
-      .notNull()
-      .references(() => patients.id),
-    appointmentId: uuid("appointment_id").references(() => appointments.id),
-    encounterId: uuid("encounter_id").references(() => encounters.id),
+      .notNull(),
+    appointmentId: uuid("appointment_id"),
+    encounterId: uuid("encounter_id"),
     serviceName: varchar("service_name", { length: 200 }).notNull(),
     amountCents: integer("amount_cents").notNull(),
     paymentMethod: paymentMethodEnum("payment_method").notNull(),
@@ -301,6 +367,21 @@ export const payments = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
+    foreignKey({
+      name: "fk_payments_patient_id",
+      columns: [table.clinicId, table.patientId],
+      foreignColumns: [patients.clinicId, patients.id],
+    }),
+    foreignKey({
+      name: "fk_payments_appointment_id",
+      columns: [table.clinicId, table.appointmentId],
+      foreignColumns: [appointments.clinicId, appointments.id],
+    }),
+    foreignKey({
+      name: "fk_payments_encounter_id",
+      columns: [table.clinicId, table.encounterId],
+      foreignColumns: [encounters.clinicId, encounters.id],
+    }),
     check("chk_payments_amount_positive", sql`${table.amountCents} > 0`),
     uniqueIndex("uq_payments_clinic_receipt_number").on(table.clinicId, table.receiptNumber),
     // The daily cashier lists one clinic's payments by `paid_at` range (RLS adds the clinic).
@@ -316,7 +397,7 @@ export const scheduleBlocks = pgTable(
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
-    professionalId: uuid("professional_id").references(() => professionals.id),
+    professionalId: uuid("professional_id"),
     startDate: date("start_date").notNull(),
     endDate: date("end_date").notNull(),
     startTime: varchar("start_time", { length: 5 }),
@@ -329,6 +410,11 @@ export const scheduleBlocks = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
+    foreignKey({
+      name: "fk_schedule_blocks_professional_id",
+      columns: [table.clinicId, table.professionalId],
+      foreignColumns: [professionals.clinicId, professionals.id],
+    }),
     check("chk_schedule_blocks_date_range", sql`${table.endDate} >= ${table.startDate}`),
     index("idx_schedule_blocks_dates_prof").on(
       table.startDate,
@@ -346,12 +432,10 @@ export const consentTerms = pgTable(
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
     patientId: uuid("patient_id")
-      .notNull()
-      .references(() => patients.id),
-    encounterId: uuid("encounter_id").references(() => encounters.id),
+      .notNull(),
+    encounterId: uuid("encounter_id"),
     professionalId: uuid("professional_id")
-      .notNull()
-      .references(() => professionals.id),
+      .notNull(),
     templateKey: varchar("template_key", { length: 80 }).notNull(),
     title: varchar("title", { length: 200 }).notNull(),
     bodyText: text("body_text").notNull(),
@@ -371,6 +455,21 @@ export const consentTerms = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
+    foreignKey({
+      name: "fk_consent_terms_patient_id",
+      columns: [table.clinicId, table.patientId],
+      foreignColumns: [patients.clinicId, patients.id],
+    }),
+    foreignKey({
+      name: "fk_consent_terms_encounter_id",
+      columns: [table.clinicId, table.encounterId],
+      foreignColumns: [encounters.clinicId, encounters.id],
+    }),
+    foreignKey({
+      name: "fk_consent_terms_professional_id",
+      columns: [table.clinicId, table.professionalId],
+      foreignColumns: [professionals.clinicId, professionals.id],
+    }),
     index("idx_consent_terms_patient_created").on(table.patientId, table.createdAt),
     index("idx_consent_terms_encounter").on(table.encounterId),
     check(
@@ -394,8 +493,6 @@ export type ExamOrder = typeof examOrders.$inferSelect;
 export type NewExamOrder = typeof examOrders.$inferInsert;
 export type PatientMedication = typeof patientMedications.$inferSelect;
 export type NewPatientMedication = typeof patientMedications.$inferInsert;
-export type ClinicSettings = typeof clinicSettings.$inferSelect;
-export type NewClinicSettings = typeof clinicSettings.$inferInsert;
 export type ServicePrice = typeof servicePrices.$inferSelect;
 export type NewServicePrice = typeof servicePrices.$inferInsert;
 export type Payment = typeof payments.$inferSelect;

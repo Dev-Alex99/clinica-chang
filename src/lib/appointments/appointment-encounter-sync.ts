@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { appointments } from "@/db/schema";
 import type { AppointmentStatus, EncounterStatus } from "@/db/schema";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
-import type { DbOrTx } from "@/lib/audit/audit-service";
+import type { TenantTx } from "@/db/tenant-scope";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { assertValidAppointmentTransition } from "./appointment-transitions";
 
@@ -36,7 +36,7 @@ export interface EncounterSyncContext {
  * the target status are left as is.
  */
 export async function syncAppointmentWithClosedEncounter(
-  tx: DbOrTx,
+  tx: TenantTx,
   encounter: SyncedEncounter,
   context: EncounterSyncContext,
 ): Promise<void> {

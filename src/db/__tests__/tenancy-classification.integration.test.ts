@@ -33,6 +33,7 @@ describe("table tenancy classification (clinica_chang_test)", () => {
       expect(violations.filter((violation) => violation.table === "tenancy_probe_bare")).toEqual([
         { table: "tenancy_probe_bare", problem: "missing clinic_id column" },
         { table: "tenancy_probe_bare", problem: "row-level security is disabled" },
+        { table: "tenancy_probe_bare", problem: "row-level security is not forced on the table owner" },
         { table: "tenancy_probe_bare", problem: "missing restrictive policy tenant_isolation" },
         { table: "tenancy_probe_bare", problem: "missing permissive policy tenant_rows" },
       ]);
@@ -50,6 +51,7 @@ describe("table tenancy classification (clinica_chang_test)", () => {
         "CREATE TABLE tenancy_probe_drift (id uuid PRIMARY KEY, clinic_id uuid NOT NULL REFERENCES clinics(id))",
       );
       await client.query("ALTER TABLE tenancy_probe_drift ENABLE ROW LEVEL SECURITY");
+      await client.query("ALTER TABLE tenancy_probe_drift FORCE ROW LEVEL SECURITY");
       await client.query(
         "CREATE POLICY tenant_isolation ON tenancy_probe_drift AS RESTRICTIVE USING (clinic_id IS NOT NULL)",
       );
@@ -76,9 +78,9 @@ describe("table tenancy classification (clinica_chang_test)", () => {
       await client.query(
         `CREATE TABLE tenancy_probe_ok (
            id uuid PRIMARY KEY,
-           clinic_id uuid NOT NULL
-             DEFAULT COALESCE(app_current_clinic_id(), '00000000-0000-7000-8000-000000000001'::uuid)
-             REFERENCES clinics(id)
+           clinic_id uuid NOT NULL DEFAULT app_current_clinic_id() REFERENCES clinics(id),
+           patient_id uuid NOT NULL,
+           FOREIGN KEY (clinic_id, patient_id) REFERENCES patients(clinic_id, id)
          )`,
       );
       await client.query("CALL enable_tenant_isolation('tenancy_probe_ok')");
@@ -86,6 +88,32 @@ describe("table tenancy classification (clinica_chang_test)", () => {
       const violations = await findTenancyViolations(client);
 
       expect(violations.filter((violation) => violation.table === "tenancy_probe_ok")).toEqual([]);
+    } finally {
+      await client.query("ROLLBACK");
+      client.release();
+    }
+  });
+
+  it("rejects a reference between clinic tables that does not pair clinic_id", async () => {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(
+        `CREATE TABLE tenancy_probe_loose_fk (
+           id uuid PRIMARY KEY,
+           clinic_id uuid NOT NULL DEFAULT app_current_clinic_id() REFERENCES clinics(id),
+           patient_id uuid NOT NULL CONSTRAINT tenancy_probe_loose_fk_patient REFERENCES patients(id)
+         )`,
+      );
+      await client.query("CALL enable_tenant_isolation('tenancy_probe_loose_fk')");
+
+      const problems = (await findTenancyViolations(client))
+        .filter((violation) => violation.table === "tenancy_probe_loose_fk")
+        .map((violation) => violation.problem);
+
+      expect(problems).toEqual([
+        "foreign key tenancy_probe_loose_fk_patient to patients does not pair clinic_id",
+      ]);
     } finally {
       await client.query("ROLLBACK");
       client.release();

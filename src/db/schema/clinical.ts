@@ -3,6 +3,7 @@ import {
   bigint,
   char,
   check,
+  foreignKey,
   index,
   jsonb,
   pgTable,
@@ -35,17 +36,13 @@ export const clinicalRecords = pgTable(
     clinicId: tenantColumn(),
     encounterId: uuid("encounter_id")
       .notNull()
-      .unique()
-      .references(() => encounters.id),
+      .unique(),
     patientId: uuid("patient_id")
-      .notNull()
-      .references(() => patients.id),
+      .notNull(),
     professionalId: uuid("professional_id")
-      .notNull()
-      .references(() => professionals.id),
+      .notNull(),
     specialtyId: uuid("specialty_id")
-      .notNull()
-      .references(() => specialties.id),
+      .notNull(),
     subjective: text("subjective"),
     objective: text("objective"),
     assessment: text("assessment"),
@@ -76,6 +73,27 @@ export const clinicalRecords = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
+    unique("uq_clinical_records_clinic_id_id").on(table.clinicId, table.id),
+    foreignKey({
+      name: "fk_clinical_records_encounter_id",
+      columns: [table.clinicId, table.encounterId],
+      foreignColumns: [encounters.clinicId, encounters.id],
+    }),
+    foreignKey({
+      name: "fk_clinical_records_patient_id",
+      columns: [table.clinicId, table.patientId],
+      foreignColumns: [patients.clinicId, patients.id],
+    }),
+    foreignKey({
+      name: "fk_clinical_records_professional_id",
+      columns: [table.clinicId, table.professionalId],
+      foreignColumns: [professionals.clinicId, professionals.id],
+    }),
+    foreignKey({
+      name: "fk_clinical_records_specialty_id",
+      columns: [table.clinicId, table.specialtyId],
+      foreignColumns: [specialties.clinicId, specialties.id],
+    }),
     check(
       "chk_clinical_records_sign_consistency",
       sql`(${table.status} = 'DRAFT' AND ${table.signedAt} IS NULL AND ${table.contentHash} IS NULL) OR (${table.status} = 'SIGNED' AND ${table.signedAt} IS NOT NULL AND ${table.contentHash} IS NOT NULL)`,
@@ -93,17 +111,27 @@ export const clinicalRecordAddendums = pgTable(
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
     clinicalRecordId: uuid("clinical_record_id")
-      .notNull()
-      .references(() => clinicalRecords.id),
+      .notNull(),
     authorProfessionalId: uuid("author_professional_id")
-      .notNull()
-      .references(() => professionals.id),
+      .notNull(),
     reason: varchar("reason", { length: 120 }).notNull(),
     content: text("content").notNull(),
     contentHash: char("content_hash", { length: 64 }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
-  (table) => [index("idx_clinical_record_addendums_record").on(table.clinicalRecordId)],
+  (table) => [
+    index("idx_clinical_record_addendums_record").on(table.clinicalRecordId),
+    foreignKey({
+      name: "fk_clinical_record_addendums_clinical_record_id",
+      columns: [table.clinicId, table.clinicalRecordId],
+      foreignColumns: [clinicalRecords.clinicId, clinicalRecords.id],
+    }),
+    foreignKey({
+      name: "fk_clinical_record_addendums_author_professional_id",
+      columns: [table.clinicId, table.authorProfessionalId],
+      foreignColumns: [professionals.clinicId, professionals.id],
+    }),
+  ],
 );
 
 export const clinicalDocuments = pgTable(
@@ -114,14 +142,11 @@ export const clinicalDocuments = pgTable(
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
     encounterId: uuid("encounter_id")
-      .notNull()
-      .references(() => encounters.id),
+      .notNull(),
     patientId: uuid("patient_id")
-      .notNull()
-      .references(() => patients.id),
+      .notNull(),
     professionalId: uuid("professional_id")
-      .notNull()
-      .references(() => professionals.id),
+      .notNull(),
     documentType: clinicalDocumentTypeEnum("document_type").notNull(),
     payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
     verificationCode: varchar("verification_code", { length: 24 }).notNull().unique(),
@@ -131,6 +156,22 @@ export const clinicalDocuments = pgTable(
     revocationReason: text("revocation_reason"),
   },
   (table) => [
+    unique("uq_clinical_documents_clinic_id_id").on(table.clinicId, table.id),
+    foreignKey({
+      name: "fk_clinical_documents_encounter_id",
+      columns: [table.clinicId, table.encounterId],
+      foreignColumns: [encounters.clinicId, encounters.id],
+    }),
+    foreignKey({
+      name: "fk_clinical_documents_patient_id",
+      columns: [table.clinicId, table.patientId],
+      foreignColumns: [patients.clinicId, patients.id],
+    }),
+    foreignKey({
+      name: "fk_clinical_documents_professional_id",
+      columns: [table.clinicId, table.professionalId],
+      foreignColumns: [professionals.clinicId, professionals.id],
+    }),
     index("idx_clinical_documents_patient").on(table.patientId, table.issuedAt),
     index("idx_clinical_documents_encounter").on(table.encounterId),
   ],
@@ -148,8 +189,7 @@ export const clinicalDocumentFiles = pgTable(
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
     documentId: uuid("document_id")
-      .notNull()
-      .references(() => clinicalDocuments.id),
+      .notNull(),
     kind: documentFileKindEnum("kind").notNull(),
     storageBucket: varchar("storage_bucket", { length: 100 }).notNull(),
     storageKey: text("storage_key").notNull().unique(),
@@ -158,6 +198,11 @@ export const clinicalDocumentFiles = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
+    foreignKey({
+      name: "fk_clinical_document_files_document_id",
+      columns: [table.clinicId, table.documentId],
+      foreignColumns: [clinicalDocuments.clinicId, clinicalDocuments.id],
+    }),
     unique("uq_clinical_document_files_document_kind").on(table.documentId, table.kind),
     check("chk_clinical_document_files_size_positive", sql`${table.byteSize} > 0`),
   ],
@@ -171,10 +216,9 @@ export const attachments = pgTable(
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
     patientId: uuid("patient_id")
-      .notNull()
-      .references(() => patients.id),
-    encounterId: uuid("encounter_id").references(() => encounters.id),
-    clinicalRecordId: uuid("clinical_record_id").references(() => clinicalRecords.id),
+      .notNull(),
+    encounterId: uuid("encounter_id"),
+    clinicalRecordId: uuid("clinical_record_id"),
     category: attachmentCategoryEnum("category").notNull(),
     fileName: text("file_name").notNull(),
     mimeType: varchar("mime_type", { length: 100 }).notNull(),
@@ -188,6 +232,22 @@ export const attachments = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
+    unique("uq_attachments_clinic_id_id").on(table.clinicId, table.id),
+    foreignKey({
+      name: "fk_attachments_patient_id",
+      columns: [table.clinicId, table.patientId],
+      foreignColumns: [patients.clinicId, patients.id],
+    }),
+    foreignKey({
+      name: "fk_attachments_encounter_id",
+      columns: [table.clinicId, table.encounterId],
+      foreignColumns: [encounters.clinicId, encounters.id],
+    }),
+    foreignKey({
+      name: "fk_attachments_clinical_record_id",
+      columns: [table.clinicId, table.clinicalRecordId],
+      foreignColumns: [clinicalRecords.clinicId, clinicalRecords.id],
+    }),
     check("chk_attachments_size_positive", sql`${table.sizeBytes} > 0`),
     index("idx_attachments_patient").on(table.patientId, table.createdAt),
     index("idx_attachments_encounter").on(table.encounterId),

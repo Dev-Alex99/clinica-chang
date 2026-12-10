@@ -4,10 +4,12 @@ import {
   char,
   check,
   date,
+  foreignKey,
   index,
   pgTable,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
   varchar,
@@ -69,6 +71,7 @@ export const patients = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
+    unique("uq_patients_clinic_id_id").on(table.clinicId, table.id),
     check("chk_patients_cpf_format", sql`${table.cpf} IS NULL OR ${table.cpf} ~ '^[0-9]{11}$'`),
     check("chk_patients_cns_format", sql`${table.cns} IS NULL OR ${table.cns} ~ '^[0-9]{15}$'`),
     check(
@@ -102,22 +105,30 @@ export const patientAllergies = pgTable(
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
     patientId: uuid("patient_id")
-      .notNull()
-      .references(() => patients.id),
+      .notNull(),
     category: allergyCategoryEnum("category").notNull(),
     substance: text("substance").notNull(),
     reaction: text("reaction"),
     severity: allergySeverityEnum("severity").notNull(),
     status: allergyStatusEnum("status").notNull().default("ACTIVE"),
     recordedBy: uuid("recorded_by")
-      .notNull()
-      .references(() => professionals.id),
+      .notNull(),
     recordedAt: timestamp("recorded_at", { withTimezone: true, mode: "date" })
       .notNull()
       .defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
+    foreignKey({
+      name: "fk_patient_allergies_patient_id",
+      columns: [table.clinicId, table.patientId],
+      foreignColumns: [patients.clinicId, patients.id],
+    }),
+    foreignKey({
+      name: "fk_patient_allergies_recorded_by",
+      columns: [table.clinicId, table.recordedBy],
+      foreignColumns: [professionals.clinicId, professionals.id],
+    }),
     index("idx_patient_allergies_active")
       .on(table.patientId)
       .where(sql`${table.status} = 'ACTIVE'`),
@@ -132,8 +143,7 @@ export const patientConditions = pgTable(
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
     patientId: uuid("patient_id")
-      .notNull()
-      .references(() => patients.id),
+      .notNull(),
     cid10Code: varchar("cid10_code", { length: 10 }).references(() => cid10Codes.code),
     ciap2Code: varchar("ciap2_code", { length: 10 }).references(() => ciap2Codes.code),
     description: text("description").notNull(),
@@ -141,12 +151,21 @@ export const patientConditions = pgTable(
     onsetDate: date("onset_date"),
     notes: text("notes"),
     recordedBy: uuid("recorded_by")
-      .notNull()
-      .references(() => professionals.id),
+      .notNull(),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
+    foreignKey({
+      name: "fk_patient_conditions_patient_id",
+      columns: [table.clinicId, table.patientId],
+      foreignColumns: [patients.clinicId, patients.id],
+    }),
+    foreignKey({
+      name: "fk_patient_conditions_recorded_by",
+      columns: [table.clinicId, table.recordedBy],
+      foreignColumns: [professionals.clinicId, professionals.id],
+    }),
     index("idx_patient_conditions_active")
       .on(table.patientId)
       .where(sql`${table.clinicalStatus} = 'ACTIVE'`),

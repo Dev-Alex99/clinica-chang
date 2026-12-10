@@ -153,8 +153,17 @@ export async function listPatientConsents(
     conditions.push(ne(consentTerms.templateKey, PSYCHOLOGY_CONSENT_TEMPLATE_KEY));
   }
 
-  const rows = await scope.run((tx) =>
-    tx
+  const rows = await scope.run(async (tx) => {
+    // A patient of another clinic does not exist here: 404, not an empty list (spec 02, D4).
+    const [patientRow] = await tx
+      .select({ id: patients.id })
+      .from(patients)
+      .where(eq(patients.id, filter.patientId))
+      .limit(1);
+    if (patientRow === undefined) {
+      throw new ConsentTermNotFoundError("Paciente não encontrado.");
+    }
+    return tx
       .select({
         id: consentTerms.id,
         patientId: consentTerms.patientId,
@@ -181,8 +190,8 @@ export async function listPatientConsents(
       .innerJoin(professionals, eq(consentTerms.professionalId, professionals.id))
       .innerJoin(users, eq(professionals.userId, users.id))
       .where(and(...conditions))
-      .orderBy(desc(consentTerms.createdAt)),
-  );
+      .orderBy(desc(consentTerms.createdAt));
+  });
 
   const now = new Date();
   return rows.map((row) => ({

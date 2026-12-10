@@ -1,6 +1,7 @@
-import { inArray } from "drizzle-orm";
+import { inArray, sql } from "drizzle-orm";
 import type { AppDatabase } from "./index";
 import { professionalSchedules } from "./schema";
+import type { TenantTx } from "./tenant-scope";
 
 export function requireMapId(map: ReadonlyMap<string, string>, key: string, label: string): string {
   const id = map.get(key);
@@ -29,7 +30,7 @@ const DEMO_HOURS_VALID_FROM = "2000-01-01";
  * Professionals that already have hours are left untouched, which keeps the seed idempotent.
  */
 export async function seedDemoWorkingHours(
-  db: AppDatabase,
+  db: TenantTx,
   professionalIds: readonly string[],
 ): Promise<void> {
   const configured = await db
@@ -54,4 +55,40 @@ export async function seedDemoWorkingHours(
   if (rows.length > 0) {
     await db.insert(professionalSchedules).values(rows);
   }
+}
+
+const REPORTED_TABLES = [
+  "specialties",
+  "rooms",
+  "cid10_codes",
+  "ciap2_codes",
+  "users",
+  "user_roles",
+  "professionals",
+  "professional_specialties",
+  "professional_schedules",
+  "patients",
+  "patient_allergies",
+  "patient_conditions",
+  "appointments",
+  "encounters",
+  "clinical_records",
+  "clinical_record_addendums",
+  "clinical_documents",
+  "psychology_records",
+  "audit_logs",
+] as const;
+
+/** Prints how many rows each seeded table holds, read as the schema owner (the seed's role). */
+export async function reportSeedCounts(db: AppDatabase): Promise<void> {
+  const counts: Record<string, number> = {};
+  for (const table of REPORTED_TABLES) {
+    const result = await db.execute<{ count: string }>(
+      sql`SELECT COUNT(*)::text AS count FROM ${sql.identifier(table)}`,
+    );
+    counts[table] = Number(result.rows[0]?.count ?? 0);
+  }
+  process.stdout.write(
+    `Clínica Chang seed completed (env=${process.env.NODE_ENV ?? "development"}): ${JSON.stringify(counts)}\n`,
+  );
 }

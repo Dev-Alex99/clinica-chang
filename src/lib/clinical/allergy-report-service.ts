@@ -5,7 +5,6 @@ import type { AllergyReportSource, AllergyReportStatus } from "@/db/schema";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
-import type { DbOrTx } from "@/lib/audit/audit-service";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
@@ -103,7 +102,7 @@ function requireReviewerProfessionalId(actor: AuthActor): string {
  * the onboarding transaction; the onboarding audit event covers it (without the text).
  */
 export async function recordOnboardingAllergyReport(
-  tx: DbOrTx,
+  tx: TenantTx,
   input: {
     readonly patientId: string;
     readonly onboardingLinkId: string;
@@ -123,7 +122,7 @@ export async function recordOnboardingAllergyReport(
 
 /** Pending (unverified) reports of a patient, oldest first, as stored now. */
 export async function loadPendingAllergyReports(
-  dbOrTx: DbOrTx,
+  dbOrTx: TenantTx,
   patientId: string,
 ): Promise<readonly PendingAllergyReport[]> {
   return dbOrTx

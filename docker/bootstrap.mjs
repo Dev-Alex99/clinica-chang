@@ -203,6 +203,18 @@ async function ensureCatalogs(client) {
   }
 }
 
+function requiredBootstrapValue(name) {
+  const value = process.env[name]?.trim() ?? "";
+  if (value.length === 0) {
+    throw new Error(`${name} is required together with BOOTSTRAP_ADMIN_PASSWORD`);
+  }
+  return value;
+}
+
+/**
+ * Creates clinic nº 1's first administrator. Runs as the schema owner, outside any TenantScope, so
+ * every clinic row names its clinic_id explicitly: clinic tables have no default clinic.
+ */
 async function ensureBootstrapAdmin(client) {
   const adminPassword = process.env.BOOTSTRAP_ADMIN_PASSWORD?.trim() ?? "";
   if (adminPassword.length === 0) {
@@ -224,14 +236,14 @@ async function ensureBootstrapAdmin(client) {
     throw new Error(`BOOTSTRAP_ADMIN_PASSWORD must have at least ${MIN_PASSWORD_LENGTH} characters`);
   }
 
-  const rawEmail = process.env.BOOTSTRAP_ADMIN_EMAIL?.trim() || "adalfa@clinicachang.cloud";
+  // The first admin is a real person: nothing about them is hard-coded, the deploy provides it.
+  const rawEmail = requiredBootstrapValue("BOOTSTRAP_ADMIN_EMAIL");
   const adminEmail = rawEmail.includes("@")
     ? rawEmail.toLowerCase()
     : `${rawEmail.toLowerCase()}@clinicachang.cloud`;
-  const adminName = process.env.BOOTSTRAP_ADMIN_NAME?.trim() || "Adalfa Chang Gomez";
-  const adminCrm = process.env.BOOTSTRAP_ADMIN_CRM?.trim() || "30656";
-  const adminSignatureTitle =
-    process.env.BOOTSTRAP_ADMIN_SIGNATURE_TITLE?.trim() || "Dra. Adalfa Chang Gomez";
+  const adminName = requiredBootstrapValue("BOOTSTRAP_ADMIN_NAME");
+  const adminCrm = requiredBootstrapValue("BOOTSTRAP_ADMIN_CRM");
+  const adminSignatureTitle = process.env.BOOTSTRAP_ADMIN_SIGNATURE_TITLE?.trim() || adminName;
 
   const passwordHash = await hashPassword(adminPassword);
   const userId = generateUuidV7();
@@ -247,10 +259,10 @@ async function ensureBootstrapAdmin(client) {
 
     for (const role of ["ADMIN", "DOCTOR"]) {
       await client.query(
-        `INSERT INTO user_roles (id, user_id, role)
-         VALUES ($1, $2, $3)
+        `INSERT INTO user_roles (id, clinic_id, user_id, role)
+         VALUES ($1, $2, $3, $4)
          ON CONFLICT (clinic_id, user_id, role) DO NOTHING`,
-        [generateUuidV7(), userId, role],
+        [generateUuidV7(), LEGACY_CLINIC_ID, userId, role],
       );
     }
 
@@ -262,12 +274,13 @@ async function ensureBootstrapAdmin(client) {
 
     await client.query(
       `INSERT INTO professionals (
-         id, user_id, council_type, council_number, council_uf,
+         id, clinic_id, user_id, council_type, council_number, council_uf,
          cbo_code, default_room_id, signature_title_pt, is_active
        )
-       VALUES ($1, $2, 'CRM', $3, 'BA', '225125', $4, $5, TRUE)`,
+       VALUES ($1, $2, $3, 'CRM', $4, 'BA', '225125', $5, $6, TRUE)`,
       [
         professionalId,
+        LEGACY_CLINIC_ID,
         userId,
         adminCrm,
         defaultRoomId,
@@ -281,18 +294,19 @@ async function ensureBootstrapAdmin(client) {
     );
     for (const row of specRes.rows) {
       await client.query(
-        `INSERT INTO professional_specialties (professional_id, specialty_id, is_primary)
-         VALUES ($1, $2, $3)
+        `INSERT INTO professional_specialties (clinic_id, professional_id, specialty_id, is_primary)
+         VALUES ($1, $2, $3, $4)
          ON CONFLICT (professional_id, specialty_id) DO NOTHING`,
-        [professionalId, row.id, row.code === "GENERAL_MEDICINE"],
+        [LEGACY_CLINIC_ID, professionalId, row.id, row.code === "GENERAL_MEDICINE"],
       );
     }
 
     await client.query(
-      `INSERT INTO audit_logs (id, actor_id, actor_role, action, resource_type, resource_id, metadata)
-       VALUES ($1, $2, 'ADMIN', 'BOOTSTRAP_ADMIN_CREATED', 'users', $2, $3::jsonb)`,
+      `INSERT INTO audit_logs (id, clinic_id, actor_id, actor_role, action, resource_type, resource_id, metadata)
+       VALUES ($1, $2, $3, 'ADMIN', 'BOOTSTRAP_ADMIN_CREATED', 'users', $3, $4::jsonb)`,
       [
         generateUuidV7(),
+        LEGACY_CLINIC_ID,
         userId,
         JSON.stringify({ roles: ["ADMIN", "DOCTOR"], source: "docker/bootstrap.mjs" }),
       ],

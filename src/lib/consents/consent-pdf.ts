@@ -58,7 +58,7 @@ export interface RenderConsentTermPdfInput extends ConsentSignerMetaInput {
     readonly councilUf: string;
     readonly rqeNumber: string | null;
   };
-  readonly clinic?: ConsentClinicProfile | undefined;
+  readonly clinic: ConsentClinicProfile;
 }
 
 function sanitizeWinAnsi(input: string): string {

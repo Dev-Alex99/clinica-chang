@@ -1,6 +1,6 @@
 import { and, eq, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
+import { getPlatformDb } from "@/db";
 import type { AppDatabase } from "@/db";
 import { sessions, users } from "@/db/schema";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
@@ -36,7 +36,7 @@ export async function changeOwnPassword(
   currentSessionToken: string,
   input: ChangePasswordInput,
   clientMeta: RequestClientMetadata,
-  db: AppDatabase = getDb(),
+  db: AppDatabase = getPlatformDb(),
 ): Promise<boolean> {
   const parsed = changePasswordSchema.parse(input);
 

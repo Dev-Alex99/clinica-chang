@@ -25,7 +25,6 @@ import {
 import type { ClinicReferences } from "@/lib/appointments/clinic-references";
 import { InvalidAppointmentTransitionError } from "@/lib/appointments/appointment-transitions";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
-import type { DbOrTx } from "@/lib/audit/audit-service";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import { hasAnyRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
@@ -281,7 +280,7 @@ async function generateQueueNumber(
 }
 
 async function assertNotAlreadyQueued(
-  tx: DbOrTx,
+  tx: TenantTx,
   patientId: string,
   professionalId: string,
   now: Date,
@@ -310,7 +309,7 @@ async function assertNotAlreadyQueued(
 }
 
 /** The queue view of encounters matching `where`, with patient, professional, specialty and room names. */
-async function queryQueueItems(dbOrTx: DbOrTx, where: SQL | undefined): Promise<EncounterQueueItem[]> {
+async function queryQueueItems(dbOrTx: TenantTx, where: SQL | undefined): Promise<EncounterQueueItem[]> {
   const rows = await dbOrTx
     .select({
       id: encounters.id,
@@ -376,7 +375,7 @@ async function queryQueueItems(dbOrTx: DbOrTx, where: SQL | undefined): Promise<
   }));
 }
 
-async function loadHydratedEncounter(dbOrTx: DbOrTx, encounterId: string): Promise<EncounterQueueItem> {
+async function loadHydratedEncounter(dbOrTx: TenantTx, encounterId: string): Promise<EncounterQueueItem> {
   const [item] = await queryQueueItems(dbOrTx, eq(encounters.id, encounterId));
   if (item === undefined) {
     throw new EncounterNotFoundError(encounterId);

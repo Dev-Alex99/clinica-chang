@@ -6,8 +6,8 @@ import { field, identifierName, isFunction, memberPropertyName, nodeType } from 
  * @typedef {import("eslint").Scope.Variable} Variable
  */
 
-/** Type aliases (src/lib/audit/audit-service.ts) whose values may be a transaction client. */
-const TRANSACTION_TYPES = new Set(["DbOrTx", "AppTransaction"]);
+/** Type aliases (src/lib/audit/audit-service.ts, src/db/tenant-scope.ts) whose values may be a transaction client. */
+const TRANSACTION_TYPES = new Set(["DbOrTx", "AppTransaction", "TenantTx", "PlatformTx"]);
 
 /** `Promise` combinators that run their inputs at the same time. */
 const CONCURRENT_COMBINATORS = new Set(["all", "allSettled", "any", "race"]);

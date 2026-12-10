@@ -1,7 +1,7 @@
 import { asc, eq, inArray } from "drizzle-orm";
 import { patientAllergies, patientAllergyReports, professionals, users } from "@/db/schema";
 import type { AllergyReportSource, AllergyReportStatus } from "@/db/schema";
-import type { DbOrTx } from "@/lib/audit/audit-service";
+import type { TenantTx } from "@/db/tenant-scope";
 import { formatDateTimeBahiaPtBr } from "@/lib/documents/pdf-renderer";
 
 /**
@@ -33,7 +33,7 @@ export interface ExportAllergyReportItem {
 
 /** Every report of the patient, oldest first, with the reviewer and the allergies it became. */
 export async function loadExportAllergyReports(
-  tx: DbOrTx,
+  tx: TenantTx,
   patientId: string,
 ): Promise<readonly ExportAllergyReportItem[]> {
   const rows = await tx

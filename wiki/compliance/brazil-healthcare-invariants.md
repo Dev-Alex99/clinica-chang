@@ -19,6 +19,11 @@ On 2026-11-26, the non-negotiable Brazilian healthcare compliance invariants wer
 ### 2026-12-10 — Pitfall: SQL function parameters shadowed by columns
 - On 2026-12-10, while building the tenant locator functions in spec 02 ticket 04 (`clinica-chang@edf5321`), a SECURITY DEFINER function whose parameter had the same name as a column (`token_hash`) was found to match any row: inside the WHERE clause the column shadowed the parameter. Parameters must have distinct names (e.g. `target_token_hash`). Every locator needs a test showing that a wrong token returns NotFound.
 
+### 2026-12-10 — Multi-tenancy contract: strict, forced RLS and composite foreign keys
+- On 2026-12-10, spec 02 ticket 09 (migrations `0031`/`0032`) made the clinic policy strict: without `app.clinic_id` every clinic table shows zero rows, and `clinic_id` defaults only to the scope's clinic. Every table under RLS (clinic, psychology, `audit_logs`, `clinics`) is now `FORCE ROW LEVEL SECURITY`, and every foreign key between clinic tables is composite `(clinic_id, x_id)`.
+- Deployment requirement: the schema owner (migration role) must be a superuser or `BYPASSRLS`. The `SECURITY DEFINER` locators and `list_user_clinics` run as that owner and need to read across clinics; a plain owner would now see zero rows. The Docker deploy meets it (the image's `POSTGRES_USER` is a superuser).
+- Login and other identity events are platform events (`audit_logs.clinic_id` NULL); entering a clinic stays `CLINIC_SELECTED` in that clinic.
+
 ## Related Pages
 
 - [Wiki Index](../index.md)

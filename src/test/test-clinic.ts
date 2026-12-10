@@ -59,15 +59,26 @@ export function openTestDatabases(): TestDatabases {
 }
 
 /**
+ * `pg` connection option that sets `app.clinic_id` for a whole session, so the schema owner's
+ * INSERTs without a `clinic_id` default into `clinicId` instead of failing on NOT NULL. Only for
+ * dedicated test pools: production sets the clinic per transaction (TenantScope).
+ */
+export function clinicSessionOptions(clinicId: ClinicId): string {
+  return `-c app.clinic_id=${clinicId}`;
+}
+
+/** {@link clinicSessionOptions} of clinic nº 1, for older suites whose fixtures live there. */
+export const LEGACY_CLINIC_SESSION_OPTIONS = clinicSessionOptions(LEGACY_CLINIC_ID);
+
+/**
  * Schema-owner handle whose connections carry `app.clinic_id` for their whole session, so rows it
- * writes without a `clinic_id` default into `clinicId`. For fixtures, and for calling services of
- * batches not yet migrated to a TenantScope, which still run unscoped, against a test clinic.
+ * writes without a `clinic_id` default into `clinicId`. For fixtures written as the owner.
  */
 export function openClinicOwnerDatabase(clinicId: ClinicId): { readonly db: AppDatabase; end(): Promise<void> } {
   const pool = new Pool({
     connectionString: inject("testDatabaseUrl"),
     max: 2,
-    options: `-c app.clinic_id=${clinicId}`,
+    options: clinicSessionOptions(clinicId),
   });
   return { db: drizzle(pool, { schema }), end: () => pool.end() };
 }
@@ -371,8 +382,8 @@ function buildFixtures(scope: TenantScope): TestClinicFixtures {
 }
 
 /**
- * Scope of clinic nº 1 on `database`, for suites that still write their fixtures without a scope
- * (those rows land in clinic nº 1 while the expand phase lasts). New suites use createTestClinic.
+ * Scope of clinic nº 1 on `database`, for older suites whose owner pool writes its fixtures into
+ * clinic nº 1 (`clinicSessionOptions(LEGACY_CLINIC_ID)`). New suites use createTestClinic.
  */
 export function legacyClinicScope(database: AppDatabase): TenantScope {
   return createTenantScope(LEGACY_CLINIC_ID, database);

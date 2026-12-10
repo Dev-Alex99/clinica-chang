@@ -16,12 +16,12 @@ import type {
   ClinicalRecordAddendum,
 } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
-import type { TenantScope } from "@/db/tenant-scope";
+import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
-import type { DbOrTx } from "@/lib/audit/audit-service";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { EncounterNotFoundError } from "@/lib/encounters/encounter-service";
 import {
   clinicalRecordIdParamSchema,
   createAddendumSchema,
@@ -236,7 +236,7 @@ function extractPgErrorDetails(error: unknown): PgErrorDetails {
 }
 
 export async function hydrateClinicalRecords(
-  dbOrTx: DbOrTx,
+  dbOrTx: TenantTx,
   whereClause: SQL | undefined,
   options?: { readonly limit?: number; readonly offset?: number },
 ): Promise<ClinicalRecordDetail[]> {
@@ -327,7 +327,7 @@ export async function hydrateClinicalRecords(
 }
 
 async function validateCid10CodesExist(
-  dbOrTx: DbOrTx,
+  dbOrTx: TenantTx,
   primaryCode: string | null | undefined,
   secondaryCodes: readonly string[] | undefined,
 ): Promise<void> {
@@ -361,7 +361,7 @@ async function validateCid10CodesExist(
 }
 
 async function validateCiap2CodesExist(
-  dbOrTx: DbOrTx,
+  dbOrTx: TenantTx,
   codes: readonly string[] | undefined,
 ): Promise<void> {
   if (codes === undefined || codes.length === 0) {
@@ -503,9 +503,7 @@ export async function createClinicalRecord(
         .limit(1);
 
       if (encounter === undefined) {
-        throw new ClinicalValidationError(
-          "Atendimento não encontrado para criação do prontuário.",
-        );
+        throw new EncounterNotFoundError(parsed.encounterId); // also another clinic's: 404, never 422
       }
 
       if (encounter.professionalId !== professionalId) {

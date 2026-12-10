@@ -1,13 +1,15 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { AuditAction } from "../lib/audit/audit-actions";
 import type { AuditResourceType } from "../lib/audit/audit-resource-types";
 import { hashPassword } from "../lib/auth/password";
 import { computeSha256Hex, encryptPsychologyPayload } from "../lib/psychology/crypto";
 import { isValidCns, isValidCpf } from "../lib/validators/br";
 import { LEGACY_CLINIC_ID } from "./clinic-id";
-import { closeDbPool, getDb } from "./index";
+import { closeDbPool, getPlatformDb } from "./index";
+import { createTenantScope } from "./tenant-scope";
+import type { TenantTx } from "./tenant-scope";
 import {
   appointments,
   auditLogs,
@@ -29,7 +31,7 @@ import {
   users,
 } from "./schema";
 import { isDisposableDatabaseUrl } from "./disposable-database";
-import { requireMapId, seedDemoWorkingHours } from "./seed-demo-support";
+import { reportSeedCounts, requireMapId, seedDemoWorkingHours } from "./seed-demo-support";
 import type {
   AllergyCategory,
   AllergySeverity,
@@ -610,9 +612,7 @@ interface DevDemoContext {
   readonly profIdByEmail: ReadonlyMap<string, string>;
 }
 
-async function seedDevDemoData(ctx: DevDemoContext): Promise<void> {
-  const db = getDb();
-
+async function seedDevDemoData(db: TenantTx, ctx: DevDemoContext): Promise<void> {
   const secretaryUserId = requireMapId(
     ctx.userIdByEmail,
     "secretaria@clinicachang.local",
@@ -1596,204 +1596,173 @@ function assertDisposableDatabase(databaseUrl: string | undefined): void {
   }
 }
 
-async function countRows(tableName: string): Promise<number> {
-  const db = getDb();
-  const result = await db.execute<{ count: string }>(
-    sql.raw(`SELECT COUNT(*)::text AS count FROM "${tableName}"`),
-  );
-  const firstRow = result.rows[0];
-  return firstRow !== undefined ? Number(firstRow.count) : 0;
-}
-
 async function seed(): Promise<void> {
   loadLocalEnvIfNeeded();
-  const db = getDb();
+  // Clinic nº 1's catalog, staff and demo data are written inside its scope: clinic tables
+  // have no default clinic (spec 02, contract). Global catalogs and accounts ride along.
+  await createTenantScope(LEGACY_CLINIC_ID, getPlatformDb()).run(async (db) => {
+    // 1. Specialties
+    await db
+      .insert(specialties)
+      .values(
+        SPECIALTY_SEEDS.map((item) => ({
+          code: item.code,
+          namePt: item.namePt,
+          recordDomain: item.recordDomain,
+          payloadSchemaKey: item.payloadSchemaKey,
+          defaultDurationMin: item.defaultDurationMin,
+        })),
+      )
+      .onConflictDoNothing({ target: [specialties.clinicId, specialties.code] });
 
-  // 1. Specialties
-  await db
-    .insert(specialties)
-    .values(
-      SPECIALTY_SEEDS.map((item) => ({
-        code: item.code,
-        namePt: item.namePt,
-        recordDomain: item.recordDomain,
-        payloadSchemaKey: item.payloadSchemaKey,
-        defaultDurationMin: item.defaultDurationMin,
-      })),
-    )
-    .onConflictDoNothing({ target: [specialties.clinicId, specialties.code] });
+    // 2. Rooms
+    await db
+      .insert(rooms)
+      .values(
+        ROOM_SEEDS.map((item) => ({
+          code: item.code,
+          namePt: item.namePt,
+          roomType: item.roomType,
+        })),
+      )
+      .onConflictDoNothing({ target: [rooms.clinicId, rooms.code] });
 
-  // 2. Rooms
-  await db
-    .insert(rooms)
-    .values(
-      ROOM_SEEDS.map((item) => ({
-        code: item.code,
-        namePt: item.namePt,
-        roomType: item.roomType,
-      })),
-    )
-    .onConflictDoNothing({ target: [rooms.clinicId, rooms.code] });
+    // 3. CID-10 & CIAP-2 Reference Catalogs
+    await db
+      .insert(cid10Codes)
+      .values(
+        CID10_SEEDS.map((item) => ({
+          code: item.code,
+          descriptionPt: item.descriptionPt,
+          category: item.category ?? item.code.slice(0, 3),
+        })),
+      )
+      .onConflictDoNothing({ target: cid10Codes.code });
 
-  // 3. CID-10 & CIAP-2 Reference Catalogs
-  await db
-    .insert(cid10Codes)
-    .values(
-      CID10_SEEDS.map((item) => ({
-        code: item.code,
-        descriptionPt: item.descriptionPt,
-        category: item.category ?? item.code.slice(0, 3),
-      })),
-    )
-    .onConflictDoNothing({ target: cid10Codes.code });
+    await db
+      .insert(ciap2Codes)
+      .values(
+        CIAP2_SEEDS.map((item) => ({
+          code: item.code,
+          descriptionPt: item.descriptionPt,
+          chapter: item.chapter,
+          component: item.component,
+        })),
+      )
+      .onConflictDoNothing({ target: ciap2Codes.code });
 
-  await db
-    .insert(ciap2Codes)
-    .values(
-      CIAP2_SEEDS.map((item) => ({
-        code: item.code,
-        descriptionPt: item.descriptionPt,
-        chapter: item.chapter,
-        component: item.component,
-      })),
-    )
-    .onConflictDoNothing({ target: ciap2Codes.code });
+    // 4. Dev-only sample clinic staff & realistic Bahian demo data (strictly skipped in production)
+    const isProduction = process.env.NODE_ENV === "production";
+    if (!isProduction) {
+      assertDisposableDatabase(process.env.DATABASE_URL);
+      const allSpecialties = await db.select().from(specialties).where(eq(specialties.clinicId, LEGACY_CLINIC_ID));
+      const specialtyByCode = new Map(allSpecialties.map((row) => [row.code, row.id]));
 
-  // 4. Dev-only sample clinic staff & realistic Bahian demo data (strictly skipped in production)
-  const isProduction = process.env.NODE_ENV === "production";
-  if (!isProduction) {
-    assertDisposableDatabase(process.env.DATABASE_URL);
-    const allSpecialties = await db.select().from(specialties).where(eq(specialties.clinicId, LEGACY_CLINIC_ID));
-    const specialtyByCode = new Map(allSpecialties.map((row) => [row.code, row.id]));
+      const allRooms = await db.select().from(rooms).where(eq(rooms.clinicId, LEGACY_CLINIC_ID));
+      const roomByCode = new Map(allRooms.map((row) => [row.code, row.id]));
 
-    const allRooms = await db.select().from(rooms).where(eq(rooms.clinicId, LEGACY_CLINIC_ID));
-    const roomByCode = new Map(allRooms.map((row) => [row.code, row.id]));
+      const userIdByEmail = new Map<string, string>();
+      const profIdByEmail = new Map<string, string>();
 
-    const userIdByEmail = new Map<string, string>();
-    const profIdByEmail = new Map<string, string>();
-
-    for (const staff of DEV_STAFF_SEEDS) {
-      const passwordHash = await hashPassword(staff.devPassword);
-
-      await db
-        .insert(users)
-        .values({
-          email: staff.email,
-          passwordHash,
-          fullName: staff.fullName,
-          phone: staff.phone,
-        })
-        .onConflictDoUpdate({
-          target: users.email,
-          set: {
-            passwordHash,
-            updatedAt: new Date(),
-          },
-        });
-
-      const [userRow] = await db
-        .select({ id: users.id })
-        .from(users)
-        .where(eq(users.email, staff.email))
-        .limit(1);
-
-      if (userRow === undefined) {
-        throw new Error(`Expected seeded user not found: ${staff.email}`);
-      }
-      userIdByEmail.set(staff.email, userRow.id);
-
-      for (const role of staff.roles) {
-        await db
-          .insert(userRoles)
-          .values({ clinicId: LEGACY_CLINIC_ID, userId: userRow.id, role })
-          .onConflictDoNothing({ target: [userRoles.clinicId, userRoles.userId, userRoles.role] });
-      }
-
-      if (staff.professional !== undefined) {
-        const defaultRoomId = roomByCode.get(staff.professional.defaultRoomCode) ?? null;
+      for (const staff of DEV_STAFF_SEEDS) {
+        const passwordHash = await hashPassword(staff.devPassword);
 
         await db
-          .insert(professionals)
+          .insert(users)
           .values({
-            clinicId: LEGACY_CLINIC_ID,
-            userId: userRow.id,
-            councilType: staff.professional.councilType,
-            councilNumber: staff.professional.councilNumber,
-            councilUf: staff.professional.councilUf,
-            rqeNumber: staff.professional.rqeNumber ?? null,
-            cboCode: staff.professional.cboCode,
-            defaultRoomId,
-            signatureTitlePt: staff.professional.signatureTitlePt,
+            email: staff.email,
+            passwordHash,
+            fullName: staff.fullName,
+            phone: staff.phone,
           })
-          .onConflictDoNothing({ target: [professionals.clinicId, professionals.userId] });
+          .onConflictDoUpdate({
+            target: users.email,
+            set: {
+              passwordHash,
+              updatedAt: new Date(),
+            },
+          });
 
-        const [profRow] = await db
-          .select({ id: professionals.id })
-          .from(professionals)
-          .where(and(eq(professionals.clinicId, LEGACY_CLINIC_ID), eq(professionals.userId, userRow.id)))
+        const [userRow] = await db
+          .select({ id: users.id })
+          .from(users)
+          .where(eq(users.email, staff.email))
           .limit(1);
 
-        if (profRow === undefined) {
-          throw new Error(`Expected seeded professional not found for user: ${staff.email}`);
+        if (userRow === undefined) {
+          throw new Error(`Expected seeded user not found: ${staff.email}`);
         }
-        profIdByEmail.set(staff.email, profRow.id);
+        userIdByEmail.set(staff.email, userRow.id);
 
-        for (const spec of staff.professional.specialties) {
-          const specialtyId = specialtyByCode.get(spec.code);
-          if (specialtyId === undefined) {
-            throw new Error(`Unknown specialty code in seed: ${spec.code}`);
-          }
+        for (const role of staff.roles) {
+          await db
+            .insert(userRoles)
+            .values({ clinicId: LEGACY_CLINIC_ID, userId: userRow.id, role })
+            .onConflictDoNothing({ target: [userRoles.clinicId, userRoles.userId, userRoles.role] });
+        }
+
+        if (staff.professional !== undefined) {
+          const defaultRoomId = roomByCode.get(staff.professional.defaultRoomCode) ?? null;
 
           await db
-            .insert(professionalSpecialties)
+            .insert(professionals)
             .values({
-              professionalId: profRow.id,
-              specialtyId,
-              isPrimary: spec.isPrimary,
+              clinicId: LEGACY_CLINIC_ID,
+              userId: userRow.id,
+              councilType: staff.professional.councilType,
+              councilNumber: staff.professional.councilNumber,
+              councilUf: staff.professional.councilUf,
+              rqeNumber: staff.professional.rqeNumber ?? null,
+              cboCode: staff.professional.cboCode,
+              defaultRoomId,
+              signatureTitlePt: staff.professional.signatureTitlePt,
             })
-            .onConflictDoNothing({
-              target: [
-                professionalSpecialties.professionalId,
-                professionalSpecialties.specialtyId,
-              ],
-            });
+            .onConflictDoNothing({ target: [professionals.clinicId, professionals.userId] });
+
+          const [profRow] = await db
+            .select({ id: professionals.id })
+            .from(professionals)
+            .where(and(eq(professionals.clinicId, LEGACY_CLINIC_ID), eq(professionals.userId, userRow.id)))
+            .limit(1);
+
+          if (profRow === undefined) {
+            throw new Error(`Expected seeded professional not found for user: ${staff.email}`);
+          }
+          profIdByEmail.set(staff.email, profRow.id);
+
+          for (const spec of staff.professional.specialties) {
+            const specialtyId = specialtyByCode.get(spec.code);
+            if (specialtyId === undefined) {
+              throw new Error(`Unknown specialty code in seed: ${spec.code}`);
+            }
+
+            await db
+              .insert(professionalSpecialties)
+              .values({
+                professionalId: profRow.id,
+                specialtyId,
+                isPrimary: spec.isPrimary,
+              })
+              .onConflictDoNothing({
+                target: [
+                  professionalSpecialties.professionalId,
+                  professionalSpecialties.specialtyId,
+                ],
+              });
+          }
         }
       }
+
+      await seedDevDemoData(db, {
+        specialtyByCode,
+        roomByCode,
+        userIdByEmail,
+        profIdByEmail,
+      });
     }
+  });
 
-    await seedDevDemoData({
-      specialtyByCode,
-      roomByCode,
-      userIdByEmail,
-      profIdByEmail,
-    });
-  }
-
-  const counts = {
-    specialties: await countRows("specialties"),
-    rooms: await countRows("rooms"),
-    cid10_codes: await countRows("cid10_codes"),
-    ciap2_codes: await countRows("ciap2_codes"),
-    users: await countRows("users"),
-    user_roles: await countRows("user_roles"),
-    professionals: await countRows("professionals"),
-    professional_specialties: await countRows("professional_specialties"),
-    professional_schedules: await countRows("professional_schedules"),
-    patients: await countRows("patients"),
-    patient_allergies: await countRows("patient_allergies"),
-    patient_conditions: await countRows("patient_conditions"),
-    appointments: await countRows("appointments"),
-    encounters: await countRows("encounters"),
-    clinical_records: await countRows("clinical_records"),
-    clinical_record_addendums: await countRows("clinical_record_addendums"),
-    clinical_documents: await countRows("clinical_documents"),
-    psychology_records: await countRows("psychology_records"),
-    audit_logs: await countRows("audit_logs"),
-  };
-
-  process.stdout.write(
-    `Clínica Chang seed completed (env=${process.env.NODE_ENV ?? "development"}): ${JSON.stringify(counts)}\n`,
-  );
+  await reportSeedCounts(getPlatformDb());
 }
 
 seed()

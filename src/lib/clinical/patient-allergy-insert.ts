@@ -3,7 +3,7 @@ import { patientAllergies } from "@/db/schema";
 import type { PatientAllergy } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
-import type { DbOrTx } from "@/lib/audit/audit-service";
+import type { TenantTx } from "@/db/tenant-scope";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import type { createAllergySchema } from "./clinical-schemas";
@@ -15,7 +15,7 @@ export type ParsedCreateAllergyInput = z.output<typeof createAllergySchema>;
  * transaction. Authorization and patient existence are the caller's responsibility.
  */
 export async function insertPatientAllergyWithAudit(
-  tx: DbOrTx,
+  tx: TenantTx,
   actor: AuthActor,
   patientId: string,
   recordedBy: string,

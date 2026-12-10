@@ -14,9 +14,8 @@ import {
   EXAM_RESULT_CLASSIFICATIONS,
 } from "@/db/schema/enums";
 import { generateUuidV7 } from "@/db/uuid";
-import type { TenantScope } from "@/db/tenant-scope";
+import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
-import type { DbOrTx } from "@/lib/audit/audit-service";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { hasActiveCouncil, hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
@@ -165,7 +164,7 @@ function redactForReception(detail: ExamOrderDetail): ExamOrderDetail {
 }
 
 async function loadExamOrderDetail(
-  dbOrTx: DbOrTx,
+  dbOrTx: TenantTx,
   examOrderId: string,
 ): Promise<ExamOrderDetail> {
   const [row] = await dbOrTx

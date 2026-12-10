@@ -1,11 +1,11 @@
 import { sql } from "drizzle-orm";
-import { LEGACY_CLINIC_ID, parseClinicId } from "@/db/clinic-id";
+import { parseClinicId } from "@/db/clinic-id";
 import type { ClinicId } from "@/db/clinic-id";
 import { clinics } from "@/db/schema";
 import type { Clinic } from "@/db/schema";
-import type { DbOrTx } from "@/lib/audit/audit-service";
-import type { ClinicProfile } from "@/lib/env";
+import type { TenantTx } from "@/db/tenant-scope";
 import type { ClinicContactBlock } from "./clinic-contact-block";
+import type { ClinicProfile } from "./clinic-profile";
 
 /** What a PDF prints about the clinic that issues it (spec 02, D8). */
 export interface ClinicBranding extends ClinicProfile {
@@ -104,14 +104,13 @@ export function toClinicContactBlock(branding: ClinicBranding): ClinicContactBlo
 
 /**
  * Branding of the clinic whose scope `tx` runs in: the single source for every PDF renderer
- * (documents, receipt, TCLE, record export). Callers not yet migrated to a TenantScope run
- * unscoped and get clinic nº 1, as the old single-clinic settings did.
+ * (documents, receipt, TCLE, record export). There is no default clinic: only a TenantTx brands.
  */
-export async function getClinicBranding(tx: DbOrTx): Promise<ClinicBranding> {
+export async function getClinicBranding(tx: TenantTx): Promise<ClinicBranding> {
   const [clinic] = await tx
     .select()
     .from(clinics)
-    .where(sql`${clinics.id} = COALESCE(app_current_clinic_id(), ${LEGACY_CLINIC_ID}::uuid)`)
+    .where(sql`${clinics.id} = app_current_clinic_id()`)
     .limit(1);
   if (clinic === undefined) {
     throw new Error("The clinic of the current scope does not exist");

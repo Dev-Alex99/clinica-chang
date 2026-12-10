@@ -1,7 +1,7 @@
 import { and, count, eq, isNull, ne, sql } from "drizzle-orm";
 import { toDataURL } from "qrcode";
 import { z } from "zod";
-import { getDb } from "@/db";
+import { getPlatformDb } from "@/db";
 import type { AppDatabase } from "@/db";
 import { sessions, userMfaRecoveryCodes, users } from "@/db/schema";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
@@ -64,7 +64,7 @@ export interface MfaDependencies {
 }
 
 export function defaultMfaDependencies(): MfaDependencies {
-  return { db: getDb(), limiter: defaultMfaAttemptLimiter, clock: () => new Date() };
+  return { db: getPlatformDb(), limiter: defaultMfaAttemptLimiter, clock: () => new Date() };
 }
 
 type VerificationContext = "login" | "enrollment" | "admin_reset";

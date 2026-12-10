@@ -64,14 +64,13 @@ openssl rand -hex 32
 | `TV_SHOW_FULL_NAMES` | No | `false` | Permite mostrar nombres completos en la TV de la sala (por defecto «Maria C.») |
 | `PSYCHOLOGY_ENCRYPTION_KEY_ID` / `PSYCHOLOGY_ENCRYPTION_PREVIOUS_KEYS` | No | `env-v2` / `env-v1:<clave anterior>` | Solo para rotar la clave de psicología |
 | `APP_TIMEZONE` | No | `America/Bahia` | Zona horaria clínica para UI y PDFs (la DB usa UTC) |
-| `CLINIC_NAME` | No | `Clínica Chang` | Obsoleta: los PDF toman la marca de cada clínica de Configurações (tabla `clinics`); las `CLINIC_*` desaparecen en el *contract* de la spec 02 |
-| `CLINIC_ADDRESS` | No | `Salvador - BA` | Dirección de la clínica |
-| `CLINIC_PHONE` | No | `+55 71 99999-9999` | Teléfono de contacto |
-| `CLINIC_CNPJ` | No | `00.000.000/0001-00` | CNPJ institucional |
-| `CLINIC_CNES` | No | `0000000` | Código CNES (si aplica) |
-| `BOOTSTRAP_ADMIN_EMAIL` | No | `adalfa@clinicachang.cloud` | Correo del usuario administrador inicial creado por `docker/bootstrap.mjs` (permite iniciar sesión con el usuario corto `adalfa` o el correo completo) |
-| `BOOTSTRAP_ADMIN_NAME` | No | `Dra. Adalfa Chang` | Nombre completo del administrador inicial |
-| `BOOTSTRAP_ADMIN_PASSWORD` | Recomendada (1er despliegue) | `<mínimo 10 caracteres>` | Contraseña inicial para crear el usuario administrador con perfiles `ADMIN` + `DOCTOR` si aún no existe (idempotente; nunca se imprime en logs) |
+| `BOOTSTRAP_ADMIN_EMAIL` | Con `BOOTSTRAP_ADMIN_PASSWORD` | `admin@ejemplo.com.br` | Correo del administrador inicial de la clínica nº 1 creado por `docker/bootstrap.mjs` (sin `@`, se completa con `@clinicachang.cloud`) |
+| `BOOTSTRAP_ADMIN_NAME` | Con `BOOTSTRAP_ADMIN_PASSWORD` | `Nome Sobrenome` | Nombre completo del administrador inicial |
+| `BOOTSTRAP_ADMIN_CRM` | Con `BOOTSTRAP_ADMIN_PASSWORD` | `12345` | CRM (BA) del administrador inicial, que también es médico |
+| `BOOTSTRAP_ADMIN_SIGNATURE_TITLE` | No | `Dra. Nome Sobrenome` | Firma impresa en los PDF; por defecto, el nombre |
+| `BOOTSTRAP_ADMIN_PASSWORD` | Recomendada (1er despliegue) | `<mínimo 10 caracteres>` | Contraseña inicial para crear el usuario administrador con perfiles `ADMIN` + `DOCTOR` en la clínica nº 1 si aún no existe ningún administrador (idempotente; nunca se imprime en logs). Sin el correo, el nombre y el CRM el bootstrap falla |
+
+> Los datos de la clínica (nombre, CNPJ, CNES, dirección, teléfono, correo) ya no son variables de entorno: viven en la tabla `clinics` y se editan en Configurações. Las antiguas `CLINIC_*` se ignoran desde el *contract* de la spec 02.
 
 > `docker-compose.coolify.yml` construye dos conexiones al host interno `db:5432`: `MIGRATION_DATABASE_URL` (propietario, solo migraciones y bootstrap) y `DATABASE_URL` (rol `clinica_chang_app`). El arranque elimina las credenciales del propietario antes de iniciar el servidor web.
 >

@@ -6,7 +6,7 @@ import type { DocumentFileKind } from "@/db/schema/enums";
 import { generateUuidV7 } from "@/db/uuid";
 import type { AuditResourceType } from "@/lib/audit/audit-resource-types";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
-import type { DbOrTx } from "@/lib/audit/audit-service";
+import type { TenantTx } from "@/db/tenant-scope";
 import type { ClinicObjectStore } from "@/lib/storage/clinic-object-store";
 import { ObjectKeyOutOfScopeError } from "@/lib/storage/clinic-object-store";
 import { ObjectNotFoundError } from "@/lib/storage/object-store";
@@ -97,7 +97,7 @@ export async function storeDocumentPdf(
   return file;
 }
 
-export async function insertDocumentFileRow(tx: DbOrTx, file: StoredDocumentFile): Promise<void> {
+export async function insertDocumentFileRow(tx: TenantTx, file: StoredDocumentFile): Promise<void> {
   await tx.insert(clinicalDocumentFiles).values(file);
 }
 
@@ -171,7 +171,7 @@ async function readAndVerify(
  * and throws, so a caller inside a transaction must commit before rethrowing.
  */
 export async function getIssuedDocumentPdf(
-  dbOrTx: DbOrTx,
+  dbOrTx: TenantTx,
   store: ClinicObjectStore,
   document: IssuedDocumentRef,
   audit: DocumentPdfReadAudit,

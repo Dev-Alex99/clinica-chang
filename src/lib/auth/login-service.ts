@@ -291,15 +291,14 @@ export async function loginWithPassword(
     });
     return created;
   };
-  // A session born inside a clinic opens, and audits, inside that clinic's scope.
-  const session =
-    activeClinic === null
-      ? await db.transaction(openSession)
-      : await createTenantScope(activeClinic.clinicId, db).run(async (tx) => {
-          const created = await openSession(tx);
-          await recordClinicSelected(tx, { sessionId: created.sessionId, userId: userRow.id }, roles, context.clientMeta, "login");
-          return created;
-        });
+  // The login itself is a platform event (audit_logs.clinic_id NULL). Entering a clinic is that
+  // clinic's event, audited inside its scope; the session token is returned only once both exist.
+  const session = await db.transaction(openSession);
+  if (activeClinic !== null) {
+    await createTenantScope(activeClinic.clinicId, db).run((tx) =>
+      recordClinicSelected(tx, { sessionId: session.sessionId, userId: userRow.id }, roles, context.clientMeta, "login"),
+    );
+  }
 
   return {
     kind: "SUCCESS",

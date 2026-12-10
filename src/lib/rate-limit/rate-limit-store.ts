@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { lt, sql } from "drizzle-orm";
 import type { AppDatabase } from "@/db";
-import { getDb } from "@/db";
+import { getPlatformDb } from "@/db";
 import type { ClinicId } from "@/db/clinic-id";
 import { rateLimitCounters } from "@/db/schema";
 
@@ -174,5 +174,5 @@ export function createPostgresRateLimitStore(
 
 /** Store backed by the application database pool. */
 export function getRateLimitStore(): RateLimitStore {
-  return createPostgresRateLimitStore(getDb());
+  return createPostgresRateLimitStore(getPlatformDb());
 }

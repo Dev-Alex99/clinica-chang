@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
+import { getPlatformDb } from "@/db";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { loginBodySchema, loginWithPassword } from "@/lib/auth/login-service";
 import {
@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const db = getDb();
+  const db = getPlatformDb();
   const normalizedIdentifier = (parsed.data.identifier ?? parsed.data.email ?? "")
     .trim()
     .toLowerCase();

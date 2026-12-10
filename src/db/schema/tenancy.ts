@@ -1,6 +1,5 @@
 import { sql } from "drizzle-orm";
 import { char, check, pgTable, text, timestamp, uuid, varchar } from "drizzle-orm/pg-core";
-import { LEGACY_CLINIC_ID } from "../clinic-id";
 import { generateUuidV7 } from "../uuid";
 import { clinicStatusEnum } from "./enums";
 
@@ -44,12 +43,10 @@ export const clinics = pgTable(
 );
 
 /**
- * Default of every `clinic_id` during the expand phase: the clinic of the current `TenantScope`
- * (`app.clinic_id`), or clinic nº 1 for code that still runs unscoped. The contract drops the fallback.
+ * Default of every `clinic_id`: the clinic of the current `TenantScope` (`app.clinic_id`). Outside a
+ * scope it is NULL, so an INSERT into a clinic table fails on NOT NULL instead of guessing a clinic.
  */
-export const TENANT_COLUMN_DEFAULT = sql.raw(
-  `COALESCE(app_current_clinic_id(), '${LEGACY_CLINIC_ID}'::uuid)`,
-);
+export const TENANT_COLUMN_DEFAULT = sql`app_current_clinic_id()`;
 
 /**
  * The `clinic_id` column of a clinic table. Every clinic table declares it with this helper and is

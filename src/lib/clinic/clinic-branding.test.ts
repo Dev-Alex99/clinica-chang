@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
 import { clinics } from "@/db/schema";
-import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
+import { createTestClinic, legacyClinicScope, openTestDatabases } from "@/test/test-clinic";
 import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import { getClinicBranding } from "./clinic-branding";
 
@@ -70,8 +70,8 @@ describe("clinic branding printed on PDFs (clinica_chang_app)", () => {
     expect(branding).not.toHaveProperty("phone");
   });
 
-  it("brands unmigrated callers, which run without a scope, with clinic nº 1", async () => {
-    const branding = await getClinicBranding(databases.app);
+  it("keeps clinic nº 1's own brand, with its CC verification prefix", async () => {
+    const branding = await legacyClinicScope(databases.app).run((tx) => getClinicBranding(tx));
 
     expect(branding.clinicId).toBe(LEGACY_CLINIC_ID);
     expect(branding.verificationPrefix).toBe("CC");

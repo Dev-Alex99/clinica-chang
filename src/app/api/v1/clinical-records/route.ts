@@ -15,6 +15,7 @@ import {
   createClinicalRecord,
   listClinicalRecords,
 } from "@/lib/clinical/clinical-service";
+import { EncounterNotFoundError } from "@/lib/encounters/encounter-service";
 import { logger } from "@/lib/logger";
 
 const NO_STORE_HEADERS = {
@@ -55,6 +56,7 @@ function handleClinicalRecordsRouteError(
 
   if (
     error instanceof ClinicalRecordNotFoundError ||
+    error instanceof EncounterNotFoundError ||
     error instanceof ClinicalRecordImmutableError ||
     error instanceof ClinicalValidationError
   ) {

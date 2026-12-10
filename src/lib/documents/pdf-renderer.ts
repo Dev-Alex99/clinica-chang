@@ -1,7 +1,7 @@
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import type { PDFFont, PDFPage } from "pdf-lib";
 import type { ClinicalDocumentType } from "@/db/schema/enums";
-import type { ClinicProfile } from "@/lib/env";
+import type { ClinicProfile } from "@/lib/clinic/clinic-profile";
 import {
   BORDER_LIGHT,
   BRAND_AQUA,

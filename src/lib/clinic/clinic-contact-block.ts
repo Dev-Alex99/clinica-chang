@@ -1,5 +1,3 @@
-import { getClinicProfile } from "@/lib/env";
-
 /** The clinic block of the receipt and TCLE renderers, which take absent fields as `null`. */
 export interface ClinicContactBlock {
   readonly clinicName: string;
@@ -17,23 +15,10 @@ function optional(value: string | null | undefined): string | null {
 }
 
 /**
- * The block a renderer prints. The issuing clinic's own data is printed as is: falling back field
- * by field to the environment defaults would print clinic nº 1's CNPJ or address on another
- * clinic's document. Only a caller that passes no clinic at all gets the defaults.
+ * The block a renderer prints: the issuing clinic's own data, as is. There is no default clinic, so
+ * one clinic's CNPJ or address can never be printed on another clinic's document.
  */
-export function normalizeClinicContactBlock(clinic?: ClinicContactBlock): ClinicContactBlock {
-  if (clinic === undefined) {
-    const defaults = getClinicProfile();
-    return {
-      clinicName: defaults.name,
-      address: defaults.address,
-      city: defaults.city,
-      phone: optional(defaults.phone),
-      email: optional(defaults.email),
-      cnpj: optional(defaults.cnpj),
-      cnes: optional(defaults.cnes),
-    };
-  }
+export function normalizeClinicContactBlock(clinic: ClinicContactBlock): ClinicContactBlock {
   return {
     clinicName: clinic.clinicName.trim(),
     address: clinic.address.trim(),

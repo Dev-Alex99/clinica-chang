@@ -39,7 +39,7 @@ import {
   formatFormalDateBahiaPtBr,
 } from "@/lib/documents/pdf-renderer";
 import { getClinicBranding } from "@/lib/clinic/clinic-branding";
-import type { ClinicProfile } from "@/lib/env";
+import type { ClinicProfile } from "@/lib/clinic/clinic-profile";
 import { describeExportAllergyReport, loadExportAllergyReports } from "./prontuario-export-allergy-reports";
 import type { ExportAllergyReportItem } from "./prontuario-export-allergy-reports";
 import { patientIdParamSchema } from "./patient-schemas";

@@ -2,8 +2,11 @@
 import path from "node:path";
 import { legacyAllowanceSchema, relativeLintPath } from "./ratchet-paths.mjs";
 
-/** Exports of `src/db/index.ts` that reach every clinic's rows without a TenantScope. */
-const RAW_HANDLES = new Set(["getDb", "getDbPool"]);
+/** Exports of `src/db/index.ts` that open the database without a TenantScope (the platform handle). */
+const RAW_HANDLES = new Set(["getPlatformDb"]);
+
+/** Tests and their helpers may use the platform handle: they build fixtures and probe RLS itself. */
+const TEST_FILE = /(^|\/)(__tests__\/|test\/)|\.test\.tsx?$/;
 
 const ALIASES = new Set(["@/db", "@/db/index"]);
 
@@ -41,7 +44,7 @@ export const noRawDbImport = {
     type: "problem",
     docs: {
       description:
-        "Clinic data goes through a TenantScope; only files on the shrinking exception list may still import the raw database handle.",
+        "Clinic data goes through a TenantScope; only the platform modules on the exception list (identity, health, locators, seed) and tests import the platform handle.",
     },
     schema: [
       {
@@ -52,18 +55,20 @@ export const noRawDbImport = {
     ],
     messages: {
       rawImport:
-        "Do not import the raw database handle from `@/db`: open a TenantScope (`createTenantScope` in `@/db/tenant-scope`) so RLS confines the query to one clinic.",
+        "Do not import the platform database handle from `@/db`: open a TenantScope (`createTenantScope` in `@/db/tenant-scope`) so RLS confines the query to one clinic.",
       legacyGrew:
-        "This file has {{count}} raw database handle imports but its legacy allowance is {{allowed}}. Use a TenantScope instead of adding imports.",
+        "This file has {{count}} platform database handle imports but its allowance is {{allowed}}. Use a TenantScope instead of adding imports.",
       legacyShrank:
-        "This file now has {{count}} raw database handle imports (allowance {{allowed}}). Run `pnpm lint:ratchets` to record the lower count.",
+        "This file now has {{count}} platform database handle imports (allowance {{allowed}}). Run `pnpm lint:ratchets` to record the lower count.",
     },
   },
   create(context) {
     const [options] = context.options;
     /** @type {Record<string, number>} */
     const legacy = options?.legacy ?? {};
-    const allowed = legacy[relativeLintPath(context.cwd, context.filename)] ?? 0;
+    const relativePath = relativeLintPath(context.cwd, context.filename);
+    if (TEST_FILE.test(relativePath)) return {};
+    const allowed = legacy[relativePath] ?? 0;
     /** @type {import("estree").Node[]} */
     const findings = [];
 
