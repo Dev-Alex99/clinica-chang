@@ -13,6 +13,17 @@
 - On 2026-12-10, copying `.env.example` into a worktree set `DATABASE_URL_TEST` explicitly and put tests back on the shared database. Worktrees must not get a `.env`.
 - On 2026-12-10, nothing cleaned up the per-worktree databases (`clinica_chang_*_test`) left after a worktree was removed. A cleanup script was proposed.
 
+### 2026-12-10 — Spec 00 guardrails landed (`clinica-chang@5cf1893`)
+- On 2026-12-10, as of `clinica-chang@5cf1893`, spec 00 was complete on `integ/00-environment` with 301 tests passing in 41 files. It added:
+  - Typed audit registries `AUDIT_ACTIONS` and `AUDIT_RESOURCE_TYPES` (`src/lib/audit/`). Historical audit rows are matched through a legacy alias map, never updated.
+  - jsdom component tests for `*.test.tsx`, with no database (CODING_STANDARDS §5.3).
+  - A Playwright smoke run via `pnpm test:e2e`. Each run uses its own `*_e2e_test` database and a port hashed from the worktree path, and the app runs under `next dev`.
+  - Lint ratchets `clinica/max-lines-ratchet` (new files ≤600 lines, 41 legacy files frozen) and `clinica/no-api-json-cast` (13 legacy files). Caps live in `eslint-rules/ratchets.json`.
+- On 2026-12-10, the chief of staff set the ratchet policy:
+  - Implementers extract new code into new modules instead of growing a legacy file.
+  - Implementers run `pnpm lint:ratchets` after shrinking a file.
+  - Only the chief of staff may run `--rebaseline`.
+
 ### 2026-12-10 — Spec 00 review resolved (`clinica-chang@b623da5`)
 - On 2026-12-10, a `high`-level code review of spec 00 found 16 issues; 14 were fixed and 1 was declined (source: `.scratch/00-environment/review.md`). As of `clinica-chang@306c10e`:
   - ESLint ignores `.claude/**`, so agent worktrees no longer break lint in the main checkout.

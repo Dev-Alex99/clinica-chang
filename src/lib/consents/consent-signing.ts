@@ -15,8 +15,8 @@ import {
   ConsentTermGoneError,
   ConsentTermNotFoundError,
   hashConsentToken,
-  MAX_FAILED_SIGN_ATTEMPTS,
 } from "./consent-service";
+import { MAX_FAILED_SIGN_ATTEMPTS } from "./consent-term-status";
 
 const MAX_SIGNATURE_PNG_BYTES = 300 * 1024; // 300 KB
 const PNG_DATA_URL_PREFIX = "data:image/png;base64,";

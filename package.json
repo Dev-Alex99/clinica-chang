@@ -3,9 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "packageManager": "pnpm@11.17.0",
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26"
+  },
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && pnpm build:cli",
+    "build:cli": "esbuild src/cli/documents-maintenance-main.ts --bundle --platform=node --target=node22 --format=cjs --external:pg-native --log-level=warning --outfile=.next/cli/documents-maintenance.cjs",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
@@ -17,7 +21,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx src/db/seed.ts",
-    "documents:backfill-pdfs": "tsx src/db/backfill-document-pdfs.ts",
+    "documents:backfill-pdfs": "tsx src/cli/documents-maintenance-main.ts backfill-pdfs",
+    "documents:reconcile-orphans": "tsx src/cli/documents-maintenance-main.ts reconcile-orphans",
     "lint:ratchets": "node scripts/lint-ratchets.mjs",
     "test:e2e": "playwright test"
   },
@@ -27,6 +32,7 @@
     "next": "^15.2.4",
     "pdf-lib": "^1.17.1",
     "pg": "^8.14.1",
+    "pg-connection-string": "^2.14.1",
     "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -45,6 +51,7 @@
     "@types/react": "^19.0.12",
     "@types/react-dom": "^19.0.4",
     "drizzle-kit": "^0.30.6",
+    "esbuild": "^0.28.2",
     "eslint": "^9.23.0",
     "eslint-config-next": "^15.2.4",
     "jsdom": "^31.0.1",
@@ -52,6 +59,6 @@
     "tailwindcss": "^4.0.17",
     "tsx": "^4.19.3",
     "typescript": "^5.8.2",
-    "vitest": "^3.1.1"
+    "vitest": "^3.2.0"
   }
 }

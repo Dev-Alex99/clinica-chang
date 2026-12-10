@@ -17,29 +17,24 @@ import {
 import type { PatientSafetyContext } from "@/lib/client/patient-safety";
 import { useLatestRequest } from "@/lib/client/use-latest-request";
 import { evaluatePrescriptionSafety } from "@/lib/clinical/prescription-safety";
-import type {
-  ActiveAllergyInput,
-  PrescriptionSafetyAlert,
-} from "@/lib/clinical/prescription-safety";
-import { getTcleTemplate, TCLE_TEMPLATES } from "@/lib/consents/tcle-templates";
-import type { ConsentTemplateKey } from "@/lib/consents/tcle-templates";
+import type { ActiveAllergyInput } from "@/lib/clinical/prescription-safety";
 import { extractApiErrorMessage, formatDateTimeBahia } from "./types";
-import { ConsentTermListItem } from "./consent-term-list-item";
+import { ConsentTermsSection } from "./consent-terms-section";
 import {
   clinicalDocumentListResponseSchema,
   clinicalTemplateListResponseSchema,
-  consentTermListResponseSchema,
-  createdConsentTermResponseSchema,
   documentShareLinkResponseSchema,
   jsonObjectSchema,
+  prescriptionSafetyAckRequiredResponseSchema,
   UNEXPECTED_RESPONSE_MESSAGE,
 } from "./api-schemas";
 import type {
   ClinicalDocumentDto,
   ClinicalTemplateDto,
-  ConsentTermDto,
   PrescriptionItemDto,
+  PrescriptionSafetyAlertDto,
 } from "./api-schemas";
+import { PrescriptionSafetyDialog, SafetyAlertCard } from "./prescription-safety-dialog";
 import { apiFetch } from "@/lib/client/api-fetch";
 
 type MedicalDocumentType = Exclude<ClinicalDocumentType, "PSYCHOLOGY_DECLARATION">;
@@ -92,31 +87,6 @@ function getTodayBahiaIsoDate(): string {
 }
 
 interface DocumentShareLinkState {
-  readonly url: string;
-  readonly expiresAt: string;
-  readonly copied: boolean;
-}
-
-type MedicalConsentTemplateKey = Exclude<ConsentTemplateKey, "PSICOLOGIA_CONTRATO_SIGILO">;
-
-const MEDICAL_TCLE_TEMPLATES = TCLE_TEMPLATES.filter((tpl) => tpl.domain === "MEDICAL");
-
-function resolveDefaultConsentTemplateKey(
-  specialty: SpecialtyPayload["specialty"],
-): MedicalConsentTemplateKey {
-  switch (specialty) {
-    case "ALERGOLOGIA":
-      return "ALERGOLOGIA_PRICK_TEST";
-    case "ULTRASSONOGRAFIA":
-      return "ULTRASSONOGRAFIA_EXAME";
-    case "CLINICA_GERAL":
-      return "CLINICA_GERAL_PROCEDIMENTO";
-  }
-}
-
-interface GeneratedConsentLinkState {
-  readonly id: string;
-  readonly title: string;
   readonly url: string;
   readonly expiresAt: string;
   readonly copied: boolean;
@@ -288,13 +258,11 @@ const EMPTY_PRESCRIPTION_DRAFT: DraftPrescriptionItem = {
   instructions: "",
 };
 
-function buildAllergyAlertSignature(alerts: readonly PrescriptionSafetyAlert[]): string {
-  return alerts
-    .filter(
-      (alert) => alert.kind === "ALLERGY_DIRECT" || alert.kind === "ALLERGY_CROSS_REACTIVITY",
-    )
-    .map((alert) => alert.id)
-    .join("|");
+/** A prescription the server refused until its CRITICAL alerts are justified. */
+interface PendingSafetyReview {
+  readonly payload: Readonly<Record<string, unknown>>;
+  readonly alerts: readonly PrescriptionSafetyAlertDto[];
+  readonly message: string;
 }
 
 function toCleanPrescriptionItem(draft: DraftPrescriptionItem): PrescriptionItemDto {
@@ -409,25 +377,10 @@ export function DocumentsPanel({
   // Live prescription safety state (active allergies + continuous medications)
   const [activeAllergies, setActiveAllergies] = useState<readonly ActiveAllergyInput[]>([]);
   const [activeMedications, setActiveMedications] = useState<readonly string[]>([]);
-  const [allergyAcknowledged, setAllergyAcknowledged] = useState(false);
+  const [safetyReview, setSafetyReview] = useState<PendingSafetyReview | null>(null);
   const [safetyStatus, setSafetyStatus] = useState<"loading" | "ready" | "failed">("loading");
   const [unverifiedAcknowledged, setUnverifiedAcknowledged] = useState(false);
   const beginSafetyRequest = useLatestRequest();
-
-  // TCLE Consent Terms state
-  const initialConsentKey = resolveDefaultConsentTemplateKey(specialtyPayload.specialty);
-  const [isConsentsOpen, setIsConsentsOpen] = useState(false);
-  const [consents, setConsents] = useState<readonly ConsentTermDto[]>([]);
-  const [isLoadingConsents, setIsLoadingConsents] = useState(false);
-  const [consentTemplateKey, setConsentTemplateKey] =
-    useState<MedicalConsentTemplateKey>(initialConsentKey);
-  const [consentTitle, setConsentTitle] = useState<string>(
-    () => getTcleTemplate(initialConsentKey).title,
-  );
-  const [isCreatingConsent, setIsCreatingConsent] = useState(false);
-  const [consentError, setConsentError] = useState<string | null>(null);
-  const [generatedConsentLink, setGeneratedConsentLink] =
-    useState<GeneratedConsentLinkState | null>(null);
 
   const medicationSuggestions = useMemo(
     () => searchMedications(medDraft.medication, 10),
@@ -485,126 +438,9 @@ export function DocumentsPanel({
     });
   }, [documentType, prescriptionItems, medDraft.medication, activeAllergies, activeMedications]);
 
-  const allergyAlertSignature = useMemo(
-    () => buildAllergyAlertSignature(safetyAlerts),
-    [safetyAlerts],
-  );
-
-  const hasAllergySafetyAlert = allergyAlertSignature.length > 0;
-  const isSubmitBlockedByAllergy =
-    documentType === "PRESCRIPTION" && hasAllergySafetyAlert && !allergyAcknowledged;
   const isSubmitBlockedByUnverified =
     documentType === "PRESCRIPTION" &&
     (safetyStatus === "loading" || (safetyStatus === "failed" && !unverifiedAcknowledged));
-
-  useEffect(() => {
-    setAllergyAcknowledged(false);
-  }, [allergyAlertSignature]);
-
-  const loadConsents = useCallback(async (): Promise<void> => {
-    setIsLoadingConsents(true);
-    try {
-      const response = await apiFetch(
-        `/api/v1/consents?patientId=${encodeURIComponent(patientId)}`,
-        {
-          method: "GET",
-          credentials: "same-origin",
-          cache: "no-store",
-        },
-      );
-      if (!response.ok) {
-        return;
-      }
-      const json: unknown = await response.json().catch(() => null);
-      const parsed = consentTermListResponseSchema.safeParse(json);
-      if (!parsed.success) {
-        setConsentError(UNEXPECTED_RESPONSE_MESSAGE);
-        return;
-      }
-      setConsents(parsed.data.data);
-    } catch {
-      // Non-blocking consent list load
-    } finally {
-      setIsLoadingConsents(false);
-    }
-  }, [patientId]);
-
-  useEffect(() => {
-    void loadConsents();
-  }, [loadConsents]);
-
-  function handleSelectConsentTemplate(nextKey: MedicalConsentTemplateKey): void {
-    setConsentTemplateKey(nextKey);
-    setConsentTitle(getTcleTemplate(nextKey).title);
-    setConsentError(null);
-  }
-
-  async function handleCreateConsent(): Promise<void> {
-    const trimmedTitle = consentTitle.trim();
-    if (trimmedTitle.length < 3) {
-      setConsentError("Informe um título com ao menos 3 caracteres para o termo.");
-      return;
-    }
-
-    const template = getTcleTemplate(consentTemplateKey);
-    setIsCreatingConsent(true);
-    setConsentError(null);
-
-    try {
-      const response = await apiFetch("/api/v1/consents", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          patientId,
-          encounterId,
-          templateKey: template.key,
-          title: trimmedTitle,
-          bodyText: template.bodyText,
-        }),
-      });
-      const json: unknown = await response.json().catch(() => null);
-      if (!response.ok) {
-        setConsentError(
-          extractApiErrorMessage(json, "Não foi possível gerar o link do termo de consentimento."),
-        );
-        return;
-      }
-
-      const parsed = createdConsentTermResponseSchema.safeParse(json);
-      if (!parsed.success) {
-        setConsentError(UNEXPECTED_RESPONSE_MESSAGE);
-        return;
-      }
-      const { consent, path } = parsed.data.data;
-      const origin = typeof window !== "undefined" ? window.location.origin : "";
-
-      setGeneratedConsentLink({
-        id: consent.id,
-        title: consent.title,
-        url: `${origin}${path}`,
-        expiresAt: consent.expiresAt,
-        copied: false,
-      });
-      setIsConsentsOpen(true);
-      await loadConsents();
-    } catch {
-      setConsentError("Erro de comunicação ao gerar o link de assinatura do termo.");
-    } finally {
-      setIsCreatingConsent(false);
-    }
-  }
-
-  async function handleCopyConsentLink(url: string): Promise<void> {
-    try {
-      if (typeof navigator !== "undefined" && navigator.clipboard !== undefined) {
-        await navigator.clipboard.writeText(url);
-        setGeneratedConsentLink((prev) => (prev !== null ? { ...prev, copied: true } : null));
-      }
-    } catch {
-      // Clipboard may be unavailable in restricted contexts
-    }
-  }
 
   const templateCategory = resolveTemplateCategory(documentType);
 
@@ -1230,13 +1066,6 @@ export function DocumentsPanel({
       return;
     }
 
-    if (isSubmitBlockedByAllergy) {
-      setErrorMessage(
-        "Confirme ciência do alerta de alergia antes de emitir a prescrição.",
-      );
-      return;
-    }
-
     if (
       documentType === "MEDICAL_CERTIFICATE" &&
       certificateKind !== "COMPARECIMENTO" &&
@@ -1266,24 +1095,6 @@ export function DocumentsPanel({
             "Não foi possível verificar alergias e medicações agora. Revise o aviso antes de emitir.",
           );
           return;
-        }
-        if (fresh !== null) {
-          const freshSignature = buildAllergyAlertSignature(
-            evaluatePrescriptionSafety({
-              prescribedMedications: effectivePrescriptionItems.map((item) => item.medication),
-              activeAllergies: fresh.allergies,
-              activeMedications: fresh.medications,
-            }),
-          );
-          if (
-            freshSignature.length > 0 &&
-            (freshSignature !== allergyAlertSignature || !allergyAcknowledged)
-          ) {
-            setErrorMessage(
-              "Há alerta de alergia atualizado. Revise e confirme a ciência antes de emitir.",
-            );
-            return;
-          }
         }
       }
 
@@ -1392,54 +1203,87 @@ export function DocumentsPanel({
         }
       }
 
-      const response = await apiFetch("/api/v1/documents", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      await issueDocument(payload);
+    } catch {
+      setErrorMessage("Erro de comunicação ao emitir documento clínico.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
 
-      const json: unknown = await response.json().catch(() => null);
-      if (!response.ok) {
-        setErrorMessage(extractApiErrorMessage(json, "Não foi possível emitir o documento."));
+  /** Posts the document; a 422 safety refusal opens the justification dialog instead. */
+  async function issueDocument(payload: Readonly<Record<string, unknown>>): Promise<void> {
+    const response = await apiFetch("/api/v1/documents", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+
+    const json: unknown = await response.json().catch(() => null);
+    if (!response.ok) {
+      const safetyRefusal = prescriptionSafetyAckRequiredResponseSchema.safeParse(json);
+      if (response.status === 422 && safetyRefusal.success) {
+        const { alerts, message } = safetyRefusal.data.error;
+        setSafetyReview({ payload, alerts, message });
         return;
       }
+      setSafetyReview(null);
+      setErrorMessage(extractApiErrorMessage(json, "Não foi possível emitir o documento."));
+      return;
+    }
 
-      setBody("");
-      setPrescriptionItems([]);
-      setMedDraft(EMPTY_PRESCRIPTION_DRAFT);
-      setContinuousUse(false);
-      setAntimicrobialAutoNote(false);
-      setExamsList([]);
-      setExamInput("");
-      setStartDate("");
-      setAttendanceDate("");
-      setStartTime("");
-      setEndTime("");
-      setCompanionName("");
-      setCompanionCpf("");
-      setPurpose("");
-      setIncludeCid10(false);
-      setExamTitle("");
-      setExamDate("");
-      setEquipment("");
-      setClinicalIndication("");
-      setTechnique("");
-      setUsgFindings([]);
-      setUsgFindingInput("");
-      setImpression("");
-      setUsgObservations("");
-      setSuccessMessage(
-        documentType === "EXAM_REQUEST"
-          ? "Solicitação emitida e exames adicionados à aba Exames para acompanhamento."
-          : "Documento emitido com sucesso e disponível em PDF.",
-      );
-      await loadDocuments();
-      onDocumentCreated?.();
-      if (documentType === "PRESCRIPTION") {
-        void loadLastPrescription();
-      }
+    setSafetyReview(null);
+
+    setBody("");
+    setPrescriptionItems([]);
+    setMedDraft(EMPTY_PRESCRIPTION_DRAFT);
+    setContinuousUse(false);
+    setAntimicrobialAutoNote(false);
+    setExamsList([]);
+    setExamInput("");
+    setStartDate("");
+    setAttendanceDate("");
+    setStartTime("");
+    setEndTime("");
+    setCompanionName("");
+    setCompanionCpf("");
+    setPurpose("");
+    setIncludeCid10(false);
+    setExamTitle("");
+    setExamDate("");
+    setEquipment("");
+    setClinicalIndication("");
+    setTechnique("");
+    setUsgFindings([]);
+    setUsgFindingInput("");
+    setImpression("");
+    setUsgObservations("");
+    setSuccessMessage(
+      documentType === "EXAM_REQUEST"
+        ? "Solicitação emitida e exames adicionados à aba Exames para acompanhamento."
+        : "Documento emitido com sucesso e disponível em PDF.",
+    );
+    await loadDocuments();
+    onDocumentCreated?.();
+    if (documentType === "PRESCRIPTION") {
+      void loadLastPrescription();
+    }
+  }
+
+  async function issueWithSafetyOverride(justification: string): Promise<void> {
+    if (safetyReview === null) {
+      return;
+    }
+    const acknowledgedAlertIds = safetyReview.alerts
+      .filter((alert) => alert.severity === "CRITICAL")
+      .map((alert) => alert.id);
+    setErrorMessage(null);
+    setIsSubmitting(true);
+    try {
+      await issueDocument({ ...safetyReview.payload, safetyOverride: { acknowledgedAlertIds, justification } });
     } catch {
+      setSafetyReview(null);
       setErrorMessage("Erro de comunicação ao emitir documento clínico.");
     } finally {
       setIsSubmitting(false);
@@ -2445,71 +2289,9 @@ export function DocumentsPanel({
               aria-live="polite"
               className="space-y-2"
             >
-              {safetyAlerts.map((alert) => {
-                const isCritical = alert.severity === "CRITICAL";
-                return (
-                  <div
-                    key={alert.id}
-                    className={
-                      isCritical
-                        ? "flex items-start gap-2 rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-red-900"
-                        : "flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900"
-                    }
-                  >
-                    <svg
-                      viewBox="0 0 20 20"
-                      fill="none"
-                      aria-hidden="true"
-                      className={
-                        isCritical
-                          ? "mt-0.5 h-4 w-4 shrink-0 text-red-700"
-                          : "mt-0.5 h-4 w-4 shrink-0 text-amber-700"
-                      }
-                    >
-                      <path
-                        d="M10 2.5L18 16.5H2L10 2.5Z"
-                        stroke="currentColor"
-                        strokeWidth="1.6"
-                        strokeLinejoin="round"
-                      />
-                      <path
-                        d="M10 7.5V11.25M10 14H10.01"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold leading-snug">{alert.titlePt}</p>
-                      <p
-                        className={
-                          isCritical
-                            ? "mt-0.5 text-[11px] leading-snug text-red-900/90"
-                            : "mt-0.5 text-[11px] leading-snug text-amber-900/90"
-                        }
-                      >
-                        {alert.messagePt}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
-
-              {hasAllergySafetyAlert && (
-                <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-xs font-semibold text-red-950">
-                  <input
-                    type="checkbox"
-                    checked={allergyAcknowledged}
-                    onChange={(event) => {
-                      setAllergyAcknowledged(event.target.checked);
-                    }}
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-red-700"
-                  />
-                  <span className="leading-snug">
-                    Ciente do alerta de alergia — manter prescrição sob minha responsabilidade médica
-                  </span>
-                </label>
-              )}
+              {safetyAlerts.map((alert) => (
+                <SafetyAlertCard key={alert.id} alert={alert} />
+              ))}
             </div>
           )}
 
@@ -2552,7 +2334,7 @@ export function DocumentsPanel({
 
           <button
             type="submit"
-            disabled={isSubmitting || isSubmitBlockedByAllergy || isSubmitBlockedByUnverified}
+            disabled={isSubmitting || isSubmitBlockedByUnverified}
             className="w-full rounded-xl bg-[#263547] px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] disabled:cursor-not-allowed disabled:opacity-55"
           >
             {isSubmitting ? "Emitindo PDF..." : "Emitir Documento (PDF)"}
@@ -2771,207 +2553,25 @@ export function DocumentsPanel({
         )}
       </section>
 
-      {/* Compact Collapsible TCLE Consent Terms Section */}
-      <section className="border-t border-[#E6F6F8] pt-4">
-        <button
-          type="button"
-          aria-expanded={isConsentsOpen}
-          onClick={() => {
-            setIsConsentsOpen((prev) => !prev);
+      <ConsentTermsSection
+        patientId={patientId}
+        encounterId={encounterId}
+        specialty={specialtyPayload.specialty}
+      />
+
+      {safetyReview !== null && (
+        <PrescriptionSafetyDialog
+          alerts={safetyReview.alerts}
+          message={safetyReview.message}
+          busy={isSubmitting}
+          onCancel={() => {
+            setSafetyReview(null);
           }}
-          className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] px-3 py-2 text-left transition-colors hover:bg-[#E6F6F8]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
-        >
-          <span className="flex items-center gap-2">
-            <span className="text-xs font-bold text-[#263547]">
-              Termos de Consentimento (TCLE)
-            </span>
-            <span className="inline-flex min-w-5 items-center justify-center rounded-full border border-[#9ED8DF] bg-white px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#1E7A84]">
-              {consents.length}
-            </span>
-          </span>
-          <svg
-            viewBox="0 0 20 20"
-            fill="none"
-            aria-hidden="true"
-            className={`h-4 w-4 shrink-0 text-[#1E7A84] transition-transform duration-150 ${
-              isConsentsOpen ? "rotate-180" : ""
-            }`}
-          >
-            <path
-              d="M5.5 7.75L10 12.25L14.5 7.75"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </button>
-
-        {isConsentsOpen && (
-          <div className="mt-2.5 space-y-3">
-            {consentError !== null && (
-              <div
-                role="alert"
-                className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs font-medium text-red-900"
-              >
-                {consentError}
-              </div>
-            )}
-
-            {/* Quick TCLE Creator */}
-            <div className="space-y-2 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB]/80 p-3">
-              <div>
-                <label
-                  htmlFor="tcle-template"
-                  className="mb-1 block text-[11px] font-semibold text-[#263547]"
-                >
-                  Modelo de Termo (TCLE)
-                </label>
-                <select
-                  id="tcle-template"
-                  value={consentTemplateKey}
-                  onChange={(event) => {
-                    handleSelectConsentTemplate(
-                      event.target.value as MedicalConsentTemplateKey,
-                    );
-                  }}
-                  className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
-                >
-                  {MEDICAL_TCLE_TEMPLATES.map((tpl) => (
-                    <option key={tpl.key} value={tpl.key}>
-                      {tpl.specialtyLabelPt} — {tpl.title}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="tcle-title"
-                  className="mb-1 block text-[11px] font-semibold text-[#263547]"
-                >
-                  Título do Termo
-                </label>
-                <input
-                  id="tcle-title"
-                  type="text"
-                  maxLength={200}
-                  value={consentTitle}
-                  onChange={(event) => {
-                    setConsentTitle(event.target.value);
-                  }}
-                  placeholder="Título do termo de consentimento"
-                  className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
-                />
-              </div>
-
-              <button
-                type="button"
-                disabled={isCreatingConsent || consentTitle.trim().length < 3}
-                onClick={() => {
-                  void handleCreateConsent();
-                }}
-                className="w-full rounded-lg bg-[#1E7A84] px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#17626A] disabled:cursor-not-allowed disabled:opacity-55"
-              >
-                {isCreatingConsent ? "Gerando link..." : "Gerar Link p/ Assinatura"}
-              </button>
-            </div>
-
-            {/* Generated Signing Link Banner */}
-            {generatedConsentLink !== null && (
-              <div className="space-y-2 rounded-xl border border-[#9ED8DF] bg-[#E6F6F8]/65 p-2.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-bold text-[#263547]">
-                      Link de assinatura pronto
-                    </p>
-                    <p className="mt-0.5 truncate text-[11px] text-[#263547]/80">
-                      {generatedConsentLink.title}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    aria-label="Fechar link gerado"
-                    onClick={() => {
-                      setGeneratedConsentLink(null);
-                    }}
-                    className="shrink-0 rounded px-1.5 py-0.5 text-xs font-semibold text-[#263547]/70 hover:bg-white hover:text-[#263547]"
-                  >
-                    ×
-                  </button>
-                </div>
-
-                <p className="truncate rounded-md border border-[#C3E7EC] bg-white px-2 py-1 font-mono text-[10px] text-[#263547]">
-                  {generatedConsentLink.url}
-                </p>
-
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <a
-                    href={generatedConsentLink.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="rounded-md bg-[#263547] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#1B2735]"
-                  >
-                    Abrir neste aparelho
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void handleCopyConsentLink(generatedConsentLink.url);
-                    }}
-                    className="rounded-md border border-[#9ED8DF] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8] hover:text-[#263547]"
-                  >
-                    {generatedConsentLink.copied ? "Copiado!" : "Copiar Link"}
-                  </button>
-                  <a
-                    href={`https://wa.me/?text=${encodeURIComponent(
-                      `Olá! Segue o link para leitura e assinatura digital do termo "${generatedConsentLink.title}" da Clínica Chang: ${generatedConsentLink.url}`,
-                    )}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="rounded-md bg-emerald-700 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-emerald-800"
-                  >
-                    WhatsApp
-                  </a>
-                </div>
-              </div>
-            )}
-
-            {/* Existing Patient Consents List */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-wide text-[#1E7A84]">
-                  Termos do Paciente ({consents.length})
-                </span>
-                <button
-                  type="button"
-                  disabled={isLoadingConsents}
-                  onClick={() => {
-                    void loadConsents();
-                  }}
-                  className="rounded-md border border-[#9ED8DF] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8] hover:text-[#263547] disabled:opacity-55"
-                >
-                  {isLoadingConsents ? "Atualizando..." : "Atualizar"}
-                </button>
-              </div>
-
-              {isLoadingConsents && consents.length === 0 ? (
-                <p className="text-xs text-[#263547]/70">Carregando termos...</p>
-              ) : consents.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-[#C3E7EC] bg-[#F4FAFB] p-3 text-center text-xs text-[#263547]/75">
-                  Nenhum termo de consentimento registrado para este paciente.
-                </div>
-              ) : (
-                <ul className="space-y-1.5">
-                  {consents.map((consent) => (
-                    <ConsentTermListItem key={consent.id} consent={consent} />
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
-        )}
-      </section>
+          onConfirm={(justification) => {
+            void issueWithSafetyOverride(justification);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -1,8 +1,8 @@
 {
   "maxLines": {
-    "src/components/admin/admin-dashboard-client.tsx": 3723,
+    "src/components/admin/admin-dashboard-client.tsx": 3706,
     "src/components/atendimento/clinical-encounter-workspace.tsx": 1652,
-    "src/components/atendimento/clinical/documents-panel.tsx": 2977,
+    "src/components/atendimento/clinical/documents-panel.tsx": 2577,
     "src/components/atendimento/clinical/exams-panel.tsx": 821,
     "src/components/atendimento/clinical/specialty-forms.tsx": 1399,
     "src/components/atendimento/doctor-queue-client.tsx": 1212,
@@ -28,9 +28,8 @@
     "src/lib/clinical/clinical-service.ts": 1365,
     "src/lib/clinical/prescription-safety.ts": 844,
     "src/lib/consents/consent-pdf.ts": 900,
-    "src/lib/consents/consent-service.ts": 797,
     "src/lib/documents/document-service.test.ts": 1154,
-    "src/lib/documents/document-service.ts": 993,
+    "src/lib/documents/document-service.ts": 983,
     "src/lib/documents/pdf-renderer.ts": 1580,
     "src/lib/encounters/encounter-service.ts": 1053,
     "src/lib/finance/finance-service.ts": 990,

@@ -35,6 +35,8 @@ export default defineConfig({
       DATABASE_URL: e2e.databaseUrl,
       APP_TIMEZONE: "America/Bahia",
       NEXT_TELEMETRY_DISABLED: "1",
+      // Own build folder, so a `pnpm dev` in the same checkout keeps its `.next` intact.
+      NEXT_DIST_DIR: ".next-e2e",
     },
   },
 });

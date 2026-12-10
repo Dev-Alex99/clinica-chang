@@ -488,9 +488,9 @@ Archivos de un documento emitido. La tabla es *append-only*: trigger `BEFORE UPD
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha de escritura |
 
 Reglas:
-- **Emisión.** El PDF se renderiza una sola vez y de forma determinista (`CreationDate` y `ModDate` son `issued_at`). Se escribe en un almacén de escritura única (`putImmutable` falla si la clave existe) y después, en una transacción, se insertan el documento, la fila `ISSUED_PDF` y la auditoría `DOCUMENT_CREATED`. Si la transacción falla, queda un objeto huérfano inofensivo, porque su clave lleva el UUIDv7 del documento. Queda pendiente una reconciliación futura.
+- **Emisión.** El PDF se renderiza una sola vez y de forma determinista (`CreationDate` y `ModDate` son `issued_at`). Se escribe en un almacén de escritura única (`putImmutable` falla si la clave existe) y después, en una transacción, se insertan el documento, la fila `ISSUED_PDF` y la auditoría `DOCUMENT_CREATED`. Si la transacción falla, queda un objeto huérfano inofensivo, porque su clave lleva el UUIDv7 del documento. La reconciliación (`reconcile-orphans`) lista los objetos sin fila en `clinical_document_files` y solo los borra con `--apply`, auditando cada borrado como `DOCUMENT_ORPHAN_OBJECT_DELETED`. Nunca toca un objeto referenciado ni uno con menos de una hora, cuya transacción podría seguir en curso.
 - **Descarga.** La descarga autenticada y la del enlace compartido usan la misma función (`getIssuedDocumentPdf`). Sirve los bytes almacenados y nunca vuelve a renderizar. Si el SHA-256 no coincide con la fila (o, en `ISSUED_PDF`, con `clinical_documents.pdf_sha256`), responde 500 ("Falha de integridade do documento. Contate o administrador.") y audita `DOCUMENT_PDF_INTEGRITY_FAILED`. Un documento sin archivo responde 409.
-- **Documentos antiguos.** `pnpm documents:backfill-pdfs` es idempotente. Renderiza una vez cada documento sin archivo, con los datos actuales de la clínica y del paciente, y lo guarda como `LEGACY_REGENERATED_PDF` con la auditoría `DOCUMENT_PDF_BACKFILLED`. Por construcción, ese archivo no coincide con el `pdf_sha256` original.
+- **Documentos antiguos.** El backfill (`backfill-pdfs`; en producción, `node /app/docker/documents-maintenance.cjs backfill-pdfs`, ver el doc 09) es idempotente. Renderiza una vez cada documento sin archivo, con los datos actuales de la clínica y del paciente, y lo guarda como `LEGACY_REGENERATED_PDF` con la auditoría `DOCUMENT_PDF_BACKFILLED`. Por construcción, ese archivo no coincide con el `pdf_sha256` original.
 - **Firma PAdES (spec 05).** La firma será una actualización incremental sobre los bytes de `ISSUED_PDF`, guardada como un archivo nuevo. El original no cambia y su hash sigue siendo verificable a través del `ByteRange`.
 
 #### `attachments`
@@ -547,7 +547,7 @@ Registro *append-only* de toda lectura, creación, modificación, exportación o
 | `id` | `UUID` | `PK` (UUIDv7) | Identificador único |
 | `actor_id` | `UUID` | `FK -> users(id) NULL` | Usuario autenticado (`NULL` si fallo pre-auth) |
 | `actor_role` | `VARCHAR(30)` | `NULL` | Rol activo en la operación |
-| `action` | `VARCHAR(60)` | `NOT NULL` | Verbo normalizado: `PATIENT_VIEW`, `CLINICAL_RECORD_SIGN`, `PSYCHOLOGY_RECORD_VIEW`, `DOCUMENT_PDF_DOWNLOAD`, `AUTH_LOGIN_FAILED`, etc. |
+| `action` | `VARCHAR(60)` | `NOT NULL` | Código de la acción (`PATIENT_VIEWED`, `CLINICAL_RECORD_SIGNED`, `PSYCHOLOGY_RECORD_VIEWED`, `DOCUMENT_EXPORTED`, `LOGIN_FAILED`, etc.). Los valores válidos salen del registro tipado `AUDIT_ACTIONS` (`src/lib/audit/audit-actions.ts`), y solo `recordAuditEvent` escribe filas. |
 | `resource_type` | `VARCHAR(40)` | `NOT NULL` | Entidad afectada (`patient`, `clinical_record`, `psychology_record`, etc.). Los valores válidos salen del registro tipado `AUDIT_RESOURCE_TYPES` (`src/lib/audit/audit-resource-types.ts`). Las variantes históricas (p. ej. `PATIENT`) no se reescriben: se mapean al tipo canónico al filtrar y al mostrar. |
 | `resource_id` | `UUID` | `NULL` | ID del recurso afectado |
 | `patient_id` | `UUID` | `NULL` | ID del paciente titular (facilita reportes LGPD de acceso por titular) |

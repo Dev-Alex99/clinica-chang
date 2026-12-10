@@ -19,6 +19,24 @@ export interface ImmutableObjectStore extends ObjectStore {
   putImmutable(key: string, bytes: Uint8Array, contentType: string): Promise<void>;
 }
 
+export interface StoredObjectSummary {
+  readonly key: string;
+  readonly byteSize: number;
+  readonly lastModified: Date;
+}
+
+/**
+ * Operator-only maintenance access to a store: listing and removing objects that
+ * no record references (orphans of a failed transaction). Only CLI composition
+ * roots build one; business services never receive it, so the write-once
+ * guarantee of `ImmutableObjectStore` holds for everything they do.
+ */
+export interface ObjectStoreJanitor {
+  readonly bucketName: string;
+  list(prefix: string): Promise<StoredObjectSummary[]>;
+  remove(key: string): Promise<void>;
+}
+
 const OBJECT_KEY_SEGMENT = "[a-z0-9][a-z0-9_.-]*";
 const OBJECT_KEY_REGEX = new RegExp(`^${OBJECT_KEY_SEGMENT}(/${OBJECT_KEY_SEGMENT})*$`);
 

@@ -28,7 +28,11 @@ import { LocalFilesystemObjectStore } from "@/lib/storage/local-object-store";
 import { backfillMissingDocumentPdfs } from "./backfill-document-pdfs";
 import { createClinicalDocument, downloadClinicalDocumentPdf } from "./document-service";
 import { DocumentPdfIntegrityError, DocumentPdfNotStoredError } from "./issued-document-pdf";
-import { createDocumentShareLink, downloadSharedDocumentPdf } from "./share-service";
+import {
+  createDocumentShareLink,
+  downloadSharedDocumentPdf,
+  getPublicDocumentShareMeta,
+} from "./share-service";
 
 type ClinicSettingsRow = typeof clinicSettings.$inferSelect;
 
@@ -257,6 +261,23 @@ describe("Issued document PDFs are stored once and served byte for byte", () => 
     }
   });
 
+  it("names the clinic from clinic_settings on the shared-link page, not from the environment", async () => {
+    const created = await issueReleasedPrescription();
+    const share = await createDocumentShareLink(doctorActor, created.id, {}, CLIENT_META, db);
+
+    const [previousSettings] = await db.select().from(clinicSettings).where(eq(clinicSettings.id, "default"));
+    try {
+      const configuredName = `Clínica Configurada ${runSuffix}`;
+      await setClinicSettings({ clinicName: configuredName, address: "Av. Central, 10", city: "Pau Brasil/BA" });
+
+      const meta = await getPublicDocumentShareMeta(share.token, db);
+
+      expect(meta.clinicName).toBe(configuredName);
+    } finally {
+      await restoreClinicSettings(previousSettings);
+    }
+  });
+
   it("refuses to serve tampered bytes with a pt-BR 500 and audits the integrity failure", async () => {
     const created = await issueReleasedPrescription();
     const [file] = await db
@@ -308,8 +329,8 @@ describe("Issued document PDFs are stored once and served byte for byte", () => 
           "O PDF deste documento ainda não foi arquivado. Contate o administrador.",
     );
 
-    const firstRun = await backfillMissingDocumentPdfs(store, db);
-    const secondRun = await backfillMissingDocumentPdfs(store, db);
+    const firstRun = await backfillMissingDocumentPdfs(store, db, { documentIds: [legacyId] });
+    const secondRun = await backfillMissingDocumentPdfs(store, db, { documentIds: [legacyId] });
 
     expect(firstRun.backfilled).toContain(legacyId);
     expect(secondRun.backfilled).not.toContain(legacyId);

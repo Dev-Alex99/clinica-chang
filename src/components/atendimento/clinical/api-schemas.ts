@@ -7,10 +7,10 @@ import {
   CLINICAL_RECORD_STATUSES,
   CLINICAL_TEMPLATE_CATEGORIES,
   CONSENT_SIGNER_ROLES,
-  CONSENT_TERM_STATUSES,
   ENCOUNTER_STATUSES,
 } from "@/db/schema/enums";
 import { specialtyPayloadSchema } from "@/lib/clinical/clinical-schemas";
+import { CONSENT_TERM_LIST_STATUSES } from "@/lib/consents/consent-term-status";
 
 /**
  * Zod schemas for the API responses the medical encounter workspace consumes.
@@ -143,6 +143,28 @@ export const clinicalDocumentDtoSchema = z.object({
   payload: clinicalDocumentPayloadDtoSchema,
 });
 
+/** One alert of the prescription safety engine, as the server evaluated it. */
+export const prescriptionSafetyAlertDtoSchema = z.object({
+  id: z.string(),
+  kind: z.string(),
+  severity: z.enum(["CRITICAL", "WARNING"]),
+  medicationName: z.string(),
+  conflictingWith: z.string(),
+  titlePt: z.string(),
+  messagePt: z.string(),
+});
+
+export type PrescriptionSafetyAlertDto = z.infer<typeof prescriptionSafetyAlertDtoSchema>;
+
+/** 422 body of `POST /api/v1/documents` when CRITICAL alerts need a justified override. */
+export const prescriptionSafetyAckRequiredResponseSchema = z.object({
+  error: z.object({
+    code: z.literal("PRESCRIPTION_SAFETY_ACK_REQUIRED"),
+    message: z.string(),
+    alerts: z.array(prescriptionSafetyAlertDtoSchema),
+  }),
+});
+
 export const clinicalDocumentListResponseSchema = z.object({
   data: z.array(clinicalDocumentDtoSchema),
 });
@@ -182,7 +204,7 @@ export const consentTermDtoSchema = z.object({
   encounterId: z.string().nullable(),
   templateKey: z.string(),
   title: z.string(),
-  status: z.enum(CONSENT_TERM_STATUSES),
+  status: z.enum(CONSENT_TERM_LIST_STATUSES),
   signerName: z.string().nullable(),
   signerRole: z.enum(CONSENT_SIGNER_ROLES).nullable(),
   signerIdentityVerified: z.boolean().nullable(),

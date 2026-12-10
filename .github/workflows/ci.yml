@@ -27,15 +27,23 @@ jobs:
       DATABASE_URL_TEST: postgresql://clinica_chang:clinica_chang_ci@localhost:5432/clinica_chang_test
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Full history, so the ratchet check can find the merge-base and read commit trailers.
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
         with:
           run_install: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      - name: Lint ratchet caps only go down
+        if: github.event_name == 'pull_request' || github.event.before != '0000000000000000000000000000000000000000'
+        env:
+          BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+        run: node scripts/check-ratchet-caps.mjs --base "$BASE_REF"
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm build
@@ -65,7 +73,7 @@ jobs:
           run_install: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
