@@ -154,6 +154,32 @@ pg_restore --no-owner --dbname=clinica_chang_restore db.dump
 4. Inicia sesión en `https://clinicachang.cloud/login` con el usuario `adalfa` (o `adalfa@clinicachang.cloud`) y la contraseña definida en `BOOTSTRAP_ADMIN_PASSWORD`, y crea el resto de los usuarios (secretarias, médicos, psicólogos) desde el panel administrativo.
 5. **Configura el horario de atención de cada profesional real** (Agenda → "Horários") antes de agendar. No hay horario por defecto: un profesional sin horario no tiene disponibilidad, la grilla muestra "Agenda não configurada" y una cita normal fuera del horario se rechaza ("Fora do horário de atendimento do profissional"). Solo el encaixe puede agendarse fuera del horario; los bloqueos de calendario y las salas ocupadas por otro profesional se respetan siempre.
 
+### Mantenimiento de los PDF de documentos emitidos
+
+La imagen incluye una CLI compilada, sin `tsx` ni código fuente: `/app/docker/documents-maintenance.cjs`. Se ejecuta dentro del contenedor `app` en marcha, con su `DATABASE_URL` (rol restringido de la aplicación) y el volumen `clinica_chang_documents`. Corre como el usuario `nextjs`, así que los archivos nuevos conservan el propietario correcto. Solo imprime contadores, claves opacas e IDs técnicos (sin PHI).
+
+En Coolify, abre **Terminal** en el servicio `app`, o desde el VPS localiza el contenedor con `docker ps --filter name=app`:
+
+```bash
+# Backfill de los documentos emitidos antes del almacenamiento inmutable (ticket 02).
+# Idempotente: una segunda ejecución debe imprimir "0 archived, 0 failed".
+docker exec <contenedor-app> node /app/docker/documents-maintenance.cjs backfill-pdfs
+
+# Reintentar solo los documentos que una ejecución anterior listó como "failed".
+docker exec <contenedor-app> node /app/docker/documents-maintenance.cjs backfill-pdfs \
+  --document-id <uuid> --document-id <uuid>
+
+# Reconciliación de objetos huérfanos: sin --apply solo los lista y no borra nada.
+docker exec <contenedor-app> node /app/docker/documents-maintenance.cjs reconcile-orphans
+
+# Borrado de los huérfanos listados (cada uno queda auditado).
+docker exec <contenedor-app> node /app/docker/documents-maintenance.cjs reconcile-orphans --apply
+```
+
+- **Backfill.** Cada documento sin archivo se renderiza una vez con los datos actuales de la clínica y del paciente, y se guarda como `LEGACY_REGENERATED_PDF` con la auditoría `DOCUMENT_PDF_BACKFILLED`. Ese PDF no coincide con el `pdf_sha256` original. El código de salida es `1` si algún documento falla; los demás se archivan igualmente.
+- **Huérfanos.** Son objetos del almacén sin fila en `clinical_document_files`, porque la transacción de emisión falló después de escribirlos. La reconciliación nunca toca un objeto referenciado. Tampoco informa de objetos con menos de 60 minutos, cuya emisión podría seguir en curso (`--min-age-minutes <n>` cambia ese margen). Antes de `--apply`, confirma que hay un respaldo reciente que incluya el volumen de documentos.
+- **Códigos de salida.** `0` correcto, `1` fallo (de algún documento o de configuración), `2` comando u opción inválidos (imprime el uso).
+
 ---
 
 ## 7. Checklist de Seguridad del VPS (`srv1936221.hstgr.cloud`)
