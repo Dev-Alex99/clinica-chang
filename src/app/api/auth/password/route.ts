@@ -21,7 +21,11 @@ function respond(body: Record<string, unknown>, status: number): NextResponse {
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     const token = (await cookies()).get(SESSION_COOKIE_NAME)?.value ?? "";
-    const actor = await getSessionActor(token, { includePendingPasswordChange: true });
+    // The forced password change comes before a mandatory MFA enrollment.
+    const actor = await getSessionActor(token, {
+      includePendingPasswordChange: true,
+      includePendingMfaEnrollment: true,
+    });
     if (actor === null) {
       return respond({ error: "Sessão expirada. Entre novamente." }, 401);
     }

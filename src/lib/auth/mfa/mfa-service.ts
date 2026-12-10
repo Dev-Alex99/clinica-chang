@@ -1,0 +1,393 @@
+import { and, count, eq, isNull, ne, sql } from "drizzle-orm";
+import { toDataURL } from "qrcode";
+import { z } from "zod";
+import { getDb } from "@/db";
+import type { AppDatabase } from "@/db";
+import { sessions, userMfaRecoveryCodes, users } from "@/db/schema";
+import { recordAuditEvent } from "@/lib/audit/audit-service";
+import type { AuditEventInput } from "@/lib/audit/audit-service";
+import { AuthorizationError } from "@/lib/auth/rbac";
+import { hasRole } from "@/lib/auth/roles";
+import type { AuthActor } from "@/lib/auth/roles";
+import { hashSessionToken } from "@/lib/auth/session";
+import type { RequestClientMetadata } from "@/lib/auth/session";
+import { defaultMfaAttemptLimiter } from "./attempt-limiter";
+import type { MfaAttemptLimiter } from "./attempt-limiter";
+import { isMfaRequiredForRoles } from "./mfa-policy";
+import { generateRecoveryCodes, hashRecoveryCode } from "./recovery-codes";
+import { decryptMfaSecret, encryptMfaSecret } from "./secret-crypto";
+import { buildOtpauthUri, encodeBase32, generateTotpSecret, matchTotpStep } from "./totp";
+
+const MFA_ISSUER = "Clínica Chang";
+
+export const mfaCodeSchema = z.object({
+  code: z.string().trim().min(1, "Informe o código do aplicativo autenticador.").max(32),
+});
+export type MfaCodeInput = z.infer<typeof mfaCodeSchema>;
+
+const MFA_ERRORS = {
+  MFA_ALREADY_ENABLED: { status: 409, message: "A verificação em duas etapas já está ativa." },
+  MFA_ENROLLMENT_NOT_STARTED: { status: 409, message: "Inicie a configuração da verificação em duas etapas." },
+  MFA_NOT_ENABLED: { status: 409, message: "Ative sua verificação em duas etapas antes de continuar." },
+  MFA_CODE_INVALID: { status: 422, message: "Código de verificação inválido." },
+  MFA_RESET_SELF: {
+    status: 422,
+    message: "Você não pode redefinir sua própria verificação em duas etapas. Peça a outro administrador.",
+  },
+  MFA_USER_NOT_FOUND: { status: 404, message: "Usuário não encontrado." },
+  MFA_RATE_LIMITED: { status: 429, message: "Muitas tentativas. Aguarde alguns minutos e tente novamente." },
+} as const;
+
+export type MfaErrorCode = keyof typeof MFA_ERRORS;
+
+/** Domain error with a safe pt-BR message and the HTTP status it maps to. */
+export class MfaError extends Error {
+  public readonly code: MfaErrorCode;
+  public readonly status: (typeof MFA_ERRORS)[MfaErrorCode]["status"];
+  public readonly userMessagePtBr: string;
+  public readonly retryAfterSeconds: number;
+
+  constructor(code: MfaErrorCode, retryAfterSeconds = 0) {
+    super(code);
+    this.name = "MfaError";
+    this.code = code;
+    this.status = MFA_ERRORS[code].status;
+    this.userMessagePtBr = MFA_ERRORS[code].message;
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+export interface MfaDependencies {
+  readonly db: AppDatabase;
+  readonly limiter: MfaAttemptLimiter;
+  readonly clock: () => Date;
+}
+
+export function defaultMfaDependencies(): MfaDependencies {
+  return { db: getDb(), limiter: defaultMfaAttemptLimiter, clock: () => new Date() };
+}
+
+type VerificationContext = "login" | "enrollment" | "admin_reset";
+
+interface AuditSubject {
+  readonly actorId: string;
+  readonly actorRole: string | null;
+  readonly clientMeta: RequestClientMetadata;
+}
+
+function auditBase(subject: AuditSubject, resourceId: string): Omit<AuditEventInput, "action"> {
+  return {
+    actorId: subject.actorId,
+    actorRole: subject.actorRole,
+    resourceType: "users",
+    resourceId,
+    ipAddress: subject.clientMeta.ipAddress,
+    userAgent: subject.clientMeta.userAgent,
+  };
+}
+
+function actorRoleOf(actor: AuthActor): string | null {
+  return actor.activeRole ?? actor.roles[0] ?? null;
+}
+
+/** Consumes one attempt from the limiter; throws (and audits) when the user is over the limit. */
+async function consumeAttempt(
+  subject: AuditSubject,
+  context: VerificationContext,
+  deps: MfaDependencies,
+): Promise<void> {
+  const limit = await deps.limiter(subject.actorId);
+  if (!limit.allowed) {
+    await recordAuditEvent(deps.db, {
+      ...auditBase(subject, subject.actorId),
+      action: "MFA_RATE_LIMITED",
+      metadata: { context, retryAfterSeconds: limit.retryAfterSeconds },
+    });
+    throw new MfaError("MFA_RATE_LIMITED", limit.retryAfterSeconds);
+  }
+}
+
+/**
+ * Checks a TOTP code against an encrypted secret and records the matched step,
+ * atomically, so the same code is accepted at most once.
+ */
+async function acceptTotpCode(
+  userId: string,
+  secretEnvelope: Buffer,
+  code: string,
+  deps: MfaDependencies,
+): Promise<boolean> {
+  const step = matchTotpStep(decryptMfaSecret(secretEnvelope), code, Math.floor(deps.clock().getTime() / 1000));
+  if (step === null) {
+    return false;
+  }
+  const accepted = await deps.db
+    .update(users)
+    .set({ mfaLastUsedStep: step })
+    .where(
+      and(
+        eq(users.id, userId),
+        // Replay guard: only a step newer than the last accepted one counts.
+        sql`(${users.mfaLastUsedStep} IS NULL OR ${users.mfaLastUsedStep} < ${step})`,
+      ),
+    )
+    .returning({ id: users.id });
+  return accepted.length > 0;
+}
+
+async function loadMfaState(db: AppDatabase, userId: string) {
+  const [row] = await db
+    .select({ email: users.email, mfaEnabled: users.mfaEnabled, mfaSecretEnc: users.mfaSecretEnc })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  return row;
+}
+
+/**
+ * Verifies a TOTP code for an enabled factor, consuming a rate-limit attempt and
+ * auditing failures. Throws `MfaError` on rate limit or wrong code.
+ */
+export async function assertValidTotp(
+  subject: AuditSubject,
+  code: string,
+  context: VerificationContext,
+  deps: MfaDependencies,
+): Promise<void> {
+  await consumeAttempt(subject, context, deps);
+  const state = await loadMfaState(deps.db, subject.actorId);
+  const valid =
+    state?.mfaEnabled === true &&
+    state.mfaSecretEnc !== null &&
+    (await acceptTotpCode(subject.actorId, state.mfaSecretEnc, code, deps));
+  if (!valid) {
+    await recordAuditEvent(deps.db, {
+      ...auditBase(subject, subject.actorId),
+      action: "MFA_VERIFICATION_FAILED",
+      metadata: { context, method: "totp" },
+    });
+    throw new MfaError("MFA_CODE_INVALID");
+  }
+}
+
+/**
+ * Spends a recovery code, at most once even under concurrent requests.
+ * Returns the number of codes left, or `null` when the code is unknown or already used.
+ */
+export async function redeemRecoveryCode(
+  subject: AuditSubject,
+  code: string,
+  deps: MfaDependencies,
+): Promise<number | null> {
+  await consumeAttempt(subject, "login", deps);
+  return deps.db.transaction(async (tx) => {
+    const spent = await tx
+      .update(userMfaRecoveryCodes)
+      .set({ usedAt: deps.clock() })
+      .where(
+        and(
+          eq(userMfaRecoveryCodes.userId, subject.actorId),
+          eq(userMfaRecoveryCodes.codeHash, hashRecoveryCode(code)),
+          isNull(userMfaRecoveryCodes.usedAt),
+        ),
+      )
+      .returning({ id: userMfaRecoveryCodes.id });
+    if (spent.length === 0) {
+      await recordAuditEvent(tx, {
+        ...auditBase(subject, subject.actorId),
+        action: "MFA_VERIFICATION_FAILED",
+        metadata: { context: "login", method: "recovery_code" },
+      });
+      return null;
+    }
+    const remaining = await countUnusedRecoveryCodes(tx, subject.actorId);
+    await recordAuditEvent(tx, {
+      ...auditBase(subject, subject.actorId),
+      action: "MFA_RECOVERY_CODE_USED",
+      metadata: { recoveryCodesRemaining: remaining },
+    });
+    return remaining;
+  });
+}
+
+async function countUnusedRecoveryCodes(
+  db: Pick<AppDatabase, "select">,
+  userId: string,
+): Promise<number> {
+  const [row] = await db
+    .select({ total: count() })
+    .from(userMfaRecoveryCodes)
+    .where(and(eq(userMfaRecoveryCodes.userId, userId), isNull(userMfaRecoveryCodes.usedAt)));
+  return row?.total ?? 0;
+}
+
+export interface MfaStatus {
+  readonly enabled: boolean;
+  readonly required: boolean;
+  readonly recoveryCodesRemaining: number;
+}
+
+export async function getMfaStatus(
+  actor: AuthActor,
+  deps: MfaDependencies = defaultMfaDependencies(),
+): Promise<MfaStatus> {
+  const state = await loadMfaState(deps.db, actor.userId);
+  const enabled = state?.mfaEnabled === true;
+  return {
+    enabled,
+    required: isMfaRequiredForRoles(actor.roles),
+    recoveryCodesRemaining: enabled ? await countUnusedRecoveryCodes(deps.db, actor.userId) : 0,
+  };
+}
+
+export interface MfaEnrollment {
+  /** Base32 secret for manual entry in the authenticator app. */
+  readonly secret: string;
+  readonly otpauthUri: string;
+  readonly qrCodeDataUrl: string;
+}
+
+/**
+ * Generates a new pending secret (replacing any earlier pending one). The factor
+ * only becomes active once `confirmMfaEnrollment` receives a valid code.
+ */
+export async function startMfaEnrollment(
+  actor: AuthActor,
+  deps: MfaDependencies = defaultMfaDependencies(),
+): Promise<MfaEnrollment> {
+  const secret = generateTotpSecret();
+  const pending = await deps.db
+    .update(users)
+    .set({ mfaSecretEnc: encryptMfaSecret(secret), mfaLastUsedStep: null, updatedAt: deps.clock() })
+    .where(and(eq(users.id, actor.userId), eq(users.mfaEnabled, false)))
+    .returning({ email: users.email });
+  const account = pending[0];
+  if (account === undefined) {
+    throw new MfaError("MFA_ALREADY_ENABLED");
+  }
+
+  const otpauthUri = buildOtpauthUri({ secret, issuer: MFA_ISSUER, accountName: account.email });
+  return {
+    secret: encodeBase32(secret),
+    otpauthUri,
+    qrCodeDataUrl: await toDataURL(otpauthUri, { errorCorrectionLevel: "M", margin: 1, width: 240 }),
+  };
+}
+
+/**
+ * Activates the pending factor after the user proves the app is set up, issues fresh
+ * recovery codes (returned once, stored hashed) and signs out the user's other sessions.
+ */
+export async function confirmMfaEnrollment(
+  actor: AuthActor,
+  input: MfaCodeInput,
+  context: { readonly currentSessionToken: string; readonly clientMeta: RequestClientMetadata },
+  deps: MfaDependencies = defaultMfaDependencies(),
+): Promise<{ readonly recoveryCodes: readonly string[] }> {
+  const { code } = mfaCodeSchema.parse(input);
+  const subject: AuditSubject = {
+    actorId: actor.userId,
+    actorRole: actorRoleOf(actor),
+    clientMeta: context.clientMeta,
+  };
+
+  const state = await loadMfaState(deps.db, actor.userId);
+  if (state?.mfaEnabled === true) {
+    throw new MfaError("MFA_ALREADY_ENABLED");
+  }
+  if (state?.mfaSecretEnc === null || state === undefined) {
+    throw new MfaError("MFA_ENROLLMENT_NOT_STARTED");
+  }
+
+  await consumeAttempt(subject, "enrollment", deps);
+  if (!(await acceptTotpCode(actor.userId, state.mfaSecretEnc, code, deps))) {
+    await recordAuditEvent(deps.db, {
+      ...auditBase(subject, actor.userId),
+      action: "MFA_VERIFICATION_FAILED",
+      metadata: { context: "enrollment", method: "totp" },
+    });
+    throw new MfaError("MFA_CODE_INVALID");
+  }
+
+  const recoveryCodes = generateRecoveryCodes();
+  await deps.db.transaction(async (tx) => {
+    const now = deps.clock();
+    await tx.update(users).set({ mfaEnabled: true, updatedAt: now }).where(eq(users.id, actor.userId));
+    await tx.delete(userMfaRecoveryCodes).where(eq(userMfaRecoveryCodes.userId, actor.userId));
+    await tx.insert(userMfaRecoveryCodes).values(
+      recoveryCodes.map((recoveryCode) => ({ userId: actor.userId, codeHash: hashRecoveryCode(recoveryCode) })),
+    );
+    const revoked = await tx
+      .update(sessions)
+      .set({ revokedAt: now })
+      .where(
+        and(
+          eq(sessions.userId, actor.userId),
+          ne(sessions.tokenHash, hashSessionToken(context.currentSessionToken)),
+          isNull(sessions.revokedAt),
+        ),
+      )
+      .returning({ id: sessions.id });
+    await recordAuditEvent(tx, {
+      ...auditBase(subject, actor.userId),
+      action: "MFA_ENROLLED",
+      metadata: { recoveryCodesIssued: recoveryCodes.length, revokedSessionsCount: revoked.length },
+    });
+  });
+
+  return { recoveryCodes };
+}
+
+/**
+ * Lets an ADMIN clear another user's second factor (lost phone), after proving their
+ * own TOTP. The target's sessions end and, for roles that require MFA, the next login
+ * forces a new enrollment. A temporary password alone never clears the factor.
+ */
+export async function resetUserMfa(
+  actor: AuthActor,
+  targetUserId: string,
+  input: MfaCodeInput,
+  clientMeta: RequestClientMetadata,
+  deps: MfaDependencies = defaultMfaDependencies(),
+): Promise<{ readonly revokedSessionsCount: number }> {
+  const subject: AuditSubject = { actorId: actor.userId, actorRole: "ADMIN", clientMeta };
+  if (!hasRole(actor, "ADMIN")) {
+    await recordAuditEvent(deps.db, {
+      ...auditBase({ ...subject, actorRole: actorRoleOf(actor) }, targetUserId),
+      action: "ACCESS_DENIED",
+      metadata: { reason: "Denied MFA reset" },
+    });
+    throw new AuthorizationError({ actorId: actor.userId, resource: "clinic_config", action: "update" });
+  }
+
+  const { code } = mfaCodeSchema.parse(input);
+  if (targetUserId === actor.userId) {
+    throw new MfaError("MFA_RESET_SELF");
+  }
+  await assertValidTotp(subject, code, "admin_reset", deps);
+
+  return deps.db.transaction(async (tx) => {
+    const now = deps.clock();
+    const cleared = await tx
+      .update(users)
+      .set({ mfaEnabled: false, mfaSecretEnc: null, mfaLastUsedStep: null, updatedAt: now })
+      .where(eq(users.id, targetUserId))
+      .returning({ id: users.id });
+    if (cleared.length === 0) {
+      throw new MfaError("MFA_USER_NOT_FOUND");
+    }
+    await tx.delete(userMfaRecoveryCodes).where(eq(userMfaRecoveryCodes.userId, targetUserId));
+    const revoked = await tx
+      .update(sessions)
+      .set({ revokedAt: now })
+      .where(and(eq(sessions.userId, targetUserId), isNull(sessions.revokedAt)))
+      .returning({ id: sessions.id });
+    await recordAuditEvent(tx, {
+      ...auditBase(subject, targetUserId),
+      action: "MFA_RESET",
+      metadata: { revokedSessionsCount: revoked.length },
+    });
+    return { revokedSessionsCount: revoked.length };
+  });
+}
+

@@ -1,4 +1,5 @@
 import {
+  bigint,
   boolean,
   char,
   index,
@@ -23,7 +24,13 @@ export const users = pgTable("users", {
   fullName: text("full_name").notNull(),
   phone: varchar("phone", { length: 20 }),
   mfaEnabled: boolean("mfa_enabled").notNull().default(false),
+  /**
+   * AES-256-GCM envelope of the TOTP secret. Present with `mfa_enabled = false`
+   * while an enrollment awaits its first code.
+   */
   mfaSecretEnc: bytea("mfa_secret_enc"),
+  /** Last TOTP step accepted, so a code cannot be replayed within its window. */
+  mfaLastUsedStep: bigint("mfa_last_used_step", { mode: "number" }),
   isActive: boolean("is_active").notNull().default(true),
   /** Set when someone else chose the password; the owner must replace it before working. */
   mustChangePassword: boolean("must_change_password").notNull().default(false),
@@ -46,6 +53,23 @@ export const userRoles = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [uniqueIndex("uq_user_roles_user_role").on(table.userId, table.role)],
+);
+
+/** Single-use MFA recovery codes; only their SHA-256 is stored. */
+export const userMfaRecoveryCodes = pgTable(
+  "user_mfa_recovery_codes",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .$defaultFn(() => generateUuidV7()),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    codeHash: char("code_hash", { length: 64 }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true, mode: "date" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("uq_user_mfa_recovery_codes_user_hash").on(table.userId, table.codeHash)],
 );
 
 export const sessions = pgTable(

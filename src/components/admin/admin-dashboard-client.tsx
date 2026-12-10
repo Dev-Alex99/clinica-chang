@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
+import { extractApiErrorMessage } from "@/components/admin/admin-api-errors";
+import { ResetMfaDialog, ResetPasswordDialog } from "@/components/admin/user-credentials-dialogs";
 import { ModalDialog } from "@/components/shared/modal-dialog";
 import { ClinicSettingsScopeNotice, ClinicSettingsSummary } from "./clinic-settings-notices";
 import { AUDIT_ACTION_OPTIONS, getAuditActionLabel } from "@/lib/audit/audit-actions";
@@ -127,19 +129,6 @@ const dailyReportResponseSchema = z.object({
   data: dailyOperationalReportSchema,
 });
 
-const apiErrorSchema = z.object({
-  error: z
-    .union([
-      z.string(),
-      z.object({
-        code: z.string().optional(),
-        message: z.string().optional(),
-      }),
-    ])
-    .optional(),
-  message: z.string().optional(),
-});
-
 const userRoleSchema = z.enum(["SECRETARY", "DOCTOR", "PSYCHOLOGIST", "ADMIN"]);
 type UserRole = z.infer<typeof userRoleSchema>;
 
@@ -163,6 +152,7 @@ const adminUserDtoSchema = z.object({
   fullName: z.string(),
   isActive: z.boolean(),
   lastLoginAt: z.string().nullable(),
+  mfaEnabled: z.boolean(),
   roles: z.array(userRoleSchema),
   professional: adminUserProfessionalDtoSchema.nullable(),
 });
@@ -323,26 +313,6 @@ function getActionBadgeClasses(action: string): string {
   return "bg-[#E6F6F8] text-[#1E7A84] ring-1 ring-[#C3E7EC]";
 }
 
-function extractApiErrorMessage(payload: unknown, fallback: string): string {
-  const parsed = apiErrorSchema.safeParse(payload);
-  if (parsed.success) {
-    if (typeof parsed.data.error === "string" && parsed.data.error.trim().length > 0) {
-      return parsed.data.error;
-    }
-    if (
-      typeof parsed.data.error === "object" &&
-      parsed.data.error.message !== undefined &&
-      parsed.data.error.message.trim().length > 0
-    ) {
-      return parsed.data.error.message;
-    }
-    if (parsed.data.message !== undefined && parsed.data.message.trim().length > 0) {
-      return parsed.data.message;
-    }
-  }
-  return fallback;
-}
-
 export function AdminDashboardClient() {
   const [overview, setOverview] = useState<AdminOverviewDto | null>(null);
   const [isLoadingOverview, setIsLoadingOverview] = useState(true);
@@ -443,10 +413,10 @@ export function AdminDashboardClient() {
     readonly message: string;
   } | null>(null);
 
-  const [resetPasswordUser, setResetPasswordUser] = useState<AdminUserDto | null>(null);
-  const [resetPasswordValue, setResetPasswordValue] = useState("");
-  const [isResettingPassword, setIsResettingPassword] = useState(false);
-  const [resetPasswordError, setResetPasswordError] = useState<string | null>(null);
+  const [credentialsDialog, setCredentialsDialog] = useState<{
+    readonly kind: "password" | "mfa";
+    readonly user: AdminUserDto;
+  } | null>(null);
 
   const roomsById = useMemo(() => {
     const map = new Map<string, RoomDto>();
@@ -1708,54 +1678,14 @@ export function AdminDashboardClient() {
     }
   }
 
-  async function handleResetPassword(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
-    if (resetPasswordUser === null || isResettingPassword) {
-      return;
+  function handleCredentialsChanged(message: string): void {
+    const target = credentialsDialog;
+    if (target?.kind === "mfa") {
+      setUsers((prev) => prev.map((item) => (item.id === target.user.id ? { ...item, mfaEnabled: false } : item)));
     }
-
-    if (resetPasswordValue.length < 10) {
-      setResetPasswordError("A nova senha deve ter no mínimo 10 caracteres.");
-      return;
-    }
-
-    setIsResettingPassword(true);
-    setResetPasswordError(null);
-    setUserFeedback(null);
-
-    try {
-      const response = await apiFetch(
-        `/api/v1/admin/users/${encodeURIComponent(resetPasswordUser.id)}`,
-        {
-          method: "PATCH",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ newPassword: resetPasswordValue }),
-        },
-      );
-      const json: unknown = await response.json();
-
-      if (!response.ok) {
-        setResetPasswordError(
-          extractApiErrorMessage(json, "Não foi possível redefinir a senha do usuário."),
-        );
-        return;
-      }
-
-      const parsed = adminUserMutationResponseSchema.parse(json);
-      setResetPasswordUser(null);
-      setResetPasswordValue("");
-      setResetPasswordError(null);
-      setUserFeedback({
-        kind: "success",
-        message: `Senha de ${parsed.user.fullName} redefinida com sucesso.`,
-      });
-      void loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter);
-    } catch {
-      setResetPasswordError("Erro de comunicação ao redefinir a senha.");
-    } finally {
-      setIsResettingPassword(false);
-    }
+    setCredentialsDialog(null);
+    setUserFeedback({ kind: "success", message });
+    void loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter);
   }
 
   const counts = overview?.todayOperationalCounts;
@@ -2356,14 +2286,24 @@ export function AdminDashboardClient() {
                           type="button"
                           aria-label={`Redefinir senha de ${user.fullName}`}
                           onClick={() => {
-                            setResetPasswordUser(user);
-                            setResetPasswordValue("");
-                            setResetPasswordError(null);
+                            setCredentialsDialog({ kind: "password", user });
                           }}
                           className="inline-flex min-h-7 items-center rounded-lg border border-[#C3E7EC] bg-[#E6F6F8]/70 px-2.5 py-1 text-[11px] font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9ED8DF]"
                         >
                           Redefinir Senha
                         </button>
+                        {user.mfaEnabled && (
+                          <button
+                            type="button"
+                            aria-label={`Redefinir verificação em duas etapas de ${user.fullName}`}
+                            onClick={() => {
+                              setCredentialsDialog({ kind: "mfa", user });
+                            }}
+                            className="inline-flex min-h-7 items-center rounded-lg border border-[#C3E7EC] bg-[#E6F6F8]/70 px-2.5 py-1 text-[11px] font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9ED8DF]"
+                          >
+                            Redefinir 2FA
+                          </button>
+                        )}
                         <button
                           type="button"
                           disabled={togglingUserId === user.id}
@@ -3637,116 +3577,19 @@ export function AdminDashboardClient() {
         </ModalDialog>
       )}
 
-      {/* Modal: Redefinir Senha */}
-      {resetPasswordUser !== null && (
-        <ModalDialog
-          labelledBy="reset-password-modal-title"
-          onClose={() => {
-            setResetPasswordUser(null);
-            setResetPasswordValue("");
-            setResetPasswordError(null);
-          }}
-          busy={isResettingPassword}
-          dismissOnBackdrop
-          className="max-w-sm rounded-2xl border-[var(--brand-aqua-border)] p-5"
-        >
-          <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
-            <h3 id="reset-password-modal-title" className="text-base font-bold text-[#263547]">
-              Redefinir Senha
-            </h3>
-            <button
-              data-dialog-dismiss
-              type="button"
-              disabled={isResettingPassword}
-              onClick={() => {
-                setResetPasswordUser(null);
-                setResetPasswordValue("");
-                setResetPasswordError(null);
-              }}
-              aria-label="Fechar janela de redefinição de senha"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-[#263547] disabled:opacity-50"
-            >
-              <svg
-                aria-hidden="true"
-                className="h-4 w-4"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M18 6 6 18" />
-                <path d="m6 6 12 12" />
-              </svg>
-            </button>
-          </div>
-
-          <form
-            onSubmit={(event) => {
-              void handleResetPassword(event);
-            }}
-            className="mt-3 space-y-3"
-          >
-            <p className="text-xs text-slate-600">
-              Definir nova senha de acesso para{" "}
-              <strong className="text-[#263547]">{resetPasswordUser.fullName}</strong> (
-              {resetPasswordUser.email}).
-            </p>
-
-            {resetPasswordError !== null && (
-              <div
-                role="alert"
-                className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900"
-              >
-                {resetPasswordError}
-              </div>
-            )}
-
-            <div>
-              <label
-                htmlFor="resetPasswordInput"
-                className="block text-[11px] font-semibold text-[#263547]"
-              >
-                Nova senha <span className="text-rose-600">*</span>
-              </label>
-              <input
-                id="resetPasswordInput"
-                type="password"
-                required
-                minLength={10}
-                autoComplete="new-password"
-                value={resetPasswordValue}
-                onChange={(e) => setResetPasswordValue(e.target.value)}
-                placeholder="Mínimo 10 caracteres"
-                className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
-              />
-            </div>
-
-            <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
-              <button
-                data-dialog-dismiss
-                type="button"
-                disabled={isResettingPassword}
-                onClick={() => {
-                  setResetPasswordUser(null);
-                  setResetPasswordValue("");
-                  setResetPasswordError(null);
-                }}
-                className="inline-flex min-h-8 items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-slate-50 disabled:opacity-60"
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                disabled={isResettingPassword}
-                className="inline-flex min-h-8 items-center rounded-lg bg-[#263547] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#1B2735] disabled:opacity-60"
-              >
-                {isResettingPassword ? "Salvando..." : "Salvar Nova Senha"}
-              </button>
-            </div>
-          </form>
-        </ModalDialog>
+      {credentialsDialog?.kind === "password" && (
+        <ResetPasswordDialog
+          user={credentialsDialog.user}
+          onClose={() => setCredentialsDialog(null)}
+          onDone={handleCredentialsChanged}
+        />
+      )}
+      {credentialsDialog?.kind === "mfa" && (
+        <ResetMfaDialog
+          user={credentialsDialog.user}
+          onClose={() => setCredentialsDialog(null)}
+          onDone={handleCredentialsChanged}
+        />
       )}
 
       {/* Modal: Confirmar Exclusão */}

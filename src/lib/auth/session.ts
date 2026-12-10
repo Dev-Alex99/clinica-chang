@@ -3,10 +3,12 @@ import { isIP } from "node:net";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { getDb } from "@/db";
+import type { AppDatabase } from "@/db";
 import { professionals, sessions, userRoles, users } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { DbOrTx } from "@/lib/audit/audit-service";
+import { isMfaRequiredForRoles } from "@/lib/auth/mfa/mfa-policy";
 import { councilTypeSchema } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 
@@ -151,7 +153,9 @@ export async function createSession(
 /**
  * Resolves an opaque session token to an authenticated `AuthActor` by loading
  * the active session, `users`, `user_roles`, and optional `professionals` row.
- * Returns `null` if the token is missing, expired, revoked, or belongs to an inactive user.
+ * Returns `null` if the token is missing, expired, revoked, or belongs to an inactive user,
+ * and, unless the caller opts in, while the user still owes a new password or a
+ * mandatory second factor.
  */
 export async function getSessionActor(
   token: string,
@@ -159,13 +163,16 @@ export async function getSessionActor(
     readonly includeLocked?: boolean;
     /** Only the password change flow may act on a session that still owes a new password. */
     readonly includePendingPasswordChange?: boolean;
+    /** Only the MFA enrollment flow may act on a session of a role that must enroll first. */
+    readonly includePendingMfaEnrollment?: boolean;
+    readonly db?: AppDatabase;
   } = {},
 ): Promise<AuthActor | null> {
   if (token.trim().length === 0) {
     return null;
   }
 
-  const db = getDb();
+  const db = options.db ?? getDb();
   const tokenHash = hashSessionToken(token);
   const now = new Date();
 
@@ -173,6 +180,7 @@ export async function getSessionActor(
     .select({
       userId: users.id,
       userIsActive: users.isActive,
+      mfaEnabled: users.mfaEnabled,
     })
     .from(sessions)
     .innerJoin(users, eq(sessions.userId, users.id))
@@ -213,6 +221,14 @@ export async function getSessionActor(
 
   const roles = roleRows.map((row) => row.role);
   if (roles.length === 0) {
+    return null;
+  }
+
+  if (
+    !sessionRow.mfaEnabled &&
+    isMfaRequiredForRoles(roles) &&
+    options.includePendingMfaEnrollment !== true
+  ) {
     return null;
   }
 
@@ -269,13 +285,14 @@ export async function revokeSession(
 export async function lockSession(
   token: string,
   clientMeta: RequestClientMetadata,
+  db: AppDatabase = getDb(),
 ): Promise<boolean> {
-  const actor = await getSessionActor(token);
+  const actor = await getSessionActor(token, { db });
   if (actor === null) {
     return false;
   }
 
-  await getDb().transaction(async (tx) => {
+  await db.transaction(async (tx) => {
     await tx
       .update(sessions)
       .set({ lockedAt: new Date() })

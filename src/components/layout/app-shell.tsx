@@ -10,6 +10,7 @@ import {
   InactivityLock,
 } from "@/components/layout/inactivity-lock";
 import { TvPairingModal } from "@/components/layout/tv-pairing-modal";
+import { MfaSettingsDialog } from "@/components/auth/mfa-settings-dialog";
 import { ChangePasswordDialog } from "@/components/layout/change-password-dialog";
 import { SessionExpiredDialog } from "@/components/layout/session-expired-dialog";
 import { flushUnsavedWork, hasUnsavedWork } from "@/lib/client/unsaved-changes";
@@ -54,6 +55,7 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
   const [isTvModalOpen, setIsTvModalOpen] = useState(false);
   const [isScreenLocked, setIsScreenLocked] = useState(false);
   const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
+  const [isMfaDialogOpen, setIsMfaDialogOpen] = useState(false);
 
   const canAccessRecepcao = hasAnyRole(actor, ["SECRETARY", "ADMIN"]);
   const canAccessAtendimento = hasAnyRole(actor, ["DOCTOR", "PSYCHOLOGIST"]);
@@ -232,6 +234,16 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
             <button
               type="button"
               onClick={() => {
+                setIsMfaDialogOpen(true);
+              }}
+              className="inline-flex min-h-9 items-center rounded-lg border border-[var(--brand-aqua-border)] bg-white px-3 py-1.5 text-sm font-semibold text-[#263547] transition-colors hover:border-[#9ED8DF] hover:bg-[#E6F6F8] hover:text-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1"
+            >
+              Verificação em duas etapas
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
                 setIsScreenLocked(true);
               }}
               title="Bloquear tela"
@@ -302,6 +314,14 @@ export function AppShell({ actor, activePath, children }: AppShellProps) {
         <ChangePasswordDialog
           onClose={() => {
             setIsPasswordDialogOpen(false);
+          }}
+        />
+      )}
+
+      {isMfaDialogOpen && (
+        <MfaSettingsDialog
+          onClose={() => {
+            setIsMfaDialogOpen(false);
           }}
         />
       )}

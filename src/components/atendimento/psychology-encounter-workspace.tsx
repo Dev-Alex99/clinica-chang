@@ -16,6 +16,7 @@ import { apiFetch } from "@/lib/client/api-fetch";
 import { outcomeForStatus, useDraftAutosave } from "@/lib/client/use-draft-autosave";
 import type { PersistOutcome, SaveTrigger } from "@/lib/client/use-draft-autosave";
 import { DraftStatus } from "./draft-status";
+import { PsychologySignConfirmBar } from "./psychology-sign-confirm-bar";
 
 const BAHIA_TIMEZONE = "America/Bahia";
 
@@ -318,6 +319,7 @@ export function PsychologyEncounterWorkspace({
   const [isSaving, setIsSaving] = useState(false);
   const [isSigning, setIsSigning] = useState(false);
   const [showSignConfirm, setShowSignConfirm] = useState(false);
+  const [finishAfterSign, setFinishAfterSign] = useState(false);
   const [feedback, setFeedback] = useState<FeedbackBanner | null>(null);
 
   const [addendumContent, setAddendumContent] = useState("");
@@ -555,9 +557,10 @@ export function PsychologyEncounterWorkspace({
     await autosave.save("manual", true);
   }
 
-  async function handleConfirmSign(): Promise<void> {
+  /** Resolves `true` once the record is signed. */
+  async function handleConfirmSign(): Promise<boolean> {
     if (isSigned || isSigning || isSaving) {
-      return;
+      return false;
     }
 
     setIsSigning(true);
@@ -568,7 +571,7 @@ export function PsychologyEncounterWorkspace({
       const saved = currentRecordRef.current;
       if (!isSaved || saved === null) {
         setShowSignConfirm(false);
-        return;
+        return false;
       }
       if (autosave.isDirtyNow()) {
         setShowSignConfirm(false);
@@ -576,7 +579,7 @@ export function PsychologyEncounterWorkspace({
           kind: "error",
           message: "O texto mudou durante o salvamento. Revise e assine novamente.",
         });
-        return;
+        return false;
       }
 
       const response = await apiFetch(`/api/v1/psychology-records/${saved.id}/sign`, {
@@ -593,7 +596,7 @@ export function PsychologyEncounterWorkspace({
             "Não foi possível assinar o registro psicológico.",
           ),
         });
-        return;
+        return false;
       }
 
       const parsed = singlePsychologyRecordResponseSchema.parse(responseJson);
@@ -610,13 +613,22 @@ export function PsychologyEncounterWorkspace({
         message:
           "Registro psicológico assinado com sucesso. Alterações futuras podem ser registradas como adendo.",
       });
+      return true;
     } catch {
       setFeedback({
         kind: "error",
         message: "Erro de comunicação ao assinar o registro psicológico.",
       });
+      return false;
     } finally {
       setIsSigning(false);
+    }
+  }
+
+  /** "Assinar e finalizar" finishes only after the signature succeeded. */
+  async function handleConfirmSignBar(): Promise<void> {
+    if ((await handleConfirmSign()) && finishAfterSign) {
+      await handleTransitionEncounter("FINISHED");
     }
   }
 
@@ -694,19 +706,7 @@ export function PsychologyEncounterWorkspace({
     setFeedback(null);
 
     try {
-      if (targetStatus === "FINISHED" && autosave.isDirtyNow()) {
-        const isSaved = await autosave.save("manual");
-        if (!isSaved || autosave.isDirtyNow()) {
-          setFeedback({
-            kind: "error",
-            message:
-              "Há alterações não salvas no registro. Preencha os campos obrigatórios e salve; o atendimento não foi finalizado.",
-          });
-          return;
-        }
-        setFeedback(null);
-      }
-
+      // Finishing requires a signed record, which can no longer hold unsaved edits.
       const response = await apiFetch(`/api/v1/encounters/${initialEncounter.id}/transition`, {
         method: "POST",
         credentials: "same-origin",
@@ -989,7 +989,10 @@ export function PsychologyEncounterWorkspace({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setShowSignConfirm(true)}
+                  onClick={() => {
+                    setFinishAfterSign(false);
+                    setShowSignConfirm(true);
+                  }}
                   disabled={isLoadingData || isSaving || isSigning || showSignConfirm}
                   className="inline-flex min-h-8 items-center justify-center rounded-lg bg-[#1E7A84] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#176169] disabled:cursor-not-allowed disabled:opacity-60"
                 >
@@ -1011,54 +1014,42 @@ export function PsychologyEncounterWorkspace({
               </button>
             )}
 
-            {encounterStatus !== "FINISHED" &&
-              encounterStatus !== "CANCELLED" &&
-              encounterStatus !== "NO_SHOW" && (
-                <button
-                  type="button"
-                  onClick={() => {
+            {encounterStatus === "IN_PROGRESS" && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (isSigned) {
                     void handleTransitionEncounter("FINISHED");
-                  }}
-                  disabled={isTransitioning || encounterStatus === "WAITING"}
-                  className="inline-flex min-h-8 items-center justify-center rounded-lg bg-[#263547] px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {isTransitioning ? "Finalizando..." : "Finalizar Atendimento"}
-                </button>
-              )}
+                    return;
+                  }
+                  setFinishAfterSign(true);
+                  setShowSignConfirm(true);
+                }}
+                disabled={
+                  isTransitioning ||
+                  (!isSigned && (isLoadingData || loadError !== null || isSaving || isSigning))
+                }
+                className="inline-flex min-h-8 items-center justify-center rounded-lg bg-[#263547] px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isTransitioning
+                  ? "Finalizando..."
+                  : isSigned
+                    ? "Finalizar Atendimento"
+                    : "Assinar e finalizar"}
+              </button>
+            )}
           </div>
         </div>
 
         {/* Inline Permanent Signature Confirmation inside Sticky Bar */}
         {showSignConfirm && !isSigned && (
-          <div className="flex flex-col gap-2 border-t border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-950 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <span className="font-bold">Confirmar assinatura permanente?</span>{" "}
-              <span>
-                Após assinado, o registro torna-se definitivo; complementações futuras poderão ser
-                incluídas como adendo sigiloso.
-              </span>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  void handleConfirmSign();
-                }}
-                disabled={isSigning || isSaving}
-                className="inline-flex min-h-8 items-center rounded-lg bg-[#263547] px-3 py-1 text-xs font-semibold text-white hover:bg-[#1B2735] disabled:opacity-60"
-              >
-                {isSigning ? "Assinando..." : "Confirmar e Assinar"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowSignConfirm(false)}
-                disabled={isSigning}
-                className="inline-flex min-h-8 items-center rounded-lg border border-amber-300 bg-white px-3 py-1 text-xs font-semibold text-amber-950 hover:bg-amber-100"
-              >
-                Cancelar
-              </button>
-            </div>
-          </div>
+          <PsychologySignConfirmBar
+            isBusy={isSigning || isSaving}
+            isSigning={isSigning}
+            finishAfterSign={finishAfterSign}
+            onCancel={() => setShowSignConfirm(false)}
+            onConfirm={() => void handleConfirmSignBar()}
+          />
         )}
       </header>
 

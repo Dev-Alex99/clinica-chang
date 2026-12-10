@@ -24,7 +24,12 @@ export async function POST(request: NextRequest) {
     const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
 
     if (token !== undefined && token.trim().length > 0) {
-      const actor = await getSessionActor(token);
+      // Attribute the logout even when the session still owes a password change or MFA enrollment.
+      const actor = await getSessionActor(token, {
+        includeLocked: true,
+        includePendingPasswordChange: true,
+        includePendingMfaEnrollment: true,
+      });
       const db = getDb();
 
       await db.transaction(async (tx) => {
