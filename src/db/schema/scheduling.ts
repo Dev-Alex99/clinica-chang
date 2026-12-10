@@ -19,6 +19,7 @@ import {
   encounterStatusEnum,
 } from "./enums";
 import { patients } from "./patients";
+import { tenantColumn } from "./tenancy";
 
 export const appointments = pgTable(
   "appointments",
@@ -26,6 +27,7 @@ export const appointments = pgTable(
     id: uuid("id")
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
+    clinicId: tenantColumn(),
     patientId: uuid("patient_id")
       .notNull()
       .references(() => patients.id),
@@ -64,6 +66,7 @@ export const encounters = pgTable(
     id: uuid("id")
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
+    clinicId: tenantColumn(),
     appointmentId: uuid("appointment_id")
       .unique()
       .references(() => appointments.id),

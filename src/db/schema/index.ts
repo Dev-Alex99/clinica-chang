@@ -1,4 +1,5 @@
 export * from "./enums";
+export * from "./tenancy";
 export * from "./auth";
 export * from "./clinic";
 export * from "./catalogs";

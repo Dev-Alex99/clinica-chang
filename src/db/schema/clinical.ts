@@ -24,6 +24,7 @@ import {
 } from "./enums";
 import { patients } from "./patients";
 import { encounters } from "./scheduling";
+import { tenantColumn } from "./tenancy";
 
 export const clinicalRecords = pgTable(
   "clinical_records",
@@ -31,6 +32,7 @@ export const clinicalRecords = pgTable(
     id: uuid("id")
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
+    clinicId: tenantColumn(),
     encounterId: uuid("encounter_id")
       .notNull()
       .unique()
@@ -89,6 +91,7 @@ export const clinicalRecordAddendums = pgTable(
     id: uuid("id")
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
+    clinicId: tenantColumn(),
     clinicalRecordId: uuid("clinical_record_id")
       .notNull()
       .references(() => clinicalRecords.id),
@@ -109,6 +112,7 @@ export const clinicalDocuments = pgTable(
     id: uuid("id")
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
+    clinicId: tenantColumn(),
     encounterId: uuid("encounter_id")
       .notNull()
       .references(() => encounters.id),
@@ -142,6 +146,7 @@ export const clinicalDocumentFiles = pgTable(
     id: uuid("id")
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
+    clinicId: tenantColumn(),
     documentId: uuid("document_id")
       .notNull()
       .references(() => clinicalDocuments.id),
@@ -164,6 +169,7 @@ export const attachments = pgTable(
     id: uuid("id")
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
+    clinicId: tenantColumn(),
     patientId: uuid("patient_id")
       .notNull()
       .references(() => patients.id),

@@ -24,6 +24,7 @@ import {
   conditionStatusEnum,
   raceColorEnum,
 } from "./enums";
+import { tenantColumn } from "./tenancy";
 
 export const patients = pgTable(
   "patients",
@@ -31,6 +32,7 @@ export const patients = pgTable(
     id: uuid("id")
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
+    clinicId: tenantColumn(),
     cpf: char("cpf", { length: 11 }),
     cns: char("cns", { length: 15 }),
     fullName: text("full_name").notNull(),
@@ -87,6 +89,12 @@ export const patients = pgTable(
     uniqueIndex("uq_patients_cns")
       .on(table.cns)
       .where(sql`${table.cns} IS NOT NULL`),
+    uniqueIndex("uq_patients_clinic_cpf")
+      .on(table.clinicId, table.cpf)
+      .where(sql`${table.cpf} IS NOT NULL`),
+    uniqueIndex("uq_patients_clinic_cns")
+      .on(table.clinicId, table.cns)
+      .where(sql`${table.cns} IS NOT NULL`),
     index("idx_patients_birth_mother").on(table.birthDate, table.motherName),
   ],
 );
@@ -97,6 +105,7 @@ export const patientAllergies = pgTable(
     id: uuid("id")
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
+    clinicId: tenantColumn(),
     patientId: uuid("patient_id")
       .notNull()
       .references(() => patients.id),
@@ -126,6 +135,7 @@ export const patientConditions = pgTable(
     id: uuid("id")
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
+    clinicId: tenantColumn(),
     patientId: uuid("patient_id")
       .notNull()
       .references(() => patients.id),

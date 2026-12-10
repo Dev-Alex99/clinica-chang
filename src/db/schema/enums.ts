@@ -218,3 +218,7 @@ export const consentTermStatusEnum = pgEnum("consent_term_status", CONSENT_TERM_
 export const CONSENT_SIGNER_ROLES = ["PATIENT", "LEGAL_GUARDIAN"] as const;
 export type ConsentSignerRole = (typeof CONSENT_SIGNER_ROLES)[number];
 export const consentSignerRoleEnum = pgEnum("consent_signer_role", CONSENT_SIGNER_ROLES);
+
+export const CLINIC_STATUSES = ["ACTIVE", "SUSPENDED"] as const;
+export type ClinicStatus = (typeof CLINIC_STATUSES)[number];
+export const clinicStatusEnum = pgEnum("clinic_status", CLINIC_STATUSES);

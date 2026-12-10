@@ -14,6 +14,7 @@ import {
 import { generateUuidV7 } from "../uuid";
 import { bytea } from "./custom-types";
 import { userRoleEnum } from "./enums";
+import { tenantColumn } from "./tenancy";
 
 export const users = pgTable("users", {
   id: uuid("id")
@@ -45,6 +46,7 @@ export const userRoles = pgTable(
     id: uuid("id")
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
+    clinicId: tenantColumn(),
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
@@ -52,7 +54,10 @@ export const userRoles = pgTable(
     grantedBy: uuid("granted_by").references(() => users.id),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
-  (table) => [uniqueIndex("uq_user_roles_user_role").on(table.userId, table.role)],
+  (table) => [
+    uniqueIndex("uq_user_roles_user_role").on(table.userId, table.role),
+    uniqueIndex("uq_user_roles_clinic_user_role").on(table.clinicId, table.userId, table.role),
+  ],
 );
 
 /** Single-use MFA recovery codes; only their SHA-256 is stored. */

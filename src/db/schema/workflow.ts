@@ -11,6 +11,7 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
@@ -34,6 +35,7 @@ import {
 } from "./enums";
 import { patients } from "./patients";
 import { appointments, encounters } from "./scheduling";
+import { tenantColumn } from "./tenancy";
 
 export const patientOnboardingLinks = pgTable(
   "patient_onboarding_links",
@@ -41,6 +43,7 @@ export const patientOnboardingLinks = pgTable(
     id: uuid("id")
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
+    clinicId: tenantColumn(),
     tokenHash: char("token_hash", { length: 64 }).notNull().unique(),
     createdByUserId: uuid("created_by_user_id").references(() => users.id),
     expectedName: varchar("expected_name", { length: 160 }),
@@ -62,6 +65,7 @@ export const internalReferrals = pgTable(
     id: uuid("id")
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
+    clinicId: tenantColumn(),
     patientId: uuid("patient_id")
       .notNull()
       .references(() => patients.id),
@@ -97,6 +101,7 @@ export const clinicalTemplates = pgTable(
     id: uuid("id")
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
+    clinicId: tenantColumn(),
     professionalId: uuid("professional_id")
       .notNull()
       .references(() => professionals.id, { onDelete: "cascade" }),
@@ -117,6 +122,7 @@ export const documentShareLinks = pgTable(
     id: uuid("id")
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
+    clinicId: tenantColumn(),
     documentId: uuid("document_id")
       .notNull()
       .references(() => clinicalDocuments.id),
@@ -146,6 +152,7 @@ export const tvDisplayDevices = pgTable(
     id: uuid("id")
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
+    clinicId: tenantColumn(),
     pairingCode: varchar("pairing_code", { length: 12 }).unique(),
     deviceTokenHash: char("device_token_hash", { length: 64 }).notNull().unique(),
     label: varchar("label", { length: 120 }).notNull().default("TV Sala de Espera"),
@@ -169,6 +176,7 @@ export const examOrders = pgTable(
     id: uuid("id")
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
+    clinicId: tenantColumn(),
     patientId: uuid("patient_id")
       .notNull()
       .references(() => patients.id),
@@ -209,6 +217,7 @@ export const patientMedications = pgTable(
     id: uuid("id")
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
+    clinicId: tenantColumn(),
     patientId: uuid("patient_id")
       .notNull()
       .references(() => patients.id),
@@ -249,6 +258,7 @@ export const servicePrices = pgTable(
     id: uuid("id")
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
+    clinicId: tenantColumn(),
     name: varchar("name", { length: 160 }).notNull().unique(),
     specialtyId: uuid("specialty_id").references(() => specialties.id),
     amountCents: integer("amount_cents").notNull(),
@@ -258,6 +268,7 @@ export const servicePrices = pgTable(
   },
   (table) => [
     check("chk_service_prices_amount_positive", sql`${table.amountCents} > 0`),
+    uniqueIndex("uq_service_prices_clinic_name").on(table.clinicId, table.name),
     index("idx_service_prices_active_name").on(table.isActive, table.name),
   ],
 );
@@ -268,6 +279,7 @@ export const payments = pgTable(
     id: uuid("id")
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
+    clinicId: tenantColumn(),
     receiptNumber: varchar("receipt_number", { length: 32 }).notNull().unique(),
     patientId: uuid("patient_id")
       .notNull()
@@ -289,6 +301,7 @@ export const payments = pgTable(
   },
   (table) => [
     check("chk_payments_amount_positive", sql`${table.amountCents} > 0`),
+    uniqueIndex("uq_payments_clinic_receipt_number").on(table.clinicId, table.receiptNumber),
     index("idx_payments_paid_at_status").on(table.paidAt, table.status),
     index("idx_payments_patient").on(table.patientId),
   ],
@@ -300,6 +313,7 @@ export const scheduleBlocks = pgTable(
     id: uuid("id")
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
+    clinicId: tenantColumn(),
     professionalId: uuid("professional_id").references(() => professionals.id),
     startDate: date("start_date").notNull(),
     endDate: date("end_date").notNull(),
@@ -328,6 +342,7 @@ export const consentTerms = pgTable(
     id: uuid("id")
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
+    clinicId: tenantColumn(),
     patientId: uuid("patient_id")
       .notNull()
       .references(() => patients.id),

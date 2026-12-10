@@ -18,6 +18,7 @@ import {
 import { generateUuidV7 } from "../uuid";
 import { users } from "./auth";
 import { councilTypeEnum, recordDomainEnum, roomTypeEnum } from "./enums";
+import { tenantColumn } from "./tenancy";
 
 export const specialties = pgTable(
   "specialties",
@@ -25,6 +26,7 @@ export const specialties = pgTable(
     id: uuid("id")
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
+    clinicId: tenantColumn(),
     code: varchar("code", { length: 40 }).notNull().unique(),
     namePt: text("name_pt").notNull(),
     recordDomain: recordDomainEnum("record_domain").notNull(),
@@ -38,6 +40,7 @@ export const specialties = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
+    uniqueIndex("uq_specialties_clinic_code").on(table.clinicId, table.code),
     check(
       "chk_specialties_payload_schema_key",
       sql`(${table.recordDomain} = 'MEDICAL' AND ${table.payloadSchemaKey} IN ('general_medicine_v1', 'allergy_immunology_v1', 'ultrasound_v1')) OR (${table.recordDomain} = 'PSYCHOLOGY' AND ${table.payloadSchemaKey} = 'psychology_v1')`,
@@ -45,17 +48,22 @@ export const specialties = pgTable(
   ],
 );
 
-export const rooms = pgTable("rooms", {
-  id: uuid("id")
-    .primaryKey()
-    .$defaultFn(() => generateUuidV7()),
-  code: varchar("code", { length: 20 }).notNull().unique(),
-  namePt: text("name_pt").notNull(),
-  roomType: roomTypeEnum("room_type").notNull().default("GENERAL"),
-  isActive: boolean("is_active").notNull().default(true),
-  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
-});
+export const rooms = pgTable(
+  "rooms",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .$defaultFn(() => generateUuidV7()),
+    clinicId: tenantColumn(),
+    code: varchar("code", { length: 20 }).notNull().unique(),
+    namePt: text("name_pt").notNull(),
+    roomType: roomTypeEnum("room_type").notNull().default("GENERAL"),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("uq_rooms_clinic_code").on(table.clinicId, table.code)],
+);
 
 export const professionals = pgTable(
   "professionals",
@@ -63,6 +71,7 @@ export const professionals = pgTable(
     id: uuid("id")
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
+    clinicId: tenantColumn(),
     userId: uuid("user_id")
       .notNull()
       .unique()
@@ -85,12 +94,20 @@ export const professionals = pgTable(
       table.councilNumber,
       table.councilUf,
     ),
+    uniqueIndex("uq_professionals_clinic_user").on(table.clinicId, table.userId),
+    uniqueIndex("uq_professionals_clinic_council").on(
+      table.clinicId,
+      table.councilType,
+      table.councilNumber,
+      table.councilUf,
+    ),
   ],
 );
 
 export const professionalSpecialties = pgTable(
   "professional_specialties",
   {
+    clinicId: tenantColumn(),
     professionalId: uuid("professional_id")
       .notNull()
       .references(() => professionals.id, { onDelete: "cascade" }),
@@ -108,6 +125,7 @@ export const professionalSchedules = pgTable(
     id: uuid("id")
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
+    clinicId: tenantColumn(),
     professionalId: uuid("professional_id")
       .notNull()
       .references(() => professionals.id, { onDelete: "cascade" }),

@@ -5,6 +5,7 @@ import { professionals } from "./clinic";
 import { allergyReportSourceEnum, allergyReportStatusEnum } from "./enums";
 import { patients } from "./patients";
 import { patientOnboardingLinks } from "./workflow";
+import { tenantColumn } from "./tenancy";
 
 /**
  * Allergies the patient declared outside a consultation (public pre-registration). They stay
@@ -17,6 +18,7 @@ export const patientAllergyReports = pgTable(
     id: uuid("id")
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
+    clinicId: tenantColumn(),
     patientId: uuid("patient_id")
       .notNull()
       .references(() => patients.id),

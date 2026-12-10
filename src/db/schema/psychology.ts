@@ -16,6 +16,7 @@ import { bytea } from "./custom-types";
 import { clinicalRecordStatusEnum } from "./enums";
 import { patients } from "./patients";
 import { encounters } from "./scheduling";
+import { tenantColumn } from "./tenancy";
 
 /**
  * Physically segregated table for CRP-only psychological session notes (Res. CFP nº 001/2009).
@@ -27,6 +28,7 @@ export const psychologyRecords = pgTable(
     id: uuid("id")
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
+    clinicId: tenantColumn(),
     encounterId: uuid("encounter_id")
       .notNull()
       .unique()
@@ -67,6 +69,7 @@ export const psychologyRecordAddendums = pgTable(
     id: uuid("id")
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
+    clinicId: tenantColumn(),
     psychologyRecordId: uuid("psychology_record_id")
       .notNull()
       .references(() => psychologyRecords.id),
