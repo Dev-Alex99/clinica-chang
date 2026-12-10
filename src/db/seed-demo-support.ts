@@ -17,10 +17,16 @@ const DEMO_WORKING_WINDOWS = [
 ] as const;
 
 /**
+ * The demo agenda also spans past days, and the column default (`CURRENT_DATE`, in the database
+ * session's time zone) is already tomorrow in America/Bahia from 21:00 on.
+ */
+const DEMO_HOURS_VALID_FROM = "2000-01-01";
+
+/**
  * Gives the demo professionals working hours (08:00–12:00 and 14:00–18:00) so their agenda has
  * bookable slots: without configured hours a professional has no availability. The demo agenda is
- * anchored on "today", so the windows cover every weekday. Professionals that already have hours
- * are left untouched, which keeps the seed idempotent.
+ * anchored on "today", so the windows cover every weekday and are in force with no end date.
+ * Professionals that already have hours are left untouched, which keeps the seed idempotent.
  */
 export async function seedDemoWorkingHours(
   db: AppDatabase,
@@ -36,7 +42,12 @@ export async function seedDemoWorkingHours(
     .filter((professionalId) => !alreadyConfigured.has(professionalId))
     .flatMap((professionalId) =>
       ALL_WEEKDAYS.flatMap((dayOfWeek) =>
-        DEMO_WORKING_WINDOWS.map((window) => ({ professionalId, dayOfWeek, ...window })),
+        DEMO_WORKING_WINDOWS.map((window) => ({
+          professionalId,
+          dayOfWeek,
+          validFrom: DEMO_HOURS_VALID_FROM,
+          ...window,
+        })),
       ),
     );
 

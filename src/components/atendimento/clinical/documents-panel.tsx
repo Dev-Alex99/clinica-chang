@@ -20,9 +20,10 @@ import { evaluatePrescriptionSafetyWithReports } from "@/lib/clinical/reported-a
 import type { SafetyAllergyInput } from "@/lib/clinical/reported-allergy-safety";
 import { extractApiErrorMessage, formatDateTimeBahia } from "./types";
 import { ConsentTermsSection } from "./consent-terms-section";
+import { DocumentTemplatesStrip } from "./document-templates-strip";
+import { useUnsavedWorkGuard } from "@/lib/client/use-unsaved-work-guard";
 import {
   clinicalDocumentListResponseSchema,
-  clinicalTemplateListResponseSchema,
   documentShareLinkResponseSchema,
   jsonObjectSchema,
   prescriptionSafetyAckRequiredResponseSchema,
@@ -352,14 +353,6 @@ export function DocumentsPanel({
   const [impression, setImpression] = useState("");
   const [usgObservations, setUsgObservations] = useState("");
 
-  // Favorite templates state
-  const [templates, setTemplates] = useState<readonly ClinicalTemplateDto[]>([]);
-  const [isLoadingTemplates, setIsLoadingTemplates] = useState(false);
-  const [showSaveTemplateForm, setShowSaveTemplateForm] = useState(false);
-  const [templateTitleInput, setTemplateTitleInput] = useState("");
-  const [isSavingTemplate, setIsSavingTemplate] = useState(false);
-  const [deletingTemplateId, setDeletingTemplateId] = useState<string | null>(null);
-
   // Repeat last prescription state
   const [lastPrescription, setLastPrescription] = useState<ClinicalDocumentDto | null>(null);
 
@@ -444,42 +437,16 @@ export function DocumentsPanel({
 
   const templateCategory = resolveTemplateCategory(documentType);
 
-  const loadTemplates = useCallback(async (category: ClinicalTemplateCategory): Promise<void> => {
-    setIsLoadingTemplates(true);
-    try {
-      const response = await apiFetch(
-        `/api/v1/templates?category=${encodeURIComponent(category)}`,
-        {
-          method: "GET",
-          credentials: "same-origin",
-          cache: "no-store",
-        },
-      );
-      if (!response.ok) {
-        return;
-      }
-      const json: unknown = await response.json().catch(() => null);
-      const parsed = clinicalTemplateListResponseSchema.safeParse(json);
-      if (!parsed.success) {
-        setErrorMessage(UNEXPECTED_RESPONSE_MESSAGE);
-        return;
-      }
-      setTemplates(parsed.data.data);
-    } catch {
-      // Non-blocking template load
-    } finally {
-      setIsLoadingTemplates(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (templateCategory === null) {
-      setTemplates([]);
-      setShowSaveTemplateForm(false);
-      return;
-    }
-    void loadTemplates(templateCategory);
-  }, [templateCategory, loadTemplates]);
+  // A document is never issued automatically, so a half-written one must not be lost silently.
+  const hasUnissuedDocument =
+    prescriptionItems.length > 0 ||
+    examsList.length > 0 ||
+    usgFindings.length > 0 ||
+    [body, medDraft.medication, examInput, startDate, attendanceDate, startTime, endTime, purpose,
+      companionName, companionCpf, targetSpecialty, destination, examTitle, examDate, equipment,
+      clinicalIndication, technique, usgFindingInput, impression, usgObservations,
+    ].some((value) => value.trim().length > 0);
+  useUnsavedWorkGuard(hasUnissuedDocument);
 
   const loadLastPrescription = useCallback(async (): Promise<void> => {
     try {
@@ -758,16 +725,7 @@ export function DocumentsPanel({
     setSuccessMessage(`Modelo "${tpl.title}" aplicado.`);
   }
 
-  async function handleSaveTemplate(): Promise<void> {
-    if (templateCategory === null) {
-      return;
-    }
-    const cleanTitle = templateTitleInput.trim();
-    if (cleanTitle.length === 0) {
-      setErrorMessage("Informe um título para salvar o modelo favorito.");
-      return;
-    }
-
+  function buildTemplateContent(): Readonly<Record<string, unknown>> {
     const content: Record<string, unknown> = {
       title: title.trim(),
       body: body.trim(),
@@ -803,60 +761,7 @@ export function DocumentsPanel({
       content.impression = impression.trim();
       content.observations = usgObservations.trim();
     }
-
-    setIsSavingTemplate(true);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-    try {
-      const response = await apiFetch("/api/v1/templates", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          category: templateCategory,
-          title: cleanTitle,
-          content,
-        }),
-      });
-      const json: unknown = await response.json().catch(() => null);
-      if (!response.ok) {
-        setErrorMessage(extractApiErrorMessage(json, "Não foi possível salvar o modelo favorito."));
-        return;
-      }
-      setTemplateTitleInput("");
-      setShowSaveTemplateForm(false);
-      setSuccessMessage(`Modelo "${cleanTitle}" salvo nos seus favoritos.`);
-      await loadTemplates(templateCategory);
-    } catch {
-      setErrorMessage("Erro de comunicação ao salvar o modelo favorito.");
-    } finally {
-      setIsSavingTemplate(false);
-    }
-  }
-
-  async function handleDeleteTemplate(templateId: string, templateName: string): Promise<void> {
-    if (templateCategory === null) {
-      return;
-    }
-    setDeletingTemplateId(templateId);
-    setErrorMessage(null);
-    try {
-      const response = await apiFetch(`/api/v1/templates/${encodeURIComponent(templateId)}`, {
-        method: "DELETE",
-        credentials: "same-origin",
-      });
-      const json: unknown = await response.json().catch(() => null);
-      if (!response.ok) {
-        setErrorMessage(extractApiErrorMessage(json, "Não foi possível excluir o modelo."));
-        return;
-      }
-      setTemplates((prev) => prev.filter((item) => item.id !== templateId));
-      setSuccessMessage(`Modelo "${templateName}" removido.`);
-    } catch {
-      setErrorMessage("Erro de comunicação ao excluir o modelo.");
-    } finally {
-      setDeletingTemplateId(null);
-    }
+    return content;
   }
 
   function handleRepeatLastPrescription(): void {
@@ -1249,6 +1154,8 @@ export function DocumentsPanel({
     setCompanionName("");
     setCompanionCpf("");
     setPurpose("");
+    setTargetSpecialty("");
+    setDestination("");
     setIncludeCid10(false);
     setExamTitle("");
     setExamDate("");
@@ -1392,97 +1299,15 @@ export function DocumentsPanel({
             </div>
           </div>
 
-          {/* Favorite Templates Strip */}
           {templateCategory !== null && (
-            <div className="space-y-2 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB]/80 p-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-wide text-[#1E7A84]">
-                  Modelos Favoritos{templates.length > 0 ? ` (${templates.length})` : ""}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowSaveTemplateForm((prev) => !prev);
-                    setErrorMessage(null);
-                  }}
-                  className="rounded-md border border-[#9ED8DF] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8] hover:text-[#263547]"
-                >
-                  {showSaveTemplateForm ? "Cancelar" : "Salvar como Modelo"}
-                </button>
-              </div>
-
-              {showSaveTemplateForm && (
-                <div className="flex gap-1.5">
-                  <input
-                    type="text"
-                    maxLength={160}
-                    value={templateTitleInput}
-                    onChange={(event) => {
-                      setTemplateTitleInput(event.target.value);
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-                      if (event.key === "Enter") {
-                        event.preventDefault();
-                        void handleSaveTemplate();
-                      }
-                    }}
-                    placeholder="Nome do modelo (ex.: Rinite Alérgica Padrão)"
-                    className="min-w-0 flex-1 rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
-                  />
-                  <button
-                    type="button"
-                    disabled={isSavingTemplate}
-                    onClick={() => {
-                      void handleSaveTemplate();
-                    }}
-                    className="shrink-0 rounded-lg bg-[#1E7A84] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#17626A] disabled:opacity-60"
-                  >
-                    {isSavingTemplate ? "Salvando..." : "Salvar"}
-                  </button>
-                </div>
-              )}
-
-              {isLoadingTemplates ? (
-                <p className="text-[11px] text-[#263547]/65">Carregando modelos...</p>
-              ) : templates.length > 0 ? (
-                <div className="flex flex-wrap gap-1.5">
-                  {templates.map((tpl) => (
-                    <span
-                      key={tpl.id}
-                      className="inline-flex items-center overflow-hidden rounded-lg border border-[#9ED8DF] bg-white text-[11px] font-semibold text-[#263547]"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          handleApplyTemplate(tpl);
-                        }}
-                        title={`Aplicar modelo "${tpl.title}"`}
-                        className="px-2 py-1 text-left transition-colors hover:bg-[#E6F6F8] hover:text-[#1E7A84]"
-                      >
-                        {tpl.title}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={deletingTemplateId === tpl.id}
-                        aria-label={`Excluir modelo ${tpl.title}`}
-                        title="Excluir modelo"
-                        onClick={() => {
-                          void handleDeleteTemplate(tpl.id, tpl.title);
-                        }}
-                        className="border-l border-[#E6F6F8] px-1.5 py-1 text-[#263547]/60 transition-colors hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
-                      >
-                        ×
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-[11px] text-[#263547]/65">
-                  Nenhum modelo salvo para este tipo de documento.
-                </p>
-              )}
-            </div>
+            <DocumentTemplatesStrip
+              key={templateCategory}
+              category={templateCategory}
+              buildContent={buildTemplateContent}
+              onApply={handleApplyTemplate}
+              onError={setErrorMessage}
+              onSuccess={setSuccessMessage}
+            />
           )}
 
           {/* PRESCRIPTION: Structured medication item builder + ANVISA RDC 471/2021 */}

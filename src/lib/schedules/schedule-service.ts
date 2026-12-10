@@ -24,6 +24,7 @@ import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import { hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { isScheduleInForceOn, type ScheduleValidity } from "@/lib/schedules/schedule-validity";
 
 const BAHIA_UTC_OFFSET = "-03:00" as const;
 const DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -356,7 +357,7 @@ interface InternalProfessionalRow {
   readonly defaultRoomName: string | null;
 }
 
-interface InternalScheduleBlock {
+interface InternalScheduleBlock extends ScheduleValidity {
   readonly professionalId: string;
   readonly dayOfWeek: number;
   readonly startTime: string;
@@ -451,8 +452,10 @@ function buildProfessionalDayGrid(params: {
     dayAppointments,
   } = params;
 
-  const hasConfiguredSchedule = allBlocksForProfessional.length > 0;
-  const configuredTodayBlocks = allBlocksForProfessional
+  // Outside its validity period, a working window counts as not configured.
+  const blocksInForce = allBlocksForProfessional.filter((block) => isScheduleInForceOn(block, dateStr));
+  const hasConfiguredSchedule = blocksInForce.length > 0;
+  const configuredTodayBlocks = blocksInForce
     .filter((block) => block.dayOfWeek === dayOfWeek)
     .sort((a, b) => timeStringToMinutes(a.startTime) - timeStringToMinutes(b.startTime));
 
@@ -487,7 +490,7 @@ function buildProfessionalDayGrid(params: {
 
   const slotDurationMinutes =
     effectiveBlocks[0]?.slotDurationMinutes ??
-    allBlocksForProfessional[0]?.slotDurationMinutes ??
+    blocksInForce[0]?.slotDurationMinutes ??
     DEFAULT_SLOT_DURATION_MINUTES;
 
   interface MutableSlot {
@@ -776,6 +779,8 @@ export async function saveProfessionalSchedules(
           slotDurationMin: block.slotDurationMinutes,
           roomId: block.roomId ?? null,
           specialtyId: block.specialtyId ?? null,
+          // In force from today in Bahia; the column default follows the session's (UTC) date.
+          validFrom: formatDateInClinicTimezone(new Date()),
           isActive: true,
         })),
       );
@@ -962,8 +967,10 @@ async function loadProfessionalsAndSchedules(
         dayOfWeek: professionalSchedules.dayOfWeek,
         startTime: professionalSchedules.startTime,
         endTime: professionalSchedules.endTime,
-        slotDurationMin: professionalSchedules.slotDurationMin,
+        slotDurationMinutes: professionalSchedules.slotDurationMin,
         roomId: professionalSchedules.roomId,
+        validFrom: professionalSchedules.validFrom,
+        validUntil: professionalSchedules.validUntil,
       })
       .from(professionalSchedules)
       .where(
@@ -992,14 +999,7 @@ async function loadProfessionalsAndSchedules(
   const scheduleBlocksByProf = new Map<string, InternalScheduleBlock[]>();
   for (const row of scheduleRows) {
     const list = scheduleBlocksByProf.get(row.professionalId) ?? [];
-    list.push({
-      professionalId: row.professionalId,
-      dayOfWeek: row.dayOfWeek,
-      startTime: normalizeDbTime(row.startTime),
-      endTime: normalizeDbTime(row.endTime),
-      slotDurationMinutes: row.slotDurationMin,
-      roomId: row.roomId,
-    });
+    list.push({ ...row, startTime: normalizeDbTime(row.startTime), endTime: normalizeDbTime(row.endTime) });
     scheduleBlocksByProf.set(row.professionalId, list);
   }
 

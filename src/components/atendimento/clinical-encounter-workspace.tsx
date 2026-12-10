@@ -6,8 +6,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { EncounterStatus } from "@/db/schema/enums";
 import type { SpecialtyPayload } from "@/lib/clinical/clinical-schemas";
+import { createDefaultSpecialtyPayload, MEDICAL_FORM_KEY_LABELS } from "@/lib/clinical/specialty-form-key";
 import type { MedicalFormKey } from "@/lib/clinical/specialty-form-key";
 import { AllergiesBanner } from "./clinical/allergies-banner";
+import { EncounterStatusBadge } from "./clinical/encounter-status-badge";
+import { FormMismatchNotice } from "./clinical/form-mismatch-notice";
+import { appendDictatedText, appendObjectiveLine } from "./clinical/text-append";
 import { CodeAutocomplete } from "./clinical/code-autocomplete";
 import { ConditionsStrip } from "./clinical/conditions-strip";
 import { DocumentsPanel } from "./clinical/documents-panel";
@@ -30,7 +34,6 @@ import {
 } from "@/components/shared/quick-schedule-modal";
 import {
   calculateAgeYears,
-  createDefaultSpecialtyPayload,
   extractApiErrorMessage,
   formatBirthDatePtBr,
   formatCpf,
@@ -43,6 +46,7 @@ import {
   clinicalRecordResponseSchema,
   encounterFormKeySchema,
   encounterTransitionResponseSchema,
+  specialtyFormMismatchResponseSchema,
   UNEXPECTED_RESPONSE_MESSAGE,
 } from "./clinical/api-schemas";
 import type { CatalogSpecialtyOption } from "./clinical/api-schemas";
@@ -69,46 +73,6 @@ type ContextSidebarTab = "history" | "exams" | "documents";
 type ReferralPopoverMode = "INTERNAL_REFERRAL" | "RETURN_SUGGESTION";
 
 const RETURN_DAY_PRESETS: readonly number[] = [15, 30, 60];
-
-function appendDictatedText(current: string, chunk: string): string {
-  const cleanChunk = chunk.trim();
-  if (cleanChunk.length === 0) {
-    return current;
-  }
-  if (current.trim().length === 0) {
-    return cleanChunk;
-  }
-  return /\s$/.test(current) ? `${current}${cleanChunk}` : `${current} ${cleanChunk}`;
-}
-
-function appendObjectiveLine(current: string, line: string): string {
-  const cleanLine = line.trim();
-  if (cleanLine.length === 0) {
-    return current;
-  }
-  if (current.trim().length === 0) {
-    return cleanLine;
-  }
-  return current.endsWith("\n") ? `${current}${cleanLine}` : `${current}\n${cleanLine}`;
-}
-
-const ENCOUNTER_STATUS_LABELS: Readonly<Record<EncounterStatus, string>> = {
-  WAITING: "Aguardando",
-  CALLED: "Chamado",
-  IN_PROGRESS: "Em Atendimento",
-  FINISHED: "Finalizado",
-  CANCELLED: "Cancelado",
-  NO_SHOW: "Não Compareceu",
-};
-
-const ENCOUNTER_STATUS_CLASSES: Readonly<Record<EncounterStatus, string>> = {
-  WAITING: "bg-amber-50 text-amber-800 border-amber-200",
-  CALLED: "bg-sky-50 text-sky-800 border-sky-200",
-  IN_PROGRESS: "bg-[#E6F6F8] text-[#1E7A84] border-[#9ED8DF]",
-  FINISHED: "bg-emerald-50 text-emerald-800 border-emerald-200",
-  CANCELLED: "bg-slate-100 text-slate-600 border-slate-300",
-  NO_SHOW: "bg-red-50 text-red-800 border-red-200",
-};
 
 function EncounterWorkspace({
   encounter,
@@ -159,6 +123,7 @@ function EncounterWorkspace({
 
   const [recordLoadError, setRecordLoadError] = useState<string | null>(null);
   const [saveProblem, setSaveProblem] = useState<string | null>(null);
+  const [formMismatch, setFormMismatch] = useState<string | null>(null);
   const recordRef = useRef<ClinicalRecordDto | null>(record);
   recordRef.current = record;
   const hasLoadedRecordRef = useRef(false);
@@ -488,6 +453,8 @@ function EncounterWorkspace({
 
       const json: unknown = await response.json().catch(() => null);
       if (!response.ok) {
+        const mismatch = specialtyFormMismatchResponseSchema.safeParse(json);
+        if (mismatch.success) setFormMismatch(mismatch.data.error.message);
         return fail(
           extractApiErrorMessage(json, "Não foi possível salvar o rascunho."),
           outcomeForStatus(response.status),
@@ -512,6 +479,17 @@ function EncounterWorkspace({
     } finally {
       setIsSaving(false);
     }
+  }
+
+  /** Keeps the on-screen SOAP text: it stays dirty against the converted draft and is saved next. */
+  function handleFormConverted(converted: ClinicalRecordDto): void {
+    recordRef.current = converted;
+    setRecord(converted);
+    setSpecialtyPayload(converted.specialtyPayload);
+    resetBaseline(serializeDraft(draftFromRecord(converted)));
+    setFormMismatch(null);
+    setFeedbackError(null);
+    setFeedbackSuccess(`Formulário convertido para ${MEDICAL_FORM_KEY_LABELS[formKey]}.`);
   }
 
   /** Resolves `true` once the prontuário is signed. */
@@ -689,11 +667,7 @@ function EncounterWorkspace({
                 <h1 className="truncate text-base font-bold tracking-tight text-[#263547] sm:text-lg">
                   {displayName}
                 </h1>
-                <span
-                  className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${ENCOUNTER_STATUS_CLASSES[encounterStatus]}`}
-                >
-                  {ENCOUNTER_STATUS_LABELS[encounterStatus]}
-                </span>
+                <EncounterStatusBadge status={encounterStatus} />
                 {isSigned && (
                   <span className="inline-flex items-center rounded-full border border-emerald-300 bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-900">
                     Assinado
@@ -1126,6 +1100,15 @@ function EncounterWorkspace({
             Fechar
           </button>
         </div>
+      )}
+
+      {formMismatch !== null && record !== null && !isSigned && (
+        <FormMismatchNotice
+          recordId={record.id}
+          formKey={formKey}
+          message={formMismatch}
+          onConverted={handleFormConverted}
+        />
       )}
 
       {feedbackSuccess !== null && (

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { subscribeSessionRestored } from "./session-store";
-import { registerUnsavedWork } from "./unsaved-changes";
+import { hasUnsavedWork, registerUnsavedWork } from "./unsaved-changes";
 
 /** `rejected`: the server or validation refused this content. `retry`: transient failure. */
 export type PersistOutcome = "saved" | "rejected" | "retry";
@@ -162,7 +162,8 @@ export function useDraftAutosave(options: DraftAutosaveOptions) {
         anchor.hasAttribute("download") ||
         anchor.origin !== window.location.origin ||
         anchor.pathname === window.location.pathname ||
-        !hasUnsaved()
+        // Any registered work on the page, e.g. a document not yet issued, not just this draft.
+        !hasUnsavedWork()
       ) {
         return;
       }
