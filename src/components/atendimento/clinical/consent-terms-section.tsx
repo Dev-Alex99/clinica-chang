@@ -254,9 +254,10 @@ export function ConsentTermsSection({ patientId, encounterId, specialty }: Conse
                 id="tcle-template"
                 value={consentTemplateKey}
                 onChange={(event) => {
-                  handleSelectConsentTemplate(
-                    event.target.value as MedicalConsentTemplateKey,
-                  );
+                  const template = MEDICAL_TCLE_TEMPLATES.find((tpl) => tpl.key === event.target.value);
+                  if (template !== undefined && template.key !== "PSICOLOGIA_CONTRATO_SIGILO") {
+                    handleSelectConsentTemplate(template.key);
+                  }
                 }}
                 className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
               >
