@@ -27,9 +27,8 @@ const DATABASE_PREFIX = "clinica_chang_";
 const DATABASE_SUFFIX = "_test";
 const E2E_DATABASE_SUFFIX = "_e2e_test";
 const MAX_SLUG_LENGTH = 30;
-// Postgres SQLSTATEs: the database does not exist / a concurrent run created it first.
+// Postgres SQLSTATE: the database does not exist.
 const INVALID_CATALOG_NAME = "3D000";
-const DUPLICATE_DATABASE = "42P04";
 
 function firstNonEmpty(...values: ReadonlyArray<string | undefined>): string | undefined {
   return values.find((value): value is string => value !== undefined && value.length > 0);
@@ -155,7 +154,9 @@ async function createDatabaseIfMissing(databaseUrl: string): Promise<void> {
   try {
     await onMaintenanceDatabase(databaseUrl, `CREATE DATABASE "${safeDatabaseName(databaseUrl)}"`);
   } catch (error) {
-    if (!isPostgresError(error, DUPLICATE_DATABASE)) {
+    // A run outside the lock (or an older checkout) may have created it first; Postgres reports
+    // that as 42P04 or as 23505 on pg_database, so trust the catalog rather than the code.
+    if (!(await databaseExists(databaseUrl))) {
       throw error;
     }
   }
@@ -169,14 +170,34 @@ function safeDatabaseName(databaseUrl: string): string {
   return databaseName;
 }
 
-/** Runs one statement on the server's `postgres` maintenance database. */
-async function onMaintenanceDatabase(databaseUrl: string, statement: string): Promise<void> {
+async function connectToMaintenanceDatabase(databaseUrl: string): Promise<Client> {
   const maintenance = new URL(databaseUrl);
   maintenance.pathname = "/postgres";
   const client = new Client({ connectionString: maintenance.toString() });
   await client.connect();
+  return client;
+}
+
+/** Runs one statement on the server's `postgres` maintenance database. */
+async function onMaintenanceDatabase(databaseUrl: string, statement: string): Promise<void> {
+  const client = await connectToMaintenanceDatabase(databaseUrl);
   try {
     await client.query(statement);
+  } finally {
+    await client.end();
+  }
+}
+
+/**
+ * Serialises every run that prepares the same database (for example `pnpm test` next to
+ * `pnpm test:watch` in a fresh worktree): both `CREATE DATABASE` and the migrations race otherwise.
+ * The advisory lock lives on the maintenance database and is released when the session ends.
+ */
+async function withDatabaseLock(databaseUrl: string, work: () => Promise<void>): Promise<void> {
+  const client = await connectToMaintenanceDatabase(databaseUrl);
+  try {
+    await client.query("SELECT pg_advisory_lock(hashtext($1))", [safeDatabaseName(databaseUrl)]);
+    await work();
   } finally {
     await client.end();
   }
@@ -205,12 +226,14 @@ export async function recreateTestDatabase(databaseUrl: string): Promise<void> {
 export async function prepareTestDatabase(databaseUrl: string): Promise<void> {
   assertDisposable(databaseUrl);
 
-  await createDatabaseIfMissing(databaseUrl);
+  await withDatabaseLock(databaseUrl, async () => {
+    await createDatabaseIfMissing(databaseUrl);
 
-  const pool = new Pool({ connectionString: databaseUrl, max: 1 });
-  try {
-    await migrate(drizzle(pool), { migrationsFolder: resolve(process.cwd(), "drizzle") });
-  } finally {
-    await pool.end();
-  }
+    const pool = new Pool({ connectionString: databaseUrl, max: 1 });
+    try {
+      await migrate(drizzle(pool), { migrationsFolder: resolve(process.cwd(), "drizzle") });
+    } finally {
+      await pool.end();
+    }
+  });
 }

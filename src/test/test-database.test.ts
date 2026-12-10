@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { randomBytes } from "node:crypto";
+import { Client } from "pg";
+import { afterAll, describe, expect, inject, it } from "vitest";
 import { isDisposableDatabaseUrl } from "@/db/disposable-database";
 import {
   prepareTestDatabase,
@@ -154,6 +156,39 @@ describe("prepareTestDatabase", () => {
     await expect(
       prepareTestDatabase("postgresql://clinica_chang:secret@localhost:5432/clinica_chang"),
     ).rejects.toThrow(/Refusing to run tests/);
+  });
+});
+
+describe("prepareTestDatabase against the real server", () => {
+  const raceUrl = new URL(inject("testDatabaseUrl"));
+  raceUrl.pathname = `/clinica_chang_race_${randomBytes(4).toString("hex")}_test`;
+
+  async function onMaintenanceDatabase(statement: string): Promise<unknown[]> {
+    const maintenance = new URL(raceUrl);
+    maintenance.pathname = "/postgres";
+    const client = new Client({ connectionString: maintenance.toString() });
+    await client.connect();
+    try {
+      return (await client.query(statement)).rows;
+    } finally {
+      await client.end();
+    }
+  }
+
+  afterAll(async () => {
+    await onMaintenanceDatabase(`DROP DATABASE IF EXISTS "${raceUrl.pathname.slice(1)}" WITH (FORCE)`);
+  });
+
+  it("lets concurrent runs (e.g. `pnpm test` next to `pnpm test:watch`) prepare a fresh database", async () => {
+    const results = await Promise.allSettled(
+      Array.from({ length: 4 }, () => prepareTestDatabase(raceUrl.toString())),
+    );
+
+    expect(results.map((result) => result.status)).toEqual(["fulfilled", "fulfilled", "fulfilled", "fulfilled"]);
+    const rows = await onMaintenanceDatabase(
+      `SELECT 1 FROM pg_database WHERE datname = '${raceUrl.pathname.slice(1)}'`,
+    );
+    expect(rows).toHaveLength(1);
   });
 });
 
