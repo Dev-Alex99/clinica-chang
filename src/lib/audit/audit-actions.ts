@@ -75,6 +75,7 @@ export const AUDIT_ACTIONS = {
   // Documents, attachments and consent terms
   DOCUMENT_LISTED: "Documentos consultados",
   DOCUMENT_CREATED: "Documento PDF emitido",
+  PRESCRIPTION_SAFETY_OVERRIDDEN: "Alerta crítico de receita justificado",
   DOCUMENT_REVOKED: "Documento anulado",
   DOCUMENT_EXPORTED: "Documento PDF exportado",
   DOCUMENT_SHARE_CREATED: "Link de documento compartilhado",
