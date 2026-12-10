@@ -2,7 +2,7 @@
   "maxLines": {
     "src/components/admin/admin-dashboard-client.tsx": 3648,
     "src/components/atendimento/clinical-encounter-workspace.tsx": 1622,
-    "src/components/atendimento/clinical/documents-panel.tsx": 2402,
+    "src/components/atendimento/clinical/documents-panel.tsx": 2360,
     "src/components/atendimento/clinical/exams-panel.tsx": 821,
     "src/components/atendimento/clinical/specialty-forms.tsx": 1278,
     "src/components/atendimento/doctor-queue-client.tsx": 1212,
