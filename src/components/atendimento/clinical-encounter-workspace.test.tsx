@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ClinicalEncounterWorkspace } from "./clinical-encounter-workspace";
@@ -15,6 +15,9 @@ const SPECIALTY_ID = "0193a1b2-0000-7000-8000-000000000004";
 const RECORD_ID = "0193a1b2-0000-7000-8000-000000000005";
 
 const RECORD_URL = `/api/v1/clinical-records?encounterId=${ENCOUNTER_ID}&limit=1`;
+const SAVE_URL = `/api/v1/clinical-records/${RECORD_ID}`;
+const SIGN_URL = `/api/v1/clinical-records/${RECORD_ID}/sign`;
+const TRANSITION_URL = `/api/v1/encounters/${ENCOUNTER_ID}/transition`;
 const UNEXPECTED_RESPONSE = "Resposta inesperada do servidor. Recarregue a página.";
 
 const encounter: EncounterWorkspaceData = {
@@ -98,6 +101,43 @@ function fakeWorkspaceApi(recordBody: unknown): void {
     return jsonResponse({ data: [] });
   });
   vi.stubGlobal("fetch", fetchMock);
+}
+
+/**
+ * Serves the draft, accepts its save, answers the signature with `signResponse` and
+ * finishes the encounter. Returns the transition requests the workspace sent.
+ */
+function fakeSignAndFinishApi(signResponse: () => Response): RequestInit[] {
+  const transitions: RequestInit[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof fetch>(async (input, init) => {
+      const url = String(input);
+      if (url === RECORD_URL) {
+        return jsonResponse({ data: [serverDraftRecord()] });
+      }
+      if (url === SAVE_URL && init?.method === "PATCH") {
+        return jsonResponse({ data: serverDraftRecord() });
+      }
+      if (url === SIGN_URL) {
+        return signResponse();
+      }
+      if (url === TRANSITION_URL) {
+        transitions.push(init ?? {});
+        return jsonResponse({ data: { ...encounter, status: "FINISHED", version: 4 } });
+      }
+      return jsonResponse({ data: [] });
+    }),
+  );
+  return transitions;
+}
+
+async function confirmSignAndFinish(): Promise<void> {
+  const user = userEvent.setup();
+  await screen.findByRole("textbox", { name: "S — Subjetivo" });
+  await user.click(screen.getByRole("button", { name: "Assinar e finalizar" }));
+  const dialog = screen.getByRole("dialog", { name: "Confirmar Assinatura do Prontuário" });
+  await user.click(within(dialog).getByRole("button", { name: "Assinar e finalizar" }));
 }
 
 describe("ClinicalEncounterWorkspace", () => {
@@ -187,5 +227,36 @@ describe("ClinicalEncounterWorkspace", () => {
       encounterId: ENCOUNTER_ID,
       specialtyPayload: { specialty: "CLINICA_GERAL" },
     });
+  });
+
+  it("signs the prontuário and then finishes the encounter with \"Assinar e finalizar\"", async () => {
+    const transitions = fakeSignAndFinishApi(() =>
+      jsonResponse({
+        data: { ...serverDraftRecord(), status: "SIGNED", signedAt: "2026-12-10T12:30:00.000Z" },
+      }),
+    );
+
+    render(<ClinicalEncounterWorkspace encounter={encounter} />);
+    await confirmSignAndFinish();
+
+    await screen.findByText("Atendimento finalizado com sucesso.");
+    expect(transitions.map((request) => request.body)).toEqual([
+      JSON.stringify({ targetStatus: "FINISHED", version: 3 }),
+    ]);
+  });
+
+  it("does not finish the encounter when the signature fails", async () => {
+    const transitions = fakeSignAndFinishApi(() =>
+      jsonResponse(
+        { code: "CLINICAL_RECORD_IMMUTABLE", detail: "Este prontuário já foi assinado." },
+        409,
+      ),
+    );
+
+    render(<ClinicalEncounterWorkspace encounter={encounter} />);
+    await confirmSignAndFinish();
+
+    await screen.findByText("Este prontuário já foi assinado.");
+    expect(transitions).toEqual([]);
   });
 });

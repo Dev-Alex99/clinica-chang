@@ -14,11 +14,11 @@ import { DocumentsPanel } from "./clinical/documents-panel";
 import { ExamsPanel } from "./clinical/exams-panel";
 import { HistoryPanel } from "./clinical/history-panel";
 import { MedicationsStrip } from "./clinical/medications-strip";
+import { SignConfirmModal } from "./clinical/sign-confirm-modal";
 import { draftFromRecord, serializeDraft } from "./clinical/soap-draft";
 import { SpecialtyForms } from "./clinical/specialty-forms";
 import { VoiceDictationButton } from "./clinical/voice-dictation-button";
 import { DraftStatus } from "./draft-status";
-import { ModalDialog } from "@/components/shared/modal-dialog";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { outcomeForStatus, useDraftAutosave } from "@/lib/client/use-draft-autosave";
 import type { PersistOutcome, SaveTrigger } from "@/lib/client/use-draft-autosave";
@@ -140,6 +140,7 @@ function EncounterWorkspace({
   const [isSaving, setIsSaving] = useState(false);
   const [isSigning, setIsSigning] = useState(false);
   const [showSignConfirmModal, setShowSignConfirmModal] = useState(false);
+  const [finishAfterSign, setFinishAfterSign] = useState(false);
 
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
@@ -513,7 +514,8 @@ function EncounterWorkspace({
     }
   }
 
-  async function handleConfirmSign(): Promise<void> {
+  /** Resolves `true` once the prontuário is signed. */
+  async function handleConfirmSign(): Promise<boolean> {
     setIsSigning(true);
     setFeedbackError(null);
     setFeedbackSuccess(null);
@@ -526,7 +528,7 @@ function EncounterWorkspace({
           `${previous ?? "Não foi possível salvar o rascunho."} O prontuário não foi assinado.`,
         );
         setShowSignConfirmModal(false);
-        return;
+        return false;
       }
       if (autosave.isDirtyNow()) {
         setFeedbackSuccess(null);
@@ -534,7 +536,7 @@ function EncounterWorkspace({
           "O texto mudou durante o salvamento. Revise e assine novamente.",
         );
         setShowSignConfirmModal(false);
-        return;
+        return false;
       }
 
       const response = await apiFetch(`/api/v1/clinical-records/${target.id}/sign`, {
@@ -546,25 +548,34 @@ function EncounterWorkspace({
         setFeedbackSuccess(null);
         setFeedbackError(extractApiErrorMessage(json, "Não foi possível assinar o prontuário."));
         setShowSignConfirmModal(false);
-        return;
+        return false;
       }
 
       const parsed = clinicalRecordResponseSchema.safeParse(json);
       setShowSignConfirmModal(false);
       if (!parsed.success) {
         setFeedbackError(UNEXPECTED_RESPONSE_MESSAGE);
-        return;
+        return false;
       }
       hydrateFromRecord(parsed.data.data);
       setFeedbackSuccess(
         "Prontuário assinado com sucesso. Alterações futuras podem ser registradas como adendo.",
       );
+      return true;
     } catch {
       setFeedbackSuccess(null);
       setFeedbackError("Erro de comunicação ao assinar o prontuário.");
       setShowSignConfirmModal(false);
+      return false;
     } finally {
       setIsSigning(false);
+    }
+  }
+
+  /** "Assinar e finalizar" finishes only after the signature succeeded. */
+  async function handleConfirmSignDialog(): Promise<void> {
+    if ((await handleConfirmSign()) && finishAfterSign) {
+      await handleTransitionEncounter("FINISHED");
     }
   }
 
@@ -615,18 +626,7 @@ function EncounterWorkspace({
     setFeedbackSuccess(null);
 
     try {
-      if (targetStatus === "FINISHED" && autosave.isDirtyNow()) {
-        const isSaved = await autosave.save("manual");
-        if (!isSaved || autosave.isDirtyNow()) {
-          setFeedbackSuccess(null);
-          setFeedbackError((previous) =>
-            `${previous ?? "Há alterações não salvas no prontuário."} O atendimento não foi finalizado.`,
-          );
-          return;
-        }
-        setFeedbackSuccess(null);
-      }
-
+      // Finishing requires a signed prontuário, which can no longer hold unsaved edits.
       const response = await apiFetch(`/api/v1/encounters/${encounter.id}/transition`, {
         method: "POST",
         credentials: "same-origin",
@@ -1053,6 +1053,7 @@ function EncounterWorkspace({
                   type="button"
                   disabled={isSaving || isSigning}
                   onClick={() => {
+                    setFinishAfterSign(false);
                     setShowSignConfirmModal(true);
                   }}
                   className="rounded-lg bg-[#1E7A84] px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#17626A] disabled:opacity-60"
@@ -1078,13 +1079,25 @@ function EncounterWorkspace({
             {encounterStatus === "IN_PROGRESS" && (
               <button
                 type="button"
-                disabled={isTransitioning}
+                disabled={
+                  isTransitioning ||
+                  (!isSigned && (isLoadingRecord || recordLoadError !== null || isSaving || isSigning))
+                }
                 onClick={() => {
-                  void handleTransitionEncounter("FINISHED");
+                  if (isSigned) {
+                    void handleTransitionEncounter("FINISHED");
+                    return;
+                  }
+                  setFinishAfterSign(true);
+                  setShowSignConfirmModal(true);
                 }}
                 className="rounded-lg bg-[#263547] px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#1B2735] disabled:opacity-60"
               >
-                {isTransitioning ? "Finalizando..." : "Finalizar Atendimento"}
+                {isTransitioning
+                  ? "Finalizando..."
+                  : isSigned
+                    ? "Finalizar Atendimento"
+                    : "Assinar e finalizar"}
               </button>
             )}
           </div>
@@ -1598,50 +1611,12 @@ function EncounterWorkspace({
 
       {/* CFM Immutability Confirmation Modal */}
       {showSignConfirmModal && (
-        <ModalDialog
-          labelledBy="sign-confirm-title"
-          busy={isSigning}
-          onClose={() => {
-            setShowSignConfirmModal(false);
-          }}
-          className="max-w-md rounded-2xl border-[#C3E7EC] p-6"
-        >
-          <h2 id="sign-confirm-title" className="text-lg font-bold text-[#263547]">
-            Confirmar Assinatura do Prontuário
-          </h2>
-          <p className="mt-2 text-sm text-[#263547]/85">
-            Após a assinatura, este prontuário torna-se <strong>definitivo</strong> e não poderá
-            mais ser editado ou excluído.
-          </p>
-          <p className="mt-2 text-xs text-slate-600">
-            Qualquer correção ou complementação futura poderá ser registrada como um{" "}
-            <strong>Adendo</strong>.
-          </p>
-
-          <div className="mt-5 flex justify-end gap-2.5">
-            <button
-              type="button"
-              data-autofocus
-              disabled={isSigning}
-              onClick={() => {
-                setShowSignConfirmModal(false);
-              }}
-              className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#263547] hover:bg-slate-50 disabled:opacity-60"
-            >
-              Revisar Rascunho
-            </button>
-            <button
-              type="button"
-              disabled={isSigning}
-              onClick={() => {
-                void handleConfirmSign();
-              }}
-              className="rounded-xl bg-[#1E7A84] px-4 py-2 text-sm font-semibold text-white hover:bg-[#17626A] disabled:opacity-60"
-            >
-              {isSigning ? "Assinando..." : "Confirmar e Assinar"}
-            </button>
-          </div>
-        </ModalDialog>
+        <SignConfirmModal
+          isSigning={isSigning}
+          finishAfterSign={finishAfterSign}
+          onCancel={() => setShowSignConfirmModal(false)}
+          onConfirm={() => void handleConfirmSignDialog()}
+        />
       )}
       <QuickScheduleModal
         open={showQuickScheduleModal}

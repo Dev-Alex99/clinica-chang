@@ -75,11 +75,14 @@ export const AUDIT_ACTIONS = {
   DOCUMENT_SHARE_CREATED: "Link de documento compartilhado",
   DOCUMENT_SHARE_FAILED: "Falha ao acessar documento compartilhado",
   DOCUMENT_SHARE_DOWNLOADED: "Documento compartilhado baixado",
+  DOCUMENT_PDF_INTEGRITY_FAILED: "Falha de integridade do PDF do documento",
+  DOCUMENT_PDF_BACKFILLED: "PDF de documento antigo arquivado",
   ATTACHMENT_LISTED: "Anexos consultados",
   ATTACHMENT_UPLOADED: "Anexo enviado",
   ATTACHMENT_DOWNLOADED: "Anexo baixado",
   CONSENT_TERM_CREATED: "Termo de consentimento criado",
   CONSENT_TERM_SIGNED: "Termo de consentimento assinado",
+  CONSENT_TERM_SIGN_FAILED: "Falha na identificação do assinante do termo",
   CONSENT_TERM_EXPORTED: "Termo de consentimento exportado",
 
   // Internal referrals

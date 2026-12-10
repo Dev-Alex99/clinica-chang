@@ -5,7 +5,7 @@ import {
   getPublicDocumentShareMeta,
 } from "@/lib/documents/share-service";
 import { logger } from "@/lib/logger";
-import { PUBLIC_RATE_LIMITS, withPublicRateLimit } from "@/lib/rate-limit/public-route";
+import { PUBLIC_RATE_LIMITS, withTokenRateLimit } from "@/lib/rate-limit/public-route";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -52,4 +52,4 @@ async function viewDocumentShare(
   }
 }
 
-export const GET = withPublicRateLimit(PUBLIC_RATE_LIMITS.documentShareView, viewDocumentShare);
+export const GET = withTokenRateLimit(PUBLIC_RATE_LIMITS.documentShareView, viewDocumentShare);

@@ -14,8 +14,10 @@ import {
 } from "@/db/schema";
 import { ENCOUNTER_PRIORITIES, ENCOUNTER_STATUSES } from "@/db/schema/enums";
 import type { EncounterPriority, EncounterStatus } from "@/db/schema/enums";
+import { extractPgErrorCode } from "@/db/pg-error";
 import { generateUuidV7 } from "@/db/uuid";
 import { syncAppointmentWithClosedEncounter } from "@/lib/appointments/appointment-encounter-sync";
+import { formatDateInClinicTimezone } from "@/lib/appointments/appointment-schemas";
 import { InvalidAppointmentTransitionError } from "@/lib/appointments/appointment-transitions";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { DbOrTx } from "@/lib/audit/audit-service";
@@ -30,11 +32,12 @@ import {
   InvalidTransitionError,
   sortEncounterQueue,
 } from "./encounter-state-machine";
+import { assertEncounterRecordSigned, EncounterRecordNotSignedError } from "./encounter-finish-guard";
+import { AppointmentNotTodayError, assertAppointmentIsToday } from "./check-in-date-guard";
 import { emitQueueNotification } from "./sse-hub";
 
 export { InvalidTransitionError } from "./encounter-state-machine";
 
-const BAHIA_TIMEZONE = "America/Bahia";
 const BAHIA_UTC_OFFSET = "-03:00";
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -214,15 +217,6 @@ function resolveActorRole(actor: AuthActor): string {
   return actor.activeRole ?? actor.roles[0] ?? "UNKNOWN";
 }
 
-function getBahiaDateString(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: BAHIA_TIMEZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
-}
-
 function getBahiaDayBounds(dateStr: string): { readonly start: Date; readonly nextDayStart: Date } {
   const start = new Date(`${dateStr}T00:00:00.000${BAHIA_UTC_OFFSET}`);
   if (Number.isNaN(start.getTime())) {
@@ -251,7 +245,7 @@ async function generateQueueNumber(
   priorityLevel: EncounterPriority,
   now: Date,
 ): Promise<string> {
-  const todayStr = getBahiaDateString(now);
+  const todayStr = formatDateInClinicTimezone(now);
   const { start, nextDayStart } = getBahiaDayBounds(todayStr);
 
   // Serialize numbering per clinic day so concurrent check-ins cannot share a ticket.
@@ -273,7 +267,7 @@ async function assertNotAlreadyQueued(
   professionalId: string,
   now: Date,
 ): Promise<void> {
-  const { start, nextDayStart } = getBahiaDayBounds(getBahiaDateString(now));
+  const { start, nextDayStart } = getBahiaDayBounds(formatDateInClinicTimezone(now));
   const [open] = await tx
     .select({ id: encounters.id })
     .from(encounters)
@@ -404,7 +398,7 @@ export async function listEncounters(
     effectiveProfessionalId = actor.professionalId;
   }
 
-  const targetDate = filters.date ?? getBahiaDateString();
+  const targetDate = filters.date ?? formatDateInClinicTimezone(new Date());
   const { start, nextDayStart } = getBahiaDayBounds(targetDate);
 
   const conditions = [
@@ -540,6 +534,8 @@ export async function checkInEncounter(
           "Não é possível realizar check-in para um agendamento cancelado, faltoso ou concluído.",
         );
       }
+
+      assertAppointmentIsToday(appointment, now);
 
       const [existingForAppointment] = await tx
         .select({ id: encounters.id })
@@ -738,6 +734,7 @@ export async function transitionEncounter(
     } else if (input.targetStatus === "IN_PROGRESS") {
       timestampPatch.startedAt = now;
     } else if (input.targetStatus === "FINISHED") {
+      await assertEncounterRecordSigned(tx, existing, db);
       timestampPatch.finishedAt = now;
     }
 
@@ -920,21 +917,6 @@ export async function reassignEncounter(
   });
 }
 
-function extractPgErrorCode(error: unknown): string | undefined {
-  if (typeof error !== "object" || error === null) {
-    return undefined;
-  }
-  if ("code" in error && typeof error.code === "string") {
-    return error.code;
-  }
-  if ("cause" in error && typeof error.cause === "object" && error.cause !== null) {
-    if ("code" in error.cause && typeof error.cause.code === "string") {
-      return error.cause.code;
-    }
-  }
-  return undefined;
-}
-
 /**
  * Maps encounter domain and validation errors to RFC 7807 JSON responses
  * with safe pt-BR messages and zero PII/PHI leakage.
@@ -969,6 +951,7 @@ export function mapEncounterRouteError(error: unknown): NextResponse {
   if (
     error instanceof OptimisticLockError ||
     error instanceof EncounterConflictError ||
+    error instanceof EncounterRecordNotSignedError ||
     error instanceof InvalidAppointmentTransitionError
   ) {
     return NextResponse.json(
@@ -983,7 +966,7 @@ export function mapEncounterRouteError(error: unknown): NextResponse {
     );
   }
 
-  if (error instanceof InvalidTransitionError) {
+  if (error instanceof InvalidTransitionError || error instanceof AppointmentNotTodayError) {
     return NextResponse.json(
       {
         type: "about:blank",

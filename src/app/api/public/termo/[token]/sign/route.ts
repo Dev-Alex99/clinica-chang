@@ -6,11 +6,14 @@ import {
   ConsentSignatureInvalidError,
   ConsentTermGoneError,
   ConsentTermNotFoundError,
+} from "@/lib/consents/consent-service";
+import {
+  ConsentSignerIdentityError,
   signPublicConsentByToken,
   signPublicConsentSchema,
-} from "@/lib/consents/consent-service";
+} from "@/lib/consents/consent-signing";
 import { logger } from "@/lib/logger";
-import { PUBLIC_RATE_LIMITS, withPublicRateLimit } from "@/lib/rate-limit/public-route";
+import { PUBLIC_RATE_LIMITS, withTokenRateLimit } from "@/lib/rate-limit/public-route";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -49,7 +52,8 @@ async function signConsent(
     if (
       error instanceof ConsentTermNotFoundError ||
       error instanceof ConsentTermGoneError ||
-      error instanceof ConsentSignatureInvalidError
+      error instanceof ConsentSignatureInvalidError ||
+      error instanceof ConsentSignerIdentityError
     ) {
       return jsonResponse(
         { error: { code: error.code, message: error.userMessagePtBr } },
@@ -90,4 +94,4 @@ async function signConsent(
   }
 }
 
-export const POST = withPublicRateLimit(PUBLIC_RATE_LIMITS.consentSign, signConsent);
+export const POST = withTokenRateLimit(PUBLIC_RATE_LIMITS.consentSign, signConsent);

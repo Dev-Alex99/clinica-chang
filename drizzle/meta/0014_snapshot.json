@@ -1,5 +1,5 @@
 {
-  "id": "a8574398-4b03-4113-a71d-b26f10e7eab0",
+  "id": "383d79c7-2645-48fb-8187-b989bb2aa593",
   "prevId": "7682868d-bebf-44a3-8a71-a2508e99961f",
   "version": "7",
   "dialect": "postgresql",
@@ -798,8 +798,7 @@
           "name": "payload_schema_key",
           "type": "varchar(60)",
           "primaryKey": false,
-          "notNull": true,
-          "default": "'general_medicine_v1'"
+          "notNull": false
         },
         "default_duration_min": {
           "name": "default_duration_min",
@@ -843,12 +842,7 @@
         }
       },
       "policies": {},
-      "checkConstraints": {
-        "chk_specialties_payload_schema_key": {
-          "name": "chk_specialties_payload_schema_key",
-          "value": "(\"specialties\".\"record_domain\" = 'MEDICAL' AND \"specialties\".\"payload_schema_key\" IN ('general_medicine_v1', 'allergy_immunology_v1', 'ultrasound_v1')) OR (\"specialties\".\"record_domain\" = 'PSYCHOLOGY' AND \"specialties\".\"payload_schema_key\" = 'psychology_v1')"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.ciap2_codes": {
@@ -2226,6 +2220,104 @@
       },
       "isRLSEnabled": false
     },
+    "public.clinical_document_files": {
+      "name": "clinical_document_files",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "document_id": {
+          "name": "document_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "document_file_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "storage_bucket": {
+          "name": "storage_bucket",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "storage_key": {
+          "name": "storage_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sha256": {
+          "name": "sha256",
+          "type": "char(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "byte_size": {
+          "name": "byte_size",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "clinical_document_files_document_id_clinical_documents_id_fk": {
+          "name": "clinical_document_files_document_id_clinical_documents_id_fk",
+          "tableFrom": "clinical_document_files",
+          "tableTo": "clinical_documents",
+          "columnsFrom": [
+            "document_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "clinical_document_files_storage_key_unique": {
+          "name": "clinical_document_files_storage_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "storage_key"
+          ]
+        },
+        "uq_clinical_document_files_document_kind": {
+          "name": "uq_clinical_document_files_document_kind",
+          "nullsNotDistinct": false,
+          "columns": [
+            "document_id",
+            "kind"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "chk_clinical_document_files_size_positive": {
+          "name": "chk_clinical_document_files_size_positive",
+          "value": "\"clinical_document_files\".\"byte_size\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.clinical_documents": {
       "name": "clinical_documents",
       "schema": "",
@@ -2272,12 +2364,6 @@
           "type": "varchar(24)",
           "primaryKey": false,
           "notNull": true
-        },
-        "pdf_storage_key": {
-          "name": "pdf_storage_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "pdf_sha256": {
           "name": "pdf_sha256",
@@ -5375,6 +5461,14 @@
         "CRO",
         "CREFITO",
         "CRN"
+      ]
+    },
+    "public.document_file_kind": {
+      "name": "document_file_kind",
+      "schema": "public",
+      "values": [
+        "ISSUED_PDF",
+        "LEGACY_REGENERATED_PDF"
       ]
     },
     "public.encounter_priority": {

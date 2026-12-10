@@ -17,6 +17,7 @@ import type {
 } from "@/db/schema/enums";
 import { stripNonDigits } from "@/lib/validators/br";
 import { ScheduleConfigModal } from "./schedule-config-modal";
+import { useAppointmentCheckIn } from "./use-appointment-check-in";
 import {
   APPOINTMENT_STATUS_LABELS,
   APPOINTMENT_STATUS_STYLES,
@@ -96,7 +97,7 @@ const professionalDaySlotGridSchema = z.object({
   worksToday: z.boolean(),
   blockedReason: z.string().nullable().optional(),
   blockType: z.enum(SCHEDULE_BLOCK_TYPES).nullable().optional(),
-  isDefaultSchedule: z.boolean(),
+  hasConfiguredSchedule: z.boolean(),
   slotDurationMinutes: z.number(),
   totalSlots: z.number(),
   bookedSlots: z.number(),
@@ -471,7 +472,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
       patientId: "",
       professionalId: firstProf?.id ?? "",
       specialtyId: firstSpecId,
-      roomId: firstProf?.defaultRoomId ?? catalog.rooms[0]?.id ?? "",
+      roomId: firstProf?.defaultRoomId ?? "",
       date: getTodayBahiaIso(),
       startTime: "09:00",
       endTime: addMinutesToTime("09:00", defaultDuration),
@@ -712,7 +713,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
       patientId: "",
       professionalId: defaultProf?.id ?? "",
       specialtyId: defaultSpecId,
-      roomId: prefill?.roomId ?? defaultProf?.defaultRoomId ?? catalog.rooms[0]?.id ?? "",
+      roomId: prefill?.roomId ?? defaultProf?.defaultRoomId ?? "",
       date: prefill?.date ?? selectedDate,
       startTime,
       endTime,
@@ -949,7 +950,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
     appointment: ActionableAppointment,
     targetStatus: "CONFIRMED" | "NO_SHOW",
   ): Promise<void> {
-    if (busyAppointmentId !== null) {
+    if (actionBusyId !== null) {
       return;
     }
     setActionBanner(null);
@@ -1192,68 +1193,32 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
     }
   }
 
-  async function handleCheckIn(appointment: ActionableAppointment): Promise<void> {
-    if (busyAppointmentId !== null) {
-      return;
-    }
-    setActionBanner(null);
-    setBusyAppointmentId(appointment.id);
-
-    const priorityLevel: EncounterPriority =
-      priorityByAppointment[appointment.id] ?? "NORMAL";
-
-    try {
-      const fallbackRoomId =
-        appointment.roomId ??
-        catalog.professionals.find((prof) => prof.id === appointment.professionalId)
-          ?.defaultRoomId ??
-        catalog.rooms[0]?.id;
-
-      const body: Record<string, unknown> = {
-        appointmentId: appointment.id,
-        priorityLevel,
-      };
-      if (fallbackRoomId !== undefined && fallbackRoomId !== null) {
-        body.roomId = fallbackRoomId;
-      }
-
-      const response = await apiFetch("/api/v1/encounters", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify(body),
-      });
-
-      let rawBody: unknown = null;
-      try {
-        rawBody = await response.json();
-      } catch {
-        rawBody = null;
-      }
-
-      if (!response.ok) {
-        const parsedErr = parseApiError(rawBody, "Não foi possível realizar o check-in.");
-        setActionBanner({ tone: "error", text: parsedErr.message });
-        if (response.status === 409) {
+  const checkIn = useAppointmentCheckIn({
+    catalog,
+    onSettled: async (appointment, priorityLevel, outcome) => {
+      if (!outcome.ok) {
+        setActionBanner({ tone: "error", text: outcome.message });
+        if (outcome.status === 409) {
           await fetchActiveView();
         }
         return;
       }
-
       setActionBanner({
         tone: "success",
         text: `Check-in realizado! ${appointment.patientDisplayName} foi encaminhado(a) para a Sala de Espera (${PRIORITY_LABELS[priorityLevel]}).`,
       });
       await fetchActiveView();
       onCheckedIn?.();
-    } catch {
-      setActionBanner({
-        tone: "error",
-        text: "Erro de conexão ao realizar check-in.",
-      });
-    } finally {
-      setBusyAppointmentId(null);
+    },
+  });
+  const actionBusyId = busyAppointmentId ?? checkIn.busyAppointmentId;
+
+  function handleCheckIn(appointment: ActionableAppointment): void {
+    if (actionBusyId !== null) {
+      return;
     }
+    setActionBanner(null);
+    checkIn.requestCheckIn(appointment, priorityByAppointment[appointment.id] ?? "NORMAL");
   }
 
   const todayIso = getTodayBahiaIso();
@@ -1294,7 +1259,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
 
     const isScheduled = appt.status === "SCHEDULED";
     const isConfirmed = appt.status === "CONFIRMED";
-    const isBusy = busyAppointmentId === appt.id;
+    const isBusy = actionBusyId === appt.id;
     const selectedPriority: EncounterPriority =
       priorityByAppointment[appt.id] ?? "NORMAL";
 
@@ -1382,7 +1347,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                   type="button"
                   disabled={isBusy}
                   onClick={() => {
-                    void handleCheckIn(actionable);
+                    handleCheckIn(actionable);
                   }}
                   className="inline-flex h-7 items-center rounded-md bg-[#263547] px-2 text-[11px] font-semibold text-white transition-colors hover:bg-[#1B2735] disabled:opacity-60"
                 >
@@ -1846,7 +1811,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                               </span>
                             ) : (
                               <span className="inline-flex items-center rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                                Não atende neste dia
+                                {prof.hasConfiguredSchedule ? "Não atende neste dia" : "Agenda não configurada"}
                               </span>
                             )}
                           </div>
@@ -2083,7 +2048,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                 const isConfirmed = appointment.status === "CONFIRMED";
                 const selectedPriority: EncounterPriority =
                   priorityByAppointment[appointment.id] ?? "NORMAL";
-                const isBusy = busyAppointmentId === appointment.id;
+                const isBusy = actionBusyId === appointment.id;
 
                 return (
                   <article
@@ -2229,7 +2194,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                           type="button"
                           disabled={isBusy}
                           onClick={() => {
-                            void handleCheckIn(appointment);
+                            handleCheckIn(appointment);
                           }}
                           className="inline-flex h-8 items-center justify-center rounded-lg bg-[#263547] px-3 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] disabled:cursor-not-allowed disabled:opacity-60"
                         >
@@ -2288,6 +2253,8 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
           )}
         </div>
       )}
+
+      {checkIn.roomPicker}
 
       {/* Modal: Configurar Horários */}
       <ScheduleConfigModal
