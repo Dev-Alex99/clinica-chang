@@ -37,7 +37,6 @@ import {
   createClinicalRecordSchema,
   listClinicalRecordsQuerySchema,
   searchCodesQuerySchema,
-  specialtyPayloadSchema,
   updateAllergySchema,
   updateClinicalRecordSchema,
 } from "./clinical-schemas";
@@ -53,7 +52,7 @@ import type {
   UpdateClinicalRecordInput,
 } from "./clinical-schemas";
 import { ClinicalValidationError } from "./clinical-errors";
-import { assertPayloadMatchesEncounterForm } from "./specialty-form-guard";
+import { assertPayloadMatchesEncounterForm, parsePersistedSpecialtyPayload } from "./specialty-form-guard";
 import { schemaVersionKeyFor } from "./specialty-form-key";
 
 export { ClinicalValidationError };
@@ -297,17 +296,6 @@ function extractPgErrorDetails(error: unknown): PgErrorDetails {
   }
 
   return {};
-}
-
-function parsePersistedSpecialtyPayload(rawPayload: Record<string, unknown>): SpecialtyPayload {
-  const parsed = specialtyPayloadSchema.safeParse(rawPayload);
-  if (!parsed.success) {
-    throw new ClinicalValidationError(
-      "Payload estruturado da especialidade corrompido ou incompatível.",
-      "Stored specialty_payload failed Zod validation on read",
-    );
-  }
-  return parsed.data;
 }
 
 export async function hydrateClinicalRecords(
@@ -822,7 +810,8 @@ export async function updateClinicalRecord(
 }
 
 /**
- * Signs and permanently locks a `DRAFT` medical clinical record by computing a deterministic
+ * Signs and permanently locks a `DRAFT` medical clinical record (only on its encounter's
+ * clinical form: 422 `SPECIALTY_FORM_MISMATCH` otherwise) by computing a deterministic
  * SHA-256 `contentHash` over SOAP, specialty payload, and CID-10/CIAP-2 codes.
  * Records an atomic fail-closed `CLINICAL_RECORD_SIGNED` audit event.
  */
@@ -858,6 +847,7 @@ export async function signClinicalRecord(
     });
 
     const validatedPayload = parsePersistedSpecialtyPayload(existing.specialtyPayload);
+    await assertPayloadMatchesEncounterForm(tx, existing.encounterId, validatedPayload);
     const contentHash = computeClinicalRecordContentHash({
       id: existing.id,
       encounterId: existing.encounterId,

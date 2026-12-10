@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { encounters, specialties } from "@/db/schema";
 import type { DbOrTx } from "@/lib/audit/audit-service";
 import { ClinicalValidationError } from "./clinical-errors";
+import { specialtyPayloadSchema } from "./clinical-schemas";
 import type { SpecialtyPayload } from "./clinical-schemas";
 import { formKeyForPayloadSchemaKey } from "./specialty-form-key";
 import type { MedicalFormKey } from "./specialty-form-key";
@@ -36,4 +37,16 @@ export async function assertPayloadMatchesEncounterForm(
       "SPECIALTY_FORM_MISMATCH",
     );
   }
+}
+
+/** A stored `specialty_payload`, validated on read (CODING_STANDARDS §2.3). */
+export function parsePersistedSpecialtyPayload(rawPayload: Record<string, unknown>): SpecialtyPayload {
+  const parsed = specialtyPayloadSchema.safeParse(rawPayload);
+  if (!parsed.success) {
+    throw new ClinicalValidationError(
+      "Payload estruturado da especialidade corrompido ou incompatível.",
+      "Stored specialty_payload failed Zod validation on read",
+    );
+  }
+  return parsed.data;
 }

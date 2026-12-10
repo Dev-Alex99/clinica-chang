@@ -163,6 +163,24 @@ describe("converting a legacy prontuário draft to its encounter's clinical form
     });
   });
 
+  it("refuses to sign a draft whose form differs from the encounter's, so the wrong form never becomes permanent", async () => {
+    const recordId = await insertLegacyDraft();
+
+    await expect(signClinicalRecord(doctorActor, recordId, CLIENT_META, db)).rejects.toMatchObject({
+      statusCode: 422,
+      code: "SPECIALTY_FORM_MISMATCH",
+    });
+    const [stored] = await db
+      .select({ status: clinicalRecords.status })
+      .from(clinicalRecords)
+      .where(eq(clinicalRecords.id, recordId));
+    expect(stored?.status).toBe("DRAFT");
+
+    const converted = await convertClinicalRecordForm(doctorActor, recordId, CLIENT_META, db);
+    const signed = await signClinicalRecord(doctorActor, converted.id, CLIENT_META, db);
+    expect(signed.status).toBe("SIGNED");
+  });
+
   it("replaces only the structured form, keeps the SOAP text and records who converted it", async () => {
     const recordId = await insertLegacyDraft();
 
