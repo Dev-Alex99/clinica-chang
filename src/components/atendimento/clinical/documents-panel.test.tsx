@@ -283,6 +283,9 @@ describe("DocumentsPanel unsaved work", () => {
         if (String(input) === "/api/v1/documents" && init?.method === "POST") {
           return jsonResponse({ data: serverPrescription() }, 201);
         }
+        if (String(input) === `/api/v1/patients/${PATIENT_ID}/allergies`) {
+          return jsonResponse({ data: [], patientReported: [] });
+        }
         return jsonResponse({ data: [] });
       }),
     );
