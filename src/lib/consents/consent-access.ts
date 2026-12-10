@@ -1,4 +1,4 @@
-import type { AppDatabase } from "@/db";
+import type { TenantScope } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { hasActiveCouncil, hasRole } from "@/lib/auth/roles";
@@ -31,9 +31,12 @@ export function isPsychologistWithCrp(actor: AuthActor): boolean {
   );
 }
 
-/** Records `ACCESS_DENIED` for a consent term operation and throws the 403. */
+/**
+ * Records `ACCESS_DENIED` for a consent term operation and throws the 403. The audit runs in its
+ * own transaction of the clinic's scope, so it stays recorded although the operation fails.
+ */
 export async function denyConsentAccess(
-  db: AppDatabase,
+  scope: TenantScope,
   actor: AuthActor,
   params: {
     readonly resource: "medical_documents" | "psychology_documents";
@@ -45,21 +48,23 @@ export async function denyConsentAccess(
     readonly clientMeta?: RequestClientMetadata | undefined;
   },
 ): Promise<never> {
-  await recordAuditEvent(db, {
-    actorId: actor.userId,
-    actorRole: resolveActorRole(actor),
-    action: "ACCESS_DENIED",
-    resourceType: "consent_term",
-    resourceId: params.resourceId ?? null,
-    patientId: params.patientId ?? null,
-    ipAddress: params.clientMeta?.ipAddress ?? null,
-    userAgent: params.clientMeta?.userAgent ?? null,
-    metadata: {
-      reason: params.reason,
-      resource: params.resource,
-      action: params.action,
-    },
-  });
+  await scope.run((tx) =>
+    recordAuditEvent(tx, {
+      actorId: actor.userId,
+      actorRole: resolveActorRole(actor),
+      action: "ACCESS_DENIED",
+      resourceType: "consent_term",
+      resourceId: params.resourceId ?? null,
+      patientId: params.patientId ?? null,
+      ipAddress: params.clientMeta?.ipAddress ?? null,
+      userAgent: params.clientMeta?.userAgent ?? null,
+      metadata: {
+        reason: params.reason,
+        resource: params.resource,
+        action: params.action,
+      },
+    }),
+  );
 
   throw new AuthorizationError({
     actorId: actor.userId,

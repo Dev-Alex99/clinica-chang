@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { ZodError } from "zod";
+import { getAdminOverview } from "@/lib/admin/admin-overview-service";
 import {
   createRoom,
   createRoomSchema,
-  getAdminOverview,
   RoomAlreadyExistsError,
   RoomNotFoundError,
   toggleRoomActive,
@@ -80,10 +80,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
-    const overview = await getAdminOverview(actor);
+    const overview = await getAdminOverview(scope, actor);
     return jsonResponse({ data: overview }, 200);
   } catch (error: unknown) {
     return handleAdminOverviewError(error, "GET /api/v1/admin/overview", actor.userId);

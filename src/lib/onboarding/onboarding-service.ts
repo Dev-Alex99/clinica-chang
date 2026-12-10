@@ -1,9 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
 import { desc, eq } from "drizzle-orm";
 import { z, ZodError } from "zod";
-import { getDb } from "@/db";
 import type { AppDatabase } from "@/db";
-import { patientOnboardingLinks, patients } from "@/db/schema";
+import { clinics, patientOnboardingLinks, patients } from "@/db/schema";
+import { locateTenantScope } from "@/db/tenant-scope";
+import type { ClinicId, TenantScope, TenantTx } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { AuthorizationError, canAccessResource } from "@/lib/auth/rbac";
@@ -11,7 +12,6 @@ import { recordOnboardingAllergyReport } from "@/lib/clinical/allergy-report-ser
 import { hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { getClinicProfile } from "@/lib/env";
 import { createPatientSchema } from "@/lib/patients/patient-schemas";
 import type { CreatePatientInput, ParsedCreatePatientInput } from "@/lib/patients/patient-schemas";
 import { stripNonDigits } from "@/lib/validators/br";
@@ -224,10 +224,10 @@ function parseOnboardingRegistrationInput(rawInput: unknown): {
  * of the 256-bit opaque token along with a fail-closed `ONBOARDING_LINK_CREATED` audit event.
  */
 export async function createOnboardingLink(
+  scope: TenantScope,
   actor: AuthActor,
   rawInput: CreateOnboardingLinkInput = {},
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<CreatedOnboardingLink> {
   assertCanManageOnboardingLinks(actor, "create");
 
@@ -237,7 +237,7 @@ export async function createOnboardingLink(
   const tokenHash = hashOnboardingToken(token);
   const expiresAt = new Date(Date.now() + parsed.expiresInHours * 60 * 60 * 1000);
 
-  const created = await db.transaction(async (tx) => {
+  const created = await scope.run(async (tx) => {
     const [inserted] = await tx
       .insert(patientOnboardingLinks)
       .values({
@@ -286,12 +286,13 @@ export async function createOnboardingLink(
  * Lists the latest 20 onboarding links with computed lifecycle status (`ACTIVE | USED | EXPIRED`).
  */
 export async function listOnboardingLinks(
+  scope: TenantScope,
   actor: AuthActor,
-  db: AppDatabase = getDb(),
 ): Promise<readonly OnboardingLinkListItem[]> {
   assertCanManageOnboardingLinks(actor, "read");
 
-  const rows = await db
+  const rows = await scope.run((tx) =>
+    tx
     .select({
       id: patientOnboardingLinks.id,
       expectedName: patientOnboardingLinks.expectedName,
@@ -303,7 +304,8 @@ export async function listOnboardingLinks(
     })
     .from(patientOnboardingLinks)
     .orderBy(desc(patientOnboardingLinks.createdAt))
-    .limit(LIST_ONBOARDING_LINKS_LIMIT);
+    .limit(LIST_ONBOARDING_LINKS_LIMIT),
+  );
 
   const now = new Date();
   return rows.map((row) => ({
@@ -313,12 +315,38 @@ export async function listOnboardingLinks(
 }
 
 /**
- * Public check validating whether a raw onboarding token is active and unused.
- * Throws `OnboardingLinkInvalidError` (404/410) when invalid, used, or expired.
+ * Scope of the clinic that issued an onboarding token (`locate_clinic_by_onboarding_token`). The
+ * public route has no session: the link alone decides the clinic, whatever session the browser
+ * holds. An unknown token, or one of a suspended clinic, is `NOT_FOUND` (404).
+ */
+async function scopeOfOnboardingToken(tokenHash: string, database: AppDatabase | undefined): Promise<TenantScope> {
+  const scope = await locateTenantScope("onboardingToken", tokenHash, database);
+  if (scope === null) {
+    throw new OnboardingLinkInvalidError("NOT_FOUND");
+  }
+  return scope;
+}
+
+async function loadClinicDisplayName(tx: TenantTx, clinicId: ClinicId): Promise<string> {
+  const [clinic] = await tx
+    .select({ displayName: clinics.displayName })
+    .from(clinics)
+    .where(eq(clinics.id, clinicId))
+    .limit(1);
+  if (clinic === undefined) {
+    throw new Error("Clinic of the onboarding scope is not visible");
+  }
+  return clinic.displayName;
+}
+
+/**
+ * Public check validating whether a raw onboarding token is active and unused, in the clinic that
+ * issued it. Throws `OnboardingLinkInvalidError` (404/410) when invalid, used, or expired.
+ * `database` is the connection pool to use (tests pass the app-role pool).
  */
 export async function validateOnboardingToken(
   rawToken: string,
-  db: AppDatabase = getDb(),
+  database?: AppDatabase,
 ): Promise<ValidatedOnboardingToken> {
   const trimmedToken = rawToken.trim();
   if (trimmedToken.length === 0) {
@@ -326,41 +354,44 @@ export async function validateOnboardingToken(
   }
 
   const tokenHash = hashOnboardingToken(trimmedToken);
-  const [link] = await db
-    .select({
-      expectedName: patientOnboardingLinks.expectedName,
-      expiresAt: patientOnboardingLinks.expiresAt,
-      usedAt: patientOnboardingLinks.usedAt,
-    })
-    .from(patientOnboardingLinks)
-    .where(eq(patientOnboardingLinks.tokenHash, tokenHash))
-    .limit(1);
+  const scope = await scopeOfOnboardingToken(tokenHash, database);
 
-  if (link === undefined) {
-    throw new OnboardingLinkInvalidError("NOT_FOUND");
-  }
+  return scope.run(async (tx) => {
+    const [link] = await tx
+      .select({
+        expectedName: patientOnboardingLinks.expectedName,
+        expiresAt: patientOnboardingLinks.expiresAt,
+        usedAt: patientOnboardingLinks.usedAt,
+      })
+      .from(patientOnboardingLinks)
+      .where(eq(patientOnboardingLinks.tokenHash, tokenHash))
+      .limit(1);
 
-  if (link.usedAt !== null) {
-    throw new OnboardingLinkInvalidError("USED");
-  }
+    if (link === undefined) {
+      throw new OnboardingLinkInvalidError("NOT_FOUND");
+    }
 
-  if (link.expiresAt.getTime() <= Date.now()) {
-    throw new OnboardingLinkInvalidError("EXPIRED");
-  }
+    if (link.usedAt !== null) {
+      throw new OnboardingLinkInvalidError("USED");
+    }
 
-  const clinicProfile = getClinicProfile();
-  return {
-    valid: true,
-    clinicName: clinicProfile.name,
-    expectedName: link.expectedName,
-    expiresAt: link.expiresAt,
-  };
+    if (link.expiresAt.getTime() <= Date.now()) {
+      throw new OnboardingLinkInvalidError("EXPIRED");
+    }
+
+    return {
+      valid: true,
+      clinicName: await loadClinicDisplayName(tx, scope.clinicId),
+      expectedName: link.expectedName,
+      expiresAt: link.expiresAt,
+    };
+  });
 }
 
 /**
- * Atomically consumes a single-use onboarding token, creating a new patient (or safely linking
- * to an existing patient on CPF/CNS match without overwriting or exposing existing data),
- * burning the token, and recording a fail-closed `ONBOARDING_LINK_COMPLETED` audit event.
+ * Atomically consumes a single-use onboarding token in the clinic that issued it, creating a new
+ * patient of that clinic (or safely linking to an existing patient of that clinic on CPF/CNS
+ * match without overwriting or exposing existing data), burning the token, and recording a fail-closed `ONBOARDING_LINK_COMPLETED` audit event.
  *
  * `reportedAllergies` becomes a pending `patient_allergy_reports` row, which a doctor later
  * confirms or dismisses: always for a new patient, and for a matched one only when the match is
@@ -373,7 +404,7 @@ export async function submitOnboardingRegistration(
   rawToken: string,
   rawInput: unknown,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
+  database?: AppDatabase,
 ): Promise<OnboardingSubmissionResult> {
   const trimmedToken = rawToken.trim();
   if (trimmedToken.length === 0) {
@@ -382,8 +413,9 @@ export async function submitOnboardingRegistration(
 
   const { patient: parsedPatient, reportedAllergies } = parseOnboardingRegistrationInput(rawInput);
   const tokenHash = hashOnboardingToken(trimmedToken);
+  const scope = await scopeOfOnboardingToken(tokenHash, database);
 
-  return db.transaction(async (tx) => {
+  return scope.run(async (tx) => {
     const [link] = await tx
       .select()
       .from(patientOnboardingLinks)

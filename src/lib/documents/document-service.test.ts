@@ -22,13 +22,9 @@ import type { TenantScope } from "@/db/tenant-scope";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { TestDatabases } from "@/test/test-clinic";
 import { ZodError } from "zod";
-import {
-  createRoom,
-  getAdminOverview,
-  listAuditLogs,
-  RoomAlreadyExistsError,
-  toggleRoomActive,
-} from "@/lib/admin/admin-service";
+import { getAdminOverview } from "@/lib/admin/admin-overview-service";
+import { createRoom, RoomAlreadyExistsError, toggleRoomActive } from "@/lib/admin/admin-service";
+import { listAuditLogs } from "@/lib/admin/audit-console-service";
 import { LocalFilesystemObjectStore } from "@/lib/storage/local-object-store";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
@@ -786,19 +782,20 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
 
   it("allows ADMIN to inspect audit logs, operational overview, and toggle rooms while denying non-ADMIN", async () => {
     // Non-ADMIN denied audit logs and admin overview
-    await expect(listAuditLogs(doctorActor, {}, db)).rejects.toBeInstanceOf(AuthorizationError);
-    await expect(listAuditLogs(secretaryActor, {}, db)).rejects.toBeInstanceOf(AuthorizationError);
-    await expect(getAdminOverview(doctorActor, db)).rejects.toBeInstanceOf(AuthorizationError);
+    await expect(listAuditLogs(scope, doctorActor, {})).rejects.toBeInstanceOf(AuthorizationError);
+    await expect(listAuditLogs(scope, secretaryActor, {})).rejects.toBeInstanceOf(AuthorizationError);
+    await expect(getAdminOverview(scope, doctorActor)).rejects.toBeInstanceOf(AuthorizationError);
     await expect(
       toggleRoomActive(secretaryActor, roomId, false, CLIENT_META, db),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     // ADMIN retrieves filtered audit logs
-    const auditResult = await listAuditLogs(
-      adminActor,
-      { action: "DOCUMENT_CREATED", actorId: doctorUserId, limit: 20, offset: 0 },
-      db,
-    );
+    const auditResult = await listAuditLogs(scope, adminActor, {
+      action: "DOCUMENT_CREATED",
+      actorId: doctorUserId,
+      limit: 20,
+      offset: 0,
+    });
     expect(auditResult.total).toBeGreaterThanOrEqual(2);
     expect(auditResult.items.every((item) => item.action === "DOCUMENT_CREATED")).toBe(true);
     // Ensure zero clinical plaintext fields exist in audit metadata
@@ -808,7 +805,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
     }
 
     // ADMIN retrieves operational overview (no clinical notes)
-    const overview = await getAdminOverview(adminActor, db);
+    const overview = await getAdminOverview(scope, adminActor);
     expect(overview.specialties.some((s) => s.id === specialtyId)).toBe(true);
     expect(overview.rooms.some((r) => r.id === roomId)).toBe(true);
     expect(overview.professionals.some((p) => p.id === doctorProfId)).toBe(true);

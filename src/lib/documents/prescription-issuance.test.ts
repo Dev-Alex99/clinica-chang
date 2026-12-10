@@ -10,7 +10,6 @@ import {
   auditLogs,
   clinicalDocuments,
   encounters,
-  patientAllergies,
   patientAllergyReports,
   patientOnboardingLinks,
   patients,
@@ -26,7 +25,7 @@ import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { TestDatabases } from "@/test/test-clinic";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-
+import { createPatientAllergy } from "@/lib/clinical/allergies-service";
 import { createPatientMedication } from "@/lib/clinical/medications-service";
 import { LocalFilesystemObjectStore } from "@/lib/storage/local-object-store";
 import { extractPdfRawStreamText } from "@/test/pdf-text";
@@ -222,16 +221,13 @@ describe("prescription issuance safety (server-side)", () => {
     return { patientId, encounterId };
   }
 
-  /** Written straight into the clinic: the allergy service is migrated to TenantScope by its own batch. */
   async function recordAllergy(patientId: string, substance: string): Promise<void> {
-    await scope.run((tx) =>
-      tx.insert(patientAllergies).values({
-        patientId,
-        category: "MEDICATION",
-        substance,
-        severity: "SEVERE",
-        recordedBy: doctorActor.professionalId ?? "",
-      }),
+    await createPatientAllergy(
+      scope,
+      doctorActor,
+      patientId,
+      { category: "MEDICATION", substance, severity: "SEVERE" },
+      CLIENT_META,
     );
   }
 

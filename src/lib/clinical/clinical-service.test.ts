@@ -27,16 +27,13 @@ import {
   ClinicalValidationError,
   computeClinicalRecordContentHash,
   createClinicalRecord,
-  createPatientAllergy,
   getClinicalRecordById,
   listClinicalRecords,
-  listPatientAllergies,
   signClinicalRecord,
   updateClinicalRecord,
-  updatePatientAllergy,
 } from "./clinical-service";
 
-describe("Clinical records, allergies, addendums, and catalog codes integration tests", () => {
+describe("Clinical records and addendums integration tests", () => {
   let databases: TestDatabases;
   let scope: TenantScope;
   let db: AppDatabase;
@@ -717,54 +714,7 @@ describe("Clinical records, allergies, addendums, and catalog codes integration 
     ).rejects.toBeInstanceOf(ClinicalRecordNotFoundError);
   });
 
-  it("performs patient allergy CRUD with audit logs", async () => {
-    const created = await createPatientAllergy(
-      doctorActor,
-      patientId,
-      {
-        category: "MEDICATION",
-        substance: "Dipirona sódica",
-        reaction: "Angioedema periorbital",
-        severity: "SEVERE",
-      },
-      clientMeta,
-      db,
-    );
-
-    expect(created.substance).toBe("Dipirona sódica");
-    expect(created.severity).toBe("SEVERE");
-    expect(created.status).toBe("ACTIVE");
-    expect(created.recordedByProfessional.fullName).toBe("Dr. Carlos Chang Teste");
-
-    const listed = await listPatientAllergies(doctorActor, patientId, clientMeta, db);
-    expect(listed.some((a) => a.id === created.id)).toBe(true);
-
-    const updated = await updatePatientAllergy(
-      doctorActor,
-      patientId,
-      created.id,
-      {
-        severity: "LIFE_THREATENING",
-        status: "ACTIVE",
-        reaction: "Angioedema e broncoespasmo",
-      },
-      clientMeta,
-      db,
-    );
-
-    expect(updated.severity).toBe("LIFE_THREATENING");
-    expect(updated.reaction).toBe("Angioedema e broncoespasmo");
-
-    const allergyAudits = await db
-      .select()
-      .from(auditLogs)
-      .where(eq(auditLogs.resourceId, created.id));
-    const actions = allergyAudits.map((a) => a.action);
-    expect(actions).toContain("PATIENT_ALLERGY_CREATED");
-    expect(actions).toContain("PATIENT_ALLERGY_UPDATED");
-  });
-
-  it("enforces 403 RBAC denial for SECRETARY and ADMIN-only across clinical records and allergies", async () => {
+  it("enforces 403 RBAC denial for SECRETARY and ADMIN-only across clinical records", async () => {
     for (const deniedActor of [secretaryActor, adminActor]) {
       await expect(
         listClinicalRecords(scope, deniedActor, { patientId }, clientMeta),
@@ -810,24 +760,6 @@ describe("Clinical records, allergies, addendums, and catalog codes integration 
           createdGeneralRecordId,
           { reason: "Proibido", content: "Sem permissão" },
           clientMeta,
-        ),
-      ).rejects.toBeInstanceOf(AuthorizationError);
-
-      await expect(
-        listPatientAllergies(deniedActor, patientId, clientMeta, db),
-      ).rejects.toBeInstanceOf(AuthorizationError);
-
-      await expect(
-        createPatientAllergy(
-          deniedActor,
-          patientId,
-          {
-            category: "FOOD",
-            substance: "Camarão",
-            severity: "MODERATE",
-          },
-          clientMeta,
-          db,
         ),
       ).rejects.toBeInstanceOf(AuthorizationError);
     }

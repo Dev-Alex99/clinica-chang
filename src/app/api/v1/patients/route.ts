@@ -94,7 +94,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
     const rawQuery: Record<string, string> = {};
@@ -104,9 +104,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
     const parsedQuery = searchPatientsQuerySchema.parse(rawQuery);
     const result = await searchPatients(
+      scope,
       actor,
       parsedQuery,
-      undefined,
       extractRequestClientMetadata(request.headers),
     );
 
@@ -131,7 +131,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let body: unknown;
   try {
@@ -146,7 +146,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     const parsedInput = createPatientSchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const created = await createPatient(actor, parsedInput, clientMeta);
+    const created = await createPatient(scope, actor, parsedInput, clientMeta);
 
     return jsonResponse({ data: created }, 201);
   } catch (error: unknown) {

@@ -82,7 +82,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
     const rawQuery: Record<string, string> = {};
@@ -92,7 +92,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
     const parsedFilter = listPatientConsentsFilterSchema.parse(rawQuery);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const consents = await listPatientConsents(actor, parsedFilter, clientMeta);
+    const consents = await listPatientConsents(scope, actor, parsedFilter, clientMeta);
 
     return jsonResponse({ data: consents }, 200);
   } catch (error: unknown) {
@@ -105,7 +105,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let body: unknown;
   try {
@@ -120,7 +120,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     const parsedInput = createConsentTermSchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const created = await createConsentTerm(actor, parsedInput, clientMeta);
+    const created = await createConsentTerm(scope, actor, parsedInput, clientMeta);
 
     return jsonResponse({ data: created }, 201);
   } catch (error: unknown) {

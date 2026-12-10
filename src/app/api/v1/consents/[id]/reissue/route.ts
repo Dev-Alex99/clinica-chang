@@ -33,13 +33,13 @@ export async function POST(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
     const { id } = await context.params;
     const consentId = consentIdParamSchema.parse(id);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const created = await reissueConsentTerm(actor, consentId, clientMeta);
+    const created = await reissueConsentTerm(scope, actor, consentId, clientMeta);
 
     return jsonResponse({ data: created }, 201);
   } catch (error: unknown) {

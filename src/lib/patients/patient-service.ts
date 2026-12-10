@@ -1,10 +1,9 @@
 import { and, asc, count, desc, eq, ilike, or } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { ZodError, ZodIssueCode } from "zod";
-import { getDb } from "@/db";
-import type { AppDatabase } from "@/db";
 import { patientAllergies, patients } from "@/db/schema";
 import type { Patient, PatientAllergy } from "@/db/schema";
+import type { TenantScope } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { assertAuthorized, canAccessResource } from "@/lib/auth/rbac";
@@ -148,23 +147,23 @@ function mapUniqueViolationToDuplicateError(error: unknown): DuplicatePatientErr
     return null;
   }
 
-  if (details.constraint === "uq_patients_cpf") {
+  if (details.constraint === "uq_patients_clinic_cpf") {
     return new DuplicatePatientError("cpf");
   }
-  if (details.constraint === "uq_patients_cns") {
+  if (details.constraint === "uq_patients_clinic_cns") {
     return new DuplicatePatientError("cns");
   }
   return new DuplicatePatientError("unknown");
 }
 
 /**
- * Searches patients by normalized CPF, CNS, phone, or ILIKE on fullName / socialName.
- * Returns paginated demographic-only projections.
+ * Searches the clinic's patients by normalized CPF, CNS, phone, or ILIKE on fullName / socialName.
+ * Returns paginated demographic-only projections; other clinics' patients never match (RLS).
  */
 export async function searchPatients(
+  scope: TenantScope,
   actor: AuthActor,
   rawQuery: SearchPatientsQueryInput,
-  db: AppDatabase = getDb(),
   clientMeta?: RequestClientMetadata,
 ): Promise<SearchPatientsResult> {
   assertAuthorized(actor, "patients", "read");
@@ -214,8 +213,8 @@ export async function searchPatients(
 
   const whereClause = filters.length > 0 ? and(...filters) : undefined;
 
-  const [items, totalRows] = await Promise.all([
-    db
+  return scope.run(async (tx) => {
+    const items = await tx
       .select({
         id: patients.id,
         cpf: patients.cpf,
@@ -237,29 +236,23 @@ export async function searchPatients(
       .where(whereClause)
       .orderBy(asc(patients.fullName), desc(patients.createdAt))
       .limit(query.limit)
-      .offset(query.offset),
-    db.select({ total: count() }).from(patients).where(whereClause),
-  ]);
+      .offset(query.offset);
+    const [totalRow] = await tx.select({ total: count() }).from(patients).where(whereClause);
+    const total = Number(totalRow?.total ?? 0);
 
-  const total = Number(totalRows[0]?.total ?? 0);
+    // Listing patients is a read of personal data (LGPD). The search text is never logged.
+    await recordAuditEvent(tx, {
+      actorId: actor.userId,
+      actorRole: resolveActorRole(actor),
+      action: "PATIENTS_LISTED",
+      resourceType: "patient",
+      ipAddress: clientMeta?.ipAddress ?? null,
+      userAgent: clientMeta?.userAgent ?? null,
+      metadata: { resultCount: items.length, offset: query.offset, filtered: filters.length > 0 },
+    });
 
-  // Listing patients is a read of personal data (LGPD). The search text is never logged.
-  await recordAuditEvent(db, {
-    actorId: actor.userId,
-    actorRole: actor.activeRole ?? actor.roles[0] ?? "UNKNOWN",
-    action: "PATIENTS_LISTED",
-    resourceType: "patient",
-    ipAddress: clientMeta?.ipAddress ?? null,
-    userAgent: clientMeta?.userAgent ?? null,
-    metadata: { resultCount: items.length, offset: query.offset, filtered: filters.length > 0 },
+    return { items, total, limit: query.limit, offset: query.offset };
   });
-
-  return {
-    items,
-    total,
-    limit: query.limit,
-    offset: query.offset,
-  };
 }
 
 /**
@@ -267,77 +260,79 @@ export async function searchPatients(
  * and includes active allergy alerts ONLY if the actor is authorized to read `clinical_alerts`.
  */
 export async function getPatientById(
+  scope: TenantScope,
   actor: AuthActor,
   rawId: string,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<PatientDetail> {
   assertAuthorized(actor, "patients", "read");
 
   const patientId = patientIdParamSchema.parse(rawId);
-
-  const [patient] = await db
-    .select()
-    .from(patients)
-    .where(eq(patients.id, patientId))
-    .limit(1);
-
-  if (patient === undefined) {
-    throw new PatientNotFoundError(patientId);
-  }
-
   const canReadClinicalAlerts = canAccessResource(actor, "clinical_alerts", "read");
 
-  const allergies: readonly PatientAllergySummary[] | null = canReadClinicalAlerts
-    ? await db
-        .select({
-          id: patientAllergies.id,
-          category: patientAllergies.category,
-          substance: patientAllergies.substance,
-          reaction: patientAllergies.reaction,
-          severity: patientAllergies.severity,
-          status: patientAllergies.status,
-          recordedAt: patientAllergies.recordedAt,
-        })
-        .from(patientAllergies)
-        .where(
-          and(
-            eq(patientAllergies.patientId, patient.id),
-            eq(patientAllergies.status, "ACTIVE"),
-          ),
-        )
-        .orderBy(desc(patientAllergies.recordedAt))
-    : null;
+  return scope.run(async (tx) => {
+    const [patient] = await tx
+      .select()
+      .from(patients)
+      .where(eq(patients.id, patientId))
+      .limit(1);
 
-  await recordAuditEvent(db, {
-    actorId: actor.userId,
-    actorRole: resolveActorRole(actor),
-    action: "PATIENT_VIEWED",
-    resourceType: "patient",
-    resourceId: patient.id,
-    patientId: patient.id,
-    ipAddress: clientMeta?.ipAddress ?? null,
-    userAgent: clientMeta?.userAgent ?? null,
-    metadata: {
-      includesClinicalAlerts: canReadClinicalAlerts,
-    },
+    if (patient === undefined) {
+      throw new PatientNotFoundError(patientId);
+    }
+
+    const allergies: readonly PatientAllergySummary[] | null = canReadClinicalAlerts
+      ? await tx
+          .select({
+            id: patientAllergies.id,
+            category: patientAllergies.category,
+            substance: patientAllergies.substance,
+            reaction: patientAllergies.reaction,
+            severity: patientAllergies.severity,
+            status: patientAllergies.status,
+            recordedAt: patientAllergies.recordedAt,
+          })
+          .from(patientAllergies)
+          .where(
+            and(
+              eq(patientAllergies.patientId, patient.id),
+              eq(patientAllergies.status, "ACTIVE"),
+            ),
+          )
+          .orderBy(desc(patientAllergies.recordedAt))
+      : null;
+
+    await recordAuditEvent(tx, {
+      actorId: actor.userId,
+      actorRole: resolveActorRole(actor),
+      action: "PATIENT_VIEWED",
+      resourceType: "patient",
+      resourceId: patient.id,
+      patientId: patient.id,
+      ipAddress: clientMeta?.ipAddress ?? null,
+      userAgent: clientMeta?.userAgent ?? null,
+      metadata: {
+        includesClinicalAlerts: canReadClinicalAlerts,
+      },
+    });
+
+    return {
+      ...patient,
+      allergies,
+    };
   });
-
-  return {
-    ...patient,
-    allergies,
-  };
 }
 
 /**
- * Creates a new patient in an atomic transaction with a fail-closed `PATIENT_CREATED` audit event.
+ * Creates a new patient of the scope's clinic in an atomic transaction with a fail-closed `PATIENT_CREATED` audit event.
  * Translates PostgreSQL unique constraint violations (23505) on CPF/CNS into `DuplicatePatientError` (409).
+ * CPF and CNS are unique per clinic: a person registered in another clinic is not a duplicate.
  */
 export async function createPatient(
+  scope: TenantScope,
   actor: AuthActor,
   rawInput: CreatePatientInput,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<Patient> {
   assertAuthorized(actor, "patients", "create");
 
@@ -345,7 +340,7 @@ export async function createPatient(
   const patientId = generateUuidV7();
 
   try {
-    return await db.transaction(async (tx) => {
+    return await scope.run(async (tx) => {
       const [created] = await tx
         .insert(patients)
         .values({
@@ -417,11 +412,11 @@ export async function createPatient(
  * Re-validates e-SUS/CadSUS minor guardian and mother-name invariants against the merged patient state.
  */
 export async function updatePatient(
+  scope: TenantScope,
   actor: AuthActor,
   rawId: string,
   rawInput: UpdatePatientInput,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<Patient> {
   assertAuthorized(actor, "patients", "update");
 
@@ -429,7 +424,7 @@ export async function updatePatient(
   const parsed = updatePatientSchema.parse(rawInput);
 
   try {
-    return await db.transaction(async (tx) => {
+    return await scope.run(async (tx) => {
       const [existing] = await tx
         .select()
         .from(patients)

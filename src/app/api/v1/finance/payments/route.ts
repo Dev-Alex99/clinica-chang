@@ -6,13 +6,15 @@ import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
 import {
   createPayment,
-  createPaymentSchema,
-  dailyPaymentsFilterSchema,
   exportDailyCashflowCsv,
-  FinanceConflictError,
-  FinanceNotFoundError,
   listDailyPayments,
 } from "@/lib/finance/finance-service";
+import {
+  createPaymentSchema,
+  dailyPaymentsFilterSchema,
+  FinanceConflictError,
+  FinanceNotFoundError,
+} from "@/lib/finance/finance-schemas";
 import { logger } from "@/lib/logger";
 
 const NO_STORE_HEADERS = {
@@ -32,7 +34,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
     const { searchParams } = new URL(request.url);
@@ -49,6 +51,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     if (parsed.format === "csv") {
       const clientMeta = extractRequestClientMetadata(request.headers);
       const { csv, filename } = await exportDailyCashflowCsv(
+        scope,
         actor,
         filterOptions,
         clientMeta,
@@ -64,7 +67,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       });
     }
 
-    const report = await listDailyPayments(actor, filterOptions);
+    const report = await listDailyPayments(scope, actor, filterOptions);
     return jsonResponse({ data: report }, 200);
   } catch (error: unknown) {
     if (error instanceof AuthorizationError) {
@@ -113,7 +116,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let body: unknown;
   try {
@@ -128,7 +131,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
     const parsed = createPaymentSchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const created = await createPayment(actor, parsed, clientMeta);
+    const created = await createPayment(scope, actor, parsed, clientMeta);
     return jsonResponse({ data: created }, 201);
   } catch (error: unknown) {
     if (error instanceof AuthorizationError) {

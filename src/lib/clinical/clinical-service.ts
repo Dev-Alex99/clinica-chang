@@ -1,16 +1,12 @@
 import { createHash } from "node:crypto";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
-import { getDb } from "@/db";
-import type { AppDatabase } from "@/db";
 import {
   ciap2Codes,
   cid10Codes,
   clinicalRecordAddendums,
   clinicalRecords,
   encounters,
-  patientAllergies,
-  patients,
   professionals,
   specialties,
   users,
@@ -18,7 +14,6 @@ import {
 import type {
   ClinicalRecord,
   ClinicalRecordAddendum,
-  PatientAllergy,
 } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import type { TenantScope } from "@/db/tenant-scope";
@@ -27,26 +22,18 @@ import type { DbOrTx } from "@/lib/audit/audit-service";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { patientIdParamSchema } from "@/lib/patients/patient-schemas";
-import { PatientNotFoundError } from "@/lib/patients/patient-service";
 import {
-  allergyIdParamSchema,
   clinicalRecordIdParamSchema,
   createAddendumSchema,
-  createAllergySchema,
   createClinicalRecordSchema,
   listClinicalRecordsQuerySchema,
-  updateAllergySchema,
   updateClinicalRecordSchema,
 } from "./clinical-schemas";
-import { insertPatientAllergyWithAudit } from "./patient-allergy-insert";
 import type {
   CreateAddendumInput,
-  CreateAllergyInput,
   CreateClinicalRecordInput,
   ListClinicalRecordsQueryInput,
   SpecialtyPayload,
-  UpdateAllergyInput,
   UpdateClinicalRecordInput,
 } from "./clinical-schemas";
 import { ClinicalValidationError } from "./clinical-errors";
@@ -101,22 +88,6 @@ export class ClinicalRecordImmutableError extends Error {
   }
 }
 
-/**
- * Typed domain error mapped to HTTP 404 Not Found when an allergy record does not exist.
- */
-export class AllergyNotFoundError extends Error {
-  public readonly statusCode = 404 as const;
-  public readonly code = "ALLERGY_NOT_FOUND" as const;
-  public readonly allergyId: string;
-  public readonly userMessagePtBr = "Registro de alergia não encontrado.";
-
-  constructor(allergyId: string) {
-    super(`Allergy ${allergyId} not found`);
-    this.name = "AllergyNotFoundError";
-    this.allergyId = allergyId;
-  }
-}
-
 export interface ProfessionalSummary {
   readonly id: string;
   readonly fullName: string;
@@ -138,10 +109,6 @@ export interface ClinicalRecordDetail extends Omit<ClinicalRecord, "specialtyPay
   readonly addendums: readonly ClinicalRecordAddendumDetail[];
 }
 
-export interface PatientAllergyDetail extends PatientAllergy {
-  readonly recordedByProfessional: ProfessionalSummary;
-}
-
 function resolveActorRole(actor: AuthActor): string {
   return actor.activeRole ?? actor.roles[0] ?? "UNKNOWN";
 }
@@ -161,7 +128,6 @@ function requireActorProfessionalId(
   }
   return actor.professionalId;
 }
-
 
 /**
  * Recursively produces a deterministic JSON representation with sorted object keys
@@ -979,232 +945,3 @@ export async function addClinicalRecordAddendum(
     };
   });
 }
-
-/**
- * Lists all recorded allergies (persistent clinical alerts) for a patient.
- * Explicitly enforces `clinical_alerts` RBAC (denies SECRETARY and ADMIN-only).
- */
-export async function listPatientAllergies(
-  actor: AuthActor,
-  rawPatientId: string,
-  clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
-): Promise<readonly PatientAllergyDetail[]> {
-  assertAuthorized(actor, "clinical_alerts", "read");
-
-  const patientId = patientIdParamSchema.parse(rawPatientId);
-
-  const [patient] = await db
-    .select({ id: patients.id })
-    .from(patients)
-    .where(eq(patients.id, patientId))
-    .limit(1);
-
-  if (patient === undefined) {
-    throw new PatientNotFoundError(patientId);
-  }
-
-  const rows = await db
-    .select({
-      allergy: patientAllergies,
-      professionalId: professionals.id,
-      professionalFullName: users.fullName,
-      councilType: professionals.councilType,
-      councilNumber: professionals.councilNumber,
-      councilUf: professionals.councilUf,
-      signatureTitlePt: professionals.signatureTitlePt,
-    })
-    .from(patientAllergies)
-    .innerJoin(professionals, eq(patientAllergies.recordedBy, professionals.id))
-    .innerJoin(users, eq(professionals.userId, users.id))
-    .where(eq(patientAllergies.patientId, patientId))
-    .orderBy(asc(patientAllergies.status), desc(patientAllergies.recordedAt));
-
-  await recordAuditEvent(db, {
-    actorId: actor.userId,
-    actorRole: resolveActorRole(actor),
-    action: "PATIENT_ALLERGIES_VIEWED",
-    resourceType: "patient_allergy",
-    resourceId: null,
-    patientId,
-    ipAddress: clientMeta?.ipAddress ?? null,
-    userAgent: clientMeta?.userAgent ?? null,
-    metadata: {
-      resultCount: rows.length,
-    },
-  });
-
-  return rows.map((row) => ({
-    ...row.allergy,
-    recordedByProfessional: {
-      id: row.professionalId,
-      fullName: row.professionalFullName,
-      councilType: row.councilType,
-      councilNumber: row.councilNumber,
-      councilUf: row.councilUf,
-      signatureTitlePt: row.signatureTitlePt,
-    },
-  }));
-}
-
-/**
- * Creates a persistent patient allergy alert in an atomic transaction with fail-closed auditing.
- */
-export async function createPatientAllergy(
-  actor: AuthActor,
-  rawPatientId: string,
-  rawInput: CreateAllergyInput,
-  clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
-): Promise<PatientAllergyDetail> {
-  assertAuthorized(actor, "clinical_alerts", "create");
-  const recordedBy = requireActorProfessionalId(actor, "clinical_alerts", "create");
-
-  const patientId = patientIdParamSchema.parse(rawPatientId);
-  const parsed = createAllergySchema.parse(rawInput);
-
-  return db.transaction(async (tx) => {
-    const [patient] = await tx
-      .select({ id: patients.id })
-      .from(patients)
-      .where(eq(patients.id, patientId))
-      .limit(1);
-
-    if (patient === undefined) {
-      throw new PatientNotFoundError(patientId);
-    }
-
-    const created = await insertPatientAllergyWithAudit(
-      tx,
-      actor,
-      patientId,
-      recordedBy,
-      parsed,
-      clientMeta,
-    );
-
-    const [profRow] = await tx
-      .select({
-        id: professionals.id,
-        fullName: users.fullName,
-        councilType: professionals.councilType,
-        councilNumber: professionals.councilNumber,
-        councilUf: professionals.councilUf,
-        signatureTitlePt: professionals.signatureTitlePt,
-      })
-      .from(professionals)
-      .innerJoin(users, eq(professionals.userId, users.id))
-      .where(eq(professionals.id, recordedBy))
-      .limit(1);
-
-    if (profRow === undefined) {
-      throw new Error("Recorder professional not found");
-    }
-
-    return {
-      ...created,
-      recordedByProfessional: profRow,
-    };
-  });
-}
-
-/**
- * Updates an existing patient allergy alert in an atomic transaction with fail-closed auditing.
- */
-export async function updatePatientAllergy(
-  actor: AuthActor,
-  rawPatientId: string,
-  rawAllergyId: string,
-  rawInput: UpdateAllergyInput,
-  clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
-): Promise<PatientAllergyDetail> {
-  assertAuthorized(actor, "clinical_alerts", "update");
-
-  const patientId = patientIdParamSchema.parse(rawPatientId);
-  const allergyId = allergyIdParamSchema.parse(rawAllergyId);
-  const parsed = updateAllergySchema.parse(rawInput);
-
-  return db.transaction(async (tx) => {
-    const [existing] = await tx
-      .select()
-      .from(patientAllergies)
-      .where(
-        and(eq(patientAllergies.id, allergyId), eq(patientAllergies.patientId, patientId)),
-      )
-      .for("update")
-      .limit(1);
-
-    if (existing === undefined) {
-      throw new AllergyNotFoundError(allergyId);
-    }
-
-    const updateValues: Partial<typeof patientAllergies.$inferInsert> = {
-      updatedAt: new Date(),
-    };
-    const updatedFields: string[] = [];
-
-    const assign = <K extends keyof typeof patientAllergies.$inferInsert>(
-      key: K,
-      value: (typeof patientAllergies.$inferInsert)[K],
-    ): void => {
-      updateValues[key] = value;
-      updatedFields.push(String(key));
-    };
-
-    if (parsed.category !== undefined) assign("category", parsed.category);
-    if (parsed.substance !== undefined) assign("substance", parsed.substance);
-    if (parsed.reaction !== undefined) assign("reaction", parsed.reaction);
-    if (parsed.severity !== undefined) assign("severity", parsed.severity);
-    if (parsed.status !== undefined) assign("status", parsed.status);
-
-    const [updated] = await tx
-      .update(patientAllergies)
-      .set(updateValues)
-      .where(eq(patientAllergies.id, allergyId))
-      .returning();
-
-    if (updated === undefined) {
-      throw new AllergyNotFoundError(allergyId);
-    }
-
-    await recordAuditEvent(tx, {
-      actorId: actor.userId,
-      actorRole: resolveActorRole(actor),
-      action: "PATIENT_ALLERGY_UPDATED",
-      resourceType: "patient_allergy",
-      resourceId: updated.id,
-      patientId,
-      ipAddress: clientMeta?.ipAddress ?? null,
-      userAgent: clientMeta?.userAgent ?? null,
-      metadata: {
-        updatedFields,
-        status: updated.status,
-      },
-    });
-
-    const [profRow] = await tx
-      .select({
-        id: professionals.id,
-        fullName: users.fullName,
-        councilType: professionals.councilType,
-        councilNumber: professionals.councilNumber,
-        councilUf: professionals.councilUf,
-        signatureTitlePt: professionals.signatureTitlePt,
-      })
-      .from(professionals)
-      .innerJoin(users, eq(professionals.userId, users.id))
-      .where(eq(professionals.id, updated.recordedBy))
-      .limit(1);
-
-    if (profRow === undefined) {
-      throw new Error("Recorder professional not found");
-    }
-
-    return {
-      ...updated,
-      recordedByProfessional: profRow,
-    };
-  });
-}
-

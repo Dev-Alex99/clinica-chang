@@ -1,5 +1,5 @@
 {
-  "id": "3cdb8cb9-a951-4bca-9fe2-0698fb7f9fd1",
+  "id": "4fe9f517-e48b-4870-93a3-d3720c62df55",
   "prevId": "8cbed2ab-6977-4e26-9e2b-e1935cd8a8da",
   "version": "7",
   "dialect": "postgresql",
@@ -140,17 +140,17 @@
       "uniqueConstraints": {
         "clinics_slug_unique": {
           "name": "clinics_slug_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "slug"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "clinics_verification_prefix_unique": {
           "name": "clinics_verification_prefix_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "verification_prefix"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -248,9 +248,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "idx_sessions_expires_at": {
           "name": "idx_sessions_expires_at",
@@ -263,47 +263,47 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "sessions_user_id_users_id_fk": {
           "name": "sessions_user_id_users_id_fk",
           "tableFrom": "sessions",
+          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "sessions_active_clinic_id_clinics_id_fk": {
           "name": "sessions_active_clinic_id_clinics_id_fk",
           "tableFrom": "sessions",
+          "tableTo": "clinics",
           "columnsFrom": [
             "active_clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "sessions_token_hash_unique": {
           "name": "sessions_token_hash_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "token_hash"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -364,24 +364,24 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "user_mfa_recovery_codes_user_id_users_id_fk": {
           "name": "user_mfa_recovery_codes_user_id_users_id_fk",
           "tableFrom": "user_mfa_recovery_codes",
+          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -458,50 +458,50 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "user_roles_clinic_id_clinics_id_fk": {
           "name": "user_roles_clinic_id_clinics_id_fk",
           "tableFrom": "user_roles",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "user_roles_user_id_users_id_fk": {
           "name": "user_roles_user_id_users_id_fk",
           "tableFrom": "user_roles",
+          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "user_roles_granted_by_users_id_fk": {
           "name": "user_roles_granted_by_users_id_fk",
           "tableFrom": "user_roles",
+          "tableTo": "users",
           "columnsFrom": [
             "granted_by"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -604,10 +604,10 @@
       "uniqueConstraints": {
         "users_email_unique": {
           "name": "users_email_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "email"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -713,64 +713,64 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"professional_schedules\".\"is_active\" = TRUE",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "professional_schedules_clinic_id_clinics_id_fk": {
           "name": "professional_schedules_clinic_id_clinics_id_fk",
           "tableFrom": "professional_schedules",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "professional_schedules_professional_id_professionals_id_fk": {
           "name": "professional_schedules_professional_id_professionals_id_fk",
           "tableFrom": "professional_schedules",
+          "tableTo": "professionals",
           "columnsFrom": [
             "professional_id"
           ],
-          "tableTo": "professionals",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "professional_schedules_specialty_id_specialties_id_fk": {
           "name": "professional_schedules_specialty_id_specialties_id_fk",
           "tableFrom": "professional_schedules",
+          "tableTo": "specialties",
           "columnsFrom": [
             "specialty_id"
           ],
-          "tableTo": "specialties",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "professional_schedules_room_id_rooms_id_fk": {
           "name": "professional_schedules_room_id_rooms_id_fk",
           "tableFrom": "professional_schedules",
+          "tableTo": "rooms",
           "columnsFrom": [
             "room_id"
           ],
-          "tableTo": "rooms",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -824,41 +824,41 @@
         "professional_specialties_clinic_id_clinics_id_fk": {
           "name": "professional_specialties_clinic_id_clinics_id_fk",
           "tableFrom": "professional_specialties",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "professional_specialties_professional_id_professionals_id_fk": {
           "name": "professional_specialties_professional_id_professionals_id_fk",
           "tableFrom": "professional_specialties",
+          "tableTo": "professionals",
           "columnsFrom": [
             "professional_id"
           ],
-          "tableTo": "professionals",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "professional_specialties_specialty_id_specialties_id_fk": {
           "name": "professional_specialties_specialty_id_specialties_id_fk",
           "tableFrom": "professional_specialties",
+          "tableTo": "specialties",
           "columnsFrom": [
             "specialty_id"
           ],
-          "tableTo": "specialties",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -988,9 +988,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "uq_professionals_clinic_council": {
           "name": "uq_professionals_clinic_council",
@@ -1021,50 +1021,50 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "professionals_clinic_id_clinics_id_fk": {
           "name": "professionals_clinic_id_clinics_id_fk",
           "tableFrom": "professionals",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "professionals_user_id_users_id_fk": {
           "name": "professionals_user_id_users_id_fk",
           "tableFrom": "professionals",
+          "tableTo": "users",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "professionals_default_room_id_rooms_id_fk": {
           "name": "professionals_default_room_id_rooms_id_fk",
           "tableFrom": "professionals",
+          "tableTo": "rooms",
           "columnsFrom": [
             "default_room_id"
           ],
-          "tableTo": "rooms",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1150,34 +1150,34 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "rooms_clinic_id_clinics_id_fk": {
           "name": "rooms_clinic_id_clinics_id_fk",
           "tableFrom": "rooms",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "rooms_code_unique": {
           "name": "rooms_code_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "code"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -1274,34 +1274,34 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "specialties_clinic_id_clinics_id_fk": {
           "name": "specialties_clinic_id_clinics_id_fk",
           "tableFrom": "specialties",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "specialties_code_unique": {
           "name": "specialties_code_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "code"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -1485,51 +1485,51 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"patient_allergies\".\"status\" = 'ACTIVE'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "patient_allergies_clinic_id_clinics_id_fk": {
           "name": "patient_allergies_clinic_id_clinics_id_fk",
           "tableFrom": "patient_allergies",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "patient_allergies_patient_id_patients_id_fk": {
           "name": "patient_allergies_patient_id_patients_id_fk",
           "tableFrom": "patient_allergies",
+          "tableTo": "patients",
           "columnsFrom": [
             "patient_id"
           ],
-          "tableTo": "patients",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "patient_allergies_recorded_by_professionals_id_fk": {
           "name": "patient_allergies_recorded_by_professionals_id_fk",
           "tableFrom": "patient_allergies",
+          "tableTo": "professionals",
           "columnsFrom": [
             "recorded_by"
           ],
-          "tableTo": "professionals",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1632,77 +1632,77 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"patient_conditions\".\"clinical_status\" = 'ACTIVE'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "patient_conditions_clinic_id_clinics_id_fk": {
           "name": "patient_conditions_clinic_id_clinics_id_fk",
           "tableFrom": "patient_conditions",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "patient_conditions_patient_id_patients_id_fk": {
           "name": "patient_conditions_patient_id_patients_id_fk",
           "tableFrom": "patient_conditions",
+          "tableTo": "patients",
           "columnsFrom": [
             "patient_id"
           ],
-          "tableTo": "patients",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "patient_conditions_cid10_code_cid10_codes_code_fk": {
           "name": "patient_conditions_cid10_code_cid10_codes_code_fk",
           "tableFrom": "patient_conditions",
+          "tableTo": "cid10_codes",
           "columnsFrom": [
             "cid10_code"
           ],
-          "tableTo": "cid10_codes",
           "columnsTo": [
             "code"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "patient_conditions_ciap2_code_ciap2_codes_code_fk": {
           "name": "patient_conditions_ciap2_code_ciap2_codes_code_fk",
           "tableFrom": "patient_conditions",
+          "tableTo": "ciap2_codes",
           "columnsFrom": [
             "ciap2_code"
           ],
-          "tableTo": "ciap2_codes",
           "columnsTo": [
             "code"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "patient_conditions_recorded_by_professionals_id_fk": {
           "name": "patient_conditions_recorded_by_professionals_id_fk",
           "tableFrom": "patient_conditions",
+          "tableTo": "professionals",
           "columnsFrom": [
             "recorded_by"
           ],
-          "tableTo": "professionals",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1942,10 +1942,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"patients\".\"cpf\" IS NOT NULL",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "uq_patients_cns": {
           "name": "uq_patients_cns",
@@ -1958,10 +1958,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"patients\".\"cns\" IS NOT NULL",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "uq_patients_clinic_cpf": {
           "name": "uq_patients_clinic_cpf",
@@ -1980,10 +1980,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"patients\".\"cpf\" IS NOT NULL",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "uq_patients_clinic_cns": {
           "name": "uq_patients_clinic_cns",
@@ -2002,10 +2002,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"patients\".\"cns\" IS NOT NULL",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "idx_patients_birth_mother": {
           "name": "idx_patients_birth_mother",
@@ -2024,37 +2024,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "patients_clinic_id_clinics_id_fk": {
           "name": "patients_clinic_id_clinics_id_fk",
           "tableFrom": "patients",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "patients_created_by_users_id_fk": {
           "name": "patients_created_by_users_id_fk",
           "tableFrom": "patients",
+          "tableTo": "users",
           "columnsFrom": [
             "created_by"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2217,10 +2217,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"appointments\".\"status\" NOT IN ('CANCELLED', 'NO_SHOW')",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "idx_appointments_date_status": {
           "name": "idx_appointments_date_status",
@@ -2239,9 +2239,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "idx_appointments_clinic_date_status": {
           "name": "idx_appointments_clinic_date_status",
@@ -2266,89 +2266,89 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "appointments_clinic_id_clinics_id_fk": {
           "name": "appointments_clinic_id_clinics_id_fk",
           "tableFrom": "appointments",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "appointments_patient_id_patients_id_fk": {
           "name": "appointments_patient_id_patients_id_fk",
           "tableFrom": "appointments",
+          "tableTo": "patients",
           "columnsFrom": [
             "patient_id"
           ],
-          "tableTo": "patients",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "appointments_professional_id_professionals_id_fk": {
           "name": "appointments_professional_id_professionals_id_fk",
           "tableFrom": "appointments",
+          "tableTo": "professionals",
           "columnsFrom": [
             "professional_id"
           ],
-          "tableTo": "professionals",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "appointments_specialty_id_specialties_id_fk": {
           "name": "appointments_specialty_id_specialties_id_fk",
           "tableFrom": "appointments",
+          "tableTo": "specialties",
           "columnsFrom": [
             "specialty_id"
           ],
-          "tableTo": "specialties",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "appointments_room_id_rooms_id_fk": {
           "name": "appointments_room_id_rooms_id_fk",
           "tableFrom": "appointments",
+          "tableTo": "rooms",
           "columnsFrom": [
             "room_id"
           ],
-          "tableTo": "rooms",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "appointments_created_by_users_id_fk": {
           "name": "appointments_created_by_users_id_fk",
           "tableFrom": "appointments",
+          "tableTo": "users",
           "columnsFrom": [
             "created_by"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2514,10 +2514,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"encounters\".\"status\" IN ('WAITING', 'CALLED', 'IN_PROGRESS')",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "idx_encounters_checked_in_at": {
           "name": "idx_encounters_checked_in_at",
@@ -2530,9 +2530,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "idx_encounters_clinic_checked_in_at": {
           "name": "idx_encounters_clinic_checked_in_at",
@@ -2551,9 +2551,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "idx_encounters_clinic_called_at": {
           "name": "idx_encounters_clinic_called_at",
@@ -2572,10 +2572,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"encounters\".\"called_at\" IS NOT NULL",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "idx_encounters_patient_history": {
           "name": "idx_encounters_patient_history",
@@ -2594,112 +2594,112 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "encounters_clinic_id_clinics_id_fk": {
           "name": "encounters_clinic_id_clinics_id_fk",
           "tableFrom": "encounters",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "encounters_appointment_id_appointments_id_fk": {
           "name": "encounters_appointment_id_appointments_id_fk",
           "tableFrom": "encounters",
+          "tableTo": "appointments",
           "columnsFrom": [
             "appointment_id"
           ],
-          "tableTo": "appointments",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "encounters_patient_id_patients_id_fk": {
           "name": "encounters_patient_id_patients_id_fk",
           "tableFrom": "encounters",
+          "tableTo": "patients",
           "columnsFrom": [
             "patient_id"
           ],
-          "tableTo": "patients",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "encounters_professional_id_professionals_id_fk": {
           "name": "encounters_professional_id_professionals_id_fk",
           "tableFrom": "encounters",
+          "tableTo": "professionals",
           "columnsFrom": [
             "professional_id"
           ],
-          "tableTo": "professionals",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "encounters_specialty_id_specialties_id_fk": {
           "name": "encounters_specialty_id_specialties_id_fk",
           "tableFrom": "encounters",
+          "tableTo": "specialties",
           "columnsFrom": [
             "specialty_id"
           ],
-          "tableTo": "specialties",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "encounters_room_id_rooms_id_fk": {
           "name": "encounters_room_id_rooms_id_fk",
           "tableFrom": "encounters",
+          "tableTo": "rooms",
           "columnsFrom": [
             "room_id"
           ],
-          "tableTo": "rooms",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "encounters_checked_in_by_users_id_fk": {
           "name": "encounters_checked_in_by_users_id_fk",
           "tableFrom": "encounters",
+          "tableTo": "users",
           "columnsFrom": [
             "checked_in_by"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "encounters_appointment_id_unique": {
           "name": "encounters_appointment_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "appointment_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -2816,9 +2816,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "idx_attachments_encounter": {
           "name": "idx_attachments_encounter",
@@ -2831,86 +2831,86 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "attachments_clinic_id_clinics_id_fk": {
           "name": "attachments_clinic_id_clinics_id_fk",
           "tableFrom": "attachments",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "attachments_patient_id_patients_id_fk": {
           "name": "attachments_patient_id_patients_id_fk",
           "tableFrom": "attachments",
+          "tableTo": "patients",
           "columnsFrom": [
             "patient_id"
           ],
-          "tableTo": "patients",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "attachments_encounter_id_encounters_id_fk": {
           "name": "attachments_encounter_id_encounters_id_fk",
           "tableFrom": "attachments",
+          "tableTo": "encounters",
           "columnsFrom": [
             "encounter_id"
           ],
-          "tableTo": "encounters",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "attachments_clinical_record_id_clinical_records_id_fk": {
           "name": "attachments_clinical_record_id_clinical_records_id_fk",
           "tableFrom": "attachments",
+          "tableTo": "clinical_records",
           "columnsFrom": [
             "clinical_record_id"
           ],
-          "tableTo": "clinical_records",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "attachments_uploaded_by_users_id_fk": {
           "name": "attachments_uploaded_by_users_id_fk",
           "tableFrom": "attachments",
+          "tableTo": "users",
           "columnsFrom": [
             "uploaded_by"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "attachments_storage_key_unique": {
           "name": "attachments_storage_key_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "storage_key"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -2989,46 +2989,46 @@
         "clinical_document_files_clinic_id_clinics_id_fk": {
           "name": "clinical_document_files_clinic_id_clinics_id_fk",
           "tableFrom": "clinical_document_files",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "clinical_document_files_document_id_clinical_documents_id_fk": {
           "name": "clinical_document_files_document_id_clinical_documents_id_fk",
           "tableFrom": "clinical_document_files",
+          "tableTo": "clinical_documents",
           "columnsFrom": [
             "document_id"
           ],
-          "tableTo": "clinical_documents",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "clinical_document_files_storage_key_unique": {
           "name": "clinical_document_files_storage_key_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "storage_key"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "uq_clinical_document_files_document_kind": {
           "name": "uq_clinical_document_files_document_kind",
+          "nullsNotDistinct": false,
           "columns": [
             "document_id",
             "kind"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -3138,9 +3138,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "idx_clinical_documents_encounter": {
           "name": "idx_clinical_documents_encounter",
@@ -3153,73 +3153,73 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "clinical_documents_clinic_id_clinics_id_fk": {
           "name": "clinical_documents_clinic_id_clinics_id_fk",
           "tableFrom": "clinical_documents",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "clinical_documents_encounter_id_encounters_id_fk": {
           "name": "clinical_documents_encounter_id_encounters_id_fk",
           "tableFrom": "clinical_documents",
+          "tableTo": "encounters",
           "columnsFrom": [
             "encounter_id"
           ],
-          "tableTo": "encounters",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "clinical_documents_patient_id_patients_id_fk": {
           "name": "clinical_documents_patient_id_patients_id_fk",
           "tableFrom": "clinical_documents",
+          "tableTo": "patients",
           "columnsFrom": [
             "patient_id"
           ],
-          "tableTo": "patients",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "clinical_documents_professional_id_professionals_id_fk": {
           "name": "clinical_documents_professional_id_professionals_id_fk",
           "tableFrom": "clinical_documents",
+          "tableTo": "professionals",
           "columnsFrom": [
             "professional_id"
           ],
-          "tableTo": "professionals",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "clinical_documents_verification_code_unique": {
           "name": "clinical_documents_verification_code_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "verification_code"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -3293,50 +3293,50 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "clinical_record_addendums_clinic_id_clinics_id_fk": {
           "name": "clinical_record_addendums_clinic_id_clinics_id_fk",
           "tableFrom": "clinical_record_addendums",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "clinical_record_addendums_clinical_record_id_clinical_records_id_fk": {
           "name": "clinical_record_addendums_clinical_record_id_clinical_records_id_fk",
           "tableFrom": "clinical_record_addendums",
+          "tableTo": "clinical_records",
           "columnsFrom": [
             "clinical_record_id"
           ],
-          "tableTo": "clinical_records",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "clinical_record_addendums_author_professional_id_professionals_id_fk": {
           "name": "clinical_record_addendums_author_professional_id_professionals_id_fk",
           "tableFrom": "clinical_record_addendums",
+          "tableTo": "professionals",
           "columnsFrom": [
             "author_professional_id"
           ],
-          "tableTo": "professionals",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3508,9 +3508,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "idx_clinical_records_payload_gin": {
           "name": "idx_clinical_records_payload_gin",
@@ -3523,99 +3523,99 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "gin",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "clinical_records_clinic_id_clinics_id_fk": {
           "name": "clinical_records_clinic_id_clinics_id_fk",
           "tableFrom": "clinical_records",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "clinical_records_encounter_id_encounters_id_fk": {
           "name": "clinical_records_encounter_id_encounters_id_fk",
           "tableFrom": "clinical_records",
+          "tableTo": "encounters",
           "columnsFrom": [
             "encounter_id"
           ],
-          "tableTo": "encounters",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "clinical_records_patient_id_patients_id_fk": {
           "name": "clinical_records_patient_id_patients_id_fk",
           "tableFrom": "clinical_records",
+          "tableTo": "patients",
           "columnsFrom": [
             "patient_id"
           ],
-          "tableTo": "patients",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "clinical_records_professional_id_professionals_id_fk": {
           "name": "clinical_records_professional_id_professionals_id_fk",
           "tableFrom": "clinical_records",
+          "tableTo": "professionals",
           "columnsFrom": [
             "professional_id"
           ],
-          "tableTo": "professionals",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "clinical_records_specialty_id_specialties_id_fk": {
           "name": "clinical_records_specialty_id_specialties_id_fk",
           "tableFrom": "clinical_records",
+          "tableTo": "specialties",
           "columnsFrom": [
             "specialty_id"
           ],
-          "tableTo": "specialties",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "clinical_records_primary_cid10_code_cid10_codes_code_fk": {
           "name": "clinical_records_primary_cid10_code_cid10_codes_code_fk",
           "tableFrom": "clinical_records",
+          "tableTo": "cid10_codes",
           "columnsFrom": [
             "primary_cid10_code"
           ],
-          "tableTo": "cid10_codes",
           "columnsTo": [
             "code"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "clinical_records_encounter_id_unique": {
           "name": "clinical_records_encounter_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "encounter_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -3706,50 +3706,50 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "psychology_record_addendums_clinic_id_clinics_id_fk": {
           "name": "psychology_record_addendums_clinic_id_clinics_id_fk",
           "tableFrom": "psychology_record_addendums",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "psychology_record_addendums_psychology_record_id_psychology_records_id_fk": {
           "name": "psychology_record_addendums_psychology_record_id_psychology_records_id_fk",
           "tableFrom": "psychology_record_addendums",
+          "tableTo": "psychology_records",
           "columnsFrom": [
             "psychology_record_id"
           ],
-          "tableTo": "psychology_records",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "psychology_record_addendums_psychologist_id_professionals_id_fk": {
           "name": "psychology_record_addendums_psychologist_id_professionals_id_fk",
           "tableFrom": "psychology_record_addendums",
+          "tableTo": "professionals",
           "columnsFrom": [
             "psychologist_id"
           ],
-          "tableTo": "professionals",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3888,9 +3888,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "idx_psychology_records_psychologist": {
           "name": "idx_psychology_records_psychologist",
@@ -3909,73 +3909,73 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "psychology_records_clinic_id_clinics_id_fk": {
           "name": "psychology_records_clinic_id_clinics_id_fk",
           "tableFrom": "psychology_records",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "psychology_records_encounter_id_encounters_id_fk": {
           "name": "psychology_records_encounter_id_encounters_id_fk",
           "tableFrom": "psychology_records",
+          "tableTo": "encounters",
           "columnsFrom": [
             "encounter_id"
           ],
-          "tableTo": "encounters",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "psychology_records_patient_id_patients_id_fk": {
           "name": "psychology_records_patient_id_patients_id_fk",
           "tableFrom": "psychology_records",
+          "tableTo": "patients",
           "columnsFrom": [
             "patient_id"
           ],
-          "tableTo": "patients",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "psychology_records_psychologist_id_professionals_id_fk": {
           "name": "psychology_records_psychologist_id_professionals_id_fk",
           "tableFrom": "psychology_records",
+          "tableTo": "professionals",
           "columnsFrom": [
             "psychologist_id"
           ],
-          "tableTo": "professionals",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "psychology_records_encounter_id_unique": {
           "name": "psychology_records_encounter_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "encounter_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -4085,10 +4085,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"audit_logs\".\"patient_id\" IS NOT NULL",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "idx_audit_actor_time": {
           "name": "idx_audit_actor_time",
@@ -4107,9 +4107,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "idx_audit_created_at": {
           "name": "idx_audit_created_at",
@@ -4122,9 +4122,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "idx_audit_clinic_time": {
           "name": "idx_audit_clinic_time",
@@ -4143,9 +4143,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "idx_audit_resource": {
           "name": "idx_audit_resource",
@@ -4170,37 +4170,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "audit_logs_clinic_id_clinics_id_fk": {
           "name": "audit_logs_clinic_id_clinics_id_fk",
           "tableFrom": "audit_logs",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "audit_logs_actor_id_users_id_fk": {
           "name": "audit_logs_actor_id_users_id_fk",
           "tableFrom": "audit_logs",
+          "tableTo": "users",
           "columnsFrom": [
             "actor_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4281,15 +4281,15 @@
         "clinic_settings_updated_by_user_id_users_id_fk": {
           "name": "clinic_settings_updated_by_user_id_users_id_fk",
           "tableFrom": "clinic_settings",
+          "tableTo": "users",
           "columnsFrom": [
             "updated_by_user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4373,37 +4373,37 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "clinical_templates_clinic_id_clinics_id_fk": {
           "name": "clinical_templates_clinic_id_clinics_id_fk",
           "tableFrom": "clinical_templates",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "clinical_templates_professional_id_professionals_id_fk": {
           "name": "clinical_templates_professional_id_professionals_id_fk",
           "tableFrom": "clinical_templates",
+          "tableTo": "professionals",
           "columnsFrom": [
             "professional_id"
           ],
-          "tableTo": "professionals",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4567,9 +4567,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "idx_consent_terms_encounter": {
           "name": "idx_consent_terms_encounter",
@@ -4582,73 +4582,73 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "consent_terms_clinic_id_clinics_id_fk": {
           "name": "consent_terms_clinic_id_clinics_id_fk",
           "tableFrom": "consent_terms",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "consent_terms_patient_id_patients_id_fk": {
           "name": "consent_terms_patient_id_patients_id_fk",
           "tableFrom": "consent_terms",
+          "tableTo": "patients",
           "columnsFrom": [
             "patient_id"
           ],
-          "tableTo": "patients",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "consent_terms_encounter_id_encounters_id_fk": {
           "name": "consent_terms_encounter_id_encounters_id_fk",
           "tableFrom": "consent_terms",
+          "tableTo": "encounters",
           "columnsFrom": [
             "encounter_id"
           ],
-          "tableTo": "encounters",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "consent_terms_professional_id_professionals_id_fk": {
           "name": "consent_terms_professional_id_professionals_id_fk",
           "tableFrom": "consent_terms",
+          "tableTo": "professionals",
           "columnsFrom": [
             "professional_id"
           ],
-          "tableTo": "professionals",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "consent_terms_token_hash_unique": {
           "name": "consent_terms_token_hash_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "token_hash"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -4741,9 +4741,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "idx_document_share_links_expires_at": {
           "name": "idx_document_share_links_expires_at",
@@ -4756,60 +4756,60 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "document_share_links_clinic_id_clinics_id_fk": {
           "name": "document_share_links_clinic_id_clinics_id_fk",
           "tableFrom": "document_share_links",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "document_share_links_document_id_clinical_documents_id_fk": {
           "name": "document_share_links_document_id_clinical_documents_id_fk",
           "tableFrom": "document_share_links",
+          "tableTo": "clinical_documents",
           "columnsFrom": [
             "document_id"
           ],
-          "tableTo": "clinical_documents",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "document_share_links_created_by_user_id_users_id_fk": {
           "name": "document_share_links_created_by_user_id_users_id_fk",
           "tableFrom": "document_share_links",
+          "tableTo": "users",
           "columnsFrom": [
             "created_by_user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "document_share_links_token_hash_unique": {
           "name": "document_share_links_token_hash_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "token_hash"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -4970,9 +4970,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "idx_exam_orders_encounter": {
           "name": "idx_exam_orders_encounter",
@@ -4985,115 +4985,115 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "exam_orders_clinic_id_clinics_id_fk": {
           "name": "exam_orders_clinic_id_clinics_id_fk",
           "tableFrom": "exam_orders",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "exam_orders_patient_id_patients_id_fk": {
           "name": "exam_orders_patient_id_patients_id_fk",
           "tableFrom": "exam_orders",
+          "tableTo": "patients",
           "columnsFrom": [
             "patient_id"
           ],
-          "tableTo": "patients",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "exam_orders_encounter_id_encounters_id_fk": {
           "name": "exam_orders_encounter_id_encounters_id_fk",
           "tableFrom": "exam_orders",
+          "tableTo": "encounters",
           "columnsFrom": [
             "encounter_id"
           ],
-          "tableTo": "encounters",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "exam_orders_source_document_id_clinical_documents_id_fk": {
           "name": "exam_orders_source_document_id_clinical_documents_id_fk",
           "tableFrom": "exam_orders",
+          "tableTo": "clinical_documents",
           "columnsFrom": [
             "source_document_id"
           ],
-          "tableTo": "clinical_documents",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "exam_orders_requested_by_professional_id_professionals_id_fk": {
           "name": "exam_orders_requested_by_professional_id_professionals_id_fk",
           "tableFrom": "exam_orders",
+          "tableTo": "professionals",
           "columnsFrom": [
             "requested_by_professional_id"
           ],
-          "tableTo": "professionals",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "exam_orders_result_attachment_id_attachments_id_fk": {
           "name": "exam_orders_result_attachment_id_attachments_id_fk",
           "tableFrom": "exam_orders",
+          "tableTo": "attachments",
           "columnsFrom": [
             "result_attachment_id"
           ],
-          "tableTo": "attachments",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "exam_orders_recorded_by_user_id_users_id_fk": {
           "name": "exam_orders_recorded_by_user_id_users_id_fk",
           "tableFrom": "exam_orders",
+          "tableTo": "users",
           "columnsFrom": [
             "recorded_by_user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "exam_orders_reviewed_by_professional_id_professionals_id_fk": {
           "name": "exam_orders_reviewed_by_professional_id_professionals_id_fk",
           "tableFrom": "exam_orders",
+          "tableTo": "professionals",
           "columnsFrom": [
             "reviewed_by_professional_id"
           ],
-          "tableTo": "professionals",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5222,9 +5222,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "idx_internal_referrals_patient": {
           "name": "idx_internal_referrals_patient",
@@ -5243,9 +5243,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "idx_internal_referrals_source_encounter": {
           "name": "idx_internal_referrals_source_encounter",
@@ -5258,102 +5258,102 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "internal_referrals_clinic_id_clinics_id_fk": {
           "name": "internal_referrals_clinic_id_clinics_id_fk",
           "tableFrom": "internal_referrals",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "internal_referrals_patient_id_patients_id_fk": {
           "name": "internal_referrals_patient_id_patients_id_fk",
           "tableFrom": "internal_referrals",
+          "tableTo": "patients",
           "columnsFrom": [
             "patient_id"
           ],
-          "tableTo": "patients",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "internal_referrals_source_encounter_id_encounters_id_fk": {
           "name": "internal_referrals_source_encounter_id_encounters_id_fk",
           "tableFrom": "internal_referrals",
+          "tableTo": "encounters",
           "columnsFrom": [
             "source_encounter_id"
           ],
-          "tableTo": "encounters",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "internal_referrals_from_professional_id_professionals_id_fk": {
           "name": "internal_referrals_from_professional_id_professionals_id_fk",
           "tableFrom": "internal_referrals",
+          "tableTo": "professionals",
           "columnsFrom": [
             "from_professional_id"
           ],
-          "tableTo": "professionals",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "internal_referrals_target_specialty_id_specialties_id_fk": {
           "name": "internal_referrals_target_specialty_id_specialties_id_fk",
           "tableFrom": "internal_referrals",
+          "tableTo": "specialties",
           "columnsFrom": [
             "target_specialty_id"
           ],
-          "tableTo": "specialties",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "internal_referrals_target_professional_id_professionals_id_fk": {
           "name": "internal_referrals_target_professional_id_professionals_id_fk",
           "tableFrom": "internal_referrals",
+          "tableTo": "professionals",
           "columnsFrom": [
             "target_professional_id"
           ],
-          "tableTo": "professionals",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "internal_referrals_resolved_by_user_id_users_id_fk": {
           "name": "internal_referrals_resolved_by_user_id_users_id_fk",
           "tableFrom": "internal_referrals",
+          "tableTo": "users",
           "columnsFrom": [
             "resolved_by_user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5485,50 +5485,50 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "patient_medications_clinic_id_clinics_id_fk": {
           "name": "patient_medications_clinic_id_clinics_id_fk",
           "tableFrom": "patient_medications",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "patient_medications_patient_id_patients_id_fk": {
           "name": "patient_medications_patient_id_patients_id_fk",
           "tableFrom": "patient_medications",
+          "tableTo": "patients",
           "columnsFrom": [
             "patient_id"
           ],
-          "tableTo": "patients",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "patient_medications_recorded_by_professional_id_professionals_id_fk": {
           "name": "patient_medications_recorded_by_professional_id_professionals_id_fk",
           "tableFrom": "patient_medications",
+          "tableTo": "professionals",
           "columnsFrom": [
             "recorded_by_professional_id"
           ],
-          "tableTo": "professionals",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5616,9 +5616,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "idx_patient_onboarding_links_patient": {
           "name": "idx_patient_onboarding_links_patient",
@@ -5631,60 +5631,60 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "patient_onboarding_links_clinic_id_clinics_id_fk": {
           "name": "patient_onboarding_links_clinic_id_clinics_id_fk",
           "tableFrom": "patient_onboarding_links",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "patient_onboarding_links_created_by_user_id_users_id_fk": {
           "name": "patient_onboarding_links_created_by_user_id_users_id_fk",
           "tableFrom": "patient_onboarding_links",
+          "tableTo": "users",
           "columnsFrom": [
             "created_by_user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "patient_onboarding_links_patient_id_patients_id_fk": {
           "name": "patient_onboarding_links_patient_id_patients_id_fk",
           "tableFrom": "patient_onboarding_links",
+          "tableTo": "patients",
           "columnsFrom": [
             "patient_id"
           ],
-          "tableTo": "patients",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "patient_onboarding_links_token_hash_unique": {
           "name": "patient_onboarding_links_token_hash_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "token_hash"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -5816,30 +5816,30 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
-        "idx_payments_paid_at_status": {
-          "name": "idx_payments_paid_at_status",
+        "idx_payments_clinic_paid_at": {
+          "name": "idx_payments_clinic_paid_at",
           "columns": [
             {
-              "expression": "paid_at",
+              "expression": "clinic_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "status",
+              "expression": "paid_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "idx_payments_patient": {
           "name": "idx_payments_patient",
@@ -5852,88 +5852,80 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "payments_clinic_id_clinics_id_fk": {
           "name": "payments_clinic_id_clinics_id_fk",
           "tableFrom": "payments",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "payments_patient_id_patients_id_fk": {
           "name": "payments_patient_id_patients_id_fk",
           "tableFrom": "payments",
+          "tableTo": "patients",
           "columnsFrom": [
             "patient_id"
           ],
-          "tableTo": "patients",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "payments_appointment_id_appointments_id_fk": {
           "name": "payments_appointment_id_appointments_id_fk",
           "tableFrom": "payments",
+          "tableTo": "appointments",
           "columnsFrom": [
             "appointment_id"
           ],
-          "tableTo": "appointments",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "payments_encounter_id_encounters_id_fk": {
           "name": "payments_encounter_id_encounters_id_fk",
           "tableFrom": "payments",
+          "tableTo": "encounters",
           "columnsFrom": [
             "encounter_id"
           ],
-          "tableTo": "encounters",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "payments_received_by_user_id_users_id_fk": {
           "name": "payments_received_by_user_id_users_id_fk",
           "tableFrom": "payments",
+          "tableTo": "users",
           "columnsFrom": [
             "received_by_user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "payments_receipt_number_unique": {
-          "name": "payments_receipt_number_unique",
-          "columns": [
-            "receipt_number"
-          ],
-          "nullsNotDistinct": false
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
         "chk_payments_amount_positive": {
@@ -6042,50 +6034,50 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "schedule_blocks_clinic_id_clinics_id_fk": {
           "name": "schedule_blocks_clinic_id_clinics_id_fk",
           "tableFrom": "schedule_blocks",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "schedule_blocks_professional_id_professionals_id_fk": {
           "name": "schedule_blocks_professional_id_professionals_id_fk",
           "tableFrom": "schedule_blocks",
+          "tableTo": "professionals",
           "columnsFrom": [
             "professional_id"
           ],
-          "tableTo": "professionals",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "schedule_blocks_created_by_user_id_users_id_fk": {
           "name": "schedule_blocks_created_by_user_id_users_id_fk",
           "tableFrom": "schedule_blocks",
+          "tableTo": "users",
           "columnsFrom": [
             "created_by_user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6174,9 +6166,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "idx_service_prices_active_name": {
           "name": "idx_service_prices_active_name",
@@ -6195,47 +6187,47 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "service_prices_clinic_id_clinics_id_fk": {
           "name": "service_prices_clinic_id_clinics_id_fk",
           "tableFrom": "service_prices",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "service_prices_specialty_id_specialties_id_fk": {
           "name": "service_prices_specialty_id_specialties_id_fk",
           "tableFrom": "service_prices",
+          "tableTo": "specialties",
           "columnsFrom": [
             "specialty_id"
           ],
-          "tableTo": "specialties",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "service_prices_name_unique": {
           "name": "service_prices_name_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "name"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -6347,9 +6339,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "idx_tv_display_devices_pairing_expires": {
           "name": "idx_tv_display_devices_pairing_expires",
@@ -6362,54 +6354,54 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "tv_display_devices_clinic_id_clinics_id_fk": {
           "name": "tv_display_devices_clinic_id_clinics_id_fk",
           "tableFrom": "tv_display_devices",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "tv_display_devices_paired_by_user_id_users_id_fk": {
           "name": "tv_display_devices_paired_by_user_id_users_id_fk",
           "tableFrom": "tv_display_devices",
+          "tableTo": "users",
           "columnsFrom": [
             "paired_by_user_id"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "tv_display_devices_pairing_code_unique": {
           "name": "tv_display_devices_pairing_code_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "pairing_code"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "tv_display_devices_device_token_hash_unique": {
           "name": "tv_display_devices_device_token_hash_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "device_token_hash"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -6457,9 +6449,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -6571,64 +6563,64 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"patient_allergy_reports\".\"status\" = 'PENDING_REVIEW'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "patient_allergy_reports_clinic_id_clinics_id_fk": {
           "name": "patient_allergy_reports_clinic_id_clinics_id_fk",
           "tableFrom": "patient_allergy_reports",
+          "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
           ],
-          "tableTo": "clinics",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "patient_allergy_reports_patient_id_patients_id_fk": {
           "name": "patient_allergy_reports_patient_id_patients_id_fk",
           "tableFrom": "patient_allergy_reports",
+          "tableTo": "patients",
           "columnsFrom": [
             "patient_id"
           ],
-          "tableTo": "patients",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "patient_allergy_reports_onboarding_link_id_patient_onboarding_links_id_fk": {
           "name": "patient_allergy_reports_onboarding_link_id_patient_onboarding_links_id_fk",
           "tableFrom": "patient_allergy_reports",
+          "tableTo": "patient_onboarding_links",
           "columnsFrom": [
             "onboarding_link_id"
           ],
-          "tableTo": "patient_onboarding_links",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "patient_allergy_reports_reviewed_by_professional_id_professionals_id_fk": {
           "name": "patient_allergy_reports_reviewed_by_professional_id_professionals_id_fk",
           "tableFrom": "patient_allergy_reports",
+          "tableTo": "professionals",
           "columnsFrom": [
             "reviewed_by_professional_id"
           ],
-          "tableTo": "professionals",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6694,9 +6686,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -6704,17 +6696,17 @@
       "uniqueConstraints": {
         "tv_pairing_requests_pairing_code_unique": {
           "name": "tv_pairing_requests_pairing_code_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "pairing_code"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "tv_pairing_requests_device_token_hash_unique": {
           "name": "tv_pairing_requests_device_token_hash_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "device_token_hash"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -7044,10 +7036,10 @@
     }
   },
   "schemas": {},
-  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
+  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

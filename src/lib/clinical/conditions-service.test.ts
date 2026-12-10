@@ -1,23 +1,14 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ZodError } from "zod";
-import type { AppDatabase } from "@/db";
-import {
-  auditLogs,
-  ciap2Codes,
-  cid10Codes,
-  patients,
-  professionals,
-  users,
-} from "@/db/schema";
+import { auditLogs, ciap2Codes, cid10Codes, users } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
-import type { TenantScope } from "@/db/tenant-scope";
-import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
-import type { TestDatabases } from "@/test/test-clinic";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { PatientNotFoundError } from "@/lib/patients/patient-service";
+import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
+import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import { ClinicalValidationError } from "./clinical-service";
 import {
   ConditionNotFoundError,
@@ -26,16 +17,33 @@ import {
   updatePatientCondition,
 } from "./conditions-service";
 
+function staffActor(userId: string, role: "SECRETARY" | "ADMIN"): AuthActor {
+  return { userId, roles: [role], isActive: true, professionalId: null, councilType: null, councilNumber: null };
+}
+
+async function doctorIn(databases: TestDatabases, clinic: TestClinic, fullName: string): Promise<AuthActor> {
+  const { userId, professionalId } = await clinic.fixtures.professional({ councilType: "CRM" });
+  await databases.owner.update(users).set({ fullName }).where(eq(users.id, userId));
+  return {
+    userId,
+    roles: ["DOCTOR"],
+    isActive: true,
+    professionalId,
+    councilType: "CRM",
+    councilNumber: "TESTE-123",
+    councilActive: true,
+  };
+}
+
 describe("Patient chronic conditions service integration tests", () => {
   let databases: TestDatabases;
-  let scope: TenantScope;
-  let db: AppDatabase;
-
-  const runSuffix = generateUuidV7().replace(/-/g, "").slice(-10);
+  let clinic: TestClinic;
+  let otherClinic: TestClinic;
 
   let doctorActor: AuthActor;
   let secretaryActor: AuthActor;
   let adminActor: AuthActor;
+  let doctorOfOtherClinic: AuthActor;
   let patientId: string;
   let createdConditionId: string;
 
@@ -46,53 +54,16 @@ describe("Patient chronic conditions service integration tests", () => {
 
   beforeAll(async () => {
     databases = openTestDatabases();
-    db = databases.owner;
-    scope = (await createTestClinic(databases)).scope;
+    clinic = await createTestClinic(databases);
+    otherClinic = await createTestClinic(databases);
 
-    const doctorUserId = generateUuidV7();
-    const doctorProfId = generateUuidV7();
-    const secretaryUserId = generateUuidV7();
-    const adminUserId = generateUuidV7();
+    doctorActor = await doctorIn(databases, clinic, "Dr. Carlos Chang Condições");
+    secretaryActor = staffActor(await clinic.fixtures.user({ roles: ["SECRETARY"] }), "SECRETARY");
+    adminActor = staffActor(await clinic.fixtures.user({ roles: ["ADMIN"] }), "ADMIN");
+    doctorOfOtherClinic = await doctorIn(databases, otherClinic, "Dra. Outra Clínica");
 
-    const dummyHash =
-      "scrypt$N=16384,r=8,p=1$00112233445566778899aabbccddeeff$00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
-
-    await scope.run((tx) =>
-      tx.insert(users).values([
-        {
-          id: doctorUserId,
-          email: `doc.cond.${runSuffix}@clinicachang.local`,
-          passwordHash: dummyHash,
-          fullName: "Dr. Carlos Chang Condições",
-        },
-        {
-          id: secretaryUserId,
-          email: `sec.cond.${runSuffix}@clinicachang.local`,
-          passwordHash: dummyHash,
-          fullName: "Secretária Condições Teste",
-        },
-        {
-          id: adminUserId,
-          email: `adm.cond.${runSuffix}@clinicachang.local`,
-          passwordHash: dummyHash,
-          fullName: "Admin Condições Teste",
-        },
-      ]),
-    );
-
-    await scope.run((tx) =>
-      tx.insert(professionals).values({
-        id: doctorProfId,
-        userId: doctorUserId,
-        councilType: "CRM",
-        councilNumber: `M${runSuffix.slice(-6)}`,
-        councilUf: "BA",
-        cboCode: "225125",
-        signatureTitlePt: `Dr. Carlos Chang Condições — CRM-BA M${runSuffix.slice(-6)}`,
-      }),
-    );
-
-    await db
+    // CID-10 and CIAP-2 are global catalogs, shared by every clinic.
+    await databases.owner
       .insert(cid10Codes)
       .values([
         {
@@ -108,7 +79,7 @@ describe("Patient chronic conditions service integration tests", () => {
       ])
       .onConflictDoNothing({ target: cid10Codes.code });
 
-    await db
+    await databases.owner
       .insert(ciap2Codes)
       .values([
         {
@@ -120,46 +91,7 @@ describe("Patient chronic conditions service integration tests", () => {
       ])
       .onConflictDoNothing({ target: ciap2Codes.code });
 
-    patientId = generateUuidV7();
-    await scope.run((tx) =>
-      tx.insert(patients).values({
-        id: patientId,
-        fullName: `Paciente Condições ${runSuffix}`,
-        birthDate: "1975-08-21",
-        biologicalSex: "MALE",
-        motherName: "Ana Teste",
-        phone: "71999998888",
-        createdBy: secretaryUserId,
-      }),
-    );
-
-    doctorActor = {
-      userId: doctorUserId,
-      roles: ["DOCTOR"],
-      isActive: true,
-      professionalId: doctorProfId,
-      councilType: "CRM",
-      councilNumber: `M${runSuffix.slice(-6)}`,
-      councilActive: true,
-    };
-
-    secretaryActor = {
-      userId: secretaryUserId,
-      roles: ["SECRETARY"],
-      isActive: true,
-      professionalId: null,
-      councilType: null,
-      councilNumber: null,
-    };
-
-    adminActor = {
-      userId: adminUserId,
-      roles: ["ADMIN"],
-      isActive: true,
-      professionalId: null,
-      councilType: null,
-      councilNumber: null,
-    };
+    patientId = await clinic.fixtures.patient();
   });
 
   afterAll(async () => {
@@ -168,7 +100,7 @@ describe("Patient chronic conditions service integration tests", () => {
 
   it("creates and lists chronic conditions with atomic audit logs", async () => {
     const created = await createPatientCondition(
-      scope,
+      clinic.scope,
       doctorActor,
       patientId,
       {
@@ -193,11 +125,11 @@ describe("Patient chronic conditions service integration tests", () => {
     expect(created.recordedByProfessional.fullName).toBe("Dr. Carlos Chang Condições");
     expect(created.recordedByProfessional.councilType).toBe("CRM");
 
-    const listed = await listPatientConditions(scope, doctorActor, patientId, clientMeta);
+    const listed = await listPatientConditions(clinic.scope, doctorActor, patientId, clientMeta);
     expect(listed.length).toBeGreaterThanOrEqual(1);
     expect(listed.some((item) => item.id === created.id)).toBe(true);
 
-    const createdAudits = await db
+    const createdAudits = await databases.owner
       .select()
       .from(auditLogs)
       .where(
@@ -210,7 +142,7 @@ describe("Patient chronic conditions service integration tests", () => {
     expect(createdAudits[0]?.patientId).toBe(patientId);
     expect(createdAudits[0]?.resourceType).toBe("patient_condition");
 
-    const viewedAudits = await db
+    const viewedAudits = await databases.owner
       .select()
       .from(auditLogs)
       .where(
@@ -224,7 +156,7 @@ describe("Patient chronic conditions service integration tests", () => {
 
   it("resolves and reactivates a chronic condition with audit trail", async () => {
     const resolved = await updatePatientCondition(
-      scope,
+      clinic.scope,
       doctorActor,
       patientId,
       {
@@ -240,7 +172,7 @@ describe("Patient chronic conditions service integration tests", () => {
     expect(resolved.notes).toContain("normalizada");
 
     const reactivated = await updatePatientCondition(
-      scope,
+      clinic.scope,
       doctorActor,
       patientId,
       {
@@ -255,7 +187,7 @@ describe("Patient chronic conditions service integration tests", () => {
     expect(reactivated.clinicalStatus).toBe("ACTIVE");
     expect(reactivated.notes).toContain("Recidiva");
 
-    const updateAudits = await db
+    const updateAudits = await databases.owner
       .select()
       .from(auditLogs)
       .where(
@@ -269,12 +201,12 @@ describe("Patient chronic conditions service integration tests", () => {
 
   it("rejects unknown patients, unknown conditions, invalid catalog codes, and malformed payloads", async () => {
     await expect(
-      listPatientConditions(scope, doctorActor, generateUuidV7(), clientMeta),
+      listPatientConditions(clinic.scope, doctorActor, generateUuidV7(), clientMeta),
     ).rejects.toBeInstanceOf(PatientNotFoundError);
 
     await expect(
       createPatientCondition(
-        scope,
+        clinic.scope,
         doctorActor,
         generateUuidV7(),
         { description: "Asma brônquica" },
@@ -284,7 +216,7 @@ describe("Patient chronic conditions service integration tests", () => {
 
     await expect(
       createPatientCondition(
-        scope,
+        clinic.scope,
         doctorActor,
         patientId,
         { description: "Condição com CID inexistente", cid10Code: "Z99.9" },
@@ -294,7 +226,7 @@ describe("Patient chronic conditions service integration tests", () => {
 
     await expect(
       updatePatientCondition(
-        scope,
+        clinic.scope,
         doctorActor,
         patientId,
         { conditionId: generateUuidV7(), clinicalStatus: "RESOLVED" },
@@ -304,7 +236,7 @@ describe("Patient chronic conditions service integration tests", () => {
 
     await expect(
       createPatientCondition(
-        scope,
+        clinic.scope,
         doctorActor,
         patientId,
         { description: "A" },
@@ -314,7 +246,7 @@ describe("Patient chronic conditions service integration tests", () => {
 
     await expect(
       updatePatientCondition(
-        scope,
+        clinic.scope,
         doctorActor,
         patientId,
         { conditionId: createdConditionId },
@@ -327,7 +259,7 @@ describe("Patient chronic conditions service integration tests", () => {
     for (const deniedActor of [secretaryActor, adminActor]) {
       let readError: unknown;
       try {
-        await listPatientConditions(scope, deniedActor, patientId, clientMeta);
+        await listPatientConditions(clinic.scope, deniedActor, patientId, clientMeta);
       } catch (error: unknown) {
         readError = error;
       }
@@ -339,7 +271,7 @@ describe("Patient chronic conditions service integration tests", () => {
       let createError: unknown;
       try {
         await createPatientCondition(
-          scope,
+          clinic.scope,
           deniedActor,
           patientId,
           { description: "Diabetes mellitus tipo 2", cid10Code: "E11" },
@@ -356,7 +288,7 @@ describe("Patient chronic conditions service integration tests", () => {
       let updateError: unknown;
       try {
         await updatePatientCondition(
-          scope,
+          clinic.scope,
           deniedActor,
           patientId,
           { conditionId: createdConditionId, clinicalStatus: "RESOLVED" },
@@ -370,5 +302,28 @@ describe("Patient chronic conditions service integration tests", () => {
         expect(updateError.statusCode).toBe(403);
       }
     }
+  });
+
+  it("answers NotFound when another clinic reads, records or updates this clinic's conditions, and changes nothing", async () => {
+    await expect(
+      listPatientConditions(otherClinic.scope, doctorOfOtherClinic, patientId, clientMeta),
+    ).rejects.toBeInstanceOf(PatientNotFoundError);
+    await expect(
+      createPatientCondition(otherClinic.scope, doctorOfOtherClinic, patientId, { description: "Asma brônquica" }, clientMeta),
+    ).rejects.toBeInstanceOf(PatientNotFoundError);
+    await expect(
+      updatePatientCondition(
+        otherClinic.scope,
+        doctorOfOtherClinic,
+        patientId,
+        { conditionId: createdConditionId, clinicalStatus: "RESOLVED" },
+        clientMeta,
+      ),
+    ).rejects.toBeInstanceOf(ConditionNotFoundError);
+
+    const listed = await listPatientConditions(clinic.scope, doctorActor, patientId, clientMeta);
+    expect(listed.map(({ id, clinicalStatus }) => ({ id, clinicalStatus }))).toEqual([
+      { id: createdConditionId, clinicalStatus: "ACTIVE" },
+    ]);
   });
 });
