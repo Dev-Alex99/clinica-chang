@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { patientAllergies, patientMedications } from "@/db/schema";
 import type { DbOrTx } from "@/lib/audit/audit-service";
@@ -151,17 +150,16 @@ export async function approvePrescriptionIssuance(
 
 /**
  * `PRESCRIPTION_SAFETY_OVERRIDDEN` metadata. Alert ids embed medication and allergy
- * names, so they are stored as SHA-256 digests that match the ids in the document's
- * `safetyReview`; the justification never leaves the document.
+ * names, and any digest of them can be reversed by trying catalog × allergy pairs, so
+ * the audit row keeps only each alert's position in the document's
+ * `safetyReview.alerts` (the row's `resourceId` names the document) and its kind.
+ * The justification never leaves the document.
  */
 export function prescriptionSafetyOverrideAuditMetadata(
   overriddenAlerts: readonly OverriddenAlert[],
 ): Record<string, unknown> {
   return {
-    alerts: overriddenAlerts.map((alert) => ({
-      idSha256: createHash("sha256").update(alert.id).digest("hex"),
-      kind: alert.kind,
-    })),
+    alerts: overriddenAlerts.map(({ alertIndex, kind }) => ({ alertIndex, kind })),
   };
 }
 

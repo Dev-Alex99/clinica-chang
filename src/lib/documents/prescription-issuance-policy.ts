@@ -131,6 +131,8 @@ export interface PrescriptionIssuanceFacts extends PatientSafetyFacts {
 export interface OverriddenAlert {
   readonly id: string;
   readonly kind: SafetyAlertKind;
+  /** Position in the issued document's `safetyReview.alerts`. */
+  readonly alertIndex: number;
 }
 
 /** Per-item snapshot stored with the prescription, so history never follows catalog edits. */
@@ -531,6 +533,8 @@ export function decidePrescriptionIssuance(
         justification: request.safetyOverride.justification,
       },
     },
-    overriddenAlerts: criticalAlerts.map(({ id, kind }) => ({ id, kind })),
+    overriddenAlerts: alerts.flatMap(({ id, kind, severity }, alertIndex) =>
+      severity === "CRITICAL" ? [{ id, kind, alertIndex }] : [],
+    ),
   };
 }

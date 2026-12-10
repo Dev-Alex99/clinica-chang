@@ -306,8 +306,9 @@ describe("prescription issuance safety (server-side)", () => {
     expect(overrideAudits).toHaveLength(1);
     expect(overrideAudits[0]?.actorId).toBe(doctorActor.userId);
     expect(overrideAudits[0]?.patientId).toBe(target.patientId);
+    // The position in the document's safetyReview.alerts: nothing derived from drug or allergy names.
     expect(overrideAudits[0]?.metadata).toEqual({
-      alerts: [{ idSha256: sha256(alertIds[0] ?? ""), kind: "ALLERGY_CROSS_REACTIVITY" }],
+      alerts: [{ alertIndex: 0, kind: "ALLERGY_CROSS_REACTIVITY" }],
     });
   });
 

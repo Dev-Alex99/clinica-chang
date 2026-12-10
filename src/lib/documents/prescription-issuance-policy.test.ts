@@ -76,7 +76,7 @@ describe("decidePrescriptionIssuance", () => {
         alerts: [{ id: criticalIds[0], kind: "ALLERGY_CROSS_REACTIVITY", severity: "CRITICAL" }],
         override: { acknowledgedAlertIds: criticalIds, justification: JUSTIFICATION },
       },
-      overriddenAlerts: [{ id: criticalIds[0], kind: "ALLERGY_CROSS_REACTIVITY" }],
+      overriddenAlerts: [{ id: criticalIds[0], kind: "ALLERGY_CROSS_REACTIVITY", alertIndex: 0 }],
     });
   });
 
