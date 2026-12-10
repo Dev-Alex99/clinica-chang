@@ -107,6 +107,20 @@ describe("Postgres rate limit store", () => {
     expect((await pastStore.consume(staleKey, rule)).count).toBe(1);
   });
 
+  it("keeps a counter that expired less than an hour before another instance's clock", async () => {
+    const rule = { maxRequests: 5, windowMs: 60_000 };
+    const key = rateLimitKey("skewed", uniqueSubject());
+    const store = createPostgresRateLimitStore(dbA, { now: () => new Date(WINDOW_START_MS + 30_000) });
+    await store.consume(key, rule);
+
+    const aheadStore = createPostgresRateLimitStore(dbB, {
+      now: () => new Date(WINDOW_START_MS + 30 * 60_000),
+    });
+    await aheadStore.consume(rateLimitKey("fresh", uniqueSubject()), rule);
+
+    expect((await store.consume(key, rule)).count).toBe(2);
+  });
+
   it("rejects invalid rules", async () => {
     const store = createPostgresRateLimitStore(dbA);
     const key = rateLimitKey("invalid", uniqueSubject());

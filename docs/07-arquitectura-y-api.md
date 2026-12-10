@@ -209,7 +209,7 @@ flowchart LR
    - **MFA (TOTP)** obligatorio para `PSYCHOLOGIST` y `ADMIN`, y fuertemente recomendado (configurable como obligatorio) para `DOCTOR`.
    - Expiración de sesión por inactividad: **30 minutos** en consultorios y **15 minutos** en terminales compartidos de recepción; expiración absoluta de **12 horas** (jornada laboral).
    - *Rate limiting* progresivo en `/auth/login` y `/documents/verify/:code`.
-4. **Límites de las rutas públicas (`/api/public/*`)**: Los contadores viven en PostgreSQL (`rate_limit_counters`, ventana fija, compartidos entre instancias) y solo guardan el SHA-256 de (ruta, alcance, sujeto): nunca la IP, el token ni el usuario en claro. Al superar un límite se responde `429` con `Retry-After` y "Muitas tentativas. Aguarde alguns minutos e tente novamente."; el log registra la ruta, el alcance y el contador. Los valores viven en `PUBLIC_RATE_LIMITS` (`src/lib/rate-limit/public-route.ts`).
+4. **Límites de las rutas públicas (`/api/public/*`)**: Los contadores viven en PostgreSQL (`rate_limit_counters`, ventana fija, compartidos entre instancias; los contadores vencidos se podan con una hora de margen, para que una instancia con el reloj adelantado no borre contadores aún vigentes) y solo guardan el SHA-256 de (ruta, alcance, sujeto): nunca la IP, el token ni el usuario en claro. Al superar un límite se responde `429` con `Retry-After` y "Muitas tentativas. Aguarde alguns minutos e tente novamente."; el log registra la ruta, el alcance y el contador. Los valores viven en `PUBLIC_RATE_LIMITS` (`src/lib/rate-limit/public-route.ts`).
 
    | Ruta | Por token | Techo por IP | Por usuario autenticado |
    |---|---|---|---|

@@ -108,4 +108,16 @@ describe("CEP lookup rate limit", () => {
     expect(limited.status).toBe(429);
     expect(limited.headers.get("Retry-After")).toBe("59");
   });
+
+  it("counts a lookup with an invalid session cookie against its IP", async () => {
+    const clinicIp = uniqueIpv4();
+
+    for (let lookup = 1; lookup <= 60; lookup += 1) {
+      const response = await lookupCep(cepRequest(clinicIp, `forged-${generateUuidV7()}`), cepContext);
+      expect(response.status).toBe(200);
+    }
+
+    const limited = await lookupCep(cepRequest(clinicIp, `forged-${generateUuidV7()}`), cepContext);
+    expect(limited.status).toBe(429);
+  });
 });
