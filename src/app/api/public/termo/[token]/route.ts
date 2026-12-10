@@ -6,7 +6,7 @@ import {
   getPublicConsentByToken,
 } from "@/lib/consents/consent-service";
 import { logger } from "@/lib/logger";
-import { PUBLIC_RATE_LIMITS, withPublicRateLimit } from "@/lib/rate-limit/public-route";
+import { PUBLIC_RATE_LIMITS, withTokenRateLimit } from "@/lib/rate-limit/public-route";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -56,4 +56,4 @@ async function viewConsent(
   }
 }
 
-export const GET = withPublicRateLimit(PUBLIC_RATE_LIMITS.consentView, viewConsent);
+export const GET = withTokenRateLimit(PUBLIC_RATE_LIMITS.consentView, viewConsent);

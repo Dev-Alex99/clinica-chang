@@ -30,14 +30,6 @@ const DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_HH_MM_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const DEFAULT_SLOT_DURATION_MINUTES = 30;
-const DEFAULT_DAY_WINDOWS: readonly {
-  readonly startTime: string;
-  readonly endTime: string;
-  readonly slotDurationMinutes: number;
-}[] = [
-  { startTime: "08:00", endTime: "12:00", slotDurationMinutes: DEFAULT_SLOT_DURATION_MINUTES },
-  { startTime: "14:00", endTime: "17:30", slotDurationMinutes: DEFAULT_SLOT_DURATION_MINUTES },
-];
 
 const WEEKDAY_SHORT_LABELS_PT: Readonly<Record<number, string>> = {
   0: "Dom",
@@ -312,7 +304,8 @@ export interface ProfessionalDaySlotGrid {
   readonly worksToday: boolean;
   readonly blockedReason: string | null;
   readonly blockType: ScheduleBlockType | null;
-  readonly isDefaultSchedule: boolean;
+  /** False when no working hours are configured: the professional has no availability. */
+  readonly hasConfiguredSchedule: boolean;
   readonly slotDurationMinutes: number;
   readonly totalSlots: number;
   readonly bookedSlots: number;
@@ -458,7 +451,7 @@ function buildProfessionalDayGrid(params: {
     dayAppointments,
   } = params;
 
-  const isDefaultSchedule = allBlocksForProfessional.length === 0;
+  const hasConfiguredSchedule = allBlocksForProfessional.length > 0;
   const configuredTodayBlocks = allBlocksForProfessional
     .filter((block) => block.dayOfWeek === dayOfWeek)
     .sort((a, b) => timeStringToMinutes(a.startTime) - timeStringToMinutes(b.startTime));
@@ -473,8 +466,7 @@ function buildProfessionalDayGrid(params: {
     } => block.startTime !== null && block.endTime !== null,
   );
 
-  const scheduledToWorkToday = isDefaultSchedule || configuredTodayBlocks.length > 0;
-  const worksToday = fullDayBlock === undefined && scheduledToWorkToday;
+  const worksToday = fullDayBlock === undefined && configuredTodayBlocks.length > 0;
   const blockedReason = fullDayBlock?.reason ?? null;
   const blockType = fullDayBlock?.blockType ?? null;
 
@@ -486,19 +478,12 @@ function buildProfessionalDayGrid(params: {
   }[] =
     fullDayBlock !== undefined
       ? []
-      : isDefaultSchedule
-        ? DEFAULT_DAY_WINDOWS.map((window) => ({
-            startTime: window.startTime,
-            endTime: window.endTime,
-            slotDurationMinutes: window.slotDurationMinutes,
-            roomId: professional.defaultRoomId,
-          }))
-        : configuredTodayBlocks.map((block) => ({
-            startTime: block.startTime,
-            endTime: block.endTime,
-            slotDurationMinutes: block.slotDurationMinutes,
-            roomId: block.roomId ?? professional.defaultRoomId,
-          }));
+      : configuredTodayBlocks.map((block) => ({
+          startTime: block.startTime,
+          endTime: block.endTime,
+          slotDurationMinutes: block.slotDurationMinutes,
+          roomId: block.roomId ?? professional.defaultRoomId,
+        }));
 
   const slotDurationMinutes =
     effectiveBlocks[0]?.slotDurationMinutes ??
@@ -664,7 +649,7 @@ function buildProfessionalDayGrid(params: {
     worksToday,
     blockedReason,
     blockType,
-    isDefaultSchedule,
+    hasConfiguredSchedule,
     slotDurationMinutes,
     totalSlots,
     bookedSlots,

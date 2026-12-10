@@ -6,6 +6,7 @@ import {
   CLINICAL_DOCUMENT_TYPES,
   CLINICAL_RECORD_STATUSES,
   CLINICAL_TEMPLATE_CATEGORIES,
+  CONSENT_SIGNER_ROLES,
   CONSENT_TERM_STATUSES,
   ENCOUNTER_STATUSES,
 } from "@/db/schema/enums";
@@ -183,6 +184,8 @@ export const consentTermDtoSchema = z.object({
   title: z.string(),
   status: z.enum(CONSENT_TERM_STATUSES),
   signerName: z.string().nullable(),
+  signerRole: z.enum(CONSENT_SIGNER_ROLES).nullable(),
+  signerIdentityVerified: z.boolean().nullable(),
   expiresAt: z.string(),
   signedAt: z.string().nullable(),
   createdAt: z.string(),

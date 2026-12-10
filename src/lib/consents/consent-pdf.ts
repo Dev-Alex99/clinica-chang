@@ -2,6 +2,8 @@ import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import type { PDFFont, PDFPage, RGB } from "pdf-lib";
 import type { ClinicProfile } from "@/lib/env";
 import { getClinicProfile } from "@/lib/env";
+import type { ConsentSignerMetaInput } from "./consent-signer-labels";
+import { buildConsentSignerMetaEntries, formatCpfPtBr } from "./consent-signer-labels";
 
 /**
  * Clínica Chang brand palette (CODING_STANDARDS.md / Brand Identity).
@@ -34,13 +36,11 @@ export interface ConsentClinicProfile {
   readonly cnes: string | null;
 }
 
-export interface RenderConsentTermPdfInput {
+export interface RenderConsentTermPdfInput extends ConsentSignerMetaInput {
   readonly consentId: string;
   readonly templateKey: string;
   readonly title: string;
   readonly bodyText: string;
-  readonly signerName: string;
-  readonly signerCpf: string | null;
   readonly signerIp: string | null;
   readonly signatureDataUrl: string;
   readonly contentHash: string;
@@ -87,17 +87,6 @@ function sanitizeWinAnsi(input: string): string {
     }
   }
   return result;
-}
-
-function formatCpfPtBr(cpf: string | null): string {
-  if (cpf === null || cpf.trim().length === 0) {
-    return "Não informado";
-  }
-  const digits = cpf.replace(/\D/g, "");
-  if (digits.length !== 11) {
-    return cpf.trim();
-  }
-  return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9, 11)}`;
 }
 
 function formatDatePtBr(rawDate: string): string {
@@ -755,7 +744,6 @@ export async function renderConsentTermPdfBytes(
   const metaMaxWidth = MARGIN_X + CONTENT_WIDTH - metaX - 12;
   let metaY = cursorY - 38;
 
-  const signerCpfFormatted = formatCpfPtBr(input.signerCpf);
   const signedAtFormatted = formatDateTimeBahiaPtBr(input.signedAt);
   const signerIpLabel =
     input.signerIp !== null && input.signerIp.trim().length > 0
@@ -763,8 +751,7 @@ export async function renderConsentTermPdfBytes(
       : "Não registrado";
 
   const metaEntries: Array<{ readonly label: string; readonly value: string }> = [
-    { label: "Assinado por", value: input.signerName.trim() },
-    { label: "CPF", value: signerCpfFormatted },
+    ...buildConsentSignerMetaEntries(input),
     { label: "Data/Hora (America/Bahia)", value: signedAtFormatted },
     { label: "IP", value: signerIpLabel },
   ];

@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, gte, lt, lte, ne, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, gte, lte } from "drizzle-orm";
 import { getDb } from "@/db";
 import type { AppDatabase } from "@/db";
 import {
@@ -22,8 +22,7 @@ import type {
 } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
-import type { DbOrTx } from "@/lib/audit/audit-service";
-import { findBlockingReason, findRoomConflict } from "@/lib/appointments/booking-guards";
+import { assertSlotBookable } from "@/lib/appointments/booking-guards";
 import {
   assertValidAppointmentTransition,
   InvalidAppointmentTransitionError,
@@ -46,6 +45,17 @@ import type {
   UpdateAppointmentInput,
 } from "./appointment-schemas";
 
+import {
+  AppointmentNotFoundError,
+  AppointmentValidationError,
+  ScheduleConflictError,
+} from "./appointment-errors";
+
+export {
+  AppointmentNotFoundError,
+  AppointmentValidationError,
+  ScheduleConflictError,
+} from "./appointment-errors";
 export {
   assertValidAppointmentTransition,
   InvalidAppointmentTransitionError,
@@ -55,100 +65,6 @@ const INACTIVE_APPOINTMENT_STATUSES: readonly AppointmentStatus[] = [
   "CANCELLED",
   "NO_SHOW",
 ];
-
-async function assertRoomAndCalendarAvailable(
-  tx: DbOrTx,
-  slot: {
-    readonly professionalId: string;
-    readonly roomId: string | null;
-    readonly start: Date;
-    readonly end: Date;
-    readonly excludeAppointmentId?: string;
-  },
-): Promise<void> {
-  const reason = await findBlockingReason(tx, slot.professionalId, slot.start, slot.end);
-  if (reason !== null) {
-    throw new AppointmentValidationError(
-      "Requested slot falls inside a calendar block",
-      `Horário bloqueado na agenda: ${reason}. Use encaixe para agendar mesmo assim.`,
-    );
-  }
-
-  if (slot.roomId !== null) {
-    const conflictingId = await findRoomConflict(
-      tx,
-      slot.roomId,
-      slot.start,
-      slot.end,
-      slot.excludeAppointmentId,
-    );
-    if (conflictingId !== null) {
-      throw new AppointmentValidationError(
-        "Room already booked for the requested slot",
-        "O consultório já está reservado neste horário. Escolha outra sala ou use encaixe.",
-      );
-    }
-  }
-}
-
-/**
- * Typed 409 Conflict error raised when a professional already has an overlapping
- * active appointment and `allowOverlap` (`encaixe`) is not enabled, or on version conflict.
- */
-export class ScheduleConflictError extends Error {
-  public readonly statusCode = 409 as const;
-  public readonly code = "SCHEDULE_CONFLICT" as const;
-  public readonly userMessagePtBr: string;
-  public readonly conflictingAppointmentId: string | null;
-
-  constructor(params?: {
-    message?: string;
-    userMessagePtBr?: string;
-    conflictingAppointmentId?: string | null;
-  }) {
-    super(
-      params?.message ??
-        "Professional already has an overlapping appointment in the requested time range",
-    );
-    this.name = "ScheduleConflictError";
-    this.userMessagePtBr =
-      params?.userMessagePtBr ??
-      "Já existe um agendamento ativo para este profissional neste horário. Utilize a opção de encaixe para confirmar.";
-    this.conflictingAppointmentId = params?.conflictingAppointmentId ?? null;
-  }
-}
-
-/**
- * Typed 404 Not Found error raised when an appointment ID does not exist.
- */
-export class AppointmentNotFoundError extends Error {
-  public readonly statusCode = 404 as const;
-  public readonly code = "APPOINTMENT_NOT_FOUND" as const;
-  public readonly appointmentId: string;
-  public readonly userMessagePtBr: string;
-
-  constructor(appointmentId: string) {
-    super(`Appointment ${appointmentId} not found`);
-    this.name = "AppointmentNotFoundError";
-    this.appointmentId = appointmentId;
-    this.userMessagePtBr = "Agendamento não encontrado.";
-  }
-}
-
-/**
- * Typed 422 Unprocessable Entity error for domain-level appointment validation failures.
- */
-export class AppointmentValidationError extends Error {
-  public readonly statusCode = 422 as const;
-  public readonly code = "VALIDATION_ERROR" as const;
-  public readonly userMessagePtBr: string;
-
-  constructor(message: string, userMessagePtBr: string) {
-    super(message);
-    this.name = "AppointmentValidationError";
-    this.userMessagePtBr = userMessagePtBr;
-  }
-}
 
 export interface CatalogSpecialtyItem {
   readonly id: string;
@@ -442,38 +358,13 @@ export async function createAppointment(
   const isWalkIn = parsed.isWalkIn === true || appointmentType === "WALK_IN";
 
   return db.transaction(async (tx) => {
-    // Serialize concurrent bookings for the same professional to prevent race-condition double-booking.
-    await tx.execute(
-      sql`SELECT pg_advisory_xact_lock(hashtextextended(${parsed.professionalId}, 0))`,
-    );
-
-    if (!allowOverlap) {
-      const [overlapping] = await tx
-        .select({ id: appointments.id })
-        .from(appointments)
-        .where(
-          and(
-            eq(appointments.professionalId, parsed.professionalId),
-            notInArray(appointments.status, [...INACTIVE_APPOINTMENT_STATUSES]),
-            lt(appointments.scheduledStart, parsed.scheduledEnd),
-            gt(appointments.scheduledEnd, parsed.scheduledStart),
-          ),
-        )
-        .limit(1);
-
-      if (overlapping !== undefined) {
-        throw new ScheduleConflictError({
-          conflictingAppointmentId: overlapping.id,
-        });
-      }
-
-      await assertRoomAndCalendarAvailable(tx, {
-        professionalId: parsed.professionalId,
-        roomId: parsed.roomId ?? null,
-        start: parsed.scheduledStart,
-        end: parsed.scheduledEnd,
-      });
-    }
+    await assertSlotBookable(tx, {
+      professionalId: parsed.professionalId,
+      roomId: parsed.roomId ?? null,
+      start: parsed.scheduledStart,
+      end: parsed.scheduledEnd,
+      allowOverlap,
+    });
 
     const id = generateUuidV7();
     const [created] = await tx
@@ -676,37 +567,14 @@ export async function updateAppointment(
 
     const isActiveTargetStatus = !INACTIVE_APPOINTMENT_STATUSES.includes(nextStatus);
 
-    if (scheduleChanged && isActiveTargetStatus && parsed.allowOverlap !== true) {
-      await tx.execute(
-        sql`SELECT pg_advisory_xact_lock(hashtextextended(${nextProfessionalId}, 0))`,
-      );
-
-      const [overlapping] = await tx
-        .select({ id: appointments.id })
-        .from(appointments)
-        .where(
-          and(
-            eq(appointments.professionalId, nextProfessionalId),
-            ne(appointments.id, appointmentId),
-            notInArray(appointments.status, [...INACTIVE_APPOINTMENT_STATUSES]),
-            lt(appointments.scheduledStart, nextScheduledEnd),
-            gt(appointments.scheduledEnd, nextScheduledStart),
-          ),
-        )
-        .limit(1);
-
-      if (overlapping !== undefined) {
-        throw new ScheduleConflictError({
-          conflictingAppointmentId: overlapping.id,
-        });
-      }
-
-      await assertRoomAndCalendarAvailable(tx, {
+    if (scheduleChanged && isActiveTargetStatus) {
+      await assertSlotBookable(tx, {
         professionalId: nextProfessionalId,
         roomId: nextRoomId,
         start: nextScheduledStart,
         end: nextScheduledEnd,
         excludeAppointmentId: appointmentId,
+        allowOverlap: parsed.allowOverlap === true,
       });
     }
 
