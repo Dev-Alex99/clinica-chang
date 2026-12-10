@@ -4,12 +4,14 @@ import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import type { AppDatabase } from "@/db";
 import * as schema from "@/db/schema";
 import { encounters, patients, professionals, rooms, specialties, users } from "@/db/schema";
+import { createTenantScope, LEGACY_CLINIC_ID } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { createPsychologyRecord, signPsychologyRecord } from "@/lib/psychology/psychology-service";
 import { signMinimalClinicalRecord } from "@/test/clinical-record-fixtures";
 import { mapEncounterRouteError, transitionEncounter } from "./encounter-service";
+import { legacyClinicScope } from "@/test/test-clinic";
 
 const CLIENT_META: RequestClientMetadata = {
   ipAddress: "127.0.0.1",
@@ -89,16 +91,18 @@ describe("finishing an encounter requires a signed prontuário (clinica_chang_te
 
   async function finish(actor: AuthActor, encounterId: string) {
     return transitionEncounter(
+      legacyClinicScope(db),
       actor,
       encounterId,
       { targetStatus: "FINISHED", version: 1 },
       CLIENT_META,
-      db,
     );
   }
 
   async function createPsychologyDraft(encounterId: string): Promise<string> {
+    // The fixtures above default to clinic nº 1, so the psychology service works in its scope.
     const record = await createPsychologyRecord(
+      createTenantScope(LEGACY_CLINIC_ID, db),
       psychologistActor,
       patientId,
       {
@@ -110,7 +114,6 @@ describe("finishing an encounter requires a signed prontuário (clinica_chang_te
         },
       },
       CLIENT_META,
-      db,
     );
     return record.id;
   }
@@ -240,7 +243,7 @@ describe("finishing an encounter requires a signed prontuário (clinica_chang_te
   it("finishes a psychology encounter once its record is signed", async () => {
     const encounterId = await inProgressEncounter("PSYCHOLOGY");
     const recordId = await createPsychologyDraft(encounterId);
-    await signPsychologyRecord(psychologistActor, recordId, CLIENT_META, db);
+    await signPsychologyRecord(createTenantScope(LEGACY_CLINIC_ID, db), psychologistActor, recordId, CLIENT_META);
 
     const finished = await finish(psychologistActor, encounterId);
 
@@ -250,7 +253,7 @@ describe("finishing an encounter requires a signed prontuário (clinica_chang_te
   it("finishes a psychology encounter on a single pooled connection: the check never waits for a second one", async () => {
     const encounterId = await inProgressEncounter("PSYCHOLOGY");
     const recordId = await createPsychologyDraft(encounterId);
-    await signPsychologyRecord(psychologistActor, recordId, CLIENT_META, db);
+    await signPsychologyRecord(createTenantScope(LEGACY_CLINIC_ID, db), psychologistActor, recordId, CLIENT_META);
     const singlePool = new Pool({
       connectionString: inject("testDatabaseUrl"),
       options: "-c role=clinica_chang_app",
@@ -260,11 +263,11 @@ describe("finishing an encounter requires a signed prontuário (clinica_chang_te
 
     try {
       const finished = await transitionEncounter(
+        legacyClinicScope(drizzle(singlePool, { schema })),
         psychologistActor,
         encounterId,
         { targetStatus: "FINISHED", version: 1 },
         CLIENT_META,
-        drizzle(singlePool, { schema }),
       );
 
       expect(finished.status).toBe("FINISHED");

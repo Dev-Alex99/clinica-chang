@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
-import { getClinicCatalog } from "@/lib/appointments/appointment-service";
+import { getClinicCatalog } from "@/lib/appointments/clinic-catalog";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { logger } from "@/lib/logger";
 
@@ -14,10 +14,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
-    const catalog = await getClinicCatalog(actor);
+    const catalog = await getClinicCatalog(scope, actor);
     return NextResponse.json(
       { data: catalog },
       { status: 200, headers: NO_STORE_HEADERS },

@@ -166,8 +166,22 @@
     {
       "idx": 23,
       "version": "7",
-      "when": 1796926838414,
-      "tag": "0023_document_clinic_locators",
+      "when": 1796927427031,
+      "tag": "0023_scheduling_tenancy_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796927427703,
+      "tag": "0024_tv_pairing_locator",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796927862209,
+      "tag": "0025_document_clinic_locators",
       "breakpoints": true
     }
   ]

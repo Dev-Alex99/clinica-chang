@@ -33,13 +33,13 @@ export async function POST(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
     const { id } = await context.params;
     const recordId = psychologyRecordIdParamSchema.parse(id);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const signed = await signPsychologyRecord(actor, recordId, clientMeta);
+    const signed = await signPsychologyRecord(scope, actor, recordId, clientMeta);
 
     return jsonResponse({ data: signed }, 200);
   } catch (error: unknown) {

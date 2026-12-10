@@ -1,28 +1,24 @@
 import { and, asc, eq, gte, lte } from "drizzle-orm";
-import { getDb } from "@/db";
-import type { AppDatabase } from "@/db";
 import {
   appointments,
   encounters,
   internalReferrals,
   patients,
   professionals,
-  professionalSpecialties,
   rooms,
   specialties,
   users,
 } from "@/db/schema";
-import type {
-  Appointment,
-  AppointmentStatus,
-  AppointmentType,
-  CouncilType,
-  RecordDomain,
-  RoomType,
-} from "@/db/schema";
+import type { Appointment, AppointmentStatus, AppointmentType } from "@/db/schema";
+import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { assertSlotBookable } from "@/lib/appointments/booking-guards";
+import {
+  CLINIC_REFERENCE_NOT_FOUND_PT_BR,
+  findMissingClinicReference,
+} from "@/lib/appointments/clinic-references";
+import type { ClinicReferences } from "@/lib/appointments/clinic-references";
 import {
   assertValidAppointmentTransition,
   InvalidAppointmentTransitionError,
@@ -66,39 +62,6 @@ const INACTIVE_APPOINTMENT_STATUSES: readonly AppointmentStatus[] = [
   "NO_SHOW",
 ];
 
-export interface CatalogSpecialtyItem {
-  readonly id: string;
-  readonly code: string;
-  readonly namePt: string;
-  readonly recordDomain: RecordDomain;
-  readonly defaultDurationMin: number;
-}
-
-export interface CatalogRoomItem {
-  readonly id: string;
-  readonly code: string;
-  readonly namePt: string;
-  readonly roomType: RoomType;
-}
-
-export interface CatalogProfessionalItem {
-  readonly id: string;
-  readonly userId: string;
-  readonly displayName: string;
-  readonly councilType: CouncilType;
-  readonly councilNumber: string;
-  readonly councilUf: string;
-  readonly defaultRoomId: string | null;
-  readonly signatureTitlePt: string;
-  readonly specialtyIds: readonly string[];
-}
-
-export interface ClinicCatalog {
-  readonly specialties: readonly CatalogSpecialtyItem[];
-  readonly rooms: readonly CatalogRoomItem[];
-  readonly professionals: readonly CatalogProfessionalItem[];
-}
-
 export interface AppointmentListItem {
   readonly id: string;
   readonly patientId: string;
@@ -121,6 +84,17 @@ export interface AppointmentListItem {
   readonly updatedAt: Date;
 }
 
+/** Refuses ids that do not exist in the scope's clinic (another clinic's rows are invisible). */
+async function assertReferencesInClinic(tx: TenantTx, references: ClinicReferences): Promise<void> {
+  const missing = await findMissingClinicReference(tx, references);
+  if (missing !== null) {
+    throw new AppointmentValidationError(
+      `Referenced ${missing} not found in the clinic`,
+      CLINIC_REFERENCE_NOT_FOUND_PT_BR[missing],
+    );
+  }
+}
+
 function resolveActorRole(actor: AuthActor): string | null {
   return actor.activeRole ?? actor.roles[0] ?? null;
 }
@@ -133,103 +107,14 @@ function resolvePatientDisplayName(fullName: string, socialName: string | null):
 }
 
 /**
- * Returns active specialties, rooms, and professionals (with linked specialty IDs)
- * for agenda and reception UI selectors.
- */
-export async function getClinicCatalog(
-  actor: AuthActor,
-  db: AppDatabase = getDb(),
-): Promise<ClinicCatalog> {
-  assertAuthorized(actor, "appointments", "read");
-
-  const [activeSpecialties, activeRooms, activeProfessionals, specialtyLinks] =
-    await Promise.all([
-      db
-        .select({
-          id: specialties.id,
-          code: specialties.code,
-          namePt: specialties.namePt,
-          recordDomain: specialties.recordDomain,
-          defaultDurationMin: specialties.defaultDurationMin,
-        })
-        .from(specialties)
-        .where(eq(specialties.isActive, true))
-        .orderBy(asc(specialties.namePt)),
-      db
-        .select({
-          id: rooms.id,
-          code: rooms.code,
-          namePt: rooms.namePt,
-          roomType: rooms.roomType,
-        })
-        .from(rooms)
-        .where(eq(rooms.isActive, true))
-        .orderBy(asc(rooms.namePt)),
-      db
-        .select({
-          id: professionals.id,
-          userId: professionals.userId,
-          displayName: users.fullName,
-          councilType: professionals.councilType,
-          councilNumber: professionals.councilNumber,
-          councilUf: professionals.councilUf,
-          defaultRoomId: professionals.defaultRoomId,
-          signatureTitlePt: professionals.signatureTitlePt,
-        })
-        .from(professionals)
-        .innerJoin(users, eq(professionals.userId, users.id))
-        .where(and(eq(professionals.isActive, true), eq(users.isActive, true)))
-        .orderBy(asc(users.fullName)),
-      db
-        .select({
-          professionalId: professionalSpecialties.professionalId,
-          specialtyId: professionalSpecialties.specialtyId,
-        })
-        .from(professionalSpecialties)
-        .innerJoin(specialties, eq(professionalSpecialties.specialtyId, specialties.id))
-        .where(eq(specialties.isActive, true)),
-    ]);
-
-  const specialtiesByProfessional = new Map<string, string[]>();
-  for (const link of specialtyLinks) {
-    const existing = specialtiesByProfessional.get(link.professionalId);
-    if (existing !== undefined) {
-      existing.push(link.specialtyId);
-    } else {
-      specialtiesByProfessional.set(link.professionalId, [link.specialtyId]);
-    }
-  }
-
-  const catalogProfessionals: CatalogProfessionalItem[] = activeProfessionals.map(
-    (prof) => ({
-      id: prof.id,
-      userId: prof.userId,
-      displayName: prof.displayName,
-      councilType: prof.councilType,
-      councilNumber: prof.councilNumber,
-      councilUf: prof.councilUf,
-      defaultRoomId: prof.defaultRoomId,
-      signatureTitlePt: prof.signatureTitlePt,
-      specialtyIds: specialtiesByProfessional.get(prof.id) ?? [],
-    }),
-  );
-
-  return {
-    specialties: activeSpecialties,
-    rooms: activeRooms,
-    professionals: catalogProfessionals,
-  };
-}
-
-/**
  * Lists appointments within the requested date range (defaulting to today in `America/Bahia`).
  * Enforces RBAC (`appointments`, `read`) and scopes non-admin/non-secretary clinicians to
  * their own `professionalId`.
  */
 export async function listAppointments(
+  scope: TenantScope,
   actor: AuthActor,
   rawFilters: ListAppointmentsQueryInput = {},
-  db: AppDatabase = getDb(),
 ): Promise<AppointmentListItem[]> {
   const filters = listAppointmentsQuerySchema.parse(rawFilters);
 
@@ -282,36 +167,38 @@ export async function listAppointments(
     conditions.push(eq(appointments.status, filters.status));
   }
 
-  const rows = await db
-    .select({
-      id: appointments.id,
-      patientId: appointments.patientId,
-      patientFullName: patients.fullName,
-      patientSocialName: patients.socialName,
-      professionalId: appointments.professionalId,
-      professionalName: users.fullName,
-      specialtyId: appointments.specialtyId,
-      specialtyName: specialties.namePt,
-      roomId: appointments.roomId,
-      roomName: rooms.namePt,
-      scheduledStart: appointments.scheduledStart,
-      scheduledEnd: appointments.scheduledEnd,
-      appointmentType: appointments.appointmentType,
-      status: appointments.status,
-      notesReception: appointments.notesReception,
-      cancellationReason: appointments.cancellationReason,
-      version: appointments.version,
-      createdAt: appointments.createdAt,
-      updatedAt: appointments.updatedAt,
-    })
-    .from(appointments)
-    .innerJoin(patients, eq(appointments.patientId, patients.id))
-    .innerJoin(professionals, eq(appointments.professionalId, professionals.id))
-    .innerJoin(users, eq(professionals.userId, users.id))
-    .innerJoin(specialties, eq(appointments.specialtyId, specialties.id))
-    .leftJoin(rooms, eq(appointments.roomId, rooms.id))
-    .where(and(...conditions))
-    .orderBy(asc(appointments.scheduledStart), asc(appointments.createdAt));
+  const rows = await scope.run((tx) =>
+    tx
+      .select({
+        id: appointments.id,
+        patientId: appointments.patientId,
+        patientFullName: patients.fullName,
+        patientSocialName: patients.socialName,
+        professionalId: appointments.professionalId,
+        professionalName: users.fullName,
+        specialtyId: appointments.specialtyId,
+        specialtyName: specialties.namePt,
+        roomId: appointments.roomId,
+        roomName: rooms.namePt,
+        scheduledStart: appointments.scheduledStart,
+        scheduledEnd: appointments.scheduledEnd,
+        appointmentType: appointments.appointmentType,
+        status: appointments.status,
+        notesReception: appointments.notesReception,
+        cancellationReason: appointments.cancellationReason,
+        version: appointments.version,
+        createdAt: appointments.createdAt,
+        updatedAt: appointments.updatedAt,
+      })
+      .from(appointments)
+      .innerJoin(patients, eq(appointments.patientId, patients.id))
+      .innerJoin(professionals, eq(appointments.professionalId, professionals.id))
+      .innerJoin(users, eq(professionals.userId, users.id))
+      .innerJoin(specialties, eq(appointments.specialtyId, specialties.id))
+      .leftJoin(rooms, eq(appointments.roomId, rooms.id))
+      .where(and(...conditions))
+      .orderBy(asc(appointments.scheduledStart), asc(appointments.createdAt)),
+  );
 
   return rows.map((row) => ({
     id: row.id,
@@ -344,10 +231,10 @@ export async function listAppointments(
  * with fail-closed audit logging and professional schedule overlap detection.
  */
 export async function createAppointment(
+  scope: TenantScope,
   actor: AuthActor,
   rawInput: CreateAppointmentInput,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<Appointment> {
   assertAuthorized(actor, "appointments", "create");
 
@@ -357,7 +244,8 @@ export async function createAppointment(
   const allowOverlap = parsed.allowOverlap === true;
   const isWalkIn = parsed.isWalkIn === true || appointmentType === "WALK_IN";
 
-  return db.transaction(async (tx) => {
+  return scope.run(async (tx) => {
+    await assertReferencesInClinic(tx, parsed);
     await assertSlotBookable(tx, {
       professionalId: parsed.professionalId,
       roomId: parsed.roomId ?? null,
@@ -485,18 +373,18 @@ export async function createAppointment(
  * with row-level locking (`FOR UPDATE`) and fail-closed audit logging.
  */
 export async function updateAppointment(
+  scope: TenantScope,
   actor: AuthActor,
   rawAppointmentId: string,
   rawInput: UpdateAppointmentInput,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<Appointment> {
   assertAuthorized(actor, "appointments", "update");
 
   const { id: appointmentId } = appointmentIdParamSchema.parse({ id: rawAppointmentId });
   const parsed = updateAppointmentSchema.parse(rawInput);
 
-  return db.transaction(async (tx) => {
+  return scope.run(async (tx) => {
     const [existing] = await tx
       .select()
       .from(appointments)
@@ -536,6 +424,8 @@ export async function updateAppointment(
           "Este agendamento não pode mais ser alterado no status atual.",
       });
     }
+
+    await assertReferencesInClinic(tx, parsed);
 
     const nextProfessionalId = parsed.professionalId ?? existing.professionalId;
     const nextSpecialtyId = parsed.specialtyId ?? existing.specialtyId;

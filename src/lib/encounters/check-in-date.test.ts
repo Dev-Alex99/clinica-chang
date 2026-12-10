@@ -9,6 +9,7 @@ import { formatDateInClinicTimezone } from "@/lib/appointments/appointment-schem
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { checkInEncounter, mapEncounterRouteError } from "./encounter-service";
+import { legacyClinicScope } from "@/test/test-clinic";
 
 const CLIENT_META: RequestClientMetadata = {
   ipAddress: "127.0.0.1",
@@ -62,10 +63,10 @@ describe("check-in only accepts appointments scheduled for today in America/Bahi
 
   function checkIn(appointmentId: string) {
     return checkInEncounter(
+      legacyClinicScope(db),
       secretaryActor,
       { appointmentId, priorityLevel: "NORMAL" },
       CLIENT_META,
-      db,
     );
   }
 

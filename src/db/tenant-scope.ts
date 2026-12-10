@@ -20,38 +20,6 @@ export interface TenantScope {
 }
 
 /**
- * Token locators (spec 02, D10): SECURITY DEFINER functions that map a public token to the
- * `clinic_id` that owns it, only while that clinic is ACTIVE, and expose nothing else.
- */
-export const CLINIC_LOCATORS = {
-  /** `document_share_links.token_hash` (sha-256 hex of the shared link token). */
-  shareToken: "locate_clinic_by_share_token",
-  /** `clinical_documents.verification_code` as printed on the PDF. */
-  verificationCode: "locate_clinic_by_verification_code",
-} as const;
-
-export type ClinicLocator = keyof typeof CLINIC_LOCATORS;
-
-const locatedClinicSchema = z.object({ clinic_id: z.string().nullable() });
-
-/**
- * Finds the clinic of a public token and returns its scope, or `null` for an unknown token or a
- * clinic that is not ACTIVE. Runs before any clinic is known, so it is the one unscoped read of
- * a public route; everything after it reads under the clinic's RLS.
- */
-export async function locateTenantScope(
-  locator: ClinicLocator,
-  key: string,
-  database: AppDatabase = getDb(),
-): Promise<TenantScope | null> {
-  const functionName = sql.identifier(CLINIC_LOCATORS[locator]);
-  const result = await database.execute(sql`SELECT ${functionName}(${key}) AS clinic_id`);
-  const [row] = z.array(locatedClinicSchema).parse(result.rows);
-  const clinicId = row?.clinic_id ?? null;
-  return clinicId === null ? null : createTenantScope(parseClinicId(clinicId), database);
-}
-
-/**
  * Scope of one clinic. Each `run` is its own transaction with `app.clinic_id` set with
  * `set_config(..., true)`, so the setting ends with the transaction and never leaks to the next
  * request that reuses the pooled connection.
@@ -66,4 +34,37 @@ export function createTenantScope(clinicId: ClinicId, database: AppDatabase = ge
       });
     },
   };
+}
+
+/**
+ * `SECURITY DEFINER` functions that map a public token (its hash) to the clinic that issued it
+ * (spec 02, D10). Each returns only the `clinic_id`, and only while that clinic is ACTIVE.
+ */
+export const CLINIC_LOCATORS = {
+  tvDeviceToken: "locate_clinic_by_tv_device_token",
+  /** `document_share_links.token_hash` (sha-256 hex of the shared link token). */
+  shareToken: "locate_clinic_by_share_token",
+  /** `clinical_documents.verification_code` as printed on the PDF. */
+  verificationCode: "locate_clinic_by_verification_code",
+} as const;
+
+
+export type ClinicLocator = keyof typeof CLINIC_LOCATORS;
+
+const locatedClinicSchema = z.object({ clinic_id: z.string().nullable() });
+
+/**
+ * Finds the clinic behind a public token with its locator and opens that clinic's scope, or
+ * returns `null` for an unknown token or a suspended clinic. Callers then read under RLS.
+ */
+export async function locateTenantScope(
+  locator: ClinicLocator,
+  key: string,
+  database: AppDatabase = getDb(),
+): Promise<TenantScope | null> {
+  const result = await database.execute(
+    sql`SELECT ${sql.identifier(CLINIC_LOCATORS[locator])}(${key}) AS clinic_id`,
+  );
+  const clinicId = locatedClinicSchema.parse(result.rows[0] ?? { clinic_id: null }).clinic_id;
+  return clinicId === null ? null : createTenantScope(parseClinicId(clinicId), database);
 }

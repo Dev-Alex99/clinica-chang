@@ -17,7 +17,7 @@ export async function POST(
     if (!tenant.ok) {
       return tenant.response;
     }
-    const { actor } = tenant;
+    const { actor, scope } = tenant;
 
     let body: unknown;
     try {
@@ -39,7 +39,7 @@ export async function POST(
     const { id } = await context.params;
     const clientMeta = extractRequestClientMetadata(request.headers);
 
-    const updated = await reassignEncounter(actor, id, parsedInput, clientMeta);
+    const updated = await reassignEncounter(scope, actor, id, parsedInput, clientMeta);
 
     return NextResponse.json(
       { data: updated },

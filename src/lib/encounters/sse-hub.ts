@@ -1,7 +1,10 @@
 import { sql } from "drizzle-orm";
 import { Client } from "pg";
 import { z } from "zod";
+import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
+import type { ClinicId } from "@/db/clinic-id";
 import { ENCOUNTER_STATUSES } from "@/db/schema/enums";
+import type { TenantTx } from "@/db/tenant-scope";
 import type { DbOrTx } from "@/lib/audit/audit-service";
 import { getServerEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
@@ -20,9 +23,11 @@ export type QueueEventType = (typeof QUEUE_EVENT_TYPES)[number];
  * Strictly PII/PHI-free queue notification payload broadcast via PostgreSQL
  * `NOTIFY clinic_queue_events` and forwarded over SSE.
  * Clients use these IDs to refetch or hydrate their authorized queue view.
+ * One channel serves every clinic: `clinicId` routes the event to that clinic's subscribers only.
  */
 export const queueEventPayloadSchema = z.object({
   type: z.enum(QUEUE_EVENT_TYPES),
+  clinicId: z.string().uuid(),
   encounterId: z.string().uuid(),
   professionalId: z.string().uuid(),
   previousProfessionalId: z.string().uuid().optional(),
@@ -33,6 +38,9 @@ export const queueEventPayloadSchema = z.object({
 });
 
 export type QueueEventPayload = z.infer<typeof queueEventPayloadSchema>;
+
+/** What a service emits; the clinic always comes from its transaction, never from the caller. */
+export type QueueEventInput = Omit<QueueEventPayload, "clinicId">;
 
 export type QueueEventSubscriber = (event: QueueEventPayload) => void;
 
@@ -51,39 +59,80 @@ export function formatSseEvent(event: QueueEventPayload, eventId?: string): stri
 
 /**
  * Emits a PostgreSQL `NOTIFY clinic_queue_events` event containing only
- * non-PII technical identifiers. When invoked inside a transaction, PostgreSQL
- * delivers the notification atomically upon COMMIT (and drops it on ROLLBACK).
+ * non-PII technical identifiers, stamped with the clinic of the scope that opened `tx`.
+ * PostgreSQL delivers the notification atomically upon COMMIT (and drops it on ROLLBACK).
  */
-export async function emitQueueNotification(
-  dbOrTx: DbOrTx,
-  event: QueueEventPayload,
-): Promise<void> {
-  const validated = queueEventPayloadSchema.parse(event);
+export async function emitQueueNotification(tx: TenantTx, event: QueueEventInput): Promise<void> {
+  const validated = queueEventPayloadSchema.parse({ ...event, clinicId: tx.__tenant });
   const payload = JSON.stringify(validated);
 
-  await dbOrTx.execute(sql`SELECT pg_notify(${CLINIC_QUEUE_CHANNEL}, ${payload})`);
+  await tx.execute(sql`SELECT pg_notify(${CLINIC_QUEUE_CHANNEL}, ${payload})`);
+}
+
+/**
+ * @deprecated Only for services not yet migrated to a TenantScope (spec 02, D14). Stamps the
+ * clinic the database gives unscoped rows (`app.clinic_id`, else clinic nº 1), which is the
+ * clinic the encounter itself landed in. Use {@link emitQueueNotification} from a TenantTx.
+ */
+export async function emitUnscopedQueueNotification(
+  dbOrTx: DbOrTx,
+  event: QueueEventInput,
+): Promise<void> {
+  const validated = queueEventPayloadSchema.parse({ ...event, clinicId: LEGACY_CLINIC_ID });
+  const payload = JSON.stringify(validated);
+
+  await dbOrTx.execute(
+    sql`SELECT pg_notify(
+      ${CLINIC_QUEUE_CHANNEL},
+      jsonb_set(
+        ${payload}::jsonb,
+        '{clinicId}',
+        to_jsonb(COALESCE(app_current_clinic_id(), ${LEGACY_CLINIC_ID}::uuid)::text)
+      )::text
+    )`,
+  );
+}
+
+export interface QueueSseHubOptions {
+  /** Database to LISTEN on; defaults to `DATABASE_URL`. */
+  readonly connectionString?: string;
 }
 
 /**
  * Lightweight PostgreSQL `LISTEN clinic_queue_events` + in-process SSE hub.
  * Maintains a single dedicated `pg.Client` connection while at least one
- * subscriber is attached, and safely survives Next.js dev HMR via `globalThis`.
+ * subscriber is attached, whatever the number of clinics, and safely survives
+ * Next.js dev HMR via `globalThis`. Subscribers are indexed by clinic, so a
+ * subscriber only ever receives its own clinic's events.
  */
 export class QueueSseHub {
-  private readonly subscribers = new Set<QueueEventSubscriber>();
+  private readonly subscribersByClinic = new Map<string, Set<QueueEventSubscriber>>();
   private readonly interruptHandlers = new Set<() => void>();
   private listenClient: Client | null = null;
   private connectPromise: Promise<void> | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private isClosing = false;
 
+  public constructor(private readonly options: QueueSseHubOptions = {}) {}
+
   public get subscriberCount(): number {
-    return this.subscribers.size;
+    let total = 0;
+    for (const listeners of this.subscribersByClinic.values()) {
+      total += listeners.size;
+    }
+    return total;
   }
 
-  public subscribe(listener: QueueEventSubscriber, onInterrupted?: () => void): () => void {
+  /** Attaches `listener` to the events of `clinicId` only. */
+  public subscribe(
+    clinicId: ClinicId,
+    listener: QueueEventSubscriber,
+    onInterrupted?: () => void,
+  ): () => void {
     this.isClosing = false;
-    this.subscribers.add(listener);
+    const listeners = this.subscribersByClinic.get(clinicId) ?? new Set<QueueEventSubscriber>();
+    listeners.add(listener);
+    this.subscribersByClinic.set(clinicId, listeners);
     if (onInterrupted !== undefined) {
       this.interruptHandlers.add(onInterrupted);
     }
@@ -95,7 +144,10 @@ export class QueueSseHub {
         return;
       }
       unsubscribed = true;
-      this.subscribers.delete(listener);
+      listeners.delete(listener);
+      if (listeners.size === 0 && this.subscribersByClinic.get(clinicId) === listeners) {
+        this.subscribersByClinic.delete(clinicId);
+      }
       if (onInterrupted !== undefined) {
         this.interruptHandlers.delete(onInterrupted);
       }
@@ -103,7 +155,7 @@ export class QueueSseHub {
   }
 
   /**
-   * Dispatches a validated event to all active in-process subscribers.
+   * Dispatches a validated event to the in-process subscribers of its clinic.
    */
   public broadcast(event: QueueEventPayload): void {
     const parsed = queueEventPayloadSchema.safeParse(event);
@@ -114,7 +166,11 @@ export class QueueSseHub {
       return;
     }
 
-    for (const subscriber of this.subscribers) {
+    const listeners = this.subscribersByClinic.get(parsed.data.clinicId);
+    if (listeners === undefined) {
+      return;
+    }
+    for (const subscriber of [...listeners]) {
       try {
         subscriber(parsed.data);
       } catch (error: unknown) {
@@ -143,7 +199,7 @@ export class QueueSseHub {
 
   public async close(): Promise<void> {
     this.isClosing = true;
-    this.subscribers.clear();
+    this.subscribersByClinic.clear();
     this.interruptHandlers.clear();
 
     if (this.reconnectTimer !== null) {
@@ -165,9 +221,8 @@ export class QueueSseHub {
   }
 
   private async connectAndListen(): Promise<void> {
-    const env = getServerEnv();
     const client = new Client({
-      connectionString: env.DATABASE_URL,
+      connectionString: this.options.connectionString ?? getServerEnv().DATABASE_URL,
       keepAlive: true,
       connectionTimeoutMillis: 5_000,
     });
@@ -248,19 +303,19 @@ export class QueueSseHub {
         interrupt();
       }
     }
-    if (!this.isClosing && this.subscribers.size > 0) {
+    if (!this.isClosing && this.subscriberCount > 0) {
       this.scheduleReconnect();
     }
   }
 
   private scheduleReconnect(): void {
-    if (this.isClosing || this.reconnectTimer !== null || this.subscribers.size === 0) {
+    if (this.isClosing || this.reconnectTimer !== null || this.subscriberCount === 0) {
       return;
     }
 
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
-      if (!this.isClosing && this.subscribers.size > 0) {
+      if (!this.isClosing && this.subscriberCount > 0) {
         void this.ensureListening();
       }
     }, RECONNECT_DELAY_MS);

@@ -7,7 +7,10 @@ import type { AppDatabase } from "@/db";
 import * as schema from "@/db/schema";
 import { rateLimitCounters } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
-import { createPostgresRateLimitStore, rateLimitKey } from "./rate-limit-store";
+import { parseClinicId } from "@/db/clinic-id";
+import { clinicRateLimitScope, createPostgresRateLimitStore, PLATFORM_RATE_LIMIT_SCOPE, rateLimitKey } from "./rate-limit-store";
+
+const PLATFORM = PLATFORM_RATE_LIMIT_SCOPE;
 
 const TEN_MINUTES_MS = 10 * 60_000;
 // Window-aligned instant in the future, so pruning by concurrent runs (real clock) never touches these rows.
@@ -39,7 +42,7 @@ describe("Postgres rate limit store", () => {
     const clock = () => new Date(WINDOW_START_MS + 30_000);
     const storeA = createPostgresRateLimitStore(dbA, { now: clock });
     const storeB = createPostgresRateLimitStore(dbB, { now: clock });
-    const key = rateLimitKey("POST /api/public/termo/[token]/sign", uniqueSubject());
+    const key = rateLimitKey(PLATFORM, "POST /api/public/termo/[token]/sign", uniqueSubject());
     const rule = { maxRequests: 3, windowMs: TEN_MINUTES_MS };
 
     expect((await storeA.consume(key, rule)).allowed).toBe(true);
@@ -53,7 +56,7 @@ describe("Postgres rate limit store", () => {
   it("starts a fresh count in the next window", async () => {
     let nowMs = WINDOW_START_MS + 599_000;
     const store = createPostgresRateLimitStore(dbA, { now: () => new Date(nowMs) });
-    const key = rateLimitKey("GET /api/public/cep/[cep]", uniqueSubject());
+    const key = rateLimitKey(PLATFORM, "GET /api/public/cep/[cep]", uniqueSubject());
     const rule = { maxRequests: 1, windowMs: TEN_MINUTES_MS };
 
     expect(await store.consume(key, rule)).toEqual({
@@ -78,24 +81,46 @@ describe("Postgres rate limit store", () => {
     const rule = { maxRequests: 1, windowMs: TEN_MINUTES_MS };
     const subject = uniqueSubject();
 
-    expect((await store.consume(rateLimitKey("login", subject), rule)).allowed).toBe(true);
-    expect((await store.consume(rateLimitKey("tv-pairing", subject), rule)).allowed).toBe(true);
-    expect((await store.consume(rateLimitKey("login", uniqueSubject()), rule)).allowed).toBe(true);
-    expect((await store.consume(rateLimitKey("login", subject), rule)).allowed).toBe(false);
+    expect((await store.consume(rateLimitKey(PLATFORM, "login", subject), rule)).allowed).toBe(true);
+    expect((await store.consume(rateLimitKey(PLATFORM, "tv-pairing", subject), rule)).allowed).toBe(true);
+    expect((await store.consume(rateLimitKey(PLATFORM, "login", uniqueSubject()), rule)).allowed).toBe(true);
+    expect((await store.consume(rateLimitKey(PLATFORM, "login", subject), rule)).allowed).toBe(false);
   });
 
-  it("derives keys as the SHA-256 of route and subject, never the subject in clear", () => {
-    const key = rateLimitKey("GET /api/public/cep/[cep]", "198.51.100.7");
+  it("keeps each clinic's counters apart from another clinic's and from the platform's", async () => {
+    const store = createPostgresRateLimitStore(dbA, { now: () => new Date(WINDOW_START_MS) });
+    const rule = { maxRequests: 1, windowMs: TEN_MINUTES_MS };
+    const subject = uniqueSubject();
+    const clinicA = clinicRateLimitScope(parseClinicId(generateUuidV7()));
+    const clinicB = clinicRateLimitScope(parseClinicId(generateUuidV7()));
 
-    expect(key).toBe(
-      createHash("sha256").update("GET /api/public/cep/[cep]\u0000198.51.100.7").digest("hex"),
+    expect((await store.consume(rateLimitKey(clinicA, "tv-pairing", subject), rule)).allowed).toBe(true);
+    expect((await store.consume(rateLimitKey(clinicB, "tv-pairing", subject), rule)).allowed).toBe(true);
+    expect((await store.consume(rateLimitKey(PLATFORM, "tv-pairing", subject), rule)).allowed).toBe(true);
+    expect((await store.consume(rateLimitKey(clinicA, "tv-pairing", subject), rule)).allowed).toBe(false);
+  });
+
+  it("derives keys as the SHA-256 of scope, route and subject, never the subject in clear", () => {
+    const clinicId = parseClinicId("00000000-0000-7000-8000-0000000000aa");
+    const platformKey = rateLimitKey(PLATFORM, "GET /api/public/cep/[cep]", "198.51.100.7");
+    const clinicKey = rateLimitKey(clinicRateLimitScope(clinicId), "GET /api/public/cep/[cep]", "198.51.100.7");
+
+    expect(platformKey).toBe(
+      createHash("sha256")
+        .update("platform\u0000GET /api/public/cep/[cep]\u0000198.51.100.7")
+        .digest("hex"),
     );
-    expect(key).not.toContain("198.51.100.7");
+    expect(clinicKey).toBe(
+      createHash("sha256")
+        .update(`clinic:${clinicId}\u0000GET /api/public/cep/[cep]\u0000198.51.100.7`)
+        .digest("hex"),
+    );
+    expect(platformKey).not.toContain("198.51.100.7");
   });
 
   it("prunes expired counters when it opens a new window", async () => {
     const rule = { maxRequests: 5, windowMs: 60_000 };
-    const staleKey = rateLimitKey("stale", uniqueSubject());
+    const staleKey = rateLimitKey(PLATFORM, "stale", uniqueSubject());
     // Seeded directly: a store opening this long-expired window would prune it at once.
     await dbA.insert(rateLimitCounters).values({
       keyHash: staleKey,
@@ -105,7 +130,7 @@ describe("Postgres rate limit store", () => {
     });
 
     const presentStore = createPostgresRateLimitStore(dbA);
-    await presentStore.consume(rateLimitKey("fresh", uniqueSubject()), rule);
+    await presentStore.consume(rateLimitKey(PLATFORM, "fresh", uniqueSubject()), rule);
 
     // Back in that long-expired window, the counter starts over because it was pruned.
     const pastStore = createPostgresRateLimitStore(dbA, {
@@ -116,21 +141,21 @@ describe("Postgres rate limit store", () => {
 
   it("never prunes a live counter because another instance's clock runs ahead", async () => {
     const rule = { maxRequests: 5, windowMs: 60_000 };
-    const key = rateLimitKey("skewed", uniqueSubject());
+    const key = rateLimitKey(PLATFORM, "skewed", uniqueSubject());
     const store = createPostgresRateLimitStore(dbA, { now: () => new Date(WINDOW_START_MS + 30_000) });
     await store.consume(key, rule);
 
     const aheadStore = createPostgresRateLimitStore(dbB, {
       now: () => new Date(WINDOW_START_MS + 24 * 60 * 60_000),
     });
-    await aheadStore.consume(rateLimitKey("fresh", uniqueSubject()), rule);
+    await aheadStore.consume(rateLimitKey(PLATFORM, "fresh", uniqueSubject()), rule);
 
     expect((await store.consume(key, rule)).count).toBe(2);
   });
 
   it("never waits on expired counters that another instance is pruning", async () => {
     const rule = { maxRequests: 5, windowMs: 60_000 };
-    const staleKey = rateLimitKey("stale-locked", uniqueSubject());
+    const staleKey = rateLimitKey(PLATFORM, "stale-locked", uniqueSubject());
     // Seeded directly: a store opening this long-expired window would prune it at once.
     await dbB.insert(rateLimitCounters).values({
       keyHash: staleKey,
@@ -149,7 +174,7 @@ describe("Postgres rate limit store", () => {
 
       let settled = false;
       consumed = presentStore
-        .consume(rateLimitKey("fresh", uniqueSubject()), rule)
+        .consume(rateLimitKey(PLATFORM, "fresh", uniqueSubject()), rule)
         .then(() => "consumed" as const);
       // Resolves as soon as any session waits on the pruner's lock.
       const blocked = (async (): Promise<"blocked" | "not blocked"> => {
@@ -178,7 +203,7 @@ describe("Postgres rate limit store", () => {
 
   it("rejects invalid rules", async () => {
     const store = createPostgresRateLimitStore(dbA);
-    const key = rateLimitKey("invalid", uniqueSubject());
+    const key = rateLimitKey(PLATFORM, "invalid", uniqueSubject());
 
     await expect(store.consume(key, { maxRequests: 0, windowMs: 60_000 })).rejects.toThrow(
       RangeError,

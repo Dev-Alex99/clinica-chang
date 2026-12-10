@@ -36,7 +36,7 @@ export async function POST(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let body: unknown;
   try {
@@ -53,7 +53,7 @@ export async function POST(
     const recordId = psychologyRecordIdParamSchema.parse(id);
     const parsedInput = createPsychologyAddendumSchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const addendum = await addPsychologyAddendum(actor, recordId, parsedInput, clientMeta);
+    const addendum = await addPsychologyAddendum(scope, actor, recordId, parsedInput, clientMeta);
 
     return jsonResponse({ data: addendum }, 201);
   } catch (error: unknown) {

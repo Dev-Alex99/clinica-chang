@@ -11,3 +11,4 @@ export * from "./audit";
 export * from "./workflow";
 export * from "./rate-limit";
 export * from "./allergy-reports";
+export * from "./tv-pairing";

@@ -33,6 +33,7 @@ import {
   getWeekOccupancy,
   saveProfessionalSchedules,
 } from "@/lib/schedules/schedule-service";
+import { legacyClinicScope } from "@/test/test-clinic";
 
 describe("Schedule Blocks (Holidays & Vacations) Service + Slot Grid Integration", () => {
   let pool: Pool;
@@ -296,19 +297,14 @@ describe("Schedule Blocks (Holidays & Vacations) Service + Slot Grid Integration
   describe("Clinic-wide holiday block, slot grid, week occupancy & deletion restoration", () => {
     it("blocks all doctors in getDaySlotsGrid & getWeekOccupancy, preserves booked appointments in offGridAppointments, and restores free slots upon deletion", async () => {
       // Pre-existing appointment on Monday 08:30 for doc1
-      const existingAppt = await createAppointment(
-        secretaryActor,
-        {
-          patientId,
-          professionalId: doc1ProfId,
-          specialtyId,
-          roomId,
-          scheduledStart: `${MONDAY_DATE}T08:30:00-03:00`,
-          scheduledEnd: `${MONDAY_DATE}T09:00:00-03:00`,
-        },
-        clientMeta,
-        db,
-      );
+      const existingAppt = await createAppointment(legacyClinicScope(db), secretaryActor, {
+        patientId,
+        professionalId: doc1ProfId,
+        specialtyId,
+        roomId,
+        scheduledStart: `${MONDAY_DATE}T08:30:00-03:00`,
+        scheduledEnd: `${MONDAY_DATE}T09:00:00-03:00`,
+      }, clientMeta);
       createdAppointmentIds.push(existingAppt.id);
 
       // Create clinic-wide holiday block on Monday (professionalId: null, full-day)

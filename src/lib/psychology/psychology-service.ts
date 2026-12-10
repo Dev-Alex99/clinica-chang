@@ -1,16 +1,15 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
-import type { AppDatabase } from "@/db";
 import {
   encounters,
   psychologyRecordAddendums,
   psychologyRecords,
 } from "@/db/schema";
 import type { PsychologyRecord, PsychologyRecordAddendum } from "@/db/schema";
+import type { TenantScope } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
-import { assertPsychologyRecordAccess, AuthorizationError } from "@/lib/auth/rbac";
+import { assertPsychologyRecordAccess } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import {
@@ -33,7 +32,8 @@ import type {
   PsychologySessionContent,
   UpdatePsychologyRecordInput,
 } from "./psychology-schemas";
-import { withPsychologistScope } from "./psychologist-scope";
+import { enforcePsychologyAccess, resolveActorRole } from "./psychology-access";
+import { runAsPsychologist } from "./psychologist-scope";
 
 export { hasSignedPsychologyRecordForEncounter } from "./psychologist-scope";
 
@@ -127,10 +127,6 @@ export interface PsychologyRecordDetail {
   readonly addendums: readonly PsychologyAddendumDetail[];
 }
 
-function resolveActorRole(actor: AuthActor): string {
-  return actor.activeRole ?? actor.roles[0] ?? "UNKNOWN";
-}
-
 interface PgErrorDetails {
   readonly code?: string;
   readonly constraint?: string;
@@ -156,54 +152,6 @@ function extractPgErrorDetails(error: unknown): PgErrorDetails {
   return {};
 }
 
-/**
- * Enforces strict CFP/CRP isolation using `assertPsychologyRecordAccess`.
- * When access is denied, writes a durable `ACCESS_DENIED` event to `audit_logs`
- * (without any clinical/psychological plaintext) before rethrowing `AuthorizationError` (403).
- */
-async function enforcePsychologyAccess(params: {
-  readonly db: AppDatabase;
-  readonly actor: AuthActor;
-  readonly recordOwnerProfessionalId: string | null;
-  readonly attemptedAction: string;
-  readonly resourceId?: string | null;
-  readonly patientId?: string | null;
-  readonly clientMeta?: RequestClientMetadata;
-}): Promise<string> {
-  try {
-    assertPsychologyRecordAccess(params.actor, params.recordOwnerProfessionalId);
-  } catch (error: unknown) {
-    if (error instanceof AuthorizationError) {
-      await recordAuditEvent(params.db, {
-        actorId: params.actor.userId,
-        actorRole: resolveActorRole(params.actor),
-        action: "ACCESS_DENIED",
-        resourceType: "psychology_record",
-        resourceId: params.resourceId ?? null,
-        patientId: params.patientId ?? null,
-        ipAddress: params.clientMeta?.ipAddress ?? null,
-        userAgent: params.clientMeta?.userAgent ?? null,
-        metadata: {
-          attemptedAction: params.attemptedAction,
-          reason: "CFP_CRP_ISOLATION",
-        },
-      });
-    }
-    throw error;
-  }
-
-  if (params.actor.professionalId === null) {
-    throw new AuthorizationError({
-      actorId: params.actor.userId,
-      resource: "psychology_records",
-      action: "read",
-      userMessagePtBr: "Acesso restrito ao psicólogo responsável com registro CRP ativo.",
-    });
-  }
-
-  return params.actor.professionalId;
-}
-
 const recordOwnershipSchema = z.object({
   patient_id: z.string().uuid(),
   psychologist_id: z.string().uuid(),
@@ -219,11 +167,11 @@ interface RecordOwnership {
 
 /** Resolves who owns a record without reading any of its content. */
 async function findRecordOwnership(
-  db: AppDatabase,
+  scope: TenantScope,
   recordId: string,
 ): Promise<RecordOwnership> {
-  const result = await db.execute(
-    sql`SELECT patient_id, psychologist_id, status FROM psychology_record_ownership(${recordId})`,
+  const result = await scope.run((tx) =>
+    tx.execute(sql`SELECT patient_id, psychologist_id, status FROM psychology_record_ownership(${recordId})`),
   );
   const [row] = result.rows;
   if (row === undefined) {
@@ -322,15 +270,15 @@ function computePsychologyRecordHash(params: {
  * CRP-registered psychologist. Rejects all non-psychologist roles with 403 AuthorizationError.
  */
 export async function listPatientPsychologyRecords(
+  scope: TenantScope,
   actor: AuthActor,
   rawPatientId: string,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<readonly PsychologyRecordDetail[]> {
   const patientId = psychologyPatientIdParamSchema.parse(rawPatientId);
 
   const psychologistId = await enforcePsychologyAccess({
-    db,
+    scope,
     actor,
     recordOwnerProfessionalId: actor.professionalId,
     attemptedAction: "PSYCHOLOGY_RECORDS_VIEWED",
@@ -338,7 +286,7 @@ export async function listPatientPsychologyRecords(
     ...(clientMeta !== undefined ? { clientMeta } : {}),
   });
 
-  return withPsychologistScope(db, psychologistId, async (tx) => {
+  return runAsPsychologist(scope, psychologistId, async (tx) => {
     const rows = await tx
       .select()
       .from(psychologyRecords)
@@ -406,16 +354,16 @@ export async function listPatientPsychologyRecords(
  * before decrypting any confidential session notes.
  */
 export async function getPsychologyRecordById(
+  scope: TenantScope,
   actor: AuthActor,
   rawRecordId: string,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<PsychologyRecordDetail> {
   const recordId = psychologyRecordIdParamSchema.parse(rawRecordId);
 
   // Deny non-CRP / non-psychologist actors immediately without leaking record existence.
   const psychologistId = await enforcePsychologyAccess({
-    db,
+    scope,
     actor,
     recordOwnerProfessionalId: actor.professionalId,
     attemptedAction: "PSYCHOLOGY_RECORD_VIEWED",
@@ -423,11 +371,11 @@ export async function getPsychologyRecordById(
     ...(clientMeta !== undefined ? { clientMeta } : {}),
   });
 
-  const ownership = await findRecordOwnership(db, recordId);
+  const ownership = await findRecordOwnership(scope, recordId);
 
   // Enforce strict ownership against the persisted psychologistId (rejects different psychologists).
   await enforcePsychologyAccess({
-    db,
+    scope,
     actor,
     recordOwnerProfessionalId: ownership.psychologistId,
     attemptedAction: "PSYCHOLOGY_RECORD_VIEWED",
@@ -436,7 +384,7 @@ export async function getPsychologyRecordById(
     ...(clientMeta !== undefined ? { clientMeta } : {}),
   });
 
-  return withPsychologistScope(db, psychologistId, async (tx) => {
+  return runAsPsychologist(scope, psychologistId, async (tx) => {
     const [row] = await tx
       .select()
       .from(psychologyRecords)
@@ -480,16 +428,16 @@ export async function getPsychologyRecordById(
  * and an atomic fail-closed audit log entry.
  */
 export async function createPsychologyRecord(
+  scope: TenantScope,
   actor: AuthActor,
   rawPatientId: string,
   rawInput: CreatePsychologyRecordInput,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<PsychologyRecordDetail> {
   const patientId = psychologyPatientIdParamSchema.parse(rawPatientId);
 
   const psychologistId = await enforcePsychologyAccess({
-    db,
+    scope,
     actor,
     recordOwnerProfessionalId: actor.professionalId,
     attemptedAction: "PSYCHOLOGY_RECORD_CREATED",
@@ -499,15 +447,18 @@ export async function createPsychologyRecord(
 
   const parsed = createPsychologyRecordSchema.parse(rawInput);
 
-  const [encounter] = await db
-    .select({
-      id: encounters.id,
-      patientId: encounters.patientId,
-      professionalId: encounters.professionalId,
-    })
-    .from(encounters)
-    .where(eq(encounters.id, parsed.encounterId))
-    .limit(1);
+  // RLS confines the lookup to the active clinic: another clinic's encounter is not found.
+  const [encounter] = await scope.run((tx) =>
+    tx
+      .select({
+        id: encounters.id,
+        patientId: encounters.patientId,
+        professionalId: encounters.professionalId,
+      })
+      .from(encounters)
+      .where(eq(encounters.id, parsed.encounterId))
+      .limit(1),
+  );
 
   if (encounter === undefined) {
     throw new PsychologyEncounterNotFoundError(parsed.encounterId);
@@ -522,7 +473,7 @@ export async function createPsychologyRecord(
 
   // Ensure the encounter is owned by the acting psychologist.
   await enforcePsychologyAccess({
-    db,
+    scope,
     actor,
     recordOwnerProfessionalId: encounter.professionalId,
     attemptedAction: "PSYCHOLOGY_RECORD_CREATED",
@@ -542,7 +493,7 @@ export async function createPsychologyRecord(
   const recordId = generateUuidV7();
 
   try {
-    return await withPsychologistScope(db, psychologistId, async (tx) => {
+    return await runAsPsychologist(scope, psychologistId, async (tx) => {
       const [created] = await tx
         .insert(psychologyRecords)
         .values({
@@ -602,16 +553,16 @@ export async function createPsychologyRecord(
  * Explicitly blocks mutation of SIGNED records with 409 Conflict (CLINICAL_RECORD_IMMUTABLE).
  */
 export async function updatePsychologyRecord(
+  scope: TenantScope,
   actor: AuthActor,
   rawRecordId: string,
   rawInput: UpdatePsychologyRecordInput,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<PsychologyRecordDetail> {
   const recordId = psychologyRecordIdParamSchema.parse(rawRecordId);
 
   const psychologistId = await enforcePsychologyAccess({
-    db,
+    scope,
     actor,
     recordOwnerProfessionalId: actor.professionalId,
     attemptedAction: "PSYCHOLOGY_RECORD_UPDATED",
@@ -621,10 +572,10 @@ export async function updatePsychologyRecord(
 
   const parsed = updatePsychologyRecordSchema.parse(rawInput);
 
-  const precheck = await findRecordOwnership(db, recordId);
+  const precheck = await findRecordOwnership(scope, recordId);
 
   await enforcePsychologyAccess({
-    db,
+    scope,
     actor,
     recordOwnerProfessionalId: precheck.psychologistId,
     attemptedAction: "PSYCHOLOGY_RECORD_UPDATED",
@@ -633,7 +584,7 @@ export async function updatePsychologyRecord(
     ...(clientMeta !== undefined ? { clientMeta } : {}),
   });
 
-  return withPsychologistScope(db, psychologistId, async (tx) => {
+  return runAsPsychologist(scope, psychologistId, async (tx) => {
     const [existing] = await tx
       .select()
       .from(psychologyRecords)
@@ -740,15 +691,15 @@ export async function updatePsychologyRecord(
  * Once SIGNED, the record becomes permanently immutable (enforced by service + PostgreSQL trigger).
  */
 export async function signPsychologyRecord(
+  scope: TenantScope,
   actor: AuthActor,
   rawRecordId: string,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<PsychologyRecordDetail> {
   const recordId = psychologyRecordIdParamSchema.parse(rawRecordId);
 
   const psychologistId = await enforcePsychologyAccess({
-    db,
+    scope,
     actor,
     recordOwnerProfessionalId: actor.professionalId,
     attemptedAction: "PSYCHOLOGY_RECORD_SIGNED",
@@ -756,10 +707,10 @@ export async function signPsychologyRecord(
     ...(clientMeta !== undefined ? { clientMeta } : {}),
   });
 
-  const precheck = await findRecordOwnership(db, recordId);
+  const precheck = await findRecordOwnership(scope, recordId);
 
   await enforcePsychologyAccess({
-    db,
+    scope,
     actor,
     recordOwnerProfessionalId: precheck.psychologistId,
     attemptedAction: "PSYCHOLOGY_RECORD_SIGNED",
@@ -768,7 +719,7 @@ export async function signPsychologyRecord(
     ...(clientMeta !== undefined ? { clientMeta } : {}),
   });
 
-  return withPsychologistScope(db, psychologistId, async (tx) => {
+  return runAsPsychologist(scope, psychologistId, async (tx) => {
     const [existing] = await tx
       .select()
       .from(psychologyRecords)
@@ -837,16 +788,16 @@ export async function signPsychologyRecord(
  * Enforces strict CRP ownership and writes an atomic fail-closed audit log entry.
  */
 export async function addPsychologyAddendum(
+  scope: TenantScope,
   actor: AuthActor,
   rawRecordId: string,
   rawInput: CreatePsychologyAddendumInput,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<PsychologyAddendumDetail> {
   const recordId = psychologyRecordIdParamSchema.parse(rawRecordId);
 
   const psychologistId = await enforcePsychologyAccess({
-    db,
+    scope,
     actor,
     recordOwnerProfessionalId: actor.professionalId,
     attemptedAction: "PSYCHOLOGY_ADDENDUM_CREATED",
@@ -856,10 +807,10 @@ export async function addPsychologyAddendum(
 
   const parsed = createPsychologyAddendumSchema.parse(rawInput);
 
-  const precheck = await findRecordOwnership(db, recordId);
+  const precheck = await findRecordOwnership(scope, recordId);
 
   await enforcePsychologyAccess({
-    db,
+    scope,
     actor,
     recordOwnerProfessionalId: precheck.psychologistId,
     attemptedAction: "PSYCHOLOGY_ADDENDUM_CREATED",
@@ -892,7 +843,7 @@ export async function addPsychologyAddendum(
   );
   const addendumId = generateUuidV7();
 
-  return withPsychologistScope(db, psychologistId, async (tx) => {
+  return runAsPsychologist(scope, psychologistId, async (tx) => {
     const [created] = await tx
       .insert(psychologyRecordAddendums)
       .values({
