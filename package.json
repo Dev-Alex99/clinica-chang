@@ -20,6 +20,7 @@
     "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm build",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "db:rebase-migrations": "tsx src/cli/rebase-migrations-main.ts",
     "db:seed": "tsx src/db/seed.ts",
     "documents:backfill-pdfs": "tsx src/cli/documents-maintenance-main.ts backfill-pdfs",
     "documents:reconcile-orphans": "tsx src/cli/documents-maintenance-main.ts reconcile-orphans",
