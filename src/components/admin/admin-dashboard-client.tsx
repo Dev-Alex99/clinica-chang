@@ -5,6 +5,7 @@ import type { FormEvent } from "react";
 import { z } from "zod";
 import { ModalDialog } from "@/components/shared/modal-dialog";
 import { ClinicSettingsScopeNotice, ClinicSettingsSummary } from "./clinic-settings-notices";
+import { auditActionTone, type AuditActionTone } from "@/lib/audit/audit-action-tone";
 import { AUDIT_ACTION_OPTIONS, getAuditActionLabel } from "@/lib/audit/audit-actions";
 import { AUDIT_RESOURCE_TYPE_OPTIONS, getAuditResourceTypeLabel } from "@/lib/audit/audit-resource-types";
 import { apiFetch } from "@/lib/client/api-fetch";
@@ -293,34 +294,16 @@ function formatMinutesMetric(minutes: number | null): string {
   return `${minutes} min`;
 }
 
+const ACTION_BADGE_CLASSES: Record<AuditActionTone, string> = {
+  danger: "bg-rose-50 text-rose-800 ring-1 ring-rose-200",
+  success: "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200",
+  psychology: "bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200",
+  change: "bg-amber-50 text-amber-800 ring-1 ring-amber-200",
+  neutral: "bg-[#E6F6F8] text-[#1E7A84] ring-1 ring-[#C3E7EC]",
+};
+
 function getActionBadgeClasses(action: string): string {
-  if (
-    action.includes("DENIED") ||
-    action.includes("FAILED") ||
-    action.includes("REVOKED") ||
-    action.includes("DELETED")
-  ) {
-    return "bg-rose-50 text-rose-800 ring-1 ring-rose-200";
-  }
-  if (
-    action.includes("SIGNED") ||
-    action.includes("CREATED") ||
-    action.includes("COMPLETED") ||
-    action.includes("PAIRED")
-  ) {
-    return "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200";
-  }
-  if (action.includes("PSYCHOLOGY")) {
-    return "bg-indigo-50 text-indigo-800 ring-1 ring-indigo-200";
-  }
-  if (
-    action.includes("UPDATE") ||
-    action.includes("CHANGE") ||
-    action.includes("RESET")
-  ) {
-    return "bg-amber-50 text-amber-800 ring-1 ring-amber-200";
-  }
-  return "bg-[#E6F6F8] text-[#1E7A84] ring-1 ring-[#C3E7EC]";
+  return ACTION_BADGE_CLASSES[auditActionTone(action)];
 }
 
 function extractApiErrorMessage(payload: unknown, fallback: string): string {

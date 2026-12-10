@@ -61,13 +61,18 @@ Todo dato que cruza una frontera de confianza **debe** validarse con un esquema 
 | Regla | Qué exige | Excepción heredada |
 | :--- | :--- | :--- |
 | `clinica/max-lines-ratchet` | Ningún archivo nuevo supera **600 líneas** (contando líneas en blanco y comentarios). | `maxLines`: tope individual igual al tamaño del archivo cuando se registró. |
-| `clinica/no-api-json-cast` | En `src/`, no se aplica `as Tipo` sobre el resultado de `res.json()` o de `fetch`, ni sobre variables, propiedades o desestructuraciones que lo contengan. Se permiten `as unknown` y `as const`. La respuesta se valida con un esquema Zod o con un *type guard*. | `apiJsonCasts`: número de casts que tenía cada archivo. |
+| `clinica/no-api-json-cast` | En `src/`, no se aplica `as Tipo` sobre el resultado de `res.json()` o de `fetch`, ni sobre variables, propiedades o desestructuraciones que lo contengan. Se permiten `as unknown` y `as const`. Como `res.json()` devuelve `any`, tampoco se le da tipo sin `as`: la regla también rechaza que su resultado llegue a una variable con anotación (`const data: Foo = await res.json()`), al primer parámetro tipado de un *callback* de `.then` o al `return` de una función con tipo de retorno declarado. Se permiten `unknown` y `Promise<unknown>`. La respuesta se valida con un esquema Zod o con un *type guard*. | `apiJsonCasts`: número de casts y anotaciones de este tipo que tenía cada archivo. |
 
 Las listas funcionan como un trinquete: **solo pueden bajar**.
 - Si un archivo heredado crece, o suma un cast, el lint falla. Hay que extraer código o validar la respuesta. No se sube el tope.
 - Si un archivo heredado baja de su tope, el lint también falla y pide registrar el valor menor. Hay que ejecutar `pnpm lint:ratchets`. El script baja cada tope a la medición actual, elimina las entradas que ya no hacen falta (archivos de 600 líneas o menos, archivos sin casts y archivos borrados) y nunca añade ni sube nada. El `ratchets.json` resultante se commitea junto con el cambio.
 - `pnpm lint:ratchets --rebaseline` registra la deuda actual tal cual, y por tanto puede añadir entradas o subir topes. Solo se usa al adoptar el trinquete en una rama que ya traía esa deuda, por ejemplo al integrar una rama larga. Su diff en `ratchets.json` se revisa como cualquier otro cambio de código.
 - No se edita `ratchets.json` a mano ni se desactivan estas reglas con `eslint-disable`.
+
+Estas normas no dependen solo de la disciplina:
+- **CI rechaza cualquier tope que suba.** `node scripts/check-ratchet-caps.mjs --base <rama destino>` compara `ratchets.json` con el del *merge-base* y falla si un tope es mayor o si un archivo gana una excepción que no tenía. Solo pasa si algún commit del rango lleva el *trailer* de git `Ratchet-Rebaseline: approved`, que añade únicamente quien aprueba el *rebaseline* tras revisarlo.
+- **El lint rechaza las directivas que apagan los trinquetes.** La regla `clinica/no-ratchet-disable` da error ante cualquier comentario `eslint-disable*` o `/* eslint … */` que nombre una regla `clinica/*`, y ante los `eslint-disable` sin lista de reglas, porque también las apagan. Para otras reglas hay que nombrarlas explícitamente. Además, `reportUnusedDisableDirectives` está en `error`: una directiva que no suprime nada hace fallar el lint.
+- `ratchets.json` se valida con Zod al cargarse. Si un *merge* lo deja mal formado, el error indica la entrada rota.
 
 ---
 
@@ -97,6 +102,7 @@ Estas cuatro invariantes son **reglas de arquitectura no negociables**. Deben cu
   2. **Lecturas:** Los servicios de lectura de datos clínicos invocan un wrapper obligatorio (`withClinicalReadAudit(...)`) que escribe el log antes de devolver los datos al cliente.
   3. **Inmutabilidad de auditoría:** La tabla `audit_logs` es estrictamente *append-only* (trigger en PostgreSQL que bloquea `UPDATE` y `DELETE`).
   4. **Campos mínimos:** `id`, `created_at` (`TIMESTAMPTZ` UTC), `actor_id`, `actor_role`, `action`, `resource_type`, `resource_id`, `patient_id`, `ip_address`, `user_agent`, `metadata` (sin PHI).
+  5. **Un único punto de escritura:** las filas se insertan solo con `recordAuditEvent` (`src/lib/audit/audit-service.ts`), que tipa `action` y `resource_type`. El lint (`no-restricted-syntax`) rechaza `insert(auditLogs)` en cualquier otro archivo de `src/`, salvo el seed y los tests.
 
 ### 3.4 Cero PII/PHI en logs de aplicación y servidor
 - **Regla:** **Nunca** registrar datos personales o clínicos en logs de consola, archivos de log, trazas de error o sistemas de monitoreo.
