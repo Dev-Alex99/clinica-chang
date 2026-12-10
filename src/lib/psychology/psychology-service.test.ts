@@ -141,7 +141,7 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
       code: `PSICOLOGIA_${runSuffix}`,
       namePt: "Psicologia Clínica",
       recordDomain: "PSYCHOLOGY",
-      defaultDurationMin: 50,
+      payloadSchemaKey: "psychology_v1",
     });
 
     await db.insert(rooms).values({

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { EncounterStatus } from "@/db/schema/enums";
 import type { SpecialtyPayload } from "@/lib/clinical/clinical-schemas";
+import type { MedicalFormKey } from "@/lib/clinical/specialty-form-key";
 import { AllergiesBanner } from "./clinical/allergies-banner";
 import { CodeAutocomplete } from "./clinical/code-autocomplete";
 import { ConditionsStrip } from "./clinical/conditions-strip";
@@ -13,6 +14,7 @@ import { DocumentsPanel } from "./clinical/documents-panel";
 import { ExamsPanel } from "./clinical/exams-panel";
 import { HistoryPanel } from "./clinical/history-panel";
 import { MedicationsStrip } from "./clinical/medications-strip";
+import { draftFromRecord, serializeDraft } from "./clinical/soap-draft";
 import { SpecialtyForms } from "./clinical/specialty-forms";
 import { VoiceDictationButton } from "./clinical/voice-dictation-button";
 import { DraftStatus } from "./draft-status";
@@ -33,13 +35,13 @@ import {
   formatBirthDatePtBr,
   formatCpf,
   formatDateTimeBahia,
-  inferSpecialtyKey,
 } from "./clinical/types";
 import type { ClinicalRecordDto, EncounterWorkspaceData } from "./clinical/types";
 import {
   catalogSpecialtiesResponseSchema,
   clinicalRecordListResponseSchema,
   clinicalRecordResponseSchema,
+  encounterFormKeySchema,
   encounterTransitionResponseSchema,
   UNEXPECTED_RESPONSE_MESSAGE,
 } from "./clinical/api-schemas";
@@ -49,37 +51,22 @@ interface ClinicalEncounterWorkspaceProps {
   readonly encounter: EncounterWorkspaceData;
 }
 
+/** Opens the workspace only with a known clinical form; it never guesses one from the specialty name. */
+export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorkspaceProps) {
+  const formKey = encounterFormKeySchema.safeParse(encounter.formKey);
+  if (!formKey.success) {
+    return (
+      <div role="alert" className="rounded-2xl border border-red-300 bg-red-50 p-8 text-center text-sm text-red-900">
+        <p className="font-bold">O formulário clínico do atendimento não foi carregado</p>
+        <p className="mt-1">{UNEXPECTED_RESPONSE_MESSAGE}</p>
+      </div>
+    );
+  }
+  return <EncounterWorkspace encounter={encounter} formKey={formKey.data} />;
+}
+
 type ContextSidebarTab = "history" | "exams" | "documents";
 type ReferralPopoverMode = "INTERNAL_REFERRAL" | "RETURN_SUGGESTION";
-
-interface SoapDraft {
-  readonly subjective: string;
-  readonly objective: string;
-  readonly assessment: string;
-  readonly plan: string;
-  readonly primaryCid10Code: string | null;
-  readonly secondaryCid10Codes: readonly string[];
-  readonly ciap2Codes: readonly string[];
-  readonly specialtyPayload: SpecialtyPayload;
-}
-
-function draftFromRecord(record: ClinicalRecordDto): SoapDraft {
-  return {
-    subjective: record.subjective ?? "",
-    objective: record.objective ?? "",
-    assessment: record.assessment ?? "",
-    plan: record.plan ?? "",
-    primaryCid10Code: record.primaryCid10Code,
-    secondaryCid10Codes: record.secondaryCid10Codes,
-    ciap2Codes: record.ciap2Codes,
-    specialtyPayload: record.specialtyPayload,
-  };
-}
-
-/** Key order must match `draftFromRecord` so equal content serializes identically. */
-function serializeDraft(draft: SoapDraft): string {
-  return JSON.stringify(draft);
-}
 
 const RETURN_DAY_PRESETS: readonly number[] = [15, 30, 60];
 
@@ -123,7 +110,10 @@ const ENCOUNTER_STATUS_CLASSES: Readonly<Record<EncounterStatus, string>> = {
   NO_SHOW: "bg-red-50 text-red-800 border-red-200",
 };
 
-export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorkspaceProps) {
+function EncounterWorkspace({
+  encounter,
+  formKey,
+}: ClinicalEncounterWorkspaceProps & { readonly formKey: MedicalFormKey }) {
   const router = useRouter();
 
   const [encounterStatus, setEncounterStatus] = useState<EncounterStatus>(encounter.status);
@@ -163,9 +153,7 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
   const [secondaryCid10Codes, setSecondaryCid10Codes] = useState<readonly string[]>([]);
   const [ciap2Codes, setCiap2Codes] = useState<readonly string[]>([]);
   const [specialtyPayload, setSpecialtyPayload] = useState<SpecialtyPayload>(() =>
-    createDefaultSpecialtyPayload(
-      inferSpecialtyKey(encounter.specialty.code, encounter.specialty.namePt),
-    ),
+    createDefaultSpecialtyPayload(formKey),
   );
 
   const [recordLoadError, setRecordLoadError] = useState<string | null>(null);
@@ -486,7 +474,6 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
           ? {
               encounterId: encounter.id,
               patientId: encounter.patient.id,
-              specialtyId: encounter.specialty.id,
               ...bodyPayload,
             }
           : { ...bodyPayload, expectedUpdatedAt: current.updatedAt, editorId };

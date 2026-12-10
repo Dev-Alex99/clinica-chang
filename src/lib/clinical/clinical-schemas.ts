@@ -126,7 +126,6 @@ export const specialtyPayloadSchema = z.discriminatedUnion("specialty", [
 export const createClinicalRecordSchema = z.object({
   encounterId: z.string().uuid("Identificador do atendimento inválido."),
   patientId: z.string().uuid("Identificador do paciente inválido.").optional(),
-  specialtyId: z.string().uuid("Identificador da especialidade inválido.").optional(),
   subjective: optionalNullableText(20000),
   objective: optionalNullableText(20000),
   assessment: optionalNullableText(20000),
@@ -136,7 +135,9 @@ export const createClinicalRecordSchema = z.object({
   secondaryCid10Codes: z.array(clinicalCodeSchema).max(20).optional().default([]),
   ciap2Codes: z.array(clinicalCodeSchema).max(20).optional().default([]),
   specialtyPayload: specialtyPayloadSchema,
-});
+})
+  // The prontuário always takes the encounter's specialty: a `specialtyId` (or any unknown field) is refused.
+  .strict("Campo não permitido: a especialidade do prontuário é sempre a do atendimento.");
 
 export const updateClinicalRecordSchema = z
   .object({

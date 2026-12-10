@@ -354,6 +354,44 @@ describe("Admin CRUD & Safe Delete integration tests", () => {
       expect(deleteAudits.length).toBe(1);
     });
 
+    it("stores the clinical form chosen for a medical specialty, Clínica Geral by default", async () => {
+      const allergy = await createSpecialty(
+        adminActor,
+        { name: `Imunologia Teste ${runSuffix}`, formKey: "ALERGOLOGIA" },
+        clientMeta,
+        db,
+      );
+      createdSpecialtyIds.push(allergy.id);
+      expect(allergy.payloadSchemaKey).toBe("allergy_immunology_v1");
+
+      const ultrasound = await updateSpecialty(
+        adminActor,
+        allergy.id,
+        { formKey: "ULTRASSONOGRAFIA" },
+        clientMeta,
+        db,
+      );
+      expect(ultrasound.payloadSchemaKey).toBe("ultrasound_v1");
+
+      const psychology = await updateSpecialty(
+        adminActor,
+        allergy.id,
+        { recordDomain: "PSYCHOLOGY" },
+        clientMeta,
+        db,
+      );
+      expect(psychology.payloadSchemaKey).toBe("psychology_v1");
+
+      const backToMedical = await updateSpecialty(
+        adminActor,
+        allergy.id,
+        { recordDomain: "MEDICAL" },
+        clientMeta,
+        db,
+      );
+      expect(backToMedical.payloadSchemaKey).toBe("general_medicine_v1");
+    });
+
     it("blocks deleting a specialty linked to a professional with 409 AdminResourceInUseError", async () => {
       const spec = await createSpecialty(
         adminActor,
