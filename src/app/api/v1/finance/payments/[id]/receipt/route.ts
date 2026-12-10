@@ -4,11 +4,8 @@ import { ZodError } from "zod";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
-import {
-  FinanceNotFoundError,
-  generatePaymentReceiptPdf,
-  paymentIdParamSchema,
-} from "@/lib/finance/finance-service";
+import { generatePaymentReceiptPdf } from "@/lib/finance/finance-service";
+import { FinanceNotFoundError, paymentIdParamSchema } from "@/lib/finance/finance-schemas";
 import { logger } from "@/lib/logger";
 
 const NO_STORE_HEADERS = {
@@ -31,13 +28,13 @@ export async function GET(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
     const { id } = await context.params;
     const paymentId = paymentIdParamSchema.parse(id);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const rendered = await generatePaymentReceiptPdf(actor, paymentId, clientMeta);
+    const rendered = await generatePaymentReceiptPdf(scope, actor, paymentId, clientMeta);
 
     return new NextResponse(Buffer.from(rendered.bytes), {
       status: 200,

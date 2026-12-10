@@ -180,15 +180,22 @@
     {
       "idx": 25,
       "version": "7",
-      "when": 1796927782291,
-      "tag": "0025_drop_global_patient_identifiers",
+      "when": 1796927792849,
+      "tag": "0025_finance_receipt_per_clinic",
       "breakpoints": true
     },
     {
       "idx": 26,
       "version": "7",
-      "when": 1796927782951,
-      "tag": "0026_public_token_locators",
+      "when": 1796927932548,
+      "tag": "0026_drop_global_patient_identifiers",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796927933210,
+      "tag": "0027_public_token_locators",
       "breakpoints": true
     }
   ]

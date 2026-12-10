@@ -6,7 +6,7 @@ import type { AppDatabase } from "@/db";
 import * as schema from "@/db/schema";
 import { auditLogs } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
-import { listAuditLogsFilterSchema } from "@/lib/admin/admin-service";
+import { listAuditLogsFilterSchema } from "@/lib/admin/audit-console-service";
 import { AUDIT_ACTION_OPTIONS, getAuditActionLabel } from "./audit-actions";
 import { recordAuditEvent } from "./audit-service";
 

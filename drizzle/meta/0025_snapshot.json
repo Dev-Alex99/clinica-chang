@@ -1,5 +1,5 @@
 {
-  "id": "adb5d996-2ce2-484a-a0c0-e2deddf40a5b",
+  "id": "4fe9f517-e48b-4870-93a3-d3720c62df55",
   "prevId": "8cbed2ab-6977-4e26-9e2b-e1935cd8a8da",
   "version": "7",
   "dialect": "postgresql",
@@ -1931,6 +1931,38 @@
         }
       },
       "indexes": {
+        "uq_patients_cpf": {
+          "name": "uq_patients_cpf",
+          "columns": [
+            {
+              "expression": "cpf",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"patients\".\"cpf\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "uq_patients_cns": {
+          "name": "uq_patients_cns",
+          "columns": [
+            {
+              "expression": "cns",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"patients\".\"cns\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "uq_patients_clinic_cpf": {
           "name": "uq_patients_clinic_cpf",
           "columns": [
@@ -5788,17 +5820,17 @@
           "method": "btree",
           "with": {}
         },
-        "idx_payments_paid_at_status": {
-          "name": "idx_payments_paid_at_status",
+        "idx_payments_clinic_paid_at": {
+          "name": "idx_payments_clinic_paid_at",
           "columns": [
             {
-              "expression": "paid_at",
+              "expression": "clinic_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "status",
+              "expression": "paid_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -5893,15 +5925,7 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "payments_receipt_number_unique": {
-          "name": "payments_receipt_number_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "receipt_number"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
         "chk_payments_amount_positive": {

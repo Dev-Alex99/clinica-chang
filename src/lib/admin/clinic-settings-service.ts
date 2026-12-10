@@ -4,6 +4,7 @@ import { getDb } from "@/db";
 import type { AppDatabase } from "@/db";
 import { clinicSettings } from "@/db/schema";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
+import type { DbOrTx } from "@/lib/audit/audit-service";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import { hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
@@ -102,7 +103,7 @@ function assertCanReadClinicSettings(actor: AuthActor): void {
  */
 export async function getClinicSettings(
   actor: AuthActor,
-  db: AppDatabase = getDb(),
+  db: DbOrTx = getDb(),
 ): Promise<EffectiveClinicSettings> {
   assertCanReadClinicSettings(actor);
 

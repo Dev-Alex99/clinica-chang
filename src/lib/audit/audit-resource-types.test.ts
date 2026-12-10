@@ -1,13 +1,11 @@
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
-import type { AppDatabase } from "@/db";
-import * as schema from "@/db/schema";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { auditLogs } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
-import { listAuditLogs, listAuditLogsFilterSchema } from "@/lib/admin/admin-service";
+import { listAuditLogs, listAuditLogsFilterSchema } from "@/lib/admin/audit-console-service";
 import type { AuthActor } from "@/lib/auth/roles";
+import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
+import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import { AUDIT_RESOURCE_TYPE_OPTIONS, getAuditResourceTypeLabel } from "./audit-resource-types";
 import { recordAuditEvent } from "./audit-service";
 
@@ -21,31 +19,33 @@ const ADMIN_ACTOR: AuthActor = {
 };
 
 describe("audit resource type registry", () => {
-  let pool: Pool;
-  let db: AppDatabase;
+  let databases: TestDatabases;
+  let clinic: TestClinic;
 
-  beforeAll(() => {
-    pool = new Pool({ connectionString: inject("testDatabaseUrl") });
-    db = drizzle(pool, { schema });
+  beforeAll(async () => {
+    databases = openTestDatabases();
+    clinic = await createTestClinic(databases);
   });
 
   afterAll(async () => {
-    await pool.end();
+    await databases.end();
   });
 
   it("rejects a non-canonical resource type at compile time and at runtime, writing nothing", async () => {
     const resourceId = generateUuidV7();
 
     await expect(
-      recordAuditEvent(db, {
-        action: "PATIENT_VIEWED",
-        // @ts-expect-error -- "PATIENT" is the legacy uppercase variant; the canonical type is "patient"
-        resourceType: "PATIENT",
-        resourceId,
-      }),
+      clinic.scope.run((tx) =>
+        recordAuditEvent(tx, {
+          action: "PATIENT_VIEWED",
+          // @ts-expect-error -- "PATIENT" is the legacy uppercase variant; the canonical type is "patient"
+          resourceType: "PATIENT",
+          resourceId,
+        }),
+      ),
     ).rejects.toThrow();
 
-    const rows = await db
+    const rows = await databases.owner
       .select({ id: auditLogs.id })
       .from(auditLogs)
       .where(eq(auditLogs.resourceId, resourceId));
@@ -53,31 +53,30 @@ describe("audit resource type registry", () => {
   });
 
   it("finds historical rows stored under a legacy spelling when filtering by the canonical type, without rewriting them", async () => {
-    const testStartedAt = new Date(Date.now() - 1000);
     const patientId = generateUuidV7();
     const legacyRowId = generateUuidV7();
     // Historical rows predate the registry, so they can only be reproduced with a raw insert.
-    await db.insert(auditLogs).values({
+    await databases.owner.insert(auditLogs).values({
       id: legacyRowId,
+      clinicId: clinic.clinicId,
       action: "PATIENT_CREATED",
       resourceType: "PATIENT",
       resourceId: patientId,
       patientId,
     });
-    const canonicalRow = await recordAuditEvent(db, {
-      action: "PATIENT_VIEWED",
-      resourceType: "patient",
-      resourceId: patientId,
-      patientId,
-    });
+    const canonicalRow = await clinic.scope.run((tx) =>
+      recordAuditEvent(tx, {
+        action: "PATIENT_VIEWED",
+        resourceType: "patient",
+        resourceId: patientId,
+        patientId,
+      }),
+    );
 
-    const result = await listAuditLogs(ADMIN_ACTOR, { resourceType: "patient", from: testStartedAt, limit: 200 }, db);
-    const matchingIds = result.items
-      .filter((item) => item.patientId === patientId)
-      .map((item) => item.id);
-    expect(matchingIds.sort()).toEqual([legacyRowId, canonicalRow.id].sort());
+    const result = await listAuditLogs(clinic.scope, ADMIN_ACTOR, { resourceType: "patient", patientId });
+    expect(result.items.map((item) => item.id).sort()).toEqual([legacyRowId, canonicalRow.id].sort());
 
-    const [storedLegacyRow] = await db
+    const [storedLegacyRow] = await databases.owner
       .select({ resourceType: auditLogs.resourceType })
       .from(auditLogs)
       .where(eq(auditLogs.id, legacyRowId));
