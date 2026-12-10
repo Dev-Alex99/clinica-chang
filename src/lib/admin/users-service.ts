@@ -169,6 +169,7 @@ export interface AdminUserSummary {
   readonly fullName: string;
   readonly isActive: boolean;
   readonly lastLoginAt: Date | null;
+  readonly mfaEnabled: boolean;
   readonly roles: readonly Role[];
   readonly professional: AdminUserProfessionalSummary | null;
 }
@@ -263,18 +264,21 @@ function extractPgErrorInfo(
   return null;
 }
 
+const adminUserColumns = {
+  id: users.id,
+  email: users.email,
+  fullName: users.fullName,
+  isActive: users.isActive,
+  lastLoginAt: users.lastLoginAt,
+  mfaEnabled: users.mfaEnabled,
+};
+
 async function fetchAdminUserById(
   dbOrTx: DbOrTx,
   userId: string,
 ): Promise<AdminUserSummary | null> {
   const [userRow] = await dbOrTx
-    .select({
-      id: users.id,
-      email: users.email,
-      fullName: users.fullName,
-      isActive: users.isActive,
-      lastLoginAt: users.lastLoginAt,
-    })
+    .select(adminUserColumns)
     .from(users)
     .where(eq(users.id, userId))
     .limit(1);
@@ -331,6 +335,7 @@ async function fetchAdminUserById(
     fullName: userRow.fullName,
     isActive: userRow.isActive,
     lastLoginAt: userRow.lastLoginAt,
+    mfaEnabled: userRow.mfaEnabled,
     roles: roleRows.map((row) => row.role),
     professional: professionalSummary,
   };
@@ -350,13 +355,7 @@ export async function listAdminUsers(
 
   const [userRows, roleRows, professionalRows, profSpecRows] = await Promise.all([
     db
-      .select({
-        id: users.id,
-        email: users.email,
-        fullName: users.fullName,
-        isActive: users.isActive,
-        lastLoginAt: users.lastLoginAt,
-      })
+      .select(adminUserColumns)
       .from(users)
       .orderBy(asc(users.fullName), asc(users.email)),
     db
@@ -426,6 +425,7 @@ export async function listAdminUsers(
     fullName: userRow.fullName,
     isActive: userRow.isActive,
     lastLoginAt: userRow.lastLoginAt,
+    mfaEnabled: userRow.mfaEnabled,
     roles: rolesByUserId.get(userRow.id) ?? [],
     professional: professionalByUserId.get(userRow.id) ?? null,
   }));

@@ -4,6 +4,13 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
+import {
+  EMPTY_SECOND_FACTOR,
+  isSecondFactorComplete,
+  SecondFactorField,
+  secondFactorPayload,
+} from "@/components/auth/second-factor-field";
+import type { SecondFactorValue } from "@/components/auth/second-factor-field";
 import { ClinicaChangLogo } from "@/components/brand/clinica-chang-logo";
 import { roleSchema } from "@/lib/auth/roles";
 
@@ -13,10 +20,12 @@ const loginSuccessSchema = z.object({
     roles: z.array(roleSchema),
   }),
   mustChangePassword: z.boolean(),
+  mfaSetupRequired: z.boolean(),
 });
 
 const loginErrorSchema = z.object({
   error: z.string(),
+  code: z.string().optional(),
 });
 
 export default function LoginPage() {
@@ -27,6 +36,8 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  /** Set once the password is accepted and the account asks for its second factor. */
+  const [secondFactor, setSecondFactor] = useState<SecondFactorValue | null>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -36,6 +47,14 @@ export default function LoginPage() {
     if (trimmedIdentifier.length === 0 || password.length === 0) {
       setErrorMessage("Informe seu usuário ou e-mail e sua senha para entrar.");
       identifierInputRef.current?.focus();
+      return;
+    }
+    if (secondFactor !== null && !isSecondFactorComplete(secondFactor)) {
+      setErrorMessage(
+        secondFactor.kind === "totp"
+          ? "Digite o código de 6 dígitos do aplicativo autenticador."
+          : "Digite o código de recuperação completo.",
+      );
       return;
     }
 
@@ -49,6 +68,7 @@ export default function LoginPage() {
           identifier: trimmedIdentifier,
           email: trimmedIdentifier,
           password,
+          ...(secondFactor !== null ? secondFactorPayload(secondFactor) : {}),
         }),
       });
 
@@ -61,6 +81,15 @@ export default function LoginPage() {
 
       if (!response.ok) {
         const parsedError = loginErrorSchema.safeParse(rawBody);
+        if (parsedError.success && parsedError.data.code === "MFA_REQUIRED") {
+          setSecondFactor(EMPTY_SECOND_FACTOR);
+          return;
+        }
+        if (parsedError.success && parsedError.data.code === "MFA_INVALID" && secondFactor !== null) {
+          setSecondFactor({ kind: secondFactor.kind, code: "" });
+          setErrorMessage(parsedError.data.error);
+          return;
+        }
         if (parsedError.success) {
           setErrorMessage(parsedError.data.error);
         } else if (response.status === 401) {
@@ -86,7 +115,14 @@ export default function LoginPage() {
         roles.includes("SECRETARY") || roles.includes("ADMIN");
 
       const home = isReceptionOrAdmin ? "/recepcao" : "/atendimento";
-      router.push(parsedSuccess.data.mustChangePassword ? "/trocar-senha" : home);
+      // The new password comes first; /trocar-senha then leads on to a pending MFA enrollment.
+      router.push(
+        parsedSuccess.data.mustChangePassword
+          ? "/trocar-senha"
+          : parsedSuccess.data.mfaSetupRequired
+            ? "/configurar-mfa"
+            : home,
+      );
       router.refresh();
     } catch {
       setErrorMessage("Erro de conexão com o servidor. Verifique sua rede e tente novamente.");
@@ -220,12 +256,20 @@ export default function LoginPage() {
               </div>
             </div>
 
+            {secondFactor !== null && (
+              <SecondFactorField
+                value={secondFactor}
+                onChange={setSecondFactor}
+                disabled={isSubmitting}
+              />
+            )}
+
             <button
               type="submit"
               disabled={isSubmitting}
               className="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-[#263547] px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {isSubmitting ? "Entrando..." : "Entrar no sistema"}
+              {isSubmitting ? "Entrando..." : secondFactor !== null ? "Verificar e entrar" : "Entrar no sistema"}
             </button>
           </form>
         </div>

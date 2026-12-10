@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { decodeBase32, totpCodeAt } from "../src/lib/auth/mfa/totp";
 
 // Dev-only staff created by `src/db/seed.ts` in the disposable E2E database.
 const SECRETARY = { email: "secretaria@clinicachang.local", password: "DevOnly!Secretary2026" };
@@ -6,15 +7,35 @@ const DOCTOR = { email: "admin.medico@clinicachang.local", password: "DevOnly!Ad
 // Seeded as CONFIRMED today with Dr. Carlos Chang, so reception can check him in.
 const PATIENT_NAME = "Antônio Carlos Pereira Lima";
 
-async function signIn(browser: Browser, credentials: { email: string; password: string }): Promise<Page> {
+async function signIn(
+  browser: Browser,
+  credentials: { email: string; password: string },
+  options: { readonly enrollsMfa?: boolean } = {},
+): Promise<Page> {
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto("/login");
   await page.getByLabel("Usuário ou E-mail").fill(credentials.email);
   await page.getByLabel("Senha", { exact: true }).fill(credentials.password);
   await page.getByRole("button", { name: "Entrar no sistema" }).click();
+  if (options.enrollsMfa === true) {
+    await enrollAuthenticator(page);
+  }
   await expect(page).toHaveURL(/\/recepcao$/);
   return page;
+}
+
+/** ADMIN accounts must set up TOTP on first login; play the authenticator app with the shown key. */
+async function enrollAuthenticator(page: Page): Promise<void> {
+  await expect(page).toHaveURL(/\/configurar-mfa$/);
+  await page.getByRole("button", { name: "Configurar aplicativo autenticador" }).click();
+  const key = (await page.getByLabel("Chave de configuração").textContent()) ?? "";
+  const code = totpCodeAt(decodeBase32(key), Math.floor(Date.now() / 1000));
+  await page.getByRole("textbox", { name: /Código de 6 dígitos/ }).fill(code);
+  await page.getByRole("button", { name: "Ativar verificação em duas etapas" }).click();
+  await expect(page.getByRole("list", { name: "Códigos de recuperação" })).toBeVisible();
+  await page.getByRole("checkbox", { name: "Guardei meus códigos de recuperação em local seguro." }).check();
+  await page.getByRole("button", { name: "Continuar para o sistema" }).click();
 }
 
 test("reception checks a patient in and the doctor records a SOAP note and issues a prescription PDF", async ({
@@ -33,7 +54,7 @@ test("reception checks a patient in and the doctor records a SOAP note and issue
     await reception.context().close();
   });
 
-  const doctor = await signIn(browser, DOCTOR);
+  const doctor = await signIn(browser, DOCTOR, { enrollsMfa: true });
 
   await test.step("the doctor calls the patient and starts the encounter", async () => {
     await doctor.getByRole("link", { name: "Minha Fila" }).click();

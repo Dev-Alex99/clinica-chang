@@ -18,6 +18,11 @@ export const AUDIT_ACTIONS = {
   SESSION_LOCKED: "Sessão bloqueada",
   PASSWORD_CHANGED: "Senha alterada",
   PASSWORD_CHANGE_FAILED: "Falha ao alterar senha",
+  MFA_ENROLLED: "Verificação em duas etapas ativada",
+  MFA_VERIFICATION_FAILED: "Falha na verificação em duas etapas",
+  MFA_RATE_LIMITED: "Verificação em duas etapas bloqueada por excesso de tentativas",
+  MFA_RECOVERY_CODE_USED: "Código de recuperação utilizado",
+  MFA_RESET: "Verificação em duas etapas redefinida",
   ACCESS_DENIED: "Acesso negado",
 
   // Patients and pre-registration

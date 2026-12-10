@@ -2,6 +2,13 @@
 
 import { useId, useState, useSyncExternalStore } from "react";
 import type { FormEvent } from "react";
+import {
+  EMPTY_SECOND_FACTOR,
+  isSecondFactorComplete,
+  SecondFactorField,
+  secondFactorPayload,
+} from "@/components/auth/second-factor-field";
+import type { SecondFactorValue } from "@/components/auth/second-factor-field";
 import { ModalDialog } from "@/components/shared/modal-dialog";
 import {
   getSessionExpiredSnapshot,
@@ -33,6 +40,7 @@ function ReLoginForm({ userId, onLeave }: SessionExpiredDialogProps) {
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [secondFactor, setSecondFactor] = useState<SecondFactorValue | null>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -40,12 +48,26 @@ function ReLoginForm({ userId, onLeave }: SessionExpiredDialogProps) {
       setErrorMessage("Informe seu usuário ou e-mail e sua senha.");
       return;
     }
+    if (secondFactor !== null && !isSecondFactorComplete(secondFactor)) {
+      setErrorMessage("Informe o código de verificação completo.");
+      return;
+    }
     setIsSubmitting(true);
     setErrorMessage(null);
-    const result = await signInAgain(identifier.trim(), password, userId);
+    const result = await signInAgain(
+      identifier.trim(),
+      password,
+      userId,
+      secondFactor !== null ? secondFactorPayload(secondFactor) : undefined,
+    );
     setIsSubmitting(false);
     if (result.ok) {
       notifySessionRestored();
+    } else if (result.secondFactorRequired === true) {
+      setSecondFactor(EMPTY_SECOND_FACTOR);
+    } else if (secondFactor !== null) {
+      setSecondFactor({ kind: secondFactor.kind, code: "" });
+      setErrorMessage(result.message);
     } else {
       setPassword("");
       setErrorMessage(result.message);
@@ -111,6 +133,9 @@ function ReLoginForm({ userId, onLeave }: SessionExpiredDialogProps) {
             className={INPUT_CLASS}
           />
         </label>
+        {secondFactor !== null && (
+          <SecondFactorField value={secondFactor} onChange={setSecondFactor} disabled={isSubmitting} />
+        )}
         <div className="flex justify-end gap-2.5 pt-1">
           <button
             type="button"
