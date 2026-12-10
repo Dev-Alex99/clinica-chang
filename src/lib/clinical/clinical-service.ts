@@ -41,6 +41,7 @@ import {
   updateAllergySchema,
   updateClinicalRecordSchema,
 } from "./clinical-schemas";
+import { insertPatientAllergyWithAudit } from "./patient-allergy-insert";
 import type {
   CreateAddendumInput,
   CreateAllergyInput,
@@ -1123,40 +1124,14 @@ export async function createPatientAllergy(
       throw new PatientNotFoundError(patientId);
     }
 
-    const allergyId = generateUuidV7();
-    const [created] = await tx
-      .insert(patientAllergies)
-      .values({
-        id: allergyId,
-        patientId,
-        category: parsed.category,
-        substance: parsed.substance,
-        reaction: parsed.reaction ?? null,
-        severity: parsed.severity,
-        status: parsed.status,
-        recordedBy,
-      })
-      .returning();
-
-    if (created === undefined) {
-      throw new Error("Patient allergy insert returned no row");
-    }
-
-    await recordAuditEvent(tx, {
-      actorId: actor.userId,
-      actorRole: resolveActorRole(actor),
-      action: "PATIENT_ALLERGY_CREATED",
-      resourceType: "patient_allergy",
-      resourceId: created.id,
+    const created = await insertPatientAllergyWithAudit(
+      tx,
+      actor,
       patientId,
-      ipAddress: clientMeta?.ipAddress ?? null,
-      userAgent: clientMeta?.userAgent ?? null,
-      metadata: {
-        category: created.category,
-        severity: created.severity,
-        status: created.status,
-      },
-    });
+      recordedBy,
+      parsed,
+      clientMeta,
+    );
 
     const [profRow] = await tx
       .select({

@@ -42,11 +42,14 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-/** Answers the encounter's document list with `documentsBody`; every other call gets `[]`. */
+/** Answers the encounter's document list with `documentsBody`; every other list is empty. */
 function fakeDocumentsApi(documentsBody: unknown): void {
   const fetchMock = vi.fn<typeof fetch>(async (input) => {
     if (String(input) === ENCOUNTER_DOCUMENTS_URL) {
       return jsonResponse(documentsBody);
+    }
+    if (String(input) === `/api/v1/patients/${PATIENT_ID}/allergies`) {
+      return jsonResponse({ data: [], patientReported: [] });
     }
     return jsonResponse({ data: [] });
   });
@@ -108,6 +111,9 @@ describe("DocumentsPanel", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn<typeof fetch>(async (input, init) => {
+        if (String(input) === `/api/v1/patients/${PATIENT_ID}/allergies`) {
+          return jsonResponse({ data: [], patientReported: [] });
+        }
         if (String(input) !== "/api/v1/documents" || init?.method !== "POST") {
           return jsonResponse({ data: [] });
         }

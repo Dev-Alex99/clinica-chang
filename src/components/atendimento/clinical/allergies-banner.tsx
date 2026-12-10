@@ -22,6 +22,12 @@ import { notifyPatientSafetyChanged } from "@/lib/client/patient-safety";
 import { extractApiErrorMessage } from "./types";
 import type { PatientAllergyDto } from "./types";
 import { patientAllergyListResponseSchema, UNEXPECTED_RESPONSE_MESSAGE } from "./api-schemas";
+import type { PatientAllergyReportDto } from "./api-schemas";
+import {
+  allergyReportReviewUrl,
+  DismissAllergyReportDialog,
+  ReportedAllergiesGroup,
+} from "./patient-reported-allergies";
 import { apiFetch } from "@/lib/client/api-fetch";
 
 interface AllergiesBannerProps {
@@ -83,6 +89,9 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [hasLoadFailed, setHasLoadFailed] = useState(false);
   const [pendingRemoval, setPendingRemoval] = useState<PatientAllergyDto | null>(null);
+  const [reports, setReports] = useState<readonly PatientAllergyReportDto[]>([]);
+  const [confirmingReport, setConfirmingReport] = useState<PatientAllergyReportDto | null>(null);
+  const [dismissingReport, setDismissingReport] = useState<PatientAllergyReportDto | null>(null);
 
   const [category, setCategory] = useState<AllergyCategory>("MEDICATION");
   const [substance, setSubstance] = useState("");
@@ -117,6 +126,7 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
         return;
       }
       setAllergies(parsed.data.data);
+      setReports(parsed.data.patientReported);
     } catch {
       setHasLoadFailed(true);
       setErrorMessage("Erro de comunicação ao carregar alergias do paciente.");
@@ -139,19 +149,28 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
 
     setIsSubmitting(true);
     setErrorMessage(null);
+    const allergy = {
+      category,
+      substance: trimmedSubstance,
+      severity,
+      reaction: reaction.trim().length > 0 ? reaction.trim() : null,
+      status: "ACTIVE",
+    };
     try {
-      const response = await apiFetch(`/api/v1/patients/${patientId}/allergies`, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          category,
-          substance: trimmedSubstance,
-          severity,
-          reaction: reaction.trim().length > 0 ? reaction.trim() : null,
-          status: "ACTIVE",
-        }),
-      });
+      // Registering a patient's report confirms it in the same request.
+      const response = await apiFetch(
+        confirmingReport === null
+          ? `/api/v1/patients/${patientId}/allergies`
+          : allergyReportReviewUrl(patientId, confirmingReport.id),
+        {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(
+            confirmingReport === null ? allergy : { outcome: "CONFIRMED", allergies: [allergy] },
+          ),
+        },
+      );
       const json: unknown = await response.json().catch(() => null);
       if (!response.ok) {
         setErrorMessage(extractApiErrorMessage(json, "Não foi possível registrar a alergia."));
@@ -162,6 +181,7 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
       setCategory("MEDICATION");
       setSeverity("MODERATE");
       setShowForm(false);
+      setConfirmingReport(null);
       notifyPatientSafetyChanged();
       await loadAllergies();
     } catch {
@@ -204,7 +224,16 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
   const activeAllergies = allergies.filter((item) => item.status === "ACTIVE");
   const inactiveAllergies = allergies.filter((item) => item.status !== "ACTIVE");
   const hasActive = activeAllergies.length > 0;
-  const isAlerting = hasActive || hasLoadFailed;
+  const isAlerting = hasActive || hasLoadFailed || reports.length > 0;
+
+  function startConfirmingReport(report: PatientAllergyReportDto): void {
+    setConfirmingReport(report);
+    setSubstance(report.reportedText);
+    setReaction("");
+    setCategory("MEDICATION");
+    setSeverity("MODERATE");
+    setShowForm(true);
+  }
 
   const wrapperClass = embedded
     ? `border-t px-4 py-1.5 transition-colors ${
@@ -313,6 +342,7 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
             type="button"
             onClick={() => {
               setShowForm((prev) => !prev);
+              setConfirmingReport(null);
             }}
             className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 ${
               hasActive
@@ -332,6 +362,15 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
         >
           {errorMessage}
         </div>
+      )}
+
+      {reports.length > 0 && (
+        <ReportedAllergiesGroup
+          reports={reports}
+          disabled={isSubmitting}
+          onRegister={startConfirmingReport}
+          onDismiss={setDismissingReport}
+        />
       )}
 
       {showInactive && inactiveAllergies.length > 0 && (
@@ -367,6 +406,11 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
           }}
           className="mt-2 grid gap-2 rounded-xl border border-red-200 bg-white p-2.5 sm:grid-cols-2 lg:grid-cols-12"
         >
+          {confirmingReport !== null && (
+            <p className="text-[11px] text-amber-900 sm:col-span-2 lg:col-span-12">
+              Relato do paciente: “{confirmingReport.reportedText}”. Ajuste a substância antes de salvar.
+            </p>
+          )}
           <div className="lg:col-span-3">
             <label
               htmlFor="allergy-substance"
@@ -486,6 +530,7 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
               type="button"
               onClick={() => {
                 setShowForm(false);
+                setConfirmingReport(null);
               }}
               className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-[#263547] hover:bg-slate-50"
             >
@@ -500,6 +545,20 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
             </button>
           </div>
         </form>
+      )}
+      {dismissingReport !== null && (
+        <DismissAllergyReportDialog
+          patientId={patientId}
+          report={dismissingReport}
+          onCancel={() => {
+            setDismissingReport(null);
+          }}
+          onDismissed={() => {
+            setDismissingReport(null);
+            notifyPatientSafetyChanged();
+            void loadAllergies();
+          }}
+        />
       )}
       {pendingRemoval !== null && (
         <ConfirmDialog

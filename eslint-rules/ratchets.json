@@ -25,7 +25,7 @@
     "src/lib/appointments/appointment-service.ts": 627,
     "src/lib/catalogs/br-clinical-catalogs.ts": 2573,
     "src/lib/clinical/clinical-service.test.ts": 860,
-    "src/lib/clinical/clinical-service.ts": 1365,
+    "src/lib/clinical/clinical-service.ts": 1340,
     "src/lib/clinical/prescription-safety.ts": 844,
     "src/lib/consents/consent-pdf.ts": 900,
     "src/lib/consents/consent-service.ts": 797,

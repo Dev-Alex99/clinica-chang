@@ -27,6 +27,7 @@ export const AUDIT_RESOURCE_TYPES = {
   clinical_record: "Prontuário médico",
   clinical_record_addendum: "Adendo ao prontuário médico",
   patient_allergy: "Alergia",
+  patient_allergy_report: "Alergia relatada pelo paciente",
   patient_condition: "Problema de saúde",
   patient_medication: "Medicamento em uso",
   exam_order: "Exame solicitado",

@@ -115,6 +115,8 @@ flowchart LR
 | `GET` | `/patients/:id/summary` | `DOCTOR` | Devuelve resumen clínico transversal: `patient_allergies` activas, `patient_conditions` activas y últimos encuentros médicos (excluye Psicología). |
 | `POST` | `/patients/:id/allergies` | `DOCTOR` | Registra nueva alergia del paciente. |
 | `PATCH` | `/patients/:id/allergies/:allergyId` | `DOCTOR` | Actualiza severidad o estado (`ACTIVE`/`RESOLVED`/`REFUTED`). |
+| `GET` | `/patients/:id/allergies` | `DOCTOR` | Lista las alergias registradas (`data`) y las declaradas por el paciente pendientes de revisión (`patientReported`). |
+| `POST` | `/patients/:id/allergy-reports/:reportId/review` | `DOCTOR` | Revisa una alergia declarada: `{ outcome: "CONFIRMED", allergies: [...] }` crea las alergias y confirma el informe; `{ outcome: "DISMISSED", reason }` lo descarta. Una sola revisión por informe (409 si ya se revisó). |
 | `POST` | `/patients/:id/conditions` | `DOCTOR` | Añade condición crónica/diagnóstico persistente (CID-10 / CIAP-2). |
 | `PATCH` | `/patients/:id/conditions/:conditionId` | `DOCTOR` | Actualiza estado evolutivo de una condición. |
 

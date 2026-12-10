@@ -91,13 +91,20 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+const ALLERGIES_URL = `/api/v1/patients/${PATIENT_ID}/allergies`;
+
+/** An empty side panel, shaped like the real endpoint (allergies also list pending reports). */
+function emptySidePanelResponse(url: string): Response {
+  return jsonResponse(url === ALLERGIES_URL ? { data: [], patientReported: [] } : { data: [] });
+}
+
 /** Answers the prontuário request with `recordBody`; every side panel gets an empty list. */
 function fakeWorkspaceApi(recordBody: unknown): void {
   const fetchMock = vi.fn<typeof fetch>(async (input) => {
     if (String(input) === RECORD_URL) {
       return jsonResponse(recordBody);
     }
-    return jsonResponse({ data: [] });
+    return emptySidePanelResponse(String(input));
   });
   vi.stubGlobal("fetch", fetchMock);
 }
@@ -125,7 +132,7 @@ function fakeSignAndFinishApi(signResponse: () => Response): RequestInit[] {
         transitions.push(init ?? {});
         return jsonResponse({ data: { ...encounter, status: "FINISHED", version: 4 } });
       }
-      return jsonResponse({ data: [] });
+      return emptySidePanelResponse(url);
     }),
   );
   return transitions;

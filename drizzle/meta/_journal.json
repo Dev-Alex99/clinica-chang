@@ -120,6 +120,13 @@
       "when": 1796915888712,
       "tag": "0016_mfa_totp",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796916603649,
+      "tag": "0017_patient_allergy_reports",
+      "breakpoints": true
     }
   ]
 }

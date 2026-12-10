@@ -263,8 +263,16 @@ export const patientAllergyDtoSchema = z.object({
   updatedAt: z.string(),
 });
 
+/** A pending allergy the patient declared (e.g. in pre-registration); not verified yet. */
+export const patientAllergyReportDtoSchema = z.object({
+  id: z.string(),
+  reportedText: z.string(),
+  reportedAt: z.string(),
+});
+
 export const patientAllergyListResponseSchema = z.object({
   data: z.array(patientAllergyDtoSchema),
+  patientReported: z.array(patientAllergyReportDtoSchema),
 });
 
 export type ProfessionalDto = z.infer<typeof professionalDtoSchema>;
@@ -279,3 +287,4 @@ export type CatalogSpecialtyOption = z.infer<
   typeof catalogSpecialtiesResponseSchema
 >["data"]["specialties"][number];
 export type PatientAllergyDto = z.infer<typeof patientAllergyDtoSchema>;
+export type PatientAllergyReportDto = z.infer<typeof patientAllergyReportDtoSchema>;

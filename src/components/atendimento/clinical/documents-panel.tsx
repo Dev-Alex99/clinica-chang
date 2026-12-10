@@ -16,8 +16,8 @@ import {
 } from "@/lib/client/patient-safety";
 import type { PatientSafetyContext } from "@/lib/client/patient-safety";
 import { useLatestRequest } from "@/lib/client/use-latest-request";
-import { evaluatePrescriptionSafety } from "@/lib/clinical/prescription-safety";
-import type { ActiveAllergyInput } from "@/lib/clinical/prescription-safety";
+import { evaluatePrescriptionSafetyWithReports } from "@/lib/clinical/reported-allergy-safety";
+import type { SafetyAllergyInput } from "@/lib/clinical/reported-allergy-safety";
 import { getTcleTemplate, TCLE_TEMPLATES } from "@/lib/consents/tcle-templates";
 import type { ConsentTemplateKey } from "@/lib/consents/tcle-templates";
 import { extractApiErrorMessage, formatDateTimeBahia } from "./types";
@@ -405,7 +405,7 @@ export function DocumentsPanel({
   const [isRevokingDoc, setIsRevokingDoc] = useState(false);
 
   // Live prescription safety state (active allergies + continuous medications)
-  const [activeAllergies, setActiveAllergies] = useState<readonly ActiveAllergyInput[]>([]);
+  const [activeAllergies, setActiveAllergies] = useState<readonly SafetyAllergyInput[]>([]);
   const [activeMedications, setActiveMedications] = useState<readonly string[]>([]);
   const [safetyReview, setSafetyReview] = useState<PendingSafetyReview | null>(null);
   const [safetyStatus, setSafetyStatus] = useState<"loading" | "ready" | "failed">("loading");
@@ -476,7 +476,7 @@ export function DocumentsPanel({
     if (prescribedMedications.length === 0) {
       return [];
     }
-    return evaluatePrescriptionSafety({
+    return evaluatePrescriptionSafetyWithReports({
       prescribedMedications,
       activeAllergies,
       activeMedications,
