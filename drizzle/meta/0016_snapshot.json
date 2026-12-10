@@ -1,5 +1,5 @@
 {
-  "id": "af9d6f07-47d1-4956-ad80-e2d4645be230",
+  "id": "f4a64c75-8a3e-4de0-b7f4-bd4655eb3fe5",
   "prevId": "ec7a680f-6be9-47bd-a1a7-8a27d65fee29",
   "version": "7",
   "dialect": "postgresql",
@@ -121,6 +121,86 @@
           ]
         }
       },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.user_mfa_recovery_codes": {
+      "name": "user_mfa_recovery_codes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code_hash": {
+          "name": "code_hash",
+          "type": "char(64)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "used_at": {
+          "name": "used_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "uq_user_mfa_recovery_codes_user_hash": {
+          "name": "uq_user_mfa_recovery_codes_user_hash",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "code_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "user_mfa_recovery_codes_user_id_users_id_fk": {
+          "name": "user_mfa_recovery_codes_user_id_users_id_fk",
+          "tableFrom": "user_mfa_recovery_codes",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -263,6 +343,12 @@
         "mfa_secret_enc": {
           "name": "mfa_secret_enc",
           "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mfa_last_used_step": {
+          "name": "mfa_last_used_step",
+          "type": "bigint",
           "primaryKey": false,
           "notNull": false
         },
@@ -798,8 +884,7 @@
           "name": "payload_schema_key",
           "type": "varchar(60)",
           "primaryKey": false,
-          "notNull": true,
-          "default": "'general_medicine_v1'"
+          "notNull": false
         },
         "default_duration_min": {
           "name": "default_duration_min",
@@ -843,12 +928,7 @@
         }
       },
       "policies": {},
-      "checkConstraints": {
-        "chk_specialties_payload_schema_key": {
-          "name": "chk_specialties_payload_schema_key",
-          "value": "(\"specialties\".\"record_domain\" = 'MEDICAL' AND \"specialties\".\"payload_schema_key\" IN ('general_medicine_v1', 'allergy_immunology_v1', 'ultrasound_v1')) OR (\"specialties\".\"record_domain\" = 'PSYCHOLOGY' AND \"specialties\".\"payload_schema_key\" = 'psychology_v1')"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.ciap2_codes": {

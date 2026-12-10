@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { DocumentsPanel } from "./documents-panel";
 
@@ -89,5 +90,71 @@ describe("DocumentsPanel", () => {
     await screen.findByText(UNEXPECTED_RESPONSE);
     screen.getByText("Emitidos neste Atendimento (0)");
     expect(screen.queryByText(/RX-7Q2M-9K4D/)).toBeNull();
+  });
+
+  it("asks for a clinical justification when the server reports a critical alert and reissues with the override", async () => {
+    const user = userEvent.setup();
+    const criticalAlert = {
+      id: "allergy_cross_reactivity::beta_lactam_penicillin::amoxicilina 500 mg::penicilina",
+      kind: "ALLERGY_CROSS_REACTIVITY",
+      severity: "CRITICAL",
+      medicationName: "Amoxicilina 500 mg",
+      conflictingWith: "Penicilina",
+      titlePt: "Reatividade cruzada (Beta-lactâmicos (Penicilinas))",
+      messagePt: "Paciente com alergia a \"Penicilina\". \"Amoxicilina 500 mg\" pertence à mesma classe.",
+    };
+    const justification = "Teste de provocação negativo; benefício supera o risco.";
+    const issueRequests: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (input, init) => {
+        if (String(input) !== "/api/v1/documents" || init?.method !== "POST") {
+          return jsonResponse({ data: [] });
+        }
+        const requestBody: unknown = JSON.parse(String(init.body));
+        issueRequests.push(requestBody);
+        if (issueRequests.length === 1) {
+          return jsonResponse(
+            {
+              error: {
+                code: "PRESCRIPTION_SAFETY_ACK_REQUIRED",
+                message: "Há alertas críticos de segurança nesta receita. Revise e justifique para emitir.",
+                alerts: [criticalAlert],
+              },
+            },
+            422,
+          );
+        }
+        return jsonResponse({ data: serverPrescription() }, 201);
+      }),
+    );
+
+    renderPanel();
+    await user.type(
+      screen.getByRole("combobox", { name: "Buscar medicamento no catálogo" }),
+      "Amoxicilina 500 mg",
+    );
+    await user.click(screen.getByRole("button", { name: "+ Adicionar Medicamento" }));
+    await user.click(screen.getByRole("button", { name: "Emitir Documento (PDF)" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Alertas críticos de segurança" });
+    within(dialog).getByText(criticalAlert.titlePt);
+    const confirm = within(dialog).getByRole("button", { name: "Emitir com justificativa" });
+
+    await user.click(confirm);
+    within(dialog).getByText("Informe a justificativa clínica (mínimo de 10 caracteres).");
+    expect(issueRequests).toHaveLength(1);
+
+    await user.type(within(dialog).getByRole("textbox", { name: "Justificativa clínica" }), justification);
+    await user.click(confirm);
+
+    await screen.findByText("Documento emitido com sucesso e disponível em PDF.");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(issueRequests).toHaveLength(2);
+    expect(issueRequests[1]).toMatchObject({
+      documentType: "PRESCRIPTION",
+      items: [{ medication: "Amoxicilina 500 mg" }],
+      safetyOverride: { acknowledgedAlertIds: [criticalAlert.id], justification },
+    });
   });
 });

@@ -96,9 +96,11 @@ flowchart LR
 #### A. Autenticación y Sesión (`Auth`)
 | Método | Endpoint | Roles | Descripción |
 |---|---|---|---|
-| `POST` | `/auth/login` | Público | Autentica con email/contraseña; retorna sesión o desafío `MFA_REQUIRED`. |
-| `POST` | `/auth/mfa/verify` | Pre-auth | Verifica código TOTP de 6 dígitos y emite cookie de sesión. |
-| `POST` | `/auth/mfa/setup` | Autenticado | Genera secreto TOTP y códigos de recuperación. |
+| `POST` | `/auth/login` | Público | Autentica con email/contraseña. Si el usuario tiene MFA y no envía `totpCode` ni `recoveryCode`, responde 401 `MFA_REQUIRED`; el cliente reenvía las credenciales con el código y solo entonces se emite la cookie de sesión. Un código inválido da `MFA_INVALID` y el exceso de intentos, 429 `MFA_RATE_LIMITED`. |
+| `GET` | `/auth/mfa` | Autenticado | Estado de la MFA del usuario (activa, obligatoria, códigos de recuperación restantes). |
+| `POST` | `/auth/mfa/setup` | Autenticado | Genera un secreto TOTP pendiente y devuelve la clave, la URI `otpauth://` y el QR. |
+| `POST` | `/auth/mfa/enable` | Autenticado | Activa la MFA con un primer código válido, cierra las demás sesiones y devuelve una sola vez 10 códigos de recuperación. |
+| `POST` | `/v1/admin/users/:id/mfa-reset` | `ADMIN` | Reinicia la MFA de otro usuario. Exige el TOTP propio del administrador y cierra las sesiones del usuario. |
 | `POST` | `/auth/logout` | Autenticado | Revoca la sesión actual en base de datos y limpia cookie. |
 | `GET` | `/auth/me` | Autenticado | Devuelve perfil del usuario, roles activos y perfil `professional` si aplica. |
 | `POST` | `/auth/password` | Autenticado | Cambio de contraseña con validación de contraseña actual. |
@@ -206,7 +208,7 @@ flowchart LR
    - **Capa de Base de Datos (PostgreSQL RLS)**: Cada transacción establece `SET LOCAL app.current_user_id`, `app.current_role` y `app.current_professional_id`, reforzando el aislamiento de `psychology_records` incluso ante errores de programación.
 3. **Autenticación y Sesiones**:
    - Contraseñas hasheadas con **Argon2id**.
-   - **MFA (TOTP)** obligatorio para `PSYCHOLOGIST` y `ADMIN`, y fuertemente recomendado (configurable como obligatorio) para `DOCTOR`.
+   - **MFA (TOTP)** obligatorio para `PSYCHOLOGIST` y `ADMIN`, y opcional para los demás perfiles desde "Verificação em duas etapas". Mientras un perfil obligado no la configura, su sesión solo sirve para la pantalla de configuración (`/configurar-mfa`). El secreto se guarda cifrado con AES-256-GCM (`MFA_ENCRYPTION_KEY`), cada código se acepta una sola vez y los intentos se limitan a 5 cada 15 minutos por usuario. Los códigos de recuperación se guardan como SHA-256 y valen una sola vez. Una contraseña temporal definida por un `ADMIN` no reinicia la MFA del titular.
    - Expiración de sesión por inactividad: **30 minutos** en consultorios y **15 minutos** en terminales compartidos de recepción; expiración absoluta de **12 horas** (jornada laboral).
    - *Rate limiting* progresivo en `/auth/login` y `/documents/verify/:code`.
 4. **Límites de las rutas públicas (`/api/public/*`)**: Los contadores viven en PostgreSQL (`rate_limit_counters`, ventana fija, compartidos entre instancias; los contadores vencidos se podan con una hora de margen, para que una instancia con el reloj adelantado no borre contadores aún vigentes) y solo guardan el SHA-256 de (ruta, alcance, sujeto): nunca la IP, el token ni el usuario en claro. Al superar un límite se responde `429` con `Retry-After` y "Muitas tentativas. Aguarde alguns minutos e tente novamente."; el log registra la ruta, el alcance y el contador. Los valores viven en `PUBLIC_RATE_LIMITS` (`src/lib/rate-limit/public-route.ts`).
