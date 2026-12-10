@@ -1,5 +1,4 @@
 import { and, eq } from "drizzle-orm";
-import type { AppDatabase } from "@/db";
 import { clinicalRecords, specialties } from "@/db/schema";
 import type { Encounter } from "@/db/schema";
 import type { DbOrTx } from "@/lib/audit/audit-service";
@@ -27,13 +26,12 @@ async function hasSignedClinicalRecord(tx: DbOrTx, encounterId: string): Promise
 
 /**
  * Closing an encounter (`IN_PROGRESS` → `FINISHED`) requires its prontuário to be `SIGNED`.
- * Psychology records stay behind the psychology service, which answers in the psychologist's
- * RLS scope on its own connection (`db`). That is safe because a signature is final.
+ * Psychology records stay behind the psychology service, which answers a boolean in the
+ * psychologist's RLS scope, within a savepoint of this same transaction.
  */
 export async function assertEncounterRecordSigned(
   tx: DbOrTx,
   encounter: Pick<Encounter, "id" | "specialtyId" | "professionalId">,
-  db: AppDatabase,
 ): Promise<void> {
   const [specialty] = await tx
     .select({ recordDomain: specialties.recordDomain })
@@ -48,7 +46,7 @@ export async function assertEncounterRecordSigned(
     specialty.recordDomain === "PSYCHOLOGY"
       ? await hasSignedPsychologyRecordForEncounter(
           { encounterId: encounter.id, psychologistId: encounter.professionalId },
-          db,
+          tx,
         )
       : await hasSignedClinicalRecord(tx, encounter.id);
   if (!isSigned) {
