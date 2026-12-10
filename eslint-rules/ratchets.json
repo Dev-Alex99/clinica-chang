@@ -30,7 +30,7 @@
     "src/lib/consents/consent-pdf.ts": 913,
     "src/lib/consents/consent-service.ts": 964,
     "src/lib/documents/document-service.test.ts": 1154,
-    "src/lib/documents/document-service.ts": 1001,
+    "src/lib/documents/document-service.ts": 993,
     "src/lib/documents/pdf-renderer.ts": 1580,
     "src/lib/encounters/encounter-service.ts": 1064,
     "src/lib/finance/finance-service.ts": 990,
