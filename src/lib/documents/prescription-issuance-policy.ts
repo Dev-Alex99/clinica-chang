@@ -17,6 +17,13 @@ import type {
 } from "@/lib/clinical/prescription-safety";
 import { evaluatePrescriptionSafetyWithReports } from "@/lib/clinical/reported-allergy-safety";
 import type { SafetyAllergyInput } from "@/lib/clinical/reported-allergy-safety";
+import {
+  controlledSubstancesInFreeText,
+  freeTextNamesAntimicrobial,
+  printedFreeTextOf,
+  withoutFreeTextDuplicates,
+} from "./prescription-free-text";
+import type { PrescriptionItemPrintedText } from "./prescription-free-text";
 
 /**
  * Prescription issuance policy: the single seam every prescription passes through before
@@ -83,7 +90,8 @@ export class PrescriptionSafetyAckRequiredError extends Error {
 export const PRESCRIPTION_CATEGORIES = ["SIMPLE", "ANTIMICROBIAL", "CONTROLLED_SPECIAL"] as const;
 export type PrescriptionCategory = (typeof PRESCRIPTION_CATEGORIES)[number];
 
-export interface PrescriptionIssuanceItem {
+/** Every printed field: the details are free text the policy evaluates like the name. */
+export interface PrescriptionIssuanceItem extends PrescriptionItemPrintedText {
   /** Exactly as it will be printed. */
   readonly medication: string;
   readonly catalogId?: string | undefined;
@@ -93,7 +101,7 @@ export interface PrescriptionIssuanceItem {
 
 export interface PrescriptionIssuanceRequest {
   readonly items: readonly PrescriptionIssuanceItem[];
-  /** Free-text prescription body; scanned for controlled substances when there are no items. */
+  /** Free-text prescription body, printed as is: evaluated like the items, line by line. */
   readonly body?: string | undefined;
   readonly requestedCategory?: PrescriptionCategory | undefined;
   readonly safetyOverride?: PrescriptionSafetyOverride | undefined;
@@ -220,13 +228,9 @@ interface ClassifiedItem extends ClassifiedPrescriptionItem {
 }
 
 function classifyItem(item: PrescriptionIssuanceItem): ClassifiedItem {
-  const { catalogItem, controlled } = classifyPrescribedMedication(item.medication, item.catalogId);
+  const { catalogItem, controlled, isAntimicrobial } = classifyPrescribedMedication(item.medication, item.catalogId);
   const category: PrescriptionCategory =
-    controlled !== null
-      ? "CONTROLLED_SPECIAL"
-      : catalogItem?.isAntimicrobial === true
-        ? "ANTIMICROBIAL"
-        : "SIMPLE";
+    controlled !== null ? "CONTROLLED_SPECIAL" : isAntimicrobial ? "ANTIMICROBIAL" : "SIMPLE";
   return { catalogId: catalogItem?.id ?? null, controlled, category };
 }
 
@@ -281,21 +285,34 @@ function capitalize(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
-/** A prescription with no items is its free-text body. */
-function checkFreeTextBody(body: string): PrescriptionIssuanceRejection | null {
-  const substances = findControlledSubstances(body);
-  const blocked = substances.filter((substance) => !isPrintableControlledForm(substance.requiredForm));
-  if (blocked.length > 0) {
-    return formRequiredRejection(
-      blocked.map((substance) => ({
-        itemIndex: -1,
-        medication: capitalize(substance.substanceDcb),
-        list: substance.list,
-        requiredForm: substance.requiredForm,
-      })),
-    );
+/**
+ * Controlled substances in the free text: one the system cannot print blocks like an item
+ * (`itemIndex` -1); a C1/C5 one must be a structured item, since the RCE needs its quantity
+ * and duration, unless it only restates a structured item's substance.
+ */
+function checkFreeTextControlled(
+  freeText: readonly string[],
+  request: PrescriptionIssuanceRequest,
+  itemBlocked: readonly BlockedControlledItem[],
+): PrescriptionIssuanceRejection | null {
+  const structured = new Set(
+    request.items.flatMap((item) => findControlledSubstances(item.medication).map((found) => found.substanceDcb)),
+  );
+  const unstructured = controlledSubstancesInFreeText(freeText).filter(
+    (substance) => !structured.has(substance.substanceDcb),
+  );
+  const freeTextBlocked = unstructured
+    .filter((substance) => !isPrintableControlledForm(substance.requiredForm))
+    .map((substance) => ({
+      itemIndex: -1,
+      medication: capitalize(substance.substanceDcb),
+      list: substance.list,
+      requiredForm: substance.requiredForm,
+    }));
+  if (itemBlocked.length > 0 || freeTextBlocked.length > 0) {
+    return formRequiredRejection([...itemBlocked, ...freeTextBlocked]);
   }
-  return substances.length > 0 ? incompleteRejection(["STRUCTURED_ITEMS"]) : null;
+  return unstructured.length > 0 ? incompleteRejection(["STRUCTURED_ITEMS"]) : null;
 }
 
 function hasText(value: string | null | undefined): boolean {
@@ -397,26 +414,26 @@ function blockedItemsOf(
  */
 function assessControlledPrescription(
   request: PrescriptionIssuanceRequest,
+  freeText: readonly string[],
   facts: PrescriptionIssuanceFacts,
 ): LegalAssessment {
-  if (request.items.length === 0) {
-    const bodyRejection = checkFreeTextBody(request.body ?? "");
-    if (bodyRejection !== null) {
-      return { ok: false, rejection: bodyRejection };
-    }
-  }
-
   const classified = request.items.map(classifyItem);
-  const blockedItems = blockedItemsOf(request, classified);
-  if (blockedItems.length > 0) {
-    return { ok: false, rejection: formRequiredRejection(blockedItems) };
+  const freeTextRejection = checkFreeTextControlled(freeText, request, blockedItemsOf(request, classified));
+  if (freeTextRejection !== null) {
+    return { ok: false, rejection: freeTextRejection };
   }
 
   const controlledIndexes = indexesWhere(classified, (item) => item.category === "CONTROLLED_SPECIAL");
   const otherIndexes = indexesWhere(classified, (item) => item.category !== "CONTROLLED_SPECIAL");
-  const othersCategory: PrescriptionCategory = classified.some((item) => item.category === "ANTIMICROBIAL")
-    ? "ANTIMICROBIAL"
-    : "SIMPLE";
+  const freeTextAntimicrobial = freeTextNamesAntimicrobial(freeText);
+  // An antimicrobial in the free text of an RCE has to become an item, which then splits off.
+  if (controlledIndexes.length > 0 && freeTextAntimicrobial) {
+    return { ok: false, rejection: incompleteRejection(["STRUCTURED_ITEMS"]) };
+  }
+  const othersCategory: PrescriptionCategory =
+    freeTextAntimicrobial || classified.some((item) => item.category === "ANTIMICROBIAL")
+      ? "ANTIMICROBIAL"
+      : "SIMPLE";
   if (controlledIndexes.length > 0 && otherIndexes.length > 0) {
     return {
       ok: false,
@@ -464,22 +481,27 @@ function assessControlledPrescription(
  * Legal rules first (Portaria 344 forms, category, completeness of the RCE), then safety:
  * CRITICAL alerts (allergy, cross-reactivity or interaction) block issuance unless the
  * override acknowledges every one of them by id. WARNING alerts are recorded, never block.
+ * Every printed free-text line (body and item details) is evaluated as a prescribed medication.
  */
 export function decidePrescriptionIssuance(
   request: PrescriptionIssuanceRequest,
   facts: PrescriptionIssuanceFacts,
 ): PrescriptionIssuanceDecision {
-  const legal = assessControlledPrescription(request, facts);
+  const freeText = printedFreeTextOf(request.body, request.items);
+  const legal = assessControlledPrescription(request, freeText, facts);
   if (!legal.ok) {
     return { outcome: "REJECT", rejection: legal.rejection };
   }
   const { category, classifiedItems } = legal;
 
-  const alerts = evaluatePrescriptionSafetyWithReports({
-    prescribedMedications: request.items.map((item) => item.medication),
-    activeAllergies: facts.activeAllergies,
-    activeMedications: facts.activeMedications,
-  });
+  const alerts = withoutFreeTextDuplicates(
+    evaluatePrescriptionSafetyWithReports({
+      prescribedMedications: [...request.items.map((item) => item.medication), ...freeText],
+      activeAllergies: facts.activeAllergies,
+      activeMedications: facts.activeMedications,
+    }),
+    freeText,
+  );
   const criticalAlerts = alerts.filter((alert) => alert.severity === "CRITICAL");
   const acknowledgedIds = new Set(request.safetyOverride?.acknowledgedAlertIds ?? []);
 

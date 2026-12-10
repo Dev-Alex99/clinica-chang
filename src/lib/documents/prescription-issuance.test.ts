@@ -414,7 +414,44 @@ describe("prescription issuance safety (server-side)", () => {
     expect(await documentsOf(target.encounterId)).toEqual([{ id: created.id }]);
   });
 
+  it("requires an override for amoxicillin written only in the body of a penicillin-allergic patient's prescription", async () => {
+    const target = await newPatientInConsultation();
+    await recordAllergy(target.patientId, "Penicilina");
+    const rejection = await issueRejection(
+      prescribeItems(target, [], {
+        body: "Amoxicilina 500 mg, 1 cápsula de 8/8h por 7 dias",
+        prescriptionCategory: "ANTIMICROBIAL",
+      }),
+    );
+
+    expect(rejection.alerts.map(({ kind, severity }) => ({ kind, severity }))).toEqual([
+      { kind: "ALLERGY_CROSS_REACTIVITY", severity: "CRITICAL" },
+    ]);
+    expect(await documentsOf(target.encounterId)).toHaveLength(0);
+  });
+
   describe("Portaria SVS/MS nº 344/1998", () => {
+    it.each([
+      ["the body next to an item", { body: "Clonazepam 2 mg, 1 cp à noite" }, {}],
+      ["an item's instructions", {}, { instructions: "Associar clonazepam 2 mg à noite" }],
+    ])("blocks a B1 drug written in %s, audits it and issues nothing", async (_where, extra, itemDetails) => {
+      const target = await newPatientInConsultation(FULL_ADDRESS);
+
+      const rejection = await legalRejection(
+        prescribeItems(target, [{ medication: "Dipirona Sódica 500 mg (comprimido)", ...itemDetails }], extra),
+      );
+
+      expect(rejection.code).toBe("CONTROLLED_PRESCRIPTION_FORM_REQUIRED");
+      expect(await documentsOf(target.encounterId)).toHaveLength(0);
+      const blockedAudits = await db
+        .select({ metadata: auditLogs.metadata })
+        .from(auditLogs)
+        .where(and(eq(auditLogs.patientId, target.patientId), eq(auditLogs.action, "CONTROLLED_PRESCRIPTION_BLOCKED")));
+      expect(blockedAudits).toEqual([
+        { metadata: { encounterId: target.encounterId, blocked: [{ list: "B1", requiredForm: "NOTIFICACAO_RECEITA_B" }] } },
+      ]);
+    });
+
     beforeAll(() => {
       vi.stubEnv("CLINIC_PHONE", "(73) 3284-1234");
     });

@@ -40,11 +40,16 @@ export function prescriptionIssuanceRequestOf(
   safetyOverride: PrescriptionSafetyOverride | undefined,
 ): PrescriptionIssuanceRequest {
   return {
-    items: (payload.items ?? []).map(({ medication, catalogId, quantity, duration }) => ({
-      medication,
-      catalogId,
-      quantity,
-      duration,
+    items: (payload.items ?? []).map((item) => ({
+      medication: item.medication,
+      catalogId: item.catalogId,
+      quantity: item.quantity,
+      duration: item.duration,
+      dosage: item.dosage,
+      pharmaceuticalForm: item.pharmaceuticalForm,
+      route: item.route,
+      frequency: item.frequency,
+      instructions: item.instructions,
     })),
     body: payload.body,
     requestedCategory: payload.prescriptionCategory,
