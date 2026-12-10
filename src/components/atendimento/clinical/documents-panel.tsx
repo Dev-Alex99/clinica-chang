@@ -25,7 +25,21 @@ import type {
 import { getTcleTemplate, TCLE_TEMPLATES } from "@/lib/consents/tcle-templates";
 import type { ConsentTemplateKey } from "@/lib/consents/tcle-templates";
 import { extractApiErrorMessage, formatDateTimeBahia } from "./types";
-import type { ClinicalDocumentDto, PrescriptionItemDto } from "./types";
+import {
+  clinicalDocumentListResponseSchema,
+  clinicalTemplateListResponseSchema,
+  consentTermListResponseSchema,
+  createdConsentTermResponseSchema,
+  documentShareLinkResponseSchema,
+  jsonObjectSchema,
+  UNEXPECTED_RESPONSE_MESSAGE,
+} from "./api-schemas";
+import type {
+  ClinicalDocumentDto,
+  ClinicalTemplateDto,
+  ConsentTermDto,
+  PrescriptionItemDto,
+} from "./api-schemas";
 import { apiFetch } from "@/lib/client/api-fetch";
 
 type MedicalDocumentType = Exclude<ClinicalDocumentType, "PSYCHOLOGY_DECLARATION">;
@@ -36,11 +50,6 @@ type MedicalCertificateKindValue =
   | "COMPARECIMENTO"
   | "ACOMPANHAMENTO"
   | "SAUDE";
-
-interface ExtendedPrescriptionItem extends PrescriptionItemDto {
-  readonly pharmaceuticalForm?: string;
-  readonly usageType?: PrescriptionUsageTypeValue;
-}
 
 const CERTIFICATE_KIND_OPTIONS: readonly {
   readonly value: MedicalCertificateKindValue;
@@ -82,16 +91,6 @@ function getTodayBahiaIsoDate(): string {
   return y && m && d ? `${y}-${m}-${d}` : "";
 }
 
-interface ClinicalTemplateDto {
-  readonly id: string;
-  readonly professionalId: string;
-  readonly category: ClinicalTemplateCategory;
-  readonly title: string;
-  readonly content: Record<string, unknown>;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-}
-
 interface DocumentShareLinkState {
   readonly url: string;
   readonly expiresAt: string;
@@ -113,19 +112,6 @@ function resolveDefaultConsentTemplateKey(
     case "CLINICA_GERAL":
       return "CLINICA_GERAL_PROCEDIMENTO";
   }
-}
-
-interface ConsentTermDto {
-  readonly id: string;
-  readonly patientId: string;
-  readonly encounterId: string | null;
-  readonly templateKey: string;
-  readonly title: string;
-  readonly status: ConsentTermStatus;
-  readonly signerName: string | null;
-  readonly expiresAt: string;
-  readonly signedAt: string | null;
-  readonly createdAt: string;
 }
 
 interface GeneratedConsentLinkState {
@@ -192,18 +178,15 @@ function readStringArray(record: Record<string, unknown>, key: string): readonly
 function readPrescriptionItems(
   record: Record<string, unknown>,
   key: string,
-): readonly ExtendedPrescriptionItem[] | null {
+): readonly PrescriptionItemDto[] | null {
   const value = record[key];
   if (!Array.isArray(value)) {
     return null;
   }
-  const result: ExtendedPrescriptionItem[] = [];
+  const result: PrescriptionItemDto[] = [];
   for (const entry of value) {
-    if (typeof entry !== "object" || entry === null) {
-      continue;
-    }
-    const obj = entry as Record<string, unknown>;
-    if (typeof obj.medication !== "string" || obj.medication.trim().length === 0) {
+    const obj = jsonObjectSchema.safeParse(entry).data;
+    if (typeof obj?.medication !== "string" || obj.medication.trim().length === 0) {
       continue;
     }
     const item: {
@@ -236,10 +219,6 @@ function readPrescriptionItems(
     result.push(item);
   }
   return result;
-}
-
-interface ClinicalDocumentListDto extends ClinicalDocumentDto {
-  readonly revocationReason?: string | null;
 }
 
 interface DocumentsPanelProps {
@@ -338,7 +317,7 @@ function buildAllergyAlertSignature(alerts: readonly PrescriptionSafetyAlert[]):
     .join("|");
 }
 
-function toCleanPrescriptionItem(draft: DraftPrescriptionItem): ExtendedPrescriptionItem {
+function toCleanPrescriptionItem(draft: DraftPrescriptionItem): PrescriptionItemDto {
   const item: {
     medication: string;
     dosage?: string;
@@ -371,7 +350,7 @@ export function DocumentsPanel({
   onCountChange,
   onDocumentCreated,
 }: DocumentsPanelProps) {
-  const [documents, setDocuments] = useState<readonly ClinicalDocumentListDto[]>([]);
+  const [documents, setDocuments] = useState<readonly ClinicalDocumentDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -387,7 +366,7 @@ export function DocumentsPanel({
     useState<PrescriptionCategoryValue>("SIMPLE");
   const [continuousUse, setContinuousUse] = useState(false);
   const [antimicrobialAutoNote, setAntimicrobialAutoNote] = useState(false);
-  const [prescriptionItems, setPrescriptionItems] = useState<readonly ExtendedPrescriptionItem[]>(
+  const [prescriptionItems, setPrescriptionItems] = useState<readonly PrescriptionItemDto[]>(
     [],
   );
   const [medDraft, setMedDraft] = useState<DraftPrescriptionItem>(EMPTY_PRESCRIPTION_DRAFT);
@@ -557,14 +536,12 @@ export function DocumentsPanel({
         return;
       }
       const json: unknown = await response.json().catch(() => null);
-      if (
-        typeof json === "object" &&
-        json !== null &&
-        "data" in json &&
-        Array.isArray(json.data)
-      ) {
-        setConsents(json.data as readonly ConsentTermDto[]);
+      const parsed = consentTermListResponseSchema.safeParse(json);
+      if (!parsed.success) {
+        setConsentError(UNEXPECTED_RESPONSE_MESSAGE);
+        return;
       }
+      setConsents(parsed.data.data);
     } catch {
       // Non-blocking consent list load
     } finally {
@@ -614,32 +591,23 @@ export function DocumentsPanel({
         return;
       }
 
-      if (
-        typeof json === "object" &&
-        json !== null &&
-        "data" in json &&
-        typeof json.data === "object" &&
-        json.data !== null &&
-        "path" in json.data &&
-        typeof json.data.path === "string" &&
-        "consent" in json.data &&
-        typeof json.data.consent === "object" &&
-        json.data.consent !== null
-      ) {
-        const consentObj = json.data.consent as ConsentTermDto;
-        const origin = typeof window !== "undefined" ? window.location.origin : "";
-        const fullUrl = `${origin}${json.data.path}`;
-
-        setGeneratedConsentLink({
-          id: consentObj.id,
-          title: consentObj.title,
-          url: fullUrl,
-          expiresAt: consentObj.expiresAt,
-          copied: false,
-        });
-        setIsConsentsOpen(true);
-        await loadConsents();
+      const parsed = createdConsentTermResponseSchema.safeParse(json);
+      if (!parsed.success) {
+        setConsentError(UNEXPECTED_RESPONSE_MESSAGE);
+        return;
       }
+      const { consent, path } = parsed.data.data;
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
+
+      setGeneratedConsentLink({
+        id: consent.id,
+        title: consent.title,
+        url: `${origin}${path}`,
+        expiresAt: consent.expiresAt,
+        copied: false,
+      });
+      setIsConsentsOpen(true);
+      await loadConsents();
     } catch {
       setConsentError("Erro de comunicação ao gerar o link de assinatura do termo.");
     } finally {
@@ -675,14 +643,12 @@ export function DocumentsPanel({
         return;
       }
       const json: unknown = await response.json().catch(() => null);
-      if (
-        typeof json === "object" &&
-        json !== null &&
-        "data" in json &&
-        Array.isArray(json.data)
-      ) {
-        setTemplates(json.data as readonly ClinicalTemplateDto[]);
+      const parsed = clinicalTemplateListResponseSchema.safeParse(json);
+      if (!parsed.success) {
+        setErrorMessage(UNEXPECTED_RESPONSE_MESSAGE);
+        return;
       }
+      setTemplates(parsed.data.data);
     } catch {
       // Non-blocking template load
     } finally {
@@ -713,28 +679,25 @@ export function DocumentsPanel({
         return;
       }
       const json: unknown = await response.json().catch(() => null);
-      if (
-        typeof json === "object" &&
-        json !== null &&
-        "data" in json &&
-        Array.isArray(json.data)
-      ) {
-        const allDocs = json.data as readonly ClinicalDocumentDto[];
-        const validPrescriptions = allDocs
-          .filter(
-            (doc) =>
-              doc.documentType === "PRESCRIPTION" &&
-              doc.revokedAt === null &&
-              Array.isArray(doc.payload.items) &&
-              doc.payload.items.length > 0,
-          )
-          .sort((a, b) => new Date(b.issuedAt).getTime() - new Date(a.issuedAt).getTime());
-
-        const previousEncounterRx = validPrescriptions.find(
-          (doc) => doc.encounterId !== encounterId,
-        );
-        setLastPrescription(previousEncounterRx ?? validPrescriptions[0] ?? null);
+      const parsed = clinicalDocumentListResponseSchema.safeParse(json);
+      if (!parsed.success) {
+        setErrorMessage(UNEXPECTED_RESPONSE_MESSAGE);
+        return;
       }
+      const validPrescriptions = parsed.data.data
+        .filter(
+          (doc) =>
+            doc.documentType === "PRESCRIPTION" &&
+            doc.revokedAt === null &&
+            Array.isArray(doc.payload.items) &&
+            doc.payload.items.length > 0,
+        )
+        .sort((a, b) => new Date(b.issuedAt).getTime() - new Date(a.issuedAt).getTime());
+
+      const previousEncounterRx = validPrescriptions.find(
+        (doc) => doc.encounterId !== encounterId,
+      );
+      setLastPrescription(previousEncounterRx ?? validPrescriptions[0] ?? null);
     } catch {
       // Non-blocking previous prescription lookup
     }
@@ -768,16 +731,13 @@ export function DocumentsPanel({
         );
         return;
       }
-      if (
-        typeof json === "object" &&
-        json !== null &&
-        "data" in json &&
-        Array.isArray(json.data)
-      ) {
-        const list = json.data as readonly ClinicalDocumentListDto[];
-        setDocuments(list);
-        onCountChange?.(list.length);
+      const parsed = clinicalDocumentListResponseSchema.safeParse(json);
+      if (!parsed.success) {
+        setErrorMessage(UNEXPECTED_RESPONSE_MESSAGE);
+        return;
       }
+      setDocuments(parsed.data.data);
+      onCountChange?.(parsed.data.data.length);
     } catch {
       setErrorMessage("Erro de comunicação ao listar documentos clínicos.");
     } finally {
@@ -1137,42 +1097,34 @@ export function DocumentsPanel({
         );
         return;
       }
-      if (
-        typeof json === "object" &&
-        json !== null &&
-        "data" in json &&
-        typeof json.data === "object" &&
-        json.data !== null &&
-        "path" in json.data &&
-        typeof json.data.path === "string"
-      ) {
-        const origin = typeof window !== "undefined" ? window.location.origin : "";
-        const fullUrl = `${origin}${json.data.path}`;
-        const expiresAt =
-          "expiresAt" in json.data && typeof json.data.expiresAt === "string"
-            ? json.data.expiresAt
-            : "";
-
-        let copied = false;
-        try {
-          if (typeof navigator !== "undefined" && navigator.clipboard !== undefined) {
-            await navigator.clipboard.writeText(fullUrl);
-            copied = true;
-          }
-        } catch {
-          copied = false;
-        }
-
-        setShareLinksByDocId((prev) => ({
-          ...prev,
-          [doc.id]: { url: fullUrl, expiresAt, copied },
-        }));
-        setSuccessMessage(
-          copied
-            ? "Link protegido por CPF gerado e copiado para a área de transferência."
-            : "Link protegido por CPF gerado com sucesso.",
-        );
+      const parsed = documentShareLinkResponseSchema.safeParse(json);
+      if (!parsed.success) {
+        setErrorMessage(UNEXPECTED_RESPONSE_MESSAGE);
+        return;
       }
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
+      const fullUrl = `${origin}${parsed.data.data.path}`;
+      const { expiresAt } = parsed.data.data;
+
+      let copied = false;
+      try {
+        if (typeof navigator !== "undefined" && navigator.clipboard !== undefined) {
+          await navigator.clipboard.writeText(fullUrl);
+          copied = true;
+        }
+      } catch {
+        copied = false;
+      }
+
+      setShareLinksByDocId((prev) => ({
+        ...prev,
+        [doc.id]: { url: fullUrl, expiresAt, copied },
+      }));
+      setSuccessMessage(
+        copied
+          ? "Link protegido por CPF gerado e copiado para a área de transferência."
+          : "Link protegido por CPF gerado com sucesso.",
+      );
     } catch {
       setErrorMessage("Erro de comunicação ao gerar o link de compartilhamento.");
     } finally {
@@ -1180,7 +1132,7 @@ export function DocumentsPanel({
     }
   }
 
-  async function handleRevokeDocument(doc: ClinicalDocumentListDto): Promise<void> {
+  async function handleRevokeDocument(doc: ClinicalDocumentDto): Promise<void> {
     const trimmedReason = revokeReason.trim();
     if (trimmedReason.length < 3) {
       setErrorMessage("Informe o motivo da anulação (mínimo de 3 caracteres).");
