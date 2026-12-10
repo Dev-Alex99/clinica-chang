@@ -16,6 +16,7 @@ import { ENCOUNTER_PRIORITIES, ENCOUNTER_STATUSES } from "@/db/schema/enums";
 import type { EncounterPriority, EncounterStatus } from "@/db/schema/enums";
 import { generateUuidV7 } from "@/db/uuid";
 import { syncAppointmentWithClosedEncounter } from "@/lib/appointments/appointment-encounter-sync";
+import { formatDateInClinicTimezone } from "@/lib/appointments/appointment-schemas";
 import { InvalidAppointmentTransitionError } from "@/lib/appointments/appointment-transitions";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { DbOrTx } from "@/lib/audit/audit-service";
@@ -30,11 +31,11 @@ import {
   InvalidTransitionError,
   sortEncounterQueue,
 } from "./encounter-state-machine";
+import { AppointmentNotTodayError, assertAppointmentIsToday } from "./check-in-date-guard";
 import { emitQueueNotification } from "./sse-hub";
 
 export { InvalidTransitionError } from "./encounter-state-machine";
 
-const BAHIA_TIMEZONE = "America/Bahia";
 const BAHIA_UTC_OFFSET = "-03:00";
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -214,15 +215,6 @@ function resolveActorRole(actor: AuthActor): string {
   return actor.activeRole ?? actor.roles[0] ?? "UNKNOWN";
 }
 
-function getBahiaDateString(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: BAHIA_TIMEZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
-}
-
 function getBahiaDayBounds(dateStr: string): { readonly start: Date; readonly nextDayStart: Date } {
   const start = new Date(`${dateStr}T00:00:00.000${BAHIA_UTC_OFFSET}`);
   if (Number.isNaN(start.getTime())) {
@@ -251,7 +243,7 @@ async function generateQueueNumber(
   priorityLevel: EncounterPriority,
   now: Date,
 ): Promise<string> {
-  const todayStr = getBahiaDateString(now);
+  const todayStr = formatDateInClinicTimezone(now);
   const { start, nextDayStart } = getBahiaDayBounds(todayStr);
 
   // Serialize numbering per clinic day so concurrent check-ins cannot share a ticket.
@@ -273,7 +265,7 @@ async function assertNotAlreadyQueued(
   professionalId: string,
   now: Date,
 ): Promise<void> {
-  const { start, nextDayStart } = getBahiaDayBounds(getBahiaDateString(now));
+  const { start, nextDayStart } = getBahiaDayBounds(formatDateInClinicTimezone(now));
   const [open] = await tx
     .select({ id: encounters.id })
     .from(encounters)
@@ -404,7 +396,7 @@ export async function listEncounters(
     effectiveProfessionalId = actor.professionalId;
   }
 
-  const targetDate = filters.date ?? getBahiaDateString();
+  const targetDate = filters.date ?? formatDateInClinicTimezone(new Date());
   const { start, nextDayStart } = getBahiaDayBounds(targetDate);
 
   const conditions = [
@@ -540,6 +532,8 @@ export async function checkInEncounter(
           "Não é possível realizar check-in para um agendamento cancelado, faltoso ou concluído.",
         );
       }
+
+      assertAppointmentIsToday(appointment, now);
 
       const [existingForAppointment] = await tx
         .select({ id: encounters.id })
@@ -983,7 +977,7 @@ export function mapEncounterRouteError(error: unknown): NextResponse {
     );
   }
 
-  if (error instanceof InvalidTransitionError) {
+  if (error instanceof InvalidTransitionError || error instanceof AppointmentNotTodayError) {
     return NextResponse.json(
       {
         type: "about:blank",
