@@ -42,3 +42,26 @@ export function parseRatchets(text, source = RATCHETS_PATH) {
   }
   return result.data;
 }
+
+/**
+ * @param {Record<string, number>} entries
+ * @returns {Record<string, number>}
+ */
+function sortedEntries(entries) {
+  return Object.fromEntries(Object.entries(entries).sort(([a], [b]) => a.localeCompare(b)));
+}
+
+/**
+ * Serializes ratchets the way they are committed: entries sorted by path, two-space JSON,
+ * trailing newline. Every writer uses it so diffs and merges stay line-oriented.
+ *
+ * @param {Ratchets} ratchets
+ * @returns {string}
+ */
+export function formatRatchets(ratchets) {
+  const sorted = {
+    maxLines: sortedEntries(ratchets.maxLines),
+    apiJsonCasts: sortedEntries(ratchets.apiJsonCasts),
+  };
+  return `${JSON.stringify(sorted, null, 2)}\n`;
+}
