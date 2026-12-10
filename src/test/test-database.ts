@@ -151,31 +151,52 @@ async function createDatabaseIfMissing(databaseUrl: string): Promise<void> {
     return;
   }
 
+  try {
+    await onMaintenanceDatabase(databaseUrl, `CREATE DATABASE "${safeDatabaseName(databaseUrl)}"`);
+  } catch (error) {
+    if (!isPostgresError(error, DUPLICATE_DATABASE)) {
+      throw error;
+    }
+  }
+}
+
+function safeDatabaseName(databaseUrl: string): string {
   const databaseName = decodeURIComponent(new URL(databaseUrl).pathname.slice(1));
   if (!/^[a-z0-9_]+$/.test(databaseName)) {
     throw new Error("The test database name may only contain lowercase letters, digits and underscores.");
   }
+  return databaseName;
+}
 
+/** Runs one statement on the server's `postgres` maintenance database. */
+async function onMaintenanceDatabase(databaseUrl: string, statement: string): Promise<void> {
   const maintenance = new URL(databaseUrl);
   maintenance.pathname = "/postgres";
   const client = new Client({ connectionString: maintenance.toString() });
   await client.connect();
   try {
-    await client.query(`CREATE DATABASE "${databaseName}"`);
-  } catch (error) {
-    if (!isPostgresError(error, DUPLICATE_DATABASE)) {
-      throw error;
-    }
+    await client.query(statement);
   } finally {
     await client.end();
   }
 }
 
-/** Refuses non-disposable databases, then creates the test database if needed and migrates it. */
-export async function prepareTestDatabase(databaseUrl: string): Promise<void> {
+function assertDisposable(databaseUrl: string): void {
   if (!isDisposableDatabaseUrl(databaseUrl)) {
     throw new Error("Refusing to run tests: the test database must be local and end in _test or _dev.");
   }
+}
+
+/** Drops a disposable database (closing its open connections), then prepares it again from scratch. */
+export async function recreateTestDatabase(databaseUrl: string): Promise<void> {
+  assertDisposable(databaseUrl);
+  await onMaintenanceDatabase(databaseUrl, `DROP DATABASE IF EXISTS "${safeDatabaseName(databaseUrl)}" WITH (FORCE)`);
+  await prepareTestDatabase(databaseUrl);
+}
+
+/** Refuses non-disposable databases, then creates the test database if needed and migrates it. */
+export async function prepareTestDatabase(databaseUrl: string): Promise<void> {
+  assertDisposable(databaseUrl);
 
   await createDatabaseIfMissing(databaseUrl);
 

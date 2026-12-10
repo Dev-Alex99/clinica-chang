@@ -440,7 +440,7 @@ describe("Admin CRUD & Safe Delete integration tests", () => {
         actorId: activeUser.id,
         actorRole: "SECRETARY",
         action: "LOGIN_SUCCESS",
-        resourceType: "sessions",
+        resourceType: "session",
         resourceId: null,
         patientId: null,
         ipAddress: clientMeta.ipAddress,

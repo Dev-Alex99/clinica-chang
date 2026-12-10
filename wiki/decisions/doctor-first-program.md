@@ -25,6 +25,24 @@
 | 06 | Clinical AI: transcription to SOAP draft, pre-visit summary, lab PDF extraction | Depends on 04 (observations) and the DPA. |
 | ∞ | Ops: error tracking, off-site backup restore drill, MFA | Runs alongside the specs; MFA rides with 02 or 03. |
 
+### 2026-12-10 — Spec breakdowns approved and follow-up decisions
+- On 2026-12-10, Alejandro approved the spec 01 breakdown (launch defects, 14 tickets) and the spec 02 breakdown (multi-tenant, 12 tickets) without changes. Both live in `.scratch/01-launch-defects/` and `.scratch/02-multi-tenant/`.
+- On 2026-12-10, Alejandro chose conservative Portaria 344 rules, to be validated later with Dra. Adalfa:
+  - Issuance is blocked for any drug whose classification is uncertain (tramadol, codeine+paracetamol, zolpidem).
+  - A Receita de Controle Especial carries only C1/C5 items.
+  - Quantities are printed in words.
+  - The 60-day treatment cap blocks issuance.
+  - Each of these rules is marked "pendiente de validación clínica".
+- On 2026-12-10, Alejandro placed MFA (mandatory TOTP for ADMIN and PSYCHOLOGIST) in spec 01, as ticket 15, so it lands before real patients.
+- On 2026-12-10, Alejandro decided that in multi-clinic mode the platform gets a new name in place of "Clínica Chang". The name was not yet given.
+- On 2026-12-10, spec 02 settled these tenancy choices:
+  - The clinic is resolved by membership, not by subdomain, which departs from docs/10.
+  - There is one `professionals` row per clinic.
+  - A RESTRICTIVE `clinic_id` policy is added on every table and composes with the psychology owner policy.
+  - `TenantScope` becomes the only exported database handle.
+  - CPF, CNS and CRM become unique per clinic, with no shared patient identity.
+  - Rollout is expand–contract, with a metadata-only constant default for clinic #1.
+
 ## Related Pages
 - [Wiki Index](../index.md)
 - [Brazil Healthcare Invariants](../compliance/brazil-healthcare-invariants.md)

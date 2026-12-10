@@ -30,3 +30,5 @@ pnpm verify   # typecheck → lint → test → build
 ```
 
 `pnpm test` needs no setup in any git worktree: the Vitest global setup gives each linked worktree its own disposable database (`clinica_chang_<worktree>_<hash>_test`, created and migrated automatically) on the server configured in the main checkout's `.env`. An explicit `DATABASE_URL_TEST` (environment or the worktree's own `.env`, as in CI) is used as-is. Non-local databases or names not ending in `_test`/`_dev` are always refused. Integration tests read the URL with `inject("testDatabaseUrl")`.
+
+`pnpm test:e2e` runs the Playwright smoke (reception check-in → doctor call → SOAP → prescription PDF) and has its own CI job. It recreates and seeds a separate `*_e2e_test` database next to the worktree's test database and serves the app on a port derived from the worktree path (override with `E2E_PORT`), so worktrees can run it concurrently. Install the browser once with `pnpm exec playwright install chromium`.

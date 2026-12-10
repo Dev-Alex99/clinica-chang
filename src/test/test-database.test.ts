@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { isDisposableDatabaseUrl } from "@/db/disposable-database";
-import { prepareTestDatabase, resolveTestDatabaseUrl, type TestDatabaseContext } from "./test-database";
+import {
+  prepareTestDatabase,
+  recreateTestDatabase,
+  resolveTestDatabaseUrl,
+  type TestDatabaseContext,
+} from "./test-database";
 
 const MAIN_ROOT = "/home/dev/clinica-chang";
 const MAIN_ENV = {
@@ -120,6 +125,20 @@ describe("prepareTestDatabase", () => {
   it("refuses a local database that is not named *_test or *_dev", async () => {
     await expect(
       prepareTestDatabase("postgresql://clinica_chang:secret@localhost:5432/clinica_chang"),
+    ).rejects.toThrow(/Refusing to run tests/);
+  });
+});
+
+describe("recreateTestDatabase", () => {
+  it("refuses to drop a remote database", async () => {
+    await expect(
+      recreateTestDatabase("postgresql://clinica_chang:secret@db.example.com:5432/clinica_chang_e2e_test"),
+    ).rejects.toThrow(/Refusing to run tests/);
+  });
+
+  it("refuses to drop a local database that is not named *_test or *_dev", async () => {
+    await expect(
+      recreateTestDatabase("postgresql://clinica_chang:secret@localhost:5432/clinica_chang"),
     ).rejects.toThrow(/Refusing to run tests/);
   });
 });
