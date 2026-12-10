@@ -3,13 +3,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import type { AppDatabase } from "@/db";
-import {
-  clinicalDocuments,
-  documentShareLinks,
-  patients,
-  professionals,
-  users,
-} from "@/db/schema";
+import { clinicalDocuments, documentShareLinks, patients } from "@/db/schema";
 import type { ClinicalDocumentType } from "@/db/schema/enums";
 import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
@@ -18,13 +12,15 @@ import { hasActiveCouncil, hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { getClinicProfile } from "@/lib/env";
+import type { ImmutableObjectStore } from "@/lib/storage/object-store";
 import {
   ClinicalDocumentNotFoundError,
   documentIdParamSchema,
   persistedDocumentPayloadSchema,
   resolveDocumentResource,
 } from "./document-service";
-import { DOCUMENT_TITLE_PT, renderClinicalDocumentPdfBytes } from "./pdf-renderer";
+import { DocumentPdfIntegrityError, getIssuedDocumentPdf } from "./issued-document-pdf";
+import { DOCUMENT_TITLE_PT } from "./pdf-renderer";
 
 export const DEFAULT_SHARE_EXPIRES_IN_HOURS = 72;
 export const MAX_SHARE_FAILED_ATTEMPTS = 5;
@@ -382,11 +378,14 @@ export async function getPublicDocumentShareMeta(
  * Uses `SELECT ... FOR UPDATE` on `document_share_links` to prevent concurrent brute-force races.
  * Commits `failedAttempts` increments + `DOCUMENT_SHARE_FAILED` audit event on PIN mismatch,
  * and locks out the link permanently once `failedAttempts >= 5` (HTTP 410).
+ * Serves the stored issued bytes through `getIssuedDocumentPdf`, the same path as
+ * the authenticated download; an integrity failure commits its audit, then throws.
  */
 export async function downloadSharedDocumentPdf(
   rawToken: string,
   cpfLast4: string,
   clientMeta: RequestClientMetadata,
+  documentStore: ImmutableObjectStore,
   db: AppDatabase = getDb(),
 ): Promise<DownloadedSharedDocumentPdf> {
   const validCpfLast4 = cpfLast4Schema.parse(cpfLast4);
@@ -399,6 +398,7 @@ export async function downloadSharedDocumentPdf(
 
   type TxOutcome =
     | { readonly matched: false }
+    | { readonly matched: true; readonly integrityError: DocumentPdfIntegrityError }
     | { readonly matched: true; readonly pdfBytes: Uint8Array; readonly filename: string };
 
   const outcome = await db.transaction<TxOutcome>(async (tx) => {
@@ -414,23 +414,9 @@ export async function downloadSharedDocumentPdf(
     }
 
     const [docRow] = await tx
-      .select({
-        document: clinicalDocuments,
-        patientFullName: patients.fullName,
-        patientSocialName: patients.socialName,
-        patientCpf: patients.cpf,
-        patientBirthDate: patients.birthDate,
-        professionalFullName: users.fullName,
-        signatureTitlePt: professionals.signatureTitlePt,
-        councilType: professionals.councilType,
-        councilNumber: professionals.councilNumber,
-        councilUf: professionals.councilUf,
-        rqeNumber: professionals.rqeNumber,
-      })
+      .select({ document: clinicalDocuments, patientCpf: patients.cpf })
       .from(clinicalDocuments)
       .innerJoin(patients, eq(clinicalDocuments.patientId, patients.id))
-      .innerJoin(professionals, eq(clinicalDocuments.professionalId, professionals.id))
-      .innerJoin(users, eq(professionals.userId, users.id))
       .where(eq(clinicalDocuments.id, linkRow.documentId))
       .limit(1);
 
@@ -476,33 +462,29 @@ export async function downloadSharedDocumentPdf(
       return { matched: false as const };
     }
 
+    let pdfBytes: Uint8Array;
+    try {
+      const pdf = await getIssuedDocumentPdf(tx, documentStore, docRow.document, {
+        actorId: null,
+        actorRole: "PUBLIC_PATIENT",
+        resourceType: resolveDocumentResource(docRow.document.documentType),
+        ipAddress: clientMeta.ipAddress,
+        userAgent: clientMeta.userAgent,
+      });
+      pdfBytes = pdf.bytes;
+    } catch (error: unknown) {
+      if (error instanceof DocumentPdfIntegrityError) {
+        // Return normally so the transaction COMMITS the integrity audit event.
+        return { matched: true as const, integrityError: error };
+      }
+      throw error;
+    }
+
     const nextAccessCount = linkRow.accessCount + 1;
     await tx
       .update(documentShareLinks)
       .set({ accessCount: nextAccessCount })
       .where(eq(documentShareLinks.id, linkRow.id));
-
-    const parsedPayload = persistedDocumentPayloadSchema.parse(docRow.document.payload);
-    const pdfBytes = await renderClinicalDocumentPdfBytes({
-      documentType: docRow.document.documentType,
-      verificationCode: docRow.document.verificationCode,
-      issuedAt: docRow.document.issuedAt,
-      patient: {
-        fullName: docRow.patientFullName,
-        socialName: docRow.patientSocialName,
-        cpf: docRow.patientCpf,
-        birthDate: docRow.patientBirthDate,
-      },
-      professional: {
-        fullName: docRow.professionalFullName,
-        signatureTitlePt: docRow.signatureTitlePt,
-        councilType: docRow.councilType,
-        councilNumber: docRow.councilNumber,
-        councilUf: docRow.councilUf,
-        rqeNumber: docRow.rqeNumber,
-      },
-      payload: parsedPayload,
-    });
 
     await recordAuditEvent(tx, {
       actorId: null,
@@ -532,6 +514,10 @@ export async function downloadSharedDocumentPdf(
 
   if (!outcome.matched) {
     throw new DocumentSharePinMismatchError();
+  }
+
+  if ("integrityError" in outcome) {
+    throw outcome.integrityError;
   }
 
   return {

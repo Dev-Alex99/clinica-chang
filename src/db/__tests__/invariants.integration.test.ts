@@ -7,6 +7,8 @@ import type { AppDatabase } from "@/db";
 import * as schema from "@/db/schema";
 import {
   auditLogs,
+  clinicalDocumentFiles,
+  clinicalDocuments,
   clinicalRecordAddendums,
   clinicalRecords,
   encounters,
@@ -66,6 +68,7 @@ describe("PostgreSQL immutability, retention, and atomic audit invariants", () =
   let signedClinicalRecordId: string;
   let addendumId: string;
   let auditLogId: string;
+  let documentFileId: string;
 
   beforeAll(async () => {
     pool = new Pool({
@@ -171,6 +174,29 @@ describe("PostgreSQL immutability, retention, and atomic audit invariants", () =
       contentHash: addendumHash,
     });
 
+    const documentId = generateUuidV7();
+    documentFileId = generateUuidV7();
+    const pdfHash = createHash("sha256").update(`pdf-${documentId}`).digest("hex");
+    await db.insert(clinicalDocuments).values({
+      id: documentId,
+      encounterId,
+      patientId,
+      professionalId,
+      documentType: "PRESCRIPTION",
+      payload: { schemaVersion: 1, body: "Dipirona 500mg" },
+      verificationCode: `CC-${runSuffix.slice(0, 4).toUpperCase()}-INV`,
+      pdfSha256: pdfHash,
+    });
+    await db.insert(clinicalDocumentFiles).values({
+      id: documentFileId,
+      documentId,
+      kind: "ISSUED_PDF",
+      storageBucket: "invariants-test",
+      storageKey: `documents/${documentId}/issued.pdf`,
+      sha256: pdfHash,
+      byteSize: 1024,
+    });
+
     const createdAudit = await recordAuditEvent(db, {
       actorId: userId,
       actorRole: "DOCTOR",
@@ -244,8 +270,38 @@ describe("PostgreSQL immutability, retention, and atomic audit invariants", () =
     );
   });
 
+  it("blocks UPDATE and DELETE on clinical_document_files with SQLSTATE 42501", async () => {
+    await expectPgErrorCode(
+      () =>
+        db
+          .update(clinicalDocumentFiles)
+          .set({ sha256: "0".repeat(64) })
+          .where(eq(clinicalDocumentFiles.id, documentFileId)),
+      "42501",
+    );
+
+    await expectPgErrorCode(
+      () => db.delete(clinicalDocumentFiles).where(eq(clinicalDocumentFiles.id, documentFileId)),
+      "42501",
+    );
+  });
+
+  it("denies the application role UPDATE and DELETE on append-only tables", async () => {
+    const result = await db.execute<{ table_name: string; can_update: boolean; can_delete: boolean }>(sql`
+      SELECT t.table_name,
+        has_table_privilege('clinica_chang_app', t.table_name, 'UPDATE') AS can_update,
+        has_table_privilege('clinica_chang_app', t.table_name, 'DELETE') AS can_delete
+      FROM (VALUES ('audit_logs'), ('clinical_document_files')) AS t(table_name)
+    `);
+
+    expect(result.rows).toEqual([
+      { table_name: "audit_logs", can_update: false, can_delete: false },
+      { table_name: "clinical_document_files", can_update: false, can_delete: false },
+    ]);
+  });
+
   it("blocks TRUNCATE on protected tables with SQLSTATE 42501", async () => {
-    for (const table of [auditLogs, clinicalRecordAddendums]) {
+    for (const table of [auditLogs, clinicalRecordAddendums, clinicalDocumentFiles]) {
       await expectPgErrorCode(
         () =>
           db.transaction(async (tx) => {

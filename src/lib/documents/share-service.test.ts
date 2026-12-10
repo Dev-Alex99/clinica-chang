@@ -1,4 +1,7 @@
 import { createHash } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { PDFDocument } from "pdf-lib";
@@ -22,7 +25,9 @@ import { generateUuidV7 } from "@/db/uuid";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { LocalFilesystemObjectStore } from "@/lib/storage/local-object-store";
 import { createClinicalDocument } from "./document-service";
+import type { CreateClinicalDocumentInput } from "./document-service";
 import {
   createDocumentShareLink,
   DocumentRevokedError,
@@ -48,6 +53,11 @@ const CLIENT_META: RequestClientMetadata = {
 describe("CPF-Protected Document Share Links integration tests (clinica_chang_test)", () => {
   let pool: Pool;
   let db: AppDatabase;
+  let storageDir: string;
+  let documentStore: LocalFilesystemObjectStore;
+
+  const issueDocument = (actor: AuthActor, input: CreateClinicalDocumentInput) =>
+    createClinicalDocument(actor, input, CLIENT_META, documentStore, db);
 
   const runSuffix = generateUuidV7().replace(/-/g, "").slice(-10);
 
@@ -78,6 +88,8 @@ describe("CPF-Protected Document Share Links integration tests (clinica_chang_te
 
   beforeAll(async () => {
     pool = new Pool({ connectionString: inject("testDatabaseUrl") });
+    storageDir = await mkdtemp(join(tmpdir(), "clinica-chang-share-docs-"));
+    documentStore = new LocalFilesystemObjectStore(storageDir, "test-documents");
     db = drizzle(pool, { schema });
 
     adminUserId = generateUuidV7();
@@ -293,23 +305,19 @@ describe("CPF-Protected Document Share Links integration tests (clinica_chang_te
   });
 
   afterAll(async () => {
+    await rm(storageDir, { recursive: true, force: true });
     await pool.end();
   });
 
   it("creates a SHA-256 hashed share link, exposes only safe public metadata, and downloads real PDF after CPF PIN verification", async () => {
-    const doc = await createClinicalDocument(
-      doctorActor,
-      {
-        encounterId: encounterWithCpfId,
-        patientId: patientWithCpfId,
-        documentType: "PRESCRIPTION",
-        title: "Receita Controle Alérgico",
-        body: "Uso contínuo por 30 dias.",
-        releasedForReception: true,
-      },
-      CLIENT_META,
-      db,
-    );
+    const doc = await issueDocument(doctorActor, {
+      encounterId: encounterWithCpfId,
+      patientId: patientWithCpfId,
+      documentType: "PRESCRIPTION",
+      title: "Receita Controle Alérgico",
+      body: "Uso contínuo por 30 dias.",
+      releasedForReception: true,
+    });
 
     const share = await createDocumentShareLink(doctorActor, doc.id, {}, CLIENT_META, db);
     expect(share.token.length).toBeGreaterThanOrEqual(40);
@@ -353,12 +361,12 @@ describe("CPF-Protected Document Share Links integration tests (clinica_chang_te
 
     // Invalid cpfLast4 format rejects with ZodError
     await expect(
-      downloadSharedDocumentPdf(share.token, "12", CLIENT_META, db),
+      downloadSharedDocumentPdf(share.token, "12", CLIENT_META, documentStore, db),
     ).rejects.toBeInstanceOf(ZodError);
 
     // Wrong PIN rejects with 403 and commits failedAttempts increment + audit
     await expect(
-      downloadSharedDocumentPdf(share.token, "0000", CLIENT_META, db),
+      downloadSharedDocumentPdf(share.token, "0000", CLIENT_META, documentStore, db),
     ).rejects.toSatisfy(
       (err: unknown) =>
         err instanceof DocumentSharePinMismatchError &&
@@ -378,6 +386,7 @@ describe("CPF-Protected Document Share Links integration tests (clinica_chang_te
       share.token,
       patientCpfLast4,
       CLIENT_META,
+      documentStore,
       db,
     );
     expect(Buffer.from(downloaded.pdfBytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
@@ -405,45 +414,30 @@ describe("CPF-Protected Document Share Links integration tests (clinica_chang_te
   });
 
   it("enforces RBAC: SECRETARY only on releasedForReception=true non-psychology docs; PSYCHOLOGY_DECLARATION strictly owning CRP psychologist", async () => {
-    const unreleasedMedicalDoc = await createClinicalDocument(
-      doctorActor,
-      {
-        encounterId: encounterWithCpfId,
-        patientId: patientWithCpfId,
-        documentType: "MEDICAL_CERTIFICATE",
-        body: "Atesto necessidade de repouso.",
-        releasedForReception: false,
-      },
-      CLIENT_META,
-      db,
-    );
+    const unreleasedMedicalDoc = await issueDocument(doctorActor, {
+      encounterId: encounterWithCpfId,
+      patientId: patientWithCpfId,
+      documentType: "MEDICAL_CERTIFICATE",
+      body: "Atesto necessidade de repouso.",
+      releasedForReception: false,
+    });
 
-    const releasedMedicalDoc = await createClinicalDocument(
-      doctorActor,
-      {
-        encounterId: encounterWithCpfId,
-        patientId: patientWithCpfId,
-        documentType: "EXAM_REQUEST",
-        exams: ["Hemograma completo"],
-        body: "Rotina anual.",
-        releasedForReception: true,
-      },
-      CLIENT_META,
-      db,
-    );
+    const releasedMedicalDoc = await issueDocument(doctorActor, {
+      encounterId: encounterWithCpfId,
+      patientId: patientWithCpfId,
+      documentType: "EXAM_REQUEST",
+      exams: ["Hemograma completo"],
+      body: "Rotina anual.",
+      releasedForReception: true,
+    });
 
-    const psyDoc = await createClinicalDocument(
-      psychologistActor,
-      {
-        encounterId: encounterWithCpfId,
-        patientId: patientWithCpfId,
-        documentType: "PSYCHOLOGY_DECLARATION",
-        body: "Declaro comparecimento ao atendimento psicológico.",
-        releasedForReception: true,
-      },
-      CLIENT_META,
-      db,
-    );
+    const psyDoc = await issueDocument(psychologistActor, {
+      encounterId: encounterWithCpfId,
+      patientId: patientWithCpfId,
+      documentType: "PSYCHOLOGY_DECLARATION",
+      body: "Declaro comparecimento ao atendimento psicológico.",
+      releasedForReception: true,
+    });
 
     // SECRETARY denied on unreleased medical doc and on PSYCHOLOGY_DECLARATION
     await expect(
@@ -489,18 +483,13 @@ describe("CPF-Protected Document Share Links integration tests (clinica_chang_te
 
   it("rejects patients without CPF (422), revoked documents (410), expired/revoked links (410), and locks out after 5 failed attempts (410)", async () => {
     // Patient without CPF -> 422 DocumentShareMissingCpfError
-    const noCpfDoc = await createClinicalDocument(
-      doctorActor,
-      {
-        encounterId: encounterWithoutCpfId,
-        patientId: patientWithoutCpfId,
-        documentType: "PRESCRIPTION",
-        body: "Dipirona 500mg se dor.",
-        releasedForReception: true,
-      },
-      CLIENT_META,
-      db,
-    );
+    const noCpfDoc = await issueDocument(doctorActor, {
+      encounterId: encounterWithoutCpfId,
+      patientId: patientWithoutCpfId,
+      documentType: "PRESCRIPTION",
+      body: "Dipirona 500mg se dor.",
+      releasedForReception: true,
+    });
 
     await expect(
       createDocumentShareLink(doctorActor, noCpfDoc.id, {}, CLIENT_META, db),
@@ -512,17 +501,12 @@ describe("CPF-Protected Document Share Links integration tests (clinica_chang_te
     );
 
     // Revoked document -> 410 DocumentRevokedError
-    const revokedDoc = await createClinicalDocument(
-      doctorActor,
-      {
-        encounterId: encounterWithCpfId,
-        patientId: patientWithCpfId,
-        documentType: "PRESCRIPTION",
-        body: "Receita posteriormente revogada.",
-      },
-      CLIENT_META,
-      db,
-    );
+    const revokedDoc = await issueDocument(doctorActor, {
+      encounterId: encounterWithCpfId,
+      patientId: patientWithCpfId,
+      documentType: "PRESCRIPTION",
+      body: "Receita posteriormente revogada.",
+    });
     await db
       .update(clinicalDocuments)
       .set({ revokedAt: new Date(), revocationReason: "Erro de digitação" })
@@ -533,28 +517,23 @@ describe("CPF-Protected Document Share Links integration tests (clinica_chang_te
     ).rejects.toBeInstanceOf(DocumentRevokedError);
 
     // Brute-force lockout after MAX_SHARE_FAILED_ATTEMPTS (5)
-    const lockDoc = await createClinicalDocument(
-      doctorActor,
-      {
-        encounterId: encounterWithCpfId,
-        patientId: patientWithCpfId,
-        documentType: "MEDICAL_CERTIFICATE",
-        body: "Atestado para teste de bloqueio.",
-      },
-      CLIENT_META,
-      db,
-    );
+    const lockDoc = await issueDocument(doctorActor, {
+      encounterId: encounterWithCpfId,
+      patientId: patientWithCpfId,
+      documentType: "MEDICAL_CERTIFICATE",
+      body: "Atestado para teste de bloqueio.",
+    });
     const lockShare = await createDocumentShareLink(doctorActor, lockDoc.id, {}, CLIENT_META, db);
 
     for (let attempt = 1; attempt <= MAX_SHARE_FAILED_ATTEMPTS; attempt += 1) {
       await expect(
-        downloadSharedDocumentPdf(lockShare.token, "9999", CLIENT_META, db),
+        downloadSharedDocumentPdf(lockShare.token, "9999", CLIENT_META, documentStore, db),
       ).rejects.toBeInstanceOf(DocumentSharePinMismatchError);
     }
 
     // 6th attempt (even with correct PIN!) and metadata check must both return 410
     await expect(
-      downloadSharedDocumentPdf(lockShare.token, patientCpfLast4, CLIENT_META, db),
+      downloadSharedDocumentPdf(lockShare.token, patientCpfLast4, CLIENT_META, documentStore, db),
     ).rejects.toBeInstanceOf(DocumentShareGoneError);
     await expect(getPublicDocumentShareMeta(lockShare.token, db)).rejects.toBeInstanceOf(
       DocumentShareGoneError,
@@ -588,7 +567,7 @@ describe("CPF-Protected Document Share Links integration tests (clinica_chang_te
       DocumentShareGoneError,
     );
     await expect(
-      downloadSharedDocumentPdf(expiredShare.token, patientCpfLast4, CLIENT_META, db),
+      downloadSharedDocumentPdf(expiredShare.token, patientCpfLast4, CLIENT_META, documentStore, db),
     ).rejects.toBeInstanceOf(DocumentShareGoneError);
   });
 });
