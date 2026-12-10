@@ -43,6 +43,8 @@ COPY --from=builder --chown=nextjs:nodejs /app/docker/migrate.mjs ./docker/migra
 COPY --from=builder --chown=nextjs:nodejs /app/docker/bootstrap.mjs ./docker/bootstrap.mjs
 COPY --from=builder --chown=nextjs:nodejs /app/docker/cid-ciap-catalog.json ./docker/cid-ciap-catalog.json
 COPY --from=builder --chown=nextjs:nodejs /app/docker/entrypoint.sh ./docker/entrypoint.sh
+# Self-contained operator CLI (backfill-pdfs, reconcile-orphans), bundled by `pnpm build:cli`.
+COPY --from=builder --chown=nextjs:nodejs /app/.next/cli/documents-maintenance.cjs ./docker/documents-maintenance.cjs
 
 RUN mkdir -p /app/storage/attachments /app/storage/documents && \
     chown -R nextjs:nodejs /app/storage && \

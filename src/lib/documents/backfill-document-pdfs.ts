@@ -1,4 +1,4 @@
-import { asc, eq, notExists } from "drizzle-orm";
+import { and, asc, eq, inArray, notExists } from "drizzle-orm";
 import { getDb } from "@/db";
 import type { AppDatabase } from "@/db";
 import { clinicalDocumentFiles, clinicalDocuments } from "@/db/schema";
@@ -20,6 +20,11 @@ import {
 } from "./issued-document-pdf";
 import type { StoredDocumentFile } from "./issued-document-pdf";
 import { renderClinicalDocumentPdfBytes } from "./pdf-renderer";
+
+/** Restricts a run to some documents, e.g. to retry the ones a previous run reported. */
+export interface DocumentPdfBackfillScope {
+  readonly documentIds?: readonly string[];
+}
 
 export interface DocumentPdfBackfillResult {
   readonly backfilled: readonly string[];
@@ -109,16 +114,25 @@ async function backfillOne(
 export async function backfillMissingDocumentPdfs(
   store: ImmutableObjectStore,
   db: AppDatabase = getDb(),
+  scope: DocumentPdfBackfillScope = {},
 ): Promise<DocumentPdfBackfillResult> {
+  if (scope.documentIds?.length === 0) {
+    return { backfilled: [], failed: [] };
+  }
   const pending = await db
     .select()
     .from(clinicalDocuments)
     .where(
-      notExists(
-        db
-          .select({ id: clinicalDocumentFiles.id })
-          .from(clinicalDocumentFiles)
-          .where(eq(clinicalDocumentFiles.documentId, clinicalDocuments.id)),
+      and(
+        notExists(
+          db
+            .select({ id: clinicalDocumentFiles.id })
+            .from(clinicalDocumentFiles)
+            .where(eq(clinicalDocumentFiles.documentId, clinicalDocuments.id)),
+        ),
+        scope.documentIds === undefined
+          ? undefined
+          : inArray(clinicalDocuments.id, [...scope.documentIds]),
       ),
     )
     .orderBy(asc(clinicalDocuments.issuedAt));
