@@ -1,0 +1,201 @@
+"use client";
+
+import { useId, useMemo } from "react";
+import { AutocompleteInput } from "@/components/shared/autocomplete-input";
+import { ALLERGY_CATEGORIES, ALLERGY_SEVERITIES } from "@/db/schema/enums";
+import type { AllergyCategory, AllergySeverity } from "@/db/schema/enums";
+import { normalizeSearchText, searchAllergens } from "@/lib/catalogs/br-clinical-catalogs";
+import type { BrAllergenCatalogItem } from "@/lib/catalogs/br-clinical-catalogs";
+
+export const CATEGORY_LABELS: Readonly<Record<AllergyCategory, string>> = {
+  MEDICATION: "Medicamento",
+  FOOD: "Alimento",
+  ENVIRONMENTAL: "Ambiental",
+  LATEX: "Látex",
+  CONTRAST: "Contraste",
+  OTHER: "Outro",
+};
+
+export const SEVERITY_LABELS: Readonly<Record<AllergySeverity, string>> = {
+  MILD: "Leve",
+  MODERATE: "Moderada",
+  SEVERE: "Grave",
+  LIFE_THREATENING: "Risco de Vida",
+};
+
+export const SUBSTANCE_REQUIRED_MESSAGE = "Informe a substância alérgica.";
+
+/** One allergy being typed in, before it is sent as `createAllergySchema`. */
+export interface AllergyDraft {
+  readonly category: AllergyCategory;
+  readonly substance: string;
+  readonly severity: AllergySeverity;
+  readonly reaction: string;
+}
+
+export function emptyAllergyDraft(substance = ""): AllergyDraft {
+  return { category: "MEDICATION", substance, severity: "MODERATE", reaction: "" };
+}
+
+/** The request body for one new active allergy (`createAllergySchema`). */
+export function allergyRequestFromDraft(draft: AllergyDraft) {
+  const reaction = draft.reaction.trim();
+  return {
+    category: draft.category,
+    substance: draft.substance.trim(),
+    severity: draft.severity,
+    reaction: reaction.length > 0 ? reaction : null,
+    status: "ACTIVE" as const,
+  };
+}
+
+function mapCatalogAllergenCategory(item: BrAllergenCatalogItem): AllergyCategory {
+  const normalizedName = normalizeSearchText(item.name);
+  if (normalizedName.includes("latex")) {
+    return "LATEX";
+  }
+  if (normalizedName.includes("contraste")) {
+    return "CONTRAST";
+  }
+  switch (item.category) {
+    case "Medicamento":
+      return "MEDICATION";
+    case "Alimento":
+      return "FOOD";
+    case "Ambiental":
+      return "ENVIRONMENTAL";
+    case "Inseto":
+    case "Contato":
+      return "OTHER";
+  }
+}
+
+const SELECT_CLASS =
+  "w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]";
+const LABEL_CLASS = "mb-0.5 block text-[11px] font-semibold text-[#263547]";
+
+interface AllergyFieldsProps {
+  readonly draft: AllergyDraft;
+  readonly onChange: (next: AllergyDraft) => void;
+  /** Focus the substance field on mount (a row the doctor just added). */
+  readonly autoFocus?: boolean;
+}
+
+/**
+ * Substance (with the allergen catalog), category, severity and reaction of one allergy. Renders
+ * grid cells for a 12-column form grid.
+ */
+export function AllergyFields({ draft, onChange, autoFocus = false }: AllergyFieldsProps) {
+  const fieldId = useId();
+  const allergenSuggestions = useMemo(() => searchAllergens(draft.substance, 12), [draft.substance]);
+
+  return (
+    <>
+      <div className="lg:col-span-3">
+        <label htmlFor={`${fieldId}-substance`} className={LABEL_CLASS}>
+          Substância *
+        </label>
+        <AutocompleteInput<BrAllergenCatalogItem>
+          id={`${fieldId}-substance`}
+          required
+          autoFocus={autoFocus}
+          value={draft.substance}
+          onChange={(substance) => {
+            onChange({ ...draft, substance });
+          }}
+          items={allergenSuggestions}
+          onSelect={(item) => {
+            const useDefaultReaction =
+              draft.reaction.trim().length === 0 &&
+              item.defaultReaction !== undefined &&
+              item.defaultReaction.trim().length > 0;
+            onChange({
+              ...draft,
+              substance: item.name,
+              category: mapCatalogAllergenCategory(item),
+              reaction: useDefaultReaction && item.defaultReaction !== undefined ? item.defaultReaction : draft.reaction,
+            });
+          }}
+          getSearchText={(item) => `${item.category} ${item.defaultReaction ?? ""}`}
+          placeholder="Ex.: Dipirona, Penicilina, Látex"
+          ariaLabel="Substância alérgica"
+          emptyMessage="Substância fora do catálogo — pressione Salvar para manter o texto."
+          className="!rounded-lg !border-slate-300 !px-2.5 !py-1 !pr-8 !text-xs !text-[#263547]"
+          renderOption={(item) => (
+            <div className="flex flex-col gap-0.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate text-xs font-semibold text-[#263547]">{item.name}</span>
+                <span className="shrink-0 rounded bg-[#E6F6F8] px-1.5 py-0.5 text-[10px] font-semibold text-[#1E7A84]">
+                  {item.category}
+                </span>
+              </div>
+              {item.defaultReaction !== undefined && (
+                <span className="truncate text-[11px] text-[#263547]/65">
+                  Reação típica: {item.defaultReaction}
+                </span>
+              )}
+            </div>
+          )}
+        />
+      </div>
+
+      <div className="lg:col-span-2">
+        <label htmlFor={`${fieldId}-category`} className={LABEL_CLASS}>
+          Categoria
+        </label>
+        <select
+          id={`${fieldId}-category`}
+          value={draft.category}
+          onChange={(event) => {
+            const category = ALLERGY_CATEGORIES.find((item) => item === event.target.value);
+            if (category !== undefined) onChange({ ...draft, category });
+          }}
+          className={SELECT_CLASS}
+        >
+          {ALLERGY_CATEGORIES.map((item) => (
+            <option key={item} value={item}>
+              {CATEGORY_LABELS[item]}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="lg:col-span-2">
+        <label htmlFor={`${fieldId}-severity`} className={LABEL_CLASS}>
+          Gravidade
+        </label>
+        <select
+          id={`${fieldId}-severity`}
+          value={draft.severity}
+          onChange={(event) => {
+            const severity = ALLERGY_SEVERITIES.find((item) => item === event.target.value);
+            if (severity !== undefined) onChange({ ...draft, severity });
+          }}
+          className={SELECT_CLASS}
+        >
+          {ALLERGY_SEVERITIES.map((item) => (
+            <option key={item} value={item}>
+              {SEVERITY_LABELS[item]}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="lg:col-span-3">
+        <label htmlFor={`${fieldId}-reaction`} className={LABEL_CLASS}>
+          Reação Observada
+        </label>
+        <input
+          id={`${fieldId}-reaction`}
+          type="text"
+          value={draft.reaction}
+          onChange={(event) => {
+            onChange({ ...draft, reaction: event.target.value });
+          }}
+          placeholder="Ex.: Urticária, angioedema"
+          className="w-full rounded-lg border border-slate-300 px-2.5 py-1 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+        />
+      </div>
+    </>
+  );
+}

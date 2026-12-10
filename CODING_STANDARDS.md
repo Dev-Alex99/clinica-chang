@@ -131,6 +131,7 @@ Estas cuatro invariantes son **reglas de arquitectura no negociables**. Deben cu
 ### 4.2 Máquinas de estado explícitas y concurrencia segura
 - Los estados de `appointments` y `encounters` no se modifican con strings arbitrarios. Debe existir un módulo centralizado de transiciones válidas (ej. `assertValidEncounterTransition(from, to)`).
 - Como la clínica puede tener **múltiples secretarias** operando en simultáneo, toda transición de estado de cola o agenda debe ejecutarse dentro de una transacción con bloqueo de fila (`SELECT ... FOR UPDATE`) o control de versión optimista (`version = version + 1`).
+- Dentro de una transacción, las consultas se esperan una tras otra (o se unen en una sola consulta). Un cliente de transacción ejecuta una consulta cada vez: `Promise.all` sobre el mismo `tx` no gana nada y oculta errores de orden. La regla `clinica/no-concurrent-transaction-queries` lo impone en `src/`: rechaza `Promise.all`, `allSettled`, `any` y `race` cuando dos de sus entradas, o un `.map(...)`, usan el mismo cliente. Se considera cliente de transacción el parámetro del *callback* de `db.transaction(...)` y toda variable o parámetro tipado `DbOrTx` o `AppTransaction`. Sobre el *pool* (`AppDatabase`), `Promise.all` sigue permitido.
 
 ### 4.3 Fechas, zonas horarias e integridad de datos
 - **Almacenamiento:** Siempre `TIMESTAMPTZ` en UTC en PostgreSQL; fechas puras (como fecha de nacimiento) en tipo `DATE`.
