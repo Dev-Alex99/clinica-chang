@@ -287,26 +287,24 @@ async function fetchAdminUserById(
     return null;
   }
 
-  const [roleRows, professionalRows] = await Promise.all([
-    dbOrTx
-      .select({ role: userRoles.role })
-      .from(userRoles)
-      .where(eq(userRoles.userId, userId))
-      .orderBy(asc(userRoles.role)),
-    dbOrTx
-      .select({
-        id: professionals.id,
-        councilType: professionals.councilType,
-        councilNumber: professionals.councilNumber,
-        councilUf: professionals.councilUf,
-        rqeNumber: professionals.rqeNumber,
-        signatureTitlePt: professionals.signatureTitlePt,
-        defaultRoomId: professionals.defaultRoomId,
-      })
-      .from(professionals)
-      .where(eq(professionals.userId, userId))
-      .limit(1),
-  ]);
+  const roleRows = await dbOrTx
+    .select({ role: userRoles.role })
+    .from(userRoles)
+    .where(eq(userRoles.userId, userId))
+    .orderBy(asc(userRoles.role));
+  const professionalRows = await dbOrTx
+    .select({
+      id: professionals.id,
+      councilType: professionals.councilType,
+      councilNumber: professionals.councilNumber,
+      councilUf: professionals.councilUf,
+      rqeNumber: professionals.rqeNumber,
+      signatureTitlePt: professionals.signatureTitlePt,
+      defaultRoomId: professionals.defaultRoomId,
+    })
+    .from(professionals)
+    .where(eq(professionals.userId, userId))
+    .limit(1);
 
   const prof = professionalRows[0];
   let professionalSummary: AdminUserProfessionalSummary | null = null;
@@ -711,26 +709,24 @@ export async function updateAdminUser(
         throw new AdminUserNotFoundError(validTargetId);
       }
 
-      const [existingRoleRows, existingProfRows] = await Promise.all([
-        tx
-          .select({ role: userRoles.role })
-          .from(userRoles)
-          .where(eq(userRoles.userId, validTargetId)),
-        tx
-          .select({
-            id: professionals.id,
-            councilType: professionals.councilType,
-            councilNumber: professionals.councilNumber,
-            councilUf: professionals.councilUf,
-            rqeNumber: professionals.rqeNumber,
-            signatureTitlePt: professionals.signatureTitlePt,
-            defaultRoomId: professionals.defaultRoomId,
-            isActive: professionals.isActive,
-          })
-          .from(professionals)
-          .where(eq(professionals.userId, validTargetId))
-          .limit(1),
-      ]);
+      const existingRoleRows = await tx
+        .select({ role: userRoles.role })
+        .from(userRoles)
+        .where(eq(userRoles.userId, validTargetId));
+      const existingProfRows = await tx
+        .select({
+          id: professionals.id,
+          councilType: professionals.councilType,
+          councilNumber: professionals.councilNumber,
+          councilUf: professionals.councilUf,
+          rqeNumber: professionals.rqeNumber,
+          signatureTitlePt: professionals.signatureTitlePt,
+          defaultRoomId: professionals.defaultRoomId,
+          isActive: professionals.isActive,
+        })
+        .from(professionals)
+        .where(eq(professionals.userId, validTargetId))
+        .limit(1);
 
       const now = new Date();
       const updateValues: {

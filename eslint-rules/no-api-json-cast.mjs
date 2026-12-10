@@ -1,4 +1,5 @@
 // @ts-check
+import { field, identifierName, isFunction, memberPropertyName, nodeType } from "./ast-fields.mjs";
 import { legacyAllowanceSchema, relativeLintPath } from "./ratchet-paths.mjs";
 
 /**
@@ -8,49 +9,6 @@ import { legacyAllowanceSchema, relativeLintPath } from "./ratchet-paths.mjs";
  */
 
 const GLOBAL_OBJECTS = new Set(["window", "globalThis", "self"]);
-
-/**
- * Reads an AST property without trusting estree's types, which do not cover TypeScript nodes.
- *
- * @param {unknown} node
- * @param {string} key
- * @returns {unknown}
- */
-function field(node, key) {
-  return typeof node === "object" && node !== null && key in node
-    ? /** @type {Record<string, unknown>} */ (node)[key]
-    : undefined;
-}
-
-/**
- * @param {unknown} node
- * @returns {string | undefined}
- */
-function nodeType(node) {
-  const type = field(node, "type");
-  return typeof type === "string" ? type : undefined;
-}
-
-/**
- * @param {unknown} node
- * @returns {string | undefined}
- */
-function identifierName(node) {
-  if (nodeType(node) !== "Identifier") return undefined;
-  const name = field(node, "name");
-  return typeof name === "string" ? name : undefined;
-}
-
-/**
- * Name of a non-computed member access (`a.b` -> "b").
- *
- * @param {unknown} node
- * @returns {string | undefined}
- */
-function memberPropertyName(node) {
-  if (nodeType(node) !== "MemberExpression" || field(node, "computed") === true) return undefined;
-  return identifierName(field(node, "property"));
-}
 
 /**
  * `res.json()` or `fetch(...)` / `window.fetch(...)`: a value that came straight off the network.
@@ -130,15 +88,6 @@ function annotationClaimsShape(annotation) {
     return !(Array.isArray(params) && params.length === 1 && nodeType(params[0]) === "TSUnknownKeyword");
   }
   return true;
-}
-
-/**
- * @param {unknown} node
- * @returns {boolean}
- */
-function isFunction(node) {
-  const type = nodeType(node);
-  return type === "FunctionDeclaration" || type === "FunctionExpression" || type === "ArrowFunctionExpression";
 }
 
 /**

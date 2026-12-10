@@ -231,6 +231,70 @@ describe("AllergiesBanner", () => {
     ]);
   });
 
+  it("confirms one report as two allergies in a single request", async () => {
+    const user = userEvent.setup();
+    const api = fakeAllergiesApi([], [{ id: "r1", reportedText: "Dipirona e pólen" }]);
+    render(<AllergiesBanner patientId={PATIENT_ID} />);
+
+    const reported = await screen.findByRole("group", {
+      name: "Relatadas pelo paciente — não verificadas",
+    });
+    await user.click(within(reported).getByRole("button", { name: "Registrar alergia" }));
+
+    const first = screen.getByRole("group", { name: "Alergia 1" });
+    const firstSubstance = within(first).getByRole("combobox", { name: "Substância alérgica" });
+    await user.clear(firstSubstance);
+    await user.type(firstSubstance, "Dipirona");
+    await user.selectOptions(within(first).getByRole("combobox", { name: "Gravidade" }), "Grave");
+
+    await user.click(screen.getByRole("button", { name: "+ Adicionar outra alergia" }));
+    const second = screen.getByRole("group", { name: "Alergia 2" });
+    await user.type(within(second).getByRole("combobox", { name: "Substância alérgica" }), "Pólen de gramíneas");
+    await user.selectOptions(within(second).getByRole("combobox", { name: "Categoria" }), "Ambiental");
+    await user.selectOptions(within(second).getByRole("combobox", { name: "Gravidade" }), "Leve");
+    await user.type(within(second).getByRole("textbox", { name: "Reação Observada" }), "Rinite");
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
+
+    await screen.findByText("Dipirona · Grave");
+    screen.getByText("Pólen de gramíneas · Leve (Rinite)");
+    expect(screen.queryByRole("group", { name: "Relatadas pelo paciente — não verificadas" })).toBeNull();
+    expect(api.postedBodies).toEqual([]);
+    expect(api.reviewBodies).toEqual([
+      {
+        outcome: "CONFIRMED",
+        allergies: [
+          { category: "MEDICATION", substance: "Dipirona", severity: "SEVERE", reaction: null, status: "ACTIVE" },
+          { category: "ENVIRONMENTAL", substance: "Pólen de gramíneas", severity: "MILD", reaction: "Rinite", status: "ACTIVE" },
+        ],
+      },
+    ]);
+  });
+
+  it("drops an extra allergy row before confirming", async () => {
+    const user = userEvent.setup();
+    const api = fakeAllergiesApi([], [{ id: "r1", reportedText: "Dipirona" }]);
+    render(<AllergiesBanner patientId={PATIENT_ID} />);
+
+    const reported = await screen.findByRole("group", {
+      name: "Relatadas pelo paciente — não verificadas",
+    });
+    await user.click(within(reported).getByRole("button", { name: "Registrar alergia" }));
+    await user.click(screen.getByRole("button", { name: "+ Adicionar outra alergia" }));
+    await user.click(screen.getByRole("button", { name: "Remover alergia 2" }));
+    expect(screen.queryByRole("group", { name: "Alergia 2" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
+
+    await screen.findByText("Dipirona · Moderada");
+    expect(api.reviewBodies).toEqual([
+      {
+        outcome: "CONFIRMED",
+        allergies: [
+          { category: "MEDICATION", substance: "Dipirona", severity: "MODERATE", reaction: null, status: "ACTIVE" },
+        ],
+      },
+    ]);
+  });
+
   it("dismisses a reported allergy only once the doctor gives a reason", async () => {
     const user = userEvent.setup();
     const api = fakeAllergiesApi([], [{ id: "r1", reportedText: "Camarão" }]);
