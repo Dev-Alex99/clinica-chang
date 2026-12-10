@@ -1,24 +1,14 @@
 import { and, eq, sql } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { AppDatabase } from "@/db";
-import * as schema from "@/db/schema";
-import {
-  auditLogs,
-  encounters,
-  patients,
-  professionals,
-  psychologyRecordAddendums,
-  psychologyRecords,
-  rooms,
-  specialties,
-  users,
-} from "@/db/schema";
+import { auditLogs, patients, psychologyRecordAddendums, psychologyRecords } from "@/db/schema";
+import type { TenantScope } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
 import { AuthorizationError } from "@/lib/auth/rbac";
-import type { AuthActor } from "@/lib/auth/roles";
+import type { AuthActor, Role } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
+import type { TestDatabases } from "@/test/test-clinic";
 import {
   addPsychologyAddendum,
   createPsychologyRecord,
@@ -35,29 +25,36 @@ const CLIENT_META: RequestClientMetadata = {
   userAgent: "vitest-psychology-service",
 };
 
+function staffActor(
+  userId: string,
+  roles: readonly [Role, ...Role[]],
+  professional: { readonly id: string; readonly councilType: "CRM" | "CRP" } | null,
+): AuthActor {
+  return {
+    userId,
+    roles,
+    activeRole: roles[0],
+    isActive: true,
+    professionalId: professional?.id ?? null,
+    councilType: professional?.councilType ?? null,
+    councilNumber: professional === null ? null : `${professional.councilType}-TESTE`,
+    ...(professional === null ? {} : { councilActive: true }),
+  };
+}
+
 describe("psychology-service integration tests (clinica_chang_test)", () => {
-  let pool: Pool;
+  let databases: TestDatabases;
+  // Raw reads as schema owner (no RLS), to look at what is stored at rest.
   let db: AppDatabase;
-  // Services run as the least-privilege role so Row-Level Security applies, as in production.
-  let appPool: Pool;
+  // Services run in a clinic scope on the least-privilege role, so Row-Level Security applies.
   let appDb: AppDatabase;
+  let scope: TenantScope;
 
   const runSuffix = generateUuidV7().replace(/-/g, "").slice(-10);
 
-  let ownerPsychUserId: string;
-  let otherPsychUserId: string;
-  let doctorUserId: string;
-  let adminUserId: string;
-  let adminDoctorUserId: string;
-  let secretaryUserId: string;
-
   let ownerPsychProfId: string;
   let otherPsychProfId: string;
-  let doctorProfId: string;
-  let adminDoctorProfId: string;
 
-  let specialtyId: string;
-  let roomId: string;
   let patientId: string;
   let encounter1Id: string;
   let encounter2Id: string;
@@ -70,230 +67,49 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
   let secretaryActor: AuthActor;
 
   beforeAll(async () => {
-    const connectionString = inject("testDatabaseUrl");
-    pool = new Pool({ connectionString });
-    db = drizzle(pool, { schema });
-    appPool = new Pool({ connectionString, options: "-c role=clinica_chang_app" });
-    appDb = drizzle(appPool, { schema });
+    databases = openTestDatabases();
+    db = databases.owner;
+    appDb = databases.app;
+    const clinic = await createTestClinic(databases);
+    scope = clinic.scope;
+    const { fixtures } = clinic;
 
-    ownerPsychUserId = generateUuidV7();
-    otherPsychUserId = generateUuidV7();
-    doctorUserId = generateUuidV7();
-    adminUserId = generateUuidV7();
-    adminDoctorUserId = generateUuidV7();
-    secretaryUserId = generateUuidV7();
-
-    ownerPsychProfId = generateUuidV7();
-    otherPsychProfId = generateUuidV7();
-    doctorProfId = generateUuidV7();
-    adminDoctorProfId = generateUuidV7();
-
-    specialtyId = generateUuidV7();
-    roomId = generateUuidV7();
-    patientId = generateUuidV7();
-    encounter1Id = generateUuidV7();
-    encounter2Id = generateUuidV7();
-
-    const dummyHash =
-      "scrypt$N=16384,r=8,p=1$00112233445566778899aabbccddeeff$00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
-
-    await db.insert(users).values([
-      {
-        id: ownerPsychUserId,
-        email: `psych.owner.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Dra. Helena Psicóloga Titular",
-      },
-      {
-        id: otherPsychUserId,
-        email: `psych.other.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Dr. Marcos Outro Psicólogo",
-      },
-      {
-        id: doctorUserId,
-        email: `doctor.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Dr. Carlos Médico",
-      },
-      {
-        id: adminUserId,
-        email: `admin.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Ana Administradora",
-      },
-      {
-        id: adminDoctorUserId,
-        email: `admindoc.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Dra. Lúcia Diretora Médica",
-      },
-      {
-        id: secretaryUserId,
-        email: `secretary.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Paula Secretária",
-      },
-    ]);
-
-    await db.insert(specialties).values({
-      id: specialtyId,
-      code: `PSICOLOGIA_${runSuffix}`,
-      namePt: "Psicologia Clínica",
-      recordDomain: "PSYCHOLOGY",
-      payloadSchemaKey: "psychology_v1",
-    });
-
-    await db.insert(rooms).values({
-      id: roomId,
-      code: `PSI-${runSuffix.slice(0, 8)}`,
-      namePt: "Consultório Psicologia",
-      roomType: "PSYCHOLOGY",
-    });
-
-    await db.insert(professionals).values([
-      {
-        id: ownerPsychProfId,
-        userId: ownerPsychUserId,
-        councilType: "CRP",
-        councilNumber: `03/${runSuffix.slice(0, 6)}A`,
-        councilUf: "BA",
-        cboCode: "2515-10",
-        defaultRoomId: roomId,
-        signatureTitlePt: "Psicóloga Clínica — CRP-03",
-      },
-      {
-        id: otherPsychProfId,
-        userId: otherPsychUserId,
-        councilType: "CRP",
-        councilNumber: `03/${runSuffix.slice(0, 6)}B`,
-        councilUf: "BA",
-        cboCode: "2515-10",
-        defaultRoomId: roomId,
-        signatureTitlePt: "Psicólogo Clínico — CRP-03",
-      },
-      {
-        id: doctorProfId,
-        userId: doctorUserId,
-        councilType: "CRM",
-        councilNumber: `BA${runSuffix.slice(0, 6)}C`,
-        councilUf: "BA",
-        cboCode: "2251-25",
-        signatureTitlePt: "Médico Clínico — CRM-BA",
-      },
-      {
-        id: adminDoctorProfId,
-        userId: adminDoctorUserId,
-        councilType: "CRM",
-        councilNumber: `BA${runSuffix.slice(0, 6)}D`,
-        councilUf: "BA",
-        cboCode: "2251-25",
-        signatureTitlePt: "Diretora Médica — CRM-BA",
-      },
-    ]);
-
-    await db.insert(patients).values({
-      id: patientId,
-      fullName: `Paciente Psicologia ${runSuffix}`,
-      birthDate: "1992-05-14",
-      biologicalSex: "FEMALE",
-      raceColor: "PARDA",
-      motherName: "Maria da Silva",
-      phone: "71999990001",
-      createdBy: secretaryUserId,
-    });
-
-    await db.insert(encounters).values([
-      {
-        id: encounter1Id,
-        patientId,
-        professionalId: ownerPsychProfId,
-        specialtyId,
-        roomId,
-        queueNumber: "P001",
-        status: "IN_PROGRESS",
-        checkedInBy: secretaryUserId,
-      },
-      {
-        id: encounter2Id,
-        patientId,
-        professionalId: ownerPsychProfId,
-        specialtyId,
-        roomId,
-        queueNumber: "P002",
-        status: "IN_PROGRESS",
-        checkedInBy: secretaryUserId,
-      },
-    ]);
-
-    ownerPsychActor = {
-      userId: ownerPsychUserId,
-      roles: ["PSYCHOLOGIST"],
-      activeRole: "PSYCHOLOGIST",
-      isActive: true,
-      professionalId: ownerPsychProfId,
-      councilType: "CRP",
-      councilNumber: `03/${runSuffix.slice(0, 6)}A`,
-      councilActive: true,
-    };
-
-    otherPsychActor = {
-      userId: otherPsychUserId,
-      roles: ["PSYCHOLOGIST"],
-      activeRole: "PSYCHOLOGIST",
-      isActive: true,
-      professionalId: otherPsychProfId,
-      councilType: "CRP",
-      councilNumber: `03/${runSuffix.slice(0, 6)}B`,
-      councilActive: true,
-    };
-
-    doctorActor = {
-      userId: doctorUserId,
-      roles: ["DOCTOR"],
-      activeRole: "DOCTOR",
-      isActive: true,
-      professionalId: doctorProfId,
-      councilType: "CRM",
-      councilNumber: `BA${runSuffix.slice(0, 6)}C`,
-      councilActive: true,
-    };
-
-    adminActor = {
-      userId: adminUserId,
-      roles: ["ADMIN"],
-      activeRole: "ADMIN",
-      isActive: true,
-      professionalId: null,
-      councilType: null,
-      councilNumber: null,
-    };
-
-    adminDoctorActor = {
-      userId: adminDoctorUserId,
+    const ownerPsych = await fixtures.professional({ councilType: "CRP" });
+    const otherPsych = await fixtures.professional({ councilType: "CRP" });
+    const doctor = await fixtures.professional({ councilType: "CRM" });
+    const adminUserId = await fixtures.user({ roles: ["ADMIN"] });
+    const adminDoctorUserId = await fixtures.user({ roles: [] });
+    const adminDoctorProfId = await fixtures.member(adminDoctorUserId, {
       roles: ["ADMIN", "DOCTOR"],
-      activeRole: "ADMIN",
-      isActive: true,
-      professionalId: adminDoctorProfId,
       councilType: "CRM",
-      councilNumber: `BA${runSuffix.slice(0, 6)}D`,
-      councilActive: true,
-    };
+    });
+    if (adminDoctorProfId === null) {
+      throw new Error("Expected a CRM profile for the admin doctor");
+    }
+    const secretaryUserId = await fixtures.user({ roles: ["SECRETARY"] });
+    ownerPsychProfId = ownerPsych.professionalId;
+    otherPsychProfId = otherPsych.professionalId;
 
-    secretaryActor = {
-      userId: secretaryUserId,
-      roles: ["SECRETARY"],
-      activeRole: "SECRETARY",
-      isActive: true,
-      professionalId: null,
-      councilType: null,
-      councilNumber: null,
-    };
+    const specialtyId = await fixtures.specialty({ recordDomain: "PSYCHOLOGY" });
+    const roomId = await fixtures.room();
+    patientId = await fixtures.patient();
+    const encounter = { patientId, professionalId: ownerPsychProfId, specialtyId, roomId };
+    encounter1Id = await fixtures.encounter(encounter);
+    encounter2Id = await fixtures.encounter(encounter);
+
+    ownerPsychActor = staffActor(ownerPsych.userId, ["PSYCHOLOGIST"], { id: ownerPsychProfId, councilType: "CRP" });
+    otherPsychActor = staffActor(otherPsych.userId, ["PSYCHOLOGIST"], { id: otherPsychProfId, councilType: "CRP" });
+    doctorActor = staffActor(doctor.userId, ["DOCTOR"], { id: doctor.professionalId, councilType: "CRM" });
+    adminActor = staffActor(adminUserId, ["ADMIN"], null);
+    adminDoctorActor = staffActor(adminDoctorUserId, ["ADMIN", "DOCTOR"], {
+      id: adminDoctorProfId,
+      councilType: "CRM",
+    });
+    secretaryActor = staffActor(secretaryUserId, ["SECRETARY"], null);
   });
 
   afterAll(async () => {
-    await appPool.end();
-    await pool.end();
+    await databases.end();
   });
 
   it("encrypts confidential notes at rest (AES-256-GCM), allows owning CRP psychologist full lifecycle, and enforces immutability after signing", async () => {
@@ -305,6 +121,7 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
 
     // 1. Create DRAFT psychology record
     const created = await createPsychologyRecord(
+      scope,
       ownerPsychActor,
       patientId,
       {
@@ -322,7 +139,6 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
         multidisciplinarySummary,
       },
       CLIENT_META,
-      appDb,
     );
 
     expect(created.status).toBe("DRAFT");
@@ -356,6 +172,7 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
     // 2. Update DRAFT record
     const updatedEvolution = `${secretEvolution}_ATUALIZADO`;
     const updated = await updatePsychologyRecord(
+      scope,
       ownerPsychActor,
       created.id,
       {
@@ -367,23 +184,22 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
         },
       },
       CLIENT_META,
-      appDb,
     );
     expect(updated.content.sessionEvolution).toBe(updatedEvolution);
 
     // Cannot add addendum while still DRAFT
     await expect(
       addPsychologyAddendum(
+        scope,
         ownerPsychActor,
         created.id,
         { content: secretAddendum },
         CLIENT_META,
-        appDb,
       ),
     ).rejects.toBeInstanceOf(PsychologyRecordConflictError);
 
     // 3. Sign record -> seals with SHA-256 contentHash and signedAt
-    const signed = await signPsychologyRecord(ownerPsychActor, created.id, CLIENT_META, appDb);
+    const signed = await signPsychologyRecord(scope, ownerPsychActor, created.id, CLIENT_META);
     expect(signed.status).toBe("SIGNED");
     expect(signed.signedAt).toBeInstanceOf(Date);
     expect(signed.contentHash).toHaveLength(64);
@@ -391,20 +207,21 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
     // 4. Attempting to update or re-sign a SIGNED record fails with 409 PsychologyRecordImmutableError
     await expect(
       updatePsychologyRecord(
+        scope,
         ownerPsychActor,
         created.id,
         { multidisciplinarySummary: "Tentativa de alteração pós-assinatura" },
         CLIENT_META,
-        appDb,
       ),
     ).rejects.toBeInstanceOf(PsychologyRecordImmutableError);
 
     await expect(
-      signPsychologyRecord(ownerPsychActor, created.id, CLIENT_META, appDb),
+      signPsychologyRecord(scope, ownerPsychActor, created.id, CLIENT_META),
     ).rejects.toBeInstanceOf(PsychologyRecordImmutableError);
 
     // 5. Append encrypted addendum to SIGNED record
     const addendum = await addPsychologyAddendum(
+      scope,
       ownerPsychActor,
       created.id,
       {
@@ -412,7 +229,6 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
         reason: "Complementação após contato com responsável.",
       },
       CLIENT_META,
-      appDb,
     );
 
     expect(addendum.psychologyRecordId).toBe(created.id);
@@ -431,10 +247,10 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
 
     // 6. Owning psychologist can list and read decrypted record + addendum
     const listed = await listPatientPsychologyRecords(
+      scope,
       ownerPsychActor,
       patientId,
       CLIENT_META,
-      appDb,
     );
     expect(listed.length).toBeGreaterThanOrEqual(1);
     const found = listed.find((item) => item.id === created.id);
@@ -443,7 +259,7 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
     expect(found?.addendums).toHaveLength(1);
     expect(found?.addendums[0]?.content).toBe(secretAddendum);
 
-    const byId = await getPsychologyRecordById(ownerPsychActor, created.id, CLIENT_META, appDb);
+    const byId = await getPsychologyRecordById(scope, ownerPsychActor, created.id, CLIENT_META);
     expect(byId.id).toBe(created.id);
     expect(byId.addendums).toHaveLength(1);
 
@@ -469,6 +285,7 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
 
   it("rejects DOCTOR, ADMIN, ADMIN + DOCTOR, SECRETARY, and a DIFFERENT PSYCHOLOGIST with 403 AuthorizationError", async () => {
     const ownedRecord = await createPsychologyRecord(
+      scope,
       ownerPsychActor,
       patientId,
       {
@@ -481,7 +298,6 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
         },
       },
       CLIENT_META,
-      appDb,
     );
 
     const forbiddenNonPsychActors: readonly AuthActor[] = [
@@ -493,15 +309,16 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
 
     for (const actor of forbiddenNonPsychActors) {
       await expect(
-        listPatientPsychologyRecords(actor, patientId, CLIENT_META, appDb),
+        listPatientPsychologyRecords(scope, actor, patientId, CLIENT_META),
       ).rejects.toSatisfy((err: unknown) => err instanceof AuthorizationError && err.statusCode === 403);
 
       await expect(
-        getPsychologyRecordById(actor, ownedRecord.id, CLIENT_META, appDb),
+        getPsychologyRecordById(scope, actor, ownedRecord.id, CLIENT_META),
       ).rejects.toSatisfy((err: unknown) => err instanceof AuthorizationError && err.statusCode === 403);
 
       await expect(
         createPsychologyRecord(
+          scope,
           actor,
           patientId,
           {
@@ -513,31 +330,30 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
             },
           },
           CLIENT_META,
-          appDb,
         ),
       ).rejects.toSatisfy((err: unknown) => err instanceof AuthorizationError && err.statusCode === 403);
 
       await expect(
         updatePsychologyRecord(
+          scope,
           actor,
           ownedRecord.id,
           { multidisciplinarySummary: "Tentativa indevida" },
           CLIENT_META,
-          appDb,
         ),
       ).rejects.toSatisfy((err: unknown) => err instanceof AuthorizationError && err.statusCode === 403);
 
       await expect(
-        signPsychologyRecord(actor, ownedRecord.id, CLIENT_META, appDb),
+        signPsychologyRecord(scope, actor, ownedRecord.id, CLIENT_META),
       ).rejects.toSatisfy((err: unknown) => err instanceof AuthorizationError && err.statusCode === 403);
 
       await expect(
         addPsychologyAddendum(
+          scope,
           actor,
           ownedRecord.id,
           { content: "Adendo indevido" },
           CLIENT_META,
-          appDb,
         ),
       ).rejects.toSatisfy((err: unknown) => err instanceof AuthorizationError && err.statusCode === 403);
     }
@@ -545,39 +361,39 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
     // Different PSYCHOLOGIST (active CRP, but NOT the owner of ownedRecord)
     // 1. Listing returns zero records belonging to ownerPsychActor
     const otherList = await listPatientPsychologyRecords(
+      scope,
       otherPsychActor,
       patientId,
       CLIENT_META,
-      appDb,
     );
     expect(otherList).toHaveLength(0);
 
     // 2. Direct read, update, sign, and addendum on another psychologist's record -> 403 AuthorizationError
     await expect(
-      getPsychologyRecordById(otherPsychActor, ownedRecord.id, CLIENT_META, appDb),
+      getPsychologyRecordById(scope, otherPsychActor, ownedRecord.id, CLIENT_META),
     ).rejects.toSatisfy((err: unknown) => err instanceof AuthorizationError && err.statusCode === 403);
 
     await expect(
       updatePsychologyRecord(
+        scope,
         otherPsychActor,
         ownedRecord.id,
         { multidisciplinarySummary: "Outro psicólogo tentando editar" },
         CLIENT_META,
-        appDb,
       ),
     ).rejects.toSatisfy((err: unknown) => err instanceof AuthorizationError && err.statusCode === 403);
 
     await expect(
-      signPsychologyRecord(otherPsychActor, ownedRecord.id, CLIENT_META, appDb),
+      signPsychologyRecord(scope, otherPsychActor, ownedRecord.id, CLIENT_META),
     ).rejects.toSatisfy((err: unknown) => err instanceof AuthorizationError && err.statusCode === 403);
 
     await expect(
       addPsychologyAddendum(
+        scope,
         otherPsychActor,
         ownedRecord.id,
         { content: "Outro psicólogo tentando adicionar adendo" },
         CLIENT_META,
-        appDb,
       ),
     ).rejects.toSatisfy((err: unknown) => err instanceof AuthorizationError && err.statusCode === 403);
 
@@ -595,14 +411,14 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
     expect(deniedEvents.length).toBeGreaterThanOrEqual(5);
   });
 
-  it("hides psychology rows from the application role outside the owner's scope (RLS)", async () => {
+  it("hides psychology rows from the application role outside the clinic and owner scope (RLS)", async () => {
     const unscoped = await appDb
       .select({ id: psychologyRecords.id })
       .from(psychologyRecords)
       .where(eq(psychologyRecords.patientId, patientId));
     expect(unscoped).toHaveLength(0);
 
-    const foreignScope = await appDb.transaction(async (tx) => {
+    const foreignScope = await scope.run(async (tx) => {
       await tx.execute(sql`SELECT set_config('app.psychologist_id', ${otherPsychProfId}, true)`);
       return tx
         .select({ id: psychologyRecords.id })
@@ -611,7 +427,7 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
     });
     expect(foreignScope).toHaveLength(0);
 
-    const ownScope = await appDb.transaction(async (tx) => {
+    const ownScope = await scope.run(async (tx) => {
       await tx.execute(sql`SELECT set_config('app.psychologist_id', ${ownerPsychProfId}, true)`);
       return tx
         .select({ id: psychologyRecords.id })
@@ -622,7 +438,7 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
 
     // The retention guard still sees the records even though the caller cannot.
     await expect(
-      appDb.delete(patients).where(eq(patients.id, patientId)),
+      scope.run((tx) => tx.delete(patients).where(eq(patients.id, patientId))),
     ).rejects.toMatchObject({ cause: { code: "42501" } });
   });
 });

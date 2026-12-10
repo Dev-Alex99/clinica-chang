@@ -1,36 +1,44 @@
 import { and, eq, sql } from "drizzle-orm";
-import { getDb } from "@/db";
-import type { AppDatabase } from "@/db";
 import { psychologyRecords } from "@/db/schema";
-import type { AppTransaction, DbOrTx } from "@/lib/audit/audit-service";
+import type { TenantScope, TenantTx } from "@/db/tenant-scope";
+import type { DbOrTx } from "@/lib/audit/audit-service";
 
 /**
- * Runs `operation` in a transaction scoped to one psychologist. PostgreSQL Row-Level
- * Security hides every psychology row outside this scope from the application role.
+ * Narrows a clinic transaction to one psychologist: sets `app.psychologist_id` for the rest of
+ * `tx`, which already carries `app.clinic_id`. PostgreSQL then shows a psychology row only when
+ * both match: the restrictive clinic policy AND the permissive owner policy (spec 02, D13).
  */
 export async function withPsychologistScope<T>(
-  db: AppDatabase,
+  tx: TenantTx,
   psychologistId: string,
-  operation: (tx: AppTransaction) => Promise<T>,
+  operation: (tx: TenantTx) => Promise<T>,
 ): Promise<T> {
-  return db.transaction(async (tx) => {
-    await tx.execute(sql`SELECT set_config('app.psychologist_id', ${psychologistId}, true)`);
-    return operation(tx);
-  });
+  await tx.execute(sql`SELECT set_config('app.psychologist_id', ${psychologistId}, true)`);
+  return operation(tx);
+}
+
+/** Opens a transaction of the clinic `scope` narrowed to one psychologist ({@link withPsychologistScope}). */
+export function runAsPsychologist<T>(
+  scope: TenantScope,
+  psychologistId: string,
+  operation: (tx: TenantTx) => Promise<T>,
+): Promise<T> {
+  return scope.run((tx) => withPsychologistScope(tx, psychologistId, operation));
 }
 
 /**
  * The only psychology fact other modules may learn: whether the encounter's psychologist
  * has signed a record for it. Returns nothing but a boolean.
  *
- * Runs on the caller's connection: inside `dbOrTx`'s transaction as a savepoint (or in a new
- * transaction on the pool), so a caller holding a transaction never waits for a second pooled
- * connection. The psychologist's RLS scope is set only for this query and the previous scope
- * is restored before the savepoint is released; on an error the savepoint rollback undoes it.
+ * Runs on the caller's transaction as a savepoint, so a caller never waits for a second pooled
+ * connection, and inherits the caller's `app.clinic_id`: from a TenantTx the answer is clinic
+ * AND psychologist. The psychologist's RLS scope is set only for this query and the previous
+ * scope is restored before the savepoint is released; on an error the savepoint rollback
+ * undoes it.
  */
 export async function hasSignedPsychologyRecordForEncounter(
   params: { readonly encounterId: string; readonly psychologistId: string },
-  dbOrTx: DbOrTx = getDb(),
+  dbOrTx: DbOrTx,
 ): Promise<boolean> {
   return dbOrTx.transaction(async (tx) => {
     const previous = await tx.execute<{ scope: string | null }>(
