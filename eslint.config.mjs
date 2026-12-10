@@ -1,6 +1,7 @@
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FlatCompat } from "@eslint/eslintrc";
+import { ratchetConfig, readRatchets } from "./eslint-rules/index.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -28,6 +29,7 @@ const eslintConfig = [
       "no-console": "error",
     },
   },
+  ...ratchetConfig(readRatchets(__dirname)),
 ];
 
 export default eslintConfig;

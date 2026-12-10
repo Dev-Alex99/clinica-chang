@@ -55,6 +55,20 @@ Todo dato que cruza una frontera de confianza **debe** validarse con un esquema 
    - Todo payload `JSONB` debe incluir `schemaVersion: z.literal(1)` (o la versión vigente) para soportar evolución futura sin romper registros firmados históricos.
    - Validar con Zod **antes de escribir** y **al leer** desde PostgreSQL.
 
+### 2.4 Trinquetes de deuda en el lint
+`pnpm lint` impide que la deuda existente crezca. Hay dos reglas propias (`eslint-rules/`), y sus excepciones heredadas viven en `eslint-rules/ratchets.json`:
+
+| Regla | Qué exige | Excepción heredada |
+| :--- | :--- | :--- |
+| `clinica/max-lines-ratchet` | Ningún archivo nuevo supera **600 líneas** (contando líneas en blanco y comentarios). | `maxLines`: tope individual igual al tamaño del archivo cuando se registró. |
+| `clinica/no-api-json-cast` | En `src/`, no se aplica `as Tipo` sobre el resultado de `res.json()` o de `fetch`, ni sobre variables, propiedades o desestructuraciones que lo contengan. Se permiten `as unknown` y `as const`. La respuesta se valida con un esquema Zod o con un *type guard*. | `apiJsonCasts`: número de casts que tenía cada archivo. |
+
+Las listas funcionan como un trinquete: **solo pueden bajar**.
+- Si un archivo heredado crece, o suma un cast, el lint falla. Hay que extraer código o validar la respuesta. No se sube el tope.
+- Si un archivo heredado baja de su tope, el lint también falla y pide registrar el valor menor. Hay que ejecutar `pnpm lint:ratchets`. El script baja cada tope a la medición actual, elimina las entradas que ya no hacen falta (archivos de 600 líneas o menos, archivos sin casts y archivos borrados) y nunca añade ni sube nada. El `ratchets.json` resultante se commitea junto con el cambio.
+- `pnpm lint:ratchets --rebaseline` registra la deuda actual tal cual, y por tanto puede añadir entradas o subir topes. Solo se usa al adoptar el trinquete en una rama que ya traía esa deuda, por ejemplo al integrar una rama larga. Su diff en `ratchets.json` se revisa como cualquier otro cambio de código.
+- No se edita `ratchets.json` a mano ni se desactivan estas reglas con `eslint-disable`.
+
 ---
 
 ## 3. Invariantes de Seguridad y Cumplimiento Normativo
