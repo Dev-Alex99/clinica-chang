@@ -36,3 +36,5 @@ pnpm verify   # typecheck → lint → test → build
 `pnpm test:e2e` runs the Playwright smoke (reception check-in → doctor call → SOAP → prescription PDF) and has its own CI job. It recreates and seeds a separate `*_e2e_test` database next to the worktree's test database and serves the app on a port derived from the worktree path (override with `E2E_PORT`), so worktrees can run it concurrently. Install the browser once with `pnpm exec playwright install chromium`.
 
 Run `pnpm setup:git` once per clone (linked worktrees share its git config). It registers the merge driver that `.gitattributes` assigns to `eslint-rules/ratchets.json`, so merging branches that lowered different lint caps keeps the lower cap for each file instead of conflicting. After such a merge, run `pnpm lint:ratchets` (see CODING_STANDARDS §2.4).
+
+When the integration branch already has a migration with your number, run `pnpm db:rebase-migrations <integration-branch>` on your branch: it is the standard way to renumber your migrations after the integration's journal (CODING_STANDARDS §6, rule 3).

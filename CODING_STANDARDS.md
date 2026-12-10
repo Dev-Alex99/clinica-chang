@@ -190,7 +190,7 @@ Esta regla aplica tanto a ingenieros humanos como a agentes AI:
    - No usar `@ts-ignore` ni `as any` / `as unknown as T` para "hacer que compile".
    - No comentar ni debilitar constraints o triggers de PostgreSQL para facilitar un test o una migración.
    - No saltarse validaciones Zod ni guardias RBAC en endpoints "internos" o de "solo prueba".
-3. **Migraciones limpias:** Nunca editar una migración ya aplicada en `main`/producción; crear siempre una nueva migración incremental y reversible cuando sea posible.
+3. **Migraciones limpias:** Nunca editar una migración ya aplicada en `main`/producción; crear siempre una nueva migración incremental y reversible cuando sea posible. Si otra rama ya integró una migración con tu mismo número, el procedimiento estándar es `pnpm db:rebase-migrations <rama de integración>` en tu rama: renumera tus migraciones a continuación del *journal* de integración con su SQL intacto (generado y a mano), regenera el *journal* y los *snapshots*, y se detiene sin escribir nada si ambas ramas tocan el mismo objeto.
 4. **Si un requisito choca con una invariante de seguridad:** Detener la implementación, documentar el conflicto y escalar la decisión antes de escribir código.
 
 ### Checklist rápido para Agentes AI antes de entregar cambios
