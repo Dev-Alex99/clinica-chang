@@ -43,6 +43,23 @@
   - CPF, CNS and CRM become unique per clinic, with no shared patient identity.
   - Rollout is expand–contract, with a metadata-only constant default for clinic #1.
 
+### 2026-12-10 — Spec 01 implemented; spec 03 drafted and decided
+- On 2026-12-10, all 21 tickets of spec 01 were merged into `integ/01-launch-defects`, as of `clinica-chang@c87fa53`, with 617 tests passing. They were 14 planned tickets plus MFA (15) and 6 follow-ups found while merging (16–21). The code review was pending at that point.
+- On 2026-12-10, ticket 01/04 encoded the following conservative Portaria 344 classifications, pending Dra. Adalfa's validation (see `docs/02` §3.1.1):
+  - Tramadol and codeine are blocked as A2 (Notificação A), and zolpidem as B1.
+  - The 60-day cap also applies to pregabalina and gabapentina.
+  - "Uso contínuo" is rejected on a Receita de Controle Especial.
+  - Topical isotretinoína is blocked.
+- On 2026-12-10, spec 03 (doctor-first workspace) was drafted with 18 tickets in `.scratch/03-doctor-first/`. Alejandro decided:
+  - Triage is done by reception or the doctor, with no nursing role.
+  - Copy-forward from a colleague's visit is allowed, marked as copied until reviewed.
+  - Short treatments enter "Medicações em uso" with an end date.
+  - "Assinar, finalizar e chamar próximo" calls the next patient immediately.
+- On 2026-12-10, the chief of staff set these defaults for spec 03:
+  - Chart access outside an encounter needs a reason that is valid until end of day and is always required.
+  - Shared templates are edited by their author and by ADMIN.
+  - Triage thresholds are conservative and pending clinical validation.
+
 ## Related Pages
 - [Wiki Index](../index.md)
 - [Brazil Healthcare Invariants](../compliance/brazil-healthcare-invariants.md)
