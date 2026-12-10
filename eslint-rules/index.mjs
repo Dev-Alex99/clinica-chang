@@ -1,6 +1,7 @@
 // @ts-check
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import process from "node:process";
 import { maxLinesRatchet } from "./max-lines-ratchet.mjs";
 import { noApiJsonCast } from "./no-api-json-cast.mjs";
 import { noRatchetDisable } from "./no-ratchet-disable.mjs";
@@ -49,6 +50,22 @@ export function readRatchets(repoRoot) {
     );
   }
   return ratchets;
+}
+
+/**
+ * Set to `1` by `pnpm lint:ratchets`: the lint then runs with no legacy allowances, so every
+ * oversized file and every finding is reported (and counted) within the rules' real file scopes.
+ */
+export const RATCHETS_MEASURE_ENV = "CLINICA_RATCHETS_MEASURE";
+
+/**
+ * The allowances the lint should apply: the recorded ones, or none while measuring.
+ *
+ * @param {string} repoRoot
+ * @returns {Ratchets}
+ */
+export function ratchetsForLint(repoRoot) {
+  return process.env[RATCHETS_MEASURE_ENV] === "1" ? { maxLines: {}, apiJsonCasts: {} } : readRatchets(repoRoot);
 }
 
 /**

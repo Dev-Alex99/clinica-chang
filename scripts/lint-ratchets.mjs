@@ -9,11 +9,16 @@
  *                                    Only for adopting the ratchet on an existing branch; the diff
  *                                    of ratchets.json must be reviewed like any other code change.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { spawnSync } from "node:child_process";
-import { API_JSON_CAST_RULE, MAX_LINES, RATCHETS_FILE } from "../eslint-rules/index.mjs";
+import {
+  API_JSON_CAST_RULE,
+  MAX_LINES_RULE,
+  RATCHETS_FILE,
+  RATCHETS_MEASURE_ENV,
+} from "../eslint-rules/index.mjs";
 import { countLines } from "../eslint-rules/max-lines-ratchet.mjs";
 import { relativeLintPath } from "../eslint-rules/ratchet-paths.mjs";
 import { parseRatchets } from "../eslint-rules/ratchets-file.mjs";
@@ -21,10 +26,6 @@ import { parseRatchets } from "../eslint-rules/ratchets-file.mjs";
 /** @typedef {import("../eslint-rules/index.mjs").Ratchets} Ratchets */
 
 const repoRoot = path.resolve(import.meta.dirname, "..");
-/** Rule options with no legacy allowances, so every finding is reported and can be counted. */
-const MEASURE_RULES = {
-  [API_JSON_CAST_RULE]: ["error", { legacy: {} }],
-};
 
 const mode = process.argv.includes("--rebaseline") ? "rebaseline" : "tighten";
 
@@ -46,16 +47,6 @@ function writeRatchets(ratchets) {
 }
 
 /**
- * @param {Record<string, number>} entries
- * @returns {Record<string, number>}
- */
-function withoutMissingFiles(entries) {
-  return Object.fromEntries(
-    Object.entries(entries).filter(([relativePath]) => existsSync(path.join(repoRoot, relativePath))),
-  );
-}
-
-/**
  * @param {unknown} value
  * @returns {value is ReadonlyArray<{ filePath: string, messages: ReadonlyArray<{ ruleId: string | null }> }>}
  */
@@ -74,6 +65,8 @@ function isLintResults(value) {
 
 /**
  * Measures every linted file with the legacy allowances emptied, so each finding is counted.
+ * Only what the lint itself reports is recorded, so files outside a rule's scope (for example
+ * casts in `e2e/` or `scripts/`) never get an allowance.
  *
  * Runs ESLint through `pnpm exec`: `eslint-config-next` finds its plugins only on the `NODE_PATH`
  * that pnpm's `eslint` shim sets, so `node .../eslint.js` or the Node API cannot load the config.
@@ -81,11 +74,12 @@ function isLintResults(value) {
  * @returns {Ratchets}
  */
 function measure() {
-  const run = spawnSync(
-    "pnpm",
-    ["exec", "eslint", ".", "--format", "json", "--rule", JSON.stringify(MEASURE_RULES)],
-    { cwd: repoRoot, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
-  );
+  const run = spawnSync("pnpm", ["exec", "eslint", ".", "--format", "json"], {
+    cwd: repoRoot,
+    encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
+    env: { ...process.env, [RATCHETS_MEASURE_ENV]: "1" },
+  });
   // Exit code 1 only means findings were reported; anything else is a crash.
   if (run.status !== 0 && run.status !== 1) {
     process.stderr.write(run.stderr);
@@ -101,9 +95,8 @@ function measure() {
   const measured = { maxLines: {}, apiJsonCasts: {} };
   for (const result of parsed) {
     const relativePath = relativeLintPath(repoRoot, result.filePath);
-    const lines = countLines(readFileSync(result.filePath, "utf8"));
-    if (lines > MAX_LINES) {
-      measured.maxLines[relativePath] = lines;
+    if (result.messages.some((message) => message.ruleId === MAX_LINES_RULE)) {
+      measured.maxLines[relativePath] = countLines(readFileSync(result.filePath, "utf8"));
     }
     const casts = result.messages.filter((message) => message.ruleId === API_JSON_CAST_RULE).length;
     if (casts > 0) {
@@ -143,12 +136,8 @@ function tighten(current, measured, label) {
 }
 
 const stored = parseRatchets(readFileSync(RATCHETS_FILE, "utf8"));
-// ESLint refuses to load the config while the list names deleted files, so prune them first.
-writeRatchets({
-  maxLines: withoutMissingFiles(stored.maxLines),
-  apiJsonCasts: withoutMissingFiles(stored.apiJsonCasts),
-});
-
+// Measuring does not load the recorded list, so entries for deleted files cannot break it;
+// `tighten` drops them because deleted files are never measured.
 const measured = measure();
 if (mode === "rebaseline") {
   writeRatchets(measured);

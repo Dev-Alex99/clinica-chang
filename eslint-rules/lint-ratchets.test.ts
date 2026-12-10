@@ -1,3 +1,5 @@
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { ESLint } from "eslint";
@@ -235,6 +237,41 @@ describe("inline directives against the ratchets", () => {
 
     expect(result?.errorCount).toBe(1);
     expect(result?.messages[0]?.message).toMatch(/Unused eslint-disable directive/);
+  });
+});
+
+describe("measurement for `pnpm lint:ratchets`", () => {
+  /** Lints `code` as if it lived at `relativePath`, the way `scripts/lint-ratchets.mjs` measures. */
+  function measuredRuleIds(relativePath: string, code: string): string[] {
+    const run = spawnSync("pnpm", ["exec", "eslint", "--format", "json", "--stdin", "--stdin-filename", relativePath], {
+      cwd: repoRoot,
+      input: code,
+      encoding: "utf8",
+      env: { ...process.env, CLINICA_RATCHETS_MEASURE: "1" },
+    });
+    const results: unknown = JSON.parse(run.stdout);
+    if (!Array.isArray(results)) throw new Error("Unexpected ESLint output");
+    return results.flatMap((result: { messages: Array<{ ruleId: string | null }> }) =>
+      result.messages.map((message) => message.ruleId ?? "fatal"),
+    );
+  }
+
+  const castCode = [
+    "type Dto = { readonly id: string };",
+    "export async function load(res: Response): Promise<Dto> {",
+    "  return (await res.json()) as Dto;",
+    "}",
+    "",
+  ].join("\n");
+
+  it("counts every cast in application code, ignoring the recorded allowances", () => {
+    const source = readFileSync(path.join(repoRoot, legacyPath), "utf8");
+
+    expect(measuredRuleIds(legacyPath, source)).toContain(API_CAST_RULE);
+  });
+
+  it("counts nothing where the lint does not apply the rule (e2e, scripts)", () => {
+    expect(measuredRuleIds("e2e/helpers/load.ts", castCode)).not.toContain(API_CAST_RULE);
   });
 });
 
