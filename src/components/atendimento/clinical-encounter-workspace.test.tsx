@@ -267,3 +267,122 @@ describe("ClinicalEncounterWorkspace", () => {
     expect(transitions).toEqual([]);
   });
 });
+
+describe("ClinicalEncounterWorkspace leave guard", () => {
+  it("asks before leaving for the queue while a document is half-written, even with the SOAP saved", async () => {
+    fakeWorkspaceApi({ data: [serverDraftRecord()] });
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("confirm", confirm);
+    const user = userEvent.setup();
+
+    render(<ClinicalEncounterWorkspace encounter={encounter} />);
+    await screen.findByRole("textbox", { name: "S — Subjetivo" });
+    await user.click(screen.getByRole("tab", { name: /Documentos/ }));
+    await user.type(
+      screen.getByRole("textbox", { name: "Orientações Gerais (opcional com itens)" }),
+      "Repouso relativo.",
+    );
+    await user.click(screen.getByRole("link", { name: "← Fila" }));
+
+    expect(confirm).toHaveBeenCalledWith(
+      "Há alterações ainda não salvas. Sair desta página mesmo assim?",
+    );
+  });
+});
+
+describe("ClinicalEncounterWorkspace with a draft saved in another clinical form", () => {
+  const CONVERT_URL = `/api/v1/clinical-records/${RECORD_ID}/convert-form`;
+  const MISMATCH_MESSAGE =
+    "O formulário clínico enviado não corresponde à especialidade do atendimento.";
+  const CONVERT_LABEL = "Converter para o formulário de Clínica Geral";
+
+  /** Saved by the old substring heuristic: an Ultrassom payload on a Clínica Geral encounter. */
+  function legacyUltrasoundDraft() {
+    return {
+      ...serverDraftRecord(),
+      schemaVersion: "ultrasound_v1",
+      specialtyPayload: {
+        specialty: "ULTRASSONOGRAFIA",
+        schemaVersion: 1,
+        examType: "Ultrassonografia Transvaginal",
+        findingsByRegion: [{ region: "Útero", description: "Contornos regulares." }],
+        conclusion: "Sem alterações.",
+      },
+    };
+  }
+
+  function convertedDraft() {
+    return { ...serverDraftRecord(), updatedAt: "2026-12-10T12:20:00.000Z" };
+  }
+
+  /** Refuses every save until the draft is converted; records the requests the workspace sent. */
+  function fakeLegacyDraftApi(): { readonly conversions: number; readonly saves: unknown[] } {
+    const calls = { conversions: 0, saves: [] as unknown[] };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (input, init) => {
+        const url = String(input);
+        if (url === RECORD_URL) {
+          return jsonResponse({ data: [legacyUltrasoundDraft()] });
+        }
+        if (url === CONVERT_URL && init?.method === "POST") {
+          calls.conversions += 1;
+          return jsonResponse({ data: convertedDraft() });
+        }
+        if (url === SAVE_URL && init?.method === "PATCH") {
+          const body: unknown = JSON.parse(String(init.body));
+          calls.saves.push(body);
+          if (calls.conversions === 0) {
+            return jsonResponse(
+              { error: { code: "SPECIALTY_FORM_MISMATCH", message: MISMATCH_MESSAGE } },
+              422,
+            );
+          }
+          return jsonResponse({ data: convertedDraft() });
+        }
+        return jsonResponse({ data: [] });
+      }),
+    );
+    return calls;
+  }
+
+  it("shows the 422 in pt-BR, keeps the SOAP text and converts only after an explicit confirmation", async () => {
+    const calls = fakeLegacyDraftApi();
+    const user = userEvent.setup();
+
+    render(<ClinicalEncounterWorkspace encounter={encounter} />);
+    const subjective = await screen.findByRole("textbox", { name: "S — Subjetivo" });
+    await user.type(subjective, ", piora à noite");
+    await user.click(screen.getByRole("button", { name: "Salvar Rascunho" }));
+
+    const notice = await screen.findByRole("alert", { name: "Formulário clínico incompatível" });
+    within(notice).getByText(MISMATCH_MESSAGE);
+    expect(subjective).toHaveProperty("value", "Dor torácica há dois dias, piora à noite");
+
+    await user.click(within(notice).getByRole("button", { name: CONVERT_LABEL }));
+    const dialog = screen.getByRole("dialog", { name: `${CONVERT_LABEL}?` });
+    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    expect(calls.conversions).toBe(0);
+    screen.getByText("Formulário: Ultrassonografia");
+
+    await user.click(within(notice).getByRole("button", { name: CONVERT_LABEL }));
+    await user.click(
+      within(screen.getByRole("dialog", { name: `${CONVERT_LABEL}?` })).getByRole("button", {
+        name: "Converter",
+      }),
+    );
+
+    await screen.findByText("Formulário: Clínica Geral");
+    expect(calls.conversions).toBe(1);
+    expect(screen.queryByRole("alert", { name: "Formulário clínico incompatível" })).toBeNull();
+    expect(subjective).toHaveProperty("value", "Dor torácica há dois dias, piora à noite");
+
+    await user.click(screen.getByRole("button", { name: "Salvar Rascunho" }));
+    await screen.findByText("Rascunho do prontuário salvo com sucesso.");
+    expect(calls.saves.at(-1)).toMatchObject({
+      subjective: "Dor torácica há dois dias, piora à noite",
+      specialtyPayload: { specialty: "CLINICA_GERAL" },
+      expectedUpdatedAt: "2026-12-10T12:20:00.000Z",
+    });
+  });
+});

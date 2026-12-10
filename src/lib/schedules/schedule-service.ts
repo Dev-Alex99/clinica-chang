@@ -14,17 +14,18 @@ import {
   users,
 } from "@/db/schema";
 import type { AppointmentStatus, AppointmentType, ScheduleBlockType } from "@/db/schema";
-import { generateUuidV7 } from "@/db/uuid";
 import {
   CLINIC_TIMEZONE,
   formatDateInClinicTimezone,
 } from "@/lib/appointments/appointment-schemas";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
+import type { DbOrTx } from "@/lib/audit/audit-service";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import { hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { isScheduleInForceOn, type ScheduleValidity } from "@/lib/schedules/schedule-validity";
+import { isScheduleInForceOn, scheduleInForceOn, type ScheduleValidity } from "@/lib/schedules/schedule-validity";
+import { retireScheduleWindow, saveScheduleVersion } from "@/lib/schedules/schedule-versioning";
 
 const BAHIA_UTC_OFFSET = "-03:00" as const;
 const DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -663,7 +664,7 @@ function buildProfessionalDayGrid(params: {
 }
 
 /**
- * Lists active weekly schedule blocks ordered by `professionalId`, `dayOfWeek`, `startTime`.
+ * Lists the weekly schedule blocks in force today (America/Bahia), ordered by `professionalId`, `dayOfWeek`, `startTime`.
  * Allowed for `SECRETARY`, `ADMIN`, `DOCTOR`, and `PSYCHOLOGIST`.
  */
 export async function listProfessionalSchedules(
@@ -674,9 +675,18 @@ export async function listProfessionalSchedules(
   assertAuthorized(actor, "appointments", "read");
 
   const query = listSchedulesQuerySchema.parse(rawQuery);
-  const conditions = [eq(professionalSchedules.isActive, true)];
-  if (query.professionalId !== undefined) {
-    conditions.push(eq(professionalSchedules.professionalId, query.professionalId));
+  return selectBlocksInForce(db, query.professionalId, formatDateInClinicTimezone(new Date()));
+}
+
+/** Weekly blocks in force on `date`, ordered by `professionalId`, `dayOfWeek`, `startTime`. */
+async function selectBlocksInForce(
+  db: DbOrTx,
+  professionalId: string | undefined,
+  date: string,
+): Promise<ProfessionalScheduleBlockItem[]> {
+  const conditions = [eq(professionalSchedules.isActive, true), scheduleInForceOn(date)];
+  if (professionalId !== undefined) {
+    conditions.push(eq(professionalSchedules.professionalId, professionalId));
   }
 
   const rows = await db
@@ -719,8 +729,9 @@ export async function listProfessionalSchedules(
 }
 
 /**
- * Atomically replaces a professional's active weekly schedule blocks inside a transaction
- * with fail-closed `PROFESSIONAL_SCHEDULE_UPDATED` audit logging.
+ * Makes the given weekly blocks the professional's working hours from today (America/Bahia) on,
+ * keeping earlier versions for past days (see `saveScheduleVersion`). A save that changes
+ * something records a fail-closed `PROFESSIONAL_SCHEDULE_UPDATED` audit event.
  * Allowed for `SECRETARY` and `ADMIN`.
  */
 export async function saveProfessionalSchedules(
@@ -752,64 +763,25 @@ export async function saveProfessionalSchedules(
       );
     }
 
-    await tx
-      .delete(professionalSchedules)
-      .where(
-        and(
-          eq(professionalSchedules.professionalId, parsed.professionalId),
-          eq(professionalSchedules.isActive, true),
-        ),
-      );
+    const today = formatDateInClinicTimezone(new Date());
+    const change = await saveScheduleVersion(
+      tx,
+      parsed.professionalId,
+      parsed.blocks.map((block) => ({
+        dayOfWeek: block.dayOfWeek,
+        startTime: block.startTime,
+        endTime: block.endTime,
+        slotDurationMin: block.slotDurationMinutes,
+        roomId: block.roomId ?? null,
+        specialtyId: block.specialtyId ?? null,
+      })),
+      today,
+    );
 
-    if (parsed.blocks.length > 0) {
-      const sortedBlocks = parsed.blocks.toSorted((a, b) => {
-        if (a.dayOfWeek !== b.dayOfWeek) {
-          return a.dayOfWeek - b.dayOfWeek;
-        }
-        return timeStringToMinutes(a.startTime) - timeStringToMinutes(b.startTime);
-      });
-
-      await tx.insert(professionalSchedules).values(
-        sortedBlocks.map((block) => ({
-          id: generateUuidV7(),
-          professionalId: parsed.professionalId,
-          dayOfWeek: block.dayOfWeek,
-          startTime: block.startTime,
-          endTime: block.endTime,
-          slotDurationMin: block.slotDurationMinutes,
-          roomId: block.roomId ?? null,
-          specialtyId: block.specialtyId ?? null,
-          // In force from today in Bahia; the column default follows the session's (UTC) date.
-          validFrom: formatDateInClinicTimezone(new Date()),
-          isActive: true,
-        })),
-      );
+    const savedBlocks = await selectBlocksInForce(tx, parsed.professionalId, today);
+    if (change.closed + change.removed + change.added === 0) {
+      return savedBlocks;
     }
-
-    const savedRows = await tx
-      .select({
-        id: professionalSchedules.id,
-        professionalId: professionalSchedules.professionalId,
-        dayOfWeek: professionalSchedules.dayOfWeek,
-        startTime: professionalSchedules.startTime,
-        endTime: professionalSchedules.endTime,
-        slotDurationMin: professionalSchedules.slotDurationMin,
-        roomId: professionalSchedules.roomId,
-        roomName: rooms.namePt,
-        specialtyId: professionalSchedules.specialtyId,
-        specialtyName: specialties.namePt,
-        isActive: professionalSchedules.isActive,
-      })
-      .from(professionalSchedules)
-      .leftJoin(rooms, eq(professionalSchedules.roomId, rooms.id))
-      .leftJoin(specialties, eq(professionalSchedules.specialtyId, specialties.id))
-      .where(
-        and(
-          eq(professionalSchedules.professionalId, parsed.professionalId),
-          eq(professionalSchedules.isActive, true),
-        ),
-      )
-      .orderBy(asc(professionalSchedules.dayOfWeek), asc(professionalSchedules.startTime));
 
     await recordAuditEvent(tx, {
       actorId: actor.userId,
@@ -822,32 +794,21 @@ export async function saveProfessionalSchedules(
       userAgent: clientMeta?.userAgent ?? null,
       metadata: {
         professionalId: parsed.professionalId,
-        blockCount: savedRows.length,
-        daysConfigured: [...new Set(savedRows.map((row) => row.dayOfWeek))].sort(
-          (a, b) => a - b,
-        ),
+        blockCount: savedBlocks.length,
+        daysConfigured: [...new Set(savedBlocks.map((block) => block.dayOfWeek))].sort((x, y) => x - y),
+        validFrom: today,
+        ...change,
       },
     });
 
-    return savedRows.map((row) => ({
-      id: row.id,
-      professionalId: row.professionalId,
-      dayOfWeek: row.dayOfWeek,
-      startTime: normalizeDbTime(row.startTime),
-      endTime: normalizeDbTime(row.endTime),
-      slotDurationMinutes: row.slotDurationMin,
-      roomId: row.roomId,
-      roomName: row.roomName,
-      specialtyId: row.specialtyId,
-      specialtyName: row.specialtyName,
-      isActive: row.isActive,
-    }));
+    return savedBlocks;
   });
 }
 
 /**
- * Deletes a single professional schedule block by ID inside a transaction with
- * fail-closed audit logging. Allowed for `SECRETARY` and `ADMIN`.
+ * Takes a single weekly schedule block out of the hours from today on (see
+ * `retireScheduleWindow`) inside a transaction with fail-closed audit logging.
+ * Allowed for `SECRETARY` and `ADMIN`.
  */
 export async function deleteProfessionalScheduleBlock(
   actor: AuthActor,
@@ -860,10 +821,7 @@ export async function deleteProfessionalScheduleBlock(
   const { id } = scheduleBlockIdParamSchema.parse({ id: rawId });
 
   return db.transaction(async (tx) => {
-    const [deleted] = await tx
-      .delete(professionalSchedules)
-      .where(eq(professionalSchedules.id, id))
-      .returning();
+    const deleted = await retireScheduleWindow(tx, id, formatDateInClinicTimezone(new Date()));
 
     if (deleted === undefined) {
       throw new ScheduleBlockNotFoundError(id);

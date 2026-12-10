@@ -163,6 +163,7 @@ Disponibilidad semanal y bloqueos de agenda por profesional.
 | `is_active` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | Estado |
 
 - **Índices**: `INDEX idx_prof_schedules_lookup (professional_id, day_of_week) WHERE is_active = TRUE`.
+- **Versionado**: las fechas de vigencia se interpretan en `America/Bahia`. Guardar un horario nuevo no reescribe el pasado: las franjas vigentes antes de hoy que ya no se quieren se cierran con `valid_until` = ayer; las que empezaron hoy (o empezarían después) se borran; las que no cambian se conservan tal cual, así que guardar el mismo horario no crea filas. Las franjas nuevas entran en vigor hoy. Quitar una franja suelta sigue la misma regla. La grilla y el guard de reservas de cada fecha usan solo las franjas vigentes en esa fecha.
 
 ---
 
