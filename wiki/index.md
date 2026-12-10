@@ -9,6 +9,7 @@ On 2026-11-28, this historical project wiki was initialized to record dated proj
 - [Doctor-First Program](./decisions/doctor-first-program.md) — 2026-12-10 platform audit of `90e226a`, Alejandro's decisions (local-markdown tickets, `program/doctor-first` branch, multi-tenant prefactor, Claude API under DPA) and the spec order 00–06.
 - [Spec 01 Deploy Checklist](./decisions/spec-01-deploy-checklist.md) — Production steps collected on 2026-12-10 while merging the launch-defect tickets: schedules must be configured, `MFA_ENCRYPTION_KEY`, PDF backfill, repair migration `0012`.
 - [Onboarding Allergy Reports on an Existing Patient](./decisions/onboarding-allergy-report-matching.md) — 2026-12-10 resolution of spec 01 open question 15: a pre-registration report attaches to an existing patient only on a complete match (link's patient, or CPF/CNS plus birth date).
+- [Spec 02 Deploy Checklist](./decisions/spec-02-deploy-checklist.md) — Multi-tenant deploy requirements collected on 2026-12-10: owner role able to bypass FORCE RLS, `BOOTSTRAP_ADMIN_*` env, `clinic_settings` removed, object key prefixes.
 - [Brand Identity and Theme](./decisions/brand-identity-and-theme.md) — Clínica Chang logo palette (`#263547`, `#9ED8DF`, `#E6F6F8`, `#1E7A84`), `Plus Jakarta Sans`, and `<ClinicaChangLogo />` standardized on 2026-11-28 (`clinica-chang@74ad33c`).
 
 ## Environment
