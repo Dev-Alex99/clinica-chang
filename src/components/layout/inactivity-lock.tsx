@@ -4,6 +4,13 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { z } from "zod";
+import {
+  EMPTY_SECOND_FACTOR,
+  isSecondFactorComplete,
+  SecondFactorField,
+  secondFactorPayload,
+} from "@/components/auth/second-factor-field";
+import type { SecondFactorValue } from "@/components/auth/second-factor-field";
 import { ClinicaChangLogo } from "@/components/brand/clinica-chang-logo";
 import {
   lockServerSession,
@@ -64,6 +71,7 @@ export function InactivityLock({
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [needsFullLogin, setNeedsFullLogin] = useState(false);
   const [identifier, setIdentifier] = useState("");
+  const [secondFactor, setSecondFactor] = useState<SecondFactorValue | null>(null);
   const identifierInputId = useId();
   const lockRequestRef = useRef<Promise<void>>(Promise.resolve());
   const isRemoteChangeRef = useRef(false);
@@ -263,12 +271,29 @@ export function InactivityLock({
     await lockRequestRef.current;
 
     if (needsFullLogin) {
-      const result = await signInAgain(identifier.trim(), password, userId);
+      if (secondFactor !== null && !isSecondFactorComplete(secondFactor)) {
+        setIsUnlocking(false);
+        setErrorMessage("Informe o código de verificação completo.");
+        return;
+      }
+      const result = await signInAgain(
+        identifier.trim(),
+        password,
+        userId,
+        secondFactor !== null ? secondFactorPayload(secondFactor) : undefined,
+      );
       setIsUnlocking(false);
-      setPassword("");
       if (result.ok) {
+        setPassword("");
+        setSecondFactor(null);
         finishUnlock();
+      } else if (result.secondFactorRequired === true) {
+        setSecondFactor(EMPTY_SECOND_FACTOR);
+      } else if (secondFactor !== null) {
+        setSecondFactor({ kind: secondFactor.kind, code: "" });
+        setErrorMessage(result.message);
       } else {
+        setPassword("");
         setErrorMessage(result.message);
       }
       return;
@@ -476,6 +501,14 @@ export function InactivityLock({
                 className="block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-[#263547] placeholder:text-slate-500 transition-colors focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/25 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:opacity-70"
               />
             </div>
+
+            {needsFullLogin && secondFactor !== null && (
+              <SecondFactorField
+                value={secondFactor}
+                onChange={setSecondFactor}
+                disabled={isUnlocking || isLoggingOut}
+              />
+            )}
 
             <div className="flex flex-col gap-2.5">
               <button

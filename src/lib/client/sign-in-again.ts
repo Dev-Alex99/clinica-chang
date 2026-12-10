@@ -1,11 +1,19 @@
 import { z } from "zod";
 
-const loginErrorSchema = z.object({ error: z.string() });
+const loginErrorSchema = z.object({ error: z.string(), code: z.string().optional() });
 const loginSuccessSchema = z.object({ actor: z.object({ userId: z.string() }) });
 
 export type SignInAgainResult =
   | { readonly ok: true }
-  | { readonly ok: false; readonly message: string };
+  | {
+      readonly ok: false;
+      readonly message: string;
+      /** The password was accepted; ask for the authenticator (or recovery) code and resend. */
+      readonly secondFactorRequired?: true;
+    };
+
+/** Second factor to send with the credentials once the server asked for it. */
+export type SignInSecondFactor = { readonly totpCode: string } | { readonly recoveryCode: string };
 
 /**
  * Re-authenticates in place. Rejects a different account so that text typed by one
@@ -15,17 +23,21 @@ export async function signInAgain(
   identifier: string,
   password: string,
   expectedUserId: string,
+  secondFactor?: SignInSecondFactor,
 ): Promise<SignInAgainResult> {
   try {
     const response = await fetch("/api/auth/login", {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ identifier, password }),
+      body: JSON.stringify({ identifier, password, ...secondFactor }),
     });
     const body: unknown = await response.json().catch(() => null);
     if (!response.ok) {
       const parsedError = loginErrorSchema.safeParse(body);
+      if (parsedError.success && parsedError.data.code === "MFA_REQUIRED") {
+        return { ok: false, message: parsedError.data.error, secondFactorRequired: true };
+      }
       return {
         ok: false,
         message: parsedError.success

@@ -143,6 +143,28 @@ export const clinicalDocumentDtoSchema = z.object({
   payload: clinicalDocumentPayloadDtoSchema,
 });
 
+/** One alert of the prescription safety engine, as the server evaluated it. */
+export const prescriptionSafetyAlertDtoSchema = z.object({
+  id: z.string(),
+  kind: z.string(),
+  severity: z.enum(["CRITICAL", "WARNING"]),
+  medicationName: z.string(),
+  conflictingWith: z.string(),
+  titlePt: z.string(),
+  messagePt: z.string(),
+});
+
+export type PrescriptionSafetyAlertDto = z.infer<typeof prescriptionSafetyAlertDtoSchema>;
+
+/** 422 body of `POST /api/v1/documents` when CRITICAL alerts need a justified override. */
+export const prescriptionSafetyAckRequiredResponseSchema = z.object({
+  error: z.object({
+    code: z.literal("PRESCRIPTION_SAFETY_ACK_REQUIRED"),
+    message: z.string(),
+    alerts: z.array(prescriptionSafetyAlertDtoSchema),
+  }),
+});
+
 export const clinicalDocumentListResponseSchema = z.object({
   data: z.array(clinicalDocumentDtoSchema),
 });

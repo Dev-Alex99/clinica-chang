@@ -24,6 +24,16 @@
   - Implementers run `pnpm lint:ratchets` after shrinking a file.
   - Only the chief of staff may run `--rebaseline`.
 
+### 2026-12-10 — Spec 00 review resolved (`clinica-chang@b623da5`)
+- On 2026-12-10, a `high`-level code review of spec 00 found 16 issues; 14 were fixed and 1 was declined (source: `.scratch/00-environment/review.md`). As of `clinica-chang@306c10e`:
+  - ESLint ignores `.claude/**`, so agent worktrees no longer break lint in the main checkout.
+  - The test-DB disposability guard also checks `?host=` overrides, through `pg-connection-string`.
+  - A new rule, `clinica/no-ratchet-disable`, rejects disable comments for the ratchet rules and blanket `eslint-disable`; unused disable directives are errors.
+  - Node is pinned to 22.23.2 in `.nvmrc`, with `engineStrict` set in `pnpm-workspace.yaml`.
+- On 2026-12-10, as of `clinica-chang@306c10e`, CI fails when any cap in `eslint-rules/ratchets.json` is higher than at the merge-base, unless a commit in the range carries the trailer `Ratchet-Rebaseline: approved`. The chief of staff approved the initial baseline in the empty commit `b623da5`.
+- On 2026-12-10, worktree isolation prevented an agent from writing to the main checkout (`.scratch/`) in one case. Other agents could tick ticket files.
+- On 2026-12-10, conflicts in `eslint-rules/ratchets.json` were resolved by taking the per-file minimum (helper `research/tools/resolve-ratchets.py`) until ticket 00/07 (merge driver) lands.
+
 ## Related Pages
 - [Doctor-First Program](../decisions/doctor-first-program.md)
 - [Wiki Index](../index.md)

@@ -18,6 +18,11 @@ export const AUDIT_ACTIONS = {
   SESSION_LOCKED: "Sessão bloqueada",
   PASSWORD_CHANGED: "Senha alterada",
   PASSWORD_CHANGE_FAILED: "Falha ao alterar senha",
+  MFA_ENROLLED: "Verificação em duas etapas ativada",
+  MFA_VERIFICATION_FAILED: "Falha na verificação em duas etapas",
+  MFA_RATE_LIMITED: "Verificação em duas etapas bloqueada por excesso de tentativas",
+  MFA_RECOVERY_CODE_USED: "Código de recuperação utilizado",
+  MFA_RESET: "Verificação em duas etapas redefinida",
   ACCESS_DENIED: "Acesso negado",
 
   // Patients and pre-registration
@@ -70,6 +75,7 @@ export const AUDIT_ACTIONS = {
   // Documents, attachments and consent terms
   DOCUMENT_LISTED: "Documentos consultados",
   DOCUMENT_CREATED: "Documento PDF emitido",
+  PRESCRIPTION_SAFETY_OVERRIDDEN: "Alerta crítico de receita justificado",
   DOCUMENT_REVOKED: "Documento anulado",
   DOCUMENT_EXPORTED: "Documento PDF exportado",
   DOCUMENT_SHARE_CREATED: "Link de documento compartilhado",
@@ -77,6 +83,7 @@ export const AUDIT_ACTIONS = {
   DOCUMENT_SHARE_DOWNLOADED: "Documento compartilhado baixado",
   DOCUMENT_PDF_INTEGRITY_FAILED: "Falha de integridade do PDF do documento",
   DOCUMENT_PDF_BACKFILLED: "PDF de documento antigo arquivado",
+  DOCUMENT_ORPHAN_OBJECT_DELETED: "Arquivo órfão de documento removido",
   ATTACHMENT_LISTED: "Anexos consultados",
   ATTACHMENT_UPLOADED: "Anexo enviado",
   ATTACHMENT_DOWNLOADED: "Anexo baixado",

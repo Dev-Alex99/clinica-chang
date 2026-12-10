@@ -17,10 +17,7 @@ import {
 import type { PatientSafetyContext } from "@/lib/client/patient-safety";
 import { useLatestRequest } from "@/lib/client/use-latest-request";
 import { evaluatePrescriptionSafety } from "@/lib/clinical/prescription-safety";
-import type {
-  ActiveAllergyInput,
-  PrescriptionSafetyAlert,
-} from "@/lib/clinical/prescription-safety";
+import type { ActiveAllergyInput } from "@/lib/clinical/prescription-safety";
 import { getTcleTemplate, TCLE_TEMPLATES } from "@/lib/consents/tcle-templates";
 import type { ConsentTemplateKey } from "@/lib/consents/tcle-templates";
 import { extractApiErrorMessage, formatDateTimeBahia } from "./types";
@@ -32,6 +29,7 @@ import {
   createdConsentTermResponseSchema,
   documentShareLinkResponseSchema,
   jsonObjectSchema,
+  prescriptionSafetyAckRequiredResponseSchema,
   UNEXPECTED_RESPONSE_MESSAGE,
 } from "./api-schemas";
 import type {
@@ -39,7 +37,9 @@ import type {
   ClinicalTemplateDto,
   ConsentTermDto,
   PrescriptionItemDto,
+  PrescriptionSafetyAlertDto,
 } from "./api-schemas";
+import { PrescriptionSafetyDialog, SafetyAlertCard } from "./prescription-safety-dialog";
 import { apiFetch } from "@/lib/client/api-fetch";
 
 type MedicalDocumentType = Exclude<ClinicalDocumentType, "PSYCHOLOGY_DECLARATION">;
@@ -288,13 +288,11 @@ const EMPTY_PRESCRIPTION_DRAFT: DraftPrescriptionItem = {
   instructions: "",
 };
 
-function buildAllergyAlertSignature(alerts: readonly PrescriptionSafetyAlert[]): string {
-  return alerts
-    .filter(
-      (alert) => alert.kind === "ALLERGY_DIRECT" || alert.kind === "ALLERGY_CROSS_REACTIVITY",
-    )
-    .map((alert) => alert.id)
-    .join("|");
+/** A prescription the server refused until its CRITICAL alerts are justified. */
+interface PendingSafetyReview {
+  readonly payload: Readonly<Record<string, unknown>>;
+  readonly alerts: readonly PrescriptionSafetyAlertDto[];
+  readonly message: string;
 }
 
 function toCleanPrescriptionItem(draft: DraftPrescriptionItem): PrescriptionItemDto {
@@ -409,7 +407,7 @@ export function DocumentsPanel({
   // Live prescription safety state (active allergies + continuous medications)
   const [activeAllergies, setActiveAllergies] = useState<readonly ActiveAllergyInput[]>([]);
   const [activeMedications, setActiveMedications] = useState<readonly string[]>([]);
-  const [allergyAcknowledged, setAllergyAcknowledged] = useState(false);
+  const [safetyReview, setSafetyReview] = useState<PendingSafetyReview | null>(null);
   const [safetyStatus, setSafetyStatus] = useState<"loading" | "ready" | "failed">("loading");
   const [unverifiedAcknowledged, setUnverifiedAcknowledged] = useState(false);
   const beginSafetyRequest = useLatestRequest();
@@ -485,21 +483,9 @@ export function DocumentsPanel({
     });
   }, [documentType, prescriptionItems, medDraft.medication, activeAllergies, activeMedications]);
 
-  const allergyAlertSignature = useMemo(
-    () => buildAllergyAlertSignature(safetyAlerts),
-    [safetyAlerts],
-  );
-
-  const hasAllergySafetyAlert = allergyAlertSignature.length > 0;
-  const isSubmitBlockedByAllergy =
-    documentType === "PRESCRIPTION" && hasAllergySafetyAlert && !allergyAcknowledged;
   const isSubmitBlockedByUnverified =
     documentType === "PRESCRIPTION" &&
     (safetyStatus === "loading" || (safetyStatus === "failed" && !unverifiedAcknowledged));
-
-  useEffect(() => {
-    setAllergyAcknowledged(false);
-  }, [allergyAlertSignature]);
 
   const loadConsents = useCallback(async (): Promise<void> => {
     setIsLoadingConsents(true);
@@ -1230,13 +1216,6 @@ export function DocumentsPanel({
       return;
     }
 
-    if (isSubmitBlockedByAllergy) {
-      setErrorMessage(
-        "Confirme ciência do alerta de alergia antes de emitir a prescrição.",
-      );
-      return;
-    }
-
     if (
       documentType === "MEDICAL_CERTIFICATE" &&
       certificateKind !== "COMPARECIMENTO" &&
@@ -1266,24 +1245,6 @@ export function DocumentsPanel({
             "Não foi possível verificar alergias e medicações agora. Revise o aviso antes de emitir.",
           );
           return;
-        }
-        if (fresh !== null) {
-          const freshSignature = buildAllergyAlertSignature(
-            evaluatePrescriptionSafety({
-              prescribedMedications: effectivePrescriptionItems.map((item) => item.medication),
-              activeAllergies: fresh.allergies,
-              activeMedications: fresh.medications,
-            }),
-          );
-          if (
-            freshSignature.length > 0 &&
-            (freshSignature !== allergyAlertSignature || !allergyAcknowledged)
-          ) {
-            setErrorMessage(
-              "Há alerta de alergia atualizado. Revise e confirme a ciência antes de emitir.",
-            );
-            return;
-          }
         }
       }
 
@@ -1392,54 +1353,87 @@ export function DocumentsPanel({
         }
       }
 
-      const response = await apiFetch("/api/v1/documents", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      await issueDocument(payload);
+    } catch {
+      setErrorMessage("Erro de comunicação ao emitir documento clínico.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
 
-      const json: unknown = await response.json().catch(() => null);
-      if (!response.ok) {
-        setErrorMessage(extractApiErrorMessage(json, "Não foi possível emitir o documento."));
+  /** Posts the document; a 422 safety refusal opens the justification dialog instead. */
+  async function issueDocument(payload: Readonly<Record<string, unknown>>): Promise<void> {
+    const response = await apiFetch("/api/v1/documents", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+
+    const json: unknown = await response.json().catch(() => null);
+    if (!response.ok) {
+      const safetyRefusal = prescriptionSafetyAckRequiredResponseSchema.safeParse(json);
+      if (response.status === 422 && safetyRefusal.success) {
+        const { alerts, message } = safetyRefusal.data.error;
+        setSafetyReview({ payload, alerts, message });
         return;
       }
+      setSafetyReview(null);
+      setErrorMessage(extractApiErrorMessage(json, "Não foi possível emitir o documento."));
+      return;
+    }
 
-      setBody("");
-      setPrescriptionItems([]);
-      setMedDraft(EMPTY_PRESCRIPTION_DRAFT);
-      setContinuousUse(false);
-      setAntimicrobialAutoNote(false);
-      setExamsList([]);
-      setExamInput("");
-      setStartDate("");
-      setAttendanceDate("");
-      setStartTime("");
-      setEndTime("");
-      setCompanionName("");
-      setCompanionCpf("");
-      setPurpose("");
-      setIncludeCid10(false);
-      setExamTitle("");
-      setExamDate("");
-      setEquipment("");
-      setClinicalIndication("");
-      setTechnique("");
-      setUsgFindings([]);
-      setUsgFindingInput("");
-      setImpression("");
-      setUsgObservations("");
-      setSuccessMessage(
-        documentType === "EXAM_REQUEST"
-          ? "Solicitação emitida e exames adicionados à aba Exames para acompanhamento."
-          : "Documento emitido com sucesso e disponível em PDF.",
-      );
-      await loadDocuments();
-      onDocumentCreated?.();
-      if (documentType === "PRESCRIPTION") {
-        void loadLastPrescription();
-      }
+    setSafetyReview(null);
+
+    setBody("");
+    setPrescriptionItems([]);
+    setMedDraft(EMPTY_PRESCRIPTION_DRAFT);
+    setContinuousUse(false);
+    setAntimicrobialAutoNote(false);
+    setExamsList([]);
+    setExamInput("");
+    setStartDate("");
+    setAttendanceDate("");
+    setStartTime("");
+    setEndTime("");
+    setCompanionName("");
+    setCompanionCpf("");
+    setPurpose("");
+    setIncludeCid10(false);
+    setExamTitle("");
+    setExamDate("");
+    setEquipment("");
+    setClinicalIndication("");
+    setTechnique("");
+    setUsgFindings([]);
+    setUsgFindingInput("");
+    setImpression("");
+    setUsgObservations("");
+    setSuccessMessage(
+      documentType === "EXAM_REQUEST"
+        ? "Solicitação emitida e exames adicionados à aba Exames para acompanhamento."
+        : "Documento emitido com sucesso e disponível em PDF.",
+    );
+    await loadDocuments();
+    onDocumentCreated?.();
+    if (documentType === "PRESCRIPTION") {
+      void loadLastPrescription();
+    }
+  }
+
+  async function issueWithSafetyOverride(justification: string): Promise<void> {
+    if (safetyReview === null) {
+      return;
+    }
+    const acknowledgedAlertIds = safetyReview.alerts
+      .filter((alert) => alert.severity === "CRITICAL")
+      .map((alert) => alert.id);
+    setErrorMessage(null);
+    setIsSubmitting(true);
+    try {
+      await issueDocument({ ...safetyReview.payload, safetyOverride: { acknowledgedAlertIds, justification } });
     } catch {
+      setSafetyReview(null);
       setErrorMessage("Erro de comunicação ao emitir documento clínico.");
     } finally {
       setIsSubmitting(false);
@@ -2445,71 +2439,9 @@ export function DocumentsPanel({
               aria-live="polite"
               className="space-y-2"
             >
-              {safetyAlerts.map((alert) => {
-                const isCritical = alert.severity === "CRITICAL";
-                return (
-                  <div
-                    key={alert.id}
-                    className={
-                      isCritical
-                        ? "flex items-start gap-2 rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-red-900"
-                        : "flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900"
-                    }
-                  >
-                    <svg
-                      viewBox="0 0 20 20"
-                      fill="none"
-                      aria-hidden="true"
-                      className={
-                        isCritical
-                          ? "mt-0.5 h-4 w-4 shrink-0 text-red-700"
-                          : "mt-0.5 h-4 w-4 shrink-0 text-amber-700"
-                      }
-                    >
-                      <path
-                        d="M10 2.5L18 16.5H2L10 2.5Z"
-                        stroke="currentColor"
-                        strokeWidth="1.6"
-                        strokeLinejoin="round"
-                      />
-                      <path
-                        d="M10 7.5V11.25M10 14H10.01"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold leading-snug">{alert.titlePt}</p>
-                      <p
-                        className={
-                          isCritical
-                            ? "mt-0.5 text-[11px] leading-snug text-red-900/90"
-                            : "mt-0.5 text-[11px] leading-snug text-amber-900/90"
-                        }
-                      >
-                        {alert.messagePt}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
-
-              {hasAllergySafetyAlert && (
-                <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-xs font-semibold text-red-950">
-                  <input
-                    type="checkbox"
-                    checked={allergyAcknowledged}
-                    onChange={(event) => {
-                      setAllergyAcknowledged(event.target.checked);
-                    }}
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-red-700"
-                  />
-                  <span className="leading-snug">
-                    Ciente do alerta de alergia — manter prescrição sob minha responsabilidade médica
-                  </span>
-                </label>
-              )}
+              {safetyAlerts.map((alert) => (
+                <SafetyAlertCard key={alert.id} alert={alert} />
+              ))}
             </div>
           )}
 
@@ -2552,7 +2484,7 @@ export function DocumentsPanel({
 
           <button
             type="submit"
-            disabled={isSubmitting || isSubmitBlockedByAllergy || isSubmitBlockedByUnverified}
+            disabled={isSubmitting || isSubmitBlockedByUnverified}
             className="w-full rounded-xl bg-[#263547] px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] disabled:cursor-not-allowed disabled:opacity-55"
           >
             {isSubmitting ? "Emitindo PDF..." : "Emitir Documento (PDF)"}
@@ -2972,6 +2904,20 @@ export function DocumentsPanel({
           </div>
         )}
       </section>
+
+      {safetyReview !== null && (
+        <PrescriptionSafetyDialog
+          alerts={safetyReview.alerts}
+          message={safetyReview.message}
+          busy={isSubmitting}
+          onCancel={() => {
+            setSafetyReview(null);
+          }}
+          onConfirm={(justification) => {
+            void issueWithSafetyOverride(justification);
+          }}
+        />
+      )}
     </div>
   );
 }

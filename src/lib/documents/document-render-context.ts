@@ -10,8 +10,9 @@ export type RenderProfessional = RenderClinicalDocumentPdfInput["professional"];
 
 /**
  * Loads live clinic profile settings from `clinic_settings` (`id = 'default'`)
- * and merges non-empty fields over `getClinicProfile()` env defaults. Only read
- * when a PDF is rendered (issue or legacy backfill), never on download.
+ * and merges non-empty fields over `getClinicProfile()` env defaults. Read when a
+ * PDF is rendered (issue or legacy backfill) and for the shared-link page, never
+ * on download.
  */
 export async function resolveEffectiveClinicProfile(dbOrTx: DbOrTx): Promise<ClinicProfile> {
   const defaults = getClinicProfile();

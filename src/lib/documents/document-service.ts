@@ -32,6 +32,17 @@ import { cascadeDocumentRevocation } from "./document-revocation-cascade";
 import { getIssuedDocumentPdf, insertDocumentFileRow, storeDocumentPdf } from "./issued-document-pdf";
 import type { IssuedDocumentPdf } from "./issued-document-pdf";
 import { renderClinicalDocumentPdfBytes, resolveDocumentTitlePt } from "./pdf-renderer";
+import {
+  ClinicalDocumentNotFoundError,
+  DocumentEncounterNotFoundError,
+  DocumentPatientMismatchError,
+  DocumentRevokedError,
+} from "./document-errors";
+import { approvePrescriptionIssuance, prescriptionSafetyOverrideAuditMetadata } from "./prescription-issuance";
+import {
+  prescriptionSafetyOverrideSchema,
+  prescriptionSafetyReviewSchema,
+} from "./prescription-issuance-policy";
 
 const MEDICAL_DOCUMENT_TYPES: readonly ClinicalDocumentType[] = [
   "PRESCRIPTION",
@@ -100,6 +111,7 @@ export const persistedDocumentPayloadSchema = z.object({
   startTime: z.string().trim().min(1).max(20).optional(),
   endTime: z.string().trim().min(1).max(20).optional(),
   observations: z.string().trim().max(4000).optional(),
+  safetyReview: prescriptionSafetyReviewSchema.optional(),
 });
 
 export type PersistedDocumentPayload = z.infer<typeof persistedDocumentPayloadSchema>;
@@ -140,6 +152,7 @@ export const createClinicalDocumentSchema = z
     startTime: z.string().trim().min(1).max(20).optional(),
     endTime: z.string().trim().min(1).max(20).optional(),
     observations: z.string().trim().max(4000).optional(),
+    safetyOverride: prescriptionSafetyOverrideSchema.optional(),
   })
   .superRefine((data, ctx) => {
     const hasBody = data.body.trim().length > 0;
@@ -229,57 +242,12 @@ export const revokeClinicalDocumentSchema = z.object({
 
 export type RevokeClinicalDocumentInput = z.input<typeof revokeClinicalDocumentSchema>;
 
-export class ClinicalDocumentNotFoundError extends Error {
-  public readonly statusCode = 404 as const;
-  public readonly code = "CLINICAL_DOCUMENT_NOT_FOUND" as const;
-  public readonly documentId: string;
-  public readonly userMessagePtBr = "Documento clínico não encontrado.";
-
-  constructor(documentId: string) {
-    super(`Clinical document ${documentId} not found`);
-    this.name = "ClinicalDocumentNotFoundError";
-    this.documentId = documentId;
-  }
-}
-
-export class DocumentRevokedError extends Error {
-  public readonly statusCode = 410 as const;
-  public readonly code = "DOCUMENT_REVOKED" as const;
-  public readonly documentId: string;
-  public readonly userMessagePtBr =
-    "Este documento foi anulado e não pode mais ser impresso.";
-
-  constructor(documentId: string) {
-    super(`Clinical document ${documentId} has been revoked`);
-    this.name = "DocumentRevokedError";
-    this.documentId = documentId;
-  }
-}
-
-export class DocumentEncounterNotFoundError extends Error {
-  public readonly statusCode = 404 as const;
-  public readonly code = "ENCOUNTER_NOT_FOUND" as const;
-  public readonly encounterId: string;
-  public readonly userMessagePtBr = "Atendimento não encontrado.";
-
-  constructor(encounterId: string) {
-    super(`Encounter ${encounterId} not found`);
-    this.name = "DocumentEncounterNotFoundError";
-    this.encounterId = encounterId;
-  }
-}
-
-export class DocumentPatientMismatchError extends Error {
-  public readonly statusCode = 409 as const;
-  public readonly code = "PATIENT_ENCOUNTER_MISMATCH" as const;
-  public readonly userMessagePtBr =
-    "O paciente informado não corresponde ao atendimento selecionado.";
-
-  constructor() {
-    super("Provided patientId does not match encounter.patientId");
-    this.name = "DocumentPatientMismatchError";
-  }
-}
+export {
+  ClinicalDocumentNotFoundError,
+  DocumentEncounterNotFoundError,
+  DocumentPatientMismatchError,
+  DocumentRevokedError,
+} from "./document-errors";
 
 export interface ClinicalDocumentSummary {
   readonly id: string;
@@ -708,24 +676,36 @@ export async function createClinicalDocument(
     });
   }
 
-  // Render once, write once, then commit the rows. If the transaction fails the
-  // stored object is an orphan, harmless because its key holds the new UUIDv7.
-  const documentId = generateUuidV7();
-  const verificationCode = generateVerificationCode();
-  const issuedAt = new Date();
-  const pdfBytes = await renderClinicalDocumentPdfBytes({
-    documentType: parsed.documentType,
-    verificationCode,
-    issuedAt,
-    clinic: await resolveEffectiveClinicProfile(db),
-    patient,
-    professional,
-    payload: validatedPayload,
-  });
-  const issuedFile = await storeDocumentPdf(documentStore, documentId, "ISSUED_PDF", pdfBytes);
-  const pdfSha256 = issuedFile.sha256;
-
+  // Evaluate, render once and write once inside the transaction, then commit the rows.
+  // If the transaction fails the stored object is an orphan, harmless because its key
+  // holds the new UUIDv7.
   return db.transaction(async (tx) => {
+    const prescription =
+      parsed.documentType === "PRESCRIPTION"
+        ? await approvePrescriptionIssuance(tx, encounterRow.patientId, {
+            medications: (validatedPayload.items ?? []).map((item) => item.medication),
+            safetyOverride: parsed.safetyOverride,
+          })
+        : null;
+    const payload =
+      prescription === null
+        ? validatedPayload
+        : { ...validatedPayload, safetyReview: prescription.safetyReview };
+    const documentId = generateUuidV7();
+    const verificationCode = generateVerificationCode();
+    const issuedAt = new Date();
+    const pdfBytes = await renderClinicalDocumentPdfBytes({
+      documentType: parsed.documentType,
+      verificationCode,
+      issuedAt,
+      clinic: await resolveEffectiveClinicProfile(tx),
+      patient,
+      professional,
+      payload,
+    });
+    const issuedFile = await storeDocumentPdf(documentStore, documentId, "ISSUED_PDF", pdfBytes);
+    const pdfSha256 = issuedFile.sha256;
+
     const [created] = await tx
       .insert(clinicalDocuments)
       .values({
@@ -734,7 +714,7 @@ export async function createClinicalDocument(
         patientId: encounterRow.patientId,
         professionalId: issuingProfessionalId,
         documentType: parsed.documentType,
-        payload: validatedPayload,
+        payload,
         verificationCode,
         pdfSha256,
         issuedAt,
@@ -771,15 +751,18 @@ export async function createClinicalDocument(
       createdExamOrdersCount = validatedPayload.exams.length;
     }
 
-    await recordAuditEvent(tx, {
+    const auditBase = {
       actorId: actor.userId,
       actorRole: resolveActorRole(actor),
-      action: "DOCUMENT_CREATED",
       resourceType: resource,
       resourceId: created.id,
       patientId: created.patientId,
       ipAddress: clientMeta.ipAddress,
       userAgent: clientMeta.userAgent,
+    };
+    await recordAuditEvent(tx, {
+      ...auditBase,
+      action: "DOCUMENT_CREATED",
       metadata: {
         documentType: created.documentType,
         encounterId: created.encounterId,
@@ -789,6 +772,13 @@ export async function createClinicalDocument(
         ...(createdExamOrdersCount > 0 ? { createdExamOrdersCount } : {}),
       },
     });
+    if (prescription !== null && prescription.overriddenAlerts.length > 0) {
+      await recordAuditEvent(tx, {
+        ...auditBase,
+        action: "PRESCRIPTION_SAFETY_OVERRIDDEN",
+        metadata: prescriptionSafetyOverrideAuditMetadata(prescription.overriddenAlerts),
+      });
+    }
 
     return created;
   });
