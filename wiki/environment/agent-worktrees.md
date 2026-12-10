@@ -46,6 +46,14 @@
   - Spec-02 integration lives in its own worktree, `.claude/worktrees/integ-02`.
   - Non-isolated agents (reviewers, spec writers) are told to read through `git show`/`git diff <range>` and never run checkout or switch.
 
+### 2026-12-10 — Correction to the main-branch incident entry (supersedes its attribution)
+- On 2026-12-10, the retro (`research/2026-12-10-retro.md`, candidate 5) found that no agent switched the main checkout to `main`. The reflog's `checkout: moving from integ/01-launch-defects to main` happened at 16:38:36Z, during the usage-limit pause, when no agent was running; it was probably a manual action. The earlier entry's attribution to a non-isolated agent is superseded. The direct cause of `main` advancing was the chief of staff's unchecked `git merge --ff-only` at 18:12Z. The mitigation that matters is `merge-into.sh`'s branch assertion.
+- On 2026-12-10, after the retro, the chief of staff changed the implementer workflow:
+  - Implementers no longer merge the moving integration tip at the end of a large context. Merges were 43% of one session's tokens. Implementers now report `git merge-tree` conflicts; the chief of staff merges serially and hands conflicts to a fresh resolver.
+  - Implementers run one simple command per call. 117 guard refusals had cost about 20.7M tokens.
+  - Implementers read only the spec sections a ticket names.
+  - Gate logs are written per worktree. One agent had reported another agent's test counts from a shared log.
+
 ## Related Pages
 - [Doctor-First Program](../decisions/doctor-first-program.md)
 - [Wiki Index](../index.md)
