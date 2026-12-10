@@ -6,6 +6,11 @@ import { loadTestDatabaseContext } from "./src/test/test-database";
 const e2e = resolveE2eEnvironment(loadTestDatabaseContext(process.cwd(), process.env));
 const isCi = process.env.CI !== undefined && process.env.CI.length > 0;
 
+/** POSIX single-quoting, so the URL reaches `next dev` verbatim. */
+function shellQuote(value: string): string {
+  return `'${value.replaceAll("'", "'\\''")}'`;
+}
+
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: false,
@@ -24,8 +29,13 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    // Recreate and seed the database first, then serve the app on this worktree's port.
-    command: `pnpm exec tsx e2e/prepare-database.ts && pnpm exec tsx src/db/seed.ts && pnpm exec next dev --port ${e2e.port}`,
+    // Recreate and seed the database as its owner first, then serve the app on this worktree's
+    // port as the application role, so Row-Level Security isolates the clinics as in production.
+    command: [
+      "pnpm exec tsx e2e/prepare-database.ts",
+      "pnpm exec tsx src/db/seed.ts",
+      `DATABASE_URL=${shellQuote(e2e.appDatabaseUrl)} pnpm exec next dev --port ${e2e.port}`,
+    ].join(" && "),
     url: `${e2e.baseUrl}/api/health`,
     reuseExistingServer: false,
     timeout: 240_000,

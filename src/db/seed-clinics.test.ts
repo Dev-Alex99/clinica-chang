@@ -5,10 +5,13 @@ import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
 import * as schema from "@/db/schema";
 import { clinics, rooms, users } from "@/db/schema";
-import { listUserClinics } from "@/lib/auth/clinic-membership";
+import { createTenantScope } from "@/db/tenant-scope";
+import { listUserClinics, resolveClinicActorProfile } from "@/lib/auth/clinic-membership";
+import { listEncounters } from "@/lib/encounters/encounter-service";
 import { dropDatabase, migrationDatabaseUrl } from "@/test/migration-database";
 import { prepareTestDatabase } from "@/test/test-database";
-import { DEMO_CLINIC_ID, MULTI_CLINIC_USER_EMAIL, seedDemoClinics } from "./seed-clinics";
+import { DEMO_CLINIC_ADMIN_EMAIL, DEMO_CLINIC_ID, MULTI_CLINIC_USER_EMAIL, seedDemoClinics } from "./seed-clinics";
+import { CLINIC_CHANG_QUEUE_PATIENT, DEMO_CLINIC_QUEUE_PATIENT } from "./seed-demo-queues";
 
 /**
  * Runs on a database of its own: the seed writes fixed accounts and a doctor into clinic nº 1,
@@ -51,5 +54,41 @@ describe("dev seed clinics", () => {
     const [account] = await owner.select({ id: users.id }).from(users).where(eq(users.email, MULTI_CLINIC_USER_EMAIL));
     const memberships = await listUserClinics(drizzle(appPool, { schema }), account?.id ?? "");
     expect(memberships.map((membership) => membership.clinicId).sort()).toEqual([LEGACY_CLINIC_ID, DEMO_CLINIC_ID]);
+  });
+
+  it("gives the multi-clinic doctor one waiting patient in each clinic, seen only in that clinic", async () => {
+    const owner = drizzle(ownerPool, { schema });
+    const app = drizzle(appPool, { schema });
+    await seedDemoClinics(owner);
+
+    const [account] = await owner.select({ id: users.id }).from(users).where(eq(users.email, MULTI_CLINIC_USER_EMAIL));
+    const expected = [
+      { clinicId: LEGACY_CLINIC_ID, patient: CLINIC_CHANG_QUEUE_PATIENT },
+      { clinicId: DEMO_CLINIC_ID, patient: DEMO_CLINIC_QUEUE_PATIENT },
+    ];
+    for (const { clinicId, patient } of expected) {
+      const profile = await resolveClinicActorProfile(app, account?.id ?? "", clinicId);
+      if (profile === null) {
+        throw new Error("The multi-clinic account is not a member of the clinic.");
+      }
+      const queue = await listEncounters(createTenantScope(clinicId, app), { ...profile, isActive: true }, {
+        mineOnly: true,
+      });
+      expect(queue.map((item) => ({ id: item.id, patient: item.patientDisplayName, status: item.status }))).toEqual([
+        { id: patient.encounterId, patient: patient.fullName, status: "WAITING" },
+      ]);
+    }
+  });
+
+  it("makes the demo clinic's administrator a doctor there too, so a clinic B user can open encounters", async () => {
+    const owner = drizzle(ownerPool, { schema });
+    await seedDemoClinics(owner);
+
+    const [admin] = await owner.select({ id: users.id }).from(users).where(eq(users.email, DEMO_CLINIC_ADMIN_EMAIL));
+    const profile = await resolveClinicActorProfile(drizzle(appPool, { schema }), admin?.id ?? "", DEMO_CLINIC_ID);
+    expect(profile?.roles.slice().sort()).toEqual(["ADMIN", "DOCTOR"]);
+    expect(profile?.professionalId).not.toBeNull();
+    const memberships = await listUserClinics(drizzle(appPool, { schema }), admin?.id ?? "");
+    expect(memberships.map((membership) => membership.clinicId)).toEqual([DEMO_CLINIC_ID]);
   });
 });
