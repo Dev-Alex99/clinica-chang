@@ -6,6 +6,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Client, DatabaseError, Pool } from "pg";
 import { connectionTarget, isDisposableDatabaseUrl } from "../db/disposable-database";
+import { isMigrationHistoryPrefix } from "./migration-history";
 
 type EnvRecord = Readonly<Record<string, string | undefined>>;
 
@@ -223,18 +224,62 @@ export async function recreateTestDatabase(databaseUrl: string): Promise<void> {
   await prepareTestDatabase(databaseUrl);
 }
 
-/** Refuses non-disposable databases, then creates the test database if needed and migrates it. */
-export async function prepareTestDatabase(databaseUrl: string): Promise<void> {
+/** How {@link prepareTestDatabase} migrates the database. */
+export interface PrepareTestDatabaseOptions {
+  /** Drizzle migrations folder (journal plus SQL files); defaults to `<cwd>/drizzle`. */
+  migrationsFolder?: string;
+}
+
+/** What {@link prepareTestDatabase} had to do to bring the database up to date. */
+export interface PrepareTestDatabaseResult {
+  /** True when the applied migrations diverged from the journal and the database was dropped and rebuilt. */
+  recreated: boolean;
+}
+
+/**
+ * Drops a test database whose migration history no longer matches the journal (for example
+ * after a migration was renumbered while merging the integration branch). Only local `*_test`
+ * databases qualify: a diverged `*_dev` database may hold someone's data and is left to a human.
+ */
+async function dropStaleDatabase(databaseUrl: string): Promise<void> {
+  if (!isDisposableDatabaseUrl(databaseUrl) || !safeDatabaseName(databaseUrl).endsWith(DATABASE_SUFFIX)) {
+    throw new Error(
+      "Refusing to drop the database: its applied migrations diverge from the migration journal, " +
+        "and only local databases ending in _test are recreated automatically.",
+    );
+  }
+  await onMaintenanceDatabase(databaseUrl, `DROP DATABASE IF EXISTS "${safeDatabaseName(databaseUrl)}" WITH (FORCE)`);
+}
+
+/**
+ * Refuses non-disposable databases, then creates the test database if needed and migrates it.
+ * A local `*_test` database whose applied migrations are not a prefix of the journal is dropped
+ * and rebuilt first, and the result reports it.
+ */
+export async function prepareTestDatabase(
+  databaseUrl: string,
+  options: PrepareTestDatabaseOptions = {},
+): Promise<PrepareTestDatabaseResult> {
   assertDisposable(databaseUrl);
+  const migrationsFolder = options.migrationsFolder ?? resolve(process.cwd(), "drizzle");
+  let recreated = false;
 
   await withDatabaseLock(databaseUrl, async () => {
     await createDatabaseIfMissing(databaseUrl);
 
+    if (!(await isMigrationHistoryPrefix(databaseUrl, migrationsFolder))) {
+      await dropStaleDatabase(databaseUrl);
+      await createDatabaseIfMissing(databaseUrl);
+      recreated = true;
+    }
+
     const pool = new Pool({ connectionString: databaseUrl, max: 1 });
     try {
-      await migrate(drizzle(pool), { migrationsFolder: resolve(process.cwd(), "drizzle") });
+      await migrate(drizzle(pool), { migrationsFolder });
     } finally {
       await pool.end();
     }
   });
+
+  return { recreated };
 }
