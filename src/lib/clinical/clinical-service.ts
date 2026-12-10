@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq, ilike, inArray, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { getDb } from "@/db";
 import type { AppDatabase } from "@/db";
@@ -21,10 +21,10 @@ import type {
   PatientAllergy,
 } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
+import type { TenantScope } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { DbOrTx } from "@/lib/audit/audit-service";
-import { assertAuthorized, AuthorizationError, canAccessResource } from "@/lib/auth/rbac";
-import { hasActiveCouncil, hasRole } from "@/lib/auth/roles";
+import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { patientIdParamSchema } from "@/lib/patients/patient-schemas";
@@ -36,7 +36,6 @@ import {
   createAllergySchema,
   createClinicalRecordSchema,
   listClinicalRecordsQuerySchema,
-  searchCodesQuerySchema,
   updateAllergySchema,
   updateClinicalRecordSchema,
 } from "./clinical-schemas";
@@ -46,7 +45,6 @@ import type {
   CreateAllergyInput,
   CreateClinicalRecordInput,
   ListClinicalRecordsQueryInput,
-  SearchCodesQueryInput,
   SpecialtyPayload,
   UpdateAllergyInput,
   UpdateClinicalRecordInput,
@@ -144,29 +142,6 @@ export interface PatientAllergyDetail extends PatientAllergy {
   readonly recordedByProfessional: ProfessionalSummary;
 }
 
-export interface Cid10CodeItem {
-  readonly code: string;
-  readonly descriptionPt: string;
-  readonly category: string | null;
-}
-
-export interface Ciap2CodeItem {
-  readonly code: string;
-  readonly descriptionPt: string;
-  readonly chapter: string;
-  readonly component: number;
-}
-
-export type SearchClinicalCodesResult =
-  | {
-      readonly system: "CID10";
-      readonly items: readonly Cid10CodeItem[];
-    }
-  | {
-      readonly system: "CIAP2";
-      readonly items: readonly Ciap2CodeItem[];
-    };
-
 function resolveActorRole(actor: AuthActor): string {
   return actor.activeRole ?? actor.roles[0] ?? "UNKNOWN";
 }
@@ -185,10 +160,6 @@ function requireActorProfessionalId(
     });
   }
   return actor.professionalId;
-}
-
-function escapeLikePattern(value: string): string {
-  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
 }
 
 
@@ -452,10 +423,10 @@ async function validateCiap2CodesExist(
  * Records a fail-closed `CLINICAL_RECORD_VIEWED` audit event before returning.
  */
 export async function listClinicalRecords(
+  scope: TenantScope,
   actor: AuthActor,
   rawFilters: ListClinicalRecordsQueryInput,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<readonly ClinicalRecordDetail[]> {
   assertAuthorized(actor, "clinical_records", "read");
 
@@ -470,32 +441,34 @@ export async function listClinicalRecords(
   }
 
   const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
-  const items = await hydrateClinicalRecords(db, whereClause, {
-    limit: filters.limit,
-    offset: filters.offset,
+  return scope.run(async (tx) => {
+    const items = await hydrateClinicalRecords(tx, whereClause, {
+      limit: filters.limit,
+      offset: filters.offset,
+    });
+
+    const auditedPatientId = filters.patientId ?? items[0]?.patientId ?? null;
+    const auditedResourceId = items.length === 1 ? (items[0]?.id ?? null) : null;
+
+    await recordAuditEvent(tx, {
+      actorId: actor.userId,
+      actorRole: resolveActorRole(actor),
+      action: "CLINICAL_RECORD_VIEWED",
+      resourceType: "clinical_record",
+      resourceId: auditedResourceId,
+      patientId: auditedPatientId,
+      ipAddress: clientMeta?.ipAddress ?? null,
+      userAgent: clientMeta?.userAgent ?? null,
+      metadata: {
+        viewType: "list",
+        resultCount: items.length,
+        hasPatientFilter: filters.patientId !== undefined,
+        hasEncounterFilter: filters.encounterId !== undefined,
+      },
+    });
+
+    return items;
   });
-
-  const auditedPatientId = filters.patientId ?? items[0]?.patientId ?? null;
-  const auditedResourceId = items.length === 1 ? (items[0]?.id ?? null) : null;
-
-  await recordAuditEvent(db, {
-    actorId: actor.userId,
-    actorRole: resolveActorRole(actor),
-    action: "CLINICAL_RECORD_VIEWED",
-    resourceType: "clinical_record",
-    resourceId: auditedResourceId,
-    patientId: auditedPatientId,
-    ipAddress: clientMeta?.ipAddress ?? null,
-    userAgent: clientMeta?.userAgent ?? null,
-    metadata: {
-      viewType: "list",
-      resultCount: items.length,
-      hasPatientFilter: filters.patientId !== undefined,
-      hasEncounterFilter: filters.encounterId !== undefined,
-    },
-  });
-
-  return items;
 }
 
 /**
@@ -503,39 +476,41 @@ export async function listClinicalRecords(
  * Records a fail-closed `CLINICAL_RECORD_VIEWED` audit event before returning.
  */
 export async function getClinicalRecordById(
+  scope: TenantScope,
   actor: AuthActor,
   rawId: string,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<ClinicalRecordDetail> {
   assertAuthorized(actor, "clinical_records", "read");
 
   const recordId = clinicalRecordIdParamSchema.parse(rawId);
-  const [detail] = await hydrateClinicalRecords(db, eq(clinicalRecords.id, recordId), {
-    limit: 1,
+  return scope.run(async (tx) => {
+    const [detail] = await hydrateClinicalRecords(tx, eq(clinicalRecords.id, recordId), {
+      limit: 1,
+    });
+
+    if (detail === undefined) {
+      throw new ClinicalRecordNotFoundError(recordId);
+    }
+
+    await recordAuditEvent(tx, {
+      actorId: actor.userId,
+      actorRole: resolveActorRole(actor),
+      action: "CLINICAL_RECORD_VIEWED",
+      resourceType: "clinical_record",
+      resourceId: detail.id,
+      patientId: detail.patientId,
+      ipAddress: clientMeta?.ipAddress ?? null,
+      userAgent: clientMeta?.userAgent ?? null,
+      metadata: {
+        viewType: "detail",
+        status: detail.status,
+        addendumCount: detail.addendums.length,
+      },
+    });
+
+    return detail;
   });
-
-  if (detail === undefined) {
-    throw new ClinicalRecordNotFoundError(recordId);
-  }
-
-  await recordAuditEvent(db, {
-    actorId: actor.userId,
-    actorRole: resolveActorRole(actor),
-    action: "CLINICAL_RECORD_VIEWED",
-    resourceType: "clinical_record",
-    resourceId: detail.id,
-    patientId: detail.patientId,
-    ipAddress: clientMeta?.ipAddress ?? null,
-    userAgent: clientMeta?.userAgent ?? null,
-    metadata: {
-      viewType: "detail",
-      status: detail.status,
-      addendumCount: detail.addendums.length,
-    },
-  });
-
-  return detail;
 }
 
 /**
@@ -543,10 +518,10 @@ export async function getClinicalRecordById(
  * Validates the versioned `specialtyPayload` and records an atomic fail-closed `CLINICAL_RECORD_CREATED` audit event.
  */
 export async function createClinicalRecord(
+  scope: TenantScope,
   actor: AuthActor,
   rawInput: CreateClinicalRecordInput,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<ClinicalRecordDetail> {
   assertAuthorized(actor, "clinical_records", "create");
   const professionalId = requireActorProfessionalId(actor, "clinical_records", "create");
@@ -554,7 +529,7 @@ export async function createClinicalRecord(
   const parsed = createClinicalRecordSchema.parse(rawInput);
 
   try {
-    return await db.transaction(async (tx) => {
+    return await scope.run(async (tx) => {
       const [encounter] = await tx
         .select()
         .from(encounters)
@@ -691,18 +666,18 @@ export async function createClinicalRecord(
  * Rejects any mutation on a `SIGNED` record with `ClinicalRecordImmutableError` (409).
  */
 export async function updateClinicalRecord(
+  scope: TenantScope,
   actor: AuthActor,
   rawId: string,
   rawInput: UpdateClinicalRecordInput,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<ClinicalRecordDetail> {
   assertAuthorized(actor, "clinical_records", "update");
 
   const recordId = clinicalRecordIdParamSchema.parse(rawId);
   const parsed = updateClinicalRecordSchema.parse(rawInput);
 
-  return db.transaction(async (tx) => {
+  return scope.run(async (tx) => {
     const [existing] = await tx
       .select()
       .from(clinicalRecords)
@@ -816,16 +791,16 @@ export async function updateClinicalRecord(
  * Records an atomic fail-closed `CLINICAL_RECORD_SIGNED` audit event.
  */
 export async function signClinicalRecord(
+  scope: TenantScope,
   actor: AuthActor,
   rawId: string,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<ClinicalRecordDetail> {
   assertAuthorized(actor, "clinical_records", "sign");
 
   const recordId = clinicalRecordIdParamSchema.parse(rawId);
 
-  return db.transaction(async (tx) => {
+  return scope.run(async (tx) => {
     const [existing] = await tx
       .select()
       .from(clinicalRecords)
@@ -908,11 +883,11 @@ export async function signClinicalRecord(
  * Records an atomic fail-closed `CLINICAL_ADDENDUM_CREATED` audit event.
  */
 export async function addClinicalRecordAddendum(
+  scope: TenantScope,
   actor: AuthActor,
   rawRecordId: string,
   rawInput: CreateAddendumInput,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<ClinicalRecordAddendumDetail> {
   assertAuthorized(actor, "clinical_records", "create");
   const authorProfessionalId = requireActorProfessionalId(actor, "clinical_records", "create");
@@ -920,7 +895,7 @@ export async function addClinicalRecordAddendum(
   const recordId = clinicalRecordIdParamSchema.parse(rawRecordId);
   const parsed = createAddendumSchema.parse(rawInput);
 
-  return db.transaction(async (tx) => {
+  return scope.run(async (tx) => {
     const [record] = await tx
       .select({
         id: clinicalRecords.id,
@@ -1233,83 +1208,3 @@ export async function updatePatientAllergy(
   });
 }
 
-/**
- * Autocomplete search over active CID-10 or CIAP-2 reference catalogs.
- * Accessible only to clinical professionals with active CRM or CRP council registrations.
- */
-export async function searchClinicalCodes(
-  actor: AuthActor,
-  rawQuery: SearchCodesQueryInput,
-  db: AppDatabase = getDb(),
-): Promise<SearchClinicalCodesResult> {
-  const isAuthorizedClinicalActor =
-    canAccessResource(actor, "clinical_records", "read") ||
-    (actor.isActive !== false &&
-      hasRole(actor, "PSYCHOLOGIST") &&
-      hasActiveCouncil(actor, "CRP"));
-
-  if (!isAuthorizedClinicalActor) {
-    throw new AuthorizationError({
-      actorId: actor.userId,
-      resource: "clinical_records",
-      action: "read",
-      userMessagePtBr: "Acesso negado para consulta de catálogos clínicos.",
-    });
-  }
-
-  const query = searchCodesQuerySchema.parse(rawQuery);
-  const trimmedQ = query.q.trim();
-
-  if (query.system === "CID10") {
-    const conditions: SQL[] = [eq(cid10Codes.isActive, true)];
-    if (trimmedQ.length > 0) {
-      const escaped = escapeLikePattern(trimmedQ);
-      const matcher = or(
-        ilike(cid10Codes.code, `%${escaped}%`),
-        ilike(cid10Codes.descriptionPt, `%${escaped}%`),
-      );
-      if (matcher !== undefined) {
-        conditions.push(matcher);
-      }
-    }
-
-    const items = await db
-      .select({
-        code: cid10Codes.code,
-        descriptionPt: cid10Codes.descriptionPt,
-        category: cid10Codes.category,
-      })
-      .from(cid10Codes)
-      .where(and(...conditions))
-      .orderBy(asc(cid10Codes.code))
-      .limit(query.limit);
-
-    return { system: "CID10", items };
-  }
-
-  const conditions: SQL[] = [eq(ciap2Codes.isActive, true)];
-  if (trimmedQ.length > 0) {
-    const escaped = escapeLikePattern(trimmedQ);
-    const matcher = or(
-      ilike(ciap2Codes.code, `%${escaped}%`),
-      ilike(ciap2Codes.descriptionPt, `%${escaped}%`),
-    );
-    if (matcher !== undefined) {
-      conditions.push(matcher);
-    }
-  }
-
-  const items = await db
-    .select({
-      code: ciap2Codes.code,
-      descriptionPt: ciap2Codes.descriptionPt,
-      chapter: ciap2Codes.chapter,
-      component: ciap2Codes.component,
-    })
-    .from(ciap2Codes)
-    .where(and(...conditions))
-    .orderBy(asc(ciap2Codes.code))
-    .limit(query.limit);
-
-  return { system: "CIAP2", items };
-}

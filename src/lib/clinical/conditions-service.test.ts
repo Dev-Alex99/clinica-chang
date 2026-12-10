@@ -1,10 +1,7 @@
 import { and, eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ZodError } from "zod";
 import type { AppDatabase } from "@/db";
-import * as schema from "@/db/schema";
 import {
   auditLogs,
   ciap2Codes,
@@ -14,6 +11,9 @@ import {
   users,
 } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
+import type { TenantScope } from "@/db/tenant-scope";
+import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
+import type { TestDatabases } from "@/test/test-clinic";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
@@ -27,7 +27,8 @@ import {
 } from "./conditions-service";
 
 describe("Patient chronic conditions service integration tests", () => {
-  let pool: Pool;
+  let databases: TestDatabases;
+  let scope: TenantScope;
   let db: AppDatabase;
 
   const runSuffix = generateUuidV7().replace(/-/g, "").slice(-10);
@@ -44,10 +45,9 @@ describe("Patient chronic conditions service integration tests", () => {
   };
 
   beforeAll(async () => {
-    pool = new Pool({
-      connectionString: inject("testDatabaseUrl"),
-    });
-    db = drizzle(pool, { schema });
+    databases = openTestDatabases();
+    db = databases.owner;
+    scope = (await createTestClinic(databases)).scope;
 
     const doctorUserId = generateUuidV7();
     const doctorProfId = generateUuidV7();
@@ -57,36 +57,40 @@ describe("Patient chronic conditions service integration tests", () => {
     const dummyHash =
       "scrypt$N=16384,r=8,p=1$00112233445566778899aabbccddeeff$00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
 
-    await db.insert(users).values([
-      {
-        id: doctorUserId,
-        email: `doc.cond.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Dr. Carlos Chang Condições",
-      },
-      {
-        id: secretaryUserId,
-        email: `sec.cond.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Secretária Condições Teste",
-      },
-      {
-        id: adminUserId,
-        email: `adm.cond.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Admin Condições Teste",
-      },
-    ]);
+    await scope.run((tx) =>
+      tx.insert(users).values([
+        {
+          id: doctorUserId,
+          email: `doc.cond.${runSuffix}@clinicachang.local`,
+          passwordHash: dummyHash,
+          fullName: "Dr. Carlos Chang Condições",
+        },
+        {
+          id: secretaryUserId,
+          email: `sec.cond.${runSuffix}@clinicachang.local`,
+          passwordHash: dummyHash,
+          fullName: "Secretária Condições Teste",
+        },
+        {
+          id: adminUserId,
+          email: `adm.cond.${runSuffix}@clinicachang.local`,
+          passwordHash: dummyHash,
+          fullName: "Admin Condições Teste",
+        },
+      ]),
+    );
 
-    await db.insert(professionals).values({
-      id: doctorProfId,
-      userId: doctorUserId,
-      councilType: "CRM",
-      councilNumber: `M${runSuffix.slice(-6)}`,
-      councilUf: "BA",
-      cboCode: "225125",
-      signatureTitlePt: `Dr. Carlos Chang Condições — CRM-BA M${runSuffix.slice(-6)}`,
-    });
+    await scope.run((tx) =>
+      tx.insert(professionals).values({
+        id: doctorProfId,
+        userId: doctorUserId,
+        councilType: "CRM",
+        councilNumber: `M${runSuffix.slice(-6)}`,
+        councilUf: "BA",
+        cboCode: "225125",
+        signatureTitlePt: `Dr. Carlos Chang Condições — CRM-BA M${runSuffix.slice(-6)}`,
+      }),
+    );
 
     await db
       .insert(cid10Codes)
@@ -117,15 +121,17 @@ describe("Patient chronic conditions service integration tests", () => {
       .onConflictDoNothing({ target: ciap2Codes.code });
 
     patientId = generateUuidV7();
-    await db.insert(patients).values({
-      id: patientId,
-      fullName: `Paciente Condições ${runSuffix}`,
-      birthDate: "1975-08-21",
-      biologicalSex: "MALE",
-      motherName: "Ana Teste",
-      phone: "71999998888",
-      createdBy: secretaryUserId,
-    });
+    await scope.run((tx) =>
+      tx.insert(patients).values({
+        id: patientId,
+        fullName: `Paciente Condições ${runSuffix}`,
+        birthDate: "1975-08-21",
+        biologicalSex: "MALE",
+        motherName: "Ana Teste",
+        phone: "71999998888",
+        createdBy: secretaryUserId,
+      }),
+    );
 
     doctorActor = {
       userId: doctorUserId,
@@ -157,11 +163,12 @@ describe("Patient chronic conditions service integration tests", () => {
   });
 
   afterAll(async () => {
-    await pool.end();
+    await databases.end();
   });
 
   it("creates and lists chronic conditions with atomic audit logs", async () => {
     const created = await createPatientCondition(
+      scope,
       doctorActor,
       patientId,
       {
@@ -172,7 +179,6 @@ describe("Patient chronic conditions service integration tests", () => {
         notes: "Em uso regular de losartana 50mg/dia.",
       },
       clientMeta,
-      db,
     );
 
     createdConditionId = created.id;
@@ -187,7 +193,7 @@ describe("Patient chronic conditions service integration tests", () => {
     expect(created.recordedByProfessional.fullName).toBe("Dr. Carlos Chang Condições");
     expect(created.recordedByProfessional.councilType).toBe("CRM");
 
-    const listed = await listPatientConditions(doctorActor, patientId, clientMeta, db);
+    const listed = await listPatientConditions(scope, doctorActor, patientId, clientMeta);
     expect(listed.length).toBeGreaterThanOrEqual(1);
     expect(listed.some((item) => item.id === created.id)).toBe(true);
 
@@ -218,6 +224,7 @@ describe("Patient chronic conditions service integration tests", () => {
 
   it("resolves and reactivates a chronic condition with audit trail", async () => {
     const resolved = await updatePatientCondition(
+      scope,
       doctorActor,
       patientId,
       {
@@ -226,7 +233,6 @@ describe("Patient chronic conditions service integration tests", () => {
         notes: "Pressão arterial normalizada após mudança de estilo de vida.",
       },
       clientMeta,
-      db,
     );
 
     expect(resolved.id).toBe(createdConditionId);
@@ -234,6 +240,7 @@ describe("Patient chronic conditions service integration tests", () => {
     expect(resolved.notes).toContain("normalizada");
 
     const reactivated = await updatePatientCondition(
+      scope,
       doctorActor,
       patientId,
       {
@@ -242,7 +249,6 @@ describe("Patient chronic conditions service integration tests", () => {
         notes: "Recidiva pressórica em consulta de retorno.",
       },
       clientMeta,
-      db,
     );
 
     expect(reactivated.id).toBe(createdConditionId);
@@ -263,56 +269,56 @@ describe("Patient chronic conditions service integration tests", () => {
 
   it("rejects unknown patients, unknown conditions, invalid catalog codes, and malformed payloads", async () => {
     await expect(
-      listPatientConditions(doctorActor, generateUuidV7(), clientMeta, db),
+      listPatientConditions(scope, doctorActor, generateUuidV7(), clientMeta),
     ).rejects.toBeInstanceOf(PatientNotFoundError);
 
     await expect(
       createPatientCondition(
+        scope,
         doctorActor,
         generateUuidV7(),
         { description: "Asma brônquica" },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(PatientNotFoundError);
 
     await expect(
       createPatientCondition(
+        scope,
         doctorActor,
         patientId,
         { description: "Condição com CID inexistente", cid10Code: "Z99.9" },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(ClinicalValidationError);
 
     await expect(
       updatePatientCondition(
+        scope,
         doctorActor,
         patientId,
         { conditionId: generateUuidV7(), clinicalStatus: "RESOLVED" },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(ConditionNotFoundError);
 
     await expect(
       createPatientCondition(
+        scope,
         doctorActor,
         patientId,
         { description: "A" },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(ZodError);
 
     await expect(
       updatePatientCondition(
+        scope,
         doctorActor,
         patientId,
         { conditionId: createdConditionId },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(ZodError);
   });
@@ -321,7 +327,7 @@ describe("Patient chronic conditions service integration tests", () => {
     for (const deniedActor of [secretaryActor, adminActor]) {
       let readError: unknown;
       try {
-        await listPatientConditions(deniedActor, patientId, clientMeta, db);
+        await listPatientConditions(scope, deniedActor, patientId, clientMeta);
       } catch (error: unknown) {
         readError = error;
       }
@@ -333,11 +339,11 @@ describe("Patient chronic conditions service integration tests", () => {
       let createError: unknown;
       try {
         await createPatientCondition(
+          scope,
           deniedActor,
           patientId,
           { description: "Diabetes mellitus tipo 2", cid10Code: "E11" },
           clientMeta,
-          db,
         );
       } catch (error: unknown) {
         createError = error;
@@ -350,11 +356,11 @@ describe("Patient chronic conditions service integration tests", () => {
       let updateError: unknown;
       try {
         await updatePatientCondition(
+          scope,
           deniedActor,
           patientId,
           { conditionId: createdConditionId, clinicalStatus: "RESOLVED" },
           clientMeta,
-          db,
         );
       } catch (error: unknown) {
         updateError = error;

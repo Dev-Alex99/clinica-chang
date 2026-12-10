@@ -103,7 +103,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
     const rawQuery: Record<string, string> = {};
@@ -113,7 +113,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
     const parsedFilter = listAttachmentsFilterSchema.parse(rawQuery);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const items = await listAttachments(actor, parsedFilter, clientMeta);
+    const items = await listAttachments(scope, actor, parsedFilter, clientMeta);
 
     return jsonResponse({ data: items }, 200);
   } catch (error: unknown) {
@@ -126,7 +126,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   const rejection = checkMutationRequest(request.method, request.headers, UPLOAD_BODY_LIMIT_BYTES);
   if (rejection !== null) {
@@ -179,6 +179,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const clientMeta = extractRequestClientMetadata(request.headers);
 
     const created = await uploadAttachment(
+      scope,
       actor,
       {
         patientId,

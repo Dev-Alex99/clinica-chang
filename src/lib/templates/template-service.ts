@@ -1,12 +1,11 @@
 import { and, asc, eq } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
-import type { AppDatabase } from "@/db";
 import { clinicalTemplates } from "@/db/schema";
 import type { ClinicalTemplate } from "@/db/schema";
 import { CLINICAL_TEMPLATE_CATEGORIES } from "@/db/schema/enums";
 import { generateUuidV7 } from "@/db/uuid";
+import type { TenantScope } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { hasActiveCouncil, hasRole } from "@/lib/auth/roles";
@@ -93,24 +92,27 @@ function createTemplateAuthError(
   });
 }
 
+/** Commits the ACCESS_DENIED audit in its own transaction, so it survives the error that follows. */
 async function recordTemplateAccessDenied(
-  db: AppDatabase,
+  scope: TenantScope,
   actor: AuthActor,
   resourceId: string | null,
   clientMeta: RequestClientMetadata,
   reason: string,
 ): Promise<void> {
-  await recordAuditEvent(db, {
-    actorId: actor.userId,
-    actorRole: resolveActorRole(actor),
-    action: "ACCESS_DENIED",
-    resourceType: "clinical_templates",
-    resourceId,
-    patientId: null,
-    ipAddress: clientMeta.ipAddress,
-    userAgent: clientMeta.userAgent,
-    metadata: { reason },
-  });
+  await scope.run((tx) =>
+    recordAuditEvent(tx, {
+      actorId: actor.userId,
+      actorRole: resolveActorRole(actor),
+      action: "ACCESS_DENIED",
+      resourceType: "clinical_templates",
+      resourceId,
+      patientId: null,
+      ipAddress: clientMeta.ipAddress,
+      userAgent: clientMeta.userAgent,
+      metadata: { reason },
+    }),
+  );
 }
 
 /**
@@ -118,9 +120,9 @@ async function recordTemplateAccessDenied(
  * (`DOCTOR` with active CRM or `PSYCHOLOGIST` with active CRP), ordered by `title`.
  */
 export async function listTemplates(
+  scope: TenantScope,
   actor: AuthActor,
   filters: ListTemplatesFilter = {},
-  db: AppDatabase = getDb(),
 ): Promise<readonly ClinicalTemplate[]> {
   const parsedFilters = listTemplatesFilterSchema.parse(filters);
   const professionalId = resolveAuthorizedProfessionalId(actor);
@@ -134,11 +136,9 @@ export async function listTemplates(
     conditions.push(eq(clinicalTemplates.category, parsedFilters.category));
   }
 
-  return db
-    .select()
-    .from(clinicalTemplates)
-    .where(and(...conditions))
-    .orderBy(asc(clinicalTemplates.title));
+  return scope.run((tx) =>
+    tx.select().from(clinicalTemplates).where(and(...conditions)).orderBy(asc(clinicalTemplates.title)),
+  );
 }
 
 /**
@@ -146,17 +146,17 @@ export async function listTemplates(
  * and a fail-closed `CLINICAL_TEMPLATE_CREATED` audit event.
  */
 export async function createTemplate(
+  scope: TenantScope,
   actor: AuthActor,
   input: CreateClinicalTemplateInput,
   clientMeta: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<ClinicalTemplate> {
   const parsed = createClinicalTemplateSchema.parse(input);
   const professionalId = resolveAuthorizedProfessionalId(actor);
 
   if (professionalId === null) {
     await recordTemplateAccessDenied(
-      db,
+      scope,
       actor,
       null,
       clientMeta,
@@ -165,7 +165,7 @@ export async function createTemplate(
     throw createTemplateAuthError(actor, "create");
   }
 
-  return db.transaction(async (tx) => {
+  return scope.run(async (tx) => {
     const id = generateUuidV7();
     const [created] = await tx
       .insert(clinicalTemplates)
@@ -206,17 +206,17 @@ export async function createTemplate(
  * `CLINICAL_TEMPLATE_DELETED` audit event.
  */
 export async function deleteTemplate(
+  scope: TenantScope,
   actor: AuthActor,
   templateId: string,
   clientMeta: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<DeletedClinicalTemplateResult> {
   const validTemplateId = templateIdParamSchema.parse(templateId);
   const professionalId = resolveAuthorizedProfessionalId(actor);
 
   if (professionalId === null) {
     await recordTemplateAccessDenied(
-      db,
+      scope,
       actor,
       validTemplateId,
       clientMeta,
@@ -225,15 +225,18 @@ export async function deleteTemplate(
     throw createTemplateAuthError(actor, "delete");
   }
 
-  const [existing] = await db
-    .select({
-      id: clinicalTemplates.id,
-      professionalId: clinicalTemplates.professionalId,
-      category: clinicalTemplates.category,
-    })
-    .from(clinicalTemplates)
-    .where(eq(clinicalTemplates.id, validTemplateId))
-    .limit(1);
+  const [existing] = await scope.run((tx) =>
+    tx
+      .select({
+        id: clinicalTemplates.id,
+        professionalId: clinicalTemplates.professionalId,
+        category: clinicalTemplates.category,
+      })
+      .from(clinicalTemplates)
+      .where(eq(clinicalTemplates.id, validTemplateId))
+      .limit(1),
+  );
+
 
   if (existing === undefined) {
     throw new ClinicalTemplateNotFoundError(validTemplateId);
@@ -241,7 +244,7 @@ export async function deleteTemplate(
 
   if (existing.professionalId !== professionalId) {
     await recordTemplateAccessDenied(
-      db,
+      scope,
       actor,
       validTemplateId,
       clientMeta,
@@ -254,7 +257,7 @@ export async function deleteTemplate(
     );
   }
 
-  return db.transaction(async (tx) => {
+  return scope.run(async (tx) => {
     const [deleted] = await tx
       .delete(clinicalTemplates)
       .where(

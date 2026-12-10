@@ -1,10 +1,7 @@
 import { and, eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ZodError } from "zod";
 import type { AppDatabase } from "@/db";
-import * as schema from "@/db/schema";
 import {
   auditLogs,
   patients,
@@ -12,6 +9,9 @@ import {
   users,
 } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
+import type { TenantScope } from "@/db/tenant-scope";
+import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
+import type { TestDatabases } from "@/test/test-clinic";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
@@ -24,7 +24,8 @@ import {
 } from "./medications-service";
 
 describe("Patient active medications service integration tests", () => {
-  let pool: Pool;
+  let databases: TestDatabases;
+  let scope: TenantScope;
   let db: AppDatabase;
 
   const runSuffix = generateUuidV7().replace(/-/g, "").slice(-10);
@@ -43,10 +44,9 @@ describe("Patient active medications service integration tests", () => {
   };
 
   beforeAll(async () => {
-    pool = new Pool({
-      connectionString: inject("testDatabaseUrl"),
-    });
-    db = drizzle(pool, { schema });
+    databases = openTestDatabases();
+    db = databases.owner;
+    scope = (await createTestClinic(databases)).scope;
 
     const doctorUserId = generateUuidV7();
     const doctorProfId = generateUuidV7();
@@ -58,64 +58,70 @@ describe("Patient active medications service integration tests", () => {
     const dummyHash =
       "scrypt$N=16384,r=8,p=1$00112233445566778899aabbccddeeff$00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
 
-    await db.insert(users).values([
-      {
-        id: doctorUserId,
-        email: `doc.med.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Dr. Carlos Chang Medicamentos",
-      },
-      {
-        id: psychUserId,
-        email: `psy.med.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Dra. Helena Psicóloga Medicamentos",
-      },
-      {
-        id: secretaryUserId,
-        email: `sec.med.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Secretária Medicamentos Teste",
-      },
-      {
-        id: adminUserId,
-        email: `adm.med.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Admin Medicamentos Teste",
-      },
-    ]);
+    await scope.run((tx) =>
+      tx.insert(users).values([
+        {
+          id: doctorUserId,
+          email: `doc.med.${runSuffix}@clinicachang.local`,
+          passwordHash: dummyHash,
+          fullName: "Dr. Carlos Chang Medicamentos",
+        },
+        {
+          id: psychUserId,
+          email: `psy.med.${runSuffix}@clinicachang.local`,
+          passwordHash: dummyHash,
+          fullName: "Dra. Helena Psicóloga Medicamentos",
+        },
+        {
+          id: secretaryUserId,
+          email: `sec.med.${runSuffix}@clinicachang.local`,
+          passwordHash: dummyHash,
+          fullName: "Secretária Medicamentos Teste",
+        },
+        {
+          id: adminUserId,
+          email: `adm.med.${runSuffix}@clinicachang.local`,
+          passwordHash: dummyHash,
+          fullName: "Admin Medicamentos Teste",
+        },
+      ]),
+    );
 
-    await db.insert(professionals).values([
-      {
-        id: doctorProfId,
-        userId: doctorUserId,
-        councilType: "CRM",
-        councilNumber: `D${runSuffix.slice(-6)}`,
-        councilUf: "BA",
-        cboCode: "225125",
-        signatureTitlePt: `Dr. Carlos Chang Medicamentos — CRM-BA D${runSuffix.slice(-6)}`,
-      },
-      {
-        id: psychProfId,
-        userId: psychUserId,
-        councilType: "CRP",
-        councilNumber: `C${runSuffix.slice(-6)}`,
-        councilUf: "BA",
-        cboCode: "251510",
-        signatureTitlePt: `Dra. Helena Psicóloga Medicamentos — CRP-03 C${runSuffix.slice(-6)}`,
-      },
-    ]);
+    await scope.run((tx) =>
+      tx.insert(professionals).values([
+        {
+          id: doctorProfId,
+          userId: doctorUserId,
+          councilType: "CRM",
+          councilNumber: `D${runSuffix.slice(-6)}`,
+          councilUf: "BA",
+          cboCode: "225125",
+          signatureTitlePt: `Dr. Carlos Chang Medicamentos — CRM-BA D${runSuffix.slice(-6)}`,
+        },
+        {
+          id: psychProfId,
+          userId: psychUserId,
+          councilType: "CRP",
+          councilNumber: `C${runSuffix.slice(-6)}`,
+          councilUf: "BA",
+          cboCode: "251510",
+          signatureTitlePt: `Dra. Helena Psicóloga Medicamentos — CRP-03 C${runSuffix.slice(-6)}`,
+        },
+      ]),
+    );
 
     patientId = generateUuidV7();
-    await db.insert(patients).values({
-      id: patientId,
-      fullName: `Paciente Medicamentos ${runSuffix}`,
-      birthDate: "1978-11-03",
-      biologicalSex: "FEMALE",
-      motherName: "Clara Teste",
-      phone: "71999991111",
-      createdBy: secretaryUserId,
-    });
+    await scope.run((tx) =>
+      tx.insert(patients).values({
+        id: patientId,
+        fullName: `Paciente Medicamentos ${runSuffix}`,
+        birthDate: "1978-11-03",
+        biologicalSex: "FEMALE",
+        motherName: "Clara Teste",
+        phone: "71999991111",
+        createdBy: secretaryUserId,
+      }),
+    );
 
     doctorActor = {
       userId: doctorUserId,
@@ -157,11 +163,12 @@ describe("Patient active medications service integration tests", () => {
   });
 
   afterAll(async () => {
-    await pool.end();
+    await databases.end();
   });
 
   it("creates and lists medications with atomic audit logs", async () => {
     const first = await createPatientMedication(
+      scope,
       doctorActor,
       patientId,
       {
@@ -174,7 +181,6 @@ describe("Patient active medications service integration tests", () => {
         notes: "Tomar pela manhã.",
       },
       clientMeta,
-      db,
     );
     firstMedicationId = first.id;
 
@@ -190,6 +196,7 @@ describe("Patient active medications service integration tests", () => {
     expect(first.recordedByProfessional.fullName).toBe("Dr. Carlos Chang Medicamentos");
 
     const second = await createPatientMedication(
+      scope,
       doctorActor,
       patientId,
       {
@@ -200,15 +207,14 @@ describe("Patient active medications service integration tests", () => {
         isContinuous: true,
       },
       clientMeta,
-      db,
     );
     secondMedicationId = second.id;
 
-    const listedByDoctor = await listPatientMedications(doctorActor, patientId, clientMeta, db);
+    const listedByDoctor = await listPatientMedications(scope, doctorActor, patientId, clientMeta);
     expect(listedByDoctor).toHaveLength(2);
 
     await expect(
-      listPatientMedications(psychologistActor, patientId, clientMeta, db),
+      listPatientMedications(scope, psychologistActor, patientId, clientMeta),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     const createdAudits = await db
@@ -238,6 +244,7 @@ describe("Patient active medications service integration tests", () => {
 
   it("stops and reactivates medications, ordering active first then stopped", async () => {
     const stopped = await updatePatientMedication(
+      scope,
       doctorActor,
       patientId,
       {
@@ -246,7 +253,6 @@ describe("Patient active medications service integration tests", () => {
         notes: "Substituída por anlodipino.",
       },
       clientMeta,
-      db,
     );
 
     expect(stopped.id).toBe(firstMedicationId);
@@ -254,7 +260,7 @@ describe("Patient active medications service integration tests", () => {
     expect(stopped.stoppedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(stopped.notes).toBe("Substituída por anlodipino.");
 
-    const ordered = await listPatientMedications(doctorActor, patientId, clientMeta, db);
+    const ordered = await listPatientMedications(scope, doctorActor, patientId, clientMeta);
     expect(ordered).toHaveLength(2);
     expect(ordered[0]?.id).toBe(secondMedicationId);
     expect(ordered[0]?.isActive).toBe(true);
@@ -262,6 +268,7 @@ describe("Patient active medications service integration tests", () => {
     expect(ordered[1]?.isActive).toBe(false);
 
     const reactivated = await updatePatientMedication(
+      scope,
       doctorActor,
       patientId,
       {
@@ -271,7 +278,6 @@ describe("Patient active medications service integration tests", () => {
         frequency: "1x ao dia",
       },
       clientMeta,
-      db,
     );
 
     expect(reactivated.isActive).toBe(true);
@@ -294,7 +300,7 @@ describe("Patient active medications service integration tests", () => {
     for (const deniedActor of [secretaryActor, adminActor]) {
       let readError: unknown;
       try {
-        await listPatientMedications(deniedActor, patientId, clientMeta, db);
+        await listPatientMedications(scope, deniedActor, patientId, clientMeta);
       } catch (error: unknown) {
         readError = error;
       }
@@ -306,11 +312,11 @@ describe("Patient active medications service integration tests", () => {
       let createError: unknown;
       try {
         await createPatientMedication(
+          scope,
           deniedActor,
           patientId,
           { medicationName: "Dipirona 500mg" },
           clientMeta,
-          db,
         );
       } catch (error: unknown) {
         createError = error;
@@ -323,11 +329,11 @@ describe("Patient active medications service integration tests", () => {
       let updateError: unknown;
       try {
         await updatePatientMedication(
+          scope,
           deniedActor,
           patientId,
           { medicationId: firstMedicationId, isActive: false },
           clientMeta,
-          db,
         );
       } catch (error: unknown) {
         updateError = error;
@@ -340,67 +346,67 @@ describe("Patient active medications service integration tests", () => {
 
     await expect(
       createPatientMedication(
+        scope,
         psychologistActor,
         patientId,
         { medicationName: "Sertralina 50mg" },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     await expect(
       updatePatientMedication(
+        scope,
         psychologistActor,
         patientId,
         { medicationId: firstMedicationId, isActive: false },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(AuthorizationError);
   });
 
   it("rejects unknown patients, unknown medications, and malformed payloads", async () => {
     await expect(
-      listPatientMedications(doctorActor, generateUuidV7(), clientMeta, db),
+      listPatientMedications(scope, doctorActor, generateUuidV7(), clientMeta),
     ).rejects.toBeInstanceOf(PatientNotFoundError);
 
     await expect(
       createPatientMedication(
+        scope,
         doctorActor,
         generateUuidV7(),
         { medicationName: "Omeprazol 20mg" },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(PatientNotFoundError);
 
     await expect(
       updatePatientMedication(
+        scope,
         doctorActor,
         patientId,
         { medicationId: generateUuidV7(), isActive: false },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(MedicationNotFoundError);
 
     await expect(
       createPatientMedication(
+        scope,
         doctorActor,
         patientId,
         { medicationName: "A" },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(ZodError);
 
     await expect(
       updatePatientMedication(
+        scope,
         doctorActor,
         patientId,
         { medicationId: firstMedicationId },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(ZodError);
   });

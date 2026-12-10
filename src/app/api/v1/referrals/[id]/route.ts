@@ -32,7 +32,7 @@ export async function PATCH(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let rawBody: unknown;
   try {
@@ -55,7 +55,7 @@ export async function PATCH(
     const parsedBody = resolveReferralSchema.parse(rawBody);
     const clientMeta = extractRequestClientMetadata(request.headers);
 
-    const resolved = await resolveReferral(actor, id, parsedBody, clientMeta);
+    const resolved = await resolveReferral(scope, actor, id, parsedBody, clientMeta);
 
     return NextResponse.json(
       { data: resolved },

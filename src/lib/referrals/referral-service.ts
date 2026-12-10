@@ -1,8 +1,6 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
-import { getDb } from "@/db";
-import type { AppDatabase } from "@/db";
 import {
   encounters,
   internalReferrals,
@@ -22,6 +20,7 @@ import type {
   InternalReferralUrgency,
 } from "@/db/schema/enums";
 import { generateUuidV7 } from "@/db/uuid";
+import type { TenantScope } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { DbOrTx } from "@/lib/audit/audit-service";
 import { assertAuthorized, canAccessResource, AuthorizationError } from "@/lib/auth/rbac";
@@ -295,9 +294,9 @@ async function loadReferralItemById(
  * Defaults to `PENDING`, ordered by urgency (`SAME_DAY` first) then `createdAt` desc.
  */
 export async function listReferrals(
+  scope: TenantScope,
   actor: AuthActor,
   rawFilter: ListReferralsFilter = {},
-  db: AppDatabase = getDb(),
 ): Promise<readonly InternalReferralItem[]> {
   assertAuthorized(actor, "internal_referrals", "read");
 
@@ -309,7 +308,7 @@ export async function listReferrals(
     conditions.push(eq(internalReferrals.kind, parsedFilter.kind));
   }
 
-  const items = await queryReferralItems(db, and(...conditions));
+  const items = await scope.run((tx) => queryReferralItems(tx, and(...conditions)));
   return items.map((item) => (canReadReferralNotes(actor, item) ? item : { ...item, notes: null }));
 }
 
@@ -335,17 +334,17 @@ function canReadReferralNotes(actor: AuthActor, item: InternalReferralItem): boo
  * PostgreSQL `NOTIFY clinic_queue_events` when linked to a source encounter.
  */
 export async function createReferral(
+  scope: TenantScope,
   actor: AuthActor,
   rawInput: CreateReferralInput,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<InternalReferralItem> {
   assertAuthorized(actor, "internal_referrals", "create");
   const fromProfessionalId = requireActorProfessionalId(actor);
 
   const parsed = createReferralSchema.parse(rawInput);
 
-  return db.transaction(async (tx) => {
+  return scope.run(async (tx) => {
     const [patient] = await tx
       .select({ id: patients.id })
       .from(patients)
@@ -479,11 +478,11 @@ export async function createReferral(
  * and fail-closed `INTERNAL_REFERRAL_RESOLVED` audit logging.
  */
 export async function resolveReferral(
+  scope: TenantScope,
   actor: AuthActor,
   rawId: string,
   rawInput: ResolveReferralInput,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<InternalReferralItem> {
   if (!hasRole(actor, "ADMIN")) {
     assertAuthorized(actor, "internal_referrals", "update");
@@ -492,7 +491,7 @@ export async function resolveReferral(
   const referralId = referralIdSchema.parse(rawId);
   const parsed = resolveReferralSchema.parse(rawInput);
 
-  return db.transaction(async (tx) => {
+  return scope.run(async (tx) => {
     const [existing] = await tx
       .select()
       .from(internalReferrals)

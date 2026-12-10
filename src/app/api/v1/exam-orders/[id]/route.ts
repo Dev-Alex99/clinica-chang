@@ -85,7 +85,7 @@ export async function PATCH(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let body: unknown;
   try {
@@ -102,7 +102,7 @@ export async function PATCH(
     const examOrderId = examOrderIdParamSchema.parse(id);
     const parsedInput = updateExamOrderSchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const updated = await updateExamOrder(actor, examOrderId, parsedInput, clientMeta);
+    const updated = await updateExamOrder(scope, actor, examOrderId, parsedInput, clientMeta);
 
     return jsonResponse({ data: updated }, 200);
   } catch (error: unknown) {

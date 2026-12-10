@@ -3,11 +3,8 @@ import { access, mkdtemp, rm, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { and, eq, inArray } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { AppDatabase } from "@/db";
-import * as schema from "@/db/schema";
 import {
   auditLogs,
   clinicalDocumentFiles,
@@ -20,6 +17,10 @@ import {
   users,
 } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
+import { createTenantScope } from "@/db/tenant-scope";
+import type { ClinicId, TenantScope } from "@/db/tenant-scope";
+import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
+import type { TestDatabases } from "@/test/test-clinic";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { LocalFilesystemObjectStore } from "@/lib/storage/local-object-store";
@@ -39,7 +40,9 @@ function sha256Hex(bytes: Uint8Array): string {
 }
 
 describe("Document PDF maintenance: legacy backfill and orphan reconciliation", () => {
-  let pool: Pool;
+  let databases: TestDatabases;
+  let scope: TenantScope;
+  const openScope = (clinicId: ClinicId): TenantScope => createTenantScope(clinicId, databases.app);
   let db: AppDatabase;
   let storageDir: string;
   let store: LocalFilesystemObjectStore;
@@ -54,22 +57,25 @@ describe("Document PDF maintenance: legacy backfill and orphan reconciliation", 
   async function insertLegacyDocument(): Promise<string> {
     verificationSequence += 1;
     const id = generateUuidV7();
-    await db.insert(clinicalDocuments).values({
-      id,
-      encounterId,
-      patientId,
-      professionalId: doctorActor.professionalId ?? "",
-      documentType: "MEDICAL_CERTIFICATE",
-      payload: { schemaVersion: 1, body: "Atestado antigo", releasedForReception: true },
-      verificationCode: `CC-M${verificationSequence}${runSuffix.slice(0, 2).toUpperCase()}-${runSuffix.slice(2, 6).toUpperCase()}`,
-      pdfSha256: "b".repeat(64),
-      issuedAt: new Date("2026-02-10T12:00:00.000Z"),
-    });
+    await scope.run((tx) =>
+      tx.insert(clinicalDocuments).values({
+        id,
+        encounterId,
+        patientId,
+        professionalId: doctorActor.professionalId ?? "",
+        documentType: "MEDICAL_CERTIFICATE",
+        payload: { schemaVersion: 1, body: "Atestado antigo", releasedForReception: true },
+        verificationCode: `CC-M${verificationSequence}${runSuffix.slice(0, 2).toUpperCase()}-${runSuffix.slice(2, 6).toUpperCase()}`,
+        pdfSha256: "b".repeat(64),
+        issuedAt: new Date("2026-02-10T12:00:00.000Z"),
+      }),
+    );
     return id;
   }
 
   async function issueDocument(): Promise<string> {
     const created = await createClinicalDocument(
+      scope,
       doctorActor,
       {
         encounterId,
@@ -80,7 +86,6 @@ describe("Document PDF maintenance: legacy backfill and orphan reconciliation", 
       },
       CLIENT_META,
       store,
-      db,
     );
     return created.id;
   }
@@ -116,7 +121,7 @@ describe("Document PDF maintenance: legacy backfill and orphan reconciliation", 
 
   /** Writes the object a failed issue transaction leaves behind: stored, never referenced. */
   async function leaveOrphanObject(modifiedAt: Date): Promise<string> {
-    const key = `documents/${generateUuidV7()}/issued.pdf`;
+    const key = `clinics/${scope.clinicId}/documents/${generateUuidV7()}/issued.pdf`;
     await store.putImmutable(key, new TextEncoder().encode("%PDF-1.7 orphan"), "application/pdf");
     await utimes(join(storageDir, key), modifiedAt, modifiedAt);
     return key;
@@ -159,78 +164,91 @@ describe("Document PDF maintenance: legacy backfill and orphan reconciliation", 
   }
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: inject("testDatabaseUrl") });
-    db = drizzle(pool, { schema });
+    databases = openTestDatabases();
+    db = databases.owner;
+    scope = (await createTestClinic(databases)).scope;
 
     const doctorUserId = generateUuidV7();
     const secretaryUserId = generateUuidV7();
-    await db.insert(users).values([
-      {
-        id: doctorUserId,
-        email: `doc-maint-${runSuffix}@clinicachang.test`,
-        passwordHash: "scrypt$test$hash",
-        fullName: "Dr. Paulo Maintenance",
-      },
-      {
-        id: secretaryUserId,
-        email: `sec-maint-${runSuffix}@clinicachang.test`,
-        passwordHash: "scrypt$test$hash",
-        fullName: "Secretária Maintenance",
-      },
-    ]);
+    await scope.run((tx) =>
+      tx.insert(users).values([
+        {
+          id: doctorUserId,
+          email: `doc-maint-${runSuffix}@clinicachang.test`,
+          passwordHash: "scrypt$test$hash",
+          fullName: "Dr. Paulo Maintenance",
+        },
+        {
+          id: secretaryUserId,
+          email: `sec-maint-${runSuffix}@clinicachang.test`,
+          passwordHash: "scrypt$test$hash",
+          fullName: "Secretária Maintenance",
+        },
+      ]),
+    );
 
     const specialtyId = generateUuidV7();
-    await db.insert(specialties).values({
-      id: specialtyId,
-      code: `MNT_${runSuffix}`,
-      namePt: "Clínica Geral Manutenção",
-      recordDomain: "MEDICAL",
-      defaultDurationMin: 30,
-    });
+    await scope.run((tx) =>
+      tx.insert(specialties).values({
+        id: specialtyId,
+        code: `MNT_${runSuffix}`,
+        namePt: "Clínica Geral Manutenção",
+        recordDomain: "MEDICAL",
+        defaultDurationMin: 30,
+      }),
+    );
 
     const roomId = generateUuidV7();
-    await db.insert(rooms).values({
-      id: roomId,
-      code: `MN-${runSuffix.slice(0, 6)}`,
-      namePt: "Consultório Manutenção",
-      roomType: "GENERAL",
-    });
+    await scope.run((tx) =>
+      tx.insert(rooms).values({
+        id: roomId,
+        code: `MN-${runSuffix.slice(0, 6)}`,
+        namePt: "Consultório Manutenção",
+        roomType: "GENERAL",
+      }),
+    );
 
     const doctorProfId = generateUuidV7();
     const councilNumber = `66${runSuffix.slice(0, 5)}`;
-    await db.insert(professionals).values({
-      id: doctorProfId,
-      userId: doctorUserId,
-      councilType: "CRM",
-      councilNumber,
-      councilUf: "BA",
-      cboCode: "225125",
-      defaultRoomId: roomId,
-      signatureTitlePt: "Médico — Clínica Geral",
-    });
+    await scope.run((tx) =>
+      tx.insert(professionals).values({
+        id: doctorProfId,
+        userId: doctorUserId,
+        councilType: "CRM",
+        councilNumber,
+        councilUf: "BA",
+        cboCode: "225125",
+        defaultRoomId: roomId,
+        signatureTitlePt: "Médico — Clínica Geral",
+      }),
+    );
 
     patientId = generateUuidV7();
-    await db.insert(patients).values({
-      id: patientId,
-      fullName: "Marcos Antônio Reis",
-      birthDate: "1979-03-12",
-      biologicalSex: "MALE",
-      phone: "73988881111",
-      createdBy: secretaryUserId,
-    });
+    await scope.run((tx) =>
+      tx.insert(patients).values({
+        id: patientId,
+        fullName: "Marcos Antônio Reis",
+        birthDate: "1979-03-12",
+        biologicalSex: "MALE",
+        phone: "73988881111",
+        createdBy: secretaryUserId,
+      }),
+    );
 
     encounterId = generateUuidV7();
-    await db.insert(encounters).values({
-      id: encounterId,
-      patientId,
-      professionalId: doctorProfId,
-      specialtyId,
-      roomId,
-      queueNumber: `M-${runSuffix.slice(0, 4)}`,
-      priorityLevel: "NORMAL",
-      status: "IN_PROGRESS",
-      checkedInBy: secretaryUserId,
-    });
+    await scope.run((tx) =>
+      tx.insert(encounters).values({
+        id: encounterId,
+        patientId,
+        professionalId: doctorProfId,
+        specialtyId,
+        roomId,
+        queueNumber: `M-${runSuffix.slice(0, 4)}`,
+        priorityLevel: "NORMAL",
+        status: "IN_PROGRESS",
+        checkedInBy: secretaryUserId,
+      }),
+    );
 
     doctorActor = {
       userId: doctorUserId,
@@ -254,17 +272,17 @@ describe("Document PDF maintenance: legacy backfill and orphan reconciliation", 
   });
 
   afterAll(async () => {
-    await pool.end();
+    await databases.end();
   });
 
   describe("legacy backfill", () => {
     it("archives each legacy document once; running it again right away changes nothing", async () => {
       const legacyIds = [await insertLegacyDocument(), await insertLegacyDocument()];
 
-      const scope = { documentIds: legacyIds };
-      const firstRun = await backfillMissingDocumentPdfs(store, db, scope);
+      const filter = { documentIds: legacyIds };
+      const firstRun = await backfillMissingDocumentPdfs(scope, store, filter);
       const afterFirst = await snapshotArchive(legacyIds);
-      const secondRun = await backfillMissingDocumentPdfs(store, db, scope);
+      const secondRun = await backfillMissingDocumentPdfs(scope, store, filter);
       const afterSecond = await snapshotArchive(legacyIds);
 
       expect(firstRun.backfilled).toEqual(expect.arrayContaining(legacyIds));
@@ -290,9 +308,9 @@ describe("Document PDF maintenance: legacy backfill and orphan reconciliation", 
           throw new Error("process killed");
         },
       };
-      const interrupted = await backfillMissingDocumentPdfs(crashingStore, db, { documentIds: [legacyId] });
+      const interrupted = await backfillMissingDocumentPdfs(scope, crashingStore, { documentIds: [legacyId] });
 
-      const run = await backfillMissingDocumentPdfs(store, db, { documentIds: [legacyId] });
+      const run = await backfillMissingDocumentPdfs(scope, store, { documentIds: [legacyId] });
       const archive = await snapshotArchive([legacyId]);
 
       expect(interrupted.failed.map((failure) => failure.documentId)).toEqual([legacyId]);
@@ -305,12 +323,12 @@ describe("Document PDF maintenance: legacy backfill and orphan reconciliation", 
     it("never adopts an object that differs from the rendered PDF, such as a truncated write", async () => {
       const legacyId = await insertLegacyDocument();
       await store.putImmutable(
-        `documents/${legacyId}/legacy-regenerated.pdf`,
+        `clinics/${scope.clinicId}/documents/${legacyId}/legacy-regenerated.pdf`,
         new TextEncoder().encode("%PDF-1.7 trunc"),
         "application/pdf",
       );
 
-      const run = await backfillMissingDocumentPdfs(store, db, { documentIds: [legacyId] });
+      const run = await backfillMissingDocumentPdfs(scope, store, { documentIds: [legacyId] });
       const archive = await snapshotArchive([legacyId]);
 
       expect(run).toEqual({
@@ -327,7 +345,7 @@ describe("Document PDF maintenance: legacy backfill and orphan reconciliation", 
       const referenced = await issueOldReferencedObject();
       const orphanKey = await leaveOrphanObject(TWO_HOURS_AGO);
 
-      const report = await reconcileOrphanDocumentObjects(janitor, { apply: false }, db);
+      const report = await reconcileOrphanDocumentObjects(janitor, { apply: false }, openScope);
 
       expect(report.orphans.map((orphan) => orphan.key)).toEqual([orphanKey]);
       expect(report.deleted).toEqual([]);
@@ -340,14 +358,14 @@ describe("Document PDF maintenance: legacy backfill and orphan reconciliation", 
       const referenced = await issueOldReferencedObject();
       const orphanKey = await leaveOrphanObject(TWO_HOURS_AGO);
 
-      const report = await reconcileOrphanDocumentObjects(janitor, { apply: true }, db);
+      const report = await reconcileOrphanDocumentObjects(janitor, { apply: true }, openScope);
 
       expect(report.deleted).toEqual([orphanKey]);
       expect(await objectExists(orphanKey)).toBe(false);
       expect(sha256Hex(await store.get(referenced.key))).toBe(referenced.sha256);
       expect(await orphanDeletionAudits(orphanKey)).toBe(1);
 
-      const rerun = await reconcileOrphanDocumentObjects(janitor, { apply: true }, db);
+      const rerun = await reconcileOrphanDocumentObjects(janitor, { apply: true }, openScope);
       expect(rerun.orphans).toEqual([]);
       expect(rerun.deleted).toEqual([]);
     });
@@ -355,7 +373,7 @@ describe("Document PDF maintenance: legacy backfill and orphan reconciliation", 
     it("leaves recent unreferenced objects alone, since their issue transaction may still commit", async () => {
       const inFlightKey = await leaveOrphanObject(new Date());
 
-      const report = await reconcileOrphanDocumentObjects(janitor, { apply: true }, db);
+      const report = await reconcileOrphanDocumentObjects(janitor, { apply: true }, openScope);
 
       expect(report.orphans).toEqual([]);
       expect(report.recentUnreferenced).toBe(1);

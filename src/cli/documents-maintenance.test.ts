@@ -1,12 +1,11 @@
 import { access, mkdtemp, rm, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from "vitest";
-import type { AppDatabase } from "@/db";
-import * as schema from "@/db/schema";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { createTenantScope } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
+import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
+import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import { LocalFilesystemObjectStore } from "@/lib/storage/local-object-store";
 import { LocalFilesystemObjectStoreJanitor } from "@/lib/storage/local-object-store-janitor";
 import { runDocumentsMaintenance } from "./documents-maintenance";
@@ -15,8 +14,8 @@ import type { DocumentsMaintenanceDependencies } from "./documents-maintenance";
 const THREE_HOURS_AGO = new Date(Date.now() - 3 * 60 * 60 * 1000);
 
 describe("documents maintenance command", () => {
-  let pool: Pool;
-  let db: AppDatabase;
+  let databases: TestDatabases;
+  let clinic: TestClinic;
   let storageDir: string;
   let store: LocalFilesystemObjectStore;
   let stdout: string[];
@@ -24,7 +23,7 @@ describe("documents maintenance command", () => {
 
   function dependencies(): DocumentsMaintenanceDependencies {
     return {
-      db,
+      openScope: (clinicId) => createTenantScope(clinicId, databases.app),
       documentStore: store,
       janitor: new LocalFilesystemObjectStoreJanitor(storageDir, "cli-test-documents"),
       stdout: { write: (text) => stdout.push(text) },
@@ -32,8 +31,10 @@ describe("documents maintenance command", () => {
     };
   }
 
-  async function leaveOldOrphan(): Promise<string> {
-    const key = `documents/${generateUuidV7()}/issued.pdf`;
+  /** An unreferenced object; without `inClinic` it has the unprefixed key of clinic nº 1's era. */
+  async function leaveOldOrphan(inClinic?: TestClinic): Promise<string> {
+    const path = `documents/${generateUuidV7()}/issued.pdf`;
+    const key = inClinic === undefined ? path : `clinics/${inClinic.clinicId}/${path}`;
     await store.putImmutable(key, new TextEncoder().encode("%PDF-1.7 orphan"), "application/pdf");
     await utimes(join(storageDir, key), THREE_HOURS_AGO, THREE_HOURS_AGO);
     return key;
@@ -48,9 +49,9 @@ describe("documents maintenance command", () => {
     }
   }
 
-  beforeAll(() => {
-    pool = new Pool({ connectionString: inject("testDatabaseUrl") });
-    db = drizzle(pool, { schema });
+  beforeAll(async () => {
+    databases = openTestDatabases();
+    clinic = await createTestClinic(databases);
   });
 
   beforeEach(async () => {
@@ -64,7 +65,7 @@ describe("documents maintenance command", () => {
   });
 
   afterAll(async () => {
-    await pool.end();
+    await databases.end();
   });
 
   it("reconcile-orphans lists the orphans and deletes nothing without --apply", async () => {
@@ -88,6 +89,16 @@ describe("documents maintenance command", () => {
     expect(await exists(orphanKey)).toBe(false);
   });
 
+  it("reconcile-orphans judges a clinic's objects inside that clinic and deletes its orphans", async () => {
+    const orphanKey = await leaveOldOrphan(clinic);
+
+    const exitCode = await runDocumentsMaintenance(["reconcile-orphans", "--apply"], dependencies());
+
+    expect(exitCode).toBe(0);
+    expect(stdout.join("")).toContain(orphanKey);
+    expect(await exists(orphanKey)).toBe(false);
+  });
+
   it("reconcile-orphans --min-age-minutes keeps objects younger than the given age", async () => {
     const orphanKey = await leaveOldOrphan();
 
@@ -101,9 +112,9 @@ describe("documents maintenance command", () => {
     expect(await exists(orphanKey)).toBe(true);
   });
 
-  it("backfill-pdfs reports the documents it archived, limited by --document-id", async () => {
+  it("backfill-pdfs reports the documents it archived, limited by --clinic-id and --document-id", async () => {
     const exitCode = await runDocumentsMaintenance(
-      ["backfill-pdfs", "--document-id", generateUuidV7()],
+      ["backfill-pdfs", "--clinic-id", clinic.clinicId, "--document-id", generateUuidV7()],
       dependencies(),
     );
 
@@ -117,6 +128,13 @@ describe("documents maintenance command", () => {
     expect(
       await runDocumentsMaintenance(["backfill-pdfs", "--document-id", "not-a-uuid"], dependencies()),
     ).toBe(2);
+    expect(
+      await runDocumentsMaintenance(["backfill-pdfs", "--clinic-id", "not-a-uuid"], dependencies()),
+    ).toBe(2);
+    expect(
+      await runDocumentsMaintenance(["reconcile-orphans", "--clinic-id", clinic.clinicId], dependencies()),
+    ).toBe(2);
+
     expect(stderr.join("")).toContain("Usage:");
   });
 });

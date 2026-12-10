@@ -1,11 +1,12 @@
 import { parseArgs } from "node:util";
 import { z } from "zod";
-import type { AppDatabase } from "@/db";
+import { LEGACY_CLINIC_ID, parseClinicId } from "@/db/clinic-id";
 import { backfillMissingDocumentPdfs } from "@/lib/documents/backfill-document-pdfs";
 import {
   DEFAULT_ORPHAN_MIN_AGE_MS,
   reconcileOrphanDocumentObjects,
 } from "@/lib/documents/reconcile-document-objects";
+import type { OpenClinicScope } from "@/lib/documents/reconcile-document-objects";
 import type { ImmutableObjectStore, ObjectStoreJanitor } from "@/lib/storage/object-store";
 
 export interface TextSink {
@@ -13,7 +14,8 @@ export interface TextSink {
 }
 
 export interface DocumentsMaintenanceDependencies {
-  readonly db: AppDatabase;
+  /** Opens the scope of one clinic; every command reads and writes through it. */
+  readonly openScope: OpenClinicScope;
   readonly documentStore: ImmutableObjectStore;
   readonly janitor: ObjectStoreJanitor;
   readonly stdout: TextSink;
@@ -21,12 +23,14 @@ export interface DocumentsMaintenanceDependencies {
 }
 
 export const DOCUMENTS_MAINTENANCE_USAGE = `Usage:
-  documents-maintenance backfill-pdfs [--document-id <uuid>]...
-      Archives a LEGACY_REGENERATED_PDF for every issued document without a stored
-      PDF (or only the given ones). Idempotent: a second run archives nothing.
+  documents-maintenance backfill-pdfs [--clinic-id <uuid>] [--document-id <uuid>]...
+      Archives a LEGACY_REGENERATED_PDF for every issued document of the clinic
+      without a stored PDF (or only the given ones). Idempotent: a second run
+      archives nothing. The clinic defaults to clinic nº 1, the only one that has
+      documents issued before PDFs were stored.
   documents-maintenance reconcile-orphans [--apply] [--min-age-minutes <n>]
-      Lists stored document objects that no clinical_document_files row references.
-      Deletes them only with --apply. Objects younger than --min-age-minutes
+      Lists stored document objects that no clinical_document_files row of their
+      clinic references. Deletes them only with --apply. Objects younger than --min-age-minutes
       (default ${DEFAULT_ORPHAN_MIN_AGE_MS / 60_000}) are never reported.
 `;
 
@@ -35,6 +39,7 @@ const EXIT_FAILURES = 1;
 const EXIT_USAGE = 2;
 
 const backfillArgsSchema = z.object({
+  clinicId: z.string().uuid().optional(),
   documentIds: z.array(z.string().uuid()).optional(),
 });
 
@@ -57,6 +62,7 @@ function parseCommandArgs(argv: readonly string[]) {
       allowPositionals: true,
       strict: true,
       options: {
+        "clinic-id": { type: "string" },
         "document-id": { type: "string", multiple: true },
         apply: { type: "boolean", default: false },
         "min-age-minutes": { type: "string" },
@@ -82,10 +88,13 @@ async function runBackfill(
   if (values.apply || values["min-age-minutes"] !== undefined) {
     throw new UsageError();
   }
-  const { documentIds } = parseOrUsage(backfillArgsSchema, { documentIds: values["document-id"] });
+  const { clinicId, documentIds } = parseOrUsage(backfillArgsSchema, {
+    clinicId: values["clinic-id"],
+    documentIds: values["document-id"],
+  });
   const result = await backfillMissingDocumentPdfs(
+    deps.openScope(clinicId === undefined ? LEGACY_CLINIC_ID : parseClinicId(clinicId)),
     deps.documentStore,
-    deps.db,
     documentIds === undefined ? {} : { documentIds },
   );
   deps.stdout.write(
@@ -104,7 +113,7 @@ async function runReconcile(
   values: ReturnType<typeof parseCommandArgs>["values"],
   deps: DocumentsMaintenanceDependencies,
 ): Promise<number> {
-  if (values["document-id"] !== undefined) {
+  if (values["document-id"] !== undefined || values["clinic-id"] !== undefined) {
     throw new UsageError();
   }
   const { apply, minAgeMinutes } = parseOrUsage(reconcileArgsSchema, {
@@ -114,7 +123,7 @@ async function runReconcile(
   const report = await reconcileOrphanDocumentObjects(
     deps.janitor,
     { apply, ...(minAgeMinutes === undefined ? {} : { minAgeMs: minAgeMinutes * 60_000 }) },
-    deps.db,
+    deps.openScope,
   );
   for (const orphan of report.orphans) {
     deps.stdout.write(

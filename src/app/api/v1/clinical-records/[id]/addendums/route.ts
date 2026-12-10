@@ -35,7 +35,7 @@ export async function POST(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let body: unknown;
   try {
@@ -53,6 +53,7 @@ export async function POST(
     const parsedInput = createAddendumSchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
     const created = await addClinicalRecordAddendum(
+      scope,
       actor,
       recordId,
       parsedInput,

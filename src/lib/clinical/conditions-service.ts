@@ -1,7 +1,5 @@
 import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
-import type { AppDatabase } from "@/db";
 import {
   ciap2Codes,
   cid10Codes,
@@ -13,6 +11,7 @@ import {
 import type { PatientCondition } from "@/db/schema";
 import { CONDITION_STATUSES } from "@/db/schema/enums";
 import { generateUuidV7 } from "@/db/uuid";
+import type { TenantScope } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { DbOrTx } from "@/lib/audit/audit-service";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
@@ -239,66 +238,68 @@ async function loadProfessionalSummary(
  * and records a fail-closed `PATIENT_CONDITIONS_VIEWED` audit event.
  */
 export async function listPatientConditions(
+  scope: TenantScope,
   actor: AuthActor,
   rawPatientId: string,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<readonly PatientConditionDetail[]> {
   assertAuthorized(actor, "clinical_alerts", "read");
 
   const patientId = patientIdParamSchema.parse(rawPatientId);
 
-  const [patient] = await db
-    .select({ id: patients.id })
-    .from(patients)
-    .where(eq(patients.id, patientId))
-    .limit(1);
+  return scope.run(async (tx) => {
+    const [patient] = await tx
+      .select({ id: patients.id })
+      .from(patients)
+      .where(eq(patients.id, patientId))
+      .limit(1);
 
-  if (patient === undefined) {
-    throw new PatientNotFoundError(patientId);
-  }
+    if (patient === undefined) {
+      throw new PatientNotFoundError(patientId);
+    }
 
-  const rows = await db
-    .select({
-      condition: patientConditions,
-      professionalId: professionals.id,
-      professionalFullName: users.fullName,
-      councilType: professionals.councilType,
-      councilNumber: professionals.councilNumber,
-      councilUf: professionals.councilUf,
-      signatureTitlePt: professionals.signatureTitlePt,
-    })
-    .from(patientConditions)
-    .innerJoin(professionals, eq(patientConditions.recordedBy, professionals.id))
-    .innerJoin(users, eq(professionals.userId, users.id))
-    .where(eq(patientConditions.patientId, patientId))
-    .orderBy(asc(patientConditions.clinicalStatus), desc(patientConditions.createdAt));
+    const rows = await tx
+      .select({
+        condition: patientConditions,
+        professionalId: professionals.id,
+        professionalFullName: users.fullName,
+        councilType: professionals.councilType,
+        councilNumber: professionals.councilNumber,
+        councilUf: professionals.councilUf,
+        signatureTitlePt: professionals.signatureTitlePt,
+      })
+      .from(patientConditions)
+      .innerJoin(professionals, eq(patientConditions.recordedBy, professionals.id))
+      .innerJoin(users, eq(professionals.userId, users.id))
+      .where(eq(patientConditions.patientId, patientId))
+      .orderBy(asc(patientConditions.clinicalStatus), desc(patientConditions.createdAt));
 
-  await recordAuditEvent(db, {
-    actorId: actor.userId,
-    actorRole: resolveActorRole(actor),
-    action: "PATIENT_CONDITIONS_VIEWED",
-    resourceType: "patient_condition",
-    resourceId: null,
-    patientId,
-    ipAddress: clientMeta?.ipAddress ?? null,
-    userAgent: clientMeta?.userAgent ?? null,
-    metadata: {
-      resultCount: rows.length,
-    },
+    await recordAuditEvent(tx, {
+      actorId: actor.userId,
+      actorRole: resolveActorRole(actor),
+      action: "PATIENT_CONDITIONS_VIEWED",
+      resourceType: "patient_condition",
+      resourceId: null,
+      patientId,
+      ipAddress: clientMeta?.ipAddress ?? null,
+      userAgent: clientMeta?.userAgent ?? null,
+      metadata: {
+        resultCount: rows.length,
+      },
+    });
+
+    return rows.map((row) => ({
+      ...row.condition,
+      recordedByProfessional: {
+        id: row.professionalId,
+        fullName: row.professionalFullName,
+        councilType: row.councilType,
+        councilNumber: row.councilNumber,
+        councilUf: row.councilUf,
+        signatureTitlePt: row.signatureTitlePt,
+      },
+    }));
   });
-
-  return rows.map((row) => ({
-    ...row.condition,
-    recordedByProfessional: {
-      id: row.professionalId,
-      fullName: row.professionalFullName,
-      councilType: row.councilType,
-      councilNumber: row.councilNumber,
-      councilUf: row.councilUf,
-      signatureTitlePt: row.signatureTitlePt,
-    },
-  }));
 }
 
 /**
@@ -306,11 +307,11 @@ export async function listPatientConditions(
  * Explicitly enforces `clinical_alerts` RBAC (denies SECRETARY and ADMIN-only).
  */
 export async function createPatientCondition(
+  scope: TenantScope,
   actor: AuthActor,
   rawPatientId: string,
   rawInput: CreateConditionInput,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<PatientConditionDetail> {
   assertAuthorized(actor, "clinical_alerts", "create");
   const recordedBy = requireActorProfessionalId(actor, "create");
@@ -321,7 +322,7 @@ export async function createPatientCondition(
   const resolvedOnsetDate =
     parsed.onsetDate !== undefined ? parsed.onsetDate : (parsed.diagnosedAt ?? null);
 
-  return db.transaction(async (tx) => {
+  return scope.run(async (tx) => {
     const [patient] = await tx
       .select({ id: patients.id })
       .from(patients)
@@ -385,11 +386,11 @@ export async function createPatientCondition(
  * Explicitly enforces `clinical_alerts` RBAC (denies SECRETARY and ADMIN-only).
  */
 export async function updatePatientCondition(
+  scope: TenantScope,
   actor: AuthActor,
   rawPatientId: string,
   rawInput: PatchConditionInput,
   clientMeta?: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<PatientConditionDetail> {
   assertAuthorized(actor, "clinical_alerts", "update");
 
@@ -401,7 +402,7 @@ export async function updatePatientCondition(
     throw new ClinicalValidationError("Identificador da condição clínica é obrigatório.");
   }
 
-  return db.transaction(async (tx) => {
+  return scope.run(async (tx) => {
     const [existing] = await tx
       .select()
       .from(patientConditions)

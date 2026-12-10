@@ -4,9 +4,8 @@ import { dirname, resolve, sep } from "node:path";
 import { and, desc, eq } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
-import type { AppDatabase } from "@/db";
 import { attachments, clinicalRecords, encounters, patients } from "@/db/schema";
+import type { TenantScope } from "@/db/tenant-scope";
 import { matchesFileSignature } from "@/lib/attachments/file-signature";
 import type { Attachment } from "@/db/schema";
 import { ATTACHMENT_CATEGORIES } from "@/db/schema/enums";
@@ -16,6 +15,7 @@ import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { assertObjectKeyBelongsToClinic, clinicObjectKey } from "@/lib/storage/clinic-object-store";
 
 export const ALLOWED_ATTACHMENT_MIME_TYPES = [
   "image/jpeg",
@@ -35,7 +35,9 @@ const MIME_TO_EXTENSION: Readonly<Record<AllowedAttachmentMimeType, string>> = {
   "application/pdf": "pdf",
 };
 
-const SAFE_STORAGE_KEY_REGEX = /^[a-z0-9_-]+\/[0-9a-f-]+\.[a-z0-9]+$/;
+/** `<category>/<uuid>.<ext>`, under `clinics/<clinicId>/` since multi-tenancy (legacy keys stay valid). */
+const SAFE_STORAGE_KEY_REGEX = /^(clinics\/[0-9a-f-]{36}\/)?[a-z0-9_-]+\/[0-9a-f-]+\.[a-z0-9]+$/;
+
 
 /**
  * Storage abstraction designed for seamless migration from local filesystem
@@ -207,25 +209,28 @@ function isAllowedMimeType(mimeType: string): mimeType is AllowedAttachmentMimeT
   return (ALLOWED_ATTACHMENT_MIME_TYPES as readonly string[]).includes(mimeType);
 }
 
+/** Commits the ACCESS_DENIED audit in its own transaction, so it survives the error that follows. */
 async function recordAccessDenied(
-  db: AppDatabase,
+  scope: TenantScope,
   actor: AuthActor,
   resourceId: string | null,
   patientId: string | null,
   clientMeta: RequestClientMetadata,
   reason: string,
 ): Promise<void> {
-  await recordAuditEvent(db, {
-    actorId: actor.userId,
-    actorRole: resolveActorRole(actor),
-    action: "ACCESS_DENIED",
-    resourceType: "attachments",
-    resourceId,
-    patientId,
-    ipAddress: clientMeta.ipAddress,
-    userAgent: clientMeta.userAgent,
-    metadata: { reason },
-  });
+  await scope.run((tx) =>
+    recordAuditEvent(tx, {
+      actorId: actor.userId,
+      actorRole: resolveActorRole(actor),
+      action: "ACCESS_DENIED",
+      resourceType: "attachments",
+      resourceId,
+      patientId,
+      ipAddress: clientMeta.ipAddress,
+      userAgent: clientMeta.userAgent,
+      metadata: { reason },
+    }),
+  );
 }
 
 /**
@@ -233,10 +238,10 @@ async function recordAccessDenied(
  * Restricted to authorized physicians (`ultrasound_reports:read`) with fail-closed audit.
  */
 export async function listAttachments(
+  scope: TenantScope,
   actor: AuthActor,
   filters: ListAttachmentsFilter,
   clientMeta: RequestClientMetadata,
-  db: AppDatabase = getDb(),
 ): Promise<readonly Attachment[]> {
   const parsedFilters = listAttachmentsFilterSchema.parse(filters);
 
@@ -245,7 +250,7 @@ export async function listAttachments(
   } catch (error: unknown) {
     if (error instanceof AuthorizationError) {
       await recordAccessDenied(
-        db,
+        scope,
         actor,
         null,
         parsedFilters.patientId ?? null,
@@ -264,28 +269,29 @@ export async function listAttachments(
     conditions.push(eq(attachments.encounterId, parsedFilters.encounterId));
   }
 
-  const rows = await db
-    .select()
-    .from(attachments)
-    .where(conditions.length > 0 ? and(...conditions) : undefined)
-    .orderBy(desc(attachments.createdAt));
+  return scope.run(async (tx) => {
+    const rows = await tx
+      .select()
+      .from(attachments)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(attachments.createdAt));
 
-  await recordAuditEvent(db, {
-    actorId: actor.userId,
-    actorRole: resolveActorRole(actor),
-    action: "ATTACHMENT_LISTED",
-    resourceType: "attachments",
-    resourceId: null,
-    patientId: parsedFilters.patientId ?? null,
-    ipAddress: clientMeta.ipAddress,
-    userAgent: clientMeta.userAgent,
-    metadata: {
-      encounterId: parsedFilters.encounterId ?? null,
-      resultCount: rows.length,
-    },
+    await recordAuditEvent(tx, {
+      actorId: actor.userId,
+      actorRole: resolveActorRole(actor),
+      action: "ATTACHMENT_LISTED",
+      resourceType: "attachments",
+      resourceId: null,
+      patientId: parsedFilters.patientId ?? null,
+      ipAddress: clientMeta.ipAddress,
+      userAgent: clientMeta.userAgent,
+      metadata: {
+        encounterId: parsedFilters.encounterId ?? null,
+        resultCount: rows.length,
+      },
+    });
+    return rows;
   });
-
-  return rows;
 }
 
 /**
@@ -293,10 +299,10 @@ export async function listAttachments(
  * and writes a fail-closed `ATTACHMENT_UPLOADED` audit event.
  */
 export async function uploadAttachment(
+  scope: TenantScope,
   actor: AuthActor,
   input: UploadAttachmentInput,
   clientMeta: RequestClientMetadata,
-  db: AppDatabase = getDb(),
   storage: AttachmentStorage = defaultAttachmentStorage,
 ): Promise<Attachment> {
   try {
@@ -304,7 +310,7 @@ export async function uploadAttachment(
   } catch (error: unknown) {
     if (error instanceof AuthorizationError) {
       await recordAccessDenied(
-        db,
+        scope,
         actor,
         null,
         null,
@@ -342,49 +348,51 @@ export async function uploadAttachment(
     mimeType: input.mimeType,
   });
 
-  const [patientRow] = await db
-    .select({ id: patients.id })
-    .from(patients)
-    .where(eq(patients.id, parsedMeta.patientId))
-    .limit(1);
-
-  if (patientRow === undefined) {
-    throw new AttachmentPatientNotFoundError(parsedMeta.patientId);
-  }
-
-  // Never allow a file to be linked to another patient's encounter or record.
-  if (parsedMeta.encounterId !== undefined) {
-    const [linked] = await db
-      .select({ patientId: encounters.patientId })
-      .from(encounters)
-      .where(eq(encounters.id, parsedMeta.encounterId))
+  await scope.run(async (tx) => {
+    const [patientRow] = await tx
+      .select({ id: patients.id })
+      .from(patients)
+      .where(eq(patients.id, parsedMeta.patientId))
       .limit(1);
-    if (linked?.patientId !== parsedMeta.patientId) {
-      throw new AttachmentValidationError("O atendimento informado não pertence a este paciente.");
-    }
-  }
 
-  if (parsedMeta.clinicalRecordId !== undefined) {
-    const [linked] = await db
-      .select({ patientId: clinicalRecords.patientId })
-      .from(clinicalRecords)
-      .where(eq(clinicalRecords.id, parsedMeta.clinicalRecordId))
-      .limit(1);
-    if (linked?.patientId !== parsedMeta.patientId) {
-      throw new AttachmentValidationError("O prontuário informado não pertence a este paciente.");
+    if (patientRow === undefined) {
+      throw new AttachmentPatientNotFoundError(parsedMeta.patientId);
     }
-  }
+
+    // Never allow a file to be linked to another patient's encounter or record.
+    if (parsedMeta.encounterId !== undefined) {
+      const [linked] = await tx
+        .select({ patientId: encounters.patientId })
+        .from(encounters)
+        .where(eq(encounters.id, parsedMeta.encounterId))
+        .limit(1);
+      if (linked?.patientId !== parsedMeta.patientId) {
+        throw new AttachmentValidationError("O atendimento informado não pertence a este paciente.");
+      }
+    }
+
+    if (parsedMeta.clinicalRecordId !== undefined) {
+      const [linked] = await tx
+        .select({ patientId: clinicalRecords.patientId })
+        .from(clinicalRecords)
+        .where(eq(clinicalRecords.id, parsedMeta.clinicalRecordId))
+        .limit(1);
+      if (linked?.patientId !== parsedMeta.patientId) {
+        throw new AttachmentValidationError("O prontuário informado não pertence a este paciente.");
+      }
+    }
+  });
 
   const attachmentId = generateUuidV7();
   const ext = MIME_TO_EXTENSION[parsedMeta.mimeType];
   const categoryDir = parsedMeta.category.toLowerCase();
-  const storageKey = `${categoryDir}/${attachmentId}.${ext}`;
+  const storageKey = clinicObjectKey(scope.clinicId, `${categoryDir}/${attachmentId}.${ext}`);
   const sha256Checksum = createHash("sha256").update(input.data).digest("hex");
 
   await storage.putObject(storageKey, input.data, parsedMeta.mimeType);
 
   try {
-    return await db.transaction(async (tx) => {
+    return await scope.run(async (tx) => {
       const [created] = await tx
         .insert(attachments)
         .values({
@@ -438,19 +446,17 @@ export async function uploadAttachment(
  * and recording a fail-closed `ATTACHMENT_DOWNLOADED` audit event.
  */
 export async function downloadAttachment(
+  scope: TenantScope,
   actor: AuthActor,
   attachmentId: string,
   clientMeta: RequestClientMetadata,
-  db: AppDatabase = getDb(),
   storage: AttachmentStorage = defaultAttachmentStorage,
 ): Promise<DownloadedAttachment> {
   const validAttachmentId = attachmentIdParamSchema.parse(attachmentId);
 
-  const [row] = await db
-    .select()
-    .from(attachments)
-    .where(eq(attachments.id, validAttachmentId))
-    .limit(1);
+  const [row] = await scope.run((tx) =>
+    tx.select().from(attachments).where(eq(attachments.id, validAttachmentId)).limit(1),
+  );
 
   if (row === undefined) {
     throw new AttachmentNotFoundError(validAttachmentId);
@@ -461,7 +467,7 @@ export async function downloadAttachment(
   } catch (error: unknown) {
     if (error instanceof AuthorizationError) {
       await recordAccessDenied(
-        db,
+        scope,
         actor,
         row.id,
         row.patientId,
@@ -472,23 +478,28 @@ export async function downloadAttachment(
     throw error;
   }
 
-  const data = await storage.getObject(row.storageKey);
+  // A row may only name an object of its own clinic (or, for clinic nº 1, a legacy key).
+  assertObjectKeyBelongsToClinic(scope.clinicId, row.storageKey);
+  const data = await scope.run(async (tx) => {
+    const bytes = await storage.getObject(row.storageKey);
 
-  await recordAuditEvent(db, {
-    actorId: actor.userId,
-    actorRole: resolveActorRole(actor),
-    action: "ATTACHMENT_DOWNLOADED",
-    resourceType: "attachments",
-    resourceId: row.id,
-    patientId: row.patientId,
-    ipAddress: clientMeta.ipAddress,
-    userAgent: clientMeta.userAgent,
-    metadata: {
-      category: row.category,
-      mimeType: row.mimeType,
-      sizeBytes: row.sizeBytes,
-      sha256Checksum: row.sha256Checksum,
-    },
+    await recordAuditEvent(tx, {
+      actorId: actor.userId,
+      actorRole: resolveActorRole(actor),
+      action: "ATTACHMENT_DOWNLOADED",
+      resourceType: "attachments",
+      resourceId: row.id,
+      patientId: row.patientId,
+      ipAddress: clientMeta.ipAddress,
+      userAgent: clientMeta.userAgent,
+      metadata: {
+        category: row.category,
+        mimeType: row.mimeType,
+        sizeBytes: row.sizeBytes,
+        sha256Checksum: row.sha256Checksum,
+      },
+    });
+    return bytes;
   });
 
   return {

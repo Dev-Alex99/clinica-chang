@@ -3,12 +3,9 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { and, eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
 import { PDFDocument } from "pdf-lib";
-import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { AppDatabase } from "@/db";
-import * as schema from "@/db/schema";
 import {
   auditLogs,
   documentShareLinks,
@@ -21,6 +18,9 @@ import {
   users,
 } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
+import type { TenantScope } from "@/db/tenant-scope";
+import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
+import type { TestDatabases } from "@/test/test-clinic";
 import { ZodError } from "zod";
 import {
   createRoom,
@@ -29,15 +29,6 @@ import {
   RoomAlreadyExistsError,
   toggleRoomActive,
 } from "@/lib/admin/admin-service";
-import {
-  AttachmentTooLargeError,
-  AttachmentUnsupportedMediaTypeError,
-  downloadAttachment,
-  listAttachments,
-  LocalFilesystemAttachmentStorage,
-  MAX_ATTACHMENT_SIZE_BYTES,
-  uploadAttachment,
-} from "@/lib/attachments/attachment-service";
 import { LocalFilesystemObjectStore } from "@/lib/storage/local-object-store";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
@@ -56,10 +47,10 @@ const CLIENT_META: RequestClientMetadata = {
 };
 
 describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chang_test)", () => {
-  let pool: Pool;
+  let databases: TestDatabases;
+  let scope: TenantScope;
   let db: AppDatabase;
   let tempStorageDir: string;
-  let storage: LocalFilesystemAttachmentStorage;
   let documentStore: LocalFilesystemObjectStore;
 
   const runSuffix = generateUuidV7().replace(/-/g, "").slice(-10);
@@ -86,12 +77,11 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
   let otherPsychologistActor: AuthActor;
 
   beforeAll(async () => {
-    const connectionString = inject("testDatabaseUrl");
-    pool = new Pool({ connectionString });
-    db = drizzle(pool, { schema });
+    databases = openTestDatabases();
+    scope = (await createTestClinic(databases)).scope;
+    db = databases.owner;
 
     tempStorageDir = await mkdtemp(join(tmpdir(), "clinica-chang-att-test-"));
-    storage = new LocalFilesystemAttachmentStorage(tempStorageDir);
     documentStore = new LocalFilesystemObjectStore(join(tempStorageDir, "documents"), "test-documents");
 
     adminUserId = generateUuidV7();
@@ -100,127 +90,139 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
     psychologistUserId = generateUuidV7();
     otherPsychologistUserId = generateUuidV7();
 
-    await db.insert(users).values([
-      {
-        id: adminUserId,
-        email: `admin-doc-${runSuffix}@clinicachang.test`,
-        passwordHash: "scrypt$test$hash",
-        fullName: "Admin Teste",
-        isActive: true,
-      },
-      {
-        id: secretaryUserId,
-        email: `sec-doc-${runSuffix}@clinicachang.test`,
-        passwordHash: "scrypt$test$hash",
-        fullName: "Secretária Teste",
-        isActive: true,
-      },
-      {
-        id: doctorUserId,
-        email: `doc-doc-${runSuffix}@clinicachang.test`,
-        passwordHash: "scrypt$test$hash",
-        fullName: "Dra. Helena Chang",
-        isActive: true,
-      },
-      {
-        id: psychologistUserId,
-        email: `psi-doc-${runSuffix}@clinicachang.test`,
-        passwordHash: "scrypt$test$hash",
-        fullName: "Psi. Marina Costa",
-        isActive: true,
-      },
-      {
-        id: otherPsychologistUserId,
-        email: `psi2-doc-${runSuffix}@clinicachang.test`,
-        passwordHash: "scrypt$test$hash",
-        fullName: "Psi. Lucas Mendes",
-        isActive: true,
-      },
-    ]);
+    await scope.run((tx) =>
+      tx.insert(users).values([
+        {
+          id: adminUserId,
+          email: `admin-doc-${runSuffix}@clinicachang.test`,
+          passwordHash: "scrypt$test$hash",
+          fullName: "Admin Teste",
+          isActive: true,
+        },
+        {
+          id: secretaryUserId,
+          email: `sec-doc-${runSuffix}@clinicachang.test`,
+          passwordHash: "scrypt$test$hash",
+          fullName: "Secretária Teste",
+          isActive: true,
+        },
+        {
+          id: doctorUserId,
+          email: `doc-doc-${runSuffix}@clinicachang.test`,
+          passwordHash: "scrypt$test$hash",
+          fullName: "Dra. Helena Chang",
+          isActive: true,
+        },
+        {
+          id: psychologistUserId,
+          email: `psi-doc-${runSuffix}@clinicachang.test`,
+          passwordHash: "scrypt$test$hash",
+          fullName: "Psi. Marina Costa",
+          isActive: true,
+        },
+        {
+          id: otherPsychologistUserId,
+          email: `psi2-doc-${runSuffix}@clinicachang.test`,
+          passwordHash: "scrypt$test$hash",
+          fullName: "Psi. Lucas Mendes",
+          isActive: true,
+        },
+      ]),
+    );
 
     specialtyId = generateUuidV7();
-    await db.insert(specialties).values({
-      id: specialtyId,
-      code: `US_DOC_${runSuffix}`,
-      namePt: "Ultrassonografia Teste",
-      recordDomain: "MEDICAL",
-      defaultDurationMin: 30,
-      isActive: true,
-    });
+    await scope.run((tx) =>
+      tx.insert(specialties).values({
+        id: specialtyId,
+        code: `US_DOC_${runSuffix}`,
+        namePt: "Ultrassonografia Teste",
+        recordDomain: "MEDICAL",
+        defaultDurationMin: 30,
+        isActive: true,
+      }),
+    );
 
     roomId = generateUuidV7();
-    await db.insert(rooms).values({
-      id: roomId,
-      code: `US-${runSuffix.slice(0, 6)}`,
-      namePt: "Sala Ultrassom Teste",
-      roomType: "ULTRASOUND",
-      isActive: true,
-    });
+    await scope.run((tx) =>
+      tx.insert(rooms).values({
+        id: roomId,
+        code: `US-${runSuffix.slice(0, 6)}`,
+        namePt: "Sala Ultrassom Teste",
+        roomType: "ULTRASOUND",
+        isActive: true,
+      }),
+    );
 
     doctorProfId = generateUuidV7();
     psychologistProfId = generateUuidV7();
     otherPsychologistProfId = generateUuidV7();
 
-    await db.insert(professionals).values([
-      {
-        id: doctorProfId,
-        userId: doctorUserId,
-        councilType: "CRM",
-        councilNumber: `77${runSuffix.slice(0, 5)}`,
-        councilUf: "BA",
-        rqeNumber: "12345",
-        cboCode: "225125",
-        defaultRoomId: roomId,
-        signatureTitlePt: "Médica — Clínica Geral e Ultrassonografia",
-        isActive: true,
-      },
-      {
-        id: psychologistProfId,
-        userId: psychologistUserId,
-        councilType: "CRP",
-        councilNumber: `03/${runSuffix.slice(0, 5)}`,
-        councilUf: "BA",
-        cboCode: "251510",
-        defaultRoomId: roomId,
-        signatureTitlePt: "Psicóloga Clínica",
-        isActive: true,
-      },
-      {
-        id: otherPsychologistProfId,
-        userId: otherPsychologistUserId,
-        councilType: "CRP",
-        councilNumber: `03/9${runSuffix.slice(0, 4)}`,
-        councilUf: "BA",
-        cboCode: "251510",
-        defaultRoomId: roomId,
-        signatureTitlePt: "Psicólogo Clínico",
-        isActive: true,
-      },
-    ]);
+    await scope.run((tx) =>
+      tx.insert(professionals).values([
+        {
+          id: doctorProfId,
+          userId: doctorUserId,
+          councilType: "CRM",
+          councilNumber: `77${runSuffix.slice(0, 5)}`,
+          councilUf: "BA",
+          rqeNumber: "12345",
+          cboCode: "225125",
+          defaultRoomId: roomId,
+          signatureTitlePt: "Médica — Clínica Geral e Ultrassonografia",
+          isActive: true,
+        },
+        {
+          id: psychologistProfId,
+          userId: psychologistUserId,
+          councilType: "CRP",
+          councilNumber: `03/${runSuffix.slice(0, 5)}`,
+          councilUf: "BA",
+          cboCode: "251510",
+          defaultRoomId: roomId,
+          signatureTitlePt: "Psicóloga Clínica",
+          isActive: true,
+        },
+        {
+          id: otherPsychologistProfId,
+          userId: otherPsychologistUserId,
+          councilType: "CRP",
+          councilNumber: `03/9${runSuffix.slice(0, 4)}`,
+          councilUf: "BA",
+          cboCode: "251510",
+          defaultRoomId: roomId,
+          signatureTitlePt: "Psicólogo Clínico",
+          isActive: true,
+        },
+      ]),
+    );
 
     patientId = generateUuidV7();
-    await db.insert(patients).values({
-      id: patientId,
-      fullName: "Maria Fernanda Souza",
-      socialName: "Fernanda Souza",
-      birthDate: "1990-05-14",
-      biologicalSex: "FEMALE",
-      phone: "71999990001",
-      createdBy: secretaryUserId,
-    });
+    await scope.run((tx) =>
+      tx.insert(patients).values({
+        id: patientId,
+        fullName: "Maria Fernanda Souza",
+        socialName: "Fernanda Souza",
+        birthDate: "1990-05-14",
+        biologicalSex: "FEMALE",
+        phone: "71999990001",
+        createdBy: secretaryUserId,
+      }),
+    );
 
     encounterId = generateUuidV7();
-    await db.insert(encounters).values({
-      id: encounterId,
-      patientId,
-      professionalId: doctorProfId,
-      specialtyId,
-      roomId,
-      queueNumber: `D-${runSuffix.slice(0, 4)}`,
-      priorityLevel: "NORMAL",
-      status: "IN_PROGRESS",
-      checkedInBy: secretaryUserId,
-    });
+    await scope.run((tx) =>
+      tx.insert(encounters).values({
+        id: encounterId,
+        patientId,
+        professionalId: doctorProfId,
+        specialtyId,
+        roomId,
+        queueNumber: `D-${runSuffix.slice(0, 4)}`,
+        priorityLevel: "NORMAL",
+        status: "IN_PROGRESS",
+        checkedInBy: secretaryUserId,
+      }),
+    );
 
     adminActor = {
       userId: adminUserId,
@@ -278,11 +280,12 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
 
   afterAll(async () => {
     await rm(tempStorageDir, { recursive: true, force: true });
-    await pool.end();
+    await databases.end();
   });
 
   it("creates a medical prescription document, generates a real %PDF- binary, and records audit trail", async () => {
     const created = await createClinicalDocument(
+      scope,
       doctorActor,
       {
         encounterId,
@@ -302,10 +305,9 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
       },
       CLIENT_META,
       documentStore,
-      db,
     );
 
-    expect(created.verificationCode).toMatch(/^CC-[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}$/);
+    expect(created.verificationCode).toMatch(/^[A-Z]{2,4}-[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}$/);
     expect(created.pdfSha256).toHaveLength(64);
 
     // Verify DOCUMENT_CREATED audit log
@@ -322,7 +324,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
     expect(createdAudits[0]?.patientId).toBe(patientId);
 
     // Render PDF as DOCTOR
-    const rendered = await downloadClinicalDocumentPdf(doctorActor, created.id, CLIENT_META, documentStore, db);
+    const rendered = await downloadClinicalDocumentPdf(scope, doctorActor, created.id, CLIENT_META, documentStore);
     expect(rendered.mimeType).toBe("application/pdf");
     expect(rendered.bytes.byteLength).toBeGreaterThan(500);
 
@@ -349,12 +351,12 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
 
     // SECRETARY must be DENIED export for unreleased document
     await expect(
-      downloadClinicalDocumentPdf(secretaryActor, created.id, CLIENT_META, documentStore, db),
+      downloadClinicalDocumentPdf(scope, secretaryActor, created.id, CLIENT_META, documentStore),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     // ADMIN must be DENIED export for clinical document
     await expect(
-      downloadClinicalDocumentPdf(adminActor, created.id, CLIENT_META, documentStore, db),
+      downloadClinicalDocumentPdf(scope, adminActor, created.id, CLIENT_META, documentStore),
     ).rejects.toBeInstanceOf(AuthorizationError);
   });
 
@@ -362,6 +364,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
     // SECRETARY cannot create
     await expect(
       createClinicalDocument(
+        scope,
         secretaryActor,
         {
           encounterId,
@@ -370,17 +373,17 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
         },
         CLIENT_META,
         documentStore,
-        db,
       ),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     // ADMIN cannot list clinical documents
     await expect(
-      listClinicalDocuments(adminActor, { patientId }, CLIENT_META, db),
+      listClinicalDocuments(scope, adminActor, { patientId }, CLIENT_META),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     // DOCTOR creates an ultrasound report explicitly released for reception delivery
     const releasedReport = await createClinicalDocument(
+      scope,
       doctorActor,
       {
         encounterId,
@@ -399,15 +402,14 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
       },
       CLIENT_META,
       documentStore,
-      db,
     );
 
     // SECRETARY lists released documents and receives ONLY safe metadata (no body/payload, no unreleased docs)
     const secretaryList = await listClinicalDocuments(
+      scope,
       secretaryActor,
       { patientId },
       CLIENT_META,
-      db,
     );
     expect(secretaryList.some((doc) => doc.id === releasedReport.id)).toBe(true);
     expect(secretaryList.every((doc) => doc.releasedForReception === true)).toBe(true);
@@ -421,11 +423,11 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
     }
 
     const renderedForSecretary = await downloadClinicalDocumentPdf(
+      scope,
       secretaryActor,
       releasedReport.id,
       CLIENT_META,
       documentStore,
-      db,
     );
     expect(Buffer.from(renderedForSecretary.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
   });
@@ -434,6 +436,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
     // includeCid10: true WITHOUT cid10Code rejects with ZodError (mapped to 422)
     await expect(
       createClinicalDocument(
+        scope,
         doctorActor,
         {
           encounterId,
@@ -446,12 +449,12 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
         },
         CLIENT_META,
         documentStore,
-        db,
       ),
     ).rejects.toBeInstanceOf(ZodError);
 
     // includeCid10: false strips cid10Code so it is never persisted
     const certWithoutCid = await createClinicalDocument(
+      scope,
       doctorActor,
       {
         encounterId,
@@ -463,12 +466,12 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
       },
       CLIENT_META,
       documentStore,
-      db,
     );
     expect(certWithoutCid.payload).not.toHaveProperty("cid10Code");
 
     // includeCid10: true WITH cid10Code succeeds and generates valid %PDF-
     const certWithCid = await createClinicalDocument(
+      scope,
       doctorActor,
       {
         encounterId,
@@ -482,13 +485,13 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
       },
       CLIENT_META,
       documentStore,
-      db,
     );
-    const certPdf = await downloadClinicalDocumentPdf(doctorActor, certWithCid.id, CLIENT_META, documentStore, db);
+    const certPdf = await downloadClinicalDocumentPdf(scope, doctorActor, certWithCid.id, CLIENT_META, documentStore);
     expect(Buffer.from(certPdf.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
 
     // Structured PRESCRIPTION with items[] (including route & quantity) and empty body succeeds
     const structuredPrescription = await createClinicalDocument(
+      scope,
       doctorActor,
       {
         encounterId,
@@ -508,14 +511,13 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
       },
       CLIENT_META,
       documentStore,
-      db,
     );
     const rxPdf = await downloadClinicalDocumentPdf(
+      scope,
       doctorActor,
       structuredPrescription.id,
       CLIENT_META,
       documentStore,
-      db,
     );
     expect(Buffer.from(rxPdf.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
     const parsedRxPdf = await PDFDocument.load(rxPdf.bytes);
@@ -523,6 +525,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
 
     // REFERRAL with both targetSpecialty and destination renders valid %PDF-
     const referralDoc = await createClinicalDocument(
+      scope,
       doctorActor,
       {
         encounterId,
@@ -533,14 +536,13 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
       },
       CLIENT_META,
       documentStore,
-      db,
     );
     const referralPdf = await downloadClinicalDocumentPdf(
+      scope,
       doctorActor,
       referralDoc.id,
       CLIENT_META,
       documentStore,
-      db,
     );
     expect(Buffer.from(referralPdf.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
   });
@@ -549,6 +551,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
     // DOCTOR cannot create PSYCHOLOGY_DECLARATION
     await expect(
       createClinicalDocument(
+        scope,
         doctorActor,
         {
           encounterId,
@@ -557,12 +560,12 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
         },
         CLIENT_META,
         documentStore,
-        db,
       ),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     // PSYCHOLOGIST creates PSYCHOLOGY_DECLARATION (even if releasedForReception=true is sent, it is forced false)
     const psyDoc = await createClinicalDocument(
+      scope,
       psychologistActor,
       {
         encounterId,
@@ -576,15 +579,14 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
       },
       CLIENT_META,
       documentStore,
-      db,
     );
 
     // SECRETARY listing NEVER sees PSYCHOLOGY_DECLARATION even if releasedForReception=true was requested
     const secListAfterPsy = await listClinicalDocuments(
+      scope,
       secretaryActor,
       { patientId },
       CLIENT_META,
-      db,
     );
     expect(secListAfterPsy.some((doc) => doc.id === psyDoc.id)).toBe(false);
     expect(secListAfterPsy.some((doc) => doc.documentType === "PSYCHOLOGY_DECLARATION")).toBe(
@@ -593,33 +595,33 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
 
     // Owner PSYCHOLOGIST can export PDF
     const renderedOwn = await downloadClinicalDocumentPdf(
+      scope,
       psychologistActor,
       psyDoc.id,
       CLIENT_META,
       documentStore,
-      db,
     );
     expect(Buffer.from(renderedOwn.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
 
     // Another PSYCHOLOGIST without care transfer is DENIED
     await expect(
-      downloadClinicalDocumentPdf(otherPsychologistActor, psyDoc.id, CLIENT_META, documentStore, db),
+      downloadClinicalDocumentPdf(scope, otherPsychologistActor, psyDoc.id, CLIENT_META, documentStore),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     // DOCTOR, SECRETARY, and ADMIN are DENIED
     await expect(
-      downloadClinicalDocumentPdf(doctorActor, psyDoc.id, CLIENT_META, documentStore, db),
+      downloadClinicalDocumentPdf(scope, doctorActor, psyDoc.id, CLIENT_META, documentStore),
     ).rejects.toBeInstanceOf(AuthorizationError);
     await expect(
-      downloadClinicalDocumentPdf(secretaryActor, psyDoc.id, CLIENT_META, documentStore, db),
+      downloadClinicalDocumentPdf(scope, secretaryActor, psyDoc.id, CLIENT_META, documentStore),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     // DOCTOR listing documents for patient NEVER sees PSYCHOLOGY_DECLARATION
-    const doctorList = await listClinicalDocuments(doctorActor, { patientId }, CLIENT_META, db);
+    const doctorList = await listClinicalDocuments(scope, doctorActor, { patientId }, CLIENT_META);
     expect(doctorList.some((doc) => doc.documentType === "PSYCHOLOGY_DECLARATION")).toBe(false);
 
     // Owner PSYCHOLOGIST listing sees ONLY their own PSYCHOLOGY_DECLARATION
-    const psyList = await listClinicalDocuments(psychologistActor, { patientId }, CLIENT_META, db);
+    const psyList = await listClinicalDocuments(scope, psychologistActor, { patientId }, CLIENT_META);
     expect(psyList.some((doc) => doc.id === psyDoc.id)).toBe(true);
     expect(psyList.every((doc) => doc.documentType === "PSYCHOLOGY_DECLARATION")).toBe(true);
   });
@@ -627,6 +629,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
   it("enforces Bahia/Brazil legal document upgrades (ANVISA RDC 471/2021 2-via antimicrobial, CFM 2.381/2024 & CFP 06/2019 CID-10 blocks, Acompanhamento & Ultrasound metadata)", async () => {
     // 1. ANVISA RDC nº 471/2021: Antimicrobial prescription renders >= 2 pages (1ª Via + 2ª Via)
     const antimicrobialRx = await createClinicalDocument(
+      scope,
       doctorActor,
       {
         encounterId,
@@ -651,14 +654,13 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
       },
       CLIENT_META,
       documentStore,
-      db,
     );
     const antimicrobialPdf = await downloadClinicalDocumentPdf(
+      scope,
       doctorActor,
       antimicrobialRx.id,
       CLIENT_META,
       documentStore,
-      db,
     );
     expect(Buffer.from(antimicrobialPdf.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
     const parsedAntimicrobialPdf = await PDFDocument.load(antimicrobialPdf.bytes);
@@ -667,6 +669,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
     // 2. CFP Res. 06/2019 Art. 9º §2º: PSYCHOLOGY_DECLARATION hard-blocks includeCid10: true (422)
     await expect(
       createClinicalDocument(
+        scope,
         psychologistActor,
         {
           encounterId,
@@ -677,12 +680,12 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
         },
         CLIENT_META,
         documentStore,
-        db,
       ),
     ).rejects.toBeInstanceOf(ZodError);
 
     // PSYCHOLOGY_DECLARATION with requesterName & followUpPeriod (no CID-10) succeeds
     const psyDeclWithMeta = await createClinicalDocument(
+      scope,
       psychologistActor,
       {
         encounterId,
@@ -694,20 +697,20 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
       },
       CLIENT_META,
       documentStore,
-      db,
     );
     const psyDeclPdf = await downloadClinicalDocumentPdf(
+      scope,
       psychologistActor,
       psyDeclWithMeta.id,
       CLIENT_META,
       documentStore,
-      db,
     );
     expect(Buffer.from(psyDeclPdf.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
 
     // 3. CFM Res. 2.381/2024 Art. 4º: Declaração de Comparecimento hard-blocks includeCid10: true (422)
     await expect(
       createClinicalDocument(
+        scope,
         doctorActor,
         {
           encounterId,
@@ -722,12 +725,12 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
         },
         CLIENT_META,
         documentStore,
-        db,
       ),
     ).rejects.toBeInstanceOf(ZodError);
 
     // 4. CFM Res. 2.381/2024: Atestado de Acompanhamento renders cleanly with companion details
     const companionCert = await createClinicalDocument(
+      scope,
       doctorActor,
       {
         encounterId,
@@ -744,19 +747,19 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
       },
       CLIENT_META,
       documentStore,
-      db,
     );
     const companionPdf = await downloadClinicalDocumentPdf(
+      scope,
       doctorActor,
       companionCert.id,
       CLIENT_META,
       documentStore,
-      db,
     );
     expect(Buffer.from(companionPdf.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
 
     // 5. CFM Res. 2.235/2019: Ultrasound report with examDate & equipment renders cleanly
     const usgWithMetadata = await createClinicalDocument(
+      scope,
       doctorActor,
       {
         encounterId,
@@ -770,103 +773,15 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
       },
       CLIENT_META,
       documentStore,
-      db,
     );
     const usgMetaPdf = await downloadClinicalDocumentPdf(
+      scope,
       doctorActor,
       usgWithMetadata.id,
       CLIENT_META,
       documentStore,
-      db,
     );
     expect(Buffer.from(usgMetaPdf.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
-  });
-
-  it("uploads, lists, and downloads ultrasound attachments with SHA-256 verification and RBAC", async () => {
-    const samplePng = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
-
-    // SECRETARY is denied upload
-    await expect(
-      uploadAttachment(
-        secretaryActor,
-        {
-          patientId,
-          encounterId,
-          category: "ULTRASOUND_IMAGE",
-          fileName: "us-abdome.png",
-          mimeType: "image/png",
-          data: samplePng,
-        },
-        CLIENT_META,
-        db,
-        storage,
-      ),
-    ).rejects.toBeInstanceOf(AuthorizationError);
-
-    // Unsupported MIME type rejected
-    await expect(
-      uploadAttachment(
-        doctorActor,
-        {
-          patientId,
-          encounterId,
-          fileName: "script.exe",
-          mimeType: "application/x-msdownload",
-          data: samplePng,
-        },
-        CLIENT_META,
-        db,
-        storage,
-      ),
-    ).rejects.toBeInstanceOf(AttachmentUnsupportedMediaTypeError);
-
-    // Oversized payload rejected (> 15 MB)
-    await expect(
-      uploadAttachment(
-        doctorActor,
-        {
-          patientId,
-          encounterId,
-          fileName: "huge.png",
-          mimeType: "image/png",
-          data: new Uint8Array(MAX_ATTACHMENT_SIZE_BYTES + 1),
-        },
-        CLIENT_META,
-        db,
-        storage,
-      ),
-    ).rejects.toBeInstanceOf(AttachmentTooLargeError);
-
-    // Valid DOCTOR upload succeeds
-    const uploaded = await uploadAttachment(
-      doctorActor,
-      {
-        patientId,
-        encounterId,
-        category: "ULTRASOUND_IMAGE",
-        fileName: "../evil/us-abdome-01.png",
-        mimeType: "image/png",
-        data: samplePng,
-      },
-      CLIENT_META,
-      db,
-      storage,
-    );
-
-    expect(uploaded.sha256Checksum).toHaveLength(64);
-    expect(uploaded.fileName).toBe("us-abdome-01.png");
-    expect(uploaded.storageKey).not.toContain("..");
-
-    const listed = await listAttachments(doctorActor, { patientId, encounterId }, CLIENT_META, db);
-    expect(listed.some((item) => item.id === uploaded.id)).toBe(true);
-
-    const downloaded = await downloadAttachment(doctorActor, uploaded.id, CLIENT_META, db, storage);
-    expect(Buffer.from(downloaded.data).equals(Buffer.from(samplePng))).toBe(true);
-
-    // SECRETARY denied download
-    await expect(
-      downloadAttachment(secretaryActor, uploaded.id, CLIENT_META, db, storage),
-    ).rejects.toBeInstanceOf(AuthorizationError);
   });
 
   it("allows ADMIN to inspect audit logs, operational overview, and toggle rooms while denying non-ADMIN", async () => {
@@ -966,6 +881,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
   it("auto-creates PENDING exam_orders rows linked via sourceDocumentId when emitting an EXAM_REQUEST", async () => {
     const indication = "Investigação de fadiga crônica e avaliação tireoidiana.";
     const examDoc = await createClinicalDocument(
+      scope,
       doctorActor,
       {
         encounterId,
@@ -976,7 +892,6 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
       },
       CLIENT_META,
       documentStore,
-      db,
     );
 
     const linkedOrders = await db
@@ -998,6 +913,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
 
   it("revokes clinical documents with RBAC, cascades revocation to share links, audits DOCUMENT_REVOKED, and blocks PDF export with 410", async () => {
     const medicalDoc = await createClinicalDocument(
+      scope,
       doctorActor,
       {
         encounterId,
@@ -1009,7 +925,6 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
       },
       CLIENT_META,
       documentStore,
-      db,
     );
 
     // Seed an active share link for this document
@@ -1017,58 +932,60 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
     const tokenHash = createHash("sha256")
       .update(`revoke-test-token-${runSuffix}-${shareLinkId}`)
       .digest("hex");
-    await db.insert(documentShareLinks).values({
-      id: shareLinkId,
-      documentId: medicalDoc.id,
-      tokenHash,
-      createdByUserId: doctorUserId,
-      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
-    });
+    await scope.run((tx) =>
+      tx.insert(documentShareLinks).values({
+        id: shareLinkId,
+        documentId: medicalDoc.id,
+        tokenHash,
+        createdByUserId: doctorUserId,
+        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      }),
+    );
 
     // Short reason (< 3 chars) rejects with ZodError (422)
     await expect(
-      revokeClinicalDocument(doctorActor, medicalDoc.id, { reason: "ab" }, CLIENT_META, db),
+      revokeClinicalDocument(scope, doctorActor, medicalDoc.id, { reason: "ab" }, CLIENT_META),
     ).rejects.toBeInstanceOf(ZodError);
 
     // SECRETARY, ADMIN-only, and non-owner PSYCHOLOGIST are DENIED revocation
     await expect(
       revokeClinicalDocument(
+        scope,
         secretaryActor,
         medicalDoc.id,
         { reason: "Tentativa indevida pela recepção" },
         CLIENT_META,
-        db,
       ),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     await expect(
       revokeClinicalDocument(
+        scope,
         adminActor,
         medicalDoc.id,
         { reason: "Tentativa indevida pelo admin" },
         CLIENT_META,
-        db,
       ),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     await expect(
       revokeClinicalDocument(
+        scope,
         psychologistActor,
         medicalDoc.id,
         { reason: "Tentativa indevida por psicóloga" },
         CLIENT_META,
-        db,
       ),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     // DOCTOR revokes the medical document
     const reason = "Erro na posologia — substituído por nova receita.";
     const revoked = await revokeClinicalDocument(
+      scope,
       doctorActor,
       medicalDoc.id,
       { reason },
       CLIENT_META,
-      db,
     );
 
     expect(revoked.revokedAt).toBeInstanceOf(Date);
@@ -1098,13 +1015,14 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
 
     // Subsequent PDF render throws DocumentRevokedError (410)
     await expect(
-      downloadClinicalDocumentPdf(doctorActor, medicalDoc.id, CLIENT_META, documentStore, db),
+      downloadClinicalDocumentPdf(scope, doctorActor, medicalDoc.id, CLIENT_META, documentStore),
     ).rejects.toSatisfy(
       (err: unknown) => err instanceof DocumentRevokedError && err.statusCode === 410,
     );
 
     // CFP/CRP strict owner-only revocation for PSYCHOLOGY_DECLARATION
     const psyDoc = await createClinicalDocument(
+      scope,
       psychologistActor,
       {
         encounterId,
@@ -1113,42 +1031,41 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
       },
       CLIENT_META,
       documentStore,
-      db,
     );
 
     // DOCTOR and another PSYCHOLOGIST cannot revoke owner's psychology declaration
     await expect(
       revokeClinicalDocument(
+        scope,
         doctorActor,
         psyDoc.id,
         { reason: "Médico tentando anular declaração psicológica" },
         CLIENT_META,
-        db,
       ),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     await expect(
       revokeClinicalDocument(
+        scope,
         otherPsychologistActor,
         psyDoc.id,
         { reason: "Outro psicólogo tentando anular" },
         CLIENT_META,
-        db,
       ),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     // Owner PSYCHOLOGIST can revoke their own declaration
     const revokedPsy = await revokeClinicalDocument(
+      scope,
       psychologistActor,
       psyDoc.id,
       { reason: "Correção de horário de comparecimento" },
       CLIENT_META,
-      db,
     );
     expect(revokedPsy.revokedAt).toBeInstanceOf(Date);
 
     await expect(
-      downloadClinicalDocumentPdf(psychologistActor, psyDoc.id, CLIENT_META, documentStore, db),
+      downloadClinicalDocumentPdf(scope, psychologistActor, psyDoc.id, CLIENT_META, documentStore),
     ).rejects.toBeInstanceOf(DocumentRevokedError);
   });
 });

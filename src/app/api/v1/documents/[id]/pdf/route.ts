@@ -34,13 +34,14 @@ export async function GET(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
     const { id } = await context.params;
     const documentId = documentIdParamSchema.parse(id);
     const clientMeta = extractRequestClientMetadata(request.headers);
     const rendered = await downloadClinicalDocumentPdf(
+      scope,
       actor,
       documentId,
       clientMeta,

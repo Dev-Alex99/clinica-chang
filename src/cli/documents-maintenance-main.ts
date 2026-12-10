@@ -1,4 +1,5 @@
-import { closeDbPool, getDb } from "@/db";
+import { closeDbPool } from "@/db";
+import { createTenantScope } from "@/db/tenant-scope";
 import {
   createDocumentObjectStore,
   createDocumentObjectStoreJanitor,
@@ -24,7 +25,7 @@ async function main(): Promise<void> {
   let deps: DocumentsMaintenanceDependencies;
   try {
     deps = {
-      db: getDb(),
+      openScope: (clinicId) => createTenantScope(clinicId),
       documentStore: createDocumentObjectStore(),
       janitor: createDocumentObjectStoreJanitor(),
       stdout: process.stdout,

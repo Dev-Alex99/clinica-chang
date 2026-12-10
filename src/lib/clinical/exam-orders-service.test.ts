@@ -1,10 +1,7 @@
 import { and, eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ZodError } from "zod";
 import type { AppDatabase } from "@/db";
-import * as schema from "@/db/schema";
 import {
   attachments,
   auditLogs,
@@ -13,6 +10,9 @@ import {
   users,
 } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
+import type { TenantScope } from "@/db/tenant-scope";
+import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
+import type { TestDatabases } from "@/test/test-clinic";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
@@ -26,7 +26,8 @@ import {
 } from "./exam-orders-service";
 
 describe("Exam orders service integration tests", () => {
-  let pool: Pool;
+  let databases: TestDatabases;
+  let scope: TenantScope;
   let db: AppDatabase;
 
   const runSuffix = generateUuidV7().replace(/-/g, "").slice(-10);
@@ -50,10 +51,9 @@ describe("Exam orders service integration tests", () => {
   };
 
   beforeAll(async () => {
-    pool = new Pool({
-      connectionString: inject("testDatabaseUrl"),
-    });
-    db = drizzle(pool, { schema });
+    databases = openTestDatabases();
+    db = databases.owner;
+    scope = (await createTestClinic(databases)).scope;
 
     const doctorUserId = generateUuidV7();
     const doctorProfId = generateUuidV7();
@@ -65,105 +65,113 @@ describe("Exam orders service integration tests", () => {
     const dummyHash =
       "scrypt$N=16384,r=8,p=1$00112233445566778899aabbccddeeff$00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
 
-    await db.insert(users).values([
-      {
-        id: doctorUserId,
-        email: `doc.exam.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Dr. Carlos Chang Exames",
-      },
-      {
-        id: psychUserId,
-        email: `psy.exam.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Dra. Helena Psicóloga Exames",
-      },
-      {
-        id: secretaryUserId,
-        email: `sec.exam.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Secretária Exames Teste",
-      },
-      {
-        id: adminUserId,
-        email: `adm.exam.${runSuffix}@clinicachang.local`,
-        passwordHash: dummyHash,
-        fullName: "Admin Exames Teste",
-      },
-    ]);
+    await scope.run((tx) =>
+      tx.insert(users).values([
+        {
+          id: doctorUserId,
+          email: `doc.exam.${runSuffix}@clinicachang.local`,
+          passwordHash: dummyHash,
+          fullName: "Dr. Carlos Chang Exames",
+        },
+        {
+          id: psychUserId,
+          email: `psy.exam.${runSuffix}@clinicachang.local`,
+          passwordHash: dummyHash,
+          fullName: "Dra. Helena Psicóloga Exames",
+        },
+        {
+          id: secretaryUserId,
+          email: `sec.exam.${runSuffix}@clinicachang.local`,
+          passwordHash: dummyHash,
+          fullName: "Secretária Exames Teste",
+        },
+        {
+          id: adminUserId,
+          email: `adm.exam.${runSuffix}@clinicachang.local`,
+          passwordHash: dummyHash,
+          fullName: "Admin Exames Teste",
+        },
+      ]),
+    );
 
-    await db.insert(professionals).values([
-      {
-        id: doctorProfId,
-        userId: doctorUserId,
-        councilType: "CRM",
-        councilNumber: `E${runSuffix.slice(-6)}`,
-        councilUf: "BA",
-        cboCode: "225125",
-        signatureTitlePt: `Dr. Carlos Chang Exames — CRM-BA E${runSuffix.slice(-6)}`,
-      },
-      {
-        id: psychProfId,
-        userId: psychUserId,
-        councilType: "CRP",
-        councilNumber: `P${runSuffix.slice(-6)}`,
-        councilUf: "BA",
-        cboCode: "251510",
-        signatureTitlePt: `Dra. Helena Psicóloga Exames — CRP-03 P${runSuffix.slice(-6)}`,
-      },
-    ]);
+    await scope.run((tx) =>
+      tx.insert(professionals).values([
+        {
+          id: doctorProfId,
+          userId: doctorUserId,
+          councilType: "CRM",
+          councilNumber: `E${runSuffix.slice(-6)}`,
+          councilUf: "BA",
+          cboCode: "225125",
+          signatureTitlePt: `Dr. Carlos Chang Exames — CRM-BA E${runSuffix.slice(-6)}`,
+        },
+        {
+          id: psychProfId,
+          userId: psychUserId,
+          councilType: "CRP",
+          councilNumber: `P${runSuffix.slice(-6)}`,
+          councilUf: "BA",
+          cboCode: "251510",
+          signatureTitlePt: `Dra. Helena Psicóloga Exames — CRP-03 P${runSuffix.slice(-6)}`,
+        },
+      ]),
+    );
 
     patientId = generateUuidV7();
     otherPatientId = generateUuidV7();
-    await db.insert(patients).values([
-      {
-        id: patientId,
-        fullName: `Paciente Exames ${runSuffix}`,
-        birthDate: "1982-04-12",
-        biologicalSex: "FEMALE",
-        motherName: "Maria Teste",
-        phone: "71988887777",
-        createdBy: secretaryUserId,
-      },
-      {
-        id: otherPatientId,
-        fullName: `Outro Paciente Exames ${runSuffix}`,
-        birthDate: "1990-02-01",
-        biologicalSex: "MALE",
-        motherName: "Joana Teste",
-        phone: "71977776666",
-        createdBy: secretaryUserId,
-      },
-    ]);
+    await scope.run((tx) =>
+      tx.insert(patients).values([
+        {
+          id: patientId,
+          fullName: `Paciente Exames ${runSuffix}`,
+          birthDate: "1982-04-12",
+          biologicalSex: "FEMALE",
+          motherName: "Maria Teste",
+          phone: "71988887777",
+          createdBy: secretaryUserId,
+        },
+        {
+          id: otherPatientId,
+          fullName: `Outro Paciente Exames ${runSuffix}`,
+          birthDate: "1990-02-01",
+          biologicalSex: "MALE",
+          motherName: "Joana Teste",
+          phone: "71977776666",
+          createdBy: secretaryUserId,
+        },
+      ]),
+    );
 
     labAttachmentId = generateUuidV7();
     otherPatientAttachmentId = generateUuidV7();
-    await db.insert(attachments).values([
-      {
-        id: labAttachmentId,
-        patientId,
-        category: "EXTERNAL_EXAM",
-        fileName: "hemograma-completo.pdf",
-        mimeType: "application/pdf",
-        sizeBytes: 124500,
-        storageBucket: "clinica-chang-test",
-        storageKey: `exams/${runSuffix}/hemograma-completo.pdf`,
-        sha256Checksum: "a".repeat(64),
-        uploadedBy: secretaryUserId,
-      },
-      {
-        id: otherPatientAttachmentId,
-        patientId: otherPatientId,
-        category: "EXTERNAL_EXAM",
-        fileName: "outro-exame.pdf",
-        mimeType: "application/pdf",
-        sizeBytes: 98200,
-        storageBucket: "clinica-chang-test",
-        storageKey: `exams/${runSuffix}/outro-exame.pdf`,
-        sha256Checksum: "b".repeat(64),
-        uploadedBy: secretaryUserId,
-      },
-    ]);
+    await scope.run((tx) =>
+      tx.insert(attachments).values([
+        {
+          id: labAttachmentId,
+          patientId,
+          category: "EXTERNAL_EXAM",
+          fileName: "hemograma-completo.pdf",
+          mimeType: "application/pdf",
+          sizeBytes: 124500,
+          storageBucket: "clinica-chang-test",
+          storageKey: `exams/${runSuffix}/hemograma-completo.pdf`,
+          sha256Checksum: "a".repeat(64),
+          uploadedBy: secretaryUserId,
+        },
+        {
+          id: otherPatientAttachmentId,
+          patientId: otherPatientId,
+          category: "EXTERNAL_EXAM",
+          fileName: "outro-exame.pdf",
+          mimeType: "application/pdf",
+          sizeBytes: 98200,
+          storageBucket: "clinica-chang-test",
+          storageKey: `exams/${runSuffix}/outro-exame.pdf`,
+          sha256Checksum: "b".repeat(64),
+          uploadedBy: secretaryUserId,
+        },
+      ]),
+    );
 
     doctorActor = {
       userId: doctorUserId,
@@ -205,11 +213,12 @@ describe("Exam orders service integration tests", () => {
   });
 
   afterAll(async () => {
-    await pool.end();
+    await databases.end();
   });
 
   it("creates PENDING exam orders with fail-closed audit logs", async () => {
     const created = await createExamOrder(
+      scope,
       doctorActor,
       {
         patientId,
@@ -218,7 +227,6 @@ describe("Exam orders service integration tests", () => {
         clinicalIndication: "Investigação de anemia ferropriva.",
       },
       clientMeta,
-      db,
     );
 
     primaryOrderId = created.id;
@@ -232,6 +240,7 @@ describe("Exam orders service integration tests", () => {
     expect(created.resultAttachment).toBeNull();
 
     const pendingOrder = await createExamOrder(
+      scope,
       doctorActor,
       {
         patientId,
@@ -240,11 +249,11 @@ describe("Exam orders service integration tests", () => {
         clinicalIndication: "Rastreamento de hipotireoidismo.",
       },
       clientMeta,
-      db,
     );
     pendingOrderId = pendingOrder.id;
 
     const cancellable = await createExamOrder(
+      scope,
       doctorActor,
       {
         patientId,
@@ -253,7 +262,6 @@ describe("Exam orders service integration tests", () => {
         clinicalIndication: "Tosse persistente.",
       },
       clientMeta,
-      db,
     );
     cancellableOrderId = cancellable.id;
 
@@ -274,6 +282,7 @@ describe("Exam orders service integration tests", () => {
 
   it("allows SECRETARY to attach a lab PDF (marking RESULT_RECEIVED) with redacted clinical fields", async () => {
     const received = await updateExamOrder(
+      scope,
       secretaryActor,
       primaryOrderId,
       {
@@ -281,7 +290,6 @@ describe("Exam orders service integration tests", () => {
         resultDate: "2026-11-28",
       },
       clientMeta,
-      db,
     );
 
     expect(received.id).toBe(primaryOrderId);
@@ -301,6 +309,7 @@ describe("Exam orders service integration tests", () => {
 
   it("allows DOCTOR to review and record clinical interpretation, and cancel orders", async () => {
     const reviewed = await updateExamOrder(
+      scope,
       doctorActor,
       primaryOrderId,
       {
@@ -310,7 +319,6 @@ describe("Exam orders service integration tests", () => {
         resultAttachmentId: labAttachmentId,
       },
       clientMeta,
-      db,
     );
 
     expect(reviewed.status).toBe("REVIEWED");
@@ -321,23 +329,23 @@ describe("Exam orders service integration tests", () => {
     expect(reviewed.resultAttachment?.fileName).toBe("hemograma-completo.pdf");
 
     const cancelled = await updateExamOrder(
+      scope,
       doctorActor,
       cancellableOrderId,
       {
         status: "CANCELLED",
       },
       clientMeta,
-      db,
     );
     expect(cancelled.status).toBe("CANCELLED");
 
     await expect(
       updateExamOrder(
+        scope,
         doctorActor,
         cancellableOrderId,
         { resultSummary: "Tentativa após cancelamento." },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(ClinicalValidationError);
 
@@ -354,7 +362,7 @@ describe("Exam orders service integration tests", () => {
   });
 
   it("enforces role-scoped listExamOrders visibility for DOCTOR and SECRETARY, denying PSYCHOLOGIST", async () => {
-    const doctorList = await listExamOrders(doctorActor, { patientId }, clientMeta, db);
+    const doctorList = await listExamOrders(scope, doctorActor, { patientId }, clientMeta);
     expect(doctorList).toHaveLength(3);
     const doctorReviewed = doctorList.find((item) => item.id === primaryOrderId);
     expect(doctorReviewed?.resultSummary).toBe("Hemoglobina 10.4 g/dL, microcitose discreta.");
@@ -362,10 +370,10 @@ describe("Exam orders service integration tests", () => {
     expect(doctorReviewed?.clinicalIndication).toBe("Investigação de anemia ferropriva.");
 
     await expect(
-      listExamOrders(psychologistActor, { patientId }, clientMeta, db),
+      listExamOrders(scope, psychologistActor, { patientId }, clientMeta),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
-    const secretaryList = await listExamOrders(secretaryActor, { patientId }, clientMeta, db);
+    const secretaryList = await listExamOrders(scope, secretaryActor, { patientId }, clientMeta);
     expect(secretaryList).toHaveLength(1);
     expect(secretaryList[0]?.id).toBe(pendingOrderId);
     expect(secretaryList[0]?.status).toBe("PENDING");
@@ -375,10 +383,10 @@ describe("Exam orders service integration tests", () => {
     expect(secretaryList[0]?.resultClassification).toBeNull();
 
     const secretaryReviewedQuery = await listExamOrders(
+      scope,
       secretaryActor,
       { patientId, status: "REVIEWED" },
       clientMeta,
-      db,
     );
     expect(secretaryReviewedQuery).toHaveLength(0);
 
@@ -396,16 +404,16 @@ describe("Exam orders service integration tests", () => {
 
   it("enforces strict RBAC denials (403) across roles and operations", async () => {
     await expect(
-      listExamOrders(adminActor, { patientId }, clientMeta, db),
+      listExamOrders(scope, adminActor, { patientId }, clientMeta),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     for (const deniedCreator of [secretaryActor, psychologistActor, adminActor]) {
       await expect(
         createExamOrder(
+          scope,
           deniedCreator,
           { patientId, examName: "Glicemia de Jejum" },
           clientMeta,
-          db,
         ),
       ).rejects.toBeInstanceOf(AuthorizationError);
     }
@@ -413,91 +421,91 @@ describe("Exam orders service integration tests", () => {
     for (const deniedUpdater of [psychologistActor, adminActor]) {
       await expect(
         updateExamOrder(
+          scope,
           deniedUpdater,
           pendingOrderId,
           { resultAttachmentId: labAttachmentId },
           clientMeta,
-          db,
         ),
       ).rejects.toBeInstanceOf(AuthorizationError);
     }
 
     await expect(
       updateExamOrder(
+        scope,
         secretaryActor,
         pendingOrderId,
         { resultSummary: "Interpretação indevida pela recepção." },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     await expect(
       updateExamOrder(
+        scope,
         secretaryActor,
         pendingOrderId,
         { resultClassification: "NORMAL", resultAttachmentId: labAttachmentId },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     await expect(
       updateExamOrder(
+        scope,
         secretaryActor,
         pendingOrderId,
         { status: "CANCELLED" },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(AuthorizationError);
   });
 
   it("rejects unknown patients, unknown orders, cross-patient attachments, and invalid payloads", async () => {
     await expect(
-      listExamOrders(doctorActor, { patientId: generateUuidV7() }, clientMeta, db),
+      listExamOrders(scope, doctorActor, { patientId: generateUuidV7() }, clientMeta),
     ).rejects.toBeInstanceOf(PatientNotFoundError);
 
     await expect(
       createExamOrder(
+        scope,
         doctorActor,
         { patientId: generateUuidV7(), examName: "Ureia e Creatinina" },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(PatientNotFoundError);
 
     await expect(
       updateExamOrder(
+        scope,
         doctorActor,
         generateUuidV7(),
         { status: "CANCELLED" },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(ExamOrderNotFoundError);
 
     await expect(
       updateExamOrder(
+        scope,
         secretaryActor,
         pendingOrderId,
         { resultAttachmentId: otherPatientAttachmentId },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(ClinicalValidationError);
 
     await expect(
       createExamOrder(
+        scope,
         doctorActor,
         { patientId, examName: "A" },
         clientMeta,
-        db,
       ),
     ).rejects.toBeInstanceOf(ZodError);
 
     await expect(
-      updateExamOrder(doctorActor, pendingOrderId, {}, clientMeta, db),
+      updateExamOrder(scope, doctorActor, pendingOrderId, {}, clientMeta),
     ).rejects.toBeInstanceOf(ZodError);
   });
 });

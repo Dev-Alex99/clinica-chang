@@ -3,12 +3,9 @@ import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { and, eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
 import { PDFDocument } from "pdf-lib";
-import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { AppDatabase } from "@/db";
-import * as schema from "@/db/schema";
 import {
   auditLogs,
   clinicSettings,
@@ -22,6 +19,9 @@ import {
   users,
 } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
+import type { TenantScope } from "@/db/tenant-scope";
+import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
+import type { TestDatabases } from "@/test/test-clinic";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { LocalFilesystemObjectStore } from "@/lib/storage/local-object-store";
@@ -46,7 +46,8 @@ function sha256Hex(bytes: Uint8Array): string {
 }
 
 describe("Issued document PDFs are stored once and served byte for byte", () => {
-  let pool: Pool;
+  let databases: TestDatabases;
+  let scope: TenantScope;
   let db: AppDatabase;
   let storageDir: string;
   let store: LocalFilesystemObjectStore;
@@ -61,6 +62,7 @@ describe("Issued document PDFs are stored once and served byte for byte", () => 
 
   async function issueReleasedPrescription(): Promise<{ id: string; pdfSha256: string | null }> {
     return createClinicalDocument(
+      scope,
       doctorActor,
       {
         encounterId,
@@ -72,13 +74,12 @@ describe("Issued document PDFs are stored once and served byte for byte", () => 
       },
       CLIENT_META,
       store,
-      db,
     );
   }
 
   async function downloadShared(documentId: string): Promise<Uint8Array> {
-    const share = await createDocumentShareLink(doctorActor, documentId, {}, CLIENT_META, db);
-    const { pdfBytes } = await downloadSharedDocumentPdf(share.token, cpfLast4, CLIENT_META, store, db);
+    const share = await createDocumentShareLink(scope, doctorActor, documentId, {}, CLIENT_META);
+    const { pdfBytes } = await downloadSharedDocumentPdf(share.token, cpfLast4, CLIENT_META, store, databases.app);
     return pdfBytes;
   }
 
@@ -110,87 +111,100 @@ describe("Issued document PDFs are stored once and served byte for byte", () => 
   }
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: inject("testDatabaseUrl") });
-    db = drizzle(pool, { schema });
+    databases = openTestDatabases();
+    db = databases.owner;
+    scope = (await createTestClinic(databases)).scope;
     storageDir = await mkdtemp(join(tmpdir(), "clinica-chang-issued-pdf-"));
     store = new LocalFilesystemObjectStore(storageDir, "test-documents");
 
     const doctorUserId = generateUuidV7();
     const secretaryUserId = generateUuidV7();
-    await db.insert(users).values([
-      {
-        id: doctorUserId,
-        email: `doc-pdf-${runSuffix}@clinicachang.test`,
-        passwordHash: "scrypt$test$hash",
-        fullName: "Dra. Helena Chang",
-      },
-      {
-        id: secretaryUserId,
-        email: `sec-pdf-${runSuffix}@clinicachang.test`,
-        passwordHash: "scrypt$test$hash",
-        fullName: "Secretária PDF",
-      },
-    ]);
+    await scope.run((tx) =>
+      tx.insert(users).values([
+        {
+          id: doctorUserId,
+          email: `doc-pdf-${runSuffix}@clinicachang.test`,
+          passwordHash: "scrypt$test$hash",
+          fullName: "Dra. Helena Chang",
+        },
+        {
+          id: secretaryUserId,
+          email: `sec-pdf-${runSuffix}@clinicachang.test`,
+          passwordHash: "scrypt$test$hash",
+          fullName: "Secretária PDF",
+        },
+      ]),
+    );
 
     const specialtyId = generateUuidV7();
-    await db.insert(specialties).values({
-      id: specialtyId,
-      code: `PDF_${runSuffix}`,
-      namePt: "Clínica Geral PDF",
-      recordDomain: "MEDICAL",
-      defaultDurationMin: 30,
-    });
+    await scope.run((tx) =>
+      tx.insert(specialties).values({
+        id: specialtyId,
+        code: `PDF_${runSuffix}`,
+        namePt: "Clínica Geral PDF",
+        recordDomain: "MEDICAL",
+        defaultDurationMin: 30,
+      }),
+    );
 
     const roomId = generateUuidV7();
-    await db.insert(rooms).values({
-      id: roomId,
-      code: `PD-${runSuffix.slice(0, 6)}`,
-      namePt: "Consultório PDF",
-      roomType: "GENERAL",
-    });
+    await scope.run((tx) =>
+      tx.insert(rooms).values({
+        id: roomId,
+        code: `PD-${runSuffix.slice(0, 6)}`,
+        namePt: "Consultório PDF",
+        roomType: "GENERAL",
+      }),
+    );
 
     const doctorProfId = generateUuidV7();
     const councilNumber = `55${runSuffix.slice(0, 5)}`;
-    await db.insert(professionals).values({
-      id: doctorProfId,
-      userId: doctorUserId,
-      councilType: "CRM",
-      councilNumber,
-      councilUf: "BA",
-      cboCode: "225125",
-      defaultRoomId: roomId,
-      signatureTitlePt: "Médica — Clínica Geral",
-    });
+    await scope.run((tx) =>
+      tx.insert(professionals).values({
+        id: doctorProfId,
+        userId: doctorUserId,
+        councilType: "CRM",
+        councilNumber,
+        councilUf: "BA",
+        cboCode: "225125",
+        defaultRoomId: roomId,
+        signatureTitlePt: "Médica — Clínica Geral",
+      }),
+    );
 
     patientId = generateUuidV7();
     const cpfSeed = BigInt(`0x${runSuffix}`).toString(10).padStart(7, "0").slice(-7);
-    await db.insert(patients).values({
-      id: patientId,
-      fullName: "Joana Pereira Lima",
-      birthDate: "1985-09-30",
-      biologicalSex: "FEMALE",
-      cpf: `${cpfSeed}${cpfLast4}`,
-      phone: "71988887777",
-      addressStreet: "Rua das Acácias",
-      addressNumber: "45",
-      addressCity: "Pau Brasil",
-      addressUf: "BA",
-      addressCep: "45890000",
-      createdBy: secretaryUserId,
-    });
+    await scope.run((tx) =>
+      tx.insert(patients).values({
+        id: patientId,
+        fullName: "Joana Pereira Lima",
+        birthDate: "1985-09-30",
+        biologicalSex: "FEMALE",
+        cpf: `${cpfSeed}${cpfLast4}`,
+        phone: "71988887777",
+        addressStreet: "Rua das Acácias",
+        addressNumber: "45",
+        addressCity: "Pau Brasil",
+        addressUf: "BA",
+        addressCep: "45890000",
+        createdBy: secretaryUserId,
+      }),
+    );
 
     encounterId = generateUuidV7();
-    await db.insert(encounters).values({
-      id: encounterId,
-      patientId,
-      professionalId: doctorProfId,
-      specialtyId,
-      roomId,
-      queueNumber: `P-${runSuffix.slice(0, 4)}`,
-      priorityLevel: "NORMAL",
-      status: "IN_PROGRESS",
-      checkedInBy: secretaryUserId,
-    });
+    await scope.run((tx) =>
+      tx.insert(encounters).values({
+        id: encounterId,
+        patientId,
+        professionalId: doctorProfId,
+        specialtyId,
+        roomId,
+        queueNumber: `P-${runSuffix.slice(0, 4)}`,
+        priorityLevel: "NORMAL",
+        status: "IN_PROGRESS",
+        checkedInBy: secretaryUserId,
+      }),
+    );
 
     doctorActor = {
       userId: doctorUserId,
@@ -215,14 +229,14 @@ describe("Issued document PDFs are stored once and served byte for byte", () => 
 
   afterAll(async () => {
     await rm(storageDir, { recursive: true, force: true });
-    await pool.end();
+    await databases.end();
   });
 
   it("serves the doctor, reception and shared-link downloads the exact bytes hashed at issue", async () => {
     const created = await issueReleasedPrescription();
 
-    const forDoctor = await downloadClinicalDocumentPdf(doctorActor, created.id, CLIENT_META, store, db);
-    const forReception = await downloadClinicalDocumentPdf(secretaryActor, created.id, CLIENT_META, store, db);
+    const forDoctor = await downloadClinicalDocumentPdf(scope, doctorActor, created.id, CLIENT_META, store);
+    const forReception = await downloadClinicalDocumentPdf(scope, secretaryActor, created.id, CLIENT_META, store);
     const forPatient = await downloadShared(created.id);
 
     expect(sha256Hex(forDoctor.bytes)).toBe(created.pdfSha256);
@@ -234,7 +248,7 @@ describe("Issued document PDFs are stored once and served byte for byte", () => 
 
   it("keeps serving the issued bytes after the clinic settings and the patient address change", async () => {
     const created = await issueReleasedPrescription();
-    const before = await downloadClinicalDocumentPdf(doctorActor, created.id, CLIENT_META, store, db);
+    const before = await downloadClinicalDocumentPdf(scope, doctorActor, created.id, CLIENT_META, store);
 
     const [previousSettings] = await db.select().from(clinicSettings).where(eq(clinicSettings.id, "default"));
     try {
@@ -245,7 +259,7 @@ describe("Issued document PDFs are stored once and served byte for byte", () => 
         .set({ addressStreet: "Travessa Mudou", addressNumber: "999", addressCity: "Itabuna" })
         .where(eq(patients.id, patientId));
 
-      const after = await downloadClinicalDocumentPdf(doctorActor, created.id, CLIENT_META, store, db);
+      const after = await downloadClinicalDocumentPdf(scope, doctorActor, created.id, CLIENT_META, store);
       const shared = await downloadShared(created.id);
 
       expect(Buffer.from(after.bytes).equals(Buffer.from(before.bytes))).toBe(true);
@@ -253,7 +267,7 @@ describe("Issued document PDFs are stored once and served byte for byte", () => 
 
       // A document issued from now on does pick up the new settings.
       const reissued = await issueReleasedPrescription();
-      const reissuedPdf = await downloadClinicalDocumentPdf(doctorActor, reissued.id, CLIENT_META, store, db);
+      const reissuedPdf = await downloadClinicalDocumentPdf(scope, doctorActor, reissued.id, CLIENT_META, store);
       const parsed = await PDFDocument.load(reissuedPdf.bytes);
       expect(parsed.getTitle()).toContain(changedName);
     } finally {
@@ -263,14 +277,14 @@ describe("Issued document PDFs are stored once and served byte for byte", () => 
 
   it("names the clinic from clinic_settings on the shared-link page, not from the environment", async () => {
     const created = await issueReleasedPrescription();
-    const share = await createDocumentShareLink(doctorActor, created.id, {}, CLIENT_META, db);
+    const share = await createDocumentShareLink(scope, doctorActor, created.id, {}, CLIENT_META);
 
     const [previousSettings] = await db.select().from(clinicSettings).where(eq(clinicSettings.id, "default"));
     try {
       const configuredName = `Clínica Configurada ${runSuffix}`;
       await setClinicSettings({ clinicName: configuredName, address: "Av. Central, 10", city: "Pau Brasil/BA" });
 
-      const meta = await getPublicDocumentShareMeta(share.token, db);
+      const meta = await getPublicDocumentShareMeta(share.token, databases.app);
 
       expect(meta.clinicName).toBe(configuredName);
     } finally {
@@ -297,7 +311,7 @@ describe("Issued document PDFs are stored once and served byte for byte", () => 
       error.userMessagePtBr === "Falha de integridade do documento. Contate o administrador.";
 
     await expect(
-      downloadClinicalDocumentPdf(doctorActor, created.id, CLIENT_META, store, db),
+      downloadClinicalDocumentPdf(scope, doctorActor, created.id, CLIENT_META, store),
     ).rejects.toSatisfy(isIntegrityFailure);
     await expect(downloadShared(created.id)).rejects.toSatisfy(isIntegrityFailure);
 
@@ -307,20 +321,22 @@ describe("Issued document PDFs are stored once and served byte for byte", () => 
 
   it("answers 409 for a document without a stored file until the backfill archives it once", async () => {
     const legacyId = generateUuidV7();
-    await db.insert(clinicalDocuments).values({
-      id: legacyId,
-      encounterId,
-      patientId,
-      professionalId: doctorActor.professionalId ?? "",
-      documentType: "PRESCRIPTION",
-      payload: { schemaVersion: 1, body: "Receita antiga", releasedForReception: true },
-      verificationCode: `CC-LG${runSuffix.slice(0, 2).toUpperCase()}-${runSuffix.slice(2, 6).toUpperCase()}`,
-      pdfSha256: "a".repeat(64),
-      issuedAt: new Date("2026-01-15T12:00:00.000Z"),
-    });
+    await scope.run((tx) =>
+      tx.insert(clinicalDocuments).values({
+        id: legacyId,
+        encounterId,
+        patientId,
+        professionalId: doctorActor.professionalId ?? "",
+        documentType: "PRESCRIPTION",
+        payload: { schemaVersion: 1, body: "Receita antiga", releasedForReception: true },
+        verificationCode: `CC-LG${runSuffix.slice(0, 2).toUpperCase()}-${runSuffix.slice(2, 6).toUpperCase()}`,
+        pdfSha256: "a".repeat(64),
+        issuedAt: new Date("2026-01-15T12:00:00.000Z"),
+      }),
+    );
 
     await expect(
-      downloadClinicalDocumentPdf(doctorActor, legacyId, CLIENT_META, store, db),
+      downloadClinicalDocumentPdf(scope, doctorActor, legacyId, CLIENT_META, store),
     ).rejects.toSatisfy(
       (error: unknown) =>
         error instanceof DocumentPdfNotStoredError &&
@@ -329,14 +345,14 @@ describe("Issued document PDFs are stored once and served byte for byte", () => 
           "O PDF deste documento ainda não foi arquivado. Contate o administrador.",
     );
 
-    const firstRun = await backfillMissingDocumentPdfs(store, db, { documentIds: [legacyId] });
-    const secondRun = await backfillMissingDocumentPdfs(store, db, { documentIds: [legacyId] });
+    const firstRun = await backfillMissingDocumentPdfs(scope, store, { documentIds: [legacyId] });
+    const secondRun = await backfillMissingDocumentPdfs(scope, store, { documentIds: [legacyId] });
 
     expect(firstRun.backfilled).toContain(legacyId);
     expect(secondRun.backfilled).not.toContain(legacyId);
     expect(await auditActionsFor(legacyId, "DOCUMENT_PDF_BACKFILLED")).toBe(1);
 
-    const downloaded = await downloadClinicalDocumentPdf(doctorActor, legacyId, CLIENT_META, store, db);
+    const downloaded = await downloadClinicalDocumentPdf(scope, doctorActor, legacyId, CLIENT_META, store);
     expect(downloaded.fileKind).toBe("LEGACY_REGENERATED_PDF");
     expect(Buffer.from(downloaded.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
     expect(downloaded.sha256).not.toBe("a".repeat(64));

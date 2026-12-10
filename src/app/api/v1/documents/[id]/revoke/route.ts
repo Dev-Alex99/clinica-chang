@@ -33,7 +33,7 @@ export async function POST(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let body: unknown;
   try {
@@ -50,7 +50,7 @@ export async function POST(
     const documentId = documentIdParamSchema.parse(id);
     const parsedInput = revokeClinicalDocumentSchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const document = await revokeClinicalDocument(actor, documentId, parsedInput, clientMeta);
+    const document = await revokeClinicalDocument(scope, actor, documentId, parsedInput, clientMeta);
 
     return jsonResponse({ document }, 200);
   } catch (error: unknown) {
