@@ -18,6 +18,7 @@
     "test:components": "vitest run --project components",
     "test:watch": "vitest",
     "verify": "node scripts/verify.mjs",
+    "docker:smoke": "node scripts/docker-smoke.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:rebase-migrations": "tsx src/cli/rebase-migrations-main.ts",
