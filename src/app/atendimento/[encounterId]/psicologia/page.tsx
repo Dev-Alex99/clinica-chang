@@ -4,7 +4,6 @@ import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { PsychologyEncounterWorkspace } from "@/components/atendimento/psychology-encounter-workspace";
 import { AppShell } from "@/components/layout/app-shell";
-import { getDb } from "@/db";
 import { encounters, patients, rooms, specialties } from "@/db/schema";
 import { hasActiveCouncil, hasRole } from "@/lib/auth/roles";
 import { requireTenantPageContext } from "@/lib/auth/tenant-context";
@@ -49,36 +48,37 @@ export default async function PsychologyEncounterPage({
     notFound();
   }
 
-  const db = getDb();
-  const [row] = await db
-    .select({
-      encounterId: encounters.id,
-      professionalId: encounters.professionalId,
-      status: encounters.status,
-      version: encounters.version,
-      queueNumber: encounters.queueNumber,
-      priorityLevel: encounters.priorityLevel,
-      checkedInAt: encounters.checkedInAt,
-      startedAt: encounters.startedAt,
-      finishedAt: encounters.finishedAt,
-      patientId: patients.id,
-      patientFullName: patients.fullName,
-      patientSocialName: patients.socialName,
-      patientBirthDate: patients.birthDate,
-      patientCpf: patients.cpf,
-      patientBiologicalSex: patients.biologicalSex,
-      patientPhone: patients.phone,
-      roomCode: rooms.code,
-      roomName: rooms.namePt,
-      specialtyId: specialties.id,
-      specialtyName: specialties.namePt,
-    })
-    .from(encounters)
-    .innerJoin(patients, eq(encounters.patientId, patients.id))
-    .innerJoin(rooms, eq(encounters.roomId, rooms.id))
-    .innerJoin(specialties, eq(encounters.specialtyId, specialties.id))
-    .where(eq(encounters.id, parsedId.data))
-    .limit(1);
+  const [row] = await tenant.scope.run((tx) =>
+    tx
+      .select({
+        encounterId: encounters.id,
+        professionalId: encounters.professionalId,
+        status: encounters.status,
+        version: encounters.version,
+        queueNumber: encounters.queueNumber,
+        priorityLevel: encounters.priorityLevel,
+        checkedInAt: encounters.checkedInAt,
+        startedAt: encounters.startedAt,
+        finishedAt: encounters.finishedAt,
+        patientId: patients.id,
+        patientFullName: patients.fullName,
+        patientSocialName: patients.socialName,
+        patientBirthDate: patients.birthDate,
+        patientCpf: patients.cpf,
+        patientBiologicalSex: patients.biologicalSex,
+        patientPhone: patients.phone,
+        roomCode: rooms.code,
+        roomName: rooms.namePt,
+        specialtyId: specialties.id,
+        specialtyName: specialties.namePt,
+      })
+      .from(encounters)
+      .innerJoin(patients, eq(encounters.patientId, patients.id))
+      .innerJoin(rooms, eq(encounters.roomId, rooms.id))
+      .innerJoin(specialties, eq(encounters.specialtyId, specialties.id))
+      .where(eq(encounters.id, parsedId.data))
+      .limit(1),
+  );
 
   if (row === undefined) {
     notFound();

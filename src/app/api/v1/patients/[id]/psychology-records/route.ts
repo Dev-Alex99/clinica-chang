@@ -95,13 +95,13 @@ export async function GET(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   try {
     const { id } = await context.params;
     const patientId = psychologyPatientIdParamSchema.parse(id);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const records = await listPatientPsychologyRecords(actor, patientId, clientMeta);
+    const records = await listPatientPsychologyRecords(scope, actor, patientId, clientMeta);
 
     return jsonResponse({ data: records }, 200);
   } catch (error: unknown) {
@@ -121,7 +121,7 @@ export async function POST(
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
+  const { actor, scope } = tenant;
 
   let body: unknown;
   try {
@@ -138,7 +138,7 @@ export async function POST(
     const patientId = psychologyPatientIdParamSchema.parse(id);
     const parsedInput = createPsychologyRecordSchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
-    const created = await createPsychologyRecord(actor, patientId, parsedInput, clientMeta);
+    const created = await createPsychologyRecord(scope, actor, patientId, parsedInput, clientMeta);
 
     return jsonResponse({ data: created }, 201);
   } catch (error: unknown) {
