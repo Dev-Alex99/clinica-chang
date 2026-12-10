@@ -90,6 +90,11 @@ export const clinicalRecordResponseSchema = z.object({
   data: clinicalRecordDtoSchema,
 });
 
+/** `POST /clinical-records/:id/convert-form`: the old form's fields, as appended to the Objetivo. */
+export const formConversionResponseSchema = clinicalRecordResponseSchema.extend({
+  preservedText: z.string().nullable(),
+});
+
 /** 422 for a draft whose payload is not its encounter's clinical form (saved before ticket 06). */
 export const specialtyFormMismatchResponseSchema = z.object({
   error: z.object({ code: z.literal("SPECIALTY_FORM_MISMATCH"), message: z.string().min(1) }),

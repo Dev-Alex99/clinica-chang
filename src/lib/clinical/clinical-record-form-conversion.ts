@@ -14,10 +14,29 @@ import {
   hydrateClinicalRecords,
 } from "./clinical-service";
 import type { ClinicalRecordDetail } from "./clinical-service";
-import { encounterFormKey } from "./specialty-form-guard";
+import { encounterFormKey, parsePersistedSpecialtyPayload } from "./specialty-form-guard";
 import { createDefaultSpecialtyPayload, schemaVersionKeyFor } from "./specialty-form-key";
+import { convertedFormTextPtBr } from "./specialty-payload-text";
 
 const PAYLOAD_IDENTITY_FIELDS = new Set(["specialty", "schemaVersion"]);
+
+/** `objective` accepts at most this many characters (`createClinicalRecordSchema`). */
+const MAX_OBJECTIVE_LENGTH = 20_000;
+
+export interface ClinicalRecordFormConversion {
+  readonly record: ClinicalRecordDetail;
+  /** The block appended to the Objetivo, so the client can append it to unsaved text too. */
+  readonly preservedText: string | null;
+}
+
+/** Appends `block` on its own line, as the workspace appends lines to the Objetivo. */
+function appendToObjective(objective: string | null, block: string): string {
+  const current = objective ?? "";
+  if (current.trim().length === 0) {
+    return block;
+  }
+  return current.endsWith("\n") ? `${current}${block}` : `${current}\n${block}`;
+}
 
 function isFilled(value: unknown): boolean {
   if (value === null || value === undefined) return false;
@@ -30,7 +49,9 @@ function isFilled(value: unknown): boolean {
 /**
  * Replaces the structured form of a `DRAFT` prontuário whose payload does not match its
  * encounter's clinical form (drafts saved before the form came from configuration) with an
- * empty payload of the encounter's form. The SOAP text and codes are kept.
+ * empty payload of the encounter's form. The SOAP text and codes are kept, and the filled
+ * fields of the old form are appended to the Objetivo as pt-BR text marked as converted, so
+ * they are signed with the rest instead of being lost.
  *
  * Only on the doctor's explicit request: the discarded form and the names of its filled fields
  * are recorded in `CLINICAL_RECORD_FORM_CONVERTED`, never their clinical content.
@@ -40,7 +61,7 @@ export async function convertClinicalRecordForm(
   rawId: string,
   clientMeta?: RequestClientMetadata,
   db: AppDatabase = getDb(),
-): Promise<ClinicalRecordDetail> {
+): Promise<ClinicalRecordFormConversion> {
   assertAuthorized(actor, "clinical_records", "update");
   const recordId = clinicalRecordIdParamSchema.parse(rawId);
 
@@ -82,13 +103,23 @@ export async function convertClinicalRecordForm(
       .map(([key]) => key)
       .sort();
     const nextPayload = createDefaultSpecialtyPayload(toForm);
+    const convertedAt = new Date();
+    const preservedText = convertedFormTextPtBr(parsePersistedSpecialtyPayload(previousPayload), convertedAt);
+    const objective =
+      preservedText === null ? existing.objective : appendToObjective(existing.objective, preservedText);
+    if (objective !== null && objective.length > MAX_OBJECTIVE_LENGTH) {
+      throw new ClinicalValidationError(
+        "Os dados do formulário anterior não cabem no campo Objetivo. Resuma o Objetivo e tente converter novamente.",
+      );
+    }
 
     await tx
       .update(clinicalRecords)
       .set({
         specialtyPayload: nextPayload,
         schemaVersion: schemaVersionKeyFor(nextPayload),
-        updatedAt: new Date(),
+        objective,
+        updatedAt: convertedAt,
       })
       .where(eq(clinicalRecords.id, recordId));
 
@@ -101,7 +132,12 @@ export async function convertClinicalRecordForm(
       patientId: existing.patientId,
       ipAddress: clientMeta?.ipAddress ?? null,
       userAgent: clientMeta?.userAgent ?? null,
-      metadata: { fromForm, toForm, discardedFields },
+      metadata: {
+        fromForm,
+        toForm,
+        discardedFields,
+        ...(preservedText !== null ? { preservedIn: "objective" } : {}),
+      },
     });
 
     const [hydrated] = await hydrateClinicalRecords(tx, eq(clinicalRecords.id, recordId), {
@@ -110,6 +146,6 @@ export async function convertClinicalRecordForm(
     if (hydrated === undefined) {
       throw new ClinicalRecordNotFoundError(recordId);
     }
-    return hydrated;
+    return { record: hydrated, preservedText };
   });
 }

@@ -81,6 +81,7 @@ describe("converting a legacy prontuário draft to its encounter's clinical form
       professionalId: doctorProfId,
       specialtyId: ginecologiaId,
       subjective: "Dor pélvica há uma semana.",
+      objective: "Abdome flácido, indolor.",
       plan: "Retorno com exames.",
       schemaVersion: "ultrasound_v1",
       specialtyPayload: LEGACY_ULTRASOUND_PAYLOAD,
@@ -176,15 +177,26 @@ describe("converting a legacy prontuário draft to its encounter's clinical form
       .where(eq(clinicalRecords.id, recordId));
     expect(stored?.status).toBe("DRAFT");
 
-    const converted = await convertClinicalRecordForm(doctorActor, recordId, CLIENT_META, db);
+    const { record: converted } = await convertClinicalRecordForm(doctorActor, recordId, CLIENT_META, db);
     const signed = await signClinicalRecord(doctorActor, converted.id, CLIENT_META, db);
     expect(signed.status).toBe("SIGNED");
   });
 
-  it("replaces only the structured form, keeps the SOAP text and records who converted it", async () => {
+  it("replaces the structured form, keeping its filled fields as text in the Objetivo and recording who converted it", async () => {
     const recordId = await insertLegacyDraft();
 
-    const converted = await convertClinicalRecordForm(doctorActor, recordId, CLIENT_META, db);
+    const { record: converted, preservedText } = await convertClinicalRecordForm(doctorActor, recordId, CLIENT_META, db);
+
+    const previousForm = [
+      "Tipo de exame: Ultrassonografia Transvaginal",
+      "Achados — Útero: Anteversoflexão, contornos regulares.",
+      "Conclusão: Exame sem alterações.",
+    ].join("\n");
+    expect(preservedText).toMatch(
+      /^Dados do formulário anterior \(Ultrassonografia\), convertidos em \d{2}\/\d{2}\/\d{4}:\n/,
+    );
+    expect(preservedText?.endsWith(`:\n${previousForm}`)).toBe(true);
+    expect(converted.objective).toBe(`Abdome flácido, indolor.\n${preservedText ?? ""}`);
 
     expect(converted.specialtyPayload).toEqual({
       specialty: "CLINICA_GERAL",
@@ -214,6 +226,7 @@ describe("converting a legacy prontuário draft to its encounter's clinical form
           fromForm: "ULTRASSONOGRAFIA",
           toForm: "CLINICA_GERAL",
           discardedFields: ["conclusion", "examType", "findingsByRegion"],
+          preservedIn: "objective",
         },
       },
     ]);
@@ -223,6 +236,7 @@ describe("converting a legacy prontuário draft to its encounter's clinical form
       recordId,
       {
         subjective: "Dor pélvica há uma semana, piora à noite.",
+        objective: converted.objective,
         specialtyPayload: converted.specialtyPayload,
         expectedUpdatedAt: converted.updatedAt.toISOString(),
       },
@@ -230,6 +244,22 @@ describe("converting a legacy prontuário draft to its encounter's clinical form
       db,
     );
     expect(saved.subjective).toBe("Dor pélvica há uma semana, piora à noite.");
+  });
+
+  it("refuses to convert, discarding nothing, when the preserved fields would not fit in the Objetivo", async () => {
+    const recordId = await insertLegacyDraft();
+    await db.update(clinicalRecords).set({ objective: "x".repeat(19_990) }).where(eq(clinicalRecords.id, recordId));
+
+    await expect(convertClinicalRecordForm(doctorActor, recordId, CLIENT_META, db)).rejects.toMatchObject({
+      statusCode: 422,
+      userMessagePtBr:
+        "Os dados do formulário anterior não cabem no campo Objetivo. Resuma o Objetivo e tente converter novamente.",
+    });
+    const [stored] = await db
+      .select({ specialtyPayload: clinicalRecords.specialtyPayload })
+      .from(clinicalRecords)
+      .where(eq(clinicalRecords.id, recordId));
+    expect(stored?.specialtyPayload).toEqual(LEGACY_ULTRASOUND_PAYLOAD);
   });
 
   it("refuses to convert a prontuário that already uses its encounter's form", async () => {

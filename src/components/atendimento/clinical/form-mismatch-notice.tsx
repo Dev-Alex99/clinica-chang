@@ -5,7 +5,7 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { MEDICAL_FORM_KEY_LABELS } from "@/lib/clinical/specialty-form-key";
 import type { MedicalFormKey } from "@/lib/clinical/specialty-form-key";
-import { clinicalRecordResponseSchema, UNEXPECTED_RESPONSE_MESSAGE } from "./api-schemas";
+import { formConversionResponseSchema, UNEXPECTED_RESPONSE_MESSAGE } from "./api-schemas";
 import type { ClinicalRecordDto } from "./api-schemas";
 import { extractApiErrorMessage } from "./types";
 
@@ -14,13 +14,14 @@ interface FormMismatchNoticeProps {
   readonly formKey: MedicalFormKey;
   /** The server's pt-BR refusal of the save. */
   readonly message: string;
-  readonly onConverted: (record: ClinicalRecordDto) => void;
+  /** `preservedText` is the old form's content, already appended to the saved Objetivo. */
+  readonly onConverted: (record: ClinicalRecordDto, preservedText: string | null) => void;
 }
 
 /**
  * Shown when the server refuses to save a draft whose structured form is not the one of its
  * encounter's specialty. The structured fields are only replaced after an explicit, audited
- * confirmation; the SOAP text on screen is never touched.
+ * confirmation, and their content moves to the Objetivo as text; the SOAP text on screen is kept.
  */
 export function FormMismatchNotice({ recordId, formKey, message, onConverted }: FormMismatchNoticeProps) {
   const titleId = useId();
@@ -43,12 +44,12 @@ export function FormMismatchNotice({ recordId, formKey, message, onConverted }: 
         setConversionError(extractApiErrorMessage(json, "Não foi possível converter o formulário."));
         return;
       }
-      const parsed = clinicalRecordResponseSchema.safeParse(json);
+      const parsed = formConversionResponseSchema.safeParse(json);
       if (!parsed.success) {
         setConversionError(UNEXPECTED_RESPONSE_MESSAGE);
         return;
       }
-      onConverted(parsed.data.data);
+      onConverted(parsed.data.data, parsed.data.preservedText);
     } catch {
       setConversionError("Erro de comunicação ao converter o formulário clínico.");
     } finally {
@@ -84,7 +85,7 @@ export function FormMismatchNotice({ recordId, formKey, message, onConverted }: 
       {isConfirming && (
         <ConfirmDialog
           title={`${convertLabel}?`}
-          message="Os campos estruturados do formulário atual serão descartados. O texto SOAP e os códigos CID-10/CIAP-2 são mantidos. A conversão fica registrada na auditoria."
+          message="Os campos preenchidos do formulário atual serão copiados como texto para o campo Objetivo, identificados como dados convertidos, e o formulário será substituído. O texto SOAP e os códigos CID-10/CIAP-2 são mantidos. A conversão fica registrada na auditoria."
           confirmLabel="Converter"
           onConfirm={() => {
             void convert();
