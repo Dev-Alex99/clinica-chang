@@ -15,6 +15,8 @@ import { createPatientMedication } from "@/lib/clinical/medications-service";
 import { createConsentTerm } from "@/lib/consents/consent-service";
 import { getTcleTemplate } from "@/lib/consents/tcle-templates";
 import { createClinicalDocument } from "@/lib/documents/document-service";
+import { recordImmunotherapyDose } from "@/lib/immunotherapy/immunotherapy-dose-service";
+import { startImmunotherapyCourse } from "@/lib/immunotherapy/immunotherapy-service";
 import { createOnboardingLink } from "@/lib/onboarding/onboarding-service";
 import { LocalFilesystemObjectStore } from "@/lib/storage/local-object-store";
 import { outcomeOf } from "@/test/isolation/service-probe";
@@ -123,6 +125,23 @@ describe("chart access on every clinical API route (clinica_chang_test)", () => 
       PROBE_META,
     );
 
+    const course = await startImmunotherapyCourse(
+      scope,
+      doctor,
+      patientId,
+      { allergens: "Ácaros", manufacturer: "IPI", lotNumber: "L-1", concentration: "1:1000", phase: "INDUCTION", intervalDays: 7 },
+      PROBE_META,
+    );
+    const doseEncounterId = await encounterOf();
+    await databases.owner.update(encounters).set({ status: "IN_PROGRESS" }).where(eq(encounters.id, doseEncounterId));
+    const dose = await recordImmunotherapyDose(
+      scope,
+      doctor,
+      course.id,
+      { encounterId: doseEncounterId, doseMl: 0.1, arm: "LEFT" },
+      PROBE_META,
+    );
+
     // A later day: no encounter of the patient is today's any more.
     await databases.owner
       .update(encounters)
@@ -144,6 +163,8 @@ describe("chart access on every clinical API route (clinica_chang_test)", () => 
       documentId: document.id,
       attachmentId: attachment.id,
       consentTermId: consent.consent.id,
+      immunotherapyCourseId: course.id,
+      immunotherapyDoseId: dose.id,
       documentStore,
       attachmentStorage,
     };

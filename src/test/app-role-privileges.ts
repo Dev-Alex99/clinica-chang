@@ -46,6 +46,10 @@ export const APP_ROLE_TABLE_PRIVILEGES: ReadonlyMap<string, readonly TablePrivil
   ["encounter_triages", ["SELECT", "INSERT", "UPDATE"]],
   ["encounters", READ_WRITE],
   ["exam_orders", READ_WRITE],
+  // Edited by the doctor until closed; never deleted. Doses and their reactions are append-only.
+  ["immunotherapy_courses", ["SELECT", "INSERT", "UPDATE"]],
+  ["immunotherapy_dose_reactions", APPEND_ONLY],
+  ["immunotherapy_doses", APPEND_ONLY],
   ["internal_referrals", READ_WRITE],
   ["observation_code_reference_ranges", READ_ONLY],
   ["observation_codes", READ_ONLY],

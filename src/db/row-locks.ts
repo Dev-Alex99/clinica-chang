@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
-import { encounters, examOrders, patients } from "./schema";
-import type { Encounter, ExamOrder } from "./schema";
+import { encounters, examOrders, immunotherapyCourses, patients } from "./schema";
+import type { Encounter, ExamOrder, ImmunotherapyCourse } from "./schema";
 import type { TenantTx } from "./tenant-scope";
 
 /**
@@ -15,7 +15,9 @@ import type { TenantTx } from "./tenant-scope";
  *   2. the encounter row ({@link lockEncounter}): before changing its status, its triage or its
  *      clinical record's state (sign, close, start of consultation);
  *   3. the clinical record row (`SELECT … FOR UPDATE` in sign and draft save);
- *   4. the encounter's triage row (`lockEncounterTriage`, `recordTriage`);
+ *   4. the encounter's triage row (`lockEncounterTriage`, `recordTriage`), or an immunotherapy
+ *      course row ({@link lockImmunotherapyCourse}): before numbering a dose, recording a reaction
+ *      to one of its doses or changing the course;
  *   5. the patient row ({@link lockPatient}): before reading and then writing the patient's lists
  *      (medications in use, active problems), so a check-then-insert cannot run twice at once;
  *      also before finding or creating an external result's exam order;
@@ -91,4 +93,18 @@ export async function lockProfessionalSchedule(tx: TenantTx, professionalId: str
  */
 export async function lockClinicCatalog(tx: TenantTx, catalog: "rooms" | "specialties"): Promise<void> {
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`catalog:${tx.__tenant}:${catalog}`}, 0))`);
+}
+
+/**
+ * Level 4: locks an immunotherapy course row, serializing its doses (their numbers), the reactions
+ * to them and the course's own changes (spec 04, D7). `null` when it is not visible in this clinic.
+ */
+export async function lockImmunotherapyCourse(tx: TenantTx, courseId: string): Promise<ImmunotherapyCourse | null> {
+  const [row] = await tx
+    .select()
+    .from(immunotherapyCourses)
+    .where(eq(immunotherapyCourses.id, courseId))
+    .for("no key update")
+    .limit(1);
+  return row ?? null;
 }

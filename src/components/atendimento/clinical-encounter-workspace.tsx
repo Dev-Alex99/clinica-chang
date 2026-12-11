@@ -9,6 +9,7 @@ import { apiFetch } from "@/lib/client/api-fetch";
 import { outcomeForStatus } from "@/lib/client/use-draft-autosave";
 import type { PersistOutcome, SaveTrigger } from "@/lib/client/use-draft-autosave";
 import { usePersistedFlag } from "@/lib/client/use-persisted-flag";
+import { patientDisplayName } from "@/lib/patients/patient-display-name";
 import { AddendumSection, SignedRecordBanner } from "./clinical/addendum-section";
 import {
   clinicalRecordListResponseSchema,
@@ -43,6 +44,7 @@ import type { ClinicalRecordDto, EncounterWorkspaceData } from "./clinical/types
 import { useCopyForwardSource } from "./clinical/use-copy-forward-source";
 import { useQuickReturnSchedule } from "./clinical/use-quick-return-schedule";
 import { useWorkspaceShortcuts } from "./clinical/workspace-shortcuts";
+import { ImmunotherapyPanel } from "./immunotherapy/immunotherapy-panel";
 
 interface ClinicalEncounterWorkspaceProps {
   readonly encounter: EncounterWorkspaceData;
@@ -554,6 +556,14 @@ function EncounterWorkspace({
                 clinicalRecordId={record?.id ?? null}
                 disabled={isSigned}
               />
+              {formKey === "ALERGOLOGIA" && (
+                <ImmunotherapyPanel
+                  patientId={encounter.patient.id}
+                  patientLabel={patientDisplayName(encounter.patient.fullName, encounter.patient.socialName)}
+                  encounterId={encounter.id}
+                  canApply={encounterStatus === "IN_PROGRESS" || encounterStatus === "CALLED"}
+                />
+              )}
               {isSigned && record !== null && (
                 <AddendumSection record={record} onFeedback={showFeedback} onAdded={loadCurrentRecord} />
               )}

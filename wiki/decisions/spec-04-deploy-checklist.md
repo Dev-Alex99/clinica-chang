@@ -27,6 +27,9 @@ Steps the production deploy must include once `integ/04-structured-data` reaches
 - Migration `0053_specialty_form_gynecology_obstetrics` drops and re-adds `chk_specialties_payload_schema_key` so a medical specialty may store `gynecology_obstetrics_v1` (the full list: `general_medicine_v1`, `allergy_immunology_v1`, `ultrasound_v1`, `gynecology_obstetrics_v1`; `psychology_v1` for psychology). Re-adding the CHECK scans `specialties` (a few rows). Additive only, but **an old container cannot open a specialty switched to Gineco**, so switch specialties only after the new image is live.
 - **The bootstrap upserts the Gineco history observation codes** (`OB_*` and the other codes in `src/lib/clinical/gynecology-history-codes.ts`) through `syncObservationCodes`, as for ticket 01. Signing a Gineco prontuário writes them, so they must be in the catalog before the app opens.
 
+### 2026-12-11 — Ticket 12: allergen immunotherapy
+- Migration `0054_immunotherapy` creates four enums and the clinic tables `immunotherapy_courses`, `immunotherapy_doses` and `immunotherapy_dose_reactions`, with tenant RLS (`enable_tenant_isolation`), append-only triggers on doses and reactions, and least-privilege grants (`SELECT, INSERT, UPDATE` on courses; `SELECT, INSERT` on doses and reactions). New tables only: no lock on existing rows, and an old container keeps working against it. No bootstrap data.
+
 ## Related Pages
 - [Spec 03 Deploy Checklist](./spec-03-deploy-checklist.md)
 - [Doctor-First Program](./doctor-first-program.md)

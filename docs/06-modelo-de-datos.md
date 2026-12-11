@@ -617,6 +617,65 @@ Pré-triagem de recepción (spec 03, D3): una por atendimento, con el motivo de 
 - **Valores**: nunca se editan; una corrección es una medición nueva con `supersedes_id`.
 - **Generalización**: la spec 04 la convertirá en `observations` solo con cambios de metadatos (catálogo de códigos, `value_text`, rango de referencia, `exam_order_id`).
 
+#### `immunotherapy_courses`
+Imunoterapia alérgeno-específica del paciente (spec 04, D7, OD8): el extracto, su fase, el esquema y el estado. Tabla de clínica (`tenantColumn()`, `enable_tenant_isolation`). Solo la leen y escriben médicos con CRM y `PatientChart`; la secretaria no la ve y no existe rol de enfermería.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | Identificador; `UNIQUE (clinic_id, id)` |
+| `clinic_id` | `UUID` | `NOT NULL DEFAULT app_current_clinic_id() FK -> clinics(id)` | Clínica |
+| `patient_id` | `UUID` | `NOT NULL`, `FK (clinic_id, patient_id) -> patients` | Paciente; índice `(clinic_id, patient_id)` |
+| `allergens` | `VARCHAR(300)` | `NOT NULL`, no vacío | Alérgenos del extracto |
+| `manufacturer` / `lot_number` / `concentration` | `VARCHAR(120/60/60)` | `NOT NULL` | Fabricante, lote y concentración vigentes |
+| `phase` | `immunotherapy_phase` | `NOT NULL` | `INDUCTION` (indução) o `MAINTENANCE` (manutenção) |
+| `schedule_description` | `VARCHAR(300)` | `NULL` | Esquema descrito por el médico |
+| `interval_days` | `SMALLINT` | `NOT NULL`, `CHECK` 1–120 | Intervalo entre aplicaciones; la interfaz propone 7 días en indução y 30 en manutenção (**pendiente de validación clínica, Dra. Adalfa**) |
+| `status` | `immunotherapy_course_status` | `NOT NULL DEFAULT 'ACTIVE'` | `ACTIVE`, `PAUSED`, `COMPLETED`, `STOPPED`; los dos últimos cierran el curso |
+| `started_by_user_id` | `UUID` | `NOT NULL FK -> users(id)` | Quien lo inició |
+| `created_at` / `updated_at` | `TIMESTAMPTZ` | `NOT NULL` | `updated_at` es el bloqueo optimista de la edición |
+
+- **Edición**: el médico cambia lote, concentración, fase, intervalo y estado (`IMMUNOTHERAPY_COURSE_UPDATED`); un curso `COMPLETED` o `STOPPED` responde `409 IMMUNOTHERAPY_COURSE_CLOSED`, y una edición sobre una versión vieja `409 IMMUNOTHERAPY_COURSE_STALE`. Nunca se borra: el rol de la app tiene `SELECT, INSERT, UPDATE`.
+- **Próxima fecha**: el día de la clínica (America/Bahia) de la última dosis más `interval_days`, solo con el curso `ACTIVE` (`nextImmunotherapyDoseDate`). Alimenta el retorno que propone el cierre en un clic.
+
+#### `immunotherapy_doses`
+Una aplicación, *append-only*, registrada por el médico que la aplicó durante un atendimento del paciente.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | Identificador; `UNIQUE (clinic_id, id)` |
+| `clinic_id` | `UUID` | `NOT NULL DEFAULT app_current_clinic_id() FK -> clinics(id)` | Clínica |
+| `course_id` | `UUID` | `NOT NULL`, `FK (clinic_id, course_id) -> immunotherapy_courses` | Curso |
+| `patient_id` | `UUID` | `NOT NULL`, `FK (clinic_id, patient_id) -> patients` | Paciente |
+| `encounter_id` | `UUID` | `NOT NULL`, `FK (clinic_id, encounter_id) -> encounters` | Atendimento `CALLED` o `IN_PROGRESS` del propio médico (nunca de Psicología: `422`) |
+| `dose_number` | `INTEGER` | `NOT NULL`, `>= 1`, `UNIQUE (clinic_id, course_id, dose_number)` | Número dentro del curso |
+| `administered_at` | `TIMESTAMPTZ` | `NOT NULL` | Hora de la aplicación (la del servidor, o una de las últimas 6 horas dentro del atendimento) |
+| `dose_ml` | `NUMERIC(4,2)` | `NOT NULL`, `CHECK` > 0 y ≤ 5 | Dosis en ml |
+| `arm` | `immunotherapy_arm` | `NOT NULL` | `LEFT` o `RIGHT` |
+| `lot_number` / `concentration` / `phase` | | `NOT NULL` | Copia de los del curso en el momento de la aplicación |
+| `administered_by_professional_id` | `UUID` | `NOT NULL`, `FK (clinic_id, administered_by_professional_id) -> professionals` | Médico que la aplicó; índice `(clinic_id, administered_by_professional_id, observation_ends_at)` |
+| `recorded_by_user_id` | `UUID` | `NOT NULL FK -> users(id)` | Cuenta que la registró |
+| `observation_ends_at` | `TIMESTAMPTZ` | `NOT NULL`, `>= administered_at` | Fin de la observación: `administered_at` + 30 minutos (**pendiente de validación clínica, Dra. Adalfa**) |
+
+- **Concurrencia**: el registro bloquea el atendimento (nivel 2) y después el curso (nivel 4, `lockImmunotherapyCourse`): dos aplicaciones simultáneas reciben números distintos y una que coincide con el cierre del curso responde `409`.
+- **Inmutabilidad**: triggers `trg_immunotherapy_doses_append_only` y `trg_immunotherapy_doses_no_truncate`; el rol de la app solo tiene `SELECT, INSERT`.
+
+#### `immunotherapy_dose_reactions`
+La reacción a una dosis, como fila de evento: nunca un `UPDATE` de la dosis. Una por dosis.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | Identificador; `UNIQUE (clinic_id, id)` |
+| `clinic_id` | `UUID` | `NOT NULL DEFAULT app_current_clinic_id() FK -> clinics(id)` | Clínica |
+| `dose_id` | `UUID` | `NOT NULL`, `FK (clinic_id, dose_id) -> immunotherapy_doses`, `UNIQUE (clinic_id, dose_id)` | Dosis |
+| `patient_id` | `UUID` | `NOT NULL`, `FK (clinic_id, patient_id) -> patients` | Paciente |
+| `grade` | `immunotherapy_reaction_grade` | `NOT NULL` | `NONE`, `LOCAL`, `SYSTEMIC` (**gradación pendiente de validación clínica, Dra. Adalfa**) |
+| `detail` | `TEXT` | `CHECK`: nulo con `NONE`, obligatorio y no vacío con `LOCAL`/`SYSTEMIC` | Descripción del médico |
+| `recorded_by_user_id` | `UUID` | `NOT NULL FK -> users(id)` | Quien la registró |
+| `recorded_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Momento del registro |
+
+- **Una por dosis**: el registro bloquea el curso de la dosis; una segunda reacción responde `409 IMMUNOTHERAPY_REACTION_RECORDED`. *Append-only* (`trg_immunotherapy_dose_reactions_append_only`, `…_no_truncate`; `SELECT, INSERT`).
+- **"Em observação"**: una dosis sin reacción mantiene al paciente en el inicio de su médico ("Em observação até HH:MM", calculado de `observation_ends_at`) hasta que se registre la reacción, aunque el médico llame al siguiente o recargue la página.
+
 #### `chart_access_grants`
 Acceso al prontuario fuera del atendimento con motivo (spec 03, D5; ver [ADR 0003](./adr/0003-acceso-al-prontuario-sin-atendimento-asignado.md)). Tabla de clínica (`tenantColumn()`, `enable_tenant_isolation`) y *append-only*.
 

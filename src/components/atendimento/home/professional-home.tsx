@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import type { AuthActor } from "@/lib/auth/roles";
 import { DoctorQueueClient } from "../doctor-queue-client";
+import { ImmunotherapyObservations } from "../immunotherapy/immunotherapy-observations";
 import { useInboxTotal } from "./inbox-count-store";
 import { ProfessionalAgenda } from "./professional-agenda";
 import { ProfessionalInbox } from "./professional-inbox";
@@ -79,6 +80,8 @@ export function ProfessionalHome({ actor }: ProfessionalHomeProps) {
           aria-labelledby="home-tab-WORK"
           className={`${tab === "WORK" ? "flex" : "hidden"} flex-col gap-4 xl:col-span-8 xl:flex`}
         >
+          {/* Spec 04, D7: the doctor applies immunotherapy and keeps its observation in sight here. */}
+          {actor.roles.includes("DOCTOR") && <ImmunotherapyObservations refreshToken={agendaRefreshToken} />}
           <DoctorQueueClient actor={actor} onQueueChanged={onQueueChanged} />
           <ProfessionalAgenda refreshToken={agendaRefreshToken} />
         </div>

@@ -48,6 +48,13 @@ import {
 import { issuePrescriptions } from "@/lib/documents/prescription-batch-issuance";
 import { createDocumentShareLink } from "@/lib/documents/share-service";
 import { closeEncounter } from "@/lib/encounters/close-encounter-service";
+import { recordImmunotherapyDose, recordImmunotherapyReaction } from "@/lib/immunotherapy/immunotherapy-dose-service";
+import { getEncounterImmunotherapy } from "@/lib/immunotherapy/immunotherapy-observations-service";
+import {
+  listImmunotherapyCourses,
+  startImmunotherapyCourse,
+  updateImmunotherapyCourse,
+} from "@/lib/immunotherapy/immunotherapy-service";
 import { exportPatientIntegralProntuarioPdf } from "@/lib/patients/prontuario-export";
 import type { ImmutableObjectStore } from "@/lib/storage/object-store";
 import { getEncounterTriage, recordTriage } from "@/lib/triage/triage-service";
@@ -81,6 +88,9 @@ export interface ChartProbeWorld {
   readonly documentId: string;
   readonly attachmentId: string;
   readonly consentTermId: string;
+  /** The doctor's immunotherapy course of the patient, with one dose still without a reaction. */
+  readonly immunotherapyCourseId: string;
+  readonly immunotherapyDoseId: string;
   readonly documentStore: ImmutableObjectStore;
   readonly attachmentStorage: LocalFilesystemAttachmentStorage;
 }
@@ -184,6 +194,11 @@ export const API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
     run: (w) =>
       recordTriage(w.scope, w.doctor, w.encounterWithoutRecordId, { chiefComplaint: "Sonda de acesso." }, PROBE_META),
   }),
+  "GET /api/v1/encounters/[id]/immunotherapy": chart({
+    scenario: "reads the immunotherapy of the doctor's own encounter for the close",
+    withAccess: "resolves",
+    run: (w) => getEncounterImmunotherapy(w.scope, w.doctor, w.encounterId, PROBE_META),
+  }),
   "GET /api/v1/encounters/stream": exempt(SCHEDULING),
   "GET /api/v1/finance/payments": exempt("billing, reception and ADMIN; no clinical content"),
   "POST /api/v1/finance/payments": exempt("billing, reception and ADMIN; no clinical content"),
@@ -191,6 +206,55 @@ export const API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
   "GET /api/v1/finance/payments/[id]/receipt": exempt("billing receipt; no clinical content"),
   "GET /api/v1/finance/prices": exempt(NO_PATIENT_DATA),
   "POST /api/v1/finance/prices": exempt(NO_PATIENT_DATA),
+  "GET /api/v1/immunotherapy/observations": exempt(
+    "the actor's own doses of today awaiting a reaction: ids, display name and times; no clinical text",
+  ),
+  "GET /api/v1/patients/[id]/immunotherapy-courses": chart({
+    scenario: "lists the patient's immunotherapy courses",
+    withAccess: "resolves",
+    run: (w) => listImmunotherapyCourses(w.scope, w.doctor, w.patientId, PROBE_META),
+  }),
+  "POST /api/v1/patients/[id]/immunotherapy-courses": chart({
+    scenario: "starts an immunotherapy course",
+    withAccess: "resolves",
+    run: (w) =>
+      startImmunotherapyCourse(
+        w.scope,
+        w.doctor,
+        w.patientId,
+        { allergens: "Ácaros", manufacturer: "Sonda", lotNumber: "S-1", concentration: "1:100", phase: "INDUCTION", intervalDays: 7 },
+        PROBE_META,
+      ),
+  }),
+  "PATCH /api/v1/immunotherapy-courses/[id]": chart({
+    scenario: "changes the course (refused afterwards: stale version)",
+    withAccess: "passesGate",
+    run: (w) =>
+      updateImmunotherapyCourse(
+        w.scope,
+        w.doctor,
+        w.immunotherapyCourseId,
+        { expectedUpdatedAt: new Date(0).toISOString(), lotNumber: "S-2" },
+        PROBE_META,
+      ),
+  }),
+  "POST /api/v1/immunotherapy-courses/[id]/doses": chart({
+    scenario: "records a dose (refused afterwards: the encounter is not in consultation)",
+    withAccess: "passesGate",
+    run: (w) =>
+      recordImmunotherapyDose(
+        w.scope,
+        w.doctor,
+        w.immunotherapyCourseId,
+        { encounterId: w.encounterWithoutRecordId, doseMl: 0.1, arm: "RIGHT" },
+        PROBE_META,
+      ),
+  }),
+  "POST /api/v1/immunotherapy-doses/[id]/reaction": chart({
+    scenario: "records the reaction to a dose",
+    withAccess: "resolves",
+    run: (w) => recordImmunotherapyReaction(w.scope, w.doctor, w.immunotherapyDoseId, { grade: "NONE" }, PROBE_META),
+  }),
   "GET /api/v1/inbox": exempt(INBOX),
   "GET /api/v1/inbox/count": exempt(INBOX),
   "GET /api/v1/onboarding-links": exempt("reception pre-registration links"),
