@@ -42,6 +42,32 @@ Steps the production deploy must include once `integ/04-structured-data` reaches
 ### 2026-12-11 — Ticket 13: anaphylaxis action plan document
 - Migration `0057_anaphylaxis_action_plan_document_type` adds the value `ANAPHYLAXIS_ACTION_PLAN` to `clinical_document_type` (`ALTER TYPE … ADD VALUE`: a short lock on the type, no table rewrite). Additive only, but an old container's document list fails to parse a document of the new type, so issue none until the new image is live.
 
+### 2026-12-11 — Tickets 15–18 and 14b: USG exam catalogue
+- No migration. The new exam definitions (abdomen, urinary tract, pelvic, prostate, scrotal, soft tissue, neck, thyroid TI-RADS, breast BI-RADS, adnexa O-RADS, obstetric 1st trimester, 2nd/3rd trimester and morphology, venous, arterial and carotid Doppler: 21 shipped definitions) declare their `USG_*` measurement and coded-field codes, and **the bootstrap upserts them** through `syncObservationCodes`, as for ticket 14. Signing a report of a new exam type writes them, so they must be in the catalog before the app opens.
+
+### 2026-12-11 — Ticket 19: images in the USG report
+- Migration `0058_clinical_record_images` creates the clinic table `clinical_record_images` (an attachment of a prontuário with its position, caption and "include in the report" flag), with tenant RLS (`enable_tenant_isolation`), the trigger `trg_clinical_record_images_signed` that freezes the images of a `SIGNED` record (and refuses every `DELETE`, for the schema owner too), a no-truncate trigger and the grants `SELECT, INSERT, UPDATE` to `clinica_chang_app`. New table only: no lock on existing rows, no bootstrap data, and an old container keeps working against it.
+- The images are ordinary `attachments` files: the deploy needs no new storage, but the attachment volume grows with the photos the doctor uploads (compressed in the browser before upload).
+
+### 2026-12-11 — Ticket 20: acceptance gate
+- No migration and no bootstrap change. The doctor's inbox gains "Valores" on a received result, served by the existing `result-values` routes.
+- `src/db/seed-demo-specialties.ts` adds the Pediatria and Ginecologia e Obstetrícia specialties **to the dev seed only** (the E2E uses them). Production gets them when the clinic's administrator creates a specialty with that form in Configurações; nothing in the deploy creates them.
+
+## Migration checklist (spec 04)
+
+| Migration | Ticket | Entry |
+|---|---|---|
+| `0049_observations` | 01 | Rewrites `vital_sign_measurements` as `observations`; stop-then-start; bootstrap loads `observation_codes` |
+| `0050_cid10_datasus_search` | 02 | Rewrites `cid10_codes`; bootstrap loads the full catalogue |
+| `0051_prick_test_and_allergy_verification` | 11 | Additive; bootstrap upserts `PRICK_WHEAL_MM` |
+| `0052_lab_result_values` | 08 | Additive; bootstrap upserts lab codes, ranges and panels |
+| `0053_specialty_form_gynecology_obstetrics` | 10 | Re-adds the specialty CHECK; switch specialties after the new image is live |
+| `0054_immunotherapy` | 12 | New tables only |
+| `0055_pediatrics_payload_schema_key` | 09 | Re-adds the specialty CHECK |
+| `0056_pediatric_birth_history_codes` | 09 | Inserts the birth codes; bootstrap stays the source |
+| `0057_anaphylaxis_action_plan_document_type` | 13 | Adds an enum value; issue no plan until the new image is live |
+| `0058_clinical_record_images` | 19 | New table only |
+
 ## Related Pages
 - [Spec 03 Deploy Checklist](./spec-03-deploy-checklist.md)
 - [Doctor-First Program](./doctor-first-program.md)

@@ -143,6 +143,34 @@
   5. 20 is the acceptance gate.
 - Tickets 03, 04, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17 and 18 carry clinical rules marked "pending clinical validation (Dra. Adalfa)": growth curves and corrected age, obstetric formulas, analyte reference ranges, developmental milestones, screening intervals, the prick threshold, immunotherapy schedules and observation time, the anaphylaxis plan content, and the USG phrases, ranges and classification criteria.
 
+### 2026-12-11 — Spec 04 acceptance gate (ticket 20, on `integ/04-structured-data@7f921d8`)
+- With tickets 01–19 and 14b merged, the gate measured the spec 04 success metrics:
+  - **Typical consult (spec 03):** `e2e/typical-consult.spec.ts`, unchanged, still measures **10 actions, 5 of them clicks** (ceiling ≤ 10 and ≤ 8). The keyboard-only consult still takes 18 key presses and no click.
+  - **Blood count from the inbox:** the new `e2e/structured-data.spec.ts` records a 5-analyte hemograma in **6 actions** (ceiling ≤ 8): "Valores" on the received result, four `Tab`s, `Enter`. In the consult that follows, "Evolução" shows the hemoglobin as "Baixo".
+  - **CID-10:** 14,233 DATASUS codes, more than 14,000 active (`cid-ciap-catalog-file.test.ts`), up from 481.
+  - **USG exam types:** 21 shipped definitions (19 exam types; abdomen and obstetric keep their v1), up from 3 in code (`exam-catalog.test.ts` asserts ≥ 20).
+  - **MEDICAL forms:** 5 (Clínica Geral, Alergologia, Ultrassonografia, Pediatria, Gineco), the last three on data definitions (Clínica Geral v2 too).
+- The product changed so the metric could be met, not the counter:
+  - Ticket 08 had put the result table only in the "Exames" tab of a consult. The inbox now has "Valores" on each received result: it records the `EXAM_RESULT_REVIEW` access like "Abrir" and opens the same table under the item.
+  - The table now opens with the focus on the first value.
+- axe (`serious`/`critical`) is clean on the result table, "Evolução" (list, chart and table), the Pediatria and Gineco forms, the prick test 2.0, the immunotherapy course with a dose under observation, the home with "Imunoterapia em observação", and the USG report with TI-RADS. Fixes needed to get there:
+  - Low-contrast secondary text in the result table and the USG report (`/60` to `/80`).
+  - The TI-RADS radio and checkbox options failed the WCAG 2.2 target size; they are now 24 px rows.
+  - The "Alt+C" hint on a disabled "Chamar Próximo" failed contrast; it now shows only when the button works.
+- The dev seed (`seed-demo-specialties.ts`) adds Pediatria and Ginecologia e Obstetrícia, and gives Dra. Mariana Alergologia, Pediatria and Gineco, so the E2E can open those forms. Production gets these specialties only through Configurações.
+- Lint ratchets: every spec 04 cap is equal or lower than on `develop` before the spec. `specialty-forms.tsx` and `clinical-service.ts` left `ratchets.json`.
+- [Spec 04 Deploy Checklist](./spec-04-deploy-checklist.md) now has an entry for every migration from `0049` to `0058`.
+- **Rules pending clinical validation (Dra. Adalfa), spec 04.** None blocks the release; each is marked in its module:
+  - default reference ranges of the 43 lab analytes (adults only, by sex where they differ) and the new plausible ranges;
+  - WHO growth curves, Z-score, percentile and corrected age (IG < 37 weeks, up to 730 days); the Pediatria developmental milestones;
+  - Gineco screening intervals;
+  - obstetric formulas: Naegele, Robinson (CRL), Hadlock (GA and fetal weight); the ellipsoid factor;
+  - the prick threshold (wheal ≥ 3 mm over the negative control), the default panels and the antihistamine suspension warning;
+  - the immunotherapy schedules and intervals, the 30-minute observation and the reaction grading;
+  - the content of the Plano de Ação de Anafilaxia;
+  - per USG exam type: the normal phrases, measurement ranges and classification criteria (TI-RADS points and thresholds, BI-RADS and O-RADS categories and recommendations in pt-BR, carotid stenosis by SRU 2003).
+- **Coordination with spec 06 (`AI_EXTRACTION`):** PDF extraction will write to `observations` with `source = AI_EXTRACTION`, pending review until the doctor accepts it; spec 06 decides the shape of that state. The note goes to `.scratch/backlog/`.
+
 ## Related Pages
 - [Spec 03 Deploy Checklist](./spec-03-deploy-checklist.md)
 - [Wiki Index](../index.md)

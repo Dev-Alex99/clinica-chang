@@ -111,6 +111,14 @@ Los tipos de exame de USG llevan sus clasificaciones como datos (`src/lib/clinic
 
 ---
 
+### 2.6 Códigos de observación y LOINC (spec 04, OD3)
+
+Los sinais vitais, los analitos de laboratorio, los antecedentes y las mediciones de USG usan un **catálogo propio** (`observation_codes`) con claves internas legibles (`HEMOGLOBIN`, `BP_SYSTOLIC`) y la columna `loinc` cuando existe un código LOINC equivalente (los 10 sinais vitais y los 43 analitos `LAB` de `src/lib/clinical/lab-observation-codes.ts`; las mediciones de USG y casi todos los antecedentes no lo tienen).
+
+- **Qué se copia de LOINC:** solo el número de código (por ejemplo, `718-7` para la hemoglobina). Los nombres en pt-BR, las unidades (UCUM) y los rangos de referencia son nuestros.
+- **Licencia:** LOINC es © Regenstrief Institute, Inc. y el LOINC Committee, de uso gratuito bajo la licencia publicada en `https://loinc.org/license/`, que pide el aviso de atribución en el software que lo distribuye: *"This material contains content from LOINC (http://loinc.org). LOINC is copyright © Regenstrief Institute, Inc. and the Logical Observation Identifiers Names and Codes (LOINC) Committee and is available at no cost under the license at http://loinc.org/license."* Antes de comercializar CuraDesk hay que confirmar que este aviso va en la documentación o en la pantalla "Sobre".
+- **Rangos de referencia por defecto:** solo adultos, por sexo cuando difieren; **pendientes de validación clínica (Dra. Adalfa)**. El médico puede teclear el rango del laboratorio, que se guarda como instantánea en cada valor.
+
 ## 3. Cumplimiento Regulatorio en Brasil
 
 ### 3.1 Consejo Federal de Medicina (CFM) y Estándar SBIS-CFM

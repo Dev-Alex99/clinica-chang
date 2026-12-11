@@ -152,6 +152,7 @@ Alineado al estándar **SOAP** y vocabulario **e-SUS APS**:
    - **P (Plano):** Conduta terapêutica, orientações, prescrição, pedidos de exames y encaminhamentos.
 4. **Antecedentes y Lista de Problemas:** Antecedentes pessoais, familiares, cirurgias, hábitos (tabagismo, etilismo), alergias (medicamentosas, alimentares, ambientais con severidad) y lista viva de medicamentos em uso.
 5. **Documentos de Salida:** Receita Médica (simples o de controle especial), Atestado Médico (con días de afastamento y opción de incluir/omitir CID-10 solo con autorización expresa del paciente), Pedido de Exames (SADT/particular).
+6. **Resultados de laboratorio por analito (spec 04, D4; real):** al recibir el resultado de un pedido, el médico abre "Valores" en la bandeja del inicio o en la pestaña "Exames": el panel del exame (por ejemplo, el hemograma) llega con unidad y rango de referencia precargados, el foco en el primer valor y `Tab` de un analito al siguiente; `Enter` guarda. Un valor fuera del rango sale con ↑/↓ y el pedido queda como "Valores alterados" en la bandeja y en el resumen. Los valores entran en la pestaña "Evolução" (mini-gráfica, banda de referencia y tabla). Un hemograma de 5 analitos cuesta 6 acciones (`e2e/structured-data.spec.ts`). Solo el médico teclea valores; la secretaria registra la llegada del PDF. Rangos por defecto: **pendientes de validación clínica (Dra. Adalfa)**.
 
 ---
 
@@ -173,18 +174,21 @@ Alineado a las resoluciones **CFP nº 01/2009** (registro documental) y **CFP n�
 Extiende la base médica con módulos específicos de alta relevancia para seguridad del paciente:
 1. **Perfil Alérgico Estructurado:**
    - Clasificación por tipo: *Medicamentos*, *Alimentos*, *Aeroalérgenos (ácaros, pólen, fungos, epitélios)*, *Himenópteros (abelha, vespa, formiga)*, *Látex / Contato*.
-   - Para cada alérgeno: gatilhos, tipo de reacción (urticaria, angioedema, rinite, asma, anafilaxia), severidad (`Leve`, `Moderada`, `Grave / Anafilaxia`) y estado (`Confirmada`, `Suspeita`, `Descartada`).
+   - Para cada alérgeno: gatilhos, tipo de reacción (urticaria, angioedema, rinite, asma, anafilaxia), severidad (`Leve`, `Moderada`, `Grave / Anafilaxia`) y estado (`Confirmada`, `Suspeita`, `Descartada`). **Real (spec 04, D7):** `Confirmada` y `Suspeita` (`patient_allergies.verification`) y la categoría `Insetos (himenópteros)`; `Descartada` sigue sin implementar.
    - *Sincronización automática:* Toda alergia confirmada o sospechada alimenta de inmediato el **Banner de Alergias** visible en todas las especialidades médicas de la clínica.
 2. **Testes Cutâneos (Prick Test / Puntura):**
    - Selección de batería/panel (ej. *Aeroalérgenos Padrão*, *Alimentos*, *Personalizado*).
    - Registro obligatorio de **Controle Positivo (Histamina)** y **Controle Negativo (Solução Salina)** en milímetros.
    - Tabla de resultados por alérgeno: diámetro de **Pápula (mm)**, **Eritema (mm)**, interpretación (`Positivo` / `Negativo` / `Duvidoso`) y observaciones (ej. verificación de suspensión previa de anti-histamínicos).
+   - **Real (spec 04, D7, prick 2.0):** paneles `Aeroalérgenos padrão`, `Alimentos` y `Personalizado`; firmar con resultados exige ambos controles (422); la interpretación se calcula (positivo con pápula ≥ 3 mm sobre el control negativo) y cada pápula medida pasa a `observations` (`PRICK_WHEAL_MM`). Umbral, paneles y aviso de antihistamínicos: **pendientes de validación clínica (Dra. Adalfa)**.
 3. **Protocolo de Imunoterapia / Vacinas Alergênicas:**
    - Ficha longitudinal del tratamiento: alérgeno(s), fabricante/lote, fase (`Indução` / `Manutenção`), concentración/frasco, esquema de dosis (ml) e intervalo previsto.
    - Registro de cada aplicación: fecha/hora, dosis aplicada, brazo/sitio, **temporizador/registro de observación post-aplicación (mínimo 30 minutos)** y registro de reacción local o sistémica.
    - Cálculo automático de la fecha estimada de la próxima dosis.
+   - **Real (spec 04, D7, OD8):** la aplica el **médico** (no hay rol de enfermería) durante su atendimento; la dosis abre 30 minutos de observación que siguen en el inicio del médico ("Imunoterapia em observação") después de cerrar la consulta, hasta registrar la reacción (`Sem reação` en un clic, local o sistémica). El cierre en un clic avisa sin bloquear y propone el retorno en la fecha de la próxima dosis. Esquema, intervalo y 30 minutos: **pendientes de validación clínica (Dra. Adalfa)**.
 4. **Plano de Ação de Anafilaxia:**
    - Documento estructurado e imprimible para el paciente/familia (y colegio en menores): lista de alérgenos a evitar, señales de alerta leves vs graves, medicación de rescate (ej. Adrenalina autoinjetável / anti-histamínico / corticoide según prescripción médica) y números de emergencia (SAMU 192).
+   - **Real (spec 04, ticket 13):** documento PDF `ANAPHYLAXIS_ACTION_PLAN` emitido desde el atendimento de Alergologia; su contenido está **pendiente de validación clínica (Dra. Adalfa)**.
 
 ---
 
