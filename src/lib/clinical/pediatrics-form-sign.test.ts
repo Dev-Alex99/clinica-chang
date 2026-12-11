@@ -1,6 +1,6 @@
 import { and, asc, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { lockPatient } from "@/db/row-locks";
+import { lockEncounter, lockPatient } from "@/db/row-locks";
 import { encounters, observations, patients, specialties } from "@/db/schema";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
@@ -173,10 +173,16 @@ describe("Pediatria v1 (spec 04, ticket 09)", () => {
     const patientId = await newPatient(daysAgo(120));
     const record = await newRecord(patientId, { birthWeight: 3300 }, { weightKg: 6 });
 
-    const outcomes = await Promise.allSettled([
-      signClinicalRecord(clinic.scope, doctor, record.id, CLIENT_META),
-      signClinicalRecord(clinic.scope, doctor, record.id, CLIENT_META),
-    ]);
+    // Both signatures queue on the encounter lock the sign path takes first (review N9).
+    const outcomes = await raceBehindLock({
+      observer: databases.owner,
+      open: inScope(clinic.scope),
+      hold: (tx) => lockEncounter(tx, record.encounterId),
+      racers: [
+        () => signClinicalRecord(clinic.scope, doctor, record.id, CLIENT_META),
+        () => signClinicalRecord(clinic.scope, doctor, record.id, CLIENT_META),
+      ],
+    });
 
     const rejected = outcomes.filter((outcome) => outcome.status === "rejected");
     expect(rejected).toHaveLength(1);

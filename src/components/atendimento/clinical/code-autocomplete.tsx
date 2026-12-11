@@ -96,14 +96,42 @@ export function CodeAutocomplete({ codes, disabled, onChange, onPromote, patient
   const [promoteMessage, setPromoteMessage] = useState<string | null>(null);
   const [options, setOptions] = useState<readonly CodeOption[]>([]);
   const [isSearching, setIsSearching] = useState(false);
-  // Sex restrictions of the CID-10 codes picked in this session, as the search returned them.
-  const [restrictions, setRestrictions] = useState<Readonly<Record<string, SexRestriction>>>({});
+  // Sex restrictions of the prontuário's CID-10 codes (`null`: none), as the search returned them
+  // when picked or, for codes already saved or copied forward, as looked up below (review N28).
+  const [restrictions, setRestrictions] = useState<Readonly<Record<string, SexRestriction | null>>>({});
   const chips = codeChips(codes);
   const sexWarnings = chips.flatMap((chip) => {
     const restriction = chip.system === "CID10" ? restrictions[chip.code] : undefined;
-    const warning = restriction === undefined ? null : sexMismatchWarning(chip.code, restriction, patientSex);
+    const warning = restriction === undefined || restriction === null ? null : sexMismatchWarning(chip.code, restriction, patientSex);
     return warning === null ? [] : [{ code: chip.code, warning }];
   });
+  const sexKnown = patientSex === "FEMALE" || patientSex === "MALE";
+  const uncheckedCodes = chips
+    .filter((chip) => chip.system === "CID10" && !Object.hasOwn(restrictions, chip.code))
+    .map((chip) => chip.code)
+    .join(" ");
+
+  useEffect(() => {
+    if (disabled || !sexKnown || uncheckedCodes.length === 0) {
+      return;
+    }
+    const controller = new AbortController();
+    void Promise.all(
+      uncheckedCodes.split(" ").map(async (code) => {
+        const found = await searchSystem("CID10", code, controller.signal);
+        return [code, found.find((option) => option.code === code)?.sexRestriction ?? null] as const;
+      }),
+    )
+      .then((entries) => {
+        setRestrictions((current) => ({ ...current, ...Object.fromEntries(entries) }));
+      })
+      .catch(() => {
+        // The warning is a convenience: a failed lookup leaves the codes unchecked.
+      });
+    return () => {
+      controller.abort();
+    };
+  }, [disabled, sexKnown, uncheckedCodes]);
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -137,9 +165,8 @@ export function CodeAutocomplete({ codes, disabled, onChange, onPromote, patient
 
   function handleSelect(option: CodeOption, selection: AutocompleteSelection): void {
     onChange(addCode(codes, option.system, option.code, selection.shiftKey));
-    const restriction = option.sexRestriction;
-    if (option.system === "CID10" && restriction !== null) {
-      setRestrictions((current) => ({ ...current, [option.code]: restriction }));
+    if (option.system === "CID10") {
+      setRestrictions((current) => ({ ...current, [option.code]: option.sexRestriction }));
     }
     setQuery("");
     setOptions([]);

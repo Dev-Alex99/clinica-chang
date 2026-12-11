@@ -153,6 +153,15 @@ describe("CodeAutocomplete", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("checks the codes already on a reopened draft against the patient's sex (review N28)", async () => {
+    stubCatalog();
+    render(<Harness patientSex="FEMALE" initial={{ primaryCid10Code: "I10", secondaryCid10Codes: ["N40"], ciap2Codes: [] }} />);
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "O CID-10 N40 se aplica apenas ao sexo masculino, e o sexo registrado do paciente é feminino. Confira o código.",
+    );
+  });
+
   it("closes the list with Escape", async () => {
     stubCatalog();
     const user = userEvent.setup();

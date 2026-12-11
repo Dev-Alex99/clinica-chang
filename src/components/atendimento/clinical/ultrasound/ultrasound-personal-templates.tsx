@@ -29,8 +29,8 @@ interface UltrasoundPersonalTemplatesProps {
 }
 
 /**
- * The doctor's personal report templates that declare this exam type (`examTemplateKey`): apply
- * one over the definition, or save the current regions and impression as a new one.
+ * The doctor's personal report templates that declare this exam type (`examTemplateKey`) or none
+ * (spec 03): apply one over the definition, or save the current regions and impression as a new one.
  */
 export function UltrasoundPersonalTemplates({ definition, values, onApply }: UltrasoundPersonalTemplatesProps) {
   const titleId = useId();
@@ -47,7 +47,11 @@ export function UltrasoundPersonalTemplates({ definition, values, onApply }: Ult
       result.value.flatMap((item) => {
         const template = applicableTemplate(item);
         const content = personalTemplateSchema.safeParse(template?.content);
-        return template !== null && content.success && content.data.examTemplateKey === definition.key
+        if (template === null || !content.success) return [];
+        // A spec-03 template declares no exam type: it is offered for every exam, and applies the
+        // regions it names and its impression (review N29).
+        const examKey = content.data.examTemplateKey;
+        return examKey === undefined || examKey === definition.key
           ? [{ id: template.id, title: template.title, content: content.data }]
           : [];
       }),

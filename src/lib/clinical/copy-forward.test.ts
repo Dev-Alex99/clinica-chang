@@ -11,7 +11,30 @@ const EMPTY_SOAP = {
 };
 
 describe("extractCopyForwardSections (spec 03, D7)", () => {
-  it("copies nothing of a USG report into the exam-definition report (spec 04, D8)", () => {
+  it("copies only the equipment of a USG v2 report: the rest is chosen per exam (spec 04, D8; review N30)", () => {
+    const sections = extractCopyForwardSections(
+      EMPTY_SOAP,
+      {
+        specialty: "ULTRASSONOGRAFIA",
+        schemaVersion: 2,
+        values: {
+          examTemplateKey: "thyroid",
+          examTemplateVersion: 1,
+          clinicalIndication: "Nódulo palpável.",
+          equipment: "GE Logiq P9, linear 12 MHz",
+          findingsByRegion: { right_lobe: "Nódulo sólido." },
+          groupItems: {},
+          measurements: [],
+          classifications: [],
+          impression: "Nódulo TR4.",
+        },
+      },
+      "ULTRASSONOGRAFIA",
+    );
+    expect(sections).toEqual({ equipment: "GE Logiq P9, linear 12 MHz" });
+  });
+
+  it("copies the equipment of a USG v1 report into the exam-definition report, nothing else of it (review N30)", () => {
     const sections = extractCopyForwardSections(
       { ...EMPTY_SOAP, subjective: "Dor em hipocôndrio direito." },
       {
@@ -27,7 +50,7 @@ describe("extractCopyForwardSections (spec 03, D7)", () => {
       },
       "ULTRASSONOGRAFIA",
     );
-    expect(sections).toEqual({ subjective: "Dor em hipocôndrio direito." });
+    expect(sections).toEqual({ subjective: "Dor em hipocôndrio direito.", equipment: "GE Logiq P9" });
   });
 
   // Spec 04, D7: courses and the anaphylaxis plan document replace those v1 fields.

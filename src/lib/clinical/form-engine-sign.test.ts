@@ -290,6 +290,9 @@ describe("Clínica Geral v2 on the form engine, and HISTORY fields (spec 04, tic
     expect(await historyRowsOfPatient()).toEqual([3200, 3250]);
   });
 
+  // The projection writer is raced directly because `historyForm` is a synthetic form the registry
+  // does not know; the full sign path is raced on real HISTORY forms in the Gineco and Pediatria
+  // sign tests (review N8).
   it("writes one row when two prontuários of the patient sign the same changed history together", async () => {
     const [a, b] = [await newDraft(), await newDraft()];
     const before = (await historyRowsOfPatient()).length;

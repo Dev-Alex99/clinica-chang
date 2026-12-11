@@ -34,9 +34,10 @@ export const SPECIALTY_COPY_FORWARD_SECTIONS: Readonly<Record<MedicalFormKey, re
   // Courses and the anaphylaxis plan document replace the v1 protocol and plan (spec 04, D7): the
   // `immunotherapyProtocol` and `anaphylaxisActionPlan` keys stay so provenance of v1 drafts parses.
   ALERGOLOGIA: ["triggers"],
-  // The USG report (v2) is chosen per exam from its definition: nothing of it is copied. The
-  // `examType`, `equipment` and `probe` keys stay so provenance of v1 drafts still parses.
-  ULTRASSONOGRAFIA: [],
+  // The USG report (v2) is chosen per exam from its definition: only the equipment, which does not
+  // depend on the exam, is copied (review N30). The `examType` and `probe` keys stay so provenance
+  // of v1 drafts still parses.
+  ULTRASSONOGRAFIA: ["equipment"],
   GINECOLOGIA_OBSTETRICIA: ["physicalExam"],
   PEDIATRIA: ["physicalExam"],
 };

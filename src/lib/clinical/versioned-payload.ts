@@ -82,12 +82,12 @@ function alergologiaV2Content(values: AlergologiaV2Payload["values"]): Versioned
 }
 
 /**
- * Ultrassonografia v2: nothing copies forward (the report is chosen per exam), each typed
+ * Ultrassonografia v2: only the equipment copies forward (the report is chosen per exam), each typed
  * measurement projects with the qualifier its definition gives it.
  */
 function ultrasoundV2Content(values: UltrassonografiaV2Payload["values"]): VersionedPayloadContent {
   return {
-    copyForwardValues: () => ({}),
+    copyForwardValues: () => ({ equipment: values.equipment }),
     observations: () => {
       const exam = ultrasoundExamDefinition(values.examTemplateKey, values.examTemplateVersion);
       if (exam === undefined) {

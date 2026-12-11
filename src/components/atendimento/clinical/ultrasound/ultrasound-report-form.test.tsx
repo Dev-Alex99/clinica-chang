@@ -210,4 +210,18 @@ describe("generic ultrasound report renderer (spec 04, D8)", () => {
       impression: "Lesão cística de aspecto benigno.",
     });
   });
+
+  it("also offers a spec-03 personal template that declares no exam type (review N29)", async () => {
+    const user = userEvent.setup();
+    const { changes } = renderReport([
+      templateDto("t3", "Laudo antigo", { findings: ["Lesões: Sem lesões focais."], impression: "Exame sem alterações." }),
+    ]);
+
+    await user.click(await screen.findByRole("button", { name: "Laudo antigo" }));
+
+    expect(lastValues(changes)).toMatchObject({
+      findingsByRegion: { lesions: "Sem lesões focais." },
+      impression: "Exame sem alterações.",
+    });
+  });
 });

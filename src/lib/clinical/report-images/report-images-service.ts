@@ -8,6 +8,7 @@ import { generateUuidV7 } from "@/db/uuid";
 import { defaultAttachmentStorage } from "@/lib/attachments/attachment-service";
 import type { AttachmentStorage } from "@/lib/attachments/attachment-service";
 import { matchesFileSignature } from "@/lib/attachments/file-signature";
+import { withoutImageMetadata } from "@/lib/attachments/image-metadata";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
@@ -156,7 +157,12 @@ function validateUploads(files: readonly ReportImageUpload[]): readonly ValidUpl
         "Cada imagem do laudo deve ter no máximo 1 MB. Reduza a resolução e envie novamente.",
       );
     }
-    return { file, mimeType };
+    // EXIF/GPS never reaches storage, whatever the browser did (review N15).
+    const data = withoutImageMetadata(file.data, mimeType);
+    if (data === null) {
+      throw new ReportImageValidationError("REPORT_IMAGE_INVALID", "Envie imagens JPEG ou PNG.");
+    }
+    return { file: { ...file, data }, mimeType };
   });
 }
 

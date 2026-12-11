@@ -6,7 +6,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { DatabaseError } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { lockClinicalRecord } from "@/db/row-locks";
-import { auditLogs, clinicalRecordImages, clinicalRecords } from "@/db/schema";
+import { attachments, auditLogs, clinicalRecordImages, clinicalRecords } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import { LocalFilesystemAttachmentStorage } from "@/lib/attachments/attachment-service";
 import { AuthorizationError } from "@/lib/auth/rbac";
@@ -147,6 +147,23 @@ describe("Images of the ultrasound report (spec 04, D8; ticket 19)", () => {
       code: "REPORT_IMAGE_LIMIT",
     });
     expect((await list(recordId)).images).toEqual([]);
+  });
+
+  it("stores an image without its EXIF, whatever the browser sent (review N15)", async () => {
+    const recordId = await newDraftRecord();
+    const exifPayload = Buffer.from("Exif\0\0GPS -12.97 -38.50");
+    const exif = Uint8Array.from([0xff, 0xe1, 0, exifPayload.length + 2, ...exifPayload]);
+    // SOI, APP0 (JFIF, 18 bytes with its marker), then the EXIF segment, then the rest of the image.
+    const withExif = Uint8Array.from([...REPORT_TEST_JPEG.subarray(0, 20), ...exif, ...REPORT_TEST_JPEG.subarray(20)]);
+
+    const [image] = await add(recordId, [{ fileName: "celular.jpg", mimeType: "image/jpeg", data: withExif }]);
+
+    expect(image?.sizeBytes).toBe(REPORT_TEST_JPEG.byteLength);
+    const [stored] = await databases.owner
+      .select({ storageKey: attachments.storageKey })
+      .from(attachments)
+      .where(eq(attachments.id, image?.attachmentId ?? ""));
+    expect(Buffer.from(await storage.getObject(stored?.storageKey ?? ""))).toEqual(Buffer.from(REPORT_TEST_JPEG));
   });
 
   it("reorders, captions and chooses the images for the PDF, audited, and refuses more than the PDF limit", async () => {
