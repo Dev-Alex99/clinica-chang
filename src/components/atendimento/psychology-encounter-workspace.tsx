@@ -13,6 +13,8 @@ import {
   QuickScheduleModal,
 } from "@/components/shared/quick-schedule-modal";
 import { apiFetch } from "@/lib/client/api-fetch";
+import { attendanceDeclarationText } from "@/lib/client/patient-messages";
+import { useActiveClinicName } from "@/components/layout/active-clinic";
 import { outcomeForStatus, useDraftAutosave } from "@/lib/client/use-draft-autosave";
 import type { PersistOutcome, SaveTrigger } from "@/lib/client/use-draft-autosave";
 import { DraftStatus } from "./draft-status";
@@ -305,6 +307,7 @@ export function PsychologyEncounterWorkspace({
   encounter: initialEncounter,
   patient,
 }: PsychologyEncounterWorkspaceProps) {
+  const clinicName = useActiveClinicName();
   const [encounterStatus, setEncounterStatus] = useState<EncounterStatus>(initialEncounter.status);
   const [encounterVersion, setEncounterVersion] = useState<number>(initialEncounter.version);
   const [isTransitioning, setIsTransitioning] = useState(false);
@@ -755,20 +758,14 @@ export function PsychologyEncounterWorkspace({
         ? declarationAttendanceDate.trim()
         : getTodayBahiaIsoDate();
     const dateFormatted = formatDateOnlyPtBr(effectiveDateIso);
-    const hasTimeRange =
-      declarationStartTime.trim().length > 0 && declarationEndTime.trim().length > 0;
-    const timeFragment = hasTimeRange
-      ? `, no período das ${declarationStartTime.trim()} às ${declarationEndTime.trim()}`
-      : "";
+    const timeRange = { start: declarationStartTime, end: declarationEndTime };
 
     setDeclarationTitle("Declaração Psicológica de Comparecimento");
     setDeclarationAttendanceDate(effectiveDateIso);
     if (declarationPurpose.trim().length === 0) {
       setDeclarationPurpose("Comprovação de comparecimento a atendimento psicológico");
     }
-    setDeclarationBody(
-      `Declaro, para os devidos fins, que ${patientDisplayName} compareceu a atendimento psicológico clínico nesta unidade (Clínica Chang) na data de ${dateFormatted}${timeFragment}, permanecendo sob acompanhamento profissional.`,
-    );
+    setDeclarationBody(attendanceDeclarationText(clinicName, patientDisplayName, dateFormatted, timeRange));
   }
 
   async function handleIssueDeclaration(event: FormEvent<HTMLFormElement>): Promise<void> {

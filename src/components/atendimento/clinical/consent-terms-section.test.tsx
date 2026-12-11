@@ -1,6 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { renderInClinic, TEST_CLINIC_NAME } from "@/test/render-in-clinic";
 import type { ConsentTermDto } from "./api-schemas";
 import { ConsentTermsSection } from "./consent-terms-section";
 
@@ -61,7 +62,7 @@ function fakeConsentsApi(reissue: () => Response) {
 }
 
 async function openSection(): Promise<void> {
-  render(
+  renderInClinic(
     <ConsentTermsSection
       patientId={PATIENT_ID}
       encounterId={ENCOUNTER_ID}
@@ -97,6 +98,8 @@ describe("ConsentTermsSection", () => {
     expect(api.reissueCalls).toEqual([REISSUE_URL]);
     await screen.findByText("Link de assinatura pronto");
     screen.getByText(`${window.location.origin}/termo/novo-token`);
+    const whatsApp = new URL(screen.getByRole("link", { name: "WhatsApp" }).getAttribute("href") ?? "");
+    expect(whatsApp.searchParams.get("text")).toContain(`da ${TEST_CLINIC_NAME}:`);
     const list = screen.getByRole("list");
     await within(list).findByText("Pendente");
     within(list).getByText("Bloqueado (identidade não confirmada)");

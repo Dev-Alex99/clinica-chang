@@ -10,7 +10,7 @@ export default function GlobalError({ reset }: GlobalErrorProps) {
   return (
     <html lang="pt-BR">
       <body className="flex min-h-screen flex-col items-center justify-center gap-3 px-4 text-center">
-        <title>Erro — Clínica Chang</title>
+        <title>Erro</title>
         <h1 className="text-xl font-bold">Algo deu errado</h1>
         <p className="max-w-md text-sm">Não foi possível carregar o sistema.</p>
         <button

@@ -351,7 +351,7 @@ export async function renderPaymentReceiptPdf(
   pdfDoc.setTitle(sanitizeWinAnsi(`Recibo ${input.receiptNumber} - ${clinic.clinicName}`));
   pdfDoc.setAuthor(sanitizeWinAnsi(clinic.clinicName));
   pdfDoc.setSubject(sanitizeWinAnsi("Recibo de Pagamento - Atendimento Particular"));
-  pdfDoc.setCreator("Clínica Chang");
+  pdfDoc.setCreator("Prontuário Eletrônico");
   pdfDoc.setCreationDate(input.paidAt);
 
   const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);

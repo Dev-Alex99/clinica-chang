@@ -281,7 +281,7 @@ describe("Finance (Caixa Particular) service integration tests", () => {
       clientMeta,
       paidAtAfternoon,
     );
-    expect(exported.filename).toBe(`clinica-chang-caixa-${testDate}.csv`);
+    expect(exported.filename).toBe(`caixa-${testDate}.csv`);
     expect(exported.csv.startsWith("﻿")).toBe(true);
     expect(exported.csv).toContain(
       "Recibo;Data/Hora;Paciente;Serviço;Forma de Pagamento;Valor (R$);Status;Recebido por",

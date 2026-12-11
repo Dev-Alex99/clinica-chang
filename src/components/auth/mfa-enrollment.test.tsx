@@ -47,7 +47,7 @@ describe("MfaEnrollment", () => {
 
     await user.click(screen.getByRole("button", { name: "Configurar aplicativo autenticador" }));
     expect(
-      await screen.findByRole("img", { name: "QR code para adicionar a Clínica Chang ao aplicativo autenticador" }),
+      await screen.findByRole("img", { name: "QR code para adicionar a conta ao aplicativo autenticador" }),
     ).toBeDefined();
     expect(screen.getByLabelText("Chave de configuração").textContent).toBe(
       "JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP",

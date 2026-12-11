@@ -7,6 +7,8 @@ export interface TvPanelClientProps {
   readonly initialLabel: string | null;
   readonly initialPendingCode: string | null;
   readonly initialExpiresAt: string | null;
+  /** The paired TV's clinic, or the platform name until one pairs it (the page then reloads). */
+  readonly brandName: string;
 }
 
 interface PainelCallItemDto {
@@ -207,7 +209,7 @@ function speakPatientCall(patientName: string, roomName: string): void {
   }
 }
 
-function TvBrandLogo({ large = false }: { readonly large?: boolean }) {
+function TvBrandLogo({ name, large = false }: { readonly name: string; readonly large?: boolean }) {
   return (
     <div className="inline-flex items-center gap-3 select-none">
       <svg
@@ -260,7 +262,7 @@ function TvBrandLogo({ large = false }: { readonly large?: boolean }) {
           large ? "text-2xl sm:text-3xl" : "text-xl sm:text-2xl"
         }`}
       >
-        Clínica Chang
+        {name}
       </span>
     </div>
   );
@@ -271,6 +273,7 @@ export function TvPanelClient({
   initialLabel,
   initialPendingCode,
   initialExpiresAt,
+  brandName,
 }: TvPanelClientProps) {
   const [paired, setPaired] = useState(initialPaired);
   const [deviceLabel, setDeviceLabel] = useState<string | null>(initialLabel);
@@ -441,10 +444,7 @@ export function TvPanelClient({
         }
 
         if (statusData.status === "PAIRED") {
-          setDeviceLabel(statusData.label ?? null);
-          setPairingError(null);
-          setLoadingCalls(true);
-          setPaired(true);
+          window.location.reload();
           return;
         }
 
@@ -722,7 +722,7 @@ export function TvPanelClient({
 
         {/* Minimal top bar */}
         <header className="relative z-10 flex shrink-0 items-center justify-between px-8 py-6 sm:px-10">
-          <TvBrandLogo large />
+          <TvBrandLogo large name={brandName} />
           <div className="text-right leading-tight">
             <div className="text-2xl font-bold tracking-tight text-white tabular-nums sm:text-3xl">
               {clock.time}
@@ -858,7 +858,7 @@ export function TvPanelClient({
 
         {/* Slim footer */}
         <footer className="relative z-10 flex shrink-0 items-center justify-between px-8 py-4 text-xs text-[#9ED8DF]/65 sm:px-10">
-          <span>Clínica Chang • Pau Brasil, BA</span>
+          <span>{brandName}</span>
           <span>Aguardando vínculo da recepção</span>
         </footer>
       </div>
@@ -878,7 +878,7 @@ export function TvPanelClient({
 
       {/* Minimal Top Header */}
       <header className="relative z-10 flex shrink-0 items-center justify-between px-8 py-5">
-        <TvBrandLogo />
+        <TvBrandLogo name={brandName} />
 
         <div className="flex items-center gap-4">
           <span
@@ -975,7 +975,7 @@ export function TvPanelClient({
                 </svg>
               </div>
               <h1 className="text-[clamp(2.25rem,4.2vw,4rem)] font-extrabold leading-tight tracking-[-0.03em] text-white">
-                Bem-vindo à Clínica Chang
+                Bem-vindo à {brandName}
               </h1>
               <p className="mt-4 max-w-2xl text-xl font-medium text-[#C3E7EC]/85 xl:text-2xl">
                 Aguarde ser chamado no painel
@@ -1222,7 +1222,7 @@ export function TvPanelClient({
 
       {/* Sleek Slim Footer */}
       <footer className="relative z-10 flex shrink-0 items-center justify-between px-8 py-3 text-xs text-[#9ED8DF]/65">
-        <span>Clínica Chang • Pau Brasil, BA</span>
+        <span>{brandName}</span>
         <div className="flex items-center gap-4">
           {loadError !== null ? (
             <span role="status" className="font-medium text-amber-200">

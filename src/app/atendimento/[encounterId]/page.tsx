@@ -13,11 +13,14 @@ import { hasRole } from "@/lib/auth/roles";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
 import { requireTenantPageContext } from "@/lib/auth/tenant-context";
 import { formKeyForPayloadSchemaKey } from "@/lib/clinical/specialty-form-key";
+import { getPlatformName } from "@/lib/env";
 
-export const metadata: Metadata = {
-  title: "Atendimento Clínico — Clínica Chang",
-  description: "Prontuário eletrônico médico, evolução SOAP, documentos clínicos e anexos.",
-};
+export function generateMetadata(): Metadata {
+  return {
+    title: `Atendimento Clínico — ${getPlatformName()}`,
+    description: "Prontuário eletrônico médico, evolução SOAP, documentos clínicos e anexos.",
+  };
+}
 
 const uuidSchema = z.string().uuid();
 

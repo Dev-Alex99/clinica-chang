@@ -8,8 +8,11 @@ export interface ClinicaChangLogoProps {
   aquaAccent?: boolean;
   /** Optional subtitle displayed below the wordmark in full variant. */
   subtitle?: string;
-  /** Wordmark text; the login and clinic picker pass the configured platform name. */
-  name?: string;
+  /**
+   * Wordmark text, always given: the active clinic's name inside a clinic, the clinic that issued
+   * the link on public pages, the platform name (`getPlatformName()`) where no clinic applies.
+   */
+  name: string;
   className?: string;
 }
 
@@ -88,7 +91,7 @@ export function ClinicaChangLogo({
   variant = "full",
   aquaAccent = false,
   subtitle,
-  name = "Clínica Chang",
+  name,
   className = "",
 }: ClinicaChangLogoProps) {
   if (variant === "mark") {

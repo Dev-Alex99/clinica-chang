@@ -42,6 +42,8 @@ import type {
 } from "./types";
 import { ModalDialog } from "@/components/shared/modal-dialog";
 import { apiFetch } from "@/lib/client/api-fetch";
+import { appointmentConfirmationMessage, whatsAppHref } from "@/lib/client/patient-messages";
+import { useActiveClinicName } from "@/components/layout/active-clinic";
 import { useLatestRequest } from "@/lib/client/use-latest-request";
 
 export interface AgendaPanelProps {
@@ -269,14 +271,6 @@ function addMinutesToTime(timeHhMm: string, minutesToAdd: number): string {
   return `${String(nextHours).padStart(2, "0")}:${String(nextMinutes).padStart(2, "0")}`;
 }
 
-function buildWhatsAppBrazilDigits(rawPhone: string): string {
-  const digits = stripNonDigits(rawPhone);
-  if (digits.length === 10 || digits.length === 11) {
-    return `55${digits}`;
-  }
-  return digits;
-}
-
 function createInitialQuickPatientState(): QuickPatientFormState {
   return {
     fullName: "",
@@ -416,6 +410,7 @@ function UserPlusSmallIcon() {
 }
 
 export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
+  const clinicName = useActiveClinicName();
   const [viewMode, setViewMode] = useState<AgendaViewMode>("day");
   const [selectedDate, setSelectedDate] = useState<string>(() => getTodayBahiaIso());
   const [professionalFilter, setProfessionalFilter] = useState<string>("");
@@ -1175,12 +1170,9 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
 
       const dateBr = formatIsoDateToBr(getDatePartBahia(appointment.scheduledStart));
       const timeBr = formatTimeBahia(appointment.scheduledStart);
-      const message = `Olá, ${appointment.patientDisplayName}! Confirmamos sua consulta na Clínica Chang em ${dateBr} às ${timeBr} com ${appointment.professionalName}?`;
-      const waDigits = buildWhatsAppBrazilDigits(phone);
-      const waUrl =
-        waDigits.length >= 10
-          ? `https://wa.me/${waDigits}?text=${encodeURIComponent(message)}`
-          : `https://wa.me/?text=${encodeURIComponent(message)}`;
+      const { patientDisplayName, professionalName } = appointment;
+      const message = appointmentConfirmationMessage(clinicName, patientDisplayName, dateBr, timeBr, professionalName);
+      const waUrl = whatsAppHref(phone, message);
 
       window.open(waUrl, "_blank", "noopener,noreferrer");
     } catch {

@@ -156,7 +156,7 @@ function buildSafePdfFilename(
 ): string {
   const slug = documentType.toLowerCase().replace(/[^a-z0-9_]/g, "");
   const code = verificationCode.replace(/[^A-Z0-9-]/g, "");
-  return `clinica-chang-${slug}-${code}.pdf`;
+  return `${slug}-${code}.pdf`;
 }
 
 function normalizeRawToken(rawToken: string): string | null {

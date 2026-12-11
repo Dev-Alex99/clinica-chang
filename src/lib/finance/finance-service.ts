@@ -723,7 +723,7 @@ export async function exportDailyCashflowCsv(
 ): Promise<ExportedDailyCashflowCsv> {
   const report = await listDailyPayments(scope, actor, options, now);
   const csv = formatDailyCashflowCsv(report);
-  const filename = `clinica-chang-caixa-${report.dateBahia}.csv`;
+  const filename = `caixa-${report.dateBahia}.csv`;
 
   await scope.run((tx) =>
     recordAuditEvent(tx, {

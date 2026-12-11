@@ -6,6 +6,8 @@ import { ClinicaChangLogo } from "@/components/brand/clinica-chang-logo";
 
 interface DocumentDownloadClientProps {
   readonly token: string;
+  /** The clinic that issued the link (or the platform name when the token finds none). */
+  readonly brandName: string;
 }
 
 interface PublicDocumentMeta {
@@ -52,9 +54,10 @@ function extractFilenameFromHeader(headerValue: string | null): string {
   return "documento-clinica-chang.pdf";
 }
 
-export function DocumentDownloadClient({ token }: DocumentDownloadClientProps) {
+export function DocumentDownloadClient({ token, brandName }: DocumentDownloadClientProps) {
   const [status, setStatus] = useState<PageStatus>("loading");
   const [meta, setMeta] = useState<PublicDocumentMeta | null>(null);
+  const clinicName = meta?.clinicName ?? brandName;
   const [unavailableMessage, setUnavailableMessage] = useState<string>(
     "Este link de documento expirou, foi revogado ou atingiu o limite de tentativas.",
   );
@@ -204,7 +207,7 @@ export function DocumentDownloadClient({ token }: DocumentDownloadClientProps) {
     <main className="flex min-h-screen flex-col justify-center bg-[#f4fafb] px-4 py-8 text-[#263547] sm:py-14">
       <div className="mx-auto w-full max-w-md">
         <header className="mb-6 flex flex-col items-center text-center">
-          <ClinicaChangLogo variant="full" aquaAccent />
+          <ClinicaChangLogo variant="full" aquaAccent name={clinicName} />
         </header>
 
         {status === "loading" && (
@@ -248,7 +251,7 @@ export function DocumentDownloadClient({ token }: DocumentDownloadClientProps) {
               <p className="mt-2 text-sm leading-relaxed text-[#476072]">{unavailableMessage}</p>
               <p className="mt-4 rounded-xl bg-[#f4fafb] px-4 py-3 text-xs leading-relaxed text-[#355163]">
                 Para sua segurança, os links de documentos são temporários. Solicite um novo envio à
-                recepção da Clínica Chang caso ainda precise do arquivo.
+                recepção da clínica caso ainda precise do arquivo.
               </p>
             </div>
           </section>
@@ -412,7 +415,7 @@ export function DocumentDownloadClient({ token }: DocumentDownloadClientProps) {
         )}
 
         <footer className="mt-6 text-center text-xs text-[#476072]">
-          Documento protegido por verificação de CPF · Clínica Chang
+          Documento protegido por verificação de CPF · {clinicName}
         </footer>
       </div>
     </main>

@@ -71,6 +71,8 @@ function isMinorBirthDate(birthDate: string): boolean {
 
 interface OnboardingFormProps {
   readonly token: string;
+  /** The clinic that issued the link (or the platform name when the token finds none). */
+  readonly brandName: string;
 }
 
 interface ValidatedTokenData {
@@ -204,9 +206,10 @@ function focusFirstInvalidField(errors: Readonly<Record<string, string>>): void 
   }
 }
 
-export function OnboardingForm({ token }: OnboardingFormProps) {
+export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
   const [pageStatus, setPageStatus] = useState<PageStatus>("validating");
   const [tokenData, setTokenData] = useState<ValidatedTokenData | null>(null);
+  const clinicName = tokenData?.clinicName ?? brandName;
   const [invalidMessage, setInvalidMessage] = useState<string>(
     "Este link de pré-cadastro já foi utilizado ou expirou.",
   );
@@ -588,7 +591,7 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
     <main className="min-h-screen bg-[#f4fafb] px-4 py-6 text-[#263547] sm:py-10">
       <div className="mx-auto max-w-lg">
         <header className="mb-6 flex flex-col items-center text-center">
-          <ClinicaChangLogo variant="full" aquaAccent />
+          <ClinicaChangLogo variant="full" aquaAccent name={clinicName} />
         </header>
 
         {pageStatus === "validating" && (
@@ -634,7 +637,7 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                 {invalidMessage}
               </p>
               <p className="mt-4 rounded-xl bg-[#f4fafb] px-4 py-3 text-xs leading-relaxed text-[#355163]">
-                Caso precise de um novo link, entre em contato com a recepção da Clínica Chang ou
+                Caso precise de um novo link, entre em contato com a recepção da clínica ou
                 realize o cadastro diretamente ao chegar.
               </p>
             </div>
@@ -670,7 +673,7 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                 </p>
               )}
               <div className="mt-6 w-full border-t border-[#e6f6f8] pt-4 text-xs text-[#476072]">
-                {tokenData?.clinicName ?? "Clínica Chang"} — Você já pode fechar esta página.
+                {clinicName} — Você já pode fechar esta página.
               </div>
             </div>
           </section>
@@ -684,9 +687,7 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
               </h1>
               <p className="mt-1.5 text-sm leading-relaxed text-[#476072]">
                 Preencha seus dados antes da consulta para agilizar seu atendimento na recepção da{" "}
-                <strong className="font-semibold text-[#263547]">
-                  {tokenData?.clinicName ?? "Clínica Chang"}
-                </strong>
+                <strong className="font-semibold text-[#263547]">{clinicName}</strong>
                 .
               </p>
               {tokenData?.expiresAt !== undefined && (
@@ -1396,9 +1397,7 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
                   />
                   <span>
                     Autorizo o tratamento dos meus dados pessoais e de saúde pela{" "}
-                    <strong className="font-semibold">
-                      {tokenData?.clinicName ?? "Clínica Chang"}
-                    </strong>{" "}
+                    <strong className="font-semibold">{clinicName}</strong>{" "}
                     exclusivamente para fins de cadastro, agendamento e assistência clínica, em
                     conformidade com a Lei Geral de Proteção de Dados (LGPD — Lei nº 13.709/2018).{" "}
                     <span className="font-semibold text-[#1e7a84]">*</span>
@@ -1429,7 +1428,7 @@ export function OnboardingForm({ token }: OnboardingFormProps) {
         )}
 
         <footer className="mt-6 text-center text-xs text-[#476072]">
-          Ambiente protegido · Clínica Chang
+          Ambiente protegido · {clinicName}
         </footer>
       </div>
     </main>

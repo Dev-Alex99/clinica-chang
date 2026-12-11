@@ -8,6 +8,7 @@ import {
   type FormEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import { z } from "zod";
 import { ClinicaChangLogo } from "@/components/brand/clinica-chang-logo";
 import type { ConsentSignerRole } from "@/db/schema/enums";
 import {
@@ -106,34 +107,22 @@ function parseApiError(payload: unknown, fallbackMessage: string): ApiErrorPaylo
   return { code: "UNKNOWN_ERROR", message: fallbackMessage };
 }
 
-function parsePublicConsentData(payload: unknown): PublicConsentData | null {
-  if (!isRecord(payload) || !isRecord(payload.data)) {
-    return null;
-  }
-  const d = payload.data;
-  if (
-    typeof d.id !== "string" ||
-    typeof d.clinicName !== "string" ||
-    typeof d.title !== "string" ||
-    typeof d.bodyText !== "string" ||
-    typeof d.patientDisplayName !== "string" ||
-    typeof d.professionalName !== "string" ||
-    typeof d.councilLabel !== "string" ||
-    typeof d.expiresAt !== "string"
-  ) {
-    return null;
-  }
+const publicConsentResponseSchema = z.object({
+  data: z.object({
+    id: z.string(),
+    clinicName: z.string(),
+    title: z.string(),
+    bodyText: z.string(),
+    patientDisplayName: z.string(),
+    professionalName: z.string(),
+    councilLabel: z.string(),
+    expiresAt: z.string(),
+  }),
+});
 
-  return {
-    id: d.id,
-    clinicName: d.clinicName,
-    title: d.title,
-    bodyText: d.bodyText,
-    patientDisplayName: d.patientDisplayName,
-    professionalName: d.professionalName,
-    councilLabel: d.councilLabel,
-    expiresAt: d.expiresAt,
-  };
+function parsePublicConsentData(payload: unknown): PublicConsentData | null {
+  const parsed = publicConsentResponseSchema.safeParse(payload);
+  return parsed.success ? parsed.data.data : null;
 }
 
 function parseSignedConsentData(payload: unknown): SignedConsentData | null {
@@ -199,9 +188,11 @@ function formatFullTimestampPtBr(isoString: string): string {
 
 export interface ConsentSignClientProps {
   readonly token: string;
+  /** The clinic that issued the link (or the platform name when the token finds none), for the logo. */
+  readonly brandName: string;
 }
 
-export function ConsentSignClient({ token }: ConsentSignClientProps) {
+export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) {
   const [pageState, setPageState] = useState<PageState>({ kind: "loading" });
   const [signerName, setSignerName] = useState("");
   const [signerRole, setSignerRole] = useState<ConsentSignerRole | null>(null);
@@ -598,7 +589,7 @@ export function ConsentSignClient({ token }: ConsentSignClientProps) {
       <main className="min-h-screen bg-[#F4FAFB] px-4 py-8 sm:px-6 sm:py-12">
         <div className="mx-auto max-w-2xl">
           <div className="mb-6 flex items-center justify-center sm:justify-start">
-            <ClinicaChangLogo variant="full" aquaAccent />
+            <ClinicaChangLogo variant="full" aquaAccent name={brandName} />
           </div>
           <div
             role="status"
@@ -636,18 +627,18 @@ export function ConsentSignClient({ token }: ConsentSignClientProps) {
           : "Termo de consentimento indisponível";
 
     const recoveryText = isAlreadySigned
-      ? "A assinatura já foi registrada e o documento encontra-se anexado ao prontuário na Clínica Chang. Não é necessário assinar novamente."
+      ? "A assinatura já foi registrada e o documento encontra-se anexado ao prontuário na clínica. Não é necessário assinar novamente."
       : isExpired
         ? "Por segurança, cada link de assinatura é válido por 24 horas. Solicite um novo link à recepção ou ao profissional responsável."
         : isBlocked
           ? "Por segurança, este link não aceita novas tentativas. A equipe da clínica pode gerar um novo link de assinatura."
-          : "Verifique se o endereço foi copiado por completo ou solicite um novo link de assinatura à equipe da Clínica Chang.";
+          : "Verifique se o endereço foi copiado por completo ou solicite um novo link de assinatura à equipe da clínica.";
 
     return (
       <main className="min-h-screen bg-[#F4FAFB] px-4 py-8 sm:px-6 sm:py-12">
         <div className="mx-auto max-w-2xl">
           <header className="mb-6 flex items-center justify-center sm:justify-start">
-            <ClinicaChangLogo variant="full" aquaAccent />
+            <ClinicaChangLogo variant="full" aquaAccent name={brandName} />
           </header>
 
           <section className="rounded-2xl border border-[#C3E7EC] bg-white p-6 shadow-[0_12px_36px_-14px_rgba(38,53,71,0.12)] sm:p-8">
@@ -704,7 +695,7 @@ export function ConsentSignClient({ token }: ConsentSignClientProps) {
       <main className="min-h-screen bg-[#F4FAFB] px-4 py-8 sm:px-6 sm:py-12">
         <div className="mx-auto max-w-2xl">
           <header className="mb-6 flex items-center justify-center sm:justify-start">
-            <ClinicaChangLogo variant="full" aquaAccent />
+            <ClinicaChangLogo variant="full" aquaAccent name={data.clinicName} />
           </header>
 
           <section
@@ -720,7 +711,7 @@ export function ConsentSignClient({ token }: ConsentSignClientProps) {
             </h1>
 
             <p className="mt-2.5 text-[15px] leading-relaxed text-[#355362]">
-              O documento já foi anexado ao seu prontuário na Clínica Chang.
+              O documento já foi anexado ao seu prontuário na {data.clinicName}.
             </p>
 
             <dl className="mt-6 divide-y divide-[#E6F6F8] rounded-xl border border-[#C3E7EC] bg-[#F8FCFD] px-4 py-1 text-sm sm:px-5">
@@ -783,7 +774,7 @@ export function ConsentSignClient({ token }: ConsentSignClientProps) {
     <main className="min-h-screen bg-[#F4FAFB] px-4 py-6 sm:px-6 sm:py-10">
       <div className="mx-auto max-w-2xl">
         <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <ClinicaChangLogo variant="full" aquaAccent />
+          <ClinicaChangLogo variant="full" aquaAccent name={data.clinicName} />
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C3E7EC] bg-[#E6F6F8] px-3 py-1 text-xs font-medium tabular-nums text-[#1E7A84]">
             <ClockIcon className="h-3.5 w-3.5 shrink-0" />
             <span>Válido até {formatDateTimePtBr(data.expiresAt)}</span>

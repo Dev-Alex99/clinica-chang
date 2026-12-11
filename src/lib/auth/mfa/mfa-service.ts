@@ -10,6 +10,7 @@ import { AuthorizationError } from "@/lib/auth/rbac";
 import { hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import { hashSessionToken } from "@/lib/auth/session";
+import { getPlatformName } from "@/lib/env";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { belongsToOtherClinic, clinicRolesOf } from "@/lib/admin/admin-user-access";
@@ -20,7 +21,6 @@ import { generateRecoveryCodes, hashRecoveryCode } from "./recovery-codes";
 import { decryptMfaSecret, encryptMfaSecret } from "./secret-crypto";
 import { buildOtpauthUri, encodeBase32, generateTotpSecret, matchTotpStep } from "./totp";
 
-const MFA_ISSUER = "Clínica Chang";
 
 export const mfaCodeSchema = z.object({
   code: z.string().trim().min(1, "Informe o código do aplicativo autenticador.").max(32),
@@ -278,7 +278,7 @@ export async function startMfaEnrollment(
     throw new MfaError("MFA_ALREADY_ENABLED");
   }
 
-  const otpauthUri = buildOtpauthUri({ secret, issuer: MFA_ISSUER, accountName: account.email });
+  const otpauthUri = buildOtpauthUri({ secret, issuer: getPlatformName(), accountName: account.email });
   return {
     secret: encodeBase32(secret),
     otpauthUri,

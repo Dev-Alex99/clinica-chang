@@ -5,6 +5,7 @@ import process from "node:process";
 import { maxLinesRatchet } from "./max-lines-ratchet.mjs";
 import { noApiJsonCast } from "./no-api-json-cast.mjs";
 import { noConcurrentTransactionQueries } from "./no-concurrent-transaction-queries.mjs";
+import { noHardcodedClinicName } from "./no-hardcoded-clinic-name.mjs";
 import { noRatchetDisable } from "./no-ratchet-disable.mjs";
 import { noRawDbImport } from "./no-raw-db-import.mjs";
 import { parseRatchets } from "./ratchets-file.mjs";
@@ -17,6 +18,19 @@ export const API_JSON_CAST_RULE = "clinica/no-api-json-cast";
 export const NO_RATCHET_DISABLE_RULE = "clinica/no-ratchet-disable";
 export const CONCURRENT_TX_QUERIES_RULE = "clinica/no-concurrent-transaction-queries";
 export const RAW_DB_IMPORT_RULE = "clinica/no-raw-db-import";
+export const HARDCODED_CLINIC_NAME_RULE = "clinica/no-hardcoded-clinic-name";
+
+/**
+ * Where the first clinic's name may still be written: the platform name's default, the dev seed
+ * (which creates that clinic) and tests, whose fixtures name clinics freely.
+ */
+export const CLINIC_NAME_OWNERS = [
+  "src/lib/env.ts",
+  "src/db/seed*.ts",
+  "src/**/*.test.{ts,tsx}",
+  "src/**/__tests__/**",
+  "src/test/**",
+];
 
 /** Project source whose size is capped (root config files are left out). */
 export const MAX_LINES_FILES = ["src/**", "e2e/**", "scripts/**", "eslint-rules/**"];
@@ -44,6 +58,7 @@ export const clinicaPlugin = {
     "max-lines-ratchet": maxLinesRatchet,
     "no-api-json-cast": noApiJsonCast,
     "no-concurrent-transaction-queries": noConcurrentTransactionQueries,
+    "no-hardcoded-clinic-name": noHardcodedClinicName,
     "no-ratchet-disable": noRatchetDisable,
     "no-raw-db-import": noRawDbImport,
   },
@@ -110,6 +125,13 @@ export function ratchetConfig(ratchets) {
       files: ["src/**/*.{ts,tsx}"],
       rules: {
         [CONCURRENT_TX_QUERIES_RULE]: "error",
+      },
+    },
+    {
+      files: ["src/**/*.{ts,tsx}"],
+      ignores: CLINIC_NAME_OWNERS,
+      rules: {
+        [HARDCODED_CLINIC_NAME_RULE]: "error",
       },
     },
     {

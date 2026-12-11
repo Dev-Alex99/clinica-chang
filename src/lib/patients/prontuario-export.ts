@@ -1087,8 +1087,8 @@ async function renderIntegralProntuarioPdfBytes(
   pdfDoc.setAuthor(
     sanitizeWinAnsi(input.exportingDoctor?.fullName ?? input.clinic.name),
   );
-  pdfDoc.setCreator("Clínica Chang EHR");
-  pdfDoc.setProducer("Clínica Chang PDF Engine (LGPD Art. 18 / CFM 1.821/2007)");
+  pdfDoc.setCreator("Prontuário Eletrônico");
+  pdfDoc.setProducer("PDF Engine (LGPD Art. 18 / CFM 1.821/2007)");
   pdfDoc.setCreationDate(input.exportedAt);
 
   const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);

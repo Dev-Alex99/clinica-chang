@@ -1,6 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { renderInClinic } from "@/test/render-in-clinic";
 import { flushUnsavedWork, hasUnsavedWork } from "@/lib/client/unsaved-changes";
 import { DocumentsPanel } from "./documents-panel";
 
@@ -58,7 +59,7 @@ function fakeDocumentsApi(documentsBody: unknown): void {
 }
 
 function renderPanel(): void {
-  render(
+  renderInClinic(
     <DocumentsPanel
       encounterId={ENCOUNTER_ID}
       patientId={PATIENT_ID}
@@ -443,7 +444,7 @@ describe("DocumentsPanel unsaved work", () => {
   it("stops counting as unsaved work once the panel is closed", async () => {
     fakeDocumentsApi({ data: [] });
 
-    const { unmount } = render(
+    const { unmount } = renderInClinic(
       <DocumentsPanel
         encounterId={ENCOUNTER_ID}
         patientId={PATIENT_ID}

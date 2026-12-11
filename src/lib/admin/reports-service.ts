@@ -415,7 +415,7 @@ export async function exportDailyOperationalReportCsv(
 
   const report = await getDailyOperationalReport(scope, actor, options, now);
   const csv = formatDailyReportCsv(report);
-  const filename = `clinica-chang-resumo-${report.dateBahia}.csv`;
+  const filename = `resumo-${report.dateBahia}.csv`;
 
   await scope.run((tx) =>
     recordAuditEvent(tx, {

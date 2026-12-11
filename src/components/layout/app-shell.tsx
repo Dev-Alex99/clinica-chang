@@ -13,6 +13,7 @@ import { TvPairingModal } from "@/components/layout/tv-pairing-modal";
 import { MfaSettingsDialog } from "@/components/auth/mfa-settings-dialog";
 import { ChangePasswordDialog } from "@/components/layout/change-password-dialog";
 import { SessionExpiredDialog } from "@/components/layout/session-expired-dialog";
+import { ActiveClinicProvider } from "@/components/layout/active-clinic";
 import { ActiveClinicBadge } from "@/components/layout/active-clinic-badge";
 import { ClinicContextChangedDialog } from "@/components/layout/clinic-context-changed-dialog";
 import { rememberActiveClinic } from "@/lib/client/clinic-context";
@@ -114,6 +115,7 @@ export function AppShell({ actor, clinic, activePath, children }: AppShellProps)
     }`;
 
   return (
+    <ActiveClinicProvider displayName={clinic.displayName}>
     <div className="min-h-screen bg-[var(--surface-page)] text-[var(--brand-navy)]">
       <a
         href="#main-content"
@@ -132,7 +134,8 @@ export function AppShell({ actor, clinic, activePath, children }: AppShellProps)
               href={canAccessRecepcao ? "/recepcao" : "/atendimento"}
               className="inline-flex items-center rounded-lg py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2"
             >
-              <ClinicaChangLogo variant="compact" aquaAccent />
+              {/* The clinic's name is shown next to the mark, in the badge. */}
+              <ClinicaChangLogo variant="mark" aquaAccent name={clinic.displayName} />
             </Link>
 
             <ActiveClinicBadge clinic={clinic} />
@@ -357,5 +360,6 @@ export function AppShell({ actor, clinic, activePath, children }: AppShellProps)
         onLockChange={setIsScreenLocked}
       />
     </div>
+    </ActiveClinicProvider>
   );
 }

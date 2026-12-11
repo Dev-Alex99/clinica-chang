@@ -158,7 +158,7 @@ export function MfaEnrollment({ onFinished, finishLabel }: MfaEnrollmentProps) {
         <Image
           unoptimized
           src={step.qrCodeDataUrl}
-          alt="QR code para adicionar a Clínica Chang ao aplicativo autenticador"
+          alt="QR code para adicionar a conta ao aplicativo autenticador"
           width={200}
           height={200}
           className="mx-auto rounded-lg border border-[#C3E7EC] bg-white p-2"

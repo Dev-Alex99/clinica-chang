@@ -7,12 +7,15 @@ import { AppShell } from "@/components/layout/app-shell";
 import { encounters, patients, rooms, specialties } from "@/db/schema";
 import { hasActiveCouncil, hasRole } from "@/lib/auth/roles";
 import { requireTenantPageContext } from "@/lib/auth/tenant-context";
+import { getPlatformName } from "@/lib/env";
 
-export const metadata: Metadata = {
-  title: "Prontuário Psicológico — Clínica Chang",
-  description:
-    "Área restrita de atendimento psicológico com acesso exclusivo CRP e sigilo profissional garantido.",
-};
+export function generateMetadata(): Metadata {
+  return {
+    title: `Prontuário Psicológico — ${getPlatformName()}`,
+    description:
+      "Área restrita de atendimento psicológico com acesso exclusivo CRP e sigilo profissional garantido.",
+  };
+}
 
 const encounterIdParamSchema = z.string().uuid();
 

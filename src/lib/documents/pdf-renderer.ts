@@ -839,8 +839,8 @@ export async function renderClinicalDocumentPdfBytes(
 
   pdfDoc.setTitle(sanitizeWinAnsi(`${titlePt} - ${clinic.name}`));
   pdfDoc.setAuthor(sanitizeWinAnsi(input.professional.fullName));
-  pdfDoc.setCreator("Clínica Chang EHR");
-  pdfDoc.setProducer("Clínica Chang PDF Engine");
+  pdfDoc.setCreator("Prontuário Eletrônico");
+  pdfDoc.setProducer("PDF Engine");
   pdfDoc.setCreationDate(input.issuedAt);
   pdfDoc.setModificationDate(input.issuedAt);
 

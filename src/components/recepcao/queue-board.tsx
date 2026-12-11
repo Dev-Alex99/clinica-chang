@@ -11,7 +11,8 @@ import {
 } from "@/db/schema/enums";
 import type { EncounterPriority, EncounterStatus } from "@/db/schema/enums";
 import { calculateAgeYears } from "@/lib/patients/patient-schemas";
-import { stripNonDigits } from "@/lib/validators/br";
+import { useActiveClinicName } from "@/components/layout/active-clinic";
+import { buildWhatsAppBrazilDigits, documentLinkMessage } from "@/lib/client/patient-messages";
 import {
   addDaysToIsoDate,
   formatShortDatePtBr,
@@ -106,14 +107,6 @@ const documentShareResponseSchema = z.object({
     expiresAt: z.string(),
   }),
 });
-
-function buildWhatsAppBrazilDigits(rawPhone: string): string {
-  const digits = stripNonDigits(rawPhone);
-  if (digits.length === 10 || digits.length === 11) {
-    return `55${digits}`;
-  }
-  return digits;
-}
 
 function WhatsAppIcon() {
   return (
@@ -217,6 +210,7 @@ function ChevronIcon({ expanded }: { readonly expanded: boolean }) {
 }
 
 export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
+  const clinicName = useActiveClinicName();
   const [encounters, setEncounters] = useState<EncounterQueueItemDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -626,7 +620,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
 
       const shareUrl = `${window.location.origin}${parsedShare.data.data.path}`;
       const title = getReleasedDocumentTitle(doc);
-      const message = `Olá, ${patientDisplayName}! Seu documento (${title}) da Clínica Chang está disponível no link seguro abaixo:\n${shareUrl}\n\nPara abrir o PDF, informe os 4 últimos dígitos do seu CPF.`;
+      const message = documentLinkMessage(clinicName, title, shareUrl, patientDisplayName);
 
       let phone = patientPhoneCacheRef.current[doc.patientId] ?? "";
       if (phone.length === 0) {

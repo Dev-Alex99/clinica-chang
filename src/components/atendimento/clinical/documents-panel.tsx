@@ -16,6 +16,8 @@ import {
 } from "@/lib/client/patient-safety";
 import type { PatientSafetyContext } from "@/lib/client/patient-safety";
 import { useLatestRequest } from "@/lib/client/use-latest-request";
+import { documentLinkMessage, whatsAppHref } from "@/lib/client/patient-messages";
+import { useActiveClinicName } from "@/components/layout/active-clinic";
 import { evaluatePrescriptionSafetyWithReports } from "@/lib/clinical/reported-allergy-safety";
 import type { SafetyAllergyInput } from "@/lib/clinical/reported-allergy-safety";
 import { extractApiErrorMessage, formatDateTimeBahia } from "./types";
@@ -219,6 +221,7 @@ export function DocumentsPanel({
   onCountChange,
   onDocumentCreated,
 }: DocumentsPanelProps) {
+  const clinicName = useActiveClinicName();
   const [documents, setDocuments] = useState<readonly ClinicalDocumentDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -2144,12 +2147,8 @@ export function DocumentsPanel({
               const isRevokeOpen = revokingDocId === doc.id;
               const shareState = shareLinksByDocId[doc.id];
               const docTitle = doc.payload.title ?? DOC_TYPE_LABELS[doc.documentType];
-              const whatsappHref =
-                !isRevoked && shareState !== undefined
-                  ? `https://wa.me/?text=${encodeURIComponent(
-                      `Olá! Segue o link protegido do seu documento (${docTitle}) da Clínica Chang. Para abrir o PDF, informe os 4 últimos dígitos do seu CPF: ${shareState.url}`,
-                    )}`
-                  : null;
+              const whatsappHref = isRevoked || shareState === undefined
+                ? null : whatsAppHref("", documentLinkMessage(clinicName, docTitle, shareState.url, null));
 
               return (
                 <li

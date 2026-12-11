@@ -124,7 +124,7 @@ describe("ConsentSignClient", () => {
   it("asks who is signing before the term can be signed", async () => {
     fakeConsentApi(() => jsonResponse({}, 500));
 
-    render(<ConsentSignClient token={TOKEN} />);
+    render(<ConsentSignClient token={TOKEN} brandName="Clínica Aurora" />);
 
     const group = await screen.findByRole("group", { name: "Quem está assinando?" });
     expect(group).toBeDefined();
@@ -148,7 +148,7 @@ describe("ConsentSignClient", () => {
       jsonResponse({ error: { code: "CONSENT_SIGNER_CPF_MISMATCH", message: mismatch } }, 422),
     );
 
-    render(<ConsentSignClient token={TOKEN} />);
+    render(<ConsentSignClient token={TOKEN} brandName="Clínica Aurora" />);
     await fillAndSign("Sou o(a) responsável legal", "52998224725");
 
     expect((await screen.findByRole("alert")).textContent).toContain(mismatch);
@@ -165,12 +165,14 @@ describe("ConsentSignClient", () => {
       jsonResponse({ error: { code: "CONSENT_TERM_BLOCKED", message: blocked } }, 410),
     );
 
-    render(<ConsentSignClient token={TOKEN} />);
+    render(<ConsentSignClient token={TOKEN} brandName="Clínica Aurora" />);
     await fillAndSign("Sou o(a) paciente", "52998224725");
 
     await screen.findByRole("heading", { name: "Termo bloqueado" });
     await waitFor(() => {
       screen.getByText(blocked);
     });
+    // With no term to show, the page names the clinic the link was issued by.
+    screen.getByText("Clínica Aurora");
   });
 });

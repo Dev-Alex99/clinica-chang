@@ -64,8 +64,8 @@ interface FieldSpec {
 
 /** Order and wording of the form, in pt-BR. `section-clinic` keeps autofill from mixing in the admin's own data. */
 const FIELDS: readonly FieldSpec[] = [
-  { name: "displayName", label: "Nome da clínica", required: true, maxLength: 160, autoComplete: "section-clinic organization", placeholder: "Ex.: Clínica Chang" },
-  { name: "legalName", label: "Razão social", required: true, maxLength: 200, autoComplete: "off", placeholder: "Ex.: Clínica Chang Serviços Médicos Ltda" },
+  { name: "displayName", label: "Nome da clínica", required: true, maxLength: 160, autoComplete: "section-clinic organization", placeholder: "Ex.: Clínica São Lucas" },
+  { name: "legalName", label: "Razão social", required: true, maxLength: 200, autoComplete: "off", placeholder: "Ex.: Clínica São Lucas Serviços Médicos Ltda" },
   { name: "cnpj", label: "CNPJ", maxLength: 32, autoComplete: "off", placeholder: "00.000.000/0001-00" },
   { name: "cnes", label: "CNES", maxLength: 32, autoComplete: "off", inputMode: "numeric", placeholder: "1234567" },
   { name: "addressStreet", label: "Logradouro", required: true, maxLength: 500, autoComplete: "section-clinic address-line1", placeholder: "Ex.: Rua Roque Reinaldo", wide: true },

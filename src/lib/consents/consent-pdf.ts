@@ -471,8 +471,8 @@ export async function renderConsentTermPdfBytes(
   pdfDoc.setTitle(sanitizeWinAnsi(`TCLE - ${input.title} - ${clinic.clinicName}`));
   pdfDoc.setAuthor(sanitizeWinAnsi(input.professional.fullName));
   pdfDoc.setSubject(sanitizeWinAnsi("Termo de Consentimento Livre e Esclarecido"));
-  pdfDoc.setCreator("Clínica Chang EHR");
-  pdfDoc.setProducer("Clínica Chang TCLE PDF Engine");
+  pdfDoc.setCreator("Prontuário Eletrônico");
+  pdfDoc.setProducer("TCLE PDF Engine");
   pdfDoc.setCreationDate(input.signedAt);
 
   const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);

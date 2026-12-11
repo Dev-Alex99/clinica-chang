@@ -20,6 +20,7 @@ export async function generateMetadata({ params }: PublicOnboardingPageProps): P
 
 export default async function PublicOnboardingPage({ params }: PublicOnboardingPageProps) {
   const { token } = await params;
+  const brandName = await publicPageClinicName(() => validateOnboardingToken(token));
 
-  return <OnboardingForm token={token} />;
+  return <OnboardingForm token={token} brandName={brandName} />;
 }

@@ -4,12 +4,15 @@ import { AdminDashboardClient } from "@/components/admin/admin-dashboard-client"
 import { AppShell } from "@/components/layout/app-shell";
 import { hasRole } from "@/lib/auth/roles";
 import { requireTenantPageContext } from "@/lib/auth/tenant-context";
+import { getPlatformName } from "@/lib/env";
 
-export const metadata: Metadata = {
-  title: "Administração — Clínica Chang",
-  description:
-    "Painel operacional de consultórios, profissionais e registro de atividades.",
-};
+export function generateMetadata(): Metadata {
+  return {
+    title: `Administração — ${getPlatformName()}`,
+    description:
+      "Painel operacional de consultórios, profissionais e registro de atividades.",
+  };
+}
 
 export default async function AdminPage() {
   const tenant = await requireTenantPageContext();

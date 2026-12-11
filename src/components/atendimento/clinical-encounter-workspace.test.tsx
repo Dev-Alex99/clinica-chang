@@ -1,6 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { renderInClinic } from "@/test/render-in-clinic";
 import { ClinicalEncounterWorkspace } from "./clinical-encounter-workspace";
 import type { EncounterWorkspaceData } from "./clinical/types";
 
@@ -151,7 +152,7 @@ describe("ClinicalEncounterWorkspace", () => {
   it("fills the SOAP form from the prontuário returned by the API", async () => {
     fakeWorkspaceApi({ data: [serverDraftRecord()] });
 
-    render(<ClinicalEncounterWorkspace encounter={encounter} />);
+    renderInClinic(<ClinicalEncounterWorkspace encounter={encounter} />);
 
     const subjective = await screen.findByRole("textbox", { name: "S — Subjetivo" });
     expect(subjective).toHaveProperty("value", "Dor torácica há dois dias");
@@ -162,7 +163,7 @@ describe("ClinicalEncounterWorkspace", () => {
       data: [{ ...serverDraftRecord(), secondaryCid10Codes: "I20", professional: null }],
     });
 
-    render(<ClinicalEncounterWorkspace encounter={encounter} />);
+    renderInClinic(<ClinicalEncounterWorkspace encounter={encounter} />);
 
     await screen.findByText(UNEXPECTED_RESPONSE);
     expect(screen.queryByRole("textbox", { name: "S — Subjetivo" })).toBeNull();
@@ -177,7 +178,7 @@ describe("ClinicalEncounterWorkspace", () => {
       formKey: "CLINICA_GERAL",
     };
 
-    render(<ClinicalEncounterWorkspace encounter={ginecologia} />);
+    renderInClinic(<ClinicalEncounterWorkspace encounter={ginecologia} />);
 
     await screen.findByRole("textbox", { name: "S — Subjetivo" });
     expect(screen.getByText("Formulário: Clínica Geral")).toBeDefined();
@@ -189,7 +190,7 @@ describe("ClinicalEncounterWorkspace", () => {
   it("opens the Ultrassom form when the encounter's specialty is configured for it", async () => {
     fakeWorkspaceApi({ data: [] });
 
-    render(<ClinicalEncounterWorkspace encounter={{ ...encounter, formKey: "ULTRASSONOGRAFIA" }} />);
+    renderInClinic(<ClinicalEncounterWorkspace encounter={{ ...encounter, formKey: "ULTRASSONOGRAFIA" }} />);
 
     await screen.findByRole("textbox", { name: "S — Subjetivo" });
     expect(screen.getByText("Formulário: Ultrassonografia")).toBeDefined();
@@ -199,7 +200,7 @@ describe("ClinicalEncounterWorkspace", () => {
   it("shows the pt-BR error and no form when the encounter's form key is not a known form", async () => {
     fakeWorkspaceApi({ data: [serverDraftRecord()] });
 
-    render(<ClinicalEncounterWorkspace encounter={{ ...encounter, formKey: "PEDIATRIA" }} />);
+    renderInClinic(<ClinicalEncounterWorkspace encounter={{ ...encounter, formKey: "PEDIATRIA" }} />);
 
     await screen.findByText(UNEXPECTED_RESPONSE);
     expect(screen.queryByRole("textbox", { name: "S — Subjetivo" })).toBeNull();
@@ -220,7 +221,7 @@ describe("ClinicalEncounterWorkspace", () => {
     );
     const user = userEvent.setup();
 
-    render(<ClinicalEncounterWorkspace encounter={encounter} />);
+    renderInClinic(<ClinicalEncounterWorkspace encounter={encounter} />);
     await user.type(
       await screen.findByRole("textbox", { name: "S — Subjetivo" }),
       "Dor torácica",
@@ -243,7 +244,7 @@ describe("ClinicalEncounterWorkspace", () => {
       }),
     );
 
-    render(<ClinicalEncounterWorkspace encounter={encounter} />);
+    renderInClinic(<ClinicalEncounterWorkspace encounter={encounter} />);
     await confirmSignAndFinish();
 
     await screen.findByText("Atendimento finalizado com sucesso.");
@@ -260,7 +261,7 @@ describe("ClinicalEncounterWorkspace", () => {
       ),
     );
 
-    render(<ClinicalEncounterWorkspace encounter={encounter} />);
+    renderInClinic(<ClinicalEncounterWorkspace encounter={encounter} />);
     await confirmSignAndFinish();
 
     await screen.findByText("Este prontuário já foi assinado.");
@@ -275,7 +276,7 @@ describe("ClinicalEncounterWorkspace leave guard", () => {
     vi.stubGlobal("confirm", confirm);
     const user = userEvent.setup();
 
-    render(<ClinicalEncounterWorkspace encounter={encounter} />);
+    renderInClinic(<ClinicalEncounterWorkspace encounter={encounter} />);
     await screen.findByRole("textbox", { name: "S — Subjetivo" });
     await user.click(screen.getByRole("tab", { name: /Documentos/ }));
     await user.type(
@@ -357,7 +358,7 @@ describe("ClinicalEncounterWorkspace with a draft saved in another clinical form
     const calls = fakeLegacyDraftApi();
     const user = userEvent.setup();
 
-    render(<ClinicalEncounterWorkspace encounter={encounter} />);
+    renderInClinic(<ClinicalEncounterWorkspace encounter={encounter} />);
     const subjective = await screen.findByRole("textbox", { name: "S — Subjetivo" });
     const objective = screen.getByRole("textbox", { name: "O — Objetivo" });
     await user.type(subjective, ", piora à noite");

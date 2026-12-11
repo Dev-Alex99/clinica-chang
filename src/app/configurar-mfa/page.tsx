@@ -4,10 +4,13 @@ import { redirect } from "next/navigation";
 import { ForcedMfaEnrollment } from "@/components/auth/forced-mfa-enrollment";
 import { getMfaStatus } from "@/lib/auth/mfa/mfa-service";
 import { resolveSessionContext, SESSION_COOKIE_NAME } from "@/lib/auth/session";
+import { getPlatformName } from "@/lib/env";
 
-export const metadata: Metadata = {
-  title: "Verificação em duas etapas — Clínica Chang",
-};
+export function generateMetadata(): Metadata {
+  return {
+    title: `Verificação em duas etapas — ${getPlatformName()}`,
+  };
+}
 
 export default async function RequiredMfaEnrollmentPage() {
   const token = (await cookies()).get(SESSION_COOKIE_NAME)?.value ?? "";
@@ -24,5 +27,5 @@ export default async function RequiredMfaEnrollmentPage() {
     redirect("/");
   }
 
-  return <ForcedMfaEnrollment />;
+  return <ForcedMfaEnrollment platformName={getPlatformName()} />;
 }

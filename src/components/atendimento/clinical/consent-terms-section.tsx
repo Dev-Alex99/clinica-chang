@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import type { SpecialtyPayload } from "@/lib/clinical/clinical-schemas";
 import { apiFetch } from "@/lib/client/api-fetch";
+import { consentLinkMessage, whatsAppHref } from "@/lib/client/patient-messages";
+import { useActiveClinicName } from "@/components/layout/active-clinic";
 import { getTcleTemplate, TCLE_TEMPLATES } from "@/lib/consents/tcle-templates";
 import type { ConsentTemplateKey } from "@/lib/consents/tcle-templates";
 import {
@@ -51,6 +53,7 @@ interface ConsentTermsSectionProps {
  * identity checks.
  */
 export function ConsentTermsSection({ patientId, encounterId, specialty }: ConsentTermsSectionProps) {
+  const clinicName = useActiveClinicName();
   const initialConsentKey = resolveDefaultConsentTemplateKey(specialty);
   const [isConsentsOpen, setIsConsentsOpen] = useState(false);
   const [consents, setConsents] = useState<readonly ConsentTermDto[]>([]);
@@ -348,9 +351,10 @@ export function ConsentTermsSection({ patientId, encounterId, specialty }: Conse
                   {generatedConsentLink.copied ? "Copiado!" : "Copiar Link"}
                 </button>
                 <a
-                  href={`https://wa.me/?text=${encodeURIComponent(
-                    `Olá! Segue o link para leitura e assinatura digital do termo "${generatedConsentLink.title}" da Clínica Chang: ${generatedConsentLink.url}`,
-                  )}`}
+                  href={whatsAppHref(
+                    "",
+                    consentLinkMessage(clinicName, generatedConsentLink.title, generatedConsentLink.url),
+                  )}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="rounded-md bg-emerald-700 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-emerald-800"

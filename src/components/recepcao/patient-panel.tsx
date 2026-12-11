@@ -24,6 +24,8 @@ import {
 import type { PatientListItemDto } from "./types";
 import { ModalDialog } from "@/components/shared/modal-dialog";
 import { apiFetch } from "@/lib/client/api-fetch";
+import { onboardingLinkMessage, whatsAppHref } from "@/lib/client/patient-messages";
+import { useActiveClinicName } from "@/components/layout/active-clinic";
 import { useLatestRequest } from "@/lib/client/use-latest-request";
 
 interface PatientFormState {
@@ -105,14 +107,6 @@ const viaCepLookupResponseSchema = z.object({
   uf: z.string(),
   ibgeCode: z.string().optional(),
 });
-
-function buildWhatsAppBrazilDigits(rawPhone: string): string {
-  const digits = stripNonDigits(rawPhone);
-  if (digits.length === 10 || digits.length === 11) {
-    return `55${digits}`;
-  }
-  return digits;
-}
 
 function LinkIcon() {
   return (
@@ -203,6 +197,7 @@ function ChevronIcon({ expanded }: { readonly expanded: boolean }) {
 }
 
 export function PatientPanel() {
+  const clinicName = useActiveClinicName();
   const [searchQuery, setSearchQuery] = useState("");
   const [patients, setPatients] = useState<PatientListItemDto[]>([]);
   const [totalPatients, setTotalPatients] = useState(0);
@@ -454,16 +449,8 @@ export function PatientPanel() {
   }
 
   function getOnboardingWhatsAppHref(): string {
-    const url = getGeneratedOnboardingUrl();
-    const name = generatedLink?.expectedName?.trim() ?? "";
-    const greeting = name.length > 0 ? `Olá, ${name}!` : "Olá!";
-    const message = `${greeting} Tudo bem? Para agilizar seu atendimento na Clínica Chang, preencha seu pré-cadastro pelo link seguro abaixo:\n${url}\n\nO link é de uso único e válido por 24 horas.`;
-    const digits = buildWhatsAppBrazilDigits(
-      generatedLink?.expectedPhone ?? linkExpectedPhone,
-    );
-    return digits.length >= 10
-      ? `https://wa.me/${digits}?text=${encodeURIComponent(message)}`
-      : `https://wa.me/?text=${encodeURIComponent(message)}`;
+    const message = onboardingLinkMessage(clinicName, generatedLink?.expectedName ?? "", getGeneratedOnboardingUrl());
+    return whatsAppHref(generatedLink?.expectedPhone ?? linkExpectedPhone, message);
   }
 
   function openNewPatientModal(): void {

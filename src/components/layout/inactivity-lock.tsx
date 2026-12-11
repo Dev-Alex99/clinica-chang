@@ -12,6 +12,7 @@ import {
 } from "@/components/auth/second-factor-field";
 import type { SecondFactorValue } from "@/components/auth/second-factor-field";
 import { ClinicaChangLogo } from "@/components/brand/clinica-chang-logo";
+import { useActiveClinicName } from "@/components/layout/active-clinic";
 import {
   lockServerSession,
   openScreenLockChannel,
@@ -67,6 +68,7 @@ export function InactivityLock({
   onLockChange,
 }: InactivityLockProps) {
   const router = useRouter();
+  const clinicName = useActiveClinicName();
   const titleId = useId();
   const descriptionId = useId();
   const passwordInputId = useId();
@@ -400,7 +402,7 @@ export function InactivityLock({
         {/* Coastal-aqua brand header band */}
         <div className="border-b border-[#C3E7EC] bg-gradient-to-br from-[#9ED8DF] via-[#BCE6EB] to-[#D7F1F4] px-6 py-5 text-center">
           <div className="flex flex-col items-center">
-            <ClinicaChangLogo variant="full" />
+            <ClinicaChangLogo variant="full" name={clinicName} />
             <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[#263547]/15 bg-white/80 px-3 py-1 text-xs font-semibold text-[#263547] shadow-2xs">
               <svg
                 aria-hidden="true"
@@ -556,7 +558,7 @@ export function InactivityLock({
 
         {/* Clinic footer */}
         <div className="border-t border-[#C3E7EC]/70 bg-[#F4FAFB] px-6 py-2.5 text-center text-xs text-[#263547]/75">
-          Clínica Chang • Proteção de Prontuário Eletrônico
+          {clinicName} • Proteção de Prontuário Eletrônico
         </div>
         </>
       ) : null}

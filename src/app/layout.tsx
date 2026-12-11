@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import { FeatureFlagsProvider } from "@/components/layout/feature-flags";
+import { getPlatformName } from "@/lib/env";
 import "./globals.css";
 
 // Self-hosted: production builds must not depend on reaching Google Fonts.
@@ -12,12 +13,13 @@ const plusJakartaSans = localFont({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: "Clínica Chang — Gestão Clínica",
-  description:
-    "Plataforma de recepção, agenda, encaminhamento em tempo real e prontuário eletrônico da Clínica Chang (Bahia, Brasil).",
-  robots: { index: false, follow: false },
-};
+export function generateMetadata(): Metadata {
+  return {
+    title: `${getPlatformName()} — Gestão Clínica`,
+    description: "Plataforma de recepção, agenda, encaminhamento em tempo real e prontuário eletrônico.",
+    robots: { index: false, follow: false },
+  };
+}
 
 interface RootLayoutProps {
   readonly children: ReactNode;

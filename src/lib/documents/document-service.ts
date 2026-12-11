@@ -165,7 +165,7 @@ function buildSafePdfFileName(
 ): string {
   const slug = documentType.toLowerCase().replace(/[^a-z0-9_]/g, "");
   const code = verificationCode.replace(/[^A-Z0-9-]/g, "");
-  return `clinica-chang-${slug}-${code}.pdf`;
+  return `${slug}-${code}.pdf`;
 }
 
 /** Commits the ACCESS_DENIED audit in its own transaction, so it survives the error that follows. */

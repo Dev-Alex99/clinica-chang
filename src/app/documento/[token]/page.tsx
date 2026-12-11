@@ -34,5 +34,5 @@ export async function generateMetadata({ params }: PublicDocumentPageProps): Pro
 export default async function PublicDocumentPage({ params }: PublicDocumentPageProps) {
   const { token } = await params;
 
-  return <DocumentDownloadClient token={token} />;
+  return <DocumentDownloadClient token={token} brandName={await resolveClinicName(token)} />;
 }

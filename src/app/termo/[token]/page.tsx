@@ -28,6 +28,7 @@ export default async function PublicConsentPage({
   params,
 }: PublicConsentPageProps) {
   const { token } = await params;
+  const brandName = await publicPageClinicName(() => getPublicConsentByToken(token));
 
-  return <ConsentSignClient token={token} />;
+  return <ConsentSignClient token={token} brandName={brandName} />;
 }

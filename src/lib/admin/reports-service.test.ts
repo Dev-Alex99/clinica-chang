@@ -467,7 +467,7 @@ describe("Admin daily operational report service integration tests", () => {
       clientMeta,
     );
 
-    expect(exported.filename).toBe(`clinica-chang-resumo-${reportDate}.csv`);
+    expect(exported.filename).toBe(`resumo-${reportDate}.csv`);
     expect(exported.csv.startsWith("\uFEFF")).toBe(true);
 
     const [auditRow] = await db

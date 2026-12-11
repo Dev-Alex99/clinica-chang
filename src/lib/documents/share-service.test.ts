@@ -404,7 +404,7 @@ describe("CPF-Protected Document Share Links integration tests (clinica_chang_te
       databases.app,
     );
     expect(Buffer.from(downloaded.pdfBytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
-    expect(downloaded.filename).toMatch(/^clinica-chang-prescription-[A-Z]{2,4}-.*\.pdf$/);
+    expect(downloaded.filename).toMatch(/^prescription-[A-Z]{2,4}-.*\.pdf$/);
     const parsedPdf = await PDFDocument.load(downloaded.pdfBytes);
     expect(parsedPdf.getPageCount()).toBeGreaterThanOrEqual(1);
 
