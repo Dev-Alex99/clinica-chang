@@ -3,6 +3,8 @@ import { ABDOMEN_TOTAL_V1 } from "./definitions/abdomen-total-v1";
 import { DOPPLER_ARTERIAL_LOWER_LIMBS_V1 } from "./definitions/doppler-arterial-lower-limbs-v1";
 import { DOPPLER_CAROTID_VERTEBRAL_V1 } from "./definitions/doppler-carotid-vertebral-v1";
 import { DOPPLER_VENOUS_LOWER_LIMBS_V1 } from "./definitions/doppler-venous-lower-limbs-v1";
+import { ADNEXA_V1 } from "./definitions/adnexa-v1";
+import { BREAST_V1 } from "./definitions/breast-v1";
 import { OBSTETRIC_V1 } from "./definitions/obstetric-v1";
 import { OBSTETRIC_V2 } from "./definitions/obstetric-v2";
 import { OBSTETRIC_FIRST_TRIMESTER_V1 } from "./definitions/obstetric-first-trimester-v1";
@@ -28,6 +30,8 @@ export const SHIPPED_ULTRASOUND_EXAM_DEFINITIONS: readonly UltrasoundExamDefinit
   OBSTETRIC_FIRST_TRIMESTER_V1,
   OBSTETRIC_V2,
   OBSTETRIC_MORPHOLOGY_V1,
+  BREAST_V1,
+  ADNEXA_V1,
 ];
 
 /** The exam type a new report starts with; the doctor picks another before writing. */

@@ -1,13 +1,21 @@
 import { ELLIPSOID_FACTOR } from "../formula";
 import type { FormulaExpression } from "../formula";
 import type { UltrasoundExamDefinition } from "../exam-definition";
+import { acrTiradsClassification } from "./acr-tirads";
+import { lesionDimensions } from "./lesion-dimensions";
 
 /**
  * Ultrassonografia da Tireoide, v1: the "Tireoide" quick template of before spec 04 as data, with
- * the lobe dimensions and their ellipsoid volumes. TI-RADS arrives with the classification
- * catalogue (ticket 16). Pending clinical validation (Dra. Adalfa): phrases, ranges and the
- * ellipsoid factor.
+ * the lobe dimensions and their ellipsoid volumes, and the nodules of each lobe and of the isthmus
+ * (three dimensions and an ACR TI-RADS score each, ticket 16). Pending clinical validation
+ * (Dra. Adalfa): phrases, ranges, the ellipsoid factor and the TI-RADS transcription.
  */
+
+const NODULE_LOCATIONS = [
+  { id: "right_nodule", itemLabelPt: "Nódulo do lobo direito", locationPt: "Lobo direito", regionId: "right_lobe" },
+  { id: "left_nodule", itemLabelPt: "Nódulo do lobo esquerdo", locationPt: "Lobo esquerdo", regionId: "left_lobe" },
+  { id: "isthmus_nodule", itemLabelPt: "Nódulo do istmo", locationPt: "Istmo", regionId: "isthmus_lymph_nodes" },
+] as const;
 
 function lobeVolume(side: "right" | "left"): FormulaExpression {
   return {
@@ -81,7 +89,7 @@ export const THYROID_V1: UltrasoundExamDefinition = {
       alternativePhrasesPt: ["Linfonodos cervicais de aspecto reacional."],
     },
   ],
-  groups: [],
+  groups: NODULE_LOCATIONS.map((location) => ({ id: location.id, itemLabelPt: location.itemLabelPt, maxItems: 10 })),
   measurements: [
     ...lobeDimensions("right"),
     ...lobeDimensions("left"),
@@ -98,6 +106,17 @@ export const THYROID_V1: UltrasoundExamDefinition = {
       regionId: "isthmus_lymph_nodes",
       groupId: null,
     },
+    ...NODULE_LOCATIONS.flatMap((location) =>
+      lesionDimensions({
+        prefix: location.id,
+        codePrefix: "USG_THYROID_NODULE",
+        codeDisplayPt: "Nódulo tireoidiano",
+        locationPt: location.locationPt,
+        regionId: location.regionId,
+        groupId: location.id,
+        maxPlausibleCm: 10,
+      }),
+    ),
   ],
   formulas: [
     { id: "right_lobe_volume", labelPt: "Volume do lobo direito", ucum: "mL", expression: lobeVolume("right"), groupId: null },
@@ -115,5 +134,5 @@ export const THYROID_V1: UltrasoundExamDefinition = {
     },
   ],
   calculators: [],
-  classifications: [],
+  classifications: NODULE_LOCATIONS.map((location) => acrTiradsClassification(`${location.id}_tirads`, location.id)),
 };
