@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { DatabaseError } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { auditLogs, specialties, vitalSignMeasurements } from "@/db/schema";
+import { auditLogs, specialties, observations } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
@@ -14,9 +14,14 @@ import { getEncounterTriage, recordTriage, TriageLockedError } from "@/lib/triag
 import { lockEncounter } from "@/db/row-locks";
 import { backendPid, waitUntilBlockedBehind } from "@/test/lock-waits";
 import { createClinicalRecord, signClinicalRecord, updateClinicalRecord } from "./clinical-service";
+import { VITAL_SIGN_CODES } from "./vital-sign-codes";
 import { listLatestVitalSigns } from "./vital-signs-service";
 
 const CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-vital-signs" };
+const VITAL_SIGN_CODE_ARRAY = sql`ARRAY[${sql.join(
+  VITAL_SIGN_CODES.map((code) => sql`${code}`),
+  sql`, `,
+)}]::varchar[]`;
 const APPEND_ONLY_VIOLATION = "42501";
 const CHECK_VIOLATION = "23514";
 
@@ -52,16 +57,17 @@ describe("Vital signs as coded measurements (spec 03, ticket 05)", () => {
   async function measurementsOf(clinicalRecordId: string) {
     return databases.owner
       .select({
-        code: vitalSignMeasurements.code,
-        value: vitalSignMeasurements.value,
-        unit: vitalSignMeasurements.unit,
-        source: vitalSignMeasurements.source,
-        recordedByUserId: vitalSignMeasurements.recordedByUserId,
-        clinicId: vitalSignMeasurements.clinicId,
+        code: observations.code,
+        value: observations.value,
+        unit: observations.unit,
+        source: observations.source,
+        recordedByUserId: observations.recordedByUserId,
+        clinicId: observations.clinicId,
       })
-      .from(vitalSignMeasurements)
-      .where(eq(vitalSignMeasurements.clinicalRecordId, clinicalRecordId))
-      .orderBy(vitalSignMeasurements.code);
+      .from(observations)
+      .where(eq(observations.clinicalRecordId, clinicalRecordId))
+      // In `VITAL_SIGN_CODES` order, as the vital_sign_code enum sorted them before spec 04.
+      .orderBy(sql`array_position(${VITAL_SIGN_CODE_ARRAY}, ${observations.code})`);
   }
 
   beforeAll(async () => {
@@ -143,21 +149,21 @@ describe("Vital signs as coded measurements (spec 03, ticket 05)", () => {
       CLIENT_META,
     );
     await signClinicalRecord(clinicA.scope, doctorOfA, record.id, CLIENT_META);
-    const where = eq(vitalSignMeasurements.clinicalRecordId, record.id);
+    const where = eq(observations.clinicalRecordId, record.id);
 
     expect(
       await rejectionCode(
-        clinicA.scope.run((tx) => tx.update(vitalSignMeasurements).set({ value: 71 }).where(where)),
+        clinicA.scope.run((tx) => tx.update(observations).set({ value: 71 }).where(where)),
       ),
     ).toBe(APPEND_ONLY_VIOLATION);
-    expect(await rejectionCode(clinicA.scope.run((tx) => tx.delete(vitalSignMeasurements).where(where)))).toBe(
+    expect(await rejectionCode(clinicA.scope.run((tx) => tx.delete(observations).where(where)))).toBe(
       APPEND_ONLY_VIOLATION,
     );
     expect(
       await rejectionCode(
         clinicA.scope.run((tx) =>
           tx.execute(sql`
-            INSERT INTO vital_sign_measurements
+            INSERT INTO observations
               (id, patient_id, encounter_id, code, value, unit, measured_at, source, recorded_by_user_id)
             VALUES (${generateUuidV7()}, ${graphA.patientId}, ${encounterId}, 'HEART_RATE', 70, '/min', now(),
               'CONSULTATION', ${doctorOfA.userId})`),
@@ -171,7 +177,7 @@ describe("Vital signs as coded measurements (spec 03, ticket 05)", () => {
     expect(
       await rejectionCode(
         clinicA.scope.run((tx) =>
-          tx.insert(vitalSignMeasurements).values({
+          tx.insert(observations).values({
             patientId: graphA.patientId,
             encounterId: graphA.encounterId,
             clinicalRecordId: graphA.clinicalRecordId,
@@ -221,7 +227,7 @@ describe("Vital signs as coded measurements (spec 03, ticket 05)", () => {
     const audits = await databases.owner
       .select({ action: auditLogs.action })
       .from(auditLogs)
-      .where(and(eq(auditLogs.patientId, patientId), eq(auditLogs.action, "VITAL_SIGNS_VIEWED")));
+      .where(and(eq(auditLogs.patientId, patientId), eq(auditLogs.action, "OBSERVATIONS_VIEWED")));
     expect(audits).toHaveLength(1);
   });
 
@@ -273,14 +279,14 @@ describe("Vital signs as coded measurements (spec 03, ticket 05)", () => {
       PatientNotFoundError,
     );
     const visibleToB = await clinicB.scope.run((tx) =>
-      tx.select({ id: vitalSignMeasurements.id }).from(vitalSignMeasurements).where(where(record.id)),
+      tx.select({ id: observations.id }).from(observations).where(where(record.id)),
     );
     expect(visibleToB).toEqual([]);
     const own = await listLatestVitalSigns(clinicA.scope, doctorOfA, graphA.patientId, CLIENT_META);
     expect(own.measurements.map((m) => m.code)).toContain("TEMPERATURE");
 
     function where(recordId: string) {
-      return eq(vitalSignMeasurements.clinicalRecordId, recordId);
+      return eq(observations.clinicalRecordId, recordId);
     }
   });
 

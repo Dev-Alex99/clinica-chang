@@ -11,6 +11,8 @@ export const GLOBAL_TABLES: ReadonlyMap<string, string> = new Map([
   ["user_mfa_recovery_codes", "platform identity: MFA of the account"],
   ["cid10_codes", "shared clinical catalogue"],
   ["ciap2_codes", "shared clinical catalogue"],
+  ["observation_codes", "shared clinical catalogue of observation codes, curated by the platform (spec 04, D2)"],
+  ["observation_code_reference_ranges", "default reference ranges of the observation catalogue; no patient data"],
   ["rate_limit_counters", "hashed keys; the key builder declares a platform or clinic scope"],
   ["tv_pairing_requests", "a TV asks to pair before any clinic claims it; code, token hash and expiry only"],
 ]);

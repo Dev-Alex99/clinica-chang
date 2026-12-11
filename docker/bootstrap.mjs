@@ -70,6 +70,15 @@ async function ensureGlobalCatalogs(client) {
   }
 }
 
+/** Global observation codes (spec 04): `observations.code` references them, so they load first. */
+async function syncObservationCodes(databaseUrl) {
+  const bundle = await import(pathToFileURL(CLINIC_BOOTSTRAP_BUNDLE).href);
+  await bundle.default.syncObservationCodesFromEnv(
+    { ...process.env, MIGRATION_DATABASE_URL: databaseUrl },
+    logInfo,
+  );
+}
+
 async function bootstrapClinicOne(databaseUrl) {
   const bundle = await import(pathToFileURL(CLINIC_BOOTSTRAP_BUNDLE).href);
   await bundle.default.bootstrapClinicOneFromEnv(
@@ -97,6 +106,7 @@ async function runBootstrap() {
     client.release();
     await pool.end();
   }
+  await syncObservationCodes(databaseUrl);
   await bootstrapClinicOne(databaseUrl);
   logInfo("Production bootstrap completed.");
 }

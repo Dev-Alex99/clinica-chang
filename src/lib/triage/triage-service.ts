@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { lockEncounter } from "@/db/row-locks";
-import { clinics, encounters, encounterTriages, patients, specialties, users, vitalSignMeasurements } from "@/db/schema";
+import { clinics, encounters, encounterTriages, patients, specialties, users, observations } from "@/db/schema";
 import { TRIAGE_CHIEF_COMPLAINT_MAX_LENGTH } from "@/db/schema/triage";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { formatDateInClinicTimezone } from "@/lib/appointments/appointment-schemas";
@@ -329,7 +329,7 @@ export async function recordTriage(
       });
     }
     if (rows.length > 0) {
-      await tx.insert(vitalSignMeasurements).values(rows);
+      await tx.insert(observations).values(rows);
     }
 
     await recordAuditEvent(tx, {

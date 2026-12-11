@@ -12,7 +12,7 @@ export const TRIAGE_CHIEF_COMPLAINT_MAX_LENGTH = 500;
 /**
  * Reception pre-triage of an encounter (spec 03, D3): one per encounter, editable while the patient
  * waits. `transitionEncounter` sets `locked_at` when the consultation starts; from then on a
- * trigger refuses every UPDATE. Its vital signs live in `vital_sign_measurements` (`source =
+ * trigger refuses every UPDATE. Its vital signs live in `observations` (`source =
  * TRIAGE`), so a correction is a new measurement, never an edit.
  */
 export const encounterTriages = pgTable(

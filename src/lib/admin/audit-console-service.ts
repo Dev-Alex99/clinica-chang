@@ -3,7 +3,7 @@ import type { SQL } from "drizzle-orm";
 import { z } from "zod";
 import { auditLogs, users } from "@/db/schema";
 import type { TenantScope } from "@/db/tenant-scope";
-import { auditActionSchema } from "@/lib/audit/audit-actions";
+import { auditActionSchema, storedAuditActionCodes } from "@/lib/audit/audit-actions";
 import {
   auditResourceTypeSchema,
   getStoredAuditResourceTypeVariants,
@@ -88,7 +88,8 @@ export async function listAuditLogs(
 
   const conditions: SQL[] = [];
   if (parsed.action !== undefined) {
-    conditions.push(eq(auditLogs.action, parsed.action));
+    // A legacy action code (`VITAL_SIGNS_VIEWED`) is matched by the action that replaced it.
+    conditions.push(inArray(auditLogs.action, storedAuditActionCodes(parsed.action)));
   }
   if (parsed.resourceType !== undefined) {
     // `audit_logs` is append-only: legacy spellings are matched, never rewritten.

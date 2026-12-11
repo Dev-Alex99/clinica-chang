@@ -58,7 +58,7 @@ export const AUDIT_ACTIONS = {
   PATIENT_ALLERGY_REPORTS_VIEWED: "Alergias relatadas pelo paciente consultadas",
   PATIENT_ALLERGY_REPORT_REVIEWED: "Alergia relatada pelo paciente revisada",
   PATIENT_CONDITIONS_VIEWED: "Problemas de saúde consultados",
-  VITAL_SIGNS_VIEWED: "Sinais vitais consultados",
+  OBSERVATIONS_VIEWED: "Observações clínicas consultadas",
   PATIENT_SUMMARY_VIEWED: "Resumo do paciente consultado",
   CHART_ACCESS_GRANTED: "Acesso ao prontuário com motivo registrado",
   TRIAGE_RECORDED: "Triagem registrada na recepção",
@@ -183,9 +183,29 @@ export const AUDIT_ACTION_OPTIONS: readonly AuditActionOption[] = Object.entries
 ).flatMap(([value, label]) => (isAuditAction(value) ? [{ value, label }] : []));
 
 /**
- * pt-BR label for a stored action code. `audit_logs` is append-only, so rows
- * written before an action was registered fall back to the raw code.
+ * Codes no longer written, read as the action that replaced them. `audit_logs` is append-only, so
+ * their rows stay: spec 04 (D1) turned `VITAL_SIGNS_VIEWED` into `OBSERVATIONS_VIEWED`.
+ */
+export const LEGACY_AUDIT_ACTION_ALIASES: Readonly<Record<string, AuditAction>> = {
+  VITAL_SIGNS_VIEWED: "OBSERVATIONS_VIEWED",
+};
+
+/** Every code stored in `audit_logs` for `action`: itself and its legacy aliases. */
+export function storedAuditActionCodes(action: AuditAction): string[] {
+  return [
+    action,
+    ...Object.entries(LEGACY_AUDIT_ACTION_ALIASES).flatMap(([legacy, current]) => (current === action ? [legacy] : [])),
+  ];
+}
+
+/**
+ * pt-BR label for a stored action code. `audit_logs` is append-only, so a legacy code reads as the
+ * action that replaced it, and rows written before an action was registered fall back to the raw code.
  */
 export function getAuditActionLabel(action: string): string {
+  const current = Object.hasOwn(LEGACY_AUDIT_ACTION_ALIASES, action) ? LEGACY_AUDIT_ACTION_ALIASES[action] : undefined;
+  if (current !== undefined) {
+    return AUDIT_ACTIONS[current];
+  }
   return isAuditAction(action) ? AUDIT_ACTIONS[action] : action;
 }

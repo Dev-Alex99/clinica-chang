@@ -47,6 +47,9 @@ export const APP_ROLE_TABLE_PRIVILEGES: ReadonlyMap<string, readonly TablePrivil
   ["encounters", READ_WRITE],
   ["exam_orders", READ_WRITE],
   ["internal_referrals", READ_WRITE],
+  ["observation_code_reference_ranges", READ_ONLY],
+  ["observation_codes", READ_ONLY],
+  ["observations", APPEND_ONLY],
   ["patient_allergies", READ_WRITE],
   // Reports are reviewed (UPDATE) but never deleted.
   ["patient_allergy_reports", ["SELECT", "INSERT", "UPDATE"]],
@@ -71,7 +74,6 @@ export const APP_ROLE_TABLE_PRIVILEGES: ReadonlyMap<string, readonly TablePrivil
   ["user_mfa_recovery_codes", READ_WRITE],
   ["user_roles", READ_WRITE],
   ["users", READ_WRITE],
-  ["vital_sign_measurements", APPEND_ONLY],
 ]);
 
 /** Sequences of `public`: ids are UUIDs, so there are none today. */

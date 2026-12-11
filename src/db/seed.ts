@@ -4,6 +4,7 @@ import { isDisposableDatabaseUrl } from "./disposable-database";
 import type { AppDatabase } from "./index";
 import { seedReferenceCatalogs } from "./seed-catalogs";
 import { seedDemoClinics } from "./seed-clinics";
+import { syncObservationCodes } from "./seed-observation-codes";
 import { openSeedOwnerDatabase } from "./seed-database";
 import { getBahiaDateString, resolveDemoActors } from "./seed-demo-ids";
 import { seedDemoPatients } from "./seed-demo-patients";
@@ -58,6 +59,7 @@ async function seed(owner: AppDatabase, ownerUrl: string): Promise<void> {
 
     // 3. CID-10 & CIAP-2 Reference Catalogs
     await seedReferenceCatalogs(db);
+    await syncObservationCodes(db);
 
     // 4. Dev-only sample clinic staff & realistic Bahian demo data (strictly skipped in production)
     const isProduction = process.env.NODE_ENV === "production";

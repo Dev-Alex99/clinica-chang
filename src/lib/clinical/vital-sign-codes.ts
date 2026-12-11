@@ -1,7 +1,8 @@
 /**
  * Coded vital signs (spec 03, D2): each code maps to its LOINC code, its fixed UCUM unit and the
- * accepted range. The Zod `vitalsSchema`, the database CHECK of `vital_sign_measurements` and the
- * workspace inputs all read their ranges from here.
+ * accepted range. They are the `VITAL` subset of the `observation_codes` catalog (spec 04, D2), whose
+ * rows a test keeps equal to these definitions. The Zod `vitalsSchema` and the workspace inputs read
+ * their ranges from here; the database checks them against the catalog.
  */
 export const VITAL_SIGN_CODES = [
   "BP_SYSTOLIC",
@@ -18,9 +19,18 @@ export const VITAL_SIGN_CODES = [
 
 export type VitalSignCode = (typeof VITAL_SIGN_CODES)[number];
 
+export function isVitalSignCode(code: string): code is VitalSignCode {
+  return VITAL_SIGN_CODES.some((known) => known === code);
+}
+
+/** Where a vital sign is measured: the reception triage or the signed consultation. */
 export const VITAL_SIGN_SOURCES = ["TRIAGE", "CONSULTATION"] as const;
 
 export type VitalSignSource = (typeof VITAL_SIGN_SOURCES)[number];
+
+export function isVitalSignSource(source: string): source is VitalSignSource {
+  return VITAL_SIGN_SOURCES.some((known) => known === source);
+}
 
 /** Key of a vital sign in the `vital_signs` snapshot of a prontuário (`vitalsSchema`). */
 export type VitalsField =
@@ -38,7 +48,7 @@ export type VitalsField =
 export interface VitalSignDefinition {
   readonly loinc: string;
   readonly ucum: string;
-  /** Inclusive bounds, the same in Zod and in the database CHECK. */
+  /** Inclusive bounds, the same in Zod and in the catalog's `min_plausible`/`max_plausible`. */
   readonly min: number;
   readonly max: number;
   /** Whole numbers only (pressures, rates, saturation, glucose). */

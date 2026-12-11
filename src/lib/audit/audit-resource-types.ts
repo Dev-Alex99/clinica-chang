@@ -29,7 +29,7 @@ export const AUDIT_RESOURCE_TYPES = {
   patient_allergy: "Alergia",
   patient_allergy_report: "Alergia relatada pelo paciente",
   patient_condition: "Problema de saúde",
-  vital_sign_measurement: "Sinal vital",
+  observation: "Observação clínica",
   chart_access_grant: "Acesso ao prontuário",
   encounter_triage: "Triagem",
   professional_inbox: "Bandeja de pendências",
@@ -103,6 +103,8 @@ const LEGACY_AUDIT_RESOURCE_TYPE_ALIASES: Readonly<Record<string, AuditResourceT
   // Only the dev seed wrote this spelling, always for a prescription PDF.
   CLINICAL_DOCUMENT: "medical_documents",
   sessions: "session",
+  // Vital signs became observations (spec 04, D1).
+  vital_sign_measurement: "observation",
 };
 
 /**

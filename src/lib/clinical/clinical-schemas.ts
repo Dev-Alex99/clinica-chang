@@ -56,7 +56,7 @@ export const allergyIdParamSchema = z
   .uuid("Identificador da alergia inválido.");
 
 /**
- * A value rounded half up to the two decimals of `vital_sign_measurements.value` (numeric(7,2)),
+ * A value rounded half up to the two decimals of `observations.value` (numeric(7,2)),
  * read from its decimal text so 3.455 becomes 3.46 as PostgreSQL would store it.
  */
 function toStoredDecimals(value: number): number {

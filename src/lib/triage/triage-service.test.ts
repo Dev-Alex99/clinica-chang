@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { DatabaseError } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { auditLogs, clinics, encounters, encounterTriages, vitalSignMeasurements } from "@/db/schema";
+import { auditLogs, clinics, encounters, encounterTriages, observations } from "@/db/schema";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
@@ -103,16 +103,16 @@ describe("Reception pre-triage (spec 03, ticket 07)", () => {
     );
 
     const systolic = await databases.owner
-      .select({ id: vitalSignMeasurements.id, value: vitalSignMeasurements.value, supersedesId: vitalSignMeasurements.supersedesId })
-      .from(vitalSignMeasurements)
-      .where(and(eq(vitalSignMeasurements.encounterId, encounterId), eq(vitalSignMeasurements.code, "BP_SYSTOLIC")))
-      .orderBy(vitalSignMeasurements.createdAt);
+      .select({ id: observations.id, value: observations.value, supersedesId: observations.supersedesId })
+      .from(observations)
+      .where(and(eq(observations.encounterId, encounterId), eq(observations.code, "BP_SYSTOLIC")))
+      .orderBy(observations.createdAt);
     expect(systolic.map((row) => row.value)).toEqual([160, 130]);
     expect(systolic[1]?.supersedesId).toBe(systolic[0]?.id);
     const heartRates = await databases.owner
-      .select({ id: vitalSignMeasurements.id })
-      .from(vitalSignMeasurements)
-      .where(and(eq(vitalSignMeasurements.encounterId, encounterId), eq(vitalSignMeasurements.code, "HEART_RATE")));
+      .select({ id: observations.id })
+      .from(observations)
+      .where(and(eq(observations.encounterId, encounterId), eq(observations.code, "HEART_RATE")));
     expect(heartRates).toHaveLength(1);
     expect(await auditActionsFor(encounterId)).toEqual(["TRIAGE_RECORDED", "TRIAGE_UPDATED"]);
 
@@ -341,10 +341,10 @@ describe("Reception pre-triage (spec 03, ticket 07)", () => {
 
     expect(first.vitalSigns).toEqual({ weightKg: 3.46, temperatureC: 38 });
     const rows = await databases.owner
-      .select({ code: vitalSignMeasurements.code, value: vitalSignMeasurements.value })
-      .from(vitalSignMeasurements)
-      .where(eq(vitalSignMeasurements.encounterId, encounterId))
-      .orderBy(vitalSignMeasurements.code);
+      .select({ code: observations.code, value: observations.value })
+      .from(observations)
+      .where(eq(observations.encounterId, encounterId))
+      .orderBy(observations.code);
     expect(rows).toEqual([
       { code: "TEMPERATURE", value: 38 },
       { code: "WEIGHT", value: 3.46 },
@@ -372,10 +372,10 @@ describe("Reception pre-triage (spec 03, ticket 07)", () => {
     expect(updated.vitalSigns).toEqual({ bpSystolic: 85 });
     expect(updated.flags).toEqual(["BP_LOW"]);
     const heartRates = await databases.owner
-      .select({ id: vitalSignMeasurements.id, value: vitalSignMeasurements.value, supersedesId: vitalSignMeasurements.supersedesId })
-      .from(vitalSignMeasurements)
-      .where(and(eq(vitalSignMeasurements.encounterId, encounterId), eq(vitalSignMeasurements.code, "HEART_RATE")))
-      .orderBy(vitalSignMeasurements.createdAt);
+      .select({ id: observations.id, value: observations.value, supersedesId: observations.supersedesId })
+      .from(observations)
+      .where(and(eq(observations.encounterId, encounterId), eq(observations.code, "HEART_RATE")))
+      .orderBy(observations.createdAt);
     expect(heartRates.map((row) => row.value)).toEqual([110, null]);
     expect(heartRates[1]?.supersedesId).toBe(heartRates[0]?.id);
     const row = (await listEncounters(clinic.scope, doctor)).find((item) => item.id === encounterId);

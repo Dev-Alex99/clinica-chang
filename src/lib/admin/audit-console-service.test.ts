@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { auditLogs } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
+import { getAuditActionLabel } from "@/lib/audit/audit-actions";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { AuthActor } from "@/lib/auth/roles";
 import { createSession, selectActiveClinic } from "@/lib/auth/session";
@@ -93,6 +94,39 @@ describe("audit console of two clinics", () => {
     const byPatientInA = await listAuditLogs(siteA.clinic.scope, siteA.admin, { patientId: siteA.patientId });
     expect(byPatientInA.items.map((item) => item.id)).toEqual([siteA.eventId]);
     expect(byPatientInA.total).toBe(1);
+  });
+
+  it("finds the vital sign reads written before spec 04 under OBSERVATIONS_VIEWED, labelled as such", async () => {
+    const legacyEventId = generateUuidV7();
+    await databases.owner.insert(auditLogs).values({
+      id: legacyEventId,
+      clinicId: siteA.clinic.clinicId,
+      actorId: siteA.admin.userId,
+      action: "VITAL_SIGNS_VIEWED",
+      resourceType: "vital_sign_measurement",
+      patientId: siteA.patientId,
+    });
+    const current = await siteA.clinic.scope.run((tx) =>
+      recordAuditEvent(tx, {
+        actorId: siteA.admin.userId,
+        action: "OBSERVATIONS_VIEWED",
+        resourceType: "observation",
+        patientId: siteA.patientId,
+      }),
+    );
+
+    const viewed = await listAuditLogs(siteA.clinic.scope, siteA.admin, {
+      action: "OBSERVATIONS_VIEWED",
+      patientId: siteA.patientId,
+    });
+    expect(viewed.items.map((item) => item.id).sort()).toEqual([legacyEventId, current.id].sort());
+    expect(getAuditActionLabel("VITAL_SIGNS_VIEWED")).toBe(getAuditActionLabel("OBSERVATIONS_VIEWED"));
+
+    const byResource = await listAuditLogs(siteA.clinic.scope, siteA.admin, {
+      resourceType: "observation",
+      patientId: siteA.patientId,
+    });
+    expect(byResource.items.map((item) => item.id).sort()).toEqual([legacyEventId, current.id].sort());
   });
 
   it("hides platform events and shows members entering the clinic (CLINIC_SELECTED)", async () => {

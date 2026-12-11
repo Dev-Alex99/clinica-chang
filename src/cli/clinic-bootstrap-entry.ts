@@ -1,4 +1,5 @@
 import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
+import { syncObservationCodes } from "@/db/seed-observation-codes";
 import { bootstrapClinic } from "@/lib/platform/clinic-bootstrap";
 import type { BootstrapAdmin } from "@/lib/platform/clinic-bootstrap";
 import { openOwnerDatabase } from "./owner-database";
@@ -17,6 +18,23 @@ function bootstrapAdminFromEnv(env: NodeJS.ProcessEnv): BootstrapAdmin | null {
     crm: env.BOOTSTRAP_ADMIN_CRM ?? "",
     ...(signatureTitle.length === 0 ? {} : { signatureTitle }),
   };
+}
+
+/**
+ * The global `observation_codes` catalog (spec 04, D2), synced from the repository by the deploy
+ * bootstrap (`docker/bootstrap.mjs`) before the application opens. Logs only counts.
+ */
+export async function syncObservationCodesFromEnv(
+  env: NodeJS.ProcessEnv,
+  log: (message: string) => void,
+): Promise<void> {
+  const owner = openOwnerDatabase(env);
+  try {
+    const shipped = await syncObservationCodes(owner.db);
+    log(`Synced observation codes catalog (${String(shipped)} codes in catalog).`);
+  } finally {
+    await owner.end();
+  }
 }
 
 /**
