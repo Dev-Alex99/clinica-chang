@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { ClinicalCodeOption } from "./types";
 import { apiFetch } from "@/lib/client/api-fetch";
 
@@ -36,6 +36,7 @@ export function CodeAutocomplete({
   onAddCode,
   onRemoveCode,
 }: CodeAutocompleteProps) {
+  const inputId = useId();
   const [query, setQuery] = useState("");
   const [options, setOptions] = useState<readonly ClinicalCodeOption[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -105,7 +106,7 @@ export function CodeAutocomplete({
 
   return (
     <div className="relative">
-      <label className="mb-1 block text-xs font-semibold text-[#263547]">
+      <label htmlFor={inputId} className="mb-1 block text-xs font-semibold text-[#263547]">
         {label}
       </label>
 
@@ -137,6 +138,7 @@ export function CodeAutocomplete({
       {!disabled && !reachedMax && (
         <div className="relative">
           <input
+            id={inputId}
             type="text"
             value={query}
             onFocus={() => {

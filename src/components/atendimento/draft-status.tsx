@@ -28,6 +28,7 @@ export function DraftStatus({ isSaving, isDirty, lastSavedAt, problem }: DraftSt
   return (
     <span
       role="status"
+      aria-live="polite"
       title="Salvamento automático do rascunho. Atalho: Ctrl+S"
       className={`max-w-xs text-xs font-semibold tabular-nums ${tone}`}
     >

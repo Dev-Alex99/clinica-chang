@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import type {
   AlergologiaPayload,
@@ -22,6 +22,7 @@ import type { UltrasoundTemplate } from "./ultrasound-templates";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { appendDictatedText } from "./text-append";
+import { parseOptionalInt, VITAL_INPUT_CLASS, VitalSignsSection } from "./vital-signs-section";
 
 interface SpecialtyFormsProps {
   readonly patientId: string;
@@ -30,41 +31,6 @@ interface SpecialtyFormsProps {
   readonly payload: SpecialtyPayload;
   readonly disabled: boolean;
   readonly onChange: (next: SpecialtyPayload) => void;
-}
-
-function parseOptionalInt(value: string): number | null {
-  const trimmed = value.trim();
-  if (trimmed.length === 0) {
-    return null;
-  }
-  const parsed = Number.parseInt(trimmed, 10);
-  return Number.isNaN(parsed) ? null : parsed;
-}
-
-function parseOptionalFloat(value: string): number | null {
-  const trimmed = value.trim().replace(",", ".");
-  if (trimmed.length === 0) {
-    return null;
-  }
-  const parsed = Number.parseFloat(trimmed);
-  return Number.isNaN(parsed) ? null : parsed;
-}
-
-function calculateBmi(vitals: VitalsInput | undefined): string | null {
-  const weight = vitals?.weightKg;
-  const heightCm = vitals?.heightCm;
-  if (
-    weight === undefined ||
-    weight === null ||
-    heightCm === undefined ||
-    heightCm === null ||
-    heightCm <= 0
-  ) {
-    return null;
-  }
-  const heightM = heightCm / 100;
-  const bmi = weight / (heightM * heightM);
-  return Number.isFinite(bmi) ? bmi.toFixed(1) : null;
 }
 
 export function SpecialtyForms({
@@ -130,168 +96,29 @@ interface ClinicaGeralFormProps {
 }
 
 function ClinicaGeralForm({ payload, disabled, onChange }: ClinicaGeralFormProps) {
+  const idPrefix = useId();
+  const followUpId = `${idPrefix}-follow-up`;
+  const physicalExamId = `${idPrefix}-physical-exam`;
   const vitals: VitalsInput = payload.vitals ?? {};
-  const bmi = calculateBmi(vitals);
-
-  function updateVitals(patch: Partial<VitalsInput>): void {
-    onChange({
-      ...payload,
-      vitals: {
-        ...vitals,
-        ...patch,
-      },
-    });
-  }
 
   return (
     <div className="space-y-3">
-      <div>
-        <div className="mb-2 flex items-center justify-between">
-          <h4 className="text-xs font-bold uppercase tracking-wide text-[#1E7A84]">
-            Sinais Vitais e Antropometria
-          </h4>
-          {bmi !== null && (
-            <span className="rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-2.5 py-0.5 text-xs font-semibold tabular-nums text-[#263547]">
-              IMC: {bmi} kg/m²
-            </span>
-          )}
-        </div>
-
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-6">
+      <VitalSignsSection
+        vitals={vitals}
+        disabled={disabled}
+        onChange={(next) => {
+          onChange({ ...payload, vitals: next });
+        }}
+        trailing={
           <div>
-            <label className="mb-1 block text-[11px] font-semibold text-[#263547]">
-              PA Sistólica (mmHg)
-            </label>
-            <input
-              type="number"
-              min={30}
-              max={350}
-              disabled={disabled}
-              value={vitals.bpSystolic ?? ""}
-              onChange={(event) => {
-                updateVitals({ bpSystolic: parseOptionalInt(event.target.value) });
-              }}
-              placeholder="120"
-              className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-[#263547]">
-              PA Diastólica (mmHg)
-            </label>
-            <input
-              type="number"
-              min={20}
-              max={250}
-              disabled={disabled}
-              value={vitals.bpDiastolic ?? ""}
-              onChange={(event) => {
-                updateVitals({ bpDiastolic: parseOptionalInt(event.target.value) });
-              }}
-              placeholder="80"
-              className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-[#263547]">
-              FC (bpm)
-            </label>
-            <input
-              type="number"
-              min={20}
-              max={300}
-              disabled={disabled}
-              value={vitals.heartRate ?? ""}
-              onChange={(event) => {
-                updateVitals({ heartRate: parseOptionalInt(event.target.value) });
-              }}
-              placeholder="72"
-              className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-[#263547]">
-              Temp. (°C)
-            </label>
-            <input
-              type="number"
-              step="0.1"
-              min={30}
-              max={45}
-              disabled={disabled}
-              value={vitals.temperatureC ?? ""}
-              onChange={(event) => {
-                updateVitals({ temperatureC: parseOptionalFloat(event.target.value) });
-              }}
-              placeholder="36.5"
-              className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-[#263547]">
-              SpO2 (%)
-            </label>
-            <input
-              type="number"
-              min={50}
-              max={100}
-              disabled={disabled}
-              value={vitals.spo2 ?? ""}
-              onChange={(event) => {
-                updateVitals({ spo2: parseOptionalInt(event.target.value) });
-              }}
-              placeholder="98"
-              className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-[#263547]">
-              Peso (kg)
-            </label>
-            <input
-              type="number"
-              step="0.1"
-              min={0.5}
-              max={500}
-              disabled={disabled}
-              value={vitals.weightKg ?? ""}
-              onChange={(event) => {
-                updateVitals({ weightKg: parseOptionalFloat(event.target.value) });
-              }}
-              placeholder="70.5"
-              className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-[#263547]">
-              Altura (cm)
-            </label>
-            <input
-              type="number"
-              step="0.5"
-              min={20}
-              max={300}
-              disabled={disabled}
-              value={vitals.heightCm ?? ""}
-              onChange={(event) => {
-                updateVitals({ heightCm: parseOptionalFloat(event.target.value) });
-              }}
-              placeholder="170"
-              className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-[#263547]">
+            <label
+              htmlFor={followUpId}
+              className="mb-1 block text-[11px] font-semibold text-[#263547]"
+            >
               Retorno (dias)
             </label>
             <input
+              id={followUpId}
               type="number"
               min={0}
               max={3650}
@@ -304,19 +131,20 @@ function ClinicaGeralForm({ payload, disabled, onChange }: ClinicaGeralFormProps
                 });
               }}
               placeholder="30"
-              className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
+              className={VITAL_INPUT_CLASS}
             />
           </div>
-        </div>
-      </div>
+        }
+      />
 
       <PediatricDoseCalculator initialWeightKg={vitals.weightKg ?? null} />
 
       <div>
-        <label className="mb-1 block text-xs font-semibold text-[#263547]">
+        <label htmlFor={physicalExamId} className="mb-1 block text-xs font-semibold text-[#263547]">
           Exame Físico Detalhado
         </label>
         <textarea
+          id={physicalExamId}
           rows={3}
           disabled={disabled}
           value={payload.physicalExam ?? ""}
