@@ -1,16 +1,13 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
-import { clinicInvitations, users } from "@/db/schema";
 import type { TenantScope } from "@/db/tenant-scope";
-import { generateUuidV7 } from "@/db/uuid";
-import { authorizeUserChange, clinicRolesOf, resolveActorRole, translateWriteError } from "@/lib/admin/admin-user-access";
-import { AdminUserConflictError, createAdminUserSchema, DEFAULT_USER_EMAIL_DOMAIN } from "@/lib/admin/admin-user-schemas";
+import { authorizeUserChange, resolveActorRole, translateWriteError } from "@/lib/admin/admin-user-access";
+import { createAdminUserSchema, DEFAULT_USER_EMAIL_DOMAIN } from "@/lib/admin/admin-user-schemas";
 import type { CreateAdminUserInput } from "@/lib/admin/admin-user-schemas";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { AuthActor } from "@/lib/auth/roles";
 import { hashPassword } from "@/lib/auth/password";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { generateInvitationCode, hashInvitationCode, INVITATION_TTL_MS } from "./invitation-code";
-import { assertMembershipGrantable, membershipFromInput } from "./invitation-membership";
+import { issueInvitation } from "./invitation-issue";
+import { membershipFromInput } from "./invitation-membership";
 
 /**
  * The answer to "Adicionar membro". It is the same whether or not the email already had an
@@ -56,44 +53,16 @@ export async function inviteClinicMember(
   const membership = membershipFromInput(parsed);
   // Hashed whether or not the account exists, so the response time does not tell.
   const passwordHash = await hashPassword(parsed.password);
-  const code = generateInvitationCode();
-  const expiresAt = new Date((options.now?.() ?? new Date()).getTime() + INVITATION_TTL_MS);
+  const now = options.now?.() ?? new Date();
 
   try {
     return await scope.run(async (tx) => {
-      const [account] = await tx
-        .select({ id: users.id })
-        .from(users)
-        .where(sql`lower(${users.email}) = ${email}`)
-        .limit(1);
-      // The clinic's own members are its own data: saying so reveals nothing about other clinics.
-      if (account !== undefined && (await clinicRolesOf(tx, account.id)).length > 0) {
-        throw new AdminUserConflictError(
-          "USER_ALREADY_EXISTS",
-          "User is already a member of the clinic",
-          "Este usuário já é membro desta clínica.",
-        );
-      }
-      await assertMembershipGrantable(tx, membership);
-
-      if (account === undefined) {
-        await tx
-          .insert(users)
-          .values({ id: generateUuidV7(), email, passwordHash, mustChangePassword: true, fullName: parsed.fullName })
-          .onConflictDoNothing({ target: users.email });
-      }
-
-      await tx
-        .delete(clinicInvitations)
-        .where(and(eq(clinicInvitations.email, email), isNull(clinicInvitations.acceptedAt)));
-      const invitationId = generateUuidV7();
-      await tx.insert(clinicInvitations).values({
-        id: invitationId,
+      const { invitationId, code, expiresAt } = await issueInvitation(tx, {
         email,
-        codeHash: hashInvitationCode(code),
         membership,
         invitedBy: actor.userId,
-        expiresAt,
+        newAccount: { passwordHash, fullName: parsed.fullName },
+        now,
       });
 
       await recordAuditEvent(tx, {

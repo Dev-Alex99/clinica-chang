@@ -11,6 +11,8 @@ import { hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import { hashSessionToken } from "@/lib/auth/session";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import type { TenantScope } from "@/db/tenant-scope";
+import { belongsToOtherClinic, clinicRolesOf } from "@/lib/admin/admin-user-access";
 import { defaultMfaAttemptLimiter } from "./attempt-limiter";
 import type { MfaAttemptLimiter } from "./attempt-limiter";
 import { isMfaRequired } from "./mfa-policy";
@@ -35,6 +37,11 @@ const MFA_ERRORS = {
     message: "Você não pode redefinir sua própria verificação em duas etapas. Peça a outro administrador.",
   },
   MFA_USER_NOT_FOUND: { status: 404, message: "Usuário não encontrado." },
+  MFA_RESET_SHARED_ACCOUNT: {
+    status: 409,
+    message:
+      "Esta conta também pertence a outra clínica. A verificação em duas etapas só pode ser redefinida pelo suporte da plataforma.",
+  },
   MFA_RATE_LIMITED: { status: 429, message: "Muitas tentativas. Aguarde alguns minutos e tente novamente." },
 } as const;
 
@@ -344,11 +351,45 @@ export async function confirmMfaEnrollment(
 }
 
 /**
- * Lets an ADMIN clear another user's second factor (lost phone), after proving their
- * own TOTP. The target's sessions end and, for roles that require MFA, the next login
- * forces a new enrollment. A temporary password alone never clears the factor.
+ * The target must be a member of the ADMIN's clinic and of no other one: the factor is global, so
+ * one clinic's ADMIN clearing it would weaken the account in every clinic (spec 02, ticket 17).
+ * A shared account's factor is reset by the platform operator (`clinic-admin reset-mfa`).
+ */
+async function assertResettableInClinic(
+  scope: TenantScope,
+  subject: AuditSubject,
+  targetUserId: string,
+): Promise<void> {
+  const verdict = await scope.run(async (tx) => {
+    if ((await clinicRolesOf(tx, targetUserId)).length === 0) {
+      return "NOT_MEMBER" as const;
+    }
+    if (!(await belongsToOtherClinic(tx, targetUserId))) {
+      return "RESETTABLE" as const;
+    }
+    await recordAuditEvent(tx, {
+      ...auditBase(subject, targetUserId),
+      action: "ACCESS_DENIED",
+      metadata: { reason: "MFA reset of an account shared with another clinic" },
+    });
+    return "SHARED" as const;
+  });
+  if (verdict === "NOT_MEMBER") {
+    throw new MfaError("MFA_USER_NOT_FOUND");
+  }
+  if (verdict === "SHARED") {
+    throw new MfaError("MFA_RESET_SHARED_ACCOUNT");
+  }
+}
+
+/**
+ * Lets an ADMIN clear the second factor (lost phone) of another member of their clinic who
+ * belongs to no other clinic, after proving their own TOTP. The target's sessions end and, for
+ * roles that require MFA, the next login forces a new enrollment. A temporary password alone
+ * never clears the factor.
  */
 export async function resetUserMfa(
+  scope: TenantScope,
   actor: AuthActor,
   targetUserId: string,
   input: MfaCodeInput,
@@ -369,6 +410,10 @@ export async function resetUserMfa(
   if (targetUserId === actor.userId) {
     throw new MfaError("MFA_RESET_SELF");
   }
+  if (!z.string().uuid().safeParse(targetUserId).success) {
+    throw new MfaError("MFA_USER_NOT_FOUND");
+  }
+  await assertResettableInClinic(scope, subject, targetUserId);
   await assertValidTotp(subject, code, "admin_reset", deps);
 
   return platformTransaction(deps.db, async (tx) => {

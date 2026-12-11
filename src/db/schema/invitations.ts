@@ -20,9 +20,8 @@ export const clinicInvitations = pgTable(
     email: varchar("email", { length: 255 }).notNull(),
     codeHash: char("code_hash", { length: 64 }).notNull(),
     membership: jsonb("membership").notNull(),
-    invitedBy: uuid("invited_by")
-      .notNull()
-      .references(() => users.id),
+    /** The ADMIN who invited; `NULL` for an invitation issued by the platform operator (CLI). */
+    invitedBy: uuid("invited_by").references(() => users.id),
     expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
     acceptedAt: timestamp("accepted_at", { withTimezone: true, mode: "date" }),
     acceptedBy: uuid("accepted_by").references(() => users.id),

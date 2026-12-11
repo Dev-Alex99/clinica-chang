@@ -1,7 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import type { FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { z } from "zod";
 import { extractApiErrorMessage } from "@/components/admin/admin-api-errors";
 import { ResetMfaDialog, ResetPasswordDialog } from "@/components/admin/user-credentials-dialogs";
@@ -13,6 +12,7 @@ import { AUDIT_RESOURCE_TYPE_OPTIONS, getAuditResourceTypeLabel } from "@/lib/au
 import { apiFetch } from "@/lib/client/api-fetch";
 import { DEFAULT_MEDICAL_FORM_KEY, formKeyForPayloadSchemaKey } from "@/lib/clinical/specialty-form-key";
 import { memberInvitationMessage } from "./member-invitation-message";
+import { PendingInvitationsPanel } from "./pending-invitations-panel";
 import { formatSpecialtyForm, SpecialtyFormFields } from "./specialty-form-fields";
 
 const BAHIA_TIMEZONE = "America/Bahia";
@@ -1781,10 +1781,7 @@ export function AdminDashboardClient() {
         </div>
 
         {usersError !== null && (
-          <div
-            role="alert"
-            className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900"
-          >
+          <div role="alert" className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900">
             {usersError}
           </div>
         )}
@@ -1959,6 +1956,7 @@ export function AdminDashboardClient() {
           </table>
         </div>
       </section>
+      <PendingInvitationsPanel refreshKey={userFeedback} onRevoked={() => void loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter)} />
 
       {/* Consultórios / Salas + Especialidades */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">

@@ -34,6 +34,7 @@ export type ClinicProvisioningErrorCode =
   | "PREFIX_TAKEN"
   | "CLINIC_NOT_FOUND"
   | "ACCOUNT_NOT_FOUND"
+  | "ACCOUNT_WITHOUT_CLINIC"
   | "ACCOUNT_NAME_REQUIRED";
 
 const ERROR_MESSAGES: Readonly<Record<ClinicProvisioningErrorCode, string>> = {
@@ -44,6 +45,7 @@ const ERROR_MESSAGES: Readonly<Record<ClinicProvisioningErrorCode, string>> = {
   PREFIX_TAKEN: "Another clinic already uses this verification prefix.",
   CLINIC_NOT_FOUND: "No clinic has this id or slug.",
   ACCOUNT_NOT_FOUND: "No account has this e-mail.",
+  ACCOUNT_WITHOUT_CLINIC: "The account belongs to no clinic: there is no clinic to audit the change in.",
   ACCOUNT_NAME_REQUIRED: "The e-mail has no account yet: give the new account's full name.",
 };
 

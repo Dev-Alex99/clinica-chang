@@ -109,7 +109,7 @@ describe("clinic admin command", () => {
     expect(output).toContain(`Clinic ${slug} is now SUSPENDED.`);
     expect(output).toContain(`Clinic ${slug} is now ACTIVE.`);
     expect(output).toContain(`Clinic ${slug} was already ACTIVE; nothing changed.`);
-    expect(output).toContain("Member added: roles SECRETARY, DOCTOR");
+    expect(output).toMatch(/Invitation code \(shown once\): [2-9A-HJKMNP-Z]{5}-[2-9A-HJKMNP-Z]{5}/);
     expect(output).toContain("Account updated: name changed.");
   });
 

@@ -1,7 +1,5 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { z } from "zod";
-import { isClinicMember } from "@/lib/admin/users-service";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { mfaRetryHeaders } from "@/lib/auth/mfa/mfa-http";
 import { MfaError, mfaCodeSchema, resetUserMfa } from "@/lib/auth/mfa/mfa-service";
@@ -23,7 +21,11 @@ interface RouteContext {
   readonly params: Promise<{ readonly id: string }>;
 }
 
-/** ADMIN only: clears another user's second factor after the admin proves their own TOTP. */
+/**
+ * ADMIN only: clears the second factor of another member of the active clinic, after the admin
+ * proves their own TOTP. A member of another clinic is not found here; an account shared with
+ * another clinic is refused (409) and left to the platform operator.
+ */
 export async function POST(request: NextRequest, context: RouteContext): Promise<NextResponse> {
   const tenant = await requireTenantContext(request);
   if (!tenant.ok) {
@@ -32,10 +34,6 @@ export async function POST(request: NextRequest, context: RouteContext): Promise
   const { actor, scope } = tenant;
 
   const { id } = await context.params;
-  // Only a member of the active clinic: a user of another clinic does not exist here.
-  if (!z.string().uuid().safeParse(id).success || !(await isClinicMember(scope, id))) {
-    return jsonResponse({ error: { code: "MFA_USER_NOT_FOUND", message: "Usuário não encontrado." } }, 404);
-  }
   const parsed = mfaCodeSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return jsonResponse(
@@ -45,7 +43,7 @@ export async function POST(request: NextRequest, context: RouteContext): Promise
   }
 
   try {
-    const result = await resetUserMfa(actor, id, parsed.data, extractRequestClientMetadata(request.headers));
+    const result = await resetUserMfa(scope, actor, id, parsed.data, extractRequestClientMetadata(request.headers));
     return jsonResponse({ data: result }, 200);
   } catch (error: unknown) {
     if (error instanceof AuthorizationError) {

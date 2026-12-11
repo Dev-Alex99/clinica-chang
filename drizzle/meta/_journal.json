@@ -253,6 +253,13 @@
       "when": 1796931623422,
       "tag": "0035_clinic_invitation_locators",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796950896930,
+      "tag": "0036_operator_invitations",
+      "breakpoints": true
     }
   ]
 }

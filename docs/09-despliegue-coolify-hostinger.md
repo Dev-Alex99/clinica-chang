@@ -226,7 +226,7 @@ docker exec <contenedor-app> node /app/docker/documents-maintenance.cjs reconcil
 
 ### Alta, suspensión y miembros de clínicas (operador)
 
-No hay panel web de plataforma: es la superficie más privilegiada del sistema, porque cruza clínicas. Las clínicas se gestionan con la CLI compilada `/app/docker/clinic-admin.cjs`, que usa las credenciales del propietario (`MIGRATION_DATABASE_URL`). El servidor web nunca las tiene, porque el entrypoint las elimina antes de arrancarlo, pero las sesiones de `docker exec` en el contenedor sí las reciben. En local, los mismos comandos son `pnpm clinic:create`, `pnpm clinic:add-member`, `pnpm clinic:suspend`, `pnpm clinic:reactivate`, `pnpm clinic:update-account` y `pnpm clinic:list`, con `MIGRATION_DATABASE_URL` exportada.
+No hay panel web de plataforma: es la superficie más privilegiada del sistema, porque cruza clínicas. Las clínicas se gestionan con la CLI compilada `/app/docker/clinic-admin.cjs`, que usa las credenciales del propietario (`MIGRATION_DATABASE_URL`). El servidor web nunca las tiene, porque el entrypoint las elimina antes de arrancarlo, pero las sesiones de `docker exec` en el contenedor sí las reciben. En local, los mismos comandos son `pnpm clinic:create`, `pnpm clinic:add-member`, `pnpm clinic:suspend`, `pnpm clinic:reactivate`, `pnpm clinic:update-account`, `pnpm clinic:reset-mfa` y `pnpm clinic:list`, con `MIGRATION_DATABASE_URL` exportada.
 
 **Requisito previo: DPA firmado.** Cada clínica es controladora de los datos de sus pacientes (LGPD) y la plataforma es operadora. Antes de dar de alta una clínica nueva tiene que estar firmado su contrato de tratamiento de datos (DPA). Sin DPA firmado no se ejecuta `create`.
 
@@ -240,9 +240,13 @@ docker exec <contenedor-app> node /app/docker/clinic-admin.cjs create \
   --cnpj 11.444.777/0001-61 --cnes 1234567 --prefix EX \
   --admin-email admin@exemplo.com.br --admin-name "Nome Sobrenome"
 
-# 2. Más miembros (cuenta nueva o existente); --role se repite: SECRETARY, DOCTOR, PSYCHOLOGIST, ADMIN.
+# 2. Más miembros: emite un código de invitación (cuenta nueva o existente); --role se repite:
+#    SECRETARY, DOCTOR, PSYCHOLOGIST, ADMIN. --name solo es obligatorio para un correo sin cuenta.
 docker exec <contenedor-app> node /app/docker/clinic-admin.cjs add-member \
   --clinic clinica-exemplo --email medica@exemplo.com.br --name "Dra. Nome" --role DOCTOR
+#    Excepción de operador: vincula sin invitación y obliga a cambiar contraseña y MFA.
+docker exec <contenedor-app> node /app/docker/clinic-admin.cjs add-member \
+  --clinic clinica-exemplo --email medica@exemplo.com.br --role DOCTOR --force-link
 
 # 3. Suspensión y reactivación (--clinic acepta el slug o el uuid).
 docker exec <contenedor-app> node /app/docker/clinic-admin.cjs suspend --clinic clinica-exemplo
@@ -252,16 +256,22 @@ docker exec <contenedor-app> node /app/docker/clinic-admin.cjs reactivate --clin
 docker exec <contenedor-app> node /app/docker/clinic-admin.cjs update-account \
   --email medica@exemplo.com.br --name "Dra. Nome Correto" --reset-password
 
+# 5. Reinicio de la verificación en dos etapas de una cuenta compartida entre clínicas.
+docker exec <contenedor-app> node /app/docker/clinic-admin.cjs reset-mfa --email medica@exemplo.com.br
+
 # Lista de clínicas: uuid, slug y estado.
 docker exec <contenedor-app> node /app/docker/clinic-admin.cjs list
 ```
 
 - **Primera ADMIN.** Si el correo no tiene cuenta, se crea con una contraseña temporal que la CLI imprime **una sola vez**. Entrégala en persona: en el primer acceso la cuenta tiene que cambiarla (`must_change_password`) y activar la verificación en dos etapas. Si el correo ya tiene cuenta (por ejemplo, de otra clínica), solo se le añade la pertenencia, sin tocar su nombre ni su contraseña. Después, la ADMIN completa en Configurações la dirección y el teléfono de la clínica, y el perfil profesional de los médicos y psicólogas.
 - **Rechazos.** Un slug o un prefijo de verificación que ya usa otra clínica se rechazan sin crear nada (código de salida `1`). Un dato inválido (CNPJ, CNES, prefijo, correo) imprime el campo y termina con `2`.
+- **Miembros por invitación.** `add-member` no vincula ninguna cuenta: crea en la clínica una invitación pendiente con un código de un solo uso (72 h, guardado como hash) que la CLI imprime **una sola vez**, igual que "Adicionar membro" en el panel de la ADMIN. La persona inicia sesión con su propia cuenta y acepta el código en "Convites"; si la cuenta ya trabaja en otra clínica, al aceptar sustituye su contraseña y su segundo factor. Para un correo sin cuenta se crea la cuenta con una contraseña temporal, también impresa una sola vez. Un miembro actual se rechaza con código `1`. La ADMIN ve las invitaciones pendientes de su clínica (correo enmascarado, fecha y caducidad) en "Convites pendentes" y puede revocarlas.
+- **`--force-link`.** Solo para casos excepcionales del operador (por ejemplo, alguien que no puede iniciar sesión para aceptar): vincula la cuenta de inmediato. Si la cuenta ya existía, recibe una contraseña temporal nueva (impresa una sola vez), pierde su segundo factor y sus códigos de recuperación, queda obligada a cambiar la contraseña y activar la MFA en el siguiente acceso, y se revocan todas sus sesiones, así que quien conociera sus credenciales en otra clínica ya no puede usarlas.
+- **MFA de cuentas compartidas.** La ADMIN de una clínica solo puede redefinir la verificación en dos etapas de una cuenta que pertenece únicamente a su clínica; para una cuenta compartida el panel responde que lo haga el soporte. `reset-mfa` borra el segundo factor y los códigos de recuperación y revoca todas las sesiones de la cuenta.
 - **Suspensión.** Mientras una clínica está suspendida, las sesiones de sus miembros se quedan sin clínica: la API responde `409` y las páginas llevan al selector de clínica. Sus enlaces públicos (pre-cadastro, TCLE, documentos compartidos) responden como inválidos y sus TV dejan de mostrar el panel. `reactivate` lo revierte sin que nadie tenga que volver a iniciar sesión ni emparejar las TV. Ningún dato se borra.
 - **Cuentas compartidas.** La ADMIN de una clínica no puede cambiar el nombre ni la contraseña de una cuenta que también pertenece a otra clínica. El usuario cambia su contraseña en "Trocar senha"; para el nombre, o si olvidó la contraseña, se usa `update-account`. `--reset-password` imprime una contraseña temporal una sola vez y revoca todas las sesiones abiertas de la cuenta.
-- **Auditoría.** Cada operación queda en `audit_logs` con una acción `PLATFORM_*` (`PLATFORM_CLINIC_CREATED`, `PLATFORM_CLINIC_MEMBER_ADDED`, `PLATFORM_CLINIC_SUSPENDED`, `PLATFORM_CLINIC_REACTIVATED`) y el `clinic_id` de la clínica afectada, así que su ADMIN la ve en la consola de auditoría. `PLATFORM_ACCOUNT_UPDATED` es un evento de plataforma (`clinic_id` nulo), porque la cuenta no es de una sola clínica.
-- **Códigos de salida.** `0` correcto, `1` rechazado (contract no aplicado, duplicado, clínica o cuenta inexistente, falta `MIGRATION_DATABASE_URL`), `2` comando, opción o dato inválidos.
+- **Auditoría.** Cada operación queda en `audit_logs` con una acción `PLATFORM_*` (`PLATFORM_CLINIC_CREATED`, `PLATFORM_CLINIC_MEMBER_INVITED`, `PLATFORM_CLINIC_MEMBER_FORCE_LINKED`, `PLATFORM_CLINIC_SUSPENDED`, `PLATFORM_CLINIC_REACTIVATED`) y el `clinic_id` de la clínica afectada, así que su ADMIN la ve en la consola de auditoría. `PLATFORM_ACCOUNT_MFA_RESET` se registra en cada una de las clínicas de la cuenta. `PLATFORM_ACCOUNT_UPDATED` es un evento de plataforma (`clinic_id` nulo), porque la cuenta no es de una sola clínica.
+- **Códigos de salida.** `0` correcto, `1` rechazado (contract no aplicado, duplicado, miembro actual, clínica o cuenta inexistente, cuenta sin clínica, falta `MIGRATION_DATABASE_URL`), `2` comando, opción o dato inválidos.
 - **Zona horaria.** Toda la lógica usa todavía `APP_TIMEZONE` (UTC−03), así que por ahora solo se dan de alta clínicas en UTC−03 (Bahía, São Paulo).
 
 ---
