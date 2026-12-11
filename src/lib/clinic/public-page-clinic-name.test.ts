@@ -19,4 +19,14 @@ describe("clinic named in the title of a public link page", () => {
       }),
     ).toBe("Plataforma Saúde");
   });
+
+  it("calls the platform CuraDesk when no PLATFORM_NAME is configured", async () => {
+    vi.stubEnv("PLATFORM_NAME", "");
+
+    expect(
+      await publicPageClinicName(async () => {
+        throw new Error("expired link");
+      }),
+    ).toBe("CuraDesk");
+  });
 });

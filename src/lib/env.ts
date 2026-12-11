@@ -15,8 +15,8 @@ const serverEnvSchema = z.object({
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 
-/** Placeholder until the platform's final name is decided. */
-const DEFAULT_PLATFORM_NAME = "Clínica Chang";
+/** The platform's name (each clinic, such as Clínica Chang, is a tenant with its own name). */
+const DEFAULT_PLATFORM_NAME = "CuraDesk";
 
 const platformNameSchema = z.preprocess(
   emptyToUndefined,

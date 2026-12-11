@@ -1,13 +1,13 @@
 # 03 — Roles, Permisos y Seguridad (RBAC)
 
-> **Proyecto:** Clínica Chang (Bahia, Brasil)  
+> **Proyecto:** CuraDesk (Bahia, Brasil)  
 > **Ámbito:** Control de acceso basado en roles (RBAC), aislamiento de datos clínicos sensibles, concurrencia en recepción y cumplimiento normativo brasileño (LGPD, CFM, CFP).
 
 ---
 
 ## 1. Principios de Seguridad y Cumplimiento
 
-El modelo de permisos de **Clínica Chang** se diseña bajo cinco principios no negociables:
+El modelo de permisos de **CuraDesk** se diseña bajo cinco principios no negociables:
 
 1. **Privilegio Mínimo (Least Privilege):** Cada usuario accede exclusivamente a la información necesaria para su función operativa o asistencial.
 2. **Privacidad por Diseño (LGPD — Lei nº 13.709/2018):** Los datos de salud son *dados pessoais sensíveis* (Art. 5º, II y Art. 11). Todo acceso de lectura, creación, edición o exportación sobre historias clínicas queda registrado en la bitácora de auditoría.

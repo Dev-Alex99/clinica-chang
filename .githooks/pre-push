@@ -1,0 +1,4 @@
+#!/bin/sh
+# Installed by `pnpm setup:git`. Pushes to production: fast-forward or merge of develop only
+# (scripts/production-guard.mjs).
+exec node scripts/production-guard.mjs pre-push "$@"

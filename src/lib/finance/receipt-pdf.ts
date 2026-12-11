@@ -4,7 +4,7 @@ import type { PaymentMethod, PaymentStatus } from "@/db/schema/enums";
 import { normalizeClinicContactBlock } from "@/lib/clinic/clinic-contact-block";
 
 /**
- * Clínica Chang brand palette (CODING_STANDARDS.md / Brand Identity).
+ * CuraDesk brand palette (CODING_STANDARDS.md / Brand Identity).
  * - Deep Slate Navy: #263547
  * - Coastal Aqua:    #9ED8DF
  */
@@ -340,7 +340,7 @@ function resolvePatientDisplayName(patient: RenderPaymentReceiptPdfInput["patien
 }
 
 /**
- * Generates an official, branded Clínica Chang payment receipt PDF (`RECIBO DE PAGAMENTO`)
+ * Generates an official, branded payment receipt PDF (`RECIBO DE PAGAMENTO`)
  * using `pdf-lib` with Pau Brasil / CNPJ fallback settings.
  */
 export async function renderPaymentReceiptPdf(

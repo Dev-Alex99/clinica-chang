@@ -1,4 +1,4 @@
-# Estándares de Ingeniería y Código — Clínica Chang
+# Estándares de Ingeniería y Código — CuraDesk
 
 > **Filosofía:** **"Pit of Success"** (diseñar el código para que el camino más fácil sea el seguro y correcto) y **"Sin Atajos" (*No Workarounds*)**.
 > **Audiencia:** Desarrolladores humanos y agentes de programación AI que trabajen en este repositorio.
@@ -200,7 +200,7 @@ npm run test:integration
 npm run build
 ```
 
-*(Ejecutar `npm run test:e2e` en cambios que toquen flujos de recepción, SSE, prontuário o PDFs, y siempre en CI antes de merge a `main`.)*
+*(Ejecutar `npm run test:e2e` en cambios que toquen flujos de recepción, SSE, prontuário o PDFs, y siempre en CI antes de merge a `develop` o a `production`.)*
 *(Ejecutar `pnpm docker:smoke` en cambios al `Dockerfile`, a `docker/` o a los bundles de `pnpm build:cli`; CI lo ejecuta en cada PR.)*
 
 ### 5.3 Tests de componentes (`*.test.tsx`)
@@ -239,8 +239,9 @@ Esta regla aplica tanto a ingenieros humanos como a agentes AI:
    - No usar `@ts-ignore` ni `as any` / `as unknown as T` para "hacer que compile".
    - No comentar ni debilitar constraints o triggers de PostgreSQL para facilitar un test o una migración.
    - No saltarse validaciones Zod ni guardias RBAC en endpoints "internos" o de "solo prueba".
-3. **Migraciones limpias:** Nunca editar una migración ya aplicada en `main`/producción; crear siempre una nueva migración incremental y reversible cuando sea posible. Si otra rama ya integró una migración con tu mismo número, el procedimiento estándar es `pnpm db:rebase-migrations <rama de integración>` en tu rama: renumera tus migraciones a continuación del *journal* de integración con su SQL intacto (generado y a mano), regenera el *journal* y los *snapshots*, y se detiene sin escribir nada si ambas ramas tocan el mismo objeto.
+3. **Migraciones limpias:** Nunca editar una migración ya integrada en `develop` o aplicada en `production`; crear siempre una nueva migración incremental y reversible cuando sea posible. Si otra rama ya integró una migración con tu mismo número, el procedimiento estándar es `pnpm db:rebase-migrations develop` en tu rama: renumera tus migraciones a continuación del *journal* de integración con su SQL intacto (generado y a mano), regenera el *journal* y los *snapshots*, y se detiene sin escribir nada si ambas ramas tocan el mismo objeto.
 4. **Si un requisito choca con una invariante de seguridad:** Detener la implementación, documentar el conflicto y escalar la decisión antes de escribir código.
+5. **Flujo de ramas:** hay dos ramas largas. Se trabaja en `develop`: cada rama de *feature* sale de `develop` y vuelve a `develop` por merge. Desplegar es mezclar `develop` en `production` (*fast-forward* o commit de merge); en `production` no se hace ningún commit directo. CI corre en cada push y *pull request* hacia ambas. `pnpm setup:git` instala los *hooks* de `.githooks/` (`scripts/production-guard.mjs`), que rechazan en local un commit directo en `production`, un merge en `production` de algo que no esté en `develop` y un push a `production` que no sea *fast-forward* formado por commits de `develop` o merges de `develop`. No se saltan con `--no-verify`.
 
 ### Checklist rápido para Agentes AI antes de entregar cambios
 - [ ] ¿Todo el código, tablas y variables están en inglés, la UI en `pt-BR` y la doc en español?

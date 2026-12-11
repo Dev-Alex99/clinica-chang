@@ -1,6 +1,6 @@
-# AGENTS.md — Clínica Chang
+# AGENTS.md — CuraDesk
 
-This repository implements the clinical management and Electronic Health Record (*Prontuário Eletrônico*) platform for **Clínica Chang** (Bahía, Brazil).
+This repository implements **CuraDesk**, a multi-clinic clinical management and Electronic Health Record (*Prontuário Eletrônico*) platform built in Bahia, Brazil. Clínica Chang is one clinic (tenant) on it, never the platform's name: text that names the platform uses `getPlatformName()` (`PLATFORM_NAME`, default "CuraDesk").
 
 ## Mandatory Reading Before Making Changes
 
@@ -35,6 +35,10 @@ pnpm verify   # typecheck → lint → test → build
 
 `pnpm test:e2e` runs the Playwright smoke (reception check-in → doctor call → SOAP → prescription PDF) and has its own CI job. It recreates and seeds a separate `*_e2e_test` database next to the worktree's test database and serves the app on a port derived from the worktree path (override with `E2E_PORT`), so worktrees can run it concurrently. Install the browser once with `pnpm exec playwright install chromium`.
 
-Run `pnpm setup:git` once per clone (linked worktrees share its git config). It registers the merge driver that `.gitattributes` assigns to `eslint-rules/ratchets.json`, so merging branches that lowered different lint caps keeps the lower cap for each file instead of conflicting. After such a merge, run `pnpm lint:ratchets` (see CODING_STANDARDS §2.4).
+## Branches
 
-When the integration branch already has a migration with your number, run `pnpm db:rebase-migrations <integration-branch>` on your branch: it is the standard way to renumber your migrations after the integration's journal (CODING_STANDARDS §6, rule 3).
+Two long-lived branches: `develop` (work) and `production` (deployed). Feature branches start from `develop` and merge back into `develop`; deploying is merging `develop` into `production` (a fast-forward or a merge commit). Nothing is committed on `production` directly. CI runs on pushes and pull requests to both. `develop` is the integration branch wherever a command below asks for one.
+
+Run `pnpm setup:git` once per clone (linked worktrees share its git config). It registers the merge driver that `.gitattributes` assigns to `eslint-rules/ratchets.json`, so merging branches that lowered different lint caps keeps the lower cap for each file instead of conflicting. After such a merge, run `pnpm lint:ratchets` (see CODING_STANDARDS §2.4). It also installs the hooks in `.githooks/` (`core.hooksPath`), which refuse a direct commit on `production`, a merge into it of anything not in `develop`, and a push to it that is not a fast-forward made of `develop` commits or merges of `develop`.
+
+When the integration branch already has a migration with your number, run `pnpm db:rebase-migrations develop` on your branch: it is the standard way to renumber your migrations after the integration's journal (CODING_STANDARDS §6, rule 3).

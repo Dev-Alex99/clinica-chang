@@ -1,8 +1,8 @@
-# 01. Visión y Alcance — Clínica Chang
+# 01. Visión y Alcance — CuraDesk
 
 ## 1. Visión del Producto
 
-**Clínica Chang** nace para digitalizar y ordenar la operación diaria de una clínica ambulatoria multiespecialidad en **Bahia, Brasil**, eliminando el uso de planillas dispersas, llamadas internas informales y prontuarios en papel.
+**CuraDesk** (nacida para Clínica Chang, hoy una de sus clínicas) nace para digitalizar y ordenar la operación diaria de una clínica ambulatoria multiespecialidad en **Bahia, Brasil**, eliminando el uso de planillas dispersas, llamadas internas informales y prontuarios en papel.
 
 El sistema combina dos pilares inseparables:
 1. **Coordinación operativa en tiempo real:** Permitir que la recepción (*Recepção*) registre pacientes, gestione agendas y enrute (*encaminhe*) a cada paciente a la fila del profesional correcto en tiempo real, con visibilidad inmediata del estado de espera y atención.
@@ -95,7 +95,7 @@ Quedan fuera del alcance actual:
 
 Este glosario unifica el vocabulario entre la documentación (español) y la interfaz/operación real en Bahia (portugués brasileño).
 
-| Término en PT-BR (UI / Operación) | Equivalente en Español | Definición en Clínica Chang |
+| Término en PT-BR (UI / Operación) | Equivalente en Español | Definición en CuraDesk |
 | :--- | :--- | :--- |
 | **Prontuário (PEP)** | Historia Clínica Electrónica | Conjunto cronológico e inmutable de registros clínicos de un paciente. |
 | **Prontuário Psicológico** | Historia Clínica Psicológica | Registro confidencial exclusivo de Psicología, segregado por norma CFP/CRP. |

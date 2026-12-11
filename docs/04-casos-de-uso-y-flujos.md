@@ -1,6 +1,6 @@
 # 04 — Casos de Uso y Flujos Clínicos
 
-> **Proyecto:** Clínica Chang (Bahia, Brasil)  
+> **Proyecto:** CuraDesk (Bahia, Brasil)  
 > **Alcance MVP:** Operación integral sin módulo de pagos/facturación. El foco central es un encaminhamento ágil desde la recepción hacia el profesional correspondiente y la captura clínica completa alineada a estándares brasileños (e-SUS APS, SOAP, CID-10/CIAP-2, CFM, CRP, LGPD).
 
 ---
@@ -61,7 +61,7 @@
 
 ## 2. Máquina de Estados del Ciclo de Vida de la Visita
 
-Toda cita o visita en Clínica Chang sigue una máquina de estados estricta y auditable:
+Toda cita o visita en CuraDesk sigue una máquina de estados estricta y auditable:
 
 ```mermaid
 stateDiagram-v2
@@ -113,7 +113,7 @@ stateDiagram-v2
 sequenceDiagram
     actor Pac as Paciente
     actor Sec as Secretária (Recepção)
-    participant Sys as Clínica Chang (Tempo Real)
+    participant Sys as CuraDesk (Tempo Real)
     actor Prof as Profissional (Médico / Psicólogo)
 
     Pac->>Sec: Llega a la clínica

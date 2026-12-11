@@ -10,7 +10,7 @@ export type Role = (typeof ROLES)[number];
 export const roleSchema = z.enum(ROLES);
 
 /**
- * Professional regulatory councils recognized by Clínica Chang:
+ * Professional regulatory councils recognized by CuraDesk:
  * - CRM: Conselho Regional de Medicina (physicians)
  * - CRP: Conselho Regional de Psicologia (psychologists — CFP/CRP-03 isolation)
  */

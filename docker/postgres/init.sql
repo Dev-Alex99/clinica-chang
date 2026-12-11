@@ -1,4 +1,4 @@
--- Local development and test database bootstrap for Clínica Chang
+-- Local development and test database bootstrap for CuraDesk
 -- Database timezone is enforced as UTC; UI/PDF formatting uses America/Bahia.
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm;

@@ -1,6 +1,6 @@
 # 06 — Modelo de Datos y Esquema de Base de Datos
 
-Este documento define el modelo entidad-relación (MER), el esquema físico en **PostgreSQL 16+** y las reglas de integridad, inmutabilidad y privacidad para **Clínica Chang** (Bahía, Brasil).
+Este documento define el modelo entidad-relación (MER), el esquema físico en **PostgreSQL 16+** y las reglas de integridad, inmutabilidad y privacidad para **CuraDesk** (Bahía, Brasil).
 
 ---
 

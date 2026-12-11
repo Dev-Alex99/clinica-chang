@@ -5,7 +5,7 @@ import type { ConsentSignerMetaInput } from "./consent-signer-labels";
 import { buildConsentSignerMetaEntries, formatCpfPtBr } from "./consent-signer-labels";
 
 /**
- * Clínica Chang brand palette (CODING_STANDARDS.md / Brand Identity).
+ * CuraDesk brand palette (CODING_STANDARDS.md / Brand Identity).
  * - Deep Slate Navy: #263547
  * - Coastal Aqua:    #9ED8DF
  */
@@ -459,7 +459,7 @@ function decodePngDataUrl(dataUrl: string): Uint8Array {
 }
 
 /**
- * Generates a branded, multi-page Clínica Chang TCLE PDF (`TERMO DE CONSENTIMENTO LIVRE E ESCLARECIDO`)
+ * Generates a branded, multi-page TCLE PDF (`TERMO DE CONSENTIMENTO LIVRE E ESCLARECIDO`)
  * with the patient's embedded touch-drawn PNG signature and professional identification block.
  */
 export async function renderConsentTermPdfBytes(

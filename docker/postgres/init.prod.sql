@@ -1,4 +1,4 @@
--- Production PostgreSQL bootstrap for Clínica Chang
+-- Production PostgreSQL bootstrap for CuraDesk
 -- Database timezone is enforced as UTC; UI/PDF formatting uses America/Bahia.
 -- Runs once, as the superuser, when the data volume is empty (an instance created before
 -- ticket 13 is adopted with docker/postgres/adopt-owner-role.sql instead; see docs/09).

@@ -423,7 +423,7 @@ export async function getPublicConsentByToken(
 }
 
 /**
- * Renders the branded Clínica Chang TCLE PDF with embedded patient PNG signature.
+ * Renders the branded TCLE PDF with embedded patient PNG signature.
  * Enforces RBAC (including strict CRP isolation for `PSICOLOGIA_CONTRATO_SIGILO`),
  * requires `status === 'SIGNED'` (409 otherwise), and records `CONSENT_TERM_EXPORTED`.
  */

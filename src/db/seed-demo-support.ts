@@ -93,6 +93,6 @@ export async function reportSeedCounts(db: AppDatabase): Promise<void> {
     counts[table] = Number(result.rows[0]?.count ?? 0);
   }
   process.stdout.write(
-    `Clínica Chang seed completed (env=${process.env.NODE_ENV ?? "development"}): ${JSON.stringify(counts)}\n`,
+    `CuraDesk seed completed (env=${process.env.NODE_ENV ?? "development"}): ${JSON.stringify(counts)}\n`,
   );
 }

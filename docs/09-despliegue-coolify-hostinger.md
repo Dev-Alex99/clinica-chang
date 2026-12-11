@@ -1,6 +1,6 @@
 # Guía de Despliegue en Producción — Hostinger VPS KVM 1 + Coolify
 
-Esta guía describe cómo desplegar **Clínica Chang** en producción sobre **Hostinger VPS KVM 1** (`srv1936221.hstgr.cloud`, 4 GB RAM compartidos) utilizando **Coolify** y el stack optimizado de Docker (`Dockerfile` standalone + `docker-compose.coolify.yml`).
+Esta guía describe cómo desplegar **CuraDesk** en producción sobre **Hostinger VPS KVM 1** (`srv1936221.hstgr.cloud`, 4 GB RAM compartidos) utilizando **Coolify** y el stack optimizado de Docker (`Dockerfile` standalone + `docker-compose.coolify.yml`).
 
 ---
 
@@ -19,7 +19,7 @@ Esta guía describe cómo desplegar **Clínica Chang** en producción sobre **Ho
 1. Accede al panel de Coolify en tu VPS (`srv1936221.hstgr.cloud`).
 2. Crea un proyecto (por ejemplo, `Clinica Chang`) y selecciona el entorno `production`.
 3. Haz clic en **+ Add New Resource** → **Git Repository** (GitHub App o Deploy Key privada).
-4. Selecciona el repositorio `clinica-chang` y la rama `main`.
+4. Selecciona el repositorio `clinica-chang` y la rama `production` (se despliega mezclando `develop` en `production`).
 5. En **Build Pack**, elige **Docker Compose**.
 6. En **Docker Compose Location**, indica:
    ```text

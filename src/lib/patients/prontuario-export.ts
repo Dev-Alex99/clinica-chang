@@ -47,7 +47,7 @@ import { patientIdParamSchema } from "./patient-schemas";
 import { PatientNotFoundError } from "./patient-service";
 
 /**
- * Clínica Chang brand palette (Deep Slate Navy & Coastal Aqua).
+ * CuraDesk brand palette (Deep Slate Navy & Coastal Aqua).
  */
 const BRAND_NAVY: RGB = rgb(0x26 / 255, 0x35 / 255, 0x47 / 255);
 const BRAND_AQUA: RGB = rgb(0x9e / 255, 0xd8 / 255, 0xdf / 255);

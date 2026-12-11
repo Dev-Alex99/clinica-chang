@@ -1,6 +1,6 @@
-# Clínica Chang
+# CuraDesk
 
-**Clínica Chang** es un sistema de gestión clínica e historia clínica electrónica (*Prontuário Eletrônico do Paciente — PEP*) diseñado para una clínica multidisciplinaria ubicada en **Bahia, Brasil**.
+**CuraDesk** es una plataforma multi-clínica de gestión clínica e historia clínica electrónica (*Prontuário Eletrônico do Paciente — PEP*) nacida para **Clínica Chang**, una clínica multidisciplinaria ubicada en **Bahia, Brasil**, que hoy es una de sus clínicas.
 
 > **Misión del sistema:** Guiar a cada paciente con claridad y agilidad desde la recepción hasta el profesional adecuado, coordinando el recorrido clínico en tiempo real para secretarias, médicos y psicólogos.
 

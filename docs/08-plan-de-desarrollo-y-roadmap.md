@@ -1,7 +1,7 @@
 # 08 — Plan de Desarrollo por Fases y Roadmap
 
-> **Proyecto:** Clínica Chang (Bahía, Brasil)
-> **Propósito:** Guía ejecutable por fases para transformar la arquitectura y los requerimientos de Clínica Chang en especificaciones técnicas (*specs*) y *tickets* de implementación verificables.
+> **Proyecto:** CuraDesk (Bahía, Brasil)
+> **Propósito:** Guía ejecutable por fases para transformar la arquitectura y los requerimientos de CuraDesk en especificaciones técnicas (*specs*) y *tickets* de implementación verificables.
 > **Alcance MVP:** Recepción, agenda, encaminamiento (*encaminhamento*) en tiempo real de secretaría a profesional de salud, y *Prontuário Eletrônico* conforme a estándares brasileños (e-SUS APS, SOAP, CID-10/CIAP-2, CFM, CRP, LGPD). **Sin facturación ni pagos en el MVP.**
 
 ---
@@ -21,7 +21,7 @@ flowchart LR
 ### Cómo convertir este roadmap en specs y tickets
 
 1. **Cada Épica (`FX-EY`)** corresponde a un documento de especificación técnica acotado (*feature spec*) o un *milestone* en el gestor de tareas.
-2. **Cada Entregable** se desglosa en *tickets* verticales (migración DB + servicio/API + UI `pt-BR` + tests) que nunca rompen `main`.
+2. **Cada Entregable** se desglosa en *tickets* verticales (migración DB + servicio/API + UI `pt-BR` + tests) que nunca rompen `develop` (la rama de trabajo; `production` solo recibe merges de `develop`).
 3. **Ninguna fase avanza** hasta completar al 100% su **Checklist de Verificación** y cumplir las reglas de [CODING_STANDARDS.md](../CODING_STANDARDS.md).
 
 ---

@@ -1,6 +1,6 @@
 # 07 — Arquitectura del Sistema y Especificación de la API
 
-Este documento describe la arquitectura técnica pragmática recomendada para **Clínica Chang**, la especificación de su API REST/SSE y el plan de seguridad, cumplimiento **LGPD**, respaldos y recuperación ante desastres.
+Este documento describe la arquitectura técnica pragmática recomendada para **CuraDesk**, la especificación de su API REST/SSE y el plan de seguridad, cumplimiento **LGPD**, respaldos y recuperación ante desastres.
 
 ---
 

@@ -531,7 +531,7 @@ function buildBodySections(
 }
 
 /**
- * Draws the official Clínica Chang vector stethoscope logo mark in `#263547`
+ * Draws the official CuraDesk vector stethoscope logo mark in `#263547`
  * inside a clean white/aqua circular emblem using `pdf-lib` primitives.
  */
 function drawStethoscopeLogoMark(page: PDFPage, centerX: number, centerY: number): void {

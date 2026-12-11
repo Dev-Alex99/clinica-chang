@@ -1,12 +1,12 @@
 # 02. Estándares de Salud y Cumplimiento Regulatorio (Brasil)
 
-Este documento define los estándares clínicos, demográficos y legales de Brasil que **Clínica Chang** adopta por diseño. Su cumplimiento garantiza interoperabilidad futura con el sistema público (**e-SUS APS / RNDS**), seguridad jurídica para los profesionales (**CFM** y **CFP/CRP-03**) y protección de datos sensibles de salud (**LGPD**).
+Este documento define los estándares clínicos, demográficos y legales de Brasil que **CuraDesk** adopta por diseño. Su cumplimiento garantiza interoperabilidad futura con el sistema público (**e-SUS APS / RNDS**), seguridad jurídica para los profesionales (**CFM** y **CFP/CRP-03**) y protección de datos sensibles de salud (**LGPD**).
 
 ---
 
 ## 1. Alineación con e-SUS APS / PEC / CadSUS
 
-Aunque Clínica Chang opera en una clínica privada en Bahia, su modelo de datos demográfico y clínico se alinea con el **Prontuário Eletrônico do Cidadão (PEC / e-SUS APS)** y el **Cartão Nacional de Saúde (CadSUS)** del Ministerio de Salud de Brasil. Esto asegura buenas prácticas probadas a escala nacional y facilita futuras exportaciones o integraciones.
+Aunque CuraDesk opera en clínicas privadas de Bahia, su modelo de datos demográfico y clínico se alinea con el **Prontuário Eletrônico do Cidadão (PEC / e-SUS APS)** y el **Cartão Nacional de Saúde (CadSUS)** del Ministerio de Salud de Brasil. Esto asegura buenas prácticas probadas a escala nacional y facilita futuras exportaciones o integraciones.
 
 ### 1.1 Campos Demográficos del Paciente (*Cadastro do Paciente*)
 
@@ -47,7 +47,7 @@ Siguiendo el estándar del **PEC / e-SUS APS**, las evoluciones médicas ambulat
 
 ### 2.2 Catálogos Oficiales Brasileños
 
-| Estándar | Descripción | Uso en Clínica Chang |
+| Estándar | Descripción | Uso en CuraDesk |
 | :--- | :--- | :--- |
 | **CID-10** | *Classificação Internacional de Doenças — 10ª Revisão* (DATASUS) | Diagnósticos en `Avaliação`, certificados médicos (*atestados*, solo con autorización expresa del paciente) y estadísticas. El modelo de datos incluye columna `coding_system` para soportar **CID-11** en el futuro sin romper historial. |
 | **CIAP-2** | *Classificação Internacional de Atenção Primária — 2ª Edição* | Motivos de consulta (`S`), problemas evaluados (`A`) y procedimientos (`P`) en *Clínica Geral*, alineado 100% con e-SUS APS. |
@@ -62,7 +62,7 @@ Siguiendo el estándar del **PEC / e-SUS APS**, las evoluciones médicas ambulat
 
 Referencias normativas: **Resolução CFM nº 1.821/2007** (y actualizaciones), **Lei nº 13.787/2018** (digitalización y guarda de prontuarios), **Resolução CFM nº 1.658/2002** (atestados) y **Manual de Certificação SBIS-CFM** (niveles **NGS1** y **NGS2**).
 
-Requisitos obligatorios incorporados en Clínica Chang:
+Requisitos obligatorios incorporados en CuraDesk:
 
 1. **Guarda mínima de 20 años:**
    - Todo prontuario electrónico, evolución, *laudo*, receta y anexo se conserva por un mínimo de **20 (veinte) años** a partir del último registro asistencial del paciente.
@@ -106,7 +106,7 @@ Cada medicamento del catálogo declara su clasificación (`controlled`: lista, i
 
 Referencias normativas: **Resolução CFP nº 01/2009** (modificada por **Resolução CFP nº 05/2010**), **Resolução CFP nº 06/2019** (elaboración de documentos psicológicos) y **Código de Ética Profissional do Psicólogo**.
 
-Requisitos obligatorios incorporados en Clínica Chang:
+Requisitos obligatorios incorporados en CuraDesk:
 
 1. **Aislamiento estricto del Prontuário Psicológico:**
    - Los registros psicológicos se almacenan en tablas/alcances dedicados y segregados del prontuario médico general.
@@ -119,7 +119,7 @@ Requisitos obligatorios incorporados en Clínica Chang:
 3. **Documentos psicológicos (Res. CFP nº 06/2019):**
    - Soporte para emisión de documentos con la nomenclatura oficial del CFP (*Declaração*, *Atestado Psicológico*, *Relatório Psicológico*), incluyendo automáticamente el número `CRP-03` del profesional.
 4. **Retención:**
-   - Aunque la normativa CFP exige un mínimo de 5 años, Clínica Chang aplica la política institucional de **20 años** con las mismas garantías de cifrado e inmutabilidad.
+   - Aunque la normativa CFP exige un mínimo de 5 años, CuraDesk aplica la política institucional de **20 años** con las mismas garantías de cifrado e inmutabilidad.
 
 ---
 
@@ -127,7 +127,7 @@ Requisitos obligatorios incorporados en Clínica Chang:
 
 Los datos de salud están clasificados en el **Art. 5º, inciso II** de la LGPD como **dados pessoais sensíveis**, sujetos al régimen estricto del **Art. 11**.
 
-| Principio / Requisito LGPD | Implementación en Clínica Chang |
+| Principio / Requisito LGPD | Implementación en CuraDesk |
 | :--- | :--- |
 | **Bases Legales (Art. 11, II)** | • **Tutela da saúde (Art. 11, II, *f*):** Tratamiento de datos clínicos exclusivamente por profesionales de salud y servicios de salud.<br>• **Cumprimento de obrigação legal ou regulatória (Art. 11, II, *a*):** Conservación de prontuarios durante 20 años (Ley 13.787/2018, CFM, CFP).<br>• **Proteção da vida (Art. 11, II, *e*):** Acceso a alergias y contacto de emergencia ante urgencias.<br>• **Consentimento específico (Art. 11, I):** Solicitado únicamente para usos opcionales no asistenciales (ej. recordatorios por WhatsApp o envío de *laudos* por e-mail). |
 | **Minimización y Necesidad (Art. 6º, III)** | Principio de menor privilegio: la secretaría accede solo a datos catastrales, agenda y estado de fila; jamás visualiza evoluciones SOAP, diagnósticos CID-10, *laudos* ni notas psicológicas. |

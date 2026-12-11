@@ -1,4 +1,4 @@
-# Coolify-ready production Docker Compose stack for Clínica Chang
+# Coolify-ready production Docker Compose stack for CuraDesk
 # Tuned for low-RAM VPS deployments (e.g., Hostinger KVM 1 with 4 GB RAM shared).
 
 services:
@@ -16,7 +16,7 @@ services:
     environment:
       NODE_ENV: production
       APP_TIMEZONE: ${APP_TIMEZONE:-America/Bahia}
-      PLATFORM_NAME: ${PLATFORM_NAME:-Clínica Chang}
+      PLATFORM_NAME: ${PLATFORM_NAME:-CuraDesk}
       # Restricted role used by the running app (Row-Level Security applies to it).
       DATABASE_URL: postgresql://clinica_chang_app:${APP_DB_PASSWORD:?Defina APP_DB_PASSWORD (openssl rand -hex 32)}@db:5432/${POSTGRES_DB:-clinica_chang}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD}

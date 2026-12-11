@@ -1,6 +1,6 @@
 # 05 — Especificación de Pantallas y Experiencia de Usuario (UX)
 
-> **Proyecto:** Clínica Chang (Bahia, Brasil)  
+> **Proyecto:** CuraDesk (Bahia, Brasil)  
 > **Objetivo UX:** Reducir la fricción operativa en recepción (check-in y encaminhamento en segundos) y ofrecer a médicos y psicólogos un espacio clínico limpio, seguro y sin distracciones.  
 > **Idioma de la Interfaz (UI):** Português do Brasil (PT-BR).
 

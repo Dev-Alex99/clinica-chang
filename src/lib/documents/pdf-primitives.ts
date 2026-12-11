@@ -4,7 +4,7 @@ import type { PDFFont, PDFPage, RGB } from "pdf-lib";
 /** Drawing primitives shared by the clinical document PDFs. */
 
 /**
- * Clínica Chang brand palette (CODING_STANDARDS.md / Brand Identity).
+ * CuraDesk brand palette (CODING_STANDARDS.md / Brand Identity).
  * - Deep Slate Navy: #263547
  * - Coastal Aqua:    #9ED8DF
  */
