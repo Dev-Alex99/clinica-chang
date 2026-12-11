@@ -11,6 +11,8 @@ import {
   wrapParagraph,
 } from "./pdf-primitives";
 import type { PrescriptionCategory } from "./prescription-issuance-policy";
+import { printedPosologyDetails } from "./prescription-posology";
+import type { PrescriptionDuration } from "./prescription-posology";
 
 /**
  * Prescription-specific PDF layout: the 2-via forms of RDC ANVISA nº 471/2021
@@ -26,7 +28,7 @@ export interface PdfPrescriptionItemLine {
   readonly route?: string | undefined;
   readonly quantity?: string | undefined;
   readonly frequency?: string | undefined;
-  readonly duration?: string | undefined;
+  readonly duration?: PrescriptionDuration | undefined;
   readonly instructions?: string | undefined;
 }
 
@@ -215,16 +217,7 @@ export function buildPrescriptionItemLines(
       headerParts.push(`— Qtd.: ${quantity}`);
     }
 
-    const details: string[] = [];
-    const detail = (label: string, value: string | undefined): void => {
-      if (value !== undefined && value.trim().length > 0) {
-        details.push(`${label}: ${value.trim()}`);
-      }
-    };
-    detail("Via", item.route);
-    detail("Posologia", item.frequency);
-    detail("Duração", item.duration);
-    detail("Orientações", item.instructions);
+    const details = printedPosologyDetails(item);
 
     const lines = [headerParts.join(" ")];
     if (details.length > 0) {

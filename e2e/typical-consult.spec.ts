@@ -72,19 +72,23 @@ test("typical Clínica Geral consult: the doctor's action count from call to sig
     await expect(doctor.getByRole("button", { name: "Remover código G44.2" })).toBeVisible();
   });
 
-  await test.step("the doctor issues a one-drug prescription", async () => {
+  await test.step("the doctor prescribes her Paracetamol favorite and issues it with Ctrl+Enter", async () => {
     const sidePanel = doctor.getByRole("complementary", { name: "Contexto clínico, exames e documentos" });
     await actions.click(sidePanel.getByRole("tab", { name: /^Documentos/ }));
     await actions.click(sidePanel.getByRole("button", { name: "Receituário Simples" }));
-    await actions.fill(sidePanel.getByRole("combobox", { name: "Buscar medicamento no catálogo" }), "Paracetamol");
-    await actions.click(
+    const medication = sidePanel.getByRole("combobox", { name: "Buscar medicamento no catálogo" });
+    await actions.fill(medication, "Paracetamol 500");
+    await expect(
       doctor
         .getByRole("listbox", { name: "Buscar medicamento no catálogo" })
-        .getByRole("option", { name: /^Paracetamol 500 mg \(comprimido\)/ }),
-    );
-    await actions.click(sidePanel.getByRole("button", { name: "+ Adicionar Medicamento" }));
-    await expect(sidePanel.getByRole("listitem").filter({ hasText: "Paracetamol 500 mg" })).toBeVisible();
-    await actions.click(sidePanel.getByRole("button", { name: "Emitir Documento (PDF)" }));
+        .getByRole("option")
+        .first(),
+    ).toContainText("Paracetamol 500 mg (comprimido)");
+    // Enter picks the first suggestion and applies Dra. Mariana's favorite (seeded) for it.
+    await actions.press(medication, "Enter");
+    await expect(sidePanel.getByRole("textbox", { name: "Orientações do medicamento" })).toHaveValue("Se cefaleia ou febre.");
+    await expect(sidePanel.getByRole("spinbutton", { name: "Dias de tratamento" })).toHaveValue("3");
+    await actions.press(medication, "Control+Enter");
     await expect(sidePanel.getByText("Documento emitido com sucesso e disponível em PDF.")).toBeVisible();
   });
 

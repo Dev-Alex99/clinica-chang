@@ -86,3 +86,35 @@ export async function seedDemoTemplates(tx: TenantTx, clinicOrdinal: number, pro
     )
     .onConflictDoNothing();
 }
+
+/** Dra. Mariana's favorite of the typical-consult E2E (spec 03, D9): Enter on Paracetamol 500 mg applies it. */
+const PARACETAMOL_FAVORITE_ID = "00000000-0000-7000-8004-000000000001";
+
+/** Writes the clinic nº 1 doctor's favorite medication in the transaction's clinic; idempotent. */
+export async function seedDoctorFavorite(tx: TenantTx, professionalId: string): Promise<void> {
+  await tx
+    .insert(clinicalTemplates)
+    .values({
+      id: PARACETAMOL_FAVORITE_ID,
+      professionalId,
+      category: "PRESCRIPTION_ITEM",
+      scope: "PERSONAL",
+      title: "Paracetamol 500 mg — cefaleia",
+      trigger: null,
+      content: {
+        item: {
+          medication: "Paracetamol 500 mg (comprimido)",
+          catalogId: "med-paracetamol-500-comp",
+          dosage: "1 comprimido",
+          usageType: "USO_INTERNO",
+          route: "ORAL",
+          frequency: "6/6h",
+          duration: { kind: "DAYS", days: 3 },
+          quantity: "1 caixa (20 comprimidos)",
+          instructions: "Se cefaleia ou febre.",
+          addToActiveMedications: false,
+        },
+      },
+    })
+    .onConflictDoNothing();
+}

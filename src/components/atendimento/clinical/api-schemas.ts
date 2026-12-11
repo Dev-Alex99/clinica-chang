@@ -19,6 +19,7 @@ import { specialtyPayloadSchema } from "@/lib/clinical/clinical-schemas";
 import { MEDICAL_FORM_KEYS } from "@/lib/clinical/specialty-form-key";
 import { CONSENT_TERM_LIST_STATUSES } from "@/lib/consents/consent-term-status";
 import { PRESCRIPTION_CATEGORIES } from "@/lib/documents/prescription-issuance-policy";
+import { storedPrescriptionDurationSchema } from "@/lib/documents/prescription-posology";
 
 /**
  * Zod schemas for the API responses the medical encounter workspace consumes.
@@ -112,11 +113,13 @@ export const prescriptionItemDtoSchema = z.object({
   dosage: z.string().optional(),
   pharmaceuticalForm: z.string().optional(),
   usageType: z.enum(["USO_INTERNO", "USO_EXTERNO"]).optional(),
+  /** A listed route (spec 03, D9) or the free text of an earlier prescription. */
   route: z.string().optional(),
   quantity: z.string().optional(),
   frequency: z.string().optional(),
-  duration: z.string().optional(),
+  duration: storedPrescriptionDurationSchema,
   instructions: z.string().optional(),
+  addToActiveMedications: z.boolean().optional(),
 });
 
 export const clinicalDocumentPayloadDtoSchema = z.object({

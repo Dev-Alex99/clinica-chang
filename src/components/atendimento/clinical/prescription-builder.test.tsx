@@ -46,10 +46,34 @@ function previousPrescription() {
   };
 }
 
-function fakeApi(patientDocuments: readonly unknown[]): void {
+/** A favorite medication (`PRESCRIPTION_ITEM`) as `GET /api/v1/templates` lists it. */
+function favorite(item: Readonly<Record<string, unknown>>) {
+  return {
+    id: "0193a1b2-0000-7000-8000-000000000020",
+    professionalId: "0193a1b2-0000-7000-8000-000000000003",
+    category: "PRESCRIPTION_ITEM",
+    scope: "PERSONAL",
+    title: "Paracetamol — cefaleia",
+    trigger: null,
+    compatible: true,
+    content: { item },
+    isOwn: true,
+    canEdit: true,
+    createdAt: "2026-11-01T12:00:00.000Z",
+    updatedAt: "2026-11-01T12:00:00.000Z",
+  };
+}
+
+interface FakeApi {
+  /** Bodies of `POST /api/v1/templates`. */
+  readonly savedTemplates: unknown[];
+}
+
+function fakeApi(patientDocuments: readonly unknown[], favorites: readonly unknown[] = []): FakeApi {
+  const savedTemplates: unknown[] = [];
   vi.stubGlobal(
     "fetch",
-    vi.fn<typeof fetch>(async (input) => {
+    vi.fn<typeof fetch>(async (input, init) => {
       const url = String(input);
       if (url === `/api/v1/patients/${PATIENT_ID}/allergies`) {
         return jsonResponse({ data: [], patientReported: [] });
@@ -57,9 +81,18 @@ function fakeApi(patientDocuments: readonly unknown[]): void {
       if (url === `/api/v1/documents?patientId=${PATIENT_ID}`) {
         return jsonResponse({ data: patientDocuments });
       }
+      if (url === "/api/v1/templates?category=PRESCRIPTION_ITEM") {
+        return jsonResponse({ data: favorites });
+      }
+      if (url === "/api/v1/templates" && init?.method === "POST") {
+        const body: unknown = JSON.parse(String(init.body));
+        savedTemplates.push(body);
+        return jsonResponse({ data: favorite({ medication: "saved" }) }, 201);
+      }
       return jsonResponse({ data: [] });
     }),
   );
+  return { savedTemplates };
 }
 
 interface HarnessProps {
@@ -94,6 +127,10 @@ function Harness({ postDocument, onRepeatBody, onSuccess }: HarnessProps) {
       <button type="submit">Emitir</button>
     </form>
   );
+}
+
+function listItems(): HTMLElement[] {
+  return within(screen.getByRole("list")).getAllByRole("listitem");
 }
 
 async function addMedication(user: ReturnType<typeof userEvent.setup>, medication: string): Promise<void> {
@@ -172,6 +209,151 @@ describe("PrescriptionBuilder", () => {
     expect(issued[0]).toMatchObject({
       encounterId: ENCOUNTER_ID,
       items: [{ medication: CLONAZEPAM }],
+    });
+  });
+
+  it("edits an item's dose in place with \"Atualizar item\"", async () => {
+    const user = userEvent.setup();
+    fakeApi([]);
+
+    renderInClinic(<Harness />);
+    await addMedication(user, "Loratadina 10 mg");
+    await addMedication(user, "Losartana Potássica 50 mg");
+    await user.click(within(listItems()[0] ?? document.body).getByRole("button", { name: "Editar" }));
+
+    const dose = screen.getByRole("textbox", { name: "Dose" });
+    await user.clear(dose);
+    await user.type(dose, "2 comprimidos");
+    await user.click(screen.getByRole("button", { name: "Atualizar item" }));
+
+    screen.getByText("Medicamentos (2)");
+    const [first, second] = listItems();
+    expect(first?.textContent).toContain("1. Loratadina 10 mg — 2 comprimidos");
+    expect(second?.textContent).toContain("2. Losartana Potássica 50 mg");
+    screen.getByRole("button", { name: "+ Adicionar Medicamento" });
+  });
+
+  it("applies my favorite for the medication picked with Enter", async () => {
+    const user = userEvent.setup();
+    fakeApi(
+      [],
+      [
+        favorite({
+          medication: "Paracetamol 500 mg (comprimido)",
+          catalogId: "med-paracetamol-500-comp",
+          dosage: "2 comprimidos",
+          route: "ORAL",
+          frequency: "8/8h",
+          duration: { kind: "DAYS", days: 3 },
+          instructions: "Se cefaleia.",
+        }),
+      ],
+    );
+
+    renderInClinic(<Harness />);
+    await user.type(screen.getByRole("combobox", { name: "Buscar medicamento no catálogo" }), "Paracetamol 500");
+    await user.keyboard("{Enter}");
+
+    expect(screen.getByRole("combobox", { name: "Buscar medicamento no catálogo" })).toHaveProperty(
+      "value",
+      "Paracetamol 500 mg (comprimido)",
+    );
+    expect(screen.getByRole("textbox", { name: "Dose" })).toHaveProperty("value", "2 comprimidos");
+    expect(screen.getByRole("combobox", { name: "Via de administração" })).toHaveProperty("value", "ORAL");
+    expect(screen.getByRole("textbox", { name: "Frequência" })).toHaveProperty("value", "8/8h");
+    expect(screen.getByRole("combobox", { name: "Duração" })).toHaveProperty("value", "DAYS");
+    expect(screen.getByRole("spinbutton", { name: "Dias de tratamento" })).toHaveProperty("value", "3");
+    expect(screen.getByRole("textbox", { name: "Orientações do medicamento" })).toHaveProperty("value", "Se cefaleia.");
+  });
+
+  it("falls back to the catalog's posology, structured, when there is no favorite", async () => {
+    const user = userEvent.setup();
+    fakeApi([]);
+
+    renderInClinic(<Harness />);
+    await user.type(screen.getByRole("combobox", { name: "Buscar medicamento no catálogo" }), "Paracetamol 500");
+    await user.keyboard("{Enter}");
+
+    expect(screen.getByRole("textbox", { name: "Dose" })).toHaveProperty("value", "1 comprimido");
+    expect(screen.getByRole("combobox", { name: "Via de administração" })).toHaveProperty("value", "ORAL");
+    expect(screen.getByRole("textbox", { name: "Frequência" })).toHaveProperty("value", "6/6h se dor ou febre");
+    expect(screen.getByRole("combobox", { name: "Duração" })).toHaveProperty("value", "DAYS");
+    expect(screen.getByRole("spinbutton", { name: "Dias de tratamento" })).toHaveProperty("value", "5");
+  });
+
+  it("saves the item being written as a favorite with the star", async () => {
+    const user = userEvent.setup();
+    const api = fakeApi([]);
+
+    renderInClinic(<Harness />);
+    await user.type(screen.getByRole("combobox", { name: "Buscar medicamento no catálogo" }), "Loratadina 10 mg");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Via de administração" }), "Via oral");
+    await user.click(within(screen.getByRole("group", { name: "Atalhos de frequência" })).getByRole("button", { name: "1x ao dia" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Duração" }), "Uso contínuo");
+    await user.click(screen.getByRole("button", { name: "Salvar como favorito" }));
+
+    await screen.findByText("Favorito salvo: Loratadina 10 mg.");
+    expect(api.savedTemplates).toEqual([
+      {
+        category: "PRESCRIPTION_ITEM",
+        title: "Loratadina 10 mg",
+        content: {
+          item: {
+            medication: "Loratadina 10 mg",
+            route: "ORAL",
+            frequency: "1x ao dia",
+            duration: { kind: "CONTINUOUS" },
+            addToActiveMedications: true,
+          },
+        },
+      },
+    ]);
+  });
+
+  it("loads the last prescription's items for editing", async () => {
+    const user = userEvent.setup();
+    fakeApi([previousPrescription()]);
+
+    renderInClinic(<Harness />);
+    await user.click(await screen.findByRole("button", { name: "Repetir Última Receita" }));
+    await user.click(within(listItems()[1] ?? document.body).getByRole("button", { name: "Editar" }));
+    const dose = screen.getByRole("textbox", { name: "Dose" });
+    await user.clear(dose);
+    await user.type(dose, "Meio comprimido");
+    await user.click(screen.getByRole("button", { name: "Atualizar item" }));
+
+    const [first, second] = listItems();
+    expect(first?.textContent).toContain("1. Losartana Potássica 50 mg — 1 comprimido");
+    expect(second?.textContent).toContain("2. Hidroclorotiazida 25 mg — Meio comprimido");
+  });
+
+  it("issues with Ctrl+Enter, sending the structured posology", async () => {
+    const user = userEvent.setup();
+    fakeApi([]);
+    const issued: Readonly<Record<string, unknown>>[] = [];
+    const postDocument = (payload: Readonly<Record<string, unknown>>): Promise<PostDocumentResult> => {
+      issued.push(payload);
+      return Promise.resolve({ ok: true });
+    };
+
+    renderInClinic(<Harness postDocument={postDocument} />);
+    await user.type(screen.getByRole("combobox", { name: "Buscar medicamento no catálogo" }), "Paracetamol 500");
+    await user.keyboard("{Enter}");
+    await user.keyboard("{Control>}{Enter}{/Control}");
+
+    await vi.waitFor(() => {
+      expect(issued).toHaveLength(1);
+    });
+    expect(issued[0]).toMatchObject({
+      items: [
+        {
+          medication: "Paracetamol 500 mg (comprimido)",
+          catalogId: "med-paracetamol-500-comp",
+          route: "ORAL",
+          duration: { kind: "DAYS", days: 5 },
+          addToActiveMedications: true,
+        },
+      ],
     });
   });
 });

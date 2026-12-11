@@ -35,6 +35,7 @@ import {
 import { isDisposableDatabaseUrl } from "./disposable-database";
 import { seedDemoClinics } from "./seed-clinics";
 import { reportSeedCounts, requireMapId, seedDemoWorkingHours } from "./seed-demo-support";
+import { seedDoctorFavorite } from "./seed-templates";
 import type {
   AllergyCategory,
   AllergySeverity,
@@ -545,16 +546,8 @@ async function seedDevDemoData(db: TenantTx, ctx: DevDemoContext): Promise<void>
     "Dra. Beatriz user",
   );
 
-  const drCarlosProfId = requireMapId(
-    ctx.profIdByEmail,
-    "admin.medico@clinicachang.local",
-    "Dr. Carlos professional",
-  );
-  const draMarianaProfId = requireMapId(
-    ctx.profIdByEmail,
-    "medico.usg@clinicachang.local",
-    "Dra. Mariana professional",
-  );
+  const drCarlosProfId = requireMapId(ctx.profIdByEmail, "admin.medico@clinicachang.local", "Dr. Carlos professional");
+  const draMarianaProfId = requireMapId(ctx.profIdByEmail, "medico.usg@clinicachang.local", "Dra. Mariana professional");
   const draBeatrizProfId = requireMapId(
     ctx.profIdByEmail,
     "psicologa@clinicachang.local",
@@ -562,6 +555,7 @@ async function seedDevDemoData(db: TenantTx, ctx: DevDemoContext): Promise<void>
   );
 
   await seedDemoWorkingHours(db, [drCarlosProfId, draMarianaProfId, draBeatrizProfId]);
+  await seedDoctorFavorite(db, draMarianaProfId);
 
   const specGeneralId = requireMapId(ctx.specialtyByCode, "GENERAL_MEDICINE", "specialty");
   const specAllergyId = requireMapId(ctx.specialtyByCode, "ALLERGY_IMMUNOLOGY", "specialty");
