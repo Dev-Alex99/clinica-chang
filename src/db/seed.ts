@@ -7,6 +7,7 @@ import { CID_CIAP_CATALOG_PATH, loadCidCiapCatalog } from "../lib/catalogs/cid-c
 import { syncReferenceCatalogs } from "./seed-catalogs";
 import { seedDemoClinics } from "./seed-clinics";
 import { syncObservationCodes } from "./seed-observation-codes";
+import { syncPayloadSchemas } from "./seed-payload-schemas";
 import { openSeedOwnerDatabase } from "./seed-database";
 import { getBahiaDateString, resolveDemoActors } from "./seed-demo-ids";
 import { seedDemoPatients } from "./seed-demo-patients";
@@ -57,6 +58,9 @@ async function seed(owner: AppDatabase, ownerUrl: string): Promise<void> {
   // Clinic nº 1's catalog, staff and demo data are written inside its scope: clinic tables
   // have no default clinic (spec 02, contract). Global catalogs and accounts ride along.
   await createTenantScope(LEGACY_CLINIC_ID, owner).run(async (db) => {
+    // 0. The clinical form keys the specialties below reference (env/03)
+    await syncPayloadSchemas(db);
+
     // 1–2. Template specialties and rooms, shared with clinic:create (spec 02, D15)
     await seedClinicTemplate(db);
 

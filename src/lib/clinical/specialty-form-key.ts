@@ -34,7 +34,8 @@ export const MEDICAL_FORM_KEY_LABELS: Readonly<Record<MedicalFormKey, string>> =
   PEDIATRIA: "Pediatria",
 };
 
-const MEDICAL_PAYLOAD_SCHEMA_KEYS: Readonly<Record<MedicalFormKey, string>> = {
+/** The `payload_schema_key` of each medical form; the deploy bootstrap ships them to `payload_schemas`. */
+export const MEDICAL_PAYLOAD_SCHEMA_KEYS: Readonly<Record<MedicalFormKey, string>> = {
   CLINICA_GERAL: "general_medicine_v1",
   ALERGOLOGIA: "allergy_immunology_v1",
   ULTRASSONOGRAFIA: "ultrasound_v1",

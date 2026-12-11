@@ -22,6 +22,21 @@ import { users } from "./auth";
 import { councilTypeEnum, recordDomainEnum, roomTypeEnum } from "./enums";
 import { tenantColumn } from "./tenancy";
 
+/**
+ * The clinical forms a specialty may open, each bound to its record domain. Synced from the
+ * repository (`src/db/seed-payload-schemas.ts`) by the deploy bootstrap, so a new form needs no
+ * migration. `psychology_v1` is the only PSYCHOLOGY key: the composite foreign key on `specialties`
+ * keeps a medical specialty from ever opening the isolated psychology record.
+ */
+export const payloadSchemas = pgTable(
+  "payload_schemas",
+  {
+    key: varchar("key", { length: 60 }).primaryKey(),
+    recordDomain: recordDomainEnum("record_domain").notNull(),
+  },
+  (table) => [unique("uq_payload_schemas_key_record_domain").on(table.key, table.recordDomain)],
+);
+
 export const specialties = pgTable(
   "specialties",
   {
@@ -46,10 +61,11 @@ export const specialties = pgTable(
   (table) => [
     unique("uq_specialties_clinic_id_id").on(table.clinicId, table.id),
     uniqueIndex("uq_specialties_clinic_code").on(table.clinicId, table.code),
-    check(
-      "chk_specialties_payload_schema_key",
-      sql`(${table.recordDomain} = 'MEDICAL' AND ${table.payloadSchemaKey} IN ('general_medicine_v1', 'allergy_immunology_v1', 'ultrasound_v1', 'gynecology_obstetrics_v1', 'pediatrics_v1')) OR (${table.recordDomain} = 'PSYCHOLOGY' AND ${table.payloadSchemaKey} = 'psychology_v1')`,
-    ),
+    foreignKey({
+      name: "fk_specialties_payload_schema",
+      columns: [table.payloadSchemaKey, table.recordDomain],
+      foreignColumns: [payloadSchemas.key, payloadSchemas.recordDomain],
+    }),
     check(
       "chk_specialties_default_follow_up_days",
       sql`${table.defaultFollowUpDays} IS NULL OR ${table.defaultFollowUpDays} BETWEEN 1 AND 3650`,
@@ -186,6 +202,7 @@ export const professionalSchedules = pgTable(
   ],
 );
 
+export type PayloadSchema = typeof payloadSchemas.$inferSelect;
 export type Specialty = typeof specialties.$inferSelect;
 export type Room = typeof rooms.$inferSelect;
 export type Professional = typeof professionals.$inferSelect;

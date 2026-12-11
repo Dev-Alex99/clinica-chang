@@ -33,6 +33,8 @@ async function runBootstrap() {
   await bundle.default.syncReferenceCatalogsFromEnv(env, CATALOG_PATH, logInfo);
   // Global observation codes (spec 04, D2): `observations.code` references them.
   await bundle.default.syncObservationCodesFromEnv(env, logInfo);
+  // Global clinical form keys (env/03): `specialties.payload_schema_key` references them.
+  await bundle.default.syncPayloadSchemasFromEnv(env, logInfo);
   await bundle.default.bootstrapClinicOneFromEnv(env, logInfo);
   logInfo("Production bootstrap completed.");
 }

@@ -15,6 +15,7 @@ export const GLOBAL_TABLES: ReadonlyMap<string, string> = new Map([
   ["observation_code_reference_ranges", "default reference ranges of the observation catalogue; no patient data"],
   ["observation_panels", "shared catalogue of lab panels, curated by the platform (spec 04, D4)"],
   ["observation_panel_members", "the analytes of each shared lab panel; no patient data"],
+  ["payload_schemas", "the clinical form keys and their record domain, shipped by the platform (env/03)"],
   ["rate_limit_counters", "hashed keys; the key builder declares a platform or clinic scope"],
   ["tv_pairing_requests", "a TV asks to pair before any clinic claims it; code, token hash and expiry only"],
 ]);

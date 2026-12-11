@@ -1,5 +1,6 @@
 import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
 import { syncObservationCodes } from "@/db/seed-observation-codes";
+import { syncPayloadSchemas } from "@/db/seed-payload-schemas";
 import { syncReferenceCatalogs } from "@/db/seed-catalogs";
 import { loadCidCiapCatalog } from "@/lib/catalogs/cid-ciap-catalog-file";
 import { bootstrapClinic } from "@/lib/platform/clinic-bootstrap";
@@ -34,6 +35,23 @@ export async function syncObservationCodesFromEnv(
   try {
     const shipped = await syncObservationCodes(owner.db);
     log(`Synced observation codes catalog (${String(shipped)} codes in catalog).`);
+  } finally {
+    await owner.end();
+  }
+}
+
+/**
+ * The global `payload_schemas` table (env/03): the clinical form keys `specialties` references,
+ * synced from the repository before the application opens, so a new form needs no migration.
+ */
+export async function syncPayloadSchemasFromEnv(
+  env: NodeJS.ProcessEnv,
+  log: (message: string) => void,
+): Promise<void> {
+  const owner = openOwnerDatabase(env);
+  try {
+    const shipped = await syncPayloadSchemas(owner.db);
+    log(`Synced clinical form keys (${String(shipped)} keys in catalog).`);
   } finally {
     await owner.end();
   }

@@ -76,6 +76,11 @@ Steps the production deploy must include once `integ/04-structured-data` reaches
 - No bootstrap change, but **`syncObservationCodes` now writes only what changed (N5)** and **refuses to change the value type of a code observations already use**: a deploy whose catalog does that fails in the bootstrap, before the app opens. Ship a new code and deactivate the old one instead.
 - `syncCid10Catalog` keeps deciding `is_active` from the bundled file (N6, deliberate): retire a CID-10 code in `docker/cid-ciap-catalog.json` (`active: false`), not only in the database, or the next deploy reactivates it. A draft that already holds a retired code stays savable.
 
+### 2026-12-11 — env/03: clinical form keys as a lookup table
+- Migration `0063_payload_schemas` creates the global table `payload_schemas` (`SELECT` granted to `clinica_chang_app`), inserts the six keys that exist today, drops `chk_specialties_payload_schema_key` and adds the composite foreign key `fk_specialties_payload_schema` `(payload_schema_key, record_domain) -> payload_schemas(key, record_domain)`. Validating it scans `specialties` (a few rows). Additive for an old container: it writes only keys the table holds.
+- **The bootstrap syncs `payload_schemas`** from `src/lib/clinical/specialty-form-key.ts` (`syncPayloadSchemasFromEnv` in the `clinic-bootstrap.cjs` bundle) before clinic nº 1's bootstrap. A new form is a TS entry and no migration, so a deploy that skips the bootstrap would refuse a specialty switched to it with a foreign key error. The bootstrap fails, before the app opens, if a shipped key changed its record domain.
+- **From `0063` on, each migration carries its own deploy note**: a `-- Deploy:` line in its header comment, checked by `src/db/__tests__/migration-deploy-notes.test.ts`. Copy it here when a checklist is assembled for a release.
+
 ## Migration checklist (spec 04)
 
 | Migration | Ticket | Entry |
@@ -94,6 +99,7 @@ Steps the production deploy must include once `integ/04-structured-data` reaches
 | `0060_observation_correction_of_inactive_code` | review I5, N1 | Replaces the observation validation function |
 | `0061_observation_single_correction` | review N1 | Unique index on `supersedes_id`; run the duplicate check first |
 | `0062_spec04_review_integrity` | review N2, N3, N4 | Patient-bound foreign keys, column grants on courses, image removal; run the four patient checks first |
+| `0063_payload_schemas` | env/03 | Form keys become a lookup table; bootstrap syncs them before the app opens |
 
 ## Related Pages
 - [Spec 03 Deploy Checklist](./spec-03-deploy-checklist.md)

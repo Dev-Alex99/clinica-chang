@@ -9,9 +9,10 @@ import * as schema from "@/db/schema";
 import { specialties } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
+import { PayloadSchemaDomainChangeError, SHIPPED_PAYLOAD_SCHEMAS, syncPayloadSchemas } from "@/db/seed-payload-schemas";
 import { clinicSessionOptions } from "@/test/test-clinic";
 
-const CHECK_VIOLATION = "23514";
+const FOREIGN_KEY_VIOLATION = "23503";
 const MIGRATIONS_DIR = resolve(process.cwd(), "drizzle");
 
 function migrationStatements(): readonly string[] {
@@ -49,14 +50,14 @@ describe("specialties.payload_schema_key (clinica_chang_test)", () => {
     return id;
   }
 
-  async function expectCheckViolation(attempt: Promise<unknown>): Promise<void> {
+  async function expectForeignKeyViolation(attempt: Promise<unknown>): Promise<void> {
     const error: unknown = await attempt.then(
       () => null,
       (rejection: unknown) => rejection,
     );
     const cause = error instanceof Error && error.cause instanceof DatabaseError ? error.cause : error;
     expect(cause).toBeInstanceOf(DatabaseError);
-    expect(cause).toMatchObject({ code: CHECK_VIOLATION });
+    expect(cause).toMatchObject({ code: FOREIGN_KEY_VIOLATION, constraint: "fk_specialties_payload_schema" });
   }
 
   beforeAll(() => {
@@ -82,11 +83,59 @@ describe("specialties.payload_schema_key (clinica_chang_test)", () => {
   });
 
   it("refuses a key that does not belong to the specialty's record domain", async () => {
-    await expectCheckViolation(insertSpecialty("MEDICAL", "psychology_v1"));
-    await expectCheckViolation(insertSpecialty("MEDICAL", "dermatology_v1"));
-    await expectCheckViolation(insertSpecialty("PSYCHOLOGY", "pediatrics_v1"));
-    await expectCheckViolation(insertSpecialty("PSYCHOLOGY", "general_medicine_v1"));
-    await expectCheckViolation(insertSpecialty("PSYCHOLOGY", "gynecology_obstetrics_v1"));
+    await expectForeignKeyViolation(insertSpecialty("MEDICAL", "psychology_v1"));
+    await expectForeignKeyViolation(insertSpecialty("MEDICAL", "dermatology_v1"));
+    await expectForeignKeyViolation(insertSpecialty("PSYCHOLOGY", "pediatrics_v1"));
+    await expectForeignKeyViolation(insertSpecialty("PSYCHOLOGY", "general_medicine_v1"));
+    await expectForeignKeyViolation(insertSpecialty("PSYCHOLOGY", "gynecology_obstetrics_v1"));
+  });
+
+  it("loads every shipped form key from the repository, psychology's under PSYCHOLOGY only", async () => {
+    const { rows } = await pool.query<{ key: string; record_domain: string }>(
+      'SELECT "key", "record_domain" FROM "payload_schemas" ORDER BY "key"',
+    );
+    expect(rows).toEqual([
+      { key: "allergy_immunology_v1", record_domain: "MEDICAL" },
+      { key: "general_medicine_v1", record_domain: "MEDICAL" },
+      { key: "gynecology_obstetrics_v1", record_domain: "MEDICAL" },
+      { key: "pediatrics_v1", record_domain: "MEDICAL" },
+      { key: "psychology_v1", record_domain: "PSYCHOLOGY" },
+      { key: "ultrasound_v1", record_domain: "MEDICAL" },
+    ]);
+  });
+
+  it("accepts a new medical form once the sync ships its key, with no migration", async () => {
+    const rolledBack = new Error("rollback");
+    const outcome = await db
+      .transaction(async (tx) => {
+        await syncPayloadSchemas(tx, [...SHIPPED_PAYLOAD_SCHEMAS, { key: "dermatology_v1", recordDomain: "MEDICAL" }]);
+        await tx.insert(specialties).values({
+          code: `PSK_${generateUuidV7().replace(/-/g, "").slice(-12)}`,
+          namePt: `Dermatologia ${runSuffix}`,
+          recordDomain: "MEDICAL",
+          payloadSchemaKey: "dermatology_v1",
+        });
+        throw rolledBack;
+      })
+      .catch((error: unknown) => error);
+    expect(outcome).toBe(rolledBack);
+  });
+
+  it("never moves a shipped key to another record domain", async () => {
+    const rolledBack = new Error("rollback");
+    const outcome = await db
+      .transaction(async (tx) => {
+        await syncPayloadSchemas(tx, [{ key: "psychology_v1", recordDomain: "MEDICAL" }]);
+        throw rolledBack;
+      })
+      .catch((error: unknown) => error);
+    expect(outcome).toBeInstanceOf(PayloadSchemaDomainChangeError);
+    await expectForeignKeyViolation(insertSpecialty("MEDICAL", "psychology_v1"));
+  });
+
+  it("syncs the same keys from two bootstraps at once", async () => {
+    const results = await Promise.all([syncPayloadSchemas(db), syncPayloadSchemas(db)]);
+    expect(results).toEqual([SHIPPED_PAYLOAD_SCHEMAS.length, SHIPPED_PAYLOAD_SCHEMAS.length]);
   });
 
   it("accepts the Ginecologia/Obstetrícia form for a medical specialty (spec 04, ticket 10)", async () => {
@@ -104,7 +153,7 @@ describe("specialties.payload_schema_key (clinica_chang_test)", () => {
     try {
       await client.query("BEGIN");
       await client.query(
-        'ALTER TABLE "specialties" DROP CONSTRAINT "chk_specialties_payload_schema_key"',
+        'ALTER TABLE "specialties" DROP CONSTRAINT "fk_specialties_payload_schema"',
       );
       await client.query('ALTER TABLE "specialties" ALTER COLUMN "payload_schema_key" DROP NOT NULL');
       const medicalId = generateUuidV7();

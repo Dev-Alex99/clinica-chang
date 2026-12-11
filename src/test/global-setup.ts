@@ -5,6 +5,7 @@ import type { TestProject } from "vitest/node";
 import * as schema from "../db/schema";
 import { syncReferenceCatalogs } from "../db/seed-catalogs";
 import { syncObservationCodes } from "../db/seed-observation-codes";
+import { syncPayloadSchemas } from "../db/seed-payload-schemas";
 import { CID_CIAP_CATALOG_PATH, loadCidCiapCatalog } from "../lib/catalogs/cid-ciap-catalog-file";
 import { OWNER_ROLE } from "./database-owner";
 import { installDdlGuard } from "./ddl-lane";
@@ -49,6 +50,8 @@ export async function loadReferenceCatalogs(databaseUrl: string): Promise<void> 
     const catalog = loadCidCiapCatalog(resolve(process.cwd(), CID_CIAP_CATALOG_PATH));
     await drizzle(pool, { schema }).transaction(async (tx) => {
       await syncReferenceCatalogs(tx, catalog);
+      // The clinical form keys specialties reference (env/03): shipped from the TS map, never by a migration.
+      await syncPayloadSchemas(tx);
       // The observation codes beyond the vital signs (lab analytes, Gineco history, USG measurements) and the lab panels (spec 04).
       await syncObservationCodes(tx);
     });
