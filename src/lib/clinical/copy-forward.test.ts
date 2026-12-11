@@ -11,9 +11,9 @@ const EMPTY_SOAP = {
 };
 
 describe("extractCopyForwardSections (spec 03, D7)", () => {
-  it("copies the USG exam type, equipment and probe, never the findings or the conclusion", () => {
+  it("copies nothing of a USG report into the exam-definition report (spec 04, D8)", () => {
     const sections = extractCopyForwardSections(
-      EMPTY_SOAP,
+      { ...EMPTY_SOAP, subjective: "Dor em hipocôndrio direito." },
       {
         specialty: "ULTRASSONOGRAFIA",
         schemaVersion: 1,
@@ -27,7 +27,7 @@ describe("extractCopyForwardSections (spec 03, D7)", () => {
       },
       "ULTRASSONOGRAFIA",
     );
-    expect(sections).toEqual({ examType: "USG de abdome total", equipment: "GE Logiq P9", probe: "Convexa 3,5 MHz" });
+    expect(sections).toEqual({ subjective: "Dor em hipocôndrio direito." });
   });
 
   it("copies the immunotherapy protocol without its next dose date", () => {

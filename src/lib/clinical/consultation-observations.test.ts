@@ -10,8 +10,8 @@ describe("consultationObservations: what signing a prontuário projects (spec 04
         specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 },
       }),
     ).toEqual([
-      { code: "BP_SYSTOLIC", value: 130, qualifier: null },
-      { code: "HEART_RATE", value: 72, qualifier: null },
+      { code: "BP_SYSTOLIC", value: 130, unit: "mm[Hg]", qualifier: null },
+      { code: "HEART_RATE", value: 72, unit: "/min", qualifier: null },
     ]);
   });
 

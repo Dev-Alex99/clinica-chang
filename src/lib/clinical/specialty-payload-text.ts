@@ -1,5 +1,6 @@
 import type { SpecialtyPayload } from "./clinical-schemas";
 import { MEDICAL_FORM_KEY_LABELS } from "./specialty-form-key";
+import { ultrasoundReportLinesPtBr } from "./ultrasound/report-evaluation";
 
 /**
  * The filled fields of a structured specialty form as readable pt-BR lines, so that a form
@@ -79,6 +80,9 @@ function allergyLines(payload: Extract<SpecialtyPayload, { specialty: "ALERGOLOG
 }
 
 function ultrasoundLines(payload: Extract<SpecialtyPayload, { specialty: "ULTRASSONOGRAFIA" }>): string[] {
+  if (payload.schemaVersion === 2) {
+    return ultrasoundReportLinesPtBr(payload.values);
+  }
   return [
     ...labelled("Tipo de exame", payload.examType),
     ...labelled("Indicação clínica", payload.clinicalIndication),

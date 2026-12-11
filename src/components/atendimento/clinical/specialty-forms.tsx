@@ -6,7 +6,8 @@ import { MEDICAL_FORM_KEY_LABELS } from "@/lib/clinical/specialty-form-key";
 import { PediatricDoseCalculator } from "./clinical-calculators";
 import { parseOptionalInt, VITAL_INPUT_CLASS } from "./vital-signs-section";
 import { AlergologiaForm } from "./alergologia-form";
-import { UltrassonografiaForm } from "./ultrassonografia-form";
+import { LegacyUltrasoundReport } from "./ultrasound/legacy-ultrasound-report";
+import { UltrasoundReportForm } from "./ultrasound/ultrasound-report-form";
 
 interface SpecialtyFormsProps {
   readonly patientId: string;
@@ -63,8 +64,10 @@ export function SpecialtyForms({
         />
       )}
 
-      {payload.specialty === "ULTRASSONOGRAFIA" && (
-        <UltrassonografiaForm
+      {payload.specialty === "ULTRASSONOGRAFIA" && payload.schemaVersion === 1 && <LegacyUltrasoundReport payload={payload} />}
+
+      {payload.specialty === "ULTRASSONOGRAFIA" && payload.schemaVersion === 2 && (
+        <UltrasoundReportForm
           patientId={patientId}
           encounterId={encounterId}
           clinicalRecordId={clinicalRecordId}

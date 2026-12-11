@@ -5,8 +5,7 @@ import { selectCurrentTriageValues } from "@/lib/triage/triage-read";
 import type { CurrentTriageValues } from "@/lib/triage/triage-read";
 import type { PatientChart } from "./chart-access";
 import { consultationObservations } from "./consultation-observations";
-import type { ObservationProjection, ProjectedRecord } from "./consultation-observations";
-import { OBSERVATION_CODE_SEEDS } from "./observation-codes";
+import type { ProjectedRecord } from "./consultation-observations";
 import { isVitalSignCode } from "./vital-sign-codes";
 
 /** The prontuário being signed whose values become observations. */
@@ -43,20 +42,6 @@ async function broughtInTriageValues(
   return triage === undefined ? undefined : (await selectCurrentTriageValues(tx, [triage.id])).get(triage.id);
 }
 
-const QUANTITY_UNITS: ReadonlyMap<string, string> = new Map(
-  OBSERVATION_CODE_SEEDS.flatMap((seed) =>
-    seed.valueType === "QUANTITY" && seed.ucum !== null ? [[seed.code, seed.ucum] as const] : [],
-  ),
-);
-
-function unitOf(projection: ObservationProjection): string {
-  const unit = QUANTITY_UNITS.get(projection.code);
-  if (unit === undefined) {
-    throw new Error(`Observation code ${projection.code} is not a QUANTITY code of the catalog`);
-  }
-  return unit;
-}
-
 /**
  * Writes one CONSULTATION observation per value the signed prontuário projects (its vital signs and
  * its payload version's measurable fields), inside the signature's transaction (spec 04, D5;
@@ -90,7 +75,7 @@ export async function recordConsultationObservations(
       clinicalRecordId: record.id,
       code: projection.code,
       value: projection.value,
-      unit: unitOf(projection),
+      unit: projection.unit,
       qualifier: projection.qualifier,
       measuredAt,
       source: "CONSULTATION" as const,

@@ -132,6 +132,11 @@ const medicalCertificateContentSchema = contentObject({
 
 const ultrasoundReportContentSchema = contentObject({
   ...documentFormShape,
+  /**
+   * The exam definition (spec 04, D8) the template applies over in the USG report: its findings
+   * ("Região: texto") fill the regions of that exam type and its impression the impression.
+   */
+  examTemplateKey: z.string().trim().regex(/^[a-z][a-z0-9_]{1,59}$/, "Tipo de exame inválido.").optional(),
   examTitle: optionalText(200),
   equipment: optionalText(200),
   clinicalIndication: optionalText(2000),

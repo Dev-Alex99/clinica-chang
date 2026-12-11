@@ -11,6 +11,7 @@ import { documentLinkMessage, whatsAppHref } from "@/lib/client/patient-messages
 import { useActiveClinicName } from "@/components/layout/active-clinic";
 import { extractApiErrorMessage, formatDateTimeBahia } from "./types";
 import { ConsentTermsSection } from "./consent-terms-section";
+import { ultrasoundDocumentPrefill } from "./ultrasound/ultrasound-report-prefill";
 import { TemplateStrip } from "./template-strip";
 import type { MedicalDocumentType } from "./template-strip";
 import { useUnsavedWorkGuard } from "@/lib/client/use-unsaved-work-guard";
@@ -579,36 +580,20 @@ export function DocumentsPanel({
   }
 
   function handlePrefillFromUltrasound(): void {
-    if (specialtyPayload.specialty !== "ULTRASSONOGRAFIA") {
+    const prefill = ultrasoundDocumentPrefill(specialtyPayload);
+    if (prefill === null) {
       return;
     }
     setDocumentType("ULTRASOUND_REPORT");
-    const resolvedTitle = specialtyPayload.examType.trim() || "Laudo de Ultrassonografia";
-    setTitle(resolvedTitle);
-    setExamTitle(specialtyPayload.examType.trim());
+    setTitle(prefill.title);
+    setExamTitle(prefill.examTitle);
     setExamDate(getTodayBahiaDateString());
-    setClinicalIndication(specialtyPayload.clinicalIndication ?? "");
-
-    const equipAndProbe = [specialtyPayload.equipment, specialtyPayload.probe]
-      .filter((v): v is string => v !== null && v !== undefined && v.trim().length > 0)
-      .join(" • ");
-    setEquipment(equipAndProbe);
-    setTechnique(equipAndProbe);
-
-    const mappedFindings = specialtyPayload.findingsByRegion
-      .map((item) => {
-        const region = item.region.trim();
-        const desc = item.description.trim();
-        if (region.length > 0 && desc.length > 0) {
-          return `${region}: ${desc}`;
-        }
-        return desc || region;
-      })
-      .filter((line) => line.length > 0);
-    setUsgFindings(mappedFindings);
-
-    setImpression(specialtyPayload.conclusion ?? "");
-    setUsgObservations(specialtyPayload.recommendations ?? "");
+    setClinicalIndication(prefill.clinicalIndication);
+    setEquipment(prefill.equipment);
+    setTechnique(prefill.equipment);
+    setUsgFindings(prefill.findings);
+    setImpression(prefill.impression);
+    setUsgObservations(prefill.observations);
     // Keep body clean so conclusion/findings are never duplicated in the rendered PDF
     setBody("");
     setErrorMessage(null);

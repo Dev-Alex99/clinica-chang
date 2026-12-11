@@ -6,7 +6,8 @@ import {
   CONDITION_STATUSES,
 } from "@/db/schema/enums";
 import { copyForwardProvenanceSchema } from "./copy-forward";
-import { payloadVariant, specialtyPayloadUnion } from "./specialty-payload-union";
+import { payloadVariant, specialtyPayloadUnion, versionedPayloadSchema } from "./specialty-payload-union";
+import { ultrasoundReportAnyValuesSchema } from "./ultrasound/report-payload";
 import { VITAL_SIGN_DEFINITIONS } from "./vital-sign-codes";
 import type { VitalSignCode } from "./vital-sign-codes";
 
@@ -164,20 +165,29 @@ export const ultrassonografiaPayloadSchema = z.object({
   recommendations: optionalNullableText(3000),
 });
 
+/**
+ * Ultrassonografia v2 (spec 04, D8): the report of one exam definition, validated against the
+ * definition it names (`values.examTemplateKey`, `values.examTemplateVersion`).
+ */
+export const ultrassonografiaV2PayloadSchema = versionedPayloadSchema("ULTRASSONOGRAFIA", 2, ultrasoundReportAnyValuesSchema);
+
 export type ClinicaGeralPayload = z.infer<typeof clinicaGeralPayloadSchema>;
 export type AlergologiaPayload = z.infer<typeof alergologiaPayloadSchema>;
 export type UltrassonografiaPayload = z.infer<typeof ultrassonografiaPayloadSchema>;
+export type UltrassonografiaV2Payload = z.infer<typeof ultrassonografiaV2PayloadSchema>;
 /** Every payload version a prontuário may carry, keyed by `(specialty, schemaVersion)`. */
-export type SpecialtyPayload = ClinicaGeralPayload | AlergologiaPayload | UltrassonografiaPayload;
+export type SpecialtyPayload = ClinicaGeralPayload | AlergologiaPayload | UltrassonografiaPayload | UltrassonografiaV2Payload;
 type SpecialtyPayloadInput =
   | z.input<typeof clinicaGeralPayloadSchema>
   | z.input<typeof alergologiaPayloadSchema>
-  | z.input<typeof ultrassonografiaPayloadSchema>;
+  | z.input<typeof ultrassonografiaPayloadSchema>
+  | z.input<typeof ultrassonografiaV2PayloadSchema>;
 
 export const specialtyPayloadSchema = specialtyPayloadUnion<SpecialtyPayload, SpecialtyPayloadInput>([
   payloadVariant(clinicaGeralPayloadSchema),
   payloadVariant(alergologiaPayloadSchema),
   payloadVariant(ultrassonografiaPayloadSchema),
+  payloadVariant(ultrassonografiaV2PayloadSchema),
 ]);
 
 export const createClinicalRecordSchema = z.object({

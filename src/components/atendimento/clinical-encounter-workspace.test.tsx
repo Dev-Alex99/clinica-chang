@@ -92,7 +92,7 @@ describe("ClinicalEncounterWorkspace", () => {
     await screen.findByRole("textbox", { name: "S — Subjetivo" });
     expect(screen.getByText("Formulário: Clínica Geral")).toBeDefined();
     expect(screen.getByLabelText("Exame Físico Detalhado")).toBeDefined();
-    expect(screen.queryByRole("heading", { name: "Achados por Região Anatômica" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Tipo de exame" })).toBeNull();
     expect(screen.queryByRole("tab", { name: "Ultrassonografia" })).toBeNull();
   });
 
@@ -103,7 +103,7 @@ describe("ClinicalEncounterWorkspace", () => {
 
     await screen.findByRole("textbox", { name: "S — Subjetivo" });
     expect(screen.getByText("Formulário: Ultrassonografia")).toBeDefined();
-    expect(screen.getByRole("heading", { name: "Achados por Região Anatômica" })).toBeDefined();
+    expect(screen.getByRole("combobox", { name: "Tipo de exame" })).toBeDefined();
   });
 
   it("shows the pt-BR error and no form when the encounter's form key is not a known form", async () => {

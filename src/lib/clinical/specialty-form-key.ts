@@ -1,6 +1,8 @@
 import { z } from "zod";
 import type { RecordDomain } from "@/db/schema/enums";
 import type { SpecialtyPayload } from "./clinical-schemas";
+import { DEFAULT_ULTRASOUND_EXAM_DEFINITION } from "./ultrasound/exam-catalog";
+import { newUltrasoundReportValues } from "./ultrasound/report-payload";
 
 /**
  * The clinical form of a specialty comes from `specialties.payload_schema_key`, through this closed
@@ -72,16 +74,11 @@ export function createDefaultSpecialtyPayload(formKey: MedicalFormKey): Specialt
         anaphylaxisActionPlan: null,
       };
     case "ULTRASSONOGRAFIA":
+      // A new report starts as the first exam type of the catalogue, with its normal phrases.
       return {
         specialty: "ULTRASSONOGRAFIA",
-        schemaVersion: 1,
-        examType: "Ultrassonografia",
-        clinicalIndication: null,
-        equipment: null,
-        probe: null,
-        findingsByRegion: [],
-        conclusion: null,
-        recommendations: null,
+        schemaVersion: 2,
+        values: newUltrasoundReportValues(DEFAULT_ULTRASOUND_EXAM_DEFINITION),
       };
   }
 }

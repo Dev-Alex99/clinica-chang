@@ -1,4 +1,9 @@
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
 import type { TestProject } from "vitest/node";
+import * as schema from "@/db/schema";
+import { syncObservationCodes } from "@/db/seed-observation-codes";
+import { OWNER_ROLE } from "./database-owner";
 import { installDdlGuard } from "./ddl-lane";
 import { loadTestDatabaseContext, prepareTestDatabase, resolveTestDatabaseUrl } from "./test-database";
 
@@ -27,7 +32,21 @@ export async function provideTestDatabase(project: TestProject, databaseUrl: str
       `Test database ${databaseName} was recreated: ${reason}.\n`,
     );
   }
+  await syncShippedObservationCodes(databaseUrl);
   project.provide("testDatabaseUrl", databaseUrl);
+}
+
+/**
+ * What the deploy bootstrap does after the migrations: upsert the observation codes the
+ * repository ships (the vital signs and those the ultrasound exam definitions declare).
+ */
+async function syncShippedObservationCodes(databaseUrl: string): Promise<void> {
+  const pool = new Pool({ connectionString: databaseUrl, max: 1, options: `-c role=${OWNER_ROLE}` });
+  try {
+    await syncObservationCodes(drizzle(pool, { schema }));
+  } finally {
+    await pool.end();
+  }
 }
 
 /**

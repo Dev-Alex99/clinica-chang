@@ -439,6 +439,24 @@ Prontuário médico estructurado (SOAP + `specialty_payload` JSONB) para especia
     "conclusion": "Exame ultrassonográfico dentro dos limites da normalidade."
   }
   ```
+- **`ultrasound_v2`** (Ultrassonografia, spec 04 D8, [ADR 0005](./adr/0005-formularios-clinicos-y-tipos-de-exame-de-usg-como-definiciones-versionadas.md)): el laudo de una definición de tipo de exame (`src/lib/clinical/ultrasound/`). Su esquema se compila desde la definición nombrada por `examTemplateKey` y `examTemplateVersion`: regiones existentes, rango plausible y decimales de cada medición, ítems de grupos repetibles y categorías válidas. Al firmar, cada medición es una fila de `observations` con la unidad de la definición y `qualifier` = ítem y calificador ("Lesão 1", "Rim direito"); lo calculado (fórmulas, calculadoras) no se guarda. Los laudos `ultrasound_v1` se leen tal cual se firmaron.
+  ```json
+  {
+    "specialty": "ULTRASSONOGRAFIA",
+    "schemaVersion": 2,
+    "values": {
+      "examTemplateKey": "thyroid",
+      "examTemplateVersion": 1,
+      "clinicalIndication": "Nódulo palpável",
+      "equipment": "Linear 7,5–12 MHz",
+      "findingsByRegion": { "right_lobe": "Dimensões normais, contornos regulares, ecotextura homogênea." },
+      "groupItems": {},
+      "measurements": [{ "measurementId": "right_lobe_length", "item": null, "value": 4.5 }],
+      "classifications": [],
+      "impression": "Glândula tireoide de aspecto ultrassonográfico normal."
+    }
+  }
+  ```
 
 #### `clinical_record_addendums`
 Adendas (*erratas / complementações*) *append-only* posteriores a la firma del prontuário médico.
@@ -493,7 +511,7 @@ Valores clínicos codificados (spec 03, D2; spec 04, D2; ver [ADR 0002](./adr/00
 - **Índices**: `(clinic_id, patient_id, code, measured_at DESC)` (serie temporal y últimos valores), `(clinic_id, exam_order_id)`, `(clinic_id, supersedes_id)` (comprobar que un valor no está sustituido), `(clinical_record_id)` y `(clinic_id, triage_id)`.
 
 #### `observation_codes`
-Catálogo global de códigos de observación (spec 04, D2): curado por la plataforma, sin datos de pacientes, solo `SELECT` para el rol de la aplicación. La migración `0049` cargó los diez códigos `VITAL`; el `bootstrap` de despliegue sincroniza el catálogo desde `src/lib/clinical/observation-codes.ts` antes de abrir la aplicación (la FK de `observations.code` lo exige). Un código nunca se borra: se desactiva.
+Catálogo global de códigos de observación (spec 04, D2): curado por la plataforma, sin datos de pacientes, solo `SELECT` para el rol de la aplicación. La migración `0049` cargó los diez códigos `VITAL`; el `bootstrap` de despliegue sincroniza el catálogo desde `src/lib/clinical/observation-codes.ts` antes de abrir la aplicación (la FK de `observations.code` lo exige). Los códigos `ULTRASOUND` (`USG_*`) salen de las definiciones de tipo de exame publicadas (spec 04, D8): cada medición declara su código, unidad, decimales y rango plausible, y el `bootstrap` los carga sin migración. Un código nunca se borra: se desactiva.
 
 | Columna | Tipo | Restricciones | Descripción |
 |---|---|---|---|

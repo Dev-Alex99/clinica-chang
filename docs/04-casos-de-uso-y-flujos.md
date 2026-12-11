@@ -193,9 +193,14 @@ Flujo orientado a agilidad diagnóstica y entrega estructurada de resultados:
 1. **Datos de Solicitud y Examen:**
    - Indicação clínica, Médico solicitante (externo con nombre/CRM o interno vinculado a un `Encaminhamento Interno`), tipo de examen (ej. *Abdome Total*, *Obstétrico*, *Tireoide*, *Pélvico*, *Partes Moles*, *Doppler*).
    - Equipamiento y sonda/transdutor utilizado (ej. *Convexo 3.5 MHz*, *Linear 7.5–12 MHz*, *Endocavitário*).
-2. **Laudo Estructurado con Templates:**
-   - Selección de **Template de Laudo** por tipo de examen (precarga texto estándar normal por órgano/región anatómica, editable rápidamente).
-   - Campos estructurados de mediciones (ej. dimensiones hepáticas, vesícula, riñones, biometría fetal) + sección de **Impressão Diagnóstica / Conclusão**.
+2. **Laudo Estructurado por Tipo de Exame (spec 04, D8; [ADR 0005](./adr/0005-formularios-clinicos-y-tipos-de-exame-de-usg-como-definiciones-versionadas.md)):**
+   - Cada tipo de exame es una **definición de datos versionada** (hoy: Abdome Total, Tireoide y Obstétrico; el catálogo amplio llega en los tickets 15–18). Un motor genérico la pinta: no hay código propio por tipo.
+   - El médico elige el **tipo de exame** y el laudo trae cada región con su **frase normal**; las **frases alternativas** se insertan con un clic y el texto sigue libre. El obstétrico solo se ofrece/acepta para pacientes de sexo feminino (422 en otro caso).
+   - **Mediciones** con unidad y rango plausible (por ejemplo, dimensiones de los lobos tireoideos, longitud renal, biometría fetal), repetibles por ítem (nódulo, feto). Lo **calculado** (volumen por elipsoide, ILA, IG y peso fetal por Hadlock) se muestra al teclear y nunca se guarda como dato propio.
+   - **Clasificaciones** por datos (`categorical` o por puntos, p. ej. TI-RADS), con la **categoría propuesta** editable por el médico, más la **Impressão Diagnóstica**.
+   - Las **plantillas personales** de laudo (spec 03) que declaran el tipo de exame se aplican encima de la definición (regiones e impresión).
+   - Al firmar, cada medición se proyecta a `observations` (evolución del paciente). "Importar do laudo" lleva regiones, valores, calculados y categorías al PDF del laudo.
+   - Frases, rangos, factor del elipsoide y criterios: **pendientes de validación clínica (Dra. Adalfa)**.
 3. **Adjunto de Imágenes y PDFs:**
    - Carga de imágenes capturadas del equipo de ultrassom (JPG/PNG) o informes auxiliares (PDF), con ordenamiento y pie de foto opcional para incluir en el laudo final.
 4. **Firma y Entrega del Laudo:**

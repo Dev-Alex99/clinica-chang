@@ -1,3 +1,4 @@
+import { SHIPPED_ULTRASOUND_EXAM_DEFINITIONS, ultrasoundObservationCodeSeeds } from "./ultrasound/exam-catalog";
 import { VITAL_SIGN_CODES, VITAL_SIGN_DEFINITIONS, VITAL_SIGN_SOURCES } from "./vital-sign-codes";
 import type { VitalSignCode } from "./vital-sign-codes";
 
@@ -106,5 +107,11 @@ const VITAL_OBSERVATION_CODES: readonly ObservationCodeSeed[] = VITAL_SIGN_CODES
   };
 });
 
-/** Every code the platform ships; the bootstrap upserts them before the application opens. */
-export const OBSERVATION_CODE_SEEDS: readonly ObservationCodeSeed[] = [...VITAL_OBSERVATION_CODES];
+/**
+ * Every code the platform ships; the bootstrap upserts them before the application opens. The
+ * ultrasound codes come from the exam definitions that declare them (spec 04, D8).
+ */
+export const OBSERVATION_CODE_SEEDS: readonly ObservationCodeSeed[] = [
+  ...VITAL_OBSERVATION_CODES,
+  ...ultrasoundObservationCodeSeeds(SHIPPED_ULTRASOUND_EXAM_DEFINITIONS),
+];

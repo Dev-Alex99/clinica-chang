@@ -550,7 +550,7 @@ describe("Clinical records and addendums integration tests", () => {
           specialtyPayload: {
             specialty: "CLINICA_GERAL",
             // @ts-expect-error testing invalid schemaVersion rejection
-            schemaVersion: 2,
+            schemaVersion: 99,
           },
         },
         clientMeta,
