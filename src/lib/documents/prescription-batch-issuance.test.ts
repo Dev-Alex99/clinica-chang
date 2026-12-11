@@ -197,6 +197,19 @@ describe("issuePrescriptions (grouped issuance, spec 03 D9)", () => {
     expect(audits).toHaveLength(2);
   });
 
+  it("audits a listing by encounter against the encounter's patient (review N11)", async () => {
+    const target = await newConsultation();
+    const listingMeta = { ...CLIENT_META, userAgent: `vitest-listing-${target.encounterId}` };
+
+    await listClinicalDocuments(scope, doctor, { encounterId: target.encounterId }, listingMeta);
+
+    const audits = await databases.owner
+      .select({ patientId: auditLogs.patientId })
+      .from(auditLogs)
+      .where(and(eq(auditLogs.action, "DOCUMENT_LISTED"), eq(auditLogs.userAgent, listingMeta.userAgent)));
+    expect(audits).toEqual([{ patientId: target.patientId }]);
+  });
+
   it("leaves no document when the second PDF cannot be stored", async () => {
     const target = await newConsultation();
 

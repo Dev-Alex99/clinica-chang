@@ -241,7 +241,7 @@ export async function listClinicalDocuments(
       action: "DOCUMENT_LISTED",
       resourceType: "clinical_documents",
       resourceId: null,
-      patientId: parsedFilters.patientId ?? null,
+      patientId: chart?.patientId ?? parsedFilters.patientId ?? null,
       ipAddress: clientMeta.ipAddress,
       userAgent: clientMeta.userAgent,
       metadata: {
