@@ -9,12 +9,6 @@ import { apiFetch } from "@/lib/client/api-fetch";
 import { outcomeForStatus } from "@/lib/client/use-draft-autosave";
 import type { PersistOutcome, SaveTrigger } from "@/lib/client/use-draft-autosave";
 import { usePersistedFlag } from "@/lib/client/use-persisted-flag";
-import {
-  addDaysToIsoDate,
-  formatShortDatePtBr,
-  getTodayBahiaDateString,
-  QuickScheduleModal,
-} from "@/components/shared/quick-schedule-modal";
 import { AddendumSection, SignedRecordBanner } from "./clinical/addendum-section";
 import {
   clinicalRecordListResponseSchema,
@@ -47,6 +41,7 @@ import { appendObjectiveLine } from "./clinical/text-append";
 import { extractApiErrorMessage } from "./clinical/types";
 import type { ClinicalRecordDto, EncounterWorkspaceData } from "./clinical/types";
 import { useCopyForwardSource } from "./clinical/use-copy-forward-source";
+import { useQuickReturnSchedule } from "./clinical/use-quick-return-schedule";
 import { useWorkspaceShortcuts } from "./clinical/workspace-shortcuts";
 
 interface ClinicalEncounterWorkspaceProps {
@@ -120,21 +115,10 @@ function EncounterWorkspace({
     },
   );
 
-  const [showQuickScheduleModal, setShowQuickScheduleModal] = useState(false);
-  const [quickScheduleDefaultDate, setQuickScheduleDefaultDate] = useState<string>(getTodayBahiaDateString);
-  const [quickScheduleDefaultSpecialtyId, setQuickScheduleDefaultSpecialtyId] = useState<string>(
-    encounter.specialty.id,
-  );
-
-  /** `null` days (no return proposed anywhere) opens the agenda on today. */
-  function openQuickReturnSchedule(daysOffset: number | null, specialtyId: string): void {
-    const safeDays = daysOffset !== null && Number.isInteger(daysOffset) && daysOffset >= 1 ? daysOffset : 0;
-    setQuickScheduleDefaultDate(addDaysToIsoDate(getTodayBahiaDateString(), safeDays));
-    setQuickScheduleDefaultSpecialtyId(
-      specialtyId.trim().length > 0 ? specialtyId : encounter.specialty.id,
-    );
-    setShowQuickScheduleModal(true);
-  }
+  const quickReturn = useQuickReturnSchedule({
+    encounter,
+    onScheduled: (message) => showFeedback(null, message),
+  });
 
   const [summaryRefreshKey, refreshSummary] = useReducer((count: number) => count + 1, 0);
   const promoteCode = usePromoteCode({
@@ -227,11 +211,17 @@ function EncounterWorkspace({
     try {
       const draft = store.getSnapshot();
       const bodyPayload = recordPayloadFromDraft(draft);
-      const url = current === null ? "/api/v1/clinical-records" : `/api/v1/clinical-records/${current.id}`;
+      const url =
+        current === null ? "/api/v1/clinical-records" : `/api/v1/clinical-records/${current.id}`;
       const requestBody =
         current === null
           ? { encounterId: encounter.id, patientId: encounter.patient.id, ...bodyPayload }
-          : { ...bodyPayload, copyForward: draft.copyForward ?? undefined, expectedUpdatedAt: current.updatedAt, editorId };
+          : {
+              ...bodyPayload,
+              copyForward: draft.copyForward ?? undefined,
+              expectedUpdatedAt: current.updatedAt,
+              editorId,
+            };
 
       const response = await apiFetch(url, {
         method: current === null ? "POST" : "PATCH",
@@ -244,17 +234,24 @@ function EncounterWorkspace({
       if (!response.ok) {
         const mismatch = specialtyFormMismatchResponseSchema.safeParse(json);
         if (mismatch.success) setFormMismatch(mismatch.data.error.message);
-        return fail(extractApiErrorMessage(json, "Não foi possível salvar o rascunho."), outcomeForStatus(response.status));
+        return fail(
+          extractApiErrorMessage(json, "Não foi possível salvar o rascunho."),
+          outcomeForStatus(response.status),
+        );
       }
 
       const parsed = clinicalRecordResponseSchema.safeParse(json);
-      if (!parsed.success) return fail(UNEXPECTED_RESPONSE_MESSAGE, "rejected");
+      if (!parsed.success) {
+        return fail(UNEXPECTED_RESPONSE_MESSAGE, "rejected");
+      }
 
       const saved = parsed.data.data;
       recordRef.current = saved;
       setRecord(saved);
       setSaveProblem(null);
-      if (isManual) setFeedbackSuccess("Rascunho do prontuário salvo com sucesso.");
+      if (isManual) {
+        setFeedbackSuccess("Rascunho do prontuário salvo com sucesso.");
+      }
       return "saved";
     } catch {
       return fail("Erro de comunicação ao salvar o rascunho do prontuário.", "retry");
@@ -422,7 +419,7 @@ function EncounterWorkspace({
       >
         <ScheduleReturnButton
           onClick={() => {
-            openQuickReturnSchedule(
+            quickReturn.open(
               proposedFollowUpDays(draftFollowUpDays(store.getSnapshot()), encounter.specialty.defaultFollowUpDays),
               encounter.specialty.id,
             );
@@ -432,7 +429,7 @@ function EncounterWorkspace({
           patientId={encounter.patient.id}
           encounterId={encounter.id}
           specialtyId={encounter.specialty.id}
-          onScheduleReturn={openQuickReturnSchedule}
+          onScheduleReturn={quickReturn.open}
           onSent={handleReferralSent}
         />
         <DraftAutosave
@@ -577,22 +574,7 @@ function EncounterWorkspace({
         />
       )}
       {closeEncounter.dialog}
-      <QuickScheduleModal
-        open={showQuickScheduleModal}
-        onClose={() => setShowQuickScheduleModal(false)}
-        patientId={encounter.patient.id}
-        patientName={encounter.patient.socialName ?? encounter.patient.fullName}
-        defaultDate={quickScheduleDefaultDate}
-        defaultProfessionalId={encounter.professionalId}
-        defaultSpecialtyId={quickScheduleDefaultSpecialtyId}
-        title="Agendar Retorno"
-        onScheduled={(result) => {
-          showFeedback(
-            null,
-            `Retorno agendado para ${formatShortDatePtBr(result.date)} às ${result.startLabel} com ${result.professionalName}.`,
-          );
-        }}
-      />
+      {quickReturn.modal}
     </div>
   );
 }

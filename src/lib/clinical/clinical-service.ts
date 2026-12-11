@@ -1,7 +1,5 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import {
-  ciap2Codes,
-  cid10Codes,
   clinicalRecordAddendums,
   clinicalRecords,
   encounters,
@@ -10,7 +8,7 @@ import {
   users,
 } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
-import type { TenantScope, TenantTx } from "@/db/tenant-scope";
+import type { TenantScope } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
@@ -38,6 +36,7 @@ import {
   ClinicalRecordStaleError,
   ClinicalValidationError,
 } from "./clinical-errors";
+import { validateCiap2CodesExist, validateCid10CodesExist } from "./clinical-code-validation";
 import { computeAddendumContentHash } from "./clinical-content-hash";
 import { signClinicalRecordInTx } from "./clinical-sign";
 import { prepareCopyForwardProvenance } from "./copy-forward-service";
@@ -92,63 +91,6 @@ function extractPgErrorDetails(error: unknown): PgErrorDetails {
   }
 
   return {};
-}
-
-async function validateCid10CodesExist(
-  dbOrTx: TenantTx,
-  primaryCode: string | null | undefined,
-  secondaryCodes: readonly string[] | undefined,
-): Promise<void> {
-  const codesToCheck = new Set<string>();
-  if (primaryCode !== undefined && primaryCode !== null) {
-    codesToCheck.add(primaryCode);
-  }
-  if (secondaryCodes !== undefined) {
-    for (const code of secondaryCodes) {
-      codesToCheck.add(code);
-    }
-  }
-
-  if (codesToCheck.size === 0) {
-    return;
-  }
-
-  const codeList = Array.from(codesToCheck);
-  const existing = await dbOrTx
-    .select({ code: cid10Codes.code })
-    .from(cid10Codes)
-    .where(and(inArray(cid10Codes.code, codeList), eq(cid10Codes.isActive, true)));
-
-  const existingSet = new Set(existing.map((row) => row.code));
-  const missing = codeList.filter((code) => !existingSet.has(code));
-  if (missing.length > 0) {
-    throw new ClinicalValidationError(
-      `Código(s) CID-10 não encontrado(s) no catálogo: ${missing.join(", ")}.`,
-    );
-  }
-}
-
-async function validateCiap2CodesExist(
-  dbOrTx: TenantTx,
-  codes: readonly string[] | undefined,
-): Promise<void> {
-  if (codes === undefined || codes.length === 0) {
-    return;
-  }
-
-  const uniqueCodes = Array.from(new Set(codes));
-  const existing = await dbOrTx
-    .select({ code: ciap2Codes.code })
-    .from(ciap2Codes)
-    .where(and(inArray(ciap2Codes.code, uniqueCodes), eq(ciap2Codes.isActive, true)));
-
-  const existingSet = new Set(existing.map((row) => row.code));
-  const missing = uniqueCodes.filter((code) => !existingSet.has(code));
-  if (missing.length > 0) {
-    throw new ClinicalValidationError(
-      `Código(s) CIAP-2 não encontrado(s) no catálogo: ${missing.join(", ")}.`,
-    );
-  }
 }
 
 /**
@@ -449,7 +391,11 @@ export async function updateClinicalRecord(
       await assertPayloadMatchesEncounterForm(tx, existing.encounterId, parsed.specialtyPayload);
     }
 
-    await validateCid10CodesExist(tx, parsed.primaryCid10Code, parsed.secondaryCid10Codes);
+    await validateCid10CodesExist(
+      tx,
+      parsed.primaryCid10Code,
+      parsed.secondaryCid10Codes,
+    );
     await validateCiap2CodesExist(tx, parsed.ciap2Codes);
 
     const updateValues: Partial<typeof clinicalRecords.$inferInsert> = {
@@ -496,7 +442,10 @@ export async function updateClinicalRecord(
       }
     }
 
-    await tx.update(clinicalRecords).set(updateValues).where(eq(clinicalRecords.id, recordId));
+    await tx
+      .update(clinicalRecords)
+      .set(updateValues)
+      .where(eq(clinicalRecords.id, recordId));
 
     await recordAuditEvent(tx, {
       actorId: actor.userId,
