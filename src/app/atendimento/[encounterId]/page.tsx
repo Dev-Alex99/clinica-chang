@@ -73,7 +73,6 @@ export default async function AtendimentoEncounterPage({
         patientBiologicalSex: patients.biologicalSex,
         patientCpf: patients.cpf,
         patientCns: patients.cns,
-        patientBiologicalSex: patients.biologicalSex,
         specialtyId: specialties.id,
         specialtyCode: specialties.code,
         specialtyNamePt: specialties.namePt,
@@ -126,7 +125,6 @@ export default async function AtendimentoEncounterPage({
       biologicalSex: row.patientBiologicalSex,
       cpf: row.patientCpf,
       cns: row.patientCns,
-      biologicalSex: row.patientBiologicalSex,
     },
     specialty: {
       id: row.specialtyId,
