@@ -171,6 +171,13 @@
   - per USG exam type: the normal phrases, measurement ranges and classification criteria (TI-RADS points and thresholds, BI-RADS and O-RADS categories and recommendations in pt-BR, carotid stenosis by SRU 2003).
 - **Coordination with spec 06 (`AI_EXTRACTION`):** PDF extraction will write to `observations` with `source = AI_EXTRACTION`, pending review until the doctor accepts it; spec 06 decides the shape of that state. The note goes to `.scratch/backlog/`.
 
+### 2026-12-11 — Spec 04 completed, reviewed and merged into `develop` (`clinica-chang@0c1ab0a`)
+- On 2026-12-11, all 21 spec 04 tickets (01–20 plus 14b, USG engine gaps found by the catalogue tickets) were merged into `integ/04-structured-data`, then reviewed. Source: research note `~/.claude/projects/-home-alejandro-Documents-Development-Personal-clinica-chang/research/2026-12-11-spec04-review.md` (outside the repo). The review found no broken security invariant, 13 important findings, 1 pre-existing one and 33 nits.
+- All 13 important findings and the pre-existing one (full chart export omitted specialty forms) were fixed with a failing-first test each, in four parallel groups plus one resolver. 31 nits were fixed; N23 (screening 1-then-3-year rule) is only spelled out in the reminder text, and N6 (CID-10 sync reactivating codes) was left by design: the DATASUS file is the source of truth.
+- As of `clinica-chang@0c1ab0a`, `pnpm verify` passed with 2598 tests, `pnpm test:e2e` 7/7, and `pnpm db:generate` reported no drift. Migrations on the branch run through `0062`; the [Spec 04 Deploy Checklist](./spec-04-deploy-checklist.md) lists pre-deploy queries for `0061` and `0062`.
+- Decisions taken by agents during the fixes, open to Alejandro's review: a history value the doctor deliberately edited wins over a newer stored value at signing (no 409); a removed report image is marked removed, not deleted; CID-10 synonyms live in a `synonyms` column folded into the generated `search_text`, with U07.1 and A92.5 added as cited local codes.
+- Process lessons from this spec (parallel tickets colliding on migration numbers, an enumerating CHECK, and semantic merge damage) are in research note `2026-12-11-retro-spec04-merges.md` and become ticket env/03.
+
 ## Related Pages
 - [Spec 03 Deploy Checklist](./spec-03-deploy-checklist.md)
 - [Wiki Index](../index.md)
