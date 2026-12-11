@@ -1,5 +1,5 @@
 import type { UltrasoundExamDefinition } from "../exam-definition";
-import { CHORIONICITY_CLASSIFICATION, FETUS_GROUP, fetalMeasurement } from "./obstetric-measurements";
+import { CHORIONICITY_CLASSIFICATION, FETUS_GROUP, LMP_CITATION, LMP_DATE_FIELDS, fetalMeasurement } from "./obstetric-measurements";
 
 /**
  * Ultrassonografia Obstétrica de 1º Trimestre, v1 (ticket 17): gestational sac, crown-rump length
@@ -67,6 +67,7 @@ export const OBSTETRIC_FIRST_TRIMESTER_V1: UltrasoundExamDefinition = {
     fetalMeasurement("nt", "nuchal_translucency"),
   ],
   formulas: [],
-  calculators: [{ calculatorId: "robinson_crl", inputs: { crownRumpLengthMm: "crl" }, groupId: FETUS_GROUP.id }],
+  dateFields: LMP_DATE_FIELDS,
+  calculators: [LMP_CITATION, { calculatorId: "robinson_crl", inputs: { crownRumpLengthMm: "crl" }, groupId: FETUS_GROUP.id }],
   classifications: [CHORIONICITY_CLASSIFICATION],
 };

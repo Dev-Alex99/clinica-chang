@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { categoryOf } from "./classification";
 import { codedFieldOption } from "./coded-field";
+import { isIsoDate } from "./date-field";
 import { ultrasoundExamDefinition } from "./exam-catalog";
 import type { UltrasoundExamDefinition } from "./exam-definition";
 import { roundHalfAwayFromZero } from "./formula";
@@ -63,6 +64,8 @@ export const ultrasoundReportValuesBaseSchema = z
       .array(z.object({ fieldId: idSchema, item: itemSchema, code: z.string().min(1).max(40) }).strict())
       .max(400)
       .optional(),
+    /** The definition's date fields (DUM, exam date) as `YYYY-MM-DD`; optional like `codedValues`. */
+    dates: z.record(idSchema, z.string().max(10)).optional(),
   })
   .strict("Campo não permitido no laudo de ultrassonografia.");
 
@@ -128,6 +131,14 @@ export function reportIssues(definition: UltrasoundExamDefinition, values: Ultra
   });
 
   issues.push(...codedValueIssues(definition, values));
+  for (const [fieldId, date] of Object.entries(values.dates ?? {})) {
+    const field = (definition.dateFields ?? []).find((candidate) => candidate.id === fieldId);
+    if (field === undefined) {
+      issues.push({ path: ["dates", fieldId], message: "Data inexistente neste exame." });
+    } else if (!isIsoDate(date)) {
+      issues.push({ path: ["dates", fieldId], message: `${field.labelPt}: data inválida.` });
+    }
+  }
 
   const seenClassifications = new Set<string>();
   values.classifications.forEach((entry, index) => {

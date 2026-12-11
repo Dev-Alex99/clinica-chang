@@ -5,6 +5,7 @@ import { specialtyPayloadSchema } from "@/lib/clinical/clinical-schemas";
 import type { SpecialtyPayload } from "@/lib/clinical/clinical-schemas";
 import type { FormPatientContext } from "@/lib/clinical/forms/form-definition";
 import { DOPPLER_CAROTID_VERTEBRAL_V1 } from "@/lib/clinical/ultrasound/definitions/doppler-carotid-vertebral-v1";
+import { OBSTETRIC_V2 } from "@/lib/clinical/ultrasound/definitions/obstetric-v2";
 import { registerUltrasoundExamDefinition } from "@/lib/clinical/ultrasound/exam-catalog";
 import type { UltrasoundExamDefinition } from "@/lib/clinical/ultrasound/exam-definition";
 import { newUltrasoundReportValues } from "@/lib/clinical/ultrasound/report-payload";
@@ -146,6 +147,18 @@ describe("generic ultrasound report renderer (spec 04, D8)", () => {
     expect(lastValues(changes).classifications).toEqual([
       { classificationId: "right_ica_stenosis", item: null, answers: {}, category: "NEAR_OCCLUSION" },
     ]);
+  });
+
+  it("takes the LMP and the exam date and shows GA by the LMP beside GA by biometry", async () => {
+    const user = userEvent.setup();
+    const { changes } = renderReport([], { ageDays: 12_000, sex: "FEMALE" }, OBSTETRIC_V2);
+
+    await user.type(screen.getByLabelText("Data da última menstruação (DUM)"), "2026-07-01");
+    await user.click(screen.getByRole("button", { name: "Data do exame: usar a data da consulta (11/12/2026)" }));
+    expect(lastValues(changes).dates).toEqual({ lmp: "2026-07-01", exam_date: "2026-12-11" });
+    expect(screen.getByText("23 semanas e 2 dias; DPP 07/04/2027")).toBeDefined();
+    expect(screen.getByText("IG pela biometria (DBP, CC, CA, CF; Hadlock):")).toBeDefined();
+    expect(specialtyPayloadSchema.safeParse(changes.at(-1)).success).toBe(true);
   });
 
   it("offers the obstetric exam type only to a female patient", () => {

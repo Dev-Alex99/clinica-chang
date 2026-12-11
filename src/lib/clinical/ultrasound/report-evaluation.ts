@@ -2,6 +2,7 @@ import { categoryOf, proposeCategory } from "./classification";
 import type { CategoryProposal, ClassificationDefinition } from "./classification";
 import { categoryByRules } from "./category-rules";
 import { codedFieldOption } from "./coded-field";
+import { datePtBr } from "./date-field";
 import { measurementQualifier } from "./exam-definition";
 import type {
   UltrasoundCalculatorCitation,
@@ -12,7 +13,7 @@ import type {
 import { evaluateFormula } from "./formula";
 import type { FormulaResult } from "./formula";
 import type { UltrasoundClassificationValue, UltrasoundReportValues } from "./report-payload";
-import { evaluateUltrasoundCalculator } from "./ultrasound-calculators";
+import { ULTRASOUND_CALCULATORS, evaluateUltrasoundCalculator } from "./ultrasound-calculators";
 import type { UltrasoundCalculatorOutcome } from "./ultrasound-calculators";
 import { calculatorById } from "../calculators/calculator-registry";
 import { ultrasoundExamDefinition } from "./exam-catalog";
@@ -86,10 +87,13 @@ export function computeFormulas(definition: UltrasoundExamDefinition, values: Ul
 export function computeCalculators(definition: UltrasoundExamDefinition, values: UltrasoundReportValues): ComputedCalculator[] {
   return definition.calculators.flatMap((citation) =>
     itemsOf(values, citation.groupId).map((item) => {
+      const readsDates = ULTRASOUND_CALCULATORS[citation.calculatorId]?.inputKind === "DATE";
       const inputs = Object.fromEntries(
-        Object.entries(citation.inputs).map(([input, measurementId]) => [
+        Object.entries(citation.inputs).map(([input, boundId]) => [
           input,
-          measurementValue(values, measurementId, itemOfMeasurement(definition, measurementId, item)),
+          readsDates
+            ? (values.dates?.[boundId] ?? null)
+            : measurementValue(values, boundId, itemOfMeasurement(definition, boundId, item)),
         ]),
       );
       return {
@@ -222,6 +226,10 @@ export interface UltrasoundReportText {
 
 export function ultrasoundReportText(definition: UltrasoundExamDefinition, values: UltrasoundReportValues): UltrasoundReportText {
   const findings: string[] = [];
+  for (const field of definition.dateFields ?? []) {
+    const date = values.dates?.[field.id];
+    if (date !== undefined) findings.push(`${field.labelPt}: ${datePtBr(date)}`);
+  }
   for (const region of definition.regions) {
     const text = (values.findingsByRegion[region.id] ?? "").trim();
     if (text.length > 0) findings.push(`${region.labelPt}: ${text}`);

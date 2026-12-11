@@ -13,6 +13,7 @@ import {
   withAnswers,
   withCategory,
   withCodedValue,
+  withDate,
   withExamType,
   withFollowedProposals,
   withMeasurement,
@@ -28,6 +29,7 @@ import { VoiceDictationButton } from "../voice-dictation-button";
 import { UltrasoundAttachments } from "./ultrasound-attachments";
 import { ClassificationField } from "./ultrasound-classification";
 import { CodedFieldGrid } from "./ultrasound-coded-fields";
+import { UltrasoundDateFields } from "./ultrasound-date-fields";
 import { ComputedValues, MeasurementGrid, USG_INPUT_CLASS } from "./ultrasound-fields";
 import { UltrasoundPersonalTemplates } from "./ultrasound-personal-templates";
 import { GroupSection, RegionSection } from "./ultrasound-report-sections";
@@ -40,6 +42,8 @@ interface UltrasoundReportFormProps {
   readonly payload: UltrassonografiaV2Payload;
   /** The patient's biological sex: the picker hides exam types restricted to another one. */
   readonly patientSex?: BiologicalSex | undefined;
+  /** The consultation date (`AAAA-MM-DD`), offered for the exam's date fields that default to today. */
+  readonly referenceDate: string;
   readonly disabled: boolean;
   readonly onChange: (next: SpecialtyPayload) => void;
 }
@@ -80,6 +84,7 @@ export function UltrasoundReportForm({
   clinicalRecordId,
   payload,
   patientSex,
+  referenceDate,
   disabled,
   onChange,
 }: UltrasoundReportFormProps) {
@@ -236,6 +241,16 @@ export function UltrasoundReportForm({
           />
         </div>
       </div>
+
+      <UltrasoundDateFields
+        fields={exam.dateFields ?? []}
+        dates={values.dates ?? {}}
+        referenceDate={referenceDate}
+        disabled={disabled}
+        onChange={(fieldId, date) => {
+          change(withDate(values, fieldId, date));
+        }}
+      />
 
       {exam.regions.map((region) => (
         <RegionSection key={region.id} region={region} definition={exam} values={values} disabled={disabled} handlers={handlers} />

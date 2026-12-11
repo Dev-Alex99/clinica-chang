@@ -100,6 +100,11 @@ describe("ultrasound exam catalogue integrity", () => {
       /binds valueMm instead of crownRumpLengthMm/,
     ],
     [
+      "a date calculator reading a field the definition does not declare",
+      { calculators: [{ calculatorId: "naegele_lmp", inputs: { lmp: "lmp", referenceDate: "exam_date" }, groupId: null }] },
+      /reads unknown date field lmp/,
+    ],
+    [
       "a proposal rule naming an unknown category",
       { classifications: [ruleClassification({ category: "X", when: [{ source: "measurement", id: "spleen_length", op: "gt", value: 1 }] })] },
       /rule names unknown category X/,

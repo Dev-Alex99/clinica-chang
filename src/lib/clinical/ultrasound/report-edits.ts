@@ -50,6 +50,12 @@ export function withCodedValue(
   return { ...values, codedValues: code === null ? others : [...others, { fieldId, item, code }] };
 }
 
+/** Sets (or, with `null`, clears) one date field. */
+export function withDate(values: UltrasoundReportValues, fieldId: string, date: string | null): UltrasoundReportValues {
+  const others = Object.fromEntries(Object.entries(values.dates ?? {}).filter(([id]) => id !== fieldId));
+  return { ...values, dates: date === null ? others : { ...others, [fieldId]: date } };
+}
+
 export function withAddedItem(values: UltrasoundReportValues, groupId: string): UltrasoundReportValues {
   return { ...values, groupItems: { ...values.groupItems, [groupId]: (values.groupItems[groupId] ?? 0) + 1 } };
 }
@@ -175,6 +181,7 @@ export function hasWrittenContent(definition: UltrasoundExamDefinition, values: 
     regionEdited ||
     values.measurements.length > 0 ||
     (values.codedValues ?? []).length > 0 ||
+    Object.keys(values.dates ?? {}).length > 0 ||
     values.classifications.length > 0 ||
     (values.impression ?? "").trim() !== (fresh.impression ?? "").trim()
   );

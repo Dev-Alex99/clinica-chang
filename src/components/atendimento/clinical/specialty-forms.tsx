@@ -121,6 +121,7 @@ export function SpecialtyForms({
           clinicalRecordId={clinicalRecordId}
           payload={payload}
           patientSex={patient?.sex}
+          referenceDate={referenceDate}
           disabled={disabled}
           onChange={onChange}
         />

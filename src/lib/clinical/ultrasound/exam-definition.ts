@@ -3,6 +3,7 @@ import { CALCULATOR_IDS } from "../calculators/calculator-registry";
 import type { CalculatorId } from "../calculators/calculator-registry";
 import { classificationDefinitionSchema } from "./classification";
 import { codedFieldOption, codedFieldSchema } from "./coded-field";
+import { dateFieldSchema } from "./date-field";
 import { formulaExpressionSchema, formulaReferences } from "./formula";
 import { ULTRASOUND_CALCULATORS } from "./ultrasound-calculators";
 
@@ -119,6 +120,8 @@ const definitionObjectSchema = z
     measurements: z.array(measurementSchema).max(80),
     /** Closed answers per segment and side (patency, reflux, waveform); absent means none. */
     codedFields: z.array(codedFieldSchema).max(80).optional(),
+    /** Dates typed in the report (DUM, exam date) that date calculators read; absent means none. */
+    dateFields: z.array(dateFieldSchema).max(5).optional(),
     formulas: z.array(formulaSchema).max(40),
     calculators: z.array(calculatorCitationSchema).max(20),
     classifications: z.array(classificationDefinitionSchema).max(10),
@@ -165,6 +168,7 @@ function crossReferenceIssues(definition: UltrasoundExamDefinition): string[] {
     ["formula", definition.formulas.map((formula) => formula.id)],
     ["classification", definition.classifications.map((classification) => classification.id)],
     ["coded field", codedFields.map((field) => field.id)],
+    ["date field", (definition.dateFields ?? []).map((field) => field.id)],
     [
       "observation code and qualifier",
       // The stored qualifier starts with the group's item label ("Nódulo do lobo direito 2"), so
@@ -226,6 +230,14 @@ function crossReferenceIssues(definition: UltrasoundExamDefinition): string[] {
     const bound = Object.keys(citation.inputs).sort();
     if (bound.join() !== [...calculator.inputs].sort().join()) {
       issues.push(`Calculator ${citation.calculatorId} binds ${bound.join()} instead of ${calculator.inputs.join()}`);
+    }
+    if (calculator.inputKind === "DATE") {
+      for (const fieldId of Object.values(citation.inputs)) {
+        if (!(definition.dateFields ?? []).some((field) => field.id === fieldId)) {
+          issues.push(`Calculator ${citation.calculatorId} reads unknown date field ${fieldId}`);
+        }
+      }
+      continue;
     }
     for (const measurementId of Object.values(citation.inputs)) {
       const measurement = measurementsById.get(measurementId);
