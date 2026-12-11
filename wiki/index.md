@@ -14,6 +14,10 @@ On 2026-11-28, this historical project wiki was initialized to record dated proj
 - [Spec 04 Deploy Checklist](./decisions/spec-04-deploy-checklist.md) — Structured-data deploy requirements collected on 2026-12-11: stop the old app before `0049` renames the vital signs table, and run the bootstrap so it loads `observation_codes`; one entry per migration `0049`–`0058`.
 - [Brand Identity and Theme](./decisions/brand-identity-and-theme.md) — Clínica Chang logo palette (`#263547`, `#9ED8DF`, `#E6F6F8`, `#1E7A84`), `Plus Jakarta Sans`, and `<ClinicaChangLogo />` standardized on 2026-11-28 (`clinica-chang@74ad33c`).
 
+## Operations
+
+- [First Production Deploy Runbook](../docs/12-runbook-primer-despliegue-develop.md) — On 2026-12-11, the first deploy of `develop` over production (`b9551a9`, migrations `0000`–`0006`) was rehearsed locally with Docker (old stack, realistic data, stop-then-start, migrations `0007`–`0062`, bootstrap, PDF backfill, MFA login, new consult, lab value, rollback by restore) and written up in Spanish as `docs/12`: backups and restore check, new secrets, owner-role adoption, Coolify branch `main` → `production`, post-deploy checks, and what the rollback can and cannot undo.
+
 ## Environment
 
 - [Agent Worktrees and Test Isolation](./environment/agent-worktrees.md) — Per-worktree test databases and `pnpm verify` (2026-12-10, `ad9f50a`), and the pitfalls agent worktrees hit.

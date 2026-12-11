@@ -2,6 +2,8 @@
 
 Esta guía describe cómo desplegar **CuraDesk** en producción sobre **Hostinger VPS KVM 1** (`srv1936221.hstgr.cloud`, 4 GB RAM compartidos) utilizando **Coolify** y el stack optimizado de Docker (`Dockerfile` standalone + `docker-compose.coolify.yml`).
 
+> **Primer despliegue de `develop` sobre la instancia actual** (que ejecuta `b9551a9`, migraciones `0000`–`0006`): sigue el runbook ensayado [12-runbook-primer-despliegue-develop.md](./12-runbook-primer-despliegue-develop.md), que ordena los respaldos, las variables nuevas, la adopción del rol propietario, el cambio de rama de `main` a `production`, la parada previa, el *backfill* y el *rollback*.
+
 ---
 
 ## 1. Arquitectura de Despliegue
@@ -86,7 +88,7 @@ openssl rand -hex 32
 >
 > **MFA en el primer acceso:** `ADMIN` y `PSYCHOLOGIST` deben configurar un aplicativo autenticador (TOTP) en su primer login, después del cambio de contraseña obligatorio. El administrador inicial lo hará al entrar por primera vez.
 >
-> **Seguridad de `BOOTSTRAP_ADMIN_PASSWORD`:** Una vez completado el primer arranque y verificado el acceso con `adalfa`, puedes eliminar `BOOTSTRAP_ADMIN_PASSWORD` de Coolify (el script es idempotente y nunca sobrescribe usuarios existentes).
+> **Seguridad de `BOOTSTRAP_ADMIN_PASSWORD`:** Una vez completado el primer arranque y verificado el acceso con `adalfa`, puedes eliminar `BOOTSTRAP_ADMIN_PASSWORD` de Coolify (el script es idempotente y nunca sobrescribe usuarios existentes). Mientras siga definida, el bootstrap valida en cada arranque `BOOTSTRAP_ADMIN_EMAIL`, `_NAME` y `_CRM` aunque la administradora ya exista, y el contenedor no arranca si falta alguna.
 
 ### Rol propietario del esquema (`clinica_chang_owner`)
 
@@ -181,14 +183,18 @@ pg_restore --no-owner --dbname=clinica_chang_restore db.dump
    [migrate] Applying Drizzle migrations from /app/drizzle...
    [migrate] Database migrations applied successfully.
    [migrate] Application database role is ready.
-   [bootstrap] Initial admin user created successfully (adalfa@clinicachang.cloud).
+   [bootstrap] Synced CID-10 catalog (14235 codes): ... inserted, ... updated, 0 deactivated.
+   [bootstrap] Synced CIAP-2 catalog (151 codes): ... inserted.
+   [bootstrap] Synced observation codes catalog (... codes in catalog).
+   [bootstrap] Initial admin user created successfully.
    [bootstrap] Production bootstrap completed.
    ```
+   En una instancia que ya tiene administradora, la penúltima línea es `An administrator already exists; skipping initial admin bootstrap.`
 3. Comprueba el endpoint de salud:
    ```bash
    curl -fsS https://clinicachang.cloud/api/health
    ```
-   Debe devolver HTTP `200` con `{"status":"ok","service":"clinica-chang","database":{"role":"clinica_chang_app","rlsEnforced":true},...}`. Un `503` con `"rlsEnforced":false` indica que `DATABASE_URL` apunta a un rol que se salta la RLS.
+   Debe devolver HTTP `200` con `{"status":"ok","service":"clinica-chang","database":{"rlsEnforced":true},...}` (la respuesta es pública y no nombra el rol). Un `503` con `"rlsEnforced":false` indica que `DATABASE_URL` apunta a un rol que se salta la RLS.
 4. Inicia sesión en `https://clinicachang.cloud/login` con el usuario `adalfa` (o `adalfa@clinicachang.cloud`) y la contraseña definida en `BOOTSTRAP_ADMIN_PASSWORD`, y crea el resto de los usuarios (secretarias, médicos, psicólogos) desde el panel administrativo.
 5. **Configura el horario de atención de cada profesional real** (Agenda → "Horários") antes de agendar. No hay horario por defecto: un profesional sin horario no tiene disponibilidad, la grilla muestra "Agenda não configurada" y una cita normal fuera del horario se rechaza ("Fora do horário de atendimento do profissional"). Solo el encaixe puede agendarse fuera del horario; los bloqueos de calendario y las salas ocupadas por otro profesional se respetan siempre.
 
