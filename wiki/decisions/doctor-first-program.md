@@ -84,7 +84,15 @@
 - Lint ratchets: the clinical workspace, the doctor queue and the psychology workspace are no longer in `ratchets.json` (all under 600 lines). The documents panel's cap went from 2359 to 1736.
 - **Coordination with spec 04 (D2):** spec 04's first observations ticket must extend `vital_sign_measurements` instead of creating a parallel table. The planned changes are metadata only: `code` becomes an FK to a code catalog, and `value_text`, reference range and `exam_order_id` are added, optionally with a rename to `observations`.
 
+### 2026-12-11 — Spec 03 review nits: rules pending clinical validation
+- The following prescription rules are pending clinical validation with Dra. Adalfa, like the Portaria 344 rules above:
+  - **Linezolid:** the critical ISRS interaction rule (`ssri-tramadol` in `src/lib/clinical/prescription-safety.ts`) also lists linezolida, a reversible MAOI, so an ISRS with linezolid needs a justified override (serotonin syndrome risk).
+  - **"Se necessário" items:** an item prescribed only if needed has no end date, so it is no longer added to "Medicações em uso" (review N11). Before, it stayed "em uso" forever and kept raising duplicate-therapy warnings, and it made a dated treatment of the same drug open-ended.
+  - **Substances per RCE:** grouping puts every C1/C5 item of one issuance on a single Receita de Controle Especial. Whether Portaria 344 limits the substances per RCE is still to be confirmed (review N11).
+- Deploy requirement from review N9: see the [Spec 03 Deploy Checklist](./spec-03-deploy-checklist.md).
+
 ## Related Pages
+- [Spec 03 Deploy Checklist](./spec-03-deploy-checklist.md)
 - [Wiki Index](../index.md)
 - [Brazil Healthcare Invariants](../compliance/brazil-healthcare-invariants.md)
 - [Tech Stack and Architecture](./tech-stack-and-architecture.md)
