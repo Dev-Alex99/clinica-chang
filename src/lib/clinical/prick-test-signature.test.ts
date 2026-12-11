@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { clinicalRecords, observations, specialties } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
@@ -138,7 +138,19 @@ describe("Prick test 2.0 at the signature (spec 04, D7; ticket 11)", () => {
       CLIENT_META,
     );
     expect(series.map((entry) => entry.code)).toEqual(["PRICK_WHEAL_MM"]);
-    const mites = series[0]?.points.filter((point) => point.qualifier === "Dermatophagoides pteronyssinus") ?? [];
+    // Other tests sign prick tests for the same patient: compare only the points of these two records.
+    const signedIds = new Set(
+      (
+        await databases.owner
+          .select({ id: observations.id })
+          .from(observations)
+          .where(inArray(observations.clinicalRecordId, [firstId, secondId]))
+      ).map((row) => row.id),
+    );
+    const mites =
+      series[0]?.points.filter(
+        (point) => point.id !== null && signedIds.has(point.id) && point.qualifier === "Dermatophagoides pteronyssinus",
+      ) ?? [];
     expect(mites.map((point) => ({ value: point.value, unit: point.unit }))).toEqual([
       { value: 7, unit: "mm" },
       { value: 4.5, unit: "mm" },
