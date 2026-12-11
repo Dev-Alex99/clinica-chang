@@ -14,6 +14,9 @@ import {
   listAdminUsers,
 } from "@/lib/admin/users-service";
 import { updateAdminUser } from "@/lib/admin/users-update-service";
+import { resetUserMfa } from "@/lib/auth/mfa/mfa-service";
+import { createMfaTestDependencies, createTestClock } from "@/lib/auth/mfa/test-fixtures";
+import { listPendingInvitations, revokeInvitation } from "@/lib/invitations/invitation-admin";
 import { inviteClinicMember } from "@/lib/invitations/invitation-service";
 import { PROBE_CLIENT_META as META } from "../service-probe";
 import type { ServiceProbe } from "../service-probe";
@@ -227,6 +230,18 @@ export const ADMIN_PROBES: readonly ServiceProbe[] = [
       ),
   },
   {
+    operation: listPendingInvitations,
+    scenario: "lists the pending invitations",
+    expect: "noLeak",
+    run: (w) => listPendingInvitations(w.scope, w.actors.admin),
+  },
+  {
+    operation: revokeInvitation,
+    scenario: "revokes the other clinic's invitation",
+    expect: "notFound",
+    run: (w) => revokeInvitation(w.scope, w.actors.admin, w.target.invitationId, META),
+  },
+  {
     operation: updateAdminUser,
     scenario: "renames the other clinic's doctor",
     expect: "notFound",
@@ -249,6 +264,21 @@ export const ADMIN_PROBES: readonly ServiceProbe[] = [
         w.own.doctorUserId,
         { defaultRoomId: w.target.roomId, specialtyIds: [w.target.specialtyId] },
         META,
+      ),
+  },
+  {
+    operation: resetUserMfa,
+    // Refused before the admin's own code is checked: the target is not a member here.
+    scenario: "resets the second factor of the other clinic's doctor",
+    expect: "notFound",
+    run: (w) =>
+      resetUserMfa(
+        w.scope,
+        w.actors.admin,
+        w.target.doctorUserId,
+        { code: "000000" },
+        META,
+        createMfaTestDependencies(w.platformDb, createTestClock()),
       ),
   },
   {

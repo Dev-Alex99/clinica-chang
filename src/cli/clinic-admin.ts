@@ -2,13 +2,15 @@ import { parseArgs } from "node:util";
 import { ZodError } from "zod";
 import type { AppDatabase } from "@/db";
 import {
-  addClinicMember,
   findClinic,
   listClinics,
   setClinicStatus,
   updatePlatformAccount,
 } from "@/lib/platform/clinic-operations";
 import { ClinicProvisioningError, provisionClinic } from "@/lib/platform/clinic-provisioning";
+import { AdminUserConflictError, AdminUserValidationError } from "@/lib/admin/admin-user-schemas";
+import { resetPlatformAccountMfa } from "@/lib/platform/account-mfa-reset";
+import { forceLinkClinicMember, inviteClinicMemberAsOperator } from "@/lib/platform/clinic-member-operations";
 
 export interface TextSink {
   write(text: string): void;
@@ -29,14 +31,21 @@ export const CLINIC_ADMIN_USAGE = `Usage:
       A new account gets a temporary password, shown once, to replace at first login;
       an existing account is linked and keeps its password. Sign the clinic's DPA first.
   clinic-admin add-member --clinic <id|slug> --email <e-mail> [--name <full name>]
-                          --role <SECRETARY|DOCTOR|PSYCHOLOGIST|ADMIN>...
-      Grants roles in the clinic, creating the account (temporary password) if needed.
+                          --role <SECRETARY|DOCTOR|PSYCHOLOGIST|ADMIN>... [--force-link]
+      Issues an invitation code (shown once, valid 72 h) that the account's holder accepts
+      under "Convites" after signing in; a new e-mail gets its account (temporary password,
+      --name required). With --force-link the account is linked at once instead, and an
+      existing account gets a temporary password and must enroll MFA anew at the next login.
   clinic-admin suspend --clinic <id|slug>
   clinic-admin reactivate --clinic <id|slug>
       A suspended clinic has no working sessions, public links or TVs until reactivated.
   clinic-admin update-account --email <e-mail> [--name <full name>] [--reset-password]
       Renames an account or gives it a temporary password (revoking its sessions):
       the global data no clinic's ADMIN may edit on an account shared between clinics.
+  clinic-admin reset-mfa --email <e-mail>
+      Clears an account's second factor and recovery codes and revokes its sessions: the
+      only way for an account shared between clinics, whose factor no clinic's ADMIN may reset.
+      Audited in every clinic of the account.
   clinic-admin list
       Lists every clinic with its id, slug and status.
 `;
@@ -59,6 +68,7 @@ const OPTIONS = {
   name: { type: "string" },
   role: { type: "string", multiple: true },
   "reset-password": { type: "boolean" },
+  "force-link": { type: "boolean" },
 } as const;
 
 type OptionName = keyof typeof OPTIONS;
@@ -66,10 +76,11 @@ type OptionName = keyof typeof OPTIONS;
 /** Options each command accepts; any other option is a usage error. */
 const COMMAND_OPTIONS: Readonly<Record<string, readonly OptionName[]>> = {
   create: ["slug", "display-name", "legal-name", "cnpj", "cnes", "prefix", "admin-email", "admin-name"],
-  "add-member": ["clinic", "email", "name", "role"],
+  "add-member": ["clinic", "email", "name", "role", "force-link"],
   suspend: ["clinic"],
   reactivate: ["clinic"],
   "update-account": ["email", "name", "reset-password"],
+  "reset-mfa": ["email"],
   list: [],
 };
 
@@ -90,7 +101,7 @@ function parseCommandArgs(argv: readonly string[]) {
   }
 }
 
-function required(values: ParsedValues, name: Exclude<OptionName, "role" | "reset-password">): string {
+function required(values: ParsedValues, name: Exclude<OptionName, "role" | "reset-password" | "force-link">): string {
   const value = values[name];
   if (value === undefined) {
     throw new UsageError();
@@ -129,21 +140,37 @@ async function runAddMember(values: ParsedValues, deps: ClinicAdminDependencies)
   if (roles === undefined) {
     throw new UsageError();
   }
-  const member = await addClinicMember(deps.owner, {
+  const input = {
     clinic: required(values, "clinic"),
     email: required(values, "email"),
     ...(values.name === undefined ? {} : { fullName: values.name }),
     roles,
-    source: "cli",
-  });
-  deps.stdout.write(
-    member.grantedRoles.length === 0
-      ? "Member already held every given role; nothing changed.\n"
-      : `Member added: roles ${member.grantedRoles.join(", ")}\n`,
-  );
-  if (member.temporaryPassword !== null) {
-    deps.stdout.write(`New account; temporary password (shown once): ${member.temporaryPassword}\n`);
+    source: "cli" as const,
+  };
+  if (values["force-link"] === true) {
+    const member = await forceLinkClinicMember(deps.owner, input);
+    deps.stdout.write(
+      `Member linked: roles ${member.grantedRoles.join(", ")}\n` +
+        `Temporary password (shown once): ${member.temporaryPassword}\n` +
+        "It must be replaced, and MFA enrolled anew, at the next login; every open session was revoked.\n",
+    );
+    return EXIT_OK;
   }
+  const invitation = await inviteClinicMemberAsOperator(deps.owner, input);
+  deps.stdout.write(
+    `Invitation code (shown once): ${invitation.code}\nExpires at ${invitation.expiresAt.toISOString()}. ` +
+      "Hand it over in person; the holder accepts it under \"Convites\" after signing in.\n",
+  );
+  if (invitation.temporaryPassword !== null) {
+    deps.stdout.write(`New account; temporary password (shown once): ${invitation.temporaryPassword}\n`);
+  }
+  return EXIT_OK;
+}
+
+async function runResetMfa(values: ParsedValues, deps: ClinicAdminDependencies): Promise<number> {
+  const reset = await resetPlatformAccountMfa(deps.owner, { email: required(values, "email"), source: "cli" });
+  const clinics = reset.clinicIds.length === 1 ? "1 clinic" : `${reset.clinicIds.length} clinics`;
+  deps.stdout.write(`Second factor reset in ${clinics}; every open session of the account was revoked.\n`);
   return EXIT_OK;
 }
 
@@ -197,6 +224,8 @@ function runCommand(command: string, values: ParsedValues, deps: ClinicAdminDepe
       return runSetStatus(values, "ACTIVE", deps);
     case "update-account":
       return runUpdateAccount(values, deps);
+    case "reset-mfa":
+      return runResetMfa(values, deps);
     case "list":
       return runList(deps);
     default:
@@ -233,7 +262,11 @@ export async function runClinicAdmin(argv: readonly string[], deps: ClinicAdminD
       }
       return EXIT_USAGE;
     }
-    if (error instanceof ClinicProvisioningError) {
+    if (
+      error instanceof ClinicProvisioningError ||
+      error instanceof AdminUserConflictError ||
+      error instanceof AdminUserValidationError
+    ) {
       deps.stderr.write(`${error.message}\n`);
       return EXIT_REFUSED;
     }

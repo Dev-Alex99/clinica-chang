@@ -28,6 +28,7 @@
     "clinic:suspend": "tsx src/cli/clinic-admin-main.ts suspend",
     "clinic:reactivate": "tsx src/cli/clinic-admin-main.ts reactivate",
     "clinic:update-account": "tsx src/cli/clinic-admin-main.ts update-account",
+    "clinic:reset-mfa": "tsx src/cli/clinic-admin-main.ts reset-mfa",
     "clinic:list": "tsx src/cli/clinic-admin-main.ts list",
     "documents:backfill-pdfs": "tsx src/cli/documents-maintenance-main.ts backfill-pdfs",
     "documents:reconcile-orphans": "tsx src/cli/documents-maintenance-main.ts reconcile-orphans",

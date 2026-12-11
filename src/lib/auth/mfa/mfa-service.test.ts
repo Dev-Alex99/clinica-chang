@@ -7,6 +7,9 @@ import * as schema from "@/db/schema";
 import { auditLogs, sessions, users } from "@/db/schema";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { createSession } from "@/lib/auth/session";
+import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
+import { createTenantScope } from "@/db/tenant-scope";
+import type { TenantScope } from "@/db/tenant-scope";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import {
   confirmMfaEnrollment,
@@ -37,6 +40,11 @@ describe("MFA enrollment, status and admin reset", () => {
   afterAll(async () => {
     await pool.end();
   });
+
+  /** The fixtures' clinic (nº 1), whose ADMIN resets the factor of its own members. */
+  function legacyScope(): TenantScope {
+    return createTenantScope(LEGACY_CLINIC_ID, db);
+  }
 
   async function auditActionsFor(userId: string): Promise<string[]> {
     const rows = await db
@@ -163,7 +171,7 @@ describe("MFA enrollment, status and admin reset", () => {
       const doctor = await insertStaffUser(db, ["DOCTOR"]);
       const target = await insertStaffUser(db, ["PSYCHOLOGIST"]);
       await expect(
-        resetUserMfa(doctor.actor, target.id, { code: "123456" }, clientMeta, deps),
+        resetUserMfa(legacyScope(), doctor.actor, target.id, { code: "123456" }, clientMeta, deps),
       ).rejects.toBeInstanceOf(AuthorizationError);
     });
 
@@ -177,6 +185,7 @@ describe("MFA enrollment, status and admin reset", () => {
       // The target's code is not the admin's second factor.
       await expect(
         resetUserMfa(
+          legacyScope(),
           admin.actor,
           target.id,
           { code: totpCodeAt(targetKey, clock.unixSeconds()) },
@@ -197,6 +206,7 @@ describe("MFA enrollment, status and admin reset", () => {
       clock.advanceSeconds(30);
 
       await resetUserMfa(
+        legacyScope(),
         admin.actor,
         target.id,
         { code: totpCodeAt(adminKey, clock.unixSeconds()) },
@@ -227,7 +237,7 @@ describe("MFA enrollment, status and admin reset", () => {
       const { key } = await enroll(admin);
       clock.advanceSeconds(30);
       await expect(
-        resetUserMfa(admin.actor, admin.id, { code: totpCodeAt(key, clock.unixSeconds()) }, clientMeta, deps),
+        resetUserMfa(legacyScope(), admin.actor, admin.id, { code: totpCodeAt(key, clock.unixSeconds()) }, clientMeta, deps),
       ).rejects.toMatchObject({ code: "MFA_RESET_SELF", status: 422 });
     });
   });

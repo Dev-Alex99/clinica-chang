@@ -3,6 +3,7 @@ import { generateUuidV7 } from "@/db/uuid";
 import type { LocalFilesystemAttachmentStorage } from "@/lib/attachments/attachment-service";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import type { ImmutableObjectStore } from "@/lib/storage/object-store";
+import type { TestDatabases } from "../test-clinic";
 import type { ClinicGraphActors, ClinicGraphIds } from "./clinic-graph";
 
 /**
@@ -27,6 +28,8 @@ export interface ProbeWorld {
   readonly today: string;
   readonly documentStore: ImmutableObjectStore;
   readonly attachmentStorage: LocalFilesystemAttachmentStorage;
+  /** The app role's handle without a clinic, for the dependencies of identity services (MFA). */
+  readonly platformDb: TestDatabases["app"];
 }
 
 /** Any exported service function; the coverage test matches probes to exports by identity. */

@@ -1,0 +1,1 @@
+ALTER TABLE "clinic_invitations" ALTER COLUMN "invited_by" DROP NOT NULL;

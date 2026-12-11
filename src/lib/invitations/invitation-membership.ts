@@ -86,6 +86,7 @@ export async function assertMembershipGrantable(tx: TenantTx, membership: Invita
     .from(professionals)
     .where(
       and(
+        eq(professionals.clinicId, tx.__tenant),
         eq(professionals.councilType, professional.councilType),
         eq(professionals.councilNumber, professional.councilNumber),
         eq(professionals.councilUf, professional.councilUf),
@@ -101,12 +102,15 @@ export async function assertMembershipGrantable(tx: TenantTx, membership: Invita
   }
 }
 
-/** Makes `userId` a member of the clinic of `tx` with what the invitation grants. */
+/**
+ * Makes `userId` a member of the clinic of `tx` with what the invitation grants. `grantedBy` is
+ * `null` for an invitation of the platform operator.
+ */
 export async function grantMembership(
   tx: TenantTx,
   userId: string,
   membership: InvitationMembership,
-  grantedBy: string,
+  grantedBy: string | null,
 ): Promise<void> {
   await tx
     .insert(userRoles)

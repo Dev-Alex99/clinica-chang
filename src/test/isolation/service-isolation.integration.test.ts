@@ -32,7 +32,7 @@ describe("cross-tenant isolation: every clinic service operation (clinica_chang_
   let graphB: ClinicGraph;
   let clinicTables: readonly string[];
   let victim: { readonly identifiers: ReadonlySet<string>; readonly markers: readonly string[] };
-  let worldParts: Pick<ProbeWorld, "documentStore" | "attachmentStorage" | "today">;
+  let worldParts: Pick<ProbeWorld, "documentStore" | "attachmentStorage" | "today" | "platformDb">;
 
   async function asOwner<T>(read: (client: PoolClient) => Promise<T>): Promise<T> {
     const client = await owner.connect();
@@ -78,6 +78,7 @@ describe("cross-tenant isolation: every clinic service operation (clinica_chang_
       documentStore: new LocalFilesystemObjectStore(join(storageDir, "documents"), "isolation-documents"),
       attachmentStorage: new LocalFilesystemAttachmentStorage(join(storageDir, "attachments"), "isolation-attachments"),
       today: formatDateInClinicTimezone(new Date()),
+      platformDb: databases.app,
     };
     graphA = await buildClinicGraph(await createTestClinic(databases));
     graphB = await buildClinicGraph(await createTestClinic(databases));
