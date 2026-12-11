@@ -31,6 +31,8 @@ function computeSha256Hex(payload: unknown): string {
 
 /**
  * Computes the deterministic SHA-256 content hash for a clinical record prior to signing.
+ * The copy-forward provenance is covered when present (review N8); a record without it (`null`
+ * or absent) hashes as it did before migration 0044, so earlier signatures still verify.
  */
 export function computeClinicalRecordContentHash(record: {
   readonly id: string;
@@ -48,6 +50,7 @@ export function computeClinicalRecordContentHash(record: {
   readonly ciap2Codes: readonly string[];
   readonly schemaVersion: string;
   readonly specialtyPayload: SpecialtyPayload;
+  readonly copyForward?: Record<string, unknown> | null;
 }): string {
   return computeSha256Hex({
     id: record.id,
@@ -65,6 +68,7 @@ export function computeClinicalRecordContentHash(record: {
     ciap2Codes: record.ciap2Codes,
     schemaVersion: record.schemaVersion,
     specialtyPayload: record.specialtyPayload,
+    copyForward: record.copyForward ?? undefined,
   });
 }
 

@@ -93,6 +93,7 @@ export async function signClinicalRecordInTx(
     ciap2Codes: existing.ciap2Codes,
     schemaVersion: existing.schemaVersion,
     specialtyPayload: validatedPayload,
+    copyForward: existing.copyForward,
   });
 
   const signedAt = new Date();
