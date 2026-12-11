@@ -1,18 +1,40 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { FormEvent } from "react";
+import { z } from "zod";
 import { AutocompleteInput } from "@/components/shared/autocomplete-input";
+import { CONDITION_STATUSES } from "@/db/schema/enums";
 import type { ConditionStatus } from "@/db/schema/enums";
 import { searchConditions } from "@/lib/catalogs/br-clinical-catalogs";
 import type { BrConditionCatalogItem } from "@/lib/catalogs/br-clinical-catalogs";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { extractApiErrorMessage } from "./types";
-import type { PatientConditionDto } from "./types";
+import type { PatientSummaryMedicalDto, SummaryListStatus } from "./use-patient-summary";
 import { apiFetch } from "@/lib/client/api-fetch";
+
+type ActiveProblem = PatientSummaryMedicalDto["activeProblems"][number];
+
+const conditionHistorySchema = z.object({
+  data: z.array(
+    z.object({
+      id: z.string(),
+      description: z.string(),
+      cid10Code: z.string().nullable(),
+      clinicalStatus: z.enum(CONDITION_STATUSES),
+    }),
+  ),
+});
+
+type ConditionHistoryItem = z.infer<typeof conditionHistorySchema>["data"][number];
 
 interface ConditionsStripProps {
   readonly patientId: string;
+  /** The active problems of the patient summary. */
+  readonly problems: readonly ActiveProblem[];
+  readonly status: SummaryListStatus;
+  /** Reloads the patient summary after a change, or after a failed load. */
+  readonly onChanged: () => Promise<void>;
 }
 
 const CONDITION_STATUS_LABELS: Readonly<Record<ConditionStatus, string>> = {
@@ -21,16 +43,14 @@ const CONDITION_STATUS_LABELS: Readonly<Record<ConditionStatus, string>> = {
   RESOLVED: "Resolvida",
 };
 
-export function ConditionsStrip({ patientId }: ConditionsStripProps) {
-  const [conditions, setConditions] = useState<readonly PatientConditionDto[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+/** The patient's active problems in the workspace header, with add, resolve and reactivate. */
+export function ConditionsStrip({ patientId, problems, status, onChanged }: ConditionsStripProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
-  const [showInactive, setShowInactive] = useState(false);
+  const [inactiveConditions, setInactiveConditions] = useState<readonly ConditionHistoryItem[] | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
-  const [hasLoadFailed, setHasLoadFailed] = useState(false);
-  const [pendingRemoval, setPendingRemoval] = useState<PatientConditionDto | null>(null);
+  const [pendingRemoval, setPendingRemoval] = useState<ActiveProblem | null>(null);
 
   const [description, setDescription] = useState("");
   const [cid10Code, setCid10Code] = useState("");
@@ -41,10 +61,9 @@ export function ConditionsStrip({ patientId }: ConditionsStripProps) {
     [description],
   );
 
-  const loadConditions = useCallback(async (): Promise<void> => {
-    setIsLoading(true);
+  /** The resolved and in-remission conditions, loaded only when the doctor asks for them. */
+  async function loadInactiveConditions(): Promise<void> {
     setErrorMessage(null);
-    setHasLoadFailed(false);
     try {
       const response = await apiFetch(`/api/v1/patients/${patientId}/conditions`, {
         method: "GET",
@@ -52,34 +71,16 @@ export function ConditionsStrip({ patientId }: ConditionsStripProps) {
         cache: "no-store",
       });
       const json: unknown = await response.json().catch(() => null);
-      if (!response.ok) {
-        setHasLoadFailed(true);
-        setErrorMessage(
-          extractApiErrorMessage(json, "Não foi possível carregar as condições crônicas."),
-        );
+      const parsed = conditionHistorySchema.safeParse(json);
+      if (!response.ok || !parsed.success) {
+        setErrorMessage(extractApiErrorMessage(json, "Não foi possível carregar as condições resolvidas."));
         return;
       }
-      if (
-        typeof json === "object" &&
-        json !== null &&
-        "data" in json &&
-        Array.isArray(json.data)
-      ) {
-        setConditions(json.data as readonly PatientConditionDto[]);
-      } else {
-        setHasLoadFailed(true);
-      }
+      setInactiveConditions(parsed.data.data.filter((item) => item.clinicalStatus !== "ACTIVE"));
     } catch {
-      setHasLoadFailed(true);
-      setErrorMessage("Erro de comunicação ao carregar condições crônicas.");
-    } finally {
-      setIsLoading(false);
+      setErrorMessage("Erro de comunicação ao carregar condições resolvidas.");
     }
-  }, [patientId]);
-
-  useEffect(() => {
-    void loadConditions();
-  }, [loadConditions]);
+  }
 
   async function handleCreateCondition(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -116,7 +117,7 @@ export function ConditionsStrip({ patientId }: ConditionsStripProps) {
       setCid10Code("");
       setNotes("");
       setShowForm(false);
-      await loadConditions();
+      await onChanged();
     } catch {
       setErrorMessage("Erro de comunicação ao registrar condição crônica.");
     } finally {
@@ -147,7 +148,10 @@ export function ConditionsStrip({ patientId }: ConditionsStripProps) {
         );
         return;
       }
-      await loadConditions();
+      if (inactiveConditions !== null) {
+        await loadInactiveConditions();
+      }
+      await onChanged();
     } catch {
       setErrorMessage("Erro de comunicação ao atualizar condição crônica.");
     } finally {
@@ -155,8 +159,7 @@ export function ConditionsStrip({ patientId }: ConditionsStripProps) {
     }
   }
 
-  const activeConditions = conditions.filter((item) => item.clinicalStatus === "ACTIVE");
-  const inactiveConditions = conditions.filter((item) => item.clinicalStatus !== "ACTIVE");
+  const showInactive = inactiveConditions !== null;
 
   return (
     <section
@@ -181,13 +184,13 @@ export function ConditionsStrip({ patientId }: ConditionsStripProps) {
             Condições Crônicas:
           </span>
 
-          {hasLoadFailed && !isLoading && (
+          {status === "error" && (
             <span className="inline-flex flex-wrap items-center gap-2 text-xs font-bold text-red-800">
               NÃO VERIFICADAS: falha ao carregar condições
               <button
                 type="button"
                 onClick={() => {
-                  void loadConditions();
+                  void onChanged();
                 }}
                 className="min-h-7 rounded-md border border-current bg-white px-2.5 text-[11px] font-semibold"
               >
@@ -195,22 +198,21 @@ export function ConditionsStrip({ patientId }: ConditionsStripProps) {
               </button>
             </span>
           )}
-          {isLoading ? (
+          {status === "loading" ? (
             <span className="text-xs text-slate-500">Carregando...</span>
-          ) : activeConditions.length === 0 && hasLoadFailed ? null : activeConditions.length === 0 ? (
+          ) : status === "error" ? null : problems.length === 0 ? (
             <span className="text-xs text-slate-500">Nenhuma condição crônica ativa</span>
           ) : (
-            activeConditions.map((condition) => (
+            problems.map((condition) => (
               <span
                 key={condition.id}
-                title={condition.notes ?? undefined}
                 className="inline-flex items-center gap-1.5 rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-2 py-0.5 text-xs font-semibold text-[#263547]"
               >
                 <span>
                   {condition.description}
-                  {condition.cid10Code !== null ? (
+                  {condition.code !== null ? (
                     <span className="ml-1 font-mono text-[11px] text-[#1E7A84]">
-                      · {condition.cid10Code}
+                      · {condition.code}
                     </span>
                   ) : null}
                 </span>
@@ -231,19 +233,20 @@ export function ConditionsStrip({ patientId }: ConditionsStripProps) {
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          {inactiveConditions.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                setShowInactive((prev) => !prev);
-              }}
-              className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-slate-50"
-            >
-              {showInactive
-                ? "Ocultar resolvidas"
-                : `Resolvidas (${inactiveConditions.length})`}
-            </button>
-          )}
+          <button
+            type="button"
+            aria-expanded={showInactive}
+            onClick={() => {
+              if (showInactive) {
+                setInactiveConditions(null);
+              } else {
+                void loadInactiveConditions();
+              }
+            }}
+            className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-slate-50"
+          >
+            {showInactive ? "Ocultar resolvidas" : "Resolvidas"}
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -265,7 +268,10 @@ export function ConditionsStrip({ patientId }: ConditionsStripProps) {
         </div>
       )}
 
-      {showInactive && inactiveConditions.length > 0 && (
+      {inactiveConditions !== null && inactiveConditions.length === 0 && (
+        <p className="mt-1.5 text-[11px] text-slate-500">Nenhuma condição resolvida.</p>
+      )}
+      {inactiveConditions !== null && inactiveConditions.length > 0 && (
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 border-t border-[#E6F6F8] pt-1.5">
           <span className="text-[11px] font-semibold text-slate-500">Anteriores:</span>
           {inactiveConditions.map((condition) => (

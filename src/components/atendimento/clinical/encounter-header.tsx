@@ -1,14 +1,23 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useId, useState } from "react";
 import type { ReactNode } from "react";
 import type { EncounterStatus } from "@/db/schema/enums";
+import { QUEUE_VISIT_TYPE_LABELS } from "@/components/shared/queue-visit-facts";
 import { AllergiesBanner } from "./allergies-banner";
-import { ConditionsStrip } from "./conditions-strip";
 import { EncounterStatusBadge } from "./encounter-status-badge";
-import { MedicationsStrip } from "./medications-strip";
-import { calculateAgeYears, formatBirthDatePtBr, formatCpf } from "./types";
+import { PatientSummaryPanel } from "./patient-summary-panel";
+import { formatBirthDatePtBr, formatCpf } from "./types";
 import type { EncounterWorkspaceData } from "./types";
+import { usePatientSummary } from "./use-patient-summary";
+
+const BIOLOGICAL_SEX_LABELS = {
+  FEMALE: "Feminino",
+  MALE: "Masculino",
+  INTERSEX: "Intersexo",
+  UNKNOWN: "Sexo não informado",
+} as const;
 
 interface EncounterHeaderProps {
   readonly encounter: EncounterWorkspaceData;
@@ -18,12 +27,32 @@ interface EncounterHeaderProps {
   readonly children: ReactNode;
 }
 
-/** Sticky bar with the patient's identity, the encounter's status, the actions and the alerts. */
+/**
+ * Sticky bar with the patient's identity, the encounter's status, the actions, the alerts and the
+ * patient summary (spec 03, D4), loaded in one request and again once the prontuário is signed.
+ */
 export function EncounterHeader({ encounter, encounterStatus, isSigned, children }: EncounterHeaderProps) {
   const { patient } = encounter;
   const displayName = patient.socialName ?? patient.fullName;
-  const ageYears = calculateAgeYears(patient.birthDate);
   const formattedCpf = formatCpf(patient.cpf);
+  const summaryId = useId();
+  const [isSummaryOpen, setIsSummaryOpen] = useState(false);
+  const { state, reload } = usePatientSummary(patient.id, encounter.id, isSigned ? "signed" : "draft");
+  const summary = state.kind === "loaded" ? state.summary : null;
+  const visit = summary?.visit ?? null;
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent): void {
+      if (event.altKey && !event.ctrlKey && !event.metaKey && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        setIsSummaryOpen((open) => !open);
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
 
   return (
     <header className="sticky top-14 z-20 rounded-2xl border border-[#C3E7EC] bg-white/95 shadow-sm backdrop-blur-xs">
@@ -54,8 +83,8 @@ export function EncounterHeader({ encounter, encounterStatus, isSigned, children
                 <span className="text-slate-500">Civil: {patient.fullName}</span>
               )}
               <span className="tabular-nums">
-                {ageYears !== null ? `${ageYears} anos` : ""}
-                {ageYears !== null ? " · " : ""}
+                {summary !== null ? `${summary.patient.ageLabel} · ` : ""}
+                {summary !== null ? `${BIOLOGICAL_SEX_LABELS[summary.patient.biologicalSex]} · ` : ""}
                 {formatBirthDatePtBr(patient.birthDate)}
               </span>
               {formattedCpf !== null && <span className="tabular-nums">CPF {formattedCpf}</span>}
@@ -68,16 +97,43 @@ export function EncounterHeader({ encounter, encounterStatus, isSigned, children
               <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-[#263547]">
                 {encounter.roomNamePt}
               </span>
+              {visit !== null && (
+                <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-[#263547]">
+                  {QUEUE_VISIT_TYPE_LABELS[visit.appointmentType]}
+                </span>
+              )}
+              {visit !== null && visit.receptionNote !== null && (
+                <span className="italic text-[#263547]/80">{visit.receptionNote}</span>
+              )}
             </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">{children}</div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            aria-expanded={isSummaryOpen}
+            aria-controls={summaryId}
+            aria-keyshortcuts="Alt+S"
+            onClick={() => {
+              setIsSummaryOpen((open) => !open);
+            }}
+            className="inline-flex min-h-11 items-center rounded-lg border border-[#C3E7EC] bg-white px-3 text-xs font-semibold text-[#1E7A84] hover:bg-[#E6F6F8] lg:hidden"
+          >
+            Ver resumo
+          </button>
+          {children}
+        </div>
       </div>
 
       <AllergiesBanner patientId={patient.id} embedded />
-      <ConditionsStrip patientId={patient.id} />
-      <MedicationsStrip patientId={patient.id} />
+      <PatientSummaryPanel
+        id={summaryId}
+        patientId={patient.id}
+        state={state}
+        isOpen={isSummaryOpen}
+        onChanged={reload}
+      />
     </header>
   );
 }

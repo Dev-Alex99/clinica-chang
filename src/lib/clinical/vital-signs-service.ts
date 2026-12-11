@@ -65,6 +65,40 @@ export interface LatestVitalSigns {
 }
 
 /**
+ * Per code, the patient's most recent measurement that no correction superseded, in
+ * `VITAL_SIGN_CODES` order. Runs on the caller's clinic transaction and does not audit.
+ */
+export async function selectLatestVitalSigns(tx: TenantTx, patientId: string): Promise<LatestVitalSign[]> {
+  const correction = alias(vitalSignMeasurements, "correction");
+  const rows = await tx
+    .selectDistinctOn([vitalSignMeasurements.code], {
+      code: vitalSignMeasurements.code,
+      value: vitalSignMeasurements.value,
+      unit: vitalSignMeasurements.unit,
+      measuredAt: vitalSignMeasurements.measuredAt,
+      source: vitalSignMeasurements.source,
+    })
+    .from(vitalSignMeasurements)
+    .where(
+      and(
+        eq(vitalSignMeasurements.patientId, patientId),
+        notExists(
+          tx
+            .select({ id: correction.id })
+            .from(correction)
+            .where(eq(correction.supersedesId, vitalSignMeasurements.id)),
+        ),
+      ),
+    )
+    .orderBy(
+      asc(vitalSignMeasurements.code),
+      desc(vitalSignMeasurements.measuredAt),
+      desc(vitalSignMeasurements.createdAt),
+    );
+  return rows.sort((a, b) => VITAL_SIGN_CODES.indexOf(a.code) - VITAL_SIGN_CODES.indexOf(b.code));
+}
+
+/**
  * The latest value of each vital sign of a patient: per code, the most recent measurement that no
  * correction superseded. Audited as `VITAL_SIGNS_VIEWED`.
  */
@@ -87,32 +121,7 @@ export async function listLatestVitalSigns(
       throw new PatientNotFoundError(patientId);
     }
 
-    const correction = alias(vitalSignMeasurements, "correction");
-    const rows = await tx
-      .selectDistinctOn([vitalSignMeasurements.code], {
-        code: vitalSignMeasurements.code,
-        value: vitalSignMeasurements.value,
-        unit: vitalSignMeasurements.unit,
-        measuredAt: vitalSignMeasurements.measuredAt,
-        source: vitalSignMeasurements.source,
-      })
-      .from(vitalSignMeasurements)
-      .where(
-        and(
-          eq(vitalSignMeasurements.patientId, patientId),
-          notExists(
-            tx
-              .select({ id: correction.id })
-              .from(correction)
-              .where(eq(correction.supersedesId, vitalSignMeasurements.id)),
-          ),
-        ),
-      )
-      .orderBy(
-        asc(vitalSignMeasurements.code),
-        desc(vitalSignMeasurements.measuredAt),
-        desc(vitalSignMeasurements.createdAt),
-      );
+    const measurements = await selectLatestVitalSigns(tx, patientId);
 
     await recordAuditEvent(tx, {
       actorId: actor.userId,
@@ -123,12 +132,9 @@ export async function listLatestVitalSigns(
       patientId,
       ipAddress: clientMeta?.ipAddress ?? null,
       userAgent: clientMeta?.userAgent ?? null,
-      metadata: { resultCount: rows.length },
+      metadata: { resultCount: measurements.length },
     });
 
-    const measurements = [...rows].sort(
-      (a, b) => VITAL_SIGN_CODES.indexOf(a.code) - VITAL_SIGN_CODES.indexOf(b.code),
-    );
     const valueOf = (code: VitalSignCode): number | null =>
       measurements.find((measurement) => measurement.code === code)?.value ?? null;
     return { measurements, bmi: bodyMassIndex(valueOf("WEIGHT"), valueOf("HEIGHT")) };

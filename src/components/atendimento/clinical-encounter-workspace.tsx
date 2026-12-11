@@ -485,7 +485,6 @@ function EncounterWorkspace({
             <>
               <SoapEditor
                 store={store}
-                patientId={encounter.patient.id}
                 patientBirthDate={encounter.patient.birthDate}
                 isSigned={isSigned}
                 draftUpdatedAt={record !== null && !isSigned ? record.updatedAt : null}

@@ -1,5 +1,9 @@
 import { vi } from "vitest";
 import type { EncounterWorkspaceData } from "@/components/atendimento/clinical/types";
+import type {
+  PatientSummaryDto,
+  PatientSummaryMedicalDto,
+} from "@/components/atendimento/clinical/use-patient-summary";
 
 export const ENCOUNTER_ID = "0193a1b2-0000-7000-8000-000000000001";
 export const PATIENT_ID = "0193a1b2-0000-7000-8000-000000000002";
@@ -86,12 +90,32 @@ export function jsonResponse(body: unknown, status = 200): Response {
 }
 
 const ALLERGIES_URL = `/api/v1/patients/${PATIENT_ID}/allergies`;
-export const VITAL_SIGNS_URL = `/api/v1/patients/${PATIENT_ID}/vital-signs`;
+export const SUMMARY_URL = `/api/v1/patients/${PATIENT_ID}/summary?encounterId=${ENCOUNTER_ID}`;
+
+/** A doctor's patient summary as `GET /api/v1/patients/:id/summary` serializes it; empty by default. */
+export function patientSummary(overrides: {
+  readonly visit?: PatientSummaryDto["visit"];
+  readonly medical?: Partial<PatientSummaryMedicalDto>;
+} = {}): PatientSummaryDto & { readonly medical: PatientSummaryMedicalDto } {
+  return {
+    patient: { id: PATIENT_ID, displayName: "Maria da Silva", ageLabel: "46 anos", biologicalSex: "FEMALE" },
+    visit: overrides.visit ?? { appointmentType: "WALK_IN", receptionNote: null },
+    medical: {
+      lastVisit: null,
+      lastVitals: [],
+      activeProblems: [],
+      currentMedications: [],
+      pendingResults: { awaitingResult: 0, awaitingReview: 0, recent: [] },
+      ...overrides.medical,
+    },
+    psychology: null,
+  };
+}
 
 /** An empty side panel, shaped like the real endpoint (allergies also list pending reports). */
 export function emptySidePanelResponse(url: string): Response {
-  if (url === VITAL_SIGNS_URL) {
-    return jsonResponse({ data: { measurements: [], bmi: null } });
+  if (url === SUMMARY_URL) {
+    return jsonResponse({ data: patientSummary() });
   }
   return jsonResponse(url === ALLERGIES_URL ? { data: [], patientReported: [] } : { data: [] });
 }

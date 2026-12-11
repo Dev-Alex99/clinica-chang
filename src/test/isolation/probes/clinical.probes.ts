@@ -22,6 +22,7 @@ import {
   listPatientMedications,
   updatePatientMedication,
 } from "@/lib/clinical/medications-service";
+import { getPatientSummary } from "@/lib/clinical/patient-summary-service";
 import { listLatestVitalSigns } from "@/lib/clinical/vital-signs-service";
 import { PROBE_CLIENT_META as META } from "../service-probe";
 import type { ServiceProbe } from "../service-probe";
@@ -105,6 +106,19 @@ export const CLINICAL_PROBES: readonly ServiceProbe[] = [
     scenario: "lists the latest vital signs of the other clinic's patient",
     expect: "notFound",
     run: (w) => listLatestVitalSigns(w.scope, w.actors.doctor, w.target.patientId, META),
+  },
+  {
+    operation: getPatientSummary,
+    scenario: "reads the summary of the other clinic's patient",
+    expect: "notFound",
+    run: (w) => getPatientSummary(w.scope, w.actors.doctor, w.target.patientId, {}, META),
+  },
+  {
+    operation: getPatientSummary,
+    scenario: "reads the summary of the other clinic's patient during its encounter",
+    expect: "notFound",
+    run: (w) =>
+      getPatientSummary(w.scope, w.actors.doctor, w.target.patientId, { encounterId: w.target.encounterId }, META),
   },
   {
     operation: searchClinicalCodes,

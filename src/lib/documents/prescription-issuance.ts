@@ -1,7 +1,8 @@
 import { and, eq } from "drizzle-orm";
-import { patientAllergies, patientMedications } from "@/db/schema";
+import { patientAllergies } from "@/db/schema";
 import type { TenantTx } from "@/db/tenant-scope";
 import { loadPendingAllergyReports } from "@/lib/clinical/allergy-report-service";
+import { selectCurrentMedications } from "@/lib/clinical/current-medications";
 import type { RenderPatient } from "./document-render-context";
 import type { PersistedDocumentPayload } from "./document-schemas";
 import {
@@ -102,10 +103,7 @@ async function loadPatientSafetyFacts(
     .from(patientAllergies)
     .where(and(eq(patientAllergies.patientId, patientId), eq(patientAllergies.status, "ACTIVE")));
   const pendingReports = await loadPendingAllergyReports(dbOrTx, patientId);
-  const medicationRows = await dbOrTx
-    .select({ medicationName: patientMedications.medicationName })
-    .from(patientMedications)
-    .where(and(eq(patientMedications.patientId, patientId), eq(patientMedications.isActive, true)));
+  const medicationRows = await selectCurrentMedications(dbOrTx, patientId);
   return {
     activeAllergies: [
       ...allergyRows,

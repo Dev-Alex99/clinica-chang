@@ -1,18 +1,9 @@
 import { and, count, eq, gte, inArray, lt, sql } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import {
-  appointments,
-  encounters,
-  patients,
-  professionals,
-  rooms,
-  specialties,
-  users,
-} from "@/db/schema";
+import { appointments, encounters, professionals } from "@/db/schema";
 import { ENCOUNTER_PRIORITIES, ENCOUNTER_STATUSES } from "@/db/schema/enums";
-import type { EncounterPriority, EncounterStatus } from "@/db/schema/enums";
+import type { EncounterPriority } from "@/db/schema/enums";
 import { extractPgErrorCode } from "@/db/pg-error";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
@@ -39,8 +30,11 @@ import {
 import { assertEncounterRecordSigned, EncounterRecordNotSignedError } from "./encounter-finish-guard";
 import { AppointmentNotTodayError, assertAppointmentIsToday } from "./check-in-date-guard";
 import { emitQueueNotification } from "./sse-hub";
+import { queryQueueItems } from "./encounter-queue-items";
+import type { EncounterQueueItem } from "./encounter-queue-items";
 
 export { InvalidTransitionError } from "./encounter-state-machine";
+export type { EncounterQueueItem } from "./encounter-queue-items";
 
 const BAHIA_UTC_OFFSET = "-03:00";
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -134,32 +128,6 @@ export const reassignEncounterInputSchema = z
   );
 
 export type ReassignEncounterInput = z.infer<typeof reassignEncounterInputSchema>;
-
-export interface EncounterQueueItem {
-  readonly id: string;
-  readonly appointmentId: string | null;
-  readonly patientId: string;
-  readonly patientDisplayName: string;
-  readonly professionalId: string;
-  readonly professionalName: string;
-  readonly specialtyId: string;
-  readonly specialtyCode: string;
-  readonly specialtyName: string;
-  readonly roomId: string;
-  readonly roomCode: string;
-  readonly roomName: string;
-  readonly queueNumber: string;
-  readonly priorityLevel: EncounterPriority;
-  readonly status: EncounterStatus;
-  readonly checkedInAt: Date;
-  readonly calledAt: Date | null;
-  readonly startedAt: Date | null;
-  readonly finishedAt: Date | null;
-  readonly checkedInBy: string;
-  readonly version: number;
-  readonly createdAt: Date;
-  readonly updatedAt: Date;
-}
 
 export class EncounterNotFoundError extends Error {
   public readonly statusCode = 404 as const;
@@ -306,73 +274,6 @@ async function assertNotAlreadyQueued(
       "Este paciente já está na fila deste profissional hoje.",
     );
   }
-}
-
-/** The queue view of encounters matching `where`, with patient, professional, specialty and room names. */
-async function queryQueueItems(dbOrTx: TenantTx, where: SQL | undefined): Promise<EncounterQueueItem[]> {
-  const rows = await dbOrTx
-    .select({
-      id: encounters.id,
-      appointmentId: encounters.appointmentId,
-      patientId: encounters.patientId,
-      patientFullName: patients.fullName,
-      patientSocialName: patients.socialName,
-      professionalId: encounters.professionalId,
-      professionalName: users.fullName,
-      specialtyId: encounters.specialtyId,
-      specialtyCode: specialties.code,
-      specialtyName: specialties.namePt,
-      roomId: encounters.roomId,
-      roomCode: rooms.code,
-      roomName: rooms.namePt,
-      queueNumber: encounters.queueNumber,
-      priorityLevel: encounters.priorityLevel,
-      status: encounters.status,
-      checkedInAt: encounters.checkedInAt,
-      calledAt: encounters.calledAt,
-      startedAt: encounters.startedAt,
-      finishedAt: encounters.finishedAt,
-      checkedInBy: encounters.checkedInBy,
-      version: encounters.version,
-      createdAt: encounters.createdAt,
-      updatedAt: encounters.updatedAt,
-    })
-    .from(encounters)
-    .innerJoin(patients, eq(encounters.patientId, patients.id))
-    .innerJoin(professionals, eq(encounters.professionalId, professionals.id))
-    .innerJoin(users, eq(professionals.userId, users.id))
-    .innerJoin(specialties, eq(encounters.specialtyId, specialties.id))
-    .innerJoin(rooms, eq(encounters.roomId, rooms.id))
-    .where(where);
-
-  return rows.map((row) => ({
-    id: row.id,
-    appointmentId: row.appointmentId,
-    patientId: row.patientId,
-    patientDisplayName:
-      row.patientSocialName !== null && row.patientSocialName.trim().length > 0
-        ? row.patientSocialName
-        : row.patientFullName,
-    professionalId: row.professionalId,
-    professionalName: row.professionalName,
-    specialtyId: row.specialtyId,
-    specialtyCode: row.specialtyCode,
-    specialtyName: row.specialtyName,
-    roomId: row.roomId,
-    roomCode: row.roomCode,
-    roomName: row.roomName,
-    queueNumber: row.queueNumber,
-    priorityLevel: row.priorityLevel,
-    status: row.status,
-    checkedInAt: row.checkedInAt,
-    calledAt: row.calledAt,
-    startedAt: row.startedAt,
-    finishedAt: row.finishedAt,
-    checkedInBy: row.checkedInBy,
-    version: row.version,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-  }));
 }
 
 async function loadHydratedEncounter(dbOrTx: TenantTx, encounterId: string): Promise<EncounterQueueItem> {

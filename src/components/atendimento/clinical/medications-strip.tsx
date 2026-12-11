@@ -1,39 +1,49 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { FormEvent } from "react";
+import { z } from "zod";
 import { AutocompleteInput } from "@/components/shared/autocomplete-input";
 import { searchMedications } from "@/lib/catalogs/br-clinical-catalogs";
 import type { BrMedicationCatalogItem } from "@/lib/catalogs/br-clinical-catalogs";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { notifyPatientSafetyChanged } from "@/lib/client/patient-safety";
 import { extractApiErrorMessage, formatBirthDatePtBr } from "./types";
-import type { ProfessionalDto } from "./types";
+import type { PatientSummaryMedicalDto, SummaryListStatus } from "./use-patient-summary";
 import { apiFetch } from "@/lib/client/api-fetch";
+
+type CurrentMedication = PatientSummaryMedicalDto["currentMedications"][number];
+
+const medicationHistorySchema = z.object({
+  data: z.array(
+    z.object({
+      id: z.string(),
+      medicationName: z.string(),
+      dosage: z.string().nullable(),
+      frequency: z.string().nullable(),
+      isActive: z.boolean(),
+      stoppedAt: z.string().nullable(),
+    }),
+  ),
+});
+
+type MedicationHistoryItem = z.infer<typeof medicationHistorySchema>["data"][number];
 
 interface MedicationsStripProps {
   readonly patientId: string;
+  /** The medications in use of the patient summary. */
+  readonly medications: readonly CurrentMedication[];
+  readonly status: SummaryListStatus;
+  /** Reloads the patient summary after a change, or after a failed load. */
+  readonly onChanged: () => Promise<void>;
 }
 
-interface PatientMedicationDto {
-  readonly id: string;
-  readonly patientId: string;
-  readonly medicationName: string;
+function formatMedicationPillSummary(medication: {
+  readonly name: string;
   readonly dosage: string | null;
   readonly frequency: string | null;
-  readonly route: string | null;
-  readonly isContinuous: boolean;
-  readonly isActive: boolean;
-  readonly startedAt: string | null;
-  readonly stoppedAt: string | null;
-  readonly notes: string | null;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-  readonly recordedByProfessional?: ProfessionalDto;
-}
-
-function formatMedicationPillSummary(medication: PatientMedicationDto): string {
-  const parts: string[] = [medication.medicationName];
+}): string {
+  const parts: string[] = [medication.name];
   if (medication.dosage !== null && medication.dosage.trim().length > 0) {
     parts.push(medication.dosage.trim());
   }
@@ -43,30 +53,14 @@ function formatMedicationPillSummary(medication: PatientMedicationDto): string {
   return parts.join(" · ");
 }
 
-function buildMedicationTooltip(medication: PatientMedicationDto): string | undefined {
-  const details: string[] = [];
-  if (medication.route !== null && medication.route.trim().length > 0) {
-    details.push(`Via: ${medication.route}`);
-  }
-  if (medication.startedAt !== null && medication.startedAt.trim().length > 0) {
-    details.push(`Início: ${formatBirthDatePtBr(medication.startedAt)}`);
-  }
-  if (medication.notes !== null && medication.notes.trim().length > 0) {
-    details.push(`Obs.: ${medication.notes}`);
-  }
-  return details.length > 0 ? details.join(" • ") : undefined;
-}
-
-export function MedicationsStrip({ patientId }: MedicationsStripProps) {
-  const [medications, setMedications] = useState<readonly PatientMedicationDto[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+/** The patient's medications in use in the workspace header, with add, suspend and reactivate. */
+export function MedicationsStrip({ patientId, medications, status, onChanged }: MedicationsStripProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
-  const [showInactive, setShowInactive] = useState(false);
+  const [inactiveMedications, setInactiveMedications] = useState<readonly MedicationHistoryItem[] | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
-  const [hasLoadFailed, setHasLoadFailed] = useState(false);
-  const [pendingRemoval, setPendingRemoval] = useState<PatientMedicationDto | null>(null);
+  const [pendingRemoval, setPendingRemoval] = useState<CurrentMedication | null>(null);
 
   const [medicationName, setMedicationName] = useState("");
   const [dosage, setDosage] = useState("");
@@ -79,10 +73,9 @@ export function MedicationsStrip({ patientId }: MedicationsStripProps) {
     [medicationName],
   );
 
-  const loadMedications = useCallback(async (): Promise<void> => {
-    setIsLoading(true);
+  /** The suspended medications, loaded only when the doctor asks for them. */
+  async function loadInactiveMedications(): Promise<void> {
     setErrorMessage(null);
-    setHasLoadFailed(false);
     try {
       const response = await apiFetch(`/api/v1/patients/${patientId}/medications`, {
         method: "GET",
@@ -90,34 +83,16 @@ export function MedicationsStrip({ patientId }: MedicationsStripProps) {
         cache: "no-store",
       });
       const json: unknown = await response.json().catch(() => null);
-      if (!response.ok) {
-        setHasLoadFailed(true);
-        setErrorMessage(
-          extractApiErrorMessage(json, "Não foi possível carregar as medicações em uso."),
-        );
+      const parsed = medicationHistorySchema.safeParse(json);
+      if (!response.ok || !parsed.success) {
+        setErrorMessage(extractApiErrorMessage(json, "Não foi possível carregar as medicações suspensas."));
         return;
       }
-      if (
-        typeof json === "object" &&
-        json !== null &&
-        "data" in json &&
-        Array.isArray(json.data)
-      ) {
-        setMedications(json.data as readonly PatientMedicationDto[]);
-      } else {
-        setHasLoadFailed(true);
-      }
+      setInactiveMedications(parsed.data.data.filter((item) => !item.isActive));
     } catch {
-      setHasLoadFailed(true);
-      setErrorMessage("Erro de comunicação ao carregar medicações em uso.");
-    } finally {
-      setIsLoading(false);
+      setErrorMessage("Erro de comunicação ao carregar medicações suspensas.");
     }
-  }, [patientId]);
-
-  useEffect(() => {
-    void loadMedications();
-  }, [loadMedications]);
+  }
 
   async function handleCreateMedication(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -157,7 +132,7 @@ export function MedicationsStrip({ patientId }: MedicationsStripProps) {
       setNotes("");
       setShowForm(false);
       notifyPatientSafetyChanged();
-      await loadMedications();
+      await onChanged();
     } catch {
       setErrorMessage("Erro de comunicação ao registrar medicação em uso.");
     } finally {
@@ -189,7 +164,10 @@ export function MedicationsStrip({ patientId }: MedicationsStripProps) {
         return;
       }
       notifyPatientSafetyChanged();
-      await loadMedications();
+      if (inactiveMedications !== null) {
+        await loadInactiveMedications();
+      }
+      await onChanged();
     } catch {
       setErrorMessage("Erro de comunicação ao atualizar medicação.");
     } finally {
@@ -197,8 +175,7 @@ export function MedicationsStrip({ patientId }: MedicationsStripProps) {
     }
   }
 
-  const activeMedications = medications.filter((item) => item.isActive);
-  const inactiveMedications = medications.filter((item) => !item.isActive);
+  const showInactive = inactiveMedications !== null;
 
   return (
     <section
@@ -224,13 +201,13 @@ export function MedicationsStrip({ patientId }: MedicationsStripProps) {
             Em Uso:
           </span>
 
-          {hasLoadFailed && !isLoading && (
+          {status === "error" && (
             <span className="inline-flex flex-wrap items-center gap-2 text-xs font-bold text-red-800">
               NÃO VERIFICADAS: falha ao carregar medicações
               <button
                 type="button"
                 onClick={() => {
-                  void loadMedications();
+                  void onChanged();
                 }}
                 className="min-h-7 rounded-md border border-current bg-white px-2.5 text-[11px] font-semibold"
               >
@@ -238,22 +215,22 @@ export function MedicationsStrip({ patientId }: MedicationsStripProps) {
               </button>
             </span>
           )}
-          {isLoading ? (
+          {status === "loading" ? (
             <span className="text-xs text-slate-500">Carregando...</span>
-          ) : activeMedications.length === 0 && hasLoadFailed ? null : activeMedications.length === 0 ? (
+          ) : status === "error" ? null : medications.length === 0 ? (
             <span className="text-xs text-slate-500">Nenhuma medicação contínua registrada</span>
           ) : (
-            activeMedications.map((medication) => (
+            medications.map((medication) => (
               <span
                 key={medication.id}
-                title={buildMedicationTooltip(medication)}
+                title={medication.stopsOn !== null ? `Até ${formatBirthDatePtBr(medication.stopsOn)}` : undefined}
                 className="inline-flex items-center gap-1.5 rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-2 py-0.5 text-xs font-semibold text-[#263547]"
               >
                 <span>{formatMedicationPillSummary(medication)}</span>
                 <button
                   type="button"
                   disabled={togglingId === medication.id}
-                  aria-label={`Suspender ${medication.medicationName}`}
+                  aria-label={`Suspender ${medication.name}`}
                   onClick={() => {
                     setPendingRemoval(medication);
                   }}
@@ -267,19 +244,20 @@ export function MedicationsStrip({ patientId }: MedicationsStripProps) {
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          {inactiveMedications.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                setShowInactive((prev) => !prev);
-              }}
-              className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-slate-50"
-            >
-              {showInactive
-                ? "Ocultar suspensas"
-                : `Suspensas (${inactiveMedications.length})`}
-            </button>
-          )}
+          <button
+            type="button"
+            aria-expanded={showInactive}
+            onClick={() => {
+              if (showInactive) {
+                setInactiveMedications(null);
+              } else {
+                void loadInactiveMedications();
+              }
+            }}
+            className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-slate-50"
+          >
+            {showInactive ? "Ocultar suspensas" : "Suspensas"}
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -301,7 +279,10 @@ export function MedicationsStrip({ patientId }: MedicationsStripProps) {
         </div>
       )}
 
-      {showInactive && inactiveMedications.length > 0 && (
+      {inactiveMedications !== null && inactiveMedications.length === 0 && (
+        <p className="mt-1.5 text-[11px] text-slate-500">Nenhuma medicação suspensa.</p>
+      )}
+      {inactiveMedications !== null && inactiveMedications.length > 0 && (
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 border-t border-[#E6F6F8] pt-1.5">
           <span className="text-[11px] font-semibold text-slate-500">Suspensas:</span>
           {inactiveMedications.map((medication) => (
@@ -310,7 +291,7 @@ export function MedicationsStrip({ patientId }: MedicationsStripProps) {
               className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-500"
             >
               <span className="line-through">
-                {formatMedicationPillSummary(medication)}
+                {formatMedicationPillSummary({ ...medication, name: medication.medicationName })}
               </span>
               {medication.stoppedAt !== null && (
                 <span className="text-[10px] tabular-nums text-slate-500">
@@ -484,7 +465,7 @@ export function MedicationsStrip({ patientId }: MedicationsStripProps) {
       {pendingRemoval !== null && (
         <ConfirmDialog
           title="Suspender medicação?"
-          message={`"${pendingRemoval.medicationName}" deixará de ser considerada em uso nas verificações de prescrição.`}
+          message={`"${pendingRemoval.name}" deixará de ser considerada em uso nas verificações de prescrição.`}
           confirmLabel="Suspender medicação"
           onCancel={() => {
             setPendingRemoval(null);
