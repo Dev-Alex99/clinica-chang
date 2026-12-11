@@ -1,5 +1,7 @@
 import type { ObservationCodeSeed } from "../observation-codes";
 import { ABDOMEN_TOTAL_V1 } from "./definitions/abdomen-total-v1";
+import { ADNEXA_V1 } from "./definitions/adnexa-v1";
+import { BREAST_V1 } from "./definitions/breast-v1";
 import { OBSTETRIC_V1 } from "./definitions/obstetric-v1";
 import { THYROID_V1 } from "./definitions/thyroid-v1";
 import { ultrasoundExamDefinitionSchema } from "./exam-definition";
@@ -16,6 +18,8 @@ export const SHIPPED_ULTRASOUND_EXAM_DEFINITIONS: readonly UltrasoundExamDefinit
   ABDOMEN_TOTAL_V1,
   THYROID_V1,
   OBSTETRIC_V1,
+  BREAST_V1,
+  ADNEXA_V1,
 ];
 
 /** The exam type a new report starts with; the doctor picks another before writing. */

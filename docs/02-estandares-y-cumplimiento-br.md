@@ -93,6 +93,21 @@ Las calculadoras de Pediatria (`src/lib/clinical/calculators/who-growth/`) dan e
 - **Edad corregida:** edad cronológica − (40 semanas − IG al nacer); solo con IG al nacer < 37 semanas y hasta 730 días de edad cronológica. Antes de la edad equivalente a término (edad corregida negativa) se rechaza: las curvas de la OMS no aplican.
 - **Licencia [OD7]:** las tablas son © Organización Mundial de la Salud. Antes de vender CuraDesk a terceros hay que verificar (o pedir) el permiso de la OMS para reproducirlas en software comercial.
 
+### 2.5 Sistemas de clasificación del laudo de USG: TI-RADS, BI-RADS y O-RADS US (spec 04, D8)
+
+Los tipos de exame de USG llevan sus clasificaciones como datos (`src/lib/clinical/ultrasound/definitions/`). Cada una sigue el sistema publicado por el **American College of Radiology (ACR)** en la versión indicada; los textos pt-BR (etiquetas, descripciones, recomendaciones) son una traducción resumida nuestra. **Pendiente de validación clínica (Dra. Adalfa):** puntos y umbrales de TI-RADS, categorías y recomendaciones de BI-RADS y O-RADS en pt-BR y las frases normales de los tres exames.
+
+| Sistema | Fuente y versión | Exame (`key`) | Clase | Por lesión |
+|---|---|---|---|---|
+| **ACR TI-RADS** | Tessler FN et al., *ACR Thyroid Imaging, Reporting and Data System (TI-RADS): White Paper of the ACR TI-RADS Committee*, J Am Coll Radiol 2017;14:587-595 (tabla de puntos, niveles TR1–TR5, umbrales de PAAF y seguimiento, intervalos de seguimiento) | `thyroid` | `points` | Nódulo de lobo derecho, lobo izquierdo e istmo |
+| **ACR BI-RADS** | *ACR BI-RADS® Manual v2025* (noviembre de 2025): categorías de evaluación final de la 5.ª edición (2013) con los dos cambios de v2025 (categoría 0 dividida en "avaliação adicional por imagem" y "comparação com exames anteriores"; nueva conducta de la categoría 6). Probabilidades de malignidad de la 5.ª edición | `breast` | `categorical` | Lesión de cada mama, más la evaluación final del exame |
+| **ACR O-RADS US** | *O-RADS™ Ultrasound v2022 — Assessment Categories* y *Governing Concepts* (noviembre de 2022) | `adnexa` | `categorical` | Lesión de cada anexo |
+
+- **TI-RADS por puntos:** el motor suma los puntos de composición, ecogenicidad, forma, margen y focos ecogénicos (estos últimos admiten varias opciones y se suman), con las reglas del ACR para lo no determinable (composición por calcificación: 2; ecogenicidad: 1; margen: 0). Umbrales: 0 → TR1, 2 → TR2, 3 → TR3, 4–6 → TR4, ≥ 7 → TR5. La tabla del ACR no define el total de 1 punto (el *white paper* dice que todo nódulo que no sea TR1 suma al menos 2); aquí queda en **TR1**.
+- **Límite conocido (TI-RADS espongiforme):** el ACR indica "no sumar puntos de las demás categorías" para el nódulo espongiforme. El motor de clasificaciones por puntos siempre suma todos los descriptores, así que un espongiforme hipoecoico propondría TR2: la opción lo advierte en su etiqueta y el médico mantiene TR1 sobrescribiendo la categoría propuesta. Representarlo como dato exige un cambio del motor (opción "terminal"), pendiente de ticket.
+- **O-RADS US:** cada lesión se clasifica por separado y la conducta sigue a la de mayor puntuación (concepto rector 3). La categoría resume el riesgo (modelo IOTA) y la conducta de la tabla del ACR; los descriptores del léxico que llevan a cada puntuación los elige el médico. Se aplica solo a pacientes de sexo femenino.
+- **Licencia:** TI-RADS, BI-RADS y O-RADS son marcas y publicaciones del ACR. Aquí se reproducen solo las categorías, los puntos y un resumen de la conducta, citando la fuente; antes de vender CuraDesk a terceros hay que verificar con el ACR que este uso no exige licencia.
+
 ---
 
 ## 3. Cumplimiento Regulatorio en Brasil
