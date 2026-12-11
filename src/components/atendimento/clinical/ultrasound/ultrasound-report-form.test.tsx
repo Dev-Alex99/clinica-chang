@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from "vitest";
 import { specialtyPayloadSchema } from "@/lib/clinical/clinical-schemas";
 import type { SpecialtyPayload } from "@/lib/clinical/clinical-schemas";
 import type { FormPatientContext } from "@/lib/clinical/forms/form-definition";
+import { DOPPLER_CAROTID_VERTEBRAL_V1 } from "@/lib/clinical/ultrasound/definitions/doppler-carotid-vertebral-v1";
 import { registerUltrasoundExamDefinition } from "@/lib/clinical/ultrasound/exam-catalog";
+import type { UltrasoundExamDefinition } from "@/lib/clinical/ultrasound/exam-definition";
 import { newUltrasoundReportValues } from "@/lib/clinical/ultrasound/report-payload";
 import { testUltrasoundDefinition } from "@/test/fixtures/ultrasound-test-definition";
 import { SpecialtyForms } from "../specialty-forms";
@@ -34,6 +36,7 @@ function templateDto(id: string, title: string, content: Record<string, unknown>
 function renderReport(
   templates: readonly unknown[] = [],
   patient?: FormPatientContext,
+  definition: UltrasoundExamDefinition = DEFINITION,
 ): { readonly changes: SpecialtyPayload[] } {
   vi.stubGlobal(
     "fetch",
@@ -42,7 +45,7 @@ function renderReport(
       return new Response(JSON.stringify({ data }), { status: 200, headers: { "Content-Type": "application/json" } });
     }),
   );
-  const initial: SpecialtyPayload = { specialty: "ULTRASSONOGRAFIA", schemaVersion: 2, values: newUltrasoundReportValues(DEFINITION) };
+  const initial: SpecialtyPayload = { specialty: "ULTRASSONOGRAFIA", schemaVersion: 2, values: newUltrasoundReportValues(definition) };
   const changes: SpecialtyPayload[] = [];
   function Harness() {
     return (
@@ -125,6 +128,24 @@ describe("generic ultrasound report renderer (spec 04, D8)", () => {
 
     await user.selectOptions(within(screen.getByRole("group", { name: "Lesão 1" })).getByRole("combobox", { name: "Vascularização ao Doppler" }), "");
     expect(lastValues(changes).codedValues).toEqual([]);
+  });
+
+  it("proposes a categorical grade from threshold rules while the values are typed; the doctor's choice stays", async () => {
+    const user = userEvent.setup();
+    const { changes } = renderReport([], undefined, DOPPLER_CAROTID_VERTEBRAL_V1);
+    const grade = () => screen.getByRole("group", { name: "Grau de estenose da ACI direita (critérios SRU 2003)" });
+
+    expect(within(grade()).getByRole("status").textContent).toBe("Proposta: informe as medidas e achados usados pelos critérios.");
+    await user.type(screen.getByRole("textbox", { name: "ACI direita — VPS (cm/s)" }), "300");
+    expect(within(grade()).getByRole("status").textContent).toBe("Proposta pelos critérios: Estenose ≥ 70%, sem suboclusão");
+    const category = within(grade()).getByRole("combobox", { name: "Categoria — Grau de estenose da ACI direita (critérios SRU 2003)" });
+    expect(category).toHaveProperty("value", "GE70");
+
+    await user.selectOptions(category, "NEAR_OCCLUSION");
+    await user.type(screen.getByRole("textbox", { name: "ACI direita — VPS (cm/s)" }), "{Backspace}{Backspace}");
+    expect(lastValues(changes).classifications).toEqual([
+      { classificationId: "right_ica_stenosis", item: null, answers: {}, category: "NEAR_OCCLUSION" },
+    ]);
   });
 
   it("offers the obstetric exam type only to a female patient", () => {

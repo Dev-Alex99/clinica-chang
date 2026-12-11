@@ -6,7 +6,7 @@ import type { BiologicalSex } from "@/db/schema/enums";
 import type { SpecialtyPayload, UltrassonografiaV2Payload } from "@/lib/clinical/clinical-schemas";
 import { currentUltrasoundExamDefinitions, ultrasoundExamDefinition } from "@/lib/clinical/ultrasound/exam-catalog";
 import type { UltrasoundExamDefinition } from "@/lib/clinical/ultrasound/exam-definition";
-import { classificationValue } from "@/lib/clinical/ultrasound/report-evaluation";
+import { classificationProposal, classificationValue } from "@/lib/clinical/ultrasound/report-evaluation";
 import {
   hasWrittenContent,
   withAddedItem,
@@ -14,6 +14,7 @@ import {
   withCategory,
   withCodedValue,
   withExamType,
+  withFollowedProposals,
   withMeasurement,
   withPersonalTemplate,
   withPhrase,
@@ -111,10 +112,10 @@ export function UltrasoundReportForm({
       change(withPhrase(exam, values, regionId, phrase));
     },
     onMeasurement: (measurementId, item, value) => {
-      change(withMeasurement(values, measurementId, item, value));
+      change(withFollowedProposals(exam, values, withMeasurement(values, measurementId, item, value)));
     },
     onCodedValue: (fieldId, item, code) => {
-      change(withCodedValue(values, fieldId, item, code));
+      change(withFollowedProposals(exam, values, withCodedValue(values, fieldId, item, code)));
     },
     onAnswers: (classificationId, item, answers) => {
       change(withAnswers(exam, values, classificationId, item, answers));
@@ -270,6 +271,7 @@ export function UltrasoundReportForm({
           classification={classification}
           itemLabel={null}
           entry={classificationValue(values, classification.id, null)}
+          proposal={classificationProposal(exam, values, classification, null)}
           disabled={disabled}
           onAnswers={(answers) => {
             handlers.onAnswers(classification.id, null, answers);

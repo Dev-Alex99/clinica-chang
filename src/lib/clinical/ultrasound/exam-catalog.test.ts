@@ -17,6 +17,17 @@ const DEFINITIONS = SHIPPED_ULTRASOUND_EXAM_DEFINITIONS.map((definition) => [
   definition,
 ] as const);
 
+function ruleClassification(rule: unknown) {
+  return {
+    kind: "categorical",
+    id: "graded",
+    labelPt: "Graduação",
+    groupId: null,
+    categories: [{ code: "A", labelPt: "A", descriptionPt: "A.", recommendationPt: null }],
+    proposalRules: [rule],
+  };
+}
+
 describe("ultrasound exam catalogue integrity", () => {
   it("ships the three templates of before spec 04 as definitions", () => {
     expect(currentUltrasoundExamDefinitions().map((definition) => definition.namePt)).toEqual(
@@ -87,6 +98,21 @@ describe("ultrasound exam catalogue integrity", () => {
       "a calculator with a wrong binding",
       { calculators: [{ calculatorId: "robinson_crl", inputs: { valueMm: "spleen_length" }, groupId: null }] },
       /binds valueMm instead of crownRumpLengthMm/,
+    ],
+    [
+      "a proposal rule naming an unknown category",
+      { classifications: [ruleClassification({ category: "X", when: [{ source: "measurement", id: "spleen_length", op: "gt", value: 1 }] })] },
+      /rule names unknown category X/,
+    ],
+    [
+      "a proposal rule reading an unknown measurement",
+      { classifications: [ruleClassification({ category: "A", when: [{ source: "measurement", id: "nope", op: "gt", value: 1 }] })] },
+      /rule reads unknown measurement nope/,
+    ],
+    [
+      "a proposal rule reading an unknown coded field",
+      { classifications: [ruleClassification({ category: "A", when: [{ source: "coded", id: "nope", codes: ["YES"] }] })] },
+      /rule reads unknown coded field nope/,
     ],
   ])("rejects a definition with %s", (_name, change, message) => {
     const parsed = ultrasoundExamDefinitionSchema.safeParse({ ...ABDOMEN_TOTAL_V1, ...change });

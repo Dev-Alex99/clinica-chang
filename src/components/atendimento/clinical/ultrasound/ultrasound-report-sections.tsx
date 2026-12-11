@@ -3,7 +3,7 @@
 import { useId } from "react";
 import type { ClassificationAnswers } from "@/lib/clinical/ultrasound/classification";
 import type { UltrasoundExamDefinition, UltrasoundGroup, UltrasoundRegion } from "@/lib/clinical/ultrasound/exam-definition";
-import { classificationValue, itemsOf } from "@/lib/clinical/ultrasound/report-evaluation";
+import { classificationProposal, classificationValue, itemsOf } from "@/lib/clinical/ultrasound/report-evaluation";
 import type { UltrasoundReportValues } from "@/lib/clinical/ultrasound/report-payload";
 import { appendDictatedText } from "../text-append";
 import { VoiceDictationButton } from "../voice-dictation-button";
@@ -145,6 +145,7 @@ export function GroupSection({ group, definition, values, disabled, handlers }: 
                 classification={classification}
                 itemLabel={itemLabel}
                 entry={classificationValue(values, classification.id, item)}
+                proposal={classificationProposal(definition, values, classification, item)}
                 disabled={disabled}
                 onAnswers={(answers) => {
                   handlers.onAnswers(classification.id, item, answers);

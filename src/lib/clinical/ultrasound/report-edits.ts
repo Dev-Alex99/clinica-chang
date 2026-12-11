@@ -1,6 +1,7 @@
 import { proposeCategory } from "./classification";
 import type { ClassificationAnswers } from "./classification";
 import type { UltrasoundExamDefinition } from "./exam-definition";
+import { classificationProposal, classificationValue, itemsOf } from "./report-evaluation";
 import { newUltrasoundReportValues } from "./report-payload";
 import type { UltrasoundReportValues } from "./report-payload";
 
@@ -117,6 +118,39 @@ export function withAnswers(
 
 function withoutClassification(values: UltrasoundReportValues, classificationId: string, item: number | null) {
   return values.classifications.filter((entry) => !(entry.classificationId === classificationId && entry.item === item));
+}
+
+function ruleProposalCode(
+  definition: UltrasoundExamDefinition,
+  values: UltrasoundReportValues,
+  classification: UltrasoundExamDefinition["classifications"][number],
+  item: number | null,
+): string | null {
+  const proposal = classificationProposal(definition, values, classification, item);
+  return proposal?.status === "OK" ? proposal.category.code : null;
+}
+
+/**
+ * `after` (an edit of `before`'s values) with each threshold-rule classification still following
+ * its proposal: the kept category moves with the values while it is empty or the previous proposal;
+ * a category the doctor chose stays.
+ */
+export function withFollowedProposals(
+  definition: UltrasoundExamDefinition,
+  before: UltrasoundReportValues,
+  after: UltrasoundReportValues,
+): UltrasoundReportValues {
+  let next = after;
+  for (const classification of definition.classifications) {
+    if (classification.kind !== "categorical" || classification.proposalRules === undefined) continue;
+    for (const item of itemsOf(after, classification.groupId)) {
+      const kept = classificationValue(after, classification.id, item)?.category ?? null;
+      const proposed = ruleProposalCode(definition, after, classification, item);
+      if (kept === proposed || (kept !== null && kept !== ruleProposalCode(definition, before, classification, item))) continue;
+      next = withCategory(next, classification.id, item, proposed);
+    }
+  }
+  return next;
 }
 
 /** The category the doctor keeps (`null` clears it). */

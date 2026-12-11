@@ -2,7 +2,7 @@ import { z } from "zod";
 import { CALCULATOR_IDS } from "../calculators/calculator-registry";
 import type { CalculatorId } from "../calculators/calculator-registry";
 import { classificationDefinitionSchema } from "./classification";
-import { codedFieldSchema } from "./coded-field";
+import { codedFieldOption, codedFieldSchema } from "./coded-field";
 import { formulaExpressionSchema, formulaReferences } from "./formula";
 import { ULTRASOUND_CALCULATORS } from "./ultrasound-calculators";
 
@@ -242,6 +242,7 @@ function crossReferenceIssues(definition: UltrasoundExamDefinition): string[] {
   for (const classification of definition.classifications) {
     groupOf(classification.groupId, `Classification ${classification.id}`);
     const codes = classification.categories.map((category) => category.code);
+    if (classification.kind === "categorical") issues.push(...proposalRuleIssues(definition, classification));
     for (const code of duplicates(codes)) issues.push(`Classification ${classification.id} repeats category ${code}`);
     if (classification.kind === "points") {
       for (const id of duplicates(classification.descriptors.map((descriptor) => descriptor.id))) {
@@ -259,6 +260,45 @@ function crossReferenceIssues(definition: UltrasoundExamDefinition): string[] {
       for (const threshold of classification.thresholds) {
         if (!codes.includes(threshold.category)) {
           issues.push(`Classification ${classification.id} threshold names unknown category ${threshold.category}`);
+        }
+      }
+    }
+  }
+  return issues;
+}
+
+/**
+ * What the threshold rules of a categorical classification may read: its own categories, and
+ * measurements, formulas and coded fields of the definition that are exam-wide or in its group.
+ */
+function proposalRuleIssues(
+  definition: UltrasoundExamDefinition,
+  classification: Extract<UltrasoundExamDefinition["classifications"][number], { kind: "categorical" }>,
+): string[] {
+  const issues: string[] = [];
+  const owner = `Classification ${classification.id} rule`;
+  for (const rule of classification.proposalRules ?? []) {
+    if (!classification.categories.some((category) => category.code === rule.category)) {
+      issues.push(`${owner} names unknown category ${rule.category}`);
+    }
+    for (const condition of rule.when) {
+      const kind = condition.source === "coded" ? "coded field" : condition.source;
+      const target =
+        condition.source === "measurement"
+          ? definition.measurements.find((candidate) => candidate.id === condition.id)
+          : condition.source === "formula"
+            ? definition.formulas.find((candidate) => candidate.id === condition.id)
+            : definition.codedFields?.find((candidate) => candidate.id === condition.id);
+      if (target === undefined) {
+        issues.push(`${owner} reads unknown ${kind} ${condition.id}`);
+        continue;
+      }
+      if (target.groupId !== null && target.groupId !== classification.groupId) {
+        issues.push(`${owner} reads ${kind} ${condition.id} of another group`);
+      }
+      if (condition.source === "coded" && "options" in target) {
+        for (const code of condition.codes.filter((candidate) => codedFieldOption(target, candidate) === undefined)) {
+          issues.push(`${owner} names unknown answer ${code} of ${condition.id}`);
         }
       }
     }

@@ -1,9 +1,11 @@
 import { z } from "zod";
+import { proposalRuleSchema } from "./category-rules";
 
 /**
  * Classifications of an ultrasound exam definition, as data (spec 04, D8):
  * - `categorical`: a closed list of categories, each with its pt-BR description and
- *   recommendation (BI-RADS, O-RADS US, carotid stenosis criteria);
+ *   recommendation (BI-RADS, O-RADS US, carotid stenosis criteria), optionally with threshold
+ *   rules over the report's values that propose one (`category-rules.ts`);
  * - `points`: descriptors whose options carry points, and thresholds from the total to a category
  *   (ACR TI-RADS).
  * Either may be per lesion (in a repeatable group). The proposed category is shown while the
@@ -56,7 +58,14 @@ const commonShape = {
 };
 
 export const classificationDefinitionSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("categorical"), ...commonShape }).strict(),
+  z
+    .object({
+      kind: z.literal("categorical"),
+      ...commonShape,
+      /** Threshold rules the engine proposes a category from (ticket 14b); absent: the doctor chooses. */
+      proposalRules: z.array(proposalRuleSchema).min(1).max(20).optional(),
+    })
+    .strict(),
   z
     .object({
       kind: z.literal("points"),
@@ -76,9 +85,12 @@ export type ClassificationCategory = z.infer<typeof classificationCategorySchema
 export type ClassificationAnswers = Readonly<Record<string, readonly string[]>>;
 
 export type CategoryProposal =
-  | { readonly status: "OK"; readonly points: number; readonly category: ClassificationCategory }
+  /** `points` is the total of a `points` classification, `null` for a threshold rule. */
+  | { readonly status: "OK"; readonly points: number | null; readonly category: ClassificationCategory }
   /** A single-choice descriptor is unanswered: no total yet. */
-  | { readonly status: "INCOMPLETE"; readonly missingDescriptorIds: readonly string[] };
+  | { readonly status: "INCOMPLETE"; readonly missingDescriptorIds: readonly string[] }
+  /** No threshold rule holds with the values typed so far. */
+  | { readonly status: "NO_RULE_MET" };
 
 /** The category the answers of a `points` classification reach; answers are assumed valid. */
 export function proposeCategory(classification: PointsClassification, answers: ClassificationAnswers): CategoryProposal {

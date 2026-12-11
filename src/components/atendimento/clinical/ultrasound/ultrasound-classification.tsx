@@ -2,8 +2,7 @@
 
 import { useId } from "react";
 import { categoryOf } from "@/lib/clinical/ultrasound/classification";
-import type { ClassificationAnswers, ClassificationDefinition } from "@/lib/clinical/ultrasound/classification";
-import { classificationProposal } from "@/lib/clinical/ultrasound/report-evaluation";
+import type { CategoryProposal, ClassificationAnswers, ClassificationDefinition } from "@/lib/clinical/ultrasound/classification";
 import type { UltrasoundClassificationValue } from "@/lib/clinical/ultrasound/report-payload";
 import { USG_INPUT_CLASS } from "./ultrasound-fields";
 
@@ -12,19 +11,41 @@ interface ClassificationFieldProps {
   /** "Lesão 2", for a classification per item. */
   readonly itemLabel: string | null;
   readonly entry: UltrasoundClassificationValue | undefined;
+  /** What the engine proposes (`classificationProposal`), `null` when the doctor alone chooses. */
+  readonly proposal: CategoryProposal | null;
   readonly disabled: boolean;
   readonly onAnswers: (answers: ClassificationAnswers) => void;
   readonly onCategory: (category: string | null) => void;
+}
+
+function proposalText(proposal: CategoryProposal): string {
+  switch (proposal.status) {
+    case "OK":
+      return proposal.points === null
+        ? `Proposta pelos critérios: ${proposal.category.labelPt}`
+        : `Proposta: ${proposal.category.labelPt} (${String(proposal.points)} pontos)`;
+    case "INCOMPLETE":
+      return "Proposta: responda a todos os descritores.";
+    case "NO_RULE_MET":
+      return "Proposta: informe as medidas e achados usados pelos critérios.";
+  }
 }
 
 /**
  * A classification of the definition: the descriptors of a `points` one with the proposed category,
  * and the category the doctor keeps, which may differ from the proposal.
  */
-export function ClassificationField({ classification, itemLabel, entry, disabled, onAnswers, onCategory }: ClassificationFieldProps) {
+export function ClassificationField({
+  classification,
+  itemLabel,
+  entry,
+  proposal,
+  disabled,
+  onAnswers,
+  onCategory,
+}: ClassificationFieldProps) {
   const selectId = useId();
   const answers = entry?.answers ?? {};
-  const proposal = classificationProposal(classification, entry);
   const chosen = entry?.category ?? null;
   const chosenCategory = chosen === null ? undefined : categoryOf(classification, chosen);
   const title = itemLabel === null ? classification.labelPt : `${classification.labelPt} — ${itemLabel}`;
@@ -63,9 +84,7 @@ export function ClassificationField({ classification, itemLabel, entry, disabled
         ))}
       {proposal !== null && (
         <p role="status" className="text-xs text-[#263547]">
-          {proposal.status === "OK"
-            ? `Proposta: ${proposal.category.labelPt} (${String(proposal.points)} pontos)`
-            : "Proposta: responda a todos os descritores."}
+          {proposalText(proposal)}
         </p>
       )}
       <div className="flex flex-col gap-1 sm:max-w-sm">

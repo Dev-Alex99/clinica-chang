@@ -1,5 +1,6 @@
 import { categoryOf, proposeCategory } from "./classification";
 import type { CategoryProposal, ClassificationDefinition } from "./classification";
+import { categoryByRules } from "./category-rules";
 import { codedFieldOption } from "./coded-field";
 import { measurementQualifier } from "./exam-definition";
 import type {
@@ -101,13 +102,35 @@ export function computeCalculators(definition: UltrasoundExamDefinition, values:
   );
 }
 
-/** The category a `points` classification proposes for the entry's answers; `null` for `categorical`. */
+/**
+ * The category the engine proposes for one item of a classification: a `points` one from its
+ * answers, a `categorical` one from its threshold rules over the item's values; `null` for a
+ * `categorical` one without rules (the doctor chooses).
+ */
 export function classificationProposal(
+  definition: UltrasoundExamDefinition,
+  values: UltrasoundReportValues,
   classification: ClassificationDefinition,
-  entry: UltrasoundClassificationValue | undefined,
+  item: number | null,
 ): CategoryProposal | null {
-  if (classification.kind !== "points") return null;
-  return proposeCategory(classification, entry?.answers ?? {});
+  if (classification.kind === "points") {
+    return proposeCategory(classification, classificationValue(values, classification.id, item)?.answers ?? {});
+  }
+  if (classification.proposalRules === undefined) return null;
+  const formulas = computeFormulas(definition, values);
+  const code = categoryByRules(classification.proposalRules, {
+    measurement: (id) => measurementValue(values, id, itemOfMeasurement(definition, id, item)),
+    formula: (id) => {
+      const found = formulas.find((entry) => entry.formula.id === id && (entry.formula.groupId === null || entry.item === item));
+      return found?.result.status === "OK" ? found.result.value : null;
+    },
+    coded: (id) => {
+      const field = definition.codedFields?.find((candidate) => candidate.id === id);
+      return codedValue(values, id, field?.groupId === null ? null : item);
+    },
+  });
+  const category = code === null ? undefined : categoryOf(classification, code);
+  return category === undefined ? { status: "NO_RULE_MET" } : { status: "OK", points: null, category };
 }
 
 export function codedValue(values: UltrasoundReportValues, fieldId: string, item: number | null): string | null {
