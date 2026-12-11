@@ -41,6 +41,20 @@ describe("Pediatria growth summary (spec 04, ticket 09)", () => {
     ]);
   });
 
+  it("reads no WHO z-score before term-equivalent age and points to the preterm curves (review I9)", async () => {
+    renderInClinic(
+      <PediatricGrowthSummary
+        patient={{ ageDays: 50, sex: "MALE" }}
+        measurements={{ weightKg: 2.9, lengthHeightCm: null, headCircumferenceCm: null }}
+        values={{ gestationalAgeWeeks: 32, gestationalAgeDays: 0 }}
+      />,
+    );
+
+    expect(await screen.findByText(/Antes do termo corrigido: usar curvas de prematuro \(Fenton\/INTERGROWTH-21st\)/)).toBeDefined();
+    expect(screen.getByText(/faltam 6 dias para o termo corrigido/)).toBeDefined();
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
   it("asks for the measurements in Sinais vitais before loading the curves", () => {
     renderInClinic(
       <PediatricGrowthSummary

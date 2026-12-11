@@ -81,6 +81,8 @@ export interface GrowthCurve {
   readonly indicator: GrowthIndicator;
   readonly points: readonly GrowthCurvePoint[];
   readonly bands: readonly PercentileCurvePoint[];
+  /** Measurements of a preterm child before term-equivalent age, left off the WHO curve (review I9). */
+  readonly pretermPointCount: number;
 }
 
 export function growthCurve(
@@ -94,10 +96,15 @@ export function growthCurve(
   if (indicator === null || line === undefined || (patient.sex !== "MALE" && patient.sex !== "FEMALE")) return null;
   const lastDay = indicator === "HEAD_CIRCUMFERENCE_FOR_AGE" ? LAST_RECUMBENT_DAY : LAST_GROWTH_DAY;
   const points: GrowthCurvePoint[] = [];
+  let pretermPointCount = 0;
   for (const point of chartPoints(line, null)) {
     const chronological = ageInDays(patient.birthDate, new Date(point.time));
     if (chronological < 0 || chronological > lastDay) continue;
     const age = growthAge(who, chronological, birth);
+    if (age.status === "PRETERM_CURVES") {
+      pretermPointCount += 1;
+      continue;
+    }
     const result = who.assessGrowth({ indicator, sex: patient.sex, ageDays: age.ageDays, value: point.value });
     points.push({
       time: point.time,
@@ -108,7 +115,9 @@ export function growthCurve(
       percentile: result.status === "OK" ? result.value.percentile : null,
     });
   }
-  if (points.length === 0) return null;
+  if (points.length === 0) {
+    return pretermPointCount === 0 ? null : { indicator, points, bands: [], pretermPointCount };
+  }
   const ages = points.map((point) => point.ageDays);
   const first = Math.min(...ages);
   const last = Math.max(...ages);
@@ -122,5 +131,5 @@ export function growthCurve(
     toAgeDays,
     stepDays: Math.max(1, Math.round((toAgeDays - fromAgeDays) / CURVE_SAMPLES)),
   });
-  return { indicator, points, bands };
+  return { indicator, points, bands, pretermPointCount };
 }

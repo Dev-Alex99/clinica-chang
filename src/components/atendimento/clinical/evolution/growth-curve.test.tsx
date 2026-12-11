@@ -36,6 +36,8 @@ function series(code: string, displayPt: string, category: string, unit: string,
  */
 const SERIES = [
   series("WEIGHT", "Peso (kg)", "VITAL", "kg", [
+    // 50 days old, 20 days before term-equivalent age: off the WHO curve (review I9).
+    point("2026-02-20T15:00:00.000Z", 2.1, "TRIAGE"),
     point("2026-03-12T15:00:00.000Z", 3.346, "TRIAGE"),
     point("2026-07-01T15:00:00.000Z", 6.1, "CONSULTATION"),
   ]),
@@ -70,6 +72,7 @@ describe("growth curve mode of Evolução (spec 04, ticket 09)", () => {
     expect(chart.getAttribute("aria-label")).toContain("faixas de percentil P3 a P97");
     expect(chart.querySelectorAll("[data-percentile-band]")).toHaveLength(2);
     expect(chart.querySelectorAll("[data-patient-point]")).toHaveLength(2);
+    expect(screen.getByText(/1 medida antes do termo corrigido fora da curva da OMS: usar curvas de prematuro \(Fenton\/INTERGROWTH-21st\)/)).toBeDefined();
     const legend = screen.getByRole("list", { name: "Legenda da curva de crescimento" });
     expect(within(legend).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
       "Paciente",

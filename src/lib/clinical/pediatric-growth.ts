@@ -29,28 +29,65 @@ export interface BirthGestationalAge {
   readonly days: number | null;
 }
 
-/** The age a measurement is read at: the corrected age when it applies, else the chronological one. */
-export interface GrowthAge {
-  readonly chronologicalAgeDays: number;
-  readonly ageDays: number;
-  readonly corrected: CorrectedAge | null;
-}
+const TERM_DAYS = 40 * 7;
+
+/**
+ * Why a preterm child's measurement is not read on the WHO curves (review I9):
+ * - `BEFORE_TERM_EQUIVALENT`: the corrected age is still negative. The WHO standards start at
+ *   term; a preterm growth chart applies (Fenton & Kim, BMC Pediatr 2013;13:59; INTERGROWTH-21st,
+ *   Villar et al., Lancet Glob Health 2015;3:e681).
+ * - `GESTATIONAL_AGE_BELOW_22_WEEKS`: under two years, the correction is validated from 22+0 weeks
+ *   only (`correctedAge`), so neither the corrected nor the chronological age is safe to read.
+ * Pending clinical validation (Dra. Adalfa).
+ */
+export type PretermCurvesReason = "BEFORE_TERM_EQUIVALENT" | "GESTATIONAL_AGE_BELOW_22_WEEKS";
+
+/** What the doctor reads instead of a WHO z-score while `PRETERM_CURVES` applies. */
+export const PRETERM_CURVES_ADVICE_PT_BR = "usar curvas de prematuro (Fenton/INTERGROWTH-21st)";
+
+/**
+ * The age a measurement is read at: on the WHO curves, the corrected age when it applies, else
+ * the chronological one; or no WHO reading at all, for a preterm child a preterm chart covers.
+ */
+export type GrowthAge =
+  | {
+      readonly status: "WHO";
+      readonly chronologicalAgeDays: number;
+      readonly ageDays: number;
+      readonly corrected: CorrectedAge | null;
+    }
+  | {
+      readonly status: "PRETERM_CURVES";
+      readonly reason: PretermCurvesReason;
+      readonly chronologicalAgeDays: number;
+      readonly prematurityDays: number;
+    };
 
 export function growthAge(
   who: Pick<WhoGrowthModule, "correctedAge">,
   chronologicalAgeDays: number,
   birth: BirthGestationalAge,
 ): GrowthAge {
+  const chronological: GrowthAge = { status: "WHO", chronologicalAgeDays, ageDays: chronologicalAgeDays, corrected: null };
   if (birth.weeks === null) {
-    return { chronologicalAgeDays, ageDays: chronologicalAgeDays, corrected: null };
+    return chronological;
   }
-  const result = who.correctedAge({
-    gestationalAgeAtBirthDays: birth.weeks * 7 + (birth.days ?? 0),
-    chronologicalAgeDays,
-  });
-  return result.status === "OK"
-    ? { chronologicalAgeDays, ageDays: result.value.correctedAgeDays, corrected: result.value }
-    : { chronologicalAgeDays, ageDays: chronologicalAgeDays, corrected: null };
+  const gestationalAgeAtBirthDays = birth.weeks * 7 + (birth.days ?? 0);
+  const result = who.correctedAge({ gestationalAgeAtBirthDays, chronologicalAgeDays });
+  if (result.status === "OK") {
+    return { status: "WHO", chronologicalAgeDays, ageDays: result.value.correctedAgeDays, corrected: result.value };
+  }
+  if (result.status !== "OUT_OF_RANGE" || chronologicalAgeDays > LAST_RECUMBENT_DAY) {
+    return chronological;
+  }
+  const prematurityDays = TERM_DAYS - gestationalAgeAtBirthDays;
+  if (result.input === "gestationalAgeAtBirthDays" && gestationalAgeAtBirthDays < result.min) {
+    return { status: "PRETERM_CURVES", reason: "GESTATIONAL_AGE_BELOW_22_WEEKS", chronologicalAgeDays, prematurityDays };
+  }
+  if (result.input === "chronologicalAgeDays" && chronologicalAgeDays < result.min) {
+    return { status: "PRETERM_CURVES", reason: "BEFORE_TERM_EQUIVALENT", chronologicalAgeDays, prematurityDays };
+  }
+  return chronological;
 }
 
 /** The length/height to read on the curves: the measured one, adjusted when the position is not WHO's for the age. */
@@ -93,6 +130,9 @@ export interface PediatricGrowthInput {
 
 export function assessPediatricGrowth(who: WhoGrowthModule, input: PediatricGrowthInput): PediatricGrowthAssessment {
   const age = growthAge(who, input.chronologicalAgeDays, input.birth);
+  if (age.status === "PRETERM_CURVES") {
+    return { age, rows: [] };
+  }
   const { weightKg, lengthHeightCm, headCircumferenceCm } = input.measurements;
   const rows: GrowthRow[] = [];
   const add = (indicator: GrowthIndicator, value: number, adjusted: boolean): void => {
