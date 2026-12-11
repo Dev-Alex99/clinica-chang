@@ -1,6 +1,9 @@
+import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
+import { extractPgConstraint } from "@/db/pg-error";
 import { logger } from "@/lib/logger";
+import { uniqueConflictFor } from "./unique-constraint-conflicts";
 
 /**
  * The one error boundary of the `/api/v1` routes (CODING_STANDARDS §4.4). Every exported route
@@ -11,15 +14,23 @@ import { logger } from "@/lib/logger";
  * 2. a domain error (`code`, `userMessagePtBr` and a 4xx `statusCode`: not found 404, authorization
  *    403, conflicts 409…) answers its own status. Services audit their refusals before throwing;
  * 3. a `ZodError` answers 422 with the field messages;
- * 4. a PostgreSQL unique violation, serialization failure, deadlock or lock timeout (23505, 40001,
- *    40P01, 55P03) answers 409 "reload and try again": two writers raced, nothing was saved;
- * 5. anything else is logged without PII (route, error class, SQLSTATE) and answers 500.
+ * 4. a PostgreSQL unique violation (23505) answers 409 with the message of its constraint
+ *    (`unique-constraint-conflicts.ts`); an unknown constraint answers a generic "already exists" 409
+ *    and is logged by name (a constraint name carries no values), so a missing service check shows;
+ * 5. a serialization failure, deadlock or lock timeout (40001, 40P01, 55P03) answers 409 "reload
+ *    and try again": two writers raced, nothing was saved;
+ * 6. anything else is logged without PII (route, error class, SQLSTATE) and answers 500.
+ *
+ * Next's control-flow errors (`redirect()`, `notFound()`) are rethrown for Next to handle, and a
+ * `mapError` that throws falls back to the defaults.
  */
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const;
 
-/** SQLSTATEs that mean a concurrent writer got there first; retrying after a reload succeeds or explains. */
-const CONFLICT_SQLSTATES = new Set(["23505", "40001", "40P01", "55P03"]);
+const UNIQUE_VIOLATION = "23505";
+
+/** SQLSTATEs that mean a concurrent writer got in the way; retrying after a reload succeeds or explains. */
+const CONFLICT_SQLSTATES = new Set(["40001", "40P01", "55P03"]);
 
 export const CONCURRENT_UPDATE_MESSAGE = "Outro usuário alterou este registro. Recarregue e tente novamente.";
 export const INTERNAL_ERROR_MESSAGE = "Erro interno ao processar a solicitação.";
@@ -133,6 +144,14 @@ function defaultErrorResponse(route: string, error: unknown, options: ApiHandler
     });
   }
   const pgCode = sqlStateOf(error);
+  if (pgCode === UNIQUE_VIOLATION) {
+    const constraint = extractPgConstraint(error);
+    const { conflict, known } = uniqueConflictFor(constraint);
+    if (!known) {
+      logger.warn("Unmapped unique violation in API route", { route, pgCode, constraint: constraint ?? null });
+    }
+    return errorResponse(format, 409, { code: conflict.code, message: conflict.message });
+  }
   if (pgCode !== undefined && CONFLICT_SQLSTATES.has(pgCode)) {
     return errorResponse(format, 409, { code: "CONCURRENT_UPDATE", message: CONCURRENT_UPDATE_MESSAGE });
   }
@@ -158,7 +177,21 @@ export function apiHandler<Args extends unknown[]>(
     try {
       return await handler(...args);
     } catch (error: unknown) {
-      return options.mapError?.(error) ?? defaultErrorResponse(route, error, options);
+      unstable_rethrow(error);
+      return routeErrorResponse(route, error, options) ?? defaultErrorResponse(route, error, options);
     }
   };
+}
+
+/** The route's own `mapError` answer; a mapping that throws is logged and treated as no answer. */
+function routeErrorResponse(route: string, error: unknown, options: ApiHandlerOptions): Response | undefined {
+  try {
+    return options.mapError?.(error);
+  } catch (mappingError: unknown) {
+    logger.error("Route error mapping failed in API route", {
+      route,
+      errorName: mappingError instanceof Error ? mappingError.name : "UnknownError",
+    });
+    return undefined;
+  }
 }

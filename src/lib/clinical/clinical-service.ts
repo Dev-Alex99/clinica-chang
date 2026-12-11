@@ -284,7 +284,7 @@ export async function createClinicalRecord(
       await tx.insert(clinicalRecords).values({
         id: recordId,
         encounterId: encounter.id,
-        patientId: encounter.patientId,
+        patientId: chart.patientId,
         professionalId,
         specialtyId: specialty.id,
         subjective: parsed.subjective ?? null,
@@ -308,7 +308,7 @@ export async function createClinicalRecord(
         action: "CLINICAL_RECORD_CREATED",
         resourceType: "clinical_record",
         resourceId: recordId,
-        patientId: encounter.patientId,
+        patientId: chart.patientId,
         ipAddress: clientMeta?.ipAddress ?? null,
         userAgent: clientMeta?.userAgent ?? null,
         metadata: {

@@ -1,6 +1,6 @@
 import type { AppDatabase, AppTransaction, PlatformDb } from "@/db";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
-import { backendPid, countBlockedBehind } from "./lock-waits";
+import { backendPid, blockedPidsBehind } from "./lock-waits";
 
 /**
  * Deterministic two-writer races (CODING_STANDARDS §5.1). A plain `Promise.all` of two calls only
@@ -42,23 +42,51 @@ export interface RaceBehindLockOptions<Tx> {
   readonly timeoutMs?: number;
 }
 
+/** How long the set of new waiting sessions must stay unchanged before it is credited to a racer. */
+const SETTLE_MS = 50;
+const POLL_MS = 10;
+
+function describeReason(reason: unknown): string {
+  return reason instanceof Error ? `${reason.name}: ${reason.message}` : String(reason);
+}
+
+/**
+ * Waits until racer `index` has queued: at least one session not credited to an earlier racer waits
+ * behind the holder, and that set has stayed the same for {@link SETTLE_MS}, so a racer that queues
+ * two sessions at once is credited with both. Returns the sessions now credited to racers.
+ */
 async function waitUntilQueued(
   observer: Pick<PlatformDb, "execute">,
   holderPid: number,
-  count: number,
-  settled: () => boolean,
+  credited: ReadonlySet<number>,
+  outcome: () => RaceOutcome | undefined,
   index: number,
   timeoutMs: number,
-): Promise<void> {
+): Promise<Set<number>> {
   const deadline = Date.now() + timeoutMs;
-  while ((await countBlockedBehind(observer, holderPid)) < count) {
-    if (settled()) {
-      throw new Error(`Racer ${index} finished without waiting on the held lock: it never takes that lock`);
+  let pending: { readonly key: string; readonly since: number } | undefined;
+  for (;;) {
+    const blocked = await blockedPidsBehind(observer, holderPid);
+    const fresh = blocked.filter((pid) => !credited.has(pid));
+    if (fresh.length > 0) {
+      const key = fresh.join(",");
+      if (pending?.key !== key) {
+        pending = { key, since: Date.now() };
+      } else if (Date.now() - pending.since >= SETTLE_MS) {
+        return new Set([...credited, ...blocked]);
+      }
+    } else {
+      pending = undefined;
+      const settled = outcome();
+      if (settled !== undefined) {
+        const why = settled.status === "rejected" ? ` (it threw ${describeReason(settled.reason)})` : ": it never takes that lock";
+        throw new Error(`Racer ${index} finished without waiting on the held lock${why}`);
+      }
     }
     if (Date.now() > deadline) {
       throw new Error(`Racer ${index} did not queue behind backend ${holderPid} within ${timeoutMs} ms`);
     }
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
   }
 }
 
@@ -66,6 +94,11 @@ async function waitUntilQueued(
  * Holds a lock in a transaction of its own, launches `racers` one by one while it is held (each
  * must be seen waiting on it), releases it and returns every racer's outcome in launch order.
  * A racer that never waits on the lock fails the test, so a path that skips the lock is caught.
+ *
+ * Racers are told apart by the backend PIDs that wait behind the holder: each must add a session
+ * no earlier racer was credited with. A racer may queue several sessions if it queues them
+ * together (within {@link SETTLE_MS}); one it queues later would be credited to the next racer, so
+ * keep one racer to one call that takes the lock.
  */
 export async function raceBehindLock<Tx extends Pick<PlatformDb, "execute">>(
   options: RaceBehindLockOptions<Tx>,
@@ -77,21 +110,16 @@ export async function raceBehindLock<Tx extends Pick<PlatformDb, "execute">>(
     await open(async (tx) => {
       await hold(tx);
       const holderPid = await backendPid(tx);
+      let credited: ReadonlySet<number> = new Set();
       for (const [index, racer] of racers.entries()) {
-        let done = false;
+        let outcome: RaceOutcome | undefined;
         launched.push(
           racer().then(
-            (value): RaceOutcome => {
-              done = true;
-              return { status: "fulfilled", value };
-            },
-            (reason: unknown): RaceOutcome => {
-              done = true;
-              return { status: "rejected", reason };
-            },
+            (value): RaceOutcome => (outcome = { status: "fulfilled", value }),
+            (reason: unknown): RaceOutcome => (outcome = { status: "rejected", reason }),
           ),
         );
-        await waitUntilQueued(observer, holderPid, index + 1, () => done, index, timeoutMs);
+        credited = await waitUntilQueued(observer, holderPid, credited, () => outcome, index, timeoutMs);
       }
     });
   } finally {

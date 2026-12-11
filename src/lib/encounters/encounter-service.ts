@@ -743,18 +743,8 @@ export function mapEncounterRouteError(error: unknown): NextResponse | undefined
       { status: 400, headers: { "Cache-Control": "no-store" } },
     );
   }
-  if (pgCode === "23505") {
-    return NextResponse.json(
-      {
-        type: "about:blank",
-        title: "Conflict",
-        status: 409,
-        code: "ENCOUNTER_CONFLICT",
-        detail: "Este agendamento já possui um atendimento registrado.",
-      },
-      { status: 409, headers: { "Cache-Control": "no-store" } },
-    );
-  }
-
+  // A unique violation falls through to apiHandler, which answers it by constraint name
+  // (`encounters_appointment_id_unique` is ENCOUNTER_CONFLICT), so another table's 23505 is not
+  // reported as "this appointment already has an encounter".
   return undefined;
 }

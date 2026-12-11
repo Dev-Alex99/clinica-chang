@@ -12,6 +12,8 @@ import {
   saveProfessionalSchedules,
 } from "@/lib/schedules/schedule-service";
 import type { SaveProfessionalSchedulesInput } from "@/lib/schedules/schedule-service";
+import { lockProfessionalSchedule } from "@/db/row-locks";
+import { fulfilledValue, inScope, raceBehindLock } from "@/test/concurrency";
 import { createTestClinic, openClinicOwnerDatabase, openTestDatabases } from "@/test/test-clinic";
 import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 
@@ -247,5 +249,22 @@ describe("saving working hours versions them instead of rewriting history (clini
     expect(await listProfessionalSchedules(clinic.scope, secretary, { professionalId })).toEqual([]);
     expect((await dayGrid(professionalId, MONDAY))?.slots.map((slot) => slot.startLabel)).toEqual(["08:00", "08:30"]);
     expect((await dayGrid(professionalId, NEXT_MONDAY))?.slots).toEqual([]);
+  });
+
+  it("serializes deleting a window with saving its professional's hours", async () => {
+    const professionalId = await createProfessional("R");
+    const [window] = await saveHours(professionalId, [
+      { dayOfWeek: 1, startTime: "08:00", endTime: "09:00", slotDurationMinutes: 30 },
+    ]);
+
+    const [deleted] = await raceBehindLock({
+      observer: databases.owner,
+      open: inScope(clinic.scope),
+      hold: (tx) => lockProfessionalSchedule(tx, professionalId),
+      racers: [() => deleteProfessionalScheduleBlock(clinic.scope, secretary, window?.id ?? "", CLIENT_META)],
+    });
+
+    expect(fulfilledValue(deleted)).toMatchObject({ id: window?.id });
+    expect(await listProfessionalSchedules(clinic.scope, secretary, { professionalId })).toEqual([]);
   });
 });

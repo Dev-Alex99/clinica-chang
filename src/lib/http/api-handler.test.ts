@@ -1,3 +1,4 @@
+import { notFound, redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import { DatabaseError } from "pg";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -6,14 +7,16 @@ import { AuthorizationError } from "@/lib/auth/rbac";
 import { EncounterNotFoundError } from "@/lib/encounters/encounter-errors";
 import { logger } from "@/lib/logger";
 import { apiHandler, CONCURRENT_UPDATE_MESSAGE, INTERNAL_ERROR_MESSAGE } from "./api-handler";
+import { DUPLICATE_RECORD_CONFLICT } from "./unique-constraint-conflicts";
 
 const ROUTE = "POST /api/v1/example";
 
-function pgError(code: string): DatabaseError {
-  const error = new DatabaseError("duplicate key value violates unique constraint \"uq_patient_cpf\"", 0, "error");
+function pgError(code: string, constraint?: string): DatabaseError {
+  const error = new DatabaseError(`duplicate key value violates unique constraint "${constraint ?? "?"}"`, 0, "error");
   error.code = code;
   error.severity = "ERROR";
   error.detail = "Key (cpf)=(52998224725) already exists.";
+  error.constraint = constraint;
   return error;
 }
 
@@ -80,15 +83,68 @@ describe("apiHandler", () => {
     );
   });
 
-  it("answers 409 to a unique violation, a serialization failure, a deadlock and a lock timeout, never 500", async () => {
-    for (const code of ["23505", "40001", "40P01", "55P03"]) {
+  it("answers 409 'reload and try again' to a serialization failure, a deadlock and a lock timeout, never 500", async () => {
+    for (const code of ["40001", "40P01", "55P03"]) {
       expect(await respond(drizzleWrapped(pgError(code)))).toEqual({
         status: 409,
         body: { error: { code: "CONCURRENT_UPDATE", message: CONCURRENT_UPDATE_MESSAGE } },
         cacheControl: "no-store",
       });
     }
-    expect((await respond(pgError("23505"))).status).toBe(409);
+    expect((await respond(pgError("40001"))).status).toBe(409);
+  });
+
+  it("answers a violation of a known unique constraint with that constraint's own 409, without logging", async () => {
+    const warned = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+
+    expect(await respond(drizzleWrapped(pgError("23505", "uq_patients_clinic_cpf")))).toEqual({
+      status: 409,
+      body: { error: { code: "DUPLICATE_PATIENT", message: "Já existe um paciente cadastrado com este CPF." } },
+      cacheControl: "no-store",
+    });
+    expect((await respond(pgError("23505", "uq_rooms_clinic_code"))).body.error.code).toBe("ROOM_ALREADY_EXISTS");
+    expect(warned).not.toHaveBeenCalled();
+  });
+
+  it("answers a violation of an unknown unique constraint with a generic duplicate 409 and logs the constraint name", async () => {
+    const warned = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+
+    for (const constraint of ["uq_something_new", undefined, "constructor"]) {
+      expect(await respond(drizzleWrapped(pgError("23505", constraint)))).toEqual({
+        status: 409,
+        body: { error: { code: DUPLICATE_RECORD_CONFLICT.code, message: DUPLICATE_RECORD_CONFLICT.message } },
+        cacheControl: "no-store",
+      });
+    }
+    expect(warned).toHaveBeenCalledWith("Unmapped unique violation in API route", {
+      route: ROUTE,
+      pgCode: "23505",
+      constraint: "uq_something_new",
+    });
+    expect(warned).toHaveBeenCalledWith("Unmapped unique violation in API route", { route: ROUTE, pgCode: "23505", constraint: null });
+    expect(JSON.stringify(warned.mock.calls)).not.toContain("52998224725");
+  });
+
+  it("falls back to the defaults, and logs, when the route's own mapping throws", async () => {
+    const logged = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    const mapError = (): Response => {
+      throw new TypeError("broken mapping");
+    };
+
+    expect((await respond(new EncounterNotFoundError("e-1"), { mapError })).status).toBe(404);
+    expect(await respond(drizzleWrapped(pgError("23503")), { mapError })).toMatchObject({
+      status: 500,
+      body: { error: { code: "INTERNAL_ERROR" } },
+    });
+    expect(logged).toHaveBeenCalledWith("Route error mapping failed in API route", { route: ROUTE, errorName: "TypeError" });
+  });
+
+  it("rethrows Next's control-flow errors (redirect, notFound) instead of answering them", async () => {
+    const redirecting = apiHandler(ROUTE, async (): Promise<Response> => redirect("/login"));
+    const missing = apiHandler(ROUTE, async (): Promise<Response> => notFound());
+
+    await expect(redirecting()).rejects.toMatchObject({ digest: expect.stringContaining("NEXT_REDIRECT") });
+    await expect(missing()).rejects.toMatchObject({ digest: expect.stringContaining("NEXT_HTTP_ERROR_FALLBACK;404") });
   });
 
   it("logs anything else without its message or details and answers 500", async () => {
@@ -117,7 +173,7 @@ describe("apiHandler", () => {
       error instanceof EncounterNotFoundError ? NextResponse.json({ custom: true }, { status: 410 }) : undefined;
 
     expect(await respond(new EncounterNotFoundError("e-1"), { mapError })).toMatchObject({ status: 410, body: { custom: true } });
-    expect((await respond(drizzleWrapped(pgError("23505")), { mapError })).status).toBe(409);
+    expect((await respond(drizzleWrapped(pgError("40001")), { mapError })).status).toBe(409);
   });
 
   it("renders the defaults as RFC 7807 problems for the routes that use them", async () => {

@@ -80,4 +80,38 @@ describe("raceBehindLock", () => {
       }),
     ).rejects.toThrow("Racer 0 finished without waiting on the held lock");
   });
+
+  it("names the error of a racer that failed before it queued", async () => {
+    const key = randomInt(1, 2 ** 31);
+
+    await expect(
+      raceBehindLock({
+        observer: databases.owner,
+        open: inDatabase(databases.owner),
+        hold: (tx) => takeLock(tx, key),
+        racers: [() => Promise.reject(new RangeError("fixture is wrong"))],
+      }),
+    ).rejects.toThrow("Racer 0 finished without waiting on the held lock (it threw RangeError: fixture is wrong)");
+  });
+
+  it("still catches a racer that skips the lock after a racer that queued two sessions", async () => {
+    const key = randomInt(1, 2 ** 31);
+    const order: string[] = [];
+
+    await expect(
+      raceBehindLock({
+        observer: databases.owner,
+        open: inDatabase(databases.owner),
+        hold: (tx) => takeLock(tx, key),
+        racers: [
+          async () => {
+            const first = lockingCall(key, order, "a")();
+            const second = lockingCall(key, order, "b")();
+            return Promise.all([first, second]);
+          },
+          () => databases.app.execute(sql`SELECT 1`),
+        ],
+      }),
+    ).rejects.toThrow("Racer 1 finished without waiting on the held lock");
+  });
 });

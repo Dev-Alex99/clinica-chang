@@ -23,7 +23,6 @@ export const GET = apiHandler("GET /api/v1/painel/calls", async (request: NextRe
     const { actor, scope } = tenant;
     const payload = await getPainelCalls(scope, actor);
     return jsonResponse({ data: payload }, 200);
-  
   }
 
   const tvDevice = await getCurrentTvDevice();

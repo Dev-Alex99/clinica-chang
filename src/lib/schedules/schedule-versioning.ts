@@ -123,12 +123,21 @@ export async function saveScheduleVersion(
  * Takes one weekly window out of the professional's hours from `today` on. A window that governed
  * past days is closed on the day before, so those days keep it; one that only starts today or
  * later is removed. Returns the row, or `undefined` when no current or upcoming window has `id`.
+ * Takes the professional's schedule lock first, so it never interleaves with `saveScheduleVersion`.
  */
 export async function retireScheduleWindow(
   tx: TenantTx,
   id: string,
   today: string,
 ): Promise<typeof professionalSchedules.$inferSelect | undefined> {
+  const [owner] = await tx
+    .select({ professionalId: professionalSchedules.professionalId })
+    .from(professionalSchedules)
+    .where(eq(professionalSchedules.id, id));
+  if (owner === undefined) {
+    return undefined;
+  }
+  await lockProfessionalSchedule(tx, owner.professionalId);
   const notEnded = and(
     eq(professionalSchedules.id, id),
     or(isNull(professionalSchedules.validUntil), gte(professionalSchedules.validUntil, today)),

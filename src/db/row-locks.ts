@@ -69,10 +69,11 @@ export async function lockProfessionalQueue(tx: TenantTx, professionalId: string
 
 /**
  * Level 1: serializes saving one professional's working hours, which reads the windows in force
- * and then writes the new version (`saveScheduleVersion`).
+ * and then writes the new version (`saveScheduleVersion`), with retiring one of its windows
+ * (`retireScheduleWindow`).
  */
 export async function lockProfessionalSchedule(tx: TenantTx, professionalId: string): Promise<void> {
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${professionalId}, 1))`);
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`schedule:${tx.__tenant}:${professionalId}`}, 0))`);
 }
 
 /**
