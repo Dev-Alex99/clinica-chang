@@ -537,6 +537,7 @@ function EncounterWorkspace({
                 store={store}
                 encounterId={encounter.id}
                 patientBirthDate={encounter.patient.birthDate}
+                patientSex={encounter.patient.biologicalSex}
                 isSigned={isSigned}
                 draftUpdatedAt={record !== null && !isSigned ? record.updatedAt : null}
                 onPromoteCode={promoteCode}

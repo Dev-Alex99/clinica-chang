@@ -221,7 +221,7 @@ describe("Patient chronic conditions service integration tests", () => {
         clinic.scope,
         doctorActor,
         patientId,
-        { description: "Condição com CID inexistente", cid10Code: "Z99.9" },
+        { description: "Condição com CID inexistente", cid10Code: "U99.9" },
         clientMeta,
       ),
     ).rejects.toBeInstanceOf(ClinicalValidationError);

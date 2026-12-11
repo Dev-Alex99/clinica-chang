@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { createPatientAllergy, listPatientAllergies, updatePatientAllergy } from "@/lib/clinical/allergies-service";
 import { listPendingAllergyReports, reviewAllergyReport } from "@/lib/clinical/allergy-report-service";
+import { searchCid10Codes } from "@/lib/clinical/cid10-search";
 import { searchClinicalCodes } from "@/lib/clinical/clinical-code-search";
 import { convertClinicalRecordForm } from "@/lib/clinical/clinical-record-form-conversion";
 import {
@@ -142,6 +143,13 @@ export const CLINICAL_PROBES: readonly ServiceProbe[] = [
     expect: "noLeak",
     withoutPositiveControl: "the CID-10/CIAP-2 catalogue is global and holds no clinic data",
     run: (w) => searchClinicalCodes(w.scope, w.actors.doctor, { system: "CID10", q: "J0" }),
+  },
+  {
+    operation: searchCid10Codes,
+    scenario: "ranks the CID-10 catalogue by the doctor's own most used codes",
+    expect: "noLeak",
+    withoutPositiveControl: "the ranking counts only codes, and the catalogue is global with no clinic data",
+    run: (w) => searchCid10Codes(w.scope, w.actors.doctor.professionalId, "", 20),
   },
   {
     operation: convertClinicalRecordForm,

@@ -1,4 +1,6 @@
 import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
+import { syncReferenceCatalogs } from "@/db/seed-catalogs";
+import { loadCidCiapCatalog } from "@/lib/catalogs/cid-ciap-catalog-file";
 import { bootstrapClinic } from "@/lib/platform/clinic-bootstrap";
 import type { BootstrapAdmin } from "@/lib/platform/clinic-bootstrap";
 import { openOwnerDatabase } from "./owner-database";
@@ -17,6 +19,30 @@ function bootstrapAdminFromEnv(env: NodeJS.ProcessEnv): BootstrapAdmin | null {
     crm: env.BOOTSTRAP_ADMIN_CRM ?? "",
     ...(signatureTitle.length === 0 ? {} : { signatureTitle }),
   };
+}
+
+/**
+ * The global CID-10 / CIAP-2 catalogs of the deploy bootstrap (spec 04, D9), from the JSON shipped
+ * next to `docker/bootstrap.mjs`: new codes inserted, changed ones updated, dropped ones
+ * deactivated, none deleted. One transaction. Logs only counts.
+ */
+export async function syncReferenceCatalogsFromEnv(
+  env: NodeJS.ProcessEnv,
+  catalogPath: string,
+  log: (message: string) => void,
+): Promise<void> {
+  const catalog = loadCidCiapCatalog(catalogPath);
+  const owner = openOwnerDatabase(env);
+  try {
+    const result = await owner.db.transaction((tx) => syncReferenceCatalogs(tx, catalog));
+    log(
+      `Synced CID-10 catalog (${catalog.cid10.length} codes): ${result.cid10.inserted} inserted, ` +
+        `${result.cid10.updated} updated, ${result.cid10.retired} deactivated.`,
+    );
+    log(`Synced CIAP-2 catalog (${catalog.ciap2.length} codes): ${result.ciap2Inserted} inserted.`);
+  } finally {
+    await owner.end();
+  }
 }
 
 /**

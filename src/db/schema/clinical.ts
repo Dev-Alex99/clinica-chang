@@ -101,6 +101,12 @@ export const clinicalRecords = pgTable(
       sql`(${table.status} = 'DRAFT' AND ${table.signedAt} IS NULL AND ${table.contentHash} IS NULL) OR (${table.status} = 'SIGNED' AND ${table.signedAt} IS NOT NULL AND ${table.contentHash} IS NOT NULL)`,
     ),
     index("idx_clinical_records_patient").on(table.patientId, table.createdAt),
+    /** The professional's records of the last 12 months, for the "mais usados" CID-10 ranking (spec 04, D9). */
+    index("idx_clinical_records_clinic_professional_created").on(
+      table.clinicId,
+      table.professionalId,
+      table.createdAt,
+    ),
     index("idx_clinical_records_payload_gin").using("gin", table.specialtyPayload),
   ],
 );

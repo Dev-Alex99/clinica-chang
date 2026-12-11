@@ -54,6 +54,16 @@ Siguiendo el estándar del **PEC / e-SUS APS**, las evoluciones médicas ambulat
 | **CBO** | *Classificação Brasileira de Ocupações* (6 dígitos) | Asociado al perfil de cada profesional de salud. Ejemplos:<br>• `2251-25` Médico Clínico (*Clínica Geral*)<br>• `2515-10` Psicólogo Clínico (*Psicologia*)<br>• `2251-10` Médico Alergista e Imunologista (*Alergologia*)<br>• `2253-20` Médico em Radiologia e Diagnóstico por Imagem (*Ultrassonografia*) |
 | **CNES** | *Cadastro Nacional de Estabelecimentos de Saúde* (7 dígitos) | Configurado en los datos maestros de la clínica y mostrado en encabezados oficiales de documentos clínicos y futuras exportaciones. |
 
+#### 2.2.1 Fuente y licencia del catálogo CID-10 (spec 04, D9)
+
+- **Fuente:** las tablas oficiales del CID-10 publicadas por **DATASUS / Ministério da Saúde** (`CID10CSV.zip`, versión V2008: `CID-10-CAPITULOS.CSV`, `CID-10-CATEGORIAS.CSV` y `CID-10-SUBCATEGORIAS.CSV`), en `http://www2.datasus.gov.br/cid10/V2008/downloads/CID10CSV.zip`. Descargadas el **2026-12-11**.
+- **Contenido:** todas las categorías (`N39`) y subcategorías (`N39.0`) —14.233 códigos—, con la descripción oficial en pt-BR y la restricción de sexo de DATASUS (`RESTRSEXO`). Una categoría sin subdivisiones toma la restricción de su propia fila; una con subdivisiones, la que comparten todas ellas (si no la comparten, no tiene).
+- **Conversión:** `pnpm catalog:cid10 <carpeta con el zip extraído> <fecha de descarga>` (`src/cli/build-cid10-catalog-main.ts`) reescribe `docker/cid-ciap-catalog.json`: lee los CSV en ISO-8859-1, guarda los códigos con punto (DATASUS escribe `N390`), anota la fuente, la fecha y la atribución en el campo `cid10Source` del propio fichero, conserva como inactivo cualquier código anterior que DATASUS ya no liste y copia CIAP-2 sin cambios.
+- **Carga:** el `bootstrap` de cada despliegue sincroniza `cid10_codes` con el fichero: inserta los nuevos, actualiza descripción, categoría y restricción de sexo, y marca `is_active = false` los que desaparecen. Nunca borra, porque `clinical_records` y `patient_conditions` citan los códigos con FK; un prontuario firmado guarda solo el código y sigue mostrando su descripción.
+- **Licencia y atribución:** la CID-10 es una clasificación de la **Organização Mundial da Saúde (OMS)**; la traducción oficial al portugués es del Centro Colaborador da OMS para a Classificação de Doenças em Português (CBCD/FSP-USP) y DATASUS la publica para uso público en sistemas de información de salud. Toda pantalla o documento que lo requiera cita: *"Fonte: DATASUS/Ministério da Saúde. CID-10 © Organização Mundial da Saúde (OMS); tradução do Centro Colaborador da OMS para a Classificação de Doenças em Português, CBCD/FSP-USP."* Depender de esta atribución es aceptable para CuraDesk (decisión OD2 de Alejandro, 2026-12-11).
+- **Límites conocidos:** la tabla V2008 de DATASUS no trae las actualizaciones posteriores de la OMS (por ejemplo, `U07.1` COVID-19 o `A92.5` Zika). Añadirlas exige una fuente oficial más reciente y repetir la conversión.
+- **CIAP-2:** sin cambios en esta spec; su licencia comercial (WONCA/SBMFC) queda por confirmar.
+
 ---
 
 ## 3. Cumplimiento Regulatorio en Brasil

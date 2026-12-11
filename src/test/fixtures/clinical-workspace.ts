@@ -31,6 +31,7 @@ export const encounter: EncounterWorkspaceData = {
     fullName: "Maria da Silva",
     socialName: null,
     birthDate: "1980-05-20",
+    biologicalSex: "FEMALE",
     cpf: null,
     cns: null,
   },

@@ -37,6 +37,7 @@ function renderEditor(source: CopyForwardSource | null): DraftStore {
       store={store}
       encounterId="0193b7a4-0000-7000-8000-0000000000e1"
       patientBirthDate="1980-05-10"
+      patientSex="FEMALE"
       isSigned={false}
       draftUpdatedAt={null}
       copySource={source}

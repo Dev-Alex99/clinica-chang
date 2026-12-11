@@ -6,6 +6,7 @@ import { doctorActor, secretaryActor } from "@/test/test-actors";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import { searchClinicalCodes } from "./clinical-code-search";
+import { createClinicalRecord, signClinicalRecord } from "./clinical-service";
 
 describe("CID-10 and CIAP-2 catalog search", () => {
   let databases: TestDatabases;
@@ -48,6 +49,74 @@ describe("CID-10 and CIAP-2 catalog search", () => {
 
     const ciapByDesc = await searchClinicalCodes(clinic.scope, doctor, { system: "CIAP2", q: "Rinite" });
     expect(ciapByDesc.items.some((item) => item.code === "R97")).toBe(true);
+  });
+
+  it("finds a CID-10 code typed without accents and with another inflection", async () => {
+    const result = await searchClinicalCodes(clinic.scope, doctor, { system: "CID10", q: "infeccao urinaria" });
+
+    expect(result.items.slice(0, 3).map((item) => item.code)).toContain("N39.0");
+  });
+
+  it("puts the exact code first whether typed with or without the dot", async () => {
+    const withoutDot = await searchClinicalCodes(clinic.scope, doctor, { system: "CID10", q: "N390" });
+    const withDot = await searchClinicalCodes(clinic.scope, doctor, { system: "CID10", q: "n39.0" });
+
+    expect(withoutDot.items[0]?.code).toBe("N39.0");
+    expect(withDot.items[0]?.code).toBe("N39.0");
+    expect(withoutDot.items[0]?.descriptionPt).toBe("Infecção do trato urinário de localização não especificada");
+  });
+
+  it("returns the sex a code is restricted to", async () => {
+    const result = await searchClinicalCodes(clinic.scope, doctor, { system: "CID10", q: "N40" });
+
+    expect(result.items[0]).toMatchObject({ code: "N40", sexRestriction: "MALE" });
+  });
+
+  it("never blocks the signature of a code restricted to the patient's other sex (the SOAP only warns)", async () => {
+    const graph = await clinic.fixtures.encounterGraph(); // fixture patients are FEMALE
+    const encounterId = await clinic.fixtures.encounter({
+      patientId: graph.patientId,
+      professionalId: graph.professionalId,
+      specialtyId: graph.specialtyId,
+      roomId: graph.roomId,
+    });
+    const record = await createClinicalRecord(clinic.scope, doctorActor(graph), {
+      encounterId,
+      subjective: "Sintomas urinários.",
+      primaryCid10Code: "N40",
+      specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 },
+    });
+
+    const signed = await signClinicalRecord(clinic.scope, doctorActor(graph), record.id);
+
+    expect(signed).toMatchObject({ status: "SIGNED", primaryCid10Code: "N40" });
+  });
+
+  it("ranks first the codes the professional used most in the last 12 months", async () => {
+    const graph = await clinic.fixtures.encounterGraph();
+    const frequentUser = doctorActor(graph);
+    for (const code of ["G44.8", "G44.8", "G44.3"]) {
+      const encounterId = await clinic.fixtures.encounter({
+        patientId: graph.patientId,
+        professionalId: graph.professionalId,
+        specialtyId: graph.specialtyId,
+        roomId: graph.roomId,
+      });
+      await createClinicalRecord(clinic.scope, frequentUser, {
+        encounterId,
+        subjective: "Cefaleia recorrente.",
+        primaryCid10Code: code,
+        specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 },
+      });
+    }
+
+    const own = await searchClinicalCodes(clinic.scope, frequentUser, { system: "CID10", q: "cefaleia" });
+    const colleague = await searchClinicalCodes(clinic.scope, doctor, { system: "CID10", q: "cefaleia" });
+
+    expect(own.items.slice(0, 2).map((item) => item.code)).toEqual(["G44.8", "G44.3"]);
+    const emptyQuery = await searchClinicalCodes(clinic.scope, frequentUser, { system: "CID10", q: "" });
+    expect(emptyQuery.items.slice(0, 2).map((item) => item.code)).toEqual(["G44.8", "G44.3"]);
+    expect(colleague.items[0]?.code).not.toBe("G44.8");
   });
 
   it("serves the same catalogs to every clinic", async () => {
