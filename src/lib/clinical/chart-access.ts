@@ -144,8 +144,11 @@ export async function resolveChartAccess(
   return grant === undefined ? { basis: "NONE" } : { basis: "GRANT", grantId: grant.id };
 }
 
-/** {@link resolveChartAccess}, throwing `ChartAccessReasonRequiredError` when there is no basis. */
-export async function assertChartAccess(
+/**
+ * {@link resolveChartAccess}, throwing `ChartAccessReasonRequiredError` when there is no basis.
+ * Module-private (review N6): a clinical read or write opens a {@link PatientChart} instead.
+ */
+async function assertChartAccess(
   tx: TenantTx,
   actor: AuthActor,
   patientId: string,

@@ -27,7 +27,7 @@ import { PatientNotFoundError } from "@/lib/patients/patient-service";
 import { withPsychologistScope } from "@/lib/psychology/psychologist-scope";
 import { loadVisitTriage } from "@/lib/triage/triage-read";
 import type { VisitTriage } from "@/lib/triage/triage-read";
-import { assertChartAccess, chartAccessAuditMetadata } from "./chart-access";
+import { chartAccessAuditMetadata, openPatientChart } from "./chart-access";
 import { selectCurrentMedications } from "./current-medications";
 import type { VitalSignCode, VitalSignSource } from "./vital-sign-codes";
 import { selectLatestVitalSigns } from "./vital-signs-service";
@@ -281,6 +281,8 @@ export async function getPatientSummary(
   const { encounterId } = patientSummaryOptionsSchema.parse(rawOptions);
 
   return scope.run(async (tx) => {
+    // 404 for a patient the clinic does not have, then 403 without a basis (review N6).
+    const chart = await openPatientChart(tx, actor, patientId);
     const [patient] = await tx
       .select({
         id: patients.id,
@@ -290,12 +292,11 @@ export async function getPatientSummary(
         biologicalSex: patients.biologicalSex,
       })
       .from(patients)
-      .where(eq(patients.id, patientId))
+      .where(eq(patients.id, chart.patientId))
       .limit(1);
     if (patient === undefined) {
       throw new PatientNotFoundError(patientId);
     }
-    const access = await assertChartAccess(tx, actor, patientId);
     const visit = encounterId === undefined ? null : await loadVisit(tx, patientId, encounterId);
 
     await recordAuditEvent(tx, {
@@ -307,7 +308,7 @@ export async function getPatientSummary(
       patientId,
       ipAddress: clientMeta?.ipAddress ?? null,
       userAgent: clientMeta?.userAgent ?? null,
-      metadata: { ...chartAccessAuditMetadata(access), variant },
+      metadata: { ...chartAccessAuditMetadata(chart), variant },
     });
 
     const socialName = patient.socialName?.trim() ?? "";
