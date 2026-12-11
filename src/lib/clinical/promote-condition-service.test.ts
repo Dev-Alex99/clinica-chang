@@ -141,7 +141,9 @@ describe("promoteRecordCodeToProblem (spec 03, D4, ticket 08)", () => {
       await waitUntilBlockedBehind(databases.owner, holder, 2);
     });
 
-    expect(await Promise.all(racers)).toEqual([true, false]);
+    // Either may take the lock first (a racer already holding KEY SHARE on the patient skips the
+    // FIFO tuple queue): exactly one creates, the other finds it.
+    expect([...(await Promise.all(racers))].sort()).toEqual([false, true]);
     const summary = await getPatientSummary(clinicA.scope, author, fresh.patientId, { encounterId: fresh.encounterId });
     expect(summary.medical?.activeProblems.filter((problem) => problem.code === "I10")).toHaveLength(1);
   });

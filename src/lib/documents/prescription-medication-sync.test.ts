@@ -257,7 +257,11 @@ describe("prescription → medications in use (spec 03, D9)", () => {
       expect(await medicationsOf(consultation.patientId)).toHaveLength(1);
     });
 
-    it("does not renew a medication that a racing revocation deactivated: it adds it again", async () => {
+    // Both racers already hold a KEY SHARE on the patient row (their inserts' foreign keys), so
+    // PostgreSQL does not queue them FIFO on the upgrade: either may go first. Each order is valid
+    // (revoked then added again, or renewed then kept); what must never happen is the drug ending
+    // inactive, out of "em uso" and of the interaction check.
+    it("keeps the drug in use exactly once when a revocation races a new prescription of it", async () => {
       const consultation = await newConsultation();
       const original = await prescribe(consultation, [AMOXICILLIN_7_DAYS]);
 
@@ -269,7 +273,6 @@ describe("prescription → medications in use (spec 03, D9)", () => {
       expect(outcomes).toEqual(["ok", "ok"]);
       const medications = await medicationsOf(consultation.patientId);
       expect(medications.filter((row) => row.isActive)).toHaveLength(1);
-      expect(medications.find((row) => row.isActive)?.sourceDocumentId).not.toBe(original.id);
     });
   });
 
