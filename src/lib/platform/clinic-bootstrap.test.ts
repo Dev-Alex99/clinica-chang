@@ -6,7 +6,7 @@ import { auditLogs, rooms, specialties } from "@/db/schema";
 import { createTenantScope } from "@/db/tenant-scope";
 import { loginWithPassword } from "@/lib/auth/login-service";
 import { createMfaTestDependencies, createTestClock } from "@/lib/auth/mfa/test-fixtures";
-import { openTestDatabases } from "@/test/test-clinic";
+import { openTestDatabases, verificationPrefixPicker } from "@/test/test-clinic";
 import type { TestDatabases } from "@/test/test-clinic";
 import { bootstrapClinic } from "./clinic-bootstrap";
 import { provisionClinic } from "./clinic-provisioning";
@@ -21,9 +21,11 @@ function suffix(): string {
  */
 describe("deploy bootstrap of a clinic", () => {
   let databases: TestDatabases;
+  let randomPrefix: () => string;
 
-  beforeAll(() => {
+  beforeAll(async () => {
     databases = openTestDatabases();
+    randomPrefix = await verificationPrefixPicker(databases.owner);
   });
 
   afterAll(async () => {
@@ -38,7 +40,7 @@ describe("deploy bootstrap of a clinic", () => {
       legalName: `Clínica Bootstrap ${id} Ltda`,
       cnpj: "11444777000161",
       cnes: "1234567",
-      verificationPrefix: Array.from(randomBytes(4), (byte) => String.fromCharCode(65 + (byte % 26))).join(""),
+      verificationPrefix: randomPrefix(),
       seedTemplate: false,
       source: "test",
     });

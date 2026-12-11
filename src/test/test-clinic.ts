@@ -12,6 +12,7 @@ import * as schema from "@/db/schema";
 import {
   appointments,
   clinicalRecords,
+  clinics,
   encounters,
   patientAllergies,
   patients,
@@ -152,6 +153,28 @@ function uniqueSuffix(): string {
 
 function randomVerificationPrefix(): string {
   return Array.from({ length: 4 }, () => String.fromCharCode(65 + randomInt(26))).join("");
+}
+
+/**
+ * Picks 4-letter verification prefixes that no clinic of the worktree database held when it was
+ * made, nor an earlier pick. Test clinics accumulate there, so a bare random prefix grows likelier
+ * to be taken (backlog 8). For suites that provision clinics outside `createTestClinic`, which
+ * retries on PREFIX_TAKEN itself: make one in `beforeAll` and call it for each clinic.
+ */
+export async function verificationPrefixPicker(owner: AppDatabase): Promise<() => string> {
+  const taken = new Set(
+    (await owner.select({ prefix: clinics.verificationPrefix }).from(clinics)).map((row) => row.prefix),
+  );
+  return () => {
+    for (let attempt = 0; attempt < PREFIX_ATTEMPTS; attempt += 1) {
+      const prefix = randomVerificationPrefix();
+      if (!taken.has(prefix)) {
+        taken.add(prefix);
+        return prefix;
+      }
+    }
+    throw new Error("Could not find a free verification prefix for a test clinic.");
+  };
 }
 
 /**

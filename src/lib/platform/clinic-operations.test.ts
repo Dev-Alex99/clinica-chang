@@ -13,7 +13,7 @@ import type { RequestClientMetadata } from "@/lib/auth/session";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { hashOnboardingToken, validateOnboardingToken } from "@/lib/onboarding/onboarding-service";
 import { getTvDeviceByToken, hashTvDeviceToken } from "@/lib/painel/tv-device-service";
-import { openTestDatabases } from "@/test/test-clinic";
+import { openTestDatabases, verificationPrefixPicker } from "@/test/test-clinic";
 import type { TestDatabases } from "@/test/test-clinic";
 import { addClinicMember, setClinicStatus, updatePlatformAccount } from "./clinic-operations";
 import { provisionClinic } from "./clinic-provisioning";
@@ -24,16 +24,15 @@ function suffix(): string {
   return randomBytes(5).toString("hex");
 }
 
-function randomPrefix(): string {
-  return Array.from(randomBytes(4), (byte) => String.fromCharCode(65 + (byte % 26))).join("");
-}
+let randomPrefix: () => string;
 
 describe("clinic operations", () => {
   let databases: TestDatabases;
   const clock = createTestClock();
 
-  beforeAll(() => {
+  beforeAll(async () => {
     databases = openTestDatabases();
+    randomPrefix = await verificationPrefixPicker(databases.owner);
   });
 
   afterAll(async () => {

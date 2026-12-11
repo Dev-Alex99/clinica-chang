@@ -7,7 +7,7 @@ import { createSession } from "@/lib/auth/session";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { acceptClinicInvitation } from "@/lib/invitations/invitation-acceptance";
 import { provisionClinic } from "@/lib/platform/clinic-provisioning";
-import { openTestDatabases } from "@/test/test-clinic";
+import { openTestDatabases, verificationPrefixPicker } from "@/test/test-clinic";
 import type { TestDatabases } from "@/test/test-clinic";
 import { runClinicAdmin } from "./clinic-admin";
 import type { ClinicAdminDependencies } from "./clinic-admin";
@@ -19,9 +19,7 @@ function suffix(): string {
   return randomBytes(5).toString("hex");
 }
 
-function randomPrefix(): string {
-  return Array.from(randomBytes(4), (byte) => String.fromCharCode(65 + (byte % 26))).join("");
-}
+let randomPrefix: () => string;
 
 describe("clinic admin command: members and shared accounts", () => {
   let databases: TestDatabases;
@@ -91,8 +89,9 @@ describe("clinic admin command: members and shared accounts", () => {
     );
   }
 
-  beforeAll(() => {
+  beforeAll(async () => {
     databases = openTestDatabases();
+    randomPrefix = await verificationPrefixPicker(databases.owner);
   });
 
   beforeEach(() => {

@@ -9,7 +9,7 @@ import { createMfaTestDependencies, createTestClock } from "@/lib/auth/mfa/test-
 import { changeOwnPassword } from "@/lib/auth/password-change-service";
 import { getSessionActor } from "@/lib/auth/session";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { openTestDatabases } from "@/test/test-clinic";
+import { openTestDatabases, verificationPrefixPicker } from "@/test/test-clinic";
 import type { TestDatabases } from "@/test/test-clinic";
 import { provisionClinic } from "./clinic-provisioning";
 import type { ProvisionClinicInput } from "./clinic-provisioning";
@@ -36,16 +36,15 @@ function newClinicInput(overrides: Partial<ProvisionClinicInput> = {}): Provisio
   };
 }
 
-function randomPrefix(): string {
-  return Array.from(randomBytes(4), (byte) => String.fromCharCode(65 + (byte % 26))).join("");
-}
+let randomPrefix: () => string;
 
 describe("clinic provisioning", () => {
   let databases: TestDatabases;
   const clock = createTestClock();
 
-  beforeAll(() => {
+  beforeAll(async () => {
     databases = openTestDatabases();
+    randomPrefix = await verificationPrefixPicker(databases.owner);
   });
 
   afterAll(async () => {
