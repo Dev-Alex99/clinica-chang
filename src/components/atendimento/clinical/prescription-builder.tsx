@@ -298,9 +298,9 @@ export function PrescriptionBuilder({
     return result.ok ? { items: withDraftItem(result.item) } : { error: result.message };
   }
 
-  /** `Ctrl+Enter` issues the prescription from anywhere in the builder. */
+  /** `Ctrl+Enter` issues the prescription from anywhere in the builder; `Ctrl+Shift+Enter` is the close. */
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
-    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey) {
       event.preventDefault();
       event.currentTarget.closest("form")?.requestSubmit();
     }

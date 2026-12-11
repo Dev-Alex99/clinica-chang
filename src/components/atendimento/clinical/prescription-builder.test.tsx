@@ -416,4 +416,33 @@ describe("PrescriptionBuilder", () => {
       ],
     });
   });
+
+  it("leaves Ctrl+Shift+Enter to the close shortcut: it neither issues nor stops the event", async () => {
+    const user = userEvent.setup();
+    fakeApi([]);
+    const issued: Readonly<Record<string, unknown>>[] = [];
+    const postPrescriptions = (payload: Readonly<Record<string, unknown>>): Promise<PostDocumentResult> => {
+      issued.push(payload);
+      return Promise.resolve({ ok: true });
+    };
+    const seenByWindow: boolean[] = [];
+    const listener = (event: KeyboardEvent): void => {
+      if (event.key === "Enter" && event.shiftKey) {
+        seenByWindow.push(event.defaultPrevented);
+      }
+    };
+    window.addEventListener("keydown", listener);
+
+    try {
+      renderInClinic(<Harness postPrescriptions={postPrescriptions} />);
+      await user.type(screen.getByRole("combobox", { name: "Buscar medicamento no catálogo" }), "Paracetamol 500");
+      await user.keyboard("{Enter}");
+      await user.keyboard("{Control>}{Shift>}{Enter}{/Shift}{/Control}");
+
+      expect(seenByWindow).toEqual([false]);
+      expect(issued).toHaveLength(0);
+    } finally {
+      window.removeEventListener("keydown", listener);
+    }
+  });
 });
