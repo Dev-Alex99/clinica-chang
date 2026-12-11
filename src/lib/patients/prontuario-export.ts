@@ -42,6 +42,8 @@ import {
 import { getClinicBranding } from "@/lib/clinic/clinic-branding";
 import type { ClinicProfile } from "@/lib/clinic/clinic-profile";
 import { describeExportAllergyReport, loadExportAllergyReports } from "./prontuario-export-allergy-reports";
+import { exportRecordDetailLinesPtBr, loadExportRecordFiles } from "./prontuario-export-record-details";
+import type { ExportRecordFile } from "./prontuario-export-record-details";
 import type { ExportAllergyReportItem } from "./prontuario-export-allergy-reports";
 import { patientIdParamSchema } from "./patient-schemas";
 import { PatientNotFoundError } from "./patient-service";
@@ -157,6 +159,8 @@ interface ExportSignedRecordItem {
   readonly assessment: string | null;
   readonly plan: string | null;
   readonly vitalSigns: Record<string, unknown> | null;
+  readonly specialtyPayload: Record<string, unknown>;
+  readonly files: readonly ExportRecordFile[];
   readonly primaryCid10Code: string | null;
   readonly secondaryCid10Codes: readonly string[];
   readonly ciap2Codes: readonly string[];
@@ -341,57 +345,6 @@ function formatBahiaDateCompact(date: Date): string {
   const m = parts.find((p) => p.type === "month")?.value ?? "01";
   const d = parts.find((p) => p.type === "day")?.value ?? "01";
   return `${y}${m}${d}`;
-}
-
-function formatVitalSignsSummary(vitalSigns: Record<string, unknown> | null): string | null {
-  if (vitalSigns === null) {
-    return null;
-  }
-  const parts: string[] = [];
-  const readNum = (key: string): number | null => {
-    const val = vitalSigns[key];
-    return typeof val === "number" && Number.isFinite(val) ? val : null;
-  };
-
-  const sbp = readNum("systolicBpMmHg") ?? readNum("systolicBp");
-  const dbp = readNum("diastolicBpMmHg") ?? readNum("diastolicBp");
-  if (sbp !== null && dbp !== null) {
-    parts.push(`PA: ${sbp}x${dbp} mmHg`);
-  }
-  const hr = readNum("heartRateBpm") ?? readNum("heartRate");
-  if (hr !== null) {
-    parts.push(`FC: ${hr} bpm`);
-  }
-  const rr = readNum("respiratoryRateRpm") ?? readNum("respiratoryRate");
-  if (rr !== null) {
-    parts.push(`FR: ${rr} irpm`);
-  }
-  const temp = readNum("temperatureC") ?? readNum("temperature");
-  if (temp !== null) {
-    parts.push(`Temp: ${temp.toFixed(1)} °C`);
-  }
-  const spo2 = readNum("spo2Pct") ?? readNum("spo2");
-  if (spo2 !== null) {
-    parts.push(`SpO2: ${spo2}%`);
-  }
-  const weight = readNum("weightKg") ?? readNum("weight");
-  if (weight !== null) {
-    parts.push(`Peso: ${weight} kg`);
-  }
-  const height = readNum("heightCm") ?? readNum("height");
-  if (height !== null) {
-    parts.push(`Altura: ${height} cm`);
-  }
-  const bmi = readNum("bmi");
-  if (bmi !== null) {
-    parts.push(`IMC: ${bmi.toFixed(1)} kg/m²`);
-  }
-  const glucose = readNum("bloodGlucoseMgDl") ?? readNum("glucose");
-  if (glucose !== null) {
-    parts.push(`Glicemia: ${glucose} mg/dL`);
-  }
-
-  return parts.length > 0 ? parts.join("  |  ") : null;
 }
 
 function wrapParagraph(
@@ -828,6 +781,8 @@ export async function exportPatientIntegralProntuarioPdf(
     const signedRecordRows = await tx
       .select({
         id: clinicalRecords.id,
+        encounterId: clinicalRecords.encounterId,
+        specialtyPayload: clinicalRecords.specialtyPayload,
         specialtyNamePt: specialties.namePt,
         subjective: clinicalRecords.subjective,
         objective: clinicalRecords.objective,
@@ -857,6 +812,7 @@ export async function exportPatientIntegralProntuarioPdf(
       .orderBy(asc(clinicalRecords.signedAt), asc(clinicalRecords.createdAt));
 
     const signedRecordIds = signedRecordRows.map((r) => r.id);
+    const filesByRecordId = await loadExportRecordFiles(tx, signedRecordRows);
     const addendumsByRecordId = new Map<string, ExportAddendumItem[]>();
 
     if (signedRecordIds.length > 0) {
@@ -912,6 +868,8 @@ export async function exportPatientIntegralProntuarioPdf(
       assessment: row.assessment,
       plan: row.plan,
       vitalSigns: row.vitalSigns,
+      specialtyPayload: row.specialtyPayload,
+      files: filesByRecordId.get(row.id) ?? [],
       primaryCid10Code: row.primaryCid10Code,
       secondaryCid10Codes: row.secondaryCid10Codes,
       ciap2Codes: row.ciap2Codes,
@@ -1522,16 +1480,9 @@ async function renderIntegralProntuarioPdfBytes(
         }
       }
 
-      // Vital signs
-      const vitalsText = formatVitalSignsSummary(rec.vitalSigns);
-      if (vitalsText !== null) {
-        const vLines = wrapParagraph(
-          `Sinais Vitais: ${vitalsText}`,
-          fontRegular,
-          8.2,
-          CONTENT_WIDTH - 8,
-        );
-        for (const l of vLines) {
+      // Vital signs, the structured specialty form and the record's files
+      for (const detail of exportRecordDetailLinesPtBr(rec)) {
+        for (const l of wrapParagraph(detail, fontRegular, 8.2, CONTENT_WIDTH - 8)) {
           ensureSpace(12);
           page.drawText(l, {
             x: MARGIN_X + 6,

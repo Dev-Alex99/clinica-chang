@@ -112,7 +112,9 @@ export function SpecialtyForms({
         />
       )}
 
-      {payload.specialty === "ULTRASSONOGRAFIA" && payload.schemaVersion === 1 && <LegacyUltrasoundReport payload={payload} />}
+      {payload.specialty === "ULTRASSONOGRAFIA" && payload.schemaVersion === 1 && (
+        <LegacyUltrasoundReport encounterId={encounterId} payload={payload} disabled={disabled} onChange={onChange} />
+      )}
 
       {payload.specialty === "ULTRASSONOGRAFIA" && payload.schemaVersion === 2 && (
         <UltrasoundReportForm
