@@ -24,6 +24,9 @@ export const AUDIT_ACTIONS = {
   MFA_RATE_LIMITED: "Verificação em duas etapas bloqueada por excesso de tentativas",
   MFA_RECOVERY_CODE_USED: "Código de recuperação utilizado",
   MFA_RESET: "Verificação em duas etapas redefinida",
+  MFA_DEVICE_REMEMBERED: "Dispositivo lembrado na verificação em duas etapas",
+  MFA_REMEMBERED_DEVICE_USED: "Verificação em duas etapas dispensada por dispositivo lembrado",
+  MFA_REMEMBERED_DEVICE_FORGOTTEN: "Dispositivo lembrado esquecido",
   ACCESS_DENIED: "Acesso negado",
 
   // Patients and pre-registration

@@ -25,6 +25,11 @@ import {
   revokeSession,
 } from "@/lib/auth/session";
 import type { CreatedSession, RequestClientMetadata } from "@/lib/auth/session";
+import {
+  rememberDevice,
+  redeemRememberedDevice,
+} from "@/lib/auth/remembered-devices/remembered-device-service";
+import type { RememberedDeviceGrant } from "@/lib/auth/remembered-devices/remembered-device-service";
 
 const DEFAULT_USERNAME_DOMAIN = "clinicachang.cloud";
 
@@ -36,6 +41,8 @@ export const loginBodySchema = z
     password: z.string().min(1, "Senha obrigatória."),
     totpCode: z.string().trim().min(1).max(16).optional(),
     recoveryCode: z.string().trim().min(1).max(32).optional(),
+    /** "Lembrar este dispositivo por 30 dias", sent with the second-factor code. */
+    rememberDevice: z.boolean().optional(),
     /** Clinic of the tab that signs in again; kept when the user still belongs to it. */
     clinicId: z.string().uuid().optional(),
   })
@@ -55,6 +62,8 @@ export interface PasswordLoginInput {
   readonly unlockCurrentSession: boolean;
   readonly totpCode?: string;
   readonly recoveryCode?: string;
+  /** Remember this browser for 30 days once its code is accepted. */
+  readonly rememberDevice?: boolean;
   /** Preferred active clinic (the tab that signs in again); ignored unless the user belongs to it. */
   readonly clinicId?: string;
 }
@@ -63,6 +72,8 @@ export interface PasswordLoginContext {
   /** Token of the session being replaced, if any; it is revoked on success. */
   readonly currentSessionToken: string;
   readonly clientMeta: RequestClientMetadata;
+  /** Cookie of a browser remembered at an earlier login; it may stand in for the second factor. */
+  readonly rememberedDeviceToken?: string;
 }
 
 export interface LoggedInActor {
@@ -96,6 +107,8 @@ export type PasswordLoginOutcome =
       readonly mustChangePassword: boolean;
       /** The role requires MFA and none is enrolled: only the enrollment flow accepts this session. */
       readonly mfaSetupRequired: boolean;
+      /** Set when this login asked to remember the browser: the cookie to store. */
+      readonly rememberedDevice: RememberedDeviceGrant | null;
     };
 
 const loginUserColumns = {
@@ -107,6 +120,7 @@ const loginUserColumns = {
   mustChangePassword: users.mustChangePassword,
   mfaEnabled: users.mfaEnabled,
   mfaRequired: users.mfaRequired,
+  mfaSecretEnc: users.mfaSecretEnc,
 };
 
 type LoginUserRow = {
@@ -118,6 +132,7 @@ type LoginUserRow = {
   readonly mustChangePassword: boolean;
   readonly mfaEnabled: boolean;
   readonly mfaRequired: boolean;
+  readonly mfaSecretEnc: Buffer | null;
 };
 
 const pendingInvitationRowSchema = z.object({ pending: z.boolean() });
@@ -232,6 +247,51 @@ async function checkSecondFactor(
   }
 }
 
+type SecondFactorOutcome =
+  | {
+      readonly kind: "PASSED";
+      /** How the second factor was passed; `null` when the account has none. */
+      readonly mfa: "code" | "remembered_device" | "unlocked_session" | null;
+    }
+  | Extract<PasswordLoginOutcome, { kind: "MFA_REQUIRED" | "MFA_INVALID" | "MFA_RATE_LIMITED" }>;
+
+/**
+ * The second factor of an account that has one: a code, or else a browser remembered at an
+ * earlier login. Unlocking one's own locked session skips it: that session already passed it.
+ */
+async function passSecondFactor(
+  userRow: LoginUserRow,
+  input: PasswordLoginInput,
+  context: PasswordLoginContext,
+  viaCurrentSession: boolean,
+  deps: MfaDependencies,
+): Promise<SecondFactorOutcome> {
+  if (!userRow.mfaEnabled) {
+    return { kind: "PASSED", mfa: null };
+  }
+  if (viaCurrentSession) {
+    return { kind: "PASSED", mfa: "unlocked_session" };
+  }
+  const codeSent = input.totpCode !== undefined || input.recoveryCode !== undefined;
+  if (
+    !codeSent &&
+    (await redeemRememberedDevice(
+      deps.db,
+      userRow.id,
+      context.rememberedDeviceToken ?? "",
+      context.clientMeta,
+      deps.clock(),
+    ))
+  ) {
+    return { kind: "PASSED", mfa: "remembered_device" };
+  }
+  const result = await checkSecondFactor(userRow, input, context.clientMeta, deps);
+  if (typeof result === "object") {
+    return { kind: "MFA_RATE_LIMITED", retryAfterSeconds: result.retryAfterSeconds };
+  }
+  return result === "VERIFIED" ? { kind: "PASSED", mfa: "code" } : { kind: result };
+}
+
 /**
  * Authenticates a staff member by password and, when enrolled, a TOTP or recovery code.
  * On success the previous session (including a locked one) is revoked and a new one is
@@ -277,14 +337,15 @@ export async function loginWithPassword(
     return { kind: "INVALID_CREDENTIALS" };
   }
 
-  if (userRow.mfaEnabled && !found.viaCurrentSession) {
-    const secondFactor = await checkSecondFactor(userRow, input, context.clientMeta, deps);
-    if (typeof secondFactor === "object") {
-      return { kind: "MFA_RATE_LIMITED", retryAfterSeconds: secondFactor.retryAfterSeconds };
-    }
-    if (secondFactor !== "VERIFIED") {
-      return { kind: secondFactor };
-    }
+  const secondFactor = await passSecondFactor(
+    userRow,
+    input,
+    context,
+    found.viaCurrentSession,
+    deps,
+  );
+  if (secondFactor.kind !== "PASSED") {
+    return secondFactor;
   }
 
   const clinics = await listUserClinics(db, userRow.id);
@@ -309,7 +370,9 @@ export async function loginWithPassword(
 
   const roles = profile?.roles ?? [];
   const mfaSetupRequired = !userRow.mfaEnabled && isMfaRequired(userRow, roles);
-  const openSession = async (tx: PlatformTx): Promise<CreatedSession> => {
+  const openSession = async (
+    tx: PlatformTx,
+  ): Promise<{ created: CreatedSession; device: RememberedDeviceGrant | null }> => {
     // Rotate: the session being replaced (including a locked one) must not stay usable.
     await revokeSession(context.currentSessionToken, tx);
     const created = await createSession(
@@ -333,14 +396,30 @@ export async function loginWithPassword(
       userAgent,
       metadata: {
         roles,
-        mfa: userRow.mfaEnabled ? "verified" : mfaSetupRequired ? "setup_required" : "not_enrolled",
+        mfa:
+          secondFactor.mfa === "remembered_device"
+            ? "remembered_device"
+            : userRow.mfaEnabled
+              ? "verified"
+              : mfaSetupRequired
+                ? "setup_required"
+                : "not_enrolled",
       },
     });
-    return created;
+    const device =
+      secondFactor.mfa === "code" && input.rememberDevice === true
+        ? await rememberDevice(
+            tx,
+            { ...userRow, userId: userRow.id },
+            context.clientMeta,
+            deps.clock(),
+          )
+        : null;
+    return { created, device };
   };
   // The login itself is a platform event (audit_logs.clinic_id NULL). Entering a clinic is that
   // clinic's event, audited inside its scope; the session token is returned only once both exist.
-  const session = await platformTransaction(db, openSession);
+  const { created: session, device } = await platformTransaction(db, openSession);
   if (activeClinic !== null) {
     await createTenantScope(activeClinic.clinicId, db).run((tx) =>
       recordClinicSelected(
@@ -358,6 +437,7 @@ export async function loginWithPassword(
     session,
     mustChangePassword: userRow.mustChangePassword,
     mfaSetupRequired,
+    rememberedDevice: device,
     clinic: activeClinic,
     clinics,
     actor: {

@@ -81,6 +81,31 @@ export const userMfaRecoveryCodes = pgTable(
   (table) => [uniqueIndex("uq_user_mfa_recovery_codes_user_hash").on(table.userId, table.codeHash)],
 );
 
+/**
+ * Browsers that may skip the second factor at login for 30 days ("Lembrar este dispositivo").
+ * Only the SHA-256 of the cookie token is stored. A trigger on `users` deletes an account's rows
+ * when its password, e-mail or MFA secret changes, or when it is deactivated.
+ */
+export const userRememberedDevices = pgTable(
+  "user_remembered_devices",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .$defaultFn(() => generateUuidV7()),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: char("token_hash", { length: 64 }).notNull().unique(),
+    /** Browser and system read from the user agent, e.g. "Chrome no Windows"; never the IP. */
+    label: varchar("label", { length: 120 }).notNull(),
+    /** Absolute: using the device does not extend it. */
+    expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true, mode: "date" }),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (table) => [index("idx_user_remembered_devices_user_id").on(table.userId)],
+);
+
 export const sessions = pgTable(
   "sessions",
   {

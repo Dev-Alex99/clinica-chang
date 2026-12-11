@@ -2,6 +2,11 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import {
+  getSessionEpoch,
+  getSessionExpiredSnapshot,
+  reportSessionExpired,
+} from "@/lib/client/session-store";
 import { LoginForm } from "./login-form";
 
 const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }));
@@ -120,6 +125,22 @@ describe("LoginForm", () => {
     expect(sent.password).toBe("segredo-forte");
   });
 
+  it("starts a new session period, so a 401 from before the logout opens no re-login dialog", async () => {
+    const user = userEvent.setup();
+    stubLogin(200, SIGNED_IN);
+    // A request still in flight when the previous session logged out came back 401.
+    reportSessionExpired(getSessionEpoch());
+    expect(getSessionExpiredSnapshot()).toBe(true);
+    render(<LoginForm platformName="CuraDesk" />);
+
+    await user.type(emailField(), "pessoa@clinica.com.br");
+    await user.type(passwordField(), "segredo-forte");
+    await user.click(screen.getByRole("button", { name: "Entrar" }));
+
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/atendimento"));
+    expect(getSessionExpiredSnapshot()).toBe(false);
+  });
+
   it("announces wrong credentials and marks both fields", async () => {
     const user = userEvent.setup();
     stubLogin(401, { error: "Credenciais inválidas." });
@@ -146,5 +167,29 @@ describe("LoginForm", () => {
     await user.click(screen.getByRole("button", { name: "Entrar" }));
 
     expect(await screen.findByRole("button", { name: "Verificar e entrar" })).not.toBeNull();
+  });
+
+  it("offers to remember the browser for 30 days, unchecked, and sends the choice with the code", async () => {
+    const user = userEvent.setup();
+    const { bodies } = stubLogin(401, { error: "Informe o código.", code: "MFA_REQUIRED" });
+    render(<LoginForm platformName="CuraDesk" />);
+
+    await user.type(emailField(), "pessoa@clinica.com.br");
+    await user.type(passwordField(), "segredo-forte");
+    await user.click(screen.getByRole("button", { name: "Entrar" }));
+    const remember = await screen.findByRole("checkbox", {
+      name: "Lembrar este dispositivo por 30 dias",
+    });
+    expect(remember).toHaveProperty("checked", false);
+
+    await user.click(remember);
+    await user.type(screen.getByLabelText(/Código de verificação/), "123456");
+    await user.click(screen.getByRole("button", { name: "Verificar e entrar" }));
+
+    await waitFor(() => {
+      expect(bodies).toHaveLength(2);
+    });
+    expect(bodies[0]).not.toHaveProperty("rememberDevice");
+    expect(bodies[1]).toMatchObject({ totpCode: "123456", rememberDevice: true });
   });
 });

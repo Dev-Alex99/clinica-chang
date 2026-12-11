@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from "react";
 import { z } from "zod";
 import { MfaEnrollment } from "@/components/auth/mfa-enrollment";
+import { RememberedDevicesList } from "@/components/auth/remembered-devices-list";
 import { ModalDialog } from "@/components/shared/modal-dialog";
 import { apiFetch } from "@/lib/client/api-fetch";
 
@@ -73,7 +74,8 @@ export function MfaSettingsDialog({ onClose }: MfaSettingsDialogProps) {
         {status?.enabled === true && (
           <div className="space-y-2 text-sm text-neutral-700">
             <p className="font-semibold text-success-800">
-              Ativa: cada login pede o código do aplicativo autenticador.
+              Ativa: o login pede o código do aplicativo autenticador, exceto nos dispositivos
+              lembrados.
             </p>
             <p>
               Códigos de recuperação disponíveis: <strong>{status.recoveryCodesRemaining}</strong>.
@@ -82,6 +84,7 @@ export function MfaSettingsDialog({ onClose }: MfaSettingsDialogProps) {
               Perdeu o celular? Peça a um administrador para redefinir sua verificação em duas
               etapas.
             </p>
+            <RememberedDevicesList />
           </div>
         )}
         {status?.enabled === false && <MfaEnrollment finishLabel="Concluir" onFinished={onClose} />}

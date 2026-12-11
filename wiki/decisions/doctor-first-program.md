@@ -190,6 +190,12 @@
 - On 2026-12-11, as of `clinica-chang@ed5d9d9`, `clinic-admin update-account --new-email` exists (env/05); it was used to move the production administrator to the e-mail Alejandro asked for.
 - Gotcha: a Coolify deploy that is already running when the domain list changes builds with a partial list. Redeploy after changing domains.
 
+### 2026-12-11 — "Lembrar este dispositivo por 30 dias" (auth/01, migration `0065`)
+- On 2026-12-11, Alejandro decided that asking for the TOTP code at every login is too heavy. The MFA step of the login now has an unchecked box "Lembrar este dispositivo por 30 dias"; with it and a valid code (TOTP or recovery code), that browser gets the `HttpOnly` cookie `__Host-cc_mfa_device` (`cc_mfa_device` over plain-HTTP development) and the next 30 days of logins ask only for the password. The expiry is absolute: using the device does not extend it.
+- `user_remembered_devices` stores only the SHA-256 of the token, the account, a label read from the user agent ("Chrome no Windows"), `created_at`, `last_used_at` and `expires_at`; never the IP. A trigger on `users` deletes an account's devices when its password, e-mail or MFA secret changes or when it is deactivated, so every path (self-service, ADMIN panel, `clinic-admin reset-mfa`, `update-account`) is covered without each one remembering to do it. Reactivating the account does not bring them back. The insert locks the account row and re-checks it, so a password change racing the login leaves no device behind.
+- The "Verificação em duas etapas" dialog lists the devices with "Esquecer" per row and "Esquecer todos os dispositivos". Audit (platform events, ids only): `MFA_DEVICE_REMEMBERED`, `MFA_REMEMBERED_DEVICE_USED`, `MFA_REMEMBERED_DEVICE_FORGOTTEN`. Details in [docs/09](../../docs/09-despliegue-coolify-hostinger.md), section 3.
+- Gotcha found by the E2E: the client session store kept "session expired" across a logout and a login in the same tab (no page reload), so a 401 from a request that outlived the logout opened "Sua sessão expirou" right after the next login. The login form now starts a new session period on success.
+
 ## Related Pages
 - [Spec 03 Deploy Checklist](./spec-03-deploy-checklist.md)
 - [Wiki Index](../index.md)

@@ -83,6 +83,7 @@ export const APP_ROLE_TABLE_PRIVILEGES: ReadonlyMap<string, readonly TablePrivil
   ["tv_display_devices", READ_WRITE],
   ["tv_pairing_requests", READ_WRITE],
   ["user_mfa_recovery_codes", READ_WRITE],
+  ["user_remembered_devices", READ_WRITE],
   ["user_roles", READ_WRITE],
   ["users", READ_WRITE],
 ]);

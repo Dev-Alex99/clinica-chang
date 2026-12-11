@@ -22,6 +22,19 @@ export async function signIn(
   credentials: StaffCredentials,
   options: SignInOptions = {},
 ): Promise<Page> {
+  return (await signInWithRecoveryCodes(browser, credentials, options)).page;
+}
+
+/**
+ * {@link signIn}, also returning the recovery codes the MFA enrollment showed (none when the
+ * account did not enroll), so a later login can pass the second factor without waiting for the
+ * next TOTP step.
+ */
+export async function signInWithRecoveryCodes(
+  browser: Browser,
+  credentials: StaffCredentials,
+  options: SignInOptions = {},
+): Promise<{ readonly page: Page; readonly recoveryCodes: readonly string[] }> {
   const context = await browser.newContext();
   const page = await context.newPage();
   const audits = options.auditsAccessibility === true;
@@ -32,19 +45,17 @@ export async function signIn(
   await page.getByLabel("E-mail", { exact: true }).fill(credentials.email);
   await page.getByLabel("Senha", { exact: true }).fill(credentials.password);
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  if (options.enrollsMfa === true) {
-    await enrollAuthenticator(page, audits);
-  }
+  const recoveryCodes = options.enrollsMfa === true ? await enrollAuthenticator(page, audits) : [];
   await expect(page).toHaveURL(options.landsOn ?? /\/recepcao$/);
   if (audits) {
     await expect(page.getByRole("banner")).toBeVisible();
     await expectNoSeriousAccessibilityViolations(page, "the app header", "header");
   }
-  return page;
+  return { page, recoveryCodes };
 }
 
-/** Plays the authenticator app with the key the enrollment page shows. */
-async function enrollAuthenticator(page: Page, audits: boolean): Promise<void> {
+/** Plays the authenticator app with the key the enrollment page shows; returns the recovery codes. */
+async function enrollAuthenticator(page: Page, audits: boolean): Promise<readonly string[]> {
   await expect(page).toHaveURL(/\/configurar-mfa$/);
   if (audits) {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -55,9 +66,14 @@ async function enrollAuthenticator(page: Page, audits: boolean): Promise<void> {
   const code = totpCodeAt(decodeBase32(key), Math.floor(Date.now() / 1000));
   await page.getByRole("textbox", { name: /Código de 6 dígitos/ }).fill(code);
   await page.getByRole("button", { name: "Ativar verificação em duas etapas" }).click();
-  await expect(page.getByRole("list", { name: "Códigos de recuperação" })).toBeVisible();
+  const recoveryCodeList = page.getByRole("list", { name: "Códigos de recuperação" });
+  await expect(recoveryCodeList).toBeVisible();
+  const recoveryCodes = (await recoveryCodeList.getByRole("listitem").allTextContents()).map(
+    (text) => text.trim(),
+  );
   await page
     .getByRole("checkbox", { name: "Guardei meus códigos de recuperação em local seguro." })
     .check();
   await page.getByRole("button", { name: "Continuar para o sistema" }).click();
+  return recoveryCodes;
 }

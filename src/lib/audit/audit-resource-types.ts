@@ -13,6 +13,7 @@ export const AUDIT_RESOURCE_TYPES = {
   // Authentication and access control
   auth: "Autenticação",
   session: "Sessão",
+  remembered_device: "Dispositivo lembrado",
 
   // Patients and pre-registration
   patient: "Paciente",

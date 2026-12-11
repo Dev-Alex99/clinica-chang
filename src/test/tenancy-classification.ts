@@ -9,6 +9,7 @@ export const GLOBAL_TABLES: ReadonlyMap<string, string> = new Map([
   ["users", "platform identity: one account may belong to several clinics"],
   ["sessions", "platform identity: login sessions"],
   ["user_mfa_recovery_codes", "platform identity: MFA of the account"],
+  ["user_remembered_devices", "platform identity: browsers that skip the account's MFA"],
   ["cid10_codes", "shared clinical catalogue"],
   ["ciap2_codes", "shared clinical catalogue"],
   [

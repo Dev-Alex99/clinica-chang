@@ -13,6 +13,7 @@ import {
 import type { SecondFactorValue } from "@/components/auth/second-factor-field";
 import { CuraDeskLogo } from "@/components/brand/curadesk-logo";
 import { roleSchema } from "@/lib/auth/roles";
+import { notifySessionRestored } from "@/lib/client/session-store";
 
 const loginSuccessSchema = z.object({
   actor: z.object({
@@ -106,6 +107,8 @@ export function LoginForm({ platformName }: LoginFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   /** Set once the password is accepted and the account asks for its second factor. */
   const [secondFactor, setSecondFactor] = useState<SecondFactorValue | null>(null);
+  /** "Lembrar este dispositivo por 30 dias": unchecked until the user asks for it. */
+  const [rememberDevice, setRememberDevice] = useState(false);
 
   function fail(message: string, rejected: boolean): void {
     setFormError(message);
@@ -146,7 +149,9 @@ export function LoginForm({ platformName }: LoginFormProps) {
         body: JSON.stringify({
           email: trimmedEmail,
           password,
-          ...(secondFactor !== null ? secondFactorPayload(secondFactor) : {}),
+          ...(secondFactor !== null
+            ? { ...secondFactorPayload(secondFactor), rememberDevice }
+            : {}),
         }),
       });
 
@@ -189,6 +194,9 @@ export function LoginForm({ platformName }: LoginFormProps) {
       const isReceptionOrAdmin = roles.includes("SECRETARY") || roles.includes("ADMIN");
 
       const home = isReceptionOrAdmin ? "/recepcao" : "/atendimento";
+      // A new session period: a 401 that the previous session's requests got after its logout
+      // (the page is not reloaded in between) must not open the re-login dialog in this one.
+      notifySessionRestored();
       // The new password comes first; /trocar-senha then leads on to the clinic picker (several
       // clinics) or to a pending MFA enrollment, which depends on the roles of the chosen clinic.
       router.push(
@@ -317,11 +325,33 @@ export function LoginForm({ platformName }: LoginFormProps) {
           </div>
 
           {secondFactor !== null && (
-            <SecondFactorField
-              value={secondFactor}
-              onChange={setSecondFactor}
-              disabled={isSubmitting}
-            />
+            <div className="space-y-3">
+              <SecondFactorField
+                value={secondFactor}
+                onChange={setSecondFactor}
+                disabled={isSubmitting}
+              />
+              <div>
+                <label className="flex items-center gap-2.5 text-sm text-neutral-900">
+                  <input
+                    type="checkbox"
+                    name="remember-device"
+                    checked={rememberDevice}
+                    disabled={isSubmitting}
+                    aria-describedby="login-remember-device-hint"
+                    onChange={(event) => setRememberDevice(event.target.checked)}
+                    className="size-4 shrink-0 rounded border-neutral-400 accent-primary-600 focus-visible:ring-2 focus-visible:ring-primary-600"
+                  />
+                  Lembrar este dispositivo por 30 dias
+                </label>
+                <p
+                  id="login-remember-device-hint"
+                  className="mt-0.5 pl-6.5 text-xs text-neutral-600"
+                >
+                  A senha continua sendo pedida. Não marque em computadores compartilhados.
+                </p>
+              </div>
+            </div>
           )}
 
           <button

@@ -4,6 +4,10 @@ import { getPlatformDb } from "@/db";
 import { recordPlatformAuditEvent } from "@/lib/audit/audit-service";
 import { loginBodySchema, loginWithPassword } from "@/lib/auth/login-service";
 import {
+  getRememberedDeviceCookieName,
+  getRememberedDeviceCookieOptions,
+} from "@/lib/auth/remembered-devices/remembered-device-cookie";
+import {
   SESSION_COOKIE_NAME,
   extractRequestClientMetadata,
   getSessionCookieOptions,
@@ -120,10 +124,12 @@ export async function POST(request: NextRequest) {
           ? { recoveryCode: parsed.data.recoveryCode }
           : {}),
         ...(parsed.data.clinicId !== undefined ? { clinicId: parsed.data.clinicId } : {}),
+        rememberDevice: parsed.data.rememberDevice === true,
       },
       {
         currentSessionToken: request.cookies.get(SESSION_COOKIE_NAME)?.value ?? "",
         clientMeta: { ipAddress, userAgent },
+        rememberedDeviceToken: request.cookies.get(getRememberedDeviceCookieName())?.value ?? "",
       },
     );
 
@@ -187,6 +193,13 @@ export async function POST(request: NextRequest) {
           outcome.session.token,
           getSessionCookieOptions(outcome.session.expiresAt),
         );
+        if (outcome.rememberedDevice !== null) {
+          response.cookies.set(
+            getRememberedDeviceCookieName(),
+            outcome.rememberedDevice.token,
+            getRememberedDeviceCookieOptions(outcome.rememberedDevice.expiresAt),
+          );
+        }
         return response;
       }
     }
