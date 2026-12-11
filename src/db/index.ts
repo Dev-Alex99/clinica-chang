@@ -3,6 +3,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { getServerEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
+import { readRuntimeRole, type RuntimeRole } from "./runtime-role";
 import * as schema from "./schema";
 
 export type AppDatabase = NodePgDatabase<typeof schema>;
@@ -41,6 +42,11 @@ export function getPlatformDb(): AppDatabase {
   }
 
   return dbInstance;
+}
+
+/** The role the server's pool runs as, for `/api/health` (spec 02, ticket 16). */
+export function readPlatformRuntimeRole(): Promise<RuntimeRole> {
+  return readRuntimeRole(getDbPool());
 }
 
 export async function closeDbPool(): Promise<void> {
