@@ -1,11 +1,12 @@
+import type { UltrasoundCodedField } from "../coded-field";
 import type { UltrasoundExamDefinition, UltrasoundMeasurement } from "../exam-definition";
 
 /**
- * Doppler Colorido Venoso de Membros Inferiores, v1 (spec 04, D8; ticket 18): patency,
+ * Doppler Colorido Venoso de Membros Inferiores, v1 (spec 04, D8; tickets 18 and 14b): patency,
  * compressibility and reflux of the deep and superficial veins, segment by segment and side by
- * side. Patency and compressibility are written in each system's findings (one-click phrases); the
- * reflux time and the saphenous diameters are measurements, each segment and side its own
- * qualifier.
+ * side. Patency, compressibility and reflux are coded fields (closed answers projected as coded
+ * observations); the findings keep their one-click phrases; the reflux time and the saphenous
+ * diameters are measurements, each segment and side its own qualifier.
  *
  * Pending clinical validation (Dra. Adalfa): phrases, plausible ranges and the reflux thresholds
  * quoted in the phrases. Sources:
@@ -79,6 +80,67 @@ function sideMeasurements(side: Side): UltrasoundMeasurement[] {
   return [...reflux, ...diameters];
 }
 
+interface CodedSpec {
+  readonly suffix: string;
+  readonly labelPt: string;
+  readonly code: string;
+  readonly codeDisplayPt: string;
+  readonly options: UltrasoundCodedField["options"];
+}
+
+/** Closed answers per segment (Needleman 2018 for compressibility; Labropoulos 2003 for reflux). */
+const CODED: readonly CodedSpec[] = [
+  {
+    suffix: "patency",
+    labelPt: "perviedade",
+    code: "USG_VEIN_PATENCY",
+    codeDisplayPt: "Veia — perviedade",
+    options: [
+      { code: "PATENT", labelPt: "Pérvia", normal: true },
+      { code: "PARTIAL_THROMBUS", labelPt: "Trombose parcial", normal: false },
+      { code: "OCCLUSIVE_THROMBUS", labelPt: "Trombose oclusiva", normal: false },
+      { code: "RECANALIZED", labelPt: "Recanalização parcial (sequela)", normal: false },
+    ],
+  },
+  {
+    suffix: "compressibility",
+    labelPt: "compressibilidade",
+    code: "USG_VEIN_COMPRESSIBILITY",
+    codeDisplayPt: "Veia — compressibilidade",
+    options: [
+      { code: "FULLY_COMPRESSIBLE", labelPt: "Totalmente compressível", normal: true },
+      { code: "PARTIALLY_COMPRESSIBLE", labelPt: "Parcialmente compressível", normal: false },
+      { code: "NOT_COMPRESSIBLE", labelPt: "Não compressível", normal: false },
+    ],
+  },
+  {
+    suffix: "reflux",
+    labelPt: "refluxo patológico",
+    code: "USG_VENOUS_REFLUX",
+    codeDisplayPt: "Veia — refluxo patológico",
+    options: [
+      { code: "ABSENT", labelPt: "Ausente", normal: true },
+      { code: "PRESENT", labelPt: "Presente", normal: false },
+    ],
+  },
+];
+
+function sideCodedFields(side: Side): UltrasoundCodedField[] {
+  const adjective = SIDE_ADJECTIVE[side];
+  return SEGMENTS.flatMap((segment) =>
+    CODED.map((spec) => ({
+      id: `${side}_${segment.id}_${spec.suffix}`,
+      labelPt: `${segment.namePt} ${adjective} — ${spec.labelPt}`,
+      codeDisplayPt: spec.codeDisplayPt,
+      observationCode: spec.code,
+      qualifierPt: `${segment.namePt} ${adjective}`,
+      regionId: regionId(side, segment.system),
+      groupId: null,
+      options: spec.options,
+    })),
+  );
+}
+
 function sideRegions(side: Side): UltrasoundExamDefinition["regions"] {
   return [
     {
@@ -122,6 +184,7 @@ export const DOPPLER_VENOUS_LOWER_LIMBS_V1: UltrasoundExamDefinition = {
   regions: [...sideRegions("right"), ...sideRegions("left")],
   groups: [],
   measurements: [...sideMeasurements("right"), ...sideMeasurements("left")],
+  codedFields: [...sideCodedFields("right"), ...sideCodedFields("left")],
   formulas: [],
   calculators: [],
   classifications: [],

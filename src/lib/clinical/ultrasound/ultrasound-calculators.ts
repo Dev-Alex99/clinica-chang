@@ -5,13 +5,16 @@ import {
   gestationalAgeByCombinedBiometry,
   gestationalAgeByCrownRumpLength,
   gestationalAgeByFetalBiometry,
+  gestationalAgeByLmp,
 } from "../calculators/obstetric-calculators";
+import { datePtBr } from "./date-field";
 import type { FetalBiometry, GestationalAge } from "../calculators/obstetric-calculators";
 
 /**
  * The calculators of the registry an ultrasound exam definition may cite by id (spec 04, D8):
- * those whose inputs are measurements of the exam, each given in millimetres. A definition binds
- * every input to one of its measurements; a new exam type that uses them needs no code. A new
+ * those whose inputs are measurements of the exam, each given in millimetres, or date fields of
+ * the exam (GA by the LMP, ticket 14b). A definition binds every input to one of its measurements
+ * or date fields; a new exam type that uses them needs no code. A new
  * published formula is one more pure function in the registry, with its table test, and one more
  * entry here.
  */
@@ -22,11 +25,19 @@ export type UltrasoundCalculatorOutcome =
   | { readonly status: "OUT_OF_RANGE"; readonly input: string; readonly min: number; readonly max: number; readonly unit: string }
   | { readonly status: "INVALID_INPUT"; readonly input: string };
 
-interface UltrasoundCalculator {
-  /** Input names; every value is in millimetres (UCUM `mm`). */
-  readonly inputs: readonly string[];
-  readonly evaluate: (inputs: Readonly<Record<string, number>>) => UltrasoundCalculatorOutcome;
-}
+type UltrasoundCalculator =
+  | {
+      /** Every input is a measurement in millimetres (UCUM `mm`). */
+      readonly inputKind: "MILLIMETRES";
+      readonly inputs: readonly string[];
+      readonly evaluate: (inputs: Readonly<Record<string, number>>) => UltrasoundCalculatorOutcome;
+    }
+  | {
+      /** Every input is a date field of the definition, `YYYY-MM-DD`. */
+      readonly inputKind: "DATE";
+      readonly inputs: readonly string[];
+      readonly evaluate: (inputs: Readonly<Record<string, string>>) => UltrasoundCalculatorOutcome;
+    };
 
 const INTEGER_PT_BR = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
 
@@ -66,6 +77,7 @@ function biometryOf(inputs: Readonly<Record<string, number>>): FetalBiometry {
 
 function singleBiometry(parameter: "BPD" | "HC" | "AC" | "FL"): UltrasoundCalculator {
   return {
+    inputKind: "MILLIMETRES",
     inputs: ["valueMm"],
     evaluate: (inputs) =>
       outcomeOf(gestationalAgeByFetalBiometry({ parameter, valueMm: inputs["valueMm"] ?? Number.NaN }), gestationalAgeText),
@@ -73,7 +85,17 @@ function singleBiometry(parameter: "BPD" | "HC" | "AC" | "FL"): UltrasoundCalcul
 }
 
 export const ULTRASOUND_CALCULATORS: Readonly<Partial<Record<CalculatorId, UltrasoundCalculator>>> = {
+  naegele_lmp: {
+    inputKind: "DATE",
+    inputs: ["lmp", "referenceDate"],
+    evaluate: (inputs) =>
+      outcomeOf(
+        gestationalAgeByLmp({ lmp: inputs["lmp"] ?? "", referenceDate: inputs["referenceDate"] ?? "" }),
+        (dating) => `${gestationalAgeText(dating.gestationalAge)}; DPP ${datePtBr(dating.estimatedDueDate)}`,
+      ),
+  },
   robinson_crl: {
+    inputKind: "MILLIMETRES",
     inputs: ["crownRumpLengthMm"],
     evaluate: (inputs) =>
       outcomeOf(
@@ -86,10 +108,12 @@ export const ULTRASOUND_CALCULATORS: Readonly<Partial<Record<CalculatorId, Ultra
   hadlock_ga_ac: singleBiometry("AC"),
   hadlock_ga_fl: singleBiometry("FL"),
   hadlock_ga_combined: {
+    inputKind: "MILLIMETRES",
     inputs: BIOMETRY_INPUTS,
     evaluate: (inputs) => outcomeOf(gestationalAgeByCombinedBiometry(biometryOf(inputs)), gestationalAgeText),
   },
   hadlock_efw: {
+    inputKind: "MILLIMETRES",
     inputs: BIOMETRY_INPUTS,
     evaluate: (inputs) =>
       outcomeOf(estimatedFetalWeightByHadlock(biometryOf(inputs)), (weight) => `${INTEGER_PT_BR.format(weight.grams)} g`),
@@ -97,24 +121,34 @@ export const ULTRASOUND_CALCULATORS: Readonly<Partial<Record<CalculatorId, Ultra
 };
 
 /**
- * Runs a cited calculator over the values of its bound measurements (`null` when not typed).
- * An unknown id or a missing value answers without calling the formula.
+ * Runs a cited calculator over the values of its bound measurements or date fields (`null` when
+ * not typed). An unknown id or a missing value answers without calling the formula; a value of the
+ * wrong kind is an invalid input.
  */
 export function evaluateUltrasoundCalculator(
   calculatorId: CalculatorId,
-  values: Readonly<Record<string, number | null>>,
+  values: Readonly<Record<string, number | string | null>>,
 ): UltrasoundCalculatorOutcome {
   const calculator = ULTRASOUND_CALCULATORS[calculatorId];
   if (calculator === undefined) {
     throw new Error(`Calculator ${calculatorId} cannot be cited by an ultrasound exam definition`);
   }
-  const inputs: Record<string, number> = {};
+  const missing = calculator.inputs.find((input) => values[input] === null || values[input] === undefined);
+  if (missing !== undefined) return { status: "MISSING_INPUT", input: missing };
+  if (calculator.inputKind === "DATE") {
+    const dates: Record<string, string> = {};
+    for (const input of calculator.inputs) {
+      const value = values[input];
+      if (typeof value !== "string") return { status: "INVALID_INPUT", input };
+      dates[input] = value;
+    }
+    return calculator.evaluate(dates);
+  }
+  const numbers: Record<string, number> = {};
   for (const input of calculator.inputs) {
     const value = values[input];
-    if (value === null || value === undefined) {
-      return { status: "MISSING_INPUT", input };
-    }
-    inputs[input] = value;
+    if (typeof value !== "number") return { status: "INVALID_INPUT", input };
+    numbers[input] = value;
   }
-  return calculator.evaluate(inputs);
+  return calculator.evaluate(numbers);
 }

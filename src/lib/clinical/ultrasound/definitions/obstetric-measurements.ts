@@ -150,6 +150,22 @@ export const HADLOCK_CITATIONS: Definition["calculators"] = [
   { calculatorId: "hadlock_efw", inputs: BIOMETRY_INPUTS, groupId: FETUS_GROUP.id },
 ];
 
+/**
+ * The LMP (DUM) and the exam date, typed in the report (ticket 14b): the exam date is the day the
+ * GA by the LMP is computed for, stored so the signed report reads the same on any later day.
+ */
+export const LMP_DATE_FIELDS: NonNullable<Definition["dateFields"]> = [
+  { id: "lmp", labelPt: "Data da última menstruação (DUM)", defaultsToToday: false },
+  { id: "exam_date", labelPt: "Data do exame", defaultsToToday: true },
+];
+
+/** GA and DPP by the LMP (Naegele), shown beside the GA by biometry; once per pregnancy. */
+export const LMP_CITATION: Definition["calculators"][number] = {
+  calculatorId: "naegele_lmp",
+  inputs: { lmp: "lmp", referenceDate: "exam_date" },
+  groupId: null,
+};
+
 /** The fetal presentation, chosen per fetus. */
 export const PRESENTATION_CLASSIFICATION: Definition["classifications"][number] = {
   kind: "categorical",

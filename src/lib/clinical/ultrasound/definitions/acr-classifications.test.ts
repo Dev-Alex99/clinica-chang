@@ -32,7 +32,10 @@ function nodule(
 describe("ACR TI-RADS 2017 (Tessler et al., JACR 2017) as shipped in the thyroid exam", () => {
   it.each([
     ["cystic, anechoic", nodule("CYSTIC", "ANECHOIC", "WIDER", "SMOOTH", ["NONE_COMET_TAIL"]), 0, "TR1"],
-    ["spongiform, isoechoic (1 point, below TR2)", nodule("SPONGIFORM", "HYPER_ISO", "WIDER", "SMOOTH"), 1, "TR1"],
+    // ACR chart footnote: spongiform — "do not add further points for other categories".
+    ["spongiform, isoechoic (no further points)", nodule("SPONGIFORM", "HYPER_ISO", "WIDER", "SMOOTH"), 0, "TR1"],
+    ["spongiform with punctate foci (no further points)", nodule("SPONGIFORM", "HYPO", "TALLER", "SMOOTH", ["PUNCTATE"]), 0, "TR1"],
+    ["spongiform, other descriptors unanswered", { composition: ["SPONGIFORM"] }, 0, "TR1"],
     ["mixed cystic and solid, isoechoic", nodule("MIXED", "HYPER_ISO", "WIDER", "SMOOTH"), 2, "TR2"],
     ["solid, isoechoic", nodule("SOLID", "HYPER_ISO", "WIDER", "ILL_DEFINED"), 3, "TR3"],
     ["solid, hypoechoic", nodule("SOLID", "HYPO", "WIDER", "SMOOTH"), 4, "TR4"],
@@ -124,9 +127,9 @@ describe("several lesions in one report are classified one by one and projected 
         { classificationId: "left_nodule_tirads", item: 1, answers: nodule("SOLID", "HYPO", "TALLER", "SMOOTH"), category: "TR5" },
       ],
       [
-        { code: "USG_THYROID_NODULE_LENGTH", value: 1.8, qualifier: "Nódulo do lobo direito 1 — Lobo direito" },
-        { code: "USG_THYROID_NODULE_LENGTH", value: 0.6, qualifier: "Nódulo do lobo direito 2 — Lobo direito" },
-        { code: "USG_THYROID_NODULE_LENGTH", value: 1.1, qualifier: "Nódulo do lobo esquerdo 1 — Lobo esquerdo" },
+        { code: "USG_THYROID_NODULE_LENGTH", value: 1.8, qualifier: "Nódulo do lobo direito 1" },
+        { code: "USG_THYROID_NODULE_LENGTH", value: 0.6, qualifier: "Nódulo do lobo direito 2" },
+        { code: "USG_THYROID_NODULE_LENGTH", value: 1.1, qualifier: "Nódulo do lobo esquerdo 1" },
       ],
       [
         "Nódulo do lobo direito 1 — ACR TI-RADS: TR4 — Moderadamente suspeito",
@@ -147,8 +150,8 @@ describe("several lesions in one report are classified one by one and projected 
         { classificationId: "final_birads", item: null, answers: {}, category: "4B" },
       ],
       [
-        { code: "USG_BREAST_LESION_WIDTH", value: 0.9, qualifier: "Lesão da mama direita 1 — Mama direita" },
-        { code: "USG_BREAST_LESION_WIDTH", value: 1.4, qualifier: "Lesão da mama esquerda 1 — Mama esquerda" },
+        { code: "USG_BREAST_LESION_WIDTH", value: 0.9, qualifier: "Lesão da mama direita 1" },
+        { code: "USG_BREAST_LESION_WIDTH", value: 1.4, qualifier: "Lesão da mama esquerda 1" },
       ],
       [
         "Lesão da mama direita 1 — BI-RADS: BI-RADS 3 — Provavelmente benigno",
@@ -168,8 +171,8 @@ describe("several lesions in one report are classified one by one and projected 
         { classificationId: "right_lesion_orads", item: 2, answers: {}, category: "2" },
       ],
       [
-        { code: "USG_ADNEXAL_LESION_LENGTH", value: 4.2, qualifier: "Lesão anexial direita 1 — Anexo direito" },
-        { code: "USG_ADNEXAL_LESION_LENGTH", value: 2.5, qualifier: "Lesão anexial direita 2 — Anexo direito" },
+        { code: "USG_ADNEXAL_LESION_LENGTH", value: 4.2, qualifier: "Lesão anexial direita 1" },
+        { code: "USG_ADNEXAL_LESION_LENGTH", value: 2.5, qualifier: "Lesão anexial direita 2" },
       ],
       ["Lesão anexial direita 1 — O-RADS US: O-RADS 4 — Risco intermediário", "Lesão anexial direita 2 — O-RADS US: O-RADS 2 — Quase certamente benigno"],
     ],

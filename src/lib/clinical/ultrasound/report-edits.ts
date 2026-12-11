@@ -1,6 +1,7 @@
 import { proposeCategory } from "./classification";
 import type { ClassificationAnswers } from "./classification";
 import type { UltrasoundExamDefinition } from "./exam-definition";
+import { classificationProposal, classificationValue, itemsOf } from "./report-evaluation";
 import { newUltrasoundReportValues } from "./report-payload";
 import type { UltrasoundReportValues } from "./report-payload";
 
@@ -38,6 +39,23 @@ export function withMeasurement(
   return { ...values, measurements: value === null ? others : [...others, { measurementId, item, value }] };
 }
 
+/** Sets (or, with `null`, clears) the answer of one coded field. */
+export function withCodedValue(
+  values: UltrasoundReportValues,
+  fieldId: string,
+  item: number | null,
+  code: string | null,
+): UltrasoundReportValues {
+  const others = (values.codedValues ?? []).filter((entry) => !(entry.fieldId === fieldId && entry.item === item));
+  return { ...values, codedValues: code === null ? others : [...others, { fieldId, item, code }] };
+}
+
+/** Sets (or, with `null`, clears) one date field. */
+export function withDate(values: UltrasoundReportValues, fieldId: string, date: string | null): UltrasoundReportValues {
+  const others = Object.fromEntries(Object.entries(values.dates ?? {}).filter(([id]) => id !== fieldId));
+  return { ...values, dates: date === null ? others : { ...others, [fieldId]: date } };
+}
+
 export function withAddedItem(values: UltrasoundReportValues, groupId: string): UltrasoundReportValues {
   return { ...values, groupItems: { ...values.groupItems, [groupId]: (values.groupItems[groupId] ?? 0) + 1 } };
 }
@@ -53,8 +71,16 @@ export function withoutItem(
     list.find((candidate) => candidate.id === id)?.groupId === groupId;
   const renumber = <Entry extends { item: number | null }>(entry: Entry): Entry =>
     entry.item !== null && entry.item > item ? { ...entry, item: entry.item - 1 } : entry;
+  const codedFields = definition.codedFields ?? [];
   return {
     ...values,
+    ...(values.codedValues === undefined
+      ? {}
+      : {
+          codedValues: values.codedValues
+            .filter((entry) => !(inGroup(entry.fieldId, codedFields) && entry.item === item))
+            .map((entry) => (inGroup(entry.fieldId, codedFields) ? renumber(entry) : entry)),
+        }),
     groupItems: { ...values.groupItems, [groupId]: Math.max(0, (values.groupItems[groupId] ?? 0) - 1) },
     measurements: values.measurements
       .filter((entry) => !(inGroup(entry.measurementId, definition.measurements) && entry.item === item))
@@ -100,6 +126,39 @@ function withoutClassification(values: UltrasoundReportValues, classificationId:
   return values.classifications.filter((entry) => !(entry.classificationId === classificationId && entry.item === item));
 }
 
+function ruleProposalCode(
+  definition: UltrasoundExamDefinition,
+  values: UltrasoundReportValues,
+  classification: UltrasoundExamDefinition["classifications"][number],
+  item: number | null,
+): string | null {
+  const proposal = classificationProposal(definition, values, classification, item);
+  return proposal?.status === "OK" ? proposal.category.code : null;
+}
+
+/**
+ * `after` (an edit of `before`'s values) with each threshold-rule classification still following
+ * its proposal: the kept category moves with the values while it is empty or the previous proposal;
+ * a category the doctor chose stays.
+ */
+export function withFollowedProposals(
+  definition: UltrasoundExamDefinition,
+  before: UltrasoundReportValues,
+  after: UltrasoundReportValues,
+): UltrasoundReportValues {
+  let next = after;
+  for (const classification of definition.classifications) {
+    if (classification.kind !== "categorical" || classification.proposalRules === undefined) continue;
+    for (const item of itemsOf(after, classification.groupId)) {
+      const kept = classificationValue(after, classification.id, item)?.category ?? null;
+      const proposed = ruleProposalCode(definition, after, classification, item);
+      if (kept === proposed || (kept !== null && kept !== ruleProposalCode(definition, before, classification, item))) continue;
+      next = withCategory(next, classification.id, item, proposed);
+    }
+  }
+  return next;
+}
+
 /** The category the doctor keeps (`null` clears it). */
 export function withCategory(
   values: UltrasoundReportValues,
@@ -121,6 +180,8 @@ export function hasWrittenContent(definition: UltrasoundExamDefinition, values: 
   return (
     regionEdited ||
     values.measurements.length > 0 ||
+    (values.codedValues ?? []).length > 0 ||
+    Object.keys(values.dates ?? {}).length > 0 ||
     values.classifications.length > 0 ||
     (values.impression ?? "").trim() !== (fresh.impression ?? "").trim()
   );

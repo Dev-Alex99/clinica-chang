@@ -1,5 +1,8 @@
 import { categoryOf, proposeCategory } from "./classification";
 import type { CategoryProposal, ClassificationDefinition } from "./classification";
+import { categoryByRules } from "./category-rules";
+import { codedFieldOption } from "./coded-field";
+import { datePtBr } from "./date-field";
 import { measurementQualifier } from "./exam-definition";
 import type {
   UltrasoundCalculatorCitation,
@@ -10,7 +13,7 @@ import type {
 import { evaluateFormula } from "./formula";
 import type { FormulaResult } from "./formula";
 import type { UltrasoundClassificationValue, UltrasoundReportValues } from "./report-payload";
-import { evaluateUltrasoundCalculator } from "./ultrasound-calculators";
+import { ULTRASOUND_CALCULATORS, evaluateUltrasoundCalculator } from "./ultrasound-calculators";
 import type { UltrasoundCalculatorOutcome } from "./ultrasound-calculators";
 import { calculatorById } from "../calculators/calculator-registry";
 import { ultrasoundExamDefinition } from "./exam-catalog";
@@ -84,10 +87,13 @@ export function computeFormulas(definition: UltrasoundExamDefinition, values: Ul
 export function computeCalculators(definition: UltrasoundExamDefinition, values: UltrasoundReportValues): ComputedCalculator[] {
   return definition.calculators.flatMap((citation) =>
     itemsOf(values, citation.groupId).map((item) => {
+      const readsDates = ULTRASOUND_CALCULATORS[citation.calculatorId]?.inputKind === "DATE";
       const inputs = Object.fromEntries(
-        Object.entries(citation.inputs).map(([input, measurementId]) => [
+        Object.entries(citation.inputs).map(([input, boundId]) => [
           input,
-          measurementValue(values, measurementId, itemOfMeasurement(definition, measurementId, item)),
+          readsDates
+            ? (values.dates?.[boundId] ?? null)
+            : measurementValue(values, boundId, itemOfMeasurement(definition, boundId, item)),
         ]),
       );
       return {
@@ -100,27 +106,55 @@ export function computeCalculators(definition: UltrasoundExamDefinition, values:
   );
 }
 
-/** The category a `points` classification proposes for the entry's answers; `null` for `categorical`. */
+/**
+ * The category the engine proposes for one item of a classification: a `points` one from its
+ * answers, a `categorical` one from its threshold rules over the item's values; `null` for a
+ * `categorical` one without rules (the doctor chooses).
+ */
 export function classificationProposal(
+  definition: UltrasoundExamDefinition,
+  values: UltrasoundReportValues,
   classification: ClassificationDefinition,
-  entry: UltrasoundClassificationValue | undefined,
+  item: number | null,
 ): CategoryProposal | null {
-  if (classification.kind !== "points") return null;
-  return proposeCategory(classification, entry?.answers ?? {});
+  if (classification.kind === "points") {
+    return proposeCategory(classification, classificationValue(values, classification.id, item)?.answers ?? {});
+  }
+  if (classification.proposalRules === undefined) return null;
+  const formulas = computeFormulas(definition, values);
+  const code = categoryByRules(classification.proposalRules, {
+    measurement: (id) => measurementValue(values, id, itemOfMeasurement(definition, id, item)),
+    formula: (id) => {
+      const found = formulas.find((entry) => entry.formula.id === id && (entry.formula.groupId === null || entry.item === item));
+      return found?.result.status === "OK" ? found.result.value : null;
+    },
+    coded: (id) => {
+      const field = definition.codedFields?.find((candidate) => candidate.id === id);
+      return codedValue(values, id, field?.groupId === null ? null : item);
+    },
+  });
+  const category = code === null ? undefined : categoryOf(classification, code);
+  return category === undefined ? { status: "NO_RULE_MET" } : { status: "OK", points: null, category };
 }
 
-/** One observation the signature writes per typed measurement; its unit comes from the catalog. */
-export interface UltrasoundObservation {
-  readonly code: string;
-  readonly value: number;
-  readonly qualifier: string | null;
+export function codedValue(values: UltrasoundReportValues, fieldId: string, item: number | null): string | null {
+  return values.codedValues?.find((entry) => entry.fieldId === fieldId && entry.item === item)?.code ?? null;
 }
+
+/**
+ * One observation the signature writes per typed measurement (its unit comes from the catalog)
+ * and per answered coded field (its answer code).
+ */
+export type UltrasoundObservation = { readonly code: string; readonly qualifier: string | null } & (
+  | { readonly value: number }
+  | { readonly valueCode: string }
+);
 
 export function reportObservations(
   definition: UltrasoundExamDefinition,
   values: UltrasoundReportValues,
 ): UltrasoundObservation[] {
-  return values.measurements.flatMap((entry) => {
+  const measured = values.measurements.flatMap((entry): UltrasoundObservation[] => {
     const measurement = definition.measurements.find((candidate) => candidate.id === entry.measurementId);
     if (measurement === undefined) return [];
     return [
@@ -131,6 +165,12 @@ export function reportObservations(
       },
     ];
   });
+  const coded = (values.codedValues ?? []).flatMap((entry): UltrasoundObservation[] => {
+    const field = definition.codedFields?.find((candidate) => candidate.id === entry.fieldId);
+    if (field === undefined) return [];
+    return [{ code: field.observationCode, valueCode: entry.code, qualifier: measurementQualifier(definition, field, entry.item) }];
+  });
+  return [...measured, ...coded];
 }
 
 function numberPtBr(value: number, decimals: number): string {
@@ -141,10 +181,16 @@ export function formatMeasurement(measurement: UltrasoundMeasurement, value: num
   return `${numberPtBr(value, measurement.decimals)} ${measurement.ucum}`;
 }
 
+/** The UCUM unity: the unit of a dimensionless formula (resistive index, ICA/CCA, Solbiati). */
+export const DIMENSIONLESS_UCUM = "1";
+
 export function formatFormulaResult(formula: UltrasoundFormula, result: FormulaResult): string {
   switch (result.status) {
-    case "OK":
-      return `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 }).format(result.value)} ${formula.ucum}`;
+    case "OK": {
+      const number = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 }).format(result.value);
+      // UCUM "1" is the unity of a dimensionless value (an index, a ratio): it is printed bare.
+      return formula.ucum === DIMENSIONLESS_UCUM ? number : `${number} ${formula.ucum}`;
+    }
     case "MISSING_INPUT":
       return "aguardando medidas";
     case "DIVISION_BY_ZERO":
@@ -180,6 +226,10 @@ export interface UltrasoundReportText {
 
 export function ultrasoundReportText(definition: UltrasoundExamDefinition, values: UltrasoundReportValues): UltrasoundReportText {
   const findings: string[] = [];
+  for (const field of definition.dateFields ?? []) {
+    const date = values.dates?.[field.id];
+    if (date !== undefined) findings.push(`${field.labelPt}: ${datePtBr(date)}`);
+  }
   for (const region of definition.regions) {
     const text = (values.findingsByRegion[region.id] ?? "").trim();
     if (text.length > 0) findings.push(`${region.labelPt}: ${text}`);
@@ -190,6 +240,13 @@ export function ultrasoundReportText(definition: UltrasoundExamDefinition, value
       if (value !== null) {
         findings.push(`${itemPrefix(definition, measurement.groupId, item)}${measurement.labelPt}: ${formatMeasurement(measurement, value)}`);
       }
+    }
+  }
+  for (const field of definition.codedFields ?? []) {
+    for (const item of itemsOf(values, field.groupId)) {
+      const code = codedValue(values, field.id, item);
+      const option = code === null ? undefined : codedFieldOption(field, code);
+      if (option !== undefined) findings.push(`${itemPrefix(definition, field.groupId, item)}${field.labelPt}: ${option.labelPt}`);
     }
   }
   for (const computed of computeFormulas(definition, values)) {

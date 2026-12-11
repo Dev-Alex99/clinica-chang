@@ -76,6 +76,44 @@ describe.each([
   });
 });
 
+describe.each([
+  ["obstetric", 2],
+  ["obstetric_first_trimester", 1],
+  ["obstetric_morphology", 1],
+] as const)("%s v%i: GA by the LMP beside GA by biometry", (key, version) => {
+  const withDates = (dates: Record<string, string>, entries: readonly Entry[] = []) => {
+    const exam = definition(key, version);
+    return { exam, values: ultrasoundReportValuesSchema(exam).safeParse({ ...report(exam, entries), dates }) };
+  };
+
+  it("dates the pregnancy by the LMP (Naegele) at the exam date", () => {
+    // 2026-07-01 → 2026-12-11 is 163 days = 23w2d; DPP = LMP + 280 days = 2027-04-07.
+    const { exam, values } = withDates({ lmp: "2026-07-01", exam_date: "2026-12-11" });
+    if (!values.success) throw values.error;
+    const lmp = computeCalculators(exam, values.data).find((entry) => entry.citation.calculatorId === "naegele_lmp");
+    expect(lmp?.outcome).toEqual({ status: "OK", textPt: "23 semanas e 2 dias; DPP 07/04/2027" });
+    expect(ultrasoundReportText(exam, values.data).findings).toEqual(
+      expect.arrayContaining([
+        "Data da última menstruação (DUM): 01/07/2026",
+        "Data do exame: 11/12/2026",
+        "IG e DPP pela DUM (Naegele): 23 semanas e 2 dias; DPP 07/04/2027",
+      ]),
+    );
+  });
+
+  it("waits for both dates and refuses a date that does not exist", () => {
+    const { exam, values } = withDates({ lmp: "2026-07-01" });
+    if (!values.success) throw values.error;
+    expect(computeCalculators(exam, values.data).find((entry) => entry.citation.calculatorId === "naegele_lmp")?.outcome.status).toBe(
+      "MISSING_INPUT",
+    );
+    const invalid = withDates({ lmp: "2026-02-30" }).values;
+    expect(invalid.success ? [] : invalid.error.issues.map((issue) => issue.message)).toEqual(["Data da última menstruação (DUM): data inválida."]);
+    const unknown = withDates({ birthday: "2026-01-01" }).values;
+    expect(unknown.success ? [] : unknown.error.issues.map((issue) => issue.message)).toEqual(["Data inexistente neste exame."]);
+  });
+});
+
 describe("obstetric v2 (2nd/3rd trimester)", () => {
   it("adds the four quadrants into the amniotic fluid index", () => {
     const exam = definition("obstetric", 2);

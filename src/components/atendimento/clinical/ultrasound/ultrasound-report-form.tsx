@@ -6,13 +6,16 @@ import type { BiologicalSex } from "@/db/schema/enums";
 import type { SpecialtyPayload, UltrassonografiaV2Payload } from "@/lib/clinical/clinical-schemas";
 import { currentUltrasoundExamDefinitions, ultrasoundExamDefinition } from "@/lib/clinical/ultrasound/exam-catalog";
 import type { UltrasoundExamDefinition } from "@/lib/clinical/ultrasound/exam-definition";
-import { classificationValue } from "@/lib/clinical/ultrasound/report-evaluation";
+import { classificationProposal, classificationValue } from "@/lib/clinical/ultrasound/report-evaluation";
 import {
   hasWrittenContent,
   withAddedItem,
   withAnswers,
   withCategory,
+  withCodedValue,
+  withDate,
   withExamType,
+  withFollowedProposals,
   withMeasurement,
   withPersonalTemplate,
   withPhrase,
@@ -25,6 +28,8 @@ import { appendDictatedText } from "../text-append";
 import { VoiceDictationButton } from "../voice-dictation-button";
 import { UltrasoundAttachments } from "./ultrasound-attachments";
 import { ClassificationField } from "./ultrasound-classification";
+import { CodedFieldGrid } from "./ultrasound-coded-fields";
+import { UltrasoundDateFields } from "./ultrasound-date-fields";
 import { ComputedValues, MeasurementGrid, USG_INPUT_CLASS } from "./ultrasound-fields";
 import { UltrasoundPersonalTemplates } from "./ultrasound-personal-templates";
 import { UltrasoundReportImages } from "./ultrasound-report-images";
@@ -38,6 +43,8 @@ interface UltrasoundReportFormProps {
   readonly payload: UltrassonografiaV2Payload;
   /** The patient's biological sex: the picker hides exam types restricted to another one. */
   readonly patientSex?: BiologicalSex | undefined;
+  /** The consultation date (`AAAA-MM-DD`), offered for the exam's date fields that default to today. */
+  readonly referenceDate: string;
   readonly disabled: boolean;
   readonly onChange: (next: SpecialtyPayload) => void;
 }
@@ -78,6 +85,7 @@ export function UltrasoundReportForm({
   clinicalRecordId,
   payload,
   patientSex,
+  referenceDate,
   disabled,
   onChange,
 }: UltrasoundReportFormProps) {
@@ -110,7 +118,10 @@ export function UltrasoundReportForm({
       change(withPhrase(exam, values, regionId, phrase));
     },
     onMeasurement: (measurementId, item, value) => {
-      change(withMeasurement(values, measurementId, item, value));
+      change(withFollowedProposals(exam, values, withMeasurement(values, measurementId, item, value)));
+    },
+    onCodedValue: (fieldId, item, code) => {
+      change(withFollowedProposals(exam, values, withCodedValue(values, fieldId, item, code)));
     },
     onAnswers: (classificationId, item, answers) => {
       change(withAnswers(exam, values, classificationId, item, answers));
@@ -232,6 +243,16 @@ export function UltrasoundReportForm({
         </div>
       </div>
 
+      <UltrasoundDateFields
+        fields={exam.dateFields ?? []}
+        dates={values.dates ?? {}}
+        referenceDate={referenceDate}
+        disabled={disabled}
+        onChange={(fieldId, date) => {
+          change(withDate(values, fieldId, date));
+        }}
+      />
+
       {exam.regions.map((region) => (
         <RegionSection key={region.id} region={region} definition={exam} values={values} disabled={disabled} handlers={handlers} />
       ))}
@@ -243,6 +264,15 @@ export function UltrasoundReportForm({
         disabled={disabled}
         onChange={(measurementId, value) => {
           handlers.onMeasurement(measurementId, null, value);
+        }}
+      />
+      <CodedFieldGrid
+        fields={(exam.codedFields ?? []).filter((field) => field.regionId === null && field.groupId === null)}
+        values={values}
+        item={null}
+        disabled={disabled}
+        onChange={(fieldId, code) => {
+          handlers.onCodedValue(fieldId, null, code);
         }}
       />
       <ComputedValues definition={exam} values={values} groupId={null} item={null} />
@@ -257,6 +287,7 @@ export function UltrasoundReportForm({
           classification={classification}
           itemLabel={null}
           entry={classificationValue(values, classification.id, null)}
+          proposal={classificationProposal(exam, values, classification, null)}
           disabled={disabled}
           onAnswers={(answers) => {
             handlers.onAnswers(classification.id, null, answers);

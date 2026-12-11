@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { categoryOf } from "./classification";
+import { codedFieldOption } from "./coded-field";
+import { isIsoDate } from "./date-field";
 import { ultrasoundExamDefinition } from "./exam-catalog";
 import type { UltrasoundExamDefinition } from "./exam-definition";
 import { roundHalfAwayFromZero } from "./formula";
@@ -54,12 +56,23 @@ export const ultrasoundReportValuesBaseSchema = z
       )
       .max(100),
     impression: optionalText(5000),
+    /**
+     * The answers of the definition's coded fields (ticket 14b). Optional, and never added when
+     * absent, so a report written before them keeps its exact payload and content hash.
+     */
+    codedValues: z
+      .array(z.object({ fieldId: idSchema, item: itemSchema, code: z.string().min(1).max(40) }).strict())
+      .max(400)
+      .optional(),
+    /** The definition's date fields (DUM, exam date) as `YYYY-MM-DD`; optional like `codedValues`. */
+    dates: z.record(idSchema, z.string().max(10)).optional(),
   })
   .strict("Campo não permitido no laudo de ultrassonografia.");
 
 export type UltrasoundReportValues = z.infer<typeof ultrasoundReportValuesBaseSchema>;
 export type UltrasoundMeasurementValue = UltrasoundReportValues["measurements"][number];
 export type UltrasoundClassificationValue = UltrasoundReportValues["classifications"][number];
+export type UltrasoundCodedValue = NonNullable<UltrasoundReportValues["codedValues"]>[number];
 
 interface ReportIssue {
   readonly path: (string | number)[];
@@ -117,6 +130,16 @@ export function reportIssues(definition: UltrasoundExamDefinition, values: Ultra
     }
   });
 
+  issues.push(...codedValueIssues(definition, values));
+  for (const [fieldId, date] of Object.entries(values.dates ?? {})) {
+    const field = (definition.dateFields ?? []).find((candidate) => candidate.id === fieldId);
+    if (field === undefined) {
+      issues.push({ path: ["dates", fieldId], message: "Data inexistente neste exame." });
+    } else if (!isIsoDate(date)) {
+      issues.push({ path: ["dates", fieldId], message: `${field.labelPt}: data inválida.` });
+    }
+  }
+
   const seenClassifications = new Set<string>();
   values.classifications.forEach((entry, index) => {
     const classification = definition.classifications.find((candidate) => candidate.id === entry.classificationId);
@@ -143,6 +166,27 @@ export function reportIssues(definition: UltrasoundExamDefinition, values: Ultra
         new Set(codes).size === codes.length &&
         codes.every((code) => descriptor.options.some((option) => option.code === code));
       if (!valid) issues.push({ path: ["classifications", index, "answers", descriptorId], message: "Resposta inválida." });
+    }
+  });
+  return issues;
+}
+
+function codedValueIssues(definition: UltrasoundExamDefinition, values: UltrasoundReportValues): ReportIssue[] {
+  const issues: ReportIssue[] = [];
+  const seen = new Set<string>();
+  (values.codedValues ?? []).forEach((entry, index) => {
+    const field = (definition.codedFields ?? []).find((candidate) => candidate.id === entry.fieldId);
+    if (field === undefined) {
+      issues.push({ path: ["codedValues", index, "fieldId"], message: "Campo inexistente neste exame." });
+      return;
+    }
+    const key = `${entry.fieldId}#${String(entry.item)}`;
+    if (seen.has(key)) issues.push({ path: ["codedValues", index], message: "Campo repetido." });
+    seen.add(key);
+    const wrongItem = itemIssue(field.groupId, entry.item, values.groupItems);
+    if (wrongItem !== null) issues.push({ path: ["codedValues", index, "item"], message: wrongItem });
+    if (codedFieldOption(field, entry.code) === undefined) {
+      issues.push({ path: ["codedValues", index, "code"], message: `${field.labelPt}: resposta inexistente.` });
     }
   });
   return issues;

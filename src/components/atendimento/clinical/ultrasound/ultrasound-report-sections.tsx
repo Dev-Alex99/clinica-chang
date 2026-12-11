@@ -3,11 +3,12 @@
 import { useId } from "react";
 import type { ClassificationAnswers } from "@/lib/clinical/ultrasound/classification";
 import type { UltrasoundExamDefinition, UltrasoundGroup, UltrasoundRegion } from "@/lib/clinical/ultrasound/exam-definition";
-import { classificationValue, itemsOf } from "@/lib/clinical/ultrasound/report-evaluation";
+import { classificationProposal, classificationValue, itemsOf } from "@/lib/clinical/ultrasound/report-evaluation";
 import type { UltrasoundReportValues } from "@/lib/clinical/ultrasound/report-payload";
 import { appendDictatedText } from "../text-append";
 import { VoiceDictationButton } from "../voice-dictation-button";
 import { ClassificationField } from "./ultrasound-classification";
+import { CodedFieldGrid } from "./ultrasound-coded-fields";
 import { ComputedValues, MeasurementGrid, USG_INPUT_CLASS } from "./ultrasound-fields";
 
 const PHRASE_BUTTON_CLASS =
@@ -18,6 +19,7 @@ export interface ReportSectionHandlers {
   readonly onRegionText: (regionId: string, text: string) => void;
   readonly onPhrase: (regionId: string, phrase: string) => void;
   readonly onMeasurement: (measurementId: string, item: number | null, value: number | null) => void;
+  readonly onCodedValue: (fieldId: string, item: number | null, code: string | null) => void;
   readonly onAnswers: (classificationId: string, item: number | null, answers: ClassificationAnswers) => void;
   readonly onCategory: (classificationId: string, item: number | null, category: string | null) => void;
   readonly onAddItem: (groupId: string) => void;
@@ -92,6 +94,15 @@ export function RegionSection({ region, definition, values, disabled, handlers }
           handlers.onMeasurement(measurementId, null, value);
         }}
       />
+      <CodedFieldGrid
+        fields={(definition.codedFields ?? []).filter((field) => field.regionId === region.id && field.groupId === null)}
+        values={values}
+        item={null}
+        disabled={disabled}
+        onChange={(fieldId, code) => {
+          handlers.onCodedValue(fieldId, null, code);
+        }}
+      />
     </fieldset>
   );
 }
@@ -100,6 +111,7 @@ export function RegionSection({ region, definition, values, disabled, handlers }
 export function GroupSection({ group, definition, values, disabled, handlers }: SectionProps & { readonly group: UltrasoundGroup }) {
   const items = itemsOf(values, group.id);
   const measurements = definition.measurements.filter((measurement) => measurement.groupId === group.id);
+  const codedFields = (definition.codedFields ?? []).filter((field) => field.groupId === group.id);
   const classifications = definition.classifications.filter((classification) => classification.groupId === group.id);
   return (
     <section className="space-y-2" aria-label={`${group.itemLabelPt} — itens`}>
@@ -117,6 +129,15 @@ export function GroupSection({ group, definition, values, disabled, handlers }: 
                 handlers.onMeasurement(measurementId, item, value);
               }}
             />
+            <CodedFieldGrid
+              fields={codedFields}
+              values={values}
+              item={item}
+              disabled={disabled}
+              onChange={(fieldId, code) => {
+                handlers.onCodedValue(fieldId, item, code);
+              }}
+            />
             <ComputedValues definition={definition} values={values} groupId={group.id} item={item} />
             {classifications.map((classification) => (
               <ClassificationField
@@ -124,6 +145,7 @@ export function GroupSection({ group, definition, values, disabled, handlers }: 
                 classification={classification}
                 itemLabel={itemLabel}
                 entry={classificationValue(values, classification.id, item)}
+                proposal={classificationProposal(definition, values, classification, item)}
                 disabled={disabled}
                 onAnswers={(answers) => {
                   handlers.onAnswers(classification.id, item, answers);

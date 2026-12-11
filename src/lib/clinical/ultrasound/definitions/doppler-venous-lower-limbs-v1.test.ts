@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ultrasoundExamDefinition } from "../exam-catalog";
-import { reportObservations } from "../report-evaluation";
+import { reportObservations, ultrasoundReportText } from "../report-evaluation";
 import { newUltrasoundReportValues, ultrasoundReportValuesSchema } from "../report-payload";
 import type { UltrasoundReportValues } from "../report-payload";
 import { DOPPLER_VENOUS_LOWER_LIMBS_V1 } from "./doppler-venous-lower-limbs-v1";
@@ -46,6 +46,26 @@ describe("Doppler venoso de membros inferiores v1", () => {
       { code: "USG_VEIN_DIAMETER", value: 6.5, qualifier: "Veia safena magna na coxa esquerda" },
       { code: "USG_VEIN_DIAMETER", value: 4.2, qualifier: "Veia safena magna na coxa direita" },
     ]);
+  });
+
+  it("records patency, compressibility and reflux of each segment and side as coded observations", () => {
+    const values: UltrasoundReportValues = {
+      ...reportWith({}),
+      codedValues: [
+        { fieldId: "right_popliteal_patency", item: null, code: "OCCLUSIVE_THROMBUS" },
+        { fieldId: "right_popliteal_compressibility", item: null, code: "NOT_COMPRESSIBLE" },
+        { fieldId: "left_sfj_reflux", item: null, code: "PRESENT" },
+      ],
+    };
+    expect(ultrasoundReportValuesSchema(DEFINITION).safeParse(values).success).toBe(true);
+    expect(reportObservations(DEFINITION, values)).toEqual([
+      { code: "USG_VEIN_PATENCY", valueCode: "OCCLUSIVE_THROMBUS", qualifier: "Veia poplítea direita" },
+      { code: "USG_VEIN_COMPRESSIBILITY", valueCode: "NOT_COMPRESSIBLE", qualifier: "Veia poplítea direita" },
+      { code: "USG_VENOUS_REFLUX", valueCode: "PRESENT", qualifier: "Junção safenofemoral esquerda" },
+    ]);
+    expect(ultrasoundReportText(DEFINITION, values).findings).toEqual(
+      expect.arrayContaining(["Veia poplítea direita — perviedade: Trombose oclusiva"]),
+    );
   });
 
   it("refuses a reflux time outside its plausible range", () => {

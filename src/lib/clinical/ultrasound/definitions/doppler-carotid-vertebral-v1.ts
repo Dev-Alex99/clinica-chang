@@ -1,14 +1,18 @@
+import type { ProposalRule } from "../category-rules";
+import type { UltrasoundCodedField } from "../coded-field";
 import type { FormulaExpression } from "../formula";
 import type { UltrasoundExamDefinition, UltrasoundMeasurement } from "../exam-definition";
 
 /**
- * Doppler Colorido de Carótidas e Vertebrais, v1 (spec 04, D8; ticket 18): peak systolic and end
- * diastolic velocities of the common, internal and external carotid and vertebral arteries, and the
- * intima-media thickness, per side. The resistive indices and the ICA/CCA ratio are declarative
- * formulas; the stenosis grade of each internal carotid is a categorical classification the doctor
- * chooses (the engine proposes no category from velocity thresholds).
+ * Doppler Colorido de Carótidas e Vertebrais, v1 (spec 04, D8; tickets 18 and 14b): peak systolic
+ * and end diastolic velocities of the common, internal and external carotid and vertebral arteries,
+ * and the intima-media thickness, per side; plaque and flow of each ICA and the flow direction of
+ * each vertebral as coded fields. The resistive indices and the ICA/CCA ratio are declarative
+ * formulas; the stenosis grade of each internal carotid is a categorical classification the engine
+ * proposes from the SRU velocity thresholds and the doctor confirms or changes.
  *
- * Pending clinical validation (Dra. Adalfa): phrases, plausible ranges and stenosis criteria.
+ * Pending clinical validation (Dra. Adalfa): phrases, plausible ranges, stenosis criteria and the
+ * proposal thresholds.
  * Sources:
  * - Grant EG et al. Carotid artery stenosis: gray-scale and Doppler US diagnosis — Society of
  *   Radiologists in Ultrasound Consensus Conference. Radiology 2003;229(2):340–346 (stenosis grades).
@@ -153,6 +157,83 @@ function vertebralFormula(side: Side): UltrasoundExamDefinition["formulas"][numb
 const REFER_FOR_CONFIRMATION =
   "Correlacionar com a clínica; considerar confirmação por angiotomografia ou angiorressonância a critério do especialista.";
 
+/** Plaque and flow of each ICA (inputs of the stenosis proposal) and flow direction of each vertebral. */
+function sideCodedFields(side: Side): UltrasoundCodedField[] {
+  const { qualifier, adjective } = SIDE_PT[side];
+  return [
+    {
+      id: `${side}_ica_plaque`,
+      labelPt: `ACI ${adjective} — placa ou espessamento intimal visível`,
+      codeDisplayPt: "Artéria carótida interna — placa visível",
+      observationCode: "USG_ICA_PLAQUE",
+      qualifierPt: qualifier,
+      regionId: carotidRegion(side),
+      groupId: null,
+      options: [
+        { code: "ABSENT", labelPt: "Ausente", normal: true },
+        { code: "PRESENT", labelPt: "Presente", normal: false },
+      ],
+    },
+    {
+      id: `${side}_ica_flow`,
+      labelPt: `ACI ${adjective} — fluxo ao Doppler`,
+      codeDisplayPt: "Artéria carótida interna — fluxo ao Doppler",
+      observationCode: "USG_ICA_FLOW",
+      qualifierPt: qualifier,
+      regionId: carotidRegion(side),
+      groupId: null,
+      options: [
+        { code: "PRESENT", labelPt: "Fluxo presente", normal: true },
+        { code: "ABSENT", labelPt: "Sem fluxo detectável", normal: false },
+      ],
+    },
+    {
+      id: `${side}_vertebral_flow`,
+      labelPt: `Vertebral ${adjective} — sentido do fluxo`,
+      codeDisplayPt: "Artéria vertebral — sentido do fluxo",
+      observationCode: "USG_VERTEBRAL_FLOW_DIRECTION",
+      qualifierPt: qualifier,
+      regionId: vertebralRegion(side),
+      groupId: null,
+      options: [
+        { code: "ANTEGRADE", labelPt: "Anterógrado (cranial)", normal: true },
+        { code: "BIDIRECTIONAL", labelPt: "Bidirecional (alternante)", normal: false },
+        { code: "RETROGRADE", labelPt: "Retrógrado (invertido)", normal: false },
+        { code: "ABSENT", labelPt: "Sem fluxo detectável", normal: false },
+      ],
+    },
+  ];
+}
+
+/**
+ * The grade the engine proposes from the SRU 2003 criteria (Grant et al.): the ICA peak systolic
+ * velocity is the primary parameter (> 230 cm/s: ≥ 70%; 125–230: 50–69%; < 125: < 50% with a
+ * visible plaque, normal without); no detectable flow proposes occlusion. Near occlusion is never
+ * proposed (velocities are unreliable there): the doctor chooses it. Pending clinical validation.
+ */
+function stenosisRules(side: Side): ProposalRule[] {
+  const psv = `${side}_ica_psv`;
+  return [
+    { category: "OCCLUSION", when: [{ source: "coded", id: `${side}_ica_flow`, codes: ["ABSENT"] }] },
+    { category: "GE70", when: [{ source: "measurement", id: psv, op: "gt", value: 230 }] },
+    { category: "50-69", when: [{ source: "measurement", id: psv, op: "gte", value: 125 }] },
+    {
+      category: "LT50",
+      when: [
+        { source: "measurement", id: psv, op: "lt", value: 125 },
+        { source: "coded", id: `${side}_ica_plaque`, codes: ["PRESENT"] },
+      ],
+    },
+    {
+      category: "NORMAL",
+      when: [
+        { source: "measurement", id: psv, op: "lt", value: 125 },
+        { source: "coded", id: `${side}_ica_plaque`, codes: ["ABSENT"] },
+      ],
+    },
+  ];
+}
+
 /** SRU consensus (Grant et al., 2003) grades of internal carotid stenosis, by diameter reduction. */
 function stenosisClassification(side: Side): UltrasoundExamDefinition["classifications"][number] {
   return {
@@ -160,6 +241,7 @@ function stenosisClassification(side: Side): UltrasoundExamDefinition["classific
     id: `${side}_ica_stenosis`,
     labelPt: `Grau de estenose da ACI ${SIDE_PT[side].adjective} (critérios SRU 2003)`,
     groupId: null,
+    proposalRules: stenosisRules(side),
     categories: [
       {
         code: "NORMAL",
@@ -249,6 +331,7 @@ export const DOPPLER_CAROTID_VERTEBRAL_V1: UltrasoundExamDefinition = {
   regions: [carotidRegionOf("right"), carotidRegionOf("left"), vertebralRegionOf("right"), vertebralRegionOf("left")],
   groups: [],
   measurements: [...sideMeasurements("right"), ...sideMeasurements("left")],
+  codedFields: [...sideCodedFields("right"), ...sideCodedFields("left")],
   formulas: [...sideFormulas("right"), ...sideFormulas("left"), vertebralFormula("right"), vertebralFormula("left")],
   calculators: [],
   classifications: [stenosisClassification("right"), stenosisClassification("left")],

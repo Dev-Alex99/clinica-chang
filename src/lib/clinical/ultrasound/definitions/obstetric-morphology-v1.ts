@@ -3,6 +3,8 @@ import {
   CHORIONICITY_CLASSIFICATION,
   FETUS_GROUP,
   HADLOCK_CITATIONS,
+  LMP_CITATION,
+  LMP_DATE_FIELDS,
   PRESENTATION_CLASSIFICATION,
   fetalMeasurement,
 } from "./obstetric-measurements";
@@ -110,6 +112,7 @@ export const OBSTETRIC_MORPHOLOGY_V1: UltrasoundExamDefinition = {
     fetalMeasurement("dvp", "amniotic_fluid"),
   ],
   formulas: [],
-  calculators: HADLOCK_CITATIONS,
+  dateFields: LMP_DATE_FIELDS,
+  calculators: [LMP_CITATION, ...HADLOCK_CITATIONS],
   classifications: [PRESENTATION_CLASSIFICATION, CHORIONICITY_CLASSIFICATION],
 };

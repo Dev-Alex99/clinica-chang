@@ -7,13 +7,26 @@ import {
   ultrasoundExamDefinition,
   ultrasoundObservationCodeSeeds,
 } from "./exam-catalog";
+import { testUltrasoundDefinition } from "@/test/fixtures/ultrasound-test-definition";
 import { MAX_QUALIFIER_LENGTH, measurementQualifier, ultrasoundExamDefinitionSchema } from "./exam-definition";
+import type { UltrasoundExamDefinition } from "./exam-definition";
 import { ABDOMEN_TOTAL_V1 } from "./definitions/abdomen-total-v1";
 
 const DEFINITIONS = SHIPPED_ULTRASOUND_EXAM_DEFINITIONS.map((definition) => [
   `${definition.key} v${String(definition.version)}`,
   definition,
 ] as const);
+
+function ruleClassification(rule: unknown) {
+  return {
+    kind: "categorical",
+    id: "graded",
+    labelPt: "Graduação",
+    groupId: null,
+    categories: [{ code: "A", labelPt: "A", descriptionPt: "A.", recommendationPt: null }],
+    proposalRules: [rule],
+  };
+}
 
 describe("ultrasound exam catalogue integrity", () => {
   it("ships the three templates of before spec 04 as definitions", () => {
@@ -52,7 +65,8 @@ describe("ultrasound exam catalogue integrity", () => {
     for (const seed of ultrasoundObservationCodeSeeds(SHIPPED_ULTRASOUND_EXAM_DEFINITIONS)) {
       expect(shipped.get(seed.code)).toEqual(seed);
       expect(seed.category).toBe("ULTRASOUND");
-      expect(seed.ucum).not.toBeNull();
+      // A measurement has a unit; a coded field has its closed answers instead.
+      expect(seed.valueType === "QUANTITY" ? seed.ucum : seed.answers).not.toBeNull();
     }
   });
 
@@ -85,9 +99,69 @@ describe("ultrasound exam catalogue integrity", () => {
       { calculators: [{ calculatorId: "robinson_crl", inputs: { valueMm: "spleen_length" }, groupId: null }] },
       /binds valueMm instead of crownRumpLengthMm/,
     ],
+    [
+      "a date calculator reading a field the definition does not declare",
+      { calculators: [{ calculatorId: "naegele_lmp", inputs: { lmp: "lmp", referenceDate: "exam_date" }, groupId: null }] },
+      /reads unknown date field lmp/,
+    ],
+    [
+      "a proposal rule naming an unknown category",
+      { classifications: [ruleClassification({ category: "X", when: [{ source: "measurement", id: "spleen_length", op: "gt", value: 1 }] })] },
+      /rule names unknown category X/,
+    ],
+    [
+      "a proposal rule reading an unknown measurement",
+      { classifications: [ruleClassification({ category: "A", when: [{ source: "measurement", id: "nope", op: "gt", value: 1 }] })] },
+      /rule reads unknown measurement nope/,
+    ],
+    [
+      "a proposal rule reading an unknown coded field",
+      { classifications: [ruleClassification({ category: "A", when: [{ source: "coded", id: "nope", codes: ["YES"] }] })] },
+      /rule reads unknown coded field nope/,
+    ],
   ])("rejects a definition with %s", (_name, change, message) => {
     const parsed = ultrasoundExamDefinitionSchema.safeParse({ ...ABDOMEN_TOTAL_V1, ...change });
     expect(parsed.success).toBe(false);
     expect(parsed.error?.issues.map((issue) => issue.message).join("\n")).toMatch(message);
+  });
+});
+
+describe("one code, one qualifier: the group's item label is part of the stored qualifier", () => {
+  const base = testUltrasoundDefinition("D0B1E");
+  const [length] = base.measurements;
+  if (length === undefined) throw new Error("fixture");
+  const withGroups = (groups: UltrasoundExamDefinition["groups"]) => ({
+    ...base,
+    groups,
+    measurements: groups.map((group) => ({ ...length, id: `${group.id}_length`, groupId: group.id })),
+    codedFields: [],
+    formulas: [],
+    classifications: [],
+  });
+  const issues = (input: unknown) => {
+    const parsed = ultrasoundExamDefinitionSchema.safeParse(input);
+    return parsed.success ? [] : parsed.error.issues.map((issue) => issue.message);
+  };
+
+  it("accepts one code in two groups without a qualifier: the item labels keep them apart", () => {
+    const definition = withGroups([
+      { id: "right", itemLabelPt: "Lesão direita", maxItems: 3 },
+      { id: "left", itemLabelPt: "Lesão esquerda", maxItems: 3 },
+    ]);
+    expect(issues(definition)).toEqual([]);
+    const [right, left] = definition.measurements;
+    if (right === undefined || left === undefined) throw new Error("fixture");
+    expect([measurementQualifier(definition, right, 1), measurementQualifier(definition, left, 1)]).toEqual([
+      "Lesão direita 1",
+      "Lesão esquerda 1",
+    ]);
+  });
+
+  it("refuses it when two groups number their items with the same label", () => {
+    const definition = withGroups([
+      { id: "right", itemLabelPt: "Lesão", maxItems: 3 },
+      { id: "left", itemLabelPt: "Lesão", maxItems: 3 },
+    ]);
+    expect(issues(definition).join("\n")).toMatch(/Duplicate observation code and qualifier/);
   });
 });

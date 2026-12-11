@@ -2,6 +2,8 @@ import { z } from "zod";
 import { CALCULATOR_IDS } from "../calculators/calculator-registry";
 import type { CalculatorId } from "../calculators/calculator-registry";
 import { classificationDefinitionSchema } from "./classification";
+import { codedFieldOption, codedFieldSchema } from "./coded-field";
+import { dateFieldSchema } from "./date-field";
 import { formulaExpressionSchema, formulaReferences } from "./formula";
 import { ULTRASOUND_CALCULATORS } from "./ultrasound-calculators";
 
@@ -116,6 +118,10 @@ const definitionObjectSchema = z
     regions: z.array(regionSchema).min(1).max(40),
     groups: z.array(groupSchema).max(10),
     measurements: z.array(measurementSchema).max(80),
+    /** Closed answers per segment and side (patency, reflux, waveform); absent means none. */
+    codedFields: z.array(codedFieldSchema).max(80).optional(),
+    /** Dates typed in the report (DUM, exam date) that date calculators read; absent means none. */
+    dateFields: z.array(dateFieldSchema).max(5).optional(),
     formulas: z.array(formulaSchema).max(40),
     calculators: z.array(calculatorCitationSchema).max(20),
     classifications: z.array(classificationDefinitionSchema).max(10),
@@ -145,9 +151,12 @@ function duplicates(ids: readonly string[]): string[] {
 /** References a definition must keep consistent; each problem is an English message for the catalog test. */
 function crossReferenceIssues(definition: UltrasoundExamDefinition): string[] {
   const issues: string[] = [];
+  const codedFields = definition.codedFields ?? [];
   const regionIds = new Set(definition.regions.map((region) => region.id));
   const groupIds = new Set(definition.groups.map((group) => group.id));
   const measurementsById = new Map(definition.measurements.map((measurement) => [measurement.id, measurement]));
+  const groupItemLabel = (groupId: string | null): string | undefined =>
+    definition.groups.find((group) => group.id === groupId)?.itemLabelPt;
   const groupOf = (groupId: string | null, owner: string): void => {
     if (groupId !== null && !groupIds.has(groupId)) issues.push(`${owner} names unknown group ${groupId}`);
   };
@@ -158,9 +167,15 @@ function crossReferenceIssues(definition: UltrasoundExamDefinition): string[] {
     ["measurement", definition.measurements.map((measurement) => measurement.id)],
     ["formula", definition.formulas.map((formula) => formula.id)],
     ["classification", definition.classifications.map((classification) => classification.id)],
+    ["coded field", codedFields.map((field) => field.id)],
+    ["date field", (definition.dateFields ?? []).map((field) => field.id)],
     [
       "observation code and qualifier",
-      definition.measurements.map((measurement) => `${measurement.observationCode} ${measurement.qualifierPt ?? ""}`),
+      // The stored qualifier starts with the group's item label ("Nódulo do lobo direito 2"), so
+      // the group keeps one code apart without repeating the location in `qualifierPt`.
+      [...definition.measurements, ...codedFields].map(
+        (owner) => `${owner.observationCode} ${groupItemLabel(owner.groupId) ?? ""} ${owner.qualifierPt ?? ""}`,
+      ),
     ],
   ] as const) {
     for (const id of duplicates(ids)) issues.push(`Duplicate ${list} ${id}`);
@@ -171,6 +186,16 @@ function crossReferenceIssues(definition: UltrasoundExamDefinition): string[] {
       issues.push(`Measurement ${measurement.id} names unknown region ${measurement.regionId}`);
     }
     groupOf(measurement.groupId, `Measurement ${measurement.id}`);
+  }
+
+  for (const field of codedFields) {
+    if (field.regionId !== null && !regionIds.has(field.regionId)) {
+      issues.push(`Coded field ${field.id} names unknown region ${field.regionId}`);
+    }
+    groupOf(field.groupId, `Coded field ${field.id}`);
+    for (const code of duplicates(field.options.map((option) => option.code))) {
+      issues.push(`Coded field ${field.id} repeats option ${code}`);
+    }
   }
 
   const earlierFormulas = new Map<string, string | null>();
@@ -206,6 +231,14 @@ function crossReferenceIssues(definition: UltrasoundExamDefinition): string[] {
     if (bound.join() !== [...calculator.inputs].sort().join()) {
       issues.push(`Calculator ${citation.calculatorId} binds ${bound.join()} instead of ${calculator.inputs.join()}`);
     }
+    if (calculator.inputKind === "DATE") {
+      for (const fieldId of Object.values(citation.inputs)) {
+        if (!(definition.dateFields ?? []).some((field) => field.id === fieldId)) {
+          issues.push(`Calculator ${citation.calculatorId} reads unknown date field ${fieldId}`);
+        }
+      }
+      continue;
+    }
     for (const measurementId of Object.values(citation.inputs)) {
       const measurement = measurementsById.get(measurementId);
       if (measurement === undefined) {
@@ -221,6 +254,7 @@ function crossReferenceIssues(definition: UltrasoundExamDefinition): string[] {
   for (const classification of definition.classifications) {
     groupOf(classification.groupId, `Classification ${classification.id}`);
     const codes = classification.categories.map((category) => category.code);
+    if (classification.kind === "categorical") issues.push(...proposalRuleIssues(definition, classification));
     for (const code of duplicates(codes)) issues.push(`Classification ${classification.id} repeats category ${code}`);
     if (classification.kind === "points") {
       for (const id of duplicates(classification.descriptors.map((descriptor) => descriptor.id))) {
@@ -245,10 +279,49 @@ function crossReferenceIssues(definition: UltrasoundExamDefinition): string[] {
   return issues;
 }
 
-/** The observation qualifier of one measured value: its own qualifier and its group item, if any. */
+/**
+ * What the threshold rules of a categorical classification may read: its own categories, and
+ * measurements, formulas and coded fields of the definition that are exam-wide or in its group.
+ */
+function proposalRuleIssues(
+  definition: UltrasoundExamDefinition,
+  classification: Extract<UltrasoundExamDefinition["classifications"][number], { kind: "categorical" }>,
+): string[] {
+  const issues: string[] = [];
+  const owner = `Classification ${classification.id} rule`;
+  for (const rule of classification.proposalRules ?? []) {
+    if (!classification.categories.some((category) => category.code === rule.category)) {
+      issues.push(`${owner} names unknown category ${rule.category}`);
+    }
+    for (const condition of rule.when) {
+      const kind = condition.source === "coded" ? "coded field" : condition.source;
+      const target =
+        condition.source === "measurement"
+          ? definition.measurements.find((candidate) => candidate.id === condition.id)
+          : condition.source === "formula"
+            ? definition.formulas.find((candidate) => candidate.id === condition.id)
+            : definition.codedFields?.find((candidate) => candidate.id === condition.id);
+      if (target === undefined) {
+        issues.push(`${owner} reads unknown ${kind} ${condition.id}`);
+        continue;
+      }
+      if (target.groupId !== null && target.groupId !== classification.groupId) {
+        issues.push(`${owner} reads ${kind} ${condition.id} of another group`);
+      }
+      if (condition.source === "coded" && "options" in target) {
+        for (const code of condition.codes.filter((candidate) => codedFieldOption(target, candidate) === undefined)) {
+          issues.push(`${owner} names unknown answer ${code} of ${condition.id}`);
+        }
+      }
+    }
+  }
+  return issues;
+}
+
+/** The observation qualifier of one measured or coded value: its own qualifier and its group item, if any. */
 export function measurementQualifier(
   definition: UltrasoundExamDefinition,
-  measurement: UltrasoundMeasurement,
+  measurement: Pick<UltrasoundMeasurement, "groupId" | "qualifierPt">,
   item: number | null,
 ): string | null {
   const group = definition.groups.find((candidate) => candidate.id === measurement.groupId);

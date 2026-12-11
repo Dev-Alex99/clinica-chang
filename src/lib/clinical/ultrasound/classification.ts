@@ -1,9 +1,11 @@
 import { z } from "zod";
+import { proposalRuleSchema } from "./category-rules";
 
 /**
  * Classifications of an ultrasound exam definition, as data (spec 04, D8):
  * - `categorical`: a closed list of categories, each with its pt-BR description and
- *   recommendation (BI-RADS, O-RADS US, carotid stenosis criteria);
+ *   recommendation (BI-RADS, O-RADS US, carotid stenosis criteria), optionally with threshold
+ *   rules over the report's values that propose one (`category-rules.ts`);
  * - `points`: descriptors whose options carry points, and thresholds from the total to a category
  *   (ACR TI-RADS).
  * Either may be per lesion (in a repeatable group). The proposed category is shown while the
@@ -25,7 +27,16 @@ export const classificationCategorySchema = z
   .strict();
 
 const pointsOptionSchema = z
-  .object({ code: codeSchema, labelPt: textPt(120), points: z.number().int().min(0).max(10) })
+  .object({
+    code: codeSchema,
+    labelPt: textPt(120),
+    points: z.number().int().min(0).max(10),
+    /**
+     * Choosing it ends the scoring: the total is this option's points, and no other descriptor is
+     * added or needed (ACR TI-RADS spongiform: "do not add further points for other categories").
+     */
+    endsScoring: z.literal(true).optional(),
+  })
   .strict();
 
 const pointsDescriptorSchema = z
@@ -47,7 +58,14 @@ const commonShape = {
 };
 
 export const classificationDefinitionSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("categorical"), ...commonShape }).strict(),
+  z
+    .object({
+      kind: z.literal("categorical"),
+      ...commonShape,
+      /** Threshold rules the engine proposes a category from (ticket 14b); absent: the doctor chooses. */
+      proposalRules: z.array(proposalRuleSchema).min(1).max(20).optional(),
+    })
+    .strict(),
   z
     .object({
       kind: z.literal("points"),
@@ -67,30 +85,39 @@ export type ClassificationCategory = z.infer<typeof classificationCategorySchema
 export type ClassificationAnswers = Readonly<Record<string, readonly string[]>>;
 
 export type CategoryProposal =
-  | { readonly status: "OK"; readonly points: number; readonly category: ClassificationCategory }
+  /** `points` is the total of a `points` classification, `null` for a threshold rule. */
+  | { readonly status: "OK"; readonly points: number | null; readonly category: ClassificationCategory }
   /** A single-choice descriptor is unanswered: no total yet. */
-  | { readonly status: "INCOMPLETE"; readonly missingDescriptorIds: readonly string[] };
+  | { readonly status: "INCOMPLETE"; readonly missingDescriptorIds: readonly string[] }
+  /** No threshold rule holds with the values typed so far. */
+  | { readonly status: "NO_RULE_MET" };
 
 /** The category the answers of a `points` classification reach; answers are assumed valid. */
 export function proposeCategory(classification: PointsClassification, answers: ClassificationAnswers): CategoryProposal {
+  const chosen = classification.descriptors.flatMap((descriptor) =>
+    (answers[descriptor.id] ?? []).flatMap((code) => descriptor.options.filter((option) => option.code === code)),
+  );
+  const cutoff = chosen.find((option) => option.endsScoring === true);
+  if (cutoff !== undefined) {
+    return { status: "OK", points: cutoff.points, category: categoryForPoints(classification, cutoff.points) };
+  }
   const missing = classification.descriptors
     .filter((descriptor) => !descriptor.multiple && (answers[descriptor.id] ?? []).length === 0)
     .map((descriptor) => descriptor.id);
   if (missing.length > 0) {
     return { status: "INCOMPLETE", missingDescriptorIds: missing };
   }
-  let points = 0;
-  for (const descriptor of classification.descriptors) {
-    for (const code of answers[descriptor.id] ?? []) {
-      points += descriptor.options.find((option) => option.code === code)?.points ?? 0;
-    }
-  }
+  const points = chosen.reduce((total, option) => total + option.points, 0);
+  return { status: "OK", points, category: categoryForPoints(classification, points) };
+}
+
+function categoryForPoints(classification: PointsClassification, points: number): ClassificationCategory {
   const threshold = [...classification.thresholds].reverse().find((candidate) => points >= candidate.minPoints);
   const category = classification.categories.find((candidate) => candidate.code === threshold?.category);
   if (category === undefined) {
     throw new Error(`Classification ${classification.id} has no category for ${String(points)} points`);
   }
-  return { status: "OK", points, category };
+  return category;
 }
 
 /** The category of `code`, or `undefined` when the classification has none. */

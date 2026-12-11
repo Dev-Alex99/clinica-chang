@@ -2,8 +2,8 @@ import type { UltrasoundExamDefinition } from "@/lib/clinical/ultrasound/exam-de
 
 /**
  * An ultrasound exam type that exists only in the tests (spec 04, D8: "a new type is only data"):
- * a repeatable lesion with three dimensions, its ellipsoid volume, a `points` classification per
- * lesion and a `categorical` one for the whole exam. `suffix` (upper-case hex) keeps its key and
+ * a repeatable lesion with three dimensions, its ellipsoid volume, a coded vascularity, a `points`
+ * classification per lesion and a `categorical` one for the whole exam. `suffix` (upper-case hex) keeps its key and
  * observation codes unique per test file.
  */
 export function testUltrasoundDefinition(suffix: string): UltrasoundExamDefinition {
@@ -68,6 +68,21 @@ export function testUltrasoundDefinition(suffix: string): UltrasoundExamDefiniti
             ],
           },
         },
+      },
+    ],
+    codedFields: [
+      {
+        id: "lesion_vascularity",
+        labelPt: "Vascularização ao Doppler",
+        codeDisplayPt: "Lesão de teste — vascularização",
+        observationCode: `USG_T${suffix}_LESION_VASCULARITY`,
+        qualifierPt: null,
+        regionId: "lesions",
+        groupId: "lesion",
+        options: [
+          { code: "ABSENT", labelPt: "Ausente", normal: true },
+          { code: "PRESENT", labelPt: "Presente", normal: false },
+        ],
       },
     ],
     calculators: [],
