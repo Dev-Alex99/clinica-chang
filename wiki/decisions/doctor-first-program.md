@@ -91,6 +91,25 @@
   - **Substances per RCE:** grouping puts every C1/C5 item of one issuance on a single Receita de Controle Especial. Whether Portaria 344 limits the substances per RCE is still to be confirmed (review N11).
 - Deploy requirement from review N9: see the [Spec 03 Deploy Checklist](./spec-03-deploy-checklist.md).
 
+### 2026-12-11 — Spec 03 completed and reviewed (`clinica-chang@423252e`)
+- On 2026-12-11, all 20 spec 03 tickets were merged into `integ/03-doctor-first`. That is the 18 planned tickets plus two added by the chief of staff: 19 (test deadlocks and the seed split) and 20 (chart access by construction).
+- As of `clinica-chang@4ead92a`, the typical consult took 10 doctor actions (5 clicks), down from the 20–25 the audit estimated and the 14 measured by ticket 01. The E2E asserts ≤ 10 actions and ≤ 8 clicks.
+- A `code-review high` found 10 important, 1 pre_existing and 14 nit findings (`research/2026-12-11-spec03-review.md`, outside the repo). Two fixers resolved them. As of `clinica-chang@423252e`, `pnpm verify` passed (1494 tests) and so did `pnpm test:e2e` (5/5).
+- Environment changes introduced during spec 03, as of `clinica-chang@423252e`:
+  - The shared test database refuses DDL through an event trigger. DDL tests run in a serial `*.ddl.test.ts` lane on their own database (CODING_STANDARDS §5.5).
+  - The `PatientChart` branded type is built only in `chart-access.ts`, and `src/test/chart-access/route-guards.ts` classifies every `api/v1` route. `assertChartAccess` is no longer exported.
+  - One documented row-lock order lives in `src/db/row-locks.ts`.
+  - Document issuance takes a server-side idempotency key (migration 0046).
+- Pending clinical validation by Dra. Adalfa:
+  - linezolid added to the SSRI serotonin-syndrome CRITICAL rule (ticket 14);
+  - "se necessário" items are excluded from medications in use;
+  - whether a Receita de Controle Especial has a substance cap.
+- Open follow-up: pass `PatientChart` into the remaining 16 repository call sites (review finding N6).
+- Retro of 2026-12-11 (`research/2026-12-11-retro.md`):
+  - The implementer brief now requires a concurrency test on every write path, and forbids joining lines to fit a cap.
+  - Planned after spec 03: a `no-unlocked-check-then-insert` lint rule, a concurrency test helper and a shared `apiHandler`.
+  - Planned at the boundary between specs 03 and 04: Prettier plus a format check.
+
 ## Related Pages
 - [Spec 03 Deploy Checklist](./spec-03-deploy-checklist.md)
 - [Wiki Index](../index.md)
