@@ -279,6 +279,7 @@ export const CLINICAL_DOCUMENT_TYPE_LABELS: Readonly<
   EXAM_REQUEST: "Solicitação de Exames",
   ULTRASOUND_REPORT: "Laudo de Ultrassonografia",
   PSYCHOLOGY_DECLARATION: "Declaração Psicológica",
+  ANAPHYLAXIS_ACTION_PLAN: "Plano de Ação de Anafilaxia",
 };
 
 export function getReleasedDocumentTitle(doc: ReleasedDocumentItemDto): string {

@@ -17,7 +17,10 @@ import type { ClinicalTemplateDto, ClinicalTemplateListItemDto } from "./api-sch
 /** The documents a doctor issues (the psychology declaration has its own panel). */
 export type MedicalDocumentType = Exclude<ClinicalDocumentType, "PSYCHOLOGY_DECLARATION">;
 
-/** Referrals have no favorite templates; a prescription's favorites are its kits. */
+/**
+ * Referrals and anaphylaxis plans (whose content is the chart's allergies) have no favorite
+ * templates; a prescription's favorites are its kits.
+ */
 function templateCategoryOf(documentType: MedicalDocumentType): ClinicalTemplateCategory | null {
   switch (documentType) {
     case "PRESCRIPTION":
@@ -29,6 +32,7 @@ function templateCategoryOf(documentType: MedicalDocumentType): ClinicalTemplate
     case "ULTRASOUND_REPORT":
       return "ULTRASOUND_REPORT";
     case "REFERRAL":
+    case "ANAPHYLAXIS_ACTION_PLAN":
       return null;
   }
 }

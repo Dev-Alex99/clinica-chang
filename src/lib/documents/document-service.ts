@@ -22,6 +22,7 @@ import {
   resolveActorRole,
 } from "./document-issuer";
 import type { IssuanceContext } from "./document-issuer";
+import { buildAnaphylaxisPlan } from "./anaphylaxis-action-plan";
 import { cascadeDocumentIssuance } from "./document-issuance-cascade";
 import { issuanceRequestHash, issueOnce } from "./document-issuance-requests";
 import { openDocumentChart } from "./document-listing";
@@ -109,6 +110,7 @@ export function resolveDocumentResource(documentType: ClinicalDocumentType): Doc
     case "MEDICAL_CERTIFICATE":
     case "REFERRAL":
     case "EXAM_REQUEST":
+    case "ANAPHYLAXIS_ACTION_PLAN":
       return "medical_documents";
   }
 }
@@ -170,8 +172,16 @@ export async function createClinicalDocument(
             { patientAddress: patientAddressFactsOf(patient), clinicPhone: clinic.phone },
           )
         : null;
+    const anaphylaxisPlan =
+      parsed.documentType === "ANAPHYLAXIS_ACTION_PLAN"
+        ? await buildAnaphylaxisPlan(tx, medicalChartOf(context), parsed.rescueMedication)
+        : null;
     const payload =
-      prescription === null ? validatedPayload : withApprovedPrescription(validatedPayload, prescription);
+      prescription !== null
+        ? withApprovedPrescription(validatedPayload, prescription)
+        : anaphylaxisPlan !== null
+          ? { ...validatedPayload, anaphylaxisPlan }
+          : validatedPayload;
     const { created, pdfSha256 } = await renderAndInsertDocument(tx, clinicStore, {
       context,
       clinic,

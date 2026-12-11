@@ -11,6 +11,11 @@ import {
   prescriptionRouteSchema,
   storedPrescriptionDurationSchema,
 } from "./prescription-posology";
+import {
+  persistedAnaphylaxisPlanSchema,
+  RESCUE_MEDICATION_REQUIRED_MESSAGE,
+  rescueMedicationSchema,
+} from "./anaphylaxis-action-plan";
 
 /** Zod boundaries of the clinical document service (request bodies and stored payloads). */
 
@@ -88,6 +93,8 @@ export const persistedDocumentPayloadSchema = z.object({
   endTime: z.string().trim().min(1).max(20).optional(),
   observations: z.string().trim().max(4000).optional(),
   safetyReview: prescriptionSafetyReviewSchema.optional(),
+  /** `ANAPHYLAXIS_ACTION_PLAN`: the confirmed allergies frozen at issuance and the rescue text. */
+  anaphylaxisPlan: persistedAnaphylaxisPlanSchema.optional(),
 });
 
 export type PersistedDocumentPayload = z.infer<typeof persistedDocumentPayloadSchema>;
@@ -136,8 +143,22 @@ export const createClinicalDocumentSchema = z
     endTime: z.string().trim().min(1).max(20).optional(),
     observations: z.string().trim().max(4000).optional(),
     safetyOverride: prescriptionSafetyOverrideSchema.optional(),
+    /** `ANAPHYLAXIS_ACTION_PLAN` only: the doctor's rescue medication text (spec 04, D7). */
+    rescueMedication: rescueMedicationSchema.optional(),
   })
   .superRefine((data, ctx) => {
+    // The plan's content is its fixed text, the confirmed allergies and the rescue medication.
+    if (data.documentType === "ANAPHYLAXIS_ACTION_PLAN") {
+      if (data.rescueMedication === undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["rescueMedication"],
+          message: RESCUE_MEDICATION_REQUIRED_MESSAGE,
+        });
+      }
+      return;
+    }
+
     const hasBody = data.body.trim().length > 0;
     const hasPrescriptionItems =
       data.documentType === "PRESCRIPTION" &&
