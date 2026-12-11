@@ -18,3 +18,4 @@ export * from "./observations";
 export * from "./chart-access";
 export * from "./document-issuance";
 export * from "./immunotherapy";
+export * from "./clinical-record-images";

@@ -407,6 +407,13 @@
       "when": 1796998037260,
       "tag": "0057_anaphylaxis_action_plan_document_type",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1796998614171,
+      "tag": "0058_clinical_record_images",
+      "breakpoints": true
     }
   ]
 }

@@ -13,6 +13,7 @@ import type { RequestClientMetadata } from "@/lib/auth/session";
 import type { ClinicBranding } from "@/lib/clinic/clinic-branding";
 import { openEncounterChart } from "@/lib/clinical/chart-access";
 import type { PatientChart } from "@/lib/clinical/chart-access";
+import type { PdfReportImage } from "@/lib/clinical/report-images/report-images-pdf-source";
 import type { ClinicObjectStore } from "@/lib/storage/clinic-object-store";
 import { DocumentEncounterNotFoundError, DocumentPatientMismatchError } from "./document-errors";
 import { loadRenderPatient, loadRenderProfessional } from "./document-render-context";
@@ -187,6 +188,8 @@ export async function renderAndInsertDocument(
     readonly clinic: ClinicBranding;
     readonly documentType: ClinicalDocumentType;
     readonly payload: PersistedDocumentPayload;
+    /** A laudo's chosen images, embedded in its PDF (spec 04, D8). */
+    readonly reportImages?: readonly PdfReportImage[] | undefined;
   },
 ): Promise<IssuedDocumentRow> {
   const { context, documentType, payload } = input;
@@ -201,6 +204,7 @@ export async function renderAndInsertDocument(
     patient: context.patient,
     professional: context.professional,
     payload,
+    reportImages: input.reportImages,
   });
   const issuedFile = await storeDocumentPdf(clinicStore, documentId, "ISSUED_PDF", pdfBytes);
 

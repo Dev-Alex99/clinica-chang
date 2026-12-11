@@ -31,6 +31,10 @@ import {
 } from "./pdf-patient-formatting";
 import type { PersistedAnaphylaxisPlan } from "./anaphylaxis-action-plan";
 import { buildAnaphylaxisPlanSections } from "./anaphylaxis-plan-pdf";
+import { appendReportImagePages } from "./report-images-pdf";
+import { buildUltrasoundReportSections } from "./ultrasound-report-pdf-sections";
+import type { BodySection } from "./ultrasound-report-pdf-sections";
+import type { PdfReportImage } from "@/lib/clinical/report-images/report-images-pdf-source";
 import {
   buildPrescriptionItemLines,
   BUYER_SUPPLIER_BOXES_HEIGHT,
@@ -136,6 +140,8 @@ export interface RenderClinicalDocumentPdfInput {
     readonly phone?: string | null | undefined;
   };
   readonly payload: PdfDocumentPayload;
+  /** A laudo's chosen images (spec 04, D8), appended after its signature. */
+  readonly reportImages?: readonly PdfReportImage[] | undefined;
 }
 
 export function resolveDocumentTitlePt(
@@ -249,24 +255,6 @@ export function formatFormalDateBahiaPtBr(date: Date): string {
   return `${day} de ${month} de ${year}`;
 }
 
-interface BodySection {
-  readonly heading?: string;
-  readonly lines: readonly string[];
-}
-
-function normalizeFindingsLines(
-  findings: string | readonly string[] | undefined,
-): string[] {
-  if (findings === undefined) {
-    return [];
-  }
-  if (typeof findings === "string") {
-    const trimmed = findings.trim();
-    return trimmed.length > 0 ? [trimmed] : [];
-  }
-  return findings.map((item) => item.trim()).filter((item) => item.length > 0);
-}
-
 function buildAttendanceLines(payload: PdfDocumentPayload): string[] {
   const attendanceParts: string[] = [];
   if (payload.attendanceDate !== undefined && payload.attendanceDate.trim().length > 0) {
@@ -292,63 +280,7 @@ function buildBodySections(
   const trimmedBody = payload.body.trim();
 
   if (documentType === "ULTRASOUND_REPORT") {
-    if (payload.examTitle !== undefined && payload.examTitle.trim().length > 0) {
-      sections.push({ heading: "Exame", lines: [payload.examTitle.trim()] });
-    }
-    if (payload.examDate !== undefined && payload.examDate.trim().length > 0) {
-      sections.push({
-        heading: "Data de Realização do Exame",
-        lines: [formatDatePtBr(payload.examDate)],
-      });
-    }
-    if (payload.equipment !== undefined && payload.equipment.trim().length > 0) {
-      sections.push({
-        heading: "Equipamento / Transdutor",
-        lines: [payload.equipment.trim()],
-      });
-    }
-    if (
-      payload.requestingPhysician !== undefined &&
-      payload.requestingPhysician.trim().length > 0
-    ) {
-      sections.push({
-        heading: "Médico Solicitante",
-        lines: [payload.requestingPhysician.trim()],
-      });
-    }
-    if (
-      payload.clinicalIndication !== undefined &&
-      payload.clinicalIndication.trim().length > 0
-    ) {
-      sections.push({
-        heading: "Indicação Clínica",
-        lines: [payload.clinicalIndication.trim()],
-      });
-    }
-    if (payload.technique !== undefined && payload.technique.trim().length > 0) {
-      sections.push({ heading: "Técnica", lines: [payload.technique.trim()] });
-    }
-
-    const findingLines = normalizeFindingsLines(payload.findings);
-    if (findingLines.length > 0) {
-      sections.push({ heading: "Achados", lines: findingLines });
-    }
-
-    const trimmedImpression = payload.impression?.trim() ?? "";
-    const bodyDuplicatesStructured =
-      trimmedBody.length > 0 &&
-      (findingLines.includes(trimmedBody) || trimmedBody === trimmedImpression);
-
-    if (trimmedBody.length > 0 && !bodyDuplicatesStructured) {
-      sections.push({
-        heading: findingLines.length > 0 ? "Descrição Complementar" : "Descrição do Exame",
-        lines: [trimmedBody],
-      });
-    }
-
-    if (trimmedImpression.length > 0) {
-      sections.push({ heading: "Impressão Diagnóstica", lines: [trimmedImpression] });
-    }
+    sections.push(...buildUltrasoundReportSections(payload));
   } else if (documentType === "PRESCRIPTION") {
     if (payload.items !== undefined && payload.items.length > 0) {
       const formattedItems = buildPrescriptionItemLines(
@@ -1248,6 +1180,8 @@ export async function renderClinicalDocumentPdfBytes(
       cursorY = drawBuyerSupplierBoxes(page, { regular: fontRegular, bold: fontBold }, cursorY);
     }
   }
+
+  await appendReportImagePages(pdfDoc, input.reportImages ?? [], createNewPage, { regular: fontRegular, bold: fontBold });
 
   // Render footers with page counts across all pages
   const totalPages = pages.length;

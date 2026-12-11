@@ -848,6 +848,28 @@ Archivos binarios clínicos almacenados en Object Storage privado cifrado (imág
 | `uploaded_by` | `UUID` | `FK -> users(id) NOT NULL` | Usuario que subió el archivo |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha de carga |
 
+#### `clinical_record_images`
+Imágenes del laudo de un prontuario (spec 04, D8; ticket 19): cada una es un adjunto (`attachments`, categoría `ULTRASOUND_IMAGE`) con su lugar en el laudo, su leyenda y si el PDF del laudo la incluye. Tabla de clínica (`enable_tenant_isolation`).
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7), `UNIQUE (clinic_id, id)` | Identificador |
+| `clinic_id` | `UUID` | `NOT NULL DEFAULT app_current_clinic_id()` | Clínica |
+| `clinical_record_id` | `UUID` | `NOT NULL`, `FK (clinic_id, clinical_record_id) -> clinical_records` | Prontuario |
+| `patient_id` | `UUID` | `NOT NULL`, `FK (clinic_id, patient_id) -> patients` | Paciente (clave del `PatientChart`) |
+| `attachment_id` | `UUID` | `NOT NULL`, `FK (clinic_id, attachment_id) -> attachments`, `UNIQUE (clinic_id, attachment_id)` | Archivo |
+| `position` | `SMALLINT` | `NOT NULL CHECK (position >= 1)`, `UNIQUE (clinic_id, clinical_record_id, position)` | Orden en el laudo, desde 1 |
+| `caption` | `VARCHAR(300)` | `NULL`, no vacía | Leyenda |
+| `include_in_report` | `BOOLEAN` | `NOT NULL DEFAULT false` | El PDF del laudo la incrusta |
+| `added_by_user_id` | `UUID` | `FK -> users(id) NOT NULL` | Quién la subió |
+| `created_at`, `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | |
+
+- **Congelada con la firma:** el trigger `trg_clinical_record_images_signed` (`prevent_signed_record_image_mutation()`) rechaza (`42501`) todo `INSERT` o `UPDATE` cuando el prontuario está `SIGNED`, también para el propietario del esquema, y todo `DELETE`; una imagen nunca cambia de prontuario, paciente ni archivo. El rol de la app tiene `SELECT, INSERT, UPDATE`. El servicio responde antes `409 CLINICAL_RECORD_IMMUTABLE`.
+- **Límites:** el navegador comprime cada imagen a JPEG (lado mayor 1600 px); el servidor acepta solo JPEG o PNG de hasta 1 MB, 12 por envío y 40 por prontuario, y el PDF incrusta como máximo 8 imágenes elegidas (`MAX_REPORT_PDF_IMAGES`), así que un laudo emitido pesa pocos megabytes.
+- **Concurrencia:** subir y reorganizar bloquean la fila del prontuario (nivel 3 de `src/db/row-locks.ts`, `lockClinicalRecord`), igual que la firma: dos cargas simultáneas reciben posiciones consecutivas, dos reorganizaciones no dejan posiciones repetidas y la que compite con la firma recibe `409`.
+- **PDF:** al emitir un `ULTRASOUND_REPORT`, el servicio de documentos lee por el `PatientChart` las imágenes elegidas del prontuario del atendimento, en orden, y las añade tras la firma en páginas "Imagens do exame", numeradas con su leyenda. `DOCUMENT_CREATED` registra `reportImageCount` y los ids.
+- **Auditoría:** `CLINICAL_RECORD_IMAGE_ADDED` (una por imagen: posición, tipo, tamaño y hash), `CLINICAL_RECORD_IMAGES_REORDERED` (recuentos, sin leyendas) y `ATTACHMENT_LISTED` al leerlas. La secretaria no las ve (`ultrasound_reports:read` es del médico).
+
 ---
 
 ### 3.7 Catálogos de Referencia

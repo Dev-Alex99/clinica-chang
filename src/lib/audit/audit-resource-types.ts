@@ -35,6 +35,7 @@ export const AUDIT_RESOURCE_TYPES = {
   immunotherapy_course: "Imunoterapia",
   immunotherapy_dose: "Aplicação de imunoterapia",
   immunotherapy_dose_reaction: "Reação à imunoterapia",
+  clinical_record_image: "Imagem do laudo",
   professional_inbox: "Bandeja de pendências",
   patient_medication: "Medicamento em uso",
   exam_order: "Exame solicitado",

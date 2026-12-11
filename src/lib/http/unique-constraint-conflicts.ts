@@ -61,6 +61,10 @@ const UNIQUE_CONFLICT_TABLE = {
     code: "IMMUNOTHERAPY_DOSE_CONFLICT",
     message: "Outra aplicação desta imunoterapia foi registrada ao mesmo tempo. Recarregue e confira.",
   },
+  uq_clinical_record_images_position: {
+    code: "REPORT_IMAGES_CHANGED",
+    message: "As imagens do laudo foram alteradas em outra janela. Recarregue e organize novamente.",
+  },
   uq_immunotherapy_dose_reactions_dose: {
     code: "IMMUNOTHERAPY_REACTION_RECORDED",
     message: "A reação desta aplicação já foi registrada.",

@@ -13,7 +13,7 @@ interface UltrasoundAttachmentsProps {
   readonly clinicalRecordId: string | null;
 }
 
-/** Images and PDFs of the encounter's ultrasound exam: upload and list. */
+/** PDFs of the encounter's ultrasound exam (external reports, requests): upload and list. The report's images have their own section. */
 export function UltrasoundAttachments({ patientId, encounterId, clinicalRecordId }: UltrasoundAttachmentsProps) {
   const [attachments, setAttachments] = useState<readonly AttachmentDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -35,7 +35,7 @@ export function UltrasoundAttachments({ patientId, encounterId, clinicalRecordId
       }
       const parsed = attachmentListResponseSchema.safeParse(await response.json().catch(() => null));
       if (parsed.success) {
-        setAttachments(parsed.data.data);
+        setAttachments(parsed.data.data.filter((item) => item.mimeType === "application/pdf"));
       }
     } catch {
       // The list is a convenience: a failed load leaves the report usable.
@@ -72,7 +72,7 @@ export function UltrasoundAttachments({ patientId, encounterId, clinicalRecordId
       }
       await loadAttachments();
     } catch {
-      setUploadError("Erro de comunicação ao enviar imagem de ultrassonografia.");
+      setUploadError("Erro de comunicação ao enviar o anexo.");
     } finally {
       setIsUploading(false);
       if (fileInputRef.current !== null) {
@@ -85,14 +85,14 @@ export function UltrasoundAttachments({ patientId, encounterId, clinicalRecordId
     <div className="rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h4 className="text-xs font-bold uppercase tracking-wide text-[#1E7A84]">Imagens e Anexos da Ultrassonografia</h4>
-          <p className="text-xs text-[#263547]/70">Formatos aceitos: JPEG, PNG, WebP ou PDF (máx. 15 MB por arquivo).</p>
+          <h4 className="text-xs font-bold uppercase tracking-wide text-[#1E7A84]">Documentos anexos (PDF)</h4>
+          <p className="text-xs text-[#263547]/70">Laudos externos, pedidos e outros documentos em PDF (máx. 15 MB por arquivo).</p>
         </div>
         <div>
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/jpeg,image/png,image/webp,application/pdf"
+            accept="application/pdf"
             disabled={isUploading}
             onChange={(event) => {
               void handleFileUpload(event);
@@ -106,7 +106,7 @@ export function UltrasoundAttachments({ patientId, encounterId, clinicalRecordId
               isUploading ? "pointer-events-none opacity-60" : ""
             }`}
           >
-            {isUploading ? "Enviando..." : "+ Anexar Imagem / PDF"}
+            {isUploading ? "Enviando..." : "+ Anexar PDF"}
           </label>
         </div>
       </div>
@@ -120,7 +120,7 @@ export function UltrasoundAttachments({ patientId, encounterId, clinicalRecordId
       {isLoading ? (
         <p className="mt-3 text-xs text-[#263547]/60">Carregando anexos...</p>
       ) : attachments.length === 0 ? (
-        <p className="mt-3 text-xs text-[#263547]/60">Nenhum anexo enviado para este atendimento.</p>
+        <p className="mt-3 text-xs text-[#263547]/60">Nenhum documento anexado a este atendimento.</p>
       ) : (
         <ul className="mt-3 grid gap-2 sm:grid-cols-2">
           {attachments.map((item) => (

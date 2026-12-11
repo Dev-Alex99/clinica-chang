@@ -2,6 +2,7 @@ import { randomBytes, randomInt } from "node:crypto";
 import { eq } from "drizzle-orm";
 import {
   appointments,
+  clinicalRecordImages,
   clinicInvitations,
   clinics,
   encounters,
@@ -428,6 +429,18 @@ export async function buildClinicGraph(clinic: TestClinic): Promise<ClinicGraph>
       specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 },
     },
     GRAPH_CLIENT_META,
+  );
+  // An image of the report (spec 04, D8), chosen for its PDF before the signature froze it.
+  await clinic.scope.run((tx) =>
+    tx.insert(clinicalRecordImages).values({
+      clinicalRecordId: record.id,
+      patientId: chart.patientId,
+      attachmentId: paperwork.attachmentId,
+      position: 1,
+      caption: `Legenda ${tag}`,
+      includeInReport: true,
+      addedByUserId: team.doctor.userId,
+    }),
   );
   await signClinicalRecord(clinic.scope, actors.doctor, record.id, GRAPH_CLIENT_META);
   // A reasoned chart access (spec 03, D5): the clinic's chart_access_grants row.
