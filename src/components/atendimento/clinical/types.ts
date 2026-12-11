@@ -32,8 +32,6 @@ export interface EncounterWorkspaceData {
     readonly biologicalSex: BiologicalSex;
     readonly cpf: string | null;
     readonly cns: string | null;
-    /** Read by the visibility rules of the clinical form (spec 04, D5). */
-    readonly biologicalSex: BiologicalSex;
   };
   readonly specialty: {
     readonly id: string;
