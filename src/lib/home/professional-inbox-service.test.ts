@@ -122,6 +122,8 @@ describe("getProfessionalInbox (spec 03, ticket 10)", () => {
     readonly targetProfessionalId?: string;
     readonly targetSpecialtyId?: string;
     readonly status?: "PENDING" | "ENQUEUED" | "SCHEDULED" | "DISMISSED";
+    readonly kind?: "INTERNAL_REFERRAL" | "RETURN_SUGGESTION";
+    readonly fromProfessionalId?: string;
   }): Promise<string> {
     const id = generateUuidV7();
     await clinicA.scope.run((tx) =>
@@ -129,10 +131,11 @@ describe("getProfessionalInbox (spec 03, ticket 10)", () => {
         id,
         patientId: graph.patientId,
         sourceEncounterId: graph.encounterId,
-        fromProfessionalId: otherDoctor.professionalId,
+        fromProfessionalId: params.fromProfessionalId ?? otherDoctor.professionalId,
         targetProfessionalId: params.targetProfessionalId ?? null,
         targetSpecialtyId: params.targetSpecialtyId ?? null,
-        kind: "INTERNAL_REFERRAL",
+        kind: params.kind ?? "INTERNAL_REFERRAL",
+        suggestedDays: params.kind === "RETURN_SUGGESTION" ? 30 : null,
         notes: `Nota ${CLINICAL_SECRET}`,
         status: params.status ?? "PENDING",
       }),
@@ -227,6 +230,15 @@ describe("getProfessionalInbox (spec 03, ticket 10)", () => {
     });
     expected.dismissedReferralId = await referral({ targetProfessionalId: graph.professionalId, status: "DISMISSED" });
     expected.referralToPsychologistId = await referral({ targetSpecialtyId: psychologySpecialtyId });
+    // Review I8: return suggestions are for the reception, never "encaminhamentos recebidos": the
+    // one-click close's own (to the doctor, from the doctor) and a colleague's for the specialty.
+    await referral({
+      kind: "RETURN_SUGGESTION",
+      fromProfessionalId: graph.professionalId,
+      targetProfessionalId: graph.professionalId,
+      targetSpecialtyId: graph.specialtyId,
+    });
+    await referral({ kind: "RETURN_SUGGESTION", targetSpecialtyId: graph.specialtyId });
   });
 
   afterAll(async () => {
@@ -297,7 +309,7 @@ describe("getProfessionalInbox (spec 03, ticket 10)", () => {
   });
 
   describe("INCOMING_REFERRAL", () => {
-    it("lists open referrals to the doctor or to their specialty without a target professional", async () => {
+    it("lists open referrals to the doctor or to their specialty without a target professional, never a return suggestion", async () => {
       const inbox = await getProfessionalInbox(clinicA.scope, doctor, META);
 
       expect([...idsOf(inbox.items, "INCOMING_REFERRAL")].sort()).toEqual(

@@ -175,6 +175,8 @@ async function selectIncomingReferrals(tx: TenantTx, professionalId: string): Pr
     .innerJoin(fromUser, eq(fromUser.id, fromProfessional.userId))
     .where(
       and(
+        // Review I8: a RETURN_SUGGESTION is for the reception to schedule, not a referral received.
+        eq(internalReferrals.kind, "INTERNAL_REFERRAL"),
         inArray(internalReferrals.status, OPEN_REFERRAL_STATUSES),
         or(
           eq(internalReferrals.targetProfessionalId, professionalId),
