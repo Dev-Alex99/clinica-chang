@@ -60,6 +60,17 @@
   - Shared templates are edited by their author and by ADMIN.
   - Triage thresholds are conservative and pending clinical validation.
 
+### 2026-12-10 — Spec 02 completed and reviewed (`clinica-chang@83f39f3`)
+- On 2026-12-10, the last three spec 02 tickets were merged into `integ/02-multi-tenant`: 13 (migration owner role and `PlatformTx`), 16 (runtime role guard) and 17 (invitation admin and the operator-only MFA reset for shared accounts).
+- A `code-review high` found 4 important and 4 nit findings, all confirmed, and one implementer fixed all of them. As of `clinica-chang@83f39f3`, `pnpm verify` passed (1082 tests) and so did `pnpm test:e2e`.
+- Environment changes that came out of the review, as of `clinica-chang@83f39f3`:
+  - The audit API is split by handle. `recordAuditEvent` accepts only a `TenantTx`, and `recordPlatformAuditEvent` accepts only a `PlatformTx` and `PLATFORM_AUDIT_ACTIONS`. A clinic event written with a NULL `clinic_id` is now a type error.
+  - Lint rule `clinica/no-hardcoded-clinic-name` was added. The platform name comes from `PLATFORM_NAME` (`src/lib/env.ts`), whose placeholder default is "Clínica Chang" until Alejandro picks the name.
+  - `joinClinic` is the only way an operator adds an account to a clinic. Linking an existing account always resets its credentials and MFA.
+- Recurring pitfall seen in 02/17 and the review: any query run through the owner/platform handle bypasses RLS, so it must filter by clinic explicitly. Candidate lint rule: tenant tables touched through a `PlatformTx` must carry a `clinic_id` predicate.
+- Recurring pitfall: `professional_schedules.valid_from` defaults to the UTC `CURRENT_DATE`, while the service uses Bahia's date. This caused nightly test failures, and only the fixture was patched. A possible product defect is logged in `.scratch/backlog/02-multi-tenant-notes.md`.
+- Deploy precondition: run `docker/postgres/adopt-owner-role.sql` before migrations 0021–0036 on the existing production database (see docs/09).
+
 ## Related Pages
 - [Wiki Index](../index.md)
 - [Brazil Healthcare Invariants](../compliance/brazil-healthcare-invariants.md)
