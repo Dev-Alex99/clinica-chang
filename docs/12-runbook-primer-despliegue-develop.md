@@ -8,7 +8,7 @@ Lo ejecuta Alejandro: necesita SSH al VPS (`srv1936221.hstgr.cloud`), acceso al 
 
 ## 0. Qué cambia y cuánto dura
 
-- **Esquema.** Se aplican de una vez las migraciones `0007`–`0062` (56). El migrador las ejecuta **en una sola transacción**: o se aplican todas o ninguna. En el ensayo tardaron unos segundos.
+- **Esquema.** Se aplican de una vez las migraciones `0007`–`0064` (58). El migrador las ejecuta **en una sola transacción**: o se aplican todas o ninguna. En el ensayo tardaron unos segundos.
 - **Roles de base de datos.** La aplicación deja de conectar como superusuario. Las migraciones y el bootstrap pasan a `clinica_chang_owner` (no superusuario, `BYPASSRLS`) y el servidor web a `clinica_chang_app` (sujeto a RLS). Hay que adoptar el rol propietario **antes** de desplegar (paso 4).
 - **Variables nuevas obligatorias.** `OWNER_DB_PASSWORD`, `APP_DB_PASSWORD`, `MFA_ENCRYPTION_KEY`. Sin ellas Coolify no arranca el *stack* (`:?` en `docker-compose.coolify.yml`).
 - **Despliegue con parada previa (stop-then-start).** El código viejo no funciona contra el esquema nuevo (`0014` borra `clinical_documents.pdf_storage_key`, `0031` borra `clinic_settings`, `0049` renombra `vital_sign_measurements` a `observations`) y `0038` copia los signos vitales de los registros firmados en el momento de migrar. **La app vieja debe estar parada antes de que arranque la nueva.**
@@ -32,6 +32,8 @@ Se ensayó en local con Docker: el *stack* de producción en `b9551a9` (mismo `d
 | Borrador abierto antes del despliegue: se completa y se firma | OK |
 | Consulta nueva: check-in, Evolução con los signos vitales antiguos, valor de laboratorio desde la bandeja, receta en PDF, firma | OK |
 | *Rollback*: restauración del respaldo y vuelta a la imagen `b9551a9` | OK |
+
+**Segundo ensayo (mismo día, tras `0063`, `0064` y el ticket 21).** Repetido desde `b9551a9` con los mismos datos: se aplican las 65 migraciones (`0063` crea `payload_schemas` y sustituye la restricción `CHECK` de `specialties` por una clave foránea; `0064` añade `immunotherapy_dose_reactions.onset`, con `IMMEDIATE` en las filas existentes); el bootstrap carga las 6 claves de formulario y vuelve a sincronizar la CID-10 (J21.9 queda «Bronquiolite aguda não especificada», sinónimos presentes); el registro antiguo de Alergología y la sesión cifrada de psicología se leen; una consulta nueva se firma; un potasio de 6,8 mmol/L se marca «Crítico» en la tabla de valores y queda `CRITICAL_HIGH`; y el *rollback* por restauración vuelve a `0006` con la imagen `b9551a9`. Ninguna de las dos migraciones pide pasos manuales.
 
 Hallazgos del ensayo que este documento ya resuelve: la variable `BOOTSTRAP_ADMIN_PASSWORD` heredada hace fallar el bootstrap si falta el resto de `BOOTSTRAP_ADMIN_*` (paso 5); las consultas previas de la spec 04 no aplican a una base en `0006` (paso 1); la dirección de la clínica llega en un solo campo y debe repartirse antes del *backfill* (paso 10); la rama `main` ya no existe en `origin` (paso 6); y reconstruir `b9551a9` necesita descargar Google Fonts durante la compilación (en el ensayo falló sin esa red), por eso el paso 2 conserva la imagen actual.
 
@@ -175,13 +177,14 @@ En el recurso → **Environment Variables** (marca como secretas las contraseña
    [migrate] Applying Drizzle migrations from /app/drizzle...
    [migrate] Database migrations applied successfully.
    [migrate] Application database role is ready.
-   [bootstrap] Synced CID-10 catalog (14235 codes): 13754 inserted, 256 updated, 0 deactivated.
+   [bootstrap] Synced CID-10 catalog (14235 codes): 13754 inserted, 257 updated, 0 deactivated.
    [bootstrap] Synced CIAP-2 catalog (151 codes): 0 inserted.
-   [bootstrap] Synced observation codes catalog (150 codes in catalog).
-   [bootstrap] An administrator already exists; skipping initial admin bootstrap.
+   [bootstrap] Synced observation codes catalog (151 codes in catalog).
+   [bootstrap] Synced clinical form keys (6 keys in catalog).
+   [bootstrap] BOOTSTRAP_ADMIN_PASSWORD not set; skipping initial admin bootstrap.
    [bootstrap] Production bootstrap completed.
    ```
-   (Sin `BOOTSTRAP_ADMIN_PASSWORD` aparece además `BOOTSTRAP_ADMIN_PASSWORD not set; skipping initial admin bootstrap.`)
+   (Si conservaste `BOOTSTRAP_ADMIN_PASSWORD` con las cuatro `BOOTSTRAP_ADMIN_*`, la penúltima línea es `An administrator already exists; skipping initial admin bootstrap.`)
 4. Si falla:
    - `MIGRATION_DATABASE_URL must log in as the schema owner role`: falta el paso 4 o la contraseña de `OWNER_DB_PASSWORD` no coincide con la del paso 4.3.
    - `Migration failed`: la transacción se deshace entera y la base queda en `0006` (con el rol ya adoptado, que no afecta a la app vieja). El contenedor reintenta en bucle (`restart: unless-stopped`): páralo (`docker stop <app-nuevo>`), copia el log y ve a la sección 11, caso A (no hace falta restaurar).
@@ -204,8 +207,14 @@ Debe devolver HTTP `200` con `"database":{"rlsEnforced":true}`. En los logs de `
 Abre `psql` en la base (`docker exec -it "$DB" sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'`, con `DB` reasignado tras el despliegue, paso 1.1) y ejecuta:
 
 ```sql
--- 63 migraciones (0000–0062)
+-- 65 migraciones (0000–0064)
 SELECT count(*) FROM drizzle.__drizzle_migrations;
+
+-- 6 filas: las claves de formulario (0063 + bootstrap); psychology_v1 es la única PSYCHOLOGY
+SELECT key, record_domain FROM payload_schemas ORDER BY key;
+
+-- CID-10 re-sincronizada: «Bronquiolite aguda não especificada» y {bronquiolite}
+SELECT description_pt, synonyms FROM cid10_codes WHERE code = 'J21.9';
 
 -- Cero filas: ninguna función SECURITY DEFINER ni tabla fuera del propietario
 SELECT p.oid::regprocedure, pg_get_userbyid(p.proowner)
@@ -260,7 +269,7 @@ WHERE p.is_active AND NOT EXISTS (SELECT 1 FROM professional_schedules s WHERE s
    - Abrir el PDF de una receta antigua (pestaña Documentos) y la exportación integral.
    - Check-in avulso en recepción → «Chamar» → «Iniciar Atendimento» → pestaña **Evolução**: deben verse los signos vitales antiguos.
    - Emitir una receta (pestaña Documentos) y abrir su PDF.
-   - Registrar un resultado de laboratorio: orden de examen + PDF del resultado; desde la bandeja «Pendências», «Valores», escribir Hemoglobina y guardar; el valor aparece en Evolução.
+   - Registrar un resultado de laboratorio: orden de examen + PDF del resultado; desde la bandeja «Pendências», «Valores», escribir Hemoglobina y guardar; el valor aparece en Evolução. Un valor de pánico (por ejemplo, potasio 6,8 mmol/L) se marca «Crítico».
    - «Assinar e finalizar».
    - La TV del salón sigue mostrando el panel (las TV emparejadas no se tocan; las que estaban a medio emparejar piden un código nuevo).
    - Un borrador que quedó abierto antes del despliegue se abre y se firma (el ensayo lo confirmó). Una pestaña del navegador abierta desde antes recibe un `422` al autoguardar: basta recargarla.
@@ -277,7 +286,7 @@ WHERE p.is_active AND NOT EXISTS (SELECT 1 FROM professional_schedules s WHERE s
 |---|---|
 | Adopción de `clinica_chang_owner` (paso 4) | Sí: la app vieja conecta como superusuario y funciona igual. No hace falta deshacerla |
 | Variables nuevas en Coolify | Sí: la app vieja las ignora |
-| Migraciones `0007`–`0062` aplicadas | **No.** Borran `clinic_settings` y `clinical_documents.pdf_storage_key`, renombran `vital_sign_measurements`, cambian restricciones únicas y activan `FORCE ROW LEVEL SECURITY`. El código viejo falla contra ese esquema. Solo se vuelve atrás restaurando el respaldo |
+| Migraciones `0007`–`0064` aplicadas | **No.** Borran `clinic_settings` y `clinical_documents.pdf_storage_key`, renombran `vital_sign_measurements`, cambian restricciones únicas y activan `FORCE ROW LEVEL SECURITY`. El código viejo falla contra ese esquema. Solo se vuelve atrás restaurando el respaldo |
 | Datos creados después del despliegue (consultas, documentos, MFA, auditoría) | **Se pierden** al restaurar. Antes de restaurar, guarda un `pg_dump` del estado nuevo (obligación de conservación CFM/LGPD) |
 | PDF archivados en el volumen `clinica_chang_documents`, adjuntos nuevos | Quedan en sus volúmenes sin referencia; la app vieja no los usa |
 
