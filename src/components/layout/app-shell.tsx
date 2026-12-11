@@ -13,6 +13,7 @@ import { TvPairingModal } from "@/components/layout/tv-pairing-modal";
 import { MfaSettingsDialog } from "@/components/auth/mfa-settings-dialog";
 import { ChangePasswordDialog } from "@/components/layout/change-password-dialog";
 import { SessionExpiredDialog } from "@/components/layout/session-expired-dialog";
+import { ActiveClinicBadge } from "@/components/layout/active-clinic-badge";
 import { ClinicContextChangedDialog } from "@/components/layout/clinic-context-changed-dialog";
 import { rememberActiveClinic } from "@/lib/client/clinic-context";
 import type { ShellClinic } from "@/lib/client/clinic-context";
@@ -134,20 +135,7 @@ export function AppShell({ actor, clinic, activePath, children }: AppShellProps)
               <ClinicaChangLogo variant="compact" aquaAccent />
             </Link>
 
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="font-semibold text-[#263547]" title="Clínica ativa">
-                {clinic.displayName}
-              </span>
-              {clinic.canSwitchClinic && (
-                // A full page load: the next clinic starts with no state from this one.
-                <a
-                  href="/selecionar-clinica"
-                  className="rounded-lg px-2 py-1 text-xs font-semibold text-[#1E7A84] underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
-                >
-                  Trocar clínica
-                </a>
-              )}
-            </div>
+            <ActiveClinicBadge clinic={clinic} />
 
             <nav
               aria-label="Principal"
