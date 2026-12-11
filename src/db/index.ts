@@ -1,8 +1,10 @@
+import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { getServerEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
+import { parseRuntimeRole, RUNTIME_ROLE_QUERY, type RuntimeRole } from "./runtime-role";
 import * as schema from "./schema";
 
 export type AppDatabase = NodePgDatabase<typeof schema>;
@@ -77,6 +79,15 @@ export function asPlatformDb(database: AppDatabase): PlatformDb {
 /** Runs `operation` in one transaction of a platform handle; the transaction keeps the brand. */
 export function platformTransaction<T>(database: PlatformDb, operation: (tx: PlatformTx) => Promise<T>): Promise<T> {
   return database.transaction((tx) => operation(Object.assign(tx, { [PLATFORM]: true as const })));
+}
+
+/**
+ * The role a platform handle's queries run as, for `/api/health` (spec 02, ticket 16). Defaults to
+ * the server's own pool, so the check judges exactly the connection that serves clinic data.
+ */
+export async function readPlatformRuntimeRole(database: PlatformTx = getPlatformDb()): Promise<RuntimeRole> {
+  const result = await database.execute(sql.raw(RUNTIME_ROLE_QUERY));
+  return parseRuntimeRole(result.rows);
 }
 
 export async function closeDbPool(): Promise<void> {

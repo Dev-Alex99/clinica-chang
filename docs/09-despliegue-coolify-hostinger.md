@@ -76,6 +76,10 @@ openssl rand -hex 32
 
 > `docker-compose.coolify.yml` construye dos conexiones al host interno `db:5432`: `MIGRATION_DATABASE_URL` (rol `clinica_chang_owner`: migraciones, bootstrap y las CLI de operador de la sección 6) y `DATABASE_URL` (rol `clinica_chang_app`). El arranque elimina las credenciales del propietario antes de iniciar el servidor web. El contenedor `app` nunca recibe las credenciales del superusuario.
 >
+> **Guarda del rol de la base de datos (fail-closed).** El aislamiento entre clínicas depende de la RLS, que un superusuario o un rol con `BYPASSRLS` se saltan. Por eso, al arrancar, el servidor comprueba el rol efectivo de `DATABASE_URL` (`current_user`, que ya refleja un `SET ROLE` o `-c role=`) en `pg_roles`: si es superusuario o tiene `BYPASSRLS` —también el propietario dedicado de las migraciones—, el servidor **no arranca** y muestra el error en los logs. No hay variable para saltarse la guarda. `/api/health` repite la comprobación en cada llamada: informa el rol en `database.role` y responde `503` si `database.rlsEnforced` es `false`.
+>
+> **Desarrollo local.** `pnpm dev` conecta igual que producción y E2E, con el rol `clinica_chang_app`. El `.env.example` lo hace iniciando sesión con el propietario local y cambiando de rol al conectar (`DATABASE_URL=...clinica_chang_dev?options=-c%20role%3Dclinica_chang_app`). `pnpm db:migrate` y `pnpm db:seed` usan `MIGRATION_DATABASE_URL`, la URL del propietario sin `options` (las CLI `pnpm clinic:*` también, pero hay que exportarla en la shell, porque no leen el `.env`). Un `.env` anterior, con `DATABASE_URL` apuntando al propietario, hace que `pnpm dev` se niegue a arrancar: hay que copiar esas dos líneas del `.env.example`. `DATABASE_URL_TEST` sigue siendo la URL del propietario, porque los tests migran y crean fixtures.
+>
 > **Respaldo de `PSYCHOLOGY_ENCRYPTION_KEY`:** Guarda una copia offline cifrada (por ejemplo, en un gestor de contraseñas institucional). Si se pierde esta clave, las notas de psicología cifradas no podrán descifrarse.
 >
 > **Respaldo de `MFA_ENCRYPTION_KEY`:** Guárdala junto a la anterior. Si se pierde o se cambia, ningún secreto TOTP podrá descifrarse y nadie con MFA podrá entrar: habría que reiniciar la MFA por SQL (`UPDATE users SET mfa_enabled = false, mfa_secret_enc = NULL, mfa_last_used_step = NULL` y borrar `user_mfa_recovery_codes`) y volver a configurarla. Todavía no admite rotación.
@@ -183,7 +187,7 @@ pg_restore --no-owner --dbname=clinica_chang_restore db.dump
    ```bash
    curl -fsS https://clinicachang.cloud/api/health
    ```
-   Debe devolver HTTP `200` con `{"status":"ok","service":"clinica-chang",...}`.
+   Debe devolver HTTP `200` con `{"status":"ok","service":"clinica-chang","database":{"role":"clinica_chang_app","rlsEnforced":true},...}`. Un `503` con `"rlsEnforced":false` indica que `DATABASE_URL` apunta a un rol que se salta la RLS.
 4. Inicia sesión en `https://clinicachang.cloud/login` con el usuario `adalfa` (o `adalfa@clinicachang.cloud`) y la contraseña definida en `BOOTSTRAP_ADMIN_PASSWORD`, y crea el resto de los usuarios (secretarias, médicos, psicólogos) desde el panel administrativo.
 5. **Configura el horario de atención de cada profesional real** (Agenda → "Horários") antes de agendar. No hay horario por defecto: un profesional sin horario no tiene disponibilidad, la grilla muestra "Agenda não configurada" y una cita normal fuera del horario se rechaza ("Fora do horário de atendimento do profissional"). Solo el encaixe puede agendarse fuera del horario; los bloqueos de calendario y las salas ocupadas por otro profesional se respetan siempre.
 

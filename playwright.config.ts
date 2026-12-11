@@ -34,7 +34,8 @@ export default defineConfig({
     command: [
       "pnpm exec tsx e2e/prepare-database.ts",
       "pnpm exec tsx src/db/seed.ts",
-      `DATABASE_URL=${shellQuote(e2e.appDatabaseUrl)} pnpm exec next dev --port ${e2e.port}`,
+      // Like the production entrypoint, the web server never holds the owner's URL.
+      `env -u MIGRATION_DATABASE_URL DATABASE_URL=${shellQuote(e2e.appDatabaseUrl)} pnpm exec next dev --port ${e2e.port}`,
     ].join(" && "),
     url: `${e2e.baseUrl}/api/health`,
     reuseExistingServer: false,
@@ -43,6 +44,9 @@ export default defineConfig({
     stderr: "pipe",
     env: {
       DATABASE_URL: e2e.databaseUrl,
+      // The seed prefers the owner's MIGRATION_DATABASE_URL: pin it here too, so one exported in
+      // the shell can never send the E2E seed to another database.
+      MIGRATION_DATABASE_URL: e2e.databaseUrl,
       APP_TIMEZONE: "America/Bahia",
       NEXT_TELEMETRY_DISABLED: "1",
       // Own build folder, so a `pnpm dev` in the same checkout keeps its `.next` intact.

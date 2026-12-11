@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { and, eq } from "drizzle-orm";
 import type { AuditAction } from "../lib/audit/audit-actions";
@@ -8,7 +8,8 @@ import { computeSha256Hex, encryptPsychologyPayload } from "../lib/psychology/cr
 import { seedClinicTemplate } from "../lib/platform/clinic-template";
 import { isValidCns, isValidCpf } from "../lib/validators/br";
 import { LEGACY_CLINIC_ID } from "./clinic-id";
-import { closeDbPool, getPlatformDb } from "./index";
+import type { AppDatabase } from "./index";
+import { openSeedOwnerDatabase } from "./seed-database";
 import { createTenantScope } from "./tenant-scope";
 import type { TenantTx } from "./tenant-scope";
 import {
@@ -48,39 +49,6 @@ import type {
   RaceColor,
   UserRole,
 } from "./schema";
-
-/**
- * Loads missing environment variables from a local `.env` file when running standalone via `tsx`.
- */
-function loadLocalEnvIfNeeded(): void {
-  if (process.env.DATABASE_URL !== undefined) {
-    return;
-  }
-
-  const envPath = resolve(process.cwd(), ".env");
-  if (!existsSync(envPath)) {
-    return;
-  }
-
-  const lines = readFileSync(envPath, "utf8").split(/\r?\n/);
-  for (const rawLine of lines) {
-    const line = rawLine.trim();
-    if (line.length === 0 || line.startsWith("#")) {
-      continue;
-    }
-
-    const eqIndex = line.indexOf("=");
-    if (eqIndex <= 0) {
-      continue;
-    }
-
-    const key = line.slice(0, eqIndex).trim();
-    const value = line.slice(eqIndex + 1).trim();
-    if (process.env[key] === undefined) {
-      process.env[key] = value;
-    }
-  }
-}
 
 interface Cid10Seed {
   readonly code: string;
@@ -1539,16 +1507,15 @@ async function seedDevDemoData(db: TenantTx, ctx: DevDemoContext): Promise<void>
 function assertDisposableDatabase(databaseUrl: string | undefined): void {
   if (databaseUrl === undefined || !isDisposableDatabaseUrl(databaseUrl)) {
     throw new Error(
-      "Refusing to seed demo data: DATABASE_URL must point to a local database ending in _dev or _test.",
+      "Refusing to seed demo data: the seed's database URL must point to a local database ending in _dev or _test.",
     );
   }
 }
 
-async function seed(): Promise<void> {
-  loadLocalEnvIfNeeded();
+async function seed(owner: AppDatabase, ownerUrl: string): Promise<void> {
   // Clinic nº 1's catalog, staff and demo data are written inside its scope: clinic tables
   // have no default clinic (spec 02, contract). Global catalogs and accounts ride along.
-  await createTenantScope(LEGACY_CLINIC_ID, getPlatformDb()).run(async (db) => {
+  await createTenantScope(LEGACY_CLINIC_ID, owner).run(async (db) => {
     // 1–2. Template specialties and rooms, shared with clinic:create (spec 02, D15)
     await seedClinicTemplate(db);
 
@@ -1579,7 +1546,7 @@ async function seed(): Promise<void> {
     // 4. Dev-only sample clinic staff & realistic Bahian demo data (strictly skipped in production)
     const isProduction = process.env.NODE_ENV === "production";
     if (!isProduction) {
-      assertDisposableDatabase(process.env.DATABASE_URL);
+      assertDisposableDatabase(ownerUrl);
       const allSpecialties = await db.select().from(specialties).where(eq(specialties.clinicId, LEGACY_CLINIC_ID));
       const specialtyByCode = new Map(allSpecialties.map((row) => [row.code, row.id]));
 
@@ -1689,17 +1656,23 @@ async function seed(): Promise<void> {
 
   if (process.env.NODE_ENV !== "production") {
     // A second clinic and an account working in both, to try multi-tenancy locally.
-    await seedDemoClinics(getPlatformDb());
+    await seedDemoClinics(owner);
   }
-  await reportSeedCounts(getPlatformDb());
+  await reportSeedCounts(owner);
 }
 
-seed()
-  .catch((error: unknown) => {
-    const message = error instanceof Error ? error.message : "Unknown seed error";
-    process.stderr.write(`Seed failed: ${message}\n`);
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    await closeDbPool();
-  });
+/** Seeds as the schema owner (`MIGRATION_DATABASE_URL`): the app's role cannot create clinics. */
+async function main(): Promise<void> {
+  const owner = openSeedOwnerDatabase();
+  try {
+    await seed(owner.db, owner.url);
+  } finally {
+    await owner.end();
+  }
+}
+
+main().catch((error: unknown) => {
+  const message = error instanceof Error ? error.message : "Unknown seed error";
+  process.stderr.write(`Seed failed: ${message}\n`);
+  process.exitCode = 1;
+});

@@ -13,7 +13,7 @@ async function findings(relativePath: string, code: string): Promise<number> {
 }
 
 /** A platform module (health) that holds an allowance for the platform handle. */
-const legacyImporter = "src/app/api/health/route.ts";
+const legacyImporter = "src/app/api/auth/logout/route.ts";
 const newModule = "src/lib/patients/patient-notes.ts";
 
 describe("raw database handle ratchet", () => {
