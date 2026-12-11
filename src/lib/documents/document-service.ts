@@ -10,6 +10,9 @@ import { hasActiveCouncil, hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { getClinicBranding } from "@/lib/clinic/clinic-branding";
+import { defaultAttachmentStorage } from "@/lib/attachments/attachment-service";
+import type { AttachmentStorage } from "@/lib/attachments/attachment-service";
+import { loadReportImagesForPdf } from "@/lib/clinical/report-images/report-images-pdf-source";
 import { scopeObjectStore } from "@/lib/storage/clinic-object-store";
 import type { ImmutableObjectStore } from "@/lib/storage/object-store";
 import {
@@ -150,6 +153,7 @@ export async function createClinicalDocument(
   input: CreateClinicalDocumentInput,
   clientMeta: RequestClientMetadata,
   documentStore: ImmutableObjectStore,
+  attachmentStorage: AttachmentStorage = defaultAttachmentStorage,
 ): Promise<ClinicalDocument> {
   const parsed = createClinicalDocumentSchema.parse(input);
   const resource = resolveDocumentResource(parsed.documentType);
@@ -182,11 +186,16 @@ export async function createClinicalDocument(
         : anaphylaxisPlan !== null
           ? { ...validatedPayload, anaphylaxisPlan }
           : validatedPayload;
+    const reportImages =
+      parsed.documentType === "ULTRASOUND_REPORT"
+        ? await loadReportImagesForPdf(tx, medicalChartOf(context), context.encounterRow.id, attachmentStorage)
+        : [];
     const { created, pdfSha256 } = await renderAndInsertDocument(tx, clinicStore, {
       context,
       clinic,
       documentType: parsed.documentType,
       payload,
+      reportImages,
     });
 
     const actorMeta = {
@@ -207,6 +216,9 @@ export async function createClinicalDocument(
         releasedForReception: validatedPayload.releasedForReception,
         pdfSha256,
         ...(createdExamOrdersCount > 0 ? { createdExamOrdersCount } : {}),
+        ...(reportImages.length > 0
+          ? { reportImageCount: reportImages.length, reportImageIds: reportImages.map((image) => image.imageId) }
+          : {}),
       },
     });
     if (prescription !== null && prescription.overriddenAlerts.length > 0) {

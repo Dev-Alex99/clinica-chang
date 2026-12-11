@@ -27,6 +27,7 @@ import { UltrasoundAttachments } from "./ultrasound-attachments";
 import { ClassificationField } from "./ultrasound-classification";
 import { ComputedValues, MeasurementGrid, USG_INPUT_CLASS } from "./ultrasound-fields";
 import { UltrasoundPersonalTemplates } from "./ultrasound-personal-templates";
+import { UltrasoundReportImages } from "./ultrasound-report-images";
 import { GroupSection, RegionSection } from "./ultrasound-report-sections";
 import type { ReportSectionHandlers } from "./ultrasound-report-sections";
 
@@ -292,6 +293,7 @@ export function UltrasoundReportForm({
         />
       </div>
 
+      <UltrasoundReportImages clinicalRecordId={clinicalRecordId} disabled={disabled} />
       <UltrasoundAttachments patientId={patientId} encounterId={encounterId} clinicalRecordId={clinicalRecordId} />
     </div>
   );

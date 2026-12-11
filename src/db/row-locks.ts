@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
-import { encounters, examOrders, immunotherapyCourses, patients } from "./schema";
-import type { Encounter, ExamOrder, ImmunotherapyCourse } from "./schema";
+import { clinicalRecords, encounters, examOrders, immunotherapyCourses, patients } from "./schema";
+import type { ClinicalRecord, Encounter, ExamOrder, ImmunotherapyCourse } from "./schema";
 import type { TenantTx } from "./tenant-scope";
 
 /**
@@ -14,7 +14,8 @@ import type { TenantTx } from "./tenant-scope";
  *      ({@link lockClinicCatalog}, rooms and specialties);
  *   2. the encounter row ({@link lockEncounter}): before changing its status, its triage or its
  *      clinical record's state (sign, close, start of consultation);
- *   3. the clinical record row (`SELECT … FOR UPDATE` in sign and draft save);
+ *   3. the clinical record row (`SELECT … FOR UPDATE` in sign and draft save, or
+ *      {@link lockClinicalRecord}: before adding, reordering or choosing the images of its report);
  *   4. the encounter's triage row (`lockEncounterTriage`, `recordTriage`), or an immunotherapy
  *      course row ({@link lockImmunotherapyCourse}): before numbering a dose, recording a reaction
  *      to one of its doses or changing the course;
@@ -104,6 +105,21 @@ export async function lockImmunotherapyCourse(tx: TenantTx, courseId: string): P
     .select()
     .from(immunotherapyCourses)
     .where(eq(immunotherapyCourses.id, courseId))
+    .for("no key update")
+    .limit(1);
+  return row ?? null;
+}
+
+/**
+ * Level 3: locks a clinical record row, serializing the images of its report (their positions and
+ * the choice for the PDF) with each other and with the signature that freezes them (spec 04, D8).
+ * `null` when it is not visible in this clinic.
+ */
+export async function lockClinicalRecord(tx: TenantTx, clinicalRecordId: string): Promise<ClinicalRecord | null> {
+  const [row] = await tx
+    .select()
+    .from(clinicalRecords)
+    .where(eq(clinicalRecords.id, clinicalRecordId))
     .for("no key update")
     .limit(1);
   return row ?? null;

@@ -35,6 +35,8 @@ export const APP_ROLE_TABLE_PRIVILEGES: ReadonlyMap<string, readonly TablePrivil
   ["clinical_document_files", APPEND_ONLY],
   ["clinical_documents", READ_WRITE],
   ["clinical_record_addendums", APPEND_ONLY],
+  // The images of a report: arranged until the record is signed (trigger), never deleted.
+  ["clinical_record_images", ["SELECT", "INSERT", "UPDATE"]],
   ["clinical_records", READ_WRITE],
   ["clinical_templates", READ_WRITE],
   // A clinic edits its own settings; clinics are created and removed by the operator CLI only.
