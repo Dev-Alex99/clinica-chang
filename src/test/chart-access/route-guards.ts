@@ -20,6 +20,7 @@ import { createPatientCondition, listPatientConditions, updatePatientCondition }
 import { getCopyForwardSource } from "@/lib/clinical/copy-forward-service";
 import { createExamOrder, listExamOrders, updateExamOrder } from "@/lib/clinical/exam-orders-service";
 import { openExamResultForReview } from "@/lib/clinical/exam-result-review-access";
+import { openOwnDraftForCompletion } from "@/lib/home/unsigned-draft-access";
 import {
   createPatientMedication,
   listPatientMedications,
@@ -393,6 +394,11 @@ export const API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
     run: (w) => updateExamOrder(w.scope, w.doctor, w.examOrderId, { status: "CANCELLED" }, PROBE_META),
   }),
   // The doctor's own order without a result: no automatic EXAM_RESULT_REVIEW access.
+  "POST /api/v1/encounters/[id]/draft-access": chart({
+    scenario: "opens the chart from an encounter of the inbox that holds no draft of the doctor",
+    withAccess: "resolves",
+    run: (w) => openOwnDraftForCompletion(w.scope, w.doctor, w.encounterWithoutRecordId, PROBE_META),
+  }),
   "POST /api/v1/exam-orders/[id]/review-access": chart({
     scenario: "opens the chart from an exam order of the inbox",
     withAccess: "resolves",

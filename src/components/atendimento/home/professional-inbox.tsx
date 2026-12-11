@@ -82,7 +82,16 @@ const buttonClass =
  * The professional's inbox (spec 03, D6): what still needs them, by kind, with the actions that
  * clear it. Every item is metadata from `GET /api/v1/inbox`; the total feeds the navigation badge.
  */
-export function ProfessionalInbox() {
+export interface ProfessionalInboxProps {
+  /** Where "Abrir" goes once its access is settled; a full navigation by default. */
+  readonly navigate?: (href: string) => void;
+}
+
+function assignLocation(href: string): void {
+  window.location.assign(href);
+}
+
+export function ProfessionalInbox({ navigate = assignLocation }: ProfessionalInboxProps = {}) {
   const [items, setItems] = useState<readonly InboxItem[] | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -162,16 +171,45 @@ export function ProfessionalInbox() {
       // Not the doctor's own result: the chart itself asks for the reason (ticket 09).
       const asksReason = response.status === 403 && reasonRequiredSchema.safeParse(body).success;
       if (asksReason) {
-        window.location.assign(`/pacientes/${encodeURIComponent(item.patientId)}/prontuario`);
+        navigate(`/pacientes/${encodeURIComponent(item.patientId)}/prontuario`);
         return;
       }
       if (!response.ok || !parsed.success) {
         setNotice({ kind: "error", message: "Não foi possível abrir o resultado." });
         return;
       }
-      window.location.assign(`/pacientes/${encodeURIComponent(parsed.data.data.patientId)}/prontuario`);
+      navigate(`/pacientes/${encodeURIComponent(parsed.data.data.patientId)}/prontuario`);
     } catch {
       setNotice({ kind: "error", message: "Falha de comunicação ao abrir o resultado." });
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  /**
+   * Review I7: a draft of an earlier day is outside today's assigned encounter, so the workspace's
+   * chart reads need the access to finish it first; the server records it for the own draft only.
+   */
+  async function openDraft(item: Extract<InboxItem, { kind: "UNSIGNED_DRAFT" | "UNSIGNED_PSYCHOLOGY_DRAFT" }>): Promise<void> {
+    setBusyKey(itemKey(item));
+    setNotice(null);
+    try {
+      const response = await apiFetch(`/api/v1/encounters/${encodeURIComponent(item.encounterId)}/draft-access`, {
+        method: "POST",
+      });
+      const body: unknown = await response.json().catch(() => null);
+      if (response.status === 403 && reasonRequiredSchema.safeParse(body).success) {
+        navigate(`/pacientes/${encodeURIComponent(item.patientId)}/prontuario`); // signed meanwhile
+        return;
+      }
+      if (!response.ok) {
+        setNotice({ kind: "error", message: "Não foi possível abrir o rascunho." });
+        return;
+      }
+      const workspace = `/atendimento/${encodeURIComponent(item.encounterId)}`;
+      navigate(item.kind === "UNSIGNED_PSYCHOLOGY_DRAFT" ? `${workspace}/psicologia` : workspace);
+    } catch {
+      setNotice({ kind: "error", message: "Falha de comunicação ao abrir o rascunho." });
     } finally {
       setBusyKey(null);
     }
@@ -210,20 +248,17 @@ export function ProfessionalInbox() {
     const chartHref = `/pacientes/${encodeURIComponent(item.patientId)}/prontuario`;
     switch (item.kind) {
       case "UNSIGNED_DRAFT":
-        return (
-          <Link href={`/atendimento/${item.encounterId}`} aria-label={`Abrir prontuário de ${name}`} className={linkClass}>
-            Abrir
-          </Link>
-        );
       case "UNSIGNED_PSYCHOLOGY_DRAFT":
         return (
-          <Link
-            href={`/atendimento/${item.encounterId}/psicologia`}
-            aria-label={`Abrir sessão de ${name}`}
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => void openDraft(item)}
+            aria-label={`${item.kind === "UNSIGNED_DRAFT" ? "Abrir prontuário" : "Abrir sessão"} de ${name}`}
             className={linkClass}
           >
             Abrir
-          </Link>
+          </button>
         );
       case "EXAM_RESULT_TO_REVIEW":
         return (

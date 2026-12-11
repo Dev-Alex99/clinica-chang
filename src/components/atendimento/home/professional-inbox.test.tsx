@@ -40,7 +40,10 @@ function json(body: unknown, status = 200): Response {
 }
 
 /** In-memory `/api/v1/inbox` with its count and the exam order review, as the server answers them. */
-function fakeInboxApi(initial: readonly InboxItem[]): { readonly calls: string[] } {
+function fakeInboxApi(
+  initial: readonly InboxItem[],
+  answers: { readonly draftAccess?: Response } = {},
+): { readonly calls: string[] } {
   let items = [...initial];
   const calls: string[] = [];
   const summary = () => {
@@ -67,6 +70,9 @@ function fakeInboxApi(initial: readonly InboxItem[]): { readonly calls: string[]
       }
       if (url === "/api/v1/inbox/count") {
         return json({ data: summary() });
+      }
+      if (url === `/api/v1/encounters/${ENCOUNTER_ID}/draft-access` && method === "POST") {
+        return answers.draftAccess ?? json({ data: { patientId: "0193a1b2-0000-7000-8000-0000000000a2", basis: "GRANT" } });
       }
       if (url === `/api/v1/exam-orders/${EXAM_ORDER_ID}/review-access` && method === "POST") {
         return json({ data: { patientId: examResult.patientId, basis: "GRANT" } });
@@ -120,15 +126,31 @@ describe("ProfessionalInbox", () => {
     expect(api.calls).toContain(`PATCH /api/v1/exam-orders/${EXAM_ORDER_ID}`);
   });
 
-  it("opens an unsigned draft in its workspace and offers a new link only for a blocked TCLE", async () => {
-    fakeInboxApi([draft, blockedConsent]);
+  it("opens an unsigned draft in its workspace, through its access, and offers a new link only for a blocked TCLE", async () => {
+    const api = fakeInboxApi([draft, blockedConsent]);
+    const navigate = vi.fn<(href: string) => void>();
+    const user = userEvent.setup();
 
-    render(<ProfessionalInbox />);
+    render(<ProfessionalInbox navigate={navigate} />);
 
-    const open = await screen.findByRole("link", { name: "Abrir prontuário de José Pereira" });
-    expect(open.getAttribute("href")).toBe(`/atendimento/${ENCOUNTER_ID}`);
+    // Review I7: a draft of an earlier day needs the access to finish it before the workspace loads.
+    await user.click(await screen.findByRole("button", { name: "Abrir prontuário de José Pereira" }));
+
+    expect(api.calls).toContain(`POST /api/v1/encounters/${ENCOUNTER_ID}/draft-access`);
+    expect(navigate).toHaveBeenCalledWith(`/atendimento/${ENCOUNTER_ID}`);
     screen.getByRole("button", { name: "Reenviar TCLE de Ana Souza" });
     screen.getByText("Bloqueado");
+  });
+
+  it("sends a draft it can no longer open to the read-only chart, which asks for the reason", async () => {
+    fakeInboxApi([draft], { draftAccess: json({ error: { code: "CHART_ACCESS_REASON_REQUIRED", message: "Motivo." } }, 403) });
+    const navigate = vi.fn<(href: string) => void>();
+    const user = userEvent.setup();
+
+    render(<ProfessionalInbox navigate={navigate} />);
+    await user.click(await screen.findByRole("button", { name: "Abrir prontuário de José Pereira" }));
+
+    expect(navigate).toHaveBeenCalledWith(`/pacientes/${draft.patientId}/prontuario`);
   });
 
   it("says when there is nothing pending", async () => {
