@@ -1,12 +1,13 @@
-import { and, eq } from "drizzle-orm";
-import { encounterTriages, observations } from "@/db/schema";
+import { and, eq, inArray } from "drizzle-orm";
+import { lockPatient } from "@/db/row-locks";
+import { encounterTriages, observationCodes, observations } from "@/db/schema";
 import type { TenantTx } from "@/db/tenant-scope";
 import { selectCurrentTriageValues } from "@/lib/triage/triage-read";
 import type { CurrentTriageValues } from "@/lib/triage/triage-read";
 import type { PatientChart } from "./chart-access";
 import { consultationObservations } from "./consultation-observations";
-import type { ObservationProjection, ProjectedRecord } from "./consultation-observations";
-import { OBSERVATION_CODE_SEEDS } from "./observation-codes";
+import type { ObservationProjection, ProjectedRecord, ProjectedValue } from "./consultation-observations";
+import { observationKey, sameObservationValue, selectCurrentObservationValues } from "./forms/form-history-service";
 import { isVitalSignCode } from "./vital-sign-codes";
 
 /** The prontuário being signed whose values become observations. */
@@ -43,20 +44,6 @@ async function broughtInTriageValues(
   return triage === undefined ? undefined : (await selectCurrentTriageValues(tx, [triage.id])).get(triage.id);
 }
 
-const QUANTITY_UNITS: ReadonlyMap<string, string> = new Map(
-  OBSERVATION_CODE_SEEDS.flatMap((seed) =>
-    seed.valueType === "QUANTITY" && seed.ucum !== null ? [[seed.code, seed.ucum] as const] : [],
-  ),
-);
-
-function unitOf(projection: ObservationProjection): string {
-  const unit = QUANTITY_UNITS.get(projection.code);
-  if (unit === undefined) {
-    throw new Error(`Observation code ${projection.code} is not a QUANTITY code of the catalog`);
-  }
-  return unit;
-}
-
 /**
  * Writes one CONSULTATION observation per value the signed prontuário projects (its vital signs and
  * its payload version's measurable fields), inside the signature's transaction (spec 04, D5;
@@ -70,35 +57,87 @@ export async function recordConsultationObservations(
   recordedByUserId: string,
   measuredAt: Date,
 ): Promise<ConsultationObservationCounts> {
-  if (record.patientId !== chart.patientId) {
-    throw new Error("Observations are recorded through the chart of the record's patient");
-  }
   const triageValues = await broughtInTriageValues(tx, record);
   const projections = consultationObservations(record).filter(
     (projection) =>
       projection.qualifier !== null ||
       !isVitalSignCode(projection.code) ||
+      !("value" in projection) ||
       triageValues?.get(projection.code)?.value !== projection.value,
   );
+  return writeObservationProjections(tx, chart, record, projections, recordedByUserId, measuredAt);
+}
+
+/**
+ * Writes the projected values of a prontuário as CONSULTATION observations, with the unit of their
+ * code. A `HISTORY` value (spec 04, OD5) equal to the patient's current one is already recorded and
+ * writes nothing; under the patient's lock (level 5) two signatures cannot both write it.
+ */
+export async function writeObservationProjections(
+  tx: TenantTx,
+  chart: PatientChart,
+  record: Pick<SignedRecordObservations, "id" | "patientId" | "encounterId">,
+  projections: readonly ObservationProjection[],
+  recordedByUserId: string,
+  measuredAt: Date,
+): Promise<ConsultationObservationCounts> {
+  if (record.patientId !== chart.patientId) {
+    throw new Error("Observations are recorded through the chart of the record's patient");
+  }
   if (projections.length === 0) {
     return { observations: 0, vitalSigns: 0 };
   }
+  const catalog = new Map(
+    (
+      await tx
+        .select({ code: observationCodes.code, category: observationCodes.category, ucum: observationCodes.ucum })
+        .from(observationCodes)
+        .where(inArray(observationCodes.code, [...new Set(projections.map((projection) => projection.code))]))
+    ).map((row) => [row.code, row] as const),
+  );
+  const entryOf = (code: string) => {
+    const entry = catalog.get(code);
+    if (entry === undefined) {
+      throw new Error(`Observation code ${code} is not in the catalog`);
+    }
+    return entry;
+  };
+  const historyCodes = [...new Set(projections.map((p) => p.code).filter((code) => entryOf(code).category === "HISTORY"))];
+  let current: ReadonlyMap<string, ProjectedValue> = new Map();
+  if (historyCodes.length > 0) {
+    await lockPatient(tx, chart.patientId);
+    current = await selectCurrentObservationValues(tx, chart.patientId, historyCodes);
+  }
+  const toWrite = projections.filter((projection) => {
+    const previous = current.get(observationKey(projection.code, projection.qualifier));
+    return previous === undefined || !sameObservationValue(previous, projection);
+  });
+  if (toWrite.length === 0) {
+    return { observations: 0, vitalSigns: 0 };
+  }
   await tx.insert(observations).values(
-    projections.map((projection) => ({
-      patientId: chart.patientId,
-      encounterId: record.encounterId,
-      clinicalRecordId: record.id,
-      code: projection.code,
-      value: projection.value,
-      unit: unitOf(projection),
-      qualifier: projection.qualifier,
-      measuredAt,
-      source: "CONSULTATION" as const,
-      recordedByUserId,
-    })),
+    toWrite.map((projection) => {
+      const { category, ucum } = entryOf(projection.code);
+      return {
+        patientId: chart.patientId,
+        encounterId: record.encounterId,
+        clinicalRecordId: record.id,
+        code: projection.code,
+        value: "value" in projection ? projection.value : null,
+        valueText: "valueText" in projection ? projection.valueText : null,
+        valueCode: "valueCode" in projection ? projection.valueCode : null,
+        valueDate: "valueDate" in projection ? projection.valueDate : null,
+        unit: ucum ?? "",
+        qualifier: projection.qualifier,
+        measuredAt,
+        effectiveDatePrecision: category === "HISTORY" ? ("DAY" as const) : ("INSTANT" as const),
+        source: "CONSULTATION" as const,
+        recordedByUserId,
+      };
+    }),
   );
   return {
-    observations: projections.length,
-    vitalSigns: projections.filter((projection) => isVitalSignCode(projection.code)).length,
+    observations: toWrite.length,
+    vitalSigns: toWrite.filter((projection) => isVitalSignCode(projection.code)).length,
   };
 }

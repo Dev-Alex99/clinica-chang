@@ -118,7 +118,11 @@ describe("copy-forward by section (spec 03, D7)", () => {
       screen.getByRole("button", { name: "Copiar da última consulta (12/10/2026) — Exame Físico Detalhado" }),
     );
 
-    expect(store.getSnapshot().specialtyPayload).toMatchObject({ physicalExam: "Coluna sem deformidades." });
+    expect(store.getSnapshot().specialtyPayload).toEqual({
+      specialty: "CLINICA_GERAL",
+      schemaVersion: 2,
+      values: { physicalExam: "Coluna sem deformidades." },
+    });
     expect(screen.getByText("Copiado — revise")).toBeDefined();
   });
 

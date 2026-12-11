@@ -215,14 +215,9 @@ describe("converting a legacy prontuário draft to its encounter's clinical form
     expect(preservedText?.endsWith(`:\n${previousForm}`)).toBe(true);
     expect(converted.objective).toBe(`Abdome flácido, indolor.\n${preservedText ?? ""}`);
 
-    expect(converted.specialtyPayload).toEqual({
-      specialty: "CLINICA_GERAL",
-      schemaVersion: 1,
-      vitals: {},
-      physicalExam: null,
-      followUpDays: null,
-    });
-    expect(converted.schemaVersion).toBe("general_medicine_v1");
+    // The converted prontuário takes the form's current version (Clínica Geral v2, spec 04 D5).
+    expect(converted.specialtyPayload).toEqual({ specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} });
+    expect(converted.schemaVersion).toBe("general_medicine_v2");
     expect(converted.subjective).toBe("Dor pélvica há uma semana.");
     expect(converted.plan).toBe("Retorno com exames.");
     expect(converted.status).toBe("DRAFT");

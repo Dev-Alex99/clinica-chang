@@ -1,4 +1,6 @@
 import type { SpecialtyPayload } from "./clinical-schemas";
+import { formDefinitionFor } from "./forms/form-registry";
+import { formValuesLinesPtBr } from "./forms/form-text";
 import { MEDICAL_FORM_KEY_LABELS } from "./specialty-form-key";
 
 /**
@@ -32,7 +34,7 @@ function isoDatePtBr(isoDate: string): string {
   return `${day ?? ""}/${month ?? ""}/${year ?? ""}`;
 }
 
-function generalLines(payload: Extract<SpecialtyPayload, { specialty: "CLINICA_GERAL" }>): string[] {
+function generalLines(payload: Extract<SpecialtyPayload, { specialty: "CLINICA_GERAL"; schemaVersion: 1 }>): string[] {
   const vitals = payload.vitals ?? {};
   const measures: string[] = [];
   if (hasNumber(vitals.bpSystolic) || hasNumber(vitals.bpDiastolic)) {
@@ -91,6 +93,13 @@ function ultrasoundLines(payload: Extract<SpecialtyPayload, { specialty: "ULTRAS
 }
 
 export function specialtyPayloadLinesPtBr(payload: SpecialtyPayload): string[] {
+  if ("values" in payload) {
+    const definition = formDefinitionFor(payload.specialty, payload.schemaVersion);
+    if (definition === null) {
+      throw new Error(`No form definition for ${payload.specialty} v${payload.schemaVersion}`);
+    }
+    return formValuesLinesPtBr(definition, payload.values);
+  }
   switch (payload.specialty) {
     case "CLINICA_GERAL":
       return generalLines(payload);

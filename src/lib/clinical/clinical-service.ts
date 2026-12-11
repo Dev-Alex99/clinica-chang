@@ -40,7 +40,7 @@ import { validateCiap2CodesExist, validateCid10CodesExist } from "./clinical-cod
 import { computeAddendumContentHash } from "./clinical-content-hash";
 import { signClinicalRecordInTx } from "./clinical-sign";
 import { prepareCopyForwardProvenance } from "./copy-forward-service";
-import { assertPayloadMatchesEncounterForm } from "./specialty-form-guard";
+import { assertPayloadMatchesEncounterForm, newRecordSpecialtyPayload } from "./specialty-form-guard";
 import { schemaVersionKeyFor } from "./specialty-form-key";
 
 export { computeClinicalRecordContentHash } from "./clinical-content-hash";
@@ -250,7 +250,7 @@ export async function createClinicalRecord(
         );
       }
 
-      await assertPayloadMatchesEncounterForm(tx, encounter.id, parsed.specialtyPayload);
+      const specialtyPayload = await newRecordSpecialtyPayload(tx, chart, encounter.id, parsed.specialtyPayload);
 
       const [existingForEncounter] = await tx
         .select({ id: clinicalRecords.id })
@@ -272,13 +272,12 @@ export async function createClinicalRecord(
       await validateCiap2CodesExist(tx, parsed.ciap2Codes);
 
       const recordId = generateUuidV7();
-      const schemaVersion = schemaVersionKeyFor(parsed.specialtyPayload);
+      const schemaVersion = schemaVersionKeyFor(specialtyPayload);
       const resolvedVitalSigns =
         parsed.vitalSigns !== undefined
           ? parsed.vitalSigns
-          : parsed.specialtyPayload.specialty === "CLINICA_GERAL" &&
-              parsed.specialtyPayload.vitals !== undefined
-            ? parsed.specialtyPayload.vitals
+          : "vitals" in specialtyPayload && specialtyPayload.vitals !== undefined
+            ? specialtyPayload.vitals
             : null;
 
       await tx.insert(clinicalRecords).values({
@@ -296,7 +295,7 @@ export async function createClinicalRecord(
         secondaryCid10Codes: parsed.secondaryCid10Codes,
         ciap2Codes: parsed.ciap2Codes,
         schemaVersion,
-        specialtyPayload: parsed.specialtyPayload,
+        specialtyPayload,
         status: "DRAFT",
         signedAt: null,
         contentHash: null,
@@ -431,7 +430,7 @@ export async function updateClinicalRecord(
       assign("schemaVersion", schemaVersionKeyFor(parsed.specialtyPayload));
       if (
         parsed.vitalSigns === undefined &&
-        parsed.specialtyPayload.specialty === "CLINICA_GERAL" &&
+        "vitals" in parsed.specialtyPayload &&
         parsed.specialtyPayload.vitals !== undefined
       ) {
         assign("vitalSigns", parsed.specialtyPayload.vitals);

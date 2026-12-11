@@ -1,10 +1,11 @@
 import { specialtyPayloadSchema } from "@/lib/clinical/clinical-schemas";
-import { isCopyForwardValueEmpty, specialtySectionsOf } from "@/lib/clinical/copy-forward";
+import { isCopyForwardValueEmpty, payloadWithSpecialtySection, specialtySectionsOf } from "@/lib/clinical/copy-forward";
 import type {
   CopyForwardProvenance,
   CopyForwardSectionKey,
   CopyForwardSections,
   CopyForwardSource,
+  SpecialtyCopyForwardSection,
 } from "@/lib/clinical/copy-forward";
 import type { SoapDraft } from "./soap-draft";
 
@@ -66,8 +67,8 @@ function unique(values: readonly string[]): string[] {
   return [...new Set(values)];
 }
 
-function withSpecialtySection(draft: SoapDraft, key: CopyForwardSectionKey, value: SectionValue): SoapDraft {
-  const payload = specialtyPayloadSchema.parse({ ...draft.specialtyPayload, [key]: value });
+function withSpecialtySection(draft: SoapDraft, key: SpecialtyCopyForwardSection, value: SectionValue): SoapDraft {
+  const payload = specialtyPayloadSchema.parse(payloadWithSpecialtySection(draft.specialtyPayload, key, value));
   return { ...draft, specialtyPayload: payload };
 }
 
