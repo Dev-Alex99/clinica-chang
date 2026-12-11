@@ -73,18 +73,39 @@ function nonEmptyString(value: unknown): string | undefined {
   return typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined;
 }
 
+interface ReadDuration {
+  readonly duration?: StructuredPrescriptionDuration;
+  /** Earlier free text that states no structured duration, kept for the doctor to read. */
+  readonly unreadText?: string;
+}
+
 /** A stored duration read as a structured one: earlier free text is understood when it can be. */
-function structuredDurationOf(value: unknown): StructuredPrescriptionDuration | undefined {
+function structuredDurationOf(value: unknown): ReadDuration {
   const parsed = storedPrescriptionDurationSchema.safeParse(value);
   if (!parsed.success || parsed.data === undefined) {
-    return undefined;
+    return {};
   }
-  return parsed.data.kind === "TEXT" ? (durationFromText(parsed.data.text) ?? undefined) : parsed.data;
+  if (parsed.data.kind !== "TEXT") {
+    return { duration: parsed.data };
+  }
+  const duration = durationFromText(parsed.data.text);
+  return duration === null ? { unreadText: parsed.data.text.trim() } : { duration };
+}
+
+/** The item's instructions followed by the free text the form has no field for (review N11). */
+function instructionsWithUnreadText(
+  instructions: string | undefined,
+  unread: readonly (readonly [label: string, text: string | undefined])[],
+): string | undefined {
+  const notes = unread.flatMap(([label, text]) => (text === undefined ? [] : [`${label}: ${text}.`]));
+  const joined = [instructions, ...notes].filter((part) => part !== undefined).join(" ");
+  return joined.length === 0 ? undefined : joined;
 }
 
 /**
  * An item from a kit, a favorite or an earlier prescription, read leniently: a free-text route
- * ("Via Oral") or duration ("7 dias") becomes its structured value, or is left for the doctor.
+ * ("Via Oral") or duration ("7 dias") becomes its structured value. Text that states none is
+ * moved to the item's instructions, so the doctor still reads it and can fill in the field.
  */
 export function prescriptionItemFromRecord(record: Readonly<Record<string, unknown>>): PrescriptionItemDraft | null {
   const medication = nonEmptyString(record.medication);
@@ -95,11 +116,15 @@ export function prescriptionItemFromRecord(record: Readonly<Record<string, unkno
   const dosage = nonEmptyString(record.dosage);
   const pharmaceuticalForm = nonEmptyString(record.pharmaceuticalForm);
   const usageType = record.usageType === "USO_INTERNO" || record.usageType === "USO_EXTERNO" ? record.usageType : undefined;
-  const route = routeFromText(nonEmptyString(record.route)) ?? undefined;
+  const routeText = nonEmptyString(record.route);
+  const route = routeFromText(routeText) ?? undefined;
   const frequency = nonEmptyString(record.frequency);
-  const duration = structuredDurationOf(record.duration);
+  const { duration, unreadText: unreadDuration } = structuredDurationOf(record.duration);
   const quantity = nonEmptyString(record.quantity);
-  const instructions = nonEmptyString(record.instructions);
+  const instructions = instructionsWithUnreadText(nonEmptyString(record.instructions), [
+    ["Via", route === undefined ? routeText : undefined],
+    ["Duração", unreadDuration],
+  ]);
   return {
     medication,
     ...(catalogId !== undefined ? { catalogId } : {}),
