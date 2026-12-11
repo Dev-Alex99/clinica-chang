@@ -1,11 +1,9 @@
 import type {
   AttachmentCategory,
-  ConditionStatus,
   EncounterPriority,
   EncounterStatus,
 } from "@/db/schema/enums";
 import type { SpecialtyPayload } from "@/lib/clinical/clinical-schemas";
-import type { ProfessionalDto } from "./api-schemas";
 
 export type {
   ClinicalAddendumDto,
@@ -41,21 +39,6 @@ export interface EncounterWorkspaceData {
   /** Clinical form of the encounter's specialty; the workspace validates it with `encounterFormKeySchema`. */
   readonly formKey: string | null;
   readonly roomNamePt: string;
-}
-
-export interface PatientConditionDto {
-  readonly id: string;
-  readonly patientId: string;
-  readonly cid10Code: string | null;
-  readonly ciap2Code: string | null;
-  readonly description: string;
-  readonly clinicalStatus: ConditionStatus;
-  readonly onsetDate: string | null;
-  readonly notes: string | null;
-  readonly recordedBy: string;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-  readonly recordedByProfessional: ProfessionalDto;
 }
 
 export interface ClinicalCodeOption {
@@ -110,25 +93,6 @@ export function formatBirthDatePtBr(isoDate: string): string {
   return `${day}/${month}/${year}`;
 }
 
-export function calculateAgeYears(birthDateIso: string): number | null {
-  const parts = birthDateIso.split("-");
-  if (parts.length !== 3) {
-    return null;
-  }
-  const year = Number(parts[0]);
-  const month = Number(parts[1]);
-  const day = Number(parts[2]);
-  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) {
-    return null;
-  }
-  const now = new Date();
-  let age = now.getFullYear() - year;
-  const monthDiff = now.getMonth() + 1 - month;
-  if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < day)) {
-    age -= 1;
-  }
-  return age >= 0 ? age : null;
-}
 
 export function formatCpf(cpf: string | null): string | null {
   if (cpf === null) {

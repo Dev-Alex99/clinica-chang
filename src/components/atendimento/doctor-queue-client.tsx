@@ -2,86 +2,27 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { z } from "zod";
 import { hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { useQueueStream } from "@/lib/client/use-queue-stream";
 import { ConnectionNotice } from "@/components/shared/connection-notice";
+import { QueueVisitFacts } from "@/components/shared/queue-visit-facts";
 import { QueueAlertBanner } from "./queue-alert-banner";
 import type { QueueAlert } from "./queue-alert-banner";
 import { useLatestRequest } from "@/lib/client/use-latest-request";
 import { useShortcuts } from "@/lib/client/shortcuts/use-shortcuts";
+import {
+  encountersListResponseSchema,
+  singleEncounterResponseSchema,
+  apiErrorResponseSchema,
+  sseEventPayloadSchema,
+} from "./doctor-queue-schemas";
+import type { EncounterPriority, EncounterStatus, EncounterQueueItemDto } from "./doctor-queue-schemas";
 
 const BAHIA_TIMEZONE = "America/Bahia";
 const TICK_INTERVAL_MS = 30_000;
 const HIGHLIGHT_DURATION_MS = 8_000;
-
-const encounterPrioritySchema = z.enum(["NORMAL", "PRIORITY_LEGAL", "URGENT"]);
-type EncounterPriority = z.infer<typeof encounterPrioritySchema>;
-
-const encounterStatusSchema = z.enum([
-  "WAITING",
-  "CALLED",
-  "IN_PROGRESS",
-  "FINISHED",
-  "CANCELLED",
-  "NO_SHOW",
-]);
-type EncounterStatus = z.infer<typeof encounterStatusSchema>;
-
-const encounterQueueItemSchema = z.object({
-  id: z.string().uuid(),
-  appointmentId: z.string().uuid().nullable(),
-  patientId: z.string().uuid(),
-  patientDisplayName: z.string().min(1),
-  professionalId: z.string().uuid(),
-  professionalName: z.string().min(1),
-  specialtyId: z.string().uuid(),
-  specialtyCode: z.string().min(1),
-  specialtyName: z.string().min(1),
-  roomId: z.string().uuid(),
-  roomCode: z.string().min(1),
-  roomName: z.string().min(1),
-  queueNumber: z.string().min(1),
-  priorityLevel: encounterPrioritySchema,
-  status: encounterStatusSchema,
-  checkedInAt: z.string().datetime(),
-  calledAt: z.string().datetime().nullable(),
-  startedAt: z.string().datetime().nullable(),
-  finishedAt: z.string().datetime().nullable(),
-  checkedInBy: z.string().uuid(),
-  version: z.number().int().positive(),
-  createdAt: z.string().datetime(),
-  updatedAt: z.string().datetime(),
-});
-
-type EncounterQueueItemDto = z.infer<typeof encounterQueueItemSchema>;
-
-const encountersListResponseSchema = z.object({
-  data: z.array(encounterQueueItemSchema),
-});
-
-const singleEncounterResponseSchema = z.object({
-  data: encounterQueueItemSchema,
-});
-
-const apiErrorResponseSchema = z.object({
-  code: z.string().optional(),
-  detail: z.string().optional(),
-  status: z.number().optional(),
-});
-
-const sseEventPayloadSchema = z.object({
-  type: z.enum(["ENCOUNTER_CREATED", "ENCOUNTER_UPDATED", "ENCOUNTER_REASSIGNED"]),
-  encounterId: z.string().uuid(),
-  professionalId: z.string().uuid(),
-  previousProfessionalId: z.string().uuid().optional(),
-  roomId: z.string().uuid(),
-  status: encounterStatusSchema,
-  version: z.number().int().positive(),
-  timestamp: z.string().datetime(),
-});
 
 interface NewArrivalNotice {
   readonly encounterId: string;
@@ -864,6 +805,7 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
                               </strong>{" "}
                               • Check-in {formatBahiaTime(encounter.checkedInAt)}
                             </p>
+                            <QueueVisitFacts {...encounter} />
                           </div>
 
                           {/* Action Buttons */}
@@ -1148,6 +1090,7 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
                               Check-in {formatBahiaTime(encounter.checkedInAt)}
                             </span>
                           </div>
+                          <QueueVisitFacts {...encounter} />
                         </div>
                       </div>
 

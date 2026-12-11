@@ -49,7 +49,7 @@ function stubTemplatesApi(onCreate?: (body: unknown) => void): void {
 function renderEditor() {
   const store = createDraftStore(emptyDraft("CLINICA_GERAL"));
   render(
-    <SoapEditor store={store} patientId="patient-1" patientBirthDate="1980-05-10" isSigned={false} draftUpdatedAt={null} />,
+    <SoapEditor store={store} patientBirthDate="1980-05-10" isSigned={false} draftUpdatedAt={null} />,
   );
   return store;
 }

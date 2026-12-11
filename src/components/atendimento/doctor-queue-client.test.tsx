@@ -25,6 +25,9 @@ const inProgressEncounter = {
   appointmentId: null,
   patientId: "0193a1b2-0000-7000-8000-000000000012",
   patientDisplayName: "Maria da Silva",
+  patientAgeLabel: "36 anos",
+  appointmentType: "WALK_IN",
+  receptionNote: null,
   professionalId: PROFESSIONAL_ID,
   professionalName: "Dr. João Chang",
   specialtyId: "0193a1b2-0000-7000-8000-000000000015",
@@ -54,6 +57,38 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 describe("DoctorQueueClient", () => {
+  it("shows each waiting patient's visit type, age and reception note", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async () =>
+        jsonResponse({
+          data: [
+            {
+              ...inProgressEncounter,
+              id: "0193a1b2-0000-7000-8000-000000000021",
+              patientDisplayName: "José Pereira",
+              patientAgeLabel: "42 anos",
+              appointmentType: "FOLLOW_UP",
+              receptionNote: "Trouxe os exames de sangue.",
+              status: "WAITING",
+              calledAt: null,
+              startedAt: null,
+              version: 1,
+            },
+          ],
+        }),
+      ),
+    );
+
+    render(<DoctorQueueClient actor={doctor} />);
+
+    const waiting = await screen.findByRole("region", { name: "Próximos na Fila" });
+    const row = await within(waiting).findByRole("listitem");
+    within(row).getByText("Retorno");
+    within(row).getByText("42 anos");
+    within(row).getByText("Trouxe os exames de sangue.");
+  });
+
   it("explains that the prontuário must be signed and links to it when finishing is refused", async () => {
     vi.stubGlobal(
       "fetch",
