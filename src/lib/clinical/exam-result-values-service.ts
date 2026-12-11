@@ -168,7 +168,8 @@ function sameAsCurrent(current: CurrentResultValue, row: PlannedRow, measuredAt:
 /**
  * Writes the values of a locked exam order: an identical value writes nothing, a different one
  * supersedes the current row (`OBSERVATION_CORRECTED`), an empty one retracts it. A `PENDING`
- * order becomes `RESULT_RECEIVED`. Audits `EXAM_RESULT_VALUES_RECORDED` with counts only.
+ * order becomes `RESULT_RECEIVED`, and so does a `REVIEWED` one whose values changed (its review is
+ * cleared and `reviewReopened` audited). Audits `EXAM_RESULT_VALUES_RECORDED` with counts only.
  */
 async function writeValues(
   tx: TenantTx,
@@ -212,10 +213,13 @@ async function writeValues(
       }
       continue;
     }
-    const fallback = defaultRangeFor(entry, patient);
-    const referenceLow = submitted.referenceLow === undefined ? (fallback?.low ?? null) : toColumn(submitted.referenceLow);
-    const referenceHigh = submitted.referenceHigh === undefined ? (fallback?.high ?? null) : toColumn(submitted.referenceHigh);
-    const referenceText = submitted.referenceText === undefined ? (fallback?.text ?? null) : submitted.referenceText;
+    // The lab's range replaces the catalogue default as a whole: a lab that prints only "> 0,5"
+    // has no upper bound, never the default's (review N20).
+    const labRange = submitted.referenceLow !== undefined || submitted.referenceHigh !== undefined || submitted.referenceText !== undefined;
+    const fallback = labRange ? null : defaultRangeFor(entry, patient);
+    const referenceLow = labRange ? toColumn(submitted.referenceLow) : (fallback?.low ?? null);
+    const referenceHigh = labRange ? toColumn(submitted.referenceHigh) : (fallback?.high ?? null);
+    const referenceText = labRange ? (submitted.referenceText ?? null) : (fallback?.text ?? null);
     if (referenceLow !== null && referenceHigh !== null && referenceLow > referenceHigh) {
       throw new ClinicalValidationError(`${entry.displayPt}: o limite inferior da referência é maior que o superior.`);
     }
@@ -258,12 +262,21 @@ async function writeValues(
           )
           .returning({ id: observations.id, code: observations.code, supersedesId: observations.supersedesId });
 
-  const status = order.status === "PENDING" ? "RESULT_RECEIVED" : order.status;
+  // A changed value on a reviewed order invalidates the review: the order goes back to the
+  // requester's inbox as "Resultado a revisar" (review I6).
+  const reviewReopened = order.status === "REVIEWED" && written.length > 0;
+  const status = order.status === "PENDING" || reviewReopened ? "RESULT_RECEIVED" : order.status;
   let saved = order;
   if (written.length > 0 || status !== order.status || order.resultDate === null) {
     const [updated] = await tx
       .update(examOrders)
-      .set({ status, resultDate: order.resultDate ?? input.collectedAt, recordedByUserId: actor.userId, updatedAt: new Date() })
+      .set({
+        status,
+        resultDate: order.resultDate ?? input.collectedAt,
+        recordedByUserId: actor.userId,
+        updatedAt: new Date(),
+        ...(reviewReopened ? { reviewedByProfessionalId: null, reviewedAt: null } : {}),
+      })
       .where(eq(examOrders.id, order.id))
       .returning();
     saved = updated ?? order;
@@ -277,7 +290,13 @@ async function writeValues(
       action: "OBSERVATION_CORRECTED",
       resourceType: "observation",
       resourceId: correction.id,
-      metadata: { code: correction.code, supersedesId: correction.supersedesId, examOrderId: order.id, source: "EXAM_RESULT" },
+      metadata: {
+        code: correction.code,
+        supersedesId: correction.supersedesId,
+        examOrderId: order.id,
+        source: "EXAM_RESULT",
+        ...chartAccessAuditMetadata(chart),
+      },
     });
   }
   await recordAuditEvent(tx, {
@@ -291,6 +310,7 @@ async function writeValues(
       unchangedCount: unchanged,
       previousStatus: order.status,
       status: saved.status,
+      ...(reviewReopened ? { reviewReopened: true, previousReviewedByProfessionalId: order.reviewedByProfessionalId } : {}),
       externalRequest: order.externalRequest,
       ...chartAccessAuditMetadata(chart),
     },
