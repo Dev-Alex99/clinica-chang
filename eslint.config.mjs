@@ -56,6 +56,13 @@ const eslintConfig = [
           message:
             "Write audit_logs through recordAuditEvent or recordPlatformAuditEvent (src/lib/audit/audit-service.ts), not with a direct insert.",
         },
+        {
+          // Review N6: the chart is the proof the reads and writes take, so the check cannot be skipped.
+          selector:
+            "ExpressionStatement > AwaitExpression > CallExpression[callee.name=/^open(Patient|Encounter)Chart$/]",
+          message:
+            "Keep the PatientChart (`const chart = await openPatientChart(...)`) and key the clinical reads and writes on it (`chart.patientId`, or pass `chart`).",
+        },
       ],
     },
   },

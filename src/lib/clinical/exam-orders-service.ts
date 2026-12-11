@@ -336,7 +336,7 @@ export async function createExamOrder(
   const parsed = createExamOrderSchema.parse(rawInput);
 
   return scope.run(async (tx) => {
-    await openPatientChart(tx, actor, parsed.patientId);
+    const chart = await openPatientChart(tx, actor, parsed.patientId);
 
     if (parsed.encounterId !== undefined && parsed.encounterId !== null) {
       const [encounter] = await tx
@@ -371,7 +371,7 @@ export async function createExamOrder(
       .insert(examOrders)
       .values({
         id: examOrderId,
-        patientId: parsed.patientId,
+        patientId: chart.patientId,
         encounterId: parsed.encounterId ?? null,
         sourceDocumentId: parsed.sourceDocumentId ?? null,
         requestedByProfessionalId,
@@ -475,9 +475,7 @@ export async function updateExamOrder(
       throw new ExamOrderNotFoundError(examOrderId);
     }
     // Reception only attaches a lab PDF; a physician reviews through the chart (spec 03, ticket 20).
-    if (isDoctor) {
-      await openPatientChart(tx, actor, existing.patientId);
-    }
+    const chart = isDoctor ? await openPatientChart(tx, actor, existing.patientId) : null;
 
     if (existing.status === "CANCELLED") {
       throw new ClinicalValidationError("Pedido de exame cancelado não pode ser alterado.");
@@ -518,7 +516,8 @@ export async function updateExamOrder(
       updatedFields.push(String(key));
     };
 
-    if (isSecretary) {
+    if (chart === null) {
+      // Reception (`isSecretary`): only the result's arrival.
       assign("resultAttachmentId", parsed.resultAttachmentId ?? null);
       if (parsed.resultDate !== undefined) {
         assign("resultDate", parsed.resultDate);

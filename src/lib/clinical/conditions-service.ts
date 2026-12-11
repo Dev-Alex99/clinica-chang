@@ -246,7 +246,7 @@ export async function listPatientConditions(
   const patientId = patientIdParamSchema.parse(rawPatientId);
 
   return scope.run(async (tx) => {
-    await openPatientChart(tx, actor, patientId);
+    const chart = await openPatientChart(tx, actor, patientId);
 
     const rows = await tx
       .select({
@@ -261,7 +261,7 @@ export async function listPatientConditions(
       .from(patientConditions)
       .innerJoin(professionals, eq(patientConditions.recordedBy, professionals.id))
       .innerJoin(users, eq(professionals.userId, users.id))
-      .where(eq(patientConditions.patientId, patientId))
+      .where(eq(patientConditions.patientId, chart.patientId))
       .orderBy(asc(patientConditions.clinicalStatus), desc(patientConditions.createdAt));
 
     await recordAuditEvent(tx, {
@@ -313,7 +313,7 @@ export async function createPatientCondition(
     parsed.onsetDate !== undefined ? parsed.onsetDate : (parsed.diagnosedAt ?? null);
 
   return scope.run(async (tx) => {
-    await openPatientChart(tx, actor, patientId);
+    const chart = await openPatientChart(tx, actor, patientId);
 
     await validateConditionCatalogCodes(tx, parsed.cid10Code, parsed.ciap2Code);
 
@@ -322,7 +322,7 @@ export async function createPatientCondition(
       .insert(patientConditions)
       .values({
         id: conditionId,
-        patientId,
+        patientId: chart.patientId,
         cid10Code: parsed.cid10Code ?? null,
         ciap2Code: parsed.ciap2Code ?? null,
         description: parsed.description,
@@ -385,14 +385,14 @@ export async function updatePatientCondition(
   }
 
   return scope.run(async (tx) => {
-    await openPatientChart(tx, actor, patientId);
+    const chart = await openPatientChart(tx, actor, patientId);
     const [existing] = await tx
       .select()
       .from(patientConditions)
       .where(
         and(
           eq(patientConditions.id, targetConditionId),
-          eq(patientConditions.patientId, patientId),
+          eq(patientConditions.patientId, chart.patientId),
         ),
       )
       .for("update")

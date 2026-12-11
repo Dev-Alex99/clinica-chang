@@ -192,8 +192,8 @@ export async function listPendingAllergyReports(
   const patientId = patientIdParamSchema.parse(rawPatientId);
 
   return scope.run(async (tx) => {
-    await openPatientChart(tx, actor, patientId);
-    const reports = await loadPendingAllergyReports(tx, patientId);
+    const chart = await openPatientChart(tx, actor, patientId);
+    const reports = await loadPendingAllergyReports(tx, chart.patientId);
     await recordAuditEvent(tx, {
       actorId: actor.userId,
       actorRole: resolveActorRole(actor),
@@ -236,12 +236,12 @@ export async function reviewAllergyReport(
   const reportId = allergyReportIdParamSchema.parse(rawReportId);
 
   return scope.run(async (tx) => {
-    await openPatientChart(tx, actor, patientId);
+    const chart = await openPatientChart(tx, actor, patientId);
 
     const [report] = await tx
       .select({ id: patientAllergyReports.id, status: patientAllergyReports.status })
       .from(patientAllergyReports)
-      .where(and(eq(patientAllergyReports.id, reportId), eq(patientAllergyReports.patientId, patientId)))
+      .where(and(eq(patientAllergyReports.id, reportId), eq(patientAllergyReports.patientId, chart.patientId)))
       .for("update")
       .limit(1);
     if (report === undefined) {
@@ -256,7 +256,7 @@ export async function reviewAllergyReport(
     if (input.outcome === "CONFIRMED") {
       const confirmedAllergyIds: string[] = [];
       for (const allergy of input.allergies) {
-        const created = await insertPatientAllergyWithAudit(tx, actor, patientId, reviewerId, allergy, clientMeta);
+        const created = await insertPatientAllergyWithAudit(tx, actor, chart, reviewerId, allergy, clientMeta);
         confirmedAllergyIds.push(created.id);
       }
       await tx

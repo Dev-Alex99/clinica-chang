@@ -6,18 +6,19 @@ import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { TenantTx } from "@/db/tenant-scope";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import type { PatientChart } from "./chart-access";
 import type { createAllergySchema } from "./clinical-schemas";
 
 export type ParsedCreateAllergyInput = z.output<typeof createAllergySchema>;
 
 /**
  * Inserts one recorded allergy and its `PATIENT_ALLERGY_CREATED` audit event on the caller's
- * transaction. Authorization and patient existence are the caller's responsibility.
+ * transaction, in the chart the caller opened. RBAC is the caller's responsibility.
  */
 export async function insertPatientAllergyWithAudit(
   tx: TenantTx,
   actor: AuthActor,
-  patientId: string,
+  chart: PatientChart,
   recordedBy: string,
   input: ParsedCreateAllergyInput,
   clientMeta?: RequestClientMetadata,
@@ -26,7 +27,7 @@ export async function insertPatientAllergyWithAudit(
     .insert(patientAllergies)
     .values({
       id: generateUuidV7(),
-      patientId,
+      patientId: chart.patientId,
       category: input.category,
       substance: input.substance,
       reaction: input.reaction ?? null,
@@ -46,7 +47,7 @@ export async function insertPatientAllergyWithAudit(
     action: "PATIENT_ALLERGY_CREATED",
     resourceType: "patient_allergy",
     resourceId: created.id,
-    patientId,
+    patientId: chart.patientId,
     ipAddress: clientMeta?.ipAddress ?? null,
     userAgent: clientMeta?.userAgent ?? null,
     metadata: {

@@ -528,7 +528,7 @@ export async function addClinicalRecordAddendum(
     if (record === undefined) {
       throw new ClinicalRecordNotFoundError(recordId);
     }
-    await openPatientChart(tx, actor, record.patientId);
+    const chart = await openPatientChart(tx, actor, record.patientId);
 
     if (record.status !== "SIGNED") {
       throw new ClinicalValidationError(
@@ -566,7 +566,7 @@ export async function addClinicalRecordAddendum(
       action: "CLINICAL_ADDENDUM_CREATED",
       resourceType: "clinical_record_addendum",
       resourceId: created.id,
-      patientId: record.patientId,
+      patientId: chart.patientId,
       ipAddress: clientMeta?.ipAddress ?? null,
       userAgent: clientMeta?.userAgent ?? null,
       metadata: {

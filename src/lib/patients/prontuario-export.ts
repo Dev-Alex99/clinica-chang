@@ -788,7 +788,7 @@ export async function exportPatientIntegralProntuarioPdf(
     if (patient === undefined) {
       throw new PatientNotFoundError(patientId);
     }
-    await openPatientChart(tx, actor, patientId);
+    const chart = await openPatientChart(tx, actor, patientId);
 
     const clinic = await getClinicBranding(tx);
 
@@ -817,20 +817,20 @@ export async function exportPatientIntegralProntuarioPdf(
     const allergiesRows = await tx
       .select()
       .from(patientAllergies)
-      .where(eq(patientAllergies.patientId, patientId))
+      .where(eq(patientAllergies.patientId, chart.patientId))
       .orderBy(asc(patientAllergies.status), desc(patientAllergies.recordedAt));
-    const allergyReports = await loadExportAllergyReports(tx, patientId);
+    const allergyReports = await loadExportAllergyReports(tx, chart.patientId);
 
     const conditionsRows = await tx
       .select()
       .from(patientConditions)
-      .where(eq(patientConditions.patientId, patientId))
+      .where(eq(patientConditions.patientId, chart.patientId))
       .orderBy(asc(patientConditions.clinicalStatus), desc(patientConditions.createdAt));
 
     const medicationsRows = await tx
       .select()
       .from(patientMedications)
-      .where(eq(patientMedications.patientId, patientId))
+      .where(eq(patientMedications.patientId, chart.patientId))
       .orderBy(desc(patientMedications.isActive), desc(patientMedications.createdAt));
 
     // Load ONLY SIGNED medical clinical_records (never drafts, never psychology_records)
@@ -861,7 +861,7 @@ export async function exportPatientIntegralProntuarioPdf(
       .innerJoin(professionals, eq(clinicalRecords.professionalId, professionals.id))
       .innerJoin(users, eq(professionals.userId, users.id))
       .where(
-        and(eq(clinicalRecords.patientId, patientId), eq(clinicalRecords.status, "SIGNED")),
+        and(eq(clinicalRecords.patientId, chart.patientId), eq(clinicalRecords.status, "SIGNED")),
       )
       .orderBy(asc(clinicalRecords.signedAt), asc(clinicalRecords.createdAt));
 

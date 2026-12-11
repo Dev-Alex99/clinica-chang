@@ -360,7 +360,8 @@ export async function uploadAttachment(
     mimeType: input.mimeType,
   });
 
-  await scope.run(async (tx) => {
+  // The chart is opened before the file is stored; the row below is filed under it.
+  const chart = await scope.run(async (tx) => {
     const [patientRow] = await tx
       .select({ id: patients.id })
       .from(patients)
@@ -370,7 +371,7 @@ export async function uploadAttachment(
     if (patientRow === undefined) {
       throw new AttachmentPatientNotFoundError(parsedMeta.patientId);
     }
-    await openPatientChart(tx, actor, parsedMeta.patientId);
+    const opened = await openPatientChart(tx, actor, parsedMeta.patientId);
 
     // Never allow a file to be linked to another patient's encounter or record.
     if (parsedMeta.encounterId !== undefined) {
@@ -394,6 +395,7 @@ export async function uploadAttachment(
         throw new AttachmentValidationError("O prontuário informado não pertence a este paciente.");
       }
     }
+    return opened;
   });
 
   const attachmentId = generateUuidV7();
@@ -410,7 +412,7 @@ export async function uploadAttachment(
         .insert(attachments)
         .values({
           id: attachmentId,
-          patientId: parsedMeta.patientId,
+          patientId: chart.patientId,
           encounterId: parsedMeta.encounterId ?? null,
           clinicalRecordId: parsedMeta.clinicalRecordId ?? null,
           category: parsedMeta.category,

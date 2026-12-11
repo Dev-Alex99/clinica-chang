@@ -185,7 +185,7 @@ export async function listPatientMedications(
   const patientId = patientIdParamSchema.parse(rawPatientId);
 
   return scope.run(async (tx) => {
-    await openPatientChart(tx, actor, patientId);
+    const chart = await openPatientChart(tx, actor, patientId);
 
     const rows = await tx
       .select({
@@ -203,7 +203,7 @@ export async function listPatientMedications(
         eq(patientMedications.recordedByProfessionalId, professionals.id),
       )
       .innerJoin(users, eq(professionals.userId, users.id))
-      .where(eq(patientMedications.patientId, patientId))
+      .where(eq(patientMedications.patientId, chart.patientId))
       .orderBy(desc(patientMedications.isActive), desc(patientMedications.createdAt));
 
     await recordAuditEvent(tx, {
@@ -252,14 +252,14 @@ export async function createPatientMedication(
   const parsed = createMedicationSchema.parse(rawInput);
 
   return scope.run(async (tx) => {
-    await openPatientChart(tx, actor, patientId);
+    const chart = await openPatientChart(tx, actor, patientId);
 
     const medicationId = generateUuidV7();
     const [created] = await tx
       .insert(patientMedications)
       .values({
         id: medicationId,
-        patientId,
+        patientId: chart.patientId,
         medicationName: parsed.medicationName,
         dosage: parsed.dosage ?? null,
         frequency: parsed.frequency ?? null,
@@ -325,14 +325,14 @@ export async function updatePatientMedication(
   }
 
   return scope.run(async (tx) => {
-    await openPatientChart(tx, actor, patientId);
+    const chart = await openPatientChart(tx, actor, patientId);
     const [existing] = await tx
       .select()
       .from(patientMedications)
       .where(
         and(
           eq(patientMedications.id, targetMedicationId),
-          eq(patientMedications.patientId, patientId),
+          eq(patientMedications.patientId, chart.patientId),
         ),
       )
       .for("update")

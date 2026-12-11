@@ -90,7 +90,7 @@ export async function listPatientAllergies(
   const patientId = patientIdParamSchema.parse(rawPatientId);
 
   return scope.run(async (tx) => {
-    await openPatientChart(tx, actor, patientId);
+    const chart = await openPatientChart(tx, actor, patientId);
 
     const rows = await tx
       .select({
@@ -105,7 +105,7 @@ export async function listPatientAllergies(
       .from(patientAllergies)
       .innerJoin(professionals, eq(patientAllergies.recordedBy, professionals.id))
       .innerJoin(users, eq(professionals.userId, users.id))
-      .where(eq(patientAllergies.patientId, patientId))
+      .where(eq(patientAllergies.patientId, chart.patientId))
       .orderBy(asc(patientAllergies.status), desc(patientAllergies.recordedAt));
 
     await recordAuditEvent(tx, {
@@ -153,9 +153,9 @@ export async function createPatientAllergy(
   const parsed = createAllergySchema.parse(rawInput);
 
   return scope.run(async (tx) => {
-    await openPatientChart(tx, actor, patientId);
+    const chart = await openPatientChart(tx, actor, patientId);
 
-    const created = await insertPatientAllergyWithAudit(tx, actor, patientId, recordedBy, parsed, clientMeta);
+    const created = await insertPatientAllergyWithAudit(tx, actor, chart, recordedBy, parsed, clientMeta);
 
     return {
       ...created,
@@ -182,11 +182,11 @@ export async function updatePatientAllergy(
   const parsed = updateAllergySchema.parse(rawInput);
 
   return scope.run(async (tx) => {
-    await openPatientChart(tx, actor, patientId);
+    const chart = await openPatientChart(tx, actor, patientId);
     const [existing] = await tx
       .select()
       .from(patientAllergies)
-      .where(and(eq(patientAllergies.id, allergyId), eq(patientAllergies.patientId, patientId)))
+      .where(and(eq(patientAllergies.id, allergyId), eq(patientAllergies.patientId, chart.patientId)))
       .for("update")
       .limit(1);
 
