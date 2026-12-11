@@ -4,10 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { AutocompleteInput } from "@/components/shared/autocomplete-input";
 import { getTodayBahiaDateString } from "@/components/shared/quick-schedule-modal";
-import type {
-  ExamOrderStatus,
-  ExamResultClassification,
-} from "@/db/schema/enums";
+import type { ExamResultClassification } from "@/db/schema/enums";
 import { searchExams } from "@/lib/catalogs/br-clinical-catalogs";
 import type { BrExamCatalogItem } from "@/lib/catalogs/br-clinical-catalogs";
 import {
@@ -16,33 +13,10 @@ import {
   formatDateTimeBahia,
 } from "./types";
 import { apiFetch } from "@/lib/client/api-fetch";
-
-interface ExamOrderAttachmentDto {
-  readonly id: string;
-  readonly fileName: string;
-  readonly mimeType: string;
-}
-
-interface ExamOrderDto {
-  readonly id: string;
-  readonly patientId: string;
-  readonly encounterId: string | null;
-  readonly sourceDocumentId: string | null;
-  readonly requestedByProfessionalId: string;
-  readonly requestedByProfessionalName: string;
-  readonly examName: string;
-  readonly examCategory: string | null;
-  readonly clinicalIndication: string | null;
-  readonly status: ExamOrderStatus;
-  readonly resultSummary: string | null;
-  readonly resultClassification: ExamResultClassification | null;
-  readonly resultDate: string | null;
-  readonly resultAttachmentId: string | null;
-  readonly resultAttachment: ExamOrderAttachmentDto | null;
-  readonly reviewedAt: string | null;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-}
+import { CLASSIFICATION_BADGE_CLASSES, CLASSIFICATION_LABELS, CLASSIFICATION_OPTIONS, examOrdersResponseSchema } from "./exam-results/exam-order-dto";
+import type { ExamOrderDto } from "./exam-results/exam-order-dto";
+import { ExamResultValuesEditor } from "./exam-results/exam-result-values-editor";
+import { ExternalExamResultEditor } from "./exam-results/external-exam-result-editor";
 
 interface ExamsPanelProps {
   readonly patientId: string;
@@ -53,44 +27,6 @@ interface ExamsPanelProps {
   readonly onInsertToSoap?: (formattedText: string) => void;
   readonly onCountChange?: (count: number) => void;
 }
-
-const CLASSIFICATION_OPTIONS: readonly {
-  readonly value: ExamResultClassification;
-  readonly label: string;
-  readonly activeClasses: string;
-  readonly badgeClasses: string;
-}[] = [
-  {
-    value: "NORMAL",
-    label: "Normal",
-    activeClasses: "border-emerald-600 bg-emerald-600 text-white",
-    badgeClasses: "border-emerald-200 bg-emerald-50 text-emerald-800",
-  },
-  {
-    value: "ABNORMAL",
-    label: "Alterado",
-    activeClasses: "border-amber-600 bg-amber-600 text-white",
-    badgeClasses: "border-amber-300 bg-amber-50 text-amber-900",
-  },
-  {
-    value: "INCONCLUSIVE",
-    label: "Inconclusivo",
-    activeClasses: "border-slate-600 bg-slate-600 text-white",
-    badgeClasses: "border-slate-300 bg-slate-100 text-slate-700",
-  },
-];
-
-const CLASSIFICATION_LABELS: Readonly<Record<ExamResultClassification, string>> = {
-  NORMAL: "Normal",
-  ABNORMAL: "Alterado",
-  INCONCLUSIVE: "Inconclusivo",
-};
-
-const CLASSIFICATION_BADGE_CLASSES: Readonly<Record<ExamResultClassification, string>> = {
-  NORMAL: "border-emerald-200 bg-emerald-50 text-emerald-800",
-  ABNORMAL: "border-amber-300 bg-amber-50 text-amber-900",
-  INCONCLUSIVE: "border-slate-300 bg-slate-100 text-slate-700",
-};
 
 function formatExamForSoap(exam: ExamOrderDto): string {
   const datePart =
@@ -139,6 +75,10 @@ export function ExamsPanel({
   const [isSavingResult, setIsSavingResult] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  // Per-analyte lab values (spec 04, D4): the order whose table is open, or the external result form.
+  const [valuesOrderId, setValuesOrderId] = useState<string | null>(null);
+  const [showExternalForm, setShowExternalForm] = useState(false);
+
   // Brief confirmation state after inserting into SOAP
   const [insertedOrderId, setInsertedOrderId] = useState<string | null>(null);
   const insertTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -175,13 +115,9 @@ export function ExamsPanel({
         );
         return;
       }
-      if (
-        typeof json === "object" &&
-        json !== null &&
-        "data" in json &&
-        Array.isArray(json.data)
-      ) {
-        const loaded = json.data as readonly ExamOrderDto[];
+      const parsed = examOrdersResponseSchema.safeParse(json);
+      if (parsed.success) {
+        const loaded = parsed.data.data;
         setOrders(loaded);
         const visibleCount = loaded.filter((item) => item.status !== "CANCELLED").length;
         onCountChange?.(visibleCount);
@@ -599,6 +535,18 @@ export function ExamsPanel({
               {order.status === "REVIEWED" ? "Editar Resultado" : "Lançar Resultado"}
             </button>
           )}
+          {order.status !== "CANCELLED" && valuesOrderId !== order.id && (
+            <button
+              type="button"
+              onClick={() => {
+                setValuesOrderId(order.id);
+              }}
+              aria-label={`Lançar valores de ${order.examName}`}
+              className="rounded-lg border border-[#9ED8DF] bg-white px-2 py-1 text-[11px] font-semibold text-[#1E7A84] hover:bg-[#E6F6F8]"
+            >
+              Valores
+            </button>
+          )}
 
           {hasResult && onInsertToSoap !== undefined && (
             <button
@@ -646,6 +594,18 @@ export function ExamsPanel({
         </div>
 
         {isEditing && renderResultForm(order)}
+        {valuesOrderId === order.id && (
+          <ExamResultValuesEditor
+            examOrderId={order.id}
+            onSaved={() => {
+              setValuesOrderId(null);
+              void loadOrders();
+            }}
+            onCancel={() => {
+              setValuesOrderId(null);
+            }}
+          />
+        )}
       </li>
     );
   }
@@ -672,7 +632,29 @@ export function ExamsPanel({
         >
           {showCreateForm ? "Fechar" : "+ Registrar Exame"}
         </button>
+        <button
+          type="button"
+          onClick={() => {
+            setShowExternalForm((prev) => !prev);
+          }}
+          className="shrink-0 rounded-lg border border-[#9ED8DF] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1E7A84] hover:bg-[#E6F6F8]"
+        >
+          Registrar resultado externo
+        </button>
       </div>
+
+      {showExternalForm && (
+        <ExternalExamResultEditor
+          patientId={patientId}
+          onSaved={() => {
+            setShowExternalForm(false);
+            void loadOrders();
+          }}
+          onCancel={() => {
+            setShowExternalForm(false);
+          }}
+        />
+      )}
 
       {errorMessage !== null && (
         <div

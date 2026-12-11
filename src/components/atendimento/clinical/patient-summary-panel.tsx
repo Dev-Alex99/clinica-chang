@@ -39,10 +39,15 @@ function PendingResults({ pending }: { readonly pending: PatientSummaryMedicalDt
     <div className="space-y-0.5 text-xs text-[#263547]">
       <p className="font-semibold">{`${pending.awaitingResult} aguardando resultado · ${pending.awaitingReview} para revisar`}</p>
       <ul className="space-y-0.5">
-        {pending.recent.map((exam, index) => (
-          <li key={`${exam.examName}-${index}`} className="text-[11px] text-[#263547]/80">
+        {pending.recent.map((exam) => (
+          <li key={exam.examOrderId} className="text-[11px] text-[#263547]/80">
             {exam.examName} — {PENDING_STATUS_LABELS[exam.status]}
             {exam.resultDate !== null ? ` (${exam.resultDate.split("-").reverse().join("/")})` : ""}
+            {exam.abnormalValues && (
+              <span className="ml-1 rounded-full border border-amber-300 bg-amber-50 px-1.5 text-[10px] font-semibold text-amber-900">
+                Valores alterados
+              </span>
+            )}
           </li>
         ))}
       </ul>

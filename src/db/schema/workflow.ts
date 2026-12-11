@@ -257,6 +257,8 @@ export const examOrders = pgTable(
     resultClassification: examResultClassificationEnum("result_classification"),
     resultDate: date("result_date"),
     resultAttachmentId: uuid("result_attachment_id"),
+    /** A result the patient brought without an order of the clinic ("Registrar resultado externo"). */
+    externalRequest: boolean("external_request").notNull().default(false),
     recordedByUserId: uuid("recorded_by_user_id").references(() => users.id),
     reviewedByProfessionalId: uuid("reviewed_by_professional_id"),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true, mode: "date" }),

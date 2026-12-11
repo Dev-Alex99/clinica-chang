@@ -52,6 +52,8 @@ export interface ObservationPoint {
   readonly referenceHigh: number | null;
   readonly referenceText: string | null;
   readonly qualifier: string | null;
+  /** The exam order a lab value was recorded on (`EXAM_RESULT`); `null` for any other source. */
+  readonly examOrderId: string | null;
   readonly recordedBy: { readonly userId: string; readonly name: string };
 }
 
@@ -199,6 +201,7 @@ export async function selectObservationSeries(
       referenceHigh: observations.referenceHigh,
       referenceText: observations.referenceText,
       qualifier: observations.qualifier,
+      examOrderId: observations.examOrderId,
       recordedByUserId: observations.recordedByUserId,
       recordedByName: users.fullName,
       displayPt: observationCodes.displayPt,
@@ -249,6 +252,7 @@ export async function selectObservationSeries(
       referenceHigh: row.referenceHigh,
       referenceText: row.referenceText,
       qualifier: row.qualifier,
+      examOrderId: row.examOrderId,
       recordedBy: { userId: row.recordedByUserId, name: row.recordedByName },
     });
   }

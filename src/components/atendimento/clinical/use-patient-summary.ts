@@ -66,9 +66,11 @@ export const patientSummaryResponseSchema = z.object({
           awaitingReview: z.number().int(),
           recent: z.array(
             z.object({
+              examOrderId: z.string(),
               examName: z.string(),
               status: z.enum(EXAM_ORDER_STATUSES),
               resultDate: z.string().nullable(),
+              abnormalValues: z.boolean(),
             }),
           ),
         }),

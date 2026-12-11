@@ -14,7 +14,7 @@ Este documento define el modelo entidad-relación (MER), el esquema físico en *
    - **CFM (Res. nº 1.821/2007 y Lei nº 13.787/2018)**: Retención mínima de **20 años** e inmutabilidad estricta del prontuário médico tras la firma (`SIGNED`), permitiendo únicamente correcciones *append-only* mediante `clinical_record_addendums`.
    - **CRP (Res. CFP nº 001/2009 y nº 006/2019)**: Aislamiento físico y lógico de `psychology_records` con acceso restringido exclusivamente a profesionales de Psicología autorizados y cifrado adicional a nivel de aplicación.
    - **LGPD (Lei nº 13.709/2018, Art. 11 y Art. 37)**: Registro inmutable de accesos y mutaciones sobre datos sensibles de salud (`audit_logs`).
-5. **Multi-clínica (tenencia por `clinic_id`)**: la plataforma sirve a varias clínicas (ADR [0001](./adr/0001-multi-tenancy-por-pertenencia-y-rls-transaccional.md), spec 02). Cada tabla de datos de una clínica lleva `clinic_id NOT NULL` hacia `clinics(id)` y RLS con la política *restrictive* `tenant_isolation`, que compara `clinic_id` con `app_current_clinic_id()` (el ajuste de transacción `app.clinic_id` que abre `TenantScope`). Solo son globales `clinics`, las tablas de identidad (`users`, `sessions`, `user_mfa_recovery_codes`), los catálogos (`cid10_codes`, `ciap2_codes`, `observation_codes`, `observation_code_reference_ranges`), `rate_limit_counters` y `tv_pairing_requests`. `audit_logs` es mixta: `clinic_id` anulable, `NULL` = evento de plataforma. Ver §3.0.
+5. **Multi-clínica (tenencia por `clinic_id`)**: la plataforma sirve a varias clínicas (ADR [0001](./adr/0001-multi-tenancy-por-pertenencia-y-rls-transaccional.md), spec 02). Cada tabla de datos de una clínica lleva `clinic_id NOT NULL` hacia `clinics(id)` y RLS con la política *restrictive* `tenant_isolation`, que compara `clinic_id` con `app_current_clinic_id()` (el ajuste de transacción `app.clinic_id` que abre `TenantScope`). Solo son globales `clinics`, las tablas de identidad (`users`, `sessions`, `user_mfa_recovery_codes`), los catálogos (`cid10_codes`, `ciap2_codes`, `observation_codes`, `observation_code_reference_ranges`, `observation_panels`, `observation_panel_members`), `rate_limit_counters` y `tv_pairing_requests`. `audit_logs` es mixta: `clinic_id` anulable, `NULL` = evento de plataforma. Ver §3.0.
 6. **Extensibilidad sin Facturación en MVP**: El MVP no incluye módulos financieros ni pagos; sin embargo, `appointments` y `encounters` actúan como anclas limpias a las que en fases futuras podrán vincularse tablas de `health_insurances`, `price_tables` o `invoices` sin refactorizar el núcleo clínico.
 
 ---
@@ -463,7 +463,7 @@ Valores clínicos codificados (spec 03, D2; spec 04, D2; ver [ADR 0002](./adr/00
 | `id` | `UUID` | `PK` (UUIDv7) | Identificador único; `UNIQUE (clinic_id, id)` |
 | `clinic_id` | `UUID` | `NOT NULL DEFAULT app_current_clinic_id() FK -> clinics(id)` | Clínica |
 | `patient_id` | `UUID` | `NOT NULL`, `FK (clinic_id, patient_id) -> patients` | Paciente |
-| `encounter_id` | `UUID` | `NOT NULL`, `FK (clinic_id, encounter_id) -> encounters` | Atendimento en que se midió |
+| `encounter_id` | `UUID` | `NULL`, `FK (clinic_id, encounter_id) -> encounters` | Atendimento en que se midió. Nulo solo en un valor de laboratorio de un pedido sin atendimento (resultado externo): `CHECK chk_observations_encounter` exige `encounter_id` o `exam_order_id` (migración `0051`) |
 | `triage_id` | `UUID` | `NULL`, `FK (clinic_id, triage_id) -> encounter_triages` | Triaje de origen (`source = TRIAGE`) |
 | `clinical_record_id` | `UUID` | `NULL`, `FK (clinic_id, clinical_record_id) -> clinical_records` | Prontuário firmado de origen (`source = CONSULTATION`) |
 | `exam_order_id` | `UUID` | `NULL`, `FK (clinic_id, exam_order_id) -> exam_orders` | Pedido de exame cuyo resultado se registró (`source = EXAM_RESULT`). `CHECK chk_observations_one_origin`: exactamente uno de `triage_id`, `clinical_record_id` y `exam_order_id` |
@@ -490,6 +490,7 @@ Valores clínicos codificados (spec 03, D2; spec 04, D2; ver [ADR 0002](./adr/00
 - **Inmutabilidad**: triggers `trg_observations_append_only` y `trg_observations_no_truncate`, y el rol de la aplicación solo tiene `SELECT, INSERT`. Una corrección es una fila nueva con `supersedes_id`; el valor vigente de un código es el último que nadie sustituyó.
 - **Lectura**: la tarjeta "Últimos sinais vitais" lee solo códigos `VITAL` con origen `TRIAGE` o `CONSULTATION`, y se audita como `OBSERVATIONS_VIEWED` (las filas antiguas `VITAL_SIGNS_VIEWED` se leen como alias).
 - **IMC**: no se guarda; se calcula al leer con el último peso y la última altura.
+- **Resultados de laboratorio** (spec 04, D4; ticket 08): `recordExamResultValues` escribe filas `EXAM_RESULT` con `exam_order_id`, `measured_at` = día de la coleta (12:00 de Bahía, `effective_date_precision = DAY`), la instantánea del rango (el del laboratorio si el médico lo tecleó; si no, el por defecto del catálogo para el sexo del paciente adulto) y la interpretación (`LOW`/`HIGH`/`NORMAL` contra el rango, `ABNORMAL` para una respuesta codificada no normal; el médico puede sobrescribirla). Bajo el bloqueo del pedido (nivel 6 de `row-locks.ts`): un valor idéntico al vigente no crea fila, uno distinto la sustituye (`supersedes_id`, auditado `OBSERVATION_CORRECTED`) y uno vaciado la retracta. Un pedido con algún valor vigente `HIGH`, `LOW`, `CRITICAL_*` o `ABNORMAL` aparece como "Valores alterados" en la bandeja y en el resumen del paciente. "Registrar resultado externo" crea el `exam_orders` ya en `RESULT_RECEIVED`, sin atendimento, con `requested_by_professional_id` del médico que lo registra y la columna nueva `exam_orders.external_request BOOLEAN NOT NULL DEFAULT FALSE` en `TRUE` (migración `0051`), y escribe sus valores en la misma transacción; bajo el bloqueo del paciente, el mismo exame externo con la misma fecha de coleta es el mismo pedido. `result_classification` sigue para los exames sin valores (imagen, laudos externos). La secretaria no ve ni teclea valores.
 - **Índices**: `(clinic_id, patient_id, code, measured_at DESC)` (serie temporal y últimos valores), `(clinic_id, exam_order_id)`, `(clinic_id, supersedes_id)` (comprobar que un valor no está sustituido), `(clinical_record_id)` y `(clinic_id, triage_id)`.
 
 #### `observation_codes`
@@ -505,7 +506,7 @@ Catálogo global de códigos de observación (spec 04, D2): curado por la plataf
 | `ucum` | `VARCHAR(20)` | `NULL`; obligatorio en `QUANTITY` (`CHECK`) | Unidad UCUM |
 | `decimals` | `SMALLINT` | `NULL` | Decimales con que se muestra y se teclea |
 | `min_plausible`, `max_plausible` | `NUMERIC(7,2)` | `NULL`, `min <= max` | Rango físicamente posible (no el de referencia); el trigger de `observations` lo exige |
-| `answers` | `JSONB` | Array obligatorio en `CODED` y nulo en los demás (`CHECK`) | Respuestas cerradas `[{ code, labelPt }]` |
+| `answers` | `JSONB` | Array obligatorio en `CODED` y nulo en los demás (`CHECK`) | Respuestas cerradas `[{ code, labelPt, normal? }]`; `normal: true` marca la respuesta que se interpreta `NORMAL` (las demás, `ABNORMAL`) |
 | `default_reference_low`, `default_reference_high` | `NUMERIC(7,2)` | `NULL` | Rango de referencia por defecto (pendiente de validación clínica) |
 | `default_reference_text` | `VARCHAR(200)` | `NULL` | Rango de referencia por defecto en texto |
 | `is_active` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | Un código inactivo no admite observaciones nuevas; el `bootstrap` no lo reactiva |
@@ -521,6 +522,28 @@ Rangos de referencia por defecto de un código por sexo y franja de edad, cuando
 | `age_from_days`, `age_to_days` | `INTEGER` | `NULL`, `from < to` | Franja de edad en días, inclusiva abajo y exclusiva arriba; `NULL` = sin límite |
 | `reference_low`, `reference_high` | `NUMERIC(7,2)` | `NULL` | Rango de referencia |
 | `reference_text` | `VARCHAR(200)` | `NULL` | Rango en texto |
+
+**Analitos de laboratorio** (spec 04, D4, OD10): `src/lib/clinical/lab-observation-codes.ts` trae 43 códigos `LAB` con LOINC (hemograma, glicemia y HbA1c, perfil lipídico, función renal y electrolitos, hepatograma, TSH/T4L, ferritina, 25-OH-vitamina D, B12, PCR, IgE total y EAS básico, este con respuestas codificadas). Sus rangos por defecto son solo de adultos (`age_from_days = 6575`, 18 años), por sexo cuando difieren (hemoglobina, hematocrito, hemácias, creatinina, ácido úrico, gama GT, ferritina): un niño o un sexo sin fila no recibe rango por defecto y el médico teclea el del laboratorio. **Pendientes de validación clínica (Dra. Adalfa)**, con sus fuentes citadas en el propio módulo; sin umbrales críticos en esta versión. El `bootstrap` sustituye las filas de rango de cada código que envía.
+
+#### `observation_panels`
+Paneles de analitos que un laboratorio informa juntos (spec 04, D4): hemograma, perfil lipídico, función renal, hepatograma, función tiroidea, EAS y los paneles de un solo analito. Global, solo `SELECT` para la aplicación, sincronizado por el `bootstrap` desde `src/lib/clinical/lab-observation-codes.ts` (migración `0051`).
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `code` | `VARCHAR(40)` | `PK` | Clave interna (`CBC`, `LIPID_PANEL`…) |
+| `display_pt` | `VARCHAR(200)` | `NOT NULL` | Nombre pt-BR |
+| `is_active` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | El `bootstrap` no lo reactiva |
+
+#### `observation_panel_members`
+Los analitos de cada panel, en el orden del informe del laboratorio. Global y solo `SELECT`.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `panel_code` | `VARCHAR(40)` | `PK`, `FK -> observation_panels(code)` | Panel |
+| `observation_code` | `VARCHAR(40)` | `PK`, `FK -> observation_codes(code)` | Analito |
+| `position` | `SMALLINT` | `NOT NULL` | Orden en la tabla |
+
+Cada entrada de `BR_EXAMS_CATALOG` con resultado numérico apunta a su panel por su `id` (`EXAM_CATALOG_PANELS`, en el mismo módulo, para no crecer el catálogo). El panel de un pedido se resuelve por el nombre del exame (la entrada del catálogo, o un panel con ese nombre); un exame sin panel admite analitos sueltos del catálogo.
 
 #### `encounter_triages`
 Pré-triagem de recepción (spec 03, D3): una por atendimento, con el motivo de la consulta. Sus sinais vitais viven en `observations` (`source = TRIAGE`). Tabla de clínica (`tenantColumn()`, `enable_tenant_isolation`).

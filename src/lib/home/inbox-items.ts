@@ -39,6 +39,8 @@ export const inboxItemSchema = z.discriminatedUnion("kind", [
       patientId: uuid,
       patientDisplayName,
       resultDate: isoDate,
+      /** "Valores alterados": a value the doctor recorded reads out of its range (spec 04, D4). */
+      abnormalValues: z.boolean(),
     })
     .strict(),
   z

@@ -17,6 +17,7 @@ const examResult: InboxItem = {
   patientId: "0193a1b2-0000-7000-8000-0000000000a1",
   patientDisplayName: "Maria da Silva",
   resultDate: "2026-12-09",
+  abnormalValues: false,
 };
 const draft: InboxItem = {
   kind: "UNSIGNED_DRAFT",
@@ -151,6 +152,17 @@ describe("ProfessionalInbox", () => {
     await user.click(await screen.findByRole("button", { name: "Abrir prontuário de José Pereira" }));
 
     expect(navigate).toHaveBeenCalledWith(`/pacientes/${draft.patientId}/prontuario`);
+  });
+
+  it("flags a result with values out of range as \"Valores alterados\"", async () => {
+    fakeInboxApi([{ ...examResult, abnormalValues: true }, { ...examResult, examOrderId: ENCOUNTER_ID, patientDisplayName: "Rui Lima" }]);
+    render(<ProfessionalInbox />);
+
+    const inbox = await screen.findByRole("region", { name: "Pendências" });
+    const flagged = (await within(inbox).findByText("Maria da Silva")).closest("li");
+    const plain = within(inbox).getByText("Rui Lima").closest("li");
+    expect(flagged === null ? null : within(flagged).queryByText("Valores alterados")).not.toBeNull();
+    expect(plain === null ? null : within(plain).queryByText("Valores alterados")).toBeNull();
   });
 
   it("says when there is nothing pending", async () => {

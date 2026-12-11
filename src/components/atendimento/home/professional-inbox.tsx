@@ -369,6 +369,11 @@ export function ProfessionalInbox({ navigate = assignLocation }: ProfessionalInb
                             Bloqueado
                           </span>
                         )}
+                        {item.kind === "EXAM_RESULT_TO_REVIEW" && item.abnormalValues && (
+                          <span className="ml-1.5 rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900 ring-1 ring-inset ring-amber-300">
+                            Valores alterados
+                          </span>
+                        )}
                       </p>
                       <p className="truncate text-[11px] text-slate-500">{itemDetail(item)}</p>
                     </div>
