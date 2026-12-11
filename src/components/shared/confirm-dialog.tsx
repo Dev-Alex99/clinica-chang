@@ -9,7 +9,14 @@ export interface ConfirmDialogProps {
   readonly confirmLabel: string;
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
+  /** `danger` (default) for destructive actions; `primary` for a confirmation that loses nothing. */
+  readonly tone?: "danger" | "primary";
 }
+
+const CONFIRM_TONE_CLASS = {
+  danger: "bg-red-700 hover:bg-red-800",
+  primary: "bg-[#1E7A84] hover:bg-[#176169]",
+} as const;
 
 export function ConfirmDialog({
   title,
@@ -17,6 +24,7 @@ export function ConfirmDialog({
   confirmLabel,
   onConfirm,
   onCancel,
+  tone = "danger",
 }: ConfirmDialogProps) {
   const titleId = useId();
   return (
@@ -41,7 +49,7 @@ export function ConfirmDialog({
         <button
           type="button"
           onClick={onConfirm}
-          className="min-h-10 rounded-xl bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800"
+          className={`min-h-10 rounded-xl px-4 py-2 text-sm font-semibold text-white ${CONFIRM_TONE_CLASS[tone]}`}
         >
           {confirmLabel}
         </button>

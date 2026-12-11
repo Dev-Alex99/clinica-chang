@@ -187,7 +187,7 @@ async function findRecordOwnership(
   };
 }
 
-function decryptRecordContent(row: PsychologyRecord): PsychologySessionContent {
+export function decryptRecordContent(row: PsychologyRecord): PsychologySessionContent {
   const plaintext = decryptPsychologyPayload({
     ciphertext: row.encryptedPayload,
     iv: row.encryptionIv,

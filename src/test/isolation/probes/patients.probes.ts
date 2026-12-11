@@ -12,6 +12,7 @@ import {
 import { exportPatientIntegralProntuarioPdf } from "@/lib/patients/prontuario-export";
 import { createPatient, getPatientById, searchPatients, updatePatient } from "@/lib/patients/patient-service";
 import { runAsPsychologist } from "@/lib/psychology/psychologist-scope";
+import { getPsychologyCarryOver } from "@/lib/psychology/psychology-carry-over";
 import {
   addPsychologyAddendum,
   createPsychologyRecord,
@@ -121,6 +122,12 @@ export const PATIENT_PROBES: readonly ServiceProbe[] = [
     expect: "notFound",
     run: (w) =>
       addPsychologyAddendum(w.scope, w.actors.psychologist, w.target.psychologyRecordId, { content: "Sonda" }, META),
+  },
+  {
+    operation: getPsychologyCarryOver,
+    scenario: "reads the previous session focus for the other clinic's psychology encounter",
+    expect: "notFound",
+    run: (w) => getPsychologyCarryOver(w.scope, w.actors.psychologist, w.target.psychologyEncounterId, META),
   },
   {
     operation: runAsPsychologist,

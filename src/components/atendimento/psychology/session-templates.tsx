@@ -1,0 +1,172 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useId, useState } from "react";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import {
+  parseTemplateContent,
+  PSYCHOLOGY_SESSION_FIELD_LABELS,
+  PSYCHOLOGY_SESSION_TEXT_FIELDS,
+} from "@/lib/templates/template-content";
+import type { PsychologySessionTextField, TemplateContentOf } from "@/lib/templates/template-content";
+import { fetchTemplates, INCOMPATIBLE_TEMPLATE_LABEL } from "../templates/template-api";
+import type { SessionFormState } from "./workspace-model";
+
+export type SessionTemplateFields = TemplateContentOf<"PSYCHOLOGY_SESSION">["fields"];
+
+interface SessionTemplateOption {
+  readonly id: string;
+  readonly title: string;
+  /** `null` when the stored content no longer fits: listed, never applied. */
+  readonly fields: SessionTemplateFields | null;
+}
+
+function hasText(value: string | null | undefined): value is string {
+  return value !== null && value !== undefined && value.trim().length > 0;
+}
+
+/** The fields the template would fill but that already hold text: they are kept as they are. */
+export function occupiedTemplateFields(
+  form: SessionFormState,
+  fields: SessionTemplateFields,
+): readonly PsychologySessionTextField[] {
+  return PSYCHOLOGY_SESSION_TEXT_FIELDS.filter((field) => hasText(fields[field]) && hasText(form[field]));
+}
+
+/** Fills only the empty fields of `form` with the template's text. */
+export function fillEmptyFields(form: SessionFormState, fields: SessionTemplateFields): SessionFormState {
+  const next: SessionFormState = { ...form };
+  for (const field of PSYCHOLOGY_SESSION_TEXT_FIELDS) {
+    const text = fields[field];
+    if (hasText(text) && !hasText(form[field])) {
+      next[field] = text;
+    }
+  }
+  return next;
+}
+
+export interface PsychologySessionTemplatesProps {
+  readonly form: SessionFormState;
+  readonly disabled: boolean;
+  /** Applies the template to the latest form: only its empty fields change. */
+  readonly onApply: (fields: SessionTemplateFields) => void;
+}
+
+/**
+ * The psychologist's own `PSYCHOLOGY_SESSION` templates (never shared with the clinic, spec 03 D8).
+ * A template fills only the empty fields; when a field it would fill holds text, it asks first.
+ */
+export function PsychologySessionTemplates({ form, disabled, onApply }: PsychologySessionTemplatesProps) {
+  const selectId = useId();
+  const [options, setOptions] = useState<readonly SessionTemplateOption[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState("");
+  const [pending, setPending] = useState<{
+    readonly option: SessionTemplateOption;
+    readonly fields: SessionTemplateFields;
+    readonly occupied: readonly PsychologySessionTextField[];
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void fetchTemplates("PSYCHOLOGY_SESSION").then((result) => {
+      if (!active) {
+        return;
+      }
+      if (!result.ok) {
+        setLoadError(result.message);
+        return;
+      }
+      setOptions(
+        result.value.map((template) => {
+          const parsed = template.compatible ? parseTemplateContent("PSYCHOLOGY_SESSION", template.content) : null;
+          const fields = parsed !== null && parsed.ok && "fields" in parsed.content ? parsed.content.fields : null;
+          return { id: template.id, title: template.title, fields };
+        }),
+      );
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  function handleApply(): void {
+    const option = options?.find((item) => item.id === selectedId);
+    if (option === undefined || option.fields === null) {
+      return;
+    }
+    const occupied = occupiedTemplateFields(form, option.fields);
+    if (occupied.length > 0) {
+      setPending({ option, fields: option.fields, occupied });
+      return;
+    }
+    onApply(option.fields);
+  }
+
+  const selected = options?.find((item) => item.id === selectedId);
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5">
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="min-w-48 flex-1">
+          <label htmlFor={selectId} className="block text-xs font-semibold text-[#263547]">
+            Modelo de sessão
+          </label>
+          <select
+            id={selectId}
+            value={selectedId}
+            disabled={disabled || options === null || options.length === 0}
+            onChange={(event) => setSelectedId(event.target.value)}
+            className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:bg-slate-50"
+          >
+            <option value="">
+              {options !== null && options.length === 0 ? "Nenhum modelo de sessão salvo" : "Escolha um modelo"}
+            </option>
+            {(options ?? []).map((option) => (
+              <option key={option.id} value={option.id} disabled={option.fields === null}>
+                {option.fields === null ? `${option.title} — ${INCOMPATIBLE_TEMPLATE_LABEL}` : option.title}
+              </option>
+            ))}
+          </select>
+        </div>
+        <button
+          type="button"
+          disabled={disabled || selected === undefined || selected.fields === null}
+          onClick={handleApply}
+          className="inline-flex min-h-9 items-center rounded-lg bg-[#1E7A84] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#176169] disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          Aplicar modelo
+        </button>
+      </div>
+      <p className="mt-1.5 text-[11px] text-slate-600">
+        Modelos não devem conter dados de pacientes.{" "}
+        <Link href="/atendimento/modelos" className="font-semibold text-[#1E7A84] underline-offset-2 hover:underline">
+          Gerenciar meus modelos
+        </Link>
+      </p>
+      {loadError !== null && (
+        <p role="status" className="mt-1 text-[11px] text-rose-800">
+          {loadError}
+        </p>
+      )}
+
+      {pending !== null && (
+        <ConfirmDialog
+          title={`Aplicar o modelo “${pending.option.title}”?`}
+          message={`${pending.occupied.length === 1 ? "O campo" : "Os campos"} ${pending.occupied
+            .map((field) => PSYCHOLOGY_SESSION_FIELD_LABELS[field])
+            .join(", ")} já ${pending.occupied.length === 1 ? "tem" : "têm"} texto e ${
+            pending.occupied.length === 1 ? "será mantido" : "serão mantidos"
+          }. O modelo preencherá apenas os campos vazios.`}
+          confirmLabel="Aplicar aos campos vazios"
+          tone="primary"
+          onConfirm={() => {
+            setPending(null);
+            onApply(pending.fields);
+          }}
+          onCancel={() => setPending(null)}
+        />
+      )}
+    </div>
+  );
+}

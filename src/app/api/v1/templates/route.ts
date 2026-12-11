@@ -21,7 +21,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const parsedFilter = listTemplatesFilterSchema.parse(
       rawCategory !== null && rawCategory.trim().length > 0 ? { category: rawCategory } : {},
     );
-    const templates = await listTemplates(scope, actor, parsedFilter);
+    const clientMeta = extractRequestClientMetadata(request.headers);
+    const templates = await listTemplates(scope, actor, parsedFilter, clientMeta);
     return templateJsonResponse({ data: templates }, 200);
   } catch (error: unknown) {
     return templateErrorResponse(error, "GET /api/v1/templates", actor.userId);
