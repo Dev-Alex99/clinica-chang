@@ -1,24 +1,57 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { SHORTCUTS } from "@/lib/client/shortcuts/shortcut-map";
+import { useShortcuts } from "@/lib/client/shortcuts/use-shortcuts";
 import { ShortcutsHelp } from "./shortcuts-help";
 
+function HomeScreen() {
+  useShortcuts("GLOBAL", { patientSearch: () => undefined });
+  useShortcuts("HOME", { callNext: () => undefined });
+  return null;
+}
+
+function PsychologyScreen() {
+  useShortcuts("WORKSPACE", { saveDraft: () => undefined });
+  return null;
+}
+
+async function openHelpRows(): Promise<string[]> {
+  await userEvent.setup().keyboard("?");
+  const dialog = screen.getByRole("dialog", { name: "Atalhos do teclado" });
+  return within(dialog)
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) => row.textContent ?? "");
+}
+
 describe("ShortcutsHelp", () => {
-  it("opens with ? and lists every shortcut of the map", async () => {
-    const user = userEvent.setup();
-    render(<ShortcutsHelp />);
+  it("opens with ? and lists the shortcuts the screen binds, with where they work", async () => {
+    render(
+      <>
+        <ShortcutsHelp />
+        <HomeScreen />
+      </>,
+    );
 
-    await user.keyboard("?");
+    expect(await openHelpRows()).toEqual([
+      "?Mostrar os atalhos do tecladoEm qualquer tela",
+      "Ctrl+KBuscar pacienteEm qualquer tela",
+      "Alt+CChamar o próximo pacienteInício",
+    ]);
+  });
 
-    const dialog = screen.getByRole("dialog", { name: "Atalhos do teclado" });
-    const rows = within(dialog).getAllByRole("row").slice(1);
-    expect(rows).toHaveLength(SHORTCUTS.length);
-    for (const shortcut of SHORTCUTS) {
-      within(dialog).getByRole("row", { name: new RegExp(`${shortcut.description}`) });
-    }
-    within(dialog).getByRole("row", { name: /Alt\+C Chamar o próximo paciente Início/ });
-    within(dialog).getByRole("row", { name: /Ctrl\+K Buscar paciente Em qualquer tela/ });
+  it("leaves out the clinical workspace shortcuts on a screen that does not bind them (backlog 4)", async () => {
+    render(
+      <>
+        <ShortcutsHelp />
+        <PsychologyScreen />
+      </>,
+    );
+
+    expect(await openHelpRows()).toEqual([
+      "?Mostrar os atalhos do tecladoEm qualquer tela",
+      "Ctrl+SSalvar rascunhoAtendimento",
+    ]);
   });
 
   it("lets the doctor type ? in a text field", async () => {

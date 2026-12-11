@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { matchShortcut, shortcutById } from "./shortcut-map";
+import { useListedShortcuts } from "./bound-shortcuts";
+import { matchShortcut, SHORTCUTS, shortcutById } from "./shortcut-map";
 import type { KeyboardPlatform, ShortcutContext, ShortcutId } from "./shortcut-map";
 
 export type ShortcutHandlers = Partial<Record<ShortcutId, (event: KeyboardEvent) => void>>;
@@ -57,6 +58,13 @@ export function useShortcuts(
   const handlersRef = useRef(handlers);
   handlersRef.current = handlers;
   const { enabled = true, ownDialog } = options;
+  useListedShortcuts(
+    SHORTCUTS.filter(
+      (shortcut) =>
+        (shortcut.context === context || shortcut.context === "GLOBAL") && handlers[shortcut.id] !== undefined,
+    ).map((shortcut) => shortcut.id),
+    enabled,
+  );
 
   useEffect(() => {
     if (!enabled) {

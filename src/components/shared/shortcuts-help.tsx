@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { isShortcutBound } from "@/lib/client/shortcuts/bound-shortcuts";
 import { SHORTCUT_CONTEXT_LABELS, SHORTCUTS } from "@/lib/client/shortcuts/shortcut-map";
 import { useShortcuts } from "@/lib/client/shortcuts/use-shortcuts";
 import { ModalDialog } from "./modal-dialog";
 
 const TITLE_ID = "shortcuts-help-title";
 
-/** The "Atalhos do teclado" dialog (`?`), generated from the shortcut map. */
+/** The "Atalhos do teclado" dialog (`?`): the shortcuts of the map that the current screen binds. */
 export function ShortcutsHelp() {
   const [isOpen, setIsOpen] = useState(false);
   useShortcuts("GLOBAL", { help: () => setIsOpen(true) }, { ownDialog: "help" });
@@ -46,7 +47,7 @@ export function ShortcutsHelp() {
             </tr>
           </thead>
           <tbody>
-            {SHORTCUTS.map((shortcut) => (
+            {SHORTCUTS.filter((shortcut) => isShortcutBound(shortcut.id)).map((shortcut) => (
               <tr key={shortcut.id} className="border-b border-[#E6F6F8] last:border-0">
                 <td className="py-1.5 pr-3">
                   <kbd className="whitespace-nowrap rounded border border-[#C3E7EC] bg-[#F4FAFB] px-1.5 py-0.5 font-mono text-xs">

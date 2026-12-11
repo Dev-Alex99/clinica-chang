@@ -3,6 +3,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { AutocompleteInput } from "@/components/shared/autocomplete-input";
+import { useListedShortcuts } from "@/lib/client/shortcuts/bound-shortcuts";
 import { matchShortcut } from "@/lib/client/shortcuts/shortcut-map";
 import { isComposingKey, keyboardPlatform } from "@/lib/client/shortcuts/use-shortcuts";
 import { useDraftField } from "./draft-store";
@@ -39,6 +40,8 @@ const PICKER_LABEL = "Buscar trecho SOAP";
  * One SOAP section: `.atalho` + `Tab` expands a snippet, `Ctrl+Espaço` opens the snippets of
  * the section, and the selected text can be saved as a new snippet (spec 03, D11).
  */
+const SOAP_FIELD_SHORTCUTS = ["snippetPicker", "snippetExpand"] as const;
+
 export function SoapSnippetField({
   store,
   field,
@@ -55,6 +58,8 @@ export function SoapSnippetField({
   const inputId = `soap-${field}`;
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const pendingCaretRef = useRef<number | null>(null);
+  // Bound by the field's own key handler, not `useShortcuts`; listed in the help dialog here.
+  useListedShortcuts(SOAP_FIELD_SHORTCUTS);
   const [pickerRange, setPickerRange] = useState<Range | null>(null);
   const [pickerQuery, setPickerQuery] = useState("");
   const [selectionToSave, setSelectionToSave] = useState<string | null>(null);
