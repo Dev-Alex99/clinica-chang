@@ -85,4 +85,33 @@ describe("decideGroupedPrescriptionIssuance", () => {
       rejection: { code: "CONTROLLED_TREATMENT_LIMIT_EXCEEDED" },
     });
   });
+
+  it("says where to write it when the general instructions name a drug of the RCE (review N11)", () => {
+    const decision = decideGroupedPrescriptionIssuance(
+      { items: [DIPYRONE, SERTRALINE], body: "Sertralina pela manhã, após o café." },
+      FACTS,
+    );
+
+    expect(decision).toEqual({
+      outcome: "REJECT",
+      rejection: {
+        code: "CONTROLLED_PRESCRIPTION_INCOMPLETE",
+        missing: ["STRUCTURED_ITEMS"],
+        message:
+          "As orientações gerais citam sertralina, que sai na Receita de Controle Especial. Escreva essa orientação nas orientações do próprio medicamento.",
+      },
+    });
+  });
+
+  it("still asks for an item when the instructions name a controlled drug the prescription does not carry", () => {
+    const decision = decideGroupedPrescriptionIssuance({ items: [DIPYRONE], body: "Sertralina pela manhã." }, FACTS);
+
+    expect(decision).toMatchObject({
+      outcome: "REJECT",
+      rejection: {
+        code: "CONTROLLED_PRESCRIPTION_INCOMPLETE",
+        message: "A Receita de Controle Especial exige os medicamentos como itens da receita, com quantidade e duração. Complete os dados para emitir.",
+      },
+    });
+  });
 });

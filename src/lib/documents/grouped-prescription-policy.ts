@@ -1,5 +1,8 @@
+import { findControlledSubstances } from "@/lib/catalogs/medication-classification";
 import type { PrescriptionSafetyAlert } from "@/lib/clinical/prescription-safety";
+import { controlledSubstancesInFreeText, printedFreeTextOf } from "./prescription-free-text";
 import { groupPrescriptionItems } from "./prescription-grouping";
+import type { PrescriptionGroup } from "./prescription-grouping";
 import {
   assessPrescriptionLegality,
   formRequiredRejection,
@@ -76,6 +79,38 @@ function inRequestIndexes(
   }
 }
 
+/**
+ * Review N11: general instructions printed on the other prescription that name a drug the RCE
+ * carries would put a controlled drug on a form that cannot hold it. The issuance is still refused,
+ * but the message says where that guidance belongs instead of asking for an item already there.
+ */
+function instructionsNamingRceItems(
+  request: GroupedPrescriptionRequest,
+  groups: readonly PrescriptionGroup[],
+): PrescriptionIssuanceRejection | null {
+  const rce = groups.find((group) => group.category === "CONTROLLED_SPECIAL");
+  if (rce === undefined || rce.carriesBody) {
+    return null;
+  }
+  const rceSubstances = new Set(
+    rce.itemIndexes.flatMap((index) =>
+      findControlledSubstances(request.items[index]?.medication ?? "").map((found) => found.substanceDcb),
+    ),
+  );
+  const named = controlledSubstancesInFreeText(printedFreeTextOf(request.body, []))
+    .map((substance) => substance.substanceDcb)
+    .filter((substance) => rceSubstances.has(substance));
+  if (named.length === 0) {
+    return null;
+  }
+  const listed = named.length === 1 ? named.join("") : `${named.slice(0, -1).join(", ")} e ${named.slice(-1).join("")}`;
+  return {
+    code: "CONTROLLED_PRESCRIPTION_INCOMPLETE",
+    message: `As orientações gerais citam ${listed}, que sai na Receita de Controle Especial. Escreva essa orientação nas orientações do próprio medicamento.`,
+    missing: ["STRUCTURED_ITEMS"],
+  };
+}
+
 export function decideGroupedPrescriptionIssuance(
   request: GroupedPrescriptionRequest,
   facts: PrescriptionIssuanceFacts,
@@ -87,6 +122,10 @@ export function decideGroupedPrescriptionIssuance(
   // Pending clinical validation: a medication needing a VISA talonário blocks the whole issuance.
   if (grouping.blocked.length > 0) {
     return { outcome: "REJECT", rejection: formRequiredRejection(grouping.blocked) };
+  }
+  const misplacedInstructions = instructionsNamingRceItems(request, grouping.groups);
+  if (misplacedInstructions !== null) {
+    return { outcome: "REJECT", rejection: misplacedInstructions };
   }
 
   const documents: GroupedPrescriptionDocument[] = [];
