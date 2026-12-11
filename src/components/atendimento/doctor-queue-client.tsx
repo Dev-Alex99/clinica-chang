@@ -11,6 +11,7 @@ import { ConnectionNotice } from "@/components/shared/connection-notice";
 import { QueueAlertBanner } from "./queue-alert-banner";
 import type { QueueAlert } from "./queue-alert-banner";
 import { useLatestRequest } from "@/lib/client/use-latest-request";
+import { useShortcuts } from "@/lib/client/shortcuts/use-shortcuts";
 
 const BAHIA_TIMEZONE = "America/Bahia";
 const TICK_INTERVAL_MS = 30_000;
@@ -565,35 +566,14 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
     [encounters],
   );
 
-  // Keyboard shortcut Alt+C: Call next priority patient in waiting queue
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
-        return;
-      }
-      if (event.key.toLowerCase() !== "c") {
-        return;
-      }
-      const target = event.target;
-      if (
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement ||
-        target instanceof HTMLSelectElement
-      ) {
-        return;
-      }
+  useShortcuts("HOME", {
+    callNext: () => {
       const nextWaiting = waitingEncounters[0];
       if (nextWaiting !== undefined && pendingActionId === null) {
-        event.preventDefault();
         void handleTransition(nextWaiting, "CALLED");
       }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [waitingEncounters, pendingActionId, handleTransition]);
+    },
+  });
 
   const activeRoomLabel = useMemo(() => {
     const firstActive = activeEncounters[0] ?? waitingEncounters[0];

@@ -16,11 +16,16 @@ export interface AutocompleteItem {
   readonly name: string;
 }
 
+/** How the item was picked: `shiftKey` is true for Shift+Enter or Shift+click. */
+export interface AutocompleteSelection {
+  readonly shiftKey: boolean;
+}
+
 export interface AutocompleteInputProps<T extends AutocompleteItem> {
   readonly value: string;
   readonly onChange: (value: string) => void;
   readonly items: readonly T[];
-  readonly onSelect: (item: T) => void;
+  readonly onSelect: (item: T, selection: AutocompleteSelection) => void;
   readonly placeholder?: string;
   readonly disabled?: boolean;
   readonly id?: string;
@@ -33,6 +38,14 @@ export interface AutocompleteInputProps<T extends AutocompleteItem> {
   readonly emptyMessage?: string;
   readonly getSearchText?: (item: T) => string;
   readonly renderOption?: (item: T, isActive: boolean) => ReactNode;
+  /** The items already match the query (searched on the server): show them as they come. */
+  readonly serverFiltered?: boolean;
+  /** Highlights the first item as soon as the list opens, so Enter picks it right away. */
+  readonly autoHighlight?: boolean;
+  /** A search is running: the list says so instead of the empty message. */
+  readonly loading?: boolean;
+  /** Runs before the list's own keys; call `preventDefault()` to keep the list from acting. */
+  readonly onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
 }
 
 const DEFAULT_MAX_RESULTS = 10;
@@ -106,6 +119,10 @@ export function AutocompleteInput<T extends AutocompleteItem>({
   emptyMessage = DEFAULT_EMPTY_MESSAGE,
   getSearchText,
   renderOption,
+  serverFiltered = false,
+  loading = false,
+  autoHighlight = false,
+  onKeyDown,
 }: AutocompleteInputProps<T>) {
   const generatedId = useId();
   const inputId = id ?? `autocomplete-input-${generatedId}`;
@@ -119,8 +136,11 @@ export function AutocompleteInput<T extends AutocompleteItem>({
   const [activeIndex, setActiveIndex] = useState(-1);
 
   const filteredItems = useMemo(
-    () => filterAutocompleteItems(items, value, maxResults, getSearchText),
-    [items, value, maxResults, getSearchText],
+    () =>
+      serverFiltered
+        ? items.slice(0, Math.max(1, Math.floor(maxResults)))
+        : filterAutocompleteItems(items, value, maxResults, getSearchText),
+    [items, value, maxResults, getSearchText, serverFiltered],
   );
 
   // Keep activeIndex within bounds when filteredItems changes
@@ -161,9 +181,9 @@ export function AutocompleteInput<T extends AutocompleteItem>({
   }, [isOpen]);
 
   const handleSelectItem = useCallback(
-    (item: T) => {
+    (item: T, selection: AutocompleteSelection) => {
       onChange(item.name);
-      onSelect(item);
+      onSelect(item, selection);
       setIsOpen(false);
       setActiveIndex(-1);
     },
@@ -182,6 +202,10 @@ export function AutocompleteInput<T extends AutocompleteItem>({
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLInputElement>) => {
       if (disabled) {
+        return;
+      }
+      onKeyDown?.(event);
+      if (event.defaultPrevented) {
         return;
       }
 
@@ -220,11 +244,14 @@ export function AutocompleteInput<T extends AutocompleteItem>({
       }
 
       if (event.key === "Enter") {
+        if (event.nativeEvent.isComposing || event.keyCode === 229) {
+          return;
+        }
         if (isOpen && safeActiveIndex >= 0) {
           const selected = filteredItems[safeActiveIndex];
           if (selected !== undefined) {
             event.preventDefault();
-            handleSelectItem(selected);
+            handleSelectItem(selected, { shiftKey: event.shiftKey });
           }
         }
         return;
@@ -244,7 +271,7 @@ export function AutocompleteInput<T extends AutocompleteItem>({
         setActiveIndex(-1);
       }
     },
-    [disabled, filteredItems, handleSelectItem, isOpen, safeActiveIndex],
+    [disabled, filteredItems, handleSelectItem, isOpen, onKeyDown, safeActiveIndex],
   );
 
   const handleBlur = useCallback((event: FocusEvent<HTMLDivElement>) => {
@@ -305,6 +332,9 @@ export function AutocompleteInput<T extends AutocompleteItem>({
           onFocus={() => {
             if (!disabled) {
               setIsOpen(true);
+              if (autoHighlight) {
+                setActiveIndex(0);
+              }
             }
           }}
           onChange={(event) => handleInputChange(event.target.value)}
@@ -382,7 +412,7 @@ export function AutocompleteInput<T extends AutocompleteItem>({
                     event.preventDefault();
                   }}
                   onMouseEnter={() => setActiveIndex(index)}
-                  onClick={() => handleSelectItem(item)}
+                  onClick={(event) => handleSelectItem(item, { shiftKey: event.shiftKey })}
                   className={
                     isActive
                       ? "cursor-pointer bg-brand-aqua-soft px-3 py-2 text-sm text-brand-navy transition-colors"
@@ -404,7 +434,7 @@ export function AutocompleteInput<T extends AutocompleteItem>({
               role="presentation"
               className="px-3 py-2.5 text-xs text-brand-navy/65"
             >
-              {emptyMessage}
+              {loading ? "Buscando..." : emptyMessage}
             </li>
           )}
         </ul>

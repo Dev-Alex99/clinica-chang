@@ -104,7 +104,7 @@ const prescriptionItemContentSchema = contentObject({
 export const SOAP_SNIPPET_SECTIONS = ["S", "O", "A", "P", "ANY"] as const;
 export type SoapSnippetSection = (typeof SOAP_SNIPPET_SECTIONS)[number];
 
-const soapSnippetContentSchema = contentObject({
+export const soapSnippetContentSchema = contentObject({
   section: z.enum(SOAP_SNIPPET_SECTIONS, {
     errorMap: () => ({ message: "Escolha a seção do trecho SOAP." }),
   }),

@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import type { FormEvent, Ref } from "react";
 import { AutocompleteInput } from "@/components/shared/autocomplete-input";
+import { getTodayBahiaDateString } from "@/components/shared/quick-schedule-modal";
 import { searchExams } from "@/lib/catalogs/br-clinical-catalogs";
 import type { BrExamCatalogItem } from "@/lib/catalogs/br-clinical-catalogs";
 import type { SpecialtyPayload } from "@/lib/clinical/clinical-schemas";
@@ -69,19 +70,6 @@ const CERTIFICATE_KIND_OPTIONS: readonly {
   },
 ];
 
-function getTodayBahiaIsoDate(): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Bahia",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
-  const y = parts.find((p) => p.type === "year")?.value ?? "";
-  const m = parts.find((p) => p.type === "month")?.value ?? "";
-  const d = parts.find((p) => p.type === "day")?.value ?? "";
-  return y && m && d ? `${y}-${m}-${d}` : "";
-}
-
 interface DocumentShareLinkState {
   readonly url: string;
   readonly expiresAt: string;
@@ -89,7 +77,13 @@ interface DocumentShareLinkState {
 }
 
 
+/** Lets the workspace shortcuts (`Alt+R`, `Alt+E`) start a document of a given type. */
+export interface DocumentsPanelHandle {
+  readonly selectType: (type: MedicalDocumentType) => void;
+}
+
 interface DocumentsPanelProps {
+  readonly ref?: Ref<DocumentsPanelHandle>;
   readonly encounterId: string;
   readonly patientId: string;
   readonly primaryCid10Code: string | null;
@@ -161,6 +155,7 @@ const INITIAL_PRESCRIPTION_STATUS: PrescriptionDraftStatus = {
 };
 
 export function DocumentsPanel({
+  ref,
   encounterId,
   patientId,
   primaryCid10Code,
@@ -304,6 +299,8 @@ export function DocumentsPanel({
     setErrorMessage(null);
     setSuccessMessage(null);
   }
+
+  useImperativeHandle(ref, () => ({ selectType: handleSelectType }));
 
   /** A category change retitles the prescription unless the doctor wrote their own title. */
   const handlePrescriptionCategoryChange = useCallback(
@@ -594,7 +591,7 @@ export function DocumentsPanel({
     const resolvedTitle = specialtyPayload.examType.trim() || "Laudo de Ultrassonografia";
     setTitle(resolvedTitle);
     setExamTitle(specialtyPayload.examType.trim());
-    setExamDate(getTodayBahiaIsoDate());
+    setExamDate(getTodayBahiaDateString());
     setClinicalIndication(specialtyPayload.clinicalIndication ?? "");
 
     const equipAndProbe = [specialtyPayload.equipment, specialtyPayload.probe]
