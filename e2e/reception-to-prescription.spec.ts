@@ -53,6 +53,31 @@ test("reception checks a patient in and the doctor records a SOAP note and issue
     await expect(doctor.getByText("Rascunho do prontuário salvo com sucesso.")).toBeVisible();
   });
 
+  await test.step("on a landscape tablet the side panel sits beside the form and collapses", async () => {
+    await doctor.setViewportSize({ width: 1024, height: 768 });
+    const soap = doctor.getByRole("region", { name: "Evolução Clínica (SOAP)" });
+    const sidePanel = doctor.getByRole("complementary", { name: "Contexto clínico, exames e documentos" });
+    const formBefore = await soap.boundingBox();
+    const panel = await sidePanel.boundingBox();
+    if (formBefore === null || panel === null) {
+      throw new Error("The SOAP form or the side panel is not laid out.");
+    }
+    expect(panel.x).toBeGreaterThanOrEqual(formBefore.x + formBefore.width);
+    expect(panel.y).toBeLessThan(formBefore.y + formBefore.height);
+
+    await doctor.getByRole("button", { name: "Recolher painel" }).click();
+    await expect(sidePanel).toBeHidden();
+    const formCollapsed = await soap.boundingBox();
+    if (formCollapsed === null) {
+      throw new Error("The SOAP form is not laid out.");
+    }
+    // The form takes the sidebar's place: it spans to where the panel ended.
+    expect(formCollapsed.x + formCollapsed.width).toBeCloseTo(panel.x + panel.width, 0);
+
+    await doctor.getByRole("button", { name: "Mostrar painel" }).click();
+    await expect(sidePanel).toBeVisible();
+  });
+
   await test.step("the doctor issues a simple prescription and its PDF downloads", async () => {
     const sidePanel = doctor.getByRole("complementary", { name: "Contexto clínico, exames e documentos" });
     await sidePanel.getByRole("tab", { name: /^Documentos/ }).click();

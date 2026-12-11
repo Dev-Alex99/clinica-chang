@@ -1,115 +1,28 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderInClinic } from "@/test/render-in-clinic";
 import { ClinicalEncounterWorkspace } from "./clinical-encounter-workspace";
 import type { EncounterWorkspaceData } from "./clinical/types";
+import {
+  emptySidePanelResponse,
+  ENCOUNTER_ID,
+  encounter,
+  fakeWorkspaceApi,
+  jsonResponse,
+  RECORD_ID,
+  RECORD_URL,
+  SAVE_URL,
+  serverDraftRecord,
+  SIGN_URL,
+  SPECIALTY_ID,
+  TRANSITION_URL,
+  UNEXPECTED_RESPONSE,
+} from "@/test/fixtures/clinical-workspace";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
 }));
-
-const ENCOUNTER_ID = "0193a1b2-0000-7000-8000-000000000001";
-const PATIENT_ID = "0193a1b2-0000-7000-8000-000000000002";
-const PROFESSIONAL_ID = "0193a1b2-0000-7000-8000-000000000003";
-const SPECIALTY_ID = "0193a1b2-0000-7000-8000-000000000004";
-const RECORD_ID = "0193a1b2-0000-7000-8000-000000000005";
-
-const RECORD_URL = `/api/v1/clinical-records?encounterId=${ENCOUNTER_ID}&limit=1`;
-const SAVE_URL = `/api/v1/clinical-records/${RECORD_ID}`;
-const SIGN_URL = `/api/v1/clinical-records/${RECORD_ID}/sign`;
-const TRANSITION_URL = `/api/v1/encounters/${ENCOUNTER_ID}/transition`;
-const UNEXPECTED_RESPONSE = "Resposta inesperada do servidor. Recarregue a página.";
-
-const encounter: EncounterWorkspaceData = {
-  id: ENCOUNTER_ID,
-  professionalId: PROFESSIONAL_ID,
-  status: "IN_PROGRESS",
-  version: 3,
-  queueNumber: "C-012",
-  priorityLevel: "NORMAL",
-  checkedInAt: "2026-12-10T12:00:00.000Z",
-  patient: {
-    id: PATIENT_ID,
-    fullName: "Maria da Silva",
-    socialName: null,
-    birthDate: "1980-05-20",
-    cpf: null,
-    cns: null,
-  },
-  specialty: { id: SPECIALTY_ID, code: "CLINICA_GERAL", namePt: "Clínica Geral" },
-  formKey: "CLINICA_GERAL",
-  roomNamePt: "Consultório 1",
-};
-
-/** A draft record exactly as `GET /api/v1/clinical-records` serializes it. */
-function serverDraftRecord() {
-  return {
-    id: RECORD_ID,
-    encounterId: ENCOUNTER_ID,
-    patientId: PATIENT_ID,
-    professionalId: PROFESSIONAL_ID,
-    specialtyId: SPECIALTY_ID,
-    subjective: "Dor torácica há dois dias",
-    objective: null,
-    assessment: null,
-    plan: null,
-    vitalSigns: null,
-    primaryCid10Code: "R07.4",
-    secondaryCid10Codes: [],
-    ciap2Codes: [],
-    schemaVersion: "CLINICA_GERAL_v1",
-    specialtyPayload: {
-      specialty: "CLINICA_GERAL",
-      schemaVersion: 1,
-      vitals: {},
-      physicalExam: null,
-      followUpDays: null,
-    },
-    status: "DRAFT",
-    signedAt: null,
-    contentHash: null,
-    lastEditorId: null,
-    createdAt: "2026-12-10T12:05:00.000Z",
-    updatedAt: "2026-12-10T12:06:00.000Z",
-    specialtyCode: "CLINICA_GERAL",
-    specialtyNamePt: "Clínica Geral",
-    professional: {
-      id: PROFESSIONAL_ID,
-      fullName: "Dr. João Chang",
-      councilType: "CRM",
-      councilNumber: "12345",
-      councilUf: "BA",
-      signatureTitlePt: "Médico",
-    },
-    addendums: [],
-  };
-}
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-}
-
-const ALLERGIES_URL = `/api/v1/patients/${PATIENT_ID}/allergies`;
-
-/** An empty side panel, shaped like the real endpoint (allergies also list pending reports). */
-function emptySidePanelResponse(url: string): Response {
-  return jsonResponse(url === ALLERGIES_URL ? { data: [], patientReported: [] } : { data: [] });
-}
-
-/** Answers the prontuário request with `recordBody`; every side panel gets an empty list. */
-function fakeWorkspaceApi(recordBody: unknown): void {
-  const fetchMock = vi.fn<typeof fetch>(async (input) => {
-    if (String(input) === RECORD_URL) {
-      return jsonResponse(recordBody);
-    }
-    return emptySidePanelResponse(String(input));
-  });
-  vi.stubGlobal("fetch", fetchMock);
-}
 
 /**
  * Serves the draft, accepts its save, answers the signature with `signResponse` and
@@ -288,6 +201,69 @@ describe("ClinicalEncounterWorkspace leave guard", () => {
     expect(confirm).toHaveBeenCalledWith(
       "Há alterações ainda não salvas. Sair desta página mesmo assim?",
     );
+  });
+
+  it("asks before leaving while an addendum to the signed prontuário is half-written", async () => {
+    fakeWorkspaceApi({
+      data: [{ ...serverDraftRecord(), status: "SIGNED", signedAt: "2026-12-10T12:30:00.000Z" }],
+    });
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal("confirm", confirm);
+    const user = userEvent.setup();
+
+    renderInClinic(<ClinicalEncounterWorkspace encounter={encounter} />);
+    await user.type(
+      await screen.findByRole("textbox", { name: "Motivo do Adendo *" }),
+      "Resultado de exame",
+    );
+    await user.click(screen.getByRole("link", { name: "← Fila" }));
+
+    expect(confirm).toHaveBeenCalledWith(
+      "Há alterações ainda não salvas. Sair desta página mesmo assim?",
+    );
+  });
+});
+
+describe("ClinicalEncounterWorkspace context sidebar", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    window.localStorage.clear();
+  });
+
+  it("collapses the sidebar with \"Recolher painel\" and remembers it on the next visit", async () => {
+    fakeWorkspaceApi({ data: [serverDraftRecord()] });
+    const user = userEvent.setup();
+
+    const first = renderInClinic(<ClinicalEncounterWorkspace encounter={encounter} />);
+    await screen.findByRole("textbox", { name: "S — Subjetivo" });
+    const collapse = screen.getByRole("button", { name: "Recolher painel" });
+    expect(collapse.getAttribute("aria-expanded")).toBe("true");
+    await user.click(collapse);
+    expect(screen.getByRole("button", { name: "Mostrar painel" }).getAttribute("aria-expanded")).toBe(
+      "false",
+    );
+    first.unmount();
+
+    renderInClinic(<ClinicalEncounterWorkspace encounter={encounter} />);
+    await screen.findByRole("textbox", { name: "S — Subjetivo" });
+    screen.getByRole("button", { name: "Mostrar painel" });
+  });
+
+  it("keeps working, expanded by default, when the browser refuses local storage", async () => {
+    fakeWorkspaceApi({ data: [serverDraftRecord()] });
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("Storage disabled", "SecurityError");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Storage disabled", "SecurityError");
+    });
+    const user = userEvent.setup();
+
+    renderInClinic(<ClinicalEncounterWorkspace encounter={encounter} />);
+    await screen.findByRole("textbox", { name: "S — Subjetivo" });
+    await user.click(screen.getByRole("button", { name: "Recolher painel" }));
+
+    screen.getByRole("button", { name: "Mostrar painel" });
   });
 });
 

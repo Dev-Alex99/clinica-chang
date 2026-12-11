@@ -1,0 +1,176 @@
+"use client";
+
+import { useState } from "react";
+import type { FormEvent } from "react";
+import { apiFetch } from "@/lib/client/api-fetch";
+import { useUnsavedWorkGuard } from "@/lib/client/use-unsaved-work-guard";
+import type { ClinicalRecordDto } from "./api-schemas";
+import { extractApiErrorMessage, formatDateTimeBahia } from "./types";
+
+interface SignedRecordBannerProps {
+  readonly record: ClinicalRecordDto;
+}
+
+/** States who signed the prontuário and that it can no longer be edited. */
+export function SignedRecordBanner({ record }: SignedRecordBannerProps) {
+  return (
+    <div className="rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-emerald-950">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="inline-flex rounded-full bg-emerald-700 px-2 py-0.5 text-[11px] font-bold text-white">
+          Assinado
+        </span>
+        <span className="text-sm font-bold">Prontuário Assinado</span>
+      </div>
+      <p className="mt-1 text-xs text-emerald-900">
+        Assinado por <strong>{record.professional.fullName}</strong> (
+        {record.professional.councilType} {record.professional.councilNumber}/
+        {record.professional.councilUf}) em{" "}
+        {formatDateTimeBahia(record.signedAt).replace(", ", " às ")}. Alterações diretas estão
+        bloqueadas; registre complementações na seção de Adendos abaixo.
+      </p>
+    </div>
+  );
+}
+
+interface AddendumSectionProps {
+  /** A signed prontuário. */
+  readonly record: ClinicalRecordDto;
+  /** Replaces the workspace's messages; `null` clears one. */
+  readonly onFeedback: (error: string | null, success: string | null) => void;
+  /** Reloads the prontuário so the new addendum is listed. */
+  readonly onAdded: () => Promise<void>;
+}
+
+/** The addendums of a signed prontuário, and the form to append one. */
+export function AddendumSection({ record, onFeedback, onAdded }: AddendumSectionProps) {
+  const [reason, setReason] = useState("");
+  const [content, setContent] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  // An addendum being written is never saved automatically: leaving asks first.
+  useUnsavedWorkGuard(reason.trim().length > 0 || content.trim().length > 0);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    const trimmedReason = reason.trim();
+    const trimmedContent = content.trim();
+    if (trimmedReason.length < 3 || trimmedContent.length < 3) {
+      onFeedback("Informe o motivo e o conteúdo do adendo (mínimo 3 caracteres).", null);
+      return;
+    }
+
+    setIsSubmitting(true);
+    onFeedback(null, null);
+    try {
+      const response = await apiFetch(`/api/v1/clinical-records/${record.id}/addendums`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: trimmedReason, content: trimmedContent }),
+      });
+      const json: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        onFeedback(extractApiErrorMessage(json, "Não foi possível registrar o adendo."), null);
+        return;
+      }
+
+      setReason("");
+      setContent("");
+      onFeedback(null, "Adendo registrado e vinculado ao prontuário assinado.");
+      await onAdded();
+    } catch {
+      onFeedback("Erro de comunicação ao registrar o adendo.", null);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <section className="rounded-2xl border border-[#C3E7EC] bg-white p-4 shadow-2xs">
+      <h3 className="text-sm font-bold text-[#263547]">
+        Adendos ao Prontuário ({record.addendums.length})
+      </h3>
+      <p className="mt-0.5 text-xs text-[#263547]/70">
+        Adendos são anexados de forma permanente com data, hora e identificação do profissional.
+      </p>
+
+      {record.addendums.length > 0 && (
+        <ul className="mt-3 space-y-2.5">
+          {record.addendums.map((addendum) => (
+            <li key={addendum.id} className="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-amber-950">Motivo: {addendum.reason}</span>
+                <span className="text-[11px] tabular-nums text-amber-900/75">
+                  {formatDateTimeBahia(addendum.createdAt).replace(", ", " às ")}
+                </span>
+              </div>
+              <p className="mt-1 whitespace-pre-wrap text-sm text-[#263547]">{addendum.content}</p>
+              <p className="mt-1.5 text-[11px] text-amber-900/80">
+                Registrado por {addendum.author.fullName} ({addendum.author.councilType}{" "}
+                {addendum.author.councilNumber}/{addendum.author.councilUf}) em{" "}
+                {formatDateTimeBahia(addendum.createdAt)}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <form
+        onSubmit={(event) => {
+          void handleSubmit(event);
+        }}
+        className="mt-3 space-y-2.5 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-3.5"
+      >
+        <h4 className="text-xs font-bold uppercase tracking-wide text-[#1E7A84]">
+          Adicionar Adendo
+        </h4>
+
+        <div>
+          <label htmlFor="addendum-reason" className="mb-1 block text-xs font-semibold text-[#263547]">
+            Motivo do Adendo *
+          </label>
+          <input
+            id="addendum-reason"
+            type="text"
+            required
+            minLength={3}
+            maxLength={120}
+            value={reason}
+            onChange={(event) => {
+              setReason(event.target.value);
+            }}
+            placeholder="Ex.: Resultado de exame laboratorial posterior, ajuste de conduta"
+            className="w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-1.5 text-sm text-[#263547]"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="addendum-content" className="mb-1 block text-xs font-semibold text-[#263547]">
+            Conteúdo do Adendo *
+          </label>
+          <textarea
+            id="addendum-content"
+            rows={3}
+            required
+            minLength={3}
+            value={content}
+            onChange={(event) => {
+              setContent(event.target.value);
+            }}
+            placeholder="Descreva a informação complementar a ser anexada ao prontuário..."
+            className="w-full rounded-xl border border-[#C3E7EC] bg-white px-3 py-2 text-sm text-[#263547]"
+          />
+        </div>
+
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="rounded-xl bg-[#263547] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1B2735] disabled:opacity-60 lg:min-h-11"
+          >
+            {isSubmitting ? "Registrando Adendo..." : "Registrar Adendo"}
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
