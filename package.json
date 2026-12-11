@@ -11,7 +11,7 @@
     "build": "next build && pnpm build:cli",
     "build:cli": "esbuild documents-maintenance=src/cli/documents-maintenance-main.ts clinic-admin=src/cli/clinic-admin-main.ts clinic-bootstrap=src/cli/clinic-bootstrap-entry.ts --bundle --platform=node --target=node22 --format=cjs --external:pg-native --log-level=warning --outdir=.next/cli --out-extension:.js=.cjs",
     "start": "next start",
-    "lint": "eslint .",
+    "lint": "eslint . && node scripts/check-headroom.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:unit": "vitest run",
