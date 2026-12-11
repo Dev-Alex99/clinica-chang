@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { SpecialtyPayload } from "./clinical-schemas";
 import type { MedicalFormKey } from "./specialty-form-key";
-import { versionedPayloadContent } from "./versioned-payload";
+import { isVersionedPayload, versionedPayloadContent } from "./versioned-payload";
 
 /**
  * Copy-forward by section (spec 03, D7): what may be copied from the patient's last signed
@@ -153,7 +153,7 @@ export function isCopyForwardValueEmpty(value: CopyForwardSections[CopyForwardSe
  */
 export function specialtySectionsOf(payload: SpecialtyPayload): SpecialtySections {
   const parsed = specialtySectionsSchema.safeParse(
-    "values" in payload ? versionedPayloadContent(payload).copyForwardValues() : payload,
+    isVersionedPayload(payload) ? versionedPayloadContent(payload).copyForwardValues() : payload,
   );
   return parsed.success ? parsed.data : {};
 }
@@ -164,7 +164,7 @@ export function payloadWithSpecialtySection(
   key: SpecialtyCopyForwardSection,
   value: unknown,
 ): Record<string, unknown> {
-  return "values" in payload ? { ...payload, values: { ...payload.values, [key]: value } } : { ...payload, [key]: value };
+  return isVersionedPayload(payload) ? { ...payload, values: { ...payload.values, [key]: value } } : { ...payload, [key]: value };
 }
 
 interface CopyableRecordContent {

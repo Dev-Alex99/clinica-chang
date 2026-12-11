@@ -6,7 +6,7 @@ import type { FormPatientContext } from "@/lib/clinical/forms/form-definition";
 import { formDefinitionFor } from "@/lib/clinical/forms/form-registry";
 import type { GrowthMeasurements } from "@/lib/clinical/pediatric-growth";
 import { MEDICAL_FORM_KEY_LABELS } from "@/lib/clinical/specialty-form-key";
-import { isFormEnginePayload } from "@/lib/clinical/versioned-payload";
+import { isFormEnginePayload, isVersionedPayload } from "@/lib/clinical/versioned-payload";
 import { PediatricDoseCalculator } from "./clinical-calculators";
 import { parseOptionalInt, VITAL_INPUT_CLASS } from "./vital-signs-section";
 import { AlergologiaForm } from "./alergologia-form";
@@ -95,7 +95,7 @@ export function SpecialtyForms({
         </div>
       )}
 
-      {payload.specialty === "CLINICA_GERAL" && payload.schemaVersion === 1 && (
+      {payload.specialty === "CLINICA_GERAL" && !isVersionedPayload(payload) && (
         <ClinicaGeralForm
           payload={payload}
           weightKg={weightKg ?? null}
@@ -112,11 +112,11 @@ export function SpecialtyForms({
         />
       )}
 
-      {payload.specialty === "ULTRASSONOGRAFIA" && payload.schemaVersion === 1 && (
+      {payload.specialty === "ULTRASSONOGRAFIA" && !isVersionedPayload(payload) && (
         <LegacyUltrasoundReport encounterId={encounterId} payload={payload} disabled={disabled} onChange={onChange} />
       )}
 
-      {payload.specialty === "ULTRASSONOGRAFIA" && payload.schemaVersion === 2 && (
+      {payload.specialty === "ULTRASSONOGRAFIA" && isVersionedPayload(payload) && (
         <UltrasoundReportForm
           patientId={patientId}
           encounterId={encounterId}

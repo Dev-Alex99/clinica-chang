@@ -2,7 +2,7 @@ import { allergyV1LinesPtBr } from "./allergy-payload-text";
 import type { SpecialtyPayload } from "./clinical-schemas";
 import { hasNumber, labelled, NUMBER_PT_BR } from "./payload-text-format";
 import { MEDICAL_FORM_KEY_LABELS } from "./specialty-form-key";
-import { versionedPayloadContent } from "./versioned-payload";
+import { isVersionedPayload, versionedPayloadContent } from "./versioned-payload";
 
 /**
  * The filled fields of a structured specialty form as readable pt-BR lines, so that a form
@@ -52,7 +52,7 @@ function ultrasoundLines(payload: Extract<SpecialtyPayload, { specialty: "ULTRAS
 }
 
 export function specialtyPayloadLinesPtBr(payload: SpecialtyPayload): string[] {
-  if ("values" in payload) {
+  if (isVersionedPayload(payload)) {
     return versionedPayloadContent(payload).linesPtBr();
   }
   switch (payload.specialty) {

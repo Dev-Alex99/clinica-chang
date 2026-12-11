@@ -10,6 +10,7 @@ import { noHardcodedClinicName } from "./no-hardcoded-clinic-name.mjs";
 import { noRatchetDisable } from "./no-ratchet-disable.mjs";
 import { noRawDbImport } from "./no-raw-db-import.mjs";
 import { noUnlockedCheckThenInsert } from "./no-unlocked-check-then-insert.mjs";
+import { payloadVersionDispatch } from "./payload-version-dispatch.mjs";
 import { parseRatchets } from "./ratchets-file.mjs";
 
 /** Default cap for any file that is not in the legacy list. */
@@ -23,6 +24,10 @@ export const API_ROUTE_HANDLER_RULE = "clinica/api-route-uses-handler";
 export const CHECK_THEN_INSERT_RULE = "clinica/no-unlocked-check-then-insert";
 export const RAW_DB_IMPORT_RULE = "clinica/no-raw-db-import";
 export const HARDCODED_CLINIC_NAME_RULE = "clinica/no-hardcoded-clinic-name";
+export const PAYLOAD_VERSION_DISPATCH_RULE = "clinica/payload-version-dispatch";
+
+/** The one module that tells specialty payload versions apart (env/03). */
+export const PAYLOAD_VERSION_SEAM = "src/lib/clinical/versioned-payload.ts";
 
 /**
  * Where the first clinic's name may still be written: the platform name's default, the dev seed
@@ -67,6 +72,7 @@ export const clinicaPlugin = {
     "no-ratchet-disable": noRatchetDisable,
     "no-raw-db-import": noRawDbImport,
     "no-unlocked-check-then-insert": noUnlockedCheckThenInsert,
+    "payload-version-dispatch": payloadVersionDispatch,
   },
 };
 
@@ -146,6 +152,14 @@ export function ratchetConfig(ratchets) {
       files: ["src/app/api/v1/**/route.ts"],
       rules: {
         [API_ROUTE_HANDLER_RULE]: "error",
+      },
+    },
+    {
+      // A payload version is told apart in one module, so a new version reaches every reader (env/03).
+      files: ["src/**/*.{ts,tsx}"],
+      ignores: [PAYLOAD_VERSION_SEAM, "src/**/*.test.{ts,tsx}", "src/test/**"],
+      rules: {
+        [PAYLOAD_VERSION_DISPATCH_RULE]: "error",
       },
     },
     {

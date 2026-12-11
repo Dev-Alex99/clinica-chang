@@ -1,6 +1,7 @@
 import type { SpecialtyPayload } from "@/lib/clinical/clinical-schemas";
 import { ultrasoundExamDefinition } from "@/lib/clinical/ultrasound/exam-catalog";
 import { ultrasoundReportText } from "@/lib/clinical/ultrasound/report-evaluation";
+import { isVersionedPayload } from "@/lib/clinical/versioned-payload";
 
 /** The structured fields of an `ULTRASOUND_REPORT` document, as "Importar do laudo" fills them. */
 export interface UltrasoundDocumentPrefill {
@@ -24,7 +25,7 @@ export function ultrasoundDocumentPrefill(payload: SpecialtyPayload): Ultrasound
   if (payload.specialty !== "ULTRASSONOGRAFIA") {
     return null;
   }
-  if (payload.schemaVersion === 2) {
+  if (isVersionedPayload(payload)) {
     const { values } = payload;
     const definition = ultrasoundExamDefinition(values.examTemplateKey, values.examTemplateVersion);
     if (definition === undefined) {

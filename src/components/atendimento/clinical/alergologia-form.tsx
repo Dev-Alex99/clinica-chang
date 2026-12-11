@@ -5,6 +5,7 @@ import type { AlergologiaPayload, AlergologiaV1Payload, SpecialtyPayload } from 
 import { PediatricDoseCalculator } from "./clinical-calculators";
 import { LegacyAllergyPlanFields } from "./legacy-allergy-plan-fields";
 import { PrickTestSection } from "./prick-test-section";
+import { isVersionedPayload } from "@/lib/clinical/versioned-payload";
 
 interface AlergologiaFormProps {
   readonly payload: AlergologiaPayload;
@@ -21,11 +22,11 @@ type AllergyCommonFields = Pick<AlergologiaV1Payload, "triggers">;
  * immunotherapy in courses and the anaphylaxis plan as a document (spec 04, D7).
  */
 export function AlergologiaForm({ payload, disabled, onChange }: AlergologiaFormProps) {
-  const fields: AllergyCommonFields = payload.schemaVersion === 1 ? payload : payload.values;
+  const fields: AllergyCommonFields = !isVersionedPayload(payload) ? payload : payload.values;
 
   function update(patch: Partial<AllergyCommonFields>): void {
     onChange(
-      payload.schemaVersion === 1
+      !isVersionedPayload(payload)
         ? { ...payload, ...patch }
         : { ...payload, values: { ...payload.values, ...patch } },
     );
@@ -54,7 +55,7 @@ export function AlergologiaForm({ payload, disabled, onChange }: AlergologiaForm
   }
 
   function handleAddPrickRow(): void {
-    if (payload.schemaVersion !== 1) return;
+    if (isVersionedPayload(payload)) return;
     const trimmed = allergenInput.trim();
     if (trimmed.length === 0) {
       return;
@@ -79,7 +80,7 @@ export function AlergologiaForm({ payload, disabled, onChange }: AlergologiaForm
   }
 
   function handleRemovePrickRow(index: number): void {
-    if (payload.schemaVersion !== 1) return;
+    if (isVersionedPayload(payload)) return;
     onChange({
       ...payload,
       prickTestResults: payload.prickTestResults.filter((_, idx) => idx !== index),
@@ -147,7 +148,7 @@ export function AlergologiaForm({ payload, disabled, onChange }: AlergologiaForm
       </div>
 
       {/* Prick Test */}
-      {payload.schemaVersion === 1 ? (
+      {!isVersionedPayload(payload) ? (
         <div>
           <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-[#1E7A84]">
             Prick Test (Teste Cutâneo de Puntura)
@@ -261,7 +262,7 @@ export function AlergologiaForm({ payload, disabled, onChange }: AlergologiaForm
         </div>
       )}
 
-      {payload.schemaVersion === 1 && (
+      {!isVersionedPayload(payload) && (
         <LegacyAllergyPlanFields
           fields={payload}
           disabled={disabled}

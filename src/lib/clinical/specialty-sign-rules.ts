@@ -1,6 +1,6 @@
 import { ClinicalValidationError } from "./clinical-errors";
 import type { SpecialtyPayload } from "./clinical-schemas";
-import { versionedPayloadContent } from "./versioned-payload";
+import { isVersionedPayload, versionedPayloadContent } from "./versioned-payload";
 
 /**
  * Rules a payload must meet to be signed, beyond its schema: a draft may be incomplete, a signed
@@ -8,7 +8,7 @@ import { versionedPayloadContent } from "./versioned-payload";
  * Refuses with 422 and a pt-BR message.
  */
 export function assertSpecialtyPayloadSignable(payload: SpecialtyPayload): void {
-  const issue = "values" in payload ? versionedPayloadContent(payload).signIssue() : null;
+  const issue = isVersionedPayload(payload) ? versionedPayloadContent(payload).signIssue() : null;
   if (issue !== null) {
     throw new ClinicalValidationError(issue.messagePt, undefined, issue.code);
   }

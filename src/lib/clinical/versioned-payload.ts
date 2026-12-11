@@ -19,12 +19,22 @@ import { reportObservations, ultrasoundReportLinesPtBr } from "./ultrasound/repo
 export type VersionedPayload = Extract<SpecialtyPayload, { values: unknown }>;
 
 /**
+ * Whether a payload is a versioned envelope rather than a flat v1 payload. This module is the one
+ * place that tells payload versions apart (env/03): the lint rule `clinica/payload-version-dispatch`
+ * refuses `"values" in` and `schemaVersion === <n>` anywhere else in `src/`, so a new version is
+ * taught to every reader here.
+ */
+export function isVersionedPayload<P extends SpecialtyPayload>(payload: P): payload is Extract<P, VersionedPayload> {
+  return "values" in payload;
+}
+
+/**
  * Whether the form engine wrote the payload: every versioned payload but Alergologia v2, whose
  * prick test is a widget of its own (spec 04, D7), and Ultrassonografia v2, written by the USG
  * report engine from an exam definition (spec 04, D8).
  */
 export function isFormEnginePayload(payload: SpecialtyPayload): payload is FormEnginePayload {
-  return "values" in payload && payload.specialty !== "ALERGOLOGIA" && payload.specialty !== "ULTRASSONOGRAFIA";
+  return isVersionedPayload(payload) && payload.specialty !== "ALERGOLOGIA" && payload.specialty !== "ULTRASSONOGRAFIA";
 }
 
 /** Why a payload cannot be signed: a pt-BR message and the 422 code. */

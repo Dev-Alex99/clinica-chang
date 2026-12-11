@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { SpecialtyPayload } from "./clinical-schemas";
-import { versionedPayloadContent } from "./versioned-payload";
+import { isVersionedPayload, versionedPayloadContent } from "./versioned-payload";
 import { measurementsFromVitals } from "./vital-sign-codes";
 
 /** The value column an observation fills, by its code's value type. */
@@ -37,7 +37,7 @@ export const observationProjectionsSchema = z.array(
  * record's `vital_signs`, and the legacy Clínica Geral `vitals` is never projected).
  */
 function specialtyPayloadObservations(payload: SpecialtyPayload): readonly ObservationProjection[] {
-  return "values" in payload ? versionedPayloadContent(payload).observations() : [];
+  return isVersionedPayload(payload) ? versionedPayloadContent(payload).observations() : [];
 }
 
 /** The signed record's fields the projection reads. */

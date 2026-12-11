@@ -15,7 +15,7 @@ import type { ObservationProjection } from "./consultation-observations";
 import { currentPayloadSchemaVersion, formKeyForPayloadSchemaKey, schemaVersionKeyFor } from "./specialty-form-key";
 import type { MedicalFormKey } from "./specialty-form-key";
 import { ultrasoundExamDefinition } from "./ultrasound/exam-catalog";
-import { isFormEnginePayload } from "./versioned-payload";
+import { isFormEnginePayload, isVersionedPayload } from "./versioned-payload";
 import { isUnderTwoYearsOld } from "./vital-sign-codes";
 
 function dateInBahia(instant: Date): string {
@@ -85,7 +85,7 @@ export async function assertPayloadMatchesEncounterForm(
   }
   const definition = isFormEnginePayload(payload) ? formDefinitionFor(payload.specialty, payload.schemaVersion) : null;
   if (definition !== null && patient !== null) {
-    const checked = formValuesSchema(definition, patient).safeParse("values" in payload ? payload.values : {});
+    const checked = formValuesSchema(definition, patient).safeParse(isVersionedPayload(payload) ? payload.values : {});
     if (!checked.success) {
       const [issue] = checked.error.issues;
       const field = issue?.path.join(".") ?? "";
@@ -95,7 +95,7 @@ export async function assertPayloadMatchesEncounterForm(
       );
     }
   }
-  if (payload.specialty === "ULTRASSONOGRAFIA" && payload.schemaVersion === 2) {
+  if (payload.specialty === "ULTRASSONOGRAFIA" && isVersionedPayload(payload)) {
     const exam = ultrasoundExamDefinition(payload.values.examTemplateKey, payload.values.examTemplateVersion);
     if (exam !== undefined && exam.applicableSex !== null && patient?.sex !== exam.applicableSex) {
       throw new ClinicalValidationError(`${exam.namePt} não se aplica ao sexo biológico registrado do paciente.`);

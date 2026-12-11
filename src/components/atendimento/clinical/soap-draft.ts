@@ -2,7 +2,7 @@ import type { SpecialtyPayload, VitalsInput } from "@/lib/clinical/clinical-sche
 import type { CopyForwardProvenance } from "@/lib/clinical/copy-forward";
 import { createDefaultSpecialtyPayload } from "@/lib/clinical/specialty-form-key";
 import type { MedicalFormKey } from "@/lib/clinical/specialty-form-key";
-import { isFormEnginePayload } from "@/lib/clinical/versioned-payload";
+import { isFormEnginePayload, isVersionedPayload } from "@/lib/clinical/versioned-payload";
 import { VITAL_SIGN_CODES, VITAL_SIGN_DEFINITIONS } from "@/lib/clinical/vital-sign-codes";
 import type { VitalsField } from "@/lib/clinical/vital-sign-codes";
 import type { ClinicalRecordDto } from "./api-schemas";
@@ -42,7 +42,7 @@ function hasAnyVitalSign(vitals: VitalsInput): boolean {
 
 /** The payload without the legacy Clínica Geral `vitals`, which the workspace no longer writes. */
 function withoutLegacyVitals(payload: SpecialtyPayload): SpecialtyPayload {
-  if (payload.specialty !== "CLINICA_GERAL" || payload.schemaVersion !== 1 || payload.vitals === undefined) {
+  if (payload.specialty !== "CLINICA_GERAL" || isVersionedPayload(payload) || payload.vitals === undefined) {
     return payload;
   }
   const { specialty, schemaVersion, physicalExam, followUpDays } = payload;
@@ -128,6 +128,6 @@ export function draftFollowUpDays(draft: SoapDraft): number | null {
   if (payload.specialty !== "CLINICA_GERAL") {
     return null;
   }
-  const days = payload.schemaVersion === 1 ? payload.followUpDays : payload.values["followUpDays"];
+  const days = !isVersionedPayload(payload) ? payload.followUpDays : payload.values["followUpDays"];
   return typeof days === "number" ? days : null;
 }

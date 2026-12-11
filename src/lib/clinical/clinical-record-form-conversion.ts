@@ -14,6 +14,7 @@ import type { ClinicalRecordDetail } from "./clinical-record-reads";
 import { encounterFormKey, parsePersistedSpecialtyPayload } from "./specialty-form-guard";
 import { createDefaultSpecialtyPayload, schemaVersionKeyFor } from "./specialty-form-key";
 import { convertedFormTextPtBr } from "./specialty-payload-text";
+import { isVersionedPayload } from "./versioned-payload";
 
 const PAYLOAD_IDENTITY_FIELDS = new Set(["specialty", "schemaVersion"]);
 
@@ -98,7 +99,7 @@ export async function convertClinicalRecordForm(
 
     const parsedPrevious = parsePersistedSpecialtyPayload(previousPayload);
     // A form-engine payload keeps its fields under `values`.
-    const discardedFields = Object.entries("values" in parsedPrevious ? parsedPrevious.values : previousPayload)
+    const discardedFields = Object.entries(isVersionedPayload(parsedPrevious) ? parsedPrevious.values : previousPayload)
       .filter(([key, value]) => !PAYLOAD_IDENTITY_FIELDS.has(key) && isFilled(value))
       .map(([key]) => key)
       .sort();
