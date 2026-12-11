@@ -13,6 +13,7 @@ import { computeClinicalRecordContentHash } from "./clinical-content-hash";
 import { ClinicalRecordImmutableError, ClinicalRecordNotFoundError, ClinicalRecordStaleError } from "./clinical-errors";
 import { recordConsultationObservations } from "./consultation-observations-service";
 import { assertPayloadMatchesEncounterForm, parsePersistedSpecialtyPayload } from "./specialty-form-guard";
+import { assertSpecialtyPayloadSignable } from "./specialty-sign-rules";
 
 export interface SignClinicalRecordOptions {
   readonly clientMeta?: RequestClientMetadata | undefined;
@@ -78,6 +79,7 @@ export async function signClinicalRecordInTx(
 
   const validatedPayload = parsePersistedSpecialtyPayload(existing.specialtyPayload);
   await assertPayloadMatchesEncounterForm(tx, existing.encounterId, validatedPayload);
+  assertSpecialtyPayloadSignable(validatedPayload);
   const contentHash = computeClinicalRecordContentHash({
     id: existing.id,
     encounterId: existing.encounterId,

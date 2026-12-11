@@ -104,7 +104,11 @@ export async function loadPatientSafetyFacts(
   const { patientId } = chart;
   // One transaction client runs one query at a time, so these are awaited in order.
   const allergyRows = await dbOrTx
-    .select({ substance: patientAllergies.substance, severity: patientAllergies.severity })
+    .select({
+      substance: patientAllergies.substance,
+      severity: patientAllergies.severity,
+      verification: patientAllergies.verification,
+    })
     .from(patientAllergies)
     .where(and(eq(patientAllergies.patientId, patientId), eq(patientAllergies.status, "ACTIVE")));
   const pendingReports = await loadPendingAllergyReports(dbOrTx, patientId);

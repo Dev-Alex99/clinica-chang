@@ -23,6 +23,7 @@ import { professionals } from "./clinic";
 import { clinicalRecords } from "./clinical";
 import {
   allergyCategoryEnum,
+  allergyVerificationEnum,
   allergySeverityEnum,
   allergyStatusEnum,
   biologicalSexEnum,
@@ -114,6 +115,7 @@ export const patientAllergies = pgTable(
     reaction: text("reaction"),
     severity: allergySeverityEnum("severity").notNull(),
     status: allergyStatusEnum("status").notNull().default("ACTIVE"),
+    verification: allergyVerificationEnum("verification").notNull().default("CONFIRMED"),
     recordedBy: uuid("recorded_by")
       .notNull(),
     recordedAt: timestamp("recorded_at", { withTimezone: true, mode: "date" })

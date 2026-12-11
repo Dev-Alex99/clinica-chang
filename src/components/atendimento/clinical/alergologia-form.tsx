@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import type { AlergologiaPayload, SpecialtyPayload } from "@/lib/clinical/clinical-schemas";
+import type { AlergologiaPayload, AlergologiaV1Payload, SpecialtyPayload } from "@/lib/clinical/clinical-schemas";
 import { PediatricDoseCalculator } from "./clinical-calculators";
+import { PrickTestSection } from "./prick-test-section";
 import { parseOptionalInt } from "./vital-signs-section";
 
 interface AlergologiaFormProps {
@@ -11,35 +12,50 @@ interface AlergologiaFormProps {
   readonly onChange: (next: SpecialtyPayload) => void;
 }
 
-/** The Alergologia v1 specialty form: triggers, prick test grid, immunotherapy and anaphylaxis plan. */
+/** The fields every Alergologia version has: flat in v1, under `values` from v2. */
+type AllergyCommonFields = Pick<AlergologiaV1Payload, "triggers" | "immunotherapyProtocol" | "anaphylaxisActionPlan">;
+
+/**
+ * The Alergologia specialty form: triggers, prick test, immunotherapy and anaphylaxis plan. A v1
+ * prontuário keeps its simple prick grid; v2 has prick test 2.0 (spec 04, D7).
+ */
 export function AlergologiaForm({ payload, disabled, onChange }: AlergologiaFormProps) {
+  const fields: AllergyCommonFields = payload.schemaVersion === 1 ? payload : payload.values;
+
+  function update(patch: Partial<AllergyCommonFields>): void {
+    onChange(
+      payload.schemaVersion === 1
+        ? { ...payload, ...patch }
+        : { ...payload, values: { ...payload.values, ...patch } },
+    );
+  }
+
   const [triggerInput, setTriggerInput] = useState("");
   const [allergenInput, setAllergenInput] = useState("");
   const [whealInput, setWhealInput] = useState("0");
   const [positiveInput, setPositiveInput] = useState(false);
 
-  const hasImmunotherapy = payload.immunotherapyProtocol !== null && payload.immunotherapyProtocol !== undefined;
+  const hasImmunotherapy = fields.immunotherapyProtocol !== null && fields.immunotherapyProtocol !== undefined;
 
   function handleAddTrigger(): void {
     const trimmed = triggerInput.trim();
-    if (trimmed.length === 0 || payload.triggers.includes(trimmed)) {
+    if (trimmed.length === 0 || fields.triggers.includes(trimmed)) {
       return;
     }
-    onChange({
-      ...payload,
-      triggers: [...payload.triggers, trimmed],
+    update({
+      triggers: [...fields.triggers, trimmed],
     });
     setTriggerInput("");
   }
 
   function handleRemoveTrigger(target: string): void {
-    onChange({
-      ...payload,
-      triggers: payload.triggers.filter((item) => item !== target),
+    update({
+      triggers: fields.triggers.filter((item) => item !== target),
     });
   }
 
   function handleAddPrickRow(): void {
+    if (payload.schemaVersion !== 1) return;
     const trimmed = allergenInput.trim();
     if (trimmed.length === 0) {
       return;
@@ -64,6 +80,7 @@ export function AlergologiaForm({ payload, disabled, onChange }: AlergologiaForm
   }
 
   function handleRemovePrickRow(index: number): void {
+    if (payload.schemaVersion !== 1) return;
     onChange({
       ...payload,
       prickTestResults: payload.prickTestResults.filter((_, idx) => idx !== index),
@@ -72,14 +89,12 @@ export function AlergologiaForm({ payload, disabled, onChange }: AlergologiaForm
 
   function handleToggleImmunotherapy(enabled: boolean): void {
     if (!enabled) {
-      onChange({
-        ...payload,
+      update({
         immunotherapyProtocol: null,
       });
       return;
     }
-    onChange({
-      ...payload,
+    update({
       immunotherapyProtocol: {
         vaccineName: "",
         dose: "",
@@ -97,9 +112,9 @@ export function AlergologiaForm({ payload, disabled, onChange }: AlergologiaForm
         <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-[#1E7A84]">
           Gatilhos Identificados
         </h4>
-        {payload.triggers.length > 0 && (
+        {fields.triggers.length > 0 && (
           <div className="mb-2 flex flex-wrap gap-1.5">
-            {payload.triggers.map((trigger) => (
+            {fields.triggers.map((trigger) => (
               <span
                 key={trigger}
                 className="inline-flex items-center gap-1.5 rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-3 py-1 text-xs font-semibold text-[#263547]"
@@ -151,104 +166,119 @@ export function AlergologiaForm({ payload, disabled, onChange }: AlergologiaForm
       </div>
 
       {/* Prick Test */}
-      <div>
-        <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-[#1E7A84]">
-          Prick Test (Teste Cutâneo de Puntura)
-        </h4>
+      {payload.schemaVersion === 1 ? (
+        <div>
+          <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-[#1E7A84]">
+            Prick Test (Teste Cutâneo de Puntura)
+          </h4>
 
-        {payload.prickTestResults.length > 0 ? (
-          <div className="mb-3 overflow-x-auto rounded-xl border border-[#C3E7EC]">
-            <table className="min-w-full divide-y divide-[#E6F6F8] text-left text-xs">
-              <thead className="bg-[#F4FAFB] text-[#263547]">
-                <tr>
-                  <th className="px-3 py-2 font-semibold">Alérgeno</th>
-                  <th className="px-3 py-2 font-semibold">Pápula (mm)</th>
-                  <th className="px-3 py-2 font-semibold">Resultado</th>
-                  {!disabled && <th className="px-3 py-2 text-right font-semibold">Ação</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E6F6F8] bg-white">
-                {payload.prickTestResults.map((row, index) => (
-                  <tr key={`${row.allergen}-${index}`}>
-                    <td className="px-3 py-2 font-medium text-[#263547]">{row.allergen}</td>
-                    <td className="px-3 py-2 text-[#263547]">{row.whealMm} mm</td>
-                    <td className="px-3 py-2">
-                      <span
-                        className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                          row.positive
-                            ? "bg-red-100 text-red-800"
-                            : "bg-emerald-100 text-emerald-800"
-                        }`}
-                      >
-                        {row.positive ? "Positivo" : "Negativo"}
-                      </span>
-                    </td>
-                    {!disabled && (
-                      <td className="px-3 py-2 text-right">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            handleRemovePrickRow(index);
-                          }}
-                          className="text-xs font-semibold text-red-700 hover:underline"
-                        >
-                          Remover
-                        </button>
-                      </td>
-                    )}
+          {payload.prickTestResults.length > 0 ? (
+            <div className="mb-3 overflow-x-auto rounded-xl border border-[#C3E7EC]">
+              <table className="min-w-full divide-y divide-[#E6F6F8] text-left text-xs">
+                <thead className="bg-[#F4FAFB] text-[#263547]">
+                  <tr>
+                    <th className="px-3 py-2 font-semibold">Alérgeno</th>
+                    <th className="px-3 py-2 font-semibold">Pápula (mm)</th>
+                    <th className="px-3 py-2 font-semibold">Resultado</th>
+                    {!disabled && <th className="px-3 py-2 text-right font-semibold">Ação</th>}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className="mb-2 text-xs text-slate-500">Nenhum resultado de Prick Test registrado.</p>
-        )}
+                </thead>
+                <tbody className="divide-y divide-[#E6F6F8] bg-white">
+                  {payload.prickTestResults.map((row, index) => (
+                    <tr key={`${row.allergen}-${index}`}>
+                      <td className="px-3 py-2 font-medium text-[#263547]">{row.allergen}</td>
+                      <td className="px-3 py-2 text-[#263547]">{row.whealMm} mm</td>
+                      <td className="px-3 py-2">
+                        <span
+                          className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                            row.positive
+                              ? "bg-red-100 text-red-800"
+                              : "bg-emerald-100 text-emerald-800"
+                          }`}
+                        >
+                          {row.positive ? "Positivo" : "Negativo"}
+                        </span>
+                      </td>
+                      {!disabled && (
+                        <td className="px-3 py-2 text-right">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              handleRemovePrickRow(index);
+                            }}
+                            className="text-xs font-semibold text-red-700 hover:underline"
+                          >
+                            Remover
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="mb-2 text-xs text-slate-500">Nenhum resultado de Prick Test registrado.</p>
+          )}
 
-        {!disabled && (
-          <div className="grid gap-2 rounded-xl border border-[#E6F6F8] bg-[#F4FAFB] p-3 sm:grid-cols-12">
-            <input
-              type="text"
-              value={allergenInput}
-              onChange={(event) => {
-                setAllergenInput(event.target.value);
-              }}
-              placeholder="Alérgeno (ex.: Dermatophagoides pteronyssinus)"
-              className="rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-xs text-[#263547] sm:col-span-5"
-            />
-            <input
-              type="number"
-              min={0}
-              max={100}
-              step="0.5"
-              value={whealInput}
-              onChange={(event) => {
-                setWhealInput(event.target.value);
-              }}
-              placeholder="Pápula (mm)"
-              className="rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-xs text-[#263547] sm:col-span-2"
-            />
-            <label className="flex items-center gap-2 rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-xs font-semibold text-[#263547] sm:col-span-3">
+          {!disabled && (
+            <div className="grid gap-2 rounded-xl border border-[#E6F6F8] bg-[#F4FAFB] p-3 sm:grid-cols-12">
               <input
-                type="checkbox"
-                checked={positiveInput}
+                type="text"
+                value={allergenInput}
                 onChange={(event) => {
-                  setPositiveInput(event.target.checked);
+                  setAllergenInput(event.target.value);
                 }}
-                className="h-4 w-4 accent-[#1E7A84]"
+                placeholder="Alérgeno (ex.: Dermatophagoides pteronyssinus)"
+                className="rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-xs text-[#263547] sm:col-span-5"
               />
-              <span>Positivo</span>
-            </label>
-            <button
-              type="button"
-              onClick={handleAddPrickRow}
-              className="rounded-lg bg-[#263547] px-3 py-2 text-xs font-semibold text-white hover:bg-[#1B2735] sm:col-span-2"
-            >
-              + Linha
-            </button>
-          </div>
-        )}
-      </div>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                step="0.5"
+                value={whealInput}
+                onChange={(event) => {
+                  setWhealInput(event.target.value);
+                }}
+                placeholder="Pápula (mm)"
+                className="rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-xs text-[#263547] sm:col-span-2"
+              />
+              <label className="flex items-center gap-2 rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-xs font-semibold text-[#263547] sm:col-span-3">
+                <input
+                  type="checkbox"
+                  checked={positiveInput}
+                  onChange={(event) => {
+                    setPositiveInput(event.target.checked);
+                  }}
+                  className="h-4 w-4 accent-[#1E7A84]"
+                />
+                <span>Positivo</span>
+              </label>
+              <button
+                type="button"
+                onClick={handleAddPrickRow}
+                className="rounded-lg bg-[#263547] px-3 py-2 text-xs font-semibold text-white hover:bg-[#1B2735] sm:col-span-2"
+              >
+                + Linha
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div>
+          <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-[#1E7A84]">
+            Prick Test (Teste Cutâneo de Puntura)
+          </h4>
+          <PrickTestSection
+            prickTest={payload.values.prickTest}
+            disabled={disabled}
+            onChange={(prickTest) => {
+              onChange({ ...payload, values: { ...payload.values, prickTest } });
+            }}
+          />
+        </div>
+      )}
 
       {/* Immunotherapy */}
       <div className="rounded-xl border border-[#C3E7EC] bg-[#F4FAFB]/60 p-3.5">
@@ -271,7 +301,7 @@ export function AlergologiaForm({ payload, disabled, onChange }: AlergologiaForm
           )}
         </div>
 
-        {hasImmunotherapy && payload.immunotherapyProtocol ? (
+        {hasImmunotherapy && fields.immunotherapyProtocol ? (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <div className="lg:col-span-2">
               <label className="mb-1 block text-xs font-semibold text-[#263547]">
@@ -280,13 +310,12 @@ export function AlergologiaForm({ payload, disabled, onChange }: AlergologiaForm
               <input
                 type="text"
                 disabled={disabled}
-                value={payload.immunotherapyProtocol.vaccineName}
+                value={fields.immunotherapyProtocol.vaccineName}
                 onChange={(event) => {
-                  if (!payload.immunotherapyProtocol) return;
-                  onChange({
-                    ...payload,
+                  if (!fields.immunotherapyProtocol) return;
+                  update({
                     immunotherapyProtocol: {
-                      ...payload.immunotherapyProtocol,
+                      ...fields.immunotherapyProtocol,
                       vaccineName: event.target.value,
                     },
                   });
@@ -303,13 +332,12 @@ export function AlergologiaForm({ payload, disabled, onChange }: AlergologiaForm
               <input
                 type="text"
                 disabled={disabled}
-                value={payload.immunotherapyProtocol.dose}
+                value={fields.immunotherapyProtocol.dose}
                 onChange={(event) => {
-                  if (!payload.immunotherapyProtocol) return;
-                  onChange({
-                    ...payload,
+                  if (!fields.immunotherapyProtocol) return;
+                  update({
                     immunotherapyProtocol: {
-                      ...payload.immunotherapyProtocol,
+                      ...fields.immunotherapyProtocol,
                       dose: event.target.value,
                     },
                   });
@@ -326,14 +354,13 @@ export function AlergologiaForm({ payload, disabled, onChange }: AlergologiaForm
               <input
                 type="text"
                 disabled={disabled}
-                value={payload.immunotherapyProtocol.batch ?? ""}
+                value={fields.immunotherapyProtocol.batch ?? ""}
                 onChange={(event) => {
-                  if (!payload.immunotherapyProtocol) return;
+                  if (!fields.immunotherapyProtocol) return;
                   const val = event.target.value;
-                  onChange({
-                    ...payload,
+                  update({
                     immunotherapyProtocol: {
-                      ...payload.immunotherapyProtocol,
+                      ...fields.immunotherapyProtocol,
                       batch: val.trim().length === 0 ? null : val,
                     },
                   });
@@ -352,13 +379,12 @@ export function AlergologiaForm({ payload, disabled, onChange }: AlergologiaForm
                 min={0}
                 max={480}
                 disabled={disabled}
-                value={payload.immunotherapyProtocol.observationMinutes ?? ""}
+                value={fields.immunotherapyProtocol.observationMinutes ?? ""}
                 onChange={(event) => {
-                  if (!payload.immunotherapyProtocol) return;
-                  onChange({
-                    ...payload,
+                  if (!fields.immunotherapyProtocol) return;
+                  update({
                     immunotherapyProtocol: {
-                      ...payload.immunotherapyProtocol,
+                      ...fields.immunotherapyProtocol,
                       observationMinutes: parseOptionalInt(event.target.value),
                     },
                   });
@@ -375,14 +401,13 @@ export function AlergologiaForm({ payload, disabled, onChange }: AlergologiaForm
               <input
                 type="date"
                 disabled={disabled}
-                value={payload.immunotherapyProtocol.nextDoseDate ?? ""}
+                value={fields.immunotherapyProtocol.nextDoseDate ?? ""}
                 onChange={(event) => {
-                  if (!payload.immunotherapyProtocol) return;
+                  if (!fields.immunotherapyProtocol) return;
                   const val = event.target.value;
-                  onChange({
-                    ...payload,
+                  update({
                     immunotherapyProtocol: {
-                      ...payload.immunotherapyProtocol,
+                      ...fields.immunotherapyProtocol,
                       nextDoseDate: val.trim().length === 0 ? null : val,
                     },
                   });
@@ -406,11 +431,10 @@ export function AlergologiaForm({ payload, disabled, onChange }: AlergologiaForm
         <textarea
           rows={3}
           disabled={disabled}
-          value={payload.anaphylaxisActionPlan ?? ""}
+          value={fields.anaphylaxisActionPlan ?? ""}
           onChange={(event) => {
             const val = event.target.value;
-            onChange({
-              ...payload,
+            update({
               anaphylaxisActionPlan: val.trim().length === 0 ? null : val,
             });
           }}

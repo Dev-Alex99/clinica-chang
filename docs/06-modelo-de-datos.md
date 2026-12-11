@@ -258,11 +258,12 @@ Resumen persistente de alergias del paciente, visible de forma transversal en to
 |---|---|---|---|
 | `id` | `UUID` | `PK` (UUIDv7) | Identificador único |
 | `patient_id` | `UUID` | `FK -> patients(id) NOT NULL` | Paciente |
-| `category` | `VARCHAR(20)` | `NOT NULL CHECK (category IN ('MEDICATION','FOOD','ENVIRONMENTAL','LATEX','CONTRAST','OTHER'))` | Categoría del alérgeno |
+| `category` | `allergy_category` | `NOT NULL` (`MEDICATION`, `FOOD`, `ENVIRONMENTAL`, `LATEX`, `CONTRAST`, `INSECT`, `OTHER`) | Categoría del alérgeno; `INSECT` son los himenópteros (spec 04, D7) |
 | `substance` | `TEXT` | `NOT NULL` | Sustancia (p. ej., *Dipirona*, *Ácaros*, *Contraste iodado*) |
 | `reaction` | `TEXT` | `NULL` | Manifestación clínica (p. ej., *Urticaria*, *Anafilaxia*) |
 | `severity` | `VARCHAR(20)` | `NOT NULL CHECK (severity IN ('MILD','MODERATE','SEVERE','LIFE_THREATENING'))` | Severidad |
 | `status` | `VARCHAR(20)` | `NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE','RESOLVED','REFUTED'))` | Estado clínico |
+| `verification` | `allergy_verification` | `NOT NULL DEFAULT 'CONFIRMED'` (`CONFIRMED`, `SUSPECTED`) | Alergia confirmada o sospechada (spec 04, D7). Las filas anteriores a la migración 0050 quedan `CONFIRMED`. El banner muestra "Suspeita" y la alerta de la receta trata igual ambas, con la marca "(alergia suspeita)" en el título |
 | `recorded_by` | `UUID` | `FK -> professionals(id) NOT NULL` | Profesional que registró |
 | `recorded_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha de registro |
 | `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Última actualización |
@@ -425,6 +426,28 @@ Prontuário médico estructurado (SOAP + `specialty_payload` JSONB) para especia
     "control_scores": { "act_asthma_score": 22, "rhinitis_vas": 3 }
   }
   ```
+- **Alergologia v2** (`schemaVersion: 2`, spec 04, D7): sobre `{ specialty, schemaVersion, values }`, `values` lleva `triggers`, `immunotherapyProtocol`, `anaphylaxisActionPlan` y `prickTest`:
+  ```json
+  {
+    "specialty": "ALERGOLOGIA",
+    "schemaVersion": 2,
+    "values": {
+      "triggers": ["Ácaros"],
+      "prickTest": {
+        "panelKey": "AEROALLERGENS_STANDARD",
+        "antihistamineSuspended": "YES",
+        "positiveControlMm": 6,
+        "negativeControlMm": 0,
+        "results": [
+          { "allergen": "Dermatophagoides pteronyssinus", "whealMm": 7, "erythemaMm": 20, "interpretation": null }
+        ]
+      },
+      "immunotherapyProtocol": null,
+      "anaphylaxisActionPlan": null
+    }
+  }
+  ```
+  Los paneles (`AEROALLERGENS_STANDARD`, `FOODS`, `CUSTOM`) son datos del repositorio (`src/lib/clinical/prick-test-panels.ts`). La interpretación se calcula al leer (positivo si la pápula supera al control negativo en ≥ 3 mm) y nunca se guarda como observación; `interpretation` solo guarda el "Duvidoso" (`EQUIVOCAL`) que marca el médico. Una pápula sin medir (`whealMm: null`) no es resultado. Firmar con resultados exige ambos controles (422 `PRICK_TEST_CONTROLS_REQUIRED`) y escribe una observación `PRICK_WHEAL_MM` por alérgeno medido, con `qualifier` = alérgeno. **Pendiente de validación clínica (Dra. Adalfa):** el umbral de 3 mm, los paneles por defecto y el aviso de antihistamínicos. Los prontuarios v1 se leen y exportan sin cambios.
 - **`ultrasound_v1`** (Ultrassonografia):
   ```json
   {

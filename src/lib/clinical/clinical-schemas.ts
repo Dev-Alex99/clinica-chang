@@ -3,10 +3,12 @@ import {
   ALLERGY_CATEGORIES,
   ALLERGY_SEVERITIES,
   ALLERGY_STATUSES,
+  ALLERGY_VERIFICATIONS,
   CONDITION_STATUSES,
 } from "@/db/schema/enums";
 import { copyForwardProvenanceSchema } from "./copy-forward";
-import { payloadVariant, specialtyPayloadUnion } from "./specialty-payload-union";
+import { prickTestSchema } from "./prick-test";
+import { payloadVariant, specialtyPayloadUnion, versionedPayloadSchema } from "./specialty-payload-union";
 import { VITAL_SIGN_DEFINITIONS } from "./vital-sign-codes";
 import type { VitalSignCode } from "./vital-sign-codes";
 
@@ -138,14 +140,31 @@ export const immunotherapyProtocolSchema = z.object({
   observationMinutes: z.number().int().min(0).max(480).nullable().optional(),
 });
 
+const allergyTriggersSchema = z.array(z.string().trim().min(1).max(200)).max(100).default([]);
+
+/** Alergologia v1: the flat payload of before spec 04, with the simple prick grid. */
 export const alergologiaPayloadSchema = z.object({
   specialty: z.literal("ALERGOLOGIA"),
   schemaVersion: z.literal(1),
-  triggers: z.array(z.string().trim().min(1).max(200)).max(100).default([]),
+  triggers: allergyTriggersSchema,
   prickTestResults: z.array(prickTestResultSchema).max(100).default([]),
   immunotherapyProtocol: immunotherapyProtocolSchema.nullable().optional(),
   anaphylaxisActionPlan: optionalNullableText(5000),
 });
+
+/** Alergologia v2 (spec 04, D7): prick test 2.0 with panel, controls, wheal and erythema. */
+export const alergologiaV2PayloadSchema = versionedPayloadSchema(
+  "ALERGOLOGIA",
+  2,
+  z
+    .object({
+      triggers: allergyTriggersSchema,
+      prickTest: prickTestSchema.nullable().default(null),
+      immunotherapyProtocol: immunotherapyProtocolSchema.nullable().optional(),
+      anaphylaxisActionPlan: optionalNullableText(5000),
+    })
+    .strict("Campo não permitido no formulário de Alergologia."),
+);
 
 export const ultrasoundFindingSchema = z.object({
   region: z.string().trim().min(1, "Região anatômica é obrigatória.").max(200),
@@ -165,18 +184,22 @@ export const ultrassonografiaPayloadSchema = z.object({
 });
 
 export type ClinicaGeralPayload = z.infer<typeof clinicaGeralPayloadSchema>;
-export type AlergologiaPayload = z.infer<typeof alergologiaPayloadSchema>;
+export type AlergologiaV1Payload = z.infer<typeof alergologiaPayloadSchema>;
+export type AlergologiaV2Payload = z.infer<typeof alergologiaV2PayloadSchema>;
+export type AlergologiaPayload = AlergologiaV1Payload | AlergologiaV2Payload;
 export type UltrassonografiaPayload = z.infer<typeof ultrassonografiaPayloadSchema>;
 /** Every payload version a prontuário may carry, keyed by `(specialty, schemaVersion)`. */
 export type SpecialtyPayload = ClinicaGeralPayload | AlergologiaPayload | UltrassonografiaPayload;
-type SpecialtyPayloadInput =
+export type SpecialtyPayloadInput =
   | z.input<typeof clinicaGeralPayloadSchema>
   | z.input<typeof alergologiaPayloadSchema>
+  | z.input<typeof alergologiaV2PayloadSchema>
   | z.input<typeof ultrassonografiaPayloadSchema>;
 
 export const specialtyPayloadSchema = specialtyPayloadUnion<SpecialtyPayload, SpecialtyPayloadInput>([
   payloadVariant(clinicaGeralPayloadSchema),
   payloadVariant(alergologiaPayloadSchema),
+  payloadVariant(alergologiaV2PayloadSchema),
   payloadVariant(ultrassonografiaPayloadSchema),
 ]);
 
@@ -274,6 +297,10 @@ export const createAllergySchema = z.object({
     })
     .optional()
     .default("ACTIVE"),
+  verification: z
+    .enum(ALLERGY_VERIFICATIONS, { errorMap: () => ({ message: "Verificação da alergia inválida." }) })
+    .optional()
+    .default("CONFIRMED"),
 });
 
 export const updateAllergySchema = z
@@ -300,6 +327,9 @@ export const updateAllergySchema = z
         errorMap: () => ({ message: "Status da alergia inválido." }),
       })
       .optional(),
+    verification: z
+      .enum(ALLERGY_VERIFICATIONS, { errorMap: () => ({ message: "Verificação da alergia inválida." }) })
+      .optional(),
   })
   .refine(
     (data) =>
@@ -307,7 +337,8 @@ export const updateAllergySchema = z
       data.substance !== undefined ||
       data.reaction !== undefined ||
       data.severity !== undefined ||
-      data.status !== undefined,
+      data.status !== undefined ||
+      data.verification !== undefined,
     {
       message: "Informe ao menos um campo para atualização da alergia.",
     },
@@ -322,6 +353,7 @@ export const patchAllergyBodySchema = z
     reaction: optionalNullableText(1000),
     severity: z.enum(ALLERGY_SEVERITIES).optional(),
     status: z.enum(ALLERGY_STATUSES).optional(),
+    verification: z.enum(ALLERGY_VERIFICATIONS).optional(),
   })
   .refine((data) => data.id !== undefined || data.allergyId !== undefined, {
     path: ["id"],

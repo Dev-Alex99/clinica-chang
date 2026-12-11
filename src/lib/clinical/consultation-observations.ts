@@ -1,4 +1,5 @@
 import type { SpecialtyPayload } from "./clinical-schemas";
+import { prickTestObservations } from "./prick-test";
 import { measurementsFromVitals } from "./vital-sign-codes";
 
 /**
@@ -20,8 +21,9 @@ export interface ObservationProjection {
  */
 function specialtyPayloadObservations(payload: SpecialtyPayload): readonly ObservationProjection[] {
   switch (payload.specialty) {
-    case "CLINICA_GERAL":
     case "ALERGOLOGIA":
+      return payload.schemaVersion === 1 ? [] : prickTestObservations(payload.values.prickTest);
+    case "CLINICA_GERAL":
     case "ULTRASSONOGRAFIA":
       return [];
   }

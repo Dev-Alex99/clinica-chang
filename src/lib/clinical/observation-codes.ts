@@ -106,5 +106,27 @@ const VITAL_OBSERVATION_CODES: readonly ObservationCodeSeed[] = VITAL_SIGN_CODES
   };
 });
 
+/**
+ * The codes of the Alergologia form (spec 04, D7): the wheal of each prick test allergen, whose
+ * `qualifier` names the allergen. The plausible maximum is the form's (`PRICK_MAX_MM`).
+ */
+const ALLERGY_TEST_OBSERVATION_CODES: readonly ObservationCodeSeed[] = [
+  {
+    code: "PRICK_WHEAL_MM",
+    loinc: null,
+    displayPt: "Prick test — pápula (mm)",
+    category: "ALLERGY_TEST",
+    valueType: "QUANTITY",
+    ucum: "mm",
+    decimals: 1,
+    minPlausible: 0,
+    maxPlausible: 100,
+    answers: null,
+  },
+];
+
 /** Every code the platform ships; the bootstrap upserts them before the application opens. */
-export const OBSERVATION_CODE_SEEDS: readonly ObservationCodeSeed[] = [...VITAL_OBSERVATION_CODES];
+export const OBSERVATION_CODE_SEEDS: readonly ObservationCodeSeed[] = [
+  ...VITAL_OBSERVATION_CODES,
+  ...ALLERGY_TEST_OBSERVATION_CODES,
+];

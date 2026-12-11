@@ -2,19 +2,13 @@
 
 import { useId, useMemo } from "react";
 import { AutocompleteInput } from "@/components/shared/autocomplete-input";
-import { ALLERGY_CATEGORIES, ALLERGY_SEVERITIES } from "@/db/schema/enums";
-import type { AllergyCategory, AllergySeverity } from "@/db/schema/enums";
+import { ALLERGY_CATEGORIES, ALLERGY_SEVERITIES, ALLERGY_VERIFICATIONS } from "@/db/schema/enums";
+import type { AllergyCategory, AllergySeverity, AllergyVerification } from "@/db/schema/enums";
 import { normalizeSearchText, searchAllergens } from "@/lib/catalogs/br-clinical-catalogs";
+import { ALLERGY_CATEGORY_LABELS, ALLERGY_VERIFICATION_LABELS } from "@/lib/clinical/allergy-labels";
 import type { BrAllergenCatalogItem } from "@/lib/catalogs/br-clinical-catalogs";
 
-export const CATEGORY_LABELS: Readonly<Record<AllergyCategory, string>> = {
-  MEDICATION: "Medicamento",
-  FOOD: "Alimento",
-  ENVIRONMENTAL: "Ambiental",
-  LATEX: "Látex",
-  CONTRAST: "Contraste",
-  OTHER: "Outro",
-};
+export const CATEGORY_LABELS: Readonly<Record<AllergyCategory, string>> = ALLERGY_CATEGORY_LABELS;
 
 export const SEVERITY_LABELS: Readonly<Record<AllergySeverity, string>> = {
   MILD: "Leve",
@@ -31,10 +25,11 @@ export interface AllergyDraft {
   readonly substance: string;
   readonly severity: AllergySeverity;
   readonly reaction: string;
+  readonly verification: AllergyVerification;
 }
 
 export function emptyAllergyDraft(substance = ""): AllergyDraft {
-  return { category: "MEDICATION", substance, severity: "MODERATE", reaction: "" };
+  return { category: "MEDICATION", substance, severity: "MODERATE", reaction: "", verification: "CONFIRMED" };
 }
 
 /** The request body for one new active allergy (`createAllergySchema`). */
@@ -46,6 +41,7 @@ export function allergyRequestFromDraft(draft: AllergyDraft) {
     severity: draft.severity,
     reaction: reaction.length > 0 ? reaction : null,
     status: "ACTIVE" as const,
+    verification: draft.verification,
   };
 }
 
@@ -65,6 +61,7 @@ function mapCatalogAllergenCategory(item: BrAllergenCatalogItem): AllergyCategor
     case "Ambiental":
       return "ENVIRONMENTAL";
     case "Inseto":
+      return "INSECT";
     case "Contato":
       return "OTHER";
   }
@@ -82,8 +79,8 @@ interface AllergyFieldsProps {
 }
 
 /**
- * Substance (with the allergen catalog), category, severity and reaction of one allergy. Renders
- * grid cells for a 12-column form grid.
+ * Substance (with the allergen catalog), category, severity, reaction and verification
+ * (confirmada/suspeita) of one allergy. Renders grid cells for a 12-column form grid.
  */
 export function AllergyFields({ draft, onChange, autoFocus = false }: AllergyFieldsProps) {
   const fieldId = useId();
@@ -196,6 +193,27 @@ export function AllergyFields({ draft, onChange, autoFocus = false }: AllergyFie
           className="w-full rounded-lg border border-slate-300 px-2.5 py-1 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
         />
       </div>
+
+      <fieldset className="lg:col-span-2">
+        <legend className={LABEL_CLASS}>Verificação</legend>
+        <div className="flex flex-wrap gap-x-3 gap-y-1 py-1">
+          {ALLERGY_VERIFICATIONS.map((item) => (
+            <label key={item} className="inline-flex items-center gap-1 text-xs text-[#263547]">
+              <input
+                type="radio"
+                name={`${fieldId}-verification`}
+                value={item}
+                checked={draft.verification === item}
+                onChange={() => {
+                  onChange({ ...draft, verification: item });
+                }}
+                className="h-3.5 w-3.5 accent-[#1E7A84]"
+              />
+              {ALLERGY_VERIFICATION_LABELS[item]}
+            </label>
+          ))}
+        </div>
+      </fieldset>
     </>
   );
 }

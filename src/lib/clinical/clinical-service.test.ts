@@ -547,9 +547,9 @@ describe("Clinical records and addendums integration tests", () => {
         doctorActor,
         {
           encounterId: encounterGeneralId,
+          // @ts-expect-error testing invalid schemaVersion rejection
           specialtyPayload: {
             specialty: "CLINICA_GERAL",
-            // @ts-expect-error testing invalid schemaVersion rejection
             schemaVersion: 2,
           },
         },
