@@ -23,6 +23,15 @@ import {
 import type { PrescriptionCategory } from "./prescription-issuance-policy";
 import type { PdfPrescriptionItemLine } from "./prescription-pdf-layout";
 import {
+  computeAgePtBr,
+  formatBiologicalSexPtBr,
+  formatCepPtBr,
+  formatCpfPtBr,
+  formatDatePtBr,
+} from "./pdf-patient-formatting";
+import type { PersistedAnaphylaxisPlan } from "./anaphylaxis-action-plan";
+import { buildAnaphylaxisPlanSections } from "./anaphylaxis-plan-pdf";
+import {
   buildPrescriptionItemLines,
   BUYER_SUPPLIER_BOXES_HEIGHT,
   CONTROLLED_SPECIAL_TITLE_PT,
@@ -51,6 +60,7 @@ export const DOCUMENT_TITLE_PT: Readonly<Record<ClinicalDocumentType, string>> =
   EXAM_REQUEST: "SOLICITAÇÃO DE EXAMES",
   ULTRASOUND_REPORT: "LAUDO DE ULTRASSONOGRAFIA",
   PSYCHOLOGY_DECLARATION: "DECLARAÇÃO",
+  ANAPHYLAXIS_ACTION_PLAN: "PLANO DE AÇÃO DE ANAFILAXIA",
 };
 
 export type PrescriptionUsageType = "USO_INTERNO" | "USO_EXTERNO";
@@ -93,6 +103,7 @@ export interface PdfDocumentPayload {
   readonly startTime?: string | undefined;
   readonly endTime?: string | undefined;
   readonly observations?: string | undefined;
+  readonly anaphylaxisPlan?: PersistedAnaphylaxisPlan | undefined;
 }
 
 export interface RenderClinicalDocumentPdfInput {
@@ -156,86 +167,6 @@ export function resolveDocumentTitlePt(
     }
   }
   return DOCUMENT_TITLE_PT[documentType];
-}
-
-function formatCpfPtBr(cpf: string | null): string {
-  if (cpf === null) {
-    return "Não informado";
-  }
-  const digits = cpf.replace(/\D/g, "");
-  if (digits.length !== 11) {
-    return cpf;
-  }
-  return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9, 11)}`;
-}
-
-function formatDatePtBr(rawDate: string): string {
-  const trimmed = rawDate.trim();
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
-  if (match === null) {
-    return trimmed;
-  }
-  return `${match[3]}/${match[2]}/${match[1]}`;
-}
-
-function formatBiologicalSexPtBr(sex: string | null | undefined): string {
-  switch (sex) {
-    case "FEMALE":
-      return "Feminino";
-    case "MALE":
-      return "Masculino";
-    case "INTERSEX":
-      return "Intersexo";
-    default:
-      return "Não informado";
-  }
-}
-
-function computeAgePtBr(birthDateIso: string, referenceDate: Date): string | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(birthDateIso.trim());
-  if (match === null) {
-    return null;
-  }
-  const birthYear = Number(match[1]);
-  const birthMonth = Number(match[2]);
-  const birthDay = Number(match[3]);
-  if (!Number.isFinite(birthYear) || !Number.isFinite(birthMonth) || !Number.isFinite(birthDay)) {
-    return null;
-  }
-
-  const refParts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Bahia",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(referenceDate);
-
-  const refYear = Number(refParts.find((p) => p.type === "year")?.value ?? "0");
-  const refMonth = Number(refParts.find((p) => p.type === "month")?.value ?? "0");
-  const refDay = Number(refParts.find((p) => p.type === "day")?.value ?? "0");
-  if (refYear === 0 || refMonth === 0 || refDay === 0) {
-    return null;
-  }
-
-  let age = refYear - birthYear;
-  if (refMonth < birthMonth || (refMonth === birthMonth && refDay < birthDay)) {
-    age -= 1;
-  }
-  if (age < 0) {
-    return null;
-  }
-  if (age === 0) {
-    return "< 1 ano";
-  }
-  return age === 1 ? "1 ano" : `${age} anos`;
-}
-
-function formatCepPtBr(cep: string): string {
-  const digits = cep.replace(/\D/g, "");
-  if (digits.length !== 8) {
-    return cep.trim();
-  }
-  return `${digits.slice(0, 5)}-${digits.slice(5, 8)}`;
 }
 
 function formatPatientAddressPtBr(patient: RenderClinicalDocumentPdfInput["patient"]): string | null {
@@ -488,6 +419,8 @@ function buildBodySections(
     if (trimmedBody.length > 0) {
       sections.push({ heading: "Justificativa Clínica", lines: [trimmedBody] });
     }
+  } else if (documentType === "ANAPHYLAXIS_ACTION_PLAN" && payload.anaphylaxisPlan !== undefined) {
+    sections.push(...buildAnaphylaxisPlanSections(payload.anaphylaxisPlan, trimmedBody));
   } else if (documentType === "EXAM_REQUEST") {
     if (payload.exams !== undefined && payload.exams.length > 0) {
       sections.push({
@@ -872,7 +805,9 @@ export async function renderClinicalDocumentPdfBytes(
   const cpfFormatted = formatCpfPtBr(input.patient.cpf);
   const birthFormatted = formatDatePtBr(input.patient.birthDate);
   const showAgeAndSex =
-    input.documentType === "PRESCRIPTION" || input.documentType === "ULTRASOUND_REPORT";
+    input.documentType === "PRESCRIPTION" ||
+    input.documentType === "ULTRASOUND_REPORT" ||
+    input.documentType === "ANAPHYLAXIS_ACTION_PLAN";
   const computedAge = showAgeAndSex ? computeAgePtBr(input.patient.birthDate, input.issuedAt) : null;
   const formattedSex = showAgeAndSex ? formatBiologicalSexPtBr(input.patient.biologicalSex) : null;
   const patientAddress =

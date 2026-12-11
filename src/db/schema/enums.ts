@@ -123,6 +123,7 @@ export const CLINICAL_DOCUMENT_TYPES = [
   "EXAM_REQUEST",
   "ULTRASOUND_REPORT",
   "PSYCHOLOGY_DECLARATION",
+  "ANAPHYLAXIS_ACTION_PLAN",
 ] as const;
 export type ClinicalDocumentType = (typeof CLINICAL_DOCUMENT_TYPES)[number];
 export const clinicalDocumentTypeEnum = pgEnum(

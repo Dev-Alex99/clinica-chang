@@ -39,6 +39,9 @@ Steps the production deploy must include once `integ/04-structured-data` reaches
 - Migration `0056_pediatric_birth_history_codes` inserts the six birth `HISTORY` codes (`BIRTH_WEIGHT`, `BIRTH_GESTATIONAL_AGE_WEEKS`, `BIRTH_GESTATIONAL_AGE_DAYS`, `APGAR_1_MIN`, `APGAR_5_MIN`, `BIRTH_DELIVERY_TYPE`) with `ON CONFLICT DO NOTHING`; **the bootstrap upserts the same rows** from `src/lib/clinical/pediatric-observation-codes.ts` and stays the source of truth. The Gineco (ticket 10), lab (08) and USG (14) codes have no such migration: they rely on the bootstrap alone.
 - Signing now refuses (422) a `vital_signs.headCircumferenceCm` from the patient's second birthday on, in every specialty.
 
+### 2026-12-11 — Ticket 13: anaphylaxis action plan document
+- Migration `0057_anaphylaxis_action_plan_document_type` adds the value `ANAPHYLAXIS_ACTION_PLAN` to `clinical_document_type` (`ALTER TYPE … ADD VALUE`: a short lock on the type, no table rewrite). Additive only, but an old container's document list fails to parse a document of the new type, so issue none until the new image is live.
+
 ## Related Pages
 - [Spec 03 Deploy Checklist](./spec-03-deploy-checklist.md)
 - [Doctor-First Program](./doctor-first-program.md)

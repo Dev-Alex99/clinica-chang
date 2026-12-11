@@ -34,39 +34,9 @@ import type { PrescriptionCategoryValue } from "./prescription-draft";
 import { PrescriptionBuilder } from "./prescription-builder";
 import type { PrescriptionBuilderHandle, PrescriptionDraftStatus } from "./prescription-builder";
 import { postDocument, useDocumentIssuance } from "./use-document-issuance";
-
-type MedicalCertificateKindValue =
-  | "AFASTAMENTO"
-  | "COMPARECIMENTO"
-  | "ACOMPANHAMENTO"
-  | "SAUDE";
-
-const CERTIFICATE_KIND_OPTIONS: readonly {
-  readonly value: MedicalCertificateKindValue;
-  readonly label: string;
-  readonly defaultTitle: string;
-}[] = [
-  {
-    value: "AFASTAMENTO",
-    label: "Atestado de Afastamento",
-    defaultTitle: "Atestado Médico",
-  },
-  {
-    value: "COMPARECIMENTO",
-    label: "Declaração de Comparecimento",
-    defaultTitle: "Declaração de Comparecimento",
-  },
-  {
-    value: "ACOMPANHAMENTO",
-    label: "Atestado de Acompanhamento",
-    defaultTitle: "Atestado de Acompanhamento",
-  },
-  {
-    value: "SAUDE",
-    label: "Atestado de Saúde",
-    defaultTitle: "Atestado de Saúde",
-  },
-];
+import { CERTIFICATE_KIND_OPTIONS } from "./certificate-kind-options";
+import type { MedicalCertificateKindValue } from "./certificate-kind-options";
+import { AnaphylaxisPlanFields } from "./anaphylaxis-plan-fields";
 
 interface DocumentShareLinkState {
   readonly url: string;
@@ -135,6 +105,13 @@ const MEDICAL_DOC_OPTIONS: readonly {
     bodyLabel: "Descrição Complementar (opcional)",
     bodyPlaceholder: "Informações complementares ao laudo, se necessário...",
   },
+  {
+    value: "ANAPHYLAXIS_ACTION_PLAN",
+    label: "Plano de Ação de Anafilaxia",
+    defaultTitle: "Plano de Ação de Anafilaxia",
+    bodyLabel: "Orientações adicionais (opcional)",
+    bodyPlaceholder: "Contatos de emergência, cuidados na escola, outras orientações...",
+  },
 ];
 
 const DOC_TYPE_LABELS: Readonly<Record<ClinicalDocumentType, string>> = {
@@ -144,6 +121,7 @@ const DOC_TYPE_LABELS: Readonly<Record<ClinicalDocumentType, string>> = {
   EXAM_REQUEST: "Exames",
   ULTRASOUND_REPORT: "Laudo USG",
   PSYCHOLOGY_DECLARATION: "Declaração Psicológica",
+  ANAPHYLAXIS_ACTION_PLAN: "Plano de Anafilaxia",
 };
 
 /** The builder starts with nothing written and safety still loading. */
@@ -195,6 +173,9 @@ export function DocumentsPanel({
   const [includeCid10, setIncludeCid10] = useState(false);
   const [cid10Code, setCid10Code] = useState(primaryCid10Code ?? "");
 
+  // Anaphylaxis action plan: the rescue medication (the allergens come from the chart)
+  const [rescueMedication, setRescueMedication] = useState("");
+
   // Referral fields
   const [targetSpecialty, setTargetSpecialty] = useState("");
   const [destination, setDestination] = useState("");
@@ -233,7 +214,7 @@ export function DocumentsPanel({
     usgFindings.length > 0 ||
     [body, examInput, startDate, attendanceDate, startTime, endTime, purpose,
       companionName, companionCpf, targetSpecialty, destination, examTitle, examDate, equipment,
-      clinicalIndication, technique, usgFindingInput, impression, usgObservations,
+      clinicalIndication, technique, usgFindingInput, impression, usgObservations, rescueMedication,
     ].some((value) => value.trim().length > 0);
   useUnsavedWorkGuard(hasUnissuedDocument);
 
@@ -623,7 +604,8 @@ export function DocumentsPanel({
       (documentType === "PRESCRIPTION" && prescriptionStatus.hasUnsavedWork) ||
       (documentType === "EXAM_REQUEST" && effectiveExams.length > 0) ||
       (documentType === "ULTRASOUND_REPORT" &&
-        (effectiveUsgFindings.length > 0 || impression.trim().length > 0));
+        (effectiveUsgFindings.length > 0 || impression.trim().length > 0)) ||
+      (documentType === "ANAPHYLAXIS_ACTION_PLAN" && rescueMedication.trim().length > 0);
 
     if (trimmedBody.length === 0 && !hasStructuredContent) {
       setErrorMessage("Informe o conteúdo ou adicione ao menos um item estruturado.");
@@ -720,6 +702,10 @@ export function DocumentsPanel({
         }
       }
 
+      if (documentType === "ANAPHYLAXIS_ACTION_PLAN") {
+        payload.rescueMedication = rescueMedication.trim();
+      }
+
       if (documentType === "REFERRAL") {
         if (targetSpecialty.trim().length > 0) {
           payload.targetSpecialty = targetSpecialty.trim();
@@ -796,6 +782,7 @@ export function DocumentsPanel({
     setUsgFindingInput("");
     setImpression("");
     setUsgObservations("");
+    setRescueMedication("");
     setSuccessMessage(
       documentType === "EXAM_REQUEST"
         ? "Solicitação emitida e exames adicionados à aba Exames para acompanhamento."
@@ -929,6 +916,14 @@ export function DocumentsPanel({
             onSuccess={setSuccessMessage}
             onStatusChange={setPrescriptionStatus}
           />
+
+          {documentType === "ANAPHYLAXIS_ACTION_PLAN" && (
+            <AnaphylaxisPlanFields
+              patientId={patientId}
+              rescueMedication={rescueMedication}
+              onRescueMedicationChange={setRescueMedication}
+            />
+          )}
 
           {/* EXAM_REQUEST: Structured exam list builder */}
           {documentType === "EXAM_REQUEST" && (
