@@ -1,0 +1,3 @@
+-- Spec 04, ticket 09: a medical specialty may open the Pediatria form (pediatrics_v1). The CHECK lists every key.
+ALTER TABLE "specialties" DROP CONSTRAINT "chk_specialties_payload_schema_key";--> statement-breakpoint
+ALTER TABLE "specialties" ADD CONSTRAINT "chk_specialties_payload_schema_key" CHECK (("specialties"."record_domain" = 'MEDICAL' AND "specialties"."payload_schema_key" IN ('general_medicine_v1', 'allergy_immunology_v1', 'ultrasound_v1', 'gynecology_obstetrics_v1', 'pediatrics_v1')) OR ("specialties"."record_domain" = 'PSYCHOLOGY' AND "specialties"."payload_schema_key" = 'psychology_v1'));
