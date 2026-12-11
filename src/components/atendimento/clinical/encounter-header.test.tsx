@@ -31,7 +31,16 @@ const summaryWithHistory = patientSummary({
       { code: "WEIGHT", value: 81.5, unit: "kg", measuredAt: "2026-11-20T14:30:00.000Z", source: "CONSULTATION" },
       { code: "HEIGHT", value: 176, unit: "cm", measuredAt: "2026-11-20T14:30:00.000Z", source: "CONSULTATION" },
     ],
-    activeProblems: [{ id: "0193a1b2-0000-7000-8000-000000000031", code: "I10", description: "Hipertensão arterial", onsetDate: null }],
+    activeProblems: [
+      {
+        id: "0193a1b2-0000-7000-8000-000000000031",
+        codeSystem: "CID10",
+        code: "I10",
+        description: "Hipertensão arterial",
+        onsetDate: null,
+        notes: "Controlada com losartana.",
+      },
+    ],
     currentMedications: [
       { id: "0193a1b2-0000-7000-8000-000000000032", name: "Losartana 50 mg", dosage: "1 comprimido", frequency: "1x ao dia", stopsOn: null },
     ],
@@ -105,11 +114,31 @@ describe("EncounterHeader with the patient summary", () => {
     expect(within(vitals).getByText("IMC 26,3 kg/m²")).toBeDefined();
   });
 
+  it("shows a problem's notes on its chip, as the strip did before the summary (review N3)", async () => {
+    stubApi([summaryWithHistory]);
+    renderHeader();
+
+    const problems = await screen.findByRole("region", { name: "Condições Crônicas do Paciente" });
+    const chip = await within(problems).findByText("Hipertensão arterial");
+
+    expect(chip.closest("[title]")?.getAttribute("title")).toBe("Controlada com losartana.");
+    expect(within(problems).getByText("Observações: Controlada com losartana.")).toBeDefined();
+  });
+
   it("adds a problem from the header and shows it once the summary is reloaded", async () => {
     const withNewProblem = patientSummary({
       medical: {
         ...summaryWithHistory.medical,
-        activeProblems: [{ id: "0193a1b2-0000-7000-8000-000000000033", code: "E11", description: "Diabetes tipo 2", onsetDate: null }],
+        activeProblems: [
+          {
+            id: "0193a1b2-0000-7000-8000-000000000033",
+            codeSystem: "CID10",
+            code: "E11",
+            description: "Diabetes tipo 2",
+            onsetDate: null,
+            notes: null,
+          },
+        ],
       },
     });
     const fetchMock = stubApi([summaryWithHistory, withNewProblem]);

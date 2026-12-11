@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { appointments, auditLogs, cid10Codes } from "@/db/schema";
+import { appointments, auditLogs, ciap2Codes, cid10Codes, patientConditions } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
@@ -184,6 +184,34 @@ describe("getPatientSummary (spec 03, ticket 06)", () => {
     ]);
   });
 
+  it("names the code system of each active problem, CIAP-2 included, and carries its notes (review N2, N3)", async () => {
+    const { patientId, encounterId } = await patientInConsultation();
+    await databases.owner
+      .insert(ciap2Codes)
+      .values([{ code: "K86", descriptionPt: "Hipertensão sem complicações", chapter: "K", component: 7 }])
+      .onConflictDoNothing({ target: ciap2Codes.code });
+    await clinicA.scope.run((tx) =>
+      tx.insert(patientConditions).values({
+        patientId,
+        ciap2Code: "K86",
+        description: "Hipertensão sem complicações",
+        notes: "Controlada com losartana.",
+        recordedBy: graph.professionalId,
+      }),
+    );
+
+    const summary = await getPatientSummary(clinicA.scope, doctor, patientId, { encounterId }, CLIENT_META);
+
+    expect(summary.medical?.activeProblems).toEqual([
+      expect.objectContaining({
+        codeSystem: "CIAP2",
+        code: "K86",
+        description: "Hipertensão sem complicações",
+        notes: "Controlada com losartana.",
+      }),
+    ]);
+  });
+
   it("gathers the visit, active problems and the patient's identity, and audits PATIENT_SUMMARY_VIEWED once", async () => {
     await databases.owner
       .update(appointments)
@@ -209,7 +237,7 @@ describe("getPatientSummary (spec 03, ticket 06)", () => {
     expect(summary.patient.ageLabel).toMatch(/^\d+ anos$/);
     expect(summary.visit).toEqual({ appointmentType: "FOLLOW_UP", receptionNote: "Trouxe exames do laboratório.", triage: null });
     expect(summary.medical?.activeProblems).toEqual([
-      expect.objectContaining({ code: "I10", description: "Hipertensão arterial" }),
+      expect.objectContaining({ codeSystem: "CID10", code: "I10", description: "Hipertensão arterial", notes: null }),
     ]);
     expect(summary.medical?.pendingResults).toEqual({ awaitingResult: 0, awaitingReview: 0, recent: [] });
 

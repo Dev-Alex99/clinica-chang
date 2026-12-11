@@ -17,7 +17,9 @@ const SUMMARY = {
   medical: {
     lastVisit: null,
     lastVitals: [],
-    activeProblems: [{ id: "c1", code: "I10", description: "Hipertensão arterial", onsetDate: null }],
+    activeProblems: [
+      { id: "c1", codeSystem: "CID10", code: "I10", description: "Hipertensão arterial", onsetDate: null, notes: null },
+    ],
     currentMedications: [{ id: "m1", name: "Losartana 50 mg", dosage: null, frequency: "1x ao dia", stopsOn: null }],
     pendingResults: { awaitingResult: 0, awaitingReview: 0, recent: [] },
   },

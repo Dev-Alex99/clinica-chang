@@ -45,9 +45,11 @@ export const patientSummaryResponseSchema = z.object({
         activeProblems: z.array(
           z.object({
             id: z.string(),
+            codeSystem: z.enum(["CID10", "CIAP2"]).nullable(),
             code: z.string().nullable(),
             description: z.string(),
             onsetDate: z.string().nullable(),
+            notes: z.string().nullable(),
           }),
         ),
         currentMedications: z.array(

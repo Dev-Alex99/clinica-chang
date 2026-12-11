@@ -45,7 +45,7 @@ function issuedPrescription() {
 /** The workspace API plus the close endpoint; returns the bodies the close received. */
 function fakeApi(
   options: {
-    readonly activeProblemCodes?: readonly string[];
+    readonly activeProblems?: readonly { readonly codeSystem: "CID10" | "CIAP2"; readonly code: string }[];
     readonly copyForward?: CopyForwardProvenance;
     readonly callNextFailed?: boolean;
   } = {},
@@ -66,11 +66,12 @@ function fakeApi(
         return jsonResponse({ data: [issuedPrescription()] });
       }
       if (url === SUMMARY_URL) {
-        const activeProblems = (options.activeProblemCodes ?? []).map((code, index) => ({
+        const activeProblems = (options.activeProblems ?? []).map((problem, index) => ({
           id: `problem-${index}`,
-          code,
+          ...problem,
           description: "Problema ativo",
           onsetDate: null,
+          notes: null,
         }));
         return jsonResponse({ data: patientSummary({ medical: { activeProblems } }) });
       }
@@ -173,13 +174,23 @@ describe("Assinar, finalizar e chamar próximo (spec 03, D10)", () => {
   });
 
   it("does not offer the CID when it already is an active problem", async () => {
-    fakeApi({ activeProblemCodes: ["R07.4"] });
+    fakeApi({ activeProblems: [{ codeSystem: "CID10", code: "R07.4" }] });
     const user = await openWorkspace();
 
     await user.click(screen.getByRole("button", { name: "Assinar, finalizar e chamar próximo" }));
     const dialog = await screen.findByRole("dialog", { name: "Assinar, finalizar e chamar próximo" });
 
     expect(within(dialog).queryByRole("checkbox", { name: /aos problemas ativos/ })).toBeNull();
+  });
+
+  it("still offers the CID when only a CIAP-2 problem has the same code (review N2)", async () => {
+    fakeApi({ activeProblems: [{ codeSystem: "CIAP2", code: "R07.4" }] });
+    const user = await openWorkspace();
+
+    await user.click(screen.getByRole("button", { name: "Assinar, finalizar e chamar próximo" }));
+    const dialog = await screen.findByRole("dialog", { name: "Assinar, finalizar e chamar próximo" });
+
+    expect(within(dialog).getByRole("checkbox", { name: "Adicionar CID R07.4 aos problemas ativos" })).toBeDefined();
   });
 
   it("warns about the copied sections not yet reviewed, as the sign modal does, without blocking the close", async () => {

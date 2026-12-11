@@ -208,13 +208,14 @@ export function ConditionsStrip({ patientId, problems, status, onChanged }: Cond
                 key={condition.id}
                 className="inline-flex items-center gap-1.5 rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-2 py-0.5 text-xs font-semibold text-[#263547]"
               >
-                <span>
+                <span title={condition.notes ?? undefined}>
                   {condition.description}
                   {condition.code !== null ? (
                     <span className="ml-1 font-mono text-[11px] text-[#1E7A84]">
                       · {condition.code}
                     </span>
                   ) : null}
+                  {condition.notes !== null ? <span className="sr-only">{`Observações: ${condition.notes}`}</span> : null}
                 </span>
                 <button
                   type="button"

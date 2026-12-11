@@ -57,9 +57,12 @@ export interface PatientSummaryMedical {
   }[];
   readonly activeProblems: readonly {
     readonly id: string;
+    /** The system of `code`: CID-10 when the problem has one, else CIAP-2; `null` without a code. */
+    readonly codeSystem: "CID10" | "CIAP2" | null;
     readonly code: string | null;
     readonly description: string;
     readonly onsetDate: string | null;
+    readonly notes: string | null;
   }[];
   readonly currentMedications: readonly {
     readonly id: string;
@@ -206,9 +209,11 @@ async function loadMedicalBranch(
   const problems = await tx
     .select({
       id: patientConditions.id,
-      code: patientConditions.cid10Code,
+      cid10Code: patientConditions.cid10Code,
+      ciap2Code: patientConditions.ciap2Code,
       description: patientConditions.description,
       onsetDate: patientConditions.onsetDate,
+      notes: patientConditions.notes,
     })
     .from(patientConditions)
     .where(and(eq(patientConditions.patientId, patientId), eq(patientConditions.clinicalStatus, "ACTIVE")))
@@ -218,7 +223,11 @@ async function loadMedicalBranch(
   return {
     lastVisit,
     lastVitals: vitals.map((vital) => ({ ...vital, measuredAt: vital.measuredAt.toISOString() })),
-    activeProblems: problems,
+    activeProblems: problems.map(({ cid10Code, ciap2Code, ...problem }) => ({
+      ...problem,
+      codeSystem: cid10Code !== null ? "CID10" : ciap2Code !== null ? "CIAP2" : null,
+      code: cid10Code ?? ciap2Code,
+    })),
     currentMedications: medications.map((medication) => ({
       id: medication.id,
       name: medication.medicationName,

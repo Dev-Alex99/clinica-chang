@@ -23,10 +23,12 @@ vi.mock("next/navigation", () => ({
 const PROMOTE_URL = `/api/v1/clinical-records/${RECORD_ID}/promote-code`;
 const PROBLEM = {
   id: "0193a1b2-0000-7000-8000-000000000041",
+  codeSystem: "CID10",
   code: "R07.4",
   description: "Dor não especificada no peito",
   onsetDate: "2026-12-10",
-};
+  notes: null,
+} as const;
 
 /** Serves the draft (primary CID R07.4) and answers the promotion with `status`; `calls` lists the writes in order. */
 function fakePromotionApi(status: 200 | 201, calls: string[] = []): RequestInit[] {

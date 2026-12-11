@@ -76,7 +76,7 @@ async function loadContext(
   return {
     primaryCid,
     cidIsActiveProblem:
-      primaryCid === null || problems === null ? null : problems.some((problem) => problem.code === primaryCid),
+      primaryCid === null || problems === null ? null : problems.some((problem) => problem.codeSystem === "CID10" && problem.code === primaryCid),
     documents:
       documents.ok && parsedDocuments.success
         ? parsedDocuments.data.data
