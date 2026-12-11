@@ -23,6 +23,9 @@ export interface SoapSnippet {
   readonly trigger: string | null;
   readonly section: SoapSnippetSection;
   readonly text: string;
+  /** Which of the snippets sharing a trigger `.trigger` expands: see {@link snippetAtCursor}. */
+  readonly scope: "PERSONAL" | "CLINIC";
+  readonly isOwn: boolean;
 }
 
 /** Templates whose content no longer fits are left out: they cannot be applied. */
@@ -32,7 +35,16 @@ export function snippetsFromTemplates(templates: readonly ClinicalTemplateListIt
     if (template.category !== "SOAP_SNIPPET" || !template.compatible || !content.success) {
       return [];
     }
-    return [{ id: template.id, name: template.title, trigger: template.trigger, ...content.data }];
+    return [
+      {
+        id: template.id,
+        name: template.title,
+        trigger: template.trigger,
+        ...content.data,
+        scope: template.scope,
+        isOwn: template.isOwn,
+      },
+    ];
   });
 }
 
@@ -42,6 +54,18 @@ export function snippetsForField(snippets: readonly SoapSnippet[], field: SoapTe
 }
 
 const TRIGGER_BEFORE_CURSOR = /\.([a-z0-9-]{2,24})$/;
+
+/**
+ * Triggers are unique per scope only, so a doctor's PERSONAL `.hda` can coexist with a colleague's
+ * CLINIC `.hda` (review I10). The doctor's own wording wins: PERSONAL, then their own CLINIC
+ * snippet, then a colleague's.
+ */
+function precedence(snippet: SoapSnippet): number {
+  if (snippet.scope === "PERSONAL") {
+    return 0;
+  }
+  return snippet.isOwn ? 1 : 2;
+}
 
 /** The snippet whose `.trigger` ends the text before the cursor, and how many characters it spans. */
 export function snippetAtCursor(
@@ -53,7 +77,12 @@ export function snippetAtCursor(
   if (match === null || trigger === undefined) {
     return null;
   }
-  const snippet = snippets.find((candidate) => candidate.trigger === trigger);
+  const snippet = snippets
+    .filter((candidate) => candidate.trigger === trigger)
+    .reduce<SoapSnippet | undefined>(
+      (best, candidate) => (best === undefined || precedence(candidate) < precedence(best) ? candidate : best),
+      undefined,
+    );
   return snippet === undefined ? null : { snippet, length: match[0].length };
 }
 

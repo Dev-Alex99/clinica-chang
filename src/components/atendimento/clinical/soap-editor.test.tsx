@@ -30,7 +30,7 @@ const SNIPPETS = [
   snippet("s3", "Retorno 30 dias", "ret", "ANY", "Retorno em 30 dias com exames."),
 ];
 
-function stubTemplatesApi(onCreate?: (body: unknown) => void): void {
+function stubTemplatesApi(onCreate?: (body: unknown) => void, snippets: readonly unknown[] = SNIPPETS): void {
   vi.stubGlobal(
     "fetch",
     vi.fn<typeof fetch>(async (input, init) => {
@@ -40,7 +40,7 @@ function stubTemplatesApi(onCreate?: (body: unknown) => void): void {
         onCreate?.(body);
         return new Response(JSON.stringify({ data: snippet("s9", "Novo", "nov", "P", "x") }), { status: 201 });
       }
-      const data = url === TEMPLATES_URL ? SNIPPETS : [];
+      const data = url === TEMPLATES_URL ? snippets : [];
       return new Response(JSON.stringify({ data }), { status: 200, headers: { "Content-Type": "application/json" } });
     }),
   );
@@ -67,6 +67,26 @@ describe("SoapEditor snippets", () => {
 
     expect(store.getSnapshot().objective).toBe("Ao exame: BEG, corado, hidratado, eupneico.");
     expect(document.activeElement).toBe(objective);
+  });
+
+  it("expands the doctor's own snippet when a colleague's clinic snippet shares its trigger (review I10)", async () => {
+    const colleagues = {
+      ...snippet("c1", "HDA da clínica", "hda", "S", "Texto do colega."),
+      professionalId: "prof-2",
+      scope: "CLINIC",
+      isOwn: false,
+      canEdit: false,
+    };
+    stubTemplatesApi(undefined, [colleagues, snippet("p1", "Minha HDA", "hda", "S", "Meu texto.")]);
+    const user = userEvent.setup();
+    const store = renderEditor();
+    const subjective = screen.getByRole("textbox", { name: "S — Subjetivo" });
+    await screen.findByText("2 trechos SOAP disponíveis");
+
+    await user.type(subjective, ".hda");
+    await user.keyboard("{Tab}");
+
+    expect(store.getSnapshot().subjective).toBe("Meu texto.");
   });
 
   it("keeps Tab moving the focus when .xyz matches no snippet", async () => {
