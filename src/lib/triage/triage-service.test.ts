@@ -345,6 +345,25 @@ describe("Reception pre-triage (spec 03, ticket 07)", () => {
     });
   });
 
+  it("stores a weight of more than two decimals rounded, so saving it again adds no row (review N12)", async () => {
+    const encounterId = await newEncounter();
+    const input = { chiefComplaint: "Febre", vitalSigns: { weightKg: 3.455, temperatureC: 38.004 } };
+
+    const first = await recordTriage(clinic.scope, secretary, encounterId, input, CLIENT_META);
+    await recordTriage(clinic.scope, secretary, encounterId, input, CLIENT_META);
+
+    expect(first.vitalSigns).toEqual({ weightKg: 3.46, temperatureC: 38 });
+    const rows = await databases.owner
+      .select({ code: vitalSignMeasurements.code, value: vitalSignMeasurements.value })
+      .from(vitalSignMeasurements)
+      .where(eq(vitalSignMeasurements.encounterId, encounterId))
+      .orderBy(vitalSignMeasurements.code);
+    expect(rows).toEqual([
+      { code: "TEMPERATURE", value: 38 },
+      { code: "WEIGHT", value: 3.46 },
+    ]);
+  });
+
   it("removes a value cleared in the form with a retraction row, so the triage no longer shows it", async () => {
     const encounterId = await newEncounter();
     await recordTriage(

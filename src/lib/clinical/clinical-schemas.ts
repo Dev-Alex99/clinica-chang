@@ -55,10 +55,20 @@ export const allergyIdParamSchema = z
   .string()
   .uuid("Identificador da alergia inválido.");
 
+/**
+ * A value rounded half up to the two decimals of `vital_sign_measurements.value` (numeric(7,2)),
+ * read from its decimal text so 3.455 becomes 3.46 as PostgreSQL would store it.
+ */
+function toStoredDecimals(value: number): number {
+  const text = String(value);
+  return text.includes("e") ? Math.round(value * 100) / 100 : Math.round(Number(`${text}e2`)) / 100;
+}
+
 function vitalValueSchema(code: VitalSignCode) {
   const { min, max, integer } = VITAL_SIGN_DEFINITIONS[code];
-  const number = integer ? z.number().int() : z.number();
-  return number.min(min).max(max).nullable().optional();
+  // Review N12: an unrounded value never equals the stored one, so every save re-recorded it.
+  const number = integer ? z.number().int().min(min).max(max) : z.number().min(min).max(max).transform(toStoredDecimals);
+  return number.nullable().optional();
 }
 
 /** The measured values of a vital signs form; ranges from `VITAL_SIGN_DEFINITIONS`. */
