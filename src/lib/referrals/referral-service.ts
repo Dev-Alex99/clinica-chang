@@ -22,12 +22,13 @@ import type {
 import { generateUuidV7 } from "@/db/uuid";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
-import { assertAuthorized, canAccessResource, AuthorizationError } from "@/lib/auth/rbac";
+import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import { hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { emitQueueNotification } from "@/lib/encounters/sse-hub";
 import { PatientNotFoundError } from "@/lib/patients/patient-service";
+import { discloseReferralNotes } from "./referral-notes-access";
 
 function normalizeOptionalText(value: unknown): unknown {
   if (typeof value !== "string") {
@@ -296,6 +297,8 @@ export async function listReferrals(
   scope: TenantScope,
   actor: AuthActor,
   rawFilter: ListReferralsFilter = {},
+  clientMeta?: RequestClientMetadata,
+  now: Date = new Date(),
 ): Promise<readonly InternalReferralItem[]> {
   assertAuthorized(actor, "internal_referrals", "read");
 
@@ -307,24 +310,10 @@ export async function listReferrals(
     conditions.push(eq(internalReferrals.kind, parsedFilter.kind));
   }
 
-  const items = await scope.run((tx) => queryReferralItems(tx, and(...conditions)));
-  return items.map((item) => (canReadReferralNotes(actor, item) ? item : { ...item, notes: null }));
-}
-
-/**
- * Free-text notes are clinical content (docs/03): reception and administration only
- * see specialty and timeframe; otherwise only the author and the targeted professional,
- * or physicians for physician-authored referrals.
- */
-function canReadReferralNotes(actor: AuthActor, item: InternalReferralItem): boolean {
-  if (
-    actor.professionalId !== null &&
-    (actor.professionalId === item.fromProfessionalId ||
-      actor.professionalId === item.targetProfessionalId)
-  ) {
-    return true;
-  }
-  return canAccessResource(actor, "clinical_records", "read") && item.fromCouncilType === "CRM";
+  return scope.run(async (tx) => {
+    const items = await queryReferralItems(tx, and(...conditions));
+    return discloseReferralNotes(tx, actor, items, now, clientMeta);
+  });
 }
 
 /**

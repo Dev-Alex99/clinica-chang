@@ -56,7 +56,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     }
 
     const parsedQuery = listReferralsQuerySchema.parse(rawParams);
-    const items = await listReferrals(scope, actor, parsedQuery);
+    const items = await listReferrals(scope, actor, parsedQuery, extractRequestClientMetadata(request.headers));
 
     return NextResponse.json(
       { data: items },

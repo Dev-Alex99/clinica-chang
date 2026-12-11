@@ -113,6 +113,7 @@ export const AUDIT_ACTIONS = {
   // Internal referrals
   INTERNAL_REFERRAL_CREATED: "Encaminhamento interno criado",
   INTERNAL_REFERRAL_RESOLVED: "Encaminhamento interno resolvido",
+  INTERNAL_REFERRAL_NOTES_VIEWED: "Observações de encaminhamento consultadas",
 
   // Schedules
   PROFESSIONAL_SCHEDULE_UPDATED: "Horários atualizados",

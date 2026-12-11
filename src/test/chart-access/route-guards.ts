@@ -205,7 +205,7 @@ export const API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
   "POST /api/v1/psychology-records/[id]/sign": exempt(PSYCHOLOGY),
   "GET /api/v1/psychology-records/carry-over": exempt(PSYCHOLOGY),
   "GET /api/v1/referrals": exempt(
-    "referral queue for reception; notes go to author, target or any CRM physician (follow-up: chart access)",
+    "referral queue for reception; notes reach author, target or a physician with the chart open, audited",
   ),
   "POST /api/v1/referrals": exempt("created by the professional from their own encounter"),
   "PATCH /api/v1/referrals/[id]": exempt("reception resolves the referral; no clinical content"),
