@@ -1,5 +1,15 @@
 import type { ObservationCodeSeed } from "../observation-codes";
 import { ABDOMEN_TOTAL_V1 } from "./definitions/abdomen-total-v1";
+import { ABDOMEN_TOTAL_V2 } from "./definitions/abdomen-total-v2";
+import { ABDOMEN_UPPER_V1 } from "./definitions/abdomen-upper-v1";
+import { URINARY_TRACT_V1 } from "./definitions/urinary-tract-v1";
+import { PELVIC_TRANSABDOMINAL_V1 } from "./definitions/pelvic-transabdominal-v1";
+import { PELVIC_TRANSVAGINAL_V1 } from "./definitions/pelvic-transvaginal-v1";
+import { PROSTATE_ABDOMINAL_V1 } from "./definitions/prostate-abdominal-v1";
+import { PROSTATE_TRANSRECTAL_V1 } from "./definitions/prostate-transrectal-v1";
+import { SCROTAL_V1 } from "./definitions/scrotal-v1";
+import { SOFT_TISSUE_V1 } from "./definitions/soft-tissue-v1";
+import { CERVICAL_V1 } from "./definitions/cervical-v1";
 import { OBSTETRIC_V1 } from "./definitions/obstetric-v1";
 import { THYROID_V1 } from "./definitions/thyroid-v1";
 import { ultrasoundExamDefinitionSchema } from "./exam-definition";
@@ -16,10 +26,20 @@ export const SHIPPED_ULTRASOUND_EXAM_DEFINITIONS: readonly UltrasoundExamDefinit
   ABDOMEN_TOTAL_V1,
   THYROID_V1,
   OBSTETRIC_V1,
+  ABDOMEN_TOTAL_V2,
+  ABDOMEN_UPPER_V1,
+  URINARY_TRACT_V1,
+  PELVIC_TRANSABDOMINAL_V1,
+  PELVIC_TRANSVAGINAL_V1,
+  PROSTATE_ABDOMINAL_V1,
+  PROSTATE_TRANSRECTAL_V1,
+  SCROTAL_V1,
+  SOFT_TISSUE_V1,
+  CERVICAL_V1,
 ];
 
 /** The exam type a new report starts with; the doctor picks another before writing. */
-export const DEFAULT_ULTRASOUND_EXAM_DEFINITION: UltrasoundExamDefinition = ABDOMEN_TOTAL_V1;
+export const DEFAULT_ULTRASOUND_EXAM_DEFINITION: UltrasoundExamDefinition = ABDOMEN_TOTAL_V2;
 
 function catalogKey(key: string, version: number): string {
   return `${key}@${String(version)}`;
