@@ -60,7 +60,10 @@ describe("deploy bootstrap of a clinic", () => {
       adminCreated: true,
     });
     // An administrator deletes a template room; restarting the container must not bring it back.
-    await createTenantScope(clinicId, databases.owner).run((tx) => tx.delete(rooms).where(eq(rooms.code, "CONS-02")));
+    // The owner bypasses RLS: name the clinic, or every concurrent test clinic loses its room.
+    await createTenantScope(clinicId, databases.owner).run((tx) =>
+      tx.delete(rooms).where(and(eq(rooms.clinicId, clinicId), eq(rooms.code, "CONS-02"))),
+    );
     expect(await bootstrapClinic(databases.owner, clinicId, admin)).toEqual({
       templateSeeded: false,
       adminCreated: false,
