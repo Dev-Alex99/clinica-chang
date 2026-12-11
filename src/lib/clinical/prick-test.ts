@@ -86,7 +86,15 @@ export function calculatePrickInterpretation(
   if (whealMm === null || negativeControlMm === null) {
     return null;
   }
-  return whealMm - negativeControlMm >= PRICK_POSITIVE_THRESHOLD_MM ? "POSITIVE" : "NEGATIVE";
+  return reachesPrickThreshold(whealMm, negativeControlMm) ? "POSITIVE" : "NEGATIVE";
+}
+
+/**
+ * Whether `wheal` exceeds `control` by at least the 3 mm threshold. Compared in tenths of a
+ * millimetre, the precision of the form: in IEEE-754, 4.1 − 1.1 is 2.9999999999999996.
+ */
+function reachesPrickThreshold(whealMm: number, controlMm: number): boolean {
+  return Math.round((whealMm - controlMm) * 10) >= PRICK_POSITIVE_THRESHOLD_MM * 10;
 }
 
 /** The interpretation shown for a row: the doctor's Duvidoso, else the calculated one. */

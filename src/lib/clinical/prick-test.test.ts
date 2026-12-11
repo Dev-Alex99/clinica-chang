@@ -21,6 +21,22 @@ describe("prick test interpretation calculator (spec 04, D7; pending clinical va
     expect(calculatePrickInterpretation(whealMm, negativeControlMm)).toBe(expected);
   });
 
+  // 4.1 − 1.1 is 2.9999999999999996 in IEEE-754: a wheal exactly 3 mm above saline is positive.
+  it.each([
+    { whealMm: 4.1, negativeControlMm: 1.1 },
+    { whealMm: 4.6, negativeControlMm: 1.6 },
+    { whealMm: 5.1, negativeControlMm: 2.1 },
+    { whealMm: 5.6, negativeControlMm: 2.6 },
+    { whealMm: 6.1, negativeControlMm: 3.1 },
+    { whealMm: 6.6, negativeControlMm: 3.6 },
+  ])("reads a wheal of $whealMm mm over $negativeControlMm mm (exactly 3 mm) as POSITIVE", ({ whealMm, negativeControlMm }) => {
+    expect(calculatePrickInterpretation(whealMm, negativeControlMm)).toBe("POSITIVE");
+  });
+
+  it("reads a wheal 2.9 mm above saline as NEGATIVE", () => {
+    expect(calculatePrickInterpretation(4, 1.1)).toBe("NEGATIVE");
+  });
+
   it("lets the doctor mark a result Duvidoso over the calculated interpretation", () => {
     expect(
       prickResultInterpretation({ allergen: "Gato", whealMm: 8, erythemaMm: 20, interpretation: "EQUIVOCAL" }, 0),
