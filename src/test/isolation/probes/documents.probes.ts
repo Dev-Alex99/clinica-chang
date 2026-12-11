@@ -16,6 +16,16 @@ import {
   listClinicalDocuments,
   revokeClinicalDocument,
 } from "@/lib/documents/document-service";
+import {
+  auditControlledPrescriptionBlocked,
+  prepareDocumentIssuance,
+  recordAccessDenied,
+} from "@/lib/documents/document-issuer";
+import { issuePrescriptions } from "@/lib/documents/prescription-batch-issuance";
+import {
+  formRequiredRejection,
+  PrescriptionIssuanceRejectedError,
+} from "@/lib/documents/prescription-issuance-policy";
 import { createDocumentShareLink } from "@/lib/documents/share-service";
 import { createOnboardingLink, listOnboardingLinks } from "@/lib/onboarding/onboarding-service";
 import { createReferral, listReferrals, resolveReferral } from "@/lib/referrals/referral-service";
@@ -183,6 +193,70 @@ export const DOCUMENT_PROBES: readonly ServiceProbe[] = [
     expect: "notFound",
     run: (w) =>
       createClinicalDocument(w.scope, w.actors.doctor, certificateFor(w.target.encounterId), META, w.documentStore),
+  },
+  {
+    operation: issuePrescriptions,
+    scenario: "issues grouped prescriptions on the other clinic's encounter",
+    expect: "notFound",
+    run: (w) =>
+      issuePrescriptions(
+        w.scope,
+        w.actors.doctor,
+        { encounterId: w.target.encounterId, items: [{ medication: "Dipirona Sódica 500 mg (comprimido)" }] },
+        META,
+        w.documentStore,
+      ),
+  },
+  {
+    operation: issuePrescriptions,
+    scenario: "issues grouped prescriptions on its own encounter naming the other clinic's patient",
+    expect: "refused",
+    run: (w) =>
+      issuePrescriptions(
+        w.scope,
+        w.actors.doctor,
+        {
+          encounterId: w.own.encounterId,
+          patientId: w.target.patientId,
+          items: [{ medication: "Dipirona Sódica 500 mg (comprimido)" }],
+        },
+        META,
+        w.documentStore,
+      ),
+  },
+  {
+    operation: prepareDocumentIssuance,
+    scenario: "prepares an issuance on the other clinic's encounter",
+    expect: "notFound",
+    run: (w) =>
+      prepareDocumentIssuance(w.scope, w.actors.doctor, "medical_documents", { encounterId: w.target.encounterId }, META),
+  },
+  {
+    operation: recordAccessDenied,
+    scenario: "audits a denial naming the other clinic's patient",
+    expect: "noLeak",
+    withoutPositiveControl: "an audit writer: it reads no clinic row and returns nothing",
+    run: (w) =>
+      recordAccessDenied(w.scope, w.actors.secretary, "medical_documents", null, w.target.patientId, META, "Isolation probe"),
+  },
+  {
+    operation: auditControlledPrescriptionBlocked,
+    scenario: "audits a blocked prescription naming the other clinic's encounter",
+    expect: "noLeak",
+    withoutPositiveControl: "an audit writer: it reads no clinic row and returns nothing",
+    run: (w) =>
+      auditControlledPrescriptionBlocked(
+        w.scope,
+        w.actors.doctor,
+        "medical_documents",
+        { id: w.target.encounterId, patientId: w.target.patientId },
+        META,
+        new PrescriptionIssuanceRejectedError(
+          formRequiredRejection([
+            { itemIndex: 0, medication: "Clonazepam", list: "B1", requiredForm: "NOTIFICACAO_RECEITA_B" },
+          ]),
+        ),
+      ),
   },
   {
     operation: createClinicalDocument,

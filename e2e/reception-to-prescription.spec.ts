@@ -81,7 +81,6 @@ test("reception checks a patient in and the doctor records a SOAP note and issue
   await test.step("the doctor issues a simple prescription and its PDF downloads", async () => {
     const sidePanel = doctor.getByRole("complementary", { name: "Contexto clínico, exames e documentos" });
     await sidePanel.getByRole("tab", { name: /^Documentos/ }).click();
-    await sidePanel.getByRole("button", { name: "Receituário Simples" }).click();
     await sidePanel.getByRole("combobox", { name: "Buscar medicamento no catálogo" }).fill("Paracetamol");
     await doctor
       .getByRole("listbox", { name: "Buscar medicamento no catálogo" })
@@ -89,6 +88,7 @@ test("reception checks a patient in and the doctor records a SOAP note and issue
       .click();
     await sidePanel.getByRole("button", { name: "+ Adicionar Medicamento" }).click();
     await expect(sidePanel.getByRole("listitem").filter({ hasText: "Paracetamol 500 mg" })).toBeVisible();
+    await expect(sidePanel.getByText("Será emitida 1 receita: Simples (1 item)")).toBeVisible();
     await sidePanel.getByRole("button", { name: "Emitir Documento (PDF)" }).click();
     await expect(sidePanel.getByText("Documento emitido com sucesso e disponível em PDF.")).toBeVisible();
 

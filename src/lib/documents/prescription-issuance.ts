@@ -95,7 +95,7 @@ export function withApprovedPrescription(
   };
 }
 
-async function loadPatientSafetyFacts(
+export async function loadPatientSafetyFacts(
   dbOrTx: TenantTx,
   patientId: string,
 ): Promise<PatientSafetyFacts> {

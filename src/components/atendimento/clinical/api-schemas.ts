@@ -210,24 +210,6 @@ export type ControlledPrescriptionBlockDto = z.infer<
   typeof controlledPrescriptionFormRequiredResponseSchema
 >["error"];
 
-/** 422 body of `POST /api/v1/documents` when controlled and other items share one prescription. */
-export const prescriptionCategoryMixedResponseSchema = z.object({
-  error: z.object({
-    code: z.literal("PRESCRIPTION_CATEGORY_MIXED"),
-    message: z.string(),
-    groups: z.array(
-      z.object({
-        category: z.enum(PRESCRIPTION_CATEGORIES),
-        itemIndexes: z.array(z.number().int().nonnegative()),
-      }),
-    ),
-  }),
-});
-
-export type PrescriptionCategoryGroupDto = z.infer<
-  typeof prescriptionCategoryMixedResponseSchema
->["error"]["groups"][number];
-
 export const clinicalDocumentListResponseSchema = z.object({
   data: z.array(clinicalDocumentDtoSchema),
 });

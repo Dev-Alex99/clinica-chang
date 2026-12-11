@@ -3,7 +3,6 @@ import type { SQL } from "drizzle-orm";
 import type { TenantScope } from "@/db/tenant-scope";
 import {
   clinicalDocuments,
-  encounters,
   examOrders,
   professionals,
   users,
@@ -11,7 +10,6 @@ import {
 import type { ClinicalDocument } from "@/db/schema";
 import type { ClinicalDocumentType } from "@/db/schema/enums";
 import { generateUuidV7 } from "@/db/uuid";
-import type { AuditResourceType } from "@/lib/audit/audit-resource-types";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import type { Resource } from "@/lib/auth/rbac";
@@ -22,34 +20,30 @@ import { getClinicBranding } from "@/lib/clinic/clinic-branding";
 import { scopeObjectStore } from "@/lib/storage/clinic-object-store";
 import type { ImmutableObjectStore } from "@/lib/storage/object-store";
 import {
-  loadRenderPatient,
-  loadRenderProfessional,
-} from "./document-render-context";
+  auditControlledPrescriptionBlocked,
+  prepareDocumentIssuance,
+  recordAccessDenied,
+  renderAndInsertDocument,
+  resolveActorRole,
+} from "./document-issuer";
 import { cascadeDocumentRevocation } from "./document-revocation-cascade";
 import {
   DocumentPdfIntegrityError,
   getIssuedDocumentPdf,
-  insertDocumentFileRow,
-  storeDocumentPdf,
 } from "./issued-document-pdf";
 import type { IssuedDocumentPdf } from "./issued-document-pdf";
-import { renderClinicalDocumentPdfBytes, resolveDocumentTitlePt } from "./pdf-renderer";
+import { resolveDocumentTitlePt } from "./pdf-renderer";
 import {
   ClinicalDocumentNotFoundError,
-  DocumentEncounterNotFoundError,
-  DocumentPatientMismatchError,
   DocumentRevokedError,
 } from "./document-errors";
 import {
   approvePrescriptionIssuance,
-  controlledPrescriptionBlockedAuditMetadata,
   patientAddressFactsOf,
   prescriptionIssuanceRequestOf,
   prescriptionSafetyOverrideAuditMetadata,
   withApprovedPrescription,
 } from "./prescription-issuance";
-import { PrescriptionIssuanceRejectedError } from "./prescription-issuance-policy";
-import { generateVerificationCode } from "./verification-code";
 import { buildIssuedDocumentPayload } from "./issued-document-payload";
 import {
   createClinicalDocumentSchema,
@@ -131,10 +125,6 @@ export type DownloadedClinicalDocumentPdf = IssuedDocumentPdf & {
   readonly verificationCode: string;
 };
 
-function resolveActorRole(actor: AuthActor): string {
-  return actor.activeRole ?? actor.roles[0] ?? "UNKNOWN";
-}
-
 /** RBAC resources that guard clinical documents; each is also an audit resource type. */
 export type DocumentResource = Extract<
   Resource,
@@ -166,31 +156,6 @@ function buildSafePdfFileName(
   const slug = documentType.toLowerCase().replace(/[^a-z0-9_]/g, "");
   const code = verificationCode.replace(/[^A-Z0-9-]/g, "");
   return `${slug}-${code}.pdf`;
-}
-
-/** Commits the ACCESS_DENIED audit in its own transaction, so it survives the error that follows. */
-async function recordAccessDenied(
-  scope: TenantScope,
-  actor: AuthActor,
-  resourceType: AuditResourceType,
-  resourceId: string | null,
-  patientId: string | null,
-  clientMeta: RequestClientMetadata,
-  reason: string,
-): Promise<void> {
-  await scope.run((tx) =>
-    recordAuditEvent(tx, {
-      actorId: actor.userId,
-      actorRole: resolveActorRole(actor),
-      action: "ACCESS_DENIED",
-      resourceType,
-      resourceId,
-      patientId,
-      ipAddress: clientMeta.ipAddress,
-      userAgent: clientMeta.userAgent,
-      metadata: { reason },
-    }),
-  );
 }
 
 function parsePersistedPayload(raw: Record<string, unknown>): PersistedDocumentPayload {
@@ -403,83 +368,11 @@ export async function createClinicalDocument(
 ): Promise<ClinicalDocument> {
   const parsed = createClinicalDocumentSchema.parse(input);
   const resource = resolveDocumentResource(parsed.documentType);
-
-  try {
-    assertAuthorized(actor, resource, "create", {
-      recordOwnerProfessionalId: actor.professionalId,
-    });
-  } catch (error: unknown) {
-    if (error instanceof AuthorizationError) {
-      await recordAccessDenied(
-        scope,
-        actor,
-        resource,
-        null,
-        parsed.patientId ?? null,
-        clientMeta,
-        `Denied create on ${resource}`,
-      );
-    }
-    throw error;
-  }
-
-  if (actor.professionalId === null || actor.professionalId.trim().length === 0) {
-    await recordAccessDenied(
-      scope,
-      actor,
-      resource,
-      null,
-      parsed.patientId ?? null,
-      clientMeta,
-      "Missing professionalId on clinical actor",
-    );
-    throw new AuthorizationError({
-      actorId: actor.userId,
-      resource,
-      action: "create",
-      userMessagePtBr: "Perfil profissional ativo obrigatório para emitir documentos.",
-    });
-  }
-
-  const issuingProfessionalId = actor.professionalId;
-
   const validatedPayload = buildIssuedDocumentPayload(parsed);
-
-  const { encounterRow, patient, professional } = await scope.run(async (tx) => {
-    const [encounterRow] = await tx
-      .select({ id: encounters.id, patientId: encounters.patientId })
-      .from(encounters)
-      .where(eq(encounters.id, parsed.encounterId))
-      .limit(1);
-
-    if (encounterRow === undefined) {
-      throw new DocumentEncounterNotFoundError(parsed.encounterId);
-    }
-
-    if (parsed.patientId !== undefined && parsed.patientId !== encounterRow.patientId) {
-      throw new DocumentPatientMismatchError();
-    }
-
-    const patient = await loadRenderPatient(tx, encounterRow.patientId);
-    if (patient === undefined) {
-      throw new DocumentEncounterNotFoundError(parsed.encounterId);
-    }
-
-    const professional = await loadRenderProfessional(tx, issuingProfessionalId);
-    if (professional === undefined) {
-      throw new AuthorizationError({
-        actorId: actor.userId,
-        resource,
-        action: "create",
-        userMessagePtBr: "Profissional emissor não encontrado ou inativo.",
-      });
-    }
-    return { encounterRow, patient, professional };
-  });
+  const context = await prepareDocumentIssuance(scope, actor, resource, parsed, clientMeta);
+  const { encounterRow, patient, issuingProfessionalId } = context;
 
   // Evaluate, render once and write once inside the transaction, then commit the rows.
-  // If the transaction fails the stored object is an orphan, harmless because its key
-  // holds the new UUIDv7.
   const clinicStore = scopeObjectStore(documentStore, scope.clinicId);
   const issue = scope.run(async (tx) => {
     const clinic = await getClinicBranding(tx);
@@ -494,41 +387,12 @@ export async function createClinicalDocument(
         : null;
     const payload =
       prescription === null ? validatedPayload : withApprovedPrescription(validatedPayload, prescription);
-    const documentId = generateUuidV7();
-    const verificationCode = await generateVerificationCode(tx);
-    const issuedAt = new Date();
-    const pdfBytes = await renderClinicalDocumentPdfBytes({
-      documentType: parsed.documentType,
-      verificationCode,
-      issuedAt,
+    const { created, pdfSha256 } = await renderAndInsertDocument(tx, clinicStore, {
+      context,
       clinic,
-      patient,
-      professional,
+      documentType: parsed.documentType,
       payload,
     });
-    const issuedFile = await storeDocumentPdf(clinicStore, documentId, "ISSUED_PDF", pdfBytes);
-    const pdfSha256 = issuedFile.sha256;
-
-    const [created] = await tx
-      .insert(clinicalDocuments)
-      .values({
-        id: documentId,
-        encounterId: encounterRow.id,
-        patientId: encounterRow.patientId,
-        professionalId: issuingProfessionalId,
-        documentType: parsed.documentType,
-        payload,
-        verificationCode,
-        pdfSha256,
-        issuedAt,
-      })
-      .returning();
-
-    if (created === undefined) {
-      throw new Error("Clinical document insert returned no row");
-    }
-
-    await insertDocumentFileRow(tx, issuedFile);
 
     let createdExamOrdersCount = 0;
     if (
@@ -589,26 +453,7 @@ export async function createClinicalDocument(
   try {
     return await issue;
   } catch (error: unknown) {
-    // The refusal rolled the transaction back; the blocked attempt is still audited.
-    const blocked =
-      error instanceof PrescriptionIssuanceRejectedError
-        ? controlledPrescriptionBlockedAuditMetadata(error, encounterRow.id)
-        : null;
-    if (blocked !== null) {
-      await scope.run((tx) =>
-        recordAuditEvent(tx, {
-          actorId: actor.userId,
-          actorRole: resolveActorRole(actor),
-          action: "CONTROLLED_PRESCRIPTION_BLOCKED",
-          resourceType: resource,
-          resourceId: null,
-          patientId: encounterRow.patientId,
-          ipAddress: clientMeta.ipAddress,
-          userAgent: clientMeta.userAgent,
-          metadata: blocked,
-        }),
-      );
-    }
+    await auditControlledPrescriptionBlocked(scope, actor, resource, context.encounterRow, clientMeta, error);
     throw error;
   }
 }

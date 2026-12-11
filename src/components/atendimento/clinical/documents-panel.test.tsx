@@ -10,6 +10,7 @@ const PATIENT_ID = "0193a1b2-0000-7000-8000-000000000002";
 const PROFESSIONAL_ID = "0193a1b2-0000-7000-8000-000000000003";
 
 const ENCOUNTER_DOCUMENTS_URL = `/api/v1/documents?encounterId=${ENCOUNTER_ID}`;
+const PRESCRIPTIONS_URL = "/api/v1/documents/prescriptions";
 const UNEXPECTED_RESPONSE = "Resposta inesperada do servidor. Recarregue a página.";
 
 /** A prescription exactly as `GET /api/v1/documents` serializes it for a doctor. */
@@ -116,7 +117,7 @@ describe("DocumentsPanel", () => {
         if (String(input) === `/api/v1/patients/${PATIENT_ID}/allergies`) {
           return jsonResponse({ data: [], patientReported: [] });
         }
-        if (String(input) !== "/api/v1/documents" || init?.method !== "POST") {
+        if (String(input) !== PRESCRIPTIONS_URL || init?.method !== "POST") {
           return jsonResponse({ data: [] });
         }
         const requestBody: unknown = JSON.parse(String(init.body));
@@ -160,7 +161,7 @@ describe("DocumentsPanel", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(issueRequests).toHaveLength(2);
     expect(issueRequests[1]).toMatchObject({
-      documentType: "PRESCRIPTION",
+      encounterId: ENCOUNTER_ID,
       items: [{ medication: "Amoxicilina 500 mg" }],
       safetyOverride: { acknowledgedAlertIds: [criticalAlert.id], justification },
     });
@@ -176,7 +177,7 @@ describe("DocumentsPanel", () => {
       readonly body: unknown;
     }
 
-    /** Fakes the API: `POST /api/v1/documents` answers from `issueResponses` in order. */
+    /** Fakes the API: `POST /api/v1/documents/prescriptions` answers from `issueResponses` in order. */
     function fakeIssuingApi(issueResponses: readonly Response[]): RecordedRequest[] {
       const requests: RecordedRequest[] = [];
       let issued = 0;
@@ -192,7 +193,7 @@ describe("DocumentsPanel", () => {
           }
           const body: unknown = JSON.parse(String(init.body));
           requests.push({ url, body });
-          if (url === "/api/v1/documents") {
+          if (url === PRESCRIPTIONS_URL) {
             const response = issueResponses[issued];
             issued += 1;
             return response ?? jsonResponse({ data: serverPrescription() }, 201);
@@ -211,37 +212,28 @@ describe("DocumentsPanel", () => {
     }
 
     function documentRequests(requests: readonly RecordedRequest[]): unknown[] {
-      return requests.filter((request) => request.url === "/api/v1/documents").map((request) => request.body);
+      return requests.filter((request) => request.url === PRESCRIPTIONS_URL).map((request) => request.body);
     }
 
-    it("explains a blocked controlled medication and registers it in the patient's list from the message", async () => {
+    it("explains a blocked controlled medication in line and registers it in the patient's list instead of issuing it", async () => {
       const user = userEvent.setup();
       const message =
         "Clonazepam 0,5 mg (comprimido) pertence à lista B1 da Portaria SVS/MS nº 344/1998 e exige Notificação de Receita B, em talonário numerado fornecido pela Vigilância Sanitária. O sistema não pode emitir esta receita. Preencha a notificação no talonário e registre o medicamento na lista de medicações do paciente.";
-      const requests = fakeIssuingApi([
-        jsonResponse(
-          {
-            error: {
-              code: "CONTROLLED_PRESCRIPTION_FORM_REQUIRED",
-              message,
-              blockedItems: [
-                { itemIndex: 0, medication: CLONAZEPAM, list: "B1", requiredForm: "NOTIFICACAO_RECEITA_B" },
-              ],
-            },
-          },
-          422,
-        ),
-      ]);
+      const requests = fakeIssuingApi([]);
 
       renderPanel();
       await addMedication(user, CLONAZEPAM);
-      await user.click(screen.getByRole("button", { name: "Emitir Documento (PDF)" }));
-
-      const alert = await screen.findByRole("alert", { name: "Receita bloqueada pela Portaria 344" });
+      const alert = screen.getByRole("alert", { name: "Receita bloqueada pela Portaria 344" });
       within(alert).getByText(message);
+      await user.click(screen.getByRole("button", { name: "Emitir Documento (PDF)" }));
+      await screen.findByText(
+        "Há medicamentos que exigem talonário próprio. Registre-os e retire-os da receita para emitir.",
+      );
+      expect(documentRequests(requests)).toEqual([]);
+
       await user.click(within(alert).getByRole("button", { name: "Registrar medicação prescrita em talonário" }));
 
-      await within(alert).findByText("Medicação registrada na lista de medicações do paciente.");
+      await screen.findByText("Medicação registrada na lista de medicações do paciente.");
       expect(requests.at(-1)).toEqual({
         url: `/api/v1/patients/${PATIENT_ID}/medications`,
         body: {
@@ -250,44 +242,23 @@ describe("DocumentsPanel", () => {
           notes: "Prescrito em Notificação de Receita B (talonário físico)",
         },
       });
+      screen.getByText("Medicamentos (0)");
     });
 
-    it("splits a controlled item from the others in one click and issues each prescription in turn", async () => {
+    it("issues a controlled item and a simple one as two prescriptions with one click", async () => {
       const user = userEvent.setup();
-      const requests = fakeIssuingApi([
-        jsonResponse(
-          {
-            error: {
-              code: "PRESCRIPTION_CATEGORY_MIXED",
-              message:
-                "Medicamentos de controle especial não podem ser emitidos na mesma receita que outros medicamentos. Separe em receitas distintas.",
-              groups: [
-                { category: "CONTROLLED_SPECIAL", itemIndexes: [0] },
-                { category: "SIMPLE", itemIndexes: [1] },
-              ],
-            },
-          },
-          422,
-        ),
-      ]);
+      const requests = fakeIssuingApi([]);
 
       renderPanel();
       await addMedication(user, SERTRALINE);
       await addMedication(user, DIPYRONE);
-      await user.click(screen.getByRole("button", { name: "Emitir Documento (PDF)" }));
-      await user.click(await screen.findByRole("button", { name: "Separar em receitas distintas" }));
-      await user.click(screen.getByRole("button", { name: "Emitir Documento (PDF)" }));
-      await screen.findByText(/Próxima receita separada carregada/);
-      await user.click(screen.getByRole("button", { name: "Emitir Documento (PDF)" }));
-      await screen.findByText("Documento emitido com sucesso e disponível em PDF.");
+      screen.getByText("Serão emitidas 2 receitas: Simples (1 item) · Controle Especial (1 item)");
+      await user.click(screen.getByRole("button", { name: "Emitir receitas" }));
 
+      await screen.findByText("2 receitas emitidas e disponíveis em PDF.");
       const issued = documentRequests(requests);
-      expect(issued).toHaveLength(3);
-      expect(issued[1]).toMatchObject({
-        prescriptionCategory: "CONTROLLED_SPECIAL",
-        items: [{ medication: SERTRALINE }],
-      });
-      expect(issued[2]).toMatchObject({ prescriptionCategory: "SIMPLE", items: [{ medication: DIPYRONE }] });
+      expect(issued).toHaveLength(1);
+      expect(issued[0]).toMatchObject({ items: [{ medication: SERTRALINE }, { medication: DIPYRONE }] });
     });
 
     it("warns about a medication outside the catalog, but not about a catalog entry", async () => {
@@ -429,7 +400,7 @@ describe("DocumentsPanel unsaved work", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn<typeof fetch>(async (input, init) => {
-        if (String(input) === "/api/v1/documents" && init?.method === "POST") {
+        if (String(input) === PRESCRIPTIONS_URL && init?.method === "POST") {
           return jsonResponse({ data: serverPrescription() }, 201);
         }
         if (String(input) === `/api/v1/patients/${PATIENT_ID}/allergies`) {

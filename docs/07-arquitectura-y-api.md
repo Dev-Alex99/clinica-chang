@@ -168,6 +168,7 @@ flowchart LR
 | Método | Endpoint | Roles | Descripción |
 |---|---|---|---|
 | `POST` | `/encounters/:id/documents` | `DOCTOR`, `PSYCHOLOGIST` | Emite documento estructurado (*Receita*, *Atestado*, *Encaminhamento*, *Laudo de Ultrassom*, *Declaração Psicológica*), genera PDF en S3 y asigna `verification_code`. |
+| `POST` | `/documents/prescriptions` | `DOCTOR` | Emisión agrupada de recetas (spec 03, D9): recibe todos los ítems de la consulta, los agrupa por impreso con `groupPrescriptionItems` (Simples o Antimicrobiano, y Controle Especial aparte), aplica la Portaria 344 a cada grupo y la seguridad a todos los ítems juntos (un solo `safetyOverride`), y emite los N documentos con su PDF en una transacción: todos o ninguno. Un ítem que exige Notificação bloquea la emisión entera (`CONTROLLED_PRESCRIPTION_FORM_REQUIRED`). El endpoint de un solo documento sigue sirviendo a los demás tipos. |
 | `GET` | `/encounters/:id/documents` | `DOCTOR`, `PSYCHOLOGIST` | Lista documentos emitidos en el encuentro (respetando aislamiento CRP). |
 | `GET` | `/documents/:id/pdf` | `DOCTOR`, `PSYCHOLOGIST`, `SECRETARY`* | Retorna URL prefirmada (TTL 5 min) o stream PDF para impresión. (*`SECRETARY` solo puede imprimir documentos marcados como entregables en recepción, nunca borradores ni prontuários). |
 | `POST` | `/documents/:id/revoke` | `DOCTOR`, `PSYCHOLOGIST` (emisor) | Anula un documento emitido con error registrando motivo. |

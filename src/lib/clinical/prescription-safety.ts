@@ -258,10 +258,10 @@ const DRUG_INTERACTION_RULES: readonly DrugInteractionRule[] = [
     id: "ssri-tramadol",
     severity: "CRITICAL",
     groupATerms: SSRI_TERMS,
-    groupBTerms: ["tramadol"],
+    groupBTerms: ["tramadol", "linezolida"], // linezolida (IMAO reversível): pending clinical validation
     titlePt: "Interação crítica: Risco de síndrome serotoninérgica",
     messagePt:
-      "Associação de ISRS com tramadol aumenta o risco de síndrome serotoninérgica e redução do limiar convulsivo.",
+      "Associação de ISRS com tramadol ou linezolida aumenta o risco de síndrome serotoninérgica (o tramadol também reduz o limiar convulsivo).",
   },
   {
     id: "benzodiazepine-opioid",
