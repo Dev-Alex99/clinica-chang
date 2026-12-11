@@ -4,6 +4,8 @@ import { auditLogs, ciap2Codes, cid10Codes } from "@/db/schema";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { lockPatient } from "@/db/row-locks";
+import { backendPid, waitUntilBlockedBehind } from "@/test/lock-waits";
 import { doctorActor, secretaryActor } from "@/test/test-actors";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { EncounterGraph, TestClinic, TestDatabases } from "@/test/test-clinic";
@@ -120,6 +122,28 @@ describe("promoteRecordCodeToProblem (spec 03, D4, ticket 08)", () => {
     expect(
       summary.medical?.activeProblems.filter((problem) => problem.description === first.condition.description),
     ).toHaveLength(1);
+  });
+
+  it("creates one active problem when the same code is promoted twice at the same time (review I6)", async () => {
+    const fresh = await clinicA.fixtures.encounterGraph();
+    const author = doctorActor(fresh);
+    const promote = () =>
+      promoteRecordCodeToProblem(clinicA.scope, author, fresh.clinicalRecordId, { system: "CID10", code: "I10" }, CLIENT_META);
+    const racers: Promise<unknown>[] = [];
+
+    await clinicA.scope.run(async (tx) => {
+      // Holds the patient's lock, so both promotions queue before either reads the problems.
+      await lockPatient(tx, fresh.patientId);
+      const holder = await backendPid(tx);
+      racers.push(promote().then((result) => result.created, (error: unknown) => error));
+      await waitUntilBlockedBehind(databases.owner, holder, 1);
+      racers.push(promote().then((result) => result.created, (error: unknown) => error));
+      await waitUntilBlockedBehind(databases.owner, holder, 2);
+    });
+
+    expect(await Promise.all(racers)).toEqual([true, false]);
+    const summary = await getPatientSummary(clinicA.scope, author, fresh.patientId, { encounterId: fresh.encounterId });
+    expect(summary.medical?.activeProblems.filter((problem) => problem.code === "I10")).toHaveLength(1);
   });
 
   it("refuses a code that is not in the catalogue with 422", async () => {

@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { patientMedications } from "@/db/schema";
 import type { TenantTx } from "@/db/tenant-scope";
+import { lockPatient } from "@/db/row-locks";
 import { generateUuidV7 } from "@/db/uuid";
 import { formatDateInClinicTimezone } from "@/lib/appointments/appointment-schemas";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
@@ -8,6 +9,7 @@ import { classifyPrescribedMedication } from "@/lib/catalogs/medication-classifi
 import { normalizeSearchText } from "@/lib/catalogs/normalize-search-text";
 import type { PatientChart } from "@/lib/clinical/chart-access";
 import { selectCurrentMedications } from "@/lib/clinical/current-medications";
+import type { CurrentMedication } from "@/lib/clinical/current-medications";
 import type { PersistedDocumentPayload } from "./document-schemas";
 import { routeText } from "./prescription-posology";
 
@@ -55,6 +57,38 @@ function optionalText(value: string | undefined): string | null {
   return value === undefined || value.trim().length === 0 ? null : value;
 }
 
+/** When the prescribed item stops: `null` (open-ended) unless its duration is a number of days. */
+function prescribedStopOf(item: IssuedPrescriptionItem, issuedOn: string): string | null {
+  return item.duration?.kind === "DAYS" ? addDaysToIsoDate(issuedOn, item.duration.days) : null;
+}
+
+/**
+ * Review I2: renewing a medication in use carries it at least as far as the renewal does, so it never
+ * drops out of "em uso" (and out of the interaction check) while the patient still takes it. The
+ * later stop date wins, an open-ended one (`null`) over any date; a continuous renewal makes it
+ * continuous. The renewal's posology, when given, is the current one.
+ */
+function renewalOf(
+  current: Pick<CurrentMedication, "stoppedAt" | "isContinuous">,
+  item: IssuedPrescriptionItem,
+  issuedOn: string,
+) {
+  const prescribedStop = prescribedStopOf(item, issuedOn);
+  const stoppedAt =
+    current.stoppedAt === null || prescribedStop === null
+      ? null
+      : current.stoppedAt > prescribedStop
+        ? current.stoppedAt
+        : prescribedStop;
+  return {
+    stoppedAt,
+    isContinuous: current.isContinuous || item.duration?.kind === "CONTINUOUS",
+    ...(optionalText(item.dosage) === null ? {} : { dosage: optionalText(item.dosage) }),
+    ...(optionalText(item.frequency) === null ? {} : { frequency: optionalText(item.frequency) }),
+    ...(item.route === undefined ? {} : { route: routeText(item.route) }),
+  };
+}
+
 /**
  * Spec 03, D9 (opt-out): every issued item with `addToActiveMedications` (absent means yes) joins
  * the patient's medications in use, inside the issuance transaction. An item already in use (same
@@ -74,8 +108,10 @@ export async function syncPrescribedMedications(
   }
 
   const issuedOn = formatDateInClinicTimezone(context.issuedAt);
+  // Review I6: read-then-write under the patient's lock, so a racing issuance or revocation waits.
+  await lockPatient(tx, context.chart.patientId);
   const inUse = await selectCurrentMedications(tx, context.chart.patientId, context.issuedAt);
-  const known = inUse.map((row) => ({ id: row.id, identity: identityOf(row.medicationName) }));
+  const known = inUse.map((row) => ({ ...row, identity: identityOf(row.medicationName) }));
   const touchedIds = new Set<string>();
   let createdCount = 0;
   let refreshedCount = 0;
@@ -90,6 +126,7 @@ export async function syncPrescribedMedications(
         await tx
           .update(patientMedications)
           .set({
+            ...renewalOf(match, item, issuedOn),
             lastPrescribedDocumentId: context.documentId,
             lastPrescribedAt: context.issuedAt,
             updatedAt: context.issuedAt,
@@ -111,7 +148,7 @@ export async function syncPrescribedMedications(
       isContinuous: duration?.kind === "CONTINUOUS",
       isActive: true,
       startedAt: issuedOn,
-      stoppedAt: duration?.kind === "DAYS" ? addDaysToIsoDate(issuedOn, duration.days) : null,
+      stoppedAt: prescribedStopOf(item, issuedOn),
       recordedByProfessionalId: context.professionalId,
       sourceDocumentId: context.documentId,
       lastPrescribedDocumentId: context.documentId,
@@ -120,7 +157,15 @@ export async function syncPrescribedMedications(
       createdAt: context.issuedAt,
       updatedAt: context.issuedAt,
     });
-    known.push({ id, identity });
+    known.push({
+      id,
+      medicationName: item.medication,
+      dosage: null,
+      frequency: null,
+      stoppedAt: prescribedStopOf(item, issuedOn),
+      isContinuous: duration?.kind === "CONTINUOUS",
+      identity,
+    });
     touchedIds.add(id);
     createdCount += 1;
   }
@@ -146,6 +191,8 @@ export async function deactivateMedicationsCreatedByPrescription(
   documentId: string,
   revokedAt: Date,
 ): Promise<number> {
+  // Review I6: a racing issuance must not renew a row this revocation is about to deactivate.
+  await lockPatient(tx, chart.patientId);
   const deactivated = await tx
     .update(patientMedications)
     .set({ isActive: false, stoppedAt: formatDateInClinicTimezone(revokedAt), updatedAt: revokedAt })

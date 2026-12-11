@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { ciap2Codes, cid10Codes, clinicalRecords, patientConditions, patients } from "@/db/schema";
+import { lockPatient } from "@/db/row-locks";
+import { ciap2Codes, cid10Codes, clinicalRecords, patientConditions } from "@/db/schema";
 import type { PatientCondition } from "@/db/schema";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
@@ -94,7 +95,7 @@ export async function promoteRecordCodeInTx(
   const description = await catalogueDescription(tx, input.system, input.code);
 
   // Serializes promotions for the patient, so two concurrent requests cannot both insert.
-  await tx.select({ id: patients.id }).from(patients).where(eq(patients.id, record.patientId)).for("update");
+  await lockPatient(tx, record.patientId);
 
   const codeColumn = input.system === "CID10" ? patientConditions.cid10Code : patientConditions.ciap2Code;
   const [existing] = await tx

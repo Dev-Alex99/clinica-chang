@@ -9,6 +9,7 @@ export interface CurrentMedication {
   readonly dosage: string | null;
   readonly frequency: string | null;
   readonly stoppedAt: string | null;
+  readonly isContinuous: boolean;
 }
 
 /**
@@ -29,6 +30,7 @@ export async function selectCurrentMedications(
       dosage: patientMedications.dosage,
       frequency: patientMedications.frequency,
       stoppedAt: patientMedications.stoppedAt,
+      isContinuous: patientMedications.isContinuous,
     })
     .from(patientMedications)
     .where(

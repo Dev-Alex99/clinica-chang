@@ -15,6 +15,8 @@ import {
   updatePatientMedication,
 } from "@/lib/clinical/medications-service";
 import { LocalFilesystemObjectStore } from "@/lib/storage/local-object-store";
+import { lockPatient } from "@/db/row-locks";
+import { backendPid, waitUntilBlockedBehind } from "@/test/lock-waits";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import { doctorActor as doctorActorOf } from "@/test/test-actors";
@@ -174,6 +176,100 @@ describe("prescription → medications in use (spec 03, D9)", () => {
       sourceDocumentId: null,
       lastPrescribedDocumentId: document.id,
       lastPrescribedAt: document.issuedAt,
+    });
+  });
+
+  describe("renewing a medication already in use (review I2)", () => {
+    it("extends its stop date to the renewal's, with the renewal's posology", async () => {
+      const consultation = await newConsultation();
+      await prescribe(consultation, [AMOXICILLIN_7_DAYS]);
+
+      await prescribe(consultation, [
+        { ...AMOXICILLIN_7_DAYS, dosage: "2 cápsulas", frequency: "12/12h", duration: { kind: "DAYS", days: 14 } },
+      ]);
+
+      const medications = await medicationsOf(consultation.patientId);
+      expect(medications).toHaveLength(1);
+      expect(medications[0]).toMatchObject({
+        isActive: true,
+        isContinuous: false,
+        dosage: "2 cápsulas",
+        frequency: "12/12h",
+        stoppedAt: clinicDateShiftedFromToday(14),
+      });
+    });
+
+    it("keeps the later stop date when the renewal is shorter", async () => {
+      const consultation = await newConsultation();
+      await prescribe(consultation, [AMOXICILLIN_7_DAYS]);
+
+      await prescribe(consultation, [{ ...AMOXICILLIN_7_DAYS, duration: { kind: "DAYS", days: 3 } }]);
+
+      const [medication] = await medicationsOf(consultation.patientId);
+      expect(medication?.stoppedAt).toBe(clinicDateShiftedFromToday(7));
+    });
+
+    it("makes it continuous, with no stop date, when renewed for continuous use", async () => {
+      const consultation = await newConsultation();
+      await prescribe(consultation, [AMOXICILLIN_7_DAYS]);
+
+      await prescribe(consultation, [{ ...AMOXICILLIN_7_DAYS, duration: { kind: "CONTINUOUS" } }]);
+
+      const [medication] = await medicationsOf(consultation.patientId);
+      expect(medication).toMatchObject({ isContinuous: true, stoppedAt: null });
+    });
+
+    it("keeps a continuous medication continuous when renewed for a few days", async () => {
+      const consultation = await newConsultation();
+      await prescribe(consultation, [LOSARTAN_CONTINUOUS]);
+
+      await prescribe(consultation, [{ ...LOSARTAN_CONTINUOUS, duration: { kind: "DAYS", days: 30 } }]);
+
+      const [medication] = await medicationsOf(consultation.patientId);
+      expect(medication).toMatchObject({ isContinuous: true, stoppedAt: null });
+    });
+  });
+
+  describe("concurrent writes to one patient's medications (review I6)", () => {
+    /** Holds the patient's lock while `racers` start, so each one queues before any proceeds. */
+    async function raceBehindPatientLock(patientId: string, racers: ReadonlyArray<() => Promise<unknown>>) {
+      const settled: Promise<unknown>[] = [];
+      await scope.run(async (tx) => {
+        await lockPatient(tx, patientId);
+        const holder = await backendPid(tx);
+        for (const [index, racer] of racers.entries()) {
+          settled.push(racer().then(() => "ok", (error: unknown) => error));
+          await waitUntilBlockedBehind(databases.owner, holder, index + 1);
+        }
+      });
+      return Promise.all(settled);
+    }
+
+    it("adds a drug once when two prescriptions of it are issued at the same time", async () => {
+      const consultation = await newConsultation();
+
+      const outcomes = await raceBehindPatientLock(consultation.patientId, [
+        () => prescribe(consultation, [AMOXICILLIN_7_DAYS]),
+        () => prescribe(consultation, [AMOXICILLIN_7_DAYS]),
+      ]);
+
+      expect(outcomes).toEqual(["ok", "ok"]);
+      expect(await medicationsOf(consultation.patientId)).toHaveLength(1);
+    });
+
+    it("does not renew a medication that a racing revocation deactivated: it adds it again", async () => {
+      const consultation = await newConsultation();
+      const original = await prescribe(consultation, [AMOXICILLIN_7_DAYS]);
+
+      const outcomes = await raceBehindPatientLock(consultation.patientId, [
+        () => revoke(original),
+        () => prescribe(consultation, [AMOXICILLIN_7_DAYS]),
+      ]);
+
+      expect(outcomes).toEqual(["ok", "ok"]);
+      const medications = await medicationsOf(consultation.patientId);
+      expect(medications.filter((row) => row.isActive)).toHaveLength(1);
+      expect(medications.find((row) => row.isActive)?.sourceDocumentId).not.toBe(original.id);
     });
   });
 
