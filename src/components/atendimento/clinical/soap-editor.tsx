@@ -45,7 +45,6 @@ const SOAP_SECTIONS: readonly {
 
 interface SoapEditorProps {
   readonly store: DraftStore;
-  readonly patientId: string;
   /** `YYYY-MM-DD`, for the head circumference of patients under two. */
   readonly patientBirthDate: string;
   readonly isSigned: boolean;
@@ -56,7 +55,6 @@ interface SoapEditorProps {
 /** The SOAP sections and their codes. Each section re-renders only when its own text changes. */
 export const SoapEditor = memo(function SoapEditor({
   store,
-  patientId,
   patientBirthDate,
   isSigned,
   draftUpdatedAt,
@@ -107,7 +105,6 @@ export const SoapEditor = memo(function SoapEditor({
             {section.field === "objective" && (
               <VitalSignsSection
                 store={store}
-                patientId={patientId}
                 patientBirthDate={patientBirthDate}
                 disabled={isSigned}
               />

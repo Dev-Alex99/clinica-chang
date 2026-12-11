@@ -45,6 +45,7 @@ import { apiFetch } from "@/lib/client/api-fetch";
 import { useQueueStream } from "@/lib/client/use-queue-stream";
 import { ModalDialog } from "@/components/shared/modal-dialog";
 import { ConnectionNotice } from "@/components/shared/connection-notice";
+import { QueueVisitFacts } from "@/components/shared/queue-visit-facts";
 import { useLatestRequest } from "@/lib/client/use-latest-request";
 
 export interface QueueBoardProps {
@@ -1072,9 +1073,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
           <span className="truncate font-medium text-slate-800">
             {encounter.professionalName}
           </span>
-          <span className="text-slate-300" aria-hidden="true">
-            /
-          </span>
+          <span className="text-slate-300" aria-hidden="true">/</span>
           <span className="font-semibold text-[#1E7A84]">{encounter.roomName}</span>
           <span className="tabular-nums text-[11px] text-slate-500">
             • {formatTimeBahia(encounter.checkedInAt)}
@@ -1085,7 +1084,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
                 : ""}
           </span>
         </div>
-
+        <div className="mt-1.5"><QueueVisitFacts {...encounter} /></div>
         {/* Line 3: Compact inline action strip */}
         {canModify && !isReassigningThis && (
           <div className="mt-2.5 flex items-center gap-1.5 border-t border-slate-100 pt-2">

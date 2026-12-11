@@ -27,7 +27,7 @@ import type { TestDatabases } from "@/test/test-clinic";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { createPatientAllergy } from "@/lib/clinical/allergies-service";
-import { createPatientMedication } from "@/lib/clinical/medications-service";
+import { createPatientMedication, updatePatientMedication } from "@/lib/clinical/medications-service";
 import { LocalFilesystemObjectStore } from "@/lib/storage/local-object-store";
 import { extractPdfRawStreamText } from "@/test/pdf-text";
 import {
@@ -48,6 +48,10 @@ const CLIENT_META: RequestClientMetadata = {
 
 const AMOXICILLIN = "Amoxicilina 500 mg (cápsula)";
 const JUSTIFICATION = "Dessensibilização realizada; benefício supera o risco.";
+
+function isoDateShiftedFromToday(days: number): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bahia" }).format(new Date(Date.now() + days * 86_400_000));
+}
 
 function sha256(value: string): string {
   return createHash("sha256").update(value).digest("hex");
@@ -232,8 +236,15 @@ describe("prescription issuance safety (server-side)", () => {
     );
   }
 
-  async function recordContinuousMedication(patientId: string, medicationName: string): Promise<void> {
-    await createPatientMedication(scope, doctorActor, patientId, { medicationName }, CLIENT_META);
+  async function recordContinuousMedication(
+    patientId: string,
+    medicationName: string,
+    stoppedAt?: string,
+  ): Promise<void> {
+    const medication = await createPatientMedication(scope, doctorActor, patientId, { medicationName }, CLIENT_META);
+    if (stoppedAt !== undefined) {
+      await updatePatientMedication(scope, doctorActor, patientId, { id: medication.id, stoppedAt }, CLIENT_META);
+    }
   }
 
   function prescribe(
@@ -358,6 +369,19 @@ describe("prescription issuance safety (server-side)", () => {
     expect(rejection.alerts.map(({ kind, severity }) => ({ kind, severity }))).toEqual([
       { kind: "DRUG_INTERACTION", severity: "CRITICAL" },
     ]);
+  });
+
+  it("checks interactions only against medications in use: stopped yesterday is ignored, stopping tomorrow is not", async () => {
+    const stoppedYesterday = await newPatientInConsultation();
+    await recordContinuousMedication(stoppedYesterday.patientId, "Varfarina 5 mg", isoDateShiftedFromToday(-1));
+    const stopsTomorrow = await newPatientInConsultation();
+    await recordContinuousMedication(stopsTomorrow.patientId, "Varfarina 5 mg", isoDateShiftedFromToday(1));
+
+    await prescribe(stoppedYesterday, ["Ibuprofeno 600 mg (comprimido)"]);
+    const rejection = await issueRejection(prescribe(stopsTomorrow, ["Ibuprofeno 600 mg (comprimido)"]));
+
+    expect(await documentsOf(stoppedYesterday.encounterId)).toHaveLength(1);
+    expect(rejection.alerts.map((alert) => alert.kind)).toEqual(["DRUG_INTERACTION"]);
   });
 
   it("issues over a WARNING alone without an override or an override audit", async () => {

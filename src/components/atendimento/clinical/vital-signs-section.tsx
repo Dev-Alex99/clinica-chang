@@ -12,7 +12,7 @@ import {
 import type { VitalSignCode } from "@/lib/clinical/vital-sign-codes";
 import { useDraftField } from "./draft-store";
 import type { DraftStore } from "./draft-store";
-import { formatVitalNumber, LatestVitalSignsCard } from "./latest-vital-signs-card";
+import { formatVitalNumber } from "./latest-vital-signs-card";
 import { VITALS_SHORTCUT_TARGET } from "./workspace-shortcuts";
 
 const PLACEHOLDERS: Readonly<Record<VitalSignCode, string>> = {
@@ -51,7 +51,6 @@ function parseOptionalFloat(value: string): number | null {
 
 interface VitalSignsSectionProps {
   readonly store: DraftStore;
-  readonly patientId: string;
   /** `YYYY-MM-DD`; the head circumference is asked only before the second birthday. */
   readonly patientBirthDate: string;
   readonly disabled: boolean;
@@ -59,12 +58,11 @@ interface VitalSignsSectionProps {
 
 /**
  * "Sinais vitais" of the O section, common to every medical specialty (spec 03, D2), with the BMI
- * of the values typed and the latest signed values of the patient. Re-renders only when the
+ * of the values typed (the latest values are in the patient summary). Re-renders only when the
  * draft's vital signs change.
  */
 export const VitalSignsSection = memo(function VitalSignsSection({
   store,
-  patientId,
   patientBirthDate,
   disabled,
 }: VitalSignsSectionProps) {
@@ -115,7 +113,6 @@ export const VitalSignsSection = memo(function VitalSignsSection({
         })}
       </div>
 
-      <LatestVitalSignsCard patientId={patientId} refreshKey={disabled ? "read-only" : "editing"} />
     </div>
   );
 });
