@@ -22,7 +22,8 @@ describe("openExamResultForReview (spec 03, ticket 10)", () => {
   /** A patient with no encounter today and an exam order of `requestedBy` in `status`. */
   async function resultOf(
     requestedBy: string,
-    status: "PENDING" | "RESULT_RECEIVED" = "RESULT_RECEIVED",
+    status: "PENDING" | "RESULT_RECEIVED" | "REVIEWED" = "RESULT_RECEIVED",
+    reviewedAt: Date | null = null,
   ): Promise<{ patientId: string; examOrderId: string }> {
     const patientId = await clinic.fixtures.patient();
     const examOrderId = generateUuidV7();
@@ -34,6 +35,7 @@ describe("openExamResultForReview (spec 03, ticket 10)", () => {
         examName: "Hemograma completo",
         status,
         resultDate: status === "PENDING" ? null : "2026-12-09",
+        ...(status === "REVIEWED" ? { reviewedByProfessionalId: requestedBy, reviewedAt } : {}),
       }),
     );
     return { patientId, examOrderId };
@@ -96,6 +98,23 @@ describe("openExamResultForReview (spec 03, ticket 10)", () => {
       });
       expect(await getChartAccessStatus(clinic.scope, doctor, patientId)).toEqual({ basis: "NONE" });
     }
+  });
+
+  it("grants nothing for an order the doctor reviewed on an earlier day (review N7)", async () => {
+    const yesterday = new Date(Date.now() - 36 * 60 * 60 * 1000);
+    const { patientId, examOrderId } = await resultOf(graph.professionalId, "REVIEWED", yesterday);
+
+    await expect(openExamResultForReview(clinic.scope, doctor, examOrderId, META)).rejects.toMatchObject({
+      statusCode: 403,
+      code: "CHART_ACCESS_REASON_REQUIRED",
+    });
+    expect(await getChartAccessStatus(clinic.scope, doctor, patientId)).toEqual({ basis: "NONE" });
+  });
+
+  it("still opens an order the doctor reviewed today, as after \"Marcar como revisado\"", async () => {
+    const { patientId, examOrderId } = await resultOf(graph.professionalId, "REVIEWED", new Date());
+
+    expect(await openExamResultForReview(clinic.scope, doctor, examOrderId, META)).toMatchObject({ patientId, basis: "GRANT" });
   });
 
   it("refuses reception and psychologists with 403, and an unknown order with 404", async () => {
