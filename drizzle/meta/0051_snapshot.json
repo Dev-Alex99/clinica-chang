@@ -1,5 +1,5 @@
 {
-  "id": "a5edab15-c0c9-4b07-a1e6-30b54fa2521b",
+  "id": "82f1f09d-9587-4d94-a468-c2d673b28cc4",
   "prevId": "8bceb49e-833f-4ea0-9f68-837d190d6709",
   "version": "7",
   "dialect": "postgresql",
@@ -1351,7 +1351,7 @@
       "checkConstraints": {
         "chk_specialties_payload_schema_key": {
           "name": "chk_specialties_payload_schema_key",
-          "value": "(\"specialties\".\"record_domain\" = 'MEDICAL' AND \"specialties\".\"payload_schema_key\" IN ('general_medicine_v1', 'allergy_immunology_v1', 'ultrasound_v1', 'gynecology_obstetrics_v1')) OR (\"specialties\".\"record_domain\" = 'PSYCHOLOGY' AND \"specialties\".\"payload_schema_key\" = 'psychology_v1')"
+          "value": "(\"specialties\".\"record_domain\" = 'MEDICAL' AND \"specialties\".\"payload_schema_key\" IN ('general_medicine_v1', 'allergy_immunology_v1', 'ultrasound_v1')) OR (\"specialties\".\"record_domain\" = 'PSYCHOLOGY' AND \"specialties\".\"payload_schema_key\" = 'psychology_v1')"
         },
         "chk_specialties_default_follow_up_days": {
           "name": "chk_specialties_default_follow_up_days",
@@ -1520,6 +1520,14 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'ACTIVE'"
+        },
+        "verification": {
+          "name": "verification",
+          "type": "allergy_verification",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'CONFIRMED'"
         },
         "recorded_by": {
           "name": "recorded_by",
@@ -8361,6 +8369,7 @@
         "ENVIRONMENTAL",
         "LATEX",
         "CONTRAST",
+        "INSECT",
         "OTHER"
       ]
     },
@@ -8397,6 +8406,14 @@
         "ACTIVE",
         "RESOLVED",
         "REFUTED"
+      ]
+    },
+    "public.allergy_verification": {
+      "name": "allergy_verification",
+      "schema": "public",
+      "values": [
+        "CONFIRMED",
+        "SUSPECTED"
       ]
     },
     "public.appointment_status": {
