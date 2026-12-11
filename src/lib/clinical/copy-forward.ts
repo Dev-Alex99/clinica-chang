@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { SpecialtyPayload } from "./clinical-schemas";
+import { formDefinitionFor } from "./forms/form-registry";
 import type { MedicalFormKey } from "./specialty-form-key";
 
 /**
@@ -138,10 +139,33 @@ export function isCopyForwardValueEmpty(value: CopyForwardSections[CopyForwardSe
   return false;
 }
 
-/** The specialty sections a payload holds (any form; callers keep the ones they declare). */
+/**
+ * The specialty sections a payload holds (any form; callers keep the ones they declare). A
+ * form-engine payload offers only its `text` fields marked `copyForward`, never its measurements.
+ */
 export function specialtySectionsOf(payload: SpecialtyPayload): SpecialtySections {
-  const parsed = specialtySectionsSchema.safeParse(payload);
+  const parsed = specialtySectionsSchema.safeParse("values" in payload ? copyForwardValues(payload) : payload);
   return parsed.success ? parsed.data : {};
+}
+
+function copyForwardValues(payload: Extract<SpecialtyPayload, { values: unknown }>): Record<string, unknown> {
+  const fields = formDefinitionFor(payload.specialty, payload.schemaVersion)?.sections.flatMap((section) => section.fields) ?? [];
+  return Object.fromEntries(
+    fields.flatMap((field) =>
+      field.kind === "text" && field.copyForward && payload.values[field.id] !== undefined
+        ? [[field.id, payload.values[field.id]]]
+        : [],
+    ),
+  );
+}
+
+/** The payload with one specialty section replaced (inside `values` on the form engine), still unvalidated. */
+export function payloadWithSpecialtySection(
+  payload: SpecialtyPayload,
+  key: SpecialtyCopyForwardSection,
+  value: unknown,
+): Record<string, unknown> {
+  return "values" in payload ? { ...payload, values: { ...payload.values, [key]: value } } : { ...payload, [key]: value };
 }
 
 interface CopyableRecordContent {

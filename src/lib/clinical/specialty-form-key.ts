@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { RecordDomain } from "@/db/schema/enums";
 import type { SpecialtyPayload } from "./clinical-schemas";
+import { GENERAL_MEDICINE_V2 } from "./forms/definitions/general-medicine-v2";
 
 /**
  * The clinical form of a specialty comes from `specialties.payload_schema_key`, through this closed
@@ -51,17 +52,14 @@ export function payloadSchemaKeyFor(
   return MEDICAL_PAYLOAD_SCHEMA_KEYS[resolved];
 }
 
-/** An empty payload of a clinical form, as a new prontuário starts. */
+/**
+ * An empty payload of a clinical form, as a new prontuário starts: the current version of the
+ * form (Clínica Geral is on the form engine, spec 04 D5).
+ */
 export function createDefaultSpecialtyPayload(formKey: MedicalFormKey): SpecialtyPayload {
   switch (formKey) {
     case "CLINICA_GERAL":
-      return {
-        specialty: "CLINICA_GERAL",
-        schemaVersion: 1,
-        vitals: {},
-        physicalExam: null,
-        followUpDays: null,
-      };
+      return { specialty: "CLINICA_GERAL", schemaVersion: GENERAL_MEDICINE_V2.version, values: {} };
     case "ALERGOLOGIA":
       return {
         specialty: "ALERGOLOGIA",

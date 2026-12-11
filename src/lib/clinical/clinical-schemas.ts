@@ -6,6 +6,8 @@ import {
   CONDITION_STATUSES,
 } from "@/db/schema/enums";
 import { copyForwardProvenanceSchema } from "./copy-forward";
+import { GENERAL_MEDICINE_V2 } from "./forms/definitions/general-medicine-v2";
+import { formPayloadSchema } from "./forms/form-payload-schema";
 import { payloadVariant, specialtyPayloadUnion } from "./specialty-payload-union";
 import { VITAL_SIGN_DEFINITIONS } from "./vital-sign-codes";
 import type { VitalSignCode } from "./vital-sign-codes";
@@ -164,18 +166,30 @@ export const ultrassonografiaPayloadSchema = z.object({
   recommendations: optionalNullableText(3000),
 });
 
+/** Clínica Geral v2 (spec 04, D5): the form engine's envelope, compiled from its definition. */
+export const generalMedicineV2PayloadSchema = formPayloadSchema(GENERAL_MEDICINE_V2);
+
 export type ClinicaGeralPayload = z.infer<typeof clinicaGeralPayloadSchema>;
+export type GeneralMedicineV2Payload = z.infer<typeof generalMedicineV2PayloadSchema>;
 export type AlergologiaPayload = z.infer<typeof alergologiaPayloadSchema>;
 export type UltrassonografiaPayload = z.infer<typeof ultrassonografiaPayloadSchema>;
 /** Every payload version a prontuário may carry, keyed by `(specialty, schemaVersion)`. */
-export type SpecialtyPayload = ClinicaGeralPayload | AlergologiaPayload | UltrassonografiaPayload;
+export type SpecialtyPayload =
+  | ClinicaGeralPayload
+  | GeneralMedicineV2Payload
+  | AlergologiaPayload
+  | UltrassonografiaPayload;
+/** A payload written by the form engine: `{ specialty, schemaVersion, values }`. */
+export type FormEnginePayload = GeneralMedicineV2Payload;
 type SpecialtyPayloadInput =
   | z.input<typeof clinicaGeralPayloadSchema>
+  | z.input<typeof generalMedicineV2PayloadSchema>
   | z.input<typeof alergologiaPayloadSchema>
   | z.input<typeof ultrassonografiaPayloadSchema>;
 
 export const specialtyPayloadSchema = specialtyPayloadUnion<SpecialtyPayload, SpecialtyPayloadInput>([
   payloadVariant(clinicaGeralPayloadSchema),
+  payloadVariant(generalMedicineV2PayloadSchema),
   payloadVariant(alergologiaPayloadSchema),
   payloadVariant(ultrassonografiaPayloadSchema),
 ]);

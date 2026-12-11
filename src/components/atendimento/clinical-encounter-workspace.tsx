@@ -32,7 +32,7 @@ import { FormMismatchNotice } from "./clinical/form-mismatch-notice";
 import { usePromoteCode } from "./clinical/promote-code";
 import { ReferralPopover, ScheduleReturnButton } from "./clinical/referral-popover";
 import { SignConfirmModal } from "./clinical/sign-confirm-modal";
-import { draftFollowUpDays, draftFromRecord, emptyDraft, recordPayloadFromDraft, serializeDraft } from "./clinical/soap-draft";
+import { draftFollowUpDays, draftFromRecord, emptyDraft, recordPayloadFromDraft, serializeDraft, withPreloadedValues } from "./clinical/soap-draft";
 import { SoapEditor } from "./clinical/soap-editor";
 import { SpecialtySection } from "./clinical/specialty-section";
 import { proposedFollowUpDays } from "./clinical/close-encounter-dialog";
@@ -251,6 +251,7 @@ function EncounterWorkspace({
       }
 
       const saved = parsed.data.data;
+      if (current === null) store.updateField("specialtyPayload", (local) => withPreloadedValues(local, saved.specialtyPayload));
       recordRef.current = saved;
       setRecord(saved);
       setSaveProblem(null);
@@ -546,6 +547,8 @@ function EncounterWorkspace({
               <SpecialtySection
                 store={store}
                 patientId={encounter.patient.id}
+                patientBirthDate={encounter.patient.birthDate}
+                patientSex={encounter.patient.biologicalSex}
                 encounterId={encounter.id}
                 clinicalRecordId={record?.id ?? null}
                 disabled={isSigned}

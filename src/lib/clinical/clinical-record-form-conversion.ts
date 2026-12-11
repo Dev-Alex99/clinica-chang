@@ -96,13 +96,15 @@ export async function convertClinicalRecordForm(
       );
     }
 
-    const discardedFields = Object.entries(previousPayload)
+    const parsedPrevious = parsePersistedSpecialtyPayload(previousPayload);
+    // A form-engine payload keeps its fields under `values`.
+    const discardedFields = Object.entries("values" in parsedPrevious ? parsedPrevious.values : previousPayload)
       .filter(([key, value]) => !PAYLOAD_IDENTITY_FIELDS.has(key) && isFilled(value))
       .map(([key]) => key)
       .sort();
     const nextPayload = createDefaultSpecialtyPayload(toForm);
     const convertedAt = new Date();
-    const preservedText = convertedFormTextPtBr(parsePersistedSpecialtyPayload(previousPayload), convertedAt);
+    const preservedText = convertedFormTextPtBr(parsedPrevious, convertedAt);
     const objective =
       preservedText === null ? existing.objective : appendToObjective(existing.objective, preservedText);
     if (objective !== null && objective.length > MAX_OBJECTIVE_LENGTH) {

@@ -2,10 +2,13 @@
 
 import { useId } from "react";
 import type { ClinicaGeralPayload, SpecialtyPayload } from "@/lib/clinical/clinical-schemas";
+import type { FormPatientContext } from "@/lib/clinical/forms/form-definition";
+import { formDefinitionFor } from "@/lib/clinical/forms/form-registry";
 import { MEDICAL_FORM_KEY_LABELS } from "@/lib/clinical/specialty-form-key";
 import { PediatricDoseCalculator } from "./clinical-calculators";
 import { parseOptionalInt, VITAL_INPUT_CLASS } from "./vital-signs-section";
 import { AlergologiaForm } from "./alergologia-form";
+import { FormRenderer } from "./form-renderer";
 import { UltrassonografiaForm } from "./ultrassonografia-form";
 
 interface SpecialtyFormsProps {
@@ -15,6 +18,10 @@ interface SpecialtyFormsProps {
   readonly payload: SpecialtyPayload;
   /** Weight from the draft's vital signs, for the Clínica Geral dose calculator. */
   readonly weightKg?: number | null;
+  /** The patient the form's visibility rules read (age, sex); every field shows without it. */
+  readonly patient?: FormPatientContext | undefined;
+  /** The consultation date (`AAAA-MM-DD`, America/Bahia), for computed fields. */
+  readonly referenceDate: string;
   readonly disabled: boolean;
   readonly onChange: (next: SpecialtyPayload) => void;
 }
@@ -25,9 +32,12 @@ export function SpecialtyForms({
   clinicalRecordId,
   payload,
   weightKg,
+  patient,
+  referenceDate,
   disabled,
   onChange,
 }: SpecialtyFormsProps) {
+  const definition = "values" in payload ? formDefinitionFor(payload.specialty, payload.schemaVersion) : null;
   return (
     <section className="rounded-2xl border border-[#C3E7EC] bg-white p-4 shadow-2xs">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#E6F6F8] pb-2.5">
@@ -46,7 +56,21 @@ export function SpecialtyForms({
         </span>
       </div>
 
-      {payload.specialty === "CLINICA_GERAL" && (
+      {"values" in payload && definition !== null && (
+        <div className="space-y-3">
+          <FormRenderer
+            definition={definition}
+            values={payload.values}
+            {...(patient === undefined ? {} : { patient })}
+            referenceDate={referenceDate}
+            disabled={disabled}
+            onChange={(values) => onChange({ ...payload, values })}
+          />
+          {payload.specialty === "CLINICA_GERAL" && <PediatricDoseCalculator initialWeightKg={weightKg ?? null} />}
+        </div>
+      )}
+
+      {payload.specialty === "CLINICA_GERAL" && payload.schemaVersion === 1 && (
         <ClinicaGeralForm
           payload={payload}
           weightKg={weightKg ?? null}
@@ -77,6 +101,7 @@ export function SpecialtyForms({
   );
 }
 
+/** Clínica Geral v1, kept so drafts created before the form engine still open with their version. */
 interface ClinicaGeralFormProps {
   readonly payload: ClinicaGeralPayload;
   /** The weight of the O section's vital signs, which seeds the dose calculator. */

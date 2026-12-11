@@ -1,9 +1,15 @@
 import { eq } from "drizzle-orm";
-import { encounters, specialties } from "@/db/schema";
+import { encounters, patients, specialties } from "@/db/schema";
 import type { TenantTx } from "@/db/tenant-scope";
+import type { PatientChart } from "./chart-access";
 import { ClinicalValidationError } from "./clinical-errors";
 import { specialtyPayloadSchema } from "./clinical-schemas";
 import type { SpecialtyPayload } from "./clinical-schemas";
+import { formPatientContext } from "./forms/form-definition";
+import type { FormPatientContext } from "./forms/form-definition";
+import { formHistoryPrefill } from "./forms/form-history-service";
+import { formValuesSchema } from "./forms/form-payload-schema";
+import { formDefinitionFor } from "./forms/form-registry";
 import { formKeyForPayloadSchemaKey } from "./specialty-form-key";
 import type { MedicalFormKey } from "./specialty-form-key";
 
@@ -12,31 +18,85 @@ export async function encounterFormKey(
   tx: TenantTx,
   encounterId: string,
 ): Promise<MedicalFormKey | null> {
-  const [specialty] = await tx
-    .select({ payloadSchemaKey: specialties.payloadSchemaKey })
+  return (await encounterForm(tx, encounterId)).formKey;
+}
+
+async function encounterForm(
+  tx: TenantTx,
+  encounterId: string,
+): Promise<{ readonly formKey: MedicalFormKey | null; readonly patient: FormPatientContext | null }> {
+  const [row] = await tx
+    .select({
+      payloadSchemaKey: specialties.payloadSchemaKey,
+      birthDate: patients.birthDate,
+      biologicalSex: patients.biologicalSex,
+    })
     .from(encounters)
     .innerJoin(specialties, eq(encounters.specialtyId, specialties.id))
+    .innerJoin(patients, eq(encounters.patientId, patients.id))
     .where(eq(encounters.id, encounterId))
     .limit(1);
-  return formKeyForPayloadSchemaKey(specialty?.payloadSchemaKey ?? null);
+  return {
+    formKey: formKeyForPayloadSchemaKey(row?.payloadSchemaKey ?? null),
+    patient: row === undefined ? null : formPatientContext(row.birthDate, row.biologicalSex, new Date()),
+  };
 }
 
 /**
  * Rejects (422 `SPECIALTY_FORM_MISMATCH`) a prontuário payload whose form is not the one
  * configured for the specialty of its encounter. The prontuário never chooses its own form.
+ * A form-engine payload is also checked against the patient (spec 04, D5): a value in a field
+ * that does not apply to their age or sex is refused (422). Answers the patient it checked against.
  */
 export async function assertPayloadMatchesEncounterForm(
   tx: TenantTx,
   encounterId: string,
   payload: SpecialtyPayload,
-): Promise<void> {
-  if (payload.specialty !== (await encounterFormKey(tx, encounterId))) {
+): Promise<FormPatientContext | null> {
+  const { formKey, patient } = await encounterForm(tx, encounterId);
+  if (payload.specialty !== formKey) {
     throw new ClinicalValidationError(
       "O formulário clínico enviado não corresponde à especialidade do atendimento.",
       undefined,
       "SPECIALTY_FORM_MISMATCH",
     );
   }
+  const definition = "values" in payload ? formDefinitionFor(payload.specialty, payload.schemaVersion) : null;
+  if (definition !== null && patient !== null) {
+    const checked = formValuesSchema(definition, patient).safeParse("values" in payload ? payload.values : {});
+    if (!checked.success) {
+      const [issue] = checked.error.issues;
+      const field = issue?.path.join(".") ?? "";
+      throw new ClinicalValidationError(
+        `${issue?.message ?? "Formulário clínico inválido."}${field.length > 0 ? ` (campo: ${field})` : ""}`,
+        "Form values do not apply to the patient",
+      );
+    }
+  }
+  return patient;
+}
+
+/**
+ * The payload a new prontuário is stored with: checked as {@link assertPayloadMatchesEncounterForm}
+ * does, with each history field the doctor left empty preloaded from the patient's current value
+ * (spec 04, OD5). Reads through the open chart of the encounter's patient.
+ */
+export async function newRecordSpecialtyPayload(
+  tx: TenantTx,
+  chart: PatientChart,
+  encounterId: string,
+  payload: SpecialtyPayload,
+): Promise<SpecialtyPayload> {
+  const patient = await assertPayloadMatchesEncounterForm(tx, encounterId, payload);
+  if (!("values" in payload)) {
+    return payload;
+  }
+  const definition = formDefinitionFor(payload.specialty, payload.schemaVersion);
+  if (definition === null) {
+    return payload;
+  }
+  const prefill = await formHistoryPrefill(tx, chart, definition, patient ?? undefined);
+  return { ...payload, values: { ...prefill, ...payload.values } };
 }
 
 /** A stored `specialty_payload`, validated on read (CODING_STANDARDS §2.3). */

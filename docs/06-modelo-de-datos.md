@@ -390,7 +390,7 @@ Prontuário médico estructurado (SOAP + `specialty_payload` JSONB) para especia
 | `secondary_cid10_codes` | `VARCHAR(10)[]` | `NOT NULL DEFAULT '{}'` | Diagnósticos secundarios CID-10 |
 | `ciap2_codes` | `VARCHAR(10)[]` | `NOT NULL DEFAULT '{}'` | Motivos/problemas CIAP-2 |
 | `schema_version` | `VARCHAR(60)` | `NOT NULL` | Versión del esquema de `specialty_payload` (p. ej., `general_medicine_v1`) |
-| `specialty_payload` | `JSONB` | `NOT NULL DEFAULT '{}'::jsonb` | Datos estructurados específicos de la especialidad (validados con Zod). Versionado por `(specialty, schemaVersion)` (spec 04, D5): la versión 1 de cada especialidad es el objeto plano anterior a la spec 04 (`{ specialty, schemaVersion: 1, ...campos }`), que se lee tal cual para que ningún `content_hash` firmado cambie; toda versión posterior usa el sobre `{ specialty, schemaVersion, values }`. Una versión publicada no se modifica. Al firmar, cada versión declara sus campos medibles, que `recordConsultationObservations` escribe en `observations` junto con los sinais vitais (las versiones 1 solo proyectan `vital_signs`) |
+| `specialty_payload` | `JSONB` | `NOT NULL DEFAULT '{}'::jsonb` | Datos estructurados específicos de la especialidad (validados con Zod). Versionado por `(specialty, schemaVersion)` (spec 04, D5): la versión 1 de cada especialidad es el objeto plano anterior a la spec 04 (`{ specialty, schemaVersion: 1, ...campos }`), que se lee tal cual para que ningún `content_hash` firmado cambie; toda versión posterior usa el sobre `{ specialty, schemaVersion, values }`, cuyo esquema se compila desde la definición del formulario (`formPayloadSchema`, ADR 0005). Una versión publicada no se modifica. Al firmar, los campos de la definición con `observationCode` se escriben en `observations` junto con los sinais vitais (las versiones 1 solo proyectan `vital_signs`); un antecedente (`HISTORY`) solo escribe fila si cambió. Los campos `computed` nunca se guardan |
 | `status` | `VARCHAR(10)` | `NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT','SIGNED'))` | Estado de firma |
 | `signed_at` | `TIMESTAMPTZ` | `NULL` | Marca temporal de cierre/firma |
 | `content_hash` | `CHAR(64)` | `NULL` | Hash SHA-256 canónico del registro firmado (detección de alteración) |
@@ -405,6 +405,19 @@ Prontuário médico estructurado (SOAP + `specialty_payload` JSONB) para especia
   - `INDEX idx_clinical_records_payload_gin ON clinical_records USING GIN (specialty_payload jsonb_path_ops);`
 
 ##### Ejemplos de `specialty_payload` (validados por Zod en aplicación)
+
+- **`general_medicine_v2`** (Clínica Geral sobre el motor de formularios, spec 04 D5; los prontuários nuevos de Clínica Geral la usan, los `general_medicine_v1` existentes se leen, guardan y firman con su versión):
+  ```json
+  {
+    "specialty": "CLINICA_GERAL",
+    "schemaVersion": 2,
+    "values": {
+      "followUpDays": 30,
+      "physicalExam": "ACV: RCR 2T, BNF, sem sopros. AR: MV+ sem RA."
+    }
+  }
+  ```
+  `values` solo admite los campos de la definición (`src/lib/clinical/forms/definitions/general-medicine-v2.ts`); no tiene `vitals` (los sinais vitais están en `vital_signs`). Cada tipo de campo guarda: `quantity` un número, `coded` el código de la opción (o la lista, si es múltiple), `date` `AAAA-MM-DD`, `text` el texto recortado, `checklist` la lista de ids marcados, `repeatable` una lista de objetos con sus subcampos; `null` vacía un campo. Un campo que no se aplica a la edad o el sexo del paciente se rechaza con 422 si llega con valor.
 
 - **`allergy_immunology_v1`** (Alergologia / Imunologia):
   ```json

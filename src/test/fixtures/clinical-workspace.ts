@@ -33,6 +33,7 @@ export const encounter: EncounterWorkspaceData = {
     birthDate: "1980-05-20",
     cpf: null,
     cns: null,
+    biologicalSex: "FEMALE",
   },
   specialty: { id: SPECIALTY_ID, code: "CLINICA_GERAL", namePt: "Clínica Geral", defaultFollowUpDays: null },
   formKey: "CLINICA_GERAL",

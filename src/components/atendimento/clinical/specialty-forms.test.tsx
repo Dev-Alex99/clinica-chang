@@ -43,6 +43,7 @@ function renderSpecialtyForm(initial: SpecialtyPayload): {
         encounterId={ENCOUNTER_ID}
         clinicalRecordId={null}
         payload={changes.at(-1) ?? initial}
+        referenceDate="2026-12-11"
         disabled={false}
         onChange={(next) => {
           changes.push(next);
@@ -104,7 +105,24 @@ describe("Ultrassom quick templates", () => {
 });
 
 describe("Clínica Geral form", () => {
-  it("records the follow-up days and leaves the vital signs to the O section", async () => {
+  it("paints v2 on the form engine with the same fields, and keeps the dose calculator", async () => {
+    const user = userEvent.setup();
+    const { changes } = renderSpecialtyForm({ specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} });
+
+    await user.type(screen.getByLabelText("Retorno (dias)"), "30");
+    await user.type(screen.getByLabelText("Exame Físico Detalhado"), "ACV");
+
+    expect(changes.at(-1)).toEqual({
+      specialty: "CLINICA_GERAL",
+      schemaVersion: 2,
+      values: { followUpDays: 30, physicalExam: "ACV" },
+    });
+    expect(screen.getByText("Formulário: Clínica Geral")).toBeDefined();
+    expect(screen.queryByLabelText("PA Sistólica (mmHg)")).toBeNull();
+    expect(screen.getAllByRole("heading").map((heading) => heading.textContent)).toContain("Seção Clínica da Especialidade");
+  });
+
+  it("still opens a v1 draft with its own version: records the follow-up days and leaves the vital signs to the O section", async () => {
     const user = userEvent.setup();
     const { changes } = renderSpecialtyForm({ specialty: "CLINICA_GERAL", schemaVersion: 1 });
 

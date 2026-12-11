@@ -449,7 +449,7 @@ describe("Clinical records and addendums integration tests", () => {
 
     expect(updated.status).toBe("DRAFT");
     expect(updated.plan).toContain("retorno em 15 dias");
-    if (updated.specialtyPayload.specialty === "CLINICA_GERAL") {
+    if (updated.specialtyPayload.specialty === "CLINICA_GERAL" && updated.specialtyPayload.schemaVersion === 1) {
       expect(updated.specialtyPayload.followUpDays).toBe(15);
     }
 
@@ -550,7 +550,7 @@ describe("Clinical records and addendums integration tests", () => {
           specialtyPayload: {
             specialty: "CLINICA_GERAL",
             // @ts-expect-error testing invalid schemaVersion rejection
-            schemaVersion: 2,
+            schemaVersion: 9,
           },
         },
         clientMeta,

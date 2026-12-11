@@ -41,7 +41,7 @@ function hasAnyVitalSign(vitals: VitalsInput): boolean {
 
 /** The payload without the legacy Clínica Geral `vitals`, which the workspace no longer writes. */
 function withoutLegacyVitals(payload: SpecialtyPayload): SpecialtyPayload {
-  if (payload.specialty !== "CLINICA_GERAL" || payload.vitals === undefined) {
+  if (payload.specialty !== "CLINICA_GERAL" || payload.schemaVersion !== 1 || payload.vitals === undefined) {
     return payload;
   }
   const { specialty, schemaVersion, physicalExam, followUpDays } = payload;
@@ -60,7 +60,7 @@ export function draftFromRecord(record: ClinicalRecordDto): SoapDraft {
     // Drafts saved before spec 03 kept the vital signs in the Clínica Geral payload.
     vitalSigns: vitalsFromSnapshot(
       record.vitalSigns ??
-        (record.specialtyPayload.specialty === "CLINICA_GERAL" ? record.specialtyPayload.vitals : null),
+        ("vitals" in record.specialtyPayload ? record.specialtyPayload.vitals : null),
     ),
     specialtyPayload: withoutLegacyVitals(record.specialtyPayload),
     copyForward: record.copyForward ?? null,
@@ -104,7 +104,24 @@ export function recordPayloadFromDraft(draft: SoapDraft) {
   };
 }
 
-/** The "Retorno em (dias)" of the draft's clinical form, when it has one (Clínica Geral). */
+/**
+ * The local payload plus the values the server preloaded when it created the prontuário (history
+ * fields, spec 04 OD5) that the doctor has not filled since; the same payload when there are none.
+ */
+export function withPreloadedValues(local: SpecialtyPayload, saved: SpecialtyPayload): SpecialtyPayload {
+  if (!("values" in local) || !("values" in saved) || local.schemaVersion !== saved.schemaVersion) {
+    return local;
+  }
+  const preloaded = Object.entries(saved.values).filter(([id]) => local.values[id] === undefined);
+  return preloaded.length === 0 ? local : { ...local, values: { ...Object.fromEntries(preloaded), ...local.values } };
+}
+
+/** The "Retorno em (dias)" of the draft's clinical form, when it has one (Clínica Geral v1 and v2). */
 export function draftFollowUpDays(draft: SoapDraft): number | null {
-  return draft.specialtyPayload.specialty === "CLINICA_GERAL" ? (draft.specialtyPayload.followUpDays ?? null) : null;
+  const payload = draft.specialtyPayload;
+  if (payload.specialty !== "CLINICA_GERAL") {
+    return null;
+  }
+  const days = payload.schemaVersion === 1 ? payload.followUpDays : payload.values["followUpDays"];
+  return typeof days === "number" ? days : null;
 }
