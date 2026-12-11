@@ -19,6 +19,7 @@ const reportImagesSchema = z.object({
   frozen: z.boolean(),
   maxReportImages: z.number().int(),
   images: z.array(reportImageSchema),
+  removedAttachmentIds: z.array(z.string()),
 });
 
 export type ReportImage = z.infer<typeof reportImageSchema>;
@@ -57,6 +58,16 @@ export function uploadReportImages(clinicalRecordId: string, files: readonly Fil
     body.append("files", file);
   }
   return call(imagesPath(clinicalRecordId), { method: "POST", body }, z.array(reportImageSchema), "Não foi possível enviar as imagens.");
+}
+
+/** Removes one image from the draft's report (review N4); answers the report's images. */
+export function removeReportImage(clinicalRecordId: string, imageId: string): Promise<ApiResult<ReportImages>> {
+  return call(
+    `${imagesPath(clinicalRecordId)}/${encodeURIComponent(imageId)}`,
+    { method: "DELETE" },
+    reportImagesSchema,
+    "Não foi possível remover a imagem do laudo.",
+  );
 }
 
 export interface ImageArrangement {

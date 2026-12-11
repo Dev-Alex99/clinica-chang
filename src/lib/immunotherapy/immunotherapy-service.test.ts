@@ -192,6 +192,22 @@ describe("Immunotherapy courses and doses, applied by the doctor (spec 04, ticke
     await expect(dose(courseId, encounterId)).rejects.toBeInstanceOf(ImmunotherapyNotAvailableError);
   });
 
+  it("checks chart access before saying an encounter is Psychology (review N14)", async () => {
+    const psychologySpecialtyId = await clinic.fixtures.specialty({ recordDomain: "PSYCHOLOGY" });
+    const psychologist = await clinic.fixtures.professional({ councilType: "CRP" });
+    const patientId = await clinic.fixtures.patient();
+    const encounterId = await clinic.fixtures.encounter({
+      patientId,
+      professionalId: psychologist.professionalId,
+      specialtyId: psychologySpecialtyId,
+      roomId: graph.roomId,
+    });
+
+    const refusal = getEncounterImmunotherapy(clinic.scope, doctor, encounterId, CLIENT_META);
+    await expect(refusal).rejects.not.toBeInstanceOf(ImmunotherapyNotAvailableError);
+    await expect(refusal).rejects.toMatchObject({ statusCode: 403 });
+  });
+
   it("refuses a dose outside a consultation in progress", async () => {
     const courseId = await newCourse();
     const waitingEncounterId = await clinic.fixtures.encounter({

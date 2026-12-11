@@ -1,4 +1,5 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
+import { lockClinicalRecord } from "@/db/row-locks";
 import { attachments, clinicalRecordImages, clinicalRecords } from "@/db/schema";
 import type { TenantTx } from "@/db/tenant-scope";
 import type { AttachmentStorage } from "@/lib/attachments/attachment-service";
@@ -18,7 +19,9 @@ export interface PdfReportImage {
 /**
  * The images chosen for the laudo of `encounterId`'s record, read through the patient's chart in
  * the issuing transaction: at most {@link MAX_REPORT_PDF_IMAGES}, in the report's order. An
- * encounter without a record, or without chosen images, gives none.
+ * encounter without a record, or without chosen images, gives none. The record is locked first
+ * (level 3, after the issuance's encounter), so a draft's images being added, arranged or removed
+ * are waited for and the PDF embeds the committed choice (review N11).
  */
 export async function loadReportImagesForPdf(
   tx: TenantTx,
@@ -26,6 +29,14 @@ export async function loadReportImagesForPdf(
   encounterId: string,
   storage: AttachmentStorage,
 ): Promise<readonly PdfReportImage[]> {
+  const [record] = await tx
+    .select({ id: clinicalRecords.id })
+    .from(clinicalRecords)
+    .where(and(eq(clinicalRecords.encounterId, encounterId), eq(clinicalRecords.patientId, chart.patientId)))
+    .limit(1);
+  if (record === undefined || (await lockClinicalRecord(tx, record.id)) === null) {
+    return [];
+  }
   const rows = await tx
     .select({
       imageId: clinicalRecordImages.id,
@@ -34,13 +45,13 @@ export async function loadReportImagesForPdf(
       storageKey: attachments.storageKey,
     })
     .from(clinicalRecordImages)
-    .innerJoin(clinicalRecords, eq(clinicalRecords.id, clinicalRecordImages.clinicalRecordId))
     .innerJoin(attachments, eq(attachments.id, clinicalRecordImages.attachmentId))
     .where(
       and(
-        eq(clinicalRecords.encounterId, encounterId),
+        eq(clinicalRecordImages.clinicalRecordId, record.id),
         eq(clinicalRecordImages.patientId, chart.patientId),
         eq(clinicalRecordImages.includeInReport, true),
+        isNull(clinicalRecordImages.removedAt),
       ),
     )
     .orderBy(asc(clinicalRecordImages.position))

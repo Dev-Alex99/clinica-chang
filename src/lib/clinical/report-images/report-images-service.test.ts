@@ -18,10 +18,10 @@ import { REPORT_TEST_JPEG, REPORT_TEST_PNG } from "@/test/fixtures/report-images
 import { doctorActor, secretaryActor } from "@/test/test-actors";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { EncounterGraph, TestClinic, TestDatabases } from "@/test/test-clinic";
-import { ReportImagesChangedError, ReportImageValidationError } from "./report-image-errors";
+import { ReportImageNotFoundError, ReportImagesChangedError, ReportImageValidationError } from "./report-image-errors";
 import { MAX_REPORT_PDF_IMAGES, REPORT_IMAGE_MAX_BYTES } from "./report-image-schemas";
 import type { ReportImageDto, ReportImageUpload } from "./report-image-schemas";
-import { addReportImages, arrangeReportImages, listReportImages } from "./report-images-service";
+import { addReportImages, arrangeReportImages, listReportImages, removeReportImage } from "./report-images-service";
 
 const CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-report-images" };
 const FROZEN = "42501";
@@ -242,7 +242,150 @@ describe("Images of the ultrasound report (spec 04, D8; ticket 19)", () => {
     await expect(listReportImages(otherClinic.scope, doctor, recordId, CLIENT_META)).rejects.toBeInstanceOf(ClinicalRecordNotFoundError);
   });
 
+  it("removes an image from a draft: out of the report and the PDF, the order closed up, audited (review N4)", async () => {
+    const recordId = await newDraftRecord();
+    const [a, b, c] = await add(recordId, [jpeg("a.jpg"), jpeg("b.jpg"), jpeg("c.jpg")]);
+    if (a === undefined || b === undefined || c === undefined) {
+      throw new Error("three images expected");
+    }
+
+    const after = await removeReportImage(clinic.scope, doctor, recordId, b.id, CLIENT_META);
+
+    expect(after.images.map((image) => [image.fileName, image.position])).toEqual([
+      ["a.jpg", 1],
+      ["c.jpg", 2],
+    ]);
+    // Its file stays in the chart (attachments are append-only) but is never offered as an earlier image.
+    expect(after.removedAttachmentIds).toEqual([b.attachmentId]);
+    const [row] = await databases.owner.select().from(clinicalRecordImages).where(eq(clinicalRecordImages.id, b.id));
+    expect(row).toMatchObject({ includeInReport: false, removedByUserId: doctor.userId });
+    expect(row?.removedAt).toBeInstanceOf(Date);
+    const [audit] = await databases.owner
+      .select({ metadata: auditLogs.metadata })
+      .from(auditLogs)
+      .where(and(eq(auditLogs.action, "CLINICAL_RECORD_IMAGE_REMOVED"), eq(auditLogs.resourceId, b.id)));
+    expect(audit?.metadata).toMatchObject({ clinicalRecordId: recordId, attachmentId: b.attachmentId, accessBasis: expect.any(String) });
+
+    const [d] = await add(recordId, [jpeg("d.jpg")]);
+    expect(d?.position).toBe(3);
+    await expect(removeReportImage(clinic.scope, doctor, recordId, b.id, CLIENT_META)).rejects.toBeInstanceOf(
+      ReportImagesChangedError,
+    );
+    await expect(
+      arrangeReportImages(clinic.scope, doctor, recordId, { images: arrangement((await list(recordId)).images) }, CLIENT_META),
+    ).resolves.toMatchObject({ images: [{ id: a.id }, { id: c.id }, { id: d?.id }] });
+  });
+
+  it("keeps a removed image removed and never deletes one, for the app role (review N4)", async () => {
+    const recordId = await newDraftRecord();
+    const [a] = await add(recordId, [jpeg("a.jpg")]);
+    if (a === undefined) {
+      throw new Error("image expected");
+    }
+    await removeReportImage(clinic.scope, doctor, recordId, a.id, CLIENT_META);
+
+    const attempts = [
+      () =>
+        clinic.scope.run((tx) =>
+          tx.update(clinicalRecordImages).set({ removedAt: null, removedByUserId: null }).where(eq(clinicalRecordImages.id, a.id)),
+        ),
+      () => clinic.scope.run((tx) => tx.delete(clinicalRecordImages).where(eq(clinicalRecordImages.id, a.id))),
+    ];
+    for (const attempt of attempts) {
+      const error: unknown = await attempt().then(
+        () => null,
+        (reason: unknown) => reason,
+      );
+      expect(pgErrorCode(error)).toBe(FROZEN);
+    }
+  });
+
+  it("refuses to remove an image of a signed record (409) or of another record (404)", async () => {
+    const recordId = await newDraftRecord();
+    const otherRecordId = await newDraftRecord();
+    const [a] = await add(recordId, [jpeg("a.jpg")]);
+    if (a === undefined) {
+      throw new Error("image expected");
+    }
+
+    await expect(removeReportImage(clinic.scope, doctor, otherRecordId, a.id, CLIENT_META)).rejects.toBeInstanceOf(
+      ReportImageNotFoundError,
+    );
+    await sign(recordId);
+    await expect(removeReportImage(clinic.scope, doctor, recordId, a.id, CLIENT_META)).rejects.toBeInstanceOf(
+      ClinicalRecordImmutableError,
+    );
+    expect((await list(recordId)).images.map((image) => image.id)).toEqual([a.id]);
+  });
+
   describe("races (raceBehindLock)", () => {
+    it("removes an image once when two removals race: the other answers 409", async () => {
+      const recordId = await newDraftRecord();
+      const [a] = await add(recordId, [jpeg("a.jpg"), jpeg("b.jpg")]);
+      if (a === undefined) {
+        throw new Error("image expected");
+      }
+
+      const outcomes = await raceBehindLock({
+        observer: databases.owner,
+        open: inScope(clinic.scope),
+        hold: (tx) => lockClinicalRecord(tx, recordId),
+        racers: [
+          () => removeReportImage(clinic.scope, doctor, recordId, a.id, CLIENT_META),
+          () => removeReportImage(clinic.scope, doctor, recordId, a.id, CLIENT_META),
+        ],
+      });
+
+      expect(fulfilledValue(outcomes[0])).toMatchObject({ images: [{ fileName: "b.jpg", position: 1 }] });
+      expect(rejectionReason(outcomes[1])).toBeInstanceOf(ReportImagesChangedError);
+    });
+
+    it("refuses with 409 a removal racing the signature", async () => {
+      const recordId = await newDraftRecord();
+      const [a] = await add(recordId, [jpeg("a.jpg")]);
+      if (a === undefined) {
+        throw new Error("image expected");
+      }
+
+      const [outcome] = await raceBehindLock({
+        observer: databases.owner,
+        open: inScope(clinic.scope),
+        hold: async (tx) => {
+          await lockClinicalRecord(tx, recordId);
+          await tx.update(clinicalRecords).set(signed).where(eq(clinicalRecords.id, recordId));
+        },
+        racers: [() => removeReportImage(clinic.scope, doctor, recordId, a.id, CLIENT_META)],
+      });
+
+      expect(rejectionReason(outcome)).toBeInstanceOf(ClinicalRecordImmutableError);
+      expect((await list(recordId)).images.map((image) => image.id)).toEqual([a.id]);
+    });
+
+    it("makes a write that skipped the record lock wait for the signature, then refuses it (review N3)", async () => {
+      const recordId = await newDraftRecord();
+      const [a] = await add(recordId, [jpeg("a.jpg")]);
+      if (a === undefined) {
+        throw new Error("image expected");
+      }
+
+      const [outcome] = await raceBehindLock({
+        observer: databases.owner,
+        open: inScope(clinic.scope),
+        hold: async (tx) => {
+          await lockClinicalRecord(tx, recordId);
+          await tx.update(clinicalRecords).set(signed).where(eq(clinicalRecords.id, recordId));
+        },
+        racers: [
+          () =>
+            clinic.scope.run((tx) =>
+              tx.update(clinicalRecordImages).set({ caption: "Sem trava" }).where(eq(clinicalRecordImages.id, a.id)),
+            ),
+        ],
+      });
+
+      expect(pgErrorCode(rejectionReason(outcome))).toBe(FROZEN);
+    });
+
     it("numbers two simultaneous first uploads one after the other", async () => {
       const recordId = await newDraftRecord();
 

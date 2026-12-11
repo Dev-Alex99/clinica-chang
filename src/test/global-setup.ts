@@ -40,9 +40,10 @@ export async function provideTestDatabase(project: TestProject, databaseUrl: str
 
 /**
  * Loads the bundled CID-10 / CIAP-2 catalog as the deploy bootstrap does, so searches and FKs see the
- * full DATASUS table, and upserts the observation codes the bootstrap ships (spec 04, D2). Idempotent: on an up-to-date database it changes (and locks) nothing.
+ * full DATASUS table, and upserts the observation codes the bootstrap ships (spec 04, D2). Idempotent: on an up-to-date database
+ * both syncs write no row (review N5), and take only their advisory locks.
  */
-async function loadReferenceCatalogs(databaseUrl: string): Promise<void> {
+export async function loadReferenceCatalogs(databaseUrl: string): Promise<void> {
   const pool = new Pool({ connectionString: databaseUrl, max: 1, options: `-c role=${OWNER_ROLE}` });
   try {
     const catalog = loadCidCiapCatalog(resolve(process.cwd(), CID_CIAP_CATALOG_PATH));

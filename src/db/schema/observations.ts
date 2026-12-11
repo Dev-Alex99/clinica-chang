@@ -206,8 +206,8 @@ export const observations = pgTable(
     }),
     foreignKey({
       name: "fk_observations_exam_order_id",
-      columns: [table.clinicId, table.examOrderId],
-      foreignColumns: [examOrders.clinicId, examOrders.id],
+      columns: [table.clinicId, table.examOrderId, table.patientId],
+      foreignColumns: [examOrders.clinicId, examOrders.id, examOrders.patientId],
     }),
     foreignKey({
       name: "fk_observations_supersedes_id",

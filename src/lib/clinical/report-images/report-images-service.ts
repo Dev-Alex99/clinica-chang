@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { lockClinicalRecord } from "@/db/row-locks";
 import { attachments, clinicalRecordImages, clinicalRecords } from "@/db/schema";
 import type { ClinicalRecord } from "@/db/schema";
@@ -17,7 +17,7 @@ import type { PatientChart } from "@/lib/clinical/chart-access";
 import { ClinicalRecordImmutableError, ClinicalRecordNotFoundError } from "@/lib/clinical/clinical-errors";
 import { recordAccessDenied, resolveActorRole } from "@/lib/documents/document-issuer";
 import { clinicObjectKey } from "@/lib/storage/clinic-object-store";
-import { ReportImagesChangedError, ReportImageValidationError } from "./report-image-errors";
+import { ReportImageNotFoundError, ReportImagesChangedError, ReportImageValidationError } from "./report-image-errors";
 import {
   arrangeReportImagesSchema,
   clinicalRecordIdParamSchema,
@@ -26,6 +26,7 @@ import {
   MAX_REPORT_IMAGES_PER_UPLOAD,
   MAX_REPORT_PDF_IMAGES,
   REPORT_IMAGE_MAX_BYTES,
+  reportImageIdParamSchema,
 } from "./report-image-schemas";
 import type {
   ArrangeReportImagesInput,
@@ -39,7 +40,8 @@ import type {
  * The images of a clinical record's report (spec 04, D8): uploaded several at a time, ordered,
  * captioned and chosen for the laudo PDF by the record's doctor, through the patient's chart, until
  * the signature freezes them (409 here, and the trigger of `clinical_record_images` in the base).
- * The secretary never reads them (`ultrasound_reports:read` is the doctor's).
+ * An image removed from a draft keeps its row, marked, out of the report (review N4). The secretary
+ * never reads them (`ultrasound_reports:read` is the doctor's).
  */
 
 const EXTENSIONS = { "image/jpeg": "jpg", "image/png": "png" } as const;
@@ -106,13 +108,36 @@ async function selectImages(tx: TenantTx, clinicalRecordId: string): Promise<Rep
     })
     .from(clinicalRecordImages)
     .innerJoin(attachments, eq(attachments.id, clinicalRecordImages.attachmentId))
-    .where(eq(clinicalRecordImages.clinicalRecordId, clinicalRecordId))
+    .where(and(eq(clinicalRecordImages.clinicalRecordId, clinicalRecordId), isNull(clinicalRecordImages.removedAt)))
     .orderBy(asc(clinicalRecordImages.position));
   return rows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }));
 }
 
-function imagesDto(record: ClinicalRecord, images: readonly ReportImageDto[]): ReportImagesDto {
-  return { clinicalRecordId: record.id, frozen: record.status === "SIGNED", maxReportImages: MAX_REPORT_PDF_IMAGES, images };
+async function imagesDto(tx: TenantTx, record: ClinicalRecord, images: readonly ReportImageDto[]): Promise<ReportImagesDto> {
+  const removed = await tx
+    .select({ attachmentId: clinicalRecordImages.attachmentId })
+    .from(clinicalRecordImages)
+    .where(and(eq(clinicalRecordImages.clinicalRecordId, record.id), isNotNull(clinicalRecordImages.removedAt)))
+    .orderBy(asc(clinicalRecordImages.removedAt));
+  return {
+    clinicalRecordId: record.id,
+    frozen: record.status === "SIGNED",
+    maxReportImages: MAX_REPORT_PDF_IMAGES,
+    images,
+    removedAttachmentIds: removed.map((row) => row.attachmentId),
+  };
+}
+
+/** The report's images, not removed, renumbered 1..n in `orderedIds` order (every one of them, once). */
+async function writePositions(tx: TenantTx, clinicalRecordId: string, orderedIds: readonly string[]): Promise<void> {
+  const active = and(eq(clinicalRecordImages.clinicalRecordId, clinicalRecordId), isNull(clinicalRecordImages.removedAt));
+  await tx
+    .update(clinicalRecordImages)
+    .set({ position: sql`${clinicalRecordImages.position} + ${POSITION_SHIFT}` })
+    .where(active);
+  for (const [index, id] of orderedIds.entries()) {
+    await tx.update(clinicalRecordImages).set({ position: index + 1 }).where(eq(clinicalRecordImages.id, id));
+  }
 }
 
 /** Commits an ACCESS_DENIED for a refusal met inside the transaction, which rolled it back. */
@@ -190,7 +215,7 @@ export async function listReportImages(
       userAgent: clientMeta.userAgent,
       metadata: { clinicalRecordId: recordId, resultCount: images.length, ...chartAccessAuditMetadata(chart) },
     });
-    return imagesDto(record, images);
+    return imagesDto(tx, record, images);
   });
 }
 
@@ -250,7 +275,7 @@ export async function addReportImages(
         const existing = await tx
           .select({ position: clinicalRecordImages.position, includeInReport: clinicalRecordImages.includeInReport })
           .from(clinicalRecordImages)
-          .where(eq(clinicalRecordImages.clinicalRecordId, recordId));
+          .where(and(eq(clinicalRecordImages.clinicalRecordId, recordId), isNull(clinicalRecordImages.removedAt)));
         if (existing.length + stored.length > MAX_REPORT_IMAGES_PER_RECORD) {
           throw new ReportImageValidationError(
             "REPORT_IMAGE_LIMIT",
@@ -305,6 +330,7 @@ export async function addReportImages(
               mimeType: item.mimeType,
               sizeBytes: item.file.data.byteLength,
               sha256Checksum: item.sha256,
+              ...chartAccessAuditMetadata(chart),
             },
           });
         }
@@ -347,21 +373,22 @@ export async function arrangeReportImages(
       const current = await tx
         .select({ id: clinicalRecordImages.id })
         .from(clinicalRecordImages)
-        .where(eq(clinicalRecordImages.clinicalRecordId, recordId));
+        .where(and(eq(clinicalRecordImages.clinicalRecordId, recordId), isNull(clinicalRecordImages.removedAt)));
       const named = new Set(parsed.images.map((image) => image.id));
       if (current.length !== parsed.images.length || current.some((image) => !named.has(image.id))) {
         throw new ReportImagesChangedError(recordId);
       }
 
       const updatedAt = new Date();
-      await tx
-        .update(clinicalRecordImages)
-        .set({ position: sql`${clinicalRecordImages.position} + ${POSITION_SHIFT}` })
-        .where(eq(clinicalRecordImages.clinicalRecordId, recordId));
-      for (const [index, image] of parsed.images.entries()) {
+      await writePositions(
+        tx,
+        recordId,
+        parsed.images.map((image) => image.id),
+      );
+      for (const image of parsed.images) {
         await tx
           .update(clinicalRecordImages)
-          .set({ position: index + 1, caption: image.caption, includeInReport: image.includeInReport, updatedAt })
+          .set({ caption: image.caption, includeInReport: image.includeInReport, updatedAt })
           .where(eq(clinicalRecordImages.id, image.id));
       }
       await recordAuditEvent(tx, {
@@ -381,7 +408,76 @@ export async function arrangeReportImages(
           ...chartAccessAuditMetadata(chart),
         },
       });
-      return imagesDto(record, await selectImages(tx, recordId));
+      return imagesDto(tx, record, await selectImages(tx, recordId));
+    }),
+  );
+}
+
+/**
+ * Removes one image from a draft's report (review N4): its row stays, marked removed and out of the
+ * PDF, and the images after it close up the order. Its file stays in the chart, since attachments
+ * are never deleted. Audited as `CLINICAL_RECORD_IMAGE_REMOVED`; an image already removed (another
+ * window) is a 409, one of another record a 404.
+ */
+export async function removeReportImage(
+  scope: TenantScope,
+  actor: AuthActor,
+  clinicalRecordId: string,
+  imageId: string,
+  clientMeta: RequestClientMetadata,
+): Promise<ReportImagesDto> {
+  const recordId = clinicalRecordIdParamSchema.parse(clinicalRecordId);
+  const parsedImageId = reportImageIdParamSchema.parse(imageId);
+  await authorize(scope, actor, "update", recordId, clientMeta);
+
+  return auditRefusalAfterRollback(
+    scope,
+    actor,
+    recordId,
+    clientMeta,
+    scope.run(async (tx) => {
+      const { record, chart } = await openRecord(tx, actor, await lockClinicalRecord(tx, recordId), recordId);
+      assertEditable(actor, record);
+      const [image] = await tx
+        .select({ id: clinicalRecordImages.id, attachmentId: clinicalRecordImages.attachmentId, removedAt: clinicalRecordImages.removedAt })
+        .from(clinicalRecordImages)
+        .where(and(eq(clinicalRecordImages.id, parsedImageId), eq(clinicalRecordImages.clinicalRecordId, recordId)))
+        .limit(1);
+      if (image === undefined) {
+        throw new ReportImageNotFoundError(parsedImageId);
+      }
+      if (image.removedAt !== null) {
+        throw new ReportImagesChangedError(recordId);
+      }
+
+      const removedAt = new Date();
+      await tx
+        .update(clinicalRecordImages)
+        .set({ removedAt, removedByUserId: actor.userId, includeInReport: false, updatedAt: removedAt })
+        .where(eq(clinicalRecordImages.id, image.id));
+      const remaining = await selectImages(tx, recordId);
+      await writePositions(
+        tx,
+        recordId,
+        remaining.map((item) => item.id),
+      );
+      await recordAuditEvent(tx, {
+        actorId: actor.userId,
+        actorRole: resolveActorRole(actor),
+        action: "CLINICAL_RECORD_IMAGE_REMOVED",
+        resourceType: "clinical_record_image",
+        resourceId: image.id,
+        patientId: chart.patientId,
+        ipAddress: clientMeta.ipAddress,
+        userAgent: clientMeta.userAgent,
+        metadata: {
+          clinicalRecordId: recordId,
+          attachmentId: image.attachmentId,
+          remainingCount: remaining.length,
+          ...chartAccessAuditMetadata(chart),
+        },
+      });
+      return imagesDto(tx, record, await selectImages(tx, recordId));
     }),
   );
 }

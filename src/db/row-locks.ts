@@ -23,11 +23,17 @@ import type { TenantTx } from "./tenant-scope";
  *      (medications in use, active problems), so a check-then-insert cannot run twice at once;
  *      also before finding or creating an external result's exam order;
  *   6. the exam order row ({@link lockExamOrder}): before reading its current lab values and
- *      writing new ones or changing its status (spec 04, D4).
+ *      writing new ones or changing its status (spec 04, D4);
+ *   7. the patient's allergy rows `FOR SHARE` (`buildAnaphylaxisPlan`, documents): read last, after
+ *      the issuance's encounter `FOR SHARE` (level 2), so an allergy being changed is waited for and
+ *      read as committed. An allergy's writer (`updatePatientAllergy`) locks that one row `FOR UPDATE`
+ *      and takes no other lock after it.
  *
  * A transaction may skip levels, never go back up one. The row locks are `FOR NO KEY UPDATE`: they
  * serialize the writers but not the foreign-key checks (`FOR KEY SHARE`) of rows that reference the
- * locked one, which a transaction may already hold when it takes the lock.
+ * locked one, which a transaction may already hold when it takes the lock. The two `FOR SHARE`
+ * reads (the issuance's encounter at level 2, the allergies at level 7) block writers of those rows
+ * only, and sit at their level like any other lock.
  */
 
 /** Only this module holds it, so only {@link lockEncounter} mints a {@link LockedEncounter}. */

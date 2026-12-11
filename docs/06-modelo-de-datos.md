@@ -669,7 +669,7 @@ Imunoterapia alérgeno-específica del paciente (spec 04, D7, OD8): el extracto,
 | `started_by_user_id` | `UUID` | `NOT NULL FK -> users(id)` | Quien lo inició |
 | `created_at` / `updated_at` | `TIMESTAMPTZ` | `NOT NULL` | `updated_at` es el bloqueo optimista de la edición |
 
-- **Edición**: el médico cambia lote, concentración, fase, intervalo y estado (`IMMUNOTHERAPY_COURSE_UPDATED`); un curso `COMPLETED` o `STOPPED` responde `409 IMMUNOTHERAPY_COURSE_CLOSED`, y una edición sobre una versión vieja `409 IMMUNOTHERAPY_COURSE_STALE`. Nunca se borra: el rol de la app tiene `SELECT, INSERT, UPDATE`.
+- **Edición**: el médico cambia lote, concentración, fase, intervalo y estado (`IMMUNOTHERAPY_COURSE_UPDATED`); un curso `COMPLETED` o `STOPPED` responde `409 IMMUNOTHERAPY_COURSE_CLOSED`, y una edición sobre una versión vieja `409 IMMUNOTHERAPY_COURSE_STALE`. Nunca se borra: el rol de la app tiene `SELECT, INSERT` y `UPDATE` solo sobre las columnas que el médico cambia (`lot_number`, `concentration`, `phase`, `schedule_description`, `interval_days`, `status`, `updated_at`; migración `0062`, revisión N2), nunca sobre el paciente ni el autor. `UNIQUE (clinic_id, id, patient_id)` es la clave que referencian sus dosis.
 - **Próxima fecha**: el día de la clínica (America/Bahia) de la última dosis más `interval_days`, solo con el curso `ACTIVE` (`nextImmunotherapyDoseDate`). Alimenta el retorno que propone el cierre en un clic.
 
 #### `immunotherapy_doses`
@@ -679,7 +679,7 @@ Una aplicación, *append-only*, registrada por el médico que la aplicó durante
 |---|---|---|---|
 | `id` | `UUID` | `PK` (UUIDv7) | Identificador; `UNIQUE (clinic_id, id)` |
 | `clinic_id` | `UUID` | `NOT NULL DEFAULT app_current_clinic_id() FK -> clinics(id)` | Clínica |
-| `course_id` | `UUID` | `NOT NULL`, `FK (clinic_id, course_id) -> immunotherapy_courses` | Curso |
+| `course_id` | `UUID` | `NOT NULL`, `FK (clinic_id, course_id, patient_id) -> immunotherapy_courses` | Curso, del mismo paciente (revisión N2) |
 | `patient_id` | `UUID` | `NOT NULL`, `FK (clinic_id, patient_id) -> patients` | Paciente |
 | `encounter_id` | `UUID` | `NOT NULL`, `FK (clinic_id, encounter_id) -> encounters` | Atendimento `CALLED` o `IN_PROGRESS` del propio médico (nunca de Psicología: `422`) |
 | `dose_number` | `INTEGER` | `NOT NULL`, `>= 1`, `UNIQUE (clinic_id, course_id, dose_number)` | Número dentro del curso |
@@ -701,7 +701,7 @@ La reacción a una dosis, como fila de evento: nunca un `UPDATE` de la dosis. Un
 |---|---|---|---|
 | `id` | `UUID` | `PK` (UUIDv7) | Identificador; `UNIQUE (clinic_id, id)` |
 | `clinic_id` | `UUID` | `NOT NULL DEFAULT app_current_clinic_id() FK -> clinics(id)` | Clínica |
-| `dose_id` | `UUID` | `NOT NULL`, `FK (clinic_id, dose_id) -> immunotherapy_doses`, `UNIQUE (clinic_id, dose_id)` | Dosis |
+| `dose_id` | `UUID` | `NOT NULL`, `FK (clinic_id, dose_id, patient_id) -> immunotherapy_doses`, `UNIQUE (clinic_id, dose_id)` | Dosis, del mismo paciente (revisión N2) |
 | `patient_id` | `UUID` | `NOT NULL`, `FK (clinic_id, patient_id) -> patients` | Paciente |
 | `grade` | `immunotherapy_reaction_grade` | `NOT NULL` | `NONE`, `LOCAL`, `SYSTEMIC` (**gradación pendiente de validación clínica, Dra. Adalfa**) |
 | `detail` | `TEXT` | `CHECK`: nulo con `NONE`, obligatorio y no vacío con `LOCAL`/`SYSTEMIC` | Descripción del médico |
@@ -854,18 +854,20 @@ Imágenes del laudo de un prontuario (spec 04, D8; ticket 19): cada una es un ad
 |---|---|---|---|
 | `id` | `UUID` | `PK` (UUIDv7), `UNIQUE (clinic_id, id)` | Identificador |
 | `clinic_id` | `UUID` | `NOT NULL DEFAULT app_current_clinic_id()` | Clínica |
-| `clinical_record_id` | `UUID` | `NOT NULL`, `FK (clinic_id, clinical_record_id) -> clinical_records` | Prontuario |
+| `clinical_record_id` | `UUID` | `NOT NULL`, `FK (clinic_id, clinical_record_id, patient_id) -> clinical_records` | Prontuario, del mismo paciente (revisión N2) |
 | `patient_id` | `UUID` | `NOT NULL`, `FK (clinic_id, patient_id) -> patients` | Paciente (clave del `PatientChart`) |
-| `attachment_id` | `UUID` | `NOT NULL`, `FK (clinic_id, attachment_id) -> attachments`, `UNIQUE (clinic_id, attachment_id)` | Archivo |
-| `position` | `SMALLINT` | `NOT NULL CHECK (position >= 1)`, `UNIQUE (clinic_id, clinical_record_id, position)` | Orden en el laudo, desde 1 |
+| `attachment_id` | `UUID` | `NOT NULL`, `FK (clinic_id, attachment_id, patient_id) -> attachments`, `UNIQUE (clinic_id, attachment_id)` | Archivo, del mismo paciente |
+| `position` | `SMALLINT` | `NOT NULL CHECK (position >= 1)`; índice único parcial `(clinic_id, clinical_record_id, position) WHERE removed_at IS NULL` | Orden en el laudo, desde 1; una imagen retirada conserva el que tenía |
 | `caption` | `VARCHAR(300)` | `NULL`, no vacía | Leyenda |
 | `include_in_report` | `BOOLEAN` | `NOT NULL DEFAULT false` | El PDF del laudo la incrusta |
 | `added_by_user_id` | `UUID` | `FK -> users(id) NOT NULL` | Quién la subió |
+| `removed_at`, `removed_by_user_id` | `TIMESTAMPTZ`, `UUID` | `NULL`, los dos o ninguno; `FK -> users(id)` | Retirada del laudo en borrador (revisión N4) y quién la retiró |
 | `created_at`, `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | |
 
-- **Congelada con la firma:** el trigger `trg_clinical_record_images_signed` (`prevent_signed_record_image_mutation()`) rechaza (`42501`) todo `INSERT` o `UPDATE` cuando el prontuario está `SIGNED`, también para el propietario del esquema, y todo `DELETE`; una imagen nunca cambia de prontuario, paciente ni archivo. El rol de la app tiene `SELECT, INSERT, UPDATE`. El servicio responde antes `409 CLINICAL_RECORD_IMMUTABLE`.
+- **Congelada con la firma:** el trigger `trg_clinical_record_images_signed` (`prevent_signed_record_image_mutation()`) rechaza (`42501`) todo `INSERT` o `UPDATE` cuando el prontuario está `SIGNED`, también para el propietario del esquema, y todo `DELETE`; una imagen nunca cambia de prontuario, paciente ni archivo, y una retirada no vuelve. Lee el estado del prontuario `FOR SHARE` (migración `0062`, revisión N3), así que una escritura que no tomó el bloqueo del prontuario espera a la firma en curso y luego la ve. El rol de la app tiene `SELECT, INSERT, UPDATE`. El servicio responde antes `409 CLINICAL_RECORD_IMMUTABLE`.
+- **Retirar una imagen (revisión N4):** `DELETE /api/v1/clinical-records/{id}/images/{imageId}`, solo en borrador y por el médico del prontuario. La fila queda marcada (`removed_at`), sale del laudo y del PDF, y las siguientes cierran el orden. El archivo sigue en el prontuario, porque `attachments` es *append-only*; la lista de "Imagens anteriores" lo omite (`removedAttachmentIds`) y la exportación integral lo sigue listando. Una imagen ya retirada responde `409 REPORT_IMAGES_CHANGED`, la de otro prontuario `404`. Auditoría `CLINICAL_RECORD_IMAGE_REMOVED`.
 - **Límites:** el navegador comprime cada imagen a JPEG (lado mayor 1600 px); el servidor acepta solo JPEG o PNG de hasta 1 MB, 12 por envío y 40 por prontuario, y el PDF incrusta como máximo 8 imágenes elegidas (`MAX_REPORT_PDF_IMAGES`), así que un laudo emitido pesa pocos megabytes.
-- **Concurrencia:** subir y reorganizar bloquean la fila del prontuario (nivel 3 de `src/db/row-locks.ts`, `lockClinicalRecord`), igual que la firma: dos cargas simultáneas reciben posiciones consecutivas, dos reorganizaciones no dejan posiciones repetidas y la que compite con la firma recibe `409`.
+- **Concurrencia:** subir, reorganizar y retirar bloquean la fila del prontuario (nivel 3 de `src/db/row-locks.ts`, `lockClinicalRecord`), igual que la firma: dos cargas simultáneas reciben posiciones consecutivas, dos reorganizaciones no dejan posiciones repetidas, de dos retiradas de la misma imagen una recibe `409`, y la que compite con la firma recibe `409`. La emisión del PDF del laudo también bloquea el prontuario (revisión N11), así que incrusta la elección ya confirmada.
 - **PDF:** al emitir un `ULTRASOUND_REPORT`, el servicio de documentos lee por el `PatientChart` las imágenes elegidas del prontuario del atendimento, en orden, y las añade tras la firma en páginas "Imagens do exame", numeradas con su leyenda. `DOCUMENT_CREATED` registra `reportImageCount` y los ids.
 - **Auditoría:** `CLINICAL_RECORD_IMAGE_ADDED` (una por imagen: posición, tipo, tamaño y hash), `CLINICAL_RECORD_IMAGES_REORDERED` (recuentos, sin leyendas) y `ATTACHMENT_LISTED` al leerlas. La secretaria no las ve (`ultrasound_reports:read` es del médico).
 

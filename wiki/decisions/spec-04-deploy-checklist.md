@@ -57,11 +57,24 @@ Steps the production deploy must include once `integ/04-structured-data` reaches
 - `src/db/seed-demo-specialties.ts` adds the Pediatria and Ginecologia e Obstetrícia specialties **to the dev seed only** (the E2E uses them). Production gets them when the clinic's administrator creates a specialty with that form in Configurações; nothing in the deploy creates them.
 
 ### 2026-12-11 — Review fixes, group A (I1, I4, I5, I12, N1)
-- **All pending migrations apply in one transaction** (the node-postgres migrator wraps the whole batch), so the locks `0049` takes, including the `ACCESS EXCLUSIVE` lock on `exam_orders` while it builds `uq_exam_orders_clinic_id_id`, are held until the last migration commits. The "an old container keeps working against it" notes of `0050`–`0061` therefore do not matter at deploy time: stop-then-start (from `0049`) covers the whole batch.
+- **All pending migrations apply in one transaction** (the node-postgres migrator wraps the whole batch), so the locks `0049` takes, including the `ACCESS EXCLUSIVE` lock on `exam_orders` while it builds `uq_exam_orders_clinic_id_id`, are held until the last migration commits. The "an old container keeps working against it" notes of `0050`–`0062` therefore do not matter at deploy time: stop-then-start (from `0049`) covers the whole batch.
 - **I1:** `0056_pediatric_birth_history_codes` was empty on the integration branch (merge damage) and now holds its `INSERT … ON CONFLICT DO NOTHING` again. A database that already applied the empty file does not run it again; such a database (only `*_dev`/`*_test` ones, since spec 04 has not been deployed) gets the codes from the bootstrap.
 - **I4:** `0059_clinical_record_history_base` adds `clinical_records.history_base` (nullable jsonb, no default: no rewrite). A new draft stores the history values it was prefilled with; signing writes a history value only when the doctor changed it from that base, so a stale prefill no longer reverts a newer value. Drafts created before the deploy keep `NULL` and are compared with the patient's current value, as before.
 - **I5 and N1:** `0060_observation_correction_of_inactive_code` replaces `validate_observation_value()`: a row that supersedes another (a correction or a retraction) is accepted for a code deactivated after the value was recorded, and must be of the same patient and code as the row it supersedes. `0061_observation_single_correction` swaps `idx_observations_supersedes` for the partial unique index `uq_observations_supersedes` (at most one correction per row; a plain `CREATE UNIQUE INDEX`, which blocks writes to `observations` while it builds and fails if a row already has two corrections). Before the deploy, this must return no row: `SELECT clinic_id, supersedes_id FROM observations WHERE supersedes_id IS NOT NULL GROUP BY 1, 2 HAVING count(*) > 1;`
 - **I12:** a new prontuário is created only in the current version of its form (422 `SPECIALTY_FORM_VERSION_MISMATCH` otherwise), and a draft update must keep the record's version. A browser tab opened before the deploy gets that 422 on its next create or autosave and must be reloaded.
+
+### 2026-12-11 — Review nits N2–N18 (database, concurrency, security)
+- Migration `0062_spec04_review_integrity`, in the same batch as the rest of spec 04 (stop-then-start):
+  - **N2:** adds `UNIQUE (clinic_id, id, patient_id)` on `attachments`, `clinical_records`, `exam_orders`, `immunotherapy_courses` and `immunotherapy_doses` (each builds an index, scanning its table once), and rebuilds the composite foreign keys observation → exam order, dose → course, reaction → dose and report image → record and → attachment with `patient_id`. Re-adding a foreign key validates every existing row. Before the deploy, each of these must return no row:
+    - `SELECT o.id FROM observations o JOIN exam_orders e ON e.id = o.exam_order_id WHERE o.patient_id <> e.patient_id;`
+    - `SELECT d.id FROM immunotherapy_doses d JOIN immunotherapy_courses c ON c.id = d.course_id WHERE d.patient_id <> c.patient_id;`
+    - `SELECT r.id FROM immunotherapy_dose_reactions r JOIN immunotherapy_doses d ON d.id = r.dose_id WHERE r.patient_id <> d.patient_id;`
+    - `SELECT i.id FROM clinical_record_images i JOIN clinical_records c ON c.id = i.clinical_record_id JOIN attachments a ON a.id = i.attachment_id WHERE i.patient_id <> c.patient_id OR i.patient_id <> a.patient_id;`
+  - **N2:** the app role's `UPDATE` on `immunotherapy_courses` becomes column-level (lot, concentration, phase, schedule, interval, status, `updated_at`), so it can never move a course to another patient.
+  - **N4:** `clinical_record_images` gains `removed_at` and `removed_by_user_id` (nullable, no rewrite) and its position unique constraint becomes a partial unique index over the images not removed. A doctor removes an image from a draft's report; the row stays, marked, and its file stays in the chart (attachments are append-only).
+  - **N3:** `prevent_signed_record_image_mutation()` reads the record's status `FOR SHARE` and refuses to un-remove an image.
+- No bootstrap change, but **`syncObservationCodes` now writes only what changed (N5)** and **refuses to change the value type of a code observations already use**: a deploy whose catalog does that fails in the bootstrap, before the app opens. Ship a new code and deactivate the old one instead.
+- `syncCid10Catalog` keeps deciding `is_active` from the bundled file (N6, deliberate): retire a CID-10 code in `docker/cid-ciap-catalog.json` (`active: false`), not only in the database, or the next deploy reactivates it. A draft that already holds a retired code stays savable.
 
 ## Migration checklist (spec 04)
 
@@ -80,6 +93,7 @@ Steps the production deploy must include once `integ/04-structured-data` reaches
 | `0059_clinical_record_history_base` | review I4 | Adds a nullable column; no rewrite |
 | `0060_observation_correction_of_inactive_code` | review I5, N1 | Replaces the observation validation function |
 | `0061_observation_single_correction` | review N1 | Unique index on `supersedes_id`; run the duplicate check first |
+| `0062_spec04_review_integrity` | review N2, N3, N4 | Patient-bound foreign keys, column grants on courses, image removal; run the four patient checks first |
 
 ## Related Pages
 - [Spec 03 Deploy Checklist](./spec-03-deploy-checklist.md)

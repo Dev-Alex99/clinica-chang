@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { DatabaseError } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { examOrders, observationCodes, observations } from "@/db/schema";
@@ -7,7 +7,8 @@ import type { AuthActor } from "@/lib/auth/roles";
 import { doctorActor } from "@/test/test-actors";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { EncounterGraph, TestClinic, TestDatabases } from "@/test/test-clinic";
-import { syncObservationCodes } from "@/db/seed-observation-codes";
+import { ObservationCodeValueTypeChangeError, syncObservationCodes } from "@/db/seed-observation-codes";
+import { OBSERVATION_PANEL_SEEDS } from "./lab-observation-codes";
 import { OBSERVATION_CODE_SEEDS } from "./observation-codes";
 import type { ObservationCodeSeed } from "./observation-codes";
 import { VITAL_SIGN_CODES, VITAL_SIGN_DEFINITIONS } from "./vital-sign-codes";
@@ -161,6 +162,69 @@ describe("observations and the observation_codes catalog at the database (spec 0
     expect(await rowOf()).toEqual({ displayPt: "Teste renomeado", isActive: false });
 
     expect(await syncObservationCodes(databases.owner)).toBe(OBSERVATION_CODE_SEEDS.length);
+  });
+
+  it("writes no row when the catalog is up to date (review N5)", async () => {
+    // Only the shipped rows: other files add test codes to the global catalog meanwhile.
+    const codes = OBSERVATION_CODE_SEEDS.map((seed) => seed.code);
+    const panels = OBSERVATION_PANEL_SEEDS.map((panel) => panel.code);
+    const versions = async (): Promise<string[]> => {
+      const result = await databases.owner.execute<{ version: string }>(sql`
+        SELECT 'code ' || code || ' ' || xmin::text AS version FROM observation_codes WHERE code IN ${codes}
+        UNION ALL SELECT 'range ' || id::text || ' ' || xmin::text FROM observation_code_reference_ranges WHERE code IN ${codes}
+        UNION ALL SELECT 'panel ' || code || ' ' || xmin::text FROM observation_panels WHERE code IN ${panels}
+        UNION ALL SELECT 'member ' || panel_code || ' ' || observation_code || ' ' || xmin::text
+          FROM observation_panel_members WHERE panel_code IN ${panels}
+        ORDER BY 1`);
+      return result.rows.map((row) => row.version);
+    };
+    await syncObservationCodes(databases.owner);
+    const before = await versions();
+
+    await syncObservationCodes(databases.owner);
+
+    expect(await versions()).toEqual(before);
+  });
+
+  it("refuses to change the value type of a code observations use, and lets an unused one change (review N5)", async () => {
+    const used: ObservationCodeSeed = {
+      code: `TEST_RETYPE_USED_${suffix}`,
+      loinc: null,
+      displayPt: "Teste em uso",
+      category: "SCORE",
+      valueType: "QUANTITY",
+      ucum: "{score}",
+      decimals: 0,
+      minPlausible: 0,
+      maxPlausible: 10,
+      answers: null,
+    };
+    const unused: ObservationCodeSeed = { ...used, code: `TEST_RETYPE_UNUSED_${suffix}`, displayPt: "Teste sem uso" };
+    await syncObservationCodes(databases.owner, [used, unused]);
+    expect(await rejectionCode(insertAsApp({ code: used.code, value: 3, unit: "{score}" }))).toBeUndefined();
+    const asText = (seed: ObservationCodeSeed): ObservationCodeSeed => ({
+      ...seed,
+      valueType: "TEXT",
+      ucum: null,
+      decimals: null,
+      minPlausible: null,
+      maxPlausible: null,
+    });
+
+    await expect(syncObservationCodes(databases.owner, [asText(used), asText(unused)])).rejects.toBeInstanceOf(
+      ObservationCodeValueTypeChangeError,
+    );
+    await syncObservationCodes(databases.owner, [used, asText(unused)]);
+
+    const rows = await databases.owner
+      .select({ code: observationCodes.code, valueType: observationCodes.valueType })
+      .from(observationCodes)
+      .where(inArray(observationCodes.code, [used.code, unused.code]))
+      .orderBy(observationCodes.code);
+    expect(rows).toEqual([
+      { code: unused.code, valueType: "TEXT" },
+      { code: used.code, valueType: "QUANTITY" },
+    ]);
   });
 
   it("survives two bootstraps syncing the catalog at the same time", async () => {

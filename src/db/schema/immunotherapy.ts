@@ -63,6 +63,8 @@ export const immunotherapyCourses = pgTable(
   },
   (table) => [
     unique("uq_immunotherapy_courses_clinic_id_id").on(table.clinicId, table.id),
+    // With the patient: a child row of another patient than its parent's is refused (review N2).
+    unique("uq_immunotherapy_courses_clinic_id_id_patient").on(table.clinicId, table.id, table.patientId),
     foreignKey({
       name: "fk_immunotherapy_courses_patient_id",
       columns: [table.clinicId, table.patientId],
@@ -108,11 +110,13 @@ export const immunotherapyDoses = pgTable(
   },
   (table) => [
     unique("uq_immunotherapy_doses_clinic_id_id").on(table.clinicId, table.id),
+    // With the patient: a child row of another patient than its parent's is refused (review N2).
+    unique("uq_immunotherapy_doses_clinic_id_id_patient").on(table.clinicId, table.id, table.patientId),
     unique("uq_immunotherapy_doses_course_number").on(table.clinicId, table.courseId, table.doseNumber),
     foreignKey({
       name: "fk_immunotherapy_doses_course_id",
-      columns: [table.clinicId, table.courseId],
-      foreignColumns: [immunotherapyCourses.clinicId, immunotherapyCourses.id],
+      columns: [table.clinicId, table.courseId, table.patientId],
+      foreignColumns: [immunotherapyCourses.clinicId, immunotherapyCourses.id, immunotherapyCourses.patientId],
     }),
     foreignKey({
       name: "fk_immunotherapy_doses_patient_id",
@@ -165,8 +169,8 @@ export const immunotherapyDoseReactions = pgTable(
     unique("uq_immunotherapy_dose_reactions_dose").on(table.clinicId, table.doseId),
     foreignKey({
       name: "fk_immunotherapy_dose_reactions_dose_id",
-      columns: [table.clinicId, table.doseId],
-      foreignColumns: [immunotherapyDoses.clinicId, immunotherapyDoses.id],
+      columns: [table.clinicId, table.doseId, table.patientId],
+      foreignColumns: [immunotherapyDoses.clinicId, immunotherapyDoses.id, immunotherapyDoses.patientId],
     }),
     foreignKey({
       name: "fk_immunotherapy_dose_reactions_patient_id",

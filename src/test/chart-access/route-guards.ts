@@ -58,7 +58,12 @@ import {
 import { exportPatientIntegralProntuarioPdf } from "@/lib/patients/prontuario-export";
 import type { ImmutableObjectStore } from "@/lib/storage/object-store";
 import { getEncounterTriage, recordTriage } from "@/lib/triage/triage-service";
-import { addReportImages, arrangeReportImages, listReportImages } from "@/lib/clinical/report-images/report-images-service";
+import {
+  addReportImages,
+  arrangeReportImages,
+  listReportImages,
+  removeReportImage,
+} from "@/lib/clinical/report-images/report-images-service";
 import { REPORT_TEST_JPEG } from "@/test/fixtures/report-images";
 import { EXEMPT_API_ROUTE_GUARDS } from "./exempt-route-guards";
 
@@ -301,6 +306,11 @@ export const API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
     scenario: "arranges the report's images (refused afterwards: the record is signed)",
     withAccess: "passesGate",
     run: (w) => arrangeReportImages(w.scope, w.doctor, w.recordId, { images: [] }, PROBE_META),
+  }),
+  "DELETE /api/v1/clinical-records/[id]/images/[imageId]": chart({
+    scenario: "removes an image from the report (refused afterwards: the record is signed)",
+    withAccess: "passesGate",
+    run: (w) => removeReportImage(w.scope, w.doctor, w.recordId, generateUuidV7(), PROBE_META),
   }),
   "GET /api/v1/patients/[id]/allergies": chart({
     scenario: "lists allergies",

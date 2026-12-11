@@ -72,7 +72,14 @@ export interface ReportImagesDto {
   readonly frozen: boolean;
   readonly maxReportImages: number;
   readonly images: readonly ReportImageDto[];
+  /**
+   * Files of images removed from the draft (review N4). Attachments are never deleted, so the
+   * encounter still lists them; the screen leaves them out of its earlier images.
+   */
+  readonly removedAttachmentIds: readonly string[];
 }
+
+export const reportImageIdParamSchema = z.string().uuid("ID de imagem inválido.");
 
 /** A file of an upload, as the route read it from the multipart body. */
 export interface ReportImageUpload {

@@ -8,6 +8,7 @@ const RECORD_ID = "0193a1b2-0000-7000-8000-000000000003";
 const REPORT_IMAGE_ID = "0193a1b2-0000-7000-8000-0000000000b1";
 const EARLIER_IMAGE_ID = "0193a1b2-0000-7000-8000-0000000000b2";
 const PDF_ID = "0193a1b2-0000-7000-8000-0000000000b3";
+const REMOVED_IMAGE_ID = "0193a1b2-0000-7000-8000-0000000000b4";
 
 function attachmentDto(id: string, fileName: string, mimeType: string) {
   return {
@@ -41,6 +42,7 @@ const REPORT_IMAGES = {
       createdAt: "2026-12-11T14:00:00.000Z",
     },
   ],
+  removedAttachmentIds: [REMOVED_IMAGE_ID],
 };
 
 describe("ultrasound attachments of a v2 report", () => {
@@ -54,6 +56,7 @@ describe("ultrasound attachments of a v2 report", () => {
               attachmentDto(REPORT_IMAGE_ID, "corte-laudo.jpg", "image/jpeg"),
               attachmentDto(EARLIER_IMAGE_ID, "figado-antes-do-deploy.png", "image/png"),
               attachmentDto(PDF_ID, "pedido-medico.pdf", "application/pdf"),
+              attachmentDto(REMOVED_IMAGE_ID, "foto-errada.jpg", "image/jpeg"),
             ]
           : url.endsWith("/images")
             ? REPORT_IMAGES
@@ -69,6 +72,8 @@ describe("ultrasound attachments of a v2 report", () => {
       `/api/v1/attachments/${EARLIER_IMAGE_ID}`,
     );
     expect(within(earlier).queryByRole("link", { name: "Visualizar corte-laudo.jpg" })).toBeNull();
+    // An image removed from the report is not offered back as an earlier one (review N4).
+    expect(screen.queryByRole("link", { name: "Visualizar foto-errada.jpg" })).toBeNull();
     expect(screen.getByRole("link", { name: "Visualizar pedido-medico.pdf" })).toBeDefined();
   });
 });
