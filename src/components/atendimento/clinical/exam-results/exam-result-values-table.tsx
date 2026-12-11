@@ -3,15 +3,19 @@
 import { useId, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { getTodayBahiaDateString } from "@/components/shared/quick-schedule-modal";
+import { isCriticalInterpretation, labCriticalLimits } from "@/lib/clinical/lab-critical-values";
 import { labUnitLabel } from "@/lib/clinical/lab-observation-codes";
 import { interpretationArrow, interpretObservation } from "@/lib/clinical/lab-result-interpretation";
+import { labUnitHint, labUnitWarning } from "@/lib/clinical/lab-unit-checks";
 import type { ObservationInterpretation } from "@/lib/clinical/observation-codes";
 import type { ExamResultAnalyteDto, ExamResultEntryDto, ExamResultValuePayload, ExamResultValuesPayload } from "./exam-result-entry-dto";
 
 /**
  * The lab result table (spec 04, D4): one row per analyte of the exam's panel, the value typed with
  * `Tab` from row to row, the unit and the reference range preloaded (editable behind "Editar faixas"),
- * and ↑/↓ as soon as a value leaves its range. Reception never sees it (OD10).
+ * and ↑/↓ as soon as a value leaves its range. Reception never sees it (OD10). The unit sits beside
+ * the field and travels with the value, a value unusual for that unit needs a second "Confirmar e
+ * salvar", and a panic value reads "Crítico" (ticket 21, L2/L3).
  */
 
 interface RowState {
@@ -81,7 +85,14 @@ function interpretationOf(analyte: ExamResultAnalyteDto, row: RowState): Observa
     referenceHigh: high,
     answers: analyte.answers,
     decimals: analyte.decimals,
+    critical: labCriticalLimits(analyte.code),
   });
+}
+
+/** The unit warning of a typed quantity, `null` for anything else. */
+function unitWarningOf(analyte: ExamResultAnalyteDto, row: RowState): string | null {
+  const value = analyte.valueType === "QUANTITY" ? parsePtNumber(row.value) : null;
+  return value === null || Number.isNaN(value) ? null : labUnitWarning(analyte.code, value);
 }
 
 function initialCollectedAt(entry: ExamResultEntryDto): string {
@@ -112,6 +123,8 @@ export function ExamResultValuesTable({ entry, isSaving, errorMessage, onSubmit,
   const [collectedAt, setCollectedAt] = useState(() => initialCollectedAt(entry));
   const [editRanges, setEditRanges] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
+  /** The doctor was shown the unit warnings and the next submit saves anyway. */
+  const [confirmingUnits, setConfirmingUnits] = useState(false);
   const valueRefs = useRef(new Map<string, HTMLInputElement | HTMLSelectElement>());
 
   const addable = entry.analytes.filter((analyte) => !codes.includes(analyte.code));
@@ -119,6 +132,7 @@ export function ExamResultValuesTable({ entry, isSaving, errorMessage, onSubmit,
 
   function updateRow(code: string, change: Partial<RowState>): void {
     setLocalError(null);
+    setConfirmingUnits(false);
     setRows((previous) => {
       const next = new Map(previous);
       const current = previous.get(code);
@@ -147,6 +161,7 @@ export function ExamResultValuesTable({ entry, isSaving, errorMessage, onSubmit,
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     const values: ExamResultValuePayload[] = [];
+    const unitWarnings: { readonly code: string; readonly message: string }[] = [];
     for (const code of codes) {
       const analyte = byCode.get(code);
       const row = rows.get(code);
@@ -168,11 +183,15 @@ export function ExamResultValuesTable({ entry, isSaving, errorMessage, onSubmit,
       if (!filled && analyte.current === null) {
         continue;
       }
+      const warning = unitWarningOf(analyte, row);
+      if (warning !== null) {
+        unitWarnings.push({ code, message: `${analyte.displayPt}: ${warning}` });
+      }
       const initial = initialRow(analyte);
       const sameRange = row.low === initial.low && row.high === initial.high;
       values.push({
         code,
-        ...(analyte.valueType === "CODED" ? { valueCode: filled ? row.valueCode : null } : { value }),
+        ...(analyte.valueType === "CODED" ? { valueCode: filled ? row.valueCode : null } : { value, unit: analyte.unit }),
         referenceLow: low,
         referenceHigh: high,
         referenceText: sameRange ? initialText(analyte) : null,
@@ -180,6 +199,12 @@ export function ExamResultValuesTable({ entry, isSaving, errorMessage, onSubmit,
     }
     if (values.length === 0) {
       setLocalError("Informe ao menos um valor.");
+      return;
+    }
+    const [firstWarning] = unitWarnings;
+    if (firstWarning !== undefined && !confirmingUnits) {
+      setConfirmingUnits(true);
+      fail(firstWarning.code, `Confira a unidade antes de salvar. ${unitWarnings.map((item) => item.message).join(" ")} Se o laudo confirma o valor, clique em "Confirmar e salvar".`);
       return;
     }
     onSubmit({ collectedAt, values });
@@ -216,8 +241,7 @@ export function ExamResultValuesTable({ entry, isSaving, errorMessage, onSubmit,
           <thead>
             <tr className="text-left text-[10px] uppercase tracking-wide text-[#263547]/80">
               <th scope="col" className="py-1 pr-2 font-semibold">Analito</th>
-              <th scope="col" className="py-1 pr-2 font-semibold">Valor</th>
-              <th scope="col" className="py-1 pr-2 font-semibold">Unidade</th>
+              <th scope="col" className="py-1 pr-2 font-semibold">Valor e unidade</th>
               <th scope="col" className="py-1 font-semibold">Referência</th>
             </tr>
           </thead>
@@ -229,8 +253,12 @@ export function ExamResultValuesTable({ entry, isSaving, errorMessage, onSubmit,
                 return null;
               }
               const headerId = `${idPrefix}-${code}`;
+              const unitId = `${headerId}-unit`;
+              const warningId = `${headerId}-unit-warning`;
               const interpretation = interpretationOf(analyte, row);
               const arrow = interpretationArrow(interpretation);
+              const unitWarning = unitWarningOf(analyte, row);
+              const unitHint = analyte.valueType === "QUANTITY" ? labUnitHint(analyte.code) : null;
               return (
                 <tr key={code} className="border-t border-[#E6F6F8]">
                   <th id={headerId} scope="row" className="py-1 pr-2 text-left font-semibold">
@@ -267,6 +295,7 @@ export function ExamResultValuesTable({ entry, isSaving, errorMessage, onSubmit,
                           autoComplete="off"
                           enterKeyHint="next"
                           aria-labelledby={headerId}
+                          aria-describedby={unitWarning === null ? unitId : `${unitId} ${warningId}`}
                           aria-invalid={Number.isNaN(parsePtNumber(row.value)) ? true : undefined}
                           value={row.value}
                           onChange={(event) => {
@@ -274,6 +303,16 @@ export function ExamResultValuesTable({ entry, isSaving, errorMessage, onSubmit,
                           }}
                           className="w-20 rounded-lg border border-[#C3E7EC] bg-white px-1.5 py-1 text-right text-xs tabular-nums focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
                         />
+                      )}
+                      {analyte.valueType === "QUANTITY" && (
+                        <span id={unitId} className="text-[11px] text-[#263547]/80">
+                          {labUnitLabel(analyte.unit)}
+                        </span>
+                      )}
+                      {isCriticalInterpretation(interpretation) && (
+                        <span className="rounded-full border border-red-400 bg-red-50 px-1.5 text-[10px] font-bold text-red-800">
+                          Crítico
+                        </span>
                       )}
                       {arrow !== null && (
                         <span className="font-bold text-amber-800">
@@ -287,8 +326,13 @@ export function ExamResultValuesTable({ entry, isSaving, errorMessage, onSubmit,
                         </span>
                       )}
                     </div>
+                    {unitWarning !== null && (
+                      <p id={warningId} className="mt-0.5 text-[10px] font-medium text-amber-900">
+                        {unitWarning}
+                      </p>
+                    )}
+                    {unitHint !== null && <p className="mt-0.5 text-[10px] text-[#263547]/70">{unitHint}</p>}
                   </td>
-                  <td className="py-1 pr-2 text-[#263547]/70">{labUnitLabel(analyte.unit)}</td>
                   <td className="py-1 tabular-nums text-[#263547]/70">
                     {editRanges && analyte.valueType === "QUANTITY" ? (
                       <span className="flex items-center gap-1">
@@ -385,7 +429,7 @@ export function ExamResultValuesTable({ entry, isSaving, errorMessage, onSubmit,
           disabled={isSaving}
           className="rounded-lg bg-[#1E7A84] px-3 py-1 text-xs font-semibold text-white hover:bg-[#17626A] disabled:opacity-60"
         >
-          {isSaving ? "Salvando..." : "Salvar valores"}
+          {isSaving ? "Salvando..." : confirmingUnits ? "Confirmar e salvar" : "Salvar valores"}
         </button>
       </div>
     </form>

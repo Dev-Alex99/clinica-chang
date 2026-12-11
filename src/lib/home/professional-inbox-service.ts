@@ -13,7 +13,7 @@ import {
 } from "@/db/schema";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { formatDateInClinicTimezone } from "@/lib/appointments/appointment-schemas";
-import { examOrderHasAbnormalValues } from "@/lib/clinical/exam-result-entry";
+import { examOrderHasAbnormalValues, examOrderHasCriticalValues } from "@/lib/clinical/exam-result-entry";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
@@ -99,6 +99,7 @@ async function selectExamResultsToReview(tx: TenantTx, professionalId: string): 
       resultDate: examOrders.resultDate,
       updatedAt: examOrders.updatedAt,
       abnormalValues: examOrderHasAbnormalValues(tx),
+      criticalValues: examOrderHasCriticalValues(tx),
     })
     .from(examOrders)
     .innerJoin(patients, eq(patients.id, examOrders.patientId))
@@ -111,6 +112,7 @@ async function selectExamResultsToReview(tx: TenantTx, professionalId: string): 
     patientDisplayName: patientDisplayName(row.patientFullName, row.patientSocialName),
     resultDate: row.resultDate ?? formatDateInClinicTimezone(row.updatedAt),
     abnormalValues: row.abnormalValues,
+    criticalValues: row.criticalValues,
   }));
 }
 

@@ -15,6 +15,7 @@ import type { ExamOrderStatus } from "@/db/schema/enums";
 import type { TenantTx } from "@/db/tenant-scope";
 import { BR_EXAMS_CATALOG } from "@/lib/catalogs/br-clinical-catalogs";
 import { EXAM_CATALOG_PANELS, LAB_OBSERVATION_CODES } from "./lab-observation-codes";
+import { CRITICAL_INTERPRETATIONS, isCriticalInterpretation } from "./lab-critical-values";
 import { ABNORMAL_INTERPRETATIONS, isAbnormalInterpretation, selectDefaultRange } from "./lab-result-interpretation";
 import type { ReferenceRange, ReferenceRangeRow } from "./lab-result-interpretation";
 import type { ObservationCodeAnswer, ObservationInterpretation, ObservationValueType } from "./observation-codes";
@@ -80,6 +81,8 @@ export interface ExamResultEntry {
   readonly analytes: readonly ExamResultAnalyte[];
   /** "Valores alterados": some current value reads HIGH, LOW, CRITICAL_* or ABNORMAL. */
   readonly hasAbnormalValues: boolean;
+  /** "Valor crítico": some current value is beyond a panic limit (ticket 21, L3). */
+  readonly hasCriticalValues: boolean;
 }
 
 /** The shipped order of the LAB analytes (by panel, as a lab report lists them). */
@@ -221,8 +224,21 @@ export async function selectCurrentOrderValues(
  * CRITICAL_* or ABNORMAL ("Valores alterados"), for lists that select exam orders (the inbox).
  */
 export function examOrderHasAbnormalValues(tx: TenantTx): SQL<boolean> {
-  const value = alias(observations, "abnormal_value");
-  const correction = alias(observations, "abnormal_value_correction");
+  return examOrderHasValuesReading(tx, ABNORMAL_INTERPRETATIONS, "abnormal");
+}
+
+/** `true` when some current value of the outer `exam_orders` row is critical ("Valor crítico", L3). */
+export function examOrderHasCriticalValues(tx: TenantTx): SQL<boolean> {
+  return examOrderHasValuesReading(tx, CRITICAL_INTERPRETATIONS, "critical");
+}
+
+function examOrderHasValuesReading(
+  tx: TenantTx,
+  interpretations: readonly ObservationInterpretation[],
+  name: string,
+): SQL<boolean> {
+  const value = alias(observations, `${name}_value`);
+  const correction = alias(observations, `${name}_value_correction`);
   return sql<boolean>`${exists(
     tx
       .select({ id: value.id })
@@ -230,7 +246,7 @@ export function examOrderHasAbnormalValues(tx: TenantTx): SQL<boolean> {
       .where(
         and(
           eq(value.examOrderId, examOrders.id),
-          inArray(value.interpretation, [...ABNORMAL_INTERPRETATIONS]),
+          inArray(value.interpretation, [...interpretations]),
           notExists(tx.select({ id: correction.id }).from(correction).where(eq(correction.supersedesId, value.id))),
         ),
       ),
@@ -290,5 +306,6 @@ export async function buildExamResultEntry(
     panelCodes: panel?.members ?? [],
     analytes,
     hasAbnormalValues: analytes.some((analyte) => isAbnormalInterpretation(analyte.current?.interpretation ?? null)),
+    hasCriticalValues: analytes.some((analyte) => isCriticalInterpretation(analyte.current?.interpretation ?? null)),
   };
 }

@@ -22,7 +22,8 @@ import type { ObservationCodeAnswer, ObservationCodeSeed, ObservationReferenceRa
  * - TSH 0,4–4,5 mUI/L: faixa populacional (NHANES III) usada pela American Thyroid Association.
  * - Hemograma, função renal e hepática, eletrólitos, ferro, B12, PCR, IgE e EAS: intervalos de
  *   referência de adultos de uso corrente nos laboratórios brasileiros (Tietz, Clinical Guide to
- *   Laboratory Tests). Todos os valores críticos (pânico) ficam fora desta versão.
+ *   Laboratory Tests), INR incluído (0,8–1,2 sem anticoagulação). Os valores críticos (pânico)
+ *   estão em `lab-critical-values.ts` (ticket 21).
  */
 
 /** The UCUM units of the lab analytes as a Brazilian lab report prints them. */
@@ -32,6 +33,7 @@ export const LAB_UNIT_LABELS: Readonly<Record<string, string>> = {
   "m[IU]/L": "mUI/L",
   "k[IU]/L": "kUI/L",
   "[pH]": "",
+  "{INR}": "",
 };
 
 /** UCUM unit as the doctor reads it. */
@@ -162,6 +164,8 @@ export const LAB_OBSERVATION_CODES: readonly ObservationCodeSeed[] = [
   // Tireoide
   quantity({ code: "TSH", loinc: "3016-3", displayPt: "TSH", ucum: "m[IU]/L", decimals: 2, plausible: [0, 500], ranges: both(0.4, 4.5) }),
   quantity({ code: "FREE_T4", loinc: "3024-7", displayPt: "T4 livre", ucum: "ng/dL", decimals: 2, plausible: [0, 10], ranges: both(0.9, 1.7) }),
+  // Coagulação (ticket 21: o INR tem valor crítico)
+  quantity({ code: "INR", loinc: "6301-6", displayPt: "INR (tempo de protrombina)", ucum: "{INR}", decimals: 2, plausible: [0.5, 20], ranges: both(0.8, 1.2, "Sem anticoagulação: 0,8–1,2; em uso de anticoagulante, alvo conforme a indicação") }),
   // Ferro, vitaminas, inflamação e alergia
   quantity({ code: "FERRITIN", loinc: "2276-4", displayPt: "Ferritina", ucum: "ng/mL", decimals: 0, plausible: [0, 99999], ranges: bySex([30, 400], [15, 150]) }),
   quantity({ code: "VITAMIN_D_25OH", loinc: "1989-3", displayPt: "25-OH-vitamina D", ucum: "ng/mL", decimals: 1, plausible: [1, 300], ranges: both(20.1, 100, "> 20 ng/mL (população geral); 30–60 ng/mL em grupos de risco") }),
@@ -214,6 +218,7 @@ export const OBSERVATION_PANEL_SEEDS: readonly ObservationPanelSeed[] = [
   { code: "THYROID_PANEL", displayPt: "Função tireoidiana", members: ["TSH", "FREE_T4"] },
   { code: "TSH", displayPt: "TSH", members: ["TSH"] },
   { code: "FREE_T4", displayPt: "T4 livre", members: ["FREE_T4"] },
+  { code: "INR", displayPt: "INR (tempo de protrombina)", members: ["INR"] },
   { code: "FERRITIN", displayPt: "Ferritina", members: ["FERRITIN"] },
   { code: "VITAMIN_D_25OH", displayPt: "Vitamina D", members: ["VITAMIN_D_25OH"] },
   { code: "VITAMIN_B12", displayPt: "Vitamina B12", members: ["VITAMIN_B12"] },

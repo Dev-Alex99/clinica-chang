@@ -25,6 +25,8 @@ import {
 } from "./exam-result-entry";
 import type { CurrentResultValue, ExamResultEntry, LabCatalogEntry } from "./exam-result-entry";
 import { ExamOrderNotFoundError, examOrderIdParamSchema } from "./exam-orders-service";
+import { labCriticalLimits } from "./lab-critical-values";
+import { labUnitLabel } from "./lab-observation-codes";
 import { interpretObservation } from "./lab-result-interpretation";
 import { OBSERVATION_INTERPRETATIONS } from "./observation-codes";
 import type { ObservationInterpretation } from "./observation-codes";
@@ -46,6 +48,8 @@ const resultValueSchema = z.object({
   code: z.string().trim().min(1, "Analito inválido.").max(40, "Analito inválido."),
   value: z.number({ invalid_type_error: "Valor inválido." }).finite("Valor inválido.").nullable().optional(),
   valueCode: z.string().trim().min(1).max(40).nullable().optional(),
+  /** The UCUM unit shown next to the field; when sent it must be the analyte's (ticket 21, L2). */
+  unit: z.string().trim().max(20, "Unidade inválida.").nullable().optional(),
   /** The range printed by the lab when the doctor typed it; omitted: the catalog default. */
   referenceLow: optionalBound,
   referenceHigh: optionalBound,
@@ -139,6 +143,12 @@ function checkedValue(entry: LabCatalogEntry, input: ParsedValue): { value: numb
   if (entry.valueType === "QUANTITY") {
     if (value === null || valueCode !== null) {
       throw new ClinicalValidationError(`${entry.displayPt}: informe um valor numérico.`);
+    }
+    // A value is never read in a unit other than the one the doctor had in front of them (L2).
+    if (input.unit !== undefined && input.unit !== entry.unit) {
+      throw new ClinicalValidationError(
+        `${entry.displayPt}: o valor foi digitado em ${labUnitLabel(input.unit) || "—"}, mas é registrado em ${labUnitLabel(entry.unit) || "—"}. Converta o valor ou confira o laudo.`,
+      );
     }
     if ((entry.minPlausible !== null && value < entry.minPlausible) || (entry.maxPlausible !== null && value > entry.maxPlausible)) {
       throw new ClinicalValidationError(
@@ -242,6 +252,7 @@ async function writeValues(
           referenceHigh,
           answers: entry.answers,
           decimals: entry.decimals,
+          critical: labCriticalLimits(entry.code),
         }),
       supersedesId: current?.id ?? null,
     };

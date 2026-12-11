@@ -40,6 +40,7 @@ const entrySchema = z.object({
   panelCodes: z.array(z.string()),
   analytes: z.array(analyteSchema),
   hasAbnormalValues: z.boolean(),
+  hasCriticalValues: z.boolean(),
 });
 
 /** `GET`/`POST /api/v1/exam-orders/:id/result-values` and the external result routes. */
@@ -53,6 +54,8 @@ export interface ExamResultValuePayload {
   readonly code: string;
   readonly value?: number | null;
   readonly valueCode?: string | null;
+  /** The UCUM unit shown beside a quantity; the server refuses another one (ticket 21, L2). */
+  readonly unit?: string | null;
   readonly referenceLow: number | null;
   readonly referenceHigh: number | null;
   readonly referenceText: string | null;

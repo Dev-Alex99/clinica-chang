@@ -30,6 +30,7 @@ import type { VisitTriage } from "@/lib/triage/triage-read";
 import { chartAccessAuditMetadata, openPatientChart } from "./chart-access";
 import type { PatientChart } from "./chart-access";
 import { selectCurrentMedications } from "./current-medications";
+import { isCriticalInterpretation } from "./lab-critical-values";
 import { isAbnormalInterpretation } from "./lab-result-interpretation";
 import { selectObservationSeries } from "./observation-series-service";
 import type { VitalSignCode, VitalSignSource } from "./vital-sign-codes";
@@ -84,6 +85,8 @@ export interface PatientSummaryMedical {
       readonly resultDate: string | null;
       /** "Valores alterados": a current lab value of the order reads out of its range (spec 04, D3/D4). */
       readonly abnormalValues: boolean;
+      /** "Valor crítico": a current lab value of the order is beyond a panic limit (ticket 21, L3). */
+      readonly criticalValues: boolean;
     }[];
   };
 }
@@ -189,16 +192,22 @@ async function loadLastMedicalVisit(
   };
 }
 
-/** The exam orders with a current LAB value out of its range, read through the series (spec 04, D3). */
-async function selectAbnormalExamOrderIds(tx: TenantTx, chart: PatientChart): Promise<ReadonlySet<string>> {
+/**
+ * The exam orders with a current LAB value out of its range, and those with one beyond a panic
+ * limit, read through the series (spec 04, D3; ticket 21, L3).
+ */
+async function selectFlaggedExamOrderIds(
+  tx: TenantTx,
+  chart: PatientChart,
+): Promise<{ readonly abnormal: ReadonlySet<string>; readonly critical: ReadonlySet<string> }> {
   const series = await selectObservationSeries(tx, chart, { category: "LAB" });
-  return new Set(
-    series.flatMap((entry) =>
-      entry.points.flatMap((point) =>
-        point.examOrderId !== null && isAbnormalInterpretation(point.interpretation) ? [point.examOrderId] : [],
-      ),
-    ),
-  );
+  const points = series.flatMap((entry) => entry.points);
+  const ordersWhere = (flagged: (point: (typeof points)[number]) => boolean): ReadonlySet<string> =>
+    new Set(points.flatMap((point) => (point.examOrderId !== null && flagged(point) ? [point.examOrderId] : [])));
+  return {
+    abnormal: ordersWhere((point) => isAbnormalInterpretation(point.interpretation)),
+    critical: ordersWhere((point) => isCriticalInterpretation(point.interpretation)),
+  };
 }
 
 async function loadPendingResults(tx: TenantTx, chart: PatientChart): Promise<PatientSummaryMedical["pendingResults"]> {
@@ -216,11 +225,15 @@ async function loadPendingResults(tx: TenantTx, chart: PatientChart): Promise<Pa
     .orderBy(desc(examOrders.createdAt))
     .limit(RECENT_PENDING_RESULTS);
   const totalOf = (status: ExamOrderStatus): number => counts.find((row) => row.status === status)?.total ?? 0;
-  const abnormal = await selectAbnormalExamOrderIds(tx, chart);
+  const { abnormal, critical } = await selectFlaggedExamOrderIds(tx, chart);
   return {
     awaitingResult: totalOf("PENDING"),
     awaitingReview: totalOf("RESULT_RECEIVED"),
-    recent: recent.map((exam) => ({ ...exam, abnormalValues: abnormal.has(exam.examOrderId) })),
+    recent: recent.map((exam) => ({
+      ...exam,
+      abnormalValues: abnormal.has(exam.examOrderId),
+      criticalValues: critical.has(exam.examOrderId),
+    })),
   };
 }
 
