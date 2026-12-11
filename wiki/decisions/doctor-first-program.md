@@ -184,6 +184,12 @@
 - The second attempt, as of `clinica-chang@d4f5009`, applied all 65 migrations, the bootstrap loaded 14,235 CID-10 codes, 151 CIAP-2 codes, 151 observation codes and 6 form keys, and created the initial administrator. `/api/health` reported `rlsEnforced: true`, and the login page titled "Entrar — CuraDesk" answered 200 on the clinic's domain. The daily local backup ran; no off-site copy is configured (`BACKUP_REMOTE` unset).
 - The same server hosts another of Alejandro's applications; the deploy touched only CuraDesk's containers and volumes.
 
+### 2026-12-11 — CuraDesk domain, brand and admin e-mail (`clinica-chang@35cfa7e`)
+- On 2026-12-11, Alejandro decided the platform lives at `https://app.curadesk.com.br`; `curadesk.com.br` is reserved for a future sales landing page. As of `clinica-chang@35cfa7e`, `CANONICAL_HOST=app.curadesk.com.br` makes `curadesk.com.br`, `www.curadesk.com.br` and `clinicachang.cloud` answer 308 to the app (env/06); `/api/health` is exempt.
+- On 2026-12-11, Alejandro chose brand direction "B · Acolhida" (jade with lavender, Sora with IBM Plex Sans) from three proposals; as of `clinica-chang@35cfa7e` it is the platform theme and the login asks for an e-mail (brand/01). See [Brand Identity and Theme](./brand-identity-and-theme.md).
+- On 2026-12-11, as of `clinica-chang@ed5d9d9`, `clinic-admin update-account --new-email` exists (env/05); it was used to move the production administrator to the e-mail Alejandro asked for.
+- Gotcha: a Coolify deploy that is already running when the domain list changes builds with a partial list. Redeploy after changing domains.
+
 ## Related Pages
 - [Spec 03 Deploy Checklist](./spec-03-deploy-checklist.md)
 - [Wiki Index](../index.md)
