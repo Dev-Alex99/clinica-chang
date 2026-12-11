@@ -1,15 +1,33 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { ClinicalTemplateCategory } from "@/db/schema/enums";
+import type { ClinicalDocumentType, ClinicalTemplateCategory } from "@/db/schema/enums";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { extractApiErrorMessage } from "./types";
 import { clinicalTemplateListResponseSchema, UNEXPECTED_RESPONSE_MESSAGE } from "./api-schemas";
 import type { ClinicalTemplateDto } from "./api-schemas";
 
-interface DocumentTemplatesStripProps {
-  readonly category: ClinicalTemplateCategory;
+/** The documents a doctor issues (the psychology declaration has its own panel). */
+export type MedicalDocumentType = Exclude<ClinicalDocumentType, "PSYCHOLOGY_DECLARATION">;
+
+/** Referrals have no favorite templates. */
+function templateCategoryOf(documentType: MedicalDocumentType): ClinicalTemplateCategory | null {
+  switch (documentType) {
+    case "PRESCRIPTION":
+      return "PRESCRIPTION";
+    case "EXAM_REQUEST":
+      return "EXAM_REQUEST";
+    case "MEDICAL_CERTIFICATE":
+      return "MEDICAL_CERTIFICATE";
+    case "ULTRASOUND_REPORT":
+      return "ULTRASOUND_REPORT";
+    case "REFERRAL":
+      return null;
+  }
+}
+
+interface TemplateCallbacks {
   /** The current form, as a favorite template stores it. */
   readonly buildContent: () => Readonly<Record<string, unknown>>;
   readonly onApply: (template: ClinicalTemplateDto) => void;
@@ -17,14 +35,31 @@ interface DocumentTemplatesStripProps {
   readonly onSuccess: (message: string | null) => void;
 }
 
+interface TemplateStripProps extends TemplateCallbacks {
+  readonly documentType: MedicalDocumentType;
+}
+
+/** The doctor's favorite templates for the selected document type, if it has any. */
+export function TemplateStrip({ documentType, ...callbacks }: TemplateStripProps) {
+  const category = templateCategoryOf(documentType);
+  if (category === null) {
+    return null;
+  }
+  return <CategoryTemplates key={category} category={category} {...callbacks} />;
+}
+
+interface CategoryTemplatesProps extends TemplateCallbacks {
+  readonly category: ClinicalTemplateCategory;
+}
+
 /** The doctor's favorite templates for one document category: apply, save and delete. */
-export function DocumentTemplatesStrip({
+function CategoryTemplates({
   category,
   buildContent,
   onApply,
   onError,
   onSuccess,
-}: DocumentTemplatesStripProps) {
+}: CategoryTemplatesProps) {
   const [templates, setTemplates] = useState<readonly ClinicalTemplateDto[]>([]);
   const [isLoadingTemplates, setIsLoadingTemplates] = useState(false);
   const [showSaveTemplateForm, setShowSaveTemplateForm] = useState(false);

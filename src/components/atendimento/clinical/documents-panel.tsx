@@ -1,68 +1,41 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { AutocompleteInput } from "@/components/shared/autocomplete-input";
-import type {
-  ClinicalDocumentType,
-  ClinicalTemplateCategory,
-} from "@/db/schema/enums";
-import { searchExams, searchMedications } from "@/lib/catalogs/br-clinical-catalogs";
-import type { BrExamCatalogItem, BrMedicationCatalogItem } from "@/lib/catalogs/br-clinical-catalogs";
+import { searchExams } from "@/lib/catalogs/br-clinical-catalogs";
+import type { BrExamCatalogItem } from "@/lib/catalogs/br-clinical-catalogs";
 import type { SpecialtyPayload } from "@/lib/clinical/clinical-schemas";
-import {
-  fetchPatientSafetyContext,
-  subscribePatientSafetyChanged,
-} from "@/lib/client/patient-safety";
-import type { PatientSafetyContext } from "@/lib/client/patient-safety";
-import { useLatestRequest } from "@/lib/client/use-latest-request";
 import { documentLinkMessage, whatsAppHref } from "@/lib/client/patient-messages";
 import { useActiveClinicName } from "@/components/layout/active-clinic";
-import { evaluatePrescriptionSafetyWithReports } from "@/lib/clinical/reported-allergy-safety";
-import type { SafetyAllergyInput } from "@/lib/clinical/reported-allergy-safety";
 import { extractApiErrorMessage, formatDateTimeBahia } from "./types";
 import { ConsentTermsSection } from "./consent-terms-section";
-import { DocumentTemplatesStrip } from "./document-templates-strip";
+import { TemplateStrip } from "./template-strip";
+import type { MedicalDocumentType } from "./template-strip";
 import { useUnsavedWorkGuard } from "@/lib/client/use-unsaved-work-guard";
 import {
   clinicalDocumentListResponseSchema,
   documentShareLinkResponseSchema,
-  controlledPrescriptionFormRequiredResponseSchema,
-  prescriptionCategoryMixedResponseSchema,
-  prescriptionSafetyAckRequiredResponseSchema,
   UNEXPECTED_RESPONSE_MESSAGE,
 } from "./api-schemas";
-import type {
-  ClinicalDocumentDto,
-  ClinicalTemplateDto,
-  ControlledPrescriptionBlockDto,
-  PrescriptionCategoryGroupDto,
-  PrescriptionItemDto,
-  PrescriptionSafetyAlertDto,
-} from "./api-schemas";
-import { PrescriptionSafetyDialog, SafetyAlertCard } from "./prescription-safety-dialog";
-import {
-  ControlledPrescriptionBlockedNotice,
-  OutOfCatalogNotice,
-  PrescriptionCategoryPicker,
-  PrescriptionSplitNotice,
-  suggestedPrescriptionCategory,
-} from "./controlled-prescription-notices";
+import type { ClinicalDocumentDto, ClinicalTemplateDto } from "./api-schemas";
+import type { ClinicalDocumentType } from "@/db/schema/enums";
 import { apiFetch } from "@/lib/client/api-fetch";
 import {
   defaultPrescriptionTitle,
-  EMPTY_PRESCRIPTION_DRAFT,
   isDefaultPrescriptionTitle,
-  isPrescriptionCategoryValue,
   readOptionalBoolean,
   readOptionalString,
-  readPrescriptionItems,
   readStringArray,
-  toCleanPrescriptionItem,
 } from "./prescription-draft";
-import type { DraftPrescriptionItem, PrescriptionCategoryValue } from "./prescription-draft";
+import type { PrescriptionCategoryValue } from "./prescription-draft";
+import { PrescriptionBuilder } from "./prescription-builder";
+import type {
+  PostDocumentResult,
+  PrescriptionBuilderHandle,
+  PrescriptionDraftStatus,
+} from "./prescription-builder";
 
-type MedicalDocumentType = Exclude<ClinicalDocumentType, "PSYCHOLOGY_DECLARATION">;
 type MedicalCertificateKindValue =
   | "AFASTAMENTO"
   | "COMPARECIMENTO"
@@ -113,21 +86,6 @@ interface DocumentShareLinkState {
   readonly url: string;
   readonly expiresAt: string;
   readonly copied: boolean;
-}
-
-function resolveTemplateCategory(docType: MedicalDocumentType): ClinicalTemplateCategory | null {
-  switch (docType) {
-    case "PRESCRIPTION":
-      return "PRESCRIPTION";
-    case "EXAM_REQUEST":
-      return "EXAM_REQUEST";
-    case "MEDICAL_CERTIFICATE":
-      return "MEDICAL_CERTIFICATE";
-    case "ULTRASOUND_REPORT":
-      return "ULTRASOUND_REPORT";
-    case "REFERRAL":
-      return null;
-  }
 }
 
 
@@ -196,22 +154,11 @@ const DOC_TYPE_LABELS: Readonly<Record<ClinicalDocumentType, string>> = {
   PSYCHOLOGY_DECLARATION: "Declaração Psicológica",
 };
 
-
-
-/** A prescription the server refused until its CRITICAL alerts are justified. */
-interface PendingSafetyReview {
-  readonly payload: Readonly<Record<string, unknown>>;
-  readonly items: readonly PrescriptionItemDto[];
-  readonly alerts: readonly PrescriptionSafetyAlertDto[];
-  readonly message: string;
-}
-
-
-/** A prescription draft waiting to be issued after "Separar em receitas distintas". */
-interface QueuedPrescription {
-  readonly category: PrescriptionCategoryValue;
-  readonly items: readonly PrescriptionItemDto[];
-}
+/** The builder starts on a SIMPLE prescription with nothing written and safety still loading. */
+const INITIAL_PRESCRIPTION_STATUS: PrescriptionDraftStatus = {
+  hasUnsavedWork: false,
+  isSubmitBlocked: true,
+};
 
 export function DocumentsPanel({
   encounterId,
@@ -233,15 +180,11 @@ export function DocumentsPanel({
   const [body, setBody] = useState("");
   const [releasedForReception, setReleasedForReception] = useState(true);
 
-  // Prescription structured items & ANVISA RDC 471/2021 antimicrobial mode
-  const [prescriptionCategory, setPrescriptionCategory] =
-    useState<PrescriptionCategoryValue>("SIMPLE");
-  const [continuousUse, setContinuousUse] = useState(false);
-  const [antimicrobialAutoNote, setAntimicrobialAutoNote] = useState(false);
-  const [prescriptionItems, setPrescriptionItems] = useState<readonly PrescriptionItemDto[]>(
-    [],
+  // The prescription draft lives in the builder; the panel only hears its status.
+  const prescriptionBuilderRef = useRef<PrescriptionBuilderHandle>(null);
+  const [prescriptionStatus, setPrescriptionStatus] = useState<PrescriptionDraftStatus>(
+    INITIAL_PRESCRIPTION_STATUS,
   );
-  const [medDraft, setMedDraft] = useState<DraftPrescriptionItem>(EMPTY_PRESCRIPTION_DRAFT);
 
   // Exam request structured list
   const [examsList, setExamsList] = useState<readonly string[]>([]);
@@ -276,9 +219,6 @@ export function DocumentsPanel({
   const [impression, setImpression] = useState("");
   const [usgObservations, setUsgObservations] = useState("");
 
-  // Repeat last prescription state
-  const [lastPrescription, setLastPrescription] = useState<ClinicalDocumentDto | null>(null);
-
   // Document share links state
   const [sharingDocId, setSharingDocId] = useState<string | null>(null);
   const [shareLinksByDocId, setShareLinksByDocId] = useState<
@@ -290,140 +230,21 @@ export function DocumentsPanel({
   const [revokeReason, setRevokeReason] = useState("");
   const [isRevokingDoc, setIsRevokingDoc] = useState(false);
 
-  // Live prescription safety state (active allergies + continuous medications)
-  const [activeAllergies, setActiveAllergies] = useState<readonly SafetyAllergyInput[]>([]);
-  const [activeMedications, setActiveMedications] = useState<readonly string[]>([]);
-  const [safetyReview, setSafetyReview] = useState<PendingSafetyReview | null>(null);
-  const [safetyStatus, setSafetyStatus] = useState<"loading" | "ready" | "failed">("loading");
-  const [unverifiedAcknowledged, setUnverifiedAcknowledged] = useState(false);
-  const beginSafetyRequest = useLatestRequest();
-
-  // Portaria SVS/MS nº 344/1998 refusals and the split-prescription queue
-  const [controlledBlock, setControlledBlock] = useState<{
-    readonly block: ControlledPrescriptionBlockDto;
-    readonly items: readonly PrescriptionItemDto[];
-  } | null>(null);
-  const [categorySplit, setCategorySplit] = useState<{
-    readonly message: string;
-    readonly groups: readonly PrescriptionCategoryGroupDto[];
-    readonly items: readonly PrescriptionItemDto[];
-  } | null>(null);
-  const [queuedPrescriptions, setQueuedPrescriptions] = useState<readonly QueuedPrescription[]>([]);
-
-  const medicationSuggestions = useMemo(
-    () => searchMedications(medDraft.medication, 10),
-    [medDraft.medication],
-  );
-
   const examSuggestions = useMemo(() => searchExams(examInput, 10), [examInput]);
 
-  const refreshSafetyContext = useCallback(async (): Promise<PatientSafetyContext | null> => {
-    const isLatest = beginSafetyRequest();
-    const context = await fetchPatientSafetyContext(patientId);
-    if (isLatest()) {
-      if (context === null) {
-        setSafetyStatus("failed");
-      } else {
-        setActiveAllergies(context.allergies);
-        setActiveMedications(context.medications);
-        setSafetyStatus("ready");
-        setUnverifiedAcknowledged(false);
-      }
-    }
-    return context;
-  }, [patientId, beginSafetyRequest]);
-
-  // Re-check on mount, when a prescription is being written, and after edits during the consultation.
-  useEffect(() => {
-    const refresh = (): void => {
-      void refreshSafetyContext();
-    };
-    refresh();
-    window.addEventListener("focus", refresh);
-    const unsubscribe = subscribePatientSafetyChanged(refresh);
-    return () => {
-      window.removeEventListener("focus", refresh);
-      unsubscribe();
-    };
-  }, [refreshSafetyContext, documentType]);
-
-  const safetyAlerts = useMemo(() => {
-    if (documentType !== "PRESCRIPTION") {
-      return [];
-    }
-    const prescribedMedications = prescriptionItems.map((item) => item.medication);
-    const trimmedDraft = medDraft.medication.trim();
-    if (trimmedDraft.length > 0) {
-      prescribedMedications.push(trimmedDraft);
-    }
-    if (prescribedMedications.length === 0) {
-      return [];
-    }
-    return evaluatePrescriptionSafetyWithReports({
-      prescribedMedications,
-      activeAllergies,
-      activeMedications,
-    });
-  }, [documentType, prescriptionItems, medDraft.medication, activeAllergies, activeMedications]);
-
   const isSubmitBlockedByUnverified =
-    documentType === "PRESCRIPTION" &&
-    (safetyStatus === "loading" || (safetyStatus === "failed" && !unverifiedAcknowledged));
-
-  const templateCategory = resolveTemplateCategory(documentType);
+    documentType === "PRESCRIPTION" && prescriptionStatus.isSubmitBlocked;
 
   // A document is never issued automatically, so a half-written one must not be lost silently.
   const hasUnissuedDocument =
-    prescriptionItems.length > 0 ||
+    prescriptionStatus.hasUnsavedWork ||
     examsList.length > 0 ||
     usgFindings.length > 0 ||
-    [body, medDraft.medication, examInput, startDate, attendanceDate, startTime, endTime, purpose,
+    [body, examInput, startDate, attendanceDate, startTime, endTime, purpose,
       companionName, companionCpf, targetSpecialty, destination, examTitle, examDate, equipment,
       clinicalIndication, technique, usgFindingInput, impression, usgObservations,
     ].some((value) => value.trim().length > 0);
   useUnsavedWorkGuard(hasUnissuedDocument);
-
-  const loadLastPrescription = useCallback(async (): Promise<void> => {
-    try {
-      const response = await apiFetch(
-        `/api/v1/documents?patientId=${encodeURIComponent(patientId)}`,
-        {
-          method: "GET",
-          credentials: "same-origin",
-          cache: "no-store",
-        },
-      );
-      if (!response.ok) {
-        return;
-      }
-      const json: unknown = await response.json().catch(() => null);
-      const parsed = clinicalDocumentListResponseSchema.safeParse(json);
-      if (!parsed.success) {
-        setErrorMessage(UNEXPECTED_RESPONSE_MESSAGE);
-        return;
-      }
-      const validPrescriptions = parsed.data.data
-        .filter(
-          (doc) =>
-            doc.documentType === "PRESCRIPTION" &&
-            doc.revokedAt === null &&
-            Array.isArray(doc.payload.items) &&
-            doc.payload.items.length > 0,
-        )
-        .sort((a, b) => new Date(b.issuedAt).getTime() - new Date(a.issuedAt).getTime());
-
-      const previousEncounterRx = validPrescriptions.find(
-        (doc) => doc.encounterId !== encounterId,
-      );
-      setLastPrescription(previousEncounterRx ?? validPrescriptions[0] ?? null);
-    } catch {
-      // Non-blocking previous prescription lookup
-    }
-  }, [patientId, encounterId]);
-
-  useEffect(() => {
-    void loadLastPrescription();
-  }, [loadLastPrescription]);
 
   useEffect(() => {
     if (primaryCid10Code !== null && cid10Code.trim().length === 0) {
@@ -470,7 +291,7 @@ export function DocumentsPanel({
   function handleSelectType(nextType: MedicalDocumentType): void {
     setDocumentType(nextType);
     if (nextType === "PRESCRIPTION") {
-      setTitle(defaultPrescriptionTitle(prescriptionCategory));
+      setTitle(defaultPrescriptionTitle(prescriptionBuilderRef.current?.category() ?? "SIMPLE"));
     } else if (nextType === "MEDICAL_CERTIFICATE") {
       const kindMeta = CERTIFICATE_KIND_OPTIONS.find((opt) => opt.value === certificateKind);
       setTitle(kindMeta?.defaultTitle ?? "Atestado Médico");
@@ -480,45 +301,23 @@ export function DocumentsPanel({
         setTitle(meta.defaultTitle);
       }
     }
-    setAntimicrobialAutoNote(false);
     setErrorMessage(null);
     setSuccessMessage(null);
   }
 
-  function handleSelectPrescriptionCategory(nextCategory: PrescriptionCategoryValue): void {
-    setPrescriptionCategory(nextCategory);
-    if (nextCategory !== "ANTIMICROBIAL") {
-      setContinuousUse(false);
-      setAntimicrobialAutoNote(false);
-    }
-    if (isDefaultPrescriptionTitle(title)) {
-      setTitle(defaultPrescriptionTitle(nextCategory));
-    }
-  }
+  /** A category change retitles the prescription unless the doctor wrote their own title. */
+  const handlePrescriptionCategoryChange = useCallback(
+    (nextCategory: PrescriptionCategoryValue): void => {
+      setTitle((prev) =>
+        isDefaultPrescriptionTitle(prev) ? defaultPrescriptionTitle(nextCategory) : prev,
+      );
+    },
+    [],
+  );
 
-  /** Switches to the category a medication calls for (antimicrobial or controle especial). */
-  function applySuggestedCategory(medication: string, catalogId: string | undefined): void {
-    const suggested = suggestedPrescriptionCategory(medication, catalogId);
-    if (suggested !== null && suggested !== prescriptionCategory) {
-      handleSelectPrescriptionCategory(suggested);
-      setAntimicrobialAutoNote(suggested === "ANTIMICROBIAL");
-    }
-  }
-
-  function handleSelectMedicationFromCatalog(item: BrMedicationCatalogItem): void {
-    setMedDraft((prev) => ({
-      ...prev,
-      medication: item.name,
-      catalogId: item.id,
-      dosage: item.defaultDosage,
-      route: item.defaultRoute,
-      frequency: item.defaultFrequency,
-      duration: item.defaultDuration,
-      quantity: item.defaultQuantity,
-      usageType: item.usageType,
-    }));
-    applySuggestedCategory(item.name, item.id);
-  }
+  const handleRepeatBody = useCallback((previousBody: string): void => {
+    setBody((prev) => (prev.trim().length === 0 ? previousBody : prev));
+  }, []);
 
   function handleSelectExamFromCatalog(item: BrExamCatalogItem): void {
     setExamsList((prev) => {
@@ -543,21 +342,6 @@ export function DocumentsPanel({
     ) {
       setTitle(kindMeta.defaultTitle);
     }
-  }
-
-  function handleAddPrescriptionItem(): void {
-    if (medDraft.medication.trim().length === 0) {
-      setErrorMessage("Informe o nome do medicamento antes de adicionar.");
-      return;
-    }
-    setErrorMessage(null);
-    applySuggestedCategory(medDraft.medication, medDraft.catalogId);
-    setPrescriptionItems((prev) => [...prev, toCleanPrescriptionItem(medDraft)]);
-    setMedDraft(EMPTY_PRESCRIPTION_DRAFT);
-  }
-
-  function handleRemovePrescriptionItem(index: number): void {
-    setPrescriptionItems((prev) => prev.filter((_, idx) => idx !== index));
   }
 
   function handleAddExam(): void {
@@ -598,18 +382,7 @@ export function DocumentsPanel({
     }
 
     if (documentType === "PRESCRIPTION") {
-      const items = readPrescriptionItems(content, "items");
-      if (items !== null) {
-        setPrescriptionItems(items);
-      }
-      const savedCategory = readOptionalString(content, "prescriptionCategory");
-      if (isPrescriptionCategoryValue(savedCategory)) {
-        setPrescriptionCategory(savedCategory);
-      }
-      const savedContinuous = readOptionalBoolean(content, "continuousUse");
-      if (savedContinuous !== null) {
-        setContinuousUse(savedContinuous);
-      }
+      prescriptionBuilderRef.current?.applyTemplate(content);
     } else if (documentType === "EXAM_REQUEST") {
       const exams = readStringArray(content, "exams");
       if (exams !== null) {
@@ -665,13 +438,12 @@ export function DocumentsPanel({
     };
 
     if (documentType === "PRESCRIPTION") {
-      const itemsToSave =
-        medDraft.medication.trim().length > 0
-          ? [...prescriptionItems, toCleanPrescriptionItem(medDraft)]
-          : prescriptionItems;
-      content.items = itemsToSave;
-      content.prescriptionCategory = prescriptionCategory;
-      content.continuousUse = continuousUse;
+      const prescription = prescriptionBuilderRef.current?.templateContent();
+      if (prescription !== undefined) {
+        content.items = prescription.items;
+        content.prescriptionCategory = prescription.prescriptionCategory;
+        content.continuousUse = prescription.continuousUse;
+      }
     } else if (documentType === "EXAM_REQUEST") {
       const examsToSave =
         examInput.trim().length > 0 ? [...examsList, examInput.trim()] : examsList;
@@ -695,26 +467,6 @@ export function DocumentsPanel({
       content.observations = usgObservations.trim();
     }
     return content;
-  }
-
-  function handleRepeatLastPrescription(): void {
-    if (lastPrescription === null || lastPrescription.payload.items === undefined) {
-      return;
-    }
-    const clonedItems: PrescriptionItemDto[] = lastPrescription.payload.items.map((item) => ({
-      ...item,
-    }));
-    setPrescriptionItems(clonedItems);
-    if (lastPrescription.payload.prescriptionCategory !== undefined) {
-      handleSelectPrescriptionCategory(lastPrescription.payload.prescriptionCategory);
-    }
-    if (lastPrescription.payload.body.trim().length > 0 && body.trim().length === 0) {
-      setBody(lastPrescription.payload.body);
-    }
-    setErrorMessage(null);
-    setSuccessMessage(
-      `Última receita repetida (${clonedItems.length} ${clonedItems.length === 1 ? "medicamento" : "medicamentos"}).`,
-    );
   }
 
   async function copyShareUrl(docId: string, url: string): Promise<void> {
@@ -825,7 +577,7 @@ export function DocumentsPanel({
       setSuccessMessage("Documento anulado com sucesso.");
       await loadDocuments();
       if (doc.documentType === "PRESCRIPTION") {
-        void loadLastPrescription();
+        prescriptionBuilderRef.current?.reloadLastPrescription();
       }
     } catch {
       setErrorMessage("Erro de comunicação ao anular o documento clínico.");
@@ -878,12 +630,6 @@ export function DocumentsPanel({
 
     const trimmedBody = body.trim();
 
-    // Auto-include any pending medication draft if user clicked Emitir directly
-    const effectivePrescriptionItems =
-      documentType === "PRESCRIPTION" && medDraft.medication.trim().length > 0
-        ? [...prescriptionItems, toCleanPrescriptionItem(medDraft)]
-        : prescriptionItems;
-
     // Auto-include any pending exam input if user clicked Emitir directly
     const effectiveExams =
       documentType === "EXAM_REQUEST" && examInput.trim().length > 0
@@ -897,7 +643,7 @@ export function DocumentsPanel({
         : usgFindings;
 
     const hasStructuredContent =
-      (documentType === "PRESCRIPTION" && effectivePrescriptionItems.length > 0) ||
+      (documentType === "PRESCRIPTION" && prescriptionStatus.hasUnsavedWork) ||
       (documentType === "EXAM_REQUEST" && effectiveExams.length > 0) ||
       (documentType === "ULTRASOUND_REPORT" &&
         (effectiveUsgFindings.length > 0 || impression.trim().length > 0));
@@ -929,16 +675,6 @@ export function DocumentsPanel({
     setIsSubmitting(true);
 
     try {
-      if (documentType === "PRESCRIPTION") {
-        const fresh = await refreshSafetyContext();
-        if (fresh === null && !unverifiedAcknowledged) {
-          setErrorMessage(
-            "Não foi possível verificar alergias e medicações agora. Revise o aviso antes de emitir.",
-          );
-          return;
-        }
-      }
-
       const payload: Record<string, unknown> = {
         encounterId,
         patientId,
@@ -953,13 +689,8 @@ export function DocumentsPanel({
       }
 
       if (documentType === "PRESCRIPTION") {
-        payload.prescriptionCategory = prescriptionCategory;
-        if (prescriptionCategory === "ANTIMICROBIAL" && continuousUse) {
-          payload.continuousUse = true;
-        }
-        if (effectivePrescriptionItems.length > 0) {
-          payload.items = effectivePrescriptionItems;
-        }
+        await prescriptionBuilderRef.current?.issue(payload);
+        return;
       }
 
       if (documentType === "EXAM_REQUEST" && effectiveExams.length > 0) {
@@ -1044,7 +775,13 @@ export function DocumentsPanel({
         }
       }
 
-      await issueDocument(payload, documentType === "PRESCRIPTION" ? effectivePrescriptionItems : []);
+      const result = await postDocument(payload);
+      if (!result.ok) {
+        setErrorMessage(extractApiErrorMessage(result.json, "Não foi possível emitir o documento."));
+        return;
+      }
+      prescriptionBuilderRef.current?.reset();
+      await completeIssue({ nextDraftLoaded: false });
     } catch {
       setErrorMessage("Erro de comunicação ao emitir documento clínico.");
     } finally {
@@ -1052,51 +789,20 @@ export function DocumentsPanel({
     }
   }
 
-  /** Posts the document; a 422 safety refusal opens the justification dialog instead. */
-  async function issueDocument(
-    payload: Readonly<Record<string, unknown>>,
-    items: readonly PrescriptionItemDto[],
-  ): Promise<void> {
-    setControlledBlock(null);
-    setCategorySplit(null);
+  async function postDocument(payload: Readonly<Record<string, unknown>>): Promise<PostDocumentResult> {
     const response = await apiFetch("/api/v1/documents", {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-
     const json: unknown = await response.json().catch(() => null);
-    if (!response.ok) {
-      const safetyRefusal = prescriptionSafetyAckRequiredResponseSchema.safeParse(json);
-      if (response.status === 422 && safetyRefusal.success) {
-        const { alerts, message } = safetyRefusal.data.error;
-        setSafetyReview({ payload, items, alerts, message });
-        return;
-      }
-      const blocked = controlledPrescriptionFormRequiredResponseSchema.safeParse(json);
-      const mixed = prescriptionCategoryMixedResponseSchema.safeParse(json);
-      setSafetyReview(null);
-      if (response.status === 422 && blocked.success) {
-        setControlledBlock({ block: blocked.data.error, items });
-        return;
-      }
-      if (response.status === 422 && mixed.success) {
-        setCategorySplit({ message: mixed.data.error.message, groups: mixed.data.error.groups, items });
-        return;
-      }
-      setSafetyReview(null);
-      setErrorMessage(extractApiErrorMessage(json, "Não foi possível emitir o documento."));
-      return;
-    }
+    return response.ok ? { ok: true } : { ok: false, status: response.status, json };
+  }
 
-    setSafetyReview(null);
-
+  /** Clears the issued document's fields and refreshes the list. */
+  async function completeIssue(outcome: { readonly nextDraftLoaded: boolean }): Promise<void> {
     setBody("");
-    setPrescriptionItems([]);
-    setMedDraft(EMPTY_PRESCRIPTION_DRAFT);
-    setContinuousUse(false);
-    setAntimicrobialAutoNote(false);
     setExamsList([]);
     setExamInput("");
     setStartDate("");
@@ -1118,79 +824,22 @@ export function DocumentsPanel({
     setUsgFindingInput("");
     setImpression("");
     setUsgObservations("");
-    const [nextQueued, ...laterQueued] = queuedPrescriptions;
-    if (documentType === "PRESCRIPTION" && nextQueued !== undefined) {
-      setQueuedPrescriptions(laterQueued);
-      setPrescriptionItems(nextQueued.items);
-      handleSelectPrescriptionCategory(nextQueued.category);
-    }
     setSuccessMessage(
       documentType === "EXAM_REQUEST"
         ? "Solicitação emitida e exames adicionados à aba Exames para acompanhamento."
-        : documentType === "PRESCRIPTION" && nextQueued !== undefined
+        : outcome.nextDraftLoaded
           ? "Receita emitida. Próxima receita separada carregada para emissão."
           : "Documento emitido com sucesso e disponível em PDF.",
     );
     await loadDocuments();
     onDocumentCreated?.();
-    if (documentType === "PRESCRIPTION") {
-      void loadLastPrescription();
-    }
-  }
-
-  /** One draft per group the server returned; the first stays in the form, the rest queue up. */
-  function handleSplitPrescription(): void {
-    if (categorySplit === null) {
-      return;
-    }
-    const drafts = categorySplit.groups.map((group) => ({
-      category: group.category,
-      items: group.itemIndexes.flatMap((index) => {
-        const item = categorySplit.items[index];
-        return item === undefined ? [] : [item];
-      }),
-    }));
-    const [first, ...rest] = drafts;
-    setCategorySplit(null);
-    if (first === undefined) {
-      return;
-    }
-    setPrescriptionItems(first.items);
-    setMedDraft(EMPTY_PRESCRIPTION_DRAFT);
-    handleSelectPrescriptionCategory(first.category);
-    setQueuedPrescriptions(rest);
-    setSuccessMessage(`Receita separada em ${drafts.length}. Emita cada uma em sequência.`);
-  }
-
-  async function issueWithSafetyOverride(justification: string): Promise<void> {
-    if (safetyReview === null) {
-      return;
-    }
-    const acknowledgedAlertIds = safetyReview.alerts
-      .filter((alert) => alert.severity === "CRITICAL")
-      .map((alert) => alert.id);
-    setErrorMessage(null);
-    setIsSubmitting(true);
-    try {
-      await issueDocument(
-        { ...safetyReview.payload, safetyOverride: { acknowledgedAlertIds, justification } },
-        safetyReview.items,
-      );
-    } catch {
-      setSafetyReview(null);
-      setErrorMessage("Erro de comunicação ao emitir documento clínico.");
-    } finally {
-      setIsSubmitting(false);
-    }
   }
 
   const currentOption = MEDICAL_DOC_OPTIONS.find((opt) => opt.value === documentType);
   const isBodyRequired =
     documentType === "MEDICAL_CERTIFICATE" ||
     documentType === "REFERRAL" ||
-    (documentType === "PRESCRIPTION" &&
-      prescriptionItems.length === 0 &&
-      medDraft.medication.trim().length === 0) ||
+    (documentType === "PRESCRIPTION" && !prescriptionStatus.hasUnsavedWork) ||
     (documentType === "EXAM_REQUEST" &&
       examsList.length === 0 &&
       examInput.trim().length === 0) ||
@@ -1286,231 +935,28 @@ export function DocumentsPanel({
             </div>
           </div>
 
-          {templateCategory !== null && (
-            <DocumentTemplatesStrip
-              key={templateCategory}
-              category={templateCategory}
-              buildContent={buildTemplateContent}
-              onApply={handleApplyTemplate}
-              onError={setErrorMessage}
-              onSuccess={setSuccessMessage}
-            />
-          )}
+          <TemplateStrip
+            documentType={documentType}
+            buildContent={buildTemplateContent}
+            onApply={handleApplyTemplate}
+            onError={setErrorMessage}
+            onSuccess={setSuccessMessage}
+          />
 
-          {/* PRESCRIPTION: Structured medication item builder + ANVISA RDC 471/2021 */}
-          {documentType === "PRESCRIPTION" && (
-            <div className="space-y-2.5 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-3">
-              <PrescriptionCategoryPicker
-                category={prescriptionCategory}
-                continuousUse={continuousUse}
-                showAntimicrobialAutoNote={antimicrobialAutoNote}
-                onSelect={handleSelectPrescriptionCategory}
-                onContinuousUseChange={setContinuousUse}
-              />
-
-              {controlledBlock !== null && (
-                <ControlledPrescriptionBlockedNotice
-                  key={controlledBlock.block.message}
-                  patientId={patientId}
-                  block={controlledBlock.block}
-                  items={controlledBlock.items}
-                />
-              )}
-              {categorySplit !== null && (
-                <PrescriptionSplitNotice message={categorySplit.message} onSplit={handleSplitPrescription} />
-              )}
-
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-wide text-[#1E7A84]">
-                  Medicamentos ({prescriptionItems.length})
-                </span>
-                {lastPrescription !== null && (
-                  <button
-                    type="button"
-                    onClick={handleRepeatLastPrescription}
-                    className="rounded-lg border border-[#9ED8DF] bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8] hover:text-[#263547]"
-                  >
-                    Repetir Última Receita
-                  </button>
-                )}
-              </div>
-
-              {prescriptionItems.length > 0 && (
-                <ul className="space-y-1.5">
-                  {prescriptionItems.map((item, index) => (
-                    <li
-                      key={`${item.medication}-${index}`}
-                      className="flex items-start justify-between gap-2 rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-2 text-xs"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-semibold text-[#263547]">
-                          {index + 1}.{" "}
-                          {item.usageType === "USO_INTERNO"
-                            ? "[Uso Interno] "
-                            : item.usageType === "USO_EXTERNO"
-                              ? "[Uso Externo] "
-                              : ""}
-                          {item.medication}
-                          {item.dosage ? ` — ${item.dosage}` : ""}
-                          {item.quantity ? ` (${item.quantity})` : ""}
-                        </p>
-                        {(item.route || item.frequency || item.duration) && (
-                          <p className="mt-0.5 text-[11px] text-slate-600">
-                            {[
-                              item.route ? `Via: ${item.route}` : null,
-                              item.frequency ? `Posologia: ${item.frequency}` : null,
-                              item.duration ? `Duração: ${item.duration}` : null,
-                            ]
-                              .filter((v): v is string => v !== null)
-                              .join(" • ")}
-                          </p>
-                        )}
-                        {item.instructions && (
-                          <p className="mt-0.5 text-[11px] text-slate-500">
-                            {item.instructions}
-                          </p>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          handleRemovePrescriptionItem(index);
-                        }}
-                        className="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold text-red-700 hover:bg-red-50"
-                      >
-                        Remover
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <OutOfCatalogNotice items={prescriptionItems} />
-
-              <div className="grid grid-cols-2 gap-2">
-                <div className="col-span-2 grid grid-cols-3 gap-2">
-                  <div className="col-span-2">
-                    <AutocompleteInput<BrMedicationCatalogItem>
-                      value={medDraft.medication}
-                      onChange={(nextValue) => {
-                        setMedDraft((prev) => ({
-                          ...prev,
-                          medication: nextValue,
-                          catalogId: nextValue === prev.medication ? prev.catalogId : undefined,
-                        }));
-                      }}
-                      items={medicationSuggestions}
-                      onSelect={handleSelectMedicationFromCatalog}
-                      getSearchText={(item) => item.category}
-                      placeholder="Medicamento * (ex.: Dipirona, Amoxicilina...)"
-                      ariaLabel="Buscar medicamento no catálogo"
-                      className="px-2.5! py-1.5! pr-8! text-xs!"
-                      renderOption={(item) => (
-                        <div className="flex flex-col gap-0.5">
-                          <div className="flex items-center justify-between gap-1.5">
-                            <span className="truncate text-xs font-semibold text-[#263547]">
-                              {item.name}
-                            </span>
-                            {item.isAntimicrobial && (
-                              <span className="shrink-0 rounded-full border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
-                                Antimicrobiano
-                              </span>
-                            )}
-                            {item.controlled !== null && (
-                              <span className="shrink-0 rounded-full border border-red-300 bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-red-800">
-                                Controlado ({item.controlled.list})
-                              </span>
-                            )}
-                          </div>
-                          <span className="truncate text-[11px] text-[#263547]/65">
-                            {item.category}
-                          </span>
-                        </div>
-                      )}
-                    />
-                  </div>
-                  <select
-                    aria-label="Tipo de uso do medicamento"
-                    value={medDraft.usageType}
-                    onChange={(event) => {
-                      const val = event.target.value;
-                      setMedDraft((prev) => ({
-                        ...prev,
-                        usageType:
-                          val === "USO_INTERNO" || val === "USO_EXTERNO" ? val : "",
-                      }));
-                    }}
-                    className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
-                  >
-                    <option value="">Tipo de Uso</option>
-                    <option value="USO_INTERNO">Uso Interno</option>
-                    <option value="USO_EXTERNO">Uso Externo</option>
-                  </select>
-                </div>
-                <input
-                  type="text"
-                  value={medDraft.dosage}
-                  onChange={(event) => {
-                    setMedDraft((prev) => ({ ...prev, dosage: event.target.value }));
-                  }}
-                  placeholder="Dose (ex.: 500 mg)"
-                  className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547]"
-                />
-                <input
-                  type="text"
-                  value={medDraft.route}
-                  onChange={(event) => {
-                    setMedDraft((prev) => ({ ...prev, route: event.target.value }));
-                  }}
-                  placeholder="Via (ex.: Oral)"
-                  className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547]"
-                />
-                <input
-                  type="text"
-                  value={medDraft.frequency}
-                  onChange={(event) => {
-                    setMedDraft((prev) => ({ ...prev, frequency: event.target.value }));
-                  }}
-                  placeholder="Frequência (ex.: 6/6h)"
-                  className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547]"
-                />
-                <input
-                  type="text"
-                  value={medDraft.duration}
-                  onChange={(event) => {
-                    setMedDraft((prev) => ({ ...prev, duration: event.target.value }));
-                  }}
-                  placeholder="Duração (ex.: 5 dias)"
-                  className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547]"
-                />
-                <input
-                  type="text"
-                  value={medDraft.quantity}
-                  onChange={(event) => {
-                    setMedDraft((prev) => ({ ...prev, quantity: event.target.value }));
-                  }}
-                  placeholder="Quantidade (ex.: 1 caixa)"
-                  className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547]"
-                />
-                <input
-                  type="text"
-                  value={medDraft.instructions}
-                  onChange={(event) => {
-                    setMedDraft((prev) => ({ ...prev, instructions: event.target.value }));
-                  }}
-                  placeholder="Orientações (ex.: Se dor ou febre)"
-                  className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547]"
-                />
-              </div>
-
-              <button
-                type="button"
-                onClick={handleAddPrescriptionItem}
-                className="w-full rounded-lg border border-[#1E7A84] bg-white px-3 py-1.5 text-xs font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8]"
-              >
-                + Adicionar Medicamento
-              </button>
-            </div>
-          )}
+          {/* PRESCRIPTION: items, ANVISA RDC 471/2021, Portaria 344/1998 and live safety */}
+          <PrescriptionBuilder
+            ref={prescriptionBuilderRef}
+            active={documentType === "PRESCRIPTION"}
+            encounterId={encounterId}
+            patientId={patientId}
+            postDocument={postDocument}
+            onIssued={completeIssue}
+            onCategoryChange={handlePrescriptionCategoryChange}
+            onRepeatBody={handleRepeatBody}
+            onError={setErrorMessage}
+            onSuccess={setSuccessMessage}
+            onStatusChange={setPrescriptionStatus}
+          />
 
           {/* EXAM_REQUEST: Structured exam list builder */}
           {documentType === "EXAM_REQUEST" && (
@@ -2068,56 +1514,6 @@ export function DocumentsPanel({
             <span>Liberar para impressão na recepção</span>
           </label>
 
-          {/* Live Prescription Safety Alerts (Allergies, Cross-Reactivity & Drug Interactions) */}
-          {documentType === "PRESCRIPTION" && safetyAlerts.length > 0 && (
-            <div
-              role="alert"
-              aria-live="polite"
-              className="space-y-2"
-            >
-              {safetyAlerts.map((alert) => (
-                <SafetyAlertCard key={alert.id} alert={alert} />
-              ))}
-            </div>
-          )}
-
-          {documentType === "PRESCRIPTION" && safetyStatus === "loading" && (
-            <p role="status" className="text-xs font-semibold text-slate-600">
-              Verificando alergias e medicações...
-            </p>
-          )}
-
-          {documentType === "PRESCRIPTION" && safetyStatus === "failed" && (
-            <div
-              role="alert"
-              className="space-y-2 rounded-xl border border-red-400 bg-red-50 px-3 py-2 text-xs text-red-950"
-            >
-              <p className="font-bold">
-                Segurança NÃO verificada: falha ao carregar alergias e medicações.
-              </p>
-              <label className="flex cursor-pointer items-start gap-2 font-semibold">
-                <input
-                  type="checkbox"
-                  checked={unverifiedAcknowledged}
-                  onChange={(event) => {
-                    setUnverifiedAcknowledged(event.target.checked);
-                  }}
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-red-700"
-                />
-                <span>Ciente: prescrever sem verificação automática, sob minha responsabilidade</span>
-              </label>
-              <button
-                type="button"
-                onClick={() => {
-                  void refreshSafetyContext();
-                }}
-                className="min-h-8 rounded-lg border border-red-400 bg-white px-3 font-semibold"
-              >
-                Verificar novamente
-              </button>
-            </div>
-          )}
-
           <button
             type="submit"
             disabled={isSubmitting || isSubmitBlockedByUnverified}
@@ -2341,19 +1737,6 @@ export function DocumentsPanel({
         specialty={specialtyPayload.specialty}
       />
 
-      {safetyReview !== null && (
-        <PrescriptionSafetyDialog
-          alerts={safetyReview.alerts}
-          message={safetyReview.message}
-          busy={isSubmitting}
-          onCancel={() => {
-            setSafetyReview(null);
-          }}
-          onConfirm={(justification) => {
-            void issueWithSafetyOverride(justification);
-          }}
-        />
-      )}
     </div>
   );
 }
