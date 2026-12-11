@@ -86,9 +86,13 @@ export function jsonResponse(body: unknown, status = 200): Response {
 }
 
 const ALLERGIES_URL = `/api/v1/patients/${PATIENT_ID}/allergies`;
+export const VITAL_SIGNS_URL = `/api/v1/patients/${PATIENT_ID}/vital-signs`;
 
 /** An empty side panel, shaped like the real endpoint (allergies also list pending reports). */
 export function emptySidePanelResponse(url: string): Response {
+  if (url === VITAL_SIGNS_URL) {
+    return jsonResponse({ data: { measurements: [], bmi: null } });
+  }
   return jsonResponse(url === ALLERGIES_URL ? { data: [], patientReported: [] } : { data: [] });
 }
 

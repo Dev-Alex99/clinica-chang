@@ -103,19 +103,14 @@ describe("Ultrassom quick templates", () => {
   });
 });
 
-describe("Clínica Geral vitals", () => {
-  it("records each vital sign through its labelled field", async () => {
+describe("Clínica Geral form", () => {
+  it("records the follow-up days and leaves the vital signs to the O section", async () => {
     const user = userEvent.setup();
     const { changes } = renderSpecialtyForm({ specialty: "CLINICA_GERAL", schemaVersion: 1 });
 
-    await user.type(screen.getByLabelText("PA Sistólica (mmHg)"), "130");
-    await user.type(screen.getByLabelText("PA Diastólica (mmHg)"), "85");
-    await user.type(screen.getByLabelText("FC (bpm)"), "72");
     await user.type(screen.getByLabelText("Retorno (dias)"), "30");
 
-    expect(changes.at(-1)).toMatchObject({
-      vitals: { bpSystolic: 130, bpDiastolic: 85, heartRate: 72 },
-      followUpDays: 30,
-    });
+    expect(changes.at(-1)).toEqual({ specialty: "CLINICA_GERAL", schemaVersion: 1, followUpDays: 30 });
+    expect(screen.queryByLabelText("PA Sistólica (mmHg)")).toBeNull();
   });
 });

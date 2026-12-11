@@ -1,28 +1,31 @@
 "use client";
 
-import { useId } from "react";
-import type { ReactNode } from "react";
+import { memo, useId } from "react";
+import { getTodayBahiaDateString } from "@/components/shared/quick-schedule-modal";
 import type { VitalsInput } from "@/lib/clinical/clinical-schemas";
+import {
+  bodyMassIndex,
+  isUnderTwoYearsOld,
+  VITAL_SIGN_CODES,
+  VITAL_SIGN_DEFINITIONS,
+} from "@/lib/clinical/vital-sign-codes";
+import type { VitalSignCode } from "@/lib/clinical/vital-sign-codes";
+import { useDraftField } from "./draft-store";
+import type { DraftStore } from "./draft-store";
+import { formatVitalNumber, LatestVitalSignsCard } from "./latest-vital-signs-card";
 
-type VitalField = keyof VitalsInput;
-
-const VITAL_INPUTS: readonly {
-  readonly field: VitalField;
-  readonly label: string;
-  readonly min: number;
-  readonly max: number;
-  /** Decimal fields accept a comma or a dot; the others are whole numbers. */
-  readonly step?: string;
-  readonly placeholder: string;
-}[] = [
-  { field: "bpSystolic", label: "PA Sistólica (mmHg)", min: 30, max: 350, placeholder: "120" },
-  { field: "bpDiastolic", label: "PA Diastólica (mmHg)", min: 20, max: 250, placeholder: "80" },
-  { field: "heartRate", label: "FC (bpm)", min: 20, max: 300, placeholder: "72" },
-  { field: "temperatureC", label: "Temp. (°C)", min: 30, max: 45, step: "0.1", placeholder: "36.5" },
-  { field: "spo2", label: "SpO2 (%)", min: 50, max: 100, placeholder: "98" },
-  { field: "weightKg", label: "Peso (kg)", min: 0.5, max: 500, step: "0.1", placeholder: "70.5" },
-  { field: "heightCm", label: "Altura (cm)", min: 20, max: 300, step: "0.5", placeholder: "170" },
-];
+const PLACEHOLDERS: Readonly<Record<VitalSignCode, string>> = {
+  BP_SYSTOLIC: "120",
+  BP_DIASTOLIC: "80",
+  HEART_RATE: "72",
+  RESPIRATORY_RATE: "16",
+  TEMPERATURE: "36.5",
+  SPO2: "98",
+  WEIGHT: "70.5",
+  HEIGHT: "170",
+  CAPILLARY_GLUCOSE: "95",
+  HEAD_CIRCUMFERENCE: "35",
+};
 
 export const VITAL_INPUT_CLASS =
   "w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50";
@@ -45,80 +48,73 @@ function parseOptionalFloat(value: string): number | null {
   return Number.isNaN(parsed) ? null : parsed;
 }
 
-function calculateBmi(vitals: VitalsInput): string | null {
-  const weight = vitals.weightKg;
-  const heightCm = vitals.heightCm;
-  if (
-    weight === undefined ||
-    weight === null ||
-    heightCm === undefined ||
-    heightCm === null ||
-    heightCm <= 0
-  ) {
-    return null;
-  }
-  const heightM = heightCm / 100;
-  const bmi = weight / (heightM * heightM);
-  return Number.isFinite(bmi) ? bmi.toFixed(1) : null;
-}
-
 interface VitalSignsSectionProps {
-  readonly vitals: VitalsInput;
+  readonly store: DraftStore;
+  readonly patientId: string;
+  /** `YYYY-MM-DD`; the head circumference is asked only before the second birthday. */
+  readonly patientBirthDate: string;
   readonly disabled: boolean;
-  readonly onChange: (next: VitalsInput) => void;
-  /** Extra fields shown at the end of the grid, such as the follow-up days. */
-  readonly trailing?: ReactNode;
 }
 
-/** Vital signs and anthropometry, with the BMI computed from weight and height. */
-export function VitalSignsSection({ vitals, disabled, onChange, trailing }: VitalSignsSectionProps) {
+/**
+ * "Sinais vitais" of the O section, common to every medical specialty (spec 03, D2), with the BMI
+ * of the values typed and the latest signed values of the patient. Re-renders only when the
+ * draft's vital signs change.
+ */
+export const VitalSignsSection = memo(function VitalSignsSection({
+  store,
+  patientId,
+  patientBirthDate,
+  disabled,
+}: VitalSignsSectionProps) {
   const idPrefix = useId();
-  const bmi = calculateBmi(vitals);
+  const vitals = useDraftField(store, "vitalSigns");
+  const bmi = bodyMassIndex(vitals.weightKg, vitals.heightCm);
+  const showsHeadCircumference = isUnderTwoYearsOld(patientBirthDate, getTodayBahiaDateString());
+  const codes = VITAL_SIGN_CODES.filter((code) => code !== "HEAD_CIRCUMFERENCE" || showsHeadCircumference);
 
   return (
-    <div>
-      <div className="mb-2 flex items-center justify-between">
-        <h4 className="text-xs font-bold uppercase tracking-wide text-[#1E7A84]">
-          Sinais Vitais e Antropometria
-        </h4>
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <h4 className="text-xs font-bold uppercase tracking-wide text-[#1E7A84]">Sinais vitais</h4>
         {bmi !== null && (
           <span className="rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-2.5 py-0.5 text-xs font-semibold tabular-nums text-[#263547]">
-            IMC: {bmi} kg/m²
+            {`IMC: ${formatVitalNumber(bmi)} kg/m²`}
           </span>
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-6">
-        {VITAL_INPUTS.map((input) => {
-          const inputId = `${idPrefix}-${input.field}`;
-          const parse = input.step === undefined ? parseOptionalInt : parseOptionalFloat;
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+        {codes.map((code) => {
+          const definition = VITAL_SIGN_DEFINITIONS[code];
+          const inputId = `${idPrefix}-${definition.field}`;
+          const parse = definition.integer ? parseOptionalInt : parseOptionalFloat;
           return (
-            <div key={input.field}>
-              <label
-                htmlFor={inputId}
-                className="mb-1 block text-[11px] font-semibold text-[#263547]"
-              >
-                {input.label}
+            <div key={code}>
+              <label htmlFor={inputId} className="mb-1 block text-[11px] font-semibold text-[#263547]">
+                {definition.labelPt}
               </label>
               <input
                 id={inputId}
                 type="number"
-                step={input.step}
-                min={input.min}
-                max={input.max}
+                step={definition.integer ? undefined : "0.1"}
+                min={definition.min}
+                max={definition.max}
                 disabled={disabled}
-                value={vitals[input.field] ?? ""}
+                value={vitals[definition.field] ?? ""}
                 onChange={(event) => {
-                  onChange({ ...vitals, [input.field]: parse(event.target.value) });
+                  const value = parse(event.target.value);
+                  store.updateField("vitalSigns", (previous): VitalsInput => ({ ...previous, [definition.field]: value }));
                 }}
-                placeholder={input.placeholder}
+                placeholder={PLACEHOLDERS[code]}
                 className={VITAL_INPUT_CLASS}
               />
             </div>
           );
         })}
-        {trailing}
       </div>
+
+      <LatestVitalSignsCard patientId={patientId} refreshKey={disabled ? "read-only" : "editing"} />
     </div>
   );
-}
+});

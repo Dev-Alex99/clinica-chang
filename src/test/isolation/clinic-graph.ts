@@ -408,6 +408,8 @@ export async function buildClinicGraph(clinic: TestClinic): Promise<ClinicGraph>
     {
       encounterId: visit.encounterId,
       subjective: `Queixa ${tag}`,
+      // Signing writes the clinic's vital_sign_measurements rows.
+      vitalSigns: { bpSystolic: 120, bpDiastolic: 80 },
       specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 },
     },
     GRAPH_CLIENT_META,

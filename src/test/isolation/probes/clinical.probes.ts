@@ -22,6 +22,7 @@ import {
   listPatientMedications,
   updatePatientMedication,
 } from "@/lib/clinical/medications-service";
+import { listLatestVitalSigns } from "@/lib/clinical/vital-signs-service";
 import { PROBE_CLIENT_META as META } from "../service-probe";
 import type { ServiceProbe } from "../service-probe";
 
@@ -98,6 +99,12 @@ export const CLINICAL_PROBES: readonly ServiceProbe[] = [
         { outcome: "CONFIRMED", allergies: [{ category: "FOOD", substance: unique("Sonda"), severity: "MILD" }] },
         META,
       ),
+  },
+  {
+    operation: listLatestVitalSigns,
+    scenario: "lists the latest vital signs of the other clinic's patient",
+    expect: "notFound",
+    run: (w) => listLatestVitalSigns(w.scope, w.actors.doctor, w.target.patientId, META),
   },
   {
     operation: searchClinicalCodes,

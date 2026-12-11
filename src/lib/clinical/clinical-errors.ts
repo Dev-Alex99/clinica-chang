@@ -24,3 +24,49 @@ export class ClinicalValidationError extends Error {
     this.code = code;
   }
 }
+
+/**
+ * Typed domain error mapped to HTTP 404 Not Found when a clinical record does not exist.
+ */
+export class ClinicalRecordNotFoundError extends Error {
+  public readonly statusCode = 404 as const;
+  public readonly code = "CLINICAL_RECORD_NOT_FOUND" as const;
+  public readonly recordId: string;
+  public readonly userMessagePtBr = "Prontuário clínico não encontrado.";
+
+  constructor(recordId: string) {
+    super(`Clinical record ${recordId} not found`);
+    this.name = "ClinicalRecordNotFoundError";
+    this.recordId = recordId;
+  }
+}
+
+/** HTTP 409: the draft was saved elsewhere after this editor loaded it. */
+export class ClinicalRecordStaleError extends Error {
+  public readonly statusCode = 409 as const;
+  public readonly code = "CLINICAL_RECORD_STALE" as const;
+  public readonly userMessagePtBr =
+    "Este prontuário foi alterado em outra janela ou dispositivo. Copie seu texto e recarregue a página.";
+
+  constructor(recordId: string) {
+    super(`Clinical record ${recordId} changed since it was loaded`);
+    this.name = "ClinicalRecordStaleError";
+  }
+}
+
+/**
+ * Typed domain error mapped to HTTP 409 Conflict when attempting to mutate a SIGNED record (CFM).
+ */
+export class ClinicalRecordImmutableError extends Error {
+  public readonly statusCode = 409 as const;
+  public readonly code = "CLINICAL_RECORD_IMMUTABLE" as const;
+  public readonly recordId: string;
+  public readonly userMessagePtBr =
+    "Prontuário já assinado não pode ser alterado. Utilize um Adendo.";
+
+  constructor(recordId: string) {
+    super(`Clinical record ${recordId} is SIGNED and immutable`);
+    this.name = "ClinicalRecordImmutableError";
+    this.recordId = recordId;
+  }
+}
