@@ -344,6 +344,8 @@ function buildFixtures(scope: TenantScope): TestClinicFixtures {
           dayOfWeek: 1,
           startTime: "08:00",
           endTime: "12:00",
+          // The column defaults to the server's CURRENT_DATE, a day ahead of Bahia late in the evening.
+          validFrom: "2020-01-01",
         });
         const patientId = await insertPatient(tx, doctor.userId);
         await tx.insert(patientAllergies).values({
