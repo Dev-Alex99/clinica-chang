@@ -1,5 +1,5 @@
 {
-  "id": "82f1f09d-9587-4d94-a468-c2d673b28cc4",
+  "id": "8bceb49e-833f-4ea0-9f68-837d190d6709",
   "prevId": "eac4ea3d-707b-4c7f-8b8b-a7d28f616bb7",
   "version": "7",
   "dialect": "postgresql",
@@ -1432,6 +1432,23 @@
           "primaryKey": false,
           "notNull": true,
           "default": true
+        },
+        "sex_restriction": {
+          "name": "sex_restriction",
+          "type": "biological_sex",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "search_text": {
+          "name": "search_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "generated": {
+            "as": "clinical_search_fold(description_pt)",
+            "type": "stored"
+          }
         }
       },
       "indexes": {},
@@ -1439,7 +1456,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "chk_cid10_codes_sex_restriction": {
+          "name": "chk_cid10_codes_sex_restriction",
+          "value": "\"cid10_codes\".\"sex_restriction\" IS NULL OR \"cid10_codes\".\"sex_restriction\" IN ('FEMALE', 'MALE')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.patient_allergies": {
@@ -1498,14 +1520,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'ACTIVE'"
-        },
-        "verification": {
-          "name": "verification",
-          "type": "allergy_verification",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'CONFIRMED'"
         },
         "recorded_by": {
           "name": "recorded_by",
@@ -3596,6 +3610,33 @@
           "columns": [
             {
               "expression": "patient_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_clinical_records_clinic_professional_created": {
+          "name": "idx_clinical_records_clinic_professional_created",
+          "columns": [
+            {
+              "expression": "clinic_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "professional_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -8320,7 +8361,6 @@
         "ENVIRONMENTAL",
         "LATEX",
         "CONTRAST",
-        "INSECT",
         "OTHER"
       ]
     },
@@ -8357,14 +8397,6 @@
         "ACTIVE",
         "RESOLVED",
         "REFUTED"
-      ]
-    },
-    "public.allergy_verification": {
-      "name": "allergy_verification",
-      "schema": "public",
-      "values": [
-        "CONFIRMED",
-        "SUSPECTED"
       ]
     },
     "public.appointment_status": {
