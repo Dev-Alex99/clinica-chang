@@ -138,7 +138,7 @@ export function PrescriptionBuilder({
   const [favoriteStatus, setFavoriteStatus] = useState<string | null>(null);
   const [savingFavorite, setSavingFavorite] = useState(false);
   const favorites = usePrescriptionFavorites();
-  const { document: lastPrescription, reload: reloadLastPrescription } = useLastPrescription(
+  const { prescription: lastPrescription, reload: reloadLastPrescription } = useLastPrescription(
     patientId,
     encounterId,
     onError,
@@ -312,14 +312,14 @@ export function PrescriptionBuilder({
   }
 
   function handleRepeatLastPrescription(): void {
-    if (lastPrescription === null || lastPrescription.payload.items === undefined) {
+    if (lastPrescription === null) {
       return;
     }
-    const clonedItems = lastPrescription.payload.items.flatMap((item) => prescriptionItemFromRecord(item) ?? []);
+    const clonedItems = lastPrescription.items.flatMap((item) => prescriptionItemFromRecord(item) ?? []);
     setItems(clonedItems);
     clearForm();
-    if (lastPrescription.payload.body.trim().length > 0) {
-      onRepeatBody(lastPrescription.payload.body);
+    if (lastPrescription.body.length > 0) {
+      onRepeatBody(lastPrescription.body);
     }
     onError(null);
     onSuccess(

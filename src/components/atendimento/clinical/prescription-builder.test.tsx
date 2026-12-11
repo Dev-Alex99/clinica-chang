@@ -188,6 +188,44 @@ describe("PrescriptionBuilder", () => {
     expect(onSuccess).toHaveBeenLastCalledWith("Última receita repetida (2 medicamentos).");
   });
 
+  it("repeats every prescription of the last grouped issuance, not only its RCE (review I5)", async () => {
+    const user = userEvent.setup();
+    const simple = previousPrescription();
+    const controlled = {
+      ...previousPrescription(),
+      id: "0193a1b2-0000-7000-8000-000000000011",
+      issuedAt: "2026-11-10T12:30:01.000Z",
+      payload: {
+        schemaVersion: 1,
+        body: "",
+        releasedForReception: true,
+        prescriptionCategory: "CONTROLLED_SPECIAL",
+        items: [{ medication: "Clonazepam 2 mg", dosage: "1 comprimido", frequency: "à noite" }],
+      },
+    };
+    const olderEncounter = {
+      ...previousPrescription(),
+      id: "0193a1b2-0000-7000-8000-000000000012",
+      encounterId: "0193a1b2-0000-7000-8000-000000000099",
+      issuedAt: "2026-10-01T12:30:00.000Z",
+      payload: { ...previousPrescription().payload, items: [{ medication: "Dipirona 500 mg" }] },
+    };
+    fakeApi([controlled, olderEncounter, simple]);
+    const onRepeatBody = vi.fn<(body: string) => void>();
+    const onSuccess = vi.fn<(message: string | null) => void>();
+
+    renderInClinic(<Harness onRepeatBody={onRepeatBody} onSuccess={onSuccess} />);
+    await user.click(await screen.findByRole("button", { name: "Repetir Última Receita" }));
+
+    screen.getByText("Medicamentos (3)");
+    const [first, second, third] = listItems();
+    expect(first?.textContent).toContain("Losartana Potássica 50 mg");
+    expect(second?.textContent).toContain("Hidroclorotiazida 25 mg");
+    expect(third?.textContent).toContain("Clonazepam 2 mg");
+    expect(onRepeatBody).toHaveBeenCalledWith("Retorno em 30 dias.");
+    expect(onSuccess).toHaveBeenLastCalledWith("Última receita repetida (3 medicamentos).");
+  });
+
   it("shows a B1 item as blocked in line, never sends it, and drops it once registered in the talonário", async () => {
     const user = userEvent.setup();
     fakeApi([]);

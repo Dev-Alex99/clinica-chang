@@ -5,10 +5,32 @@ import { apiFetch } from "@/lib/client/api-fetch";
 import { clinicalDocumentListResponseSchema, UNEXPECTED_RESPONSE_MESSAGE } from "./api-schemas";
 import type { ClinicalDocumentDto } from "./api-schemas";
 
+type PrescriptionItems = NonNullable<ClinicalDocumentDto["payload"]["items"]>;
+
+/** What "Repetir Última Receita" loads: every form of one consultation's prescriptions. */
+export interface RepeatablePrescription {
+  readonly items: PrescriptionItems;
+  readonly body: string;
+}
+
 export interface LastPrescription {
-  /** The patient's latest valid prescription, preferring one from an earlier encounter. */
-  readonly document: ClinicalDocumentDto | null;
+  /** The patient's latest consultation with valid prescriptions, preferring an earlier one. */
+  readonly prescription: RepeatablePrescription | null;
   readonly reload: () => void;
+}
+
+/**
+ * Review I5: a grouped issuance writes one document per printed form (simple, antimicrobial, RCE),
+ * so the last prescription is every valid prescription of that consultation, merged in print
+ * (issue) order, not only its newest form.
+ */
+function mergeConsultationPrescriptions(documents: readonly ClinicalDocumentDto[]): RepeatablePrescription {
+  const inPrintOrder = [...documents].sort((a, b) => new Date(a.issuedAt).getTime() - new Date(b.issuedAt).getTime());
+  const bodies = inPrintOrder.map((doc) => doc.payload.body.trim()).filter((body) => body.length > 0);
+  return {
+    items: inPrintOrder.flatMap((doc) => doc.payload.items ?? []),
+    body: [...new Set(bodies)].join("\n\n"),
+  };
 }
 
 /** What "Repetir Última Receita" repeats: looked up on mount and after each issuance. */
@@ -17,7 +39,7 @@ export function useLastPrescription(
   encounterId: string,
   onError: (message: string | null) => void,
 ): LastPrescription {
-  const [document, setDocument] = useState<ClinicalDocumentDto | null>(null);
+  const [prescription, setPrescription] = useState<RepeatablePrescription | null>(null);
 
   const load = useCallback(async (): Promise<void> => {
     try {
@@ -45,8 +67,12 @@ export function useLastPrescription(
         )
         .sort((a, b) => new Date(b.issuedAt).getTime() - new Date(a.issuedAt).getTime());
 
-      const previousEncounterRx = validPrescriptions.find((doc) => doc.encounterId !== encounterId);
-      setDocument(previousEncounterRx ?? validPrescriptions[0] ?? null);
+      const latest = validPrescriptions.find((doc) => doc.encounterId !== encounterId) ?? validPrescriptions[0];
+      setPrescription(
+        latest === undefined
+          ? null
+          : mergeConsultationPrescriptions(validPrescriptions.filter((doc) => doc.encounterId === latest.encounterId)),
+      );
     } catch {
       // Non-blocking previous prescription lookup
     }
@@ -60,5 +86,5 @@ export function useLastPrescription(
     void load();
   }, [load]);
 
-  return { document, reload };
+  return { prescription, reload };
 }
