@@ -1,5 +1,5 @@
 {
-  "id": "ae07f5d5-4f3a-4df2-9aaa-7ae31b233ab1",
+  "id": "8bceb49e-833f-4ea0-9f68-837d190d6709",
   "prevId": "eac4ea3d-707b-4c7f-8b8b-a7d28f616bb7",
   "version": "7",
   "dialect": "postgresql",
@@ -1432,6 +1432,23 @@
           "primaryKey": false,
           "notNull": true,
           "default": true
+        },
+        "sex_restriction": {
+          "name": "sex_restriction",
+          "type": "biological_sex",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "search_text": {
+          "name": "search_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "generated": {
+            "as": "clinical_search_fold(description_pt)",
+            "type": "stored"
+          }
         }
       },
       "indexes": {},
@@ -1439,7 +1456,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "chk_cid10_codes_sex_restriction": {
+          "name": "chk_cid10_codes_sex_restriction",
+          "value": "\"cid10_codes\".\"sex_restriction\" IS NULL OR \"cid10_codes\".\"sex_restriction\" IN ('FEMALE', 'MALE')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.patient_allergies": {
@@ -3588,6 +3610,33 @@
           "columns": [
             {
               "expression": "patient_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_clinical_records_clinic_professional_created": {
+          "name": "idx_clinical_records_clinic_professional_created",
+          "columns": [
+            {
+              "expression": "clinic_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "professional_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -8300,593 +8349,6 @@
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
-    },
-    "public.immunotherapy_courses": {
-      "name": "immunotherapy_courses",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "clinic_id": {
-          "name": "clinic_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "app_current_clinic_id()"
-        },
-        "patient_id": {
-          "name": "patient_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "allergens": {
-          "name": "allergens",
-          "type": "varchar(300)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "manufacturer": {
-          "name": "manufacturer",
-          "type": "varchar(120)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "lot_number": {
-          "name": "lot_number",
-          "type": "varchar(60)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "concentration": {
-          "name": "concentration",
-          "type": "varchar(60)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "phase": {
-          "name": "phase",
-          "type": "immunotherapy_phase",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "schedule_description": {
-          "name": "schedule_description",
-          "type": "varchar(300)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "interval_days": {
-          "name": "interval_days",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "immunotherapy_course_status",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'ACTIVE'"
-        },
-        "started_by_user_id": {
-          "name": "started_by_user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "idx_immunotherapy_courses_patient": {
-          "name": "idx_immunotherapy_courses_patient",
-          "columns": [
-            {
-              "expression": "clinic_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "patient_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "immunotherapy_courses_clinic_id_clinics_id_fk": {
-          "name": "immunotherapy_courses_clinic_id_clinics_id_fk",
-          "tableFrom": "immunotherapy_courses",
-          "tableTo": "clinics",
-          "columnsFrom": [
-            "clinic_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "immunotherapy_courses_started_by_user_id_users_id_fk": {
-          "name": "immunotherapy_courses_started_by_user_id_users_id_fk",
-          "tableFrom": "immunotherapy_courses",
-          "tableTo": "users",
-          "columnsFrom": [
-            "started_by_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "fk_immunotherapy_courses_patient_id": {
-          "name": "fk_immunotherapy_courses_patient_id",
-          "tableFrom": "immunotherapy_courses",
-          "tableTo": "patients",
-          "columnsFrom": [
-            "clinic_id",
-            "patient_id"
-          ],
-          "columnsTo": [
-            "clinic_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "uq_immunotherapy_courses_clinic_id_id": {
-          "name": "uq_immunotherapy_courses_clinic_id_id",
-          "nullsNotDistinct": false,
-          "columns": [
-            "clinic_id",
-            "id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "chk_immunotherapy_courses_interval_days": {
-          "name": "chk_immunotherapy_courses_interval_days",
-          "value": "\"immunotherapy_courses\".\"interval_days\" BETWEEN 1 AND 120"
-        },
-        "chk_immunotherapy_courses_allergens": {
-          "name": "chk_immunotherapy_courses_allergens",
-          "value": "char_length(btrim(\"immunotherapy_courses\".\"allergens\")) > 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.immunotherapy_dose_reactions": {
-      "name": "immunotherapy_dose_reactions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "clinic_id": {
-          "name": "clinic_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "app_current_clinic_id()"
-        },
-        "dose_id": {
-          "name": "dose_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "patient_id": {
-          "name": "patient_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "grade": {
-          "name": "grade",
-          "type": "immunotherapy_reaction_grade",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "detail": {
-          "name": "detail",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "recorded_by_user_id": {
-          "name": "recorded_by_user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "recorded_at": {
-          "name": "recorded_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "immunotherapy_dose_reactions_clinic_id_clinics_id_fk": {
-          "name": "immunotherapy_dose_reactions_clinic_id_clinics_id_fk",
-          "tableFrom": "immunotherapy_dose_reactions",
-          "tableTo": "clinics",
-          "columnsFrom": [
-            "clinic_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "immunotherapy_dose_reactions_recorded_by_user_id_users_id_fk": {
-          "name": "immunotherapy_dose_reactions_recorded_by_user_id_users_id_fk",
-          "tableFrom": "immunotherapy_dose_reactions",
-          "tableTo": "users",
-          "columnsFrom": [
-            "recorded_by_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "fk_immunotherapy_dose_reactions_dose_id": {
-          "name": "fk_immunotherapy_dose_reactions_dose_id",
-          "tableFrom": "immunotherapy_dose_reactions",
-          "tableTo": "immunotherapy_doses",
-          "columnsFrom": [
-            "clinic_id",
-            "dose_id"
-          ],
-          "columnsTo": [
-            "clinic_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "fk_immunotherapy_dose_reactions_patient_id": {
-          "name": "fk_immunotherapy_dose_reactions_patient_id",
-          "tableFrom": "immunotherapy_dose_reactions",
-          "tableTo": "patients",
-          "columnsFrom": [
-            "clinic_id",
-            "patient_id"
-          ],
-          "columnsTo": [
-            "clinic_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "uq_immunotherapy_dose_reactions_clinic_id_id": {
-          "name": "uq_immunotherapy_dose_reactions_clinic_id_id",
-          "nullsNotDistinct": false,
-          "columns": [
-            "clinic_id",
-            "id"
-          ]
-        },
-        "uq_immunotherapy_dose_reactions_dose": {
-          "name": "uq_immunotherapy_dose_reactions_dose",
-          "nullsNotDistinct": false,
-          "columns": [
-            "clinic_id",
-            "dose_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "chk_immunotherapy_dose_reactions_detail": {
-          "name": "chk_immunotherapy_dose_reactions_detail",
-          "value": "(\"immunotherapy_dose_reactions\".\"grade\" = 'NONE' AND \"immunotherapy_dose_reactions\".\"detail\" IS NULL) OR (\"immunotherapy_dose_reactions\".\"grade\" <> 'NONE' AND char_length(btrim(\"immunotherapy_dose_reactions\".\"detail\")) > 0)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.immunotherapy_doses": {
-      "name": "immunotherapy_doses",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "clinic_id": {
-          "name": "clinic_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "app_current_clinic_id()"
-        },
-        "course_id": {
-          "name": "course_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "patient_id": {
-          "name": "patient_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "encounter_id": {
-          "name": "encounter_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dose_number": {
-          "name": "dose_number",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "administered_at": {
-          "name": "administered_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dose_ml": {
-          "name": "dose_ml",
-          "type": "numeric(4, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "arm": {
-          "name": "arm",
-          "type": "immunotherapy_arm",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "lot_number": {
-          "name": "lot_number",
-          "type": "varchar(60)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "concentration": {
-          "name": "concentration",
-          "type": "varchar(60)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "phase": {
-          "name": "phase",
-          "type": "immunotherapy_phase",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "administered_by_professional_id": {
-          "name": "administered_by_professional_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "recorded_by_user_id": {
-          "name": "recorded_by_user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "observation_ends_at": {
-          "name": "observation_ends_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "idx_immunotherapy_doses_professional_observation": {
-          "name": "idx_immunotherapy_doses_professional_observation",
-          "columns": [
-            {
-              "expression": "clinic_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "administered_by_professional_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "observation_ends_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "immunotherapy_doses_clinic_id_clinics_id_fk": {
-          "name": "immunotherapy_doses_clinic_id_clinics_id_fk",
-          "tableFrom": "immunotherapy_doses",
-          "tableTo": "clinics",
-          "columnsFrom": [
-            "clinic_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "immunotherapy_doses_recorded_by_user_id_users_id_fk": {
-          "name": "immunotherapy_doses_recorded_by_user_id_users_id_fk",
-          "tableFrom": "immunotherapy_doses",
-          "tableTo": "users",
-          "columnsFrom": [
-            "recorded_by_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "fk_immunotherapy_doses_course_id": {
-          "name": "fk_immunotherapy_doses_course_id",
-          "tableFrom": "immunotherapy_doses",
-          "tableTo": "immunotherapy_courses",
-          "columnsFrom": [
-            "clinic_id",
-            "course_id"
-          ],
-          "columnsTo": [
-            "clinic_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "fk_immunotherapy_doses_patient_id": {
-          "name": "fk_immunotherapy_doses_patient_id",
-          "tableFrom": "immunotherapy_doses",
-          "tableTo": "patients",
-          "columnsFrom": [
-            "clinic_id",
-            "patient_id"
-          ],
-          "columnsTo": [
-            "clinic_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "fk_immunotherapy_doses_encounter_id": {
-          "name": "fk_immunotherapy_doses_encounter_id",
-          "tableFrom": "immunotherapy_doses",
-          "tableTo": "encounters",
-          "columnsFrom": [
-            "clinic_id",
-            "encounter_id"
-          ],
-          "columnsTo": [
-            "clinic_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "fk_immunotherapy_doses_administered_by": {
-          "name": "fk_immunotherapy_doses_administered_by",
-          "tableFrom": "immunotherapy_doses",
-          "tableTo": "professionals",
-          "columnsFrom": [
-            "clinic_id",
-            "administered_by_professional_id"
-          ],
-          "columnsTo": [
-            "clinic_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "uq_immunotherapy_doses_clinic_id_id": {
-          "name": "uq_immunotherapy_doses_clinic_id_id",
-          "nullsNotDistinct": false,
-          "columns": [
-            "clinic_id",
-            "id"
-          ]
-        },
-        "uq_immunotherapy_doses_course_number": {
-          "name": "uq_immunotherapy_doses_course_number",
-          "nullsNotDistinct": false,
-          "columns": [
-            "clinic_id",
-            "course_id",
-            "dose_number"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "chk_immunotherapy_doses_number": {
-          "name": "chk_immunotherapy_doses_number",
-          "value": "\"immunotherapy_doses\".\"dose_number\" >= 1"
-        },
-        "chk_immunotherapy_doses_ml": {
-          "name": "chk_immunotherapy_doses_ml",
-          "value": "\"immunotherapy_doses\".\"dose_ml\" > 0 AND \"immunotherapy_doses\".\"dose_ml\" <= 5"
-        },
-        "chk_immunotherapy_doses_observation": {
-          "name": "chk_immunotherapy_doses_observation",
-          "value": "\"immunotherapy_doses\".\"observation_ends_at\" >= \"immunotherapy_doses\".\"administered_at\""
-        }
-      },
-      "isRLSEnabled": false
     }
   },
   "enums": {
@@ -9284,41 +8746,6 @@
         "PATIENT_REQUEST",
         "CARE_COORDINATION",
         "OTHER"
-      ]
-    },
-    "public.immunotherapy_arm": {
-      "name": "immunotherapy_arm",
-      "schema": "public",
-      "values": [
-        "LEFT",
-        "RIGHT"
-      ]
-    },
-    "public.immunotherapy_course_status": {
-      "name": "immunotherapy_course_status",
-      "schema": "public",
-      "values": [
-        "ACTIVE",
-        "PAUSED",
-        "COMPLETED",
-        "STOPPED"
-      ]
-    },
-    "public.immunotherapy_phase": {
-      "name": "immunotherapy_phase",
-      "schema": "public",
-      "values": [
-        "INDUCTION",
-        "MAINTENANCE"
-      ]
-    },
-    "public.immunotherapy_reaction_grade": {
-      "name": "immunotherapy_reaction_grade",
-      "schema": "public",
-      "values": [
-        "NONE",
-        "LOCAL",
-        "SYSTEMIC"
       ]
     }
   },
