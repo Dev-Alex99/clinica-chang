@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { lockEncounter } from "@/db/row-locks";
 import { clinics, encounters, encounterTriages, patients, specialties, users, vitalSignMeasurements } from "@/db/schema";
 import { TRIAGE_CHIEF_COMPLAINT_MAX_LENGTH } from "@/db/schema/triage";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
@@ -116,8 +117,8 @@ async function authorizeTriage(tx: TenantTx, actor: AuthActor, action: Action): 
  * of the same triage, and its start (`transitionEncounter` updates the row), then run one after
  * the other, so a save sees the triage and the status the previous one committed.
  */
-async function loadTriageEncounter(tx: TenantTx, encounterId: string, forUpdate = false) {
-  const query = tx
+async function loadTriageEncounter(tx: TenantTx, encounterId: string) {
+  const [encounter] = await tx
     .select({
       id: encounters.id,
       patientId: encounters.patientId,
@@ -134,7 +135,6 @@ async function loadTriageEncounter(tx: TenantTx, encounterId: string, forUpdate 
     .innerJoin(patients, eq(encounters.patientId, patients.id))
     .where(eq(encounters.id, encounterId))
     .limit(1);
-  const [encounter] = await (forUpdate ? query.for("update", { of: encounters }) : query);
   if (encounter === undefined) {
     throw new EncounterNotFoundError(encounterId);
   }
@@ -260,8 +260,12 @@ export async function recordTriage(
   const now = new Date();
 
   return scope.run(async (tx) => {
-    // Lock first, then read: a concurrent first save becomes an update, a concurrent start a 409.
-    const encounter = await loadTriageEncounter(tx, encounterId, true);
+    // Lock first, then read: a concurrent first save becomes an update, a concurrent start or
+    // signature a 409. Lock order level 2 (src/db/row-locks.ts), like every encounter write.
+    if ((await lockEncounter(tx, encounterId)) === null) {
+      throw new EncounterNotFoundError(encounterId);
+    }
+    const encounter = await loadTriageEncounter(tx, encounterId);
     const [existing] = await tx
       .select({ id: encounterTriages.id, lockedAt: encounterTriages.lockedAt })
       .from(encounterTriages)

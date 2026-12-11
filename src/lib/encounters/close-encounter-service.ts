@@ -1,5 +1,6 @@
 import { and, asc, eq, gte, lt, sql } from "drizzle-orm";
 import { z } from "zod";
+import { lockEncounter } from "@/db/row-locks";
 import { clinicalRecords, encounters, patients, specialties } from "@/db/schema";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { formatDateInClinicTimezone } from "@/lib/appointments/appointment-schemas";
@@ -81,6 +82,10 @@ async function closeInTx(
   input: z.output<typeof closeEncounterInputSchema>,
   clientMeta: RequestClientMetadata,
 ): Promise<CloseEncounterResult["encounter"]> {
+  // Lock order level 2 (src/db/row-locks.ts): the encounter before its record, triage and patient.
+  if ((await lockEncounter(tx, encounterId)) === null) {
+    throw new EncounterNotFoundError(encounterId);
+  }
   const [encounter] = await tx
     .select({
       id: encounters.id,
@@ -93,7 +98,6 @@ async function closeInTx(
     .from(encounters)
     .innerJoin(specialties, eq(encounters.specialtyId, specialties.id))
     .where(eq(encounters.id, encounterId))
-    .for("update", { of: encounters })
     .limit(1);
   if (encounter === undefined) {
     throw new EncounterNotFoundError(encounterId);

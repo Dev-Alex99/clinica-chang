@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNull, notExists } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { encounterTriages, users, vitalSignMeasurements } from "@/db/schema";
+import type { LockedEncounter } from "@/db/row-locks";
 import type { TenantTx } from "@/db/tenant-scope";
 import { vitalFlagsOf } from "@/lib/clinical/vital-flags";
 import type { VitalFlag } from "@/lib/clinical/vital-flags";
@@ -135,10 +136,14 @@ export async function loadVisitTriage(tx: TenantTx, encounterId: string): Promis
   };
 }
 
-/** Freezes the encounter's triage when its consultation starts (spec 03, D3); a no-op without one. */
-export async function lockEncounterTriage(tx: TenantTx, encounterId: string, now: Date): Promise<void> {
+/**
+ * Freezes the encounter's triage (spec 03, D3) when its consultation starts or its record is signed;
+ * a no-op without one. Takes the {@link LockedEncounter}: under the encounter's lock, a first triage
+ * saved concurrently has either committed (and is frozen here) or not started.
+ */
+export async function lockEncounterTriage(tx: TenantTx, encounter: LockedEncounter, now: Date): Promise<void> {
   await tx
     .update(encounterTriages)
     .set({ lockedAt: now })
-    .where(and(eq(encounterTriages.encounterId, encounterId), isNull(encounterTriages.lockedAt)));
+    .where(and(eq(encounterTriages.encounterId, encounter.row.id), isNull(encounterTriages.lockedAt)));
 }

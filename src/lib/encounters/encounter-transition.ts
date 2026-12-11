@@ -1,4 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
+import { lockEncounter } from "@/db/row-locks";
 import { encounters } from "@/db/schema";
 import type { EncounterStatus } from "@/db/schema/enums";
 import type { TenantTx } from "@/db/tenant-scope";
@@ -43,11 +44,12 @@ export async function transitionEncounterInTx(
   via?: string,
 ): Promise<EncounterQueueItem> {
   const now = new Date();
-  const [existing] = await tx.select().from(encounters).where(eq(encounters.id, encounterId)).limit(1);
-
-  if (existing === undefined) {
+  // Lock order level 2 (src/db/row-locks.ts): the encounter before its triage or record.
+  const locked = await lockEncounter(tx, encounterId);
+  if (locked === null) {
     throw new EncounterNotFoundError(encounterId);
   }
+  const existing = locked.row;
 
   assertAuthorized(actor, "encounters", "update", {
     recordOwnerProfessionalId: existing.professionalId,
@@ -69,7 +71,7 @@ export async function transitionEncounterInTx(
     timestampPatch.calledAt = now;
   } else if (input.targetStatus === "IN_PROGRESS") {
     timestampPatch.startedAt = now;
-    await lockEncounterTriage(tx, existing.id, now); // The triage freezes as the consultation starts (spec 03, D3).
+    await lockEncounterTriage(tx, locked, now); // The triage freezes as the consultation starts (spec 03, D3).
   } else if (input.targetStatus === "FINISHED") {
     await assertEncounterRecordSigned(tx, existing);
     timestampPatch.finishedAt = now;

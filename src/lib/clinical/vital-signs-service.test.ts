@@ -10,7 +10,9 @@ import { PatientNotFoundError } from "@/lib/patients/patient-service";
 import { doctorActor } from "@/test/test-actors";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { EncounterGraph, TestClinic, TestDatabases } from "@/test/test-clinic";
-import { recordTriage } from "@/lib/triage/triage-service";
+import { getEncounterTriage, recordTriage, TriageLockedError } from "@/lib/triage/triage-service";
+import { lockEncounter } from "@/db/row-locks";
+import { backendPid, waitUntilBlockedBehind } from "@/test/lock-waits";
 import { createClinicalRecord, signClinicalRecord, updateClinicalRecord } from "./clinical-service";
 import { listLatestVitalSigns } from "./vital-signs-service";
 
@@ -280,5 +282,61 @@ describe("Vital signs as coded measurements (spec 03, ticket 05)", () => {
     function where(recordId: string) {
       return eq(vitalSignMeasurements.clinicalRecordId, recordId);
     }
+  });
+
+  describe("a signed record's triage values stay what it signed (review I4)", () => {
+    const TRIAGE_VITALS = { bpSystolic: 120, bpDiastolic: 80 };
+
+    async function draftWithTriage(): Promise<{ encounterId: string; recordId: string }> {
+      const encounterId = await newEncounter();
+      const triage = await recordTriage(clinicA.scope, doctorOfA, encounterId, { chiefComplaint: "Cefaleia", vitalSigns: TRIAGE_VITALS }, CLIENT_META);
+      const record = await createClinicalRecord(
+        clinicA.scope,
+        doctorOfA,
+        { encounterId, vitalSigns: { ...TRIAGE_VITALS, triageId: triage.id }, specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 } },
+        CLIENT_META,
+      );
+      return { encounterId, recordId: record.id };
+    }
+
+    function editTriage(encounterId: string): Promise<unknown> {
+      return recordTriage(clinicA.scope, doctorOfA, encounterId, { chiefComplaint: "Cefaleia", vitalSigns: { bpSystolic: 140, bpDiastolic: 80 } }, CLIENT_META).then(
+        () => "saved",
+        (error: unknown) => error,
+      );
+    }
+
+    async function triageSystolic(encounterId: string): Promise<number | undefined> {
+      const { triage } = await getEncounterTriage(clinicA.scope, doctorOfA, encounterId, CLIENT_META);
+      return triage?.vitalSigns.bpSystolic;
+    }
+
+    it("refuses a triage edit after the record was signed, even before the consultation started", async () => {
+      const { encounterId, recordId } = await draftWithTriage();
+      await signClinicalRecord(clinicA.scope, doctorOfA, recordId, CLIENT_META);
+
+      expect(await editTriage(encounterId)).toBeInstanceOf(TriageLockedError);
+      expect(await triageSystolic(encounterId)).toBe(120);
+    });
+
+    it("refuses a triage edit that races the signature", async () => {
+      const { encounterId, recordId } = await draftWithTriage();
+      const racers: Promise<unknown>[] = [];
+
+      await clinicA.scope.run(async (tx) => {
+        // Holds the encounter, so the signature queues first and the triage edit behind it.
+        await lockEncounter(tx, encounterId);
+        const holder = await backendPid(tx);
+        racers.push(signClinicalRecord(clinicA.scope, doctorOfA, recordId, CLIENT_META).then((record) => record.status, (error: unknown) => error));
+        await waitUntilBlockedBehind(databases.owner, holder, 1);
+        racers.push(editTriage(encounterId));
+        await waitUntilBlockedBehind(databases.owner, holder, 2);
+      });
+
+      const [signed, edited] = await Promise.all(racers);
+      expect(signed).toBe("SIGNED");
+      expect(edited).toBeInstanceOf(TriageLockedError);
+      expect(await triageSystolic(encounterId)).toBe(120);
+    });
   });
 });

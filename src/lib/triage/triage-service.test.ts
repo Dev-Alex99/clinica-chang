@@ -8,6 +8,8 @@ import type { RequestClientMetadata } from "@/lib/auth/session";
 import { ChartAccessReasonRequiredError } from "@/lib/clinical/chart-access";
 import { getPatientSummary } from "@/lib/clinical/patient-summary-service";
 import { EncounterNotFoundError, listEncounters, transitionEncounter } from "@/lib/encounters/encounter-service";
+import { lockEncounter } from "@/db/row-locks";
+import { backendPid, waitUntilBlockedBehind } from "@/test/lock-waits";
 import { doctorActor, secretaryActor } from "@/test/test-actors";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { EncounterGraph, TestClinic, TestDatabases } from "@/test/test-clinic";
@@ -265,36 +267,82 @@ describe("Reception pre-triage (spec 03, ticket 07)", () => {
         (triage) => triage.chiefComplaint,
         (error: unknown) => error,
       );
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      await waitUntilBlockedBehind(databases.owner, await backendPid(tx));
     });
 
     expect(await racingSave).toBe("Febre alta");
     expect(await auditActionsFor(encounterId)).toEqual(["TRIAGE_UPDATED"]);
   });
 
-  it("answers 409 to a save that races the start of the consultation", async () => {
-    const encounterId = await newEncounter();
-    await recordTriage(clinic.scope, secretary, encounterId, { chiefComplaint: "Dor de garganta" }, CLIENT_META);
+  describe("racing the start of the consultation (review I3: one lock order, encounter first)", () => {
+    async function calledEncounter(): Promise<{ encounterId: string; version: number }> {
+      const encounterId = await newEncounter();
+      const called = await transitionEncounter(clinic.scope, doctor, encounterId, { targetStatus: "CALLED", version: 1 }, CLIENT_META);
+      return { encounterId, version: called.version };
+    }
 
-    let racingSave: Promise<unknown> = Promise.resolve();
-    await databases.owner.transaction(async (tx) => {
-      // What transitionEncounter does on IN_PROGRESS, held open while reception saves.
-      await tx.update(encounters).set({ status: "IN_PROGRESS", startedAt: new Date() }).where(eq(encounters.id, encounterId));
-      await tx.update(encounterTriages).set({ lockedAt: new Date() }).where(eq(encounterTriages.encounterId, encounterId));
-      racingSave = recordTriage(
-        clinic.scope,
-        secretary,
-        encounterId,
-        { chiefComplaint: "Dor de garganta forte", vitalSigns: { temperatureC: 38.5 } },
-        CLIENT_META,
-      ).then(
+    function start(encounterId: string, version: number): Promise<unknown> {
+      return transitionEncounter(clinic.scope, doctor, encounterId, { targetStatus: "IN_PROGRESS", version }, CLIENT_META).then(
+        (encounter) => encounter.status,
+        (error: unknown) => error,
+      );
+    }
+
+    function save(encounterId: string, chiefComplaint: string): Promise<unknown> {
+      return recordTriage(clinic.scope, secretary, encounterId, { chiefComplaint, vitalSigns: { temperatureC: 38.5 } }, CLIENT_META).then(
         () => "saved",
         (error: unknown) => error,
       );
-      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+
+    async function lockedAtOf(encounterId: string): Promise<Date | null | undefined> {
+      const [row] = await databases.owner
+        .select({ lockedAt: encounterTriages.lockedAt })
+        .from(encounterTriages)
+        .where(eq(encounterTriages.encounterId, encounterId));
+      return row?.lockedAt;
+    }
+
+    it("answers 409 to a save of an existing triage racing Iniciar, never a deadlock", async () => {
+      const { encounterId, version } = await calledEncounter();
+      await recordTriage(clinic.scope, secretary, encounterId, { chiefComplaint: "Dor de garganta" }, CLIENT_META);
+      const racers: Promise<unknown>[] = [];
+
+      await databases.owner.transaction(async (tx) => {
+        // Holds the triage row, so the start and the save both queue before either proceeds.
+        await tx.select({ id: encounterTriages.id }).from(encounterTriages).where(eq(encounterTriages.encounterId, encounterId)).for("update");
+        const holder = await backendPid(tx);
+        racers.push(start(encounterId, version));
+        await waitUntilBlockedBehind(databases.owner, holder, 1);
+        racers.push(save(encounterId, "Dor de garganta forte"));
+        await waitUntilBlockedBehind(databases.owner, holder, 2);
+      });
+      const [started, saved] = await Promise.all(racers);
+
+      expect(started).toBe("IN_PROGRESS");
+      expect(saved).toBeInstanceOf(TriageLockedError);
+      expect(await lockedAtOf(encounterId)).toBeInstanceOf(Date);
     });
 
-    expect(await racingSave).toBeInstanceOf(TriageLockedError);
+    it("locks a first triage saved while Iniciar waited for it", async () => {
+      const { encounterId, version } = await calledEncounter();
+      const racers: Promise<unknown>[] = [];
+
+      await clinic.scope.run(async (tx) => {
+        // Holds the encounter, so the first save queues first and Iniciar right behind it.
+        await lockEncounter(tx, encounterId);
+        const holder = await backendPid(tx);
+        racers.push(save(encounterId, "Febre"));
+        await waitUntilBlockedBehind(databases.owner, holder, 1);
+        racers.push(start(encounterId, version));
+        await waitUntilBlockedBehind(databases.owner, holder, 2);
+      });
+      const [saved, started] = await Promise.all(racers);
+
+      expect(saved).toBe("saved");
+      expect(started).toBe("IN_PROGRESS");
+      expect(await lockedAtOf(encounterId)).toBeInstanceOf(Date);
+    });
   });
 
   it("removes a value cleared in the form with a retraction row, so the triage no longer shows it", async () => {

@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { lockEncounter } from "@/db/row-locks";
 import { clinicalRecords } from "@/db/schema";
 import type { ClinicalRecord } from "@/db/schema";
 import type { TenantTx } from "@/db/tenant-scope";
@@ -6,6 +7,7 @@ import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { assertAuthorized } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { lockEncounterTriage } from "@/lib/triage/triage-read";
 import type { PatientChart } from "./chart-access";
 import { computeClinicalRecordContentHash } from "./clinical-content-hash";
 import { ClinicalRecordImmutableError, ClinicalRecordNotFoundError, ClinicalRecordStaleError } from "./clinical-errors";
@@ -34,6 +36,17 @@ export async function signClinicalRecordInTx(
   options: SignClinicalRecordOptions = {},
 ): Promise<ClinicalRecord> {
   assertAuthorized(actor, "clinical_records", "sign");
+
+  // Lock order (src/db/row-locks.ts): the encounter (2), then the record (3), then its triage (4).
+  const [located] = await tx
+    .select({ encounterId: clinicalRecords.encounterId })
+    .from(clinicalRecords)
+    .where(eq(clinicalRecords.id, recordId))
+    .limit(1);
+  const encounter = located === undefined ? null : await lockEncounter(tx, located.encounterId);
+  if (encounter === null) {
+    throw new ClinicalRecordNotFoundError(recordId);
+  }
 
   const [existing] = await tx
     .select()
@@ -92,6 +105,10 @@ export async function signClinicalRecordInTx(
   if (signed === undefined) {
     throw new ClinicalRecordNotFoundError(recordId);
   }
+  // Review I4: the triage the record may have brought values in from freezes with the signature,
+  // so no later triage edit can supersede what was signed (the start of the consultation may not
+  // have happened yet). Under the encounter's lock no triage save runs concurrently.
+  await lockEncounterTriage(tx, encounter, signedAt);
   // The snapshot stays what content_hash covers; the measurements are its coded copy (spec 03, D2).
   const vitalSignMeasurements = await recordConsultationVitalSigns(tx, chart, existing, actor.userId, signedAt);
 
