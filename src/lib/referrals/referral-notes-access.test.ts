@@ -51,11 +51,18 @@ describe("referral notes reach only the author, the target or a chart opened for
     return items.find((item) => item.id === referralId)?.notes;
   }
 
-  async function notesAuditsOf(actor: AuthActor): Promise<readonly { readonly patientId: string | null }[]> {
+  async function notesAuditsOf(
+    actor: AuthActor,
+  ): Promise<readonly { readonly patientId: string | null }[]> {
     return databases.owner
       .select({ patientId: auditLogs.patientId })
       .from(auditLogs)
-      .where(and(eq(auditLogs.actorId, actor.userId), eq(auditLogs.action, "INTERNAL_REFERRAL_NOTES_VIEWED")));
+      .where(
+        and(
+          eq(auditLogs.actorId, actor.userId),
+          eq(auditLogs.action, "INTERNAL_REFERRAL_NOTES_VIEWED"),
+        ),
+      );
   }
 
   it("hides the notes from a doctor with no part in the referral and no chart access, and audits nothing", async () => {
@@ -67,7 +74,12 @@ describe("referral notes reach only the author, the target or a chart opened for
 
   it("shows them to that doctor once the chart is opened with a reason, and audits the read", async () => {
     const bystander = doctorActor(await clinic.fixtures.professional({ councilType: "CRM" }));
-    await grantChartAccess(clinic.scope, bystander, { patientId: graph.patientId, reasonCode: "CARE_COORDINATION" }, META);
+    await grantChartAccess(
+      clinic.scope,
+      bystander,
+      { patientId: graph.patientId, reasonCode: "CARE_COORDINATION" },
+      META,
+    );
 
     expect(await notesSeenBy(bystander)).toBe(NOTES);
     expect(await notesAuditsOf(bystander)).toEqual([{ patientId: graph.patientId }]);

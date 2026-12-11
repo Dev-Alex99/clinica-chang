@@ -8,6 +8,10 @@ const META = { ipAddress: "127.0.0.1", userAgent: "vitest-chart-access-fixture" 
  * Opens `patientId`'s chart to `actor` for the rest of the clinic day, as the reason dialog does
  * (spec 03, D5): suites whose clinician has no encounter today with the patient they read or edit.
  */
-export async function grantTestChartAccess(scope: TenantScope, actor: AuthActor, patientId: string): Promise<void> {
+export async function grantTestChartAccess(
+  scope: TenantScope,
+  actor: AuthActor,
+  patientId: string,
+): Promise<void> {
   await grantChartAccess(scope, actor, { patientId, reasonCode: "CONTINUITY_OF_CARE" }, META);
 }

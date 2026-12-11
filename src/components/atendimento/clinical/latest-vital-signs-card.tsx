@@ -35,9 +35,15 @@ export function LatestVitalSignsCard({ measurements }: LatestVitalSignsCardProps
   const bmi = bodyMassIndex(valueOf("WEIGHT"), valueOf("HEIGHT"));
 
   return (
-    <section aria-labelledby={headingId} className="rounded-xl border border-[#E6F6F8] bg-[#F7FCFD] p-2.5">
+    <section
+      aria-labelledby={headingId}
+      className="rounded-xl border border-[#E6F6F8] bg-[#F7FCFD] p-2.5"
+    >
       <div className="mb-1.5 flex items-center justify-between gap-2">
-        <h2 id={headingId} className="text-[11px] font-bold uppercase tracking-wide text-[#263547]/80">
+        <h2
+          id={headingId}
+          className="text-[11px] font-bold uppercase tracking-wide text-[#263547]/80"
+        >
           Últimos sinais vitais
         </h2>
         {bmi !== null && (
@@ -55,8 +61,12 @@ export function LatestVitalSignsCard({ measurements }: LatestVitalSignsCardProps
               <span className="block text-[10px] text-[#263547]/70">
                 {VITAL_SIGN_DEFINITIONS[measurement.code].labelPt}
               </span>
-              <span className="font-semibold tabular-nums">{formatVitalNumber(measurement.value)}</span>{" "}
-              <span className="text-[10px] tabular-nums text-[#263547]/80">{formatClinicDate(measurement.measuredAt)}</span>
+              <span className="font-semibold tabular-nums">
+                {formatVitalNumber(measurement.value)}
+              </span>{" "}
+              <span className="text-[10px] tabular-nums text-[#263547]/80">
+                {formatClinicDate(measurement.measuredAt)}
+              </span>
             </li>
           ))}
         </ul>

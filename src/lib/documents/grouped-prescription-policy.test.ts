@@ -5,7 +5,13 @@ import type { PrescriptionIssuanceFacts } from "./prescription-issuance-policy";
 const FACTS: PrescriptionIssuanceFacts = {
   activeAllergies: [],
   activeMedications: [],
-  patientAddress: { street: "Rua das Flores", number: "10", neighborhood: "Centro", city: "Pau Brasil", uf: "BA" },
+  patientAddress: {
+    street: "Rua das Flores",
+    number: "10",
+    neighborhood: "Centro",
+    city: "Pau Brasil",
+    uf: "BA",
+  },
   clinicPhone: "(73) 3284-1234",
 };
 
@@ -25,14 +31,20 @@ describe("decideGroupedPrescriptionIssuance", () => {
 
     expect(decision.outcome).toBe("ISSUE");
     if (decision.outcome !== "ISSUE") return;
-    expect(decision.documents.map(({ category, itemIndexes }) => ({ category, itemIndexes }))).toEqual([
+    expect(
+      decision.documents.map(({ category, itemIndexes }) => ({ category, itemIndexes })),
+    ).toEqual([
       { category: "SIMPLE", itemIndexes: [0] },
       { category: "CONTROLLED_SPECIAL", itemIndexes: [1] },
     ]);
     expect(decision.documents[1]?.classifiedItems).toEqual([
       {
         catalogId: "med-sertralina-50",
-        controlled: { list: "C1", requiredForm: "RECEITA_CONTROLE_ESPECIAL", substanceDcb: "sertralina" },
+        controlled: {
+          list: "C1",
+          requiredForm: "RECEITA_CONTROLE_ESPECIAL",
+          substanceDcb: "sertralina",
+        },
       },
     ]);
   });
@@ -59,7 +71,9 @@ describe("decideGroupedPrescriptionIssuance", () => {
     expect(issued.outcome).toBe("ISSUE");
     if (issued.outcome !== "ISSUE") return;
     expect(issued.documents).toHaveLength(2);
-    expect(issued.safetyReview.override?.acknowledgedAlertIds).toEqual(blocked.alerts.map((alert) => alert.id));
+    expect(issued.safetyReview.override?.acknowledgedAlertIds).toEqual(
+      blocked.alerts.map((alert) => alert.id),
+    );
   });
 
   it("still blocks a B1 medication: the whole issuance is refused with the Portaria 344 message", () => {
@@ -104,13 +118,17 @@ describe("decideGroupedPrescriptionIssuance", () => {
   });
 
   it("still asks for an item when the instructions name a controlled drug the prescription does not carry", () => {
-    const decision = decideGroupedPrescriptionIssuance({ items: [DIPYRONE], body: "Sertralina pela manhã." }, FACTS);
+    const decision = decideGroupedPrescriptionIssuance(
+      { items: [DIPYRONE], body: "Sertralina pela manhã." },
+      FACTS,
+    );
 
     expect(decision).toMatchObject({
       outcome: "REJECT",
       rejection: {
         code: "CONTROLLED_PRESCRIPTION_INCOMPLETE",
-        message: "A Receita de Controle Especial exige os medicamentos como itens da receita, com quantidade e duração. Complete os dados para emitir.",
+        message:
+          "A Receita de Controle Especial exige os medicamentos como itens da receita, com quantidade e duração. Complete os dados para emitir.",
       },
     });
   });

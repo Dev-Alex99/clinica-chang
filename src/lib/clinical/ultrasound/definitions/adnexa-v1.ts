@@ -10,8 +10,18 @@ import { lesionDimensions } from "./lesion-dimensions";
  */
 
 const SIDES = [
-  { id: "right_lesion", itemLabelPt: "Lesão anexial direita", locationPt: "Anexo direito", regionId: "right_adnexa" },
-  { id: "left_lesion", itemLabelPt: "Lesão anexial esquerda", locationPt: "Anexo esquerdo", regionId: "left_adnexa" },
+  {
+    id: "right_lesion",
+    itemLabelPt: "Lesão anexial direita",
+    locationPt: "Anexo direito",
+    regionId: "right_adnexa",
+  },
+  {
+    id: "left_lesion",
+    itemLabelPt: "Lesão anexial esquerda",
+    locationPt: "Anexo esquerdo",
+    regionId: "left_adnexa",
+  },
 ] as const;
 
 const ADNEXA_ALTERNATIVES = [
@@ -32,20 +42,24 @@ export const ADNEXA_V1: UltrasoundExamDefinition = {
     {
       id: "right_adnexa",
       labelPt: "Anexo Direito",
-      normalPhrasePt: "Ovário direito de forma, dimensões e ecotextura habituais, com folículos de aspecto fisiológico.",
+      normalPhrasePt:
+        "Ovário direito de forma, dimensões e ecotextura habituais, com folículos de aspecto fisiológico.",
       alternativePhrasesPt: ADNEXA_ALTERNATIVES,
     },
     {
       id: "left_adnexa",
       labelPt: "Anexo Esquerdo",
-      normalPhrasePt: "Ovário esquerdo de forma, dimensões e ecotextura habituais, com folículos de aspecto fisiológico.",
+      normalPhrasePt:
+        "Ovário esquerdo de forma, dimensões e ecotextura habituais, com folículos de aspecto fisiológico.",
       alternativePhrasesPt: ADNEXA_ALTERNATIVES,
     },
     {
       id: "douglas",
       labelPt: "Fundo de Saco",
       normalPhrasePt: "Ausência de líquido livre no fundo de saco posterior.",
-      alternativePhrasesPt: ["Pequena quantidade de líquido livre no fundo de saco posterior, de aspecto fisiológico."],
+      alternativePhrasesPt: [
+        "Pequena quantidade de líquido livre no fundo de saco posterior, de aspecto fisiológico.",
+      ],
     },
   ],
   groups: SIDES.map((side) => ({ id: side.id, itemLabelPt: side.itemLabelPt, maxItems: 10 })),

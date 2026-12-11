@@ -14,7 +14,9 @@ import { proposalRuleSchema } from "./category-rules";
  */
 
 const idSchema = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/, "Identificador inválido.");
-const codeSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,19}$/, "Código de categoria inválido.");
+const codeSchema = z
+  .string()
+  .regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,19}$/, "Código de categoria inválido.");
 const textPt = (max: number) => z.string().trim().min(1).max(max);
 
 export const classificationCategorySchema = z
@@ -72,7 +74,9 @@ export const classificationDefinitionSchema = z.discriminatedUnion("kind", [
       ...commonShape,
       descriptors: z.array(pointsDescriptorSchema).min(1).max(20),
       /** Ascending `minPoints`, the first at 0: the category is the last threshold the total reaches. */
-      thresholds: z.array(z.object({ minPoints: z.number().int().min(0), category: codeSchema }).strict()).min(1),
+      thresholds: z
+        .array(z.object({ minPoints: z.number().int().min(0), category: codeSchema }).strict())
+        .min(1),
     })
     .strict(),
 ]);
@@ -86,20 +90,33 @@ export type ClassificationAnswers = Readonly<Record<string, readonly string[]>>;
 
 export type CategoryProposal =
   /** `points` is the total of a `points` classification, `null` for a threshold rule. */
-  | { readonly status: "OK"; readonly points: number | null; readonly category: ClassificationCategory }
+  | {
+      readonly status: "OK";
+      readonly points: number | null;
+      readonly category: ClassificationCategory;
+    }
   /** A descriptor is unanswered: no total yet. */
   | { readonly status: "INCOMPLETE"; readonly missingDescriptorIds: readonly string[] }
   /** No threshold rule holds with the values typed so far. */
   | { readonly status: "NO_RULE_MET" };
 
 /** The category the answers of a `points` classification reach; answers are assumed valid. */
-export function proposeCategory(classification: PointsClassification, answers: ClassificationAnswers): CategoryProposal {
+export function proposeCategory(
+  classification: PointsClassification,
+  answers: ClassificationAnswers,
+): CategoryProposal {
   const chosen = classification.descriptors.flatMap((descriptor) =>
-    (answers[descriptor.id] ?? []).flatMap((code) => descriptor.options.filter((option) => option.code === code)),
+    (answers[descriptor.id] ?? []).flatMap((code) =>
+      descriptor.options.filter((option) => option.code === code),
+    ),
   );
   const cutoff = chosen.find((option) => option.endsScoring === true);
   if (cutoff !== undefined) {
-    return { status: "OK", points: cutoff.points, category: categoryForPoints(classification, cutoff.points) };
+    return {
+      status: "OK",
+      points: cutoff.points,
+      category: categoryForPoints(classification, cutoff.points),
+    };
   }
   // A multiple-choice descriptor needs an answer too: its "none" option is a choice, and an
   // unanswered one may hide points that change the category (TI-RADS punctate foci, review N21).
@@ -113,16 +130,28 @@ export function proposeCategory(classification: PointsClassification, answers: C
   return { status: "OK", points, category: categoryForPoints(classification, points) };
 }
 
-function categoryForPoints(classification: PointsClassification, points: number): ClassificationCategory {
-  const threshold = [...classification.thresholds].reverse().find((candidate) => points >= candidate.minPoints);
-  const category = classification.categories.find((candidate) => candidate.code === threshold?.category);
+function categoryForPoints(
+  classification: PointsClassification,
+  points: number,
+): ClassificationCategory {
+  const threshold = [...classification.thresholds]
+    .reverse()
+    .find((candidate) => points >= candidate.minPoints);
+  const category = classification.categories.find(
+    (candidate) => candidate.code === threshold?.category,
+  );
   if (category === undefined) {
-    throw new Error(`Classification ${classification.id} has no category for ${String(points)} points`);
+    throw new Error(
+      `Classification ${classification.id} has no category for ${String(points)} points`,
+    );
   }
   return category;
 }
 
 /** The category of `code`, or `undefined` when the classification has none. */
-export function categoryOf(classification: ClassificationDefinition, code: string): ClassificationCategory | undefined {
+export function categoryOf(
+  classification: ClassificationDefinition,
+  code: string,
+): ClassificationCategory | undefined {
   return classification.categories.find((category) => category.code === code);
 }

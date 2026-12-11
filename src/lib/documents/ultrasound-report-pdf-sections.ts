@@ -7,9 +7,7 @@ export interface BodySection {
   readonly lines: readonly string[];
 }
 
-function normalizeFindingsLines(
-  findings: string | readonly string[] | undefined,
-): string[] {
+function normalizeFindingsLines(findings: string | readonly string[] | undefined): string[] {
   if (findings === undefined) {
     return [];
   }
@@ -40,19 +38,13 @@ export function buildUltrasoundReportSections(payload: PdfDocumentPayload): Body
       lines: [payload.equipment.trim()],
     });
   }
-  if (
-    payload.requestingPhysician !== undefined &&
-    payload.requestingPhysician.trim().length > 0
-  ) {
+  if (payload.requestingPhysician !== undefined && payload.requestingPhysician.trim().length > 0) {
     sections.push({
       heading: "Médico Solicitante",
       lines: [payload.requestingPhysician.trim()],
     });
   }
-  if (
-    payload.clinicalIndication !== undefined &&
-    payload.clinicalIndication.trim().length > 0
-  ) {
+  if (payload.clinicalIndication !== undefined && payload.clinicalIndication.trim().length > 0) {
     sections.push({
       heading: "Indicação Clínica",
       lines: [payload.clinicalIndication.trim()],

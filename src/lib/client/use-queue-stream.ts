@@ -4,7 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { subscribeSessionRestored } from "./session-store";
 
 const STREAM_URL = "/api/v1/encounters/stream";
-const QUEUE_EVENTS = ["ENCOUNTER_CREATED", "ENCOUNTER_UPDATED", "ENCOUNTER_REASSIGNED", "TRIAGE_RECORDED"] as const;
+const QUEUE_EVENTS = [
+  "ENCOUNTER_CREATED",
+  "ENCOUNTER_UPDATED",
+  "ENCOUNTER_REASSIGNED",
+  "TRIAGE_RECORDED",
+] as const;
 const POLL_INTERVAL_MS = 30_000;
 const RECONNECT_DELAY_MS = 5_000;
 const UNSTABLE_AFTER_MS = 6_000;

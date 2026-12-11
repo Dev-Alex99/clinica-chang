@@ -16,13 +16,20 @@ import type { ChartAccessReason } from "./chart-access-reasons";
 export const grantChartAccessSchema = z
   .object({
     patientId: patientIdParamSchema,
-    reasonCode: z.enum(CHART_ACCESS_REASONS, { errorMap: () => ({ message: "Selecione o motivo do acesso." }) }),
+    reasonCode: z.enum(CHART_ACCESS_REASONS, {
+      errorMap: () => ({ message: "Selecione o motivo do acesso." }),
+    }),
     reasonNote: z
       .string()
       .trim()
-      .max(CHART_ACCESS_NOTE_MAX_LENGTH, `Descreva o motivo em até ${CHART_ACCESS_NOTE_MAX_LENGTH} caracteres.`)
+      .max(
+        CHART_ACCESS_NOTE_MAX_LENGTH,
+        `Descreva o motivo em até ${CHART_ACCESS_NOTE_MAX_LENGTH} caracteres.`,
+      )
       .nullish()
-      .transform((note) => (note === undefined || note === null || note.length === 0 ? null : note)),
+      .transform((note) =>
+        note === undefined || note === null || note.length === 0 ? null : note,
+      ),
   })
   .refine((input) => input.reasonCode !== "OTHER" || input.reasonNote !== null, {
     message: "Descreva o motivo do acesso.",

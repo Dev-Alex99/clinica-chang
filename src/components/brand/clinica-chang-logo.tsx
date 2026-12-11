@@ -20,11 +20,7 @@ interface StethoscopeMarkProps extends SVGProps<SVGSVGElement> {
   accentDot?: boolean;
 }
 
-function StethoscopeMark({
-  accentDot = false,
-  className,
-  ...props
-}: StethoscopeMarkProps) {
+function StethoscopeMark({ accentDot = false, className, ...props }: StethoscopeMarkProps) {
   return (
     <svg
       viewBox="0 0 64 64"
@@ -77,12 +73,7 @@ function StethoscopeMark({
         strokeWidth="3.2"
         fill={accentDot ? "#E6F6F8" : "none"}
       />
-      <circle
-        cx="12.5"
-        cy="33.2"
-        r="2.4"
-        fill={accentDot ? "#1E7A84" : "currentColor"}
-      />
+      <circle cx="12.5" cy="33.2" r="2.4" fill={accentDot ? "#1E7A84" : "currentColor"} />
     </svg>
   );
 }
@@ -101,11 +92,7 @@ export function ClinicaChangLogo({
         aria-label={name}
         className={`inline-flex items-center justify-center text-[#263547] ${className}`.trim()}
       >
-        <StethoscopeMark
-          accentDot={aquaAccent}
-          aria-hidden="true"
-          className="h-9 w-9 shrink-0"
-        />
+        <StethoscopeMark accentDot={aquaAccent} aria-hidden="true" className="h-9 w-9 shrink-0" />
       </span>
     );
   }

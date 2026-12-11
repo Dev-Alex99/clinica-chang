@@ -47,7 +47,13 @@ export async function issuePrescriptions(
 ): Promise<readonly ClinicalDocument[]> {
   const parsed = issuePrescriptionsSchema.parse(input);
   const resource = "medical_documents" as const;
-  const issuingProfessionalId = await authorizeDocumentIssuer(scope, actor, resource, parsed.patientId, clientMeta);
+  const issuingProfessionalId = await authorizeDocumentIssuer(
+    scope,
+    actor,
+    resource,
+    parsed.patientId,
+    clientMeta,
+  );
   // Set once the issuing transaction opened the chart: a blocked prescription is audited on it.
   const opened: { context: IssuanceContext | null } = { context: null };
   const requestPayload: PersistedDocumentPayload = persistedDocumentPayloadSchema.parse({
@@ -66,14 +72,19 @@ export async function issuePrescriptions(
       body: document.carriesBody ? parsed.body : "",
       releasedForReception: parsed.releasedForReception,
       prescriptionCategory: document.category,
-      ...(document.category === "ANTIMICROBIAL" && parsed.continuousUse === true ? { continuousUse: true } : {}),
+      ...(document.category === "ANTIMICROBIAL" && parsed.continuousUse === true
+        ? { continuousUse: true }
+        : {}),
       items: document.itemIndexes.flatMap((index) => parsed.items[index] ?? []),
     });
   }
 
   const clinicStore = scopeObjectStore(documentStore, scope.clinicId);
   /** Every printed prescription of the request, inside the issuing transaction. */
-  async function issueGroups(tx: TenantTx, context: IssuanceContext): Promise<readonly ClinicalDocument[]> {
+  async function issueGroups(
+    tx: TenantTx,
+    context: IssuanceContext,
+  ): Promise<readonly ClinicalDocument[]> {
     const clinic = await getClinicBranding(tx);
     const safetyFacts = await loadPatientSafetyFacts(tx, medicalChartOf(context));
     const decision = decideGroupedPrescriptionIssuance(
@@ -81,7 +92,11 @@ export async function issuePrescriptions(
         ...prescriptionIssuanceRequestOf(requestPayload, parsed.safetyOverride),
         markAsAntimicrobial: parsed.markAsAntimicrobial,
       },
-      { ...safetyFacts, patientAddress: patientAddressFactsOf(context.patient), clinicPhone: clinic.phone },
+      {
+        ...safetyFacts,
+        patientAddress: patientAddressFactsOf(context.patient),
+        clinicPhone: clinic.phone,
+      },
     );
     if (decision.outcome === "REJECT") {
       throw new PrescriptionIssuanceRejectedError(decision.rejection);
@@ -110,7 +125,13 @@ export async function issuePrescriptions(
         ipAddress: clientMeta.ipAddress,
         userAgent: clientMeta.userAgent,
       };
-      await cascadeDocumentIssuance(tx, medicalChartOf(context), issued.created, payload, actorMeta);
+      await cascadeDocumentIssuance(
+        tx,
+        medicalChartOf(context),
+        issued.created,
+        payload,
+        actorMeta,
+      );
       const auditBase = {
         ...actorMeta,
         resourceType: resource,
@@ -160,7 +181,14 @@ export async function issuePrescriptions(
     return await issue;
   } catch (error: unknown) {
     if (opened.context !== null) {
-      await auditControlledPrescriptionBlocked(scope, actor, resource, opened.context.encounterRow, clientMeta, error);
+      await auditControlledPrescriptionBlocked(
+        scope,
+        actor,
+        resource,
+        opened.context.encounterRow,
+        clientMeta,
+        error,
+      );
     }
     throw error;
   }

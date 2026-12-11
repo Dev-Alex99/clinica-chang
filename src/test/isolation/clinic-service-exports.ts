@@ -30,10 +30,16 @@ async function sourceFiles(directory: string): Promise<string[]> {
 }
 
 function isExported(node: ts.Node): boolean {
-  return ts.canHaveModifiers(node) && (ts.getModifiers(node) ?? []).some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+  return (
+    ts.canHaveModifiers(node) &&
+    (ts.getModifiers(node) ?? []).some((m) => m.kind === ts.SyntaxKind.ExportKeyword)
+  );
 }
 
-function takesScopeFirst(parameters: ts.NodeArray<ts.ParameterDeclaration>, source: ts.SourceFile): boolean {
+function takesScopeFirst(
+  parameters: ts.NodeArray<ts.ParameterDeclaration>,
+  source: ts.SourceFile,
+): boolean {
   return parameters[0]?.type?.getText(source) === SCOPE_TYPE;
 }
 
@@ -65,7 +71,9 @@ function scopeFirstExports(source: ts.SourceFile): string[] {
 }
 
 /** Lists the clinic service exports, reading the sources under `src/lib` of `repositoryRoot`. */
-export async function listClinicServiceExports(repositoryRoot: string): Promise<ClinicServiceExport[]> {
+export async function listClinicServiceExports(
+  repositoryRoot: string,
+): Promise<ClinicServiceExport[]> {
   const exports: ClinicServiceExport[] = [];
   for (const file of await sourceFiles(join(repositoryRoot, SERVICES_ROOT))) {
     const text = await readFile(file, "utf8");
@@ -77,6 +85,8 @@ export async function listClinicServiceExports(repositoryRoot: string): Promise<
     exports.push(...scopeFirstExports(source).map((exportName) => ({ modulePath, exportName })));
   }
   return exports.sort((left, right) =>
-    `${left.modulePath}#${left.exportName}`.localeCompare(`${right.modulePath}#${right.exportName}`),
+    `${left.modulePath}#${left.exportName}`.localeCompare(
+      `${right.modulePath}#${right.exportName}`,
+    ),
   );
 }

@@ -1,5 +1,11 @@
 import type { UltrasoundExamDefinition } from "../exam-definition";
-import { CHORIONICITY_CLASSIFICATION, FETUS_GROUP, LMP_CITATION, LMP_DATE_FIELDS, fetalMeasurement } from "./obstetric-measurements";
+import {
+  CHORIONICITY_CLASSIFICATION,
+  FETUS_GROUP,
+  LMP_CITATION,
+  LMP_DATE_FIELDS,
+  fetalMeasurement,
+} from "./obstetric-measurements";
 
 /**
  * Ultrassonografia Obstétrica de 1º Trimestre, v1 (ticket 17): gestational sac, crown-rump length
@@ -12,7 +18,8 @@ export const OBSTETRIC_FIRST_TRIMESTER_V1: UltrasoundExamDefinition = {
   namePt: "Ultrassonografia Obstétrica de 1º Trimestre",
   applicableSex: "FEMALE",
   clinicalValidation: "PENDING",
-  normalImpressionPt: "Gestação tópica única, embrião vivo, com biometria compatível com a idade gestacional.",
+  normalImpressionPt:
+    "Gestação tópica única, embrião vivo, com biometria compatível com a idade gestacional.",
   regions: [
     {
       id: "uterus",
@@ -23,7 +30,8 @@ export const OBSTETRIC_FIRST_TRIMESTER_V1: UltrasoundExamDefinition = {
     {
       id: "gestational_sac",
       labelPt: "Saco gestacional",
-      normalPhrasePt: "Saco gestacional tópico, de implantação corporal, contornos regulares, com vesícula vitelínica de aspecto habitual.",
+      normalPhrasePt:
+        "Saco gestacional tópico, de implantação corporal, contornos regulares, com vesícula vitelínica de aspecto habitual.",
       alternativePhrasesPt: [
         "Área de descolamento ovular (hematoma subcoriônico).",
         "Vesícula vitelínica não caracterizada.",
@@ -34,7 +42,8 @@ export const OBSTETRIC_FIRST_TRIMESTER_V1: UltrasoundExamDefinition = {
     {
       id: "embryo",
       labelPt: "Embrião / Feto",
-      normalPhrasePt: "Embrião único, com batimentos cardíacos presentes e rítmicos e movimentos presentes.",
+      normalPhrasePt:
+        "Embrião único, com batimentos cardíacos presentes e rítmicos e movimentos presentes.",
       alternativePhrasesPt: [
         "Gestação gemelar.",
         "Batimentos cardíacos embrionários não caracterizados.",
@@ -44,7 +53,8 @@ export const OBSTETRIC_FIRST_TRIMESTER_V1: UltrasoundExamDefinition = {
     {
       id: "nuchal_translucency",
       labelPt: "Translucência nucal e marcadores",
-      normalPhrasePt: "Translucência nucal de espessura normal para o comprimento cabeça-nádega. Osso nasal presente. Ducto venoso com onda A positiva.",
+      normalPhrasePt:
+        "Translucência nucal de espessura normal para o comprimento cabeça-nádega. Osso nasal presente. Ducto venoso com onda A positiva.",
       alternativePhrasesPt: [
         "Translucência nucal aumentada para o comprimento cabeça-nádega.",
         "Osso nasal não caracterizado.",
@@ -56,7 +66,10 @@ export const OBSTETRIC_FIRST_TRIMESTER_V1: UltrasoundExamDefinition = {
       id: "adnexa",
       labelPt: "Anexos",
       normalPhrasePt: "Ovários de aspecto habitual. Ausência de líquido livre na pelve.",
-      alternativePhrasesPt: ["Corpo lúteo cístico.", "Pequena quantidade de líquido livre na pelve."],
+      alternativePhrasesPt: [
+        "Corpo lúteo cístico.",
+        "Pequena quantidade de líquido livre na pelve.",
+      ],
     },
   ],
   groups: [FETUS_GROUP],
@@ -68,6 +81,9 @@ export const OBSTETRIC_FIRST_TRIMESTER_V1: UltrasoundExamDefinition = {
   ],
   formulas: [],
   dateFields: LMP_DATE_FIELDS,
-  calculators: [LMP_CITATION, { calculatorId: "robinson_crl", inputs: { crownRumpLengthMm: "crl" }, groupId: FETUS_GROUP.id }],
+  calculators: [
+    LMP_CITATION,
+    { calculatorId: "robinson_crl", inputs: { crownRumpLengthMm: "crl" }, groupId: FETUS_GROUP.id },
+  ],
   classifications: [CHORIONICITY_CLASSIFICATION],
 };

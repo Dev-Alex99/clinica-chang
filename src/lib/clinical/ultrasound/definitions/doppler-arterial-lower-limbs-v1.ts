@@ -169,13 +169,16 @@ export const DOPPLER_ARTERIAL_LOWER_LIMBS_V1: UltrasoundExamDefinition = {
           labelPt: "Estenose de 50–99%",
           descriptionPt:
             "Razão de velocidades ≥ 2,0, com turbulência pós-estenótica; razão ≥ 4,0 sugere estenose ≥ 75%.",
-          recommendationPt: "Correlacionar com a clínica e o índice tornozelo-braquial, a critério do especialista.",
+          recommendationPt:
+            "Correlacionar com a clínica e o índice tornozelo-braquial, a critério do especialista.",
         },
         {
           code: "OCCLUSION",
           labelPt: "Oclusão",
-          descriptionPt: "Ausência de fluxo detectável no segmento, com ou sem reenchimento distal por colaterais.",
-          recommendationPt: "Correlacionar com a clínica e o índice tornozelo-braquial, a critério do especialista.",
+          descriptionPt:
+            "Ausência de fluxo detectável no segmento, com ou sem reenchimento distal por colaterais.",
+          recommendationPt:
+            "Correlacionar com a clínica e o índice tornozelo-braquial, a critério do especialista.",
         },
       ],
     },

@@ -43,7 +43,9 @@ function fakePromotionApi(status: 200 | 201, calls: string[] = []): RequestInit[
       }
       if (url === SAVE_URL && init?.method === "PATCH") {
         calls.push("save");
-        return jsonResponse({ data: { ...serverDraftRecord(), updatedAt: "2026-12-10T12:05:00.000Z" } });
+        return jsonResponse({
+          data: { ...serverDraftRecord(), updatedAt: "2026-12-10T12:05:00.000Z" },
+        });
       }
       if (url === PROMOTE_URL && init?.method === "POST") {
         calls.push("promote");
@@ -51,14 +53,21 @@ function fakePromotionApi(status: 200 | 201, calls: string[] = []): RequestInit[
         promoted = true;
         return jsonResponse(
           {
-            data: { id: PROBLEM.id, patientId: PATIENT_ID, cid10Code: PROBLEM.code, clinicalStatus: "ACTIVE" },
+            data: {
+              id: PROBLEM.id,
+              patientId: PATIENT_ID,
+              cid10Code: PROBLEM.code,
+              clinicalStatus: "ACTIVE",
+            },
             created: status === 201,
           },
           status,
         );
       }
       if (url === SUMMARY_URL) {
-        return jsonResponse({ data: patientSummary({ medical: { activeProblems: promoted ? [PROBLEM] : [] } }) });
+        return jsonResponse({
+          data: patientSummary({ medical: { activeProblems: promoted ? [PROBLEM] : [] } }),
+        });
       }
       return emptySidePanelResponse(url);
     }),
@@ -80,7 +89,9 @@ describe("Promoting a SOAP code to an active problem (spec 03, D4)", () => {
     renderInClinic(<ClinicalEncounterWorkspace encounter={encounter} />);
     await within(problemsStrip()).findByText("Nenhuma condição crônica ativa");
 
-    await userEvent.setup().click(await screen.findByRole("button", { name: "Adicionar R07.4 aos problemas ativos" }));
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("button", { name: "Adicionar R07.4 aos problemas ativos" }));
 
     expect(await within(problemsStrip()).findByText(PROBLEM.description)).toBeDefined();
     expect(promotions).toHaveLength(1);
@@ -95,7 +106,9 @@ describe("Promoting a SOAP code to an active problem (spec 03, D4)", () => {
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText("S — Subjetivo"), " Piora ao esforço.");
 
-    await user.click(await screen.findByRole("button", { name: "Adicionar R07.4 aos problemas ativos" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Adicionar R07.4 aos problemas ativos" }),
+    );
 
     expect(await screen.findByText("R07.4 adicionado aos problemas ativos.")).toBeDefined();
     expect(calls).toEqual(["save", "promote"]);

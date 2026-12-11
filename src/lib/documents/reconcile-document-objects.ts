@@ -171,7 +171,9 @@ export async function reconcileOrphanDocumentObjects(
     .map(parseDocumentObject)
     .filter((object): object is DocumentObject => object !== null);
   const selected = options.clinicIds === undefined ? null : new Set<ClinicId>(options.clinicIds);
-  const objects = documentObjects.filter((object) => selected === null || selected.has(object.clinicId));
+  const objects = documentObjects.filter(
+    (object) => selected === null || selected.has(object.clinicId),
+  );
 
   const unreferenced: DocumentObject[] = [];
   for (const [clinicId, group] of groupByClinic(objects)) {

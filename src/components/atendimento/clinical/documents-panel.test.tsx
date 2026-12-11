@@ -107,7 +107,8 @@ describe("DocumentsPanel", () => {
       medicationName: "Amoxicilina 500 mg",
       conflictingWith: "Penicilina",
       titlePt: "Reatividade cruzada (Beta-lactâmicos (Penicilinas))",
-      messagePt: "Paciente com alergia a \"Penicilina\". \"Amoxicilina 500 mg\" pertence à mesma classe.",
+      messagePt:
+        'Paciente com alergia a "Penicilina". "Amoxicilina 500 mg" pertence à mesma classe.',
     };
     const justification = "Teste de provocação negativo; benefício supera o risco.";
     const issueRequests: unknown[] = [];
@@ -127,7 +128,8 @@ describe("DocumentsPanel", () => {
             {
               error: {
                 code: "PRESCRIPTION_SAFETY_ACK_REQUIRED",
-                message: "Há alertas críticos de segurança nesta receita. Revise e justifique para emitir.",
+                message:
+                  "Há alertas críticos de segurança nesta receita. Revise e justifique para emitir.",
                 alerts: [criticalAlert],
               },
             },
@@ -154,7 +156,10 @@ describe("DocumentsPanel", () => {
     within(dialog).getByText("Informe a justificativa clínica (mínimo de 10 caracteres).");
     expect(issueRequests).toHaveLength(1);
 
-    await user.type(within(dialog).getByRole("textbox", { name: "Justificativa clínica" }), justification);
+    await user.type(
+      within(dialog).getByRole("textbox", { name: "Justificativa clínica" }),
+      justification,
+    );
     await user.click(confirm);
 
     await screen.findByText("Documento emitido com sucesso e disponível em PDF.");
@@ -204,7 +209,10 @@ describe("DocumentsPanel", () => {
       return requests;
     }
 
-    async function addMedication(user: ReturnType<typeof userEvent.setup>, medication: string): Promise<void> {
+    async function addMedication(
+      user: ReturnType<typeof userEvent.setup>,
+      medication: string,
+    ): Promise<void> {
       const input = screen.getByRole("combobox", { name: "Buscar medicamento no catálogo" });
       await user.clear(input);
       await user.type(input, medication);
@@ -212,11 +220,15 @@ describe("DocumentsPanel", () => {
     }
 
     function idempotencyKeyOf(body: unknown): unknown {
-      return typeof body === "object" && body !== null && "idempotencyKey" in body ? body.idempotencyKey : undefined;
+      return typeof body === "object" && body !== null && "idempotencyKey" in body
+        ? body.idempotencyKey
+        : undefined;
     }
 
     function documentRequests(requests: readonly RecordedRequest[]): unknown[] {
-      return requests.filter((request) => request.url === PRESCRIPTIONS_URL).map((request) => request.body);
+      return requests
+        .filter((request) => request.url === PRESCRIPTIONS_URL)
+        .map((request) => request.body);
     }
 
     it("explains a blocked controlled medication in line and registers it in the patient's list instead of issuing it", async () => {
@@ -235,7 +247,9 @@ describe("DocumentsPanel", () => {
       );
       expect(documentRequests(requests)).toEqual([]);
 
-      await user.click(within(alert).getByRole("button", { name: "Registrar medicação prescrita em talonário" }));
+      await user.click(
+        within(alert).getByRole("button", { name: "Registrar medicação prescrita em talonário" }),
+      );
 
       await screen.findByText("Medicação registrada na lista de medicações do paciente.");
       expect(requests.at(-1)).toEqual({
@@ -262,7 +276,9 @@ describe("DocumentsPanel", () => {
       await screen.findByText("2 receitas emitidas e disponíveis em PDF.");
       const issued = documentRequests(requests);
       expect(issued).toHaveLength(1);
-      expect(issued[0]).toMatchObject({ items: [{ medication: SERTRALINE }, { medication: DIPYRONE }] });
+      expect(issued[0]).toMatchObject({
+        items: [{ medication: SERTRALINE }, { medication: DIPYRONE }],
+      });
     });
 
     it("sends one request while a Ctrl+Enter issuance is pending, keyed so a retry never reissues (review I1)", async () => {
@@ -375,7 +391,9 @@ describe("DocumentsPanel favorite templates", () => {
     await user.click(
       await screen.findByRole("button", { name: "Excluir modelo Rinite Alérgica Padrão" }),
     );
-    const dialog = screen.getByRole("dialog", { name: "Excluir o modelo \"Rinite Alérgica Padrão\"?" });
+    const dialog = screen.getByRole("dialog", {
+      name: 'Excluir o modelo "Rinite Alérgica Padrão"?',
+    });
     within(dialog).getByText("Esta ação não pode ser desfeita.");
     await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
 
@@ -392,10 +410,12 @@ describe("DocumentsPanel favorite templates", () => {
     await user.click(
       await screen.findByRole("button", { name: "Excluir modelo Rinite Alérgica Padrão" }),
     );
-    const dialog = screen.getByRole("dialog", { name: "Excluir o modelo \"Rinite Alérgica Padrão\"?" });
+    const dialog = screen.getByRole("dialog", {
+      name: 'Excluir o modelo "Rinite Alérgica Padrão"?',
+    });
     await user.click(within(dialog).getByRole("button", { name: "Excluir" }));
 
-    await screen.findByText("Modelo \"Rinite Alérgica Padrão\" removido.");
+    await screen.findByText('Modelo "Rinite Alérgica Padrão" removido.');
     expect(deletions).toEqual([`/api/v1/templates/${favoriteTemplate().id}`]);
   });
 });

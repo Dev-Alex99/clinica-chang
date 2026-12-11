@@ -101,7 +101,9 @@ export function EncounterHeader({
               )}
               <span className="tabular-nums">
                 {summary !== null ? `${summary.patient.ageLabel} · ` : ""}
-                {summary !== null ? `${BIOLOGICAL_SEX_LABELS[summary.patient.biologicalSex]} · ` : ""}
+                {summary !== null
+                  ? `${BIOLOGICAL_SEX_LABELS[summary.patient.biologicalSex]} · `
+                  : ""}
                 {formatBirthDatePtBr(patient.birthDate)}
               </span>
               {formattedCpf !== null && <span className="tabular-nums">CPF {formattedCpf}</span>}

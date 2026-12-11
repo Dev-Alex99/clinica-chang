@@ -10,14 +10,17 @@ import { extractApiErrorMessage } from "../clinical/types";
 
 /** Client of `/api/v1/templates`: every answer is parsed before it reaches component state. */
 
-export type TemplateResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly message: string };
+export type TemplateResult<T> =
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly message: string };
 
 const COMMUNICATION_ERROR = "Erro de comunicação com o servidor. Tente novamente.";
 
 export const INCOMPATIBLE_TEMPLATE_LABEL = "Modelo incompatível — edite ou remova";
 
 /** The template as a form may apply it, or `null` when its stored content no longer fits. */
-export function applicableTemplate(template: ClinicalTemplateListItemDto): ClinicalTemplateDto | null {
+export function applicableTemplate(
+  template: ClinicalTemplateListItemDto,
+): ClinicalTemplateDto | null {
   const { content } = template;
   if (!template.compatible || content === null) {
     return null;
@@ -41,10 +44,15 @@ export async function fetchTemplates(
     });
     const json = await readJson(response);
     if (!response.ok) {
-      return { ok: false, message: extractApiErrorMessage(json, "Não foi possível carregar os modelos.") };
+      return {
+        ok: false,
+        message: extractApiErrorMessage(json, "Não foi possível carregar os modelos."),
+      };
     }
     const parsed = clinicalTemplateListResponseSchema.safeParse(json);
-    return parsed.success ? { ok: true, value: parsed.data.data } : { ok: false, message: UNEXPECTED_RESPONSE_MESSAGE };
+    return parsed.success
+      ? { ok: true, value: parsed.data.data }
+      : { ok: false, message: UNEXPECTED_RESPONSE_MESSAGE };
   } catch {
     return { ok: false, message: COMMUNICATION_ERROR };
   }
@@ -68,7 +76,9 @@ async function sendTemplateMutation(
       return { ok: false, message: extractApiErrorMessage(json, fallback) };
     }
     const parsed = clinicalTemplateResponseSchema.safeParse(json);
-    return parsed.success ? { ok: true, value: parsed.data.data } : { ok: false, message: UNEXPECTED_RESPONSE_MESSAGE };
+    return parsed.success
+      ? { ok: true, value: parsed.data.data }
+      : { ok: false, message: UNEXPECTED_RESPONSE_MESSAGE };
   } catch {
     return { ok: false, message: COMMUNICATION_ERROR };
   }
@@ -87,8 +97,15 @@ export interface TemplateChangeBody {
   readonly trigger?: string | null;
 }
 
-export function createTemplateRequest(body: NewTemplateBody): Promise<TemplateResult<ClinicalTemplateListItemDto>> {
-  return sendTemplateMutation("/api/v1/templates", "POST", body, "Não foi possível salvar o modelo.");
+export function createTemplateRequest(
+  body: NewTemplateBody,
+): Promise<TemplateResult<ClinicalTemplateListItemDto>> {
+  return sendTemplateMutation(
+    "/api/v1/templates",
+    "POST",
+    body,
+    "Não foi possível salvar o modelo.",
+  );
 }
 
 export function updateTemplateRequest(
@@ -103,7 +120,9 @@ export function updateTemplateRequest(
   );
 }
 
-export function shareTemplateRequest(id: string): Promise<TemplateResult<ClinicalTemplateListItemDto>> {
+export function shareTemplateRequest(
+  id: string,
+): Promise<TemplateResult<ClinicalTemplateListItemDto>> {
   return sendTemplateMutation(
     `/api/v1/templates/${encodeURIComponent(id)}/share`,
     "POST",
@@ -112,7 +131,9 @@ export function shareTemplateRequest(id: string): Promise<TemplateResult<Clinica
   );
 }
 
-export function duplicateTemplateRequest(id: string): Promise<TemplateResult<ClinicalTemplateListItemDto>> {
+export function duplicateTemplateRequest(
+  id: string,
+): Promise<TemplateResult<ClinicalTemplateListItemDto>> {
   return sendTemplateMutation(
     `/api/v1/templates/${encodeURIComponent(id)}/duplicate`,
     "POST",
@@ -128,7 +149,13 @@ export async function deleteTemplateRequest(id: string): Promise<TemplateResult<
       credentials: "same-origin",
     });
     if (!response.ok) {
-      return { ok: false, message: extractApiErrorMessage(await readJson(response), "Não foi possível excluir o modelo.") };
+      return {
+        ok: false,
+        message: extractApiErrorMessage(
+          await readJson(response),
+          "Não foi possível excluir o modelo.",
+        ),
+      };
     }
     return { ok: true, value: null };
   } catch {

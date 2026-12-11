@@ -41,14 +41,12 @@ describe("strict tenant isolation (clinica_chang_test)", () => {
     psychologyRecordA = await clinicA.fixtures.psychologyRecord({
       psychologistId: psychologistA.professionalId,
       patientId: graph.patientId,
-      encounterId: (
-        await clinicA.fixtures.encounter({
-          patientId: graph.patientId,
-          professionalId: psychologistA.professionalId,
-          specialtyId: await clinicA.fixtures.specialty({ recordDomain: "PSYCHOLOGY" }),
-          roomId: graph.roomId,
-        })
-      ),
+      encounterId: await clinicA.fixtures.encounter({
+        patientId: graph.patientId,
+        professionalId: psychologistA.professionalId,
+        specialtyId: await clinicA.fixtures.specialty({ recordDomain: "PSYCHOLOGY" }),
+        roomId: graph.roomId,
+      }),
     });
     graphB = await clinicB.fixtures.encounterGraph();
 
@@ -66,7 +64,11 @@ describe("strict tenant isolation (clinica_chang_test)", () => {
     await databases.end();
   });
 
-  async function countOfClinic(table: string, clinicId: string, scope?: TestClinic): Promise<number> {
+  async function countOfClinic(
+    table: string,
+    clinicId: string,
+    scope?: TestClinic,
+  ): Promise<number> {
     const query = sql`SELECT count(*)::int AS rows FROM ${sql.identifier(table)} WHERE clinic_id = ${clinicId}`;
     if (scope === undefined) {
       const result = await databases.app.execute<{ rows: number }>(query);
@@ -110,11 +112,17 @@ describe("strict tenant isolation (clinica_chang_test)", () => {
   it("refuses an insert into a clinic table outside any scope: the policy stops the app role, NOT NULL the owner", async () => {
     const insertRoom = (database: TestDatabases["app"]) => {
       const roomId = generateUuidV7();
-      return database.insert(rooms).values({ id: roomId, code: `R${roomId.slice(-12)}`, namePt: "Sala sem clínica" });
+      return database
+        .insert(rooms)
+        .values({ id: roomId, code: `R${roomId.slice(-12)}`, namePt: "Sala sem clínica" });
     };
 
-    expect(extractPgErrorCode(await rejectionOf(() => insertRoom(databases.app)))).toBe(INSUFFICIENT_PRIVILEGE);
-    expect(extractPgErrorCode(await rejectionOf(() => insertRoom(databases.owner)))).toBe(NOT_NULL_VIOLATION);
+    expect(extractPgErrorCode(await rejectionOf(() => insertRoom(databases.app)))).toBe(
+      INSUFFICIENT_PRIVILEGE,
+    );
+    expect(extractPgErrorCode(await rejectionOf(() => insertRoom(databases.owner)))).toBe(
+      NOT_NULL_VIOLATION,
+    );
   });
 
   it("refuses an encounter of clinic A that references a patient of clinic B, even as the owner without RLS", async () => {
@@ -133,7 +141,9 @@ describe("strict tenant isolation (clinica_chang_test)", () => {
       databases.owner.insert(encounters).values(crossClinicEncounter(graphB.patientId)),
     );
     const inScope = await rejectionOf(() =>
-      clinicA.scope.run((tx) => tx.insert(encounters).values(crossClinicEncounter(graphB.patientId))),
+      clinicA.scope.run((tx) =>
+        tx.insert(encounters).values(crossClinicEncounter(graphB.patientId)),
+      ),
     );
 
     expect(extractPgErrorCode(asOwner)).toBe(FOREIGN_KEY_VIOLATION);
@@ -243,32 +253,47 @@ describe("strict tenant isolation (clinica_chang_test)", () => {
     // Real tables belong to clinica_chang_owner, which has BYPASSRLS; a probe table owned by an
     // ordinary role shows that enable_tenant_isolation forces the policies on the owner.
     const ownerRole = `tenancy_probe_owner_${generateUuidV7().replace(/-/g, "").slice(-12)}`;
-    let visibleToOwner: { readonly unscoped?: number | undefined; readonly scoped?: number | undefined } = {};
-    await databases.owner.transaction(async (tx) => {
-      await tx.execute(sql`CREATE ROLE ${sql.identifier(ownerRole)} NOLOGIN NOSUPERUSER NOBYPASSRLS`);
-      // The schema owner may hand the table only to a role it is a member of, which can create in public.
-      await tx.execute(sql`GRANT ${sql.identifier(ownerRole)} TO CURRENT_USER`);
-      await tx.execute(sql`GRANT CREATE ON SCHEMA public TO ${sql.identifier(ownerRole)}`);
-      await tx.execute(sql`
+    let visibleToOwner: {
+      readonly unscoped?: number | undefined;
+      readonly scoped?: number | undefined;
+    } = {};
+    await databases.owner
+      .transaction(async (tx) => {
+        await tx.execute(
+          sql`CREATE ROLE ${sql.identifier(ownerRole)} NOLOGIN NOSUPERUSER NOBYPASSRLS`,
+        );
+        // The schema owner may hand the table only to a role it is a member of, which can create in public.
+        await tx.execute(sql`GRANT ${sql.identifier(ownerRole)} TO CURRENT_USER`);
+        await tx.execute(sql`GRANT CREATE ON SCHEMA public TO ${sql.identifier(ownerRole)}`);
+        await tx.execute(sql`
         CREATE TABLE tenancy_probe_forced (
           id uuid PRIMARY KEY,
           clinic_id uuid NOT NULL DEFAULT app_current_clinic_id() REFERENCES clinics(id)
         )`);
-      await tx.execute(sql`CALL enable_tenant_isolation('tenancy_probe_forced')`);
-      await tx.execute(sql`INSERT INTO tenancy_probe_forced VALUES (${generateUuidV7()}, ${clinicA.clinicId})`);
-      await tx.execute(sql`ALTER TABLE tenancy_probe_forced OWNER TO ${sql.identifier(ownerRole)}`);
-      await tx.execute(sql`SET LOCAL ROLE ${sql.identifier(ownerRole)}`);
-      const unscoped = await tx.execute<{ rows: number }>(sql`SELECT count(*)::int AS rows FROM tenancy_probe_forced`);
-      await tx.execute(sql`SELECT set_config('app.clinic_id', ${clinicA.clinicId}, true)`);
-      const scoped = await tx.execute<{ rows: number }>(sql`SELECT count(*)::int AS rows FROM tenancy_probe_forced`);
-      visibleToOwner = { unscoped: unscoped.rows[0]?.rows, scoped: scoped.rows[0]?.rows };
-      // Leaves no probe table or role behind.
-      tx.rollback();
-    }).catch((rejection: unknown) => {
-      if (!(rejection instanceof TransactionRollbackError)) {
-        throw rejection;
-      }
-    });
+        await tx.execute(sql`CALL enable_tenant_isolation('tenancy_probe_forced')`);
+        await tx.execute(
+          sql`INSERT INTO tenancy_probe_forced VALUES (${generateUuidV7()}, ${clinicA.clinicId})`,
+        );
+        await tx.execute(
+          sql`ALTER TABLE tenancy_probe_forced OWNER TO ${sql.identifier(ownerRole)}`,
+        );
+        await tx.execute(sql`SET LOCAL ROLE ${sql.identifier(ownerRole)}`);
+        const unscoped = await tx.execute<{ rows: number }>(
+          sql`SELECT count(*)::int AS rows FROM tenancy_probe_forced`,
+        );
+        await tx.execute(sql`SELECT set_config('app.clinic_id', ${clinicA.clinicId}, true)`);
+        const scoped = await tx.execute<{ rows: number }>(
+          sql`SELECT count(*)::int AS rows FROM tenancy_probe_forced`,
+        );
+        visibleToOwner = { unscoped: unscoped.rows[0]?.rows, scoped: scoped.rows[0]?.rows };
+        // Leaves no probe table or role behind.
+        tx.rollback();
+      })
+      .catch((rejection: unknown) => {
+        if (!(rejection instanceof TransactionRollbackError)) {
+          throw rejection;
+        }
+      });
 
     expect(visibleToOwner).toEqual({ unscoped: 0, scoped: 1 });
   });

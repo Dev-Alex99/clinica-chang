@@ -4,7 +4,12 @@ import Image from "next/image";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import { compressReportImage } from "./compress-report-image";
-import { fetchReportImages, removeReportImage, saveReportImageArrangement, uploadReportImages } from "./report-images-api";
+import {
+  fetchReportImages,
+  removeReportImage,
+  saveReportImageArrangement,
+  uploadReportImages,
+} from "./report-images-api";
 import type { ReportImage } from "./report-images-api";
 
 interface UltrasoundReportImagesProps {
@@ -41,7 +46,10 @@ function moved<T>(items: readonly T[], from: number, to: number): T[] {
  * and the arrangement not yet saved keeps its other changes. The signature freezes them; the
  * server says so (`frozen`).
  */
-export function UltrasoundReportImages({ clinicalRecordId, disabled }: UltrasoundReportImagesProps) {
+export function UltrasoundReportImages({
+  clinicalRecordId,
+  disabled,
+}: UltrasoundReportImagesProps) {
   const [images, setImages] = useState<readonly EditableImage[]>([]);
   const [frozen, setFrozen] = useState(false);
   const [maxInPdf, setMaxInPdf] = useState(8);
@@ -74,8 +82,12 @@ export function UltrasoundReportImages({ clinicalRecordId, disabled }: Ultrasoun
   if (clinicalRecordId === null) {
     return (
       <section className="rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-4">
-        <h4 className="text-xs font-bold uppercase tracking-wide text-[#1E7A84]">Imagens do laudo</h4>
-        <p className="mt-1 text-xs text-[#263547]/70">Salve o rascunho do laudo para adicionar imagens.</p>
+        <h4 className="text-xs font-bold uppercase tracking-wide text-[#1E7A84]">
+          Imagens do laudo
+        </h4>
+        <p className="mt-1 text-xs text-[#263547]/70">
+          Salve o rascunho do laudo para adicionar imagens.
+        </p>
       </section>
     );
   }
@@ -84,7 +96,9 @@ export function UltrasoundReportImages({ clinicalRecordId, disabled }: Ultrasoun
   const includedCount = images.filter((image) => image.includeInReport).length;
 
   function update(index: number, change: Partial<EditableImage>): void {
-    setImages((current) => current.map((image, at) => (at === index ? { ...image, ...change } : image)));
+    setImages((current) =>
+      current.map((image, at) => (at === index ? { ...image, ...change } : image)),
+    );
     setDirty(true);
   }
 
@@ -129,7 +143,11 @@ export function UltrasoundReportImages({ clinicalRecordId, disabled }: Ultrasoun
   }
 
   async function remove(image: EditableImage, n: string): Promise<void> {
-    if (!window.confirm(`Remover a imagem ${n} (${image.fileName}) do laudo? Ela não poderá voltar ao laudo.`)) {
+    if (
+      !window.confirm(
+        `Remover a imagem ${n} (${image.fileName}) do laudo? Ela não poderá voltar ao laudo.`,
+      )
+    ) {
       return;
     }
     setBusy(true);
@@ -166,7 +184,10 @@ export function UltrasoundReportImages({ clinicalRecordId, disabled }: Ultrasoun
   }
 
   return (
-    <section className="rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-4" aria-labelledby={listLabelId}>
+    <section
+      className="rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-4"
+      aria-labelledby={listLabelId}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h4 id={listLabelId} className="text-xs font-bold uppercase tracking-wide text-[#1E7A84]">
@@ -202,9 +223,16 @@ export function UltrasoundReportImages({ clinicalRecordId, disabled }: Ultrasoun
         )}
       </div>
 
-      {frozen && <p className="mt-2 text-xs text-[#263547]/80">Laudo assinado: as imagens não podem mais ser alteradas.</p>}
+      {frozen && (
+        <p className="mt-2 text-xs text-[#263547]/80">
+          Laudo assinado: as imagens não podem mais ser alteradas.
+        </p>
+      )}
       {error !== null && (
-        <p role="alert" className="mt-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800">
+        <p
+          role="alert"
+          className="mt-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800"
+        >
           {error}
         </p>
       )}
@@ -220,7 +248,10 @@ export function UltrasoundReportImages({ clinicalRecordId, disabled }: Ultrasoun
             const n = String(index + 1);
             const atLimit = !image.includeInReport && includedCount >= maxInPdf;
             return (
-              <li key={image.id} className="flex flex-wrap items-start gap-3 rounded-xl border border-[#C3E7EC] bg-white p-2.5">
+              <li
+                key={image.id}
+                className="flex flex-wrap items-start gap-3 rounded-xl border border-[#C3E7EC] bg-white p-2.5"
+              >
                 {/* Unoptimized: a patient's image never goes through the image optimizer's cache. */}
                 <Image
                   unoptimized

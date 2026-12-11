@@ -18,47 +18,49 @@ interface RouteContext {
   readonly params: Promise<{ readonly id: string }>;
 }
 
-export const PATCH = apiHandler("PATCH /api/v1/admin/specialties/[id]", async (
-  request: NextRequest,
-  context: RouteContext,
-): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
+export const PATCH = apiHandler(
+  "PATCH /api/v1/admin/specialties/[id]",
+  async (request: NextRequest, context: RouteContext): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const { actor, scope } = tenant;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonResponse(
-      { error: { code: "INVALID_JSON", message: "Corpo da requisição inválido." } },
-      400,
-    );
-  }
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return jsonResponse(
+        { error: { code: "INVALID_JSON", message: "Corpo da requisição inválido." } },
+        400,
+      );
+    }
 
-  const { id } = await context.params;
+    const { id } = await context.params;
 
-  const parsed = updateSpecialtySchema.parse(body);
-  const clientMeta = extractRequestClientMetadata(request.headers);
-  const updatedSpecialty = await updateSpecialty(scope, actor, id, parsed, clientMeta);
-  return jsonResponse({ data: updatedSpecialty }, 200);
-}, { validationMessage: "Dados da especialidade inválidos." });
+    const parsed = updateSpecialtySchema.parse(body);
+    const clientMeta = extractRequestClientMetadata(request.headers);
+    const updatedSpecialty = await updateSpecialty(scope, actor, id, parsed, clientMeta);
+    return jsonResponse({ data: updatedSpecialty }, 200);
+  },
+  { validationMessage: "Dados da especialidade inválidos." },
+);
 
-export const DELETE = apiHandler("DELETE /api/v1/admin/specialties/[id]", async (
-  request: NextRequest,
-  context: RouteContext,
-): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
+export const DELETE = apiHandler(
+  "DELETE /api/v1/admin/specialties/[id]",
+  async (request: NextRequest, context: RouteContext): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const { actor, scope } = tenant;
 
-  const { id } = await context.params;
+    const { id } = await context.params;
 
-  const clientMeta = extractRequestClientMetadata(request.headers);
-  const deletedSpecialty = await deleteSpecialty(scope, actor, id, clientMeta);
-  return jsonResponse({ data: deletedSpecialty }, 200);
-}, { validationMessage: "Dados da especialidade inválidos." });
+    const clientMeta = extractRequestClientMetadata(request.headers);
+    const deletedSpecialty = await deleteSpecialty(scope, actor, id, clientMeta);
+    return jsonResponse({ data: deletedSpecialty }, 200);
+  },
+  { validationMessage: "Dados da especialidade inválidos." },
+);

@@ -24,10 +24,7 @@ const PNG_MAGIC_BYTES = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as cons
 const BASE64_REGEX = /^[A-Za-z0-9+/]+={0,2}$/;
 
 export type ConsentSignerIdentityFailure =
-  | "MINOR_REQUIRES_GUARDIAN"
-  | "GUARDIAN_NOT_REGISTERED"
-  | "CPF_REQUIRED"
-  | "CPF_MISMATCH";
+  "MINOR_REQUIRES_GUARDIAN" | "GUARDIAN_NOT_REGISTERED" | "CPF_REQUIRED" | "CPF_MISMATCH";
 
 const IDENTITY_FAILURE_MESSAGES: Readonly<Record<ConsentSignerIdentityFailure, string>> = {
   MINOR_REQUIRES_GUARDIAN:

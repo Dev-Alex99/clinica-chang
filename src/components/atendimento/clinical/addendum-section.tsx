@@ -125,7 +125,10 @@ export function AddendumSection({ record, onFeedback, onAdded }: AddendumSection
         </h4>
 
         <div>
-          <label htmlFor="addendum-reason" className="mb-1 block text-xs font-semibold text-[#263547]">
+          <label
+            htmlFor="addendum-reason"
+            className="mb-1 block text-xs font-semibold text-[#263547]"
+          >
             Motivo do Adendo *
           </label>
           <input
@@ -144,7 +147,10 @@ export function AddendumSection({ record, onFeedback, onAdded }: AddendumSection
         </div>
 
         <div>
-          <label htmlFor="addendum-content" className="mb-1 block text-xs font-semibold text-[#263547]">
+          <label
+            htmlFor="addendum-content"
+            className="mb-1 block text-xs font-semibold text-[#263547]"
+          >
             Conteúdo do Adendo *
           </label>
           <textarea

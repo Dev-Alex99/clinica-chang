@@ -7,7 +7,10 @@ import type { AuthActor } from "@/lib/auth/roles";
 import { doctorActor } from "@/test/test-actors";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { EncounterGraph, TestClinic, TestDatabases } from "@/test/test-clinic";
-import { ObservationCodeValueTypeChangeError, syncObservationCodes } from "@/db/seed-observation-codes";
+import {
+  ObservationCodeValueTypeChangeError,
+  syncObservationCodes,
+} from "@/db/seed-observation-codes";
 import { OBSERVATION_PANEL_SEEDS } from "./lab-observation-codes";
 import { OBSERVATION_CODE_SEEDS } from "./observation-codes";
 import type { ObservationCodeSeed } from "./observation-codes";
@@ -17,7 +20,8 @@ const CHECK_VIOLATION = "23514";
 const APPEND_ONLY_VIOLATION = "42501";
 
 function pgErrorCode(error: unknown): string | undefined {
-  const cause = error instanceof Error && error.cause instanceof DatabaseError ? error.cause : error;
+  const cause =
+    error instanceof Error && error.cause instanceof DatabaseError ? error.cause : error;
   return cause instanceof DatabaseError ? cause.code : undefined;
 }
 
@@ -123,12 +127,20 @@ describe("observations and the observation_codes catalog at the database (spec 0
     const seeded = OBSERVATION_CODE_SEEDS.map((seed) => seed.code);
     const rows = await clinic.scope.run((tx) =>
       tx
-        .select({ code: observationCodes.code, displayPt: observationCodes.displayPt, decimals: observationCodes.decimals })
+        .select({
+          code: observationCodes.code,
+          displayPt: observationCodes.displayPt,
+          decimals: observationCodes.decimals,
+        })
         .from(observationCodes)
         .where(inArray(observationCodes.code, seeded)),
     );
-    expect(Object.fromEntries(rows.map((row) => [row.code, [row.displayPt, row.decimals]]))).toEqual(
-      Object.fromEntries(OBSERVATION_CODE_SEEDS.map((seed) => [seed.code, [seed.displayPt, seed.decimals]])),
+    expect(
+      Object.fromEntries(rows.map((row) => [row.code, [row.displayPt, row.decimals]])),
+    ).toEqual(
+      Object.fromEntries(
+        OBSERVATION_CODE_SEEDS.map((seed) => [seed.code, [seed.displayPt, seed.decimals]]),
+      ),
     );
   });
 
@@ -157,7 +169,10 @@ describe("observations and the observation_codes catalog at the database (spec 0
     expect(await syncObservationCodes(databases.owner, [seed])).toBe(1);
     expect(await rowOf()).toEqual({ displayPt: "Teste sincronizado", isActive: true });
 
-    await databases.owner.update(observationCodes).set({ isActive: false }).where(eq(observationCodes.code, code));
+    await databases.owner
+      .update(observationCodes)
+      .set({ isActive: false })
+      .where(eq(observationCodes.code, code));
     await syncObservationCodes(databases.owner, [{ ...seed, displayPt: "Teste renomeado" }]);
     expect(await rowOf()).toEqual({ displayPt: "Teste renomeado", isActive: false });
 
@@ -199,9 +214,15 @@ describe("observations and the observation_codes catalog at the database (spec 0
       maxPlausible: 10,
       answers: null,
     };
-    const unused: ObservationCodeSeed = { ...used, code: `TEST_RETYPE_UNUSED_${suffix}`, displayPt: "Teste sem uso" };
+    const unused: ObservationCodeSeed = {
+      ...used,
+      code: `TEST_RETYPE_UNUSED_${suffix}`,
+      displayPt: "Teste sem uso",
+    };
     await syncObservationCodes(databases.owner, [used, unused]);
-    expect(await rejectionCode(insertAsApp({ code: used.code, value: 3, unit: "{score}" }))).toBeUndefined();
+    expect(
+      await rejectionCode(insertAsApp({ code: used.code, value: 3, unit: "{score}" })),
+    ).toBeUndefined();
     const asText = (seed: ObservationCodeSeed): ObservationCodeSeed => ({
       ...seed,
       valueType: "TEXT",
@@ -211,9 +232,9 @@ describe("observations and the observation_codes catalog at the database (spec 0
       maxPlausible: null,
     });
 
-    await expect(syncObservationCodes(databases.owner, [asText(used), asText(unused)])).rejects.toBeInstanceOf(
-      ObservationCodeValueTypeChangeError,
-    );
+    await expect(
+      syncObservationCodes(databases.owner, [asText(used), asText(unused)]),
+    ).rejects.toBeInstanceOf(ObservationCodeValueTypeChangeError);
     await syncObservationCodes(databases.owner, [used, asText(unused)]);
 
     const rows = await databases.owner
@@ -246,33 +267,64 @@ describe("observations and the observation_codes catalog at the database (spec 0
       syncObservationCodes(databases.owner, [...OBSERVATION_CODE_SEEDS, seed]),
     ]);
     expect(results.map((result) => result.status)).toEqual(["fulfilled", "fulfilled"]);
-    const rows = await databases.owner.select().from(observationCodes).where(eq(observationCodes.code, code));
+    const rows = await databases.owner
+      .select()
+      .from(observationCodes)
+      .where(eq(observationCodes.code, code));
     expect(rows).toHaveLength(1);
   });
 
   it("accepts a value of the code's type inside its plausible range", async () => {
-    expect(await rejectionCode(insertAsApp({ code: "TEMPERATURE", value: 36.8, unit: "Cel" }))).toBeUndefined();
-    expect(await rejectionCode(insertAsApp({ code: textCode, value: null, valueText: "Asma na infância", unit: "" }))).toBeUndefined();
-    expect(await rejectionCode(insertAsApp({ code: codedCode, value: null, valueCode: "POSITIVE", unit: "" }))).toBeUndefined();
+    expect(
+      await rejectionCode(insertAsApp({ code: "TEMPERATURE", value: 36.8, unit: "Cel" })),
+    ).toBeUndefined();
+    expect(
+      await rejectionCode(
+        insertAsApp({ code: textCode, value: null, valueText: "Asma na infância", unit: "" }),
+      ),
+    ).toBeUndefined();
+    expect(
+      await rejectionCode(
+        insertAsApp({ code: codedCode, value: null, valueCode: "POSITIVE", unit: "" }),
+      ),
+    ).toBeUndefined();
   });
 
   it("refuses with the app role a value outside the plausible range, of the wrong type or with an inactive code", async () => {
-    expect(await rejectionCode(insertAsApp({ code: "HEART_RATE", value: 19 }))).toBe(CHECK_VIOLATION);
-    expect(await rejectionCode(insertAsApp({ code: "HEART_RATE", value: 301 }))).toBe(CHECK_VIOLATION);
-    expect(await rejectionCode(insertAsApp({ code: "HEART_RATE", value: null, valueText: "72" }))).toBe(CHECK_VIOLATION);
-    expect(await rejectionCode(insertAsApp({ code: textCode, value: 12, unit: "" }))).toBe(CHECK_VIOLATION);
-    expect(await rejectionCode(insertAsApp({ code: codedCode, value: null, valueCode: "MAYBE", unit: "" }))).toBe(
+    expect(await rejectionCode(insertAsApp({ code: "HEART_RATE", value: 19 }))).toBe(
       CHECK_VIOLATION,
     );
-    expect(await rejectionCode(insertAsApp({ code: inactiveCode, value: 90, unit: "mg/dL" }))).toBe(CHECK_VIOLATION);
+    expect(await rejectionCode(insertAsApp({ code: "HEART_RATE", value: 301 }))).toBe(
+      CHECK_VIOLATION,
+    );
+    expect(
+      await rejectionCode(insertAsApp({ code: "HEART_RATE", value: null, valueText: "72" })),
+    ).toBe(CHECK_VIOLATION);
+    expect(await rejectionCode(insertAsApp({ code: textCode, value: 12, unit: "" }))).toBe(
+      CHECK_VIOLATION,
+    );
+    expect(
+      await rejectionCode(
+        insertAsApp({ code: codedCode, value: null, valueCode: "MAYBE", unit: "" }),
+      ),
+    ).toBe(CHECK_VIOLATION);
+    expect(await rejectionCode(insertAsApp({ code: inactiveCode, value: 90, unit: "mg/dL" }))).toBe(
+      CHECK_VIOLATION,
+    );
   });
 
   it("still corrects and retracts a value whose code was deactivated afterwards, and refuses a new one (review I5)", async () => {
     const code = `TEST_DEACTIVATED_${suffix}`;
-    await databases.owner
-      .insert(observationCodes)
-      .values({ code, displayPt: "Teste desativado", category: "LAB", valueType: "QUANTITY", ucum: "mmol/L" });
-    const recorded = async (overrides: Partial<typeof observations.$inferInsert>): Promise<string> => {
+    await databases.owner.insert(observationCodes).values({
+      code,
+      displayPt: "Teste desativado",
+      category: "LAB",
+      valueType: "QUANTITY",
+      ucum: "mmol/L",
+    });
+    const recorded = async (
+      overrides: Partial<typeof observations.$inferInsert>,
+    ): Promise<string> => {
       const [row] = await clinic.scope.run((tx) =>
         tx
           .insert(observations)
@@ -295,9 +347,14 @@ describe("observations and the observation_codes catalog at the database (spec 0
     };
     const mistyped = await recorded({});
     const other = await recorded({ value: 4.4 });
-    await databases.owner.update(observationCodes).set({ isActive: false }).where(eq(observationCodes.code, code));
+    await databases.owner
+      .update(observationCodes)
+      .set({ isActive: false })
+      .where(eq(observationCodes.code, code));
 
-    expect(await rejectionCode(insertAsApp({ code, value: 4.1, unit: "mmol/L" }))).toBe(CHECK_VIOLATION);
+    expect(await rejectionCode(insertAsApp({ code, value: 4.1, unit: "mmol/L" }))).toBe(
+      CHECK_VIOLATION,
+    );
     expect(await rejectionCode(recorded({ value: 4.1, supersedesId: mistyped }))).toBeUndefined();
     expect(await rejectionCode(recorded({ value: null, supersedesId: other }))).toBeUndefined();
   });
@@ -322,12 +379,31 @@ describe("observations and the observation_codes catalog at the database (spec 0
     if (original === undefined) throw new Error("observation insert returned no row");
     const otherPatientId = await clinic.fixtures.patient();
 
-    expect(await rejectionCode(insertAsApp({ code: "HEART_RATE", value: 70, supersedesId: original.id }))).toBe(CHECK_VIOLATION);
     expect(
-      await rejectionCode(insertAsApp({ patientId: otherPatientId, code: "RESPIRATORY_RATE", value: 20, supersedesId: original.id })),
+      await rejectionCode(
+        insertAsApp({ code: "HEART_RATE", value: 70, supersedesId: original.id }),
+      ),
     ).toBe(CHECK_VIOLATION);
-    expect(await rejectionCode(insertAsApp({ code: "RESPIRATORY_RATE", value: 20, supersedesId: original.id }))).toBeUndefined();
-    expect(await rejectionCode(insertAsApp({ code: "RESPIRATORY_RATE", value: 22, supersedesId: original.id }))).toBe("23505");
+    expect(
+      await rejectionCode(
+        insertAsApp({
+          patientId: otherPatientId,
+          code: "RESPIRATORY_RATE",
+          value: 20,
+          supersedesId: original.id,
+        }),
+      ),
+    ).toBe(CHECK_VIOLATION);
+    expect(
+      await rejectionCode(
+        insertAsApp({ code: "RESPIRATORY_RATE", value: 20, supersedesId: original.id }),
+      ),
+    ).toBeUndefined();
+    expect(
+      await rejectionCode(
+        insertAsApp({ code: "RESPIRATORY_RATE", value: 22, supersedesId: original.id }),
+      ),
+    ).toBe("23505");
   });
 
   it("refuses a row with two values, or with no value that supersedes nothing", async () => {
@@ -354,7 +430,11 @@ describe("observations and the observation_codes catalog at the database (spec 0
 
     expect(await rejectionCode(insertAsApp({ clinicalRecordId: null }))).toBe(CHECK_VIOLATION);
     expect(await rejectionCode(insertAsApp({ examOrderId }))).toBe(CHECK_VIOLATION);
-    expect(await rejectionCode(insertAsApp({ clinicalRecordId: null, examOrderId, source: "EXAM_RESULT" }))).toBeUndefined();
+    expect(
+      await rejectionCode(
+        insertAsApp({ clinicalRecordId: null, examOrderId, source: "EXAM_RESULT" }),
+      ),
+    ).toBeUndefined();
   });
 
   it("keeps refusing UPDATE and DELETE to the app role", async () => {
@@ -362,10 +442,14 @@ describe("observations and the observation_codes catalog at the database (spec 0
     const where = eq(observations.clinicalRecordId, graph.clinicalRecordId);
 
     expect(
-      await rejectionCode(clinic.scope.run((tx) => tx.update(observations).set({ qualifier: "direito" }).where(where))),
+      await rejectionCode(
+        clinic.scope.run((tx) =>
+          tx.update(observations).set({ qualifier: "direito" }).where(where),
+        ),
+      ),
     ).toBe(APPEND_ONLY_VIOLATION);
-    expect(await rejectionCode(clinic.scope.run((tx) => tx.delete(observations).where(where)))).toBe(
-      APPEND_ONLY_VIOLATION,
-    );
+    expect(
+      await rejectionCode(clinic.scope.run((tx) => tx.delete(observations).where(where))),
+    ).toBe(APPEND_ONLY_VIOLATION);
   });
 });

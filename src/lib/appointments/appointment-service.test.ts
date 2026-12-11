@@ -70,7 +70,10 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
   } as const;
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: inject("testDatabaseUrl"), options: LEGACY_CLINIC_SESSION_OPTIONS });
+    pool = new Pool({
+      connectionString: inject("testDatabaseUrl"),
+      options: LEGACY_CLINIC_SESSION_OPTIONS,
+    });
     db = drizzle(pool, { schema });
 
     secretaryUserId = generateUuidV7();
@@ -312,14 +315,10 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
 
   afterAll(async () => {
     if (createdReferralIds.length > 0) {
-      await db
-        .delete(internalReferrals)
-        .where(inArray(internalReferrals.id, createdReferralIds));
+      await db.delete(internalReferrals).where(inArray(internalReferrals.id, createdReferralIds));
     }
     if (createdAppointmentIds.length > 0) {
-      await db
-        .delete(appointments)
-        .where(inArray(appointments.id, createdAppointmentIds));
+      await db.delete(appointments).where(inArray(appointments.id, createdAppointmentIds));
     }
     await pool.end();
   });
@@ -388,11 +387,10 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
       expect(auditRow?.actorId).toBe(secretaryUserId);
       expect(auditRow?.patientId).toBe(patientWithSocialNameId);
 
-      const listed = await listAppointments(
-        legacyClinicScope(db),
-        secretaryActor,
-        { date: "2027-03-10", professionalId: doctor1ProfId },
-      );
+      const listed = await listAppointments(legacyClinicScope(db), secretaryActor, {
+        date: "2027-03-10",
+        professionalId: doctor1ProfId,
+      });
 
       const match = listed.find((item) => item.id === created.id);
       expect(match).toBeDefined();
@@ -418,11 +416,10 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
       );
       createdAppointmentIds.push(created.id);
 
-      const listed = await listAppointments(
-        legacyClinicScope(db),
-        adminActor,
-        { date: "2027-03-10", professionalId: doctor2ProfId },
-      );
+      const listed = await listAppointments(legacyClinicScope(db), adminActor, {
+        date: "2027-03-10",
+        professionalId: doctor2ProfId,
+      });
       const match = listed.find((item) => item.id === created.id);
       expect(match?.patientDisplayName).toBe(`Maria Oliveira ${runSuffix}`);
       expect(match?.roomId).toBeNull();
@@ -542,7 +539,13 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
 
       // Confirm appointment
       const scope = legacyClinicScope(db);
-      const confirmed = await updateAppointment(scope, secretaryActor, appt.id, { status: "CONFIRMED" }, clientMeta);
+      const confirmed = await updateAppointment(
+        scope,
+        secretaryActor,
+        appt.id,
+        { status: "CONFIRMED" },
+        clientMeta,
+      );
       expect(confirmed.status).toBe("CONFIRMED");
       expect(confirmed.version).toBe(2);
 
@@ -608,12 +611,7 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
       const auditRows = await db
         .select()
         .from(auditLogs)
-        .where(
-          and(
-            eq(auditLogs.resourceType, "appointment"),
-            eq(auditLogs.resourceId, appt.id),
-          ),
-        );
+        .where(and(eq(auditLogs.resourceType, "appointment"), eq(auditLogs.resourceId, appt.id)));
       const actions = auditRows.map((row) => row.action);
       expect(actions).toContain("APPOINTMENT_CREATE");
       expect(actions).toContain("APPOINTMENT_STATUS_CHANGE");
@@ -729,22 +727,17 @@ describe("Clinic Catalog & Appointments Service (Integration)", () => {
     });
 
     it("scopes DOCTOR appointment listing to their own professionalId and denies querying another professional", async () => {
-      const ownAppointments = await listAppointments(
-        legacyClinicScope(db),
-        doctor1Actor,
-        { date: "2027-03-10" },
-      );
+      const ownAppointments = await listAppointments(legacyClinicScope(db), doctor1Actor, {
+        date: "2027-03-10",
+      });
       expect(ownAppointments.length).toBeGreaterThanOrEqual(1);
-      expect(
-        ownAppointments.every((item) => item.professionalId === doctor1ProfId),
-      ).toBe(true);
+      expect(ownAppointments.every((item) => item.professionalId === doctor1ProfId)).toBe(true);
 
       await expect(
-        listAppointments(
-          legacyClinicScope(db),
-          doctor1Actor,
-          { date: "2027-03-10", professionalId: doctor2ProfId },
-        ),
+        listAppointments(legacyClinicScope(db), doctor1Actor, {
+          date: "2027-03-10",
+          professionalId: doctor2ProfId,
+        }),
       ).rejects.toBeInstanceOf(AuthorizationError);
     });
   });

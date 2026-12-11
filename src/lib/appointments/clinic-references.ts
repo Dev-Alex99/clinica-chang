@@ -44,7 +44,12 @@ export async function findMissingClinicReference(
       table: professionals,
       idColumn: professionals.id,
     },
-    { reference: "specialty", id: references.specialtyId, table: specialties, idColumn: specialties.id },
+    {
+      reference: "specialty",
+      id: references.specialtyId,
+      table: specialties,
+      idColumn: specialties.id,
+    },
     { reference: "room", id: references.roomId, table: rooms, idColumn: rooms.id },
   ];
 

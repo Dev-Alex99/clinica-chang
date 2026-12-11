@@ -46,14 +46,14 @@ export function SpecialtyForms({
   disabled,
   onChange,
 }: SpecialtyFormsProps) {
-  const definition = isFormEnginePayload(payload) ? formDefinitionFor(payload.specialty, payload.schemaVersion) : null;
+  const definition = isFormEnginePayload(payload)
+    ? formDefinitionFor(payload.specialty, payload.schemaVersion)
+    : null;
   return (
     <section className="rounded-2xl border border-[#C3E7EC] bg-white p-4 shadow-2xs">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#E6F6F8] pb-2.5">
         <div>
-          <h3 className="text-sm font-bold text-[#263547]">
-            Seção Clínica da Especialidade
-          </h3>
+          <h3 className="text-sm font-bold text-[#263547]">Seção Clínica da Especialidade</h3>
           <p className="text-xs text-[#263547]/70">
             Campos estruturados específicos salvos junto ao prontuário eletrônico.
           </p>
@@ -68,12 +68,22 @@ export function SpecialtyForms({
       {isFormEnginePayload(payload) && definition !== null && (
         <div className="space-y-3">
           {payload.specialty === "GINECOLOGIA_OBSTETRICIA" && patient !== undefined && (
-            <GynecologyScreeningNotice values={payload.values} patient={patient} referenceDate={referenceDate} />
+            <GynecologyScreeningNotice
+              values={payload.values}
+              patient={patient}
+              referenceDate={referenceDate}
+            />
           )}
           {payload.specialty === "PEDIATRIA" && patient !== undefined && (
             <PediatricGrowthSummary
               patient={patient}
-              measurements={growthMeasurements ?? { weightKg: weightKg ?? null, lengthHeightCm: null, headCircumferenceCm: null }}
+              measurements={
+                growthMeasurements ?? {
+                  weightKg: weightKg ?? null,
+                  lengthHeightCm: null,
+                  headCircumferenceCm: null,
+                }
+              }
               values={payload.values}
             />
           )}
@@ -85,7 +95,9 @@ export function SpecialtyForms({
             disabled={disabled}
             onChange={(values) => onChange({ ...payload, values })}
           />
-          {payload.specialty === "CLINICA_GERAL" && <PediatricDoseCalculator initialWeightKg={weightKg ?? null} />}
+          {payload.specialty === "CLINICA_GERAL" && (
+            <PediatricDoseCalculator initialWeightKg={weightKg ?? null} />
+          )}
           {payload.specialty === "PEDIATRIA" && (
             <PediatricDoseCalculator
               initialWeightKg={weightKg ?? null}
@@ -105,15 +117,16 @@ export function SpecialtyForms({
       )}
 
       {payload.specialty === "ALERGOLOGIA" && (
-        <AlergologiaForm
+        <AlergologiaForm payload={payload} disabled={disabled} onChange={onChange} />
+      )}
+
+      {payload.specialty === "ULTRASSONOGRAFIA" && !isVersionedPayload(payload) && (
+        <LegacyUltrasoundReport
+          encounterId={encounterId}
           payload={payload}
           disabled={disabled}
           onChange={onChange}
         />
-      )}
-
-      {payload.specialty === "ULTRASSONOGRAFIA" && !isVersionedPayload(payload) && (
-        <LegacyUltrasoundReport encounterId={encounterId} payload={payload} disabled={disabled} onChange={onChange} />
       )}
 
       {payload.specialty === "ULTRASSONOGRAFIA" && isVersionedPayload(payload) && (

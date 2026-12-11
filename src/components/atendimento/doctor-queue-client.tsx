@@ -57,8 +57,7 @@ export function DoctorQueueClient({ actor, onQueueChanged }: DoctorQueueClientPr
   onQueueChangedRef.current = onQueueChanged;
 
   const isDoctor = hasRole(actor, "DOCTOR");
-  const isPsychologist =
-    hasRole(actor, "PSYCHOLOGIST") || actor.councilType === "CRP";
+  const isPsychologist = hasRole(actor, "PSYCHOLOGIST") || actor.councilType === "CRP";
   const isPsychologistOnly = isPsychologist && !isDoctor;
 
   const getClinicalRecordHref = useCallback(
@@ -149,8 +148,7 @@ export function DoctorQueueClient({ actor, onQueueChanged }: DoctorQueueClientPr
 
         if (hasLoadedInitiallyRef.current && detectNewArrivals) {
           const newlyArrived = items.filter(
-            (item) =>
-              item.status === "WAITING" && !knownWaitingIdsRef.current.has(item.id),
+            (item) => item.status === "WAITING" && !knownWaitingIdsRef.current.has(item.id),
           );
 
           const latestArrival = newlyArrived[0];
@@ -247,10 +245,7 @@ export function DoctorQueueClient({ actor, onQueueChanged }: DoctorQueueClientPr
 
   const focusNextStep = useFocusNextStep(encounters, pendingActionId !== null);
   const handleTransition = useCallback(
-    async (
-      encounter: EncounterQueueItemDto,
-      targetStatus: EncounterStatus,
-    ): Promise<void> => {
+    async (encounter: EncounterQueueItemDto, targetStatus: EncounterStatus): Promise<void> => {
       setPendingActionId(encounter.id);
       setAlert(null);
 
@@ -273,7 +268,8 @@ export function DoctorQueueClient({ actor, onQueueChanged }: DoctorQueueClientPr
         if (parsedErr.success && parsedErr.data.code === "ENCOUNTER_RECORD_NOT_SIGNED") {
           setAlert({
             kind: "conflict",
-            message: parsedErr.data.detail ?? "Assine o prontuário antes de finalizar o atendimento.",
+            message:
+              parsedErr.data.detail ?? "Assine o prontuário antes de finalizar o atendimento.",
             action: { href: getClinicalRecordHref(encounter.id), label: "Abrir prontuário" },
           });
           return;
@@ -362,12 +358,12 @@ export function DoctorQueueClient({ actor, onQueueChanged }: DoctorQueueClientPr
     () =>
       encounters
         .filter(
-          (item): item is EncounterQueueItemDto & {
+          (
+            item,
+          ): item is EncounterQueueItemDto & {
             readonly status: "FINISHED" | "NO_SHOW" | "CANCELLED";
           } =>
-            item.status === "FINISHED" ||
-            item.status === "NO_SHOW" ||
-            item.status === "CANCELLED",
+            item.status === "FINISHED" || item.status === "NO_SHOW" || item.status === "CANCELLED",
         )
         .sort((a, b) => {
           const timeA = new Date(a.finishedAt ?? a.updatedAt).getTime();
@@ -480,9 +476,8 @@ export function DoctorQueueClient({ actor, onQueueChanged }: DoctorQueueClientPr
           role="alert"
           className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900"
         >
-          Seu usuário ainda não está vinculado a um cadastro de profissional ativo.
-          Solicite à administração a associação do seu registro profissional para receber
-          pacientes na fila.
+          Seu usuário ainda não está vinculado a um cadastro de profissional ativo. Solicite à
+          administração a associação do seu registro profissional para receber pacientes na fila.
         </div>
       )}
 
@@ -515,10 +510,7 @@ export function DoctorQueueClient({ actor, onQueueChanged }: DoctorQueueClientPr
             {/* Section 1: Atendimento Atual (IN_PROGRESS / CALLED) */}
             <section aria-labelledby="current-encounter-heading" className="space-y-2.5">
               <div className="flex items-center justify-between px-0.5">
-                <h2
-                  id="current-encounter-heading"
-                  className="text-sm font-bold text-[#263547]"
-                >
+                <h2 id="current-encounter-heading" className="text-sm font-bold text-[#263547]">
                   Atendimento Atual
                 </h2>
                 {activeEncounters.length > 0 && (
@@ -537,7 +529,7 @@ export function DoctorQueueClient({ actor, onQueueChanged }: DoctorQueueClientPr
                     </p>
                     <p className="text-xs text-slate-500">
                       {waitingEncounters.length > 0
-                        ? "Clique em \"Chamar\" na fila ao lado ou pressione Alt + C."
+                        ? 'Clique em "Chamar" na fila ao lado ou pressione Alt + C.'
                         : "Assim que a recepção encaminhar um paciente, ele aparecerá aqui."}
                     </p>
                   </div>
@@ -580,7 +572,10 @@ export function DoctorQueueClient({ actor, onQueueChanged }: DoctorQueueClientPr
             </section>
 
             {/* Section 3: Finalizados Hoje (FINISHED / NO_SHOW / CANCELLED) — Collapsible */}
-            <CompletedTodaySection encounters={completedEncounters} getRecordHref={getClinicalRecordHref} />
+            <CompletedTodaySection
+              encounters={completedEncounters}
+              getRecordHref={getClinicalRecordHref}
+            />
           </div>
 
           {/* Right Column (7 cols): Próximos na Fila immediately above the fold */}

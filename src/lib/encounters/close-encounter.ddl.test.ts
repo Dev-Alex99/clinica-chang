@@ -10,12 +10,19 @@ import {
   observations,
 } from "@/db/schema";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { consultInProgress, ensureCloseTestCid, waitingPatient } from "@/test/close-encounter-fixtures";
+import {
+  consultInProgress,
+  ensureCloseTestCid,
+  waitingPatient,
+} from "@/test/close-encounter-fixtures";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import { closeEncounter } from "./close-encounter-service";
 
-const CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-close-encounter-ddl" };
+const CLIENT_META: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-close-encounter-ddl",
+};
 
 describe("closeEncounter is one transaction (spec 03, D10, ticket 16)", () => {
   let databases: TestDatabases;
@@ -49,7 +56,11 @@ describe("closeEncounter is one transaction (spec 03, D10, ticket 16)", () => {
          END $$`,
       ),
     );
-    await db.execute(sql.raw(`CREATE TRIGGER ${failure} BEFORE UPDATE ON encounters FOR EACH ROW EXECUTE FUNCTION ${failure}()`));
+    await db.execute(
+      sql.raw(
+        `CREATE TRIGGER ${failure} BEFORE UPDATE ON encounters FOR EACH ROW EXECUTE FUNCTION ${failure}()`,
+      ),
+    );
 
     try {
       await expect(
@@ -66,14 +77,24 @@ describe("closeEncounter is one transaction (spec 03, D10, ticket 16)", () => {
           },
           CLIENT_META,
         ),
-      ).rejects.toSatisfy((error: unknown) => /simulated failure while finishing/.test(String(error instanceof Error && error.cause instanceof Error ? error.cause.message : error)));
+      ).rejects.toSatisfy((error: unknown) =>
+        /simulated failure while finishing/.test(
+          String(
+            error instanceof Error && error.cause instanceof Error ? error.cause.message : error,
+          ),
+        ),
+      );
     } finally {
       await db.execute(sql.raw(`DROP TRIGGER ${failure} ON encounters`));
       await db.execute(sql.raw(`DROP FUNCTION ${failure}()`));
     }
 
     const [record] = await db
-      .select({ status: clinicalRecords.status, signedAt: clinicalRecords.signedAt, contentHash: clinicalRecords.contentHash })
+      .select({
+        status: clinicalRecords.status,
+        signedAt: clinicalRecords.signedAt,
+        contentHash: clinicalRecords.contentHash,
+      })
       .from(clinicalRecords)
       .where(eq(clinicalRecords.id, consult.graph.clinicalRecordId));
     expect(record).toEqual({ status: "DRAFT", signedAt: null, contentHash: null });
@@ -83,23 +104,40 @@ describe("closeEncounter is one transaction (spec 03, D10, ticket 16)", () => {
       .from(encounters)
       .where(eq(encounters.patientId, consult.graph.patientId));
     expect(statuses).toEqual([{ id: consult.graph.encounterId, status: "IN_PROGRESS" }]);
-    const [next] = await db.select({ status: encounters.status }).from(encounters).where(eq(encounters.id, waiting));
+    const [next] = await db
+      .select({ status: encounters.status })
+      .from(encounters)
+      .where(eq(encounters.id, waiting));
     expect(next?.status).toBe("WAITING");
 
     expect(
-      await db.select().from(observations).where(eq(observations.clinicalRecordId, consult.graph.clinicalRecordId)),
+      await db
+        .select()
+        .from(observations)
+        .where(eq(observations.clinicalRecordId, consult.graph.clinicalRecordId)),
     ).toEqual([]);
     expect(
-      await db.select().from(patientConditions).where(eq(patientConditions.sourceClinicalRecordId, consult.graph.clinicalRecordId)),
+      await db
+        .select()
+        .from(patientConditions)
+        .where(eq(patientConditions.sourceClinicalRecordId, consult.graph.clinicalRecordId)),
     ).toEqual([]);
     expect(
-      await db.select().from(internalReferrals).where(eq(internalReferrals.sourceEncounterId, consult.graph.encounterId)),
+      await db
+        .select()
+        .from(internalReferrals)
+        .where(eq(internalReferrals.sourceEncounterId, consult.graph.encounterId)),
     ).toEqual([]);
     expect(
       await db
         .select()
         .from(auditLogs)
-        .where(and(eq(auditLogs.patientId, consult.graph.patientId), eq(auditLogs.action, "CLINICAL_RECORD_SIGNED"))),
+        .where(
+          and(
+            eq(auditLogs.patientId, consult.graph.patientId),
+            eq(auditLogs.action, "CLINICAL_RECORD_SIGNED"),
+          ),
+        ),
     ).toEqual([]);
   });
 
@@ -121,7 +159,11 @@ describe("closeEncounter is one transaction (spec 03, D10, ticket 16)", () => {
          END $$`,
       ),
     );
-    await db.execute(sql.raw(`CREATE TRIGGER ${failure} BEFORE UPDATE ON encounters FOR EACH ROW EXECUTE FUNCTION ${failure}()`));
+    await db.execute(
+      sql.raw(
+        `CREATE TRIGGER ${failure} BEFORE UPDATE ON encounters FOR EACH ROW EXECUTE FUNCTION ${failure}()`,
+      ),
+    );
 
     let result: Awaited<ReturnType<typeof closeEncounter>>;
     try {
@@ -143,13 +185,20 @@ describe("closeEncounter is one transaction (spec 03, D10, ticket 16)", () => {
       await db.execute(sql.raw(`DROP FUNCTION ${failure}()`));
     }
 
-    expect(result).toMatchObject({ encounter: { status: "FINISHED" }, nextCalled: null, callNextFailed: true });
+    expect(result).toMatchObject({
+      encounter: { status: "FINISHED" },
+      nextCalled: null,
+      callNextFailed: true,
+    });
     const [record] = await db
       .select({ status: clinicalRecords.status })
       .from(clinicalRecords)
       .where(eq(clinicalRecords.id, consult.graph.clinicalRecordId));
     expect(record?.status).toBe("SIGNED");
-    const [next] = await db.select({ status: encounters.status }).from(encounters).where(eq(encounters.id, waiting));
+    const [next] = await db
+      .select({ status: encounters.status })
+      .from(encounters)
+      .where(eq(encounters.id, waiting));
     expect(next?.status).toBe("WAITING");
   });
 });

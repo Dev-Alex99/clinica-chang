@@ -65,8 +65,7 @@ function resolveActorRole(actor: AuthActor): string {
 
 function assertFinanceAccess(actor: AuthActor, action: "read" | "create" | "update"): void {
   const allowed =
-    actor.isActive !== false &&
-    (hasRole(actor, "SECRETARY") || hasRole(actor, "ADMIN"));
+    actor.isActive !== false && (hasRole(actor, "SECRETARY") || hasRole(actor, "ADMIN"));
 
   if (!allowed) {
     throw new AuthorizationError({
@@ -89,8 +88,7 @@ function assertAdminOnlyFinanceWrite(actor: AuthActor): void {
       resource: "clinic_config",
       action: "update",
       message: `Actor ${actor.userId} is not authorized to modify service prices`,
-      userMessagePtBr:
-        "Apenas administradores podem cadastrar ou alterar a tabela de preços.",
+      userMessagePtBr: "Apenas administradores podem cadastrar ou alterar a tabela de preços.",
     });
   }
 }
@@ -391,10 +389,7 @@ export async function listDailyPayments(
       id: row.id,
       receiptNumber: row.receiptNumber,
       patientId: row.patientId,
-      patientDisplayName: resolvePatientDisplayName(
-        row.patientFullName,
-        row.patientSocialName,
-      ),
+      patientDisplayName: resolvePatientDisplayName(row.patientFullName, row.patientSocialName),
       appointmentId: row.appointmentId,
       encounterId: row.encounterId,
       serviceName: row.serviceName,
@@ -542,10 +537,7 @@ export async function createPayment(
           id: created.id,
           receiptNumber: created.receiptNumber,
           patientId: created.patientId,
-          patientDisplayName: resolvePatientDisplayName(
-            patientRow.fullName,
-            patientRow.socialName,
-          ),
+          patientDisplayName: resolvePatientDisplayName(patientRow.fullName, patientRow.socialName),
           appointmentId: created.appointmentId,
           encounterId: created.encounterId,
           serviceName: created.serviceName,

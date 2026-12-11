@@ -8,16 +8,15 @@ import type { EncounterPriority, EncounterStatus } from "@/db/schema/enums";
  * - IN_PROGRESS -> FINISHED
  * - FINISHED, CANCELLED, NO_SHOW -> terminal (no outgoing transitions)
  */
-export const ENCOUNTER_TRANSITIONS: Readonly<
-  Record<EncounterStatus, readonly EncounterStatus[]>
-> = {
-  WAITING: ["CALLED", "CANCELLED", "NO_SHOW"],
-  CALLED: ["IN_PROGRESS", "WAITING", "NO_SHOW", "CANCELLED"],
-  IN_PROGRESS: ["FINISHED"],
-  FINISHED: [],
-  CANCELLED: [],
-  NO_SHOW: [],
-} as const;
+export const ENCOUNTER_TRANSITIONS: Readonly<Record<EncounterStatus, readonly EncounterStatus[]>> =
+  {
+    WAITING: ["CALLED", "CANCELLED", "NO_SHOW"],
+    CALLED: ["IN_PROGRESS", "WAITING", "NO_SHOW", "CANCELLED"],
+    IN_PROGRESS: ["FINISHED"],
+    FINISHED: [],
+    CANCELLED: [],
+    NO_SHOW: [],
+  } as const;
 
 export const REASSIGNABLE_ENCOUNTER_STATUSES: readonly EncounterStatus[] = [
   "WAITING",
@@ -62,28 +61,19 @@ export class InvalidTransitionError extends Error {
     this.from = from;
     this.to = to;
     this.userMessagePtBr =
-      userMessagePtBr ??
-      "Transição de status inválida para o estado atual deste atendimento.";
+      userMessagePtBr ?? "Transição de status inválida para o estado atual deste atendimento.";
   }
 }
 
-export function getAllowedEncounterTransitions(
-  from: EncounterStatus,
-): readonly EncounterStatus[] {
+export function getAllowedEncounterTransitions(from: EncounterStatus): readonly EncounterStatus[] {
   return ENCOUNTER_TRANSITIONS[from];
 }
 
-export function canTransitionEncounter(
-  from: EncounterStatus,
-  to: EncounterStatus,
-): boolean {
+export function canTransitionEncounter(from: EncounterStatus, to: EncounterStatus): boolean {
   return ENCOUNTER_TRANSITIONS[from].includes(to);
 }
 
-export function assertValidEncounterTransition(
-  from: EncounterStatus,
-  to: EncounterStatus,
-): void {
+export function assertValidEncounterTransition(from: EncounterStatus, to: EncounterStatus): void {
   if (!canTransitionEncounter(from, to)) {
     throw new InvalidTransitionError(from, to);
   }
@@ -142,8 +132,6 @@ export function compareQueueEncounters(
 /**
  * Returns a new array of encounters sorted by priority and FIFO `checkedInAt`.
  */
-export function sortEncounterQueue<T extends QueueSortableEncounter>(
-  items: readonly T[],
-): T[] {
+export function sortEncounterQueue<T extends QueueSortableEncounter>(items: readonly T[]): T[] {
   return items.toSorted(compareQueueEncounters);
 }

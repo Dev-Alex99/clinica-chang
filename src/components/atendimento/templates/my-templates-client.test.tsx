@@ -30,7 +30,10 @@ function toDto(template: FakeTemplate) {
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
 }
 
 const patchSchema = z.object({
@@ -124,7 +127,12 @@ const SHARED: FakeTemplate = {
 describe("MyTemplatesClient (Meus modelos)", () => {
   it("lists templates by category with the clinic badge, the patient-data notice and a search", async () => {
     const user = userEvent.setup();
-    fakeTemplatesApi([SNIPPET, KIT, SHARED, { ...KIT, id: "old", title: "Modelo antigo", content: null }]);
+    fakeTemplatesApi([
+      SNIPPET,
+      KIT,
+      SHARED,
+      { ...KIT, id: "old", title: "Modelo antigo", content: null },
+    ]);
     render(<MyTemplatesClient domain="MEDICAL" />);
 
     screen.getByText("Modelos não devem conter dados de pacientes.");
@@ -153,7 +161,11 @@ describe("MyTemplatesClient (Meus modelos)", () => {
 
     await screen.findByText('Modelo "IVAS — anamnese" atualizado.');
     expect(api.patches).toEqual([
-      { title: "IVAS — anamnese", trigger: "ivas", content: { section: "S", text: "Nega febre e dispneia." } },
+      {
+        title: "IVAS — anamnese",
+        trigger: "ivas",
+        content: { section: "S", text: "Nega febre e dispneia." },
+      },
     ]);
   });
 
@@ -185,9 +197,12 @@ describe("MyTemplatesClient (Meus modelos)", () => {
 
     await user.click(within(row).getByRole("button", { name: "Excluir" }));
     await user.click(
-      within(screen.getByRole("dialog", { name: 'Excluir o modelo "Rinite alérgica"?' })).getByRole("button", {
-        name: "Excluir",
-      }),
+      within(screen.getByRole("dialog", { name: 'Excluir o modelo "Rinite alérgica"?' })).getByRole(
+        "button",
+        {
+          name: "Excluir",
+        },
+      ),
     );
     await screen.findByText('Modelo "Rinite alérgica" removido.');
     expect(api.deletions).toEqual([KIT_ID]);

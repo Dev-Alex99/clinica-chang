@@ -46,7 +46,13 @@ import { useQueueStream } from "@/lib/client/use-queue-stream";
 import { ModalDialog } from "@/components/shared/modal-dialog";
 import { ConnectionNotice } from "@/components/shared/connection-notice";
 import { QueueVisitFacts } from "@/components/shared/queue-visit-facts";
-import { ChevronIcon, CloseIcon, DocumentIcon, PrinterIcon, WhatsAppIcon } from "./queue-board-icons";
+import {
+  ChevronIcon,
+  CloseIcon,
+  DocumentIcon,
+  PrinterIcon,
+  WhatsAppIcon,
+} from "./queue-board-icons";
 import { TriageRowButton, useReceptionTriage } from "./reception-triage";
 import { useLatestRequest } from "@/lib/client/use-latest-request";
 
@@ -123,7 +129,11 @@ function getWaitTimeBadgeClasses(minutes: number): string {
   return "bg-emerald-50 text-emerald-800 border-emerald-200";
 }
 
-export function QueueBoard({ catalog, refreshSignal = 0, canRecordTriage = false }: QueueBoardProps) {
+export function QueueBoard({
+  catalog,
+  refreshSignal = 0,
+  canRecordTriage = false,
+}: QueueBoardProps) {
   const clinicName = useActiveClinicName();
   const [encounters, setEncounters] = useState<EncounterQueueItemDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -142,9 +152,7 @@ export function QueueBoard({ catalog, refreshSignal = 0, canRecordTriage = false
 
   // Released documents popover state per encounter
   const [openDocsEncounterId, setOpenDocsEncounterId] = useState<string | null>(null);
-  const [docsByEncounter, setDocsByEncounter] = useState<
-    Record<string, EncounterDocsState>
-  >({});
+  const [docsByEncounter, setDocsByEncounter] = useState<Record<string, EncounterDocsState>>({});
   const [sharingDocId, setSharingDocId] = useState<string | null>(null);
   const patientPhoneCacheRef = useRef<Record<string, string>>({});
 
@@ -152,8 +160,9 @@ export function QueueBoard({ catalog, refreshSignal = 0, canRecordTriage = false
   const [pendingReferrals, setPendingReferrals] = useState<InternalReferralItemDto[]>([]);
   const [busyReferralId, setBusyReferralId] = useState<string | null>(null);
   const [resolvingReferralId, setResolvingReferralId] = useState<string | null>(null);
-  const [schedulingReferral, setSchedulingReferral] =
-    useState<InternalReferralItemDto | null>(null);
+  const [schedulingReferral, setSchedulingReferral] = useState<InternalReferralItemDto | null>(
+    null,
+  );
 
   // Quick Walk-in Check-in Modal
   const [isWalkInModalOpen, setIsWalkInModalOpen] = useState(false);
@@ -177,54 +186,54 @@ export function QueueBoard({ catalog, refreshSignal = 0, canRecordTriage = false
 
   const beginQueueRequest = useLatestRequest();
 
-  const fetchEncounters = useCallback(async (silent = false) => {
-    const isLatest = beginQueueRequest();
-    if (!silent) {
-      setIsLoading(true);
-    }
-    setLoadError(null);
-    try {
-      const response = await apiFetch("/api/v1/encounters", {
-        credentials: "same-origin",
-        cache: "no-store",
-      });
-
-      let rawBody: unknown = null;
+  const fetchEncounters = useCallback(
+    async (silent = false) => {
+      const isLatest = beginQueueRequest();
+      if (!silent) {
+        setIsLoading(true);
+      }
+      setLoadError(null);
       try {
-        rawBody = await response.json();
+        const response = await apiFetch("/api/v1/encounters", {
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+
+        let rawBody: unknown = null;
+        try {
+          rawBody = await response.json();
+        } catch {
+          rawBody = null;
+        }
+        if (!isLatest()) {
+          return;
+        }
+
+        if (!response.ok) {
+          const parsedErr = parseApiError(rawBody, "Não foi possível carregar a sala de espera.");
+          setLoadError(parsedErr.message);
+          return;
+        }
+
+        const parsed = encountersListResponseSchema.safeParse(rawBody);
+        if (!parsed.success) {
+          setLoadError("Formato inesperado ao carregar a fila.");
+          return;
+        }
+
+        setEncounters(parsed.data.data);
       } catch {
-        rawBody = null;
+        if (isLatest()) {
+          setLoadError("Erro de conexão ao atualizar a sala de espera.");
+        }
+      } finally {
+        if (isLatest()) {
+          setIsLoading(false);
+        }
       }
-      if (!isLatest()) {
-        return;
-      }
-
-      if (!response.ok) {
-        const parsedErr = parseApiError(
-          rawBody,
-          "Não foi possível carregar a sala de espera.",
-        );
-        setLoadError(parsedErr.message);
-        return;
-      }
-
-      const parsed = encountersListResponseSchema.safeParse(rawBody);
-      if (!parsed.success) {
-        setLoadError("Formato inesperado ao carregar a fila.");
-        return;
-      }
-
-      setEncounters(parsed.data.data);
-    } catch {
-      if (isLatest()) {
-        setLoadError("Erro de conexão ao atualizar a sala de espera.");
-      }
-    } finally {
-      if (isLatest()) {
-        setIsLoading(false);
-      }
-    }
-  }, [beginQueueRequest]);
+    },
+    [beginQueueRequest],
+  );
 
   const triage = useReceptionTriage(canRecordTriage, (name) => {
     setBanner({ tone: "success", text: `Triagem de ${name} salva.` });
@@ -378,8 +387,7 @@ export function QueueBoard({ catalog, refreshSignal = 0, canRecordTriage = false
 
       const releasedItems = parsed.data.data.filter(
         (doc) =>
-          doc.releasedForReception &&
-          (doc.revokedAt === undefined || doc.revokedAt === null),
+          doc.releasedForReception && (doc.revokedAt === undefined || doc.revokedAt === null),
       );
 
       setDocsByEncounter((prev) => ({
@@ -680,10 +688,7 @@ export function QueueBoard({ catalog, refreshSignal = 0, canRecordTriage = false
       }
 
       if (!response.ok) {
-        const parsedErr = parseApiError(
-          rawBody,
-          "Não foi possível realizar o check-in avulso.",
-        );
+        const parsedErr = parseApiError(rawBody, "Não foi possível realizar o check-in avulso.");
         setWalkInError(parsedErr.message);
         return;
       }
@@ -791,20 +796,17 @@ export function QueueBoard({ catalog, refreshSignal = 0, canRecordTriage = false
     setBusyEncounterId(reassignDraft.encounterId);
 
     try {
-      const response = await apiFetch(
-        `/api/v1/encounters/${reassignDraft.encounterId}/reassign`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "same-origin",
-          body: JSON.stringify({
-            version: reassignDraft.version,
-            professionalId: reassignDraft.professionalId,
-            roomId: reassignDraft.roomId,
-            priorityLevel: reassignDraft.priorityLevel,
-          }),
-        },
-      );
+      const response = await apiFetch(`/api/v1/encounters/${reassignDraft.encounterId}/reassign`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          version: reassignDraft.version,
+          professionalId: reassignDraft.professionalId,
+          roomId: reassignDraft.roomId,
+          priorityLevel: reassignDraft.priorityLevel,
+        }),
+      });
 
       let rawBody: unknown = null;
       try {
@@ -824,10 +826,7 @@ export function QueueBoard({ catalog, refreshSignal = 0, canRecordTriage = false
       }
 
       if (!response.ok) {
-        const parsedErr = parseApiError(
-          rawBody,
-          "Não foi possível reencaminhar o paciente.",
-        );
+        const parsedErr = parseApiError(rawBody, "Não foi possível reencaminhar o paciente.");
         setBanner({ tone: "error", text: parsedErr.message });
         return;
       }
@@ -855,19 +854,13 @@ export function QueueBoard({ catalog, refreshSignal = 0, canRecordTriage = false
 
   const waitingItems = filteredEncounters.filter((item) => item.status === "WAITING");
   const calledItems = filteredEncounters.filter((item) => item.status === "CALLED");
-  const inProgressItems = filteredEncounters.filter(
-    (item) => item.status === "IN_PROGRESS",
-  );
+  const inProgressItems = filteredEncounters.filter((item) => item.status === "IN_PROGRESS");
   const finishedItems = filteredEncounters.filter(
     (item) =>
-      item.status === "FINISHED" ||
-      item.status === "CANCELLED" ||
-      item.status === "NO_SHOW",
+      item.status === "FINISHED" || item.status === "CANCELLED" || item.status === "NO_SHOW",
   );
 
-  const walkInProf = catalog.professionals.find(
-    (prof) => prof.id === walkInForm.professionalId,
-  );
+  const walkInProf = catalog.professionals.find((prof) => prof.id === walkInForm.professionalId);
   const walkInSpecialties =
     walkInProf !== undefined && walkInProf.specialtyIds.length > 0
       ? catalog.specialties.filter((spec) => walkInProf.specialtyIds.includes(spec.id))
@@ -951,8 +944,7 @@ export function QueueBoard({ catalog, refreshSignal = 0, canRecordTriage = false
 
   function renderEncounterCard(encounter: EncounterQueueItemDto) {
     const elapsedMinutes = calculateElapsedMinutes(encounter.checkedInAt, nowMs);
-    const canModify =
-      encounter.status === "WAITING" || encounter.status === "CALLED";
+    const canModify = encounter.status === "WAITING" || encounter.status === "CALLED";
     const canViewDocs = encounter.status === "IN_PROGRESS";
     const isReassigningThis = reassignDraft?.encounterId === encounter.id;
     const isBusy = busyEncounterId === encounter.id;
@@ -991,10 +983,10 @@ export function QueueBoard({ catalog, refreshSignal = 0, canRecordTriage = false
           >
             {PRIORITY_LABELS[encounter.priorityLevel]}
           </span>
-          <span className="truncate font-medium text-slate-800">
-            {encounter.professionalName}
+          <span className="truncate font-medium text-slate-800">{encounter.professionalName}</span>
+          <span className="text-slate-300" aria-hidden="true">
+            /
           </span>
-          <span className="text-slate-300" aria-hidden="true">/</span>
           <span className="font-semibold text-[#1E7A84]">{encounter.roomName}</span>
           <span className="tabular-nums text-[11px] text-slate-500">
             • {formatTimeBahia(encounter.checkedInAt)}
@@ -1005,12 +997,18 @@ export function QueueBoard({ catalog, refreshSignal = 0, canRecordTriage = false
                 : ""}
           </span>
         </div>
-        <div className="mt-1.5"><QueueVisitFacts {...encounter} /></div>
+        <div className="mt-1.5">
+          <QueueVisitFacts {...encounter} />
+        </div>
         {/* Line 3: Compact inline action strip */}
         {canModify && !isReassigningThis && (
           <div className="mt-2.5 flex items-center gap-1.5 border-t border-slate-100 pt-2">
             {triage.offers(encounter) && (
-              <TriageRowButton encounter={encounter} disabled={isBusy} onOpen={() => triage.open(encounter)} />
+              <TriageRowButton
+                encounter={encounter}
+                disabled={isBusy}
+                onOpen={() => triage.open(encounter)}
+              />
             )}
             <button
               type="button"
@@ -1079,9 +1077,7 @@ export function QueueBoard({ catalog, refreshSignal = 0, canRecordTriage = false
             }}
             className="mt-2.5 space-y-2 rounded-lg border border-[#C3E7EC] bg-[#E6F6F8]/60 p-2.5"
           >
-            <p className="text-xs font-bold text-[#263547]">
-              Reencaminhar atendimento
-            </p>
+            <p className="text-xs font-bold text-[#263547]">Reencaminhar atendimento</p>
 
             <div>
               <label
@@ -1367,9 +1363,7 @@ export function QueueBoard({ catalog, refreshSignal = 0, canRecordTriage = false
                     </div>
 
                     {referral.notes !== null && referral.notes.length > 0 && (
-                      <p className="truncate text-xs text-slate-600">
-                        Obs.: {referral.notes}
-                      </p>
+                      <p className="truncate text-xs text-slate-600">Obs.: {referral.notes}</p>
                     )}
                   </div>
 
@@ -1389,8 +1383,7 @@ export function QueueBoard({ catalog, refreshSignal = 0, canRecordTriage = false
                       disabled={isBusyRef}
                       onClick={() => setSchedulingReferral(referral)}
                       className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold shadow-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] disabled:opacity-60 ${
-                        referral.kind === "RETURN_SUGGESTION" ||
-                        referral.urgency === "SCHEDULED"
+                        referral.kind === "RETURN_SUGGESTION" || referral.urgency === "SCHEDULED"
                           ? "bg-[#1E7A84] text-white hover:bg-[#17626A]"
                           : "border border-[#1E7A84] bg-[#E6F6F8] text-[#1E7A84] hover:bg-[#D5EFF3] hover:text-[#263547]"
                       }`}
@@ -1444,9 +1437,7 @@ export function QueueBoard({ catalog, refreshSignal = 0, canRecordTriage = false
         {/* Coluna 1: Aguardando */}
         <div className="flex flex-col rounded-xl border border-slate-200 bg-slate-100/70 p-3">
           <div className="mb-2.5 flex items-center justify-between">
-            <h2 className="text-xs font-bold uppercase tracking-wide text-slate-800">
-              Aguardando
-            </h2>
+            <h2 className="text-xs font-bold uppercase tracking-wide text-slate-800">Aguardando</h2>
             <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold tabular-nums text-amber-900">
               {waitingItems.length}
             </span>
@@ -1454,9 +1445,7 @@ export function QueueBoard({ catalog, refreshSignal = 0, canRecordTriage = false
 
           <div className="space-y-2.5">
             {isLoading && encounters.length === 0 ? (
-              <p className="py-6 text-center text-xs text-slate-500">
-                Carregando fila...
-              </p>
+              <p className="py-6 text-center text-xs text-slate-500">Carregando fila...</p>
             ) : waitingItems.length === 0 ? (
               <p className="rounded-lg border border-dashed border-slate-300 bg-white/70 px-3 py-6 text-center text-xs text-slate-500">
                 Nenhum paciente aguardando na sala de espera.
@@ -1470,9 +1459,7 @@ export function QueueBoard({ catalog, refreshSignal = 0, canRecordTriage = false
         {/* Coluna 2: Chamado */}
         <div className="flex flex-col rounded-xl border border-sky-200 bg-sky-50/50 p-3">
           <div className="mb-2.5 flex items-center justify-between">
-            <h2 className="text-xs font-bold uppercase tracking-wide text-sky-950">
-              Chamado
-            </h2>
+            <h2 className="text-xs font-bold uppercase tracking-wide text-sky-950">Chamado</h2>
             <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-sky-200/80 px-2 py-0.5 text-xs font-bold tabular-nums text-sky-950">
               {calledItems.length}
             </span>
@@ -1609,10 +1596,7 @@ export function QueueBoard({ catalog, refreshSignal = 0, canRecordTriage = false
         >
           <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#C3E7EC] bg-[#E6F6F8]/60 px-5 py-3.5">
             <div>
-              <h2
-                id="walk-in-modal-title"
-                className="text-base font-bold text-[#263547]"
-              >
+              <h2 id="walk-in-modal-title" className="text-base font-bold text-[#263547]">
                 Check-in Avulso
               </h2>
               <p className="text-xs text-slate-600">
@@ -1674,13 +1658,9 @@ export function QueueBoard({ catalog, refreshSignal = 0, canRecordTriage = false
 
               <div className="mt-2 max-h-36 divide-y divide-slate-200 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50/70">
                 {isSearchingPatients ? (
-                  <p className="px-3 py-2 text-xs text-slate-500">
-                    Buscando pacientes...
-                  </p>
+                  <p className="px-3 py-2 text-xs text-slate-500">Buscando pacientes...</p>
                 ) : patientResults.length === 0 ? (
-                  <p className="px-3 py-2 text-xs text-slate-500">
-                    Nenhum paciente encontrado.
-                  </p>
+                  <p className="px-3 py-2 text-xs text-slate-500">Nenhum paciente encontrado.</p>
                 ) : (
                   patientResults.map((patient) => {
                     const label = getPatientDisplayName(patient);
@@ -1726,9 +1706,7 @@ export function QueueBoard({ catalog, refreshSignal = 0, canRecordTriage = false
                 <select
                   id="walkin-professional"
                   value={walkInForm.professionalId}
-                  onChange={(event) =>
-                    handleWalkInProfessionalChange(event.target.value)
-                  }
+                  onChange={(event) => handleWalkInProfessionalChange(event.target.value)}
                   className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                 >
                   {catalog.professionals.map((prof) => (
@@ -1784,7 +1762,9 @@ export function QueueBoard({ catalog, refreshSignal = 0, canRecordTriage = false
                   }
                   className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                 >
-                  <option value="" disabled>Selecione o consultório</option>
+                  <option value="" disabled>
+                    Selecione o consultório
+                  </option>
                   {catalog.rooms.map((room) => (
                     <option key={room.id} value={room.id}>
                       {room.namePt}
@@ -1860,12 +1840,8 @@ export function QueueBoard({ catalog, refreshSignal = 0, canRecordTriage = false
           patientId={schedulingReferral.patientId}
           patientName={schedulingReferral.patientDisplayName}
           defaultDate={
-            schedulingReferral.suggestedDays !== null &&
-            schedulingReferral.suggestedDays > 0
-              ? addDaysToIsoDate(
-                  getTodayBahiaDateString(),
-                  schedulingReferral.suggestedDays,
-                )
+            schedulingReferral.suggestedDays !== null && schedulingReferral.suggestedDays > 0
+              ? addDaysToIsoDate(getTodayBahiaDateString(), schedulingReferral.suggestedDays)
               : getTodayBahiaDateString()
           }
           {...(schedulingReferral.targetProfessionalId !== null

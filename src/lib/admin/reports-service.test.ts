@@ -473,12 +473,7 @@ describe("Admin daily operational report service integration tests", () => {
     const [auditRow] = await db
       .select()
       .from(auditLogs)
-      .where(
-        and(
-          eq(auditLogs.actorId, adminActor.userId),
-          eq(auditLogs.action, "REPORT_EXPORTED"),
-        ),
-      )
+      .where(and(eq(auditLogs.actorId, adminActor.userId), eq(auditLogs.action, "REPORT_EXPORTED")))
       .orderBy(desc(auditLogs.createdAt))
       .limit(1);
 

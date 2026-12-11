@@ -10,7 +10,10 @@ const MAIN_ENV = {
   DATABASE_URL_TEST: "postgresql://clinica_chang:secret@localhost:5432/clinica_chang_test",
 };
 
-function linkedWorktree(root: string, overrides: Partial<TestDatabaseContext> = {}): TestDatabaseContext {
+function linkedWorktree(
+  root: string,
+  overrides: Partial<TestDatabaseContext> = {},
+): TestDatabaseContext {
   return {
     processEnv: {},
     worktreeRoot: root,
@@ -31,7 +34,9 @@ describe("resolveE2eEnvironment", () => {
     const { databaseUrl } = resolveE2eEnvironment(context);
     const testName = databaseName(resolveTestDatabaseUrl(context));
 
-    expect(databaseName(databaseUrl)).toMatch(/^clinica_chang_agent_ad0c1fbc_[0-9a-f]{8}_e2e_test$/);
+    expect(databaseName(databaseUrl)).toMatch(
+      /^clinica_chang_agent_ad0c1fbc_[0-9a-f]{8}_e2e_test$/,
+    );
     expect(databaseName(databaseUrl)).not.toBe(testName);
     expect(new URL(databaseUrl).host).toBe("localhost:5432");
     expect(isDisposableDatabaseUrl(databaseUrl)).toBe(true);
@@ -52,7 +57,9 @@ describe("resolveE2eEnvironment", () => {
   it("derives the E2E database from an explicit DATABASE_URL_TEST (CI) instead of reusing it", () => {
     const ciUrl = "postgresql://clinica_chang:ci@localhost:5432/clinica_chang_test";
     const { databaseUrl } = resolveE2eEnvironment(
-      linkedWorktree("/home/runner/work/clinica-chang", { processEnv: { DATABASE_URL_TEST: ciUrl } }),
+      linkedWorktree("/home/runner/work/clinica-chang", {
+        processEnv: { DATABASE_URL_TEST: ciUrl },
+      }),
     );
 
     expect(databaseUrl).toBe("postgresql://clinica_chang:ci@localhost:5432/clinica_chang_e2e_test");
@@ -60,7 +67,9 @@ describe("resolveE2eEnvironment", () => {
 
   it("keeps the database name a valid Postgres identifier for long folder names", () => {
     const { databaseUrl } = resolveE2eEnvironment(
-      linkedWorktree("/tmp/Ünïcode Folder With Spaces-and-a-really-really-really-long-name-indeed-yes"),
+      linkedWorktree(
+        "/tmp/Ünïcode Folder With Spaces-and-a-really-really-really-long-name-indeed-yes",
+      ),
     );
 
     expect(databaseName(databaseUrl).length).toBeLessThanOrEqual(63);
@@ -89,7 +98,9 @@ describe("resolveE2eEnvironment", () => {
   });
 
   it("serves the app on the same E2E database through the application role", () => {
-    const { databaseUrl, appDatabaseUrl } = resolveE2eEnvironment(linkedWorktree("/work/a/feature"));
+    const { databaseUrl, appDatabaseUrl } = resolveE2eEnvironment(
+      linkedWorktree("/work/a/feature"),
+    );
 
     expect(appDatabaseUrl).toBe(appRoleDatabaseUrl(databaseUrl));
     expect(databaseName(appDatabaseUrl)).toBe(databaseName(databaseUrl));
@@ -97,14 +108,19 @@ describe("resolveE2eEnvironment", () => {
 
   it("rejects an E2E_PORT that is not a TCP port", () => {
     expect(() =>
-      resolveE2eEnvironment(linkedWorktree("/work/a/feature", { processEnv: { E2E_PORT: "http" } })),
+      resolveE2eEnvironment(
+        linkedWorktree("/work/a/feature", { processEnv: { E2E_PORT: "http" } }),
+      ),
     ).toThrow(/E2E_PORT/);
   });
 });
 
 describe("appRoleDatabaseUrl", () => {
   it("connects as clinica_chang_app, like production, so Row-Level Security applies to the app", async () => {
-    const pool = new Pool({ connectionString: appRoleDatabaseUrl(inject("testDatabaseUrl")), max: 1 });
+    const pool = new Pool({
+      connectionString: appRoleDatabaseUrl(inject("testDatabaseUrl")),
+      max: 1,
+    });
     try {
       const { rows } = await pool.query<{ role: string; patients: number }>(
         "SELECT current_user AS role, (SELECT count(*)::int FROM patients) AS patients",

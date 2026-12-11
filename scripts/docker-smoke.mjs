@@ -146,7 +146,10 @@ async function waitFor(step, probe, describeFailure) {
   for (;;) {
     if (await probe()) return;
     if (Date.now() >= deadline) {
-      throw new SmokeFailure(step, `gave up after ${String(timeoutSeconds)}s\n${await describeFailure()}`);
+      throw new SmokeFailure(
+        step,
+        `gave up after ${String(timeoutSeconds)}s\n${await describeFailure()}`,
+      );
     }
     await sleep(POLL_INTERVAL_MS);
   }
@@ -161,7 +164,9 @@ async function isRunning(name) {
 async function buildImage() {
   print(`building ${names.image}`);
   created.image = true;
-  await dockerOrFail("build the image", ["build", "--tag", names.image, repoRoot], { stream: true });
+  await dockerOrFail("build the image", ["build", "--tag", names.image, repoRoot], {
+    stream: true,
+  });
 }
 
 async function startDatabase() {
@@ -202,8 +207,19 @@ async function startDatabase() {
   await waitFor(
     "wait for PostgreSQL",
     async () =>
-      (await docker(["exec", names.db, "pg_isready", "--host", "127.0.0.1", "--username", DB_SUPERUSER, "--dbname", DB_NAME]))
-        .code === 0,
+      (
+        await docker([
+          "exec",
+          names.db,
+          "pg_isready",
+          "--host",
+          "127.0.0.1",
+          "--username",
+          DB_SUPERUSER,
+          "--dbname",
+          DB_NAME,
+        ])
+      ).code === 0,
     async () => (await docker(["logs", "--tail", "40", names.db])).stderr,
   );
 }
@@ -249,7 +265,13 @@ async function startApp() {
       if (!(await isRunning(names.app))) {
         throw new SmokeFailure("the app container stopped", await appLogs());
       }
-      const health = await docker(["exec", names.app, "wget", "-qO-", "http://127.0.0.1:3000/api/health"]);
+      const health = await docker([
+        "exec",
+        names.app,
+        "wget",
+        "-qO-",
+        "http://127.0.0.1:3000/api/health",
+      ]);
       lastHealth = `${health.stdout}${health.stderr}`.trim();
       return health.code === 0 && /"status"\s*:\s*"ok"/.test(health.stdout);
     },
@@ -268,7 +290,10 @@ async function runOperatorClis() {
     "--help",
   ]);
   if (!help.stdout.includes("Usage:")) {
-    throw new SmokeFailure("documents-maintenance.cjs --help", `no usage printed:\n${help.stdout}${help.stderr}`);
+    throw new SmokeFailure(
+      "documents-maintenance.cjs --help",
+      `no usage printed:\n${help.stdout}${help.stderr}`,
+    );
   }
 
   // Its stdout holds the new admin's temporary password: checked here, never printed.
@@ -299,9 +324,18 @@ async function runOperatorClis() {
   if (!create.stdout.includes("Clinic created:")) {
     throw new SmokeFailure("clinic-admin.cjs create", `no clinic reported:\n${create.stderr}`);
   }
-  const list = await dockerOrFail("clinic-admin.cjs list", ["exec", names.app, "node", "/app/docker/clinic-admin.cjs", "list"]);
+  const list = await dockerOrFail("clinic-admin.cjs list", [
+    "exec",
+    names.app,
+    "node",
+    "/app/docker/clinic-admin.cjs",
+    "list",
+  ]);
   if (!list.stdout.includes(SMOKE_CLINIC_SLUG)) {
-    throw new SmokeFailure("clinic-admin.cjs list", `the new clinic is not listed:\n${list.stdout}${list.stderr}`);
+    throw new SmokeFailure(
+      "clinic-admin.cjs list",
+      `the new clinic is not listed:\n${list.stdout}${list.stderr}`,
+    );
   }
 }
 
@@ -312,7 +346,8 @@ async function cleanUp() {
   if (created.containers.length > 0) {
     // `-v` also drops any anonymous volume the containers got.
     const removed = await docker(["rm", "--force", "--volumes", ...created.containers]);
-    if (removed.code !== 0 && !/No such container/i.test(removed.stderr)) leftovers.push(...created.containers);
+    if (removed.code !== 0 && !/No such container/i.test(removed.stderr))
+      leftovers.push(...created.containers);
   }
   /** @type {readonly [boolean, readonly string[], string][]} */
   const removals = [

@@ -10,7 +10,12 @@ export type ClinicFootprint = ReadonlyMap<string, string>;
 
 const MEMBER_FILTER = "id IN (SELECT user_id FROM user_roles WHERE clinic_id = $1)";
 
-async function digest(client: ClientBase, table: string, where: string, clinicId: string): Promise<string> {
+async function digest(
+  client: ClientBase,
+  table: string,
+  where: string,
+  clinicId: string,
+): Promise<string> {
   const result = await client.query<{ rows: number; digest: string | null }>(
     `SELECT count(*)::int AS rows, md5(string_agg(t::text, '|' ORDER BY t::text)) AS digest
      FROM ${escapeIdentifier(table)} t WHERE ${where}`,
@@ -33,7 +38,12 @@ export async function clinicFootprint(
   footprint.set("users", await digest(client, "users", MEMBER_FILTER, clinicId));
   footprint.set(
     "sessions",
-    await digest(client, "sessions", `user_id IN (SELECT user_id FROM user_roles WHERE clinic_id = $1)`, clinicId),
+    await digest(
+      client,
+      "sessions",
+      `user_id IN (SELECT user_id FROM user_roles WHERE clinic_id = $1)`,
+      clinicId,
+    ),
   );
   return footprint;
 }
@@ -72,9 +82,10 @@ export async function clinicIdentifiers(
       identifiers.add(row.id);
     }
   }
-  const members = await client.query<{ id: string }>(`SELECT id::text AS id FROM users WHERE ${MEMBER_FILTER}`, [
-    clinicId,
-  ]);
+  const members = await client.query<{ id: string }>(
+    `SELECT id::text AS id FROM users WHERE ${MEMBER_FILTER}`,
+    [clinicId],
+  );
   for (const row of members.rows) {
     identifiers.add(row.id);
   }

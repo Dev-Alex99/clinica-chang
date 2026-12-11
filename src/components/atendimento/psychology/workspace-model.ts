@@ -262,8 +262,7 @@ export function buildEmptyForm(suggestedSessionNumber: number | null): SessionFo
 
 export function populateFormFromRecord(record: PsychologyRecordDto): SessionFormState {
   return {
-    sessionNumber:
-      record.sessionNumber !== null ? String(record.sessionNumber) : "",
+    sessionNumber: record.sessionNumber !== null ? String(record.sessionNumber) : "",
     demandOrComplaint: record.content.demandOrComplaint,
     sessionEvolution: record.content.sessionEvolution,
     therapeuticPlan: record.content.therapeuticPlan ?? "",
@@ -298,7 +297,9 @@ export const psychologyCarryOverResponseSchema = z.object({
     .nullable(),
 });
 
-export type PsychologyCarryOverDto = NonNullable<z.infer<typeof psychologyCarryOverResponseSchema>["data"]>;
+export type PsychologyCarryOverDto = NonNullable<
+  z.infer<typeof psychologyCarryOverResponseSchema>["data"]
+>;
 
 /** `dd/mm/aaaa` of an instant, in the clinic's timezone. */
 export function formatDateBahia(isoString: string): string {

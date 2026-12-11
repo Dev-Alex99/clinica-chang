@@ -47,7 +47,8 @@ export const OBSTETRIC_V2: UltrasoundExamDefinition = {
     {
       id: "placenta",
       labelPt: "Placenta",
-      normalPhrasePt: "Placenta de inserção corporal anterior, ecotextura homogênea, espessura normal, distante do orifício interno do colo.",
+      normalPhrasePt:
+        "Placenta de inserção corporal anterior, ecotextura homogênea, espessura normal, distante do orifício interno do colo.",
       alternativePhrasesPt: [
         "Placenta de inserção corporal posterior.",
         "Placenta de inserção fúndica.",
@@ -89,5 +90,9 @@ export const OBSTETRIC_V2: UltrasoundExamDefinition = {
   formulas: [AFI_FORMULA],
   dateFields: LMP_DATE_FIELDS,
   calculators: [LMP_CITATION, ...HADLOCK_CITATIONS],
-  classifications: [PRESENTATION_CLASSIFICATION, PLACENTAL_GRADE_CLASSIFICATION, CHORIONICITY_CLASSIFICATION],
+  classifications: [
+    PRESENTATION_CLASSIFICATION,
+    PLACENTAL_GRADE_CLASSIFICATION,
+    CHORIONICITY_CLASSIFICATION,
+  ],
 };

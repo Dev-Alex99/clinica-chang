@@ -21,31 +21,32 @@ interface ExamOrderByIdRouteContext {
   readonly params: Promise<{ readonly id: string }>;
 }
 
-export const PATCH = apiHandler("PATCH /api/v1/exam-orders/[id]", async (
-  request: NextRequest,
-  context: ExamOrderByIdRouteContext,
-): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
+export const PATCH = apiHandler(
+  "PATCH /api/v1/exam-orders/[id]",
+  async (request: NextRequest, context: ExamOrderByIdRouteContext): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const { actor, scope } = tenant;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonResponse(
-      { error: { code: "INVALID_JSON", message: "Corpo da requisição inválido." } },
-      400,
-    );
-  }
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return jsonResponse(
+        { error: { code: "INVALID_JSON", message: "Corpo da requisição inválido." } },
+        400,
+      );
+    }
 
-  const { id } = await context.params;
-  const examOrderId = examOrderIdParamSchema.parse(id);
-  const parsedInput = updateExamOrderSchema.parse(body);
-  const clientMeta = extractRequestClientMetadata(request.headers);
-  const updated = await updateExamOrder(scope, actor, examOrderId, parsedInput, clientMeta);
+    const { id } = await context.params;
+    const examOrderId = examOrderIdParamSchema.parse(id);
+    const parsedInput = updateExamOrderSchema.parse(body);
+    const clientMeta = extractRequestClientMetadata(request.headers);
+    const updated = await updateExamOrder(scope, actor, examOrderId, parsedInput, clientMeta);
 
-  return jsonResponse({ data: updated }, 200);
-}, { validationMessage: "Dados inválidos." });
+    return jsonResponse({ data: updated }, 200);
+  },
+  { validationMessage: "Dados inválidos." },
+);

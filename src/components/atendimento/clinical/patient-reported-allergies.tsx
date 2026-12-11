@@ -37,7 +37,10 @@ export function ReportedAllergiesGroup({
       aria-labelledby={labelId}
       className="mt-1.5 flex flex-wrap items-start gap-1.5 border-t border-amber-300/70 pt-1.5"
     >
-      <span id={labelId} className="py-0.5 text-[11px] font-bold uppercase tracking-wide text-amber-800">
+      <span
+        id={labelId}
+        className="py-0.5 text-[11px] font-bold uppercase tracking-wide text-amber-800"
+      >
         {REPORTED_ALLERGIES_LABEL}
       </span>
       <ul className="flex min-w-0 flex-1 flex-wrap gap-1.5">

@@ -10,7 +10,11 @@ import { useDraftField } from "./draft-store";
 import type { DraftStore } from "./draft-store";
 import { formatVitalNumber } from "./latest-vital-signs-card";
 
-const TIME_FORMAT = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Bahia", hour: "2-digit", minute: "2-digit" });
+const TIME_FORMAT = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: "America/Bahia",
+  hour: "2-digit",
+  minute: "2-digit",
+});
 
 interface TriageCardProps {
   readonly store: DraftStore;
@@ -30,7 +34,11 @@ function hasNoVitalSigns(vitals: VitalsInput): boolean {
 }
 
 function applyTriage(store: DraftStore, triage: EncounterTriageDto): void {
-  store.updateField("vitalSigns", (previous): VitalsInput => ({ ...previous, ...triage.vitalSigns, triageId: triage.id }));
+  store.updateField("vitalSigns", (previous): VitalsInput => ({
+    ...previous,
+    ...triage.vitalSigns,
+    triageId: triage.id,
+  }));
 }
 
 /**
@@ -40,13 +48,19 @@ function applyTriage(store: DraftStore, triage: EncounterTriageDto): void {
  * prontuário" overwrites with the triage instead. Either way the draft records
  * `vitalSigns.triageId`, so signing does not measure the unchanged values twice.
  */
-export const TriageCard = memo(function TriageCard({ store, encounterId, disabled }: TriageCardProps) {
+export const TriageCard = memo(function TriageCard({
+  store,
+  encounterId,
+  disabled,
+}: TriageCardProps) {
   const [triage, setTriage] = useState<EncounterTriageDto | null>(null);
   const vitals = useDraftField(store, "vitalSigns");
   const prefills =
     triage !== null &&
     !disabled &&
-    VITAL_SIGN_CODES.some((code) => triage.vitalSigns[VITAL_SIGN_DEFINITIONS[code].field] !== undefined) &&
+    VITAL_SIGN_CODES.some(
+      (code) => triage.vitalSigns[VITAL_SIGN_DEFINITIONS[code].field] !== undefined,
+    ) &&
     hasNoVitalSigns(vitals);
 
   useEffect(() => {
@@ -74,11 +88,16 @@ export const TriageCard = memo(function TriageCard({ store, encounterId, disable
     return null;
   }
 
-  const measured = VITAL_SIGN_CODES.filter((code) => triage.vitalSigns[VITAL_SIGN_DEFINITIONS[code].field] !== undefined);
+  const measured = VITAL_SIGN_CODES.filter(
+    (code) => triage.vitalSigns[VITAL_SIGN_DEFINITIONS[code].field] !== undefined,
+  );
   const isUsed = vitals.triageId === triage.id;
 
   return (
-    <section aria-label="Triagem da recepção" className="rounded-xl border border-[#9ED8DF] bg-[#E6F6F8]/60 p-2.5">
+    <section
+      aria-label="Triagem da recepção"
+      className="rounded-xl border border-[#9ED8DF] bg-[#E6F6F8]/60 p-2.5"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[11px] font-semibold text-[#263547]">
           {`Coletado na recepção às ${TIME_FORMAT.format(new Date(triage.recordedAt))} por ${triage.recordedByName}`}

@@ -1,7 +1,13 @@
 import type { AuditAction } from "../lib/audit/audit-actions";
 import type { AuditResourceType } from "../lib/audit/audit-resource-types";
 import { computeSha256Hex, encryptPsychologyPayload } from "../lib/psychology/crypto";
-import { auditLogs, clinicalDocuments, clinicalRecordAddendums, clinicalRecords, psychologyRecords } from "./schema";
+import {
+  auditLogs,
+  clinicalDocuments,
+  clinicalRecordAddendums,
+  clinicalRecords,
+  psychologyRecords,
+} from "./schema";
 import type { NewAuditLog } from "./schema";
 import { DEMO_IDS, bahiaTimestamp } from "./seed-demo-ids";
 import type { DemoActors, DemoDates } from "./seed-demo-ids";
@@ -11,8 +17,19 @@ import type { TenantTx } from "./tenant-scope";
  * Signed clinical records, an addendum, a prescription, an encrypted psychology record and the
  * audit trail that goes with them.
  */
-export async function seedDemoRecords(db: TenantTx, actors: DemoActors, dates: DemoDates): Promise<void> {
-  const { secretaryUserId, drCarlosUserId, draBeatrizUserId, drCarlosProfId, draBeatrizProfId, specGeneralId } = actors;
+export async function seedDemoRecords(
+  db: TenantTx,
+  actors: DemoActors,
+  dates: DemoDates,
+): Promise<void> {
+  const {
+    secretaryUserId,
+    drCarlosUserId,
+    draBeatrizUserId,
+    drCarlosProfId,
+    draBeatrizProfId,
+    specGeneralId,
+  } = actors;
   const { todayBa, hist14DaysAgoBa, hist7DaysAgoBa } = dates;
 
   // 6. Signed Clinical Records (Today's Marcos Vinícius + Historical Antônio Carlos)
@@ -216,7 +233,8 @@ export async function seedDemoRecords(db: TenantTx, actors: DemoActors, dates: D
       "Psicoterapia semanal com abordagem cognitivo-comportamental focada em regulação emocional, reestruturação cognitiva e treino de habilidades sociais.",
     interventions:
       "Revisão do diário de pensamentos automáticos, psicoeducação sobre ciclo da ansiedade antecipatória e ensaio comportamental de comunicação assertiva.",
-    riskAssessment: "Sem ideação suicida ou sinais de autoagressão. Rede de apoio familiar preservada.",
+    riskAssessment:
+      "Sem ideação suicida ou sinais de autoagressão. Rede de apoio familiar preservada.",
     nextSessionFocus:
       "Aprofundar estratégias de manejo de sobrecarga e avaliar resposta ao treino de assertividade na rotina profissional.",
   };

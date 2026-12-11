@@ -18,7 +18,14 @@ import {
 } from "./medications-service";
 
 function staffActor(userId: string, role: "SECRETARY" | "ADMIN"): AuthActor {
-  return { userId, roles: [role], isActive: true, professionalId: null, councilType: null, councilNumber: null };
+  return {
+    userId,
+    roles: [role],
+    isActive: true,
+    professionalId: null,
+    councilType: null,
+    councilNumber: null,
+  };
 }
 
 async function clinicalActorIn(
@@ -65,10 +72,20 @@ describe("Patient active medications service integration tests", () => {
     otherClinic = await createTestClinic(databases);
 
     doctorActor = await clinicalActorIn(databases, clinic, "CRM", "Dr. Carlos Chang Medicamentos");
-    psychologistActor = await clinicalActorIn(databases, clinic, "CRP", "Dra. Helena Psicóloga Medicamentos");
+    psychologistActor = await clinicalActorIn(
+      databases,
+      clinic,
+      "CRP",
+      "Dra. Helena Psicóloga Medicamentos",
+    );
     secretaryActor = staffActor(await clinic.fixtures.user({ roles: ["SECRETARY"] }), "SECRETARY");
     adminActor = staffActor(await clinic.fixtures.user({ roles: ["ADMIN"] }), "ADMIN");
-    doctorOfOtherClinic = await clinicalActorIn(databases, otherClinic, "CRM", "Dra. Outra Clínica");
+    doctorOfOtherClinic = await clinicalActorIn(
+      databases,
+      otherClinic,
+      "CRM",
+      "Dra. Outra Clínica",
+    );
 
     patientId = await clinic.fixtures.patient();
     await grantTestChartAccess(clinic.scope, doctorActor, patientId);
@@ -122,7 +139,12 @@ describe("Patient active medications service integration tests", () => {
     );
     secondMedicationId = second.id;
 
-    const listedByDoctor = await listPatientMedications(clinic.scope, doctorActor, patientId, clientMeta);
+    const listedByDoctor = await listPatientMedications(
+      clinic.scope,
+      doctorActor,
+      patientId,
+      clientMeta,
+    );
     expect(listedByDoctor).toHaveLength(2);
 
     await expect(
@@ -133,10 +155,7 @@ describe("Patient active medications service integration tests", () => {
       .select()
       .from(auditLogs)
       .where(
-        and(
-          eq(auditLogs.resourceId, first.id),
-          eq(auditLogs.action, "PATIENT_MEDICATION_CREATED"),
-        ),
+        and(eq(auditLogs.resourceId, first.id), eq(auditLogs.action, "PATIENT_MEDICATION_CREATED")),
       );
     expect(createdAudits).toHaveLength(1);
     expect(createdAudits[0]?.patientId).toBe(patientId);
@@ -146,10 +165,7 @@ describe("Patient active medications service integration tests", () => {
       .select()
       .from(auditLogs)
       .where(
-        and(
-          eq(auditLogs.patientId, patientId),
-          eq(auditLogs.action, "PATIENT_MEDICATIONS_VIEWED"),
-        ),
+        and(eq(auditLogs.patientId, patientId), eq(auditLogs.action, "PATIENT_MEDICATIONS_VIEWED")),
       );
     expect(viewedAudits.length).toBeGreaterThanOrEqual(1);
   });
@@ -328,7 +344,13 @@ describe("Patient active medications service integration tests", () => {
       listPatientMedications(otherClinic.scope, doctorOfOtherClinic, patientId, clientMeta),
     ).rejects.toBeInstanceOf(PatientNotFoundError);
     await expect(
-      createPatientMedication(otherClinic.scope, doctorOfOtherClinic, patientId, { medicationName: "Dipirona" }, clientMeta),
+      createPatientMedication(
+        otherClinic.scope,
+        doctorOfOtherClinic,
+        patientId,
+        { medicationName: "Dipirona" },
+        clientMeta,
+      ),
     ).rejects.toBeInstanceOf(PatientNotFoundError);
     await expect(
       updatePatientMedication(
@@ -341,7 +363,9 @@ describe("Patient active medications service integration tests", () => {
     ).rejects.toBeInstanceOf(PatientNotFoundError);
 
     const listed = await listPatientMedications(clinic.scope, doctorActor, patientId, clientMeta);
-    expect(listed.map((item) => item.id).sort()).toEqual([firstMedicationId, secondMedicationId].sort());
+    expect(listed.map((item) => item.id).sort()).toEqual(
+      [firstMedicationId, secondMedicationId].sort(),
+    );
     expect(listed.find((item) => item.id === firstMedicationId)?.isActive).toBe(true);
   });
 });

@@ -6,7 +6,11 @@ import type { UltrasoundExamDefinition } from "@/lib/clinical/ultrasound/exam-de
 import { personalTemplateContent } from "@/lib/clinical/ultrasound/report-edits";
 import type { PersonalUltrasoundTemplate } from "@/lib/clinical/ultrasound/report-edits";
 import type { UltrasoundReportValues } from "@/lib/clinical/ultrasound/report-payload";
-import { applicableTemplate, createTemplateRequest, fetchTemplates } from "../../templates/template-api";
+import {
+  applicableTemplate,
+  createTemplateRequest,
+  fetchTemplates,
+} from "../../templates/template-api";
 import { USG_INPUT_CLASS } from "./ultrasound-fields";
 
 /** The part of a personal `ULTRASOUND_REPORT` template (spec 03) the report reads. */
@@ -32,7 +36,11 @@ interface UltrasoundPersonalTemplatesProps {
  * The doctor's personal report templates that declare this exam type (`examTemplateKey`) or none
  * (spec 03): apply one over the definition, or save the current regions and impression as a new one.
  */
-export function UltrasoundPersonalTemplates({ definition, values, onApply }: UltrasoundPersonalTemplatesProps) {
+export function UltrasoundPersonalTemplates({
+  definition,
+  values,
+  onApply,
+}: UltrasoundPersonalTemplatesProps) {
   const titleId = useId();
   const [templates, setTemplates] = useState<readonly PersonalTemplateOption[]>([]);
   const [isSaving, setIsSaving] = useState(false);

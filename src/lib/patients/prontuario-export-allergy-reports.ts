@@ -76,9 +76,13 @@ export function describeExportAllergyReport(report: ExportAllergyReportItem): {
   readonly header: string;
   readonly detail: string;
 } {
-  const details = [`Relatada em ${formatDateTimeBahiaPtBr(report.reportedAt)} (${REPORT_SOURCE_PT[report.source]})`];
+  const details = [
+    `Relatada em ${formatDateTimeBahiaPtBr(report.reportedAt)} (${REPORT_SOURCE_PT[report.source]})`,
+  ];
   if (report.reviewedAt !== null) {
-    details.push(`Revisada por ${report.reviewedByName ?? "profissional não identificado"} em ${formatDateTimeBahiaPtBr(report.reviewedAt)}`);
+    details.push(
+      `Revisada por ${report.reviewedByName ?? "profissional não identificado"} em ${formatDateTimeBahiaPtBr(report.reviewedAt)}`,
+    );
   }
   if (report.confirmedSubstances.length > 0) {
     details.push(`Registrada como: ${report.confirmedSubstances.join(", ")}`);

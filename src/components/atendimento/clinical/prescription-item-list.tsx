@@ -23,14 +23,21 @@ function posologyLine(item: PrescriptionItemDraft): string {
     item.route !== undefined ? PRESCRIPTION_ROUTE_LABELS[item.route] : null,
     item.frequency !== undefined ? `Posologia: ${item.frequency}` : null,
     item.duration?.kind === "DAYS" ? `Duração: ${durationText(item.duration)}` : null,
-    item.duration !== undefined && item.duration.kind !== "DAYS" ? durationText(item.duration) : null,
+    item.duration !== undefined && item.duration.kind !== "DAYS"
+      ? durationText(item.duration)
+      : null,
   ]
     .filter((part): part is string => part !== null)
     .join(" • ");
 }
 
 /** The medications already added to the prescription, each with its posology, edit and remove. */
-export function PrescriptionItemList({ items, editingIndex, onEdit, onRemove }: PrescriptionItemListProps) {
+export function PrescriptionItemList({
+  items,
+  editingIndex,
+  onEdit,
+  onRemove,
+}: PrescriptionItemListProps) {
   if (items.length === 0) {
     return null;
   }
@@ -52,7 +59,9 @@ export function PrescriptionItemList({ items, editingIndex, onEdit, onRemove }: 
                 {item.dosage !== undefined ? ` — ${item.dosage}` : ""}
                 {item.quantity !== undefined ? ` (${item.quantity})` : ""}
               </p>
-              {posology.length > 0 && <p className="mt-0.5 text-[11px] text-slate-600">{posology}</p>}
+              {posology.length > 0 && (
+                <p className="mt-0.5 text-[11px] text-slate-600">{posology}</p>
+              )}
               {item.instructions !== undefined && (
                 <p className="mt-0.5 text-[11px] text-slate-500">{item.instructions}</p>
               )}

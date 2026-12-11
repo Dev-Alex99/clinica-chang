@@ -14,25 +14,29 @@ function jsonResponse(body: unknown, status: number): NextResponse {
   return NextResponse.json(body, { status, headers: NO_STORE_HEADERS });
 }
 
-export const POST = apiHandler("POST /api/v1/admin/specialties", async (request: NextRequest): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
+export const POST = apiHandler(
+  "POST /api/v1/admin/specialties",
+  async (request: NextRequest): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const { actor, scope } = tenant;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonResponse(
-      { error: { code: "INVALID_JSON", message: "Corpo da requisição inválido." } },
-      400,
-    );
-  }
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return jsonResponse(
+        { error: { code: "INVALID_JSON", message: "Corpo da requisição inválido." } },
+        400,
+      );
+    }
 
-  const parsed = createSpecialtySchema.parse(body);
-  const clientMeta = extractRequestClientMetadata(request.headers);
-  const createdSpecialty = await createSpecialty(scope, actor, parsed, clientMeta);
-  return jsonResponse({ data: createdSpecialty }, 201);
-}, { validationMessage: "Dados da especialidade inválidos." });
+    const parsed = createSpecialtySchema.parse(body);
+    const clientMeta = extractRequestClientMetadata(request.headers);
+    const createdSpecialty = await createSpecialty(scope, actor, parsed, clientMeta);
+    return jsonResponse({ data: createdSpecialty }, 201);
+  },
+  { validationMessage: "Dados da especialidade inválidos." },
+);

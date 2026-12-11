@@ -229,10 +229,14 @@ describe("TCLE public signing: signer identity", () => {
     ).rejects.toMatchObject({
       statusCode: 422,
       code: "CONSENT_SIGNER_CPF_MISMATCH",
-      userMessagePtBr: "O CPF informado não confere com o cadastro da clínica. Restam 4 tentativas.",
+      userMessagePtBr:
+        "O CPF informado não confere com o cadastro da clínica. Restam 4 tentativas.",
     });
 
-    const [row] = await databases.owner.select().from(consentTerms).where(eq(consentTerms.id, term.id));
+    const [row] = await databases.owner
+      .select()
+      .from(consentTerms)
+      .where(eq(consentTerms.id, term.id));
     expect(row?.failedSignAttempts).toBe(1);
     expect(row?.status).toBe("PENDING");
 
@@ -250,14 +254,22 @@ describe("TCLE public signing: signer identity", () => {
     const term = await issueTerm(patientId);
 
     await expect(
-      signPublicConsentByToken(term.token, signInput({ signerRole: "PATIENT" }), tabletMeta, databases.app),
+      signPublicConsentByToken(
+        term.token,
+        signInput({ signerRole: "PATIENT" }),
+        tabletMeta,
+        databases.app,
+      ),
     ).rejects.toMatchObject({
       statusCode: 422,
       code: "CONSENT_SIGNER_CPF_REQUIRED",
       userMessagePtBr: expect.stringContaining("Restam 5 tentativas."),
     });
 
-    const [row] = await databases.owner.select().from(consentTerms).where(eq(consentTerms.id, term.id));
+    const [row] = await databases.owner
+      .select()
+      .from(consentTerms)
+      .where(eq(consentTerms.id, term.id));
     expect(row?.failedSignAttempts).toBe(0);
     expect(await failureAudits(term.id)).toEqual([]);
   });

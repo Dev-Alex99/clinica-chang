@@ -1,10 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { ZodError } from "zod";
-import {
-  attachmentIdParamSchema,
-  downloadAttachment,
-} from "@/lib/attachments/attachment-service";
+import { attachmentIdParamSchema, downloadAttachment } from "@/lib/attachments/attachment-service";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
@@ -22,47 +19,47 @@ interface AttachmentDetailRouteContext {
   readonly params: Promise<{ readonly id: string }>;
 }
 
-export const GET = apiHandler("GET /api/v1/attachments/[id]", async (
-  request: NextRequest,
-  context: AttachmentDetailRouteContext,
-): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
-
-  try {
-    const { id } = await context.params;
-    const attachmentId = attachmentIdParamSchema.parse(id);
-    const clientMeta = extractRequestClientMetadata(request.headers);
-    const downloaded = await downloadAttachment(scope, actor, attachmentId, clientMeta);
-
-    return new NextResponse(Buffer.from(downloaded.data), {
-      status: 200,
-      headers: {
-        "Content-Type": downloaded.attachment.mimeType,
-        "Content-Disposition": `inline; filename="${downloaded.safeFileName}"`,
-        "Content-Length": String(downloaded.data.byteLength),
-        "Cache-Control": "no-store",
-        "X-Content-Type-Options": "nosniff",
-      },
-    });
-  } catch (error: unknown) {
-    if (error instanceof AuthorizationError) {
-      return jsonResponse(
-        { error: { code: error.code, message: error.userMessagePtBr } },
-        error.statusCode,
-      );
+export const GET = apiHandler(
+  "GET /api/v1/attachments/[id]",
+  async (request: NextRequest, context: AttachmentDetailRouteContext): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
     }
+    const { actor, scope } = tenant;
 
-    if (error instanceof ZodError) {
-      return jsonResponse(
-        { error: { code: "VALIDATION_ERROR", message: "Identificador de anexo inválido." } },
-        422,
-      );
+    try {
+      const { id } = await context.params;
+      const attachmentId = attachmentIdParamSchema.parse(id);
+      const clientMeta = extractRequestClientMetadata(request.headers);
+      const downloaded = await downloadAttachment(scope, actor, attachmentId, clientMeta);
+
+      return new NextResponse(Buffer.from(downloaded.data), {
+        status: 200,
+        headers: {
+          "Content-Type": downloaded.attachment.mimeType,
+          "Content-Disposition": `inline; filename="${downloaded.safeFileName}"`,
+          "Content-Length": String(downloaded.data.byteLength),
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    } catch (error: unknown) {
+      if (error instanceof AuthorizationError) {
+        return jsonResponse(
+          { error: { code: error.code, message: error.userMessagePtBr } },
+          error.statusCode,
+        );
+      }
+
+      if (error instanceof ZodError) {
+        return jsonResponse(
+          { error: { code: "VALIDATION_ERROR", message: "Identificador de anexo inválido." } },
+          422,
+        );
+      }
+
+      throw error;
     }
-
-    throw error;
-  }
-});
+  },
+);

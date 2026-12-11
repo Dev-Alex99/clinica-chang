@@ -33,7 +33,12 @@ export async function selectUnsignedPsychologySessions(
       .from(psychologyRecords)
       .innerJoin(encounters, eq(encounters.id, psychologyRecords.encounterId))
       .innerJoin(patients, eq(patients.id, psychologyRecords.patientId))
-      .where(and(eq(psychologyRecords.psychologistId, psychologistId), eq(psychologyRecords.status, "DRAFT")))
+      .where(
+        and(
+          eq(psychologyRecords.psychologistId, psychologistId),
+          eq(psychologyRecords.status, "DRAFT"),
+        ),
+      )
       .orderBy(desc(encounters.checkedInAt)),
   );
 }

@@ -41,12 +41,8 @@ describe("Brazilian clinical catalogs", () => {
       expect(normalizeSearchText("Hipertensão Arterial Sistêmica")).toBe(
         "hipertensao arterial sistemica",
       );
-      expect(normalizeSearchText("Nitrofurantoína 100 mg")).toBe(
-        "nitrofurantoina 100 mg",
-      );
-      expect(normalizeSearchText("Camarão / Crustáceos")).toBe(
-        "camarao / crustaceos",
-      );
+      expect(normalizeSearchText("Nitrofurantoína 100 mg")).toBe("nitrofurantoina 100 mg");
+      expect(normalizeSearchText("Camarão / Crustáceos")).toBe("camarao / crustaceos");
     });
   });
 
@@ -55,9 +51,7 @@ describe("Brazilian clinical catalogs", () => {
       const results = searchMedications("dipirona");
       expect(results.length).toBeGreaterThanOrEqual(3);
       expect(results[0]?.name.toLowerCase().startsWith("dipirona")).toBe(true);
-      expect(
-        results.some((item) => item.id === "med-dipirona-500-comp"),
-      ).toBe(true);
+      expect(results.some((item) => item.id === "med-dipirona-500-comp")).toBe(true);
       // An item where "Dipirona" is not at the start should rank after startsWith items
       const firstNonPrefixIndex = results.findIndex(
         (item) => !normalizeSearchText(item.name).startsWith("dipirona"),
@@ -70,12 +64,8 @@ describe("Brazilian clinical catalogs", () => {
     it("matches accented entries when queried without accents (acido)", () => {
       const medResults = searchMedications("acido");
       expect(medResults.length).toBeGreaterThanOrEqual(3);
-      expect(
-        medResults.some((item) => item.name.includes("Ácido Acetilsalicílico")),
-      ).toBe(true);
-      expect(
-        medResults.some((item) => item.name.includes("Ácido Fólico")),
-      ).toBe(true);
+      expect(medResults.some((item) => item.name.includes("Ácido Acetilsalicílico"))).toBe(true);
+      expect(medResults.some((item) => item.name.includes("Ácido Fólico"))).toBe(true);
 
       const examResults = searchExams("acido");
       expect(examResults[0]?.name).toBe("Ácido Úrico");
@@ -122,14 +112,11 @@ describe("Brazilian clinical catalogs", () => {
       "clindamicina",
     ];
 
-    it.each(requiredAntimicrobialQueries)(
-      "marks %s as isAntimicrobial: true",
-      (query) => {
-        const results = searchMedications(query, 5);
-        expect(results.length).toBeGreaterThanOrEqual(1);
-        expect(results[0]?.isAntimicrobial).toBe(true);
-      },
-    );
+    it.each(requiredAntimicrobialQueries)("marks %s as isAntimicrobial: true", (query) => {
+      const results = searchMedications(query, 5);
+      expect(results.length).toBeGreaterThanOrEqual(1);
+      expect(results[0]?.isAntimicrobial).toBe(true);
+    });
 
     it("marks non-antimicrobial medications as isAntimicrobial: false", () => {
       for (const query of ["dipirona", "losartana", "omeprazol", "loratadina"]) {
@@ -166,16 +153,11 @@ describe("Brazilian clinical catalogs", () => {
       ["Anemia Ferropriva", "D50.9"],
     ];
 
-    it.each(expectedMappings)(
-      "maps %s to exact CID-10 code %s",
-      (conditionName, expectedCid10) => {
-        const match = BR_CONDITIONS_CATALOG.find(
-          (item) => item.name === conditionName,
-        );
-        expect(match).toBeDefined();
-        expect(match?.cid10Code).toBe(expectedCid10);
-      },
-    );
+    it.each(expectedMappings)("maps %s to exact CID-10 code %s", (conditionName, expectedCid10) => {
+      const match = BR_CONDITIONS_CATALOG.find((item) => item.name === conditionName);
+      expect(match).toBeDefined();
+      expect(match?.cid10Code).toBe(expectedCid10);
+    });
 
     it("supports searching conditions directly by CID-10 code", () => {
       const results = searchConditions("j30.4");

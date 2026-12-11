@@ -21,7 +21,8 @@ const RECORD = {
 } as const;
 
 /** The hash of RECORD as signed before migration 0044 added the copy-forward provenance. */
-const HASH_WITHOUT_COPY_FORWARD = "a719ab6583d5ee83199ad4722527cfbb20facb7477db54eb8f7a7f43b273fc9f";
+const HASH_WITHOUT_COPY_FORWARD =
+  "a719ab6583d5ee83199ad4722527cfbb20facb7477db54eb8f7a7f43b273fc9f";
 
 const PROVENANCE = {
   sourceRecordId: "0193a1b2-0000-7000-8000-000000000009",
@@ -31,13 +32,21 @@ const PROVENANCE = {
 describe("computeClinicalRecordContentHash", () => {
   it("keeps the hash of a record without copy-forward provenance, so earlier signatures still verify", () => {
     expect(computeClinicalRecordContentHash(RECORD)).toBe(HASH_WITHOUT_COPY_FORWARD);
-    expect(computeClinicalRecordContentHash({ ...RECORD, copyForward: null })).toBe(HASH_WITHOUT_COPY_FORWARD);
+    expect(computeClinicalRecordContentHash({ ...RECORD, copyForward: null })).toBe(
+      HASH_WITHOUT_COPY_FORWARD,
+    );
   });
 
   it("hashes a stored v1 payload read through the versioned union as it did before spec 04", () => {
-    const read = specialtyPayloadSchema.parse({ specialty: "CLINICA_GERAL", schemaVersion: 1, stray: "ignored" });
+    const read = specialtyPayloadSchema.parse({
+      specialty: "CLINICA_GERAL",
+      schemaVersion: 1,
+      stray: "ignored",
+    });
 
-    expect(computeClinicalRecordContentHash({ ...RECORD, specialtyPayload: read })).toBe(HASH_WITHOUT_COPY_FORWARD);
+    expect(computeClinicalRecordContentHash({ ...RECORD, specialtyPayload: read })).toBe(
+      HASH_WITHOUT_COPY_FORWARD,
+    );
   });
 
   it("covers the copy-forward provenance, so an edit of it breaks the integrity check (review N8)", () => {

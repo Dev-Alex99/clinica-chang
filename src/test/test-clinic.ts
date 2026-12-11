@@ -79,7 +79,10 @@ export const LEGACY_CLINIC_SESSION_OPTIONS = clinicSessionOptions(LEGACY_CLINIC_
  * Schema-owner handle whose connections carry `app.clinic_id` for their whole session, so rows it
  * writes without a `clinic_id` default into `clinicId`. For fixtures written as the owner.
  */
-export function openClinicOwnerDatabase(clinicId: ClinicId): { readonly db: PlatformDb; end(): Promise<void> } {
+export function openClinicOwnerDatabase(clinicId: ClinicId): {
+  readonly db: PlatformDb;
+  end(): Promise<void>;
+} {
   const pool = new Pool({
     connectionString: inject("testDatabaseUrl"),
     max: 2,
@@ -120,7 +123,9 @@ export interface TestClinicFixtures {
   ): Promise<string | null>;
   room(): Promise<string>;
   specialty(options?: { readonly recordDomain?: RecordDomain }): Promise<string>;
-  professional(options?: { readonly councilType?: Extract<CouncilType, "CRM" | "CRP"> }): Promise<ProfessionalFixture>;
+  professional(options?: {
+    readonly councilType?: Extract<CouncilType, "CRM" | "CRP">;
+  }): Promise<ProfessionalFixture>;
   patient(): Promise<string>;
   encounter(params: {
     readonly patientId: string;
@@ -163,7 +168,9 @@ function randomVerificationPrefix(): string {
  */
 export async function verificationPrefixPicker(owner: AppDatabase): Promise<() => string> {
   const taken = new Set(
-    (await owner.select({ prefix: clinics.verificationPrefix }).from(clinics)).map((row) => row.prefix),
+    (await owner.select({ prefix: clinics.verificationPrefix }).from(clinics)).map(
+      (row) => row.prefix,
+    ),
   );
   return () => {
     for (let attempt = 0; attempt < PREFIX_ATTEMPTS; attempt += 1) {
@@ -319,13 +326,17 @@ function buildFixtures(scope: TenantScope): TestClinicFixtures {
           : insertProfessionalProfile(tx, userId, options.councilType);
       }),
     room: () => scope.run(insertRoom),
-    specialty: (options) => scope.run((tx) => insertSpecialty(tx, options?.recordDomain ?? "MEDICAL")),
-    professional: (options) => scope.run((tx) => insertProfessional(tx, options?.councilType ?? "CRM")),
+    specialty: (options) =>
+      scope.run((tx) => insertSpecialty(tx, options?.recordDomain ?? "MEDICAL")),
+    professional: (options) =>
+      scope.run((tx) => insertProfessional(tx, options?.councilType ?? "CRM")),
     patient: () => scope.run(async (tx) => insertPatient(tx, await anyUser(tx))),
     encounter: (params) => scope.run(async (tx) => insertEncounter(tx, params, await anyUser(tx))),
     psychologyRecord: (params) =>
       scope.run(async (tx) => {
-        await tx.execute(sql`SELECT set_config('app.psychologist_id', ${params.psychologistId}, true)`);
+        await tx.execute(
+          sql`SELECT set_config('app.psychologist_id', ${params.psychologistId}, true)`,
+        );
         const id = generateUuidV7();
         await tx.insert(psychologyRecords).values({
           id,

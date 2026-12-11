@@ -3,9 +3,14 @@ import { labCriticalLimits } from "./lab-critical-values";
 import { interpretObservation } from "./lab-result-interpretation";
 import { LAB_OBSERVATION_CODES } from "./lab-observation-codes";
 
-function interpret(code: string, value: number, range: { low: number | null; high: number | null } | null = null) {
+function interpret(
+  code: string,
+  value: number,
+  range: { low: number | null; high: number | null } | null = null,
+) {
   const seed = LAB_OBSERVATION_CODES.find((candidate) => candidate.code === code);
-  const unisex = seed?.referenceRanges?.find((row) => row.biologicalSex === null) ?? seed?.referenceRanges?.[0];
+  const unisex =
+    seed?.referenceRanges?.find((row) => row.biologicalSex === null) ?? seed?.referenceRanges?.[0];
   return interpretObservation({
     valueType: "QUANTITY",
     value,

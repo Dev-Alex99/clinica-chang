@@ -19,7 +19,8 @@ const FOREIGN_KEY_VIOLATION = "23503";
 const PERMISSION_DENIED = "42501";
 
 function pgErrorCode(error: unknown): string | undefined {
-  const cause = error instanceof Error && error.cause instanceof DatabaseError ? error.cause : error;
+  const cause =
+    error instanceof Error && error.cause instanceof DatabaseError ? error.cause : error;
   return cause instanceof DatabaseError ? cause.code : undefined;
 }
 
@@ -131,7 +132,9 @@ describe("child rows keep their parent's patient (spec 04 review N2)", () => {
     }
     const reaction = (patientId: string) =>
       clinic.scope.run((tx) =>
-        tx.insert(immunotherapyDoseReactions).values({ doseId: applied.id, patientId, grade: "NONE", recordedByUserId: graph.userId }),
+        tx
+          .insert(immunotherapyDoseReactions)
+          .values({ doseId: applied.id, patientId, grade: "NONE", recordedByUserId: graph.userId }),
       );
     expect(await rejectionCode(reaction(otherPatientId))).toBe(FOREIGN_KEY_VIOLATION);
     expect(await rejectionCode(reaction(graph.patientId))).toBeUndefined();
@@ -139,12 +142,22 @@ describe("child rows keep their parent's patient (spec 04 review N2)", () => {
     // The app role cannot move the course to another patient (column grants), nor its author.
     expect(
       await rejectionCode(
-        clinic.scope.run((tx) => tx.update(immunotherapyCourses).set({ patientId: otherPatientId }).where(eq(immunotherapyCourses.id, course.id))),
+        clinic.scope.run((tx) =>
+          tx
+            .update(immunotherapyCourses)
+            .set({ patientId: otherPatientId })
+            .where(eq(immunotherapyCourses.id, course.id)),
+        ),
       ),
     ).toBe(PERMISSION_DENIED);
     expect(
       await rejectionCode(
-        clinic.scope.run((tx) => tx.update(immunotherapyCourses).set({ lotNumber: "L2" }).where(eq(immunotherapyCourses.id, course.id))),
+        clinic.scope.run((tx) =>
+          tx
+            .update(immunotherapyCourses)
+            .set({ lotNumber: "L2" })
+            .where(eq(immunotherapyCourses.id, course.id)),
+        ),
       ),
     ).toBeUndefined();
   });
@@ -179,8 +192,14 @@ describe("child rows keep their parent's patient (spec 04 review N2)", () => {
         }),
       );
 
-    expect(await rejectionCode(image(otherPatientId, await attachmentOf(otherPatientId)))).toBe(FOREIGN_KEY_VIOLATION);
-    expect(await rejectionCode(image(graph.patientId, await attachmentOf(otherPatientId)))).toBe(FOREIGN_KEY_VIOLATION);
-    expect(await rejectionCode(image(graph.patientId, await attachmentOf(graph.patientId)))).toBeUndefined();
+    expect(await rejectionCode(image(otherPatientId, await attachmentOf(otherPatientId)))).toBe(
+      FOREIGN_KEY_VIOLATION,
+    );
+    expect(await rejectionCode(image(graph.patientId, await attachmentOf(otherPatientId)))).toBe(
+      FOREIGN_KEY_VIOLATION,
+    );
+    expect(
+      await rejectionCode(image(graph.patientId, await attachmentOf(graph.patientId))),
+    ).toBeUndefined();
   });
 });

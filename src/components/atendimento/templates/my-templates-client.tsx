@@ -26,20 +26,30 @@ interface MyTemplatesClientProps {
 }
 
 /** What "Meus modelos" creates from scratch: the text templates no other screen saves. */
-const CREATABLE: Readonly<Record<TemplateDomain, { readonly category: ClinicalTemplateCategory; readonly label: string }>> = {
+const CREATABLE: Readonly<
+  Record<TemplateDomain, { readonly category: ClinicalTemplateCategory; readonly label: string }>
+> = {
   MEDICAL: { category: "SOAP_SNIPPET", label: "Novo trecho SOAP" },
   PSYCHOLOGY: { category: "PSYCHOLOGY_SESSION", label: "Novo modelo de sessão" },
 };
 
 function normalize(text: string): string {
-  return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+  return text
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
 }
 
 function draftBody(category: ClinicalTemplateCategory, draft: TemplateDraft) {
   return {
     title: draft.title.trim(),
     content: draft.content,
-    ...(category === "SOAP_SNIPPET" ? { trigger: draft.trigger === null || draft.trigger.trim() === "" ? null : draft.trigger.trim() } : {}),
+    ...(category === "SOAP_SNIPPET"
+      ? {
+          trigger:
+            draft.trigger === null || draft.trigger.trim() === "" ? null : draft.trigger.trim(),
+        }
+      : {}),
   };
 }
 
@@ -79,7 +89,9 @@ export function MyTemplatesClient({ domain }: MyTemplatesClientProps) {
     const term = normalize(search.trim());
     if (term.length === 0) return templates;
     return templates.filter(
-      (template) => normalize(template.title).includes(term) || normalize(template.trigger ?? "").includes(term),
+      (template) =>
+        normalize(template.title).includes(term) ||
+        normalize(template.trigger ?? "").includes(term),
     );
   }, [templates, search]);
 
@@ -120,7 +132,10 @@ export function MyTemplatesClient({ domain }: MyTemplatesClientProps) {
     <div className="mx-auto max-w-4xl space-y-4 p-4">
       <header className="space-y-1">
         <h1 className="text-xl font-bold text-[#263547]">Meus modelos</h1>
-        <p role="note" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        <p
+          role="note"
+          className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+        >
           Modelos não devem conter dados de pacientes.
         </p>
       </header>
@@ -169,7 +184,10 @@ export function MyTemplatesClient({ domain }: MyTemplatesClientProps) {
           }}
           onSave={(draft) => {
             void run(
-              createTemplateRequest({ category: creatable.category, ...draftBody(creatable.category, draft) }),
+              createTemplateRequest({
+                category: creatable.category,
+                ...draftBody(creatable.category, draft),
+              }),
               appendTemplate,
               `Modelo "${draft.title.trim()}" criado.`,
             );
@@ -186,7 +204,10 @@ export function MyTemplatesClient({ domain }: MyTemplatesClientProps) {
           const headingId = `${idPrefix}-${category}`;
           return (
             <section key={category} aria-labelledby={headingId} className="space-y-2">
-              <h2 id={headingId} className="text-sm font-bold uppercase tracking-wide text-[#1E7A84]">
+              <h2
+                id={headingId}
+                className="text-sm font-bold uppercase tracking-wide text-[#1E7A84]"
+              >
                 {TEMPLATE_CATEGORY_LABELS[category]}
               </h2>
               <ul className="space-y-2">
@@ -199,7 +220,9 @@ export function MyTemplatesClient({ domain }: MyTemplatesClientProps) {
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold text-[#263547]">{template.title}</span>
                       {template.trigger !== null && (
-                        <code className="rounded bg-slate-100 px-1 text-xs text-[#263547]">.{template.trigger}</code>
+                        <code className="rounded bg-slate-100 px-1 text-xs text-[#263547]">
+                          .{template.trigger}
+                        </code>
                       )}
                       {template.scope === "CLINIC" && (
                         <span className="rounded bg-[#E6F6F8] px-1.5 text-[10px] font-bold uppercase text-[#1E7A84]">
@@ -207,7 +230,9 @@ export function MyTemplatesClient({ domain }: MyTemplatesClientProps) {
                         </span>
                       )}
                       {!template.compatible && (
-                        <span className="text-xs font-semibold text-amber-800">{INCOMPATIBLE_TEMPLATE_LABEL}</span>
+                        <span className="text-xs font-semibold text-amber-800">
+                          {INCOMPATIBLE_TEMPLATE_LABEL}
+                        </span>
                       )}
                       <span className="ml-auto flex flex-wrap gap-1.5">
                         {template.canEdit && (
@@ -272,7 +297,11 @@ export function MyTemplatesClient({ domain }: MyTemplatesClientProps) {
                     {editingId === template.id && (
                       <TemplateEditor
                         category={template.category}
-                        initial={{ title: template.title, trigger: template.trigger, content: template.content ?? {} }}
+                        initial={{
+                          title: template.title,
+                          trigger: template.trigger,
+                          content: template.content ?? {},
+                        }}
                         saveLabel="Salvar alterações"
                         isSaving={isSaving}
                         onCancel={() => {

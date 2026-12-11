@@ -72,7 +72,10 @@ describe("check-in only accepts appointments scheduled for today in America/Bahi
   }
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: inject("testDatabaseUrl"), options: clinicSessionOptions(LEGACY_CLINIC_ID) });
+    pool = new Pool({
+      connectionString: inject("testDatabaseUrl"),
+      options: clinicSessionOptions(LEGACY_CLINIC_ID),
+    });
     db = drizzle(pool, { schema });
 
     await db.insert(users).values([

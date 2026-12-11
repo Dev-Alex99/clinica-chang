@@ -24,7 +24,9 @@ export interface SoapDraft {
 }
 
 /** The numeric vital signs of a stored snapshot; anything else in it is left behind. */
-export function vitalsFromSnapshot(snapshot: Readonly<Record<string, unknown>> | null | undefined): VitalsInput {
+export function vitalsFromSnapshot(
+  snapshot: Readonly<Record<string, unknown>> | null | undefined,
+): VitalsInput {
   const vitals: Partial<Record<VitalsField, number>> = {};
   for (const code of VITAL_SIGN_CODES) {
     const { field } = VITAL_SIGN_DEFINITIONS[code];
@@ -42,7 +44,11 @@ function hasAnyVitalSign(vitals: VitalsInput): boolean {
 
 /** The payload without the legacy Clínica Geral `vitals`, which the workspace no longer writes. */
 function withoutLegacyVitals(payload: SpecialtyPayload): SpecialtyPayload {
-  if (payload.specialty !== "CLINICA_GERAL" || isVersionedPayload(payload) || payload.vitals === undefined) {
+  if (
+    payload.specialty !== "CLINICA_GERAL" ||
+    isVersionedPayload(payload) ||
+    payload.vitals === undefined
+  ) {
     return payload;
   }
   const { specialty, schemaVersion, physicalExam, followUpDays } = payload;
@@ -109,7 +115,10 @@ export function recordPayloadFromDraft(draft: SoapDraft) {
  * The local payload plus the values the server preloaded when it created the prontuário (history
  * fields, spec 04 OD5) that the doctor has not filled since; the same payload when there are none.
  */
-export function withPreloadedValues(local: SpecialtyPayload, saved: SpecialtyPayload): SpecialtyPayload {
+export function withPreloadedValues(
+  local: SpecialtyPayload,
+  saved: SpecialtyPayload,
+): SpecialtyPayload {
   if (
     !isFormEnginePayload(local) ||
     !isFormEnginePayload(saved) ||
@@ -119,7 +128,9 @@ export function withPreloadedValues(local: SpecialtyPayload, saved: SpecialtyPay
     return local;
   }
   const preloaded = Object.entries(saved.values).filter(([id]) => local.values[id] === undefined);
-  return preloaded.length === 0 ? local : { ...local, values: { ...Object.fromEntries(preloaded), ...local.values } };
+  return preloaded.length === 0
+    ? local
+    : { ...local, values: { ...Object.fromEntries(preloaded), ...local.values } };
 }
 
 /** The "Retorno em (dias)" of the draft's clinical form, when it has one (Clínica Geral v1 and v2). */

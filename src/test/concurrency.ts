@@ -79,12 +79,17 @@ async function waitUntilQueued(
       pending = undefined;
       const settled = outcome();
       if (settled !== undefined) {
-        const why = settled.status === "rejected" ? ` (it threw ${describeReason(settled.reason)})` : ": it never takes that lock";
+        const why =
+          settled.status === "rejected"
+            ? ` (it threw ${describeReason(settled.reason)})`
+            : ": it never takes that lock";
         throw new Error(`Racer ${index} finished without waiting on the held lock${why}`);
       }
     }
     if (Date.now() > deadline) {
-      throw new Error(`Racer ${index} did not queue behind backend ${holderPid} within ${timeoutMs} ms`);
+      throw new Error(
+        `Racer ${index} did not queue behind backend ${holderPid} within ${timeoutMs} ms`,
+      );
     }
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));
   }
@@ -119,7 +124,14 @@ export async function raceBehindLock<Tx extends Pick<PlatformDb, "execute">>(
             (reason: unknown): RaceOutcome => (outcome = { status: "rejected", reason }),
           ),
         );
-        credited = await waitUntilQueued(observer, holderPid, credited, () => outcome, index, timeoutMs);
+        credited = await waitUntilQueued(
+          observer,
+          holderPid,
+          credited,
+          () => outcome,
+          index,
+          timeoutMs,
+        );
       }
     });
   } finally {
@@ -134,7 +146,9 @@ export async function raceBehindLock<Tx extends Pick<PlatformDb, "execute">>(
 export function fulfilledValue(outcome: RaceOutcome | undefined): unknown {
   if (outcome?.status !== "fulfilled") {
     const reason: unknown = outcome?.reason;
-    throw new Error(`Expected the racer to succeed, it threw ${reason instanceof Error ? reason.name : String(reason)}`);
+    throw new Error(
+      `Expected the racer to succeed, it threw ${reason instanceof Error ? reason.name : String(reason)}`,
+    );
   }
   return outcome.value;
 }

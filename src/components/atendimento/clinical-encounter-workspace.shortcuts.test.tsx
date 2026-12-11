@@ -23,7 +23,9 @@ describe("ClinicalEncounterWorkspace keyboard shortcuts", () => {
     const user = await openWorkspace();
 
     await user.keyboard("{Alt>}4{/Alt}");
-    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "P — Plano Terapêutico" }));
+    expect(document.activeElement).toBe(
+      screen.getByRole("textbox", { name: "P — Plano Terapêutico" }),
+    );
     await user.keyboard("{Alt>}2{/Alt}");
     expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "O — Objetivo" }));
   });
@@ -32,9 +34,13 @@ describe("ClinicalEncounterWorkspace keyboard shortcuts", () => {
     const user = await openWorkspace();
 
     await user.keyboard("{Alt>}d{/Alt}");
-    expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Buscar CID-10 ou CIAP-2" }));
+    expect(document.activeElement).toBe(
+      screen.getByRole("combobox", { name: "Buscar CID-10 ou CIAP-2" }),
+    );
     await user.keyboard("{Alt>}v{/Alt}");
-    expect(document.activeElement).toBe(screen.getByRole("spinbutton", { name: "PA Sistólica (mmHg)" }));
+    expect(document.activeElement).toBe(
+      screen.getByRole("spinbutton", { name: "PA Sistólica (mmHg)" }),
+    );
   });
 
   it("opens an exam request in the documents tab with Alt+E", async () => {
@@ -42,10 +48,17 @@ describe("ClinicalEncounterWorkspace keyboard shortcuts", () => {
 
     await user.keyboard("{Alt>}e{/Alt}");
 
-    expect(screen.getByRole("tab", { name: /^Documentos/ }).getAttribute("aria-selected")).toBe("true");
-    expect(screen.getByRole("combobox", { name: "Tipo de Documento" })).toHaveProperty("value", "EXAM_REQUEST");
+    expect(screen.getByRole("tab", { name: /^Documentos/ }).getAttribute("aria-selected")).toBe(
+      "true",
+    );
+    expect(screen.getByRole("combobox", { name: "Tipo de Documento" })).toHaveProperty(
+      "value",
+      "EXAM_REQUEST",
+    );
     await waitFor(() => {
-      expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Buscar exame no catálogo" }));
+      expect(document.activeElement).toBe(
+        screen.getByRole("combobox", { name: "Buscar exame no catálogo" }),
+      );
     });
   });
 });

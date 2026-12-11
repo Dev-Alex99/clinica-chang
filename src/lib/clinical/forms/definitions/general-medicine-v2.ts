@@ -29,7 +29,8 @@ export const GENERAL_MEDICINE_V2 = {
           maxLength: 10000,
           copyForward: true,
           multiline: true,
-          placeholderPt: "Descreva o exame físico geral e segmentar (ACV, AR, abdome, extremidades)...",
+          placeholderPt:
+            "Descreva o exame físico geral e segmentar (ACV, AR, abdome, extremidades)...",
         },
       ],
     },

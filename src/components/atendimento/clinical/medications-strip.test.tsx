@@ -13,7 +13,10 @@ function clinicDateShiftedFromToday(days: number): string {
 }
 
 function jsonResponse(body: unknown): Response {
-  return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
 }
 
 const HISTORY = [
@@ -53,7 +56,11 @@ describe("MedicationsStrip", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn<typeof fetch>(async (input, init) => {
-        if (String(input) === MEDICATIONS_URL && init?.method === "PATCH" && typeof init.body === "string") {
+        if (
+          String(input) === MEDICATIONS_URL &&
+          init?.method === "PATCH" &&
+          typeof init.body === "string"
+        ) {
           patchBodies.push(JSON.parse(init.body));
           return jsonResponse({ data: {} });
         }
@@ -64,7 +71,15 @@ describe("MedicationsStrip", () => {
     render(
       <MedicationsStrip
         patientId={PATIENT_ID}
-        medications={[{ id: "med-in-use", name: "Losartana Potássica 50 mg (comprimido)", dosage: null, frequency: null, stopsOn: null }]}
+        medications={[
+          {
+            id: "med-in-use",
+            name: "Losartana Potássica 50 mg (comprimido)",
+            dosage: null,
+            frequency: null,
+            stopsOn: null,
+          },
+        ]}
         status="loaded"
         onChanged={async () => {}}
       />,

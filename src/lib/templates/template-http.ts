@@ -9,5 +9,8 @@ export function templateJsonResponse(body: unknown, status: number): NextRespons
 }
 
 export function invalidJsonResponse(): NextResponse {
-  return templateJsonResponse({ error: { code: "INVALID_JSON", message: "Corpo da requisição inválido." } }, 400);
+  return templateJsonResponse(
+    { error: { code: "INVALID_JSON", message: "Corpo da requisição inválido." } },
+    400,
+  );
 }

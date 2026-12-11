@@ -5,10 +5,18 @@ import type { FormEvent } from "react";
 import { getTodayBahiaDateString } from "@/components/shared/quick-schedule-modal";
 import { isCriticalInterpretation, labCriticalLimits } from "@/lib/clinical/lab-critical-values";
 import { labUnitLabel } from "@/lib/clinical/lab-observation-codes";
-import { interpretationArrow, interpretObservation } from "@/lib/clinical/lab-result-interpretation";
+import {
+  interpretationArrow,
+  interpretObservation,
+} from "@/lib/clinical/lab-result-interpretation";
 import { labUnitHint, labUnitWarning } from "@/lib/clinical/lab-unit-checks";
 import type { ObservationInterpretation } from "@/lib/clinical/observation-codes";
-import type { ExamResultAnalyteDto, ExamResultEntryDto, ExamResultValuePayload, ExamResultValuesPayload } from "./exam-result-entry-dto";
+import type {
+  ExamResultAnalyteDto,
+  ExamResultEntryDto,
+  ExamResultValuePayload,
+  ExamResultValuesPayload,
+} from "./exam-result-entry-dto";
 
 /**
  * The lab result table (spec 04, D4): one row per analyte of the exam's panel, the value typed with
@@ -57,7 +65,9 @@ function initialRow(analyte: ExamResultAnalyteDto): RowState {
 }
 
 function initialText(analyte: ExamResultAnalyteDto): string | null {
-  return analyte.current === null ? (analyte.defaultRange?.text ?? null) : analyte.current.referenceText;
+  return analyte.current === null
+    ? (analyte.defaultRange?.text ?? null)
+    : analyte.current.referenceText;
 }
 
 function rangeLabel(low: number | null, high: number | null): string {
@@ -70,7 +80,10 @@ function rangeLabel(low: number | null, high: number | null): string {
   return low === null ? "—" : `≥ ${formatPtNumber(low)}`;
 }
 
-function interpretationOf(analyte: ExamResultAnalyteDto, row: RowState): ObservationInterpretation | null {
+function interpretationOf(
+  analyte: ExamResultAnalyteDto,
+  row: RowState,
+): ObservationInterpretation | null {
   const value = parsePtNumber(row.value);
   const low = parsePtNumber(row.low);
   const high = parsePtNumber(row.high);
@@ -97,7 +110,10 @@ function unitWarningOf(analyte: ExamResultAnalyteDto, row: RowState): string | n
 
 function initialCollectedAt(entry: ExamResultEntryDto): string {
   const measured = entry.analytes.find((analyte) => analyte.current !== null)?.current?.measuredAt;
-  return entry.examOrder?.resultDate ?? (measured === undefined ? getTodayBahiaDateString() : measured.slice(0, 10));
+  return (
+    entry.examOrder?.resultDate ??
+    (measured === undefined ? getTodayBahiaDateString() : measured.slice(0, 10))
+  );
 }
 
 interface ExamResultValuesTableProps {
@@ -108,13 +124,24 @@ interface ExamResultValuesTableProps {
   readonly onCancel: () => void;
 }
 
-export function ExamResultValuesTable({ entry, isSaving, errorMessage, onSubmit, onCancel }: ExamResultValuesTableProps) {
+export function ExamResultValuesTable({
+  entry,
+  isSaving,
+  errorMessage,
+  onSubmit,
+  onCancel,
+}: ExamResultValuesTableProps) {
   const idPrefix = useId();
-  const byCode = useMemo(() => new Map(entry.analytes.map((analyte) => [analyte.code, analyte])), [entry]);
+  const byCode = useMemo(
+    () => new Map(entry.analytes.map((analyte) => [analyte.code, analyte])),
+    [entry],
+  );
   const [codes, setCodes] = useState<readonly string[]>(() => [
     ...new Set([
       ...entry.panelCodes.filter((code) => byCode.has(code)),
-      ...entry.analytes.filter((analyte) => analyte.current !== null).map((analyte) => analyte.code),
+      ...entry.analytes
+        .filter((analyte) => analyte.current !== null)
+        .map((analyte) => analyte.code),
     ]),
   ]);
   const [rows, setRows] = useState<ReadonlyMap<string, RowState>>(
@@ -143,7 +170,9 @@ export function ExamResultValuesTable({ entry, isSaving, errorMessage, onSubmit,
     });
   }
 
-  function bindValueRef(code: string): (element: HTMLInputElement | HTMLSelectElement | null) => void {
+  function bindValueRef(
+    code: string,
+  ): (element: HTMLInputElement | HTMLSelectElement | null) => void {
     return (element) => {
       if (element === null) {
         valueRefs.current.delete(code);
@@ -191,7 +220,9 @@ export function ExamResultValuesTable({ entry, isSaving, errorMessage, onSubmit,
       const sameRange = row.low === initial.low && row.high === initial.high;
       values.push({
         code,
-        ...(analyte.valueType === "CODED" ? { valueCode: filled ? row.valueCode : null } : { value, unit: analyte.unit }),
+        ...(analyte.valueType === "CODED"
+          ? { valueCode: filled ? row.valueCode : null }
+          : { value, unit: analyte.unit }),
         referenceLow: low,
         referenceHigh: high,
         referenceText: sameRange ? initialText(analyte) : null,
@@ -204,23 +235,35 @@ export function ExamResultValuesTable({ entry, isSaving, errorMessage, onSubmit,
     const [firstWarning] = unitWarnings;
     if (firstWarning !== undefined && !confirmingUnits) {
       setConfirmingUnits(true);
-      fail(firstWarning.code, `Confira a unidade antes de salvar. ${unitWarnings.map((item) => item.message).join(" ")} Se o laudo confirma o valor, clique em "Confirmar e salvar".`);
+      fail(
+        firstWarning.code,
+        `Confira a unidade antes de salvar. ${unitWarnings.map((item) => item.message).join(" ")} Se o laudo confirma o valor, clique em "Confirmar e salvar".`,
+      );
       return;
     }
     onSubmit({ collectedAt, values });
   }
 
   return (
-    <form onSubmit={handleSubmit} aria-labelledby={`${idPrefix}-title`} className="mt-2.5 space-y-2.5 rounded-xl border border-[#C3E7EC] bg-[#F8FCFD] p-2.5">
+    <form
+      onSubmit={handleSubmit}
+      aria-labelledby={`${idPrefix}-title`}
+      className="mt-2.5 space-y-2.5 rounded-xl border border-[#C3E7EC] bg-[#F8FCFD] p-2.5"
+    >
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h4 id={`${idPrefix}-title`} className="text-[11px] font-bold text-[#263547]">
             Valores do resultado{entry.panel === null ? "" : ` — ${entry.panel.displayPt}`}
           </h4>
-          <p className="text-[10px] text-[#263547]/80">Faixas de referência padrão de adultos: pendentes de validação clínica.</p>
+          <p className="text-[10px] text-[#263547]/80">
+            Faixas de referência padrão de adultos: pendentes de validação clínica.
+          </p>
         </div>
         <div>
-          <label htmlFor={`${idPrefix}-collected`} className="mb-0.5 block text-[11px] font-semibold text-[#263547]">
+          <label
+            htmlFor={`${idPrefix}-collected`}
+            className="mb-0.5 block text-[11px] font-semibold text-[#263547]"
+          >
             Data da coleta
           </label>
           <input
@@ -240,9 +283,15 @@ export function ExamResultValuesTable({ entry, isSaving, errorMessage, onSubmit,
         <table className="w-full border-collapse text-xs text-[#263547]">
           <thead>
             <tr className="text-left text-[10px] uppercase tracking-wide text-[#263547]/80">
-              <th scope="col" className="py-1 pr-2 font-semibold">Analito</th>
-              <th scope="col" className="py-1 pr-2 font-semibold">Valor e unidade</th>
-              <th scope="col" className="py-1 font-semibold">Referência</th>
+              <th scope="col" className="py-1 pr-2 font-semibold">
+                Analito
+              </th>
+              <th scope="col" className="py-1 pr-2 font-semibold">
+                Valor e unidade
+              </th>
+              <th scope="col" className="py-1 font-semibold">
+                Referência
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -295,7 +344,9 @@ export function ExamResultValuesTable({ entry, isSaving, errorMessage, onSubmit,
                           autoComplete="off"
                           enterKeyHint="next"
                           aria-labelledby={headerId}
-                          aria-describedby={unitWarning === null ? unitId : `${unitId} ${warningId}`}
+                          aria-describedby={
+                            unitWarning === null ? unitId : `${unitId} ${warningId}`
+                          }
                           aria-invalid={Number.isNaN(parsePtNumber(row.value)) ? true : undefined}
                           value={row.value}
                           onChange={(event) => {
@@ -317,7 +368,9 @@ export function ExamResultValuesTable({ entry, isSaving, errorMessage, onSubmit,
                       {arrow !== null && (
                         <span className="font-bold text-amber-800">
                           <span aria-hidden="true">{arrow}</span>
-                          <span className="sr-only">{arrow === "↑" ? "Acima da referência" : "Abaixo da referência"}</span>
+                          <span className="sr-only">
+                            {arrow === "↑" ? "Acima da referência" : "Abaixo da referência"}
+                          </span>
                         </span>
                       )}
                       {arrow === null && interpretation === "ABNORMAL" && (
@@ -331,7 +384,9 @@ export function ExamResultValuesTable({ entry, isSaving, errorMessage, onSubmit,
                         {unitWarning}
                       </p>
                     )}
-                    {unitHint !== null && <p className="mt-0.5 text-[10px] text-[#263547]/70">{unitHint}</p>}
+                    {unitHint !== null && (
+                      <p className="mt-0.5 text-[10px] text-[#263547]/70">{unitHint}</p>
+                    )}
                   </td>
                   <td className="py-1 tabular-nums text-[#263547]/70">
                     {editRanges && analyte.valueType === "QUANTITY" ? (
@@ -410,7 +465,10 @@ export function ExamResultValuesTable({ entry, isSaving, errorMessage, onSubmit,
       </div>
 
       {shownError !== null && (
-        <p role="alert" className="rounded-lg border border-red-300 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-900">
+        <p
+          role="alert"
+          className="rounded-lg border border-red-300 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-900"
+        >
           {shownError}
         </p>
       )}

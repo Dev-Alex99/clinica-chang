@@ -16,7 +16,10 @@ import type { EncounterQueueItem } from "./encounter-queue-items";
 import { assertValidEncounterTransition } from "./encounter-state-machine";
 import { emitQueueNotification } from "./sse-hub";
 
-export async function loadHydratedEncounter(dbOrTx: TenantTx, encounterId: string): Promise<EncounterQueueItem> {
+export async function loadHydratedEncounter(
+  dbOrTx: TenantTx,
+  encounterId: string,
+): Promise<EncounterQueueItem> {
   const [item] = await queryQueueItems(dbOrTx, eq(encounters.id, encounterId));
   if (item === undefined) {
     throw new EncounterNotFoundError(encounterId);
@@ -93,7 +96,12 @@ export async function transitionEncounterInTx(
   }
 
   const actorRole = actor.activeRole ?? actor.roles[0] ?? "UNKNOWN";
-  await syncAppointmentWithClosedEncounter(tx, updated, { actorId: actor.userId, actorRole, clientMeta, now });
+  await syncAppointmentWithClosedEncounter(tx, updated, {
+    actorId: actor.userId,
+    actorRole,
+    clientMeta,
+    now,
+  });
 
   await recordAuditEvent(tx, {
     actorId: actor.userId,

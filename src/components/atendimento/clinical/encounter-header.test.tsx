@@ -1,7 +1,13 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { encounter, ENCOUNTER_ID, jsonResponse, PATIENT_ID, patientSummary } from "@/test/fixtures/clinical-workspace";
+import {
+  encounter,
+  ENCOUNTER_ID,
+  jsonResponse,
+  PATIENT_ID,
+  patientSummary,
+} from "@/test/fixtures/clinical-workspace";
 import { EncounterHeader } from "./encounter-header";
 
 const SUMMARY_URL = `/api/v1/patients/${PATIENT_ID}/summary?encounterId=${ENCOUNTER_ID}`;
@@ -27,9 +33,27 @@ const summaryWithHistory = patientSummary({
       primaryCid10: { code: "I10", description: "Hipertensão essencial (primária)" },
     },
     lastVitals: [
-      { code: "BP_SYSTOLIC", value: 128, unit: "mm[Hg]", measuredAt: "2026-11-20T14:30:00.000Z", source: "CONSULTATION" },
-      { code: "WEIGHT", value: 81.5, unit: "kg", measuredAt: "2026-11-20T14:30:00.000Z", source: "CONSULTATION" },
-      { code: "HEIGHT", value: 176, unit: "cm", measuredAt: "2026-11-20T14:30:00.000Z", source: "CONSULTATION" },
+      {
+        code: "BP_SYSTOLIC",
+        value: 128,
+        unit: "mm[Hg]",
+        measuredAt: "2026-11-20T14:30:00.000Z",
+        source: "CONSULTATION",
+      },
+      {
+        code: "WEIGHT",
+        value: 81.5,
+        unit: "kg",
+        measuredAt: "2026-11-20T14:30:00.000Z",
+        source: "CONSULTATION",
+      },
+      {
+        code: "HEIGHT",
+        value: 176,
+        unit: "cm",
+        measuredAt: "2026-11-20T14:30:00.000Z",
+        source: "CONSULTATION",
+      },
     ],
     activeProblems: [
       {
@@ -42,7 +66,13 @@ const summaryWithHistory = patientSummary({
       },
     ],
     currentMedications: [
-      { id: "0193a1b2-0000-7000-8000-000000000032", name: "Losartana 50 mg", dosage: "1 comprimido", frequency: "1x ao dia", stopsOn: null },
+      {
+        id: "0193a1b2-0000-7000-8000-000000000032",
+        name: "Losartana 50 mg",
+        dosage: "1 comprimido",
+        frequency: "1x ao dia",
+        stopsOn: null,
+      },
     ],
     pendingResults: {
       awaitingResult: 2,
@@ -123,11 +153,19 @@ describe("EncounterHeader with the patient summary", () => {
     within(summary).getByText(/20\/11\/2026 · Clínica Geral · Dr\. João Chang · I10/);
     within(summary).getByText("Losartana 50 mg · 1 comprimido · 1x ao dia");
     within(summary).getByText("2 aguardando resultado · 1 para revisar");
-    const hemogram = within(summary).getByText(/Hemograma completo/).closest("li");
-    const potassium = within(summary).getByText(/Potássio/).closest("li");
-    expect(hemogram === null ? null : within(hemogram).queryByText("Valores alterados")).not.toBeNull();
+    const hemogram = within(summary)
+      .getByText(/Hemograma completo/)
+      .closest("li");
+    const potassium = within(summary)
+      .getByText(/Potássio/)
+      .closest("li");
+    expect(
+      hemogram === null ? null : within(hemogram).queryByText("Valores alterados"),
+    ).not.toBeNull();
     expect(hemogram === null ? null : within(hemogram).queryByText("Valor crítico")).toBeNull();
-    expect(potassium === null ? null : within(potassium).queryByText("Valor crítico")).not.toBeNull();
+    expect(
+      potassium === null ? null : within(potassium).queryByText("Valor crítico"),
+    ).not.toBeNull();
 
     const vitals = within(summary).getByRole("region", { name: "Últimos sinais vitais" });
     expect(within(vitals).getByText("PA Sistólica (mmHg)")).toBeDefined();
@@ -170,16 +208,24 @@ describe("EncounterHeader with the patient summary", () => {
     await within(summary).findByText("Hipertensão arterial");
 
     await user.click(within(summary).getByRole("button", { name: "+ Condição" }));
-    await user.type(within(summary).getByRole("combobox", { name: "Condição crônica" }), "Diabetes tipo 2");
+    await user.type(
+      within(summary).getByRole("combobox", { name: "Condição crônica" }),
+      "Diabetes tipo 2",
+    );
     await user.click(within(summary).getByRole("button", { name: "Salvar" }));
 
     await within(summary).findByText("Diabetes tipo 2");
-    const post = fetchMock.mock.calls.find(([input, init]) => String(input) === CONDITIONS_URL && init?.method === "POST");
-    expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ description: "Diabetes tipo 2", clinicalStatus: "ACTIVE" });
+    const post = fetchMock.mock.calls.find(
+      ([input, init]) => String(input) === CONDITIONS_URL && init?.method === "POST",
+    );
+    expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({
+      description: "Diabetes tipo 2",
+      clinicalStatus: "ACTIVE",
+    });
     expect(requestedUrls(fetchMock).filter((url) => url === SUMMARY_URL)).toHaveLength(2);
   });
 
-  it("folds the summary behind \"Ver resumo\", which Alt+S also toggles", async () => {
+  it('folds the summary behind "Ver resumo", which Alt+S also toggles', async () => {
     stubApi([summaryWithHistory]);
     renderHeader();
     const toggle = await screen.findByRole("button", { name: "Ver resumo" });

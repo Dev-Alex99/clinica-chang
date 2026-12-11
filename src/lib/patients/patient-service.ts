@@ -129,9 +129,7 @@ function extractPgErrorDetails(error: unknown): PgErrorDetails {
 
   if ("code" in error && typeof error.code === "string") {
     const constraint =
-      "constraint" in error && typeof error.constraint === "string"
-        ? error.constraint
-        : undefined;
+      "constraint" in error && typeof error.constraint === "string" ? error.constraint : undefined;
     return constraint !== undefined ? { code: error.code, constraint } : { code: error.code };
   }
 
@@ -273,11 +271,7 @@ export async function getPatientById(
   const mayReadClinicalAlerts = canAccessResource(actor, "clinical_alerts", "read");
 
   return scope.run(async (tx) => {
-    const [patient] = await tx
-      .select()
-      .from(patients)
-      .where(eq(patients.id, patientId))
-      .limit(1);
+    const [patient] = await tx.select().from(patients).where(eq(patients.id, patientId)).limit(1);
 
     if (patient === undefined) {
       throw new PatientNotFoundError(patientId);
@@ -298,10 +292,7 @@ export async function getPatientById(
           })
           .from(patientAllergies)
           .where(
-            and(
-              eq(patientAllergies.patientId, patient.id),
-              eq(patientAllergies.status, "ACTIVE"),
-            ),
+            and(eq(patientAllergies.patientId, patient.id), eq(patientAllergies.status, "ACTIVE")),
           )
           .orderBy(desc(patientAllergies.recordedAt))
       : null;
@@ -453,10 +444,7 @@ export async function updatePatient(
             ? parsed.motherName
             : existing.motherName;
 
-      if (
-        parsed.motherName === null &&
-        parsed.motherNameUnknown !== true
-      ) {
+      if (parsed.motherName === null && parsed.motherNameUnknown !== true) {
         throw new ZodError([
           {
             code: ZodIssueCode.custom,

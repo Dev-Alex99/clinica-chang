@@ -15,11 +15,21 @@ describe("Pediatria growth summary (spec 04, ticket 09)", () => {
       />,
     );
 
-    const table = await screen.findByRole("table", { name: "Escore Z e percentil das medidas desta consulta" });
-    expect(screen.getByText(/Idade corrigida: 0 dias \(prematuridade de 10 semanas\)/)).toBeDefined();
+    const table = await screen.findByRole("table", {
+      name: "Escore Z e percentil das medidas desta consulta",
+    });
+    expect(
+      screen.getByText(/Idade corrigida: 0 dias \(prematuridade de 10 semanas\)/),
+    ).toBeDefined();
     const weight = within(table).getByRole("row", { name: /Peso para a idade/ });
-    expect(within(weight).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["3,3 kg", "0,00", "P50"]);
-    expect(within(table).getByRole("row", { name: /Perímetro cefálico para a idade/ })).toBeDefined();
+    expect(
+      within(weight)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    ).toEqual(["3,3 kg", "0,00", "P50"]);
+    expect(
+      within(table).getByRole("row", { name: /Perímetro cefálico para a idade/ }),
+    ).toBeDefined();
   });
 
   it("shows neither the corrected age nor the head circumference after the second birthday", async () => {
@@ -31,14 +41,17 @@ describe("Pediatria growth summary (spec 04, ticket 09)", () => {
       />,
     );
 
-    const table = await screen.findByRole("table", { name: "Escore Z e percentil das medidas desta consulta" });
+    const table = await screen.findByRole("table", {
+      name: "Escore Z e percentil das medidas desta consulta",
+    });
     expect(screen.queryByText(/Idade corrigida/)).toBeNull();
     expect(within(table).queryByRole("row", { name: /Perímetro cefálico/ })).toBeNull();
-    expect(within(table).getAllByRole("row").slice(1).map((row) => within(row).getByRole("rowheader").textContent)).toEqual([
-      "Peso para a idade",
-      "Comprimento/estatura para a idade",
-      "IMC para a idade",
-    ]);
+    expect(
+      within(table)
+        .getAllByRole("row")
+        .slice(1)
+        .map((row) => within(row).getByRole("rowheader").textContent),
+    ).toEqual(["Peso para a idade", "Comprimento/estatura para a idade", "IMC para a idade"]);
   });
 
   it("reads no WHO z-score before term-equivalent age and points to the preterm curves (review I9)", async () => {
@@ -50,7 +63,11 @@ describe("Pediatria growth summary (spec 04, ticket 09)", () => {
       />,
     );
 
-    expect(await screen.findByText(/Antes do termo corrigido: usar curvas de prematuro \(Fenton\/INTERGROWTH-21st\)/)).toBeDefined();
+    expect(
+      await screen.findByText(
+        /Antes do termo corrigido: usar curvas de prematuro \(Fenton\/INTERGROWTH-21st\)/,
+      ),
+    ).toBeDefined();
     expect(screen.getByText(/faltam 6 dias para o termo corrigido/)).toBeDefined();
     expect(screen.queryByRole("table")).toBeNull();
   });
@@ -63,7 +80,11 @@ describe("Pediatria growth summary (spec 04, ticket 09)", () => {
         values={{}}
       />,
     );
-    expect(screen.getByText(/Registre peso, comprimento\/estatura ou perímetro cefálico em Sinais vitais/)).toBeDefined();
+    expect(
+      screen.getByText(
+        /Registre peso, comprimento\/estatura ou perímetro cefálico em Sinais vitais/,
+      ),
+    ).toBeDefined();
     expect(screen.queryByRole("table")).toBeNull();
   });
 });

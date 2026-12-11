@@ -29,7 +29,8 @@ export function useQuickReturnSchedule({ encounter, onScheduled }: UseQuickRetur
   const [defaultSpecialtyId, setDefaultSpecialtyId] = useState<string>(encounter.specialty.id);
 
   function open(daysOffset: number | null, specialtyId: string): void {
-    const safeDays = daysOffset !== null && Number.isInteger(daysOffset) && daysOffset >= 1 ? daysOffset : 0;
+    const safeDays =
+      daysOffset !== null && Number.isInteger(daysOffset) && daysOffset >= 1 ? daysOffset : 0;
     setDefaultDate(addDaysToIsoDate(getTodayBahiaDateString(), safeDays));
     setDefaultSpecialtyId(specialtyId.trim().length > 0 ? specialtyId : encounter.specialty.id);
     setIsOpen(true);

@@ -2,7 +2,12 @@ import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
-import type { FormDefinition, FormField, FormPatientContext, FormValues } from "@/lib/clinical/forms/form-definition";
+import type {
+  FormDefinition,
+  FormField,
+  FormPatientContext,
+  FormValues,
+} from "@/lib/clinical/forms/form-definition";
 import { renderInClinic } from "@/test/render-in-clinic";
 import { FormRenderer } from "./form-renderer";
 
@@ -11,11 +16,21 @@ const ADULT_WOMAN: FormPatientContext = { ageDays: 40 * 365, sex: "FEMALE" };
 const BABY: FormPatientContext = { ageDays: 200, sex: "FEMALE" };
 
 /** A definition that exists only in this test. */
-function formOf(fields: readonly FormField[], sectionVisibility?: FormDefinition["sections"][number]["visibility"]): FormDefinition {
+function formOf(
+  fields: readonly FormField[],
+  sectionVisibility?: FormDefinition["sections"][number]["visibility"],
+): FormDefinition {
   return {
     key: "CLINICA_GERAL",
     version: 99,
-    sections: [{ id: "main", titlePt: "Principal", fields, ...(sectionVisibility === undefined ? {} : { visibility: sectionVisibility }) }],
+    sections: [
+      {
+        id: "main",
+        titlePt: "Principal",
+        fields,
+        ...(sectionVisibility === undefined ? {} : { visibility: sectionVisibility }),
+      },
+    ],
   };
 }
 
@@ -48,7 +63,9 @@ function renderForm(
 describe("FormRenderer: one control per field kind, keyboard first (spec 04, D5)", () => {
   it("types a quantity of the catalog with its unit", async () => {
     const user = userEvent.setup();
-    const { changes } = renderForm(formOf([{ kind: "quantity", id: "weight", labelPt: "Peso", observationCode: "WEIGHT" }]));
+    const { changes } = renderForm(
+      formOf([{ kind: "quantity", id: "weight", labelPt: "Peso", observationCode: "WEIGHT" }]),
+    );
 
     await user.tab();
     await user.keyboard("72,5");
@@ -110,8 +127,13 @@ describe("FormRenderer: one control per field kind, keyboard first (spec 04, D5)
 
   it("chooses from a list when a coded field has many answers", async () => {
     const user = userEvent.setup();
-    const options = ["A", "B", "C", "D", "E", "F"].map((code) => ({ code, labelPt: `Opção ${code}` }));
-    const { changes } = renderForm(formOf([{ kind: "coded", id: "grade", labelPt: "Grau", options }]));
+    const options = ["A", "B", "C", "D", "E", "F"].map((code) => ({
+      code,
+      labelPt: `Opção ${code}`,
+    }));
+    const { changes } = renderForm(
+      formOf([{ kind: "coded", id: "grade", labelPt: "Grau", options }]),
+    );
 
     await user.selectOptions(screen.getByLabelText("Grau"), "Opção F");
 
@@ -130,7 +152,16 @@ describe("FormRenderer: one control per field kind, keyboard first (spec 04, D5)
   it("writes text and stores a cleared text as empty", async () => {
     const user = userEvent.setup();
     const { changes } = renderForm(
-      formOf([{ kind: "text", id: "exam", labelPt: "Exame", maxLength: 100, copyForward: true, multiline: true }]),
+      formOf([
+        {
+          kind: "text",
+          id: "exam",
+          labelPt: "Exame",
+          maxLength: 100,
+          copyForward: true,
+          multiline: true,
+        },
+      ]),
     );
 
     await user.type(screen.getByLabelText("Exame"), "Ok");
@@ -169,7 +200,13 @@ describe("FormRenderer: one control per field kind, keyboard first (spec 04, D5)
     const { changes } = renderForm(
       formOf([
         { kind: "date", id: "lastPeriod", labelPt: "DUM" },
-        { kind: "computed", id: "dating", labelPt: "IG pela DUM", compute: "naegele_lmp", inputs: { lmp: "lastPeriod" } },
+        {
+          kind: "computed",
+          id: "dating",
+          labelPt: "IG pela DUM",
+          compute: "naegele_lmp",
+          inputs: { lmp: "lastPeriod" },
+        },
       ]),
     );
     const output = screen.getByRole("status", { name: "IG pela DUM" });
@@ -190,7 +227,9 @@ describe("FormRenderer: one control per field kind, keyboard first (spec 04, D5)
           id: "pregnancies",
           labelPt: "Gestação",
           maxItems: 1,
-          fields: [{ kind: "text", id: "outcome", labelPt: "Desfecho", maxLength: 50, copyForward: false }],
+          fields: [
+            { kind: "text", id: "outcome", labelPt: "Desfecho", maxLength: 50, copyForward: false },
+          ],
         },
       ]),
     );
@@ -210,12 +249,28 @@ describe("FormRenderer: one control per field kind, keyboard first (spec 04, D5)
 
 describe("FormRenderer: visibility by age and sex", () => {
   const ageBounded = formOf([
-    { kind: "quantity", id: "headCircumference", labelPt: "Perímetro cefálico", observationCode: "HEAD_CIRCUMFERENCE", visibility: { maxAgeDays: 730 } },
-    { kind: "text", id: "occupation", labelPt: "Ocupação", maxLength: 50, copyForward: false, visibility: { minAgeDays: 5840 } },
+    {
+      kind: "quantity",
+      id: "headCircumference",
+      labelPt: "Perímetro cefálico",
+      observationCode: "HEAD_CIRCUMFERENCE",
+      visibility: { maxAgeDays: 730 },
+    },
+    {
+      kind: "text",
+      id: "occupation",
+      labelPt: "Ocupação",
+      maxLength: 50,
+      copyForward: false,
+      visibility: { minAgeDays: 5840 },
+    },
   ]);
-  const femaleSection = formOf([{ kind: "text", id: "menarche", labelPt: "Menarca", maxLength: 50, copyForward: false }], {
-    sex: "FEMALE",
-  });
+  const femaleSection = formOf(
+    [{ kind: "text", id: "menarche", labelPt: "Menarca", maxLength: 50, copyForward: false }],
+    {
+      sex: "FEMALE",
+    },
+  );
   const femaleField = formOf([
     { kind: "text", id: "note", labelPt: "Nota", maxLength: 50, copyForward: false },
     { kind: "date", id: "lastPeriod", labelPt: "DUM", visibility: { sex: "FEMALE" } },
@@ -240,7 +295,14 @@ describe("FormRenderer: visibility by age and sex", () => {
 
   it("shows a field to any of its listed sexes and hides it from the others", () => {
     const notMale = formOf([
-      { kind: "text", id: "contraception", labelPt: "Contracepção", maxLength: 50, copyForward: false, visibility: { sexes: ["FEMALE", "INTERSEX", "UNKNOWN"] } },
+      {
+        kind: "text",
+        id: "contraception",
+        labelPt: "Contracepção",
+        maxLength: 50,
+        copyForward: false,
+        visibility: { sexes: ["FEMALE", "INTERSEX", "UNKNOWN"] },
+      },
     ]);
     renderForm(notMale, { patient: { ageDays: 40 * 365, sex: "INTERSEX" } });
     expect(screen.getByLabelText("Contracepção")).toBeDefined();

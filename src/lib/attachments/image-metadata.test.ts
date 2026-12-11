@@ -28,7 +28,18 @@ function jpeg(...parts: number[][]): Uint8Array {
 /** A PNG chunk: big-endian length, type, data and a (here unchecked) CRC. */
 function chunk(type: string, data: readonly number[]): number[] {
   const length = data.length;
-  return [length >>> 24, (length >> 16) & 0xff, (length >> 8) & 0xff, length & 0xff, ...ascii(type), ...data, 1, 2, 3, 4];
+  return [
+    length >>> 24,
+    (length >> 16) & 0xff,
+    (length >> 8) & 0xff,
+    length & 0xff,
+    ...ascii(type),
+    ...data,
+    1,
+    2,
+    3,
+    4,
+  ];
 }
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -42,9 +53,22 @@ function png(...parts: number[][]): Uint8Array {
 
 describe("withoutImageMetadata (review N15)", () => {
   it("drops a JPEG's EXIF, XMP, IPTC and comments and keeps the image, its ICC profile and the scan byte for byte", () => {
-    const original = jpeg(SOI, APP0_JFIF, APP1_EXIF, APP2_ICC, APP1_XMP, APP13_IPTC, COMMENT, DQT, SOS, EOI);
+    const original = jpeg(
+      SOI,
+      APP0_JFIF,
+      APP1_EXIF,
+      APP2_ICC,
+      APP1_XMP,
+      APP13_IPTC,
+      COMMENT,
+      DQT,
+      SOS,
+      EOI,
+    );
 
-    expect(withoutImageMetadata(original, "image/jpeg")).toEqual(jpeg(SOI, APP0_JFIF, APP2_ICC, DQT, SOS, EOI));
+    expect(withoutImageMetadata(original, "image/jpeg")).toEqual(
+      jpeg(SOI, APP0_JFIF, APP2_ICC, DQT, SOS, EOI),
+    );
   });
 
   it("returns a JPEG without metadata unchanged", () => {
@@ -66,7 +90,9 @@ describe("withoutImageMetadata (review N15)", () => {
       IEND,
     );
 
-    expect(withoutImageMetadata(original, "image/png")).toEqual(png(PNG_SIGNATURE, IHDR, IDAT, IEND));
+    expect(withoutImageMetadata(original, "image/png")).toEqual(
+      png(PNG_SIGNATURE, IHDR, IDAT, IEND),
+    );
   });
 
   it("refuses a truncated or malformed file instead of storing it unchecked", () => {

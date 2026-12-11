@@ -43,7 +43,10 @@ export function useEncounterTransition({
 
       const json: unknown = await response.json().catch(() => null);
       if (!response.ok) {
-        showFeedback(extractApiErrorMessage(json, "Não foi possível atualizar o status do atendimento."), null);
+        showFeedback(
+          extractApiErrorMessage(json, "Não foi possível atualizar o status do atendimento."),
+          null,
+        );
         return;
       }
 

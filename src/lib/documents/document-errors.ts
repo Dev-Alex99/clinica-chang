@@ -17,8 +17,7 @@ export class DocumentRevokedError extends Error {
   public readonly statusCode = 410 as const;
   public readonly code = "DOCUMENT_REVOKED" as const;
   public readonly documentId: string;
-  public readonly userMessagePtBr =
-    "Este documento foi anulado e não pode mais ser impresso.";
+  public readonly userMessagePtBr = "Este documento foi anulado e não pode mais ser impresso.";
 
   constructor(documentId: string) {
     super(`Clinical document ${documentId} has been revoked`);

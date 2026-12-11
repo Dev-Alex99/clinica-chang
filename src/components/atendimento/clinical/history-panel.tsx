@@ -12,11 +12,7 @@ interface HistoryPanelProps {
   readonly onCountChange?: (count: number) => void;
 }
 
-export function HistoryPanel({
-  patientId,
-  currentEncounterId,
-  onCountChange,
-}: HistoryPanelProps) {
+export function HistoryPanel({ patientId, currentEncounterId, onCountChange }: HistoryPanelProps) {
   const [records, setRecords] = useState<readonly ClinicalRecordDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -74,9 +70,7 @@ export function HistoryPanel({
   return (
     <section className="p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-bold text-[#263547]">
-          Consultas Anteriores
-        </h3>
+        <h3 className="text-sm font-bold text-[#263547]">Consultas Anteriores</h3>
         <div className="flex items-center gap-1.5">
           <a
             href={`/api/v1/patients/${patientId}/export`}
@@ -139,9 +133,7 @@ export function HistoryPanel({
               <article
                 key={record.id}
                 className={`overflow-hidden rounded-xl border transition-colors ${
-                  isCurrent
-                    ? "border-[#1E7A84] bg-[#E6F6F8]/35"
-                    : "border-[#C3E7EC] bg-white"
+                  isCurrent ? "border-[#1E7A84] bg-[#E6F6F8]/35" : "border-[#C3E7EC] bg-white"
                 }`}
               >
                 <button
@@ -174,9 +166,7 @@ export function HistoryPanel({
                     </div>
 
                     <p className="truncate text-xs text-[#263547]/80">
-                      <span className="font-semibold text-[#1E7A84]">
-                        {record.specialtyNamePt}
-                      </span>{" "}
+                      <span className="font-semibold text-[#1E7A84]">{record.specialtyNamePt}</span>{" "}
                       • {record.professional.fullName}
                     </p>
 
@@ -296,9 +286,7 @@ export function HistoryPanel({
                               className="rounded-lg border border-amber-200 bg-amber-50/70 p-2 text-[11px]"
                             >
                               <div className="flex flex-wrap items-center justify-between gap-1">
-                                <span className="font-bold text-amber-950">
-                                  {addendum.reason}
-                                </span>
+                                <span className="font-bold text-amber-950">{addendum.reason}</span>
                                 <span className="tabular-nums text-amber-900/75">
                                   {formatDateTimeBahia(addendum.createdAt)}
                                 </span>

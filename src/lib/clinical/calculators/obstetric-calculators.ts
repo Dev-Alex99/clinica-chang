@@ -28,7 +28,11 @@ function utcDayNumber(isoDate: string): number | null {
   const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
   const time = Date.UTC(year, month - 1, day);
   const date = new Date(time);
-  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
     return null;
   }
   return time / MS_PER_DAY;
@@ -65,7 +69,9 @@ export interface LmpDating {
  * Ministry of Health, *Cadernos de Atenção Básica* 32, 2012) can differ by up to 3 days.
  * An LMP after the reference date, or more than 44w0d before it, is out of range.
  */
-export function gestationalAgeByLmp(input: LmpInput): CalculatorResult<LmpDating, "lmp" | "referenceDate"> {
+export function gestationalAgeByLmp(
+  input: LmpInput,
+): CalculatorResult<LmpDating, "lmp" | "referenceDate"> {
   const lmpDay = utcDayNumber(input.lmp);
   if (lmpDay === null) return { status: "INVALID_INPUT", input: "lmp" };
   const referenceDay = utcDayNumber(input.referenceDate);
@@ -73,7 +79,13 @@ export function gestationalAgeByLmp(input: LmpInput): CalculatorResult<LmpDating
 
   const totalDays = referenceDay - lmpDay;
   if (totalDays < 0 || totalDays > LMP_MAX_GESTATIONAL_AGE_DAYS) {
-    return { status: "OUT_OF_RANGE", input: "lmp", min: 0, max: LMP_MAX_GESTATIONAL_AGE_DAYS, unit: "d" };
+    return {
+      status: "OUT_OF_RANGE",
+      input: "lmp",
+      min: 0,
+      max: LMP_MAX_GESTATIONAL_AGE_DAYS,
+      unit: "d",
+    };
   }
   return {
     status: "OK",
@@ -123,7 +135,11 @@ export interface CrownRumpLengthInput {
 export function gestationalAgeByCrownRumpLength(
   input: CrownRumpLengthInput,
 ): CalculatorResult<GestationalAge, "crownRumpLengthMm"> {
-  const refusal = measurementRefusal("crownRumpLengthMm", input.crownRumpLengthMm, CROWN_RUMP_LENGTH_RANGE_MM);
+  const refusal = measurementRefusal(
+    "crownRumpLengthMm",
+    input.crownRumpLengthMm,
+    CROWN_RUMP_LENGTH_RANGE_MM,
+  );
   if (refusal !== null) return refusal;
   const days = 8.052 * Math.sqrt(1.037 * input.crownRumpLengthMm) + 23.73;
   return { status: "OK", value: gestationalAgeOfDays(Math.round(days)) };
@@ -138,7 +154,10 @@ export type FetalBiometryParameter = (typeof FETAL_BIOMETRY_PARAMETERS)[number];
  * mm: the whole millimetres whose GA lies within 14–42 weeks, the span of the study population.
  */
 const HADLOCK_BIOMETRY: Readonly<
-  Record<FetalBiometryParameter, { readonly rangeMm: ValidityInterval; readonly weeks: (cm: number) => number }>
+  Record<
+    FetalBiometryParameter,
+    { readonly rangeMm: ValidityInterval; readonly weeks: (cm: number) => number }
+  >
 > = {
   BPD: { rangeMm: { min: 24, max: 101 }, weeks: (cm) => 9.54 + 1.482 * cm + 0.1676 * cm ** 2 },
   HC: { rangeMm: { min: 90, max: 357 }, weeks: (cm) => 8.96 + 0.54 * cm + 0.0003 * cm ** 3 },
@@ -162,7 +181,9 @@ export interface FetalBiometryInput {
  * analysis of multiple fetal growth parameters. *Radiology* 1984;152(2):497–501 (coefficients for
  * BPD, HC, AC and FL in cm, GA in weeks).
  */
-export function gestationalAgeByFetalBiometry(input: FetalBiometryInput): CalculatorResult<GestationalAge, "valueMm"> {
+export function gestationalAgeByFetalBiometry(
+  input: FetalBiometryInput,
+): CalculatorResult<GestationalAge, "valueMm"> {
   const formula = HADLOCK_BIOMETRY[input.parameter];
   const refusal = measurementRefusal("valueMm", input.valueMm, formula.rangeMm);
   if (refusal !== null) return refusal;
@@ -178,7 +199,10 @@ export interface FetalBiometry {
 
 type FetalBiometryField = keyof FetalBiometry;
 
-const BIOMETRY_FIELD_PARAMETERS: readonly (readonly [FetalBiometryField, FetalBiometryParameter])[] = [
+const BIOMETRY_FIELD_PARAMETERS: readonly (readonly [
+  FetalBiometryField,
+  FetalBiometryParameter,
+])[] = [
   ["biparietalDiameterMm", "BPD"],
   ["headCircumferenceMm", "HC"],
   ["abdominalCircumferenceMm", "AC"],
@@ -186,7 +210,9 @@ const BIOMETRY_FIELD_PARAMETERS: readonly (readonly [FetalBiometryField, FetalBi
 ];
 
 /** The first measurement outside its Hadlock validity interval, as the result to return. */
-function biometryRefusal(biometry: FetalBiometry): CalculatorResult<never, FetalBiometryField> | null {
+function biometryRefusal(
+  biometry: FetalBiometry,
+): CalculatorResult<never, FetalBiometryField> | null {
   for (const [field, parameter] of BIOMETRY_FIELD_PARAMETERS) {
     const refusal = measurementRefusal(field, biometry[field], HADLOCK_BIOMETRY[parameter].rangeMm);
     if (refusal !== null) return refusal;
@@ -207,7 +233,10 @@ export function gestationalAgeByCombinedBiometry(
   const refusal = biometryRefusal(biometry);
   if (refusal !== null) return refusal;
   const [bpd, hc, ac, fl] = centimetresOf(biometry);
-  return { status: "OK", value: gestationalAgeOfWeeks(10.85 + 0.06 * hc * fl + 0.67 * bpd + 0.168 * ac) };
+  return {
+    status: "OK",
+    value: gestationalAgeOfWeeks(10.85 + 0.06 * hc * fl + 0.67 * bpd + 0.168 * ac),
+  };
 }
 
 function centimetresOf(biometry: FetalBiometry): readonly [number, number, number, number] {
@@ -238,6 +267,7 @@ export function estimatedFetalWeightByHadlock(
   const refusal = biometryRefusal(biometry);
   if (refusal !== null) return refusal;
   const [bpd, hc, ac, fl] = centimetresOf(biometry);
-  const log10Grams = 1.3596 - 0.00386 * ac * fl + 0.0064 * hc + 0.00061 * bpd * ac + 0.0424 * ac + 0.174 * fl;
+  const log10Grams =
+    1.3596 - 0.00386 * ac * fl + 0.0064 * hc + 0.00061 * bpd * ac + 0.0424 * ac + 0.174 * fl;
   return { status: "OK", value: { grams: Math.round(10 ** log10Grams) } };
 }

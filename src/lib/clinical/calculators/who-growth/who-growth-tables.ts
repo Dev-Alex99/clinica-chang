@@ -88,7 +88,10 @@ export function lmsAtAge(indicator: GrowthIndicator, sex: GrowthSex, ageDays: nu
   if (ageDays <= LAST_STANDARDS_DAY) {
     const row = STANDARDS.tables[sex][indicator][ageDays];
     if (row === undefined) return { kind: "AGE_ABOVE_TABLE" };
-    return { kind: "FOUND", value: { lms: toLms(row), reference: "WHO_CHILD_GROWTH_STANDARDS_2006" } };
+    return {
+      kind: "FOUND",
+      value: { lms: toLms(row), reference: "WHO_CHILD_GROWTH_STANDARDS_2006" },
+    };
   }
   if (!isReferenceIndicator(indicator)) return { kind: "AGE_ABOVE_TABLE" };
 
@@ -124,7 +127,11 @@ export function lastTableAgeDays(indicator: GrowthIndicator, sex: GrowthSex): nu
 }
 
 /** Source and attribution notices of the stored tables, for display next to a growth chart. */
-export const WHO_GROWTH_TABLE_SOURCES: ReadonlyArray<{ name: string; citation: string; attribution: string }> = [
+export const WHO_GROWTH_TABLE_SOURCES: ReadonlyArray<{
+  name: string;
+  citation: string;
+  attribution: string;
+}> = [
   { name: STANDARDS.name, citation: STANDARDS.citation, attribution: STANDARDS.attribution },
   { name: REFERENCE.name, citation: REFERENCE.citation, attribution: REFERENCE.attribution },
 ];

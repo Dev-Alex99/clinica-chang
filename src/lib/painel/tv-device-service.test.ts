@@ -73,7 +73,11 @@ describe("TV display device pairing service integration tests", () => {
 
   async function auditOf(action: "TV_DEVICE_PAIRED" | "TV_DEVICE_REVOKED", deviceId: string) {
     const [row] = await databases.owner
-      .select({ actorId: auditLogs.actorId, actorRole: auditLogs.actorRole, clinicId: auditLogs.clinicId })
+      .select({
+        actorId: auditLogs.actorId,
+        actorRole: auditLogs.actorRole,
+        clinicId: auditLogs.clinicId,
+      })
       .from(auditLogs)
       .where(
         and(
@@ -169,7 +173,13 @@ describe("TV display device pairing service integration tests", () => {
 
     // 5. Secretary revokes the TV
     const tRevoke = new Date("2026-11-28T15:10:00.000Z");
-    const revoked = await revokeTvDevice(clinic.scope, secretaryActor, paired.id, clientMeta, tRevoke);
+    const revoked = await revokeTvDevice(
+      clinic.scope,
+      secretaryActor,
+      paired.id,
+      clientMeta,
+      tRevoke,
+    );
     expect(revoked.status).toBe("REVOKED");
     expect(revoked.revokedAt?.toISOString()).toBe(tRevoke.toISOString());
 
@@ -230,7 +240,9 @@ describe("TV display device pairing service integration tests", () => {
         AuthorizationError,
       );
       await expect(
-        pairTvDeviceByCode(clinic.scope, unauthorizedActor, { code: requested.pairingCodeFormatted }),
+        pairTvDeviceByCode(clinic.scope, unauthorizedActor, {
+          code: requested.pairingCodeFormatted,
+        }),
       ).rejects.toBeInstanceOf(AuthorizationError);
       await expect(
         revokeTvDevice(clinic.scope, unauthorizedActor, paired.id, clientMeta),
@@ -271,6 +283,8 @@ describe("TV display device pairing service integration tests", () => {
     }
 
     const muchLater = new Date(pairedAt.getTime() + TV_DEVICE_IDLE_EXPIRY_MS + 1_000);
-    await expect(getTvDeviceByToken(requested.rawToken, databases.app, muchLater)).resolves.toBeNull();
+    await expect(
+      getTvDeviceByToken(requested.rawToken, databases.app, muchLater),
+    ).resolves.toBeNull();
   });
 });

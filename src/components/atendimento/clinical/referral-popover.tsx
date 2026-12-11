@@ -12,7 +12,6 @@ type ReferralPopoverMode = "INTERNAL_REFERRAL" | "RETURN_SUGGESTION";
 
 const RETURN_DAY_PRESETS: readonly number[] = [15, 30, 60];
 
-
 interface ScheduleReturnButtonProps {
   readonly onClick: () => void;
 }
@@ -264,9 +263,7 @@ export function ReferralPopover({
           className="absolute right-0 top-full z-40 mt-2 w-80 rounded-2xl border border-[#C3E7EC] bg-white p-3.5 shadow-lg sm:w-96"
         >
           <div className="mb-2.5 flex items-center justify-between gap-2">
-            <h3 className="text-xs font-bold text-[#263547]">
-              Notificar Recepção
-            </h3>
+            <h3 className="text-xs font-bold text-[#263547]">Notificar Recepção</h3>
             <button
               type="button"
               onClick={close}
@@ -462,9 +459,7 @@ export function ReferralPopover({
                   onClick={() => {
                     const parsed = Number.parseInt(returnDaysInput.trim(), 10);
                     const days =
-                      Number.isInteger(parsed) && parsed >= 1 && parsed <= 3650
-                        ? parsed
-                        : 30;
+                      Number.isInteger(parsed) && parsed >= 1 && parsed <= 3650 ? parsed : 30;
                     scheduleReturn(
                       days,
                       referralTargetSpecialtyId.trim().length > 0
@@ -481,9 +476,7 @@ export function ReferralPopover({
                   disabled={isSubmittingReferral}
                   className="w-full rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] px-3 py-1.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8] disabled:opacity-60"
                 >
-                  {isSubmittingReferral
-                    ? "Avisando recepção..."
-                    : "Avisar Recepção"}
+                  {isSubmittingReferral ? "Avisando recepção..." : "Avisar Recepção"}
                 </button>
               </div>
             ) : (

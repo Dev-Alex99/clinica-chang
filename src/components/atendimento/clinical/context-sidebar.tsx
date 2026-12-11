@@ -1,6 +1,14 @@
 "use client";
 
-import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { Ref } from "react";
 import type { BiologicalSex } from "@/db/schema/enums";
 import { DocumentsPanel } from "./documents-panel";
@@ -65,7 +73,10 @@ export const ContextSidebar = memo(function ContextSidebar({
   onInsertToSoap,
 }: ContextSidebarProps) {
   const primaryCid10Code = useDraftField(store, "primaryCid10Code");
-  const growthPatient = useMemo(() => ({ birthDate: patientBirthDate, sex: patientSex }), [patientBirthDate, patientSex]);
+  const growthPatient = useMemo(
+    () => ({ birthDate: patientBirthDate, sex: patientSex }),
+    [patientBirthDate, patientSex],
+  );
   const specialtyPayload = useDraftField(store, "specialtyPayload");
 
   const [activeTab, setActiveTab] = useState<ContextSidebarTab>("history");
@@ -97,7 +108,9 @@ export const ContextSidebar = memo(function ContextSidebar({
   }, []);
   const asideRef = useRef<HTMLElement | null>(null);
   const documentsRef = useRef<DocumentsPanelHandle | null>(null);
-  const [focusRequest, setFocusRequest] = useState<{ readonly type: MedicalDocumentType } | null>(null);
+  const [focusRequest, setFocusRequest] = useState<{ readonly type: MedicalDocumentType } | null>(
+    null,
+  );
   useImperativeHandle(ref, () => ({
     openDocument: (type) => {
       setActiveTab("documents");
@@ -112,7 +125,9 @@ export const ContextSidebar = memo(function ContextSidebar({
     }
     const aside = asideRef.current;
     const selector = DOCUMENT_FOCUS_SELECTOR[focusRequest.type];
-    const target = (selector === undefined ? null : aside?.querySelector<HTMLElement>(selector)) ?? aside?.querySelector<HTMLElement>("#doc-type");
+    const target =
+      (selector === undefined ? null : aside?.querySelector<HTMLElement>(selector)) ??
+      aside?.querySelector<HTMLElement>("#doc-type");
     target?.focus();
   }, [focusRequest]);
 

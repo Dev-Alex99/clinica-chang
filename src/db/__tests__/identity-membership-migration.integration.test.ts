@@ -77,11 +77,10 @@ describe("identity membership migration (sessions and per-clinic identity unique
         [secondClinicId],
       );
       for (const clinicId of [LEGACY_CLINIC_ID, secondClinicId]) {
-        await client.query("INSERT INTO user_roles (id, clinic_id, user_id, role) VALUES ($1, $2, $3, 'DOCTOR')", [
-          generateUuidV7(),
-          clinicId,
-          userId,
-        ]);
+        await client.query(
+          "INSERT INTO user_roles (id, clinic_id, user_id, role) VALUES ($1, $2, $3, 'DOCTOR')",
+          [generateUuidV7(), clinicId, userId],
+        );
         await client.query(
           `INSERT INTO professionals (id, clinic_id, user_id, council_type, council_number, cbo_code, signature_title_pt)
            VALUES ($1, $2, $3, 'CRM', '12345', '225125', 'Dra. Identidade')`,
@@ -90,9 +89,10 @@ describe("identity membership migration (sessions and per-clinic identity unique
       }
       // The application role reaches the memberships only through the SECURITY DEFINER function.
       await client.query("SET ROLE clinica_chang_app");
-      const result = await client.query<{ clinic_id: string }>("SELECT clinic_id FROM list_user_clinics($1)", [
-        userId,
-      ]);
+      const result = await client.query<{ clinic_id: string }>(
+        "SELECT clinic_id FROM list_user_clinics($1)",
+        [userId],
+      );
       return result.rows.map((row) => row.clinic_id).sort();
     });
 

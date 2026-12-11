@@ -50,7 +50,10 @@ describe("extractCopyForwardSections (spec 03, D7)", () => {
       },
       "ULTRASSONOGRAFIA",
     );
-    expect(sections).toEqual({ subjective: "Dor em hipocôndrio direito.", equipment: "GE Logiq P9" });
+    expect(sections).toEqual({
+      subjective: "Dor em hipocôndrio direito.",
+      equipment: "GE Logiq P9",
+    });
   });
 
   // Spec 04, D7: courses and the anaphylaxis plan document replace those v1 fields.
@@ -62,7 +65,12 @@ describe("extractCopyForwardSections (spec 03, D7)", () => {
         schemaVersion: 1,
         triggers: ["Ácaros"],
         prickTestResults: [{ allergen: "D. pteronyssinus", whealMm: 8, positive: true }],
-        immunotherapyProtocol: { vaccineName: "Ácaros mix", dose: "0,5 mL", batch: "L123", nextDoseDate: "2026-12-20" },
+        immunotherapyProtocol: {
+          vaccineName: "Ácaros mix",
+          dose: "0,5 mL",
+          batch: "L123",
+          nextDoseDate: "2026-12-20",
+        },
         anaphylaxisActionPlan: "Adrenalina IM.",
       },
       "ALERGOLOGIA",

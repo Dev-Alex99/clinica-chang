@@ -1,6 +1,9 @@
 import { openExamResultForReview } from "@/lib/clinical/exam-result-review-access";
 import { getProfessionalAgenda } from "@/lib/home/professional-agenda-service";
-import { countProfessionalInbox, getProfessionalInbox } from "@/lib/home/professional-inbox-service";
+import {
+  countProfessionalInbox,
+  getProfessionalInbox,
+} from "@/lib/home/professional-inbox-service";
 import { openOwnDraftForCompletion } from "@/lib/home/unsigned-draft-access";
 import { PROBE_CLIENT_META as META } from "../service-probe";
 import type { ServiceProbe } from "../service-probe";

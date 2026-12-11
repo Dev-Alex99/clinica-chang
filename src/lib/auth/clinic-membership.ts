@@ -21,7 +21,10 @@ const membershipRowSchema = z.object({ clinic_id: z.string(), display_name: z.st
  * Active clinics where the user holds at least one role (spec 02, D3). Runs before any clinic is
  * chosen, so it goes through the `SECURITY DEFINER` function instead of the RLS-protected tables.
  */
-export async function listUserClinics(db: DbOrTx, userId: string): Promise<readonly ClinicMembership[]> {
+export async function listUserClinics(
+  db: DbOrTx,
+  userId: string,
+): Promise<readonly ClinicMembership[]> {
   const result = await db.execute(
     sql`SELECT clinic_id, display_name FROM list_user_clinics(${userId}::uuid)`,
   );

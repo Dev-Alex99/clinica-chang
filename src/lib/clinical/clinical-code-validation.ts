@@ -37,11 +37,15 @@ export async function validateCid10CodesExist(
   const activity = new Map(found.map((row) => [row.code, row.isActive]));
   const missing = codeList.filter((code) => !activity.has(code));
   if (missing.length > 0) {
-    throw new ClinicalValidationError(`Código(s) CID-10 não encontrado(s) no catálogo: ${missing.join(", ")}.`);
+    throw new ClinicalValidationError(
+      `Código(s) CID-10 não encontrado(s) no catálogo: ${missing.join(", ")}.`,
+    );
   }
   const inactive = codeList.filter((code) => activity.get(code) === false);
   if (inactive.length > 0) {
-    throw new ClinicalValidationError(`Código(s) CID-10 inativo(s) no catálogo: ${inactive.join(", ")}.`);
+    throw new ClinicalValidationError(
+      `Código(s) CID-10 inativo(s) no catálogo: ${inactive.join(", ")}.`,
+    );
   }
 }
 

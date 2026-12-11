@@ -95,7 +95,9 @@ describe("waiting-room TVs per clinic (clinica_chang_test)", () => {
 
   it("does not let clinic B claim, list or revoke a TV already paired with clinic A", async () => {
     const pairing = await requestTvPairing(databases.app);
-    const paired = await pairTvDeviceByCode(clinicA.scope, secretaryA, { code: pairing.pairingCodeFormatted });
+    const paired = await pairTvDeviceByCode(clinicA.scope, secretaryA, {
+      code: pairing.pairingCodeFormatted,
+    });
 
     await expect(
       pairTvDeviceByCode(clinicB.scope, secretaryB, { code: pairing.pairingCodeFormatted }),
@@ -104,7 +106,9 @@ describe("waiting-room TVs per clinic (clinica_chang_test)", () => {
 
     const listedByB = await listTvDevices(clinicB.scope, secretaryB);
     expect(listedByB.map((tv) => tv.id)).not.toContain(paired.id);
-    expect((await listTvDevices(clinicA.scope, secretaryA)).map((tv) => tv.id)).toContain(paired.id);
+    expect((await listTvDevices(clinicA.scope, secretaryA)).map((tv) => tv.id)).toContain(
+      paired.id,
+    );
 
     await expect(revokeTvDevice(clinicB.scope, secretaryB, paired.id)).rejects.toBeInstanceOf(
       TvDeviceNotFoundError,
@@ -126,7 +130,10 @@ describe("waiting-room TVs per clinic (clinica_chang_test)", () => {
     await pairTvDeviceByCode(clinic.scope, staff, { code: pairing.pairingCodeFormatted });
     expect((await pairedDevice(pairing.rawToken)).scope.clinicId).toBe(clinic.clinicId);
 
-    await databases.owner.update(clinics).set({ status: "SUSPENDED" }).where(eq(clinics.id, clinic.clinicId));
+    await databases.owner
+      .update(clinics)
+      .set({ status: "SUSPENDED" })
+      .where(eq(clinics.id, clinic.clinicId));
 
     expect(await getTvDeviceByToken(pairing.rawToken, databases.app)).toBeNull();
   });

@@ -16,7 +16,8 @@ const plusJakartaSans = localFont({
 export function generateMetadata(): Metadata {
   return {
     title: `${getPlatformName()} — Gestão Clínica`,
-    description: "Plataforma de recepção, agenda, encaminhamento em tempo real e prontuário eletrônico.",
+    description:
+      "Plataforma de recepção, agenda, encaminhamento em tempo real e prontuário eletrônico.",
     robots: { index: false, follow: false },
   };
 }

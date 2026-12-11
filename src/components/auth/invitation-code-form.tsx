@@ -55,7 +55,9 @@ export function InvitationCodeForm({ navigate }: InvitationCodeFormProps) {
         setNeedsNewPassword(true);
       }
       setErrorMessage(
-        parsedError.success ? parsedError.data.error.message : "Não foi possível aceitar o convite. Tente novamente.",
+        parsedError.success
+          ? parsedError.data.error.message
+          : "Não foi possível aceitar o convite. Tente novamente.",
       );
     } catch {
       setErrorMessage("Erro de conexão com o servidor. Verifique sua rede e tente novamente.");
@@ -64,7 +66,10 @@ export function InvitationCodeForm({ navigate }: InvitationCodeFormProps) {
   }
 
   return (
-    <section aria-labelledby={`${fieldId}-title`} className="space-y-3 border-t border-[var(--brand-aqua-border)] pt-4">
+    <section
+      aria-labelledby={`${fieldId}-title`}
+      className="space-y-3 border-t border-[var(--brand-aqua-border)] pt-4"
+    >
       <div>
         <h2 id={`${fieldId}-title`} className="text-base font-bold text-[#263547]">
           Convites

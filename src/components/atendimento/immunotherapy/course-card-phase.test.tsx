@@ -40,7 +40,10 @@ describe("CourseCard: changing the phase (review N24)", () => {
     renderCard();
     await user.click(screen.getByRole("button", { name: "Alterar lote ou fase" }));
     await user.selectOptions(screen.getByRole("combobox", { name: "Fase" }), "MAINTENANCE");
-    expect(screen.getByRole("spinbutton", { name: "Intervalo (dias)" })).toHaveProperty("value", "30");
+    expect(screen.getByRole("spinbutton", { name: "Intervalo (dias)" })).toHaveProperty(
+      "value",
+      "30",
+    );
   });
 
   it("keeps an interval the doctor typed in this edit", async () => {

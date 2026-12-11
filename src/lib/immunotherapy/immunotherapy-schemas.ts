@@ -18,7 +18,10 @@ const requiredText = (label: string, max: number) =>
     .string({ required_error: `Informe ${label}.` })
     .trim()
     .min(1, `Informe ${label}.`)
-    .max(max, `${label[0]?.toUpperCase() ?? ""}${label.slice(1)} deve ter no máximo ${max} caracteres.`);
+    .max(
+      max,
+      `${label[0]?.toUpperCase() ?? ""}${label.slice(1)} deve ter no máximo ${max} caracteres.`,
+    );
 
 const intervalDaysSchema = z
   .number({ invalid_type_error: "Informe o intervalo em dias." })
@@ -50,13 +53,19 @@ export type StartImmunotherapyCourseInput = z.input<typeof startImmunotherapyCou
 export const updateImmunotherapyCourseInputSchema = z
   .object({
     /** The course's `updatedAt` as the doctor loaded it (optimistic lock). */
-    expectedUpdatedAt: z.string().datetime({ offset: true, message: "Versão da imunoterapia inválida." }),
+    expectedUpdatedAt: z
+      .string()
+      .datetime({ offset: true, message: "Versão da imunoterapia inválida." }),
     lotNumber: requiredText("o lote", 60).optional(),
     concentration: requiredText("a concentração", 60).optional(),
-    phase: z.enum(IMMUNOTHERAPY_PHASES, { errorMap: () => ({ message: "Fase inválida." }) }).optional(),
+    phase: z
+      .enum(IMMUNOTHERAPY_PHASES, { errorMap: () => ({ message: "Fase inválida." }) })
+      .optional(),
     scheduleDescription: scheduleDescriptionSchema.optional(),
     intervalDays: intervalDaysSchema.optional(),
-    status: z.enum(IMMUNOTHERAPY_COURSE_STATUSES, { errorMap: () => ({ message: "Situação inválida." }) }).optional(),
+    status: z
+      .enum(IMMUNOTHERAPY_COURSE_STATUSES, { errorMap: () => ({ message: "Situação inválida." }) })
+      .optional(),
   })
   .strict();
 
@@ -70,9 +79,14 @@ export const recordImmunotherapyDoseInputSchema = z
       .gt(0, "A dose deve ser maior que zero.")
       .max(5, "A dose deve ser de no máximo 5 ml.")
       .multipleOf(0.01, "A dose aceita no máximo duas casas decimais."),
-    arm: z.enum(IMMUNOTHERAPY_ARMS, { errorMap: () => ({ message: "Informe o braço da aplicação." }) }),
+    arm: z.enum(IMMUNOTHERAPY_ARMS, {
+      errorMap: () => ({ message: "Informe o braço da aplicação." }),
+    }),
     /** When the injection was given; the server's clock when omitted. */
-    administeredAt: z.string().datetime({ offset: true, message: "Horário da aplicação inválido." }).optional(),
+    administeredAt: z
+      .string()
+      .datetime({ offset: true, message: "Horário da aplicação inválido." })
+      .optional(),
   })
   .strict();
 
@@ -81,21 +95,37 @@ export type RecordImmunotherapyDoseInput = z.input<typeof recordImmunotherapyDos
 export const recordImmunotherapyReactionInputSchema = z
   .object({
     /** `LATE`: a reaction reported after the immediate one (ticket 21, A11); `IMMEDIATE` when omitted. */
-    onset: z.enum(IMMUNOTHERAPY_REACTION_ONSETS, { errorMap: () => ({ message: "Momento da reação inválido." }) }).optional(),
-    grade: z.enum(IMMUNOTHERAPY_REACTION_GRADES, { errorMap: () => ({ message: "Informe a reação." }) }),
+    onset: z
+      .enum(IMMUNOTHERAPY_REACTION_ONSETS, {
+        errorMap: () => ({ message: "Momento da reação inválido." }),
+      })
+      .optional(),
+    grade: z.enum(IMMUNOTHERAPY_REACTION_GRADES, {
+      errorMap: () => ({ message: "Informe a reação." }),
+    }),
     detail: z.string().trim().max(2000, "O detalhe deve ter no máximo 2000 caracteres.").optional(),
   })
   .strict()
   .superRefine((input, context) => {
     if (input.onset === "LATE" && input.grade === "NONE") {
-      context.addIssue({ code: z.ZodIssueCode.custom, path: ["grade"], message: "Uma reação tardia é local ou sistêmica." });
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["grade"],
+        message: "Uma reação tardia é local ou sistêmica.",
+      });
     }
     if (input.grade !== "NONE" && (input.detail === undefined || input.detail.length === 0)) {
-      context.addIssue({ code: z.ZodIssueCode.custom, path: ["detail"], message: "Descreva a reação." });
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["detail"],
+        message: "Descreva a reação.",
+      });
     }
   });
 
-export type RecordImmunotherapyReactionInput = z.input<typeof recordImmunotherapyReactionInputSchema>;
+export type RecordImmunotherapyReactionInput = z.input<
+  typeof recordImmunotherapyReactionInputSchema
+>;
 
 export const immunotherapyReactionViewSchema = z.object({
   grade: z.enum(IMMUNOTHERAPY_REACTION_GRADES),
@@ -161,7 +191,10 @@ export type ImmunotherapyObservation = z.infer<typeof immunotherapyObservationSc
 /** What the one-click close of an encounter needs to know about its immunotherapy. */
 export const encounterImmunotherapySchema = z.object({
   pendingReactions: z.array(
-    z.object({ doseId: z.string().uuid(), observationEndsAt: z.string().datetime({ offset: true }) }),
+    z.object({
+      doseId: z.string().uuid(),
+      observationEndsAt: z.string().datetime({ offset: true }),
+    }),
   ),
   /** Earliest next date of the courses dosed in this encounter. */
   nextDoseDate: z.string().nullable(),

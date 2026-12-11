@@ -12,7 +12,11 @@ import { GYNECOLOGY_OBSTETRICS_V1 } from "./forms/definitions/gynecology-obstetr
 import { PEDIATRICS_V1 } from "./forms/definitions/pediatrics-v1";
 import { formPayloadSchema } from "./forms/form-payload-schema";
 import { prickTestSchema } from "./prick-test";
-import { payloadVariant, specialtyPayloadUnion, versionedPayloadSchema } from "./specialty-payload-union";
+import {
+  payloadVariant,
+  specialtyPayloadUnion,
+  versionedPayloadSchema,
+} from "./specialty-payload-union";
 import { ultrasoundReportAnyValuesSchema } from "./ultrasound/report-payload";
 import { VITAL_SIGN_DEFINITIONS } from "./vital-sign-codes";
 import type { VitalSignCode } from "./vital-sign-codes";
@@ -59,9 +63,7 @@ export const clinicalRecordIdParamSchema = z
   .string()
   .uuid("Identificador do prontuário clínico inválido.");
 
-export const allergyIdParamSchema = z
-  .string()
-  .uuid("Identificador da alergia inválido.");
+export const allergyIdParamSchema = z.string().uuid("Identificador da alergia inválido.");
 
 /**
  * A value rounded half up to the two decimals of `observations.value` (numeric(7,2)),
@@ -75,7 +77,9 @@ function toStoredDecimals(value: number): number {
 function vitalValueSchema(code: VitalSignCode) {
   const { min, max, integer } = VITAL_SIGN_DEFINITIONS[code];
   // Review N12: an unrounded value never equals the stored one, so every save re-recorded it.
-  const number = integer ? z.number().int().min(min).max(max) : z.number().min(min).max(max).transform(toStoredDecimals);
+  const number = integer
+    ? z.number().int().min(min).max(max)
+    : z.number().min(min).max(max).transform(toStoredDecimals);
   return number.nullable().optional();
 }
 
@@ -202,7 +206,11 @@ export const gynecologyObstetricsV1PayloadSchema = formPayloadSchema(GYNECOLOGY_
  * Ultrassonografia v2 (spec 04, D8): the report of one exam definition, validated against the
  * definition it names (`values.examTemplateKey`, `values.examTemplateVersion`).
  */
-export const ultrassonografiaV2PayloadSchema = versionedPayloadSchema("ULTRASSONOGRAFIA", 2, ultrasoundReportAnyValuesSchema);
+export const ultrassonografiaV2PayloadSchema = versionedPayloadSchema(
+  "ULTRASSONOGRAFIA",
+  2,
+  ultrasoundReportAnyValuesSchema,
+);
 
 export type ClinicaGeralPayload = z.infer<typeof clinicaGeralPayloadSchema>;
 export type GeneralMedicineV2Payload = z.infer<typeof generalMedicineV2PayloadSchema>;
@@ -223,7 +231,8 @@ export type SpecialtyPayload =
   | GynecologyObstetricsV1Payload
   | PediatricsV1Payload;
 /** A payload written by the form engine: `{ specialty, schemaVersion, values }`. */
-export type FormEnginePayload = GeneralMedicineV2Payload | GynecologyObstetricsV1Payload | PediatricsV1Payload;
+export type FormEnginePayload =
+  GeneralMedicineV2Payload | GynecologyObstetricsV1Payload | PediatricsV1Payload;
 export type SpecialtyPayloadInput =
   | z.input<typeof clinicaGeralPayloadSchema>
   | z.input<typeof generalMedicineV2PayloadSchema>
@@ -234,7 +243,10 @@ export type SpecialtyPayloadInput =
   | z.input<typeof gynecologyObstetricsV1PayloadSchema>
   | z.input<typeof pediatricsV1PayloadSchema>;
 
-export const specialtyPayloadSchema = specialtyPayloadUnion<SpecialtyPayload, SpecialtyPayloadInput>([
+export const specialtyPayloadSchema = specialtyPayloadUnion<
+  SpecialtyPayload,
+  SpecialtyPayloadInput
+>([
   payloadVariant(clinicaGeralPayloadSchema),
   payloadVariant(generalMedicineV2PayloadSchema),
   payloadVariant(alergologiaPayloadSchema),
@@ -245,19 +257,20 @@ export const specialtyPayloadSchema = specialtyPayloadUnion<SpecialtyPayload, Sp
   payloadVariant(pediatricsV1PayloadSchema),
 ]);
 
-export const createClinicalRecordSchema = z.object({
-  encounterId: z.string().uuid("Identificador do atendimento inválido."),
-  patientId: z.string().uuid("Identificador do paciente inválido.").optional(),
-  subjective: optionalNullableText(20000),
-  objective: optionalNullableText(20000),
-  assessment: optionalNullableText(20000),
-  plan: optionalNullableText(20000),
-  vitalSigns: vitalsSchema.nullable().optional(),
-  primaryCid10Code: optionalNullableClinicalCodeSchema,
-  secondaryCid10Codes: z.array(clinicalCodeSchema).max(20).optional().default([]),
-  ciap2Codes: z.array(clinicalCodeSchema).max(20).optional().default([]),
-  specialtyPayload: specialtyPayloadSchema,
-})
+export const createClinicalRecordSchema = z
+  .object({
+    encounterId: z.string().uuid("Identificador do atendimento inválido."),
+    patientId: z.string().uuid("Identificador do paciente inválido.").optional(),
+    subjective: optionalNullableText(20000),
+    objective: optionalNullableText(20000),
+    assessment: optionalNullableText(20000),
+    plan: optionalNullableText(20000),
+    vitalSigns: vitalsSchema.nullable().optional(),
+    primaryCid10Code: optionalNullableClinicalCodeSchema,
+    secondaryCid10Codes: z.array(clinicalCodeSchema).max(20).optional().default([]),
+    ciap2Codes: z.array(clinicalCodeSchema).max(20).optional().default([]),
+    specialtyPayload: specialtyPayloadSchema,
+  })
   // The prontuário always takes the encounter's specialty: a `specialtyId` (or any unknown field) is refused.
   .strict("Campo não permitido: a especialidade do prontuário é sempre a do atendimento.");
 
@@ -340,7 +353,9 @@ export const createAllergySchema = z.object({
     .optional()
     .default("ACTIVE"),
   verification: z
-    .enum(ALLERGY_VERIFICATIONS, { errorMap: () => ({ message: "Verificação da alergia inválida." }) })
+    .enum(ALLERGY_VERIFICATIONS, {
+      errorMap: () => ({ message: "Verificação da alergia inválida." }),
+    })
     .optional()
     .default("CONFIRMED"),
 });
@@ -370,7 +385,9 @@ export const updateAllergySchema = z
       })
       .optional(),
     verification: z
-      .enum(ALLERGY_VERIFICATIONS, { errorMap: () => ({ message: "Verificação da alergia inválida." }) })
+      .enum(ALLERGY_VERIFICATIONS, {
+        errorMap: () => ({ message: "Verificação da alergia inválida." }),
+      })
       .optional(),
   })
   .refine(

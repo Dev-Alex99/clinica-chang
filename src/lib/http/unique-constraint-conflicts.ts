@@ -59,11 +59,13 @@ const UNIQUE_CONFLICT_TABLE = {
   },
   uq_immunotherapy_doses_course_number: {
     code: "IMMUNOTHERAPY_DOSE_CONFLICT",
-    message: "Outra aplicação desta imunoterapia foi registrada ao mesmo tempo. Recarregue e confira.",
+    message:
+      "Outra aplicação desta imunoterapia foi registrada ao mesmo tempo. Recarregue e confira.",
   },
   uq_clinical_record_images_position: {
     code: "REPORT_IMAGES_CHANGED",
-    message: "As imagens do laudo foram alteradas em outra janela. Recarregue e organize novamente.",
+    message:
+      "As imagens do laudo foram alteradas em outra janela. Recarregue e organize novamente.",
   },
   uq_observations_supersedes: {
     code: "OBSERVATION_ALREADY_CORRECTED",
@@ -103,10 +105,17 @@ const UNIQUE_CONFLICT_TABLE = {
   },
 } as const satisfies Record<string, UniqueConflict>;
 
-export const UNIQUE_CONFLICTS: ReadonlyMap<string, UniqueConflict> = new Map(Object.entries(UNIQUE_CONFLICT_TABLE));
+export const UNIQUE_CONFLICTS: ReadonlyMap<string, UniqueConflict> = new Map(
+  Object.entries(UNIQUE_CONFLICT_TABLE),
+);
 
 /** The 409 for a violation of `constraint`, and whether the table knew it. */
-export function uniqueConflictFor(constraint: string | undefined): { readonly conflict: UniqueConflict; readonly known: boolean } {
+export function uniqueConflictFor(constraint: string | undefined): {
+  readonly conflict: UniqueConflict;
+  readonly known: boolean;
+} {
   const known = constraint === undefined ? undefined : UNIQUE_CONFLICTS.get(constraint);
-  return known === undefined ? { conflict: DUPLICATE_RECORD_CONFLICT, known: false } : { conflict: known, known: true };
+  return known === undefined
+    ? { conflict: DUPLICATE_RECORD_CONFLICT, known: false }
+    : { conflict: known, known: true };
 }

@@ -28,57 +28,57 @@ function errorJsonResponse(body: unknown, status: number): NextResponse {
   return NextResponse.json(body, { status, headers: NO_STORE_HEADERS });
 }
 
-export const GET = apiHandler("GET /api/v1/catalog/autocomplete", async (request: NextRequest): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-
-  try {
-    const rawQuery: Record<string, string> = {};
-    request.nextUrl.searchParams.forEach((value, key) => {
-      rawQuery[key] = value;
-    });
-
-    const { type, q, limit } = autocompleteQuerySchema.parse(rawQuery);
-
-    let items: readonly unknown[];
-    switch (type) {
-      case "medications":
-        items = searchMedications(q, limit);
-        break;
-      case "exams":
-        items = searchExams(q, limit);
-        break;
-      case "allergens":
-        items = searchAllergens(q, limit);
-        break;
-      case "conditions":
-        items = searchConditions(q, limit);
-        break;
+export const GET = apiHandler(
+  "GET /api/v1/catalog/autocomplete",
+  async (request: NextRequest): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
     }
 
-    return NextResponse.json(
-      { items },
-      { status: 200, headers: CACHEABLE_PRIVATE_HEADERS },
-    );
-  } catch (error: unknown) {
-    if (error instanceof ZodError) {
-      return errorJsonResponse(
-        {
-          error: {
-            code: "VALIDATION_ERROR",
-            message: "Parâmetros de busca inválidos.",
-            details: error.issues.map((issue) => ({
-              path: issue.path.join("."),
-              message: issue.message,
-            })),
+    try {
+      const rawQuery: Record<string, string> = {};
+      request.nextUrl.searchParams.forEach((value, key) => {
+        rawQuery[key] = value;
+      });
+
+      const { type, q, limit } = autocompleteQuerySchema.parse(rawQuery);
+
+      let items: readonly unknown[];
+      switch (type) {
+        case "medications":
+          items = searchMedications(q, limit);
+          break;
+        case "exams":
+          items = searchExams(q, limit);
+          break;
+        case "allergens":
+          items = searchAllergens(q, limit);
+          break;
+        case "conditions":
+          items = searchConditions(q, limit);
+          break;
+      }
+
+      return NextResponse.json({ items }, { status: 200, headers: CACHEABLE_PRIVATE_HEADERS });
+    } catch (error: unknown) {
+      if (error instanceof ZodError) {
+        return errorJsonResponse(
+          {
+            error: {
+              code: "VALIDATION_ERROR",
+              message: "Parâmetros de busca inválidos.",
+              details: error.issues.map((issue) => ({
+                path: issue.path.join("."),
+                message: issue.message,
+              })),
+            },
           },
-        },
-        422,
-      );
-    }
+          422,
+        );
+      }
 
-    throw error;
-  }
-});
+      throw error;
+    }
+  },
+);

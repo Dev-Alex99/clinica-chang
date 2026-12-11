@@ -46,7 +46,8 @@ const ERROR_MESSAGES: Readonly<Record<ClinicProvisioningErrorCode, string>> = {
   PREFIX_TAKEN: "Another clinic already uses this verification prefix.",
   CLINIC_NOT_FOUND: "No clinic has this id or slug.",
   ACCOUNT_NOT_FOUND: "No account has this e-mail.",
-  ACCOUNT_WITHOUT_CLINIC: "The account belongs to no clinic: there is no clinic to audit the change in.",
+  ACCOUNT_WITHOUT_CLINIC:
+    "The account belongs to no clinic: there is no clinic to audit the change in.",
   ACCOUNT_NAME_REQUIRED: "The e-mail has no account yet: give the new account's full name.",
 };
 
@@ -95,11 +96,7 @@ export const clinicProfileSchema = z.object({
     .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Slug: lowercase letters, digits and single hyphens."),
   displayName: z.string().trim().min(3).max(120),
   legalName: z.string().trim().min(3).max(200),
-  cnpj: z
-    .string()
-    .trim()
-    .refine(isValidCnpj, "Invalid CNPJ.")
-    .transform(formatCnpj),
+  cnpj: z.string().trim().refine(isValidCnpj, "Invalid CNPJ.").transform(formatCnpj),
   cnes: z
     .string()
     .trim()
@@ -145,7 +142,9 @@ export function generateTemporaryPassword(): string {
 const accountRowSchema = z.object({ id: z.string() });
 
 async function findAccountId(tx: DbOrTx, email: string): Promise<string | null> {
-  const result = await tx.execute(sql`SELECT id FROM ${users} WHERE lower(${users.email}) = ${email} LIMIT 1`);
+  const result = await tx.execute(
+    sql`SELECT id FROM ${users} WHERE lower(${users.email}) = ${email} LIMIT 1`,
+  );
   const row = result.rows[0];
   return row === undefined ? null : accountRowSchema.parse(row).id;
 }
@@ -155,7 +154,11 @@ async function findAccountId(tx: DbOrTx, email: string): Promise<string | null> 
  * (marking it required), ending every open session: whoever knew the old credentials, such as
  * another clinic's ADMIN, can no longer use them, and the holder enrols anew at the next login.
  */
-async function resetCredentials(tx: TenantTx, userId: string, temporaryPassword: string): Promise<void> {
+async function resetCredentials(
+  tx: TenantTx,
+  userId: string,
+  temporaryPassword: string,
+): Promise<void> {
   const now = new Date();
   await tx
     .update(users)
@@ -196,7 +199,10 @@ export type ClinicJoin =
     };
 
 /** The `accountCreated` / `credentialsReset` audit metadata of a join. */
-export function joinAuditMetadata(join: ClinicJoin): { accountCreated: boolean; credentialsReset: boolean } {
+export function joinAuditMetadata(join: ClinicJoin): {
+  accountCreated: boolean;
+  credentialsReset: boolean;
+} {
   return { accountCreated: join.kind === "CREATED", credentialsReset: join.kind === "LINKED" };
 }
 
@@ -259,7 +265,9 @@ async function grantClinicRoles(
 }
 
 /** Roles as an operator types them (any case); only the stored enum values pass. */
-export const userRolesSchema = z.array(z.string().trim().toUpperCase().pipe(z.enum(USER_ROLES))).min(1);
+export const userRolesSchema = z
+  .array(z.string().trim().toUpperCase().pipe(z.enum(USER_ROLES)))
+  .min(1);
 
 function conflictOf(error: unknown): ClinicProvisioningError | null {
   if (extractPgErrorCode(error) !== "23505") {
@@ -280,7 +288,10 @@ function conflictOf(error: unknown): ClinicProvisioningError | null {
  * (created, or linked with new credentials when the e-mail already has an account), auditing `PLATFORM_*` events in
  * the new clinic. One transaction: a duplicate slug or prefix leaves nothing behind.
  */
-export async function provisionClinic(owner: AppDatabase, input: ProvisionClinicInput): Promise<ProvisionedClinic> {
+export async function provisionClinic(
+  owner: AppDatabase,
+  input: ProvisionClinicInput,
+): Promise<ProvisionedClinic> {
   const parsed = provisionClinicSchema.parse(input);
   await assertTenantContractApplied(owner);
   const clinicId = parseClinicId(parsed.id ?? generateUuidV7());
@@ -333,7 +344,14 @@ export async function provisionClinic(owner: AppDatabase, input: ProvisionClinic
       if (joined.kind === "ALREADY_MEMBER") {
         throw new Error("A clinic created in this transaction cannot have members yet");
       }
-      return { ...clinic, admin: { userId: joined.userId, kind: joined.kind, temporaryPassword: joined.temporaryPassword } };
+      return {
+        ...clinic,
+        admin: {
+          userId: joined.userId,
+          kind: joined.kind,
+          temporaryPassword: joined.temporaryPassword,
+        },
+      };
     });
   } catch (error: unknown) {
     throw conflictOf(error) ?? error;

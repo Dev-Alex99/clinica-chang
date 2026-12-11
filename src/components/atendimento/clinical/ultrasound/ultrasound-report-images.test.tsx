@@ -32,13 +32,20 @@ function stubApi(initial: { frozen: boolean; images: ReturnType<typeof image>[] 
     vi.fn<typeof fetch>(async (input, init) => {
       const method = init?.method ?? "GET";
       calls.push({ method, body: init?.body });
-      const listing = { clinicalRecordId: RECORD_ID, maxReportImages: 8, removedAttachmentIds: [], ...initial };
+      const listing = {
+        clinicalRecordId: RECORD_ID,
+        maxReportImages: 8,
+        removedAttachmentIds: [],
+        ...initial,
+      };
       if (method === "DELETE") {
         const removedId = String(input).slice(PATH.length + 1);
         const removed = initial.images.find((item) => item.id === removedId);
         expect(removed).toBeDefined();
         const images = initial.images.filter((item) => item.id !== removedId);
-        return Response.json({ data: { ...listing, images, removedAttachmentIds: [removed?.attachmentId] } });
+        return Response.json({
+          data: { ...listing, images, removedAttachmentIds: [removed?.attachmentId] },
+        });
       }
       expect(String(input)).toBe(PATH);
       if (method === "POST") {
@@ -66,7 +73,9 @@ describe("images of the ultrasound report (spec 04, D8)", () => {
 
     await user.click(screen.getByRole("button", { name: "Mover imagem 2 para cima" }));
     expect(screen.getByRole("status").textContent).toBe("Imagem movida para a posição 1 de 2.");
-    const items = within(screen.getByRole("list", { name: "Imagens do laudo" })).getAllByRole("listitem");
+    const items = within(screen.getByRole("list", { name: "Imagens do laudo" })).getAllByRole(
+      "listitem",
+    );
     expect(within(items[0] ?? document.body).getByText("corte-2.jpg")).toBeDefined();
 
     await user.click(screen.getByRole("checkbox", { name: "Incluir imagem 1 no PDF" }));
@@ -88,7 +97,10 @@ describe("images of the ultrasound report (spec 04, D8)", () => {
     render(<UltrasoundReportImages clinicalRecordId={RECORD_ID} disabled={false} />);
     await screen.findByRole("img", { name: "Imagem 2 do laudo" });
 
-    const files = [new File(["a"], "a.jpg", { type: "image/jpeg" }), new File(["b"], "b.png", { type: "image/png" })];
+    const files = [
+      new File(["a"], "a.jpg", { type: "image/jpeg" }),
+      new File(["b"], "b.png", { type: "image/png" }),
+    ];
     await user.upload(screen.getByLabelText("Adicionar imagens"), files);
 
     await screen.findByRole("img", { name: "Imagem 3 do laudo" });
@@ -99,7 +111,10 @@ describe("images of the ultrasound report (spec 04, D8)", () => {
   it("removes a draft's image after confirming, keeping the arrangement not yet saved (review N4)", async () => {
     const user = userEvent.setup();
     const calls = stubApi({ frozen: false, images: [image(1), image(2), image(3)] });
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    const confirm = vi
+      .spyOn(window, "confirm")
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true);
     render(<UltrasoundReportImages clinicalRecordId={RECORD_ID} disabled={false} />);
     await screen.findByRole("img", { name: "Imagem 3 do laudo" });
     await user.type(screen.getByRole("textbox", { name: "Legenda da imagem 1" }), "Rim");
@@ -110,10 +125,21 @@ describe("images of the ultrasound report (spec 04, D8)", () => {
 
     await screen.findByText("Imagem 2 removida do laudo.");
     expect(confirm).toHaveBeenCalledTimes(2);
-    const items = within(screen.getByRole("list", { name: "Imagens do laudo" })).getAllByRole("listitem");
-    expect(items.map((item) => within(item).getByText(/corte-/).textContent)).toEqual(["corte-1.jpg", "corte-3.jpg"]);
-    expect(screen.getByRole("textbox", { name: "Legenda da imagem 1" })).toHaveProperty("value", "Rim");
-    expect(screen.getByRole("button", { name: "Salvar organização das imagens" })).toHaveProperty("disabled", false);
+    const items = within(screen.getByRole("list", { name: "Imagens do laudo" })).getAllByRole(
+      "listitem",
+    );
+    expect(items.map((item) => within(item).getByText(/corte-/).textContent)).toEqual([
+      "corte-1.jpg",
+      "corte-3.jpg",
+    ]);
+    expect(screen.getByRole("textbox", { name: "Legenda da imagem 1" })).toHaveProperty(
+      "value",
+      "Rim",
+    );
+    expect(screen.getByRole("button", { name: "Salvar organização das imagens" })).toHaveProperty(
+      "disabled",
+      false,
+    );
     confirm.mockRestore();
   });
 
@@ -123,7 +149,10 @@ describe("images of the ultrasound report (spec 04, D8)", () => {
 
     await screen.findByText("Laudo assinado: as imagens não podem mais ser alteradas.");
     expect(screen.queryByLabelText("Adicionar imagens")).toBeNull();
-    expect(screen.getByRole("textbox", { name: "Legenda da imagem 1" })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("textbox", { name: "Legenda da imagem 1" })).toHaveProperty(
+      "disabled",
+      true,
+    );
     expect(screen.queryByRole("button", { name: "Salvar organização das imagens" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Remover imagem 1 do laudo" })).toBeNull();
   });

@@ -10,7 +10,11 @@ import { ExamResultValuesTable } from "./exam-result-values-table";
 /** Loads a result table (`GET url`) and parses it; the error message in pt-BR otherwise. */
 export async function fetchExamResultEntry(url: string): Promise<ExamResultEntryDto | string> {
   try {
-    const response = await apiFetch(url, { method: "GET", credentials: "same-origin", cache: "no-store" });
+    const response = await apiFetch(url, {
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+    });
     const json: unknown = await response.json().catch(() => null);
     const parsed = examResultEntryResponseSchema.safeParse(json);
     if (!response.ok || !parsed.success) {
@@ -23,7 +27,10 @@ export async function fetchExamResultEntry(url: string): Promise<ExamResultEntry
 }
 
 /** Posts a result table to `url`; the saved table, or the error message in pt-BR. */
-export async function postExamResultValues(url: string, body: object): Promise<ExamResultEntryDto | string> {
+export async function postExamResultValues(
+  url: string,
+  body: object,
+): Promise<ExamResultEntryDto | string> {
   try {
     const response = await apiFetch(url, {
       method: "POST",
@@ -49,7 +56,11 @@ interface ExamResultValuesEditorProps {
 }
 
 /** "Valores": the result table of one exam order, loaded when opened. */
-export function ExamResultValuesEditor({ examOrderId, onSaved, onCancel }: ExamResultValuesEditorProps) {
+export function ExamResultValuesEditor({
+  examOrderId,
+  onSaved,
+  onCancel,
+}: ExamResultValuesEditorProps) {
   const url = `/api/v1/exam-orders/${encodeURIComponent(examOrderId)}/result-values`;
   const [entry, setEntry] = useState<ExamResultEntryDto | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -88,7 +99,10 @@ export function ExamResultValuesEditor({ examOrderId, onSaved, onCancel }: ExamR
     return errorMessage === null ? (
       <p className="py-2 text-center text-[11px] text-slate-500">Carregando valores do exame...</p>
     ) : (
-      <p role="alert" className="mt-2 rounded-lg border border-red-300 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-900">
+      <p
+        role="alert"
+        className="mt-2 rounded-lg border border-red-300 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-900"
+      >
         {errorMessage}
       </p>
     );

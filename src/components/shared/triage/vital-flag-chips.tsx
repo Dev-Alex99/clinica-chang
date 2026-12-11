@@ -7,7 +7,11 @@ export function VitalFlagChips({ flags }: { readonly flags: readonly VitalFlag[]
     return null;
   }
   return (
-    <span role="group" aria-label="Sinais vitais alterados" className="inline-flex flex-wrap items-center gap-1">
+    <span
+      role="group"
+      aria-label="Sinais vitais alterados"
+      className="inline-flex flex-wrap items-center gap-1"
+    >
       {flags.map((flag) => (
         <span
           key={flag}

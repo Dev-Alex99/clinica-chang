@@ -25,11 +25,7 @@ async function requestPairing(): Promise<NextResponse> {
       { status: 201, headers: NO_STORE_HEADERS },
     );
 
-    response.cookies.set(
-      TV_DEVICE_COOKIE_NAME,
-      pairing.rawToken,
-      getTvDeviceCookieOptions(),
-    );
+    response.cookies.set(TV_DEVICE_COOKIE_NAME, pairing.rawToken, getTvDeviceCookieOptions());
 
     return response;
   } catch (error: unknown) {

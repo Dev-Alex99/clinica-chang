@@ -18,7 +18,12 @@ function apiErrorMessage(body: unknown): string | null {
     return null;
   }
   const { error } = body;
-  if (typeof error === "object" && error !== null && "message" in error && typeof error.message === "string") {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "message" in error &&
+    typeof error.message === "string"
+  ) {
     return error.message;
   }
   return null;
@@ -34,7 +39,11 @@ interface ChartAccessReasonDialogProps {
  * Asks why the professional opens a chart without an encounter today (spec 03, D5). The reason
  * is audited and opens the chart until the end of the clinic day.
  */
-export function ChartAccessReasonDialog({ patientId, onGranted, onCancel }: ChartAccessReasonDialogProps) {
+export function ChartAccessReasonDialog({
+  patientId,
+  onGranted,
+  onCancel,
+}: ChartAccessReasonDialogProps) {
   const [reason, setReason] = useState<ChartAccessReason | null>(null);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -53,11 +62,17 @@ export function ChartAccessReasonDialog({ patientId, onGranted, onCancel }: Char
     setIsSubmitting(true);
     setError(null);
     try {
-      const response = await apiFetch(`/api/v1/patients/${encodeURIComponent(patientId)}/chart-access`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reasonCode: reason, reasonNote: note.trim().length > 0 ? note.trim() : null }),
-      });
+      const response = await apiFetch(
+        `/api/v1/patients/${encodeURIComponent(patientId)}/chart-access`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            reasonCode: reason,
+            reasonNote: note.trim().length > 0 ? note.trim() : null,
+          }),
+        },
+      );
       if (response.ok) {
         onGranted();
         return;
@@ -72,13 +87,19 @@ export function ChartAccessReasonDialog({ patientId, onGranted, onCancel }: Char
   }
 
   return (
-    <ModalDialog labelledBy={TITLE_ID} onClose={onCancel} busy={isSubmitting} className="max-w-lg rounded-2xl border-[#C3E7EC] p-5">
+    <ModalDialog
+      labelledBy={TITLE_ID}
+      onClose={onCancel}
+      busy={isSubmitting}
+      className="max-w-lg rounded-2xl border-[#C3E7EC] p-5"
+    >
       <form onSubmit={(event) => void handleSubmit(event)} noValidate>
         <h2 id={TITLE_ID} className="text-base font-bold text-[#263547]">
           Motivo do acesso ao prontuário
         </h2>
         <p className="mt-1 text-sm text-[#263547]/80">
-          Você não tem atendimento com este paciente hoje. O motivo fica registrado na auditoria e vale até o fim do dia.
+          Você não tem atendimento com este paciente hoje. O motivo fica registrado na auditoria e
+          vale até o fim do dia.
         </p>
         <fieldset className="mt-3 space-y-1.5">
           <legend className="sr-only">Motivo</legend>

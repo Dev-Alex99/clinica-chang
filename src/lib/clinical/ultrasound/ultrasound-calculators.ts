@@ -22,7 +22,13 @@ import type { FetalBiometry, GestationalAge } from "../calculators/obstetric-cal
 export type UltrasoundCalculatorOutcome =
   | { readonly status: "OK"; readonly textPt: string }
   | { readonly status: "MISSING_INPUT"; readonly input: string }
-  | { readonly status: "OUT_OF_RANGE"; readonly input: string; readonly min: number; readonly max: number; readonly unit: string }
+  | {
+      readonly status: "OUT_OF_RANGE";
+      readonly input: string;
+      readonly min: number;
+      readonly max: number;
+      readonly unit: string;
+    }
   | { readonly status: "INVALID_INPUT"; readonly input: string };
 
 type UltrasoundCalculator =
@@ -53,7 +59,13 @@ function outcomeOf<Value, Input extends string>(
     case "OK":
       return { status: "OK", textPt: text(result.value) };
     case "OUT_OF_RANGE":
-      return { status: "OUT_OF_RANGE", input: result.input, min: result.min, max: result.max, unit: result.unit };
+      return {
+        status: "OUT_OF_RANGE",
+        input: result.input,
+        min: result.min,
+        max: result.max,
+        unit: result.unit,
+      };
     case "INVALID_INPUT":
       return { status: "INVALID_INPUT", input: result.input };
   }
@@ -80,45 +92,59 @@ function singleBiometry(parameter: "BPD" | "HC" | "AC" | "FL"): UltrasoundCalcul
     inputKind: "MILLIMETRES",
     inputs: ["valueMm"],
     evaluate: (inputs) =>
-      outcomeOf(gestationalAgeByFetalBiometry({ parameter, valueMm: inputs["valueMm"] ?? Number.NaN }), gestationalAgeText),
+      outcomeOf(
+        gestationalAgeByFetalBiometry({ parameter, valueMm: inputs["valueMm"] ?? Number.NaN }),
+        gestationalAgeText,
+      ),
   };
 }
 
-export const ULTRASOUND_CALCULATORS: Readonly<Partial<Record<CalculatorId, UltrasoundCalculator>>> = {
-  naegele_lmp: {
-    inputKind: "DATE",
-    inputs: ["lmp", "referenceDate"],
-    evaluate: (inputs) =>
-      outcomeOf(
-        gestationalAgeByLmp({ lmp: inputs["lmp"] ?? "", referenceDate: inputs["referenceDate"] ?? "" }),
-        (dating) => `${gestationalAgeText(dating.gestationalAge)}; DPP ${datePtBr(dating.estimatedDueDate)}`,
-      ),
-  },
-  robinson_crl: {
-    inputKind: "MILLIMETRES",
-    inputs: ["crownRumpLengthMm"],
-    evaluate: (inputs) =>
-      outcomeOf(
-        gestationalAgeByCrownRumpLength({ crownRumpLengthMm: inputs["crownRumpLengthMm"] ?? Number.NaN }),
-        gestationalAgeText,
-      ),
-  },
-  hadlock_ga_bpd: singleBiometry("BPD"),
-  hadlock_ga_hc: singleBiometry("HC"),
-  hadlock_ga_ac: singleBiometry("AC"),
-  hadlock_ga_fl: singleBiometry("FL"),
-  hadlock_ga_combined: {
-    inputKind: "MILLIMETRES",
-    inputs: BIOMETRY_INPUTS,
-    evaluate: (inputs) => outcomeOf(gestationalAgeByCombinedBiometry(biometryOf(inputs)), gestationalAgeText),
-  },
-  hadlock_efw: {
-    inputKind: "MILLIMETRES",
-    inputs: BIOMETRY_INPUTS,
-    evaluate: (inputs) =>
-      outcomeOf(estimatedFetalWeightByHadlock(biometryOf(inputs)), (weight) => `${INTEGER_PT_BR.format(weight.grams)} g`),
-  },
-};
+export const ULTRASOUND_CALCULATORS: Readonly<Partial<Record<CalculatorId, UltrasoundCalculator>>> =
+  {
+    naegele_lmp: {
+      inputKind: "DATE",
+      inputs: ["lmp", "referenceDate"],
+      evaluate: (inputs) =>
+        outcomeOf(
+          gestationalAgeByLmp({
+            lmp: inputs["lmp"] ?? "",
+            referenceDate: inputs["referenceDate"] ?? "",
+          }),
+          (dating) =>
+            `${gestationalAgeText(dating.gestationalAge)}; DPP ${datePtBr(dating.estimatedDueDate)}`,
+        ),
+    },
+    robinson_crl: {
+      inputKind: "MILLIMETRES",
+      inputs: ["crownRumpLengthMm"],
+      evaluate: (inputs) =>
+        outcomeOf(
+          gestationalAgeByCrownRumpLength({
+            crownRumpLengthMm: inputs["crownRumpLengthMm"] ?? Number.NaN,
+          }),
+          gestationalAgeText,
+        ),
+    },
+    hadlock_ga_bpd: singleBiometry("BPD"),
+    hadlock_ga_hc: singleBiometry("HC"),
+    hadlock_ga_ac: singleBiometry("AC"),
+    hadlock_ga_fl: singleBiometry("FL"),
+    hadlock_ga_combined: {
+      inputKind: "MILLIMETRES",
+      inputs: BIOMETRY_INPUTS,
+      evaluate: (inputs) =>
+        outcomeOf(gestationalAgeByCombinedBiometry(biometryOf(inputs)), gestationalAgeText),
+    },
+    hadlock_efw: {
+      inputKind: "MILLIMETRES",
+      inputs: BIOMETRY_INPUTS,
+      evaluate: (inputs) =>
+        outcomeOf(
+          estimatedFetalWeightByHadlock(biometryOf(inputs)),
+          (weight) => `${INTEGER_PT_BR.format(weight.grams)} g`,
+        ),
+    },
+  };
 
 /**
  * Runs a cited calculator over the values of its bound measurements or date fields (`null` when
@@ -133,7 +159,9 @@ export function evaluateUltrasoundCalculator(
   if (calculator === undefined) {
     throw new Error(`Calculator ${calculatorId} cannot be cited by an ultrasound exam definition`);
   }
-  const missing = calculator.inputs.find((input) => values[input] === null || values[input] === undefined);
+  const missing = calculator.inputs.find(
+    (input) => values[input] === null || values[input] === undefined,
+  );
   if (missing !== undefined) return { status: "MISSING_INPUT", input: missing };
   if (calculator.inputKind === "DATE") {
     const dates: Record<string, string> = {};

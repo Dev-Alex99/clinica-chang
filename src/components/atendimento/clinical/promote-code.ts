@@ -34,19 +34,24 @@ export function usePromoteCode(options: UsePromoteCodeOptions): PromoteCode {
       if (recordId === null) {
         return "Salve o rascunho do prontuário antes de adicionar aos problemas ativos.";
       }
-      const response = await apiFetch(`/api/v1/clinical-records/${encodeURIComponent(recordId)}/promote-code`, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ system, code }),
-      });
+      const response = await apiFetch(
+        `/api/v1/clinical-records/${encodeURIComponent(recordId)}/promote-code`,
+        {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ system, code }),
+        },
+      );
       const json: unknown = await response.json().catch(() => null);
       const parsed = promoteResponseSchema.safeParse(json);
       if (!response.ok || !parsed.success) {
         return extractApiErrorMessage(json, "Não foi possível adicionar aos problemas ativos.");
       }
       optionsRef.current.onPromoted();
-      return parsed.data.created ? `${code} adicionado aos problemas ativos.` : ALREADY_ACTIVE_MESSAGE;
+      return parsed.data.created
+        ? `${code} adicionado aos problemas ativos.`
+        : ALREADY_ACTIVE_MESSAGE;
     } catch {
       return "Erro de comunicação ao adicionar aos problemas ativos.";
     }

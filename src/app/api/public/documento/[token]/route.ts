@@ -1,9 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import {
-  DocumentShareGoneError,
-  getPublicDocumentShareMeta,
-} from "@/lib/documents/share-service";
+import { DocumentShareGoneError, getPublicDocumentShareMeta } from "@/lib/documents/share-service";
 import { logger } from "@/lib/logger";
 import { PUBLIC_RATE_LIMITS, withTokenRateLimit } from "@/lib/rate-limit/public-route";
 

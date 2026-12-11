@@ -42,9 +42,14 @@ export function correctedAge({
   gestationalAgeAtBirthDays,
   chronologicalAgeDays,
 }: CorrectedAgeInput): CalculatorResult<CorrectedAge, keyof CorrectedAgeInput> {
-  if (!isWholeDays(gestationalAgeAtBirthDays)) return { status: "INVALID_INPUT", input: "gestationalAgeAtBirthDays" };
-  if (!isWholeDays(chronologicalAgeDays)) return { status: "INVALID_INPUT", input: "chronologicalAgeDays" };
-  if (gestationalAgeAtBirthDays < MIN_GESTATIONAL_AGE_DAYS || gestationalAgeAtBirthDays > MAX_GESTATIONAL_AGE_DAYS) {
+  if (!isWholeDays(gestationalAgeAtBirthDays))
+    return { status: "INVALID_INPUT", input: "gestationalAgeAtBirthDays" };
+  if (!isWholeDays(chronologicalAgeDays))
+    return { status: "INVALID_INPUT", input: "chronologicalAgeDays" };
+  if (
+    gestationalAgeAtBirthDays < MIN_GESTATIONAL_AGE_DAYS ||
+    gestationalAgeAtBirthDays > MAX_GESTATIONAL_AGE_DAYS
+  ) {
     return {
       status: "OUT_OF_RANGE",
       input: "gestationalAgeAtBirthDays",
@@ -56,7 +61,16 @@ export function correctedAge({
 
   const prematurityDays = TERM_DAYS - gestationalAgeAtBirthDays;
   if (chronologicalAgeDays < prematurityDays || chronologicalAgeDays > LAST_CORRECTED_DAY) {
-    return { status: "OUT_OF_RANGE", input: "chronologicalAgeDays", min: prematurityDays, max: LAST_CORRECTED_DAY, unit: "d" };
+    return {
+      status: "OUT_OF_RANGE",
+      input: "chronologicalAgeDays",
+      min: prematurityDays,
+      max: LAST_CORRECTED_DAY,
+      unit: "d",
+    };
   }
-  return { status: "OK", value: { correctedAgeDays: chronologicalAgeDays - prematurityDays, prematurityDays } };
+  return {
+    status: "OK",
+    value: { correctedAgeDays: chronologicalAgeDays - prematurityDays, prematurityDays },
+  };
 }

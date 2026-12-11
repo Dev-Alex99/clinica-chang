@@ -20,10 +20,14 @@ const BASE: Ratchets = {
 let repo: string;
 
 function git(...args: string[]): string {
-  return execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], {
-    cwd: repo,
-    encoding: "utf8",
-  });
+  return execFileSync(
+    "git",
+    ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args],
+    {
+      cwd: repo,
+      encoding: "utf8",
+    },
+  );
 }
 
 function writeRatchets(content: Ratchets | string): void {
@@ -133,19 +137,30 @@ describe("check-ratchet-caps", () => {
 
   it.each([
     ["a missing section", JSON.stringify({ maxLines: {} }), "apiJsonCasts"],
-    ["a non-integer cap", JSON.stringify({ maxLines: { "src/big.tsx": "900" }, apiJsonCasts: {} }), "src/big.tsx"],
-    ["a zero allowance", JSON.stringify({ maxLines: {}, apiJsonCasts: { "src/big.tsx": 0 } }), "src/big.tsx"],
-    ["broken JSON", "{ \"maxLines\": {", "not valid JSON"],
-  ])("explains a malformed ratchets.json (%s) instead of crashing", (_label, content, mentioned) => {
-    writeRatchets(content);
-    commit("chore: bad merge");
+    [
+      "a non-integer cap",
+      JSON.stringify({ maxLines: { "src/big.tsx": "900" }, apiJsonCasts: {} }),
+      "src/big.tsx",
+    ],
+    [
+      "a zero allowance",
+      JSON.stringify({ maxLines: {}, apiJsonCasts: { "src/big.tsx": 0 } }),
+      "src/big.tsx",
+    ],
+    ["broken JSON", '{ "maxLines": {', "not valid JSON"],
+  ])(
+    "explains a malformed ratchets.json (%s) instead of crashing",
+    (_label, content, mentioned) => {
+      writeRatchets(content);
+      commit("chore: bad merge");
 
-    const { status, output } = checkAgainstMain();
+      const { status, output } = checkAgainstMain();
 
-    expect(status).toBe(2);
-    expect(output).toContain("eslint-rules/ratchets.json");
-    expect(output).toContain(mentioned);
-  });
+      expect(status).toBe(2);
+      expect(output).toContain("eslint-rules/ratchets.json");
+      expect(output).toContain(mentioned);
+    },
+  );
 
   it("ignores the phrase outside a trailer", () => {
     writeRatchets({ ...BASE, maxLines: { "src/big.tsx": 950 } });

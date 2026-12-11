@@ -2,7 +2,12 @@ import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
 import { generateUuidV7 } from "@/db/uuid";
-import { databaseAtMigration, dropDatabase, migrateToLatest, migrationDatabaseUrl } from "@/test/migration-database";
+import {
+  databaseAtMigration,
+  dropDatabase,
+  migrateToLatest,
+  migrationDatabaseUrl,
+} from "@/test/migration-database";
 
 /** Last migration before 0047: a record signed before the consultation started left its triage open. */
 const BEFORE_TAG = "0046_document_issuance_requests";
@@ -24,15 +29,14 @@ const ids = {
 
 async function seed(client: Client): Promise<void> {
   const clinic = LEGACY_CLINIC_ID;
-  await client.query(`INSERT INTO users (id, email, password_hash, full_name) VALUES ($1, $2, $3, 'Dr. Triagem')`, [
-    ids.userId,
-    `triage-lock.${ids.userId}@clinicachang.local`,
-    DUMMY_HASH,
-  ]);
-  await client.query(`INSERT INTO rooms (id, clinic_id, code, name_pt) VALUES ($1, $2, 'TRL-01', 'Consultório')`, [
-    ids.roomId,
-    clinic,
-  ]);
+  await client.query(
+    `INSERT INTO users (id, email, password_hash, full_name) VALUES ($1, $2, $3, 'Dr. Triagem')`,
+    [ids.userId, `triage-lock.${ids.userId}@clinicachang.local`, DUMMY_HASH],
+  );
+  await client.query(
+    `INSERT INTO rooms (id, clinic_id, code, name_pt) VALUES ($1, $2, 'TRL-01', 'Consultório')`,
+    [ids.roomId, clinic],
+  );
   await client.query(
     `INSERT INTO specialties (id, clinic_id, code, name_pt, record_domain, payload_schema_key)
      VALUES ($1, $2, 'TRL_GENERAL', 'Clínica Geral', 'MEDICAL', 'general_medicine_v1')`,
@@ -59,7 +63,16 @@ async function seed(client: Client): Promise<void> {
       `INSERT INTO encounters (id, clinic_id, patient_id, professional_id, specialty_id, room_id, queue_number,
          checked_in_by, status)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'CALLED')`,
-      [item.encounterId, clinic, ids.patientId, ids.professionalId, ids.specialtyId, ids.roomId, `T${index}`, ids.userId],
+      [
+        item.encounterId,
+        clinic,
+        ids.patientId,
+        ids.professionalId,
+        ids.specialtyId,
+        ids.roomId,
+        `T${index}`,
+        ids.userId,
+      ],
     );
     await client.query(
       `INSERT INTO encounter_triages (id, clinic_id, encounter_id, patient_id, chief_complaint, recorded_by_user_id, locked_at)
@@ -72,7 +85,17 @@ async function seed(client: Client): Promise<void> {
          specialty_payload, schema_version, status, signed_at, content_hash)
        VALUES ($1, $2, $3, $4, $5, $6, '{"specialty":"CLINICA_GERAL","schemaVersion":1}'::jsonb,
          'general_medicine_v1', $7, CASE WHEN $8 THEN $9::timestamptz END, CASE WHEN $8 THEN repeat('a', 64) END)`,
-      [generateUuidV7(), clinic, item.encounterId, ids.patientId, ids.professionalId, ids.specialtyId, item.status, signed, SIGNED_AT],
+      [
+        generateUuidV7(),
+        clinic,
+        item.encounterId,
+        ids.patientId,
+        ids.professionalId,
+        ids.specialtyId,
+        item.status,
+        signed,
+        SIGNED_AT,
+      ],
     );
   }
 }

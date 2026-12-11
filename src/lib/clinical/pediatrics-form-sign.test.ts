@@ -13,7 +13,10 @@ import { createClinicalRecord, signClinicalRecord } from "./clinical-service";
 import type { CreateClinicalRecordInput } from "./clinical-schemas";
 import type { FormValues } from "./forms/form-definition";
 
-const CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-pediatrics-form" };
+const CLIENT_META: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-pediatrics-form",
+};
 
 const BIRTH_HISTORY: FormValues = {
   birthWeight: 3100,
@@ -37,7 +40,10 @@ describe("Pediatria v1 (spec 04, ticket 09)", () => {
 
   async function newPatient(birthDate: string): Promise<string> {
     const patientId = await clinic.fixtures.patient();
-    await databases.owner.update(patients).set({ birthDate, biologicalSex: "MALE" }).where(eq(patients.id, patientId));
+    await databases.owner
+      .update(patients)
+      .set({ birthDate, biologicalSex: "MALE" })
+      .where(eq(patients.id, patientId));
     return patientId;
   }
 
@@ -118,7 +124,11 @@ describe("Pediatria v1 (spec 04, ticket 09)", () => {
     ]);
 
     const second = await newRecord(patientId, {}, { weightKg: 7.6, heightCm: 67.5 });
-    expect(second.specialtyPayload).toEqual({ specialty: "PEDIATRIA", schemaVersion: 1, values: BIRTH_HISTORY });
+    expect(second.specialtyPayload).toEqual({
+      specialty: "PEDIATRIA",
+      schemaVersion: 1,
+      values: BIRTH_HISTORY,
+    });
     await signClinicalRecord(clinic.scope, doctor, second.id, CLIENT_META);
     expect(await codesOf(second.id)).toEqual(["HEIGHT", "WEIGHT"]);
 
@@ -130,13 +140,19 @@ describe("Pediatria v1 (spec 04, ticket 09)", () => {
 
   it("refuses the head circumference and the fields of other ages after the second birthday", async () => {
     const toddler = await newPatient(daysAgo(700));
-    const underTwo = await newRecord(toddler, { milestones18to24m: ["usesSpoon"] }, { headCircumferenceCm: 47 });
+    const underTwo = await newRecord(
+      toddler,
+      { milestones18to24m: ["usesSpoon"] },
+      { headCircumferenceCm: 47 },
+    );
     await signClinicalRecord(clinic.scope, doctor, underTwo.id, CLIENT_META);
     expect(await codesOf(underTwo.id)).toEqual(["HEAD_CIRCUMFERENCE"]);
 
     const child = await newPatient(daysAgo(3 * 365));
     const withHead = await newRecord(child, {}, { weightKg: 14, headCircumferenceCm: 49 });
-    await expect(signClinicalRecord(clinic.scope, doctor, withHead.id, CLIENT_META)).rejects.toMatchObject({
+    await expect(
+      signClinicalRecord(clinic.scope, doctor, withHead.id, CLIENT_META),
+    ).rejects.toMatchObject({
       statusCode: 422,
       userMessagePtBr: "Perímetro cefálico só é registrado até os 2 anos de idade.",
     });
@@ -147,12 +163,17 @@ describe("Pediatria v1 (spec 04, ticket 09)", () => {
       userMessagePtBr: "Campo não se aplica a este paciente. (campo: milestones18to24m)",
     });
     const older = await newPatient(daysAgo(6 * 365));
-    await expect(newRecord(older, { lengthPosition: "STANDING" })).rejects.toMatchObject({ statusCode: 422 });
+    await expect(newRecord(older, { lengthPosition: "STANDING" })).rejects.toMatchObject({
+      statusCode: 422,
+    });
   });
 
   it("writes the birth history once when two prontuários of the patient are signed together", async () => {
     const patientId = await newPatient(daysAgo(90));
-    const [a, b] = [await newRecord(patientId, { birthWeight: 2500 }), await newRecord(patientId, { birthWeight: 2500 })];
+    const [a, b] = [
+      await newRecord(patientId, { birthWeight: 2500 }),
+      await newRecord(patientId, { birthWeight: 2500 }),
+    ];
 
     const [first, second] = await raceBehindLock({
       observer: databases.owner,
@@ -200,7 +221,9 @@ describe("Pediatria v1 (spec 04, ticket 09)", () => {
       .where(eq(encounters.id, record.encounterId));
     await grantTestChartAccess(clinic.scope, doctor, patientId);
 
-    await expect(signClinicalRecord(clinic.scope, doctor, record.id, CLIENT_META)).resolves.toMatchObject({ status: "SIGNED" });
+    await expect(
+      signClinicalRecord(clinic.scope, doctor, record.id, CLIENT_META),
+    ).resolves.toMatchObject({ status: "SIGNED" });
     expect(await codesOf(record.id)).toEqual(["HEAD_CIRCUMFERENCE"]);
   });
 });

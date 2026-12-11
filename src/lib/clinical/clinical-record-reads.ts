@@ -1,6 +1,12 @@
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
-import { clinicalRecordAddendums, clinicalRecords, professionals, specialties, users } from "@/db/schema";
+import {
+  clinicalRecordAddendums,
+  clinicalRecords,
+  professionals,
+  specialties,
+  users,
+} from "@/db/schema";
 import type { ClinicalRecord, ClinicalRecordAddendum } from "@/db/schema";
 import type { TenantTx } from "@/db/tenant-scope";
 import type { AuthActor } from "@/lib/auth/roles";
@@ -40,7 +46,11 @@ export interface ClinicalRecordDetail extends Omit<ClinicalRecord, "specialtyPay
  * Opens the chart of a record's patient: 404 `ClinicalRecordNotFoundError` for a record the
  * clinic does not have, then the chart's own 403 without a basis.
  */
-export async function openClinicalRecordChart(tx: TenantTx, actor: AuthActor, recordId: string): Promise<PatientChart> {
+export async function openClinicalRecordChart(
+  tx: TenantTx,
+  actor: AuthActor,
+  recordId: string,
+): Promise<PatientChart> {
   const [record] = await tx
     .select({ patientId: clinicalRecords.patientId })
     .from(clinicalRecords)

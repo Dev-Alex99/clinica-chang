@@ -32,7 +32,12 @@ export async function loadReportImagesForPdf(
   const [record] = await tx
     .select({ id: clinicalRecords.id })
     .from(clinicalRecords)
-    .where(and(eq(clinicalRecords.encounterId, encounterId), eq(clinicalRecords.patientId, chart.patientId)))
+    .where(
+      and(
+        eq(clinicalRecords.encounterId, encounterId),
+        eq(clinicalRecords.patientId, chart.patientId),
+      ),
+    )
     .limit(1);
   if (record === undefined || (await lockClinicalRecord(tx, record.id)) === null) {
     return [];
@@ -64,7 +69,12 @@ export async function loadReportImagesForPdf(
       throw new Error(`Report image ${row.imageId} has a type the PDF cannot embed`);
     }
     assertObjectKeyBelongsToClinic(tx.__tenant, row.storageKey);
-    images.push({ imageId: row.imageId, bytes: await storage.getObject(row.storageKey), mimeType, caption: row.caption });
+    images.push({
+      imageId: row.imageId,
+      bytes: await storage.getObject(row.storageKey),
+      mimeType,
+      caption: row.caption,
+    });
   }
   return images;
 }

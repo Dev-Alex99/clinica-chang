@@ -18,9 +18,14 @@ function itemCount(count: number): string {
 /** "Serão emitidas 2 receitas: Simples (2 itens) · Controle Especial (1 item)". */
 export function prescriptionGroupingSummary(groups: readonly PrescriptionGroup[]): string {
   const parts = groups
-    .map((group) => `${CATEGORY_SHORT_LABELS[group.category]} (${itemCount(group.itemIndexes.length)})`)
+    .map(
+      (group) =>
+        `${CATEGORY_SHORT_LABELS[group.category]} (${itemCount(group.itemIndexes.length)})`,
+    )
     .join(" · ");
-  return groups.length === 1 ? `Será emitida 1 receita: ${parts}` : `Serão emitidas ${groups.length} receitas: ${parts}`;
+  return groups.length === 1
+    ? `Será emitida 1 receita: ${parts}`
+    : `Serão emitidas ${groups.length} receitas: ${parts}`;
 }
 
 interface PrescriptionGroupingSummaryProps {
@@ -50,7 +55,10 @@ export function PrescriptionGroupingSummary({
   const categories = new Set(groups.map((group) => group.category));
   return (
     <div className="space-y-1.5">
-      <p role="status" className="rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#263547]">
+      <p
+        role="status"
+        className="rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#263547]"
+      >
         {prescriptionGroupingSummary(groups)}
       </p>
       {(canMarkAsAntimicrobial || markAsAntimicrobial) && (
@@ -81,8 +89,9 @@ export function PrescriptionGroupingSummary({
       )}
       {categories.has("CONTROLLED_SPECIAL") && (
         <p className="rounded-lg border border-[#E8C9B5] bg-[#FBF3EE] px-2.5 py-1.5 text-[11px] font-medium text-[#5A2D14]">
-          Receita de Controle Especial (2 vias — Portaria 344): somente medicamentos das listas C1 e C5, com
-          quantidade e duração de até 60 dias. Exige o endereço completo do paciente e o telefone da clínica.
+          Receita de Controle Especial (2 vias — Portaria 344): somente medicamentos das listas C1 e
+          C5, com quantidade e duração de até 60 dias. Exige o endereço completo do paciente e o
+          telefone da clínica.
         </p>
       )}
     </div>

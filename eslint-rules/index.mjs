@@ -54,7 +54,11 @@ export const RAW_DB_IMPORT_FILES = ["src/**/*.{ts,tsx}", "e2e/**/*.ts"];
  * The database module itself (it defines the raw handle and builds TenantScope on it) and the
  * operator CLI's owner connection, which brands the `MIGRATION_DATABASE_URL` pool as a platform handle.
  */
-export const RAW_DB_HANDLE_OWNERS = ["src/db/index.ts", "src/db/tenant-scope.ts", "src/cli/owner-database.ts"];
+export const RAW_DB_HANDLE_OWNERS = [
+  "src/db/index.ts",
+  "src/db/tenant-scope.ts",
+  "src/cli/owner-database.ts",
+];
 
 export const RATCHETS_FILE = path.join(import.meta.dirname, "ratchets.json");
 
@@ -86,9 +90,7 @@ export function readRatchets(repoRoot) {
     ...Object.keys(ratchets.maxLines),
     ...Object.keys(ratchets.apiJsonCasts),
     ...Object.keys(ratchets.rawDbImports ?? {}),
-  ].filter(
-    (relativePath) => !existsSync(path.join(repoRoot, relativePath)),
-  );
+  ].filter((relativePath) => !existsSync(path.join(repoRoot, relativePath)));
   if (missing.length > 0) {
     throw new Error(
       `eslint-rules/ratchets.json lists files that no longer exist: ${[...new Set(missing)].join(", ")}. ` +

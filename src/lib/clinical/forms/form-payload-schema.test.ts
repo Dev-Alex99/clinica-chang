@@ -12,7 +12,15 @@ const TEST_FORM: FormDefinition<"CLINICA_GERAL", 99> = {
       titlePt: "Principal",
       fields: [
         { kind: "quantity", id: "weight", labelPt: "Peso", observationCode: "WEIGHT" },
-        { kind: "quantity", id: "returnDays", labelPt: "Retorno (dias)", unit: "d", min: 0, max: 365, decimals: 0 },
+        {
+          kind: "quantity",
+          id: "returnDays",
+          labelPt: "Retorno (dias)",
+          unit: "d",
+          min: 0,
+          max: 365,
+          decimals: 0,
+        },
         {
           kind: "coded",
           id: "feeding",
@@ -43,7 +51,13 @@ const TEST_FORM: FormDefinition<"CLINICA_GERAL", 99> = {
             { id: "eyes", labelPt: "Olhos" },
           ],
         },
-        { kind: "computed", id: "dating", labelPt: "IG pela DUM", compute: "naegele_lmp", inputs: { lmp: "lastPeriod" } },
+        {
+          kind: "computed",
+          id: "dating",
+          labelPt: "IG pela DUM",
+          compute: "naegele_lmp",
+          inputs: { lmp: "lastPeriod" },
+        },
         {
           kind: "repeatable",
           id: "pregnancies",
@@ -54,15 +68,30 @@ const TEST_FORM: FormDefinition<"CLINICA_GERAL", 99> = {
             { kind: "text", id: "outcome", labelPt: "Desfecho", maxLength: 20, copyForward: false },
           ],
         },
-        { kind: "quantity", id: "headCircumference", labelPt: "PC", observationCode: "HEAD_CIRCUMFERENCE", visibility: { maxAgeDays: 730 } },
-        { kind: "text", id: "adultNote", labelPt: "Adulto", maxLength: 50, copyForward: false, visibility: { minAgeDays: 6570 } },
+        {
+          kind: "quantity",
+          id: "headCircumference",
+          labelPt: "PC",
+          observationCode: "HEAD_CIRCUMFERENCE",
+          visibility: { maxAgeDays: 730 },
+        },
+        {
+          kind: "text",
+          id: "adultNote",
+          labelPt: "Adulto",
+          maxLength: 50,
+          copyForward: false,
+          visibility: { minAgeDays: 6570 },
+        },
       ],
     },
     {
       id: "gyn",
       titlePt: "Gineco",
       visibility: { sex: "FEMALE" },
-      fields: [{ kind: "text", id: "menarche", labelPt: "Menarca", maxLength: 50, copyForward: false }],
+      fields: [
+        { kind: "text", id: "menarche", labelPt: "Menarca", maxLength: 50, copyForward: false },
+      ],
     },
   ],
 };
@@ -71,9 +100,14 @@ const ADULT_MAN: FormPatientContext = { ageDays: 40 * 365, sex: "MALE" };
 const ADULT_WOMAN: FormPatientContext = { ageDays: 40 * 365, sex: "FEMALE" };
 const BABY: FormPatientContext = { ageDays: 200, sex: "MALE" };
 
-function issuesOf(values: unknown, patient?: FormPatientContext): Array<{ path: string; message: string }> {
+function issuesOf(
+  values: unknown,
+  patient?: FormPatientContext,
+): Array<{ path: string; message: string }> {
   const result = formValuesSchema(TEST_FORM, patient).safeParse(values);
-  return result.success ? [] : result.error.issues.map(({ path, message }) => ({ path: path.join("."), message }));
+  return result.success
+    ? []
+    : result.error.issues.map(({ path, message }) => ({ path: path.join("."), message }));
 }
 
 describe("formPayloadSchema: the compiled schema of a form definition (spec 04, D5)", () => {
@@ -97,33 +131,85 @@ describe("formPayloadSchema: the compiled schema of a form definition (spec 04, 
   });
 
   it.each([
-    ["a quantity below the catalog's plausible range", { weight: 0.1 }, "weight", "Peso deve estar entre 0,2 e 500 kg."],
-    ["a fractional quantity of a whole-number field", { returnDays: 1.5 }, "returnDays", "Retorno (dias) deve ser um número inteiro."],
+    [
+      "a quantity below the catalog's plausible range",
+      { weight: 0.1 },
+      "weight",
+      "Peso deve estar entre 0,2 e 500 kg.",
+    ],
+    [
+      "a fractional quantity of a whole-number field",
+      { returnDays: 1.5 },
+      "returnDays",
+      "Retorno (dias) deve ser um número inteiro.",
+    ],
     ["a quantity that is not a number", { weight: "70" }, "weight", "Peso deve ser um número."],
-    ["an answer outside the options", { feeding: "FORMULA" }, "feeding", "Aleitamento: opção inválida."],
-    ["a repeated answer of a multiple field", { symptoms: ["FEVER", "FEVER"] }, "symptoms", "Sintomas: opção repetida."],
-    ["an impossible date", { lastPeriod: "2026-02-30" }, "lastPeriod", "DUM deve ser uma data válida (AAAA-MM-DD)."],
-    ["a text longer than its limit", { notes: "12345678901" }, "notes", "Notas deve ter no máximo 10 caracteres."],
+    [
+      "an answer outside the options",
+      { feeding: "FORMULA" },
+      "feeding",
+      "Aleitamento: opção inválida.",
+    ],
+    [
+      "a repeated answer of a multiple field",
+      { symptoms: ["FEVER", "FEVER"] },
+      "symptoms",
+      "Sintomas: opção repetida.",
+    ],
+    [
+      "an impossible date",
+      { lastPeriod: "2026-02-30" },
+      "lastPeriod",
+      "DUM deve ser uma data válida (AAAA-MM-DD).",
+    ],
+    [
+      "a text longer than its limit",
+      { notes: "12345678901" },
+      "notes",
+      "Notas deve ter no máximo 10 caracteres.",
+    ],
     ["an unknown checklist item", { reviewed: ["ears"] }, "reviewed", "Revisado: item inválido."],
-    ["a computed value, which is never stored", { dating: "12s" }, "dating", "IG pela DUM é calculado e não é salvo."],
+    [
+      "a computed value, which is never stored",
+      { dating: "12s" },
+      "dating",
+      "IG pela DUM é calculado e não é salvo.",
+    ],
     [
       "more entries than a repeatable allows",
       { pregnancies: [{}, {}, {}] },
       "pregnancies",
       "Gestações permite no máximo 2 itens.",
     ],
-    ["an invalid sub-field of an entry", { pregnancies: [{ outcome: "x".repeat(21) }] }, "pregnancies.0.outcome", "Desfecho deve ter no máximo 20 caracteres."],
-    ["a field the form does not have", { vitals: {} }, "vitals", "Campo não existe neste formulário."],
+    [
+      "an invalid sub-field of an entry",
+      { pregnancies: [{ outcome: "x".repeat(21) }] },
+      "pregnancies.0.outcome",
+      "Desfecho deve ter no máximo 20 caracteres.",
+    ],
+    [
+      "a field the form does not have",
+      { vitals: {} },
+      "vitals",
+      "Campo não existe neste formulário.",
+    ],
   ])("refuses %s", (_case, values, path, message) => {
     expect(issuesOf(values)).toEqual([{ path, message }]);
   });
 
   it.each([
-    ["an age-bounded field past its age", { headCircumference: 45 }, ADULT_MAN, "headCircumference"],
+    [
+      "an age-bounded field past its age",
+      { headCircumference: 45 },
+      ADULT_MAN,
+      "headCircumference",
+    ],
     ["an age-bounded field before its age", { adultNote: "x" }, BABY, "adultNote"],
     ["a field of a section for another sex", { menarche: "12 anos" }, ADULT_MAN, "menarche"],
   ])("refuses %s when the patient is known", (_case, values, patient, path) => {
-    expect(issuesOf(values, patient)).toEqual([{ path, message: "Campo não se aplica a este paciente." }]);
+    expect(issuesOf(values, patient)).toEqual([
+      { path, message: "Campo não se aplica a este paciente." },
+    ]);
   });
 
   it.each([
@@ -137,13 +223,16 @@ describe("formPayloadSchema: the compiled schema of a form definition (spec 04, 
   it("wraps the values in the versioned envelope of the form", () => {
     const schema = formPayloadSchema(TEST_FORM);
 
-    expect(schema.parse({ specialty: "CLINICA_GERAL", schemaVersion: 99, values: { returnDays: 7 } })).toEqual({
+    expect(
+      schema.parse({ specialty: "CLINICA_GERAL", schemaVersion: 99, values: { returnDays: 7 } }),
+    ).toEqual({
       specialty: "CLINICA_GERAL",
       schemaVersion: 99,
       values: { returnDays: 7 },
     });
-    expect(schema.safeParse({ specialty: "CLINICA_GERAL", schemaVersion: 99, values: {}, returnDays: 7 }).success).toBe(
-      false,
-    );
+    expect(
+      schema.safeParse({ specialty: "CLINICA_GERAL", schemaVersion: 99, values: {}, returnDays: 7 })
+        .success,
+    ).toBe(false);
   });
 });

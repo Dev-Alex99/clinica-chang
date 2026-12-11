@@ -8,9 +8,18 @@ import type { AuthActor, Role } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { TestClinic, TestDatabases } from "@/test/test-clinic";
-import { createTemplate, deleteTemplate, duplicateTemplate, listTemplates, updateTemplate } from "./template-service";
+import {
+  createTemplate,
+  deleteTemplate,
+  duplicateTemplate,
+  listTemplates,
+  updateTemplate,
+} from "./template-service";
 
-const CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-psychology-templates" };
+const CLIENT_META: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-psychology-templates",
+};
 
 function staffActor(
   userId: string,
@@ -46,13 +55,19 @@ describe("psychology session templates are CRP-only", () => {
     clinic = await createTestClinic(databases);
     const crp = await clinic.fixtures.professional({ councilType: "CRP" });
     const otherCrp = await clinic.fixtures.professional({ councilType: "CRP" });
-    psychologist = staffActor(crp.userId, ["PSYCHOLOGIST"], { id: crp.professionalId, councilType: "CRP" });
+    psychologist = staffActor(crp.userId, ["PSYCHOLOGIST"], {
+      id: crp.professionalId,
+      councilType: "CRP",
+    });
     otherPsychologist = staffActor(otherCrp.userId, ["PSYCHOLOGIST"], {
       id: otherCrp.professionalId,
       councilType: "CRP",
     });
     const crm = await clinic.fixtures.professional({ councilType: "CRM" });
-    actors["DOCTOR"] = staffActor(crm.userId, ["DOCTOR"], { id: crm.professionalId, councilType: "CRM" });
+    actors["DOCTOR"] = staffActor(crm.userId, ["DOCTOR"], {
+      id: crm.professionalId,
+      councilType: "CRM",
+    });
     const adminDoctorUserId = await clinic.fixtures.user({ roles: [] });
     const adminDoctorProfile = await clinic.fixtures.member(adminDoctorUserId, {
       roles: ["ADMIN", "DOCTOR"],
@@ -65,13 +80,21 @@ describe("psychology session templates are CRP-only", () => {
       id: adminDoctorProfile,
       councilType: "CRM",
     });
-    actors["SECRETARY"] = staffActor(await clinic.fixtures.user({ roles: ["SECRETARY"] }), ["SECRETARY"], null);
+    actors["SECRETARY"] = staffActor(
+      await clinic.fixtures.user({ roles: ["SECRETARY"] }),
+      ["SECRETARY"],
+      null,
+    );
     actors["ADMIN"] = staffActor(await clinic.fixtures.user({ roles: ["ADMIN"] }), ["ADMIN"], null);
 
     const created = await createTemplate(
       clinic.scope,
       psychologist,
-      { category: "PSYCHOLOGY_SESSION", title: "Sessão de acolhimento", content: { fields: { sessionEvolution: secret } } },
+      {
+        category: "PSYCHOLOGY_SESSION",
+        title: "Sessão de acolhimento",
+        content: { fields: { sessionEvolution: secret } },
+      },
       CLIENT_META,
     );
     templateId = created.id;
@@ -114,7 +137,12 @@ describe("psychology session templates are CRP-only", () => {
   }
 
   it("lets the author list her session template, and keeps it from another psychologist", async () => {
-    const own = await listTemplates(clinic.scope, psychologist, { category: "PSYCHOLOGY_SESSION" }, CLIENT_META);
+    const own = await listTemplates(
+      clinic.scope,
+      psychologist,
+      { category: "PSYCHOLOGY_SESSION" },
+      CLIENT_META,
+    );
     expect(own.map((template) => template.id)).toEqual([templateId]);
     expect(await listTemplates(clinic.scope, otherPsychologist, {}, CLIENT_META)).toEqual([]);
     await expectRefused(otherPsychologist, () =>
@@ -129,11 +157,15 @@ describe("psychology session templates are CRP-only", () => {
       await expectRefused(actor, () =>
         listTemplates(clinic.scope, actor, { category: "PSYCHOLOGY_SESSION" }, CLIENT_META),
       );
-      await expectRefused(actor, () => duplicateTemplate(clinic.scope, actor, templateId, CLIENT_META));
+      await expectRefused(actor, () =>
+        duplicateTemplate(clinic.scope, actor, templateId, CLIENT_META),
+      );
       await expectRefused(actor, () =>
         updateTemplate(clinic.scope, actor, templateId, { title: "Alterado" }, CLIENT_META),
       );
-      await expectRefused(actor, () => deleteTemplate(clinic.scope, actor, templateId, CLIENT_META));
+      await expectRefused(actor, () =>
+        deleteTemplate(clinic.scope, actor, templateId, CLIENT_META),
+      );
 
       if (role !== "SECRETARY") {
         const listed = await listTemplates(clinic.scope, actor, {}, CLIENT_META);
@@ -141,7 +173,10 @@ describe("psychology session templates are CRP-only", () => {
         expect(JSON.stringify(listed)).not.toContain(secret);
       }
 
-      const [stored] = await db.select().from(clinicalTemplates).where(eq(clinicalTemplates.id, templateId));
+      const [stored] = await db
+        .select()
+        .from(clinicalTemplates)
+        .where(eq(clinicalTemplates.id, templateId));
       expect(stored?.title).toBe("Sessão de acolhimento");
     },
   );

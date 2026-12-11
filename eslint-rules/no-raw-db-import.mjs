@@ -78,7 +78,9 @@ export const noRawDbImport = {
     /** @param {import("estree").Node & { source?: unknown }} node */
     const fromDatabase = (node) =>
       isDatabaseModule(
-        node.source && typeof node.source === "object" && "value" in node.source ? node.source.value : undefined,
+        node.source && typeof node.source === "object" && "value" in node.source
+          ? node.source.value
+          : undefined,
         context.filename,
         context.cwd,
       );

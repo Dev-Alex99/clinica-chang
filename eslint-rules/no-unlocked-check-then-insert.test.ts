@@ -84,7 +84,7 @@ describe("no unlocked check-then-insert on one transaction", () => {
 
   it("does not count FOR UPDATE on the checked table itself: a missing row locks nothing", async () => {
     const body = [
-      "    const [existing] = await tx.select().from(encounterTriages).where(eq(encounterTriages.encounterId, id)).for(\"update\");",
+      '    const [existing] = await tx.select().from(encounterTriages).where(eq(encounterTriages.encounterId, id)).for("update");',
       "    if (existing === undefined) await tx.insert(encounterTriages).values({ encounterId: id });",
     ].join("\n");
 
@@ -92,9 +92,11 @@ describe("no unlocked check-then-insert on one transaction", () => {
   });
 
   it("fails when the lock is only taken after the read", async () => {
-    const body = [checkThenInsert.split("\n")[0], "    await lockEncounter(tx, id);", ...checkThenInsert.split("\n").slice(1)].join(
-      "\n",
-    );
+    const body = [
+      checkThenInsert.split("\n")[0],
+      "    await lockEncounter(tx, id);",
+      ...checkThenInsert.split("\n").slice(1),
+    ].join("\n");
 
     expect(await findings(inRun(body))).toBe(1);
   });
@@ -105,9 +107,10 @@ describe("no unlocked check-then-insert on one transaction", () => {
       '    await tx.select().from(encounters).where(eq(encounters.id, id)).for("no key update");',
       checkThenInsert,
     ].join("\n");
-    const advisory = ["    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 0))`);", checkThenInsert].join(
-      "\n",
-    );
+    const advisory = [
+      "    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 0))`);",
+      checkThenInsert,
+    ].join("\n");
 
     expect(await findings(inRun(helper))).toBe(0);
     expect(await findings(inRun(parentRow))).toBe(0);
@@ -168,15 +171,21 @@ describe("no unlocked check-then-insert on one transaction", () => {
   });
 
   it("leaves tests alone", async () => {
-    expect(await findings(inRun(checkThenInsert), "src/lib/example/example-service.test.ts")).toBe(0);
+    expect(await findings(inRun(checkThenInsert), "src/lib/example/example-service.test.ts")).toBe(
+      0,
+    );
   });
 });
 
 describe("no-unlocked-check-then-insert only counts a lock on the same transaction that always runs (RuleTester)", () => {
-  const tester = new RuleTester({ languageOptions: { ecmaVersion: "latest", sourceType: "module" } });
+  const tester = new RuleTester({
+    languageOptions: { ecmaVersion: "latest", sourceType: "module" },
+  });
   const lines = (...source: string[]) => source.join("\n");
-  const read = "    const [existing] = await tx.select().from(triages).where(eq(triages.encounterId, id));";
-  const insert = "    if (existing === undefined) await tx.insert(triages).values({ encounterId: id });";
+  const read =
+    "    const [existing] = await tx.select().from(triages).where(eq(triages.encounterId, id));";
+  const insert =
+    "    if (existing === undefined) await tx.insert(triages).values({ encounterId: id });";
   /** A `scope.run` transaction whose body is `body`, with `other` a second transaction in scope. */
   const inRun = (...body: string[]) =>
     lines(
@@ -192,11 +201,25 @@ describe("no-unlocked-check-then-insert only counts a lock on the same transacti
   tester.run("no-unlocked-check-then-insert", noUnlockedCheckThenInsert, {
     valid: [
       inRun("    await lockEncounter(tx, id);", read, insert),
-      inRun('    await tx.select().from(encounters).where(eq(encounters.id, id)).for("no key update");', read, insert),
-      inRun("    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 0))`);", read, insert),
+      inRun(
+        '    await tx.select().from(encounters).where(eq(encounters.id, id)).for("no key update");',
+        read,
+        insert,
+      ),
+      inRun(
+        "    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 0))`);",
+        read,
+        insert,
+      ),
       inRun("    const t = tx;", "    await lockEncounter(t, id);", read, insert),
       inRun("    for (const each of [id]) await lockEncounter(tx, each);", read, insert),
-      inRun("    for (const each of [id]) {", "      await lockEncounter(tx, each);", "    }", read, insert),
+      inRun(
+        "    for (const each of [id]) {",
+        "      await lockEncounter(tx, each);",
+        "    }",
+        read,
+        insert,
+      ),
       lines(
         "export async function checkIn(scope, id, flag) {",
         "  await scope.run(async (tx) => {",
@@ -216,28 +239,53 @@ describe("no-unlocked-check-then-insert only counts a lock on the same transacti
       { code: inRun("    await lockEncounter(other, id);", read, insert), errors: unlocked },
       { code: inRun("    await lockPatient(id);", read, insert), errors: unlocked },
       {
-        code: inRun('    await other.select().from(encounters).where(eq(encounters.id, id)).for("update");', read, insert),
+        code: inRun(
+          '    await other.select().from(encounters).where(eq(encounters.id, id)).for("update");',
+          read,
+          insert,
+        ),
         errors: unlocked,
       },
       {
-        code: inRun("    await other.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 0))`);", read, insert),
+        code: inRun(
+          "    await other.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 0))`);",
+          read,
+          insert,
+        ),
         errors: unlocked,
       },
       {
-        code: inRun(read, "    await other.update(encounters).set({ version: 2 }).where(eq(encounters.id, id));", insert),
+        code: inRun(
+          read,
+          "    await other.update(encounters).set({ version: 2 }).where(eq(encounters.id, id));",
+          insert,
+        ),
         errors: unlocked,
       },
       // A lock taken on only some paths to the read.
       { code: inRun("    if (flag) await lockEncounter(tx, id);", read, insert), errors: unlocked },
-      { code: inRun("    if (flag) { await lockEncounter(tx, id); }", read, insert), errors: unlocked },
-      { code: inRun("    flag && (await lockEncounter(tx, id));", read, insert), errors: unlocked },
-      { code: inRun("    await (flag ? lockEncounter(tx, id) : undefined);", read, insert), errors: unlocked },
       {
-        code: inRun(read, "    if (flag) await tx.update(encounters).set({ version: 2 }).where(eq(encounters.id, id));", insert),
+        code: inRun("    if (flag) { await lockEncounter(tx, id); }", read, insert),
+        errors: unlocked,
+      },
+      { code: inRun("    flag && (await lockEncounter(tx, id));", read, insert), errors: unlocked },
+      {
+        code: inRun("    await (flag ? lockEncounter(tx, id) : undefined);", read, insert),
+        errors: unlocked,
+      },
+      {
+        code: inRun(
+          read,
+          "    if (flag) await tx.update(encounters).set({ version: 2 }).where(eq(encounters.id, id));",
+          insert,
+        ),
         errors: unlocked,
       },
       // A `const` alias of the transaction is followed.
-      { code: inRun("    const t = tx;", read.replace("await tx.", "await t."), insert), errors: unlocked },
+      {
+        code: inRun("    const t = tx;", read.replace("await tx.", "await t."), insert),
+        errors: unlocked,
+      },
     ],
   });
 });

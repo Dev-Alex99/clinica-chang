@@ -28,7 +28,11 @@ Run it on your branch before merging; it only rewrites files under ${MIGRATIONS_
 const GIT_MAX_BUFFER = 256 * 1024 * 1024;
 
 function git(cwd: string, args: readonly string[]): Buffer {
-  return execFileSync("git", args, { cwd, maxBuffer: GIT_MAX_BUFFER, stdio: ["ignore", "pipe", "pipe"] });
+  return execFileSync("git", args, {
+    cwd,
+    maxBuffer: GIT_MAX_BUFFER,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
 }
 
 function localFolder(root: string): MigrationFolder {
@@ -41,7 +45,15 @@ function localFolder(root: string): MigrationFolder {
 }
 
 function integrationFolder(cwd: string, ref: string): MigrationFolderSnapshot {
-  const listing = git(cwd, ["ls-tree", "-r", "-z", "--name-only", ref, "--", `${MIGRATIONS_DIR}/`]).toString("utf8");
+  const listing = git(cwd, [
+    "ls-tree",
+    "-r",
+    "-z",
+    "--name-only",
+    ref,
+    "--",
+    `${MIGRATIONS_DIR}/`,
+  ]).toString("utf8");
   const files = listing
     .split("\0")
     .filter((file) => file.length > 0)
@@ -51,17 +63,25 @@ function integrationFolder(cwd: string, ref: string): MigrationFolderSnapshot {
     name: ref,
     files,
     read: (relativePath) =>
-      known.has(relativePath) ? git(cwd, ["show", `${ref}:./${MIGRATIONS_DIR}/${relativePath}`]) : undefined,
+      known.has(relativePath)
+        ? git(cwd, ["show", `${ref}:./${MIGRATIONS_DIR}/${relativePath}`])
+        : undefined,
   };
 }
 
 function isCommit(cwd: string, ref: string): boolean {
-  const run = spawnSync("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd, stdio: "ignore" });
+  const run = spawnSync("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], {
+    cwd,
+    stdio: "ignore",
+  });
   return run.status === 0;
 }
 
 /** `pnpm db:rebase-migrations <integration>`; returns the process exit code. */
-export function runRebaseMigrations(argv: readonly string[], deps: RebaseMigrationsDependencies): number {
+export function runRebaseMigrations(
+  argv: readonly string[],
+  deps: RebaseMigrationsDependencies,
+): number {
   const [ref, ...extra] = argv;
   if (ref === undefined || ref.startsWith("-") || extra.length > 0) {
     deps.stderr.write(REBASE_MIGRATIONS_USAGE);
@@ -74,13 +94,18 @@ export function runRebaseMigrations(argv: readonly string[], deps: RebaseMigrati
   const root = path.join(deps.cwd, MIGRATIONS_DIR);
 
   try {
-    const plan = planMigrationRebase({ local: localFolder(root), integration: integrationFolder(deps.cwd, ref) });
+    const plan = planMigrationRebase({
+      local: localFolder(root),
+      integration: integrationFolder(deps.cwd, ref),
+    });
     if (plan.kind === "no-branch-migrations") {
       deps.stdout.write(`This branch has no migrations that ${ref} lacks; nothing to rebase.\n`);
       return 0;
     }
     if (plan.writes.size === 0 && plan.deletes.length === 0) {
-      deps.stdout.write(`This branch's migrations already follow ${ref}'s journal; nothing changed.\n`);
+      deps.stdout.write(
+        `This branch's migrations already follow ${ref}'s journal; nothing changed.\n`,
+      );
       return 0;
     }
     for (const [relativePath, content] of plan.writes) {

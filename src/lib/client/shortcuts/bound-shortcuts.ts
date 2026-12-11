@@ -40,6 +40,8 @@ export function useListedShortcuts(ids: readonly ShortcutId[], enabled = true): 
       return;
     }
     const listed = new Set(key.split(" "));
-    return bindShortcutIds(SHORTCUTS.filter((shortcut) => listed.has(shortcut.id)).map((shortcut) => shortcut.id));
+    return bindShortcutIds(
+      SHORTCUTS.filter((shortcut) => listed.has(shortcut.id)).map((shortcut) => shortcut.id),
+    );
   }, [key, enabled]);
 }

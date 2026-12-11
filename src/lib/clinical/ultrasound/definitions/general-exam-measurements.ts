@@ -44,7 +44,13 @@ function measurement(spec: CodeSpec, placement: Placement): UltrasoundMeasuremen
 }
 
 function single(spec: CodeSpec, id: string, regionId: string): UltrasoundMeasurement {
-  return measurement(spec, { id, labelPt: spec.codeDisplayPt, qualifierPt: null, regionId, groupId: null });
+  return measurement(spec, {
+    id,
+    labelPt: spec.codeDisplayPt,
+    qualifierPt: null,
+    regionId,
+    groupId: null,
+  });
 }
 
 const SPLEEN_LENGTH: CodeSpec = {
@@ -178,7 +184,13 @@ export const bladderWallThickness = (regionId: string) =>
 export function kidneyMeasurements(side: Side, regionId: string): UltrasoundMeasurement[] {
   const qualifierPt = `Rim ${sideMasculinePt(side)}`;
   return [
-    measurement(KIDNEY_LENGTH, { id: `${side}_kidney_length`, labelPt: `${qualifierPt} — comprimento`, qualifierPt, regionId, groupId: null }),
+    measurement(KIDNEY_LENGTH, {
+      id: `${side}_kidney_length`,
+      labelPt: `${qualifierPt} — comprimento`,
+      qualifierPt,
+      regionId,
+      groupId: null,
+    }),
     measurement(KIDNEY_PARENCHYMA, {
       id: `${side}_kidney_parenchyma`,
       labelPt: `${qualifierPt} — espessura do parênquima`,
@@ -201,7 +213,13 @@ export function pampiniformVeinDiameter(side: Side, regionId: string): Ultrasoun
       minPlausible: 0.5,
       maxPlausible: 15,
     },
-    { id: `${side}_pampiniform_vein_diameter`, labelPt: `Plexo pampiniforme ${sideMasculinePt(side)} — maior calibre venoso`, qualifierPt, regionId, groupId: null },
+    {
+      id: `${side}_pampiniform_vein_diameter`,
+      labelPt: `Plexo pampiniforme ${sideMasculinePt(side)} — maior calibre venoso`,
+      qualifierPt,
+      regionId,
+      groupId: null,
+    },
   );
 }
 
@@ -213,11 +231,36 @@ interface Ellipsoid {
   readonly maxPlausible: number;
 }
 
-export const UTERUS: Ellipsoid = { codeStem: "USG_UTERUS", displayPt: "Útero", minPlausible: 1, maxPlausible: 30 };
-export const OVARY: Ellipsoid = { codeStem: "USG_OVARY", displayPt: "Ovário", minPlausible: 0.3, maxPlausible: 15 };
-export const PROSTATE: Ellipsoid = { codeStem: "USG_PROSTATE", displayPt: "Próstata", minPlausible: 1, maxPlausible: 15 };
-export const TESTIS: Ellipsoid = { codeStem: "USG_TESTIS", displayPt: "Testículo", minPlausible: 0.3, maxPlausible: 10 };
-export const BLADDER: Ellipsoid = { codeStem: "USG_BLADDER", displayPt: "Bexiga", minPlausible: 0.5, maxPlausible: 25 };
+export const UTERUS: Ellipsoid = {
+  codeStem: "USG_UTERUS",
+  displayPt: "Útero",
+  minPlausible: 1,
+  maxPlausible: 30,
+};
+export const OVARY: Ellipsoid = {
+  codeStem: "USG_OVARY",
+  displayPt: "Ovário",
+  minPlausible: 0.3,
+  maxPlausible: 15,
+};
+export const PROSTATE: Ellipsoid = {
+  codeStem: "USG_PROSTATE",
+  displayPt: "Próstata",
+  minPlausible: 1,
+  maxPlausible: 15,
+};
+export const TESTIS: Ellipsoid = {
+  codeStem: "USG_TESTIS",
+  displayPt: "Testículo",
+  minPlausible: 0.3,
+  maxPlausible: 10,
+};
+export const BLADDER: Ellipsoid = {
+  codeStem: "USG_BLADDER",
+  displayPt: "Bexiga",
+  minPlausible: 0.5,
+  maxPlausible: 25,
+};
 export const SOFT_TISSUE_LESION: Ellipsoid = {
   codeStem: "USG_SOFT_TISSUE_LESION",
   displayPt: "Lesão de partes moles",
@@ -238,7 +281,13 @@ const DIMENSIONS = [
  */
 export function ellipsoidDimensions(
   organ: Ellipsoid,
-  placement: { idPrefix: string; labelPt: string | null; qualifierPt: string | null; regionId: string | null; groupId: string | null },
+  placement: {
+    idPrefix: string;
+    labelPt: string | null;
+    qualifierPt: string | null;
+    regionId: string | null;
+    groupId: string | null;
+  },
 ): UltrasoundMeasurement[] {
   return DIMENSIONS.map((dimension) =>
     measurement(
@@ -252,7 +301,10 @@ export function ellipsoidDimensions(
       },
       {
         id: `${placement.idPrefix}_${dimension.id}`,
-        labelPt: placement.labelPt === null ? dimension.ownLabelPt : `${placement.labelPt} — ${dimension.labelPt}`,
+        labelPt:
+          placement.labelPt === null
+            ? dimension.ownLabelPt
+            : `${placement.labelPt} — ${dimension.labelPt}`,
         qualifierPt: placement.qualifierPt,
         regionId: placement.regionId,
         groupId: placement.groupId,
@@ -268,12 +320,23 @@ export function ellipsoidVolume(idPrefix: string): FormulaExpression {
     decimals: 1,
     arg: {
       op: "product",
-      args: [...DIMENSIONS.map((dimension) => ({ op: "measurement" as const, id: `${idPrefix}_${dimension.id}` })), { op: "constant", value: ELLIPSOID_FACTOR }],
+      args: [
+        ...DIMENSIONS.map((dimension) => ({
+          op: "measurement" as const,
+          id: `${idPrefix}_${dimension.id}`,
+        })),
+        { op: "constant", value: ELLIPSOID_FACTOR },
+      ],
     },
   };
 }
 
 /** A volume formula (mL) over the dimensions `${idPrefix}_*`. */
-export function volumeFormula(id: string, labelPt: string, idPrefix: string, groupId: string | null = null) {
+export function volumeFormula(
+  id: string,
+  labelPt: string,
+  idPrefix: string,
+  groupId: string | null = null,
+) {
   return { id, labelPt, ucum: "mL", expression: ellipsoidVolume(idPrefix), groupId };
 }

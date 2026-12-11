@@ -36,23 +36,38 @@ describe("CID-10 and CIAP-2 catalog search", () => {
   });
 
   it("finds CID-10 and CIAP-2 codes by code and by Portuguese description", async () => {
-    const cidByCode = await searchClinicalCodes(clinic.scope, doctor, { system: "CID10", q: "J30" });
+    const cidByCode = await searchClinicalCodes(clinic.scope, doctor, {
+      system: "CID10",
+      q: "J30",
+    });
     expect(cidByCode.system).toBe("CID10");
     expect(cidByCode.items.some((item) => item.code === "J30.4")).toBe(true);
 
-    const cidByDesc = await searchClinicalCodes(clinic.scope, doctor, { system: "CID10", q: "Hipertensão" });
+    const cidByDesc = await searchClinicalCodes(clinic.scope, doctor, {
+      system: "CID10",
+      q: "Hipertensão",
+    });
     expect(cidByDesc.items.some((item) => item.code === "I10")).toBe(true);
 
-    const ciapByCode = await searchClinicalCodes(clinic.scope, doctor, { system: "CIAP2", q: "R97" });
+    const ciapByCode = await searchClinicalCodes(clinic.scope, doctor, {
+      system: "CIAP2",
+      q: "R97",
+    });
     expect(ciapByCode.system).toBe("CIAP2");
     expect(ciapByCode.items.some((item) => item.code === "R97")).toBe(true);
 
-    const ciapByDesc = await searchClinicalCodes(clinic.scope, doctor, { system: "CIAP2", q: "Rinite" });
+    const ciapByDesc = await searchClinicalCodes(clinic.scope, doctor, {
+      system: "CIAP2",
+      q: "Rinite",
+    });
     expect(ciapByDesc.items.some((item) => item.code === "R97")).toBe(true);
   });
 
   it("finds a CID-10 code typed without accents and with another inflection", async () => {
-    const result = await searchClinicalCodes(clinic.scope, doctor, { system: "CID10", q: "infeccao urinaria" });
+    const result = await searchClinicalCodes(clinic.scope, doctor, {
+      system: "CID10",
+      q: "infeccao urinaria",
+    });
 
     expect(result.items.slice(0, 3).map((item) => item.code)).toContain("N39.0");
   });
@@ -91,13 +106,21 @@ describe("CID-10 and CIAP-2 catalog search", () => {
     ["diabetes tipo 2", "E11"],
     ["DIU", "Z30.1"],
   ])("finds %s among the first results for %s", async (q, code) => {
-    const result = await searchClinicalCodes(clinic.scope, doctor, { system: "CID10", q, limit: 20 });
+    const result = await searchClinicalCodes(clinic.scope, doctor, {
+      system: "CID10",
+      q,
+      limit: 20,
+    });
 
     expect(result.items.slice(0, 5).map((item) => item.code)).toContain(code);
   });
 
   it("shows the official description, never the synonyms, for a code found by a synonym", async () => {
-    const result = await searchClinicalCodes(clinic.scope, doctor, { system: "CID10", q: "AVC", limit: 20 });
+    const result = await searchClinicalCodes(clinic.scope, doctor, {
+      system: "CID10",
+      q: "AVC",
+      limit: 20,
+    });
 
     expect(result.items.find((item) => item.code === "I64")?.descriptionPt).toBe(
       "Acidente vascular cerebral, não especificado como hemorrágico ou isquêmico",
@@ -105,12 +128,20 @@ describe("CID-10 and CIAP-2 catalog search", () => {
   });
 
   it("puts the exact code first whether typed with or without the dot", async () => {
-    const withoutDot = await searchClinicalCodes(clinic.scope, doctor, { system: "CID10", q: "N390" });
-    const withDot = await searchClinicalCodes(clinic.scope, doctor, { system: "CID10", q: "n39.0" });
+    const withoutDot = await searchClinicalCodes(clinic.scope, doctor, {
+      system: "CID10",
+      q: "N390",
+    });
+    const withDot = await searchClinicalCodes(clinic.scope, doctor, {
+      system: "CID10",
+      q: "n39.0",
+    });
 
     expect(withoutDot.items[0]?.code).toBe("N39.0");
     expect(withDot.items[0]?.code).toBe("N39.0");
-    expect(withoutDot.items[0]?.descriptionPt).toBe("Infecção do trato urinário de localização não especificada");
+    expect(withoutDot.items[0]?.descriptionPt).toBe(
+      "Infecção do trato urinário de localização não especificada",
+    );
   });
 
   it("returns the sex a code is restricted to", async () => {
@@ -157,11 +188,20 @@ describe("CID-10 and CIAP-2 catalog search", () => {
       });
     }
 
-    const own = await searchClinicalCodes(clinic.scope, frequentUser, { system: "CID10", q: "cefaleia" });
-    const colleague = await searchClinicalCodes(clinic.scope, doctor, { system: "CID10", q: "cefaleia" });
+    const own = await searchClinicalCodes(clinic.scope, frequentUser, {
+      system: "CID10",
+      q: "cefaleia",
+    });
+    const colleague = await searchClinicalCodes(clinic.scope, doctor, {
+      system: "CID10",
+      q: "cefaleia",
+    });
 
     expect(own.items.slice(0, 2).map((item) => item.code)).toEqual(["G44.8", "G44.3"]);
-    const emptyQuery = await searchClinicalCodes(clinic.scope, frequentUser, { system: "CID10", q: "" });
+    const emptyQuery = await searchClinicalCodes(clinic.scope, frequentUser, {
+      system: "CID10",
+      q: "",
+    });
     expect(emptyQuery.items.slice(0, 2).map((item) => item.code)).toEqual(["G44.8", "G44.3"]);
     expect(colleague.items[0]?.code).not.toBe("G44.8");
   });
@@ -170,7 +210,10 @@ describe("CID-10 and CIAP-2 catalog search", () => {
     const other = await createTestClinic(databases);
     const otherDoctor = doctorActor(await other.fixtures.professional());
 
-    const result = await searchClinicalCodes(other.scope, otherDoctor, { system: "CID10", q: "I10" });
+    const result = await searchClinicalCodes(other.scope, otherDoctor, {
+      system: "CID10",
+      q: "I10",
+    });
 
     expect(result.items.some((item) => item.code === "I10")).toBe(true);
   });

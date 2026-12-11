@@ -15,7 +15,10 @@ const MAIN_ENV = {
   DATABASE_URL_TEST: "postgresql://clinica_chang:secret@localhost:5432/clinica_chang_test",
 };
 
-function linkedWorktree(root: string, overrides: Partial<TestDatabaseContext> = {}): TestDatabaseContext {
+function linkedWorktree(
+  root: string,
+  overrides: Partial<TestDatabaseContext> = {},
+): TestDatabaseContext {
   return {
     processEnv: {},
     worktreeRoot: root,
@@ -44,7 +47,9 @@ describe("resolveTestDatabaseUrl", () => {
   });
 
   it("gives a linked worktree without .env its own disposable database on the main checkout's server", () => {
-    const url = resolveTestDatabaseUrl(linkedWorktree(`${MAIN_ROOT}/.claude/worktrees/agent-ad0c1fbc`));
+    const url = resolveTestDatabaseUrl(
+      linkedWorktree(`${MAIN_ROOT}/.claude/worktrees/agent-ad0c1fbc`),
+    );
     const parsed = new URL(url);
 
     expect(databaseName(url)).toMatch(/^clinica_chang_agent_ad0c1fbc_[0-9a-f]{8}_test$/);
@@ -66,12 +71,16 @@ describe("resolveTestDatabaseUrl", () => {
   it("is stable for the same worktree across runs", () => {
     const root = `${MAIN_ROOT}/.claude/worktrees/agent-x`;
 
-    expect(resolveTestDatabaseUrl(linkedWorktree(root))).toBe(resolveTestDatabaseUrl(linkedWorktree(root)));
+    expect(resolveTestDatabaseUrl(linkedWorktree(root))).toBe(
+      resolveTestDatabaseUrl(linkedWorktree(root)),
+    );
   });
 
   it("produces a valid Postgres identifier for long or unusual folder names", () => {
     const url = resolveTestDatabaseUrl(
-      linkedWorktree("/tmp/Ünïcode Folder With Spaces-and-a-really-really-really-long-name-indeed-yes"),
+      linkedWorktree(
+        "/tmp/Ünïcode Folder With Spaces-and-a-really-really-really-long-name-indeed-yes",
+      ),
     );
     const name = databaseName(url);
 
@@ -89,7 +98,9 @@ describe("resolveTestDatabaseUrl", () => {
   it("respects an explicit DATABASE_URL_TEST in the process environment as-is (CI)", () => {
     const ciUrl = "postgresql://clinica_chang:ci@localhost:5432/clinica_chang_test";
     const url = resolveTestDatabaseUrl(
-      linkedWorktree("/home/runner/work/clinica-chang", { processEnv: { DATABASE_URL_TEST: ciUrl } }),
+      linkedWorktree("/home/runner/work/clinica-chang", {
+        processEnv: { DATABASE_URL_TEST: ciUrl },
+      }),
     );
 
     expect(url).toBe(ciUrl);
@@ -117,9 +128,9 @@ describe("resolveTestDatabaseUrl", () => {
   });
 
   it("fails with a clear message when no database server is configured anywhere", () => {
-    expect(() => resolveTestDatabaseUrl(linkedWorktree("/work/a/feature", { mainEnvFile: {} }))).toThrow(
-      /DATABASE_URL/,
-    );
+    expect(() =>
+      resolveTestDatabaseUrl(linkedWorktree("/work/a/feature", { mainEnvFile: {} })),
+    ).toThrow(/DATABASE_URL/);
   });
 });
 
@@ -135,7 +146,10 @@ describe("isDisposableDatabaseUrl", () => {
 
   it.each([
     ["a remote host", "postgresql://u:p@db.example.com:5432/clinica_chang_test"],
-    ["a ?host= override pointing at a remote server", "postgresql://u:p@localhost:5432/clinica_chang_test?host=db.prod.example.com&port=6543"],
+    [
+      "a ?host= override pointing at a remote server",
+      "postgresql://u:p@localhost:5432/clinica_chang_test?host=db.prod.example.com&port=6543",
+    ],
     ["an empty host (pg falls back to PGHOST)", "postgresql://u:p@/clinica_chang_test"],
     ["a database not named *_test or *_dev", "postgresql://u:p@localhost:5432/clinica_chang"],
   ])("refuses %s", (_label, url) => {
@@ -154,7 +168,9 @@ describe("prepareTestDatabase", () => {
 
   it("refuses a remote database", async () => {
     await expect(
-      prepareTestDatabase("postgresql://clinica_chang:secret@db.example.com:5432/clinica_chang_test"),
+      prepareTestDatabase(
+        "postgresql://clinica_chang:secret@db.example.com:5432/clinica_chang_test",
+      ),
     ).rejects.toThrow(/Refusing to run tests/);
   });
 
@@ -182,7 +198,9 @@ describe("prepareTestDatabase against the real server", () => {
   }
 
   afterAll(async () => {
-    await onMaintenanceDatabase(`DROP DATABASE IF EXISTS "${raceUrl.pathname.slice(1)}" WITH (FORCE)`);
+    await onMaintenanceDatabase(
+      `DROP DATABASE IF EXISTS "${raceUrl.pathname.slice(1)}" WITH (FORCE)`,
+    );
   });
 
   it("lets concurrent runs (e.g. `pnpm test` next to `pnpm test:watch`) prepare a fresh database", async () => {
@@ -190,7 +208,12 @@ describe("prepareTestDatabase against the real server", () => {
       Array.from({ length: 4 }, () => prepareTestDatabase(raceUrl.toString())),
     );
 
-    expect(results.map((result) => result.status)).toEqual(["fulfilled", "fulfilled", "fulfilled", "fulfilled"]);
+    expect(results.map((result) => result.status)).toEqual([
+      "fulfilled",
+      "fulfilled",
+      "fulfilled",
+      "fulfilled",
+    ]);
     const rows = await onMaintenanceDatabase(
       `SELECT 1 FROM pg_database WHERE datname = '${raceUrl.pathname.slice(1)}'`,
     );
@@ -201,7 +224,9 @@ describe("prepareTestDatabase against the real server", () => {
 describe("recreateTestDatabase", () => {
   it("refuses to drop a remote database", async () => {
     await expect(
-      recreateTestDatabase("postgresql://clinica_chang:secret@db.example.com:5432/clinica_chang_e2e_test"),
+      recreateTestDatabase(
+        "postgresql://clinica_chang:secret@db.example.com:5432/clinica_chang_e2e_test",
+      ),
     ).rejects.toThrow(/Refusing to drop/);
   });
 

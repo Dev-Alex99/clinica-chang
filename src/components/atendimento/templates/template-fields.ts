@@ -19,9 +19,15 @@ export interface TemplateFieldSpec {
   readonly kind: TemplateFieldKind;
 }
 
-const DOCUMENT_BODY: TemplateFieldSpec = { path: ["body"], label: "Orientações / texto do documento", kind: "textarea" };
+const DOCUMENT_BODY: TemplateFieldSpec = {
+  path: ["body"],
+  label: "Orientações / texto do documento",
+  kind: "textarea",
+};
 
-export const TEMPLATE_FIELDS: Readonly<Record<ClinicalTemplateCategory, readonly TemplateFieldSpec[]>> = {
+export const TEMPLATE_FIELDS: Readonly<
+  Record<ClinicalTemplateCategory, readonly TemplateFieldSpec[]>
+> = {
   PRESCRIPTION: [DOCUMENT_BODY],
   PRESCRIPTION_ITEM: [
     { path: ["item", "medication"], label: "Medicamento", kind: "text" },
@@ -67,14 +73,19 @@ function withValueAt(content: JsonObject, path: readonly string[], value: unknow
   if (head === undefined) {
     return content;
   }
-  return { ...content, [head]: rest.length === 0 ? value : withValueAt(childObject(content[head]), rest, value) };
+  return {
+    ...content,
+    [head]: rest.length === 0 ? value : withValueAt(childObject(content[head]), rest, value),
+  };
 }
 
 /** The field as the form edits it: plain text, or one entry per line for lists. */
 export function readField(content: JsonObject, spec: TemplateFieldSpec): string {
   const value = valueAt(content, spec.path);
   if (spec.kind === "lines") {
-    return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string").join("\n") : "";
+    return Array.isArray(value)
+      ? value.filter((entry): entry is string => typeof entry === "string").join("\n")
+      : "";
   }
   return typeof value === "string" ? value : "";
 }

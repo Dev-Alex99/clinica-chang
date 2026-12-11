@@ -45,7 +45,10 @@ describe("platformTransaction", () => {
   });
 
   async function tableExists(name: string): Promise<boolean> {
-    const result = await pool.query<{ present: boolean }>("SELECT to_regclass($1) IS NOT NULL AS present", [name]);
+    const result = await pool.query<{ present: boolean }>(
+      "SELECT to_regclass($1) IS NOT NULL AS present",
+      [name],
+    );
     return result.rows[0]?.present === true;
   }
 

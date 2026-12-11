@@ -8,13 +8,27 @@ import { lockClinicCatalog } from "@/db/row-locks";
 import { fulfilledValue, inScope, raceBehindLock, rejectionReason } from "@/test/concurrency";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { TestClinic, TestDatabases } from "@/test/test-clinic";
-import { AdminResourceInUseError, RoomAlreadyExistsError, RoomNotFoundError } from "./clinic-catalog-errors";
+import {
+  AdminResourceInUseError,
+  RoomAlreadyExistsError,
+  RoomNotFoundError,
+} from "./clinic-catalog-errors";
 import { createRoom, deleteRoom, toggleRoomActive, updateRoom } from "./rooms-service";
 
-const clientMeta: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-rooms-service" };
+const clientMeta: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-rooms-service",
+};
 
 function actorOf(userId: string, role: Role): AuthActor {
-  return { userId, roles: [role], isActive: true, professionalId: null, councilType: null, councilNumber: null };
+  return {
+    userId,
+    roles: [role],
+    isActive: true,
+    professionalId: null,
+    councilType: null,
+    councilNumber: null,
+  };
 }
 
 describe("rooms belong to one clinic (clinica_chang_app)", () => {
@@ -38,8 +52,17 @@ describe("rooms belong to one clinic (clinica_chang_app)", () => {
     await databases.end();
   });
 
-  async function roomOfB(): Promise<{ readonly id: string; readonly namePt: string; readonly isActive: boolean }> {
-    const room = await createRoom(clinicB.scope, adminB, { name: `Sala B ${Date.now()}` }, clientMeta);
+  async function roomOfB(): Promise<{
+    readonly id: string;
+    readonly namePt: string;
+    readonly isActive: boolean;
+  }> {
+    const room = await createRoom(
+      clinicB.scope,
+      adminB,
+      { name: `Sala B ${Date.now()}` },
+      clientMeta,
+    );
     return { id: room.id, namePt: room.namePt, isActive: room.isActive };
   }
 
@@ -49,8 +72,18 @@ describe("rooms belong to one clinic (clinica_chang_app)", () => {
   }
 
   it("lets two clinics each have a room CONS-01, but not twice in the same clinic", async () => {
-    const inA = await createRoom(clinicA.scope, adminA, { name: "Consultório 1", code: "CONS-01" }, clientMeta);
-    const inB = await createRoom(clinicB.scope, adminB, { name: "Consultório 1", code: "CONS-01" }, clientMeta);
+    const inA = await createRoom(
+      clinicA.scope,
+      adminA,
+      { name: "Consultório 1", code: "CONS-01" },
+      clientMeta,
+    );
+    const inB = await createRoom(
+      clinicB.scope,
+      adminB,
+      { name: "Consultório 1", code: "CONS-01" },
+      clientMeta,
+    );
 
     expect(inA.code).toBe("CONS-01");
     expect(inB.code).toBe("CONS-01");
@@ -69,10 +102,12 @@ describe("rooms belong to one clinic (clinica_chang_app)", () => {
     await expect(
       updateRoom(clinicA.scope, adminA, room.id, { name: "Invadida" }, clientMeta),
     ).rejects.toBeInstanceOf(RoomNotFoundError);
-    await expect(toggleRoomActive(clinicA.scope, adminA, room.id, false, clientMeta)).rejects.toBeInstanceOf(
+    await expect(
+      toggleRoomActive(clinicA.scope, adminA, room.id, false, clientMeta),
+    ).rejects.toBeInstanceOf(RoomNotFoundError);
+    await expect(deleteRoom(clinicA.scope, adminA, room.id, clientMeta)).rejects.toBeInstanceOf(
       RoomNotFoundError,
     );
-    await expect(deleteRoom(clinicA.scope, adminA, room.id, clientMeta)).rejects.toBeInstanceOf(RoomNotFoundError);
 
     expect(await readRoomOfB(room.id)).toMatchObject({ namePt: room.namePt, isActive: true });
   });
@@ -80,13 +115,24 @@ describe("rooms belong to one clinic (clinica_chang_app)", () => {
   it("edits, deactivates and deletes its own rooms with an audit trail in the clinic", async () => {
     const room = await createRoom(clinicA.scope, adminA, { name: "Sala de Curativos" }, clientMeta);
 
-    const renamed = await updateRoom(clinicA.scope, adminA, room.id, { name: "Sala de Procedimentos" }, clientMeta);
+    const renamed = await updateRoom(
+      clinicA.scope,
+      adminA,
+      room.id,
+      { name: "Sala de Procedimentos" },
+      clientMeta,
+    );
     expect(renamed.namePt).toBe("Sala de Procedimentos");
-    expect((await toggleRoomActive(clinicA.scope, adminA, room.id, false, clientMeta)).isActive).toBe(false);
+    expect(
+      (await toggleRoomActive(clinicA.scope, adminA, room.id, false, clientMeta)).isActive,
+    ).toBe(false);
     expect((await deleteRoom(clinicA.scope, adminA, room.id, clientMeta)).id).toBe(room.id);
 
     const trail = await clinicA.scope.run((tx) =>
-      tx.select({ action: auditLogs.action }).from(auditLogs).where(eq(auditLogs.resourceId, room.id)),
+      tx
+        .select({ action: auditLogs.action })
+        .from(auditLogs)
+        .where(eq(auditLogs.resourceId, room.id)),
     );
     expect(trail.map((row) => row.action).sort()).toEqual([
       "ROOM_CREATED",
@@ -100,9 +146,9 @@ describe("rooms belong to one clinic (clinica_chang_app)", () => {
     const roomId = await clinicA.fixtures.room();
     const graph = await clinicA.fixtures.encounterGraph();
 
-    await expect(deleteRoom(clinicA.scope, adminA, graph.roomId, clientMeta)).rejects.toBeInstanceOf(
-      AdminResourceInUseError,
-    );
+    await expect(
+      deleteRoom(clinicA.scope, adminA, graph.roomId, clientMeta),
+    ).rejects.toBeInstanceOf(AdminResourceInUseError);
     expect((await deleteRoom(clinicA.scope, adminA, roomId, clientMeta)).id).toBe(roomId);
   });
 
@@ -116,7 +162,13 @@ describe("rooms belong to one clinic (clinica_chang_app)", () => {
       hold: (tx) => lockClinicCatalog(tx, "rooms"),
       racers: [
         () => createRoom(clinicA.scope, adminA, { name, code: "RACE-A" }, clientMeta),
-        () => createRoom(clinicA.scope, adminA, { name: name.toUpperCase(), code: "RACE-B" }, clientMeta),
+        () =>
+          createRoom(
+            clinicA.scope,
+            adminA,
+            { name: name.toUpperCase(), code: "RACE-B" },
+            clientMeta,
+          ),
       ],
     });
 
@@ -133,7 +185,9 @@ describe("rooms belong to one clinic (clinica_chang_app)", () => {
       tx
         .select({ id: auditLogs.id })
         .from(auditLogs)
-        .where(and(eq(auditLogs.actorId, secretaryA.userId), eq(auditLogs.action, "ACCESS_DENIED"))),
+        .where(
+          and(eq(auditLogs.actorId, secretaryA.userId), eq(auditLogs.action, "ACCESS_DENIED")),
+        ),
     );
     expect(denied).toHaveLength(1);
   });

@@ -20,36 +20,41 @@ interface ConvertFormRouteContext {
 }
 
 /** Converts a legacy draft to its encounter's clinical form, on the doctor's explicit request. */
-export const POST = apiHandler("POST /api/v1/clinical-records/[id]/convert-form", async (
-  request: NextRequest,
-  context: ConvertFormRouteContext,
-): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
-
-  try {
-    const { id } = await context.params;
-    const clientMeta = extractRequestClientMetadata(request.headers);
-    const { record, preservedText } = await convertClinicalRecordForm(scope, actor, id, clientMeta);
-    return jsonResponse({ data: record, preservedText }, 200);
-  } catch (error: unknown) {
-    if (error instanceof AuthorizationError) {
-      return jsonResponse(
-        { error: { code: error.code, message: error.userMessagePtBr } },
-        error.statusCode,
-      );
+export const POST = apiHandler(
+  "POST /api/v1/clinical-records/[id]/convert-form",
+  async (request: NextRequest, context: ConvertFormRouteContext): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
     }
+    const { actor, scope } = tenant;
 
-    if (error instanceof ZodError) {
-      return jsonResponse(
-        { error: { code: "VALIDATION_ERROR", message: "Prontuário inválido." } },
-        422,
+    try {
+      const { id } = await context.params;
+      const clientMeta = extractRequestClientMetadata(request.headers);
+      const { record, preservedText } = await convertClinicalRecordForm(
+        scope,
+        actor,
+        id,
+        clientMeta,
       );
-    }
+      return jsonResponse({ data: record, preservedText }, 200);
+    } catch (error: unknown) {
+      if (error instanceof AuthorizationError) {
+        return jsonResponse(
+          { error: { code: error.code, message: error.userMessagePtBr } },
+          error.statusCode,
+        );
+      }
 
-    throw error;
-  }
-});
+      if (error instanceof ZodError) {
+        return jsonResponse(
+          { error: { code: "VALIDATION_ERROR", message: "Prontuário inválido." } },
+          422,
+        );
+      }
+
+      throw error;
+    }
+  },
+);

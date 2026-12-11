@@ -16,7 +16,10 @@ export type ProjectedValue =
  * a qualifier (the allergen of a prick test, the region of an ultrasound measurement). The unit
  * comes from the catalog.
  */
-export type ObservationProjection = { readonly code: string; readonly qualifier: string | null } & ProjectedValue;
+export type ObservationProjection = {
+  readonly code: string;
+  readonly qualifier: string | null;
+} & ProjectedValue;
 
 const projectionKey = { code: z.string().min(1), qualifier: z.string().nullable() };
 
@@ -52,7 +55,11 @@ export interface ProjectedRecord {
  */
 export function consultationObservations(record: ProjectedRecord): ObservationProjection[] {
   return [
-    ...measurementsFromVitals(record.vitalSigns).map(({ code, value }) => ({ code, value, qualifier: null })),
+    ...measurementsFromVitals(record.vitalSigns).map(({ code, value }) => ({
+      code,
+      value,
+      qualifier: null,
+    })),
     ...specialtyPayloadObservations(record.specialtyPayload),
   ];
 }

@@ -13,13 +13,21 @@ interface ReviewAccessRouteContext {
  * `POST`: "Abrir" on an exam result of the inbox. For the doctor's own result it records the
  * `EXAM_RESULT_REVIEW` chart access; it returns the patient whose chart to open.
  */
-export const POST = apiHandler("POST /api/v1/exam-orders/[id]/review-access", async (request: NextRequest, context: ReviewAccessRouteContext): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
-  const { id } = await context.params;
-  const access = await openExamResultForReview(scope, actor, id, extractRequestClientMetadata(request.headers));
-  return homeJsonResponse({ data: access }, 200);
-});
+export const POST = apiHandler(
+  "POST /api/v1/exam-orders/[id]/review-access",
+  async (request: NextRequest, context: ReviewAccessRouteContext): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const { actor, scope } = tenant;
+    const { id } = await context.params;
+    const access = await openExamResultForReview(
+      scope,
+      actor,
+      id,
+      extractRequestClientMetadata(request.headers),
+    );
+    return homeJsonResponse({ data: access }, 200);
+  },
+);

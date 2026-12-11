@@ -40,10 +40,20 @@ export async function selectCurrentObservationValues(
         eq(observations.patientId, patientId),
         inArray(observations.code, [...codes]),
         sql`num_nonnulls(${observations.value}, ${observations.valueText}, ${observations.valueCode}, ${observations.valueDate}) = 1`,
-        notExists(tx.select({ id: correction.id }).from(correction).where(eq(correction.supersedesId, observations.id))),
+        notExists(
+          tx
+            .select({ id: correction.id })
+            .from(correction)
+            .where(eq(correction.supersedesId, observations.id)),
+        ),
       ),
     )
-    .orderBy(asc(observations.code), asc(observations.qualifier), desc(observations.measuredAt), desc(observations.createdAt));
+    .orderBy(
+      asc(observations.code),
+      asc(observations.qualifier),
+      desc(observations.measuredAt),
+      desc(observations.createdAt),
+    );
   for (const row of rows) {
     const value: ProjectedValue | null =
       row.value !== null
@@ -77,14 +87,19 @@ export function sameObservationValue(a: ProjectedValue, b: ProjectedValue): bool
 }
 
 /** The codes among `codes` that the catalog files under `HISTORY`. */
-export async function selectHistoryCodes(tx: TenantTx, codes: readonly string[]): Promise<ReadonlySet<string>> {
+export async function selectHistoryCodes(
+  tx: TenantTx,
+  codes: readonly string[],
+): Promise<ReadonlySet<string>> {
   if (codes.length === 0) {
     return new Set();
   }
   const rows = await tx
     .select({ code: observationCodes.code })
     .from(observationCodes)
-    .where(and(inArray(observationCodes.code, [...codes]), eq(observationCodes.category, "HISTORY")));
+    .where(
+      and(inArray(observationCodes.code, [...codes]), eq(observationCodes.category, "HISTORY")),
+    );
   return new Set(rows.map((row) => row.code));
 }
 
@@ -116,7 +131,10 @@ export async function formHistoryPrefill(
   patient?: FormPatientContext,
 ): Promise<FormHistoryPrefill> {
   const fields = observedFields(definition, patient);
-  const historyCodes = await selectHistoryCodes(tx, fields.map(({ observationCode }) => observationCode));
+  const historyCodes = await selectHistoryCodes(
+    tx,
+    fields.map(({ observationCode }) => observationCode),
+  );
   const history = fields.filter(({ observationCode }) => historyCodes.has(observationCode));
   const current = await selectCurrentObservationValues(
     tx,

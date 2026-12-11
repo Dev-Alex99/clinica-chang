@@ -15,7 +15,10 @@ describe("cross-tenant isolation: probe coverage of the clinic services", () => 
     const exports = await listClinicServiceExports(REPOSITORY_ROOT);
 
     expect(exports.length).toBeGreaterThan(90);
-    expect(exports).toContainEqual({ modulePath: "src/lib/patients/patient-service.ts", exportName: "getPatientById" });
+    expect(exports).toContainEqual({
+      modulePath: "src/lib/patients/patient-service.ts",
+      exportName: "getPatientById",
+    });
   });
 
   it("has a probe for every clinic service export", async () => {
@@ -24,8 +27,13 @@ describe("cross-tenant isolation: probe coverage of the clinic services", () => 
     for (const { modulePath, exportName } of await listClinicServiceExports(REPOSITORY_ROOT)) {
       const exported: unknown = await import(resolve(REPOSITORY_ROOT, modulePath));
       const operation: unknown =
-        typeof exported === "object" && exported !== null ? Reflect.get(exported, exportName) : null;
-      if (typeof operation !== "function" || !SERVICE_PROBES.some((probe) => probe.operation === operation)) {
+        typeof exported === "object" && exported !== null
+          ? Reflect.get(exported, exportName)
+          : null;
+      if (
+        typeof operation !== "function" ||
+        !SERVICE_PROBES.some((probe) => probe.operation === operation)
+      ) {
         unprobed.push(`${modulePath}#${exportName}`);
       }
     }

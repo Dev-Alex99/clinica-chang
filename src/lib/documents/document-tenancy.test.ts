@@ -26,7 +26,10 @@ import {
   getPublicDocumentShareMeta,
 } from "./share-service";
 
-const CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-document-tenancy" };
+const CLIENT_META: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-document-tenancy",
+};
 
 describe("Clinical documents stay inside their clinic", () => {
   let databases: TestDatabases;
@@ -49,7 +52,13 @@ describe("Clinical documents stay inside their clinic", () => {
   }
 
   async function issueIn(clinic: TestClinic, graph: EncounterGraph) {
-    return createClinicalDocument(clinic.scope, doctorActor(graph), certificateInput(graph), CLIENT_META, store);
+    return createClinicalDocument(
+      clinic.scope,
+      doctorActor(graph),
+      certificateInput(graph),
+      CLIENT_META,
+      store,
+    );
   }
 
   async function prefixOf(clinic: TestClinic): Promise<string> {
@@ -62,7 +71,10 @@ describe("Clinical documents stay inside their clinic", () => {
   }
 
   async function cpfLast4Of(patientId: string): Promise<string> {
-    const [row] = await databases.owner.select({ cpf: patients.cpf }).from(patients).where(eq(patients.id, patientId));
+    const [row] = await databases.owner
+      .select({ cpf: patients.cpf })
+      .from(patients)
+      .where(eq(patients.id, patientId));
     return (row?.cpf ?? "").slice(-4);
   }
 
@@ -85,12 +97,16 @@ describe("Clinical documents stay inside their clinic", () => {
     const document = await issueIn(clinicB, graphB);
 
     const prefix = await prefixOf(clinicB);
-    expect(document.verificationCode).toMatch(new RegExp(`^${prefix}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$`));
+    expect(document.verificationCode).toMatch(
+      new RegExp(`^${prefix}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$`),
+    );
     const [file] = await databases.owner
       .select({ storageKey: clinicalDocumentFiles.storageKey })
       .from(clinicalDocumentFiles)
       .where(eq(clinicalDocumentFiles.documentId, document.id));
-    expect(file?.storageKey).toBe(`clinics/${clinicB.clinicId}/documents/${document.id}/issued.pdf`);
+    expect(file?.storageKey).toBe(
+      `clinics/${clinicB.clinicId}/documents/${document.id}/issued.pdf`,
+    );
   });
 
   it("refuses to issue a document on another clinic's encounter and creates nothing", async () => {
@@ -100,7 +116,13 @@ describe("Clinical documents stay inside their clinic", () => {
       .where(eq(clinicalDocuments.encounterId, graphA.encounterId));
 
     await expect(
-      createClinicalDocument(clinicB.scope, doctorActor(graphB), certificateInput(graphA), CLIENT_META, store),
+      createClinicalDocument(
+        clinicB.scope,
+        doctorActor(graphB),
+        certificateInput(graphA),
+        CLIENT_META,
+        store,
+      ),
     ).rejects.toBeInstanceOf(DocumentEncounterNotFoundError);
 
     const after = await databases.owner
@@ -118,7 +140,13 @@ describe("Clinical documents stay inside their clinic", () => {
       downloadClinicalDocumentPdf(clinicB.scope, doctorOfB, documentOfA.id, CLIENT_META, store),
     ).rejects.toBeInstanceOf(ClinicalDocumentNotFoundError);
     await expect(
-      revokeClinicalDocument(clinicB.scope, doctorOfB, documentOfA.id, { reason: "Emitido por engano." }, CLIENT_META),
+      revokeClinicalDocument(
+        clinicB.scope,
+        doctorOfB,
+        documentOfA.id,
+        { reason: "Emitido por engano." },
+        CLIENT_META,
+      ),
     ).rejects.toBeInstanceOf(ClinicalDocumentNotFoundError);
     await expect(
       createDocumentShareLink(clinicB.scope, doctorOfB, documentOfA.id, {}, CLIENT_META),
@@ -128,7 +156,12 @@ describe("Clinical documents stay inside their clinic", () => {
       listClinicalDocuments(clinicB.scope, doctorOfB, { patientId: graphA.patientId }, CLIENT_META),
     ).rejects.toBeInstanceOf(PatientNotFoundError);
     expect(
-      await listClinicalDocuments(clinicB.scope, doctorOfB, { encounterId: graphA.encounterId }, CLIENT_META),
+      await listClinicalDocuments(
+        clinicB.scope,
+        doctorOfB,
+        { encounterId: graphA.encounterId },
+        CLIENT_META,
+      ),
     ).toEqual([]);
     const [row] = await databases.owner
       .select({ revokedAt: clinicalDocuments.revokedAt })
@@ -139,7 +172,13 @@ describe("Clinical documents stay inside their clinic", () => {
 
   it("opens a shared link in its own clinic only, whatever clinic the caller may be in", async () => {
     const documentOfA = await issueIn(clinicA, graphA);
-    const share = await createDocumentShareLink(clinicA.scope, doctorActor(graphA), documentOfA.id, {}, CLIENT_META);
+    const share = await createDocumentShareLink(
+      clinicA.scope,
+      doctorActor(graphA),
+      documentOfA.id,
+      {},
+      CLIENT_META,
+    );
 
     const meta = await getPublicDocumentShareMeta(share.token, databases.app);
     expect(meta.documentType).toBe("MEDICAL_CERTIFICATE");
@@ -159,22 +198,47 @@ describe("Clinical documents stay inside their clinic", () => {
   it("locates the clinic of a printed verification code, and nothing for unknown codes", async () => {
     const documentOfB = await issueIn(clinicB, graphB);
 
-    const located = await locateTenantScope("verificationCode", documentOfB.verificationCode, databases.app);
+    const located = await locateTenantScope(
+      "verificationCode",
+      documentOfB.verificationCode,
+      databases.app,
+    );
     expect(located?.clinicId).toBe(clinicB.clinicId);
-    expect(await locateTenantScope("verificationCode", "ZZ-0000-0000-0000", databases.app)).toBeNull();
+    expect(
+      await locateTenantScope("verificationCode", "ZZ-0000-0000-0000", databases.app),
+    ).toBeNull();
   });
 
   it("treats the links and codes of a suspended clinic as unknown", async () => {
     const suspended = await createTestClinic(databases);
     const graph = await suspended.fixtures.encounterGraph();
     const document = await issueIn(suspended, graph);
-    const share = await createDocumentShareLink(suspended.scope, doctorActor(graph), document.id, {}, CLIENT_META);
-    await databases.owner.update(clinics).set({ status: "SUSPENDED" }).where(eq(clinics.id, suspended.clinicId));
+    const share = await createDocumentShareLink(
+      suspended.scope,
+      doctorActor(graph),
+      document.id,
+      {},
+      CLIENT_META,
+    );
+    await databases.owner
+      .update(clinics)
+      .set({ status: "SUSPENDED" })
+      .where(eq(clinics.id, suspended.clinicId));
 
-    await expect(getPublicDocumentShareMeta(share.token, databases.app)).rejects.toBeInstanceOf(DocumentShareGoneError);
+    await expect(getPublicDocumentShareMeta(share.token, databases.app)).rejects.toBeInstanceOf(
+      DocumentShareGoneError,
+    );
     await expect(
-      downloadSharedDocumentPdf(share.token, await cpfLast4Of(graph.patientId), CLIENT_META, store, databases.app),
+      downloadSharedDocumentPdf(
+        share.token,
+        await cpfLast4Of(graph.patientId),
+        CLIENT_META,
+        store,
+        databases.app,
+      ),
     ).rejects.toBeInstanceOf(DocumentShareGoneError);
-    expect(await locateTenantScope("verificationCode", document.verificationCode, databases.app)).toBeNull();
+    expect(
+      await locateTenantScope("verificationCode", document.verificationCode, databases.app),
+    ).toBeNull();
   });
 });

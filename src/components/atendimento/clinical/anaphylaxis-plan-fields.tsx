@@ -21,7 +21,11 @@ type AllergenPreview =
  * and a preview of the allergens the server will print, the patient's confirmed active allergies
  * (the server reads them again when it issues the plan).
  */
-export function AnaphylaxisPlanFields({ patientId, rescueMedication, onRescueMedicationChange }: AnaphylaxisPlanFieldsProps) {
+export function AnaphylaxisPlanFields({
+  patientId,
+  rescueMedication,
+  onRescueMedicationChange,
+}: AnaphylaxisPlanFieldsProps) {
   const [preview, setPreview] = useState<AllergenPreview>({ state: "loading" });
 
   useEffect(() => {
@@ -33,7 +37,9 @@ export function AnaphylaxisPlanFields({ patientId, rescueMedication, onRescueMed
           credentials: "same-origin",
           cache: "no-store",
         });
-        const parsed = patientAllergyListResponseSchema.safeParse(await response.json().catch(() => null));
+        const parsed = patientAllergyListResponseSchema.safeParse(
+          await response.json().catch(() => null),
+        );
         if (cancelled) {
           return;
         }
@@ -60,8 +66,12 @@ export function AnaphylaxisPlanFields({ patientId, rescueMedication, onRescueMed
   return (
     <div className="space-y-2 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-3">
       <div>
-        <p className="mb-1 text-[11px] font-semibold text-[#263547]">Alérgenos a evitar (alergias confirmadas)</p>
-        {preview.state === "loading" && <p className="text-xs text-[#263547]/70">Carregando alergias...</p>}
+        <p className="mb-1 text-[11px] font-semibold text-[#263547]">
+          Alérgenos a evitar (alergias confirmadas)
+        </p>
+        {preview.state === "loading" && (
+          <p className="text-xs text-[#263547]/70">Carregando alergias...</p>
+        )}
         {preview.state === "failed" && (
           <p role="alert" className="text-xs text-red-800">
             Não foi possível carregar as alergias do paciente.
@@ -69,7 +79,8 @@ export function AnaphylaxisPlanFields({ patientId, rescueMedication, onRescueMed
         )}
         {preview.state === "loaded" && preview.confirmed.length === 0 && (
           <p role="alert" className="text-xs text-amber-900">
-            Nenhuma alergia confirmada e ativa. Confirme a alergia na lista de alergias antes de emitir o plano.
+            Nenhuma alergia confirmada e ativa. Confirme a alergia na lista de alergias antes de
+            emitir o plano.
           </p>
         )}
         {preview.state === "loaded" && preview.confirmed.length > 0 && (
@@ -80,12 +91,15 @@ export function AnaphylaxisPlanFields({ patientId, rescueMedication, onRescueMed
           </ul>
         )}
         <p className="mt-1 text-[11px] text-[#263547]/70">
-          Alergias suspeitas não entram no plano. Sinais leves e graves, instruções e SAMU 192 são impressos
-          automaticamente.
+          Alergias suspeitas não entram no plano. Sinais leves e graves, instruções e SAMU 192 são
+          impressos automaticamente.
         </p>
       </div>
       <div>
-        <label htmlFor="anaphylaxis-rescue" className="mb-1 block text-[11px] font-semibold text-[#263547]">
+        <label
+          htmlFor="anaphylaxis-rescue"
+          className="mb-1 block text-[11px] font-semibold text-[#263547]"
+        >
           Medicação de resgate *
         </label>
         <textarea

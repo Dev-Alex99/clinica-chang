@@ -51,7 +51,11 @@ export async function cascadeDocumentIssuance(
     return {};
   }
 
-  if (document.documentType !== "EXAM_REQUEST" || payload.exams === undefined || payload.exams.length === 0) {
+  if (
+    document.documentType !== "EXAM_REQUEST" ||
+    payload.exams === undefined ||
+    payload.exams.length === 0
+  ) {
     return {};
   }
   const { patientId } = chartOfDocument(chart, document);

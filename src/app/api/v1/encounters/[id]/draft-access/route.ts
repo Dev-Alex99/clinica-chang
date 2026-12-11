@@ -13,13 +13,21 @@ interface DraftAccessRouteContext {
  * `POST`: "Abrir" on an unsigned draft of the inbox. For the professional's own draft it records
  * the access to finish it; it returns the patient whose chart is open.
  */
-export const POST = apiHandler("POST /api/v1/encounters/[id]/draft-access", async (request: NextRequest, context: DraftAccessRouteContext): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
-  const { id } = await context.params;
-  const access = await openOwnDraftForCompletion(scope, actor, id, extractRequestClientMetadata(request.headers));
-  return homeJsonResponse({ data: access }, 200);
-});
+export const POST = apiHandler(
+  "POST /api/v1/encounters/[id]/draft-access",
+  async (request: NextRequest, context: DraftAccessRouteContext): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const { actor, scope } = tenant;
+    const { id } = await context.params;
+    const access = await openOwnDraftForCompletion(
+      scope,
+      actor,
+      id,
+      extractRequestClientMetadata(request.headers),
+    );
+    return homeJsonResponse({ data: access }, 200);
+  },
+);

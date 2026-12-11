@@ -39,7 +39,11 @@ export interface DocumentViaConfig {
 }
 
 const SINGLE_VIA: readonly DocumentViaConfig[] = [
-  { viaBadgeLabel: null, includePharmacyDispensingBox: false, includeControlledSpecialBoxes: false },
+  {
+    viaBadgeLabel: null,
+    includePharmacyDispensingBox: false,
+    includeControlledSpecialBoxes: false,
+  },
 ];
 
 const ANTIMICROBIAL_VIAS: readonly DocumentViaConfig[] = [
@@ -77,7 +81,9 @@ export function resolvePrescriptionCategory(
   return documentType === "PRESCRIPTION" ? (category ?? "SIMPLE") : null;
 }
 
-export function resolveDocumentVias(category: PrescriptionCategory | null): readonly DocumentViaConfig[] {
+export function resolveDocumentVias(
+  category: PrescriptionCategory | null,
+): readonly DocumentViaConfig[] {
   switch (category) {
     case "ANTIMICROBIAL":
       return ANTIMICROBIAL_VIAS;
@@ -103,7 +109,9 @@ export function prescriptionValidityNotice(
 ): string | null {
   switch (category) {
     case "ANTIMICROBIAL":
-      return continuousUse === true ? ANTIMICROBIAL_VALIDITY_90_DAYS : ANTIMICROBIAL_VALIDITY_10_DAYS;
+      return continuousUse === true
+        ? ANTIMICROBIAL_VALIDITY_90_DAYS
+        : ANTIMICROBIAL_VALIDITY_10_DAYS;
     case "CONTROLLED_SPECIAL":
       return CONTROLLED_SPECIAL_VALIDITY;
     case "SIMPLE":
@@ -117,12 +125,50 @@ export function prescriptionValidityNotice(
 // ---------------------------------------------------------------------------
 
 const UNITS = [
-  "zero", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez",
-  "onze", "doze", "treze", "catorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove",
+  "zero",
+  "um",
+  "dois",
+  "três",
+  "quatro",
+  "cinco",
+  "seis",
+  "sete",
+  "oito",
+  "nove",
+  "dez",
+  "onze",
+  "doze",
+  "treze",
+  "catorze",
+  "quinze",
+  "dezesseis",
+  "dezessete",
+  "dezoito",
+  "dezenove",
 ] as const;
-const TENS = ["", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa"] as const;
+const TENS = [
+  "",
+  "",
+  "vinte",
+  "trinta",
+  "quarenta",
+  "cinquenta",
+  "sessenta",
+  "setenta",
+  "oitenta",
+  "noventa",
+] as const;
 const HUNDREDS = [
-  "", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos", "seiscentos", "setecentos", "oitocentos", "novecentos",
+  "",
+  "cento",
+  "duzentos",
+  "trezentos",
+  "quatrocentos",
+  "quinhentos",
+  "seiscentos",
+  "setecentos",
+  "oitocentos",
+  "novecentos",
 ] as const;
 
 function feminize(word: string, feminine: boolean): string {
@@ -169,7 +215,8 @@ export function integerInWordsPtBr(value: number, feminine: boolean): string | n
   if (thousands === 0) {
     return belowThousandInWords(rest, feminine);
   }
-  const thousandsWords = thousands === 1 ? "mil" : `${belowThousandInWords(thousands, feminine)} mil`;
+  const thousandsWords =
+    thousands === 1 ? "mil" : `${belowThousandInWords(thousands, feminine)} mil`;
   if (rest === 0) {
     return thousandsWords;
   }
@@ -204,7 +251,11 @@ export function buildPrescriptionItemLines(
   const quantityInWords = category === "CONTROLLED_SPECIAL";
   return items.map((item, idx) => {
     const usageTag =
-      item.usageType === "USO_INTERNO" ? "[Uso Interno] " : item.usageType === "USO_EXTERNO" ? "[Uso Externo] " : "";
+      item.usageType === "USO_INTERNO"
+        ? "[Uso Interno] "
+        : item.usageType === "USO_EXTERNO"
+          ? "[Uso Externo] "
+          : "";
     const headerParts = [`${idx + 1}. ${usageTag}${item.medication.trim()}`];
     const quantity = item.quantity?.trim() ?? "";
     if (item.pharmaceuticalForm !== undefined && item.pharmaceuticalForm.trim().length > 0) {
@@ -242,7 +293,12 @@ interface BoxFont {
 function drawLabeledBox(
   page: PDFPage,
   fonts: BoxFont,
-  box: { readonly x: number; readonly topY: number; readonly width: number; readonly height: number },
+  box: {
+    readonly x: number;
+    readonly topY: number;
+    readonly width: number;
+    readonly height: number;
+  },
   heading: string,
   lines: readonly string[],
 ): void {
@@ -265,7 +321,13 @@ function drawLabeledBox(
   let textY = box.topY - 30;
   for (const line of lines) {
     for (const wrapped of wrapParagraph(line, fonts.regular, 8.2, box.width - 20)) {
-      page.drawText(wrapped, { x: box.x + 10, y: textY, size: 8.2, font: fonts.regular, color: TEXT_DARK });
+      page.drawText(wrapped, {
+        x: box.x + 10,
+        y: textY,
+        size: 8.2,
+        font: fonts.regular,
+        color: TEXT_DARK,
+      });
       textY -= 13;
     }
   }
@@ -304,7 +366,9 @@ export function drawPharmacyDispensingBox(
   );
 
   page.drawText(
-    sanitizeWinAnsi("Data da dispensação: ____/____/________       Quantidade aviada: ______________________"),
+    sanitizeWinAnsi(
+      "Data da dispensação: ____/____/________       Quantidade aviada: ______________________",
+    ),
     {
       x: MARGIN_X + 12,
       y: cursorY - 34,
@@ -315,7 +379,9 @@ export function drawPharmacyDispensingBox(
   );
 
   page.drawText(
-    sanitizeWinAnsi("Lote: _____________________________       Validade do lote: ____/____/________"),
+    sanitizeWinAnsi(
+      "Lote: _____________________________       Validade do lote: ____/____/________",
+    ),
     {
       x: MARGIN_X + 12,
       y: cursorY - 52,
@@ -326,7 +392,9 @@ export function drawPharmacyDispensingBox(
   );
 
   page.drawText(
-    sanitizeWinAnsi("Carimbo e Rubrica do Farmacêutico: ________________________________________________"),
+    sanitizeWinAnsi(
+      "Carimbo e Rubrica do Farmacêutico: ________________________________________________",
+    ),
     {
       x: MARGIN_X + 12,
       y: cursorY - 72,
@@ -375,19 +443,30 @@ export function drawBuyerSupplierBoxes(page: PDFPage, fonts: BoxFont, cursorY: n
   const gap = 10;
   const width = (CONTENT_WIDTH - gap) / 2;
   const height = 126;
-  drawLabeledBox(page, fonts, { x: MARGIN_X, topY: cursorY, width, height }, "IDENTIFICAÇÃO DO COMPRADOR", [
-    "Nome: ________________________________",
-    "Ident.: ______________ Órg. Emissor: _______",
-    "End.: _________________________________",
-    "Cidade: ___________________ UF: _____",
-    "Telefone: ______________________________",
-  ]);
+  drawLabeledBox(
+    page,
+    fonts,
+    { x: MARGIN_X, topY: cursorY, width, height },
+    "IDENTIFICAÇÃO DO COMPRADOR",
+    [
+      "Nome: ________________________________",
+      "Ident.: ______________ Órg. Emissor: _______",
+      "End.: _________________________________",
+      "Cidade: ___________________ UF: _____",
+      "Telefone: ______________________________",
+    ],
+  );
   drawLabeledBox(
     page,
     fonts,
     { x: MARGIN_X + width + gap, topY: cursorY, width, height },
     "IDENTIFICAÇÃO DO FORNECEDOR",
-    ["Assinatura do Farmacêutico:", "", "________________________________", "Data: ____/____/________"],
+    [
+      "Assinatura do Farmacêutico:",
+      "",
+      "________________________________",
+      "Data: ____/____/________",
+    ],
   );
   page.drawText(sanitizeWinAnsi("Preenchimento exclusivo da farmácia ou drogaria."), {
     x: MARGIN_X,

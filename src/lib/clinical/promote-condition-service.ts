@@ -18,7 +18,9 @@ export const PROMOTABLE_CODE_SYSTEMS = ["CID10", "CIAP2"] as const;
 export type PromotableCodeSystem = (typeof PROMOTABLE_CODE_SYSTEMS)[number];
 
 export const promoteRecordCodeSchema = z.object({
-  system: z.enum(PROMOTABLE_CODE_SYSTEMS, { errorMap: () => ({ message: "Sistema de codificação inválido." }) }),
+  system: z.enum(PROMOTABLE_CODE_SYSTEMS, {
+    errorMap: () => ({ message: "Sistema de codificação inválido." }),
+  }),
   code: z
     .string()
     .trim()
@@ -40,7 +42,11 @@ function todayInBahia(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bahia" }).format(new Date());
 }
 
-async function catalogueDescription(tx: TenantTx, system: PromotableCodeSystem, code: string): Promise<string> {
+async function catalogueDescription(
+  tx: TenantTx,
+  system: PromotableCodeSystem,
+  code: string,
+): Promise<string> {
   const [entry] =
     system === "CID10"
       ? await tx
@@ -94,7 +100,8 @@ export async function promoteRecordCodeInTx(
       actorId: actor.userId,
       resource: "clinical_alerts",
       action: "create",
-      userMessagePtBr: "Somente o autor do prontuário pode adicionar seus códigos aos problemas ativos.",
+      userMessagePtBr:
+        "Somente o autor do prontuário pode adicionar seus códigos aos problemas ativos.",
     });
   }
 
@@ -111,7 +118,8 @@ export async function promoteRecordCodeInTx(
   // Serializes promotions for the patient, so two concurrent requests cannot both insert.
   await lockPatient(tx, record.patientId);
 
-  const codeColumn = input.system === "CID10" ? patientConditions.cid10Code : patientConditions.ciap2Code;
+  const codeColumn =
+    input.system === "CID10" ? patientConditions.cid10Code : patientConditions.ciap2Code;
   const [existing] = await tx
     .select()
     .from(patientConditions)
@@ -173,6 +181,13 @@ export async function promoteRecordCodeToProblem(
   const clinicalRecordId = clinicalRecordIdParamSchema.parse(rawClinicalRecordId);
   const input = promoteRecordCodeSchema.parse(rawInput);
   return scope.run(async (tx) =>
-    promoteRecordCodeInTx(tx, actor, await openClinicalRecordChart(tx, actor, clinicalRecordId), clinicalRecordId, input, clientMeta),
+    promoteRecordCodeInTx(
+      tx,
+      actor,
+      await openClinicalRecordChart(tx, actor, clinicalRecordId),
+      clinicalRecordId,
+      input,
+      clientMeta,
+    ),
   );
 }

@@ -84,9 +84,18 @@ const TRICYCLIC_TERMS: readonly string[] = [
 ];
 
 /** Serotonergic antidepressants: SSRIs, SNRIs and tricyclics (Boyer & Shannon 2005). */
-const SEROTONERGIC_ANTIDEPRESSANT_TERMS: readonly string[] = [...SSRI_TERMS, ...SNRI_TERMS, ...TRICYCLIC_TERMS];
+const SEROTONERGIC_ANTIDEPRESSANT_TERMS: readonly string[] = [
+  ...SSRI_TERMS,
+  ...SNRI_TERMS,
+  ...TRICYCLIC_TERMS,
+];
 
-const MAOI_TERMS: readonly string[] = ["tranilcipromina", "moclobemida", "selegilina", "rasagilina"];
+const MAOI_TERMS: readonly string[] = [
+  "tranilcipromina",
+  "moclobemida",
+  "selegilina",
+  "rasagilina",
+];
 
 const SYSTEMIC_CORTICOSTEROID_TERMS: readonly string[] = [
   "prednisona",
@@ -94,11 +103,7 @@ const SYSTEMIC_CORTICOSTEROID_TERMS: readonly string[] = [
   "dexametasona",
 ];
 
-const BENZODIAZEPINE_TERMS: readonly string[] = [
-  "clonazepam",
-  "diazepam",
-  "alprazolam",
-];
+const BENZODIAZEPINE_TERMS: readonly string[] = ["clonazepam", "diazepam", "alprazolam"];
 
 const OPIOID_TERMS: readonly string[] = ["tramadol", "codeina"];
 

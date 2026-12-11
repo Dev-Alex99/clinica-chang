@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { ultrasoundExamDefinition } from "../exam-catalog";
-import { withCategory, withCodedValue, withFollowedProposals, withMeasurement } from "../report-edits";
+import {
+  withCategory,
+  withCodedValue,
+  withFollowedProposals,
+  withMeasurement,
+} from "../report-edits";
 import {
   classificationProposal,
   classificationValue,
@@ -17,7 +22,11 @@ const DEFINITION = DOPPLER_CAROTID_VERTEBRAL_V1;
 function reportWith(measurements: Record<string, number>): UltrasoundReportValues {
   return {
     ...newUltrasoundReportValues(DEFINITION),
-    measurements: Object.entries(measurements).map(([measurementId, value]) => ({ measurementId, item: null, value })),
+    measurements: Object.entries(measurements).map(([measurementId, value]) => ({
+      measurementId,
+      item: null,
+      value,
+    })),
   };
 }
 
@@ -66,7 +75,10 @@ describe("Doppler de carótidas e vertebrais v1", () => {
   });
 
   it("prints the dimensionless indices and ratios without a unit", () => {
-    const text = ultrasoundReportText(DEFINITION, reportWith({ right_cca_psv: 80, right_cca_edv: 20, right_ica_psv: 160 }));
+    const text = ultrasoundReportText(
+      DEFINITION,
+      reportWith({ right_cca_psv: 80, right_cca_edv: 20, right_ica_psv: 160 }),
+    );
     expect(text.findings).toContain("Índice de resistência da ACC direita (calculado): 0,75");
     expect(text.findings).toContain("Razão VPS ACI/ACC direita (calculado): 2");
   });
@@ -77,7 +89,12 @@ describe("Doppler de carótidas e vertebrais v1", () => {
   });
 
   it("projects each vessel and side as its own observation", () => {
-    const values = reportWith({ right_ica_psv: 160, left_ica_psv: 300, right_cca_psv: 80, left_imt: 0.8 });
+    const values = reportWith({
+      right_ica_psv: 160,
+      left_ica_psv: 300,
+      right_cca_psv: 80,
+      left_imt: 0.8,
+    });
     expect(reportObservations(DEFINITION, values)).toEqual([
       { code: "USG_ICA_PSV", value: 160, qualifier: "Direita" },
       { code: "USG_ICA_PSV", value: 300, qualifier: "Esquerda" },
@@ -87,14 +104,20 @@ describe("Doppler de carótidas e vertebrais v1", () => {
   });
 
   describe("proposes the SRU 2003 stenosis grade of each ICA from its velocities, plaque and flow", () => {
-    const right = DEFINITION.classifications.find((candidate) => candidate.id === "right_ica_stenosis");
+    const right = DEFINITION.classifications.find(
+      (candidate) => candidate.id === "right_ica_stenosis",
+    );
     if (right === undefined) throw new Error("fixture");
     const proposal = (measurements: Record<string, number>, coded: Record<string, string> = {}) =>
       classificationProposal(
         DEFINITION,
         {
           ...reportWith(measurements),
-          codedValues: Object.entries(coded).map(([fieldId, code]) => ({ fieldId, item: null, code })),
+          codedValues: Object.entries(coded).map(([fieldId, code]) => ({
+            fieldId,
+            item: null,
+            code,
+          })),
         },
         right,
         null,
@@ -112,9 +135,19 @@ describe("Doppler de carótidas e vertebrais v1", () => {
       ["PSV 150 cm/s without plaque", { right_ica_psv: 150 }, { right_ica_plaque: "ABSENT" }, null],
       ["PSV 300 cm/s, plaque not answered", { right_ica_psv: 300 }, {}, null],
       ["PSV 100 cm/s with plaque", { right_ica_psv: 100 }, { right_ica_plaque: "PRESENT" }, "LT50"],
-      ["PSV 100 cm/s without plaque", { right_ica_psv: 100 }, { right_ica_plaque: "ABSENT" }, "NORMAL"],
+      [
+        "PSV 100 cm/s without plaque",
+        { right_ica_psv: 100 },
+        { right_ica_plaque: "ABSENT" },
+        "NORMAL",
+      ],
       ["no detectable flow, no velocity typed", {}, { right_ica_flow: "ABSENT" }, "OCCLUSION"],
-      ["the left side's velocity only", { left_ica_psv: 300 }, { left_ica_plaque: "PRESENT" }, null],
+      [
+        "the left side's velocity only",
+        { left_ica_psv: 300 },
+        { left_ica_plaque: "PRESENT" },
+        null,
+      ],
       ["PSV 100 cm/s, plaque not answered", { right_ica_psv: 100 }, {}, null],
     ])("%s → %s", (_name, measurements, coded, category) => {
       const result = proposal(measurements, coded);
@@ -123,22 +156,38 @@ describe("Doppler de carótidas e vertebrais v1", () => {
 
     it("keeps following the values until the doctor chooses another grade", () => {
       const start = withCodedValue(reportWith({}), "right_ica_plaque", null, "PRESENT");
-      const severe = withFollowedProposals(DEFINITION, start, withMeasurement(start, "right_ica_psv", null, 300));
+      const severe = withFollowedProposals(
+        DEFINITION,
+        start,
+        withMeasurement(start, "right_ica_psv", null, 300),
+      );
       expect(classificationValue(severe, "right_ica_stenosis", null)?.category).toBe("GE70");
 
-      const moderate = withFollowedProposals(DEFINITION, severe, withMeasurement(severe, "right_ica_psv", null, 180));
+      const moderate = withFollowedProposals(
+        DEFINITION,
+        severe,
+        withMeasurement(severe, "right_ica_psv", null, 180),
+      );
       expect(classificationValue(moderate, "right_ica_stenosis", null)?.category).toBe("50-69");
       expect(classificationValue(moderate, "left_ica_stenosis", null)).toBeUndefined();
 
       const overridden = withCategory(moderate, "right_ica_stenosis", null, "NEAR_OCCLUSION");
-      const after = withFollowedProposals(DEFINITION, overridden, withMeasurement(overridden, "right_ica_psv", null, 300));
-      expect(classificationValue(after, "right_ica_stenosis", null)?.category).toBe("NEAR_OCCLUSION");
+      const after = withFollowedProposals(
+        DEFINITION,
+        overridden,
+        withMeasurement(overridden, "right_ica_psv", null, 300),
+      );
+      expect(classificationValue(after, "right_ica_stenosis", null)?.category).toBe(
+        "NEAR_OCCLUSION",
+      );
     });
   });
 
   it("offers the SRU stenosis grades per side as an editable categorical classification", () => {
     for (const side of ["right", "left"]) {
-      const classification = DEFINITION.classifications.find((candidate) => candidate.id === `${side}_ica_stenosis`);
+      const classification = DEFINITION.classifications.find(
+        (candidate) => candidate.id === `${side}_ica_stenosis`,
+      );
       expect(classification?.kind).toBe("categorical");
       expect(classification?.categories.map((category) => category.code)).toEqual([
         "NORMAL",
@@ -151,7 +200,9 @@ describe("Doppler de carótidas e vertebrais v1", () => {
     }
     const chosen = {
       ...reportWith({ right_ica_psv: 300 }),
-      classifications: [{ classificationId: "right_ica_stenosis", item: null, answers: {}, category: "GE70" }],
+      classifications: [
+        { classificationId: "right_ica_stenosis", item: null, answers: {}, category: "GE70" },
+      ],
     };
     expect(ultrasoundReportValuesSchema(DEFINITION).safeParse(chosen).success).toBe(true);
   });

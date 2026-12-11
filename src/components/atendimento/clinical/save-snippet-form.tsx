@@ -61,7 +61,10 @@ export function SaveSnippetForm({ section, text, onCancel, onSaved }: SaveSnippe
       <p className="line-clamp-2 text-[11px] text-[#263547]/75">“{text}”</p>
       <div className="grid gap-1.5 sm:grid-cols-2">
         <div>
-          <label htmlFor={`${idPrefix}-title`} className="mb-0.5 block text-[11px] font-semibold text-[#263547]">
+          <label
+            htmlFor={`${idPrefix}-title`}
+            className="mb-0.5 block text-[11px] font-semibold text-[#263547]"
+          >
             Nome do trecho
           </label>
           <input
@@ -75,7 +78,10 @@ export function SaveSnippetForm({ section, text, onCancel, onSaved }: SaveSnippe
           />
         </div>
         <div>
-          <label htmlFor={`${idPrefix}-trigger`} className="mb-0.5 block text-[11px] font-semibold text-[#263547]">
+          <label
+            htmlFor={`${idPrefix}-trigger`}
+            className="mb-0.5 block text-[11px] font-semibold text-[#263547]"
+          >
             Atalho (opcional)
           </label>
           <input

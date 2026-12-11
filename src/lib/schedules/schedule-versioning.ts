@@ -79,7 +79,9 @@ export async function saveScheduleVersion(
   const toRemove: string[] = [];
   for (const row of current) {
     const inForceToday = row.validFrom <= today;
-    const wanted = inForceToday ? toAdd.findIndex((window) => windowKey(window) === windowKey(row)) : -1;
+    const wanted = inForceToday
+      ? toAdd.findIndex((window) => windowKey(window) === windowKey(row))
+      : -1;
     if (wanted >= 0) {
       toAdd.splice(wanted, 1);
     } else if (row.validFrom < today) {

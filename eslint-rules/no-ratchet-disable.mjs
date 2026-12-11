@@ -4,7 +4,8 @@
 const PROTECTED_PREFIX = "clinica/";
 
 /** Same label syntax ESLint uses for directive comments; the text after ` -- ` is a justification. */
-const DIRECTIVE = /^\s*(eslint-disable-next-line|eslint-disable-line|eslint-disable|eslint)(?:\s([\s\S]*))?$/u;
+const DIRECTIVE =
+  /^\s*(eslint-disable-next-line|eslint-disable-line|eslint-disable|eslint)(?:\s([\s\S]*))?$/u;
 const LINE_COMMENT_LABELS = new Set(["eslint-disable-next-line", "eslint-disable-line"]);
 
 /**
@@ -53,7 +54,8 @@ export const noRatchetDisable = {
   meta: {
     type: "problem",
     docs: {
-      description: "Forbid inline comments that disable or reconfigure the clinica/* lint ratchets.",
+      description:
+        "Forbid inline comments that disable or reconfigure the clinica/* lint ratchets.",
     },
     schema: [],
     messages: {

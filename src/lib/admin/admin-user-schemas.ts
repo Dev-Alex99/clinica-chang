@@ -30,9 +30,7 @@ export const createAdminUserSchema = z
       .string()
       .min(MIN_PASSWORD_LENGTH, `A senha deve ter no mínimo ${MIN_PASSWORD_LENGTH} caracteres.`)
       .max(MAX_PASSWORD_LENGTH, "Senha muito longa."),
-    roles: z
-      .array(roleSchema)
-      .min(1, "Selecione pelo menos um perfil de acesso."),
+    roles: z.array(roleSchema).min(1, "Selecione pelo menos um perfil de acesso."),
     councilType: z.enum(COUNCIL_TYPES).optional(),
     councilNumber: z.string().trim().min(1).max(20).optional(),
     councilUf: z
@@ -61,7 +59,8 @@ export const createAdminUserSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["identifier"],
-        message: "O nome de usuário deve conter apenas letras, números, ponto, hífen ou sublinhado.",
+        message:
+          "O nome de usuário deve conter apenas letras, números, ponto, hífen ou sublinhado.",
       });
     }
 
@@ -86,7 +85,10 @@ export const updateAdminUserSchema = z
     isActive: z.boolean().optional(),
     newPassword: z
       .string()
-      .min(MIN_PASSWORD_LENGTH, `A nova senha deve ter no mínimo ${MIN_PASSWORD_LENGTH} caracteres.`)
+      .min(
+        MIN_PASSWORD_LENGTH,
+        `A nova senha deve ter no mínimo ${MIN_PASSWORD_LENGTH} caracteres.`,
+      )
       .max(MAX_PASSWORD_LENGTH, "Senha muito longa.")
       .optional(),
     fullName: z
@@ -95,10 +97,7 @@ export const updateAdminUserSchema = z
       .min(2, "Informe o nome completo.")
       .max(200, "Nome completo muito longo.")
       .optional(),
-    roles: z
-      .array(roleSchema)
-      .min(1, "Selecione pelo menos um perfil de acesso.")
-      .optional(),
+    roles: z.array(roleSchema).min(1, "Selecione pelo menos um perfil de acesso.").optional(),
     councilType: z.enum(COUNCIL_TYPES).optional(),
     councilNumber: z
       .string()

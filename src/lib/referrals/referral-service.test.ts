@@ -281,10 +281,7 @@ describe("Internal referrals & return suggestions service integration tests", ()
       .select()
       .from(auditLogs)
       .where(
-        and(
-          eq(auditLogs.patientId, patientId),
-          eq(auditLogs.action, "INTERNAL_REFERRAL_CREATED"),
-        ),
+        and(eq(auditLogs.patientId, patientId), eq(auditLogs.action, "INTERNAL_REFERRAL_CREATED")),
       );
     expect(createdAudits).toHaveLength(2);
     expect(createdAudits.every((log) => log.resourceType === "internal_referral")).toBe(true);
@@ -300,11 +297,10 @@ describe("Internal referrals & return suggestions service integration tests", ()
     expect(relevant[1]?.id).toBe(returnSuggestionId);
     expect(relevant[1]?.urgency).toBe("SCHEDULED");
 
-    const onlyReturnSuggestions = await listReferrals(
-      scope,
-      secretaryActor,
-      { status: "PENDING", kind: "RETURN_SUGGESTION" },
-    );
+    const onlyReturnSuggestions = await listReferrals(scope, secretaryActor, {
+      status: "PENDING",
+      kind: "RETURN_SUGGESTION",
+    });
     expect(onlyReturnSuggestions.some((item) => item.id === returnSuggestionId)).toBe(true);
     expect(onlyReturnSuggestions.some((item) => item.id === sameDayReferralId)).toBe(false);
 
@@ -331,17 +327,20 @@ describe("Internal referrals & return suggestions service integration tests", ()
     expect(scheduled.resolvedAt).toBeInstanceOf(Date);
 
     await expect(
-      resolveReferral(scope, secretaryActor, sameDayReferralId, { status: "DISMISSED" }, clientMeta),
+      resolveReferral(
+        scope,
+        secretaryActor,
+        sameDayReferralId,
+        { status: "DISMISSED" },
+        clientMeta,
+      ),
     ).rejects.toBeInstanceOf(ReferralAlreadyResolvedError);
 
     const resolvedAudits = await db
       .select()
       .from(auditLogs)
       .where(
-        and(
-          eq(auditLogs.patientId, patientId),
-          eq(auditLogs.action, "INTERNAL_REFERRAL_RESOLVED"),
-        ),
+        and(eq(auditLogs.patientId, patientId), eq(auditLogs.action, "INTERNAL_REFERRAL_RESOLVED")),
       );
     expect(resolvedAudits).toHaveLength(2);
   });
@@ -460,13 +459,7 @@ describe("Internal referrals & return suggestions service integration tests", ()
     ).rejects.toBeInstanceOf(ZodError);
 
     await expect(
-      resolveReferral(
-        scope,
-        secretaryActor,
-        generateUuidV7(),
-        { status: "ENQUEUED" },
-        clientMeta,
-      ),
+      resolveReferral(scope, secretaryActor, generateUuidV7(), { status: "ENQUEUED" }, clientMeta),
     ).rejects.toBeInstanceOf(ReferralNotFoundError);
   });
 });

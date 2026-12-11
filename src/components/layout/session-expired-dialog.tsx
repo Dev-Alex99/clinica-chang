@@ -134,7 +134,11 @@ function ReLoginForm({ userId, onLeave }: SessionExpiredDialogProps) {
           />
         </label>
         {secondFactor !== null && (
-          <SecondFactorField value={secondFactor} onChange={setSecondFactor} disabled={isSubmitting} />
+          <SecondFactorField
+            value={secondFactor}
+            onChange={setSecondFactor}
+            disabled={isSubmitting}
+          />
         )}
         <div className="flex justify-end gap-2.5 pt-1">
           <button

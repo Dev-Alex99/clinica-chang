@@ -3,7 +3,13 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { useShortcuts } from "./use-shortcuts";
 
-function Workspace({ onSave, onFocusPlan }: { readonly onSave: () => void; readonly onFocusPlan: () => void }) {
+function Workspace({
+  onSave,
+  onFocusPlan,
+}: {
+  readonly onSave: () => void;
+  readonly onFocusPlan: () => void;
+}) {
   useShortcuts("WORKSPACE", { saveDraft: onSave, focusPlan: onFocusPlan });
   return <textarea aria-label="S — Subjetivo" />;
 }
@@ -44,7 +50,12 @@ describe("useShortcuts", () => {
     const onFocusPlan = vi.fn<() => void>();
     render(<Workspace onSave={() => undefined} onFocusPlan={onFocusPlan} />);
 
-    fireEvent.keyDown(screen.getByRole("textbox"), { code: "Digit4", key: "4", altKey: true, isComposing: true });
+    fireEvent.keyDown(screen.getByRole("textbox"), {
+      code: "Digit4",
+      key: "4",
+      altKey: true,
+      isComposing: true,
+    });
 
     expect(onFocusPlan).not.toHaveBeenCalled();
   });

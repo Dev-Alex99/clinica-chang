@@ -12,7 +12,13 @@ import type { TestDatabases } from "../test-clinic";
 import { listClinicTables } from "./catalog-probes";
 import { buildClinicGraph } from "./clinic-graph";
 import type { ClinicGraph, ClinicGraphIds } from "./clinic-graph";
-import { changedTables, clinicFootprint, clinicIdentifiers, findLeaks, serializeOutcome } from "./clinic-footprint";
+import {
+  changedTables,
+  clinicFootprint,
+  clinicIdentifiers,
+  findLeaks,
+  serializeOutcome,
+} from "./clinic-footprint";
 import type { ClinicFootprint } from "./clinic-footprint";
 import { SERVICE_PROBES } from "./probes";
 import { outcomeOf, phantomIds, phantomTag, refusalIdentity, trackedIds } from "./service-probe";
@@ -67,7 +73,9 @@ describe("cross-tenant isolation: every clinic service operation (clinica_chang_
   }
 
   function describeOutcome(outcome: ProbeOutcome): string {
-    return outcome.kind === "resolved" ? "resolved" : `${refusalIdentity(outcome)}: ${outcome.message}`;
+    return outcome.kind === "resolved"
+      ? "resolved"
+      : `${refusalIdentity(outcome)}: ${outcome.message}`;
   }
 
   beforeAll(async () => {
@@ -75,8 +83,14 @@ describe("cross-tenant isolation: every clinic service operation (clinica_chang_
     owner = new Pool({ connectionString: inject("testDatabaseUrl"), max: 2 });
     storageDir = await mkdtemp(join(tmpdir(), "clinica-chang-isolation-"));
     worldParts = {
-      documentStore: new LocalFilesystemObjectStore(join(storageDir, "documents"), "isolation-documents"),
-      attachmentStorage: new LocalFilesystemAttachmentStorage(join(storageDir, "attachments"), "isolation-attachments"),
+      documentStore: new LocalFilesystemObjectStore(
+        join(storageDir, "documents"),
+        "isolation-documents",
+      ),
+      attachmentStorage: new LocalFilesystemAttachmentStorage(
+        join(storageDir, "attachments"),
+        "isolation-attachments",
+      ),
       today: formatDateInClinicTimezone(new Date()),
       platformDb: databases.app,
     };
@@ -103,41 +117,55 @@ describe("cross-tenant isolation: every clinic service operation (clinica_chang_
     await rm(storageDir, { recursive: true, force: true });
   });
 
-  it.each(SERVICE_PROBES.map((probe) => ({ title: `${probe.operation.name}: ${probe.scenario}`, probe })))(
-    "$title",
-    async ({ probe }: { readonly probe: ServiceProbe }) => {
-      const before = await footprintOfA();
-      const echoed = new Set<string>();
-      const foreign = await outcomeOf(() => probe.run(worldOf(graphB, { ids: graphA.ids, tag: graphA.tag }, echoed)));
-      const phantom = await outcomeOf(() =>
-        probe.run(worldOf(graphB, { ids: phantomIds(graphA.ids), tag: phantomTag() }, new Set())),
-      );
-      const after = await footprintOfA();
+  it.each(
+    SERVICE_PROBES.map((probe) => ({ title: `${probe.operation.name}: ${probe.scenario}`, probe })),
+  )("$title", async ({ probe }: { readonly probe: ServiceProbe }) => {
+    const before = await footprintOfA();
+    const echoed = new Set<string>();
+    const foreign = await outcomeOf(() =>
+      probe.run(worldOf(graphB, { ids: graphA.ids, tag: graphA.tag }, echoed)),
+    );
+    const phantom = await outcomeOf(() =>
+      probe.run(worldOf(graphB, { ids: phantomIds(graphA.ids), tag: phantomTag() }, new Set())),
+    );
+    const after = await footprintOfA();
 
-      expect(changedTables(before, after), "clinic A tables changed by clinic B's call").toEqual([]);
-      if (probe.expect === "notFound") {
-        expect(foreign.kind === "rejected" ? foreign.statusCode : describeOutcome(foreign)).toBe(404);
-        expect(refusalIdentity(foreign), "refusal differs from a phantom id's").toBe(refusalIdentity(phantom));
-        return;
-      }
-      if (probe.expect === "refused") {
-        const status = foreign.kind === "rejected" ? foreign.statusCode : null;
-        expect(status !== null && status >= 400 && status < 500, describeOutcome(foreign)).toBe(true);
-        expect(refusalIdentity(foreign), "refusal differs from a phantom reference's").toBe(refusalIdentity(phantom));
-        return;
-      }
-      expect(describeOutcome(foreign)).toBe("resolved");
-      expect(describeOutcome(phantom)).toBe("resolved");
-      const leaks = foreign.kind === "resolved" ? findLeaks(serializeOutcome(foreign.value), victim, echoed) : [];
-      expect(leaks, "clinic A data in clinic B's result").toEqual([]);
-      if (probe.withoutPositiveControl !== undefined) {
-        return;
-      }
-      const ownEchoes = new Set<string>();
-      const control = await outcomeOf(() => probe.run(worldOf(graphA, { ids: graphA.ids, tag: graphA.tag }, ownEchoes)));
-      expect(describeOutcome(control)).toBe("resolved");
-      const found = control.kind === "resolved" ? findLeaks(serializeOutcome(control.value), victim, ownEchoes) : [];
-      expect(found.length, "positive control: the same call inside clinic A shows none of A's data").toBeGreaterThan(0);
-    },
-  );
+    expect(changedTables(before, after), "clinic A tables changed by clinic B's call").toEqual([]);
+    if (probe.expect === "notFound") {
+      expect(foreign.kind === "rejected" ? foreign.statusCode : describeOutcome(foreign)).toBe(404);
+      expect(refusalIdentity(foreign), "refusal differs from a phantom id's").toBe(
+        refusalIdentity(phantom),
+      );
+      return;
+    }
+    if (probe.expect === "refused") {
+      const status = foreign.kind === "rejected" ? foreign.statusCode : null;
+      expect(status !== null && status >= 400 && status < 500, describeOutcome(foreign)).toBe(true);
+      expect(refusalIdentity(foreign), "refusal differs from a phantom reference's").toBe(
+        refusalIdentity(phantom),
+      );
+      return;
+    }
+    expect(describeOutcome(foreign)).toBe("resolved");
+    expect(describeOutcome(phantom)).toBe("resolved");
+    const leaks =
+      foreign.kind === "resolved" ? findLeaks(serializeOutcome(foreign.value), victim, echoed) : [];
+    expect(leaks, "clinic A data in clinic B's result").toEqual([]);
+    if (probe.withoutPositiveControl !== undefined) {
+      return;
+    }
+    const ownEchoes = new Set<string>();
+    const control = await outcomeOf(() =>
+      probe.run(worldOf(graphA, { ids: graphA.ids, tag: graphA.tag }, ownEchoes)),
+    );
+    expect(describeOutcome(control)).toBe("resolved");
+    const found =
+      control.kind === "resolved"
+        ? findLeaks(serializeOutcome(control.value), victim, ownEchoes)
+        : [];
+    expect(
+      found.length,
+      "positive control: the same call inside clinic A shows none of A's data",
+    ).toBeGreaterThan(0);
+  });
 });

@@ -55,10 +55,17 @@ function formatMedicationPillSummary(medication: {
 }
 
 /** The patient's medications in use in the workspace header, with add, suspend and reactivate. */
-export function MedicationsStrip({ patientId, medications, status, onChanged }: MedicationsStripProps) {
+export function MedicationsStrip({
+  patientId,
+  medications,
+  status,
+  onChanged,
+}: MedicationsStripProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
-  const [inactiveMedications, setInactiveMedications] = useState<readonly MedicationHistoryItem[] | null>(null);
+  const [inactiveMedications, setInactiveMedications] = useState<
+    readonly MedicationHistoryItem[] | null
+  >(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [pendingRemoval, setPendingRemoval] = useState<CurrentMedication | null>(null);
@@ -86,7 +93,9 @@ export function MedicationsStrip({ patientId, medications, status, onChanged }: 
       const json: unknown = await response.json().catch(() => null);
       const parsed = medicationHistorySchema.safeParse(json);
       if (!response.ok || !parsed.success) {
-        setErrorMessage(extractApiErrorMessage(json, "Não foi possível carregar as medicações suspensas."));
+        setErrorMessage(
+          extractApiErrorMessage(json, "Não foi possível carregar as medicações suspensas."),
+        );
         return;
       }
       setInactiveMedications(parsed.data.data.filter((item) => !isMedicationInUse(item)));
@@ -141,10 +150,7 @@ export function MedicationsStrip({ patientId, medications, status, onChanged }: 
     }
   }
 
-  async function handleToggleActive(
-    medicationId: string,
-    targetActive: boolean,
-  ): Promise<void> {
+  async function handleToggleActive(medicationId: string, targetActive: boolean): Promise<void> {
     setTogglingId(medicationId);
     setErrorMessage(null);
     try {
@@ -153,13 +159,15 @@ export function MedicationsStrip({ patientId, medications, status, onChanged }: 
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         // Reactivating also clears the end date, so a finished treatment is in use again.
-        body: JSON.stringify({ id: medicationId, isActive: targetActive, ...(targetActive ? { stoppedAt: null } : {}) }),
+        body: JSON.stringify({
+          id: medicationId,
+          isActive: targetActive,
+          ...(targetActive ? { stoppedAt: null } : {}),
+        }),
       });
       const json: unknown = await response.json().catch(() => null);
       if (!response.ok) {
-        setErrorMessage(
-          extractApiErrorMessage(json, "Não foi possível atualizar a medicação."),
-        );
+        setErrorMessage(extractApiErrorMessage(json, "Não foi possível atualizar a medicação."));
         return;
       }
       notifyPatientSafetyChanged();
@@ -222,7 +230,11 @@ export function MedicationsStrip({ patientId, medications, status, onChanged }: 
             medications.map((medication) => (
               <span
                 key={medication.id}
-                title={medication.stopsOn !== null ? `Até ${formatBirthDatePtBr(medication.stopsOn)}` : undefined}
+                title={
+                  medication.stopsOn !== null
+                    ? `Até ${formatBirthDatePtBr(medication.stopsOn)}`
+                    : undefined
+                }
                 className="inline-flex items-center gap-1.5 rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-2 py-0.5 text-xs font-semibold text-[#263547]"
               >
                 <span>{formatMedicationPillSummary(medication)}</span>

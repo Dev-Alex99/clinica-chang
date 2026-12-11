@@ -48,7 +48,11 @@ export function translateWriteError(error: unknown, duplicateMessagePtBr: string
           "Professional council registration already exists in the clinic",
           "Já existe um profissional cadastrado com este número de conselho (CRM/CRP).",
         )
-      : new AdminUserConflictError("USER_ALREADY_EXISTS", "Duplicate user data", duplicateMessagePtBr);
+      : new AdminUserConflictError(
+          "USER_ALREADY_EXISTS",
+          "Duplicate user data",
+          duplicateMessagePtBr,
+        );
   }
   if (code === "23503") {
     return new AdminUserValidationError(
@@ -116,7 +120,9 @@ const sharedAccountRowSchema = z.object({ shared: z.boolean() });
 
 /** Whether the account also belongs to another clinic, whose memberships RLS hides here. */
 export async function belongsToOtherClinic(tx: TenantTx, userId: string): Promise<boolean> {
-  const result = await tx.execute(sql`SELECT user_belongs_to_other_clinic(${userId}::uuid) AS shared`);
+  const result = await tx.execute(
+    sql`SELECT user_belongs_to_other_clinic(${userId}::uuid) AS shared`,
+  );
   return sharedAccountRowSchema.parse(result.rows[0]).shared;
 }
 
@@ -126,7 +132,11 @@ export async function loadMember(tx: TenantTx, userId: string): Promise<AdminUse
   if (roles.length === 0) {
     return null;
   }
-  const [userRow] = await tx.select(adminUserColumns).from(users).where(eq(users.id, userId)).limit(1);
+  const [userRow] = await tx
+    .select(adminUserColumns)
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
   if (userRow === undefined) {
     return null;
   }

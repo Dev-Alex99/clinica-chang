@@ -82,8 +82,13 @@ describe("encounter closure keeps the appointment in sync (clinica_chang_test)",
     };
   }
 
-  async function appointmentStatusOf(appointmentId: string): Promise<AppointmentStatus | undefined> {
-    const items = await listAppointments(legacyClinicScope(db), secretaryActor, { date: today, professionalId });
+  async function appointmentStatusOf(
+    appointmentId: string,
+  ): Promise<AppointmentStatus | undefined> {
+    const items = await listAppointments(legacyClinicScope(db), secretaryActor, {
+      date: today,
+      professionalId,
+    });
     return items.find((item) => item.id === appointmentId)?.status;
   }
 
@@ -126,7 +131,10 @@ describe("encounter closure keeps the appointment in sync (clinica_chang_test)",
   }
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: inject("testDatabaseUrl"), options: clinicSessionOptions(LEGACY_CLINIC_ID) });
+    pool = new Pool({
+      connectionString: inject("testDatabaseUrl"),
+      options: clinicSessionOptions(LEGACY_CLINIC_ID),
+    });
     db = drizzle(pool, { schema });
 
     await db.insert(users).values([
@@ -219,16 +227,12 @@ describe("encounter closure keeps the appointment in sync (clinica_chang_test)",
     );
     expect(rebooked.status).toBe("SCHEDULED");
 
-    const audit = await listAuditLogs(
-      createTenantScope(LEGACY_CLINIC_ID, db),
-      adminActor,
-      {
-        action: "APPOINTMENT_STATUS_CHANGE",
-        resourceType: "appointment",
-        from: startedAt,
-        limit: 200,
-      },
-    );
+    const audit = await listAuditLogs(createTenantScope(LEGACY_CLINIC_ID, db), adminActor, {
+      action: "APPOINTMENT_STATUS_CHANGE",
+      resourceType: "appointment",
+      from: startedAt,
+      limit: 200,
+    });
     const syncEntry = audit.items.find((item) => item.resourceId === appointmentId);
     expect(syncEntry?.metadata).toMatchObject({
       source: "ENCOUNTER_SYNC",
@@ -259,16 +263,12 @@ describe("encounter closure keeps the appointment in sync (clinica_chang_test)",
     );
     expect(rebooked.status).toBe("SCHEDULED");
 
-    const audit = await listAuditLogs(
-      createTenantScope(LEGACY_CLINIC_ID, db),
-      adminActor,
-      {
-        action: "APPOINTMENT_STATUS_CHANGE",
-        resourceType: "appointment",
-        from: startedAt,
-        limit: 200,
-      },
-    );
+    const audit = await listAuditLogs(createTenantScope(LEGACY_CLINIC_ID, db), adminActor, {
+      action: "APPOINTMENT_STATUS_CHANGE",
+      resourceType: "appointment",
+      from: startedAt,
+      limit: 200,
+    });
     const syncEntry = audit.items.find((item) => item.resourceId === appointmentId);
     expect(syncEntry?.metadata).toMatchObject({
       source: "ENCOUNTER_SYNC",
@@ -301,7 +301,13 @@ describe("encounter closure keeps the appointment in sync (clinica_chang_test)",
 
     for (const status of ["CANCELLED", "NO_SHOW"] as const) {
       await expect(
-        updateAppointment(legacyClinicScope(db), secretaryActor, appointment.id, { status }, CLIENT_META),
+        updateAppointment(
+          legacyClinicScope(db),
+          secretaryActor,
+          appointment.id,
+          { status },
+          CLIENT_META,
+        ),
       ).rejects.toBeInstanceOf(InvalidAppointmentTransitionError);
     }
     expect(await appointmentStatusOf(appointment.id)).toBe("CHECKED_IN");
@@ -344,18 +350,15 @@ describe("encounter closure keeps the appointment in sync (clinica_chang_test)",
     }
 
     expect(await appointmentStatusOf(appointment.id)).toBe("COMPLETED");
-    const audit = await listAuditLogs(
-      createTenantScope(LEGACY_CLINIC_ID, db),
-      adminActor,
-      {
-        action: "APPOINTMENT_STATUS_CHANGE",
-        resourceType: "appointment",
-        from: startedAt,
-        limit: 200,
-      },
-    );
-    expect(
-      audit.items.find((item) => item.resourceId === appointment.id)?.metadata,
-    ).toMatchObject({ source: "ENCOUNTER_SYNC", nextStatus: "COMPLETED" });
+    const audit = await listAuditLogs(createTenantScope(LEGACY_CLINIC_ID, db), adminActor, {
+      action: "APPOINTMENT_STATUS_CHANGE",
+      resourceType: "appointment",
+      from: startedAt,
+      limit: 200,
+    });
+    expect(audit.items.find((item) => item.resourceId === appointment.id)?.metadata).toMatchObject({
+      source: "ENCOUNTER_SYNC",
+      nextStatus: "COMPLETED",
+    });
   });
 });

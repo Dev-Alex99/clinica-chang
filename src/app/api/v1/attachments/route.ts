@@ -34,95 +34,107 @@ function isAttachmentCategory(value: string): value is AttachmentCategory {
   return (ATTACHMENT_CATEGORIES as readonly string[]).includes(value);
 }
 
-export const GET = apiHandler("GET /api/v1/attachments", async (request: NextRequest): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
-
-  const rawQuery: Record<string, string> = {};
-  request.nextUrl.searchParams.forEach((value, key) => {
-    rawQuery[key] = value;
-  });
-
-  const parsedFilter = listAttachmentsFilterSchema.parse(rawQuery);
-  const clientMeta = extractRequestClientMetadata(request.headers);
-  const items = await listAttachments(scope, actor, parsedFilter, clientMeta);
-
-  return jsonResponse({ data: items }, 200);
-}, { validationMessage: "Dados de anexo inválidos." });
-
-export const POST = apiHandler("POST /api/v1/attachments", async (request: NextRequest): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
-
-  const rejection = checkMutationRequest(request.method, request.headers, UPLOAD_BODY_LIMIT_BYTES);
-  if (rejection !== null) {
-    return jsonResponse(
-      { error: { code: rejection.code, message: rejection.message } },
-      rejection.status,
-    );
-  }
-
-  let formData: FormData;
-  try {
-    formData = await request.formData();
-  } catch {
-    return jsonResponse(
-      {
-        error: {
-          code: "INVALID_MULTIPART",
-          message: "Requisição multipart/form-data inválida.",
-        },
-      },
-      400,
-    );
-  }
-
-  const fileEntry = formData.get("file");
-  if (!(fileEntry instanceof File)) {
-    throw new AttachmentValidationError("Arquivo obrigatório no campo 'file'.");
-  }
-
-  const patientId = parseOptionalStringField(formData, "patientId");
-  if (patientId === undefined) {
-    throw new AttachmentValidationError("ID de paciente obrigatório.");
-  }
-
-  const encounterId = parseOptionalStringField(formData, "encounterId");
-  const clinicalRecordId = parseOptionalStringField(formData, "clinicalRecordId");
-  const rawCategory = parseOptionalStringField(formData, "category");
-
-  let category: AttachmentCategory | undefined;
-  if (rawCategory !== undefined) {
-    if (!isAttachmentCategory(rawCategory)) {
-      throw new AttachmentValidationError("Categoria de anexo inválida.");
+export const GET = apiHandler(
+  "GET /api/v1/attachments",
+  async (request: NextRequest): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
     }
-    category = rawCategory;
-  }
+    const { actor, scope } = tenant;
 
-  const arrayBuffer = await fileEntry.arrayBuffer();
-  const data = new Uint8Array(arrayBuffer);
-  const clientMeta = extractRequestClientMetadata(request.headers);
+    const rawQuery: Record<string, string> = {};
+    request.nextUrl.searchParams.forEach((value, key) => {
+      rawQuery[key] = value;
+    });
 
-  const created = await uploadAttachment(
-    scope,
-    actor,
-    {
-      patientId,
-      encounterId,
-      clinicalRecordId,
-      category,
-      fileName: fileEntry.name || "anexo",
-      mimeType: fileEntry.type,
-      data,
-    },
-    clientMeta,
-  );
+    const parsedFilter = listAttachmentsFilterSchema.parse(rawQuery);
+    const clientMeta = extractRequestClientMetadata(request.headers);
+    const items = await listAttachments(scope, actor, parsedFilter, clientMeta);
 
-  return jsonResponse({ data: created }, 201);
-}, { validationMessage: "Dados de anexo inválidos." });
+    return jsonResponse({ data: items }, 200);
+  },
+  { validationMessage: "Dados de anexo inválidos." },
+);
+
+export const POST = apiHandler(
+  "POST /api/v1/attachments",
+  async (request: NextRequest): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const { actor, scope } = tenant;
+
+    const rejection = checkMutationRequest(
+      request.method,
+      request.headers,
+      UPLOAD_BODY_LIMIT_BYTES,
+    );
+    if (rejection !== null) {
+      return jsonResponse(
+        { error: { code: rejection.code, message: rejection.message } },
+        rejection.status,
+      );
+    }
+
+    let formData: FormData;
+    try {
+      formData = await request.formData();
+    } catch {
+      return jsonResponse(
+        {
+          error: {
+            code: "INVALID_MULTIPART",
+            message: "Requisição multipart/form-data inválida.",
+          },
+        },
+        400,
+      );
+    }
+
+    const fileEntry = formData.get("file");
+    if (!(fileEntry instanceof File)) {
+      throw new AttachmentValidationError("Arquivo obrigatório no campo 'file'.");
+    }
+
+    const patientId = parseOptionalStringField(formData, "patientId");
+    if (patientId === undefined) {
+      throw new AttachmentValidationError("ID de paciente obrigatório.");
+    }
+
+    const encounterId = parseOptionalStringField(formData, "encounterId");
+    const clinicalRecordId = parseOptionalStringField(formData, "clinicalRecordId");
+    const rawCategory = parseOptionalStringField(formData, "category");
+
+    let category: AttachmentCategory | undefined;
+    if (rawCategory !== undefined) {
+      if (!isAttachmentCategory(rawCategory)) {
+        throw new AttachmentValidationError("Categoria de anexo inválida.");
+      }
+      category = rawCategory;
+    }
+
+    const arrayBuffer = await fileEntry.arrayBuffer();
+    const data = new Uint8Array(arrayBuffer);
+    const clientMeta = extractRequestClientMetadata(request.headers);
+
+    const created = await uploadAttachment(
+      scope,
+      actor,
+      {
+        patientId,
+        encounterId,
+        clinicalRecordId,
+        category,
+        fileName: fileEntry.name || "anexo",
+        mimeType: fileEntry.type,
+        data,
+      },
+      clientMeta,
+    );
+
+    return jsonResponse({ data: created }, 201);
+  },
+  { validationMessage: "Dados de anexo inválidos." },
+);

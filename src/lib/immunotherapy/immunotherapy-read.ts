@@ -1,7 +1,13 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { immunotherapyCourses, immunotherapyDoseReactions, immunotherapyDoses, professionals, users } from "@/db/schema";
+import {
+  immunotherapyCourses,
+  immunotherapyDoseReactions,
+  immunotherapyDoses,
+  professionals,
+  users,
+} from "@/db/schema";
 import type { ImmunotherapyCourse } from "@/db/schema";
 import type { TenantTx } from "@/db/tenant-scope";
 import { AuthorizationError } from "@/lib/auth/rbac";
@@ -34,23 +40,40 @@ export function actorRoleOf(actor: AuthActor): string {
 type ReactionRow = typeof immunotherapyDoseReactions.$inferSelect;
 
 function reactionView(reaction: ReactionRow | null): ImmunotherapyDoseView["reaction"] {
-  return reaction === null ? null : { grade: reaction.grade, detail: reaction.detail, recordedAt: reaction.recordedAt.toISOString() };
+  return reaction === null
+    ? null
+    : {
+        grade: reaction.grade,
+        detail: reaction.detail,
+        recordedAt: reaction.recordedAt.toISOString(),
+      };
 }
 
 /** The doses (oldest first) of `courseIds`, each with its immediate and late reaction and who applied it. */
-async function loadDoseViews(tx: TenantTx, courseIds: readonly string[]): Promise<ImmunotherapyDoseView[]> {
+async function loadDoseViews(
+  tx: TenantTx,
+  courseIds: readonly string[],
+): Promise<ImmunotherapyDoseView[]> {
   if (courseIds.length === 0) {
     return [];
   }
   const late = alias(immunotherapyDoseReactions, "late_reaction");
   const rows = await tx
-    .select({ dose: immunotherapyDoses, reaction: immunotherapyDoseReactions, lateReaction: late, administeredByName: users.fullName })
+    .select({
+      dose: immunotherapyDoses,
+      reaction: immunotherapyDoseReactions,
+      lateReaction: late,
+      administeredByName: users.fullName,
+    })
     .from(immunotherapyDoses)
     .innerJoin(professionals, eq(professionals.id, immunotherapyDoses.administeredByProfessionalId))
     .innerJoin(users, eq(users.id, professionals.userId))
     .leftJoin(
       immunotherapyDoseReactions,
-      and(eq(immunotherapyDoseReactions.doseId, immunotherapyDoses.id), eq(immunotherapyDoseReactions.onset, "IMMEDIATE")),
+      and(
+        eq(immunotherapyDoseReactions.doseId, immunotherapyDoses.id),
+        eq(immunotherapyDoseReactions.onset, "IMMEDIATE"),
+      ),
     )
     .leftJoin(late, and(eq(late.doseId, immunotherapyDoses.id), eq(late.onset, "LATE")))
     .where(inArray(immunotherapyDoses.courseId, [...courseIds]))
@@ -79,16 +102,31 @@ function lastDoseAt(doses: readonly ImmunotherapyDoseView[]): Date | null {
 }
 
 /** The courses matching `where` (oldest first), with their doses and next date. */
-export async function loadCourseViews(tx: TenantTx, where: SQL): Promise<ImmunotherapyCourseView[]> {
-  const courses = await tx.select().from(immunotherapyCourses).where(where).orderBy(asc(immunotherapyCourses.createdAt));
+export async function loadCourseViews(
+  tx: TenantTx,
+  where: SQL,
+): Promise<ImmunotherapyCourseView[]> {
+  const courses = await tx
+    .select()
+    .from(immunotherapyCourses)
+    .where(where)
+    .orderBy(asc(immunotherapyCourses.createdAt));
   const doses = await loadDoseViews(
     tx,
     courses.map((course) => course.id),
   );
-  return courses.map((course) => courseView(course, doses.filter((dose) => dose.courseId === course.id)));
+  return courses.map((course) =>
+    courseView(
+      course,
+      doses.filter((dose) => dose.courseId === course.id),
+    ),
+  );
 }
 
-export function courseView(course: ImmunotherapyCourse, doses: readonly ImmunotherapyDoseView[]): ImmunotherapyCourseView {
+export function courseView(
+  course: ImmunotherapyCourse,
+  doses: readonly ImmunotherapyDoseView[],
+): ImmunotherapyCourseView {
   return {
     id: course.id,
     patientId: course.patientId,
@@ -112,7 +150,10 @@ export function courseView(course: ImmunotherapyCourse, doses: readonly Immunoth
 }
 
 /** One course with its doses, read inside the writer's transaction. */
-export async function loadCourseView(tx: TenantTx, courseId: string): Promise<ImmunotherapyCourseView> {
+export async function loadCourseView(
+  tx: TenantTx,
+  courseId: string,
+): Promise<ImmunotherapyCourseView> {
   const [view] = await loadCourseViews(tx, eq(immunotherapyCourses.id, courseId));
   if (view === undefined) {
     throw new Error("Immunotherapy course disappeared inside its own transaction");

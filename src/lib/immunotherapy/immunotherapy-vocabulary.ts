@@ -10,7 +10,10 @@ export const IMMUNOTHERAPY_COURSE_STATUSES = ["ACTIVE", "PAUSED", "COMPLETED", "
 export type ImmunotherapyCourseStatus = (typeof IMMUNOTHERAPY_COURSE_STATUSES)[number];
 
 /** A course in one of these states is closed: no dose, no further change. */
-export const CLOSED_IMMUNOTHERAPY_COURSE_STATUSES: readonly ImmunotherapyCourseStatus[] = ["COMPLETED", "STOPPED"];
+export const CLOSED_IMMUNOTHERAPY_COURSE_STATUSES: readonly ImmunotherapyCourseStatus[] = [
+  "COMPLETED",
+  "STOPPED",
+];
 
 export const IMMUNOTHERAPY_PHASES = ["INDUCTION", "MAINTENANCE"] as const;
 export type ImmunotherapyPhase = (typeof IMMUNOTHERAPY_PHASES)[number];
@@ -29,7 +32,9 @@ export type ImmunotherapyReactionGrade = (typeof IMMUNOTHERAPY_REACTION_GRADES)[
 export const IMMUNOTHERAPY_REACTION_ONSETS = ["IMMEDIATE", "LATE"] as const;
 export type ImmunotherapyReactionOnset = (typeof IMMUNOTHERAPY_REACTION_ONSETS)[number];
 
-export const IMMUNOTHERAPY_COURSE_STATUS_LABELS: Readonly<Record<ImmunotherapyCourseStatus, string>> = {
+export const IMMUNOTHERAPY_COURSE_STATUS_LABELS: Readonly<
+  Record<ImmunotherapyCourseStatus, string>
+> = {
   ACTIVE: "Ativo",
   PAUSED: "Pausado",
   COMPLETED: "Concluído",

@@ -5,8 +5,14 @@ import { auditLogs, users } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { listPendingAllergyReports, reviewAllergyReport } from "@/lib/clinical/allergy-report-service";
-import { createOnboardingLink, submitOnboardingRegistration } from "@/lib/onboarding/onboarding-service";
+import {
+  listPendingAllergyReports,
+  reviewAllergyReport,
+} from "@/lib/clinical/allergy-report-service";
+import {
+  createOnboardingLink,
+  submitOnboardingRegistration,
+} from "@/lib/onboarding/onboarding-service";
 import { buildValidCpf } from "@/test/cpf";
 import { extractPdfRawStreamText } from "@/test/pdf-text";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
@@ -33,7 +39,10 @@ describe("LGPD integral export: allergies the patient reported", () => {
     clinic = await createTestClinic(databases);
 
     const doctor = await clinic.fixtures.professional({ councilType: "CRM" });
-    await databases.owner.update(users).set({ fullName: doctorName }).where(eq(users.id, doctor.userId));
+    await databases.owner
+      .update(users)
+      .set({ fullName: doctorName })
+      .where(eq(users.id, doctor.userId));
 
     doctorActor = {
       userId: doctor.userId,
@@ -88,12 +97,18 @@ describe("LGPD integral export: allergies the patient reported", () => {
     const dismissedText = `CAMARAO-RELATO-${runSuffix}`;
     const confirmedText = `PENICILINA-RELATO-${runSuffix}`;
     const patientId = await preRegister(pendingText);
-    if (patientId === null) throw new Error("Expected the first pre-registration to create the patient");
+    if (patientId === null)
+      throw new Error("Expected the first pre-registration to create the patient");
     await preRegister(dismissedText);
     await preRegister(confirmedText);
     await grantTestChartAccess(clinic.scope, doctorActor, patientId);
 
-    const pending = await listPendingAllergyReports(clinic.scope, doctorActor, patientId, CLIENT_META);
+    const pending = await listPendingAllergyReports(
+      clinic.scope,
+      doctorActor,
+      patientId,
+      CLIENT_META,
+    );
     const idOf = (text: string): string => {
       const report = pending.find((item) => item.reportedText === text);
       if (report === undefined) throw new Error(`Missing report ${text}`);
@@ -115,13 +130,23 @@ describe("LGPD integral export: allergies the patient reported", () => {
       {
         outcome: "CONFIRMED",
         allergies: [
-          { category: "MEDICATION", substance: `AMOXICILINA-${runSuffix}`, severity: "SEVERE", status: "ACTIVE" },
+          {
+            category: "MEDICATION",
+            substance: `AMOXICILINA-${runSuffix}`,
+            severity: "SEVERE",
+            status: "ACTIVE",
+          },
         ],
       },
       CLIENT_META,
     );
 
-    const result = await exportPatientIntegralProntuarioPdf(clinic.scope, doctorActor, patientId, CLIENT_META);
+    const result = await exportPatientIntegralProntuarioPdf(
+      clinic.scope,
+      doctorActor,
+      patientId,
+      CLIENT_META,
+    );
     const text = await extractPdfRawStreamText(result.pdfBytes);
 
     expect(text).toContain("Relatadas pelo paciente (3)");
@@ -135,7 +160,9 @@ describe("LGPD integral export: allergies the patient reported", () => {
     const [audit] = await databases.owner
       .select({ metadata: auditLogs.metadata })
       .from(auditLogs)
-      .where(and(eq(auditLogs.action, "PATIENT_RECORD_EXPORTED"), eq(auditLogs.patientId, patientId)));
+      .where(
+        and(eq(auditLogs.action, "PATIENT_RECORD_EXPORTED"), eq(auditLogs.patientId, patientId)),
+      );
     expect(audit?.metadata).toMatchObject({ allergiesCount: 1, allergyReportsCount: 3 });
   });
 });

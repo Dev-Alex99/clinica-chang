@@ -43,7 +43,9 @@ export type ClinicMemberInput = z.input<typeof clinicMemberSchema> & {
 const accountIdSchema = z.object({ id: z.string() });
 
 async function findAccountId(tx: TenantTx, email: string): Promise<string | null> {
-  const result = await tx.execute(sql`SELECT id FROM ${users} WHERE lower(${users.email}) = ${email} LIMIT 1`);
+  const result = await tx.execute(
+    sql`SELECT id FROM ${users} WHERE lower(${users.email}) = ${email} LIMIT 1`,
+  );
   const row = result.rows[0];
   return row === undefined ? null : accountIdSchema.parse(row).id;
 }
@@ -86,7 +88,8 @@ export async function inviteClinicMemberAsOperator(
       email: parsed.email,
       membership: { schemaVersion: 1, roles, professional: null },
       invitedBy: null,
-      newAccount: parsed.fullName === undefined ? null : { passwordHash, fullName: parsed.fullName },
+      newAccount:
+        parsed.fullName === undefined ? null : { passwordHash, fullName: parsed.fullName },
       now: new Date(),
     });
     await recordAuditEvent(tx, {
@@ -119,7 +122,10 @@ export interface ForceLinkedMember {
  * gets a new temporary password and loses its second factor (see {@link joinClinic}).
  * Refuses a current member. Audited in the clinic as `PLATFORM_CLINIC_MEMBER_FORCE_LINKED`.
  */
-export async function forceLinkClinicMember(owner: AppDatabase, input: ClinicMemberInput): Promise<ForceLinkedMember> {
+export async function forceLinkClinicMember(
+  owner: AppDatabase,
+  input: ClinicMemberInput,
+): Promise<ForceLinkedMember> {
   const parsed = clinicMemberSchema.parse(input);
   await assertTenantContractApplied(owner);
   const { clinicId } = await findClinic(owner, parsed.clinic);
@@ -131,7 +137,10 @@ export async function forceLinkClinicMember(owner: AppDatabase, input: ClinicMem
     }
     const joined = await joinClinic(
       tx,
-      { email: parsed.email, ...(parsed.fullName === undefined ? {} : { fullName: parsed.fullName }) },
+      {
+        email: parsed.email,
+        ...(parsed.fullName === undefined ? {} : { fullName: parsed.fullName }),
+      },
       parsed.roles,
     );
     if (joined.kind === "ALREADY_MEMBER") {

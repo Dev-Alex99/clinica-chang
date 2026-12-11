@@ -1,6 +1,14 @@
 import { eq } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
-import { appointments, encounters, patients, professionals, rooms, specialties, users } from "@/db/schema";
+import {
+  appointments,
+  encounters,
+  patients,
+  professionals,
+  rooms,
+  specialties,
+  users,
+} from "@/db/schema";
 import type { AppointmentType, EncounterPriority, EncounterStatus } from "@/db/schema/enums";
 import type { TenantTx } from "@/db/tenant-scope";
 import { formatAgeLabel } from "@/lib/patients/age-label";
@@ -56,7 +64,10 @@ export function truncateReceptionNote(note: string | null): string | null {
 }
 
 /** The queue view of encounters matching `where`, with patient, professional, specialty and room names. */
-export async function queryQueueItems(dbOrTx: TenantTx, where: SQL | undefined): Promise<EncounterQueueItem[]> {
+export async function queryQueueItems(
+  dbOrTx: TenantTx,
+  where: SQL | undefined,
+): Promise<EncounterQueueItem[]> {
   const now = new Date();
   const rows = await dbOrTx
     .select({

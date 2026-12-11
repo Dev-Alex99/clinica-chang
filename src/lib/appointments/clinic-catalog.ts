@@ -42,7 +42,10 @@ export interface ClinicCatalog {
  * Returns the clinic's active specialties, rooms, and professionals (with linked specialty IDs)
  * for agenda and reception UI selectors.
  */
-export async function getClinicCatalog(scope: TenantScope, actor: AuthActor): Promise<ClinicCatalog> {
+export async function getClinicCatalog(
+  scope: TenantScope,
+  actor: AuthActor,
+): Promise<ClinicCatalog> {
   assertAuthorized(actor, "appointments", "read");
 
   return scope.run(async (tx) => {

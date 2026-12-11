@@ -56,7 +56,10 @@ export async function selectCurrentTriageValues(
       and(
         inArray(observations.triageId, [...triageIds]),
         notExists(
-          tx.select({ id: correction.id }).from(correction).where(eq(correction.supersedesId, observations.id)),
+          tx
+            .select({ id: correction.id })
+            .from(correction)
+            .where(eq(correction.supersedesId, observations.id)),
         ),
       ),
     );
@@ -82,7 +85,9 @@ export function flagsOfTriageValues(values: CurrentTriageValues | undefined): Vi
 
 function previewOf(chiefComplaint: string): string {
   const firstLine = chiefComplaint.trim().split(/\r?\n/, 1)[0]?.trim() ?? "";
-  return firstLine.length <= TRIAGE_PREVIEW_MAX_LENGTH ? firstLine : `${firstLine.slice(0, TRIAGE_PREVIEW_MAX_LENGTH - 1)}…`;
+  return firstLine.length <= TRIAGE_PREVIEW_MAX_LENGTH
+    ? firstLine
+    : `${firstLine.slice(0, TRIAGE_PREVIEW_MAX_LENGTH - 1)}…`;
 }
 
 /** The queue view of the triage of each encounter; encounters without one get `recorded: false`. */
@@ -95,7 +100,11 @@ export async function selectQueueTriages(
     return result;
   }
   const triages = await tx
-    .select({ id: encounterTriages.id, encounterId: encounterTriages.encounterId, chiefComplaint: encounterTriages.chiefComplaint })
+    .select({
+      id: encounterTriages.id,
+      encounterId: encounterTriages.encounterId,
+      chiefComplaint: encounterTriages.chiefComplaint,
+    })
     .from(encounterTriages)
     .where(inArray(encounterTriages.encounterId, [...encounterIds]));
   const values = await selectCurrentTriageValues(
@@ -113,7 +122,10 @@ export async function selectQueueTriages(
 }
 
 /** The triage of an encounter as the summary header shows it, or `null` when none was recorded. */
-export async function loadVisitTriage(tx: TenantTx, encounterId: string): Promise<VisitTriage | null> {
+export async function loadVisitTriage(
+  tx: TenantTx,
+  encounterId: string,
+): Promise<VisitTriage | null> {
   const [triage] = await tx
     .select({
       id: encounterTriages.id,
@@ -142,9 +154,15 @@ export async function loadVisitTriage(tx: TenantTx, encounterId: string): Promis
  * a no-op without one. Takes the {@link LockedEncounter}: under the encounter's lock, a first triage
  * saved concurrently has either committed (and is frozen here) or not started.
  */
-export async function lockEncounterTriage(tx: TenantTx, encounter: LockedEncounter, now: Date): Promise<void> {
+export async function lockEncounterTriage(
+  tx: TenantTx,
+  encounter: LockedEncounter,
+  now: Date,
+): Promise<void> {
   await tx
     .update(encounterTriages)
     .set({ lockedAt: now })
-    .where(and(eq(encounterTriages.encounterId, encounter.row.id), isNull(encounterTriages.lockedAt)));
+    .where(
+      and(eq(encounterTriages.encounterId, encounter.row.id), isNull(encounterTriages.lockedAt)),
+    );
 }

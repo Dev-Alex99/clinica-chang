@@ -60,7 +60,10 @@ export function MfaEnrollment({ onFinished, finishLabel }: MfaEnrollmentProps) {
     setIsBusy(true);
     setErrorMessage(null);
     try {
-      const response = await apiFetch("/api/auth/mfa/setup", { method: "POST", credentials: "same-origin" });
+      const response = await apiFetch("/api/auth/mfa/setup", {
+        method: "POST",
+        credentials: "same-origin",
+      });
       if (!response.ok) {
         setErrorMessage(await readError(response, "Não foi possível iniciar a configuração."));
         return;
@@ -128,7 +131,10 @@ export function MfaEnrollment({ onFinished, finishLabel }: MfaEnrollmentProps) {
 
   const error =
     errorMessage !== null ? (
-      <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-800">
+      <p
+        role="alert"
+        className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-800"
+      >
         {errorMessage}
       </p>
     ) : null;
@@ -142,7 +148,12 @@ export function MfaEnrollment({ onFinished, finishLabel }: MfaEnrollmentProps) {
           aplicativo mostra.
         </p>
         {error}
-        <button type="button" disabled={isBusy} onClick={() => void startEnrollment()} className={PRIMARY_BUTTON}>
+        <button
+          type="button"
+          disabled={isBusy}
+          onClick={() => void startEnrollment()}
+          className={PRIMARY_BUTTON}
+        >
           {isBusy ? "Preparando..." : "Configurar aplicativo autenticador"}
         </button>
       </div>
@@ -164,9 +175,14 @@ export function MfaEnrollment({ onFinished, finishLabel }: MfaEnrollmentProps) {
           className="mx-auto rounded-lg border border-[#C3E7EC] bg-white p-2"
         />
         <details className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700">
-          <summary className="cursor-pointer font-semibold text-[#263547]">Não consegue escanear?</summary>
+          <summary className="cursor-pointer font-semibold text-[#263547]">
+            Não consegue escanear?
+          </summary>
           <p className="mt-2">Escolha “inserir chave de configuração” no aplicativo e digite:</p>
-          <p className="mt-1 break-all font-mono text-base font-semibold tracking-wider text-[#263547]" aria-label="Chave de configuração">
+          <p
+            className="mt-1 break-all font-mono text-base font-semibold tracking-wider text-[#263547]"
+            aria-label="Chave de configuração"
+          >
             {formatSecret(step.secret)}
           </p>
         </details>
@@ -210,16 +226,23 @@ export function MfaEnrollment({ onFinished, finishLabel }: MfaEnrollmentProps) {
       </p>
       <h3 className="text-base font-bold text-[#263547]">Guarde seus códigos de recuperação</h3>
       <p className="text-sm text-slate-700">
-        Se perder o celular, use um destes códigos no lugar do código do aplicativo. Cada um vale uma
-        única vez. Eles não serão mostrados novamente.
+        Se perder o celular, use um destes códigos no lugar do código do aplicativo. Cada um vale
+        uma única vez. Eles não serão mostrados novamente.
       </p>
-      <ul aria-label="Códigos de recuperação" className="grid grid-cols-1 gap-1.5 rounded-lg border border-[#C3E7EC] bg-[#F4FAFB] p-3 font-mono text-sm font-semibold text-[#263547] sm:grid-cols-2">
+      <ul
+        aria-label="Códigos de recuperação"
+        className="grid grid-cols-1 gap-1.5 rounded-lg border border-[#C3E7EC] bg-[#F4FAFB] p-3 font-mono text-sm font-semibold text-[#263547] sm:grid-cols-2"
+      >
         {step.recoveryCodes.map((recoveryCode) => (
           <li key={recoveryCode}>{recoveryCode}</li>
         ))}
       </ul>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => void copyRecoveryCodes(step.recoveryCodes)} className={SECONDARY_BUTTON}>
+        <button
+          type="button"
+          onClick={() => void copyRecoveryCodes(step.recoveryCodes)}
+          className={SECONDARY_BUTTON}
+        >
           Copiar códigos
         </button>
         <span role="status" className="text-sm text-[#476072]">

@@ -53,7 +53,11 @@ describe("Clinic-scoped object store", () => {
       ),
     ).rejects.toBeInstanceOf(ObjectKeyOutOfScopeError);
     await expect(
-      storeOfB.putImmutable("documents/0190a1b2-0000-7000-8000-000000000003/issued.pdf", PDF, "application/pdf"),
+      storeOfB.putImmutable(
+        "documents/0190a1b2-0000-7000-8000-000000000003/issued.pdf",
+        PDF,
+        "application/pdf",
+      ),
     ).rejects.toBeInstanceOf(ObjectKeyOutOfScopeError);
   });
 

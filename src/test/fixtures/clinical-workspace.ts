@@ -35,7 +35,12 @@ export const encounter: EncounterWorkspaceData = {
     cpf: null,
     cns: null,
   },
-  specialty: { id: SPECIALTY_ID, code: "CLINICA_GERAL", namePt: "Clínica Geral", defaultFollowUpDays: null },
+  specialty: {
+    id: SPECIALTY_ID,
+    code: "CLINICA_GERAL",
+    namePt: "Clínica Geral",
+    defaultFollowUpDays: null,
+  },
   formKey: "CLINICA_GERAL",
   roomNamePt: "Consultório 1",
 };
@@ -96,12 +101,20 @@ const OBSERVATIONS_URL = `/api/v1/patients/${PATIENT_ID}/observations`;
 export const SUMMARY_URL = `/api/v1/patients/${PATIENT_ID}/summary?encounterId=${ENCOUNTER_ID}`;
 
 /** A doctor's patient summary as `GET /api/v1/patients/:id/summary` serializes it; empty by default. */
-export function patientSummary(overrides: {
-  readonly visit?: PatientSummaryDto["visit"];
-  readonly medical?: Partial<PatientSummaryMedicalDto>;
-} = {}): PatientSummaryDto & { readonly medical: PatientSummaryMedicalDto } {
+export function patientSummary(
+  overrides: {
+    readonly visit?: PatientSummaryDto["visit"];
+    readonly medical?: Partial<PatientSummaryMedicalDto>;
+  } = {},
+): PatientSummaryDto & { readonly medical: PatientSummaryMedicalDto } {
   return {
-    patient: { id: PATIENT_ID, displayName: "Maria da Silva", ageLabel: "46 anos", birthDate: "1980-05-20", biologicalSex: "FEMALE" },
+    patient: {
+      id: PATIENT_ID,
+      displayName: "Maria da Silva",
+      ageLabel: "46 anos",
+      birthDate: "1980-05-20",
+      biologicalSex: "FEMALE",
+    },
     visit: overrides.visit ?? { appointmentType: "WALK_IN", receptionNote: null, triage: null },
     medical: {
       lastVisit: null,

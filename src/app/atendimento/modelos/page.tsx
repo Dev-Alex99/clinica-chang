@@ -9,7 +9,8 @@ import { resolveTemplateAccess } from "@/lib/templates/template-access";
 export function generateMetadata(): Metadata {
   return {
     title: `Meus modelos — ${getPlatformName()}`,
-    description: "Modelos clínicos pessoais e da clínica: receitas, exames, atestados, trechos SOAP e sessões.",
+    description:
+      "Modelos clínicos pessoais e da clínica: receitas, exames, atestados, trechos SOAP e sessões.",
   };
 }
 

@@ -2,7 +2,14 @@ import { and, count, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import type { AppDatabase } from "@/db";
 import type { ClinicId } from "@/db/clinic-id";
-import { professionalSpecialties, professionals, rooms, specialties, userRoles, users } from "@/db/schema";
+import {
+  professionalSpecialties,
+  professionals,
+  rooms,
+  specialties,
+  userRoles,
+  users,
+} from "@/db/schema";
 import { createTenantScope } from "@/db/tenant-scope";
 import type { TenantTx } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
@@ -47,7 +54,10 @@ async function isEmpty(tx: TenantTx): Promise<boolean> {
     .select({ total: count() })
     .from(specialties)
     .where(eq(specialties.clinicId, tx.__tenant));
-  const [roomCount] = await tx.select({ total: count() }).from(rooms).where(eq(rooms.clinicId, tx.__tenant));
+  const [roomCount] = await tx
+    .select({ total: count() })
+    .from(rooms)
+    .where(eq(rooms.clinicId, tx.__tenant));
   return (specialtyCount?.total ?? 0) === 0 && (roomCount?.total ?? 0) === 0;
 }
 
@@ -60,7 +70,10 @@ async function hasAdmin(tx: TenantTx): Promise<boolean> {
   return admin !== undefined;
 }
 
-async function createFirstAdmin(tx: TenantTx, admin: z.output<typeof bootstrapAdminSchema>): Promise<void> {
+async function createFirstAdmin(
+  tx: TenantTx,
+  admin: z.output<typeof bootstrapAdminSchema>,
+): Promise<void> {
   const userId = generateUuidV7();
   await tx.insert(users).values({
     id: userId,
@@ -93,7 +106,12 @@ async function createFirstAdmin(tx: TenantTx, admin: z.output<typeof bootstrapAd
   const adminSpecialties = await tx
     .select({ id: specialties.id, code: specialties.code })
     .from(specialties)
-    .where(and(eq(specialties.clinicId, tx.__tenant), inArray(specialties.code, [...ADMIN_SPECIALTY_CODES])));
+    .where(
+      and(
+        eq(specialties.clinicId, tx.__tenant),
+        inArray(specialties.code, [...ADMIN_SPECIALTY_CODES]),
+      ),
+    );
   for (const specialty of adminSpecialties) {
     await tx.insert(professionalSpecialties).values({
       professionalId,

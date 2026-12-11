@@ -3,7 +3,9 @@ import { useState } from "react";
 import type { EncounterQueueItemDto } from "../doctor-queue-schemas";
 import { COMPLETED_STATUS_META, formatBahiaTime } from "./queue-presentation";
 
-type CompletedEncounter = EncounterQueueItemDto & { readonly status: "FINISHED" | "NO_SHOW" | "CANCELLED" };
+type CompletedEncounter = EncounterQueueItemDto & {
+  readonly status: "FINISHED" | "NO_SHOW" | "CANCELLED";
+};
 
 export interface CompletedTodaySectionProps {
   readonly encounters: readonly CompletedEncounter[];
@@ -25,17 +27,13 @@ export function CompletedTodaySection({ encounters, getRecordHref }: CompletedTo
           className="flex w-full items-center justify-between px-4 py-3 text-left transition hover:bg-[#E6F6F8]/50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#1E7A84]"
         >
           <div className="flex items-center gap-2">
-            <span className="text-sm font-bold text-[#263547]">
-              Finalizados Hoje
-            </span>
+            <span className="text-sm font-bold text-[#263547]">Finalizados Hoje</span>
             <span className="rounded-full bg-[#E6F6F8] px-2 py-0.5 text-xs font-semibold tabular-nums text-[#263547]">
               {encounters.length}
             </span>
           </div>
           <svg
-            className={`h-4 w-4 text-slate-500 transition-transform ${
-              isOpen ? "rotate-180" : ""
-            }`}
+            className={`h-4 w-4 text-slate-500 transition-transform ${isOpen ? "rotate-180" : ""}`}
             viewBox="0 0 20 20"
             fill="currentColor"
             aria-hidden="true"

@@ -1,5 +1,9 @@
 import type { TenantScope } from "@/db/tenant-scope";
-import { authorizeUserChange, resolveActorRole, translateWriteError } from "@/lib/admin/admin-user-access";
+import {
+  authorizeUserChange,
+  resolveActorRole,
+  translateWriteError,
+} from "@/lib/admin/admin-user-access";
 import { createAdminUserSchema, DEFAULT_USER_EMAIL_DOMAIN } from "@/lib/admin/admin-user-schemas";
 import type { CreateAdminUserInput } from "@/lib/admin/admin-user-schemas";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
@@ -74,7 +78,10 @@ export async function inviteClinicMember(
         patientId: null,
         ipAddress: clientMeta.ipAddress,
         userAgent: clientMeta.userAgent,
-        metadata: { roles: membership.roles, hasProfessionalProfile: membership.professional !== null },
+        metadata: {
+          roles: membership.roles,
+          hasProfessionalProfile: membership.professional !== null,
+        },
       });
 
       return { invitation: { email, code, expiresAt } };

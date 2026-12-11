@@ -36,7 +36,7 @@ async function assertMigrationRole(pool) {
     throw new Error(
       "MIGRATION_DATABASE_URL must log in as the schema owner role clinica_chang_owner " +
         "(BYPASSRLS, not a superuser). See docs/09-despliegue-coolify-hostinger.md, " +
-        "\"Rol propietario del esquema\".",
+        '"Rol propietario del esquema".',
     );
   }
 }
@@ -99,7 +99,7 @@ async function runMigrations() {
 }
 
 runMigrations().catch((error) => {
-  const detail = error instanceof Error ? error.stack ?? error.message : String(error);
+  const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
   logError(`Migration failed:\n${detail}`);
   process.exit(1);
 });

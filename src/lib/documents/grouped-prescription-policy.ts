@@ -53,7 +53,10 @@ export type GroupedPrescriptionDecision =
       readonly overriddenAlerts: readonly OverriddenAlert[];
     }
   | { readonly outcome: "REJECT"; readonly rejection: PrescriptionIssuanceRejection }
-  | { readonly outcome: "SAFETY_ACK_REQUIRED"; readonly alerts: readonly PrescriptionSafetyAlert[] };
+  | {
+      readonly outcome: "SAFETY_ACK_REQUIRED";
+      readonly alerts: readonly PrescriptionSafetyAlert[];
+    };
 
 /** A group's rejection with its item indexes translated back to the request's. */
 function inRequestIndexes(
@@ -65,12 +68,18 @@ function inRequestIndexes(
     case "CONTROLLED_PRESCRIPTION_FORM_REQUIRED":
       return {
         ...rejection,
-        blockedItems: rejection.blockedItems.map((item) => ({ ...item, itemIndex: toRequest(item.itemIndex) })),
+        blockedItems: rejection.blockedItems.map((item) => ({
+          ...item,
+          itemIndex: toRequest(item.itemIndex),
+        })),
       };
     case "PRESCRIPTION_CATEGORY_MIXED":
       return {
         ...rejection,
-        groups: rejection.groups.map((group) => ({ ...group, itemIndexes: group.itemIndexes.map(toRequest) })),
+        groups: rejection.groups.map((group) => ({
+          ...group,
+          itemIndexes: group.itemIndexes.map(toRequest),
+        })),
       };
     case "PRESCRIPTION_CATEGORY_MISMATCH":
     case "CONTROLLED_PRESCRIPTION_INCOMPLETE":
@@ -94,7 +103,9 @@ function instructionsNamingRceItems(
   }
   const rceSubstances = new Set(
     rce.itemIndexes.flatMap((index) =>
-      findControlledSubstances(request.items[index]?.medication ?? "").map((found) => found.substanceDcb),
+      findControlledSubstances(request.items[index]?.medication ?? "").map(
+        (found) => found.substanceDcb,
+      ),
     ),
   );
   const named = controlledSubstancesInFreeText(printedFreeTextOf(request.body, []))
@@ -103,7 +114,10 @@ function instructionsNamingRceItems(
   if (named.length === 0) {
     return null;
   }
-  const listed = named.length === 1 ? named.join("") : `${named.slice(0, -1).join(", ")} e ${named.slice(-1).join("")}`;
+  const listed =
+    named.length === 1
+      ? named.join("")
+      : `${named.slice(0, -1).join(", ")} e ${named.slice(-1).join("")}`;
   return {
     code: "CONTROLLED_PRESCRIPTION_INCOMPLETE",
     message: `As orientações gerais citam ${listed}, que sai na Receita de Controle Especial. Escreva essa orientação nas orientações do próprio medicamento.`,

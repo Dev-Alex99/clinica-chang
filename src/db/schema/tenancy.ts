@@ -39,8 +39,14 @@ export const clinics = pgTable(
   },
   (table) => [
     check("chk_clinics_slug_format", sql`${table.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`),
-    check("chk_clinics_verification_prefix_format", sql`${table.verificationPrefix} ~ '^[A-Z]{2,4}$'`),
-    check("chk_clinics_cep_format", sql`${table.addressCep} IS NULL OR ${table.addressCep} ~ '^[0-9]{8}$'`),
+    check(
+      "chk_clinics_verification_prefix_format",
+      sql`${table.verificationPrefix} ~ '^[A-Z]{2,4}$'`,
+    ),
+    check(
+      "chk_clinics_cep_format",
+      sql`${table.addressCep} IS NULL OR ${table.addressCep} ~ '^[0-9]{8}$'`,
+    ),
   ],
 );
 

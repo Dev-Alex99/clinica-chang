@@ -1,6 +1,12 @@
 import { isValidCns, isValidCpf } from "../lib/validators/br";
 import { patientAllergies, patientConditions, patients } from "./schema";
-import type { AllergyCategory, AllergySeverity, BiologicalSex, ConditionStatus, RaceColor } from "./schema";
+import type {
+  AllergyCategory,
+  AllergySeverity,
+  BiologicalSex,
+  ConditionStatus,
+  RaceColor,
+} from "./schema";
 import { DEMO_IDS, getBahiaDateString } from "./seed-demo-ids";
 import type { DemoActors } from "./seed-demo-ids";
 import type { TenantTx } from "./tenant-scope";
@@ -48,10 +54,7 @@ function buildValidCns(pis11: string): string {
     dv = 0;
   }
 
-  const cns =
-    dv === 10
-      ? `${pis11}001${11 - ((sum + 2) % 11)}`
-      : `${pis11}000${dv}`;
+  const cns = dv === 10 ? `${pis11}001${11 - ((sum + 2) % 11)}` : `${pis11}000${dv}`;
 
   if (!isValidCns(cns)) {
     throw new Error(`Generated invalid CNS from pis11=${pis11}: ${cns}`);

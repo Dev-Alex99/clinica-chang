@@ -10,7 +10,11 @@ const DEFINITION = DOPPLER_VENOUS_LOWER_LIMBS_V1;
 function reportWith(measurements: Record<string, number>): UltrasoundReportValues {
   return {
     ...newUltrasoundReportValues(DEFINITION),
-    measurements: Object.entries(measurements).map(([measurementId, value]) => ({ measurementId, item: null, value })),
+    measurements: Object.entries(measurements).map(([measurementId, value]) => ({
+      measurementId,
+      item: null,
+      value,
+    })),
   };
 }
 
@@ -59,9 +63,21 @@ describe("Doppler venoso de membros inferiores v1", () => {
     };
     expect(ultrasoundReportValuesSchema(DEFINITION).safeParse(values).success).toBe(true);
     expect(reportObservations(DEFINITION, values)).toEqual([
-      { code: "USG_VEIN_PATENCY", valueCode: "OCCLUSIVE_THROMBUS", qualifier: "Veia poplítea direita" },
-      { code: "USG_VEIN_COMPRESSIBILITY", valueCode: "NOT_COMPRESSIBLE", qualifier: "Veia poplítea direita" },
-      { code: "USG_VENOUS_REFLUX", valueCode: "PRESENT", qualifier: "Junção safenofemoral esquerda" },
+      {
+        code: "USG_VEIN_PATENCY",
+        valueCode: "OCCLUSIVE_THROMBUS",
+        qualifier: "Veia poplítea direita",
+      },
+      {
+        code: "USG_VEIN_COMPRESSIBILITY",
+        valueCode: "NOT_COMPRESSIBLE",
+        qualifier: "Veia poplítea direita",
+      },
+      {
+        code: "USG_VENOUS_REFLUX",
+        valueCode: "PRESENT",
+        qualifier: "Junção safenofemoral esquerda",
+      },
     ]);
     expect(ultrasoundReportText(DEFINITION, values).findings).toEqual(
       expect.arrayContaining(["Veia poplítea direita — perviedade: Trombose oclusiva"]),

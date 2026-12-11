@@ -34,7 +34,8 @@ export const ABDOMEN_TOTAL_V1: UltrasoundExamDefinition = {
     {
       id: "liver",
       labelPt: "Fígado",
-      normalPhrasePt: "Dimensões normais, contornos regulares e ecotextura homogênea, sem lesões focais.",
+      normalPhrasePt:
+        "Dimensões normais, contornos regulares e ecotextura homogênea, sem lesões focais.",
       alternativePhrasesPt: [
         "Aumento difuso da ecogenicidade do parênquima, compatível com esteatose hepática.",
         "Hepatomegalia, com ecotextura homogênea.",
@@ -43,7 +44,8 @@ export const ABDOMEN_TOTAL_V1: UltrasoundExamDefinition = {
     {
       id: "gallbladder",
       labelPt: "Vesícula Biliar",
-      normalPhrasePt: "Normodistendida, paredes finas e regulares, conteúdo anecogênico, sem cálculos.",
+      normalPhrasePt:
+        "Normodistendida, paredes finas e regulares, conteúdo anecogênico, sem cálculos.",
       alternativePhrasesPt: [
         "Imagens hiperecogênicas móveis com sombra acústica posterior, compatíveis com colelitíase.",
         "Ausente (status pós-colecistectomia).",

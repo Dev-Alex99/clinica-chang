@@ -27,9 +27,16 @@ import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { grantChartAccess } from "@/lib/clinical/chart-access-service";
-import { addClinicalRecordAddendum, createClinicalRecord, signClinicalRecord } from "@/lib/clinical/clinical-service";
+import {
+  addClinicalRecordAddendum,
+  createClinicalRecord,
+  signClinicalRecord,
+} from "@/lib/clinical/clinical-service";
 import { recordExternalExamResult } from "@/lib/clinical/exam-result-values-service";
-import { recordImmunotherapyDose, recordImmunotherapyReaction } from "@/lib/immunotherapy/immunotherapy-dose-service";
+import {
+  recordImmunotherapyDose,
+  recordImmunotherapyReaction,
+} from "@/lib/immunotherapy/immunotherapy-dose-service";
 import { startImmunotherapyCourse } from "@/lib/immunotherapy/immunotherapy-service";
 import { generateInvitationCode, hashInvitationCode } from "@/lib/invitations/invitation-code";
 import { recordTriage } from "@/lib/triage/triage-service";
@@ -43,7 +50,10 @@ import { buildValidCpf } from "../cpf";
 import type { TestClinic } from "../test-clinic";
 import { insertPaperwork } from "./clinic-graph-paperwork";
 
-export const GRAPH_CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-isolation" };
+export const GRAPH_CLIENT_META: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-isolation",
+};
 
 const DUMMY_PASSWORD_HASH =
   "scrypt$N=16384,r=8,p=1$00112233445566778899aabbccddeeff$00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
@@ -138,7 +148,6 @@ function staffActor(
   };
 }
 
-
 function suffix(): string {
   return randomBytes(5).toString("hex");
 }
@@ -210,7 +219,11 @@ async function insertTeam(tx: TenantTx, tag: string): Promise<TeamRows> {
   });
   await tx.insert(professionalSpecialties).values([
     { professionalId: doctor.professionalId, specialtyId, isPrimary: true },
-    { professionalId: psychologist.professionalId, specialtyId: psychologySpecialtyId, isPrimary: true },
+    {
+      professionalId: psychologist.professionalId,
+      specialtyId: psychologySpecialtyId,
+      isPrimary: true,
+    },
   ]);
   const scheduleId = generateUuidV7();
   await tx.insert(professionalSchedules).values({
@@ -224,7 +237,16 @@ async function insertTeam(tx: TenantTx, tag: string): Promise<TeamRows> {
     // The column defaults to the server's CURRENT_DATE, a day ahead of Bahia late in the evening.
     validFrom: "2020-01-01",
   });
-  return { adminUserId, secretaryUserId, doctor, psychologist, roomId, specialtyId, psychologySpecialtyId, scheduleId };
+  return {
+    adminUserId,
+    secretaryUserId,
+    doctor,
+    psychologist,
+    roomId,
+    specialtyId,
+    psychologySpecialtyId,
+    scheduleId,
+  };
 }
 
 interface PatientRows {
@@ -298,7 +320,11 @@ async function insertVisit(
   tx: TenantTx,
   team: TeamRows,
   patientId: string,
-): Promise<{ readonly appointmentId: string; readonly encounterId: string; readonly psychologyEncounterId: string }> {
+): Promise<{
+  readonly appointmentId: string;
+  readonly encounterId: string;
+  readonly psychologyEncounterId: string;
+}> {
   const appointmentId = generateUuidV7();
   const start = new Date();
   await tx.insert(appointments).values({
@@ -383,7 +409,10 @@ export async function buildClinicGraph(clinic: TestClinic): Promise<ClinicGraph>
   const rows = await clinic.scope.run(async (tx) => {
     const team = await insertTeam(tx, tag);
     const invitationId = await insertInvitation(tx, team.adminUserId, tokens.invitation);
-    const [doctorAccount] = await tx.select({ email: users.email }).from(users).where(eq(users.id, team.doctor.userId));
+    const [doctorAccount] = await tx
+      .select({ email: users.email })
+      .from(users)
+      .where(eq(users.id, team.doctor.userId));
     const doctorEmail = doctorAccount?.email ?? "";
     const chart = await insertPatientChart(tx, tag, team, tokens.onboarding);
     const visit = await insertVisit(tx, team, chart.patientId);
@@ -408,7 +437,10 @@ export async function buildClinicGraph(clinic: TestClinic): Promise<ClinicGraph>
   const actors: ClinicGraphActors = {
     admin: staffActor(team.adminUserId, "ADMIN", null),
     secretary: staffActor(team.secretaryUserId, "SECRETARY", null),
-    doctor: staffActor(team.doctor.userId, "DOCTOR", { id: team.doctor.professionalId, councilType: "CRM" }),
+    doctor: staffActor(team.doctor.userId, "DOCTOR", {
+      id: team.doctor.professionalId,
+      councilType: "CRM",
+    }),
     psychologist: staffActor(team.psychologist.userId, "PSYCHOLOGIST", {
       id: team.psychologist.professionalId,
       councilType: "CRP",
@@ -437,15 +469,18 @@ export async function buildClinicGraph(clinic: TestClinic): Promise<ClinicGraph>
   );
   // An image of the report (spec 04, D8), chosen for its PDF before the signature froze it.
   const [reportImage] = await clinic.scope.run((tx) =>
-    tx.insert(clinicalRecordImages).values({
-      clinicalRecordId: record.id,
-      patientId: chart.patientId,
-      attachmentId: paperwork.attachmentId,
-      position: 1,
-      caption: `Legenda ${tag}`,
-      includeInReport: true,
-      addedByUserId: team.doctor.userId,
-    }).returning({ id: clinicalRecordImages.id }),
+    tx
+      .insert(clinicalRecordImages)
+      .values({
+        clinicalRecordId: record.id,
+        patientId: chart.patientId,
+        attachmentId: paperwork.attachmentId,
+        position: 1,
+        caption: `Legenda ${tag}`,
+        includeInReport: true,
+        addedByUserId: team.doctor.userId,
+      })
+      .returning({ id: clinicalRecordImages.id }),
   );
   if (reportImage === undefined) {
     throw new Error("The report image fixture returned no row.");
@@ -471,7 +506,11 @@ export async function buildClinicGraph(clinic: TestClinic): Promise<ClinicGraph>
     clinic.scope,
     actors.doctor,
     chart.patientId,
-    { examName: `Exame externo ${tag}`, collectedAt: "2026-11-30", values: [{ code: "FERRITIN", value: 120 }] },
+    {
+      examName: `Exame externo ${tag}`,
+      collectedAt: "2026-11-30",
+      values: [{ code: "FERRITIN", value: 120 }],
+    },
     GRAPH_CLIENT_META,
   );
   const externalExamOrderId = externalResult.examOrder?.id;
@@ -538,11 +577,20 @@ export async function buildClinicGraph(clinic: TestClinic): Promise<ClinicGraph>
     chart.patientId,
     {
       encounterId: visit.psychologyEncounterId,
-      content: { schemaVersion: 1, demandOrComplaint: `Demanda ${tag}`, sessionEvolution: `Evolução ${tag}` },
+      content: {
+        schemaVersion: 1,
+        demandOrComplaint: `Demanda ${tag}`,
+        sessionEvolution: `Evolução ${tag}`,
+      },
     },
     GRAPH_CLIENT_META,
   );
-  await signPsychologyRecord(clinic.scope, actors.psychologist, psychologyRecord.id, GRAPH_CLIENT_META);
+  await signPsychologyRecord(
+    clinic.scope,
+    actors.psychologist,
+    psychologyRecord.id,
+    GRAPH_CLIENT_META,
+  );
   await addPsychologyAddendum(
     clinic.scope,
     actors.psychologist,

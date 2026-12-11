@@ -67,7 +67,12 @@ describe("renderClinicalDocumentPdfBytes", () => {
       payload: {
         body: "",
         items: [
-          { medication: "Loratadina 10mg", route: "ORAL", frequency: "1x ao dia", duration: { kind: "DAYS", days: 7 } },
+          {
+            medication: "Loratadina 10mg",
+            route: "ORAL",
+            frequency: "1x ao dia",
+            duration: { kind: "DAYS", days: 7 },
+          },
           { medication: "Losartana 50mg", route: "ORAL", duration: { kind: "CONTINUOUS" } },
         ],
       },
@@ -84,7 +89,15 @@ describe("renderClinicalDocumentPdfBytes", () => {
     // A payload stored before D9: route and duration were plain strings.
     const stored = persistedDocumentPayloadSchema.parse({
       schemaVersion: 1,
-      items: [{ medication: "Amoxicilina 500 mg", route: "Oral", frequency: "8/8h", duration: "7 dias", instructions: "Após refeições" }],
+      items: [
+        {
+          medication: "Amoxicilina 500 mg",
+          route: "Oral",
+          frequency: "8/8h",
+          duration: "7 dias",
+          instructions: "Após refeições",
+        },
+      ],
     });
 
     expect(buildPrescriptionItemLines(stored.items ?? [], null)).toEqual([

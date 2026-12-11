@@ -12,9 +12,24 @@ import { lesionDimensions } from "./lesion-dimensions";
  */
 
 const NODULE_LOCATIONS = [
-  { id: "right_nodule", itemLabelPt: "Nódulo do lobo direito", locationPt: "Lobo direito", regionId: "right_lobe" },
-  { id: "left_nodule", itemLabelPt: "Nódulo do lobo esquerdo", locationPt: "Lobo esquerdo", regionId: "left_lobe" },
-  { id: "isthmus_nodule", itemLabelPt: "Nódulo do istmo", locationPt: "Istmo", regionId: "isthmus_lymph_nodes" },
+  {
+    id: "right_nodule",
+    itemLabelPt: "Nódulo do lobo direito",
+    locationPt: "Lobo direito",
+    regionId: "right_lobe",
+  },
+  {
+    id: "left_nodule",
+    itemLabelPt: "Nódulo do lobo esquerdo",
+    locationPt: "Lobo esquerdo",
+    regionId: "left_lobe",
+  },
+  {
+    id: "isthmus_nodule",
+    itemLabelPt: "Nódulo do istmo",
+    locationPt: "Istmo",
+    regionId: "isthmus_lymph_nodes",
+  },
 ] as const;
 
 function lobeVolume(side: "right" | "left"): FormulaExpression {
@@ -89,7 +104,11 @@ export const THYROID_V1: UltrasoundExamDefinition = {
       alternativePhrasesPt: ["Linfonodos cervicais de aspecto reacional."],
     },
   ],
-  groups: NODULE_LOCATIONS.map((location) => ({ id: location.id, itemLabelPt: location.itemLabelPt, maxItems: 10 })),
+  groups: NODULE_LOCATIONS.map((location) => ({
+    id: location.id,
+    itemLabelPt: location.itemLabelPt,
+    maxItems: 10,
+  })),
   measurements: [
     ...lobeDimensions("right"),
     ...lobeDimensions("left"),
@@ -119,8 +138,20 @@ export const THYROID_V1: UltrasoundExamDefinition = {
     ),
   ],
   formulas: [
-    { id: "right_lobe_volume", labelPt: "Volume do lobo direito", ucum: "mL", expression: lobeVolume("right"), groupId: null },
-    { id: "left_lobe_volume", labelPt: "Volume do lobo esquerdo", ucum: "mL", expression: lobeVolume("left"), groupId: null },
+    {
+      id: "right_lobe_volume",
+      labelPt: "Volume do lobo direito",
+      ucum: "mL",
+      expression: lobeVolume("right"),
+      groupId: null,
+    },
+    {
+      id: "left_lobe_volume",
+      labelPt: "Volume do lobo esquerdo",
+      ucum: "mL",
+      expression: lobeVolume("left"),
+      groupId: null,
+    },
     {
       id: "total_volume",
       labelPt: "Volume tireoidiano total",
@@ -128,11 +159,19 @@ export const THYROID_V1: UltrasoundExamDefinition = {
       expression: {
         op: "round",
         decimals: 2,
-        arg: { op: "sum", args: [{ op: "formula", id: "right_lobe_volume" }, { op: "formula", id: "left_lobe_volume" }] },
+        arg: {
+          op: "sum",
+          args: [
+            { op: "formula", id: "right_lobe_volume" },
+            { op: "formula", id: "left_lobe_volume" },
+          ],
+        },
       },
       groupId: null,
     },
   ],
   calculators: [],
-  classifications: NODULE_LOCATIONS.map((location) => acrTiradsClassification(`${location.id}_tirads`, location.id)),
+  classifications: NODULE_LOCATIONS.map((location) =>
+    acrTiradsClassification(`${location.id}_tirads`, location.id),
+  ),
 };

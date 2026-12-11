@@ -18,7 +18,9 @@ describe("template category domains", () => {
       "ULTRASOUND_REPORT",
       "SOAP_SNIPPET",
     ]);
-    expect(Object.keys(TEMPLATE_CATEGORY_DOMAIN).sort()).toEqual([...CLINICAL_TEMPLATE_CATEGORIES].sort());
+    expect(Object.keys(TEMPLATE_CATEGORY_DOMAIN).sort()).toEqual(
+      [...CLINICAL_TEMPLATE_CATEGORIES].sort(),
+    );
   });
 });
 
@@ -36,11 +38,16 @@ describe("parseTemplateContent", () => {
 
   it("rejects a kit without items with a pt-BR message", () => {
     const result = parseTemplateContent("PRESCRIPTION", { title: "Vazio", items: [] });
-    expect(result).toEqual({ ok: false, message: "O kit de receita precisa de ao menos um medicamento." });
+    expect(result).toEqual({
+      ok: false,
+      message: "O kit de receita precisa de ao menos um medicamento.",
+    });
   });
 
   it("holds one medication in a prescription favorite", () => {
-    expect(parseTemplateContent("PRESCRIPTION_ITEM", { item: { medication: "Dipirona 1g" } }).ok).toBe(true);
+    expect(
+      parseTemplateContent("PRESCRIPTION_ITEM", { item: { medication: "Dipirona 1g" } }).ok,
+    ).toBe(true);
     expect(parseTemplateContent("PRESCRIPTION_ITEM", { item: { medication: " " } })).toEqual({
       ok: false,
       message: "Informe o nome do medicamento.",
@@ -48,7 +55,9 @@ describe("parseTemplateContent", () => {
   });
 
   it("requires a section and text in a SOAP snippet", () => {
-    expect(parseTemplateContent("SOAP_SNIPPET", { section: "S", text: "Nega febre." }).ok).toBe(true);
+    expect(parseTemplateContent("SOAP_SNIPPET", { section: "S", text: "Nega febre." }).ok).toBe(
+      true,
+    );
     expect(parseTemplateContent("SOAP_SNIPPET", { text: "Nega febre." })).toEqual({
       ok: false,
       message: "Escolha a seção do trecho SOAP.",
@@ -60,7 +69,10 @@ describe("parseTemplateContent", () => {
   });
 
   it("accepts the panel's exam request, certificate and ultrasound forms", () => {
-    expect(parseTemplateContent("EXAM_REQUEST", { title: "Check-up", body: "", exams: ["Hemograma"] }).ok).toBe(true);
+    expect(
+      parseTemplateContent("EXAM_REQUEST", { title: "Check-up", body: "", exams: ["Hemograma"] })
+        .ok,
+    ).toBe(true);
     expect(
       parseTemplateContent("MEDICAL_CERTIFICATE", {
         title: "Atestado",

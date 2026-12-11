@@ -9,7 +9,12 @@ import { isVersionedPayload, versionedPayloadContent } from "./versioned-payload
  * Shared by the service and the workspace.
  */
 
-export const SOAP_COPY_FORWARD_SECTIONS = ["subjective", "objective", "assessment", "plan"] as const;
+export const SOAP_COPY_FORWARD_SECTIONS = [
+  "subjective",
+  "objective",
+  "assessment",
+  "plan",
+] as const;
 export const SPECIALTY_COPY_FORWARD_SECTION_KEYS = [
   "physicalExam",
   "triggers",
@@ -19,7 +24,10 @@ export const SPECIALTY_COPY_FORWARD_SECTION_KEYS = [
   "equipment",
   "probe",
 ] as const;
-export const COPY_FORWARD_SECTION_KEYS = [...SOAP_COPY_FORWARD_SECTIONS, ...SPECIALTY_COPY_FORWARD_SECTION_KEYS] as const;
+export const COPY_FORWARD_SECTION_KEYS = [
+  ...SOAP_COPY_FORWARD_SECTIONS,
+  ...SPECIALTY_COPY_FORWARD_SECTION_KEYS,
+] as const;
 
 export type SoapCopyForwardSection = (typeof SOAP_COPY_FORWARD_SECTIONS)[number];
 export type SpecialtyCopyForwardSection = (typeof SPECIALTY_COPY_FORWARD_SECTION_KEYS)[number];
@@ -29,7 +37,9 @@ export type CopyForwardSectionKey = (typeof COPY_FORWARD_SECTION_KEYS)[number];
  * The specialty sections each clinical form lets the doctor copy, declared as data beside the
  * forms. USG findings, conclusions and the next immunotherapy dose are never copied.
  */
-export const SPECIALTY_COPY_FORWARD_SECTIONS: Readonly<Record<MedicalFormKey, readonly SpecialtyCopyForwardSection[]>> = {
+export const SPECIALTY_COPY_FORWARD_SECTIONS: Readonly<
+  Record<MedicalFormKey, readonly SpecialtyCopyForwardSection[]>
+> = {
   CLINICA_GERAL: ["physicalExam"],
   // Courses and the anaphylaxis plan document replace the v1 protocol and plan (spec 04, D7): the
   // `immunotherapyProtocol` and `anaphylaxisActionPlan` keys stay so provenance of v1 drafts parses.
@@ -122,15 +132,20 @@ export const copyForwardProvenanceSchema = z.object({
     .array(copyForwardSectionProvenanceSchema)
     .min(1)
     .max(COPY_FORWARD_SECTION_KEYS.length)
-    .refine((sections) => new Set(sections.map((section) => section.key)).size === sections.length, {
-      message: "Seção copiada repetida.",
-    }),
+    .refine(
+      (sections) => new Set(sections.map((section) => section.key)).size === sections.length,
+      {
+        message: "Seção copiada repetida.",
+      },
+    ),
 });
 export type CopyForwardSectionProvenance = z.infer<typeof copyForwardSectionProvenanceSchema>;
 export type CopyForwardProvenance = z.infer<typeof copyForwardProvenanceSchema>;
 
 /** Whether a section value holds anything worth copying (or overwriting). */
-export function isCopyForwardValueEmpty(value: CopyForwardSections[CopyForwardSectionKey]): boolean {
+export function isCopyForwardValueEmpty(
+  value: CopyForwardSections[CopyForwardSectionKey],
+): boolean {
   if (value === undefined || value === null) {
     return true;
   }
@@ -141,7 +156,11 @@ export function isCopyForwardValueEmpty(value: CopyForwardSections[CopyForwardSe
     return value.length === 0;
   }
   if ("text" in value && "secondaryCid10Codes" in value) {
-    return (value.text ?? "").trim().length === 0 && value.primaryCid10Code === null && value.secondaryCid10Codes.length === 0;
+    return (
+      (value.text ?? "").trim().length === 0 &&
+      value.primaryCid10Code === null &&
+      value.secondaryCid10Codes.length === 0
+    );
   }
   return false;
 }
@@ -164,7 +183,9 @@ export function payloadWithSpecialtySection(
   key: SpecialtyCopyForwardSection,
   value: unknown,
 ): Record<string, unknown> {
-  return isVersionedPayload(payload) ? { ...payload, values: { ...payload.values, [key]: value } } : { ...payload, [key]: value };
+  return isVersionedPayload(payload)
+    ? { ...payload, values: { ...payload.values, [key]: value } }
+    : { ...payload, [key]: value };
 }
 
 interface CopyableRecordContent {
@@ -194,7 +215,9 @@ export function extractCopyForwardSections(
       secondaryCid10Codes: [...record.secondaryCid10Codes],
     },
     plan: record.plan ?? undefined,
-    ...(sourcePayload !== null && sourcePayload.specialty === targetFormKey ? specialtySectionsOf(sourcePayload) : {}),
+    ...(sourcePayload !== null && sourcePayload.specialty === targetFormKey
+      ? specialtySectionsOf(sourcePayload)
+      : {}),
   };
   const sections: CopyForwardSections = {};
   for (const key of copyForwardSectionsFor(targetFormKey)) {

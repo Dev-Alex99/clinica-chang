@@ -33,7 +33,12 @@ export async function signInAgain(
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       // Keep the clinic this tab works in, so its unsaved work is still saved there.
-      body: JSON.stringify({ identifier, password, ...secondFactor, ...(clinicId !== null ? { clinicId } : {}) }),
+      body: JSON.stringify({
+        identifier,
+        password,
+        ...secondFactor,
+        ...(clinicId !== null ? { clinicId } : {}),
+      }),
     });
     const body: unknown = await response.json().catch(() => null);
     if (!response.ok) {

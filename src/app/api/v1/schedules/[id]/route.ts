@@ -22,65 +22,65 @@ function formatZodIssues(error: ZodError): Array<{ path: string; message: string
   }));
 }
 
-export const DELETE = apiHandler("DELETE /api/v1/schedules/[id]", async (
-  request: NextRequest,
-  context: { params: Promise<{ id: string }> },
-): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
-
-  try {
-    const rawParams = await context.params;
-    const { id } = scheduleBlockIdParamSchema.parse(rawParams);
-    const clientMeta = extractRequestClientMetadata(request.headers);
-
-    const deleted = await deleteProfessionalScheduleBlock(scope, actor, id, clientMeta);
-
-    return NextResponse.json(
-      { data: deleted },
-      { status: 200, headers: NO_STORE_HEADERS },
-    );
-  } catch (error: unknown) {
-    if (error instanceof AuthorizationError) {
-      return NextResponse.json(
-        {
-          error: {
-            code: error.code,
-            message: error.userMessagePtBr,
-          },
-        },
-        { status: 403, headers: NO_STORE_HEADERS },
-      );
+export const DELETE = apiHandler(
+  "DELETE /api/v1/schedules/[id]",
+  async (
+    request: NextRequest,
+    context: { params: Promise<{ id: string }> },
+  ): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
     }
+    const { actor, scope } = tenant;
 
-    if (error instanceof ZodError) {
-      return NextResponse.json(
-        {
-          error: {
-            code: "VALIDATION_ERROR",
-            message: "Identificador de bloco de horário inválido.",
-            issues: formatZodIssues(error),
+    try {
+      const rawParams = await context.params;
+      const { id } = scheduleBlockIdParamSchema.parse(rawParams);
+      const clientMeta = extractRequestClientMetadata(request.headers);
+
+      const deleted = await deleteProfessionalScheduleBlock(scope, actor, id, clientMeta);
+
+      return NextResponse.json({ data: deleted }, { status: 200, headers: NO_STORE_HEADERS });
+    } catch (error: unknown) {
+      if (error instanceof AuthorizationError) {
+        return NextResponse.json(
+          {
+            error: {
+              code: error.code,
+              message: error.userMessagePtBr,
+            },
           },
-        },
-        { status: 422, headers: NO_STORE_HEADERS },
-      );
-    }
+          { status: 403, headers: NO_STORE_HEADERS },
+        );
+      }
 
-    if (error instanceof ScheduleBlockNotFoundError) {
-      return NextResponse.json(
-        {
-          error: {
-            code: error.code,
-            message: error.userMessagePtBr,
+      if (error instanceof ZodError) {
+        return NextResponse.json(
+          {
+            error: {
+              code: "VALIDATION_ERROR",
+              message: "Identificador de bloco de horário inválido.",
+              issues: formatZodIssues(error),
+            },
           },
-        },
-        { status: 404, headers: NO_STORE_HEADERS },
-      );
-    }
+          { status: 422, headers: NO_STORE_HEADERS },
+        );
+      }
 
-    throw error;
-  }
-});
+      if (error instanceof ScheduleBlockNotFoundError) {
+        return NextResponse.json(
+          {
+            error: {
+              code: error.code,
+              message: error.userMessagePtBr,
+            },
+          },
+          { status: 404, headers: NO_STORE_HEADERS },
+        );
+      }
+
+      throw error;
+    }
+  },
+);

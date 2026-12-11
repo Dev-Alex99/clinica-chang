@@ -47,7 +47,8 @@ export const ANAPHYLAXIS_PLAN_SEVERE_ACTION: readonly string[] = [
 ];
 
 /** The auto-injector is prescribed on a prescription of its own; the plan only mentions it. */
-const RESCUE_PRESCRIPTION_NOTE = "A adrenalina autoinjetável, quando indicada, é prescrita em receita médica própria.";
+const RESCUE_PRESCRIPTION_NOTE =
+  "A adrenalina autoinjetável, quando indicada, é prescrita em receita médica própria.";
 
 interface PlanSection {
   readonly heading: string;
@@ -55,9 +56,14 @@ interface PlanSection {
 }
 
 /** The plan's body sections, in print order; `notes` is the doctor's optional free text. */
-export function buildAnaphylaxisPlanSections(plan: PersistedAnaphylaxisPlan, notes: string): PlanSection[] {
+export function buildAnaphylaxisPlanSections(
+  plan: PersistedAnaphylaxisPlan,
+  notes: string,
+): PlanSection[] {
   const allergens = plan.allergens.map((allergen) =>
-    allergen.reaction === undefined ? `- ${allergen.substance}` : `- ${allergen.substance} (reação: ${allergen.reaction})`,
+    allergen.reaction === undefined
+      ? `- ${allergen.substance}`
+      : `- ${allergen.substance} (reação: ${allergen.reaction})`,
   );
   const sections: PlanSection[] = [
     { heading: "Alérgenos a evitar (alergias confirmadas)", lines: allergens },
@@ -65,7 +71,10 @@ export function buildAnaphylaxisPlanSections(plan: PersistedAnaphylaxisPlan, not
     { heading: "O que fazer em caso de sinais leves", lines: ANAPHYLAXIS_PLAN_MILD_ACTION },
     { heading: "Sinais graves (anafilaxia)", lines: ANAPHYLAXIS_PLAN_SEVERE_SIGNS },
     { heading: "O que fazer em caso de sinais graves", lines: ANAPHYLAXIS_PLAN_SEVERE_ACTION },
-    { heading: "Medicação de resgate (prescrita pelo médico)", lines: [plan.rescueMedication, RESCUE_PRESCRIPTION_NOTE] },
+    {
+      heading: "Medicação de resgate (prescrita pelo médico)",
+      lines: [plan.rescueMedication, RESCUE_PRESCRIPTION_NOTE],
+    },
   ];
   const trimmedNotes = notes.trim();
   if (trimmedNotes.length > 0) {

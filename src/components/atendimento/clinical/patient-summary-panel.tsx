@@ -3,7 +3,11 @@
 import { ConditionsStrip } from "./conditions-strip";
 import { formatClinicDate, LatestVitalSignsCard } from "./latest-vital-signs-card";
 import { MedicationsStrip } from "./medications-strip";
-import type { PatientSummaryMedicalDto, PatientSummaryState, SummaryListStatus } from "./use-patient-summary";
+import type {
+  PatientSummaryMedicalDto,
+  PatientSummaryState,
+  SummaryListStatus,
+} from "./use-patient-summary";
 
 const EMPTY_MEDICAL: PatientSummaryMedicalDto = {
   lastVisit: null,
@@ -20,18 +24,34 @@ const PENDING_STATUS_LABELS = {
   CANCELLED: "cancelado",
 } as const;
 
-function LastVisitLine({ lastVisit }: { readonly lastVisit: PatientSummaryMedicalDto["lastVisit"] }) {
+function LastVisitLine({
+  lastVisit,
+}: {
+  readonly lastVisit: PatientSummaryMedicalDto["lastVisit"];
+}) {
   if (lastVisit === null) {
-    return <p className="text-xs text-[#263547]/70">Primeira consulta médica registrada nesta clínica.</p>;
+    return (
+      <p className="text-xs text-[#263547]/70">
+        Primeira consulta médica registrada nesta clínica.
+      </p>
+    );
   }
-  const parts = [formatClinicDate(lastVisit.date), lastVisit.specialtyName, lastVisit.professionalName];
+  const parts = [
+    formatClinicDate(lastVisit.date),
+    lastVisit.specialtyName,
+    lastVisit.professionalName,
+  ];
   if (lastVisit.primaryCid10 !== null) {
     parts.push(`${lastVisit.primaryCid10.code} ${lastVisit.primaryCid10.description}`);
   }
   return <p className="text-xs text-[#263547]">{parts.join(" · ")}</p>;
 }
 
-function PendingResults({ pending }: { readonly pending: PatientSummaryMedicalDto["pendingResults"] }) {
+function PendingResults({
+  pending,
+}: {
+  readonly pending: PatientSummaryMedicalDto["pendingResults"];
+}) {
   if (pending.awaitingResult === 0 && pending.awaitingReview === 0) {
     return <p className="text-xs text-[#263547]/70">Nenhum exame pendente.</p>;
   }
@@ -74,27 +94,45 @@ interface PatientSummaryPanelProps {
  * The medical part of the patient summary under the workspace header: last consult, latest vital
  * signs, pending results and the problem and medication strips, which keep their actions.
  */
-export function PatientSummaryPanel({ id, patientId, state, isOpen, onChanged }: PatientSummaryPanelProps) {
+export function PatientSummaryPanel({
+  id,
+  patientId,
+  state,
+  isOpen,
+  onChanged,
+}: PatientSummaryPanelProps) {
   const status: SummaryListStatus = state.kind;
-  const medical = state.kind === "loaded" ? (state.summary.medical ?? EMPTY_MEDICAL) : EMPTY_MEDICAL;
+  const medical =
+    state.kind === "loaded" ? (state.summary.medical ?? EMPTY_MEDICAL) : EMPTY_MEDICAL;
 
   return (
-    <section id={id} aria-label="Resumo do paciente" className={isOpen ? "block" : "hidden lg:block"}>
+    <section
+      id={id}
+      aria-label="Resumo do paciente"
+      className={isOpen ? "block" : "hidden lg:block"}
+    >
       {state.kind === "loaded" && state.summary.medical !== null && (
         <div className="grid gap-2 border-t border-[#E6F6F8] px-4 py-2 lg:grid-cols-3">
           <div>
-            <h2 className="text-[11px] font-bold uppercase tracking-wide text-[#263547]/80">Última consulta</h2>
+            <h2 className="text-[11px] font-bold uppercase tracking-wide text-[#263547]/80">
+              Última consulta
+            </h2>
             <LastVisitLine lastVisit={medical.lastVisit} />
           </div>
           <LatestVitalSignsCard measurements={medical.lastVitals} />
           <div>
-            <h2 className="text-[11px] font-bold uppercase tracking-wide text-[#263547]/80">Exames pendentes</h2>
+            <h2 className="text-[11px] font-bold uppercase tracking-wide text-[#263547]/80">
+              Exames pendentes
+            </h2>
             <PendingResults pending={medical.pendingResults} />
           </div>
         </div>
       )}
       {state.kind === "error" && (
-        <p role="alert" className="border-t border-[#E6F6F8] px-4 py-1.5 text-xs font-semibold text-red-800">
+        <p
+          role="alert"
+          className="border-t border-[#E6F6F8] px-4 py-1.5 text-xs font-semibold text-red-800"
+        >
           Não foi possível carregar o resumo do paciente.
         </p>
       )}

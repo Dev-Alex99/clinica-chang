@@ -13,12 +13,19 @@ import {
 } from "@/db/schema";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { formatDateInClinicTimezone } from "@/lib/appointments/appointment-schemas";
-import { examOrderHasAbnormalValues, examOrderHasCriticalValues } from "@/lib/clinical/exam-result-entry";
+import {
+  examOrderHasAbnormalValues,
+  examOrderHasCriticalValues,
+} from "@/lib/clinical/exam-result-entry";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { isDoctorWithCrm, isPsychologistWithCrp, resolveActorRole } from "@/lib/consents/consent-access";
+import {
+  isDoctorWithCrm,
+  isPsychologistWithCrp,
+  resolveActorRole,
+} from "@/lib/consents/consent-access";
 import { MAX_FAILED_SIGN_ATTEMPTS } from "@/lib/consents/consent-term-status";
 import { PSYCHOLOGY_CONSENT_TEMPLATE_KEY } from "@/lib/consents/tcle-templates";
 import { patientDisplayName } from "@/lib/patients/patient-display-name";
@@ -67,7 +74,9 @@ async function selectUnsignedDrafts(tx: TenantTx, professionalId: string): Promi
     .from(clinicalRecords)
     .innerJoin(encounters, eq(encounters.id, clinicalRecords.encounterId))
     .innerJoin(patients, eq(patients.id, clinicalRecords.patientId))
-    .where(and(eq(clinicalRecords.professionalId, professionalId), eq(clinicalRecords.status, "DRAFT")))
+    .where(
+      and(eq(clinicalRecords.professionalId, professionalId), eq(clinicalRecords.status, "DRAFT")),
+    )
     .orderBy(desc(encounters.checkedInAt));
   return rows.map((row) => ({
     kind: "UNSIGNED_DRAFT",
@@ -78,7 +87,10 @@ async function selectUnsignedDrafts(tx: TenantTx, professionalId: string): Promi
   }));
 }
 
-async function selectUnsignedPsychologyDrafts(tx: TenantTx, psychologistId: string): Promise<InboxItem[]> {
+async function selectUnsignedPsychologyDrafts(
+  tx: TenantTx,
+  psychologistId: string,
+): Promise<InboxItem[]> {
   const sessions = await selectUnsignedPsychologySessions(tx, psychologistId);
   return sessions.map((session) => ({
     kind: "UNSIGNED_PSYCHOLOGY_DRAFT",
@@ -89,7 +101,10 @@ async function selectUnsignedPsychologyDrafts(tx: TenantTx, psychologistId: stri
   }));
 }
 
-async function selectExamResultsToReview(tx: TenantTx, professionalId: string): Promise<InboxItem[]> {
+async function selectExamResultsToReview(
+  tx: TenantTx,
+  professionalId: string,
+): Promise<InboxItem[]> {
   const rows = await tx
     .select({
       examOrderId: examOrders.id,
@@ -103,7 +118,12 @@ async function selectExamResultsToReview(tx: TenantTx, professionalId: string): 
     })
     .from(examOrders)
     .innerJoin(patients, eq(patients.id, examOrders.patientId))
-    .where(and(eq(examOrders.requestedByProfessionalId, professionalId), eq(examOrders.status, "RESULT_RECEIVED")))
+    .where(
+      and(
+        eq(examOrders.requestedByProfessionalId, professionalId),
+        eq(examOrders.status, "RESULT_RECEIVED"),
+      ),
+    )
     .orderBy(desc(examOrders.updatedAt));
   return rows.map((row) => ({
     kind: "EXAM_RESULT_TO_REVIEW",
@@ -121,7 +141,11 @@ async function selectExamResultsToReview(tx: TenantTx, professionalId: string): 
  * and not replaced by a reissue. A blocked term stays (flagged) until it is reissued, so the
  * professional can send a new link from the inbox.
  */
-async function selectPendingConsents(tx: TenantTx, owner: InboxOwner, now: Date): Promise<InboxItem[]> {
+async function selectPendingConsents(
+  tx: TenantTx,
+  owner: InboxOwner,
+  now: Date,
+): Promise<InboxItem[]> {
   const successor = alias(consentTerms, "successor");
   const rows = await tx
     .select({
@@ -141,8 +165,15 @@ async function selectPendingConsents(tx: TenantTx, owner: InboxOwner, now: Date)
         eq(consentTerms.status, "PENDING"),
         gt(consentTerms.expiresAt, now),
         // Defence in depth for D13: a medical inbox never lists the psychology contract.
-        owner.domain === "MEDICAL" ? ne(consentTerms.templateKey, PSYCHOLOGY_CONSENT_TEMPLATE_KEY) : undefined,
-        notExists(tx.select({ id: successor.id }).from(successor).where(eq(successor.reissuedFromId, consentTerms.id))),
+        owner.domain === "MEDICAL"
+          ? ne(consentTerms.templateKey, PSYCHOLOGY_CONSENT_TEMPLATE_KEY)
+          : undefined,
+        notExists(
+          tx
+            .select({ id: successor.id })
+            .from(successor)
+            .where(eq(successor.reissuedFromId, consentTerms.id)),
+        ),
       ),
     )
     .orderBy(desc(consentTerms.createdAt));

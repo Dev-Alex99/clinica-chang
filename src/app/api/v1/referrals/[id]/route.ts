@@ -24,93 +24,93 @@ function formatZodIssues(error: ZodError): Array<{ path: string; message: string
   }));
 }
 
-export const PATCH = apiHandler("PATCH /api/v1/referrals/[id]", async (
-  request: NextRequest,
-  context: { params: Promise<{ id: string }> },
-): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
+export const PATCH = apiHandler(
+  "PATCH /api/v1/referrals/[id]",
+  async (
+    request: NextRequest,
+    context: { params: Promise<{ id: string }> },
+  ): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const { actor, scope } = tenant;
 
-  let rawBody: unknown;
-  try {
-    rawBody = await request.json();
-  } catch {
-    return NextResponse.json(
-      {
-        error: {
-          code: "INVALID_JSON",
-          message: "Corpo da requisição JSON inválido.",
-        },
-      },
-      { status: 400, headers: NO_STORE_HEADERS },
-    );
-  }
-
-  try {
-    const rawParams = await context.params;
-    const { id } = referralIdParamSchema.parse(rawParams);
-    const parsedBody = resolveReferralSchema.parse(rawBody);
-    const clientMeta = extractRequestClientMetadata(request.headers);
-
-    const resolved = await resolveReferral(scope, actor, id, parsedBody, clientMeta);
-
-    return NextResponse.json(
-      { data: resolved },
-      { status: 200, headers: NO_STORE_HEADERS },
-    );
-  } catch (error: unknown) {
-    if (error instanceof AuthorizationError) {
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
       return NextResponse.json(
         {
           error: {
-            code: error.code,
-            message: error.userMessagePtBr,
+            code: "INVALID_JSON",
+            message: "Corpo da requisição JSON inválido.",
           },
         },
-        { status: 403, headers: NO_STORE_HEADERS },
+        { status: 400, headers: NO_STORE_HEADERS },
       );
     }
 
-    if (error instanceof ZodError) {
-      return NextResponse.json(
-        {
-          error: {
-            code: "VALIDATION_ERROR",
-            message: "Dados de resolução do encaminhamento inválidos.",
-            issues: formatZodIssues(error),
-          },
-        },
-        { status: 422, headers: NO_STORE_HEADERS },
-      );
-    }
+    try {
+      const rawParams = await context.params;
+      const { id } = referralIdParamSchema.parse(rawParams);
+      const parsedBody = resolveReferralSchema.parse(rawBody);
+      const clientMeta = extractRequestClientMetadata(request.headers);
 
-    if (error instanceof ReferralNotFoundError) {
-      return NextResponse.json(
-        {
-          error: {
-            code: error.code,
-            message: error.userMessagePtBr,
-          },
-        },
-        { status: 404, headers: NO_STORE_HEADERS },
-      );
-    }
+      const resolved = await resolveReferral(scope, actor, id, parsedBody, clientMeta);
 
-    if (error instanceof ReferralAlreadyResolvedError) {
-      return NextResponse.json(
-        {
-          error: {
-            code: error.code,
-            message: error.userMessagePtBr,
+      return NextResponse.json({ data: resolved }, { status: 200, headers: NO_STORE_HEADERS });
+    } catch (error: unknown) {
+      if (error instanceof AuthorizationError) {
+        return NextResponse.json(
+          {
+            error: {
+              code: error.code,
+              message: error.userMessagePtBr,
+            },
           },
-        },
-        { status: 409, headers: NO_STORE_HEADERS },
-      );
-    }
+          { status: 403, headers: NO_STORE_HEADERS },
+        );
+      }
 
-    throw error;
-  }
-});
+      if (error instanceof ZodError) {
+        return NextResponse.json(
+          {
+            error: {
+              code: "VALIDATION_ERROR",
+              message: "Dados de resolução do encaminhamento inválidos.",
+              issues: formatZodIssues(error),
+            },
+          },
+          { status: 422, headers: NO_STORE_HEADERS },
+        );
+      }
+
+      if (error instanceof ReferralNotFoundError) {
+        return NextResponse.json(
+          {
+            error: {
+              code: error.code,
+              message: error.userMessagePtBr,
+            },
+          },
+          { status: 404, headers: NO_STORE_HEADERS },
+        );
+      }
+
+      if (error instanceof ReferralAlreadyResolvedError) {
+        return NextResponse.json(
+          {
+            error: {
+              code: error.code,
+              message: error.userMessagePtBr,
+            },
+          },
+          { status: 409, headers: NO_STORE_HEADERS },
+        );
+      }
+
+      throw error;
+    }
+  },
+);

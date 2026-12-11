@@ -1,5 +1,13 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -28,10 +36,14 @@ const BASE: Ratchets = {
 let repo: string;
 
 function git(...args: string[]): string {
-  return execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], {
-    cwd: repo,
-    encoding: "utf8",
-  });
+  return execFileSync(
+    "git",
+    ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args],
+    {
+      cwd: repo,
+      encoding: "utf8",
+    },
+  );
 }
 
 function writeRatchets(content: Ratchets | string): void {
@@ -56,7 +68,10 @@ function runSetup(): { status: number | null; output: string } {
 }
 
 /** Merges `left` into `right`, each starting from the base commit, and returns the merge outcome. */
-function mergeBranches(left: Ratchets | string, right: Ratchets | string): { status: number | null; output: string } {
+function mergeBranches(
+  left: Ratchets | string,
+  right: Ratchets | string,
+): { status: number | null; output: string } {
   git("checkout", "-q", "-b", "left", "main");
   writeRatchets(left);
   commit("refactor: left");
@@ -93,15 +108,23 @@ describe("ratchets.json merge driver", () => {
   it("registers the driver in the repository config", () => {
     expect(runSetup().status).toBe(0);
 
-    expect(git("config", "--get", "merge.ratchets.driver").trim()).toBe("node scripts/merge-ratchets.mjs %A %B");
+    expect(git("config", "--get", "merge.ratchets.driver").trim()).toBe(
+      "node scripts/merge-ratchets.mjs %A %B",
+    );
   });
 
   it("merges two branches that lower different caps into the per-file minimum, without a conflict", () => {
     runSetup();
 
     const { status, output } = mergeBranches(
-      { maxLines: { "src/a.tsx": 850, "src/b.tsx": 800, "src/c.tsx": 700 }, apiJsonCasts: { "src/a.tsx": 3, "src/b.tsx": 1 } },
-      { maxLines: { "src/a.tsx": 900, "src/b.tsx": 750, "src/c.tsx": 700 }, apiJsonCasts: { "src/a.tsx": 2, "src/b.tsx": 2 } },
+      {
+        maxLines: { "src/a.tsx": 850, "src/b.tsx": 800, "src/c.tsx": 700 },
+        apiJsonCasts: { "src/a.tsx": 3, "src/b.tsx": 1 },
+      },
+      {
+        maxLines: { "src/a.tsx": 900, "src/b.tsx": 750, "src/c.tsx": 700 },
+        apiJsonCasts: { "src/a.tsx": 2, "src/b.tsx": 2 },
+      },
     );
 
     expect(status, output).toBe(0);

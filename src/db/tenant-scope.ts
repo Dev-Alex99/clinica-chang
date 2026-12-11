@@ -28,7 +28,11 @@ export interface AuditedRefusal {
 }
 
 function isAuditedRefusal(error: unknown): error is AuditedRefusal {
-  return typeof error === "object" && error !== null && typeof Reflect.get(error, "auditRefusal") === "function";
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    typeof Reflect.get(error, "auditRefusal") === "function"
+  );
 }
 
 /**
@@ -37,7 +41,10 @@ function isAuditedRefusal(error: unknown): error is AuditedRefusal {
  * request that reuses the pooled connection. An {@link AuditedRefusal} that ends a run is
  * audited in a second transaction before it is rethrown.
  */
-export function createTenantScope(clinicId: ClinicId, database: AppDatabase = getPlatformDb()): TenantScope {
+export function createTenantScope(
+  clinicId: ClinicId,
+  database: AppDatabase = getPlatformDb(),
+): TenantScope {
   function transaction<T>(operation: (tx: TenantTx) => Promise<T>): Promise<T> {
     return database.transaction(async (tx) => {
       await tx.execute(sql`SELECT set_config('app.clinic_id', ${clinicId}, true)`);

@@ -49,7 +49,11 @@ export function ProfessionalHome({ actor }: ProfessionalHomeProps) {
     <div className="flex w-full flex-col gap-4">
       <h1 className="sr-only">Início</h1>
 
-      <div role="tablist" aria-label="Seções do início" className="flex gap-1 self-start rounded-xl bg-slate-100 p-1 xl:hidden">
+      <div
+        role="tablist"
+        aria-label="Seções do início"
+        className="flex gap-1 self-start rounded-xl bg-slate-100 p-1 xl:hidden"
+      >
         {HOME_TABS.map((option) => (
           <button
             key={option}
@@ -81,7 +85,9 @@ export function ProfessionalHome({ actor }: ProfessionalHomeProps) {
           className={`${tab === "WORK" ? "flex" : "hidden"} flex-col gap-4 xl:col-span-8 xl:flex`}
         >
           {/* Spec 04, D7: the doctor applies immunotherapy and keeps its observation in sight here. */}
-          {actor.roles.includes("DOCTOR") && <ImmunotherapyObservations refreshToken={agendaRefreshToken} />}
+          {actor.roles.includes("DOCTOR") && (
+            <ImmunotherapyObservations refreshToken={agendaRefreshToken} />
+          )}
           <DoctorQueueClient actor={actor} onQueueChanged={onQueueChanged} />
           <ProfessionalAgenda refreshToken={agendaRefreshToken} />
         </div>

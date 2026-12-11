@@ -18,8 +18,14 @@ const newModule = "src/lib/patients/patient-notes.ts";
 
 describe("raw database handle ratchet", () => {
   it.each([
-    ["getPlatformDb from the alias", 'import { getPlatformDb } from "@/db";\nexport const db = getPlatformDb();\n'],
-    ["a namespace import", 'import * as database from "@/db";\nexport const db = database.getPlatformDb();\n'],
+    [
+      "getPlatformDb from the alias",
+      'import { getPlatformDb } from "@/db";\nexport const db = getPlatformDb();\n',
+    ],
+    [
+      "a namespace import",
+      'import * as database from "@/db";\nexport const db = database.getPlatformDb();\n',
+    ],
     ["a re-export", 'export { getPlatformDb } from "@/db";\n'],
     ["a dynamic import", 'export const load = () => import("@/db");\n'],
   ])("rejects %s in a file outside the exception list", async (_label, code) => {
@@ -60,7 +66,9 @@ describe("raw database handle ratchet", () => {
   it("fails when a file on the exception list adds another raw handle import", async () => {
     const source = await readFile(path.join(repoRoot, legacyImporter), "utf8");
 
-    expect(await findings(legacyImporter, `${source}\nexport { getPlatformDb as again } from "@/db";\n`)).toBeGreaterThan(0);
+    expect(
+      await findings(legacyImporter, `${source}\nexport { getPlatformDb as again } from "@/db";\n`),
+    ).toBeGreaterThan(0);
   });
 
   it("asks for the list to shrink when a file on it stops importing the raw handle", async () => {

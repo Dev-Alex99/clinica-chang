@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { FocusEvent, KeyboardEvent, ReactNode } from "react";
 import { normalizeSearchText } from "@/lib/catalogs/br-clinical-catalogs";
 
@@ -49,8 +42,7 @@ export interface AutocompleteInputProps<T extends AutocompleteItem> {
 }
 
 const DEFAULT_MAX_RESULTS = 10;
-const DEFAULT_EMPTY_MESSAGE =
-  "Nenhuma sugestão no catálogo — você pode manter o texto digitado.";
+const DEFAULT_EMPTY_MESSAGE = "Nenhuma sugestão no catálogo — você pode manter o texto digitado.";
 
 function filterAutocompleteItems<T extends AutocompleteItem>(
   items: readonly T[],
@@ -96,10 +88,7 @@ function filterAutocompleteItems<T extends AutocompleteItem>(
     }
   }
 
-  return [...startsWithMatches, ...wordStartsWithMatches, ...includesMatches].slice(
-    0,
-    safeLimit,
-  );
+  return [...startsWithMatches, ...wordStartsWithMatches, ...includesMatches].slice(0, safeLimit);
 }
 
 export function AutocompleteInput<T extends AutocompleteItem>({
@@ -144,8 +133,7 @@ export function AutocompleteInput<T extends AutocompleteItem>({
   );
 
   // Keep activeIndex within bounds when filteredItems changes
-  const safeActiveIndex =
-    activeIndex >= 0 && activeIndex < filteredItems.length ? activeIndex : -1;
+  const safeActiveIndex = activeIndex >= 0 && activeIndex < filteredItems.length ? activeIndex : -1;
 
   useEffect(() => {
     if (!isOpen || safeActiveIndex < 0) {
@@ -219,9 +207,7 @@ export function AutocompleteInput<T extends AutocompleteItem>({
         if (filteredItems.length === 0) {
           return;
         }
-        setActiveIndex((prev) =>
-          prev < 0 || prev >= filteredItems.length - 1 ? 0 : prev + 1,
-        );
+        setActiveIndex((prev) => (prev < 0 || prev >= filteredItems.length - 1 ? 0 : prev + 1));
         return;
       }
 
@@ -229,17 +215,13 @@ export function AutocompleteInput<T extends AutocompleteItem>({
         event.preventDefault();
         if (!isOpen) {
           setIsOpen(true);
-          setActiveIndex(
-            filteredItems.length > 0 ? filteredItems.length - 1 : -1,
-          );
+          setActiveIndex(filteredItems.length > 0 ? filteredItems.length - 1 : -1);
           return;
         }
         if (filteredItems.length === 0) {
           return;
         }
-        setActiveIndex((prev) =>
-          prev <= 0 ? filteredItems.length - 1 : prev - 1,
-        );
+        setActiveIndex((prev) => (prev <= 0 ? filteredItems.length - 1 : prev - 1));
         return;
       }
 
@@ -295,9 +277,7 @@ export function AutocompleteInput<T extends AutocompleteItem>({
   }, [onChange]);
 
   const activeOptionId =
-    isOpen && safeActiveIndex >= 0
-      ? `${listboxId}-option-${safeActiveIndex}`
-      : undefined;
+    isOpen && safeActiveIndex >= 0 ? `${listboxId}-option-${safeActiveIndex}` : undefined;
 
   const hasQuery = value.trim().length > 0;
   const showDropdown = isOpen && !disabled && (filteredItems.length > 0 || hasQuery);
@@ -306,11 +286,7 @@ export function AutocompleteInput<T extends AutocompleteItem>({
     "w-full rounded-lg border border-brand-aqua-border bg-white px-3 py-2 pr-9 text-sm text-brand-navy placeholder:text-brand-navy/50 transition-colors focus:border-brand-teal focus:outline-none focus:ring-2 focus:ring-brand-aqua/60 disabled:cursor-not-allowed disabled:bg-surface-page disabled:text-brand-navy/50";
 
   return (
-    <div
-      ref={containerRef}
-      className="relative w-full"
-      onBlur={handleBlur}
-    >
+    <div ref={containerRef} className="relative w-full" onBlur={handleBlur}>
       <div className="relative flex items-center">
         <input
           ref={inputRef}
@@ -422,18 +398,13 @@ export function AutocompleteInput<T extends AutocompleteItem>({
                   {renderOption !== undefined ? (
                     renderOption(item, isActive)
                   ) : (
-                    <span className="block truncate font-medium">
-                      {item.name}
-                    </span>
+                    <span className="block truncate font-medium">{item.name}</span>
                   )}
                 </li>
               );
             })
           ) : (
-            <li
-              role="presentation"
-              className="px-3 py-2.5 text-xs text-brand-navy/65"
-            >
+            <li role="presentation" className="px-3 py-2.5 text-xs text-brand-navy/65">
               {loading ? "Buscando..." : emptyMessage}
             </li>
           )}

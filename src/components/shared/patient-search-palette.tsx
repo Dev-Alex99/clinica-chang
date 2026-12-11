@@ -52,7 +52,9 @@ async function destinationOf(audience: PatientSearchAudience, patientId: string)
     return `/recepcao?paciente=${patientId}`;
   }
   try {
-    const response = await apiFetch(`/api/v1/patients/${patientId}/chart-access`, { cache: "no-store" });
+    const response = await apiFetch(`/api/v1/patients/${patientId}/chart-access`, {
+      cache: "no-store",
+    });
     const parsed = chartAccessResponseSchema.safeParse(await response.json());
     if (response.ok && parsed.success && parsed.data.data.basis === "ASSIGNED_ENCOUNTER") {
       return `/atendimento/${parsed.data.data.encounterId}`;
@@ -81,7 +83,8 @@ export function PatientSearchPalette({ audience }: { readonly audience: PatientS
     if (isOpen) {
       return;
     }
-    returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    returnFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setQuery("");
     setResults([]);
     setActiveIndex(0);
@@ -93,7 +96,11 @@ export function PatientSearchPalette({ audience }: { readonly audience: PatientS
     setIsOpen(false);
   }
 
-  useShortcuts("GLOBAL", { patientSearch: open, patientSearchSlash: open }, { ownDialog: "patient-search" });
+  useShortcuts(
+    "GLOBAL",
+    { patientSearch: open, patientSearchSlash: open },
+    { ownDialog: "patient-search" },
+  );
 
   useEffect(() => {
     if (!isOpen) {
@@ -215,7 +222,12 @@ export function PatientSearchPalette({ audience }: { readonly audience: PatientS
         <p role="status" className="mt-2 text-xs text-[#263547]/70">
           {hint}
         </p>
-        <ul id={listboxId} role="listbox" aria-label="Pacientes encontrados" className="mt-1 max-h-80 overflow-y-auto">
+        <ul
+          id={listboxId}
+          role="listbox"
+          aria-label="Pacientes encontrados"
+          className="mt-1 max-h-80 overflow-y-auto"
+        >
           {results.map((result, index) => (
             <li
               key={result.id}

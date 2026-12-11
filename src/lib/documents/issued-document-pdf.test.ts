@@ -79,7 +79,13 @@ describe("Issued document PDFs are stored once and served byte for byte", () => 
 
   async function downloadShared(documentId: string): Promise<Uint8Array> {
     const share = await createDocumentShareLink(scope, doctorActor, documentId, {}, CLIENT_META);
-    const { pdfBytes } = await downloadSharedDocumentPdf(share.token, cpfLast4, CLIENT_META, store, databases.app);
+    const { pdfBytes } = await downloadSharedDocumentPdf(
+      share.token,
+      cpfLast4,
+      CLIENT_META,
+      store,
+      databases.app,
+    );
     return pdfBytes;
   }
 
@@ -234,8 +240,20 @@ describe("Issued document PDFs are stored once and served byte for byte", () => 
   it("serves the doctor, reception and shared-link downloads the exact bytes hashed at issue", async () => {
     const created = await issueReleasedPrescription();
 
-    const forDoctor = await downloadClinicalDocumentPdf(scope, doctorActor, created.id, CLIENT_META, store);
-    const forReception = await downloadClinicalDocumentPdf(scope, secretaryActor, created.id, CLIENT_META, store);
+    const forDoctor = await downloadClinicalDocumentPdf(
+      scope,
+      doctorActor,
+      created.id,
+      CLIENT_META,
+      store,
+    );
+    const forReception = await downloadClinicalDocumentPdf(
+      scope,
+      secretaryActor,
+      created.id,
+      CLIENT_META,
+      store,
+    );
     const forPatient = await downloadShared(created.id);
 
     expect(sha256Hex(forDoctor.bytes)).toBe(created.pdfSha256);
@@ -247,18 +265,37 @@ describe("Issued document PDFs are stored once and served byte for byte", () => 
 
   it("keeps serving the issued bytes after the clinic settings and the patient address change", async () => {
     const created = await issueReleasedPrescription();
-    const before = await downloadClinicalDocumentPdf(scope, doctorActor, created.id, CLIENT_META, store);
+    const before = await downloadClinicalDocumentPdf(
+      scope,
+      doctorActor,
+      created.id,
+      CLIENT_META,
+      store,
+    );
 
-    const [previousSettings] = await db.select().from(clinics).where(eq(clinics.id, scope.clinicId));
+    const [previousSettings] = await db
+      .select()
+      .from(clinics)
+      .where(eq(clinics.id, scope.clinicId));
     try {
       const changedName = `Clínica Nova ${runSuffix}`;
-      await setClinicSettings({ clinicName: changedName, address: "Av. Nova, 1", city: "Itabuna/BA" });
+      await setClinicSettings({
+        clinicName: changedName,
+        address: "Av. Nova, 1",
+        city: "Itabuna/BA",
+      });
       await db
         .update(patients)
         .set({ addressStreet: "Travessa Mudou", addressNumber: "999", addressCity: "Itabuna" })
         .where(eq(patients.id, patientId));
 
-      const after = await downloadClinicalDocumentPdf(scope, doctorActor, created.id, CLIENT_META, store);
+      const after = await downloadClinicalDocumentPdf(
+        scope,
+        doctorActor,
+        created.id,
+        CLIENT_META,
+        store,
+      );
       const shared = await downloadShared(created.id);
 
       expect(Buffer.from(after.bytes).equals(Buffer.from(before.bytes))).toBe(true);
@@ -266,7 +303,13 @@ describe("Issued document PDFs are stored once and served byte for byte", () => 
 
       // A document issued from now on does pick up the new settings.
       const reissued = await issueReleasedPrescription();
-      const reissuedPdf = await downloadClinicalDocumentPdf(scope, doctorActor, reissued.id, CLIENT_META, store);
+      const reissuedPdf = await downloadClinicalDocumentPdf(
+        scope,
+        doctorActor,
+        reissued.id,
+        CLIENT_META,
+        store,
+      );
       const parsed = await PDFDocument.load(reissuedPdf.bytes);
       expect(parsed.getTitle()).toContain(changedName);
     } finally {
@@ -278,10 +321,17 @@ describe("Issued document PDFs are stored once and served byte for byte", () => 
     const created = await issueReleasedPrescription();
     const share = await createDocumentShareLink(scope, doctorActor, created.id, {}, CLIENT_META);
 
-    const [previousSettings] = await db.select().from(clinics).where(eq(clinics.id, scope.clinicId));
+    const [previousSettings] = await db
+      .select()
+      .from(clinics)
+      .where(eq(clinics.id, scope.clinicId));
     try {
       const configuredName = `Clínica Configurada ${runSuffix}`;
-      await setClinicSettings({ clinicName: configuredName, address: "Av. Central, 10", city: "Pau Brasil/BA" });
+      await setClinicSettings({
+        clinicName: configuredName,
+        address: "Av. Central, 10",
+        city: "Pau Brasil/BA",
+      });
 
       const meta = await getPublicDocumentShareMeta(share.token, databases.app);
 
@@ -351,7 +401,13 @@ describe("Issued document PDFs are stored once and served byte for byte", () => 
     expect(secondRun.backfilled).not.toContain(legacyId);
     expect(await auditActionsFor(legacyId, "DOCUMENT_PDF_BACKFILLED")).toBe(1);
 
-    const downloaded = await downloadClinicalDocumentPdf(scope, doctorActor, legacyId, CLIENT_META, store);
+    const downloaded = await downloadClinicalDocumentPdf(
+      scope,
+      doctorActor,
+      legacyId,
+      CLIENT_META,
+      store,
+    );
     expect(downloaded.fileKind).toBe("LEGACY_REGENERATED_PDF");
     expect(Buffer.from(downloaded.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
     expect(downloaded.sha256).not.toBe("a".repeat(64));

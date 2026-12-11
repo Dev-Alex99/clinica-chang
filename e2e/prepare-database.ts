@@ -10,14 +10,20 @@ import { loadTestDatabaseContext, recreateTestDatabase } from "../src/test/test-
  * make this script drop a different database.
  */
 async function main(): Promise<void> {
-  const { databaseUrl } = resolveE2eEnvironment(loadTestDatabaseContext(process.cwd(), process.env));
+  const { databaseUrl } = resolveE2eEnvironment(
+    loadTestDatabaseContext(process.cwd(), process.env),
+  );
   if (process.env.DATABASE_URL !== databaseUrl) {
-    throw new Error("DATABASE_URL is not this worktree's E2E database; run this through `pnpm test:e2e`.");
+    throw new Error(
+      "DATABASE_URL is not this worktree's E2E database; run this through `pnpm test:e2e`.",
+    );
   }
   await recreateTestDatabase(databaseUrl);
 }
 
 main().catch((error: unknown) => {
-  process.stderr.write(`E2E database preparation failed: ${error instanceof Error ? error.message : "unknown error"}\n`);
+  process.stderr.write(
+    `E2E database preparation failed: ${error instanceof Error ? error.message : "unknown error"}\n`,
+  );
   process.exitCode = 1;
 });

@@ -19,7 +19,10 @@ const EMPTY_ULTRASOUND: UltrassonografiaPayload = {
   recommendations: null,
 };
 
-const WRITTEN_FINDING = { region: "Tireoide", description: "Nódulo sólido de 8 mm no lobo direito." };
+const WRITTEN_FINDING = {
+  region: "Tireoide",
+  description: "Nódulo sólido de 8 mm no lobo direito.",
+};
 
 function attachmentDto(id: string, fileName: string, mimeType: string) {
   return {
@@ -44,13 +47,18 @@ interface RenderOptions {
 }
 
 /** Renders a specialty form as the workspace does: every change replaces the payload. */
-function renderSpecialtyForm(initial: SpecialtyPayload, options: RenderOptions = {}): {
+function renderSpecialtyForm(
+  initial: SpecialtyPayload,
+  options: RenderOptions = {},
+): {
   readonly changes: SpecialtyPayload[];
 } {
   vi.stubGlobal(
     "fetch",
     vi.fn<typeof fetch>(async (input) => {
-      const data = String(input).startsWith("/api/v1/attachments") ? (options.attachments ?? []) : [];
+      const data = String(input).startsWith("/api/v1/attachments")
+        ? (options.attachments ?? [])
+        : [];
       return new Response(JSON.stringify({ data }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
@@ -81,18 +89,27 @@ function renderSpecialtyForm(initial: SpecialtyPayload, options: RenderOptions =
 describe("Ultrassonografia v1 report", () => {
   it("shows a signed report of before spec 04 read-only, as it was written", () => {
     renderSpecialtyForm(
-      { ...EMPTY_ULTRASOUND, findingsByRegion: [WRITTEN_FINDING, WRITTEN_FINDING], conclusion: "Nódulo TI-RADS 3." },
+      {
+        ...EMPTY_ULTRASOUND,
+        findingsByRegion: [WRITTEN_FINDING, WRITTEN_FINDING],
+        conclusion: "Nódulo TI-RADS 3.",
+      },
       { disabled: true },
     );
 
-    expect(screen.getAllByText("Achados — Tireoide: Nódulo sólido de 8 mm no lobo direito.")).toHaveLength(2);
+    expect(
+      screen.getAllByText("Achados — Tireoide: Nódulo sólido de 8 mm no lobo direito."),
+    ).toHaveLength(2);
     expect(screen.getByText("Conclusão: Nódulo TI-RADS 3.")).toBeDefined();
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
   it("lets a draft opened at deploy be finished with its own version", async () => {
     const user = userEvent.setup();
-    const { changes } = renderSpecialtyForm({ ...EMPTY_ULTRASOUND, findingsByRegion: [WRITTEN_FINDING] });
+    const { changes } = renderSpecialtyForm({
+      ...EMPTY_ULTRASOUND,
+      findingsByRegion: [WRITTEN_FINDING],
+    });
 
     await user.type(screen.getByLabelText("Descrição do achado 1"), " Sem fluxo ao Doppler.");
     await user.type(screen.getByLabelText("Nova região"), "Linfonodos");
@@ -103,7 +120,10 @@ describe("Ultrassonografia v1 report", () => {
     expect(changes.at(-1)).toEqual({
       ...EMPTY_ULTRASOUND,
       findingsByRegion: [
-        { region: "Tireoide", description: "Nódulo sólido de 8 mm no lobo direito. Sem fluxo ao Doppler." },
+        {
+          region: "Tireoide",
+          description: "Nódulo sólido de 8 mm no lobo direito. Sem fluxo ao Doppler.",
+        },
         { region: "Linfonodos", description: "Sem linfonodomegalias." },
       ],
       conclusion: "TI-RADS 3.",
@@ -115,12 +135,18 @@ describe("Ultrassonografia v1 report", () => {
       disabled: true,
       attachments: [
         attachmentDto("0193a1b2-0000-7000-8000-0000000000a1", "tireoide-corte-1.jpg", "image/jpeg"),
-        attachmentDto("0193a1b2-0000-7000-8000-0000000000a2", "laudo-externo.pdf", "application/pdf"),
+        attachmentDto(
+          "0193a1b2-0000-7000-8000-0000000000a2",
+          "laudo-externo.pdf",
+          "application/pdf",
+        ),
       ],
     });
 
     const image = await screen.findByRole("link", { name: "Visualizar tireoide-corte-1.jpg" });
-    expect(image.getAttribute("href")).toBe("/api/v1/attachments/0193a1b2-0000-7000-8000-0000000000a1");
+    expect(image.getAttribute("href")).toBe(
+      "/api/v1/attachments/0193a1b2-0000-7000-8000-0000000000a1",
+    );
     expect(screen.getByRole("link", { name: "Visualizar laudo-externo.pdf" })).toBeDefined();
   });
 });
@@ -128,7 +154,11 @@ describe("Ultrassonografia v1 report", () => {
 describe("Clínica Geral form", () => {
   it("paints v2 on the form engine with the same fields, and keeps the dose calculator", async () => {
     const user = userEvent.setup();
-    const { changes } = renderSpecialtyForm({ specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} });
+    const { changes } = renderSpecialtyForm({
+      specialty: "CLINICA_GERAL",
+      schemaVersion: 2,
+      values: {},
+    });
 
     await user.type(screen.getByLabelText("Retorno (dias)"), "30");
     await user.type(screen.getByLabelText("Exame Físico Detalhado"), "ACV");
@@ -140,7 +170,9 @@ describe("Clínica Geral form", () => {
     });
     expect(screen.getByText("Formulário: Clínica Geral")).toBeDefined();
     expect(screen.queryByLabelText("PA Sistólica (mmHg)")).toBeNull();
-    expect(screen.getAllByRole("heading").map((heading) => heading.textContent)).toContain("Seção Clínica da Especialidade");
+    expect(screen.getAllByRole("heading").map((heading) => heading.textContent)).toContain(
+      "Seção Clínica da Especialidade",
+    );
   });
 
   it("still opens a v1 draft with its own version: records the follow-up days and leaves the vital signs to the O section", async () => {
@@ -149,7 +181,11 @@ describe("Clínica Geral form", () => {
 
     await user.type(screen.getByLabelText("Retorno (dias)"), "30");
 
-    expect(changes.at(-1)).toEqual({ specialty: "CLINICA_GERAL", schemaVersion: 1, followUpDays: 30 });
+    expect(changes.at(-1)).toEqual({
+      specialty: "CLINICA_GERAL",
+      schemaVersion: 1,
+      followUpDays: 30,
+    });
     expect(screen.queryByLabelText("PA Sistólica (mmHg)")).toBeNull();
   });
 });

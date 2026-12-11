@@ -70,7 +70,14 @@ function withValue(values: FormValues, id: string, value: FormValue): FormValues
   return { ...values, [id]: value };
 }
 
-export function FormRenderer({ definition, values, patient, referenceDate, disabled, onChange }: FormRendererProps) {
+export function FormRenderer({
+  definition,
+  values,
+  patient,
+  referenceDate,
+  disabled,
+  onChange,
+}: FormRendererProps) {
   return (
     <div className="space-y-4">
       {definition.sections
@@ -78,7 +85,9 @@ export function FormRenderer({ definition, values, patient, referenceDate, disab
         .map((section) => (
           <section key={section.id} aria-label={section.titlePt} className="space-y-3">
             {definition.sections.length > 1 && (
-              <h4 className="text-xs font-bold uppercase tracking-wide text-[#1E7A84]">{section.titlePt}</h4>
+              <h4 className="text-xs font-bold uppercase tracking-wide text-[#1E7A84]">
+                {section.titlePt}
+              </h4>
             )}
             <FieldList
               fields={section.fields}
@@ -153,7 +162,10 @@ function parseNumber(text: string): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
-const NUMBER_PT_BR = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4, useGrouping: false });
+const NUMBER_PT_BR = new Intl.NumberFormat("pt-BR", {
+  maximumFractionDigits: 4,
+  useGrouping: false,
+});
 
 /**
  * A text input with a decimal keypad: the doctor types "72,5" as written in Brazil, and partial
@@ -189,7 +201,10 @@ function QuantityControl({ field, value, disabled, onChange }: FieldProps<Quanti
           }}
           className={`${INPUT_CLASS} tabular-nums`}
         />
-        <span id={hintId} className="sr-only">{`De ${NUMBER_PT_BR.format(min)} a ${NUMBER_PT_BR.format(max)} ${unit}`}</span>
+        <span
+          id={hintId}
+          className="sr-only"
+        >{`De ${NUMBER_PT_BR.format(min)} a ${NUMBER_PT_BR.format(max)} ${unit}`}</span>
         <span className="text-xs text-[#263547]/70">{unit}</span>
       </div>
     </div>
@@ -208,7 +223,11 @@ function CodedControl({ field, value, disabled, onChange }: FieldProps<CodedFiel
         type="checkbox"
         disabled={disabled}
         onToggle={(code) =>
-          onChange(selected.includes(code) ? selected.filter((item) => item !== code) : [...selected, code])
+          onChange(
+            selected.includes(code)
+              ? selected.filter((item) => item !== code)
+              : [...selected, code],
+          )
         }
       />
     );
@@ -261,7 +280,15 @@ interface OptionGroupProps {
   readonly onClear?: (() => void) | undefined;
 }
 
-function OptionGroup({ legend, options, selected, type, disabled, onToggle, onClear }: OptionGroupProps) {
+function OptionGroup({
+  legend,
+  options,
+  selected,
+  type,
+  disabled,
+  onToggle,
+  onClear,
+}: OptionGroupProps) {
   const name = useId();
   return (
     <fieldset disabled={disabled}>
@@ -281,7 +308,12 @@ function OptionGroup({ legend, options, selected, type, disabled, onToggle, onCl
           </label>
         ))}
         {onClear !== undefined && (
-          <button type="button" className={BUTTON_CLASS} onClick={onClear} aria-label={`Limpar ${legend}`}>
+          <button
+            type="button"
+            className={BUTTON_CLASS}
+            onClick={onClear}
+            aria-label={`Limpar ${legend}`}
+          >
             Limpar
           </button>
         )}
@@ -354,7 +386,9 @@ function ChecklistControl({ field, value, disabled, onChange }: FieldProps<Check
       selected={checked}
       type="checkbox"
       disabled={disabled}
-      onToggle={(item) => onChange(checked.includes(item) ? checked.filter((id) => id !== item) : [...checked, item])}
+      onToggle={(item) =>
+        onChange(checked.includes(item) ? checked.filter((id) => id !== item) : [...checked, item])
+      }
     />
   );
 }
@@ -362,7 +396,9 @@ function ChecklistControl({ field, value, disabled, onChange }: FieldProps<Check
 function ComputedControl({ field, scope, referenceDate }: FieldProps<ComputedField>) {
   const id = useId();
   const evaluate = COMPUTED_FIELD_EVALUATORS[field.compute];
-  const inputs = Object.fromEntries(Object.entries(field.inputs).map(([input, fieldId]) => [input, scope[fieldId]]));
+  const inputs = Object.fromEntries(
+    Object.entries(field.inputs).map(([input, fieldId]) => [input, scope[fieldId]]),
+  );
   const result = evaluate === undefined ? null : evaluate(inputs, referenceDate);
   return (
     <div>
@@ -376,7 +412,14 @@ function ComputedControl({ field, scope, referenceDate }: FieldProps<ComputedFie
   );
 }
 
-function RepeatableControl({ field, value, patient, referenceDate, disabled, onChange }: FieldProps<RepeatableField>) {
+function RepeatableControl({
+  field,
+  value,
+  patient,
+  referenceDate,
+  disabled,
+  onChange,
+}: FieldProps<RepeatableField>) {
   const entries = entryList(value);
   const replace = (index: number, next: FormValues): void =>
     onChange(entries.map((entry, position) => (position === index ? next : entry)));

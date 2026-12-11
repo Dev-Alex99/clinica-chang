@@ -4,7 +4,14 @@ export type Json = null | boolean | number | string | Json[] | { [key: string]: 
 export type JsonObject = { [key: string]: Json };
 
 export const jsonSchema: z.ZodType<Json> = z.lazy(() =>
-  z.union([z.null(), z.boolean(), z.number(), z.string(), z.array(jsonSchema), z.record(jsonSchema)]),
+  z.union([
+    z.null(),
+    z.boolean(),
+    z.number(),
+    z.string(),
+    z.array(jsonSchema),
+    z.record(jsonSchema),
+  ]),
 );
 
 /** Where a value sits inside a JSON document: object keys and array positions, outermost first. */
@@ -19,7 +26,9 @@ export function jsonEqual(left: Json | undefined, right: Json | undefined): bool
     return true;
   }
   if (Array.isArray(left) && Array.isArray(right)) {
-    return left.length === right.length && left.every((item, index) => jsonEqual(item, right[index]));
+    return (
+      left.length === right.length && left.every((item, index) => jsonEqual(item, right[index]))
+    );
   }
   if (isJsonObject(left) && isJsonObject(right)) {
     const leftKeys = Object.keys(left);
@@ -77,7 +86,12 @@ export function mergeJson(
 ): ThreeWayMerge {
   const conflicts: JsonPath[] = [];
 
-  function merge(b: Json | undefined, o: Json | undefined, t: Json | undefined, path: JsonPath): Json | undefined {
+  function merge(
+    b: Json | undefined,
+    o: Json | undefined,
+    t: Json | undefined,
+    path: JsonPath,
+  ): Json | undefined {
     if (jsonEqual(o, t) || jsonEqual(b, t)) {
       return o;
     }
@@ -98,7 +112,10 @@ export function mergeJson(
       const oursAdded = appendedItems(b, o);
       const theirsAdded = appendedItems(b, t);
       if (oursAdded !== undefined && theirsAdded !== undefined) {
-        return [...t, ...oursAdded.filter((item) => !theirsAdded.some((other) => jsonEqual(item, other)))];
+        return [
+          ...t,
+          ...oursAdded.filter((item) => !theirsAdded.some((other) => jsonEqual(item, other))),
+        ];
       }
     }
     conflicts.push(path);

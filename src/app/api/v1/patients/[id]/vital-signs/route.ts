@@ -23,7 +23,12 @@ export const GET = apiHandler(
     const { actor, scope } = tenant;
     const { id } = await context.params;
     const patientId = patientIdParamSchema.parse(id);
-    const latest = await listLatestVitalSigns(scope, actor, patientId, extractRequestClientMetadata(request.headers));
+    const latest = await listLatestVitalSigns(
+      scope,
+      actor,
+      patientId,
+      extractRequestClientMetadata(request.headers),
+    );
     return NextResponse.json({ data: latest }, { status: 200, headers: NO_STORE_HEADERS });
   },
   { validationMessage: "Dados inválidos." },

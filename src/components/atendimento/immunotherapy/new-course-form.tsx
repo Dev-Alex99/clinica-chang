@@ -3,11 +3,16 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import type { ImmunotherapyCourseView } from "@/lib/immunotherapy/immunotherapy-schemas";
-import { DEFAULT_INTERVAL_DAYS, IMMUNOTHERAPY_PHASE_LABELS, IMMUNOTHERAPY_PHASES } from "@/lib/immunotherapy/immunotherapy-vocabulary";
+import {
+  DEFAULT_INTERVAL_DAYS,
+  IMMUNOTHERAPY_PHASE_LABELS,
+  IMMUNOTHERAPY_PHASES,
+} from "@/lib/immunotherapy/immunotherapy-vocabulary";
 import type { ImmunotherapyPhase } from "@/lib/immunotherapy/immunotherapy-vocabulary";
 import { startCourse } from "./immunotherapy-api";
 
-export const FIELD_CLASS = "mt-1 block w-full rounded-lg border border-slate-300 px-2 py-1 text-sm font-normal";
+export const FIELD_CLASS =
+  "mt-1 block w-full rounded-lg border border-slate-300 px-2 py-1 text-sm font-normal";
 export const LABEL_CLASS = "block text-xs font-semibold text-[#263547]";
 export const PRIMARY_BUTTON =
   "rounded-lg bg-[#1E7A84] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#17626A] disabled:opacity-60 lg:min-h-9";
@@ -61,26 +66,51 @@ export function NewCourseForm({ patientId, onStarted, onCancel }: NewCourseFormP
     >
       <label className={`${LABEL_CLASS} sm:col-span-2`}>
         Alérgenos
-        <input required maxLength={300} value={allergens} onChange={(e) => setAllergens(e.target.value)} className={FIELD_CLASS} />
+        <input
+          required
+          maxLength={300}
+          value={allergens}
+          onChange={(e) => setAllergens(e.target.value)}
+          className={FIELD_CLASS}
+        />
       </label>
       <label className={LABEL_CLASS}>
         Fabricante
-        <input required maxLength={120} value={manufacturer} onChange={(e) => setManufacturer(e.target.value)} className={FIELD_CLASS} />
+        <input
+          required
+          maxLength={120}
+          value={manufacturer}
+          onChange={(e) => setManufacturer(e.target.value)}
+          className={FIELD_CLASS}
+        />
       </label>
       <label className={LABEL_CLASS}>
         Lote
-        <input required maxLength={60} value={lotNumber} onChange={(e) => setLotNumber(e.target.value)} className={FIELD_CLASS} />
+        <input
+          required
+          maxLength={60}
+          value={lotNumber}
+          onChange={(e) => setLotNumber(e.target.value)}
+          className={FIELD_CLASS}
+        />
       </label>
       <label className={LABEL_CLASS}>
         Concentração
-        <input required maxLength={60} value={concentration} onChange={(e) => setConcentration(e.target.value)} className={FIELD_CLASS} />
+        <input
+          required
+          maxLength={60}
+          value={concentration}
+          onChange={(e) => setConcentration(e.target.value)}
+          className={FIELD_CLASS}
+        />
       </label>
       <label className={LABEL_CLASS}>
         Fase
         <select
           value={phase}
           onChange={(e) => {
-            const next = IMMUNOTHERAPY_PHASES.find((option) => option === e.target.value) ?? "INDUCTION";
+            const next =
+              IMMUNOTHERAPY_PHASES.find((option) => option === e.target.value) ?? "INDUCTION";
             setPhase(next);
             setIntervalDays(String(DEFAULT_INTERVAL_DAYS[next]));
           }}
@@ -95,7 +125,12 @@ export function NewCourseForm({ patientId, onStarted, onCancel }: NewCourseFormP
       </label>
       <label className={LABEL_CLASS}>
         Esquema
-        <input maxLength={300} value={scheduleDescription} onChange={(e) => setScheduleDescription(e.target.value)} className={FIELD_CLASS} />
+        <input
+          maxLength={300}
+          value={scheduleDescription}
+          onChange={(e) => setScheduleDescription(e.target.value)}
+          className={FIELD_CLASS}
+        />
       </label>
       <label className={LABEL_CLASS}>
         Intervalo entre aplicações (dias)

@@ -34,7 +34,10 @@ function stubApi(chartAccess: Readonly<Record<string, unknown>>): void {
       const url = new URL(String(input), "http://localhost");
       if (url.pathname === "/api/v1/patients") {
         searches.push(url.searchParams.get("q") ?? "");
-        const data = [patient(MARIA, "Maria da Silva", "12345678909"), patient(MARTA, "Marta Souza", "98765432100")];
+        const data = [
+          patient(MARIA, "Maria da Silva", "12345678909"),
+          patient(MARTA, "Marta Souza", "98765432100"),
+        ];
         return Response.json({ data, pagination: { total: 2, limit: 8, offset: 0 } });
       }
       const access = chartAccess[url.pathname.split("/")[4] ?? ""] ?? { basis: "NONE" };
@@ -45,7 +48,9 @@ function stubApi(chartAccess: Readonly<Record<string, unknown>>): void {
 
 async function openAndSearch(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
   await user.keyboard("{Control>}k{/Control}");
-  const input = screen.getByRole("combobox", { name: "Buscar paciente por nome, CPF, CNS ou telefone" });
+  const input = screen.getByRole("combobox", {
+    name: "Buscar paciente por nome, CPF, CNS ou telefone",
+  });
   await user.type(input, "Mar");
   await screen.findByRole("option", { name: /Maria da Silva/ });
   return input;
@@ -137,7 +142,10 @@ describe("PatientSearchPalette", () => {
       </>,
     );
 
-    await user.type(screen.getByRole("textbox", { name: "P — Plano Terapêutico" }), "Losartana 50mg 1/dia");
+    await user.type(
+      screen.getByRole("textbox", { name: "P — Plano Terapêutico" }),
+      "Losartana 50mg 1/dia",
+    );
     expect(screen.queryByRole("dialog", { name: "Buscar paciente" })).toBeNull();
 
     screen.getByRole("button", { name: "Chamar" }).focus();

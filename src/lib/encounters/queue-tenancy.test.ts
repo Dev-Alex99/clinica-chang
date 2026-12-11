@@ -16,7 +16,10 @@ import {
 import { QueueSseHub } from "./sse-hub";
 import type { QueueEventPayload } from "./sse-hub";
 
-const CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-queue-tenancy" };
+const CLIENT_META: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-queue-tenancy",
+};
 const EVENT_TIMEOUT_MS = 5_000;
 
 function secretary(userId: string): AuthActor {
@@ -31,7 +34,10 @@ function secretary(userId: string): AuthActor {
   };
 }
 
-function waitForEvent(received: readonly QueueEventPayload[], encounterId: string): Promise<QueueEventPayload> {
+function waitForEvent(
+  received: readonly QueueEventPayload[],
+  encounterId: string,
+): Promise<QueueEventPayload> {
   const deadline = Date.now() + EVENT_TIMEOUT_MS;
   return new Promise((resolve, reject) => {
     const poll = (): void => {

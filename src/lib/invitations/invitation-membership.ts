@@ -72,7 +72,10 @@ export function membershipFromInput(input: ParsedMemberInput): InvitationMembers
  * Checks, in the clinic of `tx`, what can be checked before anyone accepts: the room and
  * specialties belong to the clinic and no other professional there has the same council number.
  */
-export async function assertMembershipGrantable(tx: TenantTx, membership: InvitationMembership): Promise<void> {
+export async function assertMembershipGrantable(
+  tx: TenantTx,
+  membership: InvitationMembership,
+): Promise<void> {
   const professional = membership.professional;
   if (professional === null) {
     return;
@@ -124,7 +127,11 @@ export async function grantMembership(
     defaultRoomId: professional.defaultRoomId,
     specialtyIds: professional.specialtyIds,
   });
-  const [account] = await tx.select({ fullName: users.fullName }).from(users).where(eq(users.id, userId)).limit(1);
+  const [account] = await tx
+    .select({ fullName: users.fullName })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
   const fullName = account?.fullName ?? "";
   await saveProfessionalProfile(tx, {
     userId,

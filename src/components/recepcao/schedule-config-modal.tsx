@@ -487,9 +487,7 @@ export function ScheduleConfigModal({
     dayOfWeek: number,
     updater: (current: DayScheduleDraft) => DayScheduleDraft,
   ): void {
-    setDays((prev) =>
-      prev.map((row) => (row.dayOfWeek === dayOfWeek ? updater(row) : row)),
-    );
+    setDays((prev) => prev.map((row) => (row.dayOfWeek === dayOfWeek ? updater(row) : row)));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -516,15 +514,12 @@ export function ScheduleConfigModal({
         continue;
       }
 
-      const dayLabel =
-        WEEKDAYS_ORDERED.find((w) => w.dayOfWeek === day.dayOfWeek)?.label ?? "Dia";
+      const dayLabel = WEEKDAYS_ORDERED.find((w) => w.dayOfWeek === day.dayOfWeek)?.label ?? "Dia";
       const mStart = toMinutes(day.morningStart);
       const mEnd = toMinutes(day.morningEnd);
 
       if (mStart < 0 || mEnd < 0 || mEnd <= mStart) {
-        setErrorMessage(
-          `${dayLabel}: o horário de término da manhã deve ser posterior ao início.`,
-        );
+        setErrorMessage(`${dayLabel}: o horário de término da manhã deve ser posterior ao início.`);
         return;
       }
 
@@ -547,9 +542,7 @@ export function ScheduleConfigModal({
           return;
         }
         if (aStart < mEnd && aEnd > mStart) {
-          setErrorMessage(
-            `${dayLabel}: o turno da tarde não pode sobrepor o turno da manhã.`,
-          );
+          setErrorMessage(`${dayLabel}: o turno da tarde não pode sobrepor o turno da manhã.`);
           return;
         }
         blocks.push({
@@ -764,432 +757,114 @@ export function ScheduleConfigModal({
     >
       {isOpen ? (
         <>
-        {/* Header + 2-Tab Navigation */}
-        <div className="border-b border-[#C3E7EC] bg-[#E6F6F8]/70 px-5 pt-3.5 pb-3">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#C3E7EC] bg-white">
-                <ClockIcon />
-              </span>
-              <div>
-                <h2
-                  id={titleId}
-                  className="text-base font-bold text-[#263547]"
-                >
-                  Configurar Horários e Bloqueios
-                </h2>
-                <p className="text-xs text-slate-600">
-                  {activeTab === "weekly"
-                    ? "Defina os dias, turnos e duração padrão das consultas de cada profissional."
-                    : "Cadastre feriados da clínica, férias ou bloqueios pontuais de agenda."}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isBusy}
-              aria-label="Fechar configuração de horários"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#263547]/70 transition-colors hover:bg-[#E6F6F8] hover:text-[#263547] disabled:opacity-50"
-            >
-              <CloseIcon />
-            </button>
-          </div>
-
-          <div
-            role="tablist"
-            aria-label="Seções de configuração de agenda"
-            className="mt-3 inline-flex rounded-lg border border-[#C3E7EC] bg-white/80 p-0.5"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "weekly"}
-              onClick={() => setActiveTab("weekly")}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors ${
-                activeTab === "weekly"
-                  ? "bg-[#263547] text-white shadow-2xs"
-                  : "text-[#263547] hover:bg-[#E6F6F8]/70"
-              }`}
-            >
-              <span>Horários Semanais</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "blocks"}
-              onClick={() => setActiveTab("blocks")}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors ${
-                activeTab === "blocks"
-                  ? "bg-[#263547] text-white shadow-2xs"
-                  : "text-[#263547] hover:bg-[#E6F6F8]/70"
-              }`}
-            >
-              <CalendarOffIcon />
-              <span>Bloqueios e Feriados</span>
-              {calendarBlocks.length > 0 && (
-                <span
-                  className={`inline-flex items-center rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums ${
-                    activeTab === "blocks"
-                      ? "bg-white/20 text-white"
-                      : "bg-amber-100 text-amber-900"
-                  }`}
-                >
-                  {calendarBlocks.length}
+          {/* Header + 2-Tab Navigation */}
+          <div className="border-b border-[#C3E7EC] bg-[#E6F6F8]/70 px-5 pt-3.5 pb-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#C3E7EC] bg-white">
+                  <ClockIcon />
                 </span>
-              )}
-            </button>
-          </div>
-        </div>
-
-        {activeTab === "weekly" ? (
-          <form
-            onSubmit={(event) => {
-              void handleSubmit(event);
-            }}
-            className="flex min-h-0 flex-1 flex-col"
-          >
-          <div className="space-y-4 overflow-y-auto overscroll-contain p-5">
-            {errorMessage !== null && (
-              <div
-                role="alert"
-                className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800"
-              >
-                {errorMessage}
+                <div>
+                  <h2 id={titleId} className="text-base font-bold text-[#263547]">
+                    Configurar Horários e Bloqueios
+                  </h2>
+                  <p className="text-xs text-slate-600">
+                    {activeTab === "weekly"
+                      ? "Defina os dias, turnos e duração padrão das consultas de cada profissional."
+                      : "Cadastre feriados da clínica, férias ou bloqueios pontuais de agenda."}
+                  </p>
+                </div>
               </div>
-            )}
-
-            {/* Top controls: Professional + Duration + Room */}
-            <div className="grid gap-3 sm:grid-cols-12">
-              <div className="sm:col-span-5">
-                <label
-                  htmlFor="schedule-professional"
-                  className="mb-1 block text-xs font-semibold text-[#263547]"
-                >
-                  Profissional
-                </label>
-                <select
-                  id="schedule-professional"
-                  value={selectedProfessionalId}
-                  onChange={(event) => setSelectedProfessionalId(event.target.value)}
-                  disabled={isSaving}
-                  className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm font-medium text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                >
-                  {catalog.professionals.map((prof) => (
-                    <option key={prof.id} value={prof.id}>
-                      {prof.displayName} ({prof.councilType} {prof.councilNumber})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="sm:col-span-3">
-                <label
-                  htmlFor="schedule-duration"
-                  className="mb-1 block text-xs font-semibold text-[#263547]"
-                >
-                  Duração da consulta
-                </label>
-                <select
-                  id="schedule-duration"
-                  value={slotDurationMinutes}
-                  onChange={(event) => setSlotDurationMinutes(Number(event.target.value))}
-                  disabled={isLoading || isSaving}
-                  className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                >
-                  {SLOT_DURATION_OPTIONS.map((mins) => (
-                    <option key={mins} value={mins}>
-                      {mins} min
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="sm:col-span-4">
-                <label
-                  htmlFor="schedule-room"
-                  className="mb-1 block text-xs font-semibold text-[#263547]"
-                >
-                  Consultório
-                </label>
-                <select
-                  id="schedule-room"
-                  value={roomId}
-                  onChange={(event) => setRoomId(event.target.value)}
-                  disabled={isLoading || isSaving}
-                  className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                >
-                  <option value="">Padrão do profissional</option>
-                  {catalog.rooms.map((room) => (
-                    <option key={room.id} value={room.id}>
-                      {room.namePt}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* Quick presets bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#C3E7EC] bg-[#E6F6F8]/45 px-3 py-2">
-              <span className="text-xs font-semibold text-[#263547]">
-                Atalhos rápidos:
-              </span>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={isLoading || isSaving}
-                  onClick={() => applyPreset("full_weekdays")}
-                  className="inline-flex h-7 items-center rounded-lg border border-[#C3E7EC] bg-white px-2.5 text-xs font-semibold text-[#263547] transition-colors hover:border-[#1E7A84] hover:bg-[#E6F6F8] disabled:opacity-50"
-                >
-                  Seg a Sex (08h–12h / 14h–18h)
-                </button>
-                <button
-                  type="button"
-                  disabled={isLoading || isSaving}
-                  onClick={() => applyPreset("morning_weekdays")}
-                  className="inline-flex h-7 items-center rounded-lg border border-[#C3E7EC] bg-white px-2.5 text-xs font-semibold text-[#263547] transition-colors hover:border-[#1E7A84] hover:bg-[#E6F6F8] disabled:opacity-50"
-                >
-                  Somente Manhã (08h–12h)
-                </button>
-                <button
-                  type="button"
-                  disabled={isLoading || isSaving}
-                  onClick={() => applyPreset("clear")}
-                  className="inline-flex h-7 items-center rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50"
-                >
-                  Limpar
-                </button>
-              </div>
-            </div>
-
-            {!isLoading && !hasConfiguredBlocks && enabledDaysCount === 0 && (
-              <p className="rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-900">
-                Este profissional ainda usa a grade padrão da clínica (08h–12h e 14h–17h30).
-                Marque os dias abaixo ou clique em um atalho para personalizar.
-              </p>
-            )}
-
-            {/* Weekday rows */}
-            {isLoading ? (
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-8 text-center text-sm text-slate-500">
-                Carregando grade semanal...
-              </div>
-            ) : (
-              <div className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">
-                {WEEKDAYS_ORDERED.map((weekday) => {
-                  const row = days.find((d) => d.dayOfWeek === weekday.dayOfWeek);
-                  if (row === undefined) {
-                    return null;
-                  }
-
-                  return (
-                    <div
-                      key={weekday.dayOfWeek}
-                      className={`flex flex-col gap-2 px-3.5 py-2.5 transition-colors sm:flex-row sm:items-center sm:justify-between ${
-                        row.enabled ? "bg-white" : "bg-slate-50/60"
-                      }`}
-                    >
-                      <label className="flex min-w-36 cursor-pointer items-center gap-2.5">
-                        <input
-                          type="checkbox"
-                          checked={row.enabled}
-                          disabled={isSaving}
-                          onChange={(event) =>
-                            updateDay(weekday.dayOfWeek, (curr) => ({
-                              ...curr,
-                              enabled: event.target.checked,
-                            }))
-                          }
-                          className="h-4 w-4 rounded border-slate-300 text-[#1E7A84] focus:ring-[#1E7A84]"
-                        />
-                        <span
-                          className={`text-sm font-semibold ${
-                            row.enabled ? "text-[#263547]" : "text-slate-500"
-                          }`}
-                        >
-                          {weekday.label}
-                        </span>
-                      </label>
-
-                      {row.enabled ? (
-                        <div className="flex flex-wrap items-center gap-2">
-                          {/* Morning shift */}
-                          <div className="flex items-center gap-1.5 rounded-lg border border-[#C3E7EC] bg-[#E6F6F8]/40 px-2 py-1">
-                            <span className="text-[11px] font-semibold text-[#1E7A84]">
-                              Manhã
-                            </span>
-                            <input
-                              type="time"
-                              aria-label={`${weekday.label} início manhã`}
-                              value={row.morningStart}
-                              disabled={isSaving}
-                              onChange={(event) =>
-                                updateDay(weekday.dayOfWeek, (curr) => ({
-                                  ...curr,
-                                  morningStart: event.target.value,
-                                }))
-                              }
-                              className="h-7 rounded border border-slate-300 bg-white px-1.5 text-xs font-medium tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none"
-                            />
-                            <span className="text-xs text-slate-500">–</span>
-                            <input
-                              type="time"
-                              aria-label={`${weekday.label} término manhã`}
-                              value={row.morningEnd}
-                              disabled={isSaving}
-                              onChange={(event) =>
-                                updateDay(weekday.dayOfWeek, (curr) => ({
-                                  ...curr,
-                                  morningEnd: event.target.value,
-                                }))
-                              }
-                              className="h-7 rounded border border-slate-300 bg-white px-1.5 text-xs font-medium tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none"
-                            />
-                          </div>
-
-                          {/* Afternoon shift */}
-                          {row.hasAfternoon ? (
-                            <div className="flex items-center gap-1.5 rounded-lg border border-[#C3E7EC] bg-[#E6F6F8]/40 px-2 py-1">
-                              <span className="text-[11px] font-semibold text-[#1E7A84]">
-                                Tarde
-                              </span>
-                              <input
-                                type="time"
-                                aria-label={`${weekday.label} início tarde`}
-                                value={row.afternoonStart}
-                                disabled={isSaving}
-                                onChange={(event) =>
-                                  updateDay(weekday.dayOfWeek, (curr) => ({
-                                    ...curr,
-                                    afternoonStart: event.target.value,
-                                  }))
-                                }
-                                className="h-7 rounded border border-slate-300 bg-white px-1.5 text-xs font-medium tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none"
-                              />
-                              <span className="text-xs text-slate-500">–</span>
-                              <input
-                                type="time"
-                                aria-label={`${weekday.label} término tarde`}
-                                value={row.afternoonEnd}
-                                disabled={isSaving}
-                                onChange={(event) =>
-                                  updateDay(weekday.dayOfWeek, (curr) => ({
-                                    ...curr,
-                                    afternoonEnd: event.target.value,
-                                  }))
-                                }
-                                className="h-7 rounded border border-slate-300 bg-white px-1.5 text-xs font-medium tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none"
-                              />
-                              <button
-                                type="button"
-                                disabled={isSaving}
-                                onClick={() =>
-                                  updateDay(weekday.dayOfWeek, (curr) => ({
-                                    ...curr,
-                                    hasAfternoon: false,
-                                  }))
-                                }
-                                title="Remover turno da tarde"
-                                className="ml-0.5 rounded px-1 text-xs font-semibold text-slate-500 hover:bg-red-50 hover:text-red-700"
-                              >
-                                ×
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              disabled={isSaving}
-                              onClick={() =>
-                                updateDay(weekday.dayOfWeek, (curr) => ({
-                                  ...curr,
-                                  hasAfternoon: true,
-                                }))
-                              }
-                              className="inline-flex h-8 items-center rounded-lg border border-dashed border-[#9ED8DF] bg-white px-2.5 text-xs font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8]"
-                            >
-                              + Turno da Tarde
-                            </button>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="text-xs text-slate-500">Não atende</span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Footer */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#C3E7EC] bg-slate-50/70 px-5 py-3">
-            <span className="text-xs tabular-nums text-slate-600">
-              {enabledDaysCount === 0
-                ? "Nenhum dia ativo (usará grade padrão ao salvar vazio)"
-                : `${enabledDaysCount} ${enabledDaysCount === 1 ? "dia configurado" : "dias configurados"} • ${slotDurationMinutes} min por consulta`}
-            </span>
-            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={onClose}
-                disabled={isSaving}
-                className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 text-sm font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8] disabled:opacity-50"
+                disabled={isBusy}
+                aria-label="Fechar configuração de horários"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#263547]/70 transition-colors hover:bg-[#E6F6F8] hover:text-[#263547] disabled:opacity-50"
               >
-                Cancelar
+                <CloseIcon />
+              </button>
+            </div>
+
+            <div
+              role="tablist"
+              aria-label="Seções de configuração de agenda"
+              className="mt-3 inline-flex rounded-lg border border-[#C3E7EC] bg-white/80 p-0.5"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "weekly"}
+                onClick={() => setActiveTab("weekly")}
+                className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors ${
+                  activeTab === "weekly"
+                    ? "bg-[#263547] text-white shadow-2xs"
+                    : "text-[#263547] hover:bg-[#E6F6F8]/70"
+                }`}
+              >
+                <span>Horários Semanais</span>
               </button>
               <button
-                type="submit"
-                disabled={isLoading || isSaving}
-                className="inline-flex h-9 items-center rounded-lg bg-[#263547] px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "blocks"}
+                onClick={() => setActiveTab("blocks")}
+                className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors ${
+                  activeTab === "blocks"
+                    ? "bg-[#263547] text-white shadow-2xs"
+                    : "text-[#263547] hover:bg-[#E6F6F8]/70"
+                }`}
               >
-                {isSaving ? "Salvando..." : "Salvar Horários"}
+                <CalendarOffIcon />
+                <span>Bloqueios e Feriados</span>
+                {calendarBlocks.length > 0 && (
+                  <span
+                    className={`inline-flex items-center rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums ${
+                      activeTab === "blocks"
+                        ? "bg-white/20 text-white"
+                        : "bg-amber-100 text-amber-900"
+                    }`}
+                  >
+                    {calendarBlocks.length}
+                  </span>
+                )}
               </button>
             </div>
           </div>
-        </form>
-        ) : (
-          <div className="flex min-h-0 flex-1 flex-col">
-            <div className="space-y-4 overflow-y-auto overscroll-contain p-5">
-              {blocksError !== null && (
-                <div
-                  role="alert"
-                  className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800"
-                >
-                  {blocksError}
-                </div>
-              )}
-              {blocksSuccess !== null && (
-                <div
-                  role="status"
-                  className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-900"
-                >
-                  {blocksSuccess}
-                </div>
-              )}
 
-              {/* Compact Block Creation Form */}
-              <form
-                onSubmit={(event) => {
-                  void handleCreateBlock(event);
-                }}
-                className="space-y-3 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-3.5"
-              >
-                <div className="grid gap-2.5 sm:grid-cols-12">
+          {activeTab === "weekly" ? (
+            <form
+              onSubmit={(event) => {
+                void handleSubmit(event);
+              }}
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              <div className="space-y-4 overflow-y-auto overscroll-contain p-5">
+                {errorMessage !== null && (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800"
+                  >
+                    {errorMessage}
+                  </div>
+                )}
+
+                {/* Top controls: Professional + Duration + Room */}
+                <div className="grid gap-3 sm:grid-cols-12">
                   <div className="sm:col-span-5">
                     <label
-                      htmlFor="block-scope-professional"
+                      htmlFor="schedule-professional"
                       className="mb-1 block text-xs font-semibold text-[#263547]"
                     >
-                      Aplicar a
+                      Profissional
                     </label>
                     <select
-                      id="block-scope-professional"
-                      value={blockScopeProfessionalId}
-                      onChange={(event) => setBlockScopeProfessionalId(event.target.value)}
-                      disabled={isCreatingBlock}
-                      className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      id="schedule-professional"
+                      value={selectedProfessionalId}
+                      onChange={(event) => setSelectedProfessionalId(event.target.value)}
+                      disabled={isSaving}
+                      className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm font-medium text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                     >
-                      <option value="">Toda a Clínica (Feriado)</option>
                       {catalog.professionals.map((prof) => (
                         <option key={prof.id} value={prof.id}>
                           {prof.displayName} ({prof.councilType} {prof.councilNumber})
@@ -1200,250 +875,565 @@ export function ScheduleConfigModal({
 
                   <div className="sm:col-span-3">
                     <label
-                      htmlFor="block-type"
+                      htmlFor="schedule-duration"
                       className="mb-1 block text-xs font-semibold text-[#263547]"
                     >
-                      Tipo
+                      Duração da consulta
                     </label>
                     <select
-                      id="block-type"
-                      value={blockType}
-                      onChange={(event) => {
-                        const next = event.target.value;
-                        if ((SCHEDULE_BLOCK_TYPES as readonly string[]).includes(next)) {
-                          setBlockType(next as ScheduleBlockType);
-                        }
-                      }}
-                      disabled={isCreatingBlock}
-                      className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      id="schedule-duration"
+                      value={slotDurationMinutes}
+                      onChange={(event) => setSlotDurationMinutes(Number(event.target.value))}
+                      disabled={isLoading || isSaving}
+                      className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                     >
-                      {SCHEDULE_BLOCK_TYPES.map((typeOption) => (
-                        <option key={typeOption} value={typeOption}>
-                          {SCHEDULE_BLOCK_TYPE_LABELS[typeOption]}
+                      {SLOT_DURATION_OPTIONS.map((mins) => (
+                        <option key={mins} value={mins}>
+                          {mins} min
                         </option>
                       ))}
                     </select>
                   </div>
 
-                  <div className="sm:col-span-2">
+                  <div className="sm:col-span-4">
                     <label
-                      htmlFor="block-start-date"
+                      htmlFor="schedule-room"
                       className="mb-1 block text-xs font-semibold text-[#263547]"
                     >
-                      Data início
+                      Consultório
                     </label>
-                    <input
-                      id="block-start-date"
-                      type="date"
-                      value={blockStartDate}
-                      disabled={isCreatingBlock}
-                      onChange={(event) => {
-                        const nextStart = event.target.value;
-                        setBlockStartDate(nextStart);
-                        if (nextStart.length === 10 && blockEndDate < nextStart) {
-                          setBlockEndDate(nextStart);
-                        }
-                      }}
-                      className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs font-medium tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                    />
-                  </div>
-
-                  <div className="sm:col-span-2">
-                    <label
-                      htmlFor="block-end-date"
-                      className="mb-1 block text-xs font-semibold text-[#263547]"
+                    <select
+                      id="schedule-room"
+                      value={roomId}
+                      onChange={(event) => setRoomId(event.target.value)}
+                      disabled={isLoading || isSaving}
+                      className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
                     >
-                      Data fim
-                    </label>
-                    <input
-                      id="block-end-date"
-                      type="date"
-                      value={blockEndDate}
-                      min={blockStartDate}
-                      disabled={isCreatingBlock}
-                      onChange={(event) => setBlockEndDate(event.target.value)}
-                      className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs font-medium tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                    />
+                      <option value="">Padrão do profissional</option>
+                      {catalog.rooms.map((room) => (
+                        <option key={room.id} value={room.id}>
+                          {room.namePt}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
 
-                <div className="grid items-end gap-2.5 sm:grid-cols-12">
-                  <div className="sm:col-span-3">
-                    <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-[#C3E7EC] bg-white px-3 text-xs font-semibold text-[#263547]">
-                      <input
-                        type="checkbox"
-                        checked={blockAllDay}
-                        disabled={isCreatingBlock}
-                        onChange={(event) => setBlockAllDay(event.target.checked)}
-                        className="h-4 w-4 rounded border-slate-300 text-[#1E7A84] focus:ring-[#1E7A84]"
-                      />
-                      <span>Dia inteiro</span>
-                    </label>
-                  </div>
-
-                  {!blockAllDay && (
-                    <>
-                      <div className="sm:col-span-2">
-                        <label
-                          htmlFor="block-start-time"
-                          className="mb-1 block text-xs font-semibold text-[#263547]"
-                        >
-                          Hora início
-                        </label>
-                        <input
-                          id="block-start-time"
-                          type="time"
-                          value={blockStartTime}
-                          disabled={isCreatingBlock}
-                          onChange={(event) => setBlockStartTime(event.target.value)}
-                          className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs font-medium tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none"
-                        />
-                      </div>
-                      <div className="sm:col-span-2">
-                        <label
-                          htmlFor="block-end-time"
-                          className="mb-1 block text-xs font-semibold text-[#263547]"
-                        >
-                          Hora fim
-                        </label>
-                        <input
-                          id="block-end-time"
-                          type="time"
-                          value={blockEndTime}
-                          disabled={isCreatingBlock}
-                          onChange={(event) => setBlockEndTime(event.target.value)}
-                          className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs font-medium tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none"
-                        />
-                      </div>
-                    </>
-                  )}
-
-                  <div className={blockAllDay ? "sm:col-span-6" : "sm:col-span-5"}>
-                    <label
-                      htmlFor="block-reason"
-                      className="mb-1 block text-xs font-semibold text-[#263547]"
-                    >
-                      Motivo
-                    </label>
-                    <input
-                      id="block-reason"
-                      type="text"
-                      maxLength={200}
-                      placeholder="Ex.: Feriado Nacional, Férias, Congresso médico"
-                      value={blockReason}
-                      disabled={isCreatingBlock}
-                      onChange={(event) => setBlockReason(event.target.value)}
-                      className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-[#263547] placeholder:text-slate-500 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
-                    />
-                  </div>
-
-                  <div className={blockAllDay ? "sm:col-span-3" : "sm:col-span-12 sm:flex sm:justify-end"}>
+                {/* Quick presets bar */}
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#C3E7EC] bg-[#E6F6F8]/45 px-3 py-2">
+                  <span className="text-xs font-semibold text-[#263547]">Atalhos rápidos:</span>
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
-                      type="submit"
-                      disabled={isCreatingBlock}
-                      className="inline-flex h-9 w-full items-center justify-center rounded-lg bg-[#1E7A84] px-3.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#17626A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#263547] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+                      type="button"
+                      disabled={isLoading || isSaving}
+                      onClick={() => applyPreset("full_weekdays")}
+                      className="inline-flex h-7 items-center rounded-lg border border-[#C3E7EC] bg-white px-2.5 text-xs font-semibold text-[#263547] transition-colors hover:border-[#1E7A84] hover:bg-[#E6F6F8] disabled:opacity-50"
                     >
-                      {isCreatingBlock ? "Adicionando..." : "Adicionar Bloqueio"}
+                      Seg a Sex (08h–12h / 14h–18h)
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isLoading || isSaving}
+                      onClick={() => applyPreset("morning_weekdays")}
+                      className="inline-flex h-7 items-center rounded-lg border border-[#C3E7EC] bg-white px-2.5 text-xs font-semibold text-[#263547] transition-colors hover:border-[#1E7A84] hover:bg-[#E6F6F8] disabled:opacity-50"
+                    >
+                      Somente Manhã (08h–12h)
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isLoading || isSaving}
+                      onClick={() => applyPreset("clear")}
+                      className="inline-flex h-7 items-center rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50"
+                    >
+                      Limpar
                     </button>
                   </div>
                 </div>
-              </form>
 
-              {/* Active & Upcoming Blocks List */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-bold text-[#263547]">
-                    Bloqueios ativos e futuros
-                  </h3>
-                  <span className="text-[11px] font-medium tabular-nums text-slate-500">
-                    {calendarBlocks.length}{" "}
-                    {calendarBlocks.length === 1 ? "bloqueio" : "bloqueios"}
-                  </span>
-                </div>
+                {!isLoading && !hasConfiguredBlocks && enabledDaysCount === 0 && (
+                  <p className="rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-900">
+                    Este profissional ainda usa a grade padrão da clínica (08h–12h e 14h–17h30).
+                    Marque os dias abaixo ou clique em um atalho para personalizar.
+                  </p>
+                )}
 
-                {isLoadingBlocks ? (
-                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-8 text-center text-xs text-slate-500">
-                    Carregando bloqueios e feriados...
-                  </div>
-                ) : calendarBlocks.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-[#C3E7EC] bg-slate-50/50 px-4 py-7 text-center">
-                    <p className="text-xs font-semibold text-[#263547]">
-                      Nenhum bloqueio ativo ou futuro cadastrado.
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-slate-500">
-                      Adicione feriados da clínica, férias ou indisponibilidades pontuais acima.
-                    </p>
+                {/* Weekday rows */}
+                {isLoading ? (
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-8 text-center text-sm text-slate-500">
+                    Carregando grade semanal...
                   </div>
                 ) : (
                   <div className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">
-                    {calendarBlocks.map((block) => {
-                      const isClinicWide = block.professionalId === null;
-                      const isDeleting = deletingBlockId === block.id;
+                    {WEEKDAYS_ORDERED.map((weekday) => {
+                      const row = days.find((d) => d.dayOfWeek === weekday.dayOfWeek);
+                      if (row === undefined) {
+                        return null;
+                      }
+
                       return (
                         <div
-                          key={block.id}
-                          className="flex flex-col gap-2 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+                          key={weekday.dayOfWeek}
+                          className={`flex flex-col gap-2 px-3.5 py-2.5 transition-colors sm:flex-row sm:items-center sm:justify-between ${
+                            row.enabled ? "bg-white" : "bg-slate-50/60"
+                          }`}
                         >
-                          <div className="min-w-0 space-y-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span
-                                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
-                                  isClinicWide
-                                    ? "border-[#9ED8DF] bg-[#E6F6F8] text-[#1E7A84]"
-                                    : "border-slate-200 bg-slate-100 text-[#263547]"
-                                }`}
-                              >
-                                {block.professionalName}
-                              </span>
-                              <span
-                                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${SCHEDULE_BLOCK_TYPE_STYLES[block.blockType]}`}
-                              >
-                                {SCHEDULE_BLOCK_TYPE_LABELS[block.blockType]}
-                              </span>
-                              <span className="text-xs font-semibold tabular-nums text-[#263547]">
-                                {formatBlockDateRange(block.startDate, block.endDate)}
-                              </span>
-                              <span className="text-[11px] font-medium tabular-nums text-slate-500">
-                                • {formatBlockTimeWindow(block.startTime, block.endTime)}
-                              </span>
-                            </div>
-                            <p className="truncate text-xs text-slate-600">{block.reason}</p>
-                          </div>
+                          <label className="flex min-w-36 cursor-pointer items-center gap-2.5">
+                            <input
+                              type="checkbox"
+                              checked={row.enabled}
+                              disabled={isSaving}
+                              onChange={(event) =>
+                                updateDay(weekday.dayOfWeek, (curr) => ({
+                                  ...curr,
+                                  enabled: event.target.checked,
+                                }))
+                              }
+                              className="h-4 w-4 rounded border-slate-300 text-[#1E7A84] focus:ring-[#1E7A84]"
+                            />
+                            <span
+                              className={`text-sm font-semibold ${
+                                row.enabled ? "text-[#263547]" : "text-slate-500"
+                              }`}
+                            >
+                              {weekday.label}
+                            </span>
+                          </label>
 
-                          <button
-                            type="button"
-                            disabled={isDeleting || isCreatingBlock}
-                            onClick={() => {
-                              void handleDeleteBlock(block);
-                            }}
-                            className="inline-flex h-7 shrink-0 items-center justify-center rounded-lg border border-red-200 bg-white px-2.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            {isDeleting ? "Removendo..." : "Remover"}
-                          </button>
+                          {row.enabled ? (
+                            <div className="flex flex-wrap items-center gap-2">
+                              {/* Morning shift */}
+                              <div className="flex items-center gap-1.5 rounded-lg border border-[#C3E7EC] bg-[#E6F6F8]/40 px-2 py-1">
+                                <span className="text-[11px] font-semibold text-[#1E7A84]">
+                                  Manhã
+                                </span>
+                                <input
+                                  type="time"
+                                  aria-label={`${weekday.label} início manhã`}
+                                  value={row.morningStart}
+                                  disabled={isSaving}
+                                  onChange={(event) =>
+                                    updateDay(weekday.dayOfWeek, (curr) => ({
+                                      ...curr,
+                                      morningStart: event.target.value,
+                                    }))
+                                  }
+                                  className="h-7 rounded border border-slate-300 bg-white px-1.5 text-xs font-medium tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none"
+                                />
+                                <span className="text-xs text-slate-500">–</span>
+                                <input
+                                  type="time"
+                                  aria-label={`${weekday.label} término manhã`}
+                                  value={row.morningEnd}
+                                  disabled={isSaving}
+                                  onChange={(event) =>
+                                    updateDay(weekday.dayOfWeek, (curr) => ({
+                                      ...curr,
+                                      morningEnd: event.target.value,
+                                    }))
+                                  }
+                                  className="h-7 rounded border border-slate-300 bg-white px-1.5 text-xs font-medium tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none"
+                                />
+                              </div>
+
+                              {/* Afternoon shift */}
+                              {row.hasAfternoon ? (
+                                <div className="flex items-center gap-1.5 rounded-lg border border-[#C3E7EC] bg-[#E6F6F8]/40 px-2 py-1">
+                                  <span className="text-[11px] font-semibold text-[#1E7A84]">
+                                    Tarde
+                                  </span>
+                                  <input
+                                    type="time"
+                                    aria-label={`${weekday.label} início tarde`}
+                                    value={row.afternoonStart}
+                                    disabled={isSaving}
+                                    onChange={(event) =>
+                                      updateDay(weekday.dayOfWeek, (curr) => ({
+                                        ...curr,
+                                        afternoonStart: event.target.value,
+                                      }))
+                                    }
+                                    className="h-7 rounded border border-slate-300 bg-white px-1.5 text-xs font-medium tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none"
+                                  />
+                                  <span className="text-xs text-slate-500">–</span>
+                                  <input
+                                    type="time"
+                                    aria-label={`${weekday.label} término tarde`}
+                                    value={row.afternoonEnd}
+                                    disabled={isSaving}
+                                    onChange={(event) =>
+                                      updateDay(weekday.dayOfWeek, (curr) => ({
+                                        ...curr,
+                                        afternoonEnd: event.target.value,
+                                      }))
+                                    }
+                                    className="h-7 rounded border border-slate-300 bg-white px-1.5 text-xs font-medium tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none"
+                                  />
+                                  <button
+                                    type="button"
+                                    disabled={isSaving}
+                                    onClick={() =>
+                                      updateDay(weekday.dayOfWeek, (curr) => ({
+                                        ...curr,
+                                        hasAfternoon: false,
+                                      }))
+                                    }
+                                    title="Remover turno da tarde"
+                                    className="ml-0.5 rounded px-1 text-xs font-semibold text-slate-500 hover:bg-red-50 hover:text-red-700"
+                                  >
+                                    ×
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={isSaving}
+                                  onClick={() =>
+                                    updateDay(weekday.dayOfWeek, (curr) => ({
+                                      ...curr,
+                                      hasAfternoon: true,
+                                    }))
+                                  }
+                                  className="inline-flex h-8 items-center rounded-lg border border-dashed border-[#9ED8DF] bg-white px-2.5 text-xs font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8]"
+                                >
+                                  + Turno da Tarde
+                                </button>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-xs text-slate-500">Não atende</span>
+                          )}
                         </div>
                       );
                     })}
                   </div>
                 )}
               </div>
-            </div>
 
-            {/* Footer for Blocks Tab */}
-            <div className="flex items-center justify-between gap-2 border-t border-[#C3E7EC] bg-slate-50/70 px-5 py-3">
-              <span className="text-xs text-slate-600">
-                Bloqueios atualizam imediatamente a Grade do Dia, Semana e Agendamento Rápido.
-              </span>
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={isBusy}
-                className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 text-sm font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8] disabled:opacity-50"
-              >
-                Fechar
-              </button>
+              {/* Footer */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#C3E7EC] bg-slate-50/70 px-5 py-3">
+                <span className="text-xs tabular-nums text-slate-600">
+                  {enabledDaysCount === 0
+                    ? "Nenhum dia ativo (usará grade padrão ao salvar vazio)"
+                    : `${enabledDaysCount} ${enabledDaysCount === 1 ? "dia configurado" : "dias configurados"} • ${slotDurationMinutes} min por consulta`}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    disabled={isSaving}
+                    className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 text-sm font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8] disabled:opacity-50"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isLoading || isSaving}
+                    className="inline-flex h-9 items-center rounded-lg bg-[#263547] px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {isSaving ? "Salvando..." : "Salvar Horários"}
+                  </button>
+                </div>
+              </div>
+            </form>
+          ) : (
+            <div className="flex min-h-0 flex-1 flex-col">
+              <div className="space-y-4 overflow-y-auto overscroll-contain p-5">
+                {blocksError !== null && (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800"
+                  >
+                    {blocksError}
+                  </div>
+                )}
+                {blocksSuccess !== null && (
+                  <div
+                    role="status"
+                    className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-900"
+                  >
+                    {blocksSuccess}
+                  </div>
+                )}
+
+                {/* Compact Block Creation Form */}
+                <form
+                  onSubmit={(event) => {
+                    void handleCreateBlock(event);
+                  }}
+                  className="space-y-3 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-3.5"
+                >
+                  <div className="grid gap-2.5 sm:grid-cols-12">
+                    <div className="sm:col-span-5">
+                      <label
+                        htmlFor="block-scope-professional"
+                        className="mb-1 block text-xs font-semibold text-[#263547]"
+                      >
+                        Aplicar a
+                      </label>
+                      <select
+                        id="block-scope-professional"
+                        value={blockScopeProfessionalId}
+                        onChange={(event) => setBlockScopeProfessionalId(event.target.value)}
+                        disabled={isCreatingBlock}
+                        className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      >
+                        <option value="">Toda a Clínica (Feriado)</option>
+                        {catalog.professionals.map((prof) => (
+                          <option key={prof.id} value={prof.id}>
+                            {prof.displayName} ({prof.councilType} {prof.councilNumber})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="sm:col-span-3">
+                      <label
+                        htmlFor="block-type"
+                        className="mb-1 block text-xs font-semibold text-[#263547]"
+                      >
+                        Tipo
+                      </label>
+                      <select
+                        id="block-type"
+                        value={blockType}
+                        onChange={(event) => {
+                          const next = event.target.value;
+                          if ((SCHEDULE_BLOCK_TYPES as readonly string[]).includes(next)) {
+                            setBlockType(next as ScheduleBlockType);
+                          }
+                        }}
+                        disabled={isCreatingBlock}
+                        className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      >
+                        {SCHEDULE_BLOCK_TYPES.map((typeOption) => (
+                          <option key={typeOption} value={typeOption}>
+                            {SCHEDULE_BLOCK_TYPE_LABELS[typeOption]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label
+                        htmlFor="block-start-date"
+                        className="mb-1 block text-xs font-semibold text-[#263547]"
+                      >
+                        Data início
+                      </label>
+                      <input
+                        id="block-start-date"
+                        type="date"
+                        value={blockStartDate}
+                        disabled={isCreatingBlock}
+                        onChange={(event) => {
+                          const nextStart = event.target.value;
+                          setBlockStartDate(nextStart);
+                          if (nextStart.length === 10 && blockEndDate < nextStart) {
+                            setBlockEndDate(nextStart);
+                          }
+                        }}
+                        className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs font-medium tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label
+                        htmlFor="block-end-date"
+                        className="mb-1 block text-xs font-semibold text-[#263547]"
+                      >
+                        Data fim
+                      </label>
+                      <input
+                        id="block-end-date"
+                        type="date"
+                        value={blockEndDate}
+                        min={blockStartDate}
+                        disabled={isCreatingBlock}
+                        onChange={(event) => setBlockEndDate(event.target.value)}
+                        className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs font-medium tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid items-end gap-2.5 sm:grid-cols-12">
+                    <div className="sm:col-span-3">
+                      <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-[#C3E7EC] bg-white px-3 text-xs font-semibold text-[#263547]">
+                        <input
+                          type="checkbox"
+                          checked={blockAllDay}
+                          disabled={isCreatingBlock}
+                          onChange={(event) => setBlockAllDay(event.target.checked)}
+                          className="h-4 w-4 rounded border-slate-300 text-[#1E7A84] focus:ring-[#1E7A84]"
+                        />
+                        <span>Dia inteiro</span>
+                      </label>
+                    </div>
+
+                    {!blockAllDay && (
+                      <>
+                        <div className="sm:col-span-2">
+                          <label
+                            htmlFor="block-start-time"
+                            className="mb-1 block text-xs font-semibold text-[#263547]"
+                          >
+                            Hora início
+                          </label>
+                          <input
+                            id="block-start-time"
+                            type="time"
+                            value={blockStartTime}
+                            disabled={isCreatingBlock}
+                            onChange={(event) => setBlockStartTime(event.target.value)}
+                            className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs font-medium tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none"
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label
+                            htmlFor="block-end-time"
+                            className="mb-1 block text-xs font-semibold text-[#263547]"
+                          >
+                            Hora fim
+                          </label>
+                          <input
+                            id="block-end-time"
+                            type="time"
+                            value={blockEndTime}
+                            disabled={isCreatingBlock}
+                            onChange={(event) => setBlockEndTime(event.target.value)}
+                            className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs font-medium tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none"
+                          />
+                        </div>
+                      </>
+                    )}
+
+                    <div className={blockAllDay ? "sm:col-span-6" : "sm:col-span-5"}>
+                      <label
+                        htmlFor="block-reason"
+                        className="mb-1 block text-xs font-semibold text-[#263547]"
+                      >
+                        Motivo
+                      </label>
+                      <input
+                        id="block-reason"
+                        type="text"
+                        maxLength={200}
+                        placeholder="Ex.: Feriado Nacional, Férias, Congresso médico"
+                        value={blockReason}
+                        disabled={isCreatingBlock}
+                        onChange={(event) => setBlockReason(event.target.value)}
+                        className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-[#263547] placeholder:text-slate-500 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      />
+                    </div>
+
+                    <div
+                      className={
+                        blockAllDay ? "sm:col-span-3" : "sm:col-span-12 sm:flex sm:justify-end"
+                      }
+                    >
+                      <button
+                        type="submit"
+                        disabled={isCreatingBlock}
+                        className="inline-flex h-9 w-full items-center justify-center rounded-lg bg-[#1E7A84] px-3.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#17626A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#263547] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+                      >
+                        {isCreatingBlock ? "Adicionando..." : "Adicionar Bloqueio"}
+                      </button>
+                    </div>
+                  </div>
+                </form>
+
+                {/* Active & Upcoming Blocks List */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-bold text-[#263547]">Bloqueios ativos e futuros</h3>
+                    <span className="text-[11px] font-medium tabular-nums text-slate-500">
+                      {calendarBlocks.length}{" "}
+                      {calendarBlocks.length === 1 ? "bloqueio" : "bloqueios"}
+                    </span>
+                  </div>
+
+                  {isLoadingBlocks ? (
+                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-8 text-center text-xs text-slate-500">
+                      Carregando bloqueios e feriados...
+                    </div>
+                  ) : calendarBlocks.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-[#C3E7EC] bg-slate-50/50 px-4 py-7 text-center">
+                      <p className="text-xs font-semibold text-[#263547]">
+                        Nenhum bloqueio ativo ou futuro cadastrado.
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        Adicione feriados da clínica, férias ou indisponibilidades pontuais acima.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">
+                      {calendarBlocks.map((block) => {
+                        const isClinicWide = block.professionalId === null;
+                        const isDeleting = deletingBlockId === block.id;
+                        return (
+                          <div
+                            key={block.id}
+                            className="flex flex-col gap-2 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+                          >
+                            <div className="min-w-0 space-y-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                                    isClinicWide
+                                      ? "border-[#9ED8DF] bg-[#E6F6F8] text-[#1E7A84]"
+                                      : "border-slate-200 bg-slate-100 text-[#263547]"
+                                  }`}
+                                >
+                                  {block.professionalName}
+                                </span>
+                                <span
+                                  className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${SCHEDULE_BLOCK_TYPE_STYLES[block.blockType]}`}
+                                >
+                                  {SCHEDULE_BLOCK_TYPE_LABELS[block.blockType]}
+                                </span>
+                                <span className="text-xs font-semibold tabular-nums text-[#263547]">
+                                  {formatBlockDateRange(block.startDate, block.endDate)}
+                                </span>
+                                <span className="text-[11px] font-medium tabular-nums text-slate-500">
+                                  • {formatBlockTimeWindow(block.startTime, block.endTime)}
+                                </span>
+                              </div>
+                              <p className="truncate text-xs text-slate-600">{block.reason}</p>
+                            </div>
+
+                            <button
+                              type="button"
+                              disabled={isDeleting || isCreatingBlock}
+                              onClick={() => {
+                                void handleDeleteBlock(block);
+                              }}
+                              className="inline-flex h-7 shrink-0 items-center justify-center rounded-lg border border-red-200 bg-white px-2.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              {isDeleting ? "Removendo..." : "Remover"}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Footer for Blocks Tab */}
+              <div className="flex items-center justify-between gap-2 border-t border-[#C3E7EC] bg-slate-50/70 px-5 py-3">
+                <span className="text-xs text-slate-600">
+                  Bloqueios atualizam imediatamente a Grade do Dia, Semana e Agendamento Rápido.
+                </span>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  disabled={isBusy}
+                  className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 text-sm font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8] disabled:opacity-50"
+                >
+                  Fechar
+                </button>
+              </div>
             </div>
-          </div>
-        )}
+          )}
         </>
       ) : null}
     </dialog>

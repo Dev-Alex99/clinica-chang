@@ -69,9 +69,13 @@ export async function searchCid10Codes(
   query: string,
   limit: number,
 ): Promise<readonly Cid10CodeItem[]> {
-  const words = query.split(/\s+/).filter((word) => word.length > 0).slice(0, MAX_QUERY_WORDS);
+  const words = query
+    .split(/\s+/)
+    .filter((word) => word.length > 0)
+    .slice(0, MAX_QUERY_WORDS);
   const compactCode = query.toUpperCase().replace(/[.\s]/g, "");
-  const descriptionMatch = words.length === 0 ? sql`TRUE` : sql.join(words.map(wordMatches), sql` AND `);
+  const descriptionMatch =
+    words.length === 0 ? sql`TRUE` : sql.join(words.map(wordMatches), sql` AND `);
   const descriptionScore =
     words.length === 0
       ? sql`0::real`

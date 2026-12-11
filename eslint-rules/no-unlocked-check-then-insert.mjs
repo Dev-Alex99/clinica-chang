@@ -207,7 +207,7 @@ export const noUnlockedCheckThenInsert = {
     schema: [],
     messages: {
       unlocked:
-        "`{{table}}` is read and then inserted on the transaction `{{name}}` with no lock taken before the read, so two concurrent calls can both see no row (a 23505, or a duplicate). Take a lock before the read (a helper from src/db/row-locks.ts, `.for(\"no key update\")` on a parent row, an advisory lock), bump an optimistic `version` before the insert, or let the insert resolve it with `.onConflictDoNothing()` / `.onConflictDoUpdate()`.",
+        '`{{table}}` is read and then inserted on the transaction `{{name}}` with no lock taken before the read, so two concurrent calls can both see no row (a 23505, or a duplicate). Take a lock before the read (a helper from src/db/row-locks.ts, `.for("no key update")` on a parent row, an advisory lock), bump an optimistic `version` before the insert, or let the insert resolve it with `.onConflictDoNothing()` / `.onConflictDoUpdate()`.',
     },
   },
   create(context) {
@@ -251,7 +251,8 @@ export const noUnlockedCheckThenInsert = {
         if (name !== undefined && LOCK_HELPER.test(name)) {
           // `lockEncounter(tx, id)`: the helper locks on the transaction it receives first.
           const client = firstArgument(node);
-          if (nodeType(client) === "Identifier") recordLock(node, callee, /** @type {Node} */ (client));
+          if (nodeType(client) === "Identifier")
+            recordLock(node, callee, /** @type {Node} */ (client));
         }
       },
       TaggedTemplateExpression(node) {
@@ -260,7 +261,11 @@ export const noUnlockedCheckThenInsert = {
         if (!LOCKING_SQL.test(text)) return;
         // Counted only when run in place: `tx.execute(sql`SELECT pg_advisory_xact_lock(…)`)`.
         const call = node.parent;
-        if (call?.type === "CallExpression" && memberPropertyName(call.callee) === "execute" && firstArgument(call) === node) {
+        if (
+          call?.type === "CallExpression" &&
+          memberPropertyName(call.callee) === "execute" &&
+          firstArgument(call) === node
+        ) {
           recordLock(node, node, chainRoot(field(call.callee, "object")));
         }
       },
@@ -284,7 +289,10 @@ export const noUnlockedCheckThenInsert = {
           let current = variable;
           for (let depth = 0; depth < 8; depth += 1) {
             const def = current.defs.length === 1 ? current.defs[0] : undefined;
-            const init = def?.type === "Variable" && field(def.parent, "kind") === "const" ? field(def.node, "init") : undefined;
+            const init =
+              def?.type === "Variable" && field(def.parent, "kind") === "const"
+                ? field(def.node, "init")
+                : undefined;
             const next = nodeType(init) === "Identifier" ? resolved.get(init) : undefined;
             if (!next) return current;
             current = next;
@@ -340,14 +348,19 @@ export const noUnlockedCheckThenInsert = {
                 const table = memberPropertyName(member.parent);
                 if (table) reads.push({ fn, pos, table, variable: client, node: id });
               } else if (method === "update") {
-                if ([...chainCalls(member)].some(([name, call]) => name === "set" && setsVersion(call))) {
+                if (
+                  [...chainCalls(member)].some(
+                    ([name, call]) => name === "set" && setsVersion(call),
+                  )
+                ) {
                   versionChecks.push({ fn, pos, node: id, client: id });
                 }
               } else if (method === "insert") {
                 const calls = [...chainCalls(member)];
                 const first = calls[0];
                 const table = first ? tableName(firstArgument(first[1])) : undefined;
-                if (!first || !table || calls.some(([name]) => CONFLICT_CLAUSES.has(name))) continue;
+                if (!first || !table || calls.some(([name]) => CONFLICT_CLAUSES.has(name)))
+                  continue;
                 writes.push({ fn, pos, table, variable: client, node: first[1] });
               }
             }
@@ -358,7 +371,10 @@ export const noUnlockedCheckThenInsert = {
           const firstRead = reads
             .filter(
               (read) =>
-                read.fn === write.fn && read.variable === write.variable && read.table === write.table && read.pos < write.pos,
+                read.fn === write.fn &&
+                read.variable === write.variable &&
+                read.table === write.table &&
+                read.pos < write.pos,
             )
             .sort((a, b) => a.pos - b.pos)[0];
           if (!firstRead) continue;

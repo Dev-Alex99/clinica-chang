@@ -6,10 +6,7 @@ import {
   createClinicalRecordSchema,
   listClinicalRecordsQuerySchema,
 } from "@/lib/clinical/clinical-schemas";
-import {
-  createClinicalRecord,
-  listClinicalRecords,
-} from "@/lib/clinical/clinical-service";
+import { createClinicalRecord, listClinicalRecords } from "@/lib/clinical/clinical-service";
 import { apiHandler } from "@/lib/http/api-handler";
 
 const NO_STORE_HEADERS = {
@@ -20,45 +17,53 @@ function jsonResponse(body: unknown, status: number): NextResponse {
   return NextResponse.json(body, { status, headers: NO_STORE_HEADERS });
 }
 
-export const GET = apiHandler("GET /api/v1/clinical-records", async (request: NextRequest): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
+export const GET = apiHandler(
+  "GET /api/v1/clinical-records",
+  async (request: NextRequest): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const { actor, scope } = tenant;
 
-  const rawQuery: Record<string, string> = {};
-  request.nextUrl.searchParams.forEach((value, key) => {
-    rawQuery[key] = value;
-  });
+    const rawQuery: Record<string, string> = {};
+    request.nextUrl.searchParams.forEach((value, key) => {
+      rawQuery[key] = value;
+    });
 
-  const parsedQuery = listClinicalRecordsQuerySchema.parse(rawQuery);
-  const clientMeta = extractRequestClientMetadata(request.headers);
-  const records = await listClinicalRecords(scope, actor, parsedQuery, clientMeta);
+    const parsedQuery = listClinicalRecordsQuerySchema.parse(rawQuery);
+    const clientMeta = extractRequestClientMetadata(request.headers);
+    const records = await listClinicalRecords(scope, actor, parsedQuery, clientMeta);
 
-  return jsonResponse({ data: records }, 200);
-}, { validationMessage: "Dados inválidos." });
+    return jsonResponse({ data: records }, 200);
+  },
+  { validationMessage: "Dados inválidos." },
+);
 
-export const POST = apiHandler("POST /api/v1/clinical-records", async (request: NextRequest): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
+export const POST = apiHandler(
+  "POST /api/v1/clinical-records",
+  async (request: NextRequest): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const { actor, scope } = tenant;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonResponse(
-      { error: { code: "INVALID_JSON", message: "Corpo da requisição inválido." } },
-      400,
-    );
-  }
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return jsonResponse(
+        { error: { code: "INVALID_JSON", message: "Corpo da requisição inválido." } },
+        400,
+      );
+    }
 
-  const parsedInput = createClinicalRecordSchema.parse(body);
-  const clientMeta = extractRequestClientMetadata(request.headers);
-  const created = await createClinicalRecord(scope, actor, parsedInput, clientMeta);
+    const parsedInput = createClinicalRecordSchema.parse(body);
+    const clientMeta = extractRequestClientMetadata(request.headers);
+    const created = await createClinicalRecord(scope, actor, parsedInput, clientMeta);
 
-  return jsonResponse({ data: created }, 201);
-}, { validationMessage: "Dados inválidos." });
+    return jsonResponse({ data: created }, 201);
+  },
+  { validationMessage: "Dados inválidos." },
+);

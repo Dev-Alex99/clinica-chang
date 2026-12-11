@@ -23,7 +23,10 @@ import {
   PrescriptionSafetyAckRequiredError,
 } from "./prescription-issuance-policy";
 
-const CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-prescription-batch" };
+const CLIENT_META: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-prescription-batch",
+};
 
 const DIPYRONE = { medication: "Dipirona Sódica 500 mg (comprimido)", frequency: "6/6h se dor" };
 const LORATADINE = { medication: "Loratadina 10 mg", frequency: "1x ao dia" };
@@ -34,7 +37,10 @@ const SERTRALINE = {
   duration: { kind: "DAYS", days: 30 },
 } as const;
 const LINEZOLID = { medication: "Linezolida 600 mg (comprimido)", frequency: "12/12h" };
-const CLONAZEPAM = { medication: "Clonazepam 0,5 mg (comprimido)", catalogId: "med-clonazepam-0-5" };
+const CLONAZEPAM = {
+  medication: "Clonazepam 0,5 mg (comprimido)",
+  catalogId: "med-clonazepam-0-5",
+};
 
 /** Fails the n-th write, as a storage outage in the middle of a grouped issuance would. */
 class FailingNthWriteStore implements ImmutableObjectStore {
@@ -101,7 +107,10 @@ describe("issuePrescriptions (grouped issuance, spec 03 D9)", () => {
       roomId: await clinic.fixtures.room(),
     };
     // The Receita de Controle Especial prints the clinic's phone.
-    await databases.owner.update(clinics).set({ phone: "(73) 3284-1234" }).where(eq(clinics.id, clinic.clinicId));
+    await databases.owner
+      .update(clinics)
+      .set({ phone: "(73) 3284-1234" })
+      .where(eq(clinics.id, clinic.clinicId));
   });
 
   afterAll(async () => {
@@ -130,11 +139,19 @@ describe("issuePrescriptions (grouped issuance, spec 03 D9)", () => {
 
   function issue(
     target: { patientId: string; encounterId: string },
-    input: Omit<IssuePrescriptionsInput, "encounterId" | "patientId" | "idempotencyKey"> & { idempotencyKey?: string },
+    input: Omit<IssuePrescriptionsInput, "encounterId" | "patientId" | "idempotencyKey"> & {
+      idempotencyKey?: string;
+    },
     store: ImmutableObjectStore = documentStore,
     asScope: TenantScope = scope,
   ) {
-    return issuePrescriptions(asScope, doctor, { idempotencyKey: randomUUID(), ...target, ...input }, CLIENT_META, store);
+    return issuePrescriptions(
+      asScope,
+      doctor,
+      { idempotencyKey: randomUUID(), ...target, ...input },
+      CLIENT_META,
+      store,
+    );
   }
 
   async function documentsOf(encounterId: string) {
@@ -154,9 +171,16 @@ describe("issuePrescriptions (grouped issuance, spec 03 D9)", () => {
     });
 
     expect(created).toHaveLength(2);
-    const listed = await listClinicalDocuments(scope, doctor, { encounterId: target.encounterId }, CLIENT_META);
+    const listed = await listClinicalDocuments(
+      scope,
+      doctor,
+      { encounterId: target.encounterId },
+      CLIENT_META,
+    );
     const payloads = new Map(
-      listed.flatMap((document) => ("payload" in document ? [[document.id, document.payload] as const] : [])),
+      listed.flatMap((document) =>
+        "payload" in document ? [[document.id, document.payload] as const] : [],
+      ),
     );
     const [simple, controlled] = created.map((document) => payloads.get(document.id));
     expect(simple).toMatchObject({
@@ -171,14 +195,24 @@ describe("issuePrescriptions (grouped issuance, spec 03 D9)", () => {
       items: [
         {
           medication: SERTRALINE.medication,
-          controlled: { list: "C1", requiredForm: "RECEITA_CONTROLE_ESPECIAL", substanceDcb: "sertralina" },
+          controlled: {
+            list: "C1",
+            requiredForm: "RECEITA_CONTROLE_ESPECIAL",
+            substanceDcb: "sertralina",
+          },
         },
       ],
     });
     expect(controlled?.title).toBeUndefined();
 
     for (const document of created) {
-      const pdf = await downloadClinicalDocumentPdf(scope, doctor, document.id, CLIENT_META, documentStore);
+      const pdf = await downloadClinicalDocumentPdf(
+        scope,
+        doctor,
+        document.id,
+        CLIENT_META,
+        documentStore,
+      );
       expect(pdf.fileKind).toBe("ISSUED_PDF");
       expect(pdf.sha256).toBe(document.pdfSha256);
     }
@@ -206,7 +240,12 @@ describe("issuePrescriptions (grouped issuance, spec 03 D9)", () => {
     const audits = await databases.owner
       .select({ patientId: auditLogs.patientId })
       .from(auditLogs)
-      .where(and(eq(auditLogs.action, "DOCUMENT_LISTED"), eq(auditLogs.userAgent, listingMeta.userAgent)));
+      .where(
+        and(
+          eq(auditLogs.action, "DOCUMENT_LISTED"),
+          eq(auditLogs.userAgent, listingMeta.userAgent),
+        ),
+      );
     expect(audits).toEqual([{ patientId: target.patientId }]);
   });
 
@@ -242,7 +281,9 @@ describe("issuePrescriptions (grouped issuance, spec 03 D9)", () => {
     const [simple, controlled] = created;
     const medications = await medicationsOf(target.patientId);
     expect(
-      [...medications].sort((left, right) => left.medicationName.localeCompare(right.medicationName)),
+      [...medications].sort((left, right) =>
+        left.medicationName.localeCompare(right.medicationName),
+      ),
     ).toEqual([
       {
         medicationName: SERTRALINE.medication,
@@ -300,7 +341,12 @@ describe("issuePrescriptions (grouped issuance, spec 03 D9)", () => {
     });
 
     expect(created).toHaveLength(2);
-    const listed = await listClinicalDocuments(scope, doctor, { encounterId: target.encounterId }, CLIENT_META);
+    const listed = await listClinicalDocuments(
+      scope,
+      doctor,
+      { encounterId: target.encounterId },
+      CLIENT_META,
+    );
     for (const document of listed) {
       expect("payload" in document ? document.payload.safetyReview : null).toEqual({
         alerts: [{ id: acknowledgedAlertIds[0], kind: "DRUG_INTERACTION", severity: "CRITICAL" }],
@@ -334,9 +380,19 @@ describe("issuePrescriptions (grouped issuance, spec 03 D9)", () => {
     const blockedAudits = await databases.owner
       .select({ metadata: auditLogs.metadata })
       .from(auditLogs)
-      .where(and(eq(auditLogs.patientId, target.patientId), eq(auditLogs.action, "CONTROLLED_PRESCRIPTION_BLOCKED")));
+      .where(
+        and(
+          eq(auditLogs.patientId, target.patientId),
+          eq(auditLogs.action, "CONTROLLED_PRESCRIPTION_BLOCKED"),
+        ),
+      );
     expect(blockedAudits).toEqual([
-      { metadata: { encounterId: target.encounterId, blocked: [{ list: "B1", requiredForm: "NOTIFICACAO_RECEITA_B" }] } },
+      {
+        metadata: {
+          encounterId: target.encounterId,
+          blocked: [{ list: "B1", requiredForm: "NOTIFICACAO_RECEITA_B" }],
+        },
+      },
     ]);
   });
 
@@ -369,7 +425,9 @@ describe("issuePrescriptions (grouped issuance, spec 03 D9)", () => {
       const target = await newConsultation();
       const idempotencyKey = randomUUID();
       const issueBoth = () =>
-        issue(target, { idempotencyKey, items: [DIPYRONE, SERTRALINE] }).then((documents) => documents.map((document) => document.id));
+        issue(target, { idempotencyKey, items: [DIPYRONE, SERTRALINE] }).then((documents) =>
+          documents.map((document) => document.id),
+        );
 
       const [a, b] = await raceBehindLock({
         observer: databases.owner,

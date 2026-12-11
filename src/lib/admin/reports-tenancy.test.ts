@@ -74,12 +74,21 @@ describe("daily report and /admin overview of two clinics", () => {
       [siteB, siteA],
     ] as const) {
       const report = await getDailyOperationalReport(own.clinic.scope, own.admin);
-      expect(report.professionals.map((row) => row.professionalId)).toEqual([own.graph.professionalId]);
-      expect(report.professionals.map((row) => row.professionalId)).not.toContain(other.graph.professionalId);
+      expect(report.professionals.map((row) => row.professionalId)).toEqual([
+        own.graph.professionalId,
+      ]);
+      expect(report.professionals.map((row) => row.professionalId)).not.toContain(
+        other.graph.professionalId,
+      );
       expect(report.totals).toMatchObject({ waitingCount: 1, cancelledCount: 1, finishedCount: 0 });
     }
 
-    const exported = await exportDailyOperationalReportCsv(siteB.clinic.scope, siteB.admin, {}, CLIENT_META);
+    const exported = await exportDailyOperationalReportCsv(
+      siteB.clinic.scope,
+      siteB.admin,
+      {},
+      CLIENT_META,
+    );
     expect(exported.report.professionals).toHaveLength(1);
   });
 

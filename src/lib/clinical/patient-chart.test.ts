@@ -12,7 +12,12 @@ import { grantTestChartAccess } from "@/test/chart-access";
 import { doctorActor } from "@/test/test-actors";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { EncounterGraph, TestClinic, TestDatabases } from "@/test/test-clinic";
-import { ChartAccessReasonRequiredError, openEncounterChart, openPatientChart, PatientChart } from "./chart-access";
+import {
+  ChartAccessReasonRequiredError,
+  openEncounterChart,
+  openPatientChart,
+  PatientChart,
+} from "./chart-access";
 import { hydrateClinicalRecords } from "./clinical-record-reads";
 import { signClinicalRecordInTx } from "./clinical-sign";
 import { recordConsultationObservations } from "./consultation-observations-service";
@@ -32,9 +37,26 @@ async function rejection(attempt: Promise<unknown>): Promise<unknown> {
  */
 function forgottenChecksDoNotCompile(tx: TenantTx, actor: AuthActor, patientId: string): void {
   const specialtyPayload = { specialty: "CLINICA_GERAL", schemaVersion: 1 } as const;
-  const record = { id: patientId, patientId, encounterId: patientId, vitalSigns: null, specialtyPayload };
-  const actorMeta = { actorId: actor.userId, actorRole: "DOCTOR", ipAddress: null, userAgent: null };
-  const sync = { documentId: patientId, patientId, professionalId: patientId, issuedAt: new Date(), actor: actorMeta };
+  const record = {
+    id: patientId,
+    patientId,
+    encounterId: patientId,
+    vitalSigns: null,
+    specialtyPayload,
+  };
+  const actorMeta = {
+    actorId: actor.userId,
+    actorRole: "DOCTOR",
+    ipAddress: null,
+    userAgent: null,
+  };
+  const sync = {
+    documentId: patientId,
+    patientId,
+    professionalId: patientId,
+    issuedAt: new Date(),
+    actor: actorMeta,
+  };
   // @ts-expect-error signing, the one-click close's included, writes the chart
   void signClinicalRecordInTx(tx, actor, record.id);
   // @ts-expect-error the measurements of a signature are chart data
@@ -44,7 +66,10 @@ function forgottenChecksDoNotCompile(tx: TenantTx, actor: AuthActor, patientId: 
   // @ts-expect-error an object literal is not a chart: the private field makes the type nominal
   const forged: PatientChart = { patientId, access: { basis: "GRANT", grantId: patientId } };
   // @ts-expect-error the constructor needs the proof only chart-access holds
-  const constructed = new PatientChart(Symbol("PatientChart"), patientId, { basis: "GRANT", grantId: patientId });
+  const constructed = new PatientChart(Symbol("PatientChart"), patientId, {
+    basis: "GRANT",
+    grantId: patientId,
+  });
   // @ts-expect-error reading records by patient id alone skips the chart
   void hydrateClinicalRecords(tx, patientId, undefined);
   // @ts-expect-error the prescription safety facts are chart data too
@@ -93,7 +118,9 @@ describe("PatientChart: the only key to a patient's clinical data (spec 03, tick
   });
 
   it("refuses without a basis with 403 CHART_ACCESS_REASON_REQUIRED, audited although the transaction rolls back", async () => {
-    const error = await rejection(clinic.scope.run((tx) => openPatientChart(tx, colleague, graph.patientId)));
+    const error = await rejection(
+      clinic.scope.run((tx) => openPatientChart(tx, colleague, graph.patientId)),
+    );
 
     expect(error).toBeInstanceOf(ChartAccessReasonRequiredError);
     expect(error).toBeInstanceOf(AuthorizationError);
@@ -104,7 +131,9 @@ describe("PatientChart: the only key to a patient's clinical data (spec 03, tick
   });
 
   it("answers 404 for a patient the clinic does not have, before asking for a reason", async () => {
-    const error = await rejection(clinic.scope.run((tx) => openPatientChart(tx, colleague, generateUuidV7())));
+    const error = await rejection(
+      clinic.scope.run((tx) => openPatientChart(tx, colleague, generateUuidV7())),
+    );
 
     expect(error).toBeInstanceOf(PatientNotFoundError);
   });
@@ -120,7 +149,9 @@ describe("PatientChart: the only key to a patient's clinical data (spec 03, tick
 
     const own = await clinic.scope.run((tx) => openEncounterChart(tx, owner, encounterId));
     expect(own?.patientId).toBe(patientId);
-    expect(await clinic.scope.run((tx) => openEncounterChart(tx, owner, generateUuidV7()))).toBeUndefined();
+    expect(
+      await clinic.scope.run((tx) => openEncounterChart(tx, owner, generateUuidV7())),
+    ).toBeUndefined();
     expect(
       await rejection(clinic.scope.run((tx) => openEncounterChart(tx, colleague, encounterId))),
     ).toBeInstanceOf(ChartAccessReasonRequiredError);

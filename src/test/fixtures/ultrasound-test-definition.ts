@@ -48,7 +48,11 @@ export function testUltrasoundDefinition(suffix: string): UltrasoundExamDefiniti
       },
     ],
     groups: [{ id: "lesion", itemLabelPt: "Lesão", maxItems: 5 }],
-    measurements: [dimension("length", "Comprimento"), dimension("width", "Largura"), dimension("depth", "Espessura")],
+    measurements: [
+      dimension("length", "Comprimento"),
+      dimension("width", "Largura"),
+      dimension("depth", "Espessura"),
+    ],
     formulas: [
       {
         id: "lesion_volume",
@@ -129,7 +133,10 @@ export function testUltrasoundDefinition(suffix: string): UltrasoundExamDefiniti
         id: "overall",
         labelPt: "Classificação geral",
         groupId: null,
-        categories: [category("G0", "Negativo", null), category("G1", "Achado benigno", "Controle clínico.")],
+        categories: [
+          category("G0", "Negativo", null),
+          category("G1", "Achado benigno", "Controle clínico."),
+        ],
       },
     ],
   };

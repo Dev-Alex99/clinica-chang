@@ -133,9 +133,16 @@ function summaryVariantOf(actor: AuthActor): SummaryVariant {
   });
 }
 
-async function loadVisit(tx: TenantTx, patientId: string, encounterId: string): Promise<PatientSummaryVisit> {
+async function loadVisit(
+  tx: TenantTx,
+  patientId: string,
+  encounterId: string,
+): Promise<PatientSummaryVisit> {
   const [row] = await tx
-    .select({ appointmentType: appointments.appointmentType, receptionNote: appointments.notesReception })
+    .select({
+      appointmentType: appointments.appointmentType,
+      receptionNote: appointments.notesReception,
+    })
     .from(encounters)
     .leftJoin(appointments, eq(encounters.appointmentId, appointments.id))
     .where(and(eq(encounters.id, encounterId), eq(encounters.patientId, patientId)))
@@ -173,7 +180,9 @@ async function loadLastMedicalVisit(
         eq(clinicalRecords.patientId, patientId),
         eq(clinicalRecords.status, "SIGNED"),
         eq(specialties.recordDomain, "MEDICAL"),
-        ...(currentEncounterId === undefined ? [] : [ne(clinicalRecords.encounterId, currentEncounterId)]),
+        ...(currentEncounterId === undefined
+          ? []
+          : [ne(clinicalRecords.encounterId, currentEncounterId)]),
       ),
     )
     .orderBy(desc(clinicalRecords.signedAt))
@@ -203,28 +212,44 @@ async function selectFlaggedExamOrderIds(
   const series = await selectObservationSeries(tx, chart, { category: "LAB" });
   const points = series.flatMap((entry) => entry.points);
   const ordersWhere = (flagged: (point: (typeof points)[number]) => boolean): ReadonlySet<string> =>
-    new Set(points.flatMap((point) => (point.examOrderId !== null && flagged(point) ? [point.examOrderId] : [])));
+    new Set(
+      points.flatMap((point) =>
+        point.examOrderId !== null && flagged(point) ? [point.examOrderId] : [],
+      ),
+    );
   return {
     abnormal: ordersWhere((point) => isAbnormalInterpretation(point.interpretation)),
     critical: ordersWhere((point) => isCriticalInterpretation(point.interpretation)),
   };
 }
 
-async function loadPendingResults(tx: TenantTx, chart: PatientChart): Promise<PatientSummaryMedical["pendingResults"]> {
+async function loadPendingResults(
+  tx: TenantTx,
+  chart: PatientChart,
+): Promise<PatientSummaryMedical["pendingResults"]> {
   const { patientId } = chart;
-  const open = and(eq(examOrders.patientId, patientId), inArray(examOrders.status, ["PENDING", "RESULT_RECEIVED"]));
+  const open = and(
+    eq(examOrders.patientId, patientId),
+    inArray(examOrders.status, ["PENDING", "RESULT_RECEIVED"]),
+  );
   const counts = await tx
     .select({ status: examOrders.status, total: count() })
     .from(examOrders)
     .where(open)
     .groupBy(examOrders.status);
   const recent = await tx
-    .select({ examOrderId: examOrders.id, examName: examOrders.examName, status: examOrders.status, resultDate: examOrders.resultDate })
+    .select({
+      examOrderId: examOrders.id,
+      examName: examOrders.examName,
+      status: examOrders.status,
+      resultDate: examOrders.resultDate,
+    })
     .from(examOrders)
     .where(open)
     .orderBy(desc(examOrders.createdAt))
     .limit(RECENT_PENDING_RESULTS);
-  const totalOf = (status: ExamOrderStatus): number => counts.find((row) => row.status === status)?.total ?? 0;
+  const totalOf = (status: ExamOrderStatus): number =>
+    counts.find((row) => row.status === status)?.total ?? 0;
   const { abnormal, critical } = await selectFlaggedExamOrderIds(tx, chart);
   return {
     awaitingResult: totalOf("PENDING"),
@@ -256,7 +281,12 @@ async function loadMedicalBranch(
       notes: patientConditions.notes,
     })
     .from(patientConditions)
-    .where(and(eq(patientConditions.patientId, patientId), eq(patientConditions.clinicalStatus, "ACTIVE")))
+    .where(
+      and(
+        eq(patientConditions.patientId, patientId),
+        eq(patientConditions.clinicalStatus, "ACTIVE"),
+      ),
+    )
     .orderBy(desc(patientConditions.createdAt));
   const medications = await selectCurrentMedications(tx, patientId);
   const pendingResults = await loadPendingResults(tx, chart);
@@ -295,7 +325,9 @@ async function loadPsychologyBranch(
           eq(psychologyRecords.patientId, patientId),
           eq(psychologyRecords.psychologistId, psychologistId),
           eq(psychologyRecords.status, "SIGNED"),
-          ...(currentEncounterId === undefined ? [] : [ne(psychologyRecords.encounterId, currentEncounterId)]),
+          ...(currentEncounterId === undefined
+            ? []
+            : [ne(psychologyRecords.encounterId, currentEncounterId)]),
         ),
       )
       .orderBy(desc(psychologyRecords.signedAt))

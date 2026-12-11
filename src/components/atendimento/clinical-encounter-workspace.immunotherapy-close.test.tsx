@@ -37,7 +37,12 @@ function fakeApi(): unknown[] {
       if (url === IMMUNOTHERAPY_URL) {
         return jsonResponse({
           data: {
-            pendingReactions: [{ doseId: "0193a1b2-0000-7000-8000-0000000000d1", observationEndsAt: "2026-12-10T12:40:00.000Z" }],
+            pendingReactions: [
+              {
+                doseId: "0193a1b2-0000-7000-8000-0000000000d1",
+                observationEndsAt: "2026-12-10T12:40:00.000Z",
+              },
+            ],
             nextDoseDate: "2026-12-17",
           },
         });
@@ -45,7 +50,11 @@ function fakeApi(): unknown[] {
       if (url === CLOSE_URL) {
         closes.push(JSON.parse(String(init?.body)));
         return jsonResponse({
-          data: { encounter: { id: ENCOUNTER_ID, status: "FINISHED", version: 4 }, nextCalled: null, callNextFailed: false },
+          data: {
+            encounter: { id: ENCOUNTER_ID, status: "FINISHED", version: 4 },
+            nextCalled: null,
+            callNextFailed: false,
+          },
         });
       }
       return emptySidePanelResponse(url);
@@ -67,13 +76,20 @@ describe("One-click close with immunotherapy in observation (spec 04, D7)", () =
     await user.click(await screen.findByRole("textbox", { name: "S — Subjetivo" }));
 
     await user.click(screen.getByRole("button", { name: "Assinar, finalizar e chamar próximo" }));
-    const dialog = await screen.findByRole("dialog", { name: "Assinar, finalizar e chamar próximo" });
+    const dialog = await screen.findByRole("dialog", {
+      name: "Assinar, finalizar e chamar próximo",
+    });
 
     const warning = within(dialog).getByRole("note", { name: "Imunoterapia em observação" });
     expect(warning.textContent).toContain("Paciente em observação até 09:40");
-    expect(within(dialog).getByRole("spinbutton", { name: "Retorno em dias" })).toHaveProperty("value", "7");
+    expect(within(dialog).getByRole("spinbutton", { name: "Retorno em dias" })).toHaveProperty(
+      "value",
+      "7",
+    );
     within(dialog).getByText("Próxima aplicação de imunoterapia: 17/12/2026");
-    await user.click(within(dialog).getByRole("button", { name: "Assinar, finalizar e chamar próximo" }));
+    await user.click(
+      within(dialog).getByRole("button", { name: "Assinar, finalizar e chamar próximo" }),
+    );
 
     await vi.waitFor(() => {
       expect(closes).toEqual([expect.objectContaining({ followUp: { days: 7 } })]);

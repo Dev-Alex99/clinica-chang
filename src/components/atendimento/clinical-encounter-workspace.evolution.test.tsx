@@ -1,7 +1,12 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { encounter, fakeWorkspaceApi, PATIENT_ID, serverDraftRecord } from "@/test/fixtures/clinical-workspace";
+import {
+  encounter,
+  fakeWorkspaceApi,
+  PATIENT_ID,
+  serverDraftRecord,
+} from "@/test/fixtures/clinical-workspace";
 import { renderInClinic } from "@/test/render-in-clinic";
 import { ClinicalEncounterWorkspace } from "./clinical-encounter-workspace";
 
@@ -12,7 +17,9 @@ vi.mock("next/navigation", () => ({
 const OBSERVATIONS_PATH = `/api/v1/patients/${PATIENT_ID}/observations`;
 
 function observationRequests(): number {
-  return vi.mocked(fetch).mock.calls.filter(([input]) => String(input).startsWith(OBSERVATIONS_PATH)).length;
+  return vi
+    .mocked(fetch)
+    .mock.calls.filter(([input]) => String(input).startsWith(OBSERVATIONS_PATH)).length;
 }
 
 describe("Evolução tab of the workspace (spec 04, D3)", () => {

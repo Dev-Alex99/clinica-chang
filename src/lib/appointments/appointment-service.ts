@@ -57,10 +57,7 @@ export {
   InvalidAppointmentTransitionError,
 } from "@/lib/appointments/appointment-transitions";
 
-const INACTIVE_APPOINTMENT_STATUSES: readonly AppointmentStatus[] = [
-  "CANCELLED",
-  "NO_SHOW",
-];
+const INACTIVE_APPOINTMENT_STATUSES: readonly AppointmentStatus[] = ["CANCELLED", "NO_SHOW"];
 
 export interface AppointmentListItem {
   readonly id: string;
@@ -203,10 +200,7 @@ export async function listAppointments(
   return rows.map((row) => ({
     id: row.id,
     patientId: row.patientId,
-    patientDisplayName: resolvePatientDisplayName(
-      row.patientFullName,
-      row.patientSocialName,
-    ),
+    patientDisplayName: resolvePatientDisplayName(row.patientFullName, row.patientSocialName),
     professionalId: row.professionalId,
     professionalName: row.professionalName,
     specialtyId: row.specialtyId,
@@ -420,8 +414,7 @@ export async function updateAppointment(
         fromStatus: existing.status,
         toStatus: nextStatus,
         message: `Appointment ${appointmentId} in status ${existing.status} cannot be modified`,
-        userMessagePtBr:
-          "Este agendamento não pode mais ser alterado no status atual.",
+        userMessagePtBr: "Este agendamento não pode mais ser alterado no status atual.",
       });
     }
 
@@ -433,10 +426,8 @@ export async function updateAppointment(
     const nextScheduledStart = parsed.scheduledStart ?? existing.scheduledStart;
     const nextScheduledEnd = parsed.scheduledEnd ?? existing.scheduledEnd;
     const nextAppointmentType: AppointmentType =
-      parsed.appointmentType ??
-      (parsed.isWalkIn === true ? "WALK_IN" : existing.appointmentType);
-    const nextNotesReception =
-      parsed.notes !== undefined ? parsed.notes : existing.notesReception;
+      parsed.appointmentType ?? (parsed.isWalkIn === true ? "WALK_IN" : existing.appointmentType);
+    const nextNotesReception = parsed.notes !== undefined ? parsed.notes : existing.notesReception;
     const nextCancellationReason =
       parsed.cancellationReason !== undefined
         ? parsed.cancellationReason

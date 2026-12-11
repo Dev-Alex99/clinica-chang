@@ -11,7 +11,11 @@ import type { ClassificationDefinition } from "../classification";
 
 const TISSUE_DIAGNOSIS = "Diagnóstico tecidual (biópsia).";
 
-export function acrBiradsClassification(id: string, labelPt: string, groupId: string | null): ClassificationDefinition {
+export function acrBiradsClassification(
+  id: string,
+  labelPt: string,
+  groupId: string | null,
+): ClassificationDefinition {
   return {
     kind: "categorical",
     id,
@@ -63,7 +67,8 @@ export function acrBiradsClassification(id: string, labelPt: string, groupId: st
       {
         code: "4B",
         labelPt: "BI-RADS 4B — Suspeita moderada",
-        descriptionPt: "Suspeição moderada de malignidade. Probabilidade de malignidade > 10% e ≤ 50%.",
+        descriptionPt:
+          "Suspeição moderada de malignidade. Probabilidade de malignidade > 10% e ≤ 50%.",
         recommendationPt: TISSUE_DIAGNOSIS,
       },
       {

@@ -1,10 +1,6 @@
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import {
-  patientMedications,
-  professionals,
-  users,
-} from "@/db/schema";
+import { patientMedications, professionals, users } from "@/db/schema";
 import type { PatientMedication } from "@/db/schema";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
@@ -44,16 +40,10 @@ const optionalNullableText = (maxLength: number) =>
 
 const optionalNullableIsoDateSchema = z.preprocess(
   normalizeOptionalText,
-  z
-    .string()
-    .regex(ISO_DATE_REGEX, "Data deve estar no formato AAAA-MM-DD.")
-    .nullable()
-    .optional(),
+  z.string().regex(ISO_DATE_REGEX, "Data deve estar no formato AAAA-MM-DD.").nullable().optional(),
 );
 
-export const medicationIdParamSchema = z
-  .string()
-  .uuid("Identificador do medicamento inválido.");
+export const medicationIdParamSchema = z.string().uuid("Identificador do medicamento inválido.");
 
 export const createMedicationSchema = z.object({
   medicationName: z
@@ -128,10 +118,7 @@ function resolveActorRole(actor: AuthActor): string {
   return actor.activeRole ?? actor.roles[0] ?? "UNKNOWN";
 }
 
-function requireActorProfessionalId(
-  actor: AuthActor,
-  action: "create" | "update",
-): string {
+function requireActorProfessionalId(actor: AuthActor, action: "create" | "update"): string {
   if (actor.professionalId === null || actor.professionalId.trim().length === 0) {
     throw new AuthorizationError({
       actorId: actor.userId,
@@ -198,10 +185,7 @@ export async function listPatientMedications(
         signatureTitlePt: professionals.signatureTitlePt,
       })
       .from(patientMedications)
-      .innerJoin(
-        professionals,
-        eq(patientMedications.recordedByProfessionalId, professionals.id),
-      )
+      .innerJoin(professionals, eq(patientMedications.recordedByProfessionalId, professionals.id))
       .innerJoin(users, eq(professionals.userId, users.id))
       .where(eq(patientMedications.patientId, chart.patientId))
       .orderBy(desc(patientMedications.isActive), desc(patientMedications.createdAt));

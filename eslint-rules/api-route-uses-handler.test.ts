@@ -53,7 +53,13 @@ describe("every /api/v1 route method goes through apiHandler", () => {
   });
 
   it("only applies to /api/v1 route files", async () => {
-    const code = [header, "export async function GET(): Promise<NextResponse> {", "  return NextResponse.json({});", "}", ""].join("\n");
+    const code = [
+      header,
+      "export async function GET(): Promise<NextResponse> {",
+      "  return NextResponse.json({});",
+      "}",
+      "",
+    ].join("\n");
 
     expect(await findings(code, "src/app/api/public/example/route.ts")).toBe(0);
     expect(await findings(code, "src/app/api/v1/example/helpers.ts")).toBe(0);
@@ -61,7 +67,9 @@ describe("every /api/v1 route method goes through apiHandler", () => {
 });
 
 describe("api-route-uses-handler closes the export bypasses (RuleTester)", () => {
-  const tester = new RuleTester({ languageOptions: { ecmaVersion: "latest", sourceType: "module" } });
+  const tester = new RuleTester({
+    languageOptions: { ecmaVersion: "latest", sourceType: "module" },
+  });
   const lines = (...source: string[]) => source.join("\n");
   const imported = 'import { apiHandler } from "@/lib/http/api-handler";';
   const wrap = (method: string) => ({ messageId: "wrap", data: { method } });
@@ -73,7 +81,11 @@ describe("api-route-uses-handler closes the export bypasses (RuleTester)", () =>
         'import { apiHandler as wrapRoute } from "@/lib/http/api-handler";',
         'export const GET = wrapRoute("GET /x", async () => new Response());',
       ),
-      lines(imported, 'const list = apiHandler("GET /x", async () => new Response());', "export { list as GET };"),
+      lines(
+        imported,
+        'const list = apiHandler("GET /x", async () => new Response());',
+        "export { list as GET };",
+      ),
       'export * as helpers from "./helpers";',
     ],
     invalid: [
@@ -95,16 +107,25 @@ describe("api-route-uses-handler closes the export bypasses (RuleTester)", () =>
       { code: 'export { GET } from "@/lib/x/handlers";', errors: [wrap("GET")] },
       { code: 'export { list as POST } from "@/lib/x/handlers";', errors: [wrap("POST")] },
       {
-        code: lines('import { handlers } from "./h";', "export const { GET, POST: post, ...rest } = handlers;"),
+        code: lines(
+          'import { handlers } from "./h";',
+          "export const { GET, POST: post, ...rest } = handlers;",
+        ),
         errors: [wrap("GET")],
       },
-      { code: lines('import { handlers } from "./h";', "export const { a: POST } = handlers;"), errors: [wrap("POST")] },
       {
-        code: lines(imported, "const list = async () => new Response();", "export { list as GET };"),
+        code: lines('import { handlers } from "./h";', "export const { a: POST } = handlers;"),
+        errors: [wrap("POST")],
+      },
+      {
+        code: lines(
+          imported,
+          "const list = async () => new Response();",
+          "export { list as GET };",
+        ),
         errors: [wrap("GET")],
       },
       { code: "export class GET {}", errors: [wrap("GET")] },
     ],
   });
 });
-

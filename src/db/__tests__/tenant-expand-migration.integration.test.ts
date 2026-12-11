@@ -20,7 +20,10 @@ function expandDatabaseUrl(testDatabaseUrl: string): string {
 }
 
 /** Builds the database at the pre-tenancy state; `seed` runs against that old schema. */
-function databaseBeforeExpand(databaseUrl: string, seed: (client: Client) => Promise<void>): Promise<void> {
+function databaseBeforeExpand(
+  databaseUrl: string,
+  seed: (client: Client) => Promise<void>,
+): Promise<void> {
   return databaseAtMigration(databaseUrl, PRE_TENANCY_TAG, seed);
 }
 
@@ -56,7 +59,10 @@ async function seedDemoData(client: Client, ids: DemoIds): Promise<void> {
          ($2, 'expand.psych@clinicachang.local', $3, 'Dra. Psicóloga Demo')`,
       [ids.userId, ids.psychologistId, DUMMY_HASH],
     ],
-    [`INSERT INTO user_roles (id, user_id, role) VALUES ($1, $2, 'DOCTOR')`, [generateUuidV7(), ids.userId]],
+    [
+      `INSERT INTO user_roles (id, user_id, role) VALUES ($1, $2, 'DOCTOR')`,
+      [generateUuidV7(), ids.userId],
+    ],
     [`INSERT INTO rooms (id, code, name_pt) VALUES ($1, 'CONS-01', 'Consultório 1')`, [ids.roomId]],
     [
       `INSERT INTO specialties (id, code, name_pt, record_domain) VALUES ($1, 'GENERAL_MEDICINE', 'Clínica Geral', 'MEDICAL')`,
@@ -75,7 +81,15 @@ async function seedDemoData(client: Client, ids: DemoIds): Promise<void> {
     [
       `INSERT INTO encounters (id, patient_id, professional_id, specialty_id, room_id, queue_number, checked_in_by, status)
        VALUES ($1, $3, $4, $5, $6, 'A001', $7, 'FINISHED'), ($2, $3, $4, $5, $6, 'A002', $7, 'FINISHED')`,
-      [ids.encounterId, ids.psychologyEncounterId, ids.patientId, ids.professionalId, ids.specialtyId, ids.roomId, ids.userId],
+      [
+        ids.encounterId,
+        ids.psychologyEncounterId,
+        ids.patientId,
+        ids.professionalId,
+        ids.specialtyId,
+        ids.roomId,
+        ids.userId,
+      ],
     ],
     [
       `INSERT INTO clinical_records (id, encounter_id, patient_id, professional_id, specialty_id, schema_version,
@@ -147,132 +161,136 @@ async function enabledTriggers(client: Client): Promise<readonly string[]> {
   return result.rows.map((row) => row.name);
 }
 
-describe("expand migration of an existing single-clinic database", { timeout: MIGRATION_TEST_TIMEOUT_MS }, () => {
-  let databaseUrl: string;
+describe(
+  "expand migration of an existing single-clinic database",
+  { timeout: MIGRATION_TEST_TIMEOUT_MS },
+  () => {
+    let databaseUrl: string;
 
-  beforeAll(() => {
-    databaseUrl = expandDatabaseUrl(inject("testDatabaseUrl"));
-  });
-
-  afterAll(async () => {
-    await dropDatabase(databaseUrl);
-  }, MIGRATION_TEST_TIMEOUT_MS);
-
-  it("puts every existing row in clinic nº 1 without UPDATEs and keeps the immutability triggers", async () => {
-    const ids: DemoIds = {
-      userId: generateUuidV7(),
-      professionalId: generateUuidV7(),
-      psychologistId: generateUuidV7(),
-      roomId: generateUuidV7(),
-      specialtyId: generateUuidV7(),
-      patientId: generateUuidV7(),
-      encounterId: generateUuidV7(),
-      psychologyEncounterId: generateUuidV7(),
-      signedRecordId: generateUuidV7(),
-      addendumId: generateUuidV7(),
-      signedPsychologyRecordId: generateUuidV7(),
-      documentId: generateUuidV7(),
-      documentFileId: generateUuidV7(),
-      auditLogId: generateUuidV7(),
-    };
-    let versionsBefore: Record<string, string> = {};
-    let triggersBefore: readonly string[] = [];
-    await databaseBeforeExpand(databaseUrl, async (client) => {
-      await seedDemoData(client, ids);
-      versionsBefore = await rowVersions(client, ids);
-      triggersBefore = await enabledTriggers(client);
+    beforeAll(() => {
+      databaseUrl = expandDatabaseUrl(inject("testDatabaseUrl"));
     });
 
-    await migrateToLatest(databaseUrl);
+    afterAll(async () => {
+      await dropDatabase(databaseUrl);
+    }, MIGRATION_TEST_TIMEOUT_MS);
 
-    const client = new Client({ connectionString: databaseUrl });
-    await client.connect();
-    try {
-      const tables = await client.query<{ table_name: string }>(
-        `SELECT table_name FROM information_schema.columns
+    it("puts every existing row in clinic nº 1 without UPDATEs and keeps the immutability triggers", async () => {
+      const ids: DemoIds = {
+        userId: generateUuidV7(),
+        professionalId: generateUuidV7(),
+        psychologistId: generateUuidV7(),
+        roomId: generateUuidV7(),
+        specialtyId: generateUuidV7(),
+        patientId: generateUuidV7(),
+        encounterId: generateUuidV7(),
+        psychologyEncounterId: generateUuidV7(),
+        signedRecordId: generateUuidV7(),
+        addendumId: generateUuidV7(),
+        signedPsychologyRecordId: generateUuidV7(),
+        documentId: generateUuidV7(),
+        documentFileId: generateUuidV7(),
+        auditLogId: generateUuidV7(),
+      };
+      let versionsBefore: Record<string, string> = {};
+      let triggersBefore: readonly string[] = [];
+      await databaseBeforeExpand(databaseUrl, async (client) => {
+        await seedDemoData(client, ids);
+        versionsBefore = await rowVersions(client, ids);
+        triggersBefore = await enabledTriggers(client);
+      });
+
+      await migrateToLatest(databaseUrl);
+
+      const client = new Client({ connectionString: databaseUrl });
+      await client.connect();
+      try {
+        const tables = await client.query<{ table_name: string }>(
+          `SELECT table_name FROM information_schema.columns
          WHERE table_schema = 'public' AND column_name = 'clinic_id' ORDER BY 1`,
-      );
-      const outsideClinicOne: string[] = [];
-      let rowsInClinicOne = 0;
-      for (const { table_name: table } of tables.rows) {
-        const counts = await client.query<{ total: number; other: number }>(
-          `SELECT count(*)::int AS total,
+        );
+        const outsideClinicOne: string[] = [];
+        let rowsInClinicOne = 0;
+        for (const { table_name: table } of tables.rows) {
+          const counts = await client.query<{ total: number; other: number }>(
+            `SELECT count(*)::int AS total,
                   count(*) FILTER (WHERE clinic_id IS DISTINCT FROM $1)::int AS other
            FROM ${table}`,
+            [LEGACY_CLINIC_ID],
+          );
+          rowsInClinicOne += counts.rows[0]?.total ?? 0;
+          if ((counts.rows[0]?.other ?? 0) > 0) {
+            outsideClinicOne.push(table);
+          }
+        }
+
+        expect(tables.rows.length).toBeGreaterThan(25);
+        expect(rowsInClinicOne).toBeGreaterThanOrEqual(14);
+        expect(outsideClinicOne).toEqual([]);
+        expect(await rowVersions(client, ids)).toEqual(versionsBefore);
+        // Every trigger of before the expand is still there and enabled; later migrations may add more.
+        expect(await enabledTriggers(client)).toEqual(expect.arrayContaining([...triggersBefore]));
+        expect(triggersBefore).toEqual(
+          expect.arrayContaining([
+            "clinical_records.trg_clinical_records_immutable:O",
+            "clinical_documents.trg_clinical_documents_immutable:O",
+            "audit_logs.trg_audit_logs_append_only:O",
+          ]),
+        );
+
+        const clinic = await client.query(
+          `SELECT slug, display_name, cnpj, cnes, address_street, city, phone, email, verification_prefix, status
+         FROM clinics WHERE id = $1`,
           [LEGACY_CLINIC_ID],
         );
-        rowsInClinicOne += counts.rows[0]?.total ?? 0;
-        if ((counts.rows[0]?.other ?? 0) > 0) {
-          outsideClinicOne.push(table);
-        }
+        expect(clinic.rows).toEqual([
+          {
+            slug: "clinica-chang",
+            display_name: "Clínica Demo",
+            cnpj: "00.000.000/0001-00",
+            cnes: "1234567",
+            address_street: "Rua Demo, 1 - Centro",
+            city: "Itabuna/BA",
+            phone: "7333330000",
+            email: "contato@demo.local",
+            verification_prefix: "CC",
+            status: "ACTIVE",
+          },
+        ]);
+      } finally {
+        await client.end();
       }
+    });
 
-      expect(tables.rows.length).toBeGreaterThan(25);
-      expect(rowsInClinicOne).toBeGreaterThanOrEqual(14);
-      expect(outsideClinicOne).toEqual([]);
-      expect(await rowVersions(client, ids)).toEqual(versionsBefore);
-      // Every trigger of before the expand is still there and enabled; later migrations may add more.
-      expect(await enabledTriggers(client)).toEqual(expect.arrayContaining([...triggersBefore]));
-      expect(triggersBefore).toEqual(
-        expect.arrayContaining([
-          "clinical_records.trg_clinical_records_immutable:O",
-          "clinical_documents.trg_clinical_documents_immutable:O",
-          "audit_logs.trg_audit_logs_append_only:O",
-        ]),
-      );
+    it("gives clinic nº 1 the branding the PDFs print today when no settings were saved", async () => {
+      await databaseBeforeExpand(databaseUrl, async () => {});
 
-      const clinic = await client.query(
-        `SELECT slug, display_name, cnpj, cnes, address_street, city, phone, email, verification_prefix, status
-         FROM clinics WHERE id = $1`,
-        [LEGACY_CLINIC_ID],
-      );
-      expect(clinic.rows).toEqual([
-        {
-          slug: "clinica-chang",
-          display_name: "Clínica Demo",
-          cnpj: "00.000.000/0001-00",
-          cnes: "1234567",
-          address_street: "Rua Demo, 1 - Centro",
-          city: "Itabuna/BA",
-          phone: "7333330000",
-          email: "contato@demo.local",
-          verification_prefix: "CC",
-          status: "ACTIVE",
-        },
-      ]);
-    } finally {
-      await client.end();
-    }
-  });
+      await migrateToLatest(databaseUrl);
 
-  it("gives clinic nº 1 the branding the PDFs print today when no settings were saved", async () => {
-    await databaseBeforeExpand(databaseUrl, async () => {});
-
-    await migrateToLatest(databaseUrl);
-
-    const client = new Client({ connectionString: databaseUrl });
-    await client.connect();
-    try {
-      const clinic = await client.query(
-        `SELECT display_name, cnpj, address_street, address_number, address_neighborhood, address_cep,
+      const client = new Client({ connectionString: databaseUrl });
+      await client.connect();
+      try {
+        const clinic = await client.query(
+          `SELECT display_name, cnpj, address_street, address_number, address_neighborhood, address_cep,
                 address_uf, city, verification_prefix
          FROM clinics`,
-      );
-      expect(clinic.rows).toEqual([
-        {
-          display_name: "Clínica Chang",
-          cnpj: "51.534.778/0001-11",
-          address_street: "Rua Roque Reinaldo",
-          address_number: "11",
-          address_neighborhood: "Ruy Falcão",
-          address_cep: "45890000",
-          address_uf: "BA",
-          city: "Pau Brasil",
-          verification_prefix: "CC",
-        },
-      ]);
-    } finally {
-      await client.end();
-    }
-  });
-});
+        );
+        expect(clinic.rows).toEqual([
+          {
+            display_name: "Clínica Chang",
+            cnpj: "51.534.778/0001-11",
+            address_street: "Rua Roque Reinaldo",
+            address_number: "11",
+            address_neighborhood: "Ruy Falcão",
+            address_cep: "45890000",
+            address_uf: "BA",
+            city: "Pau Brasil",
+            verification_prefix: "CC",
+          },
+        ]);
+      } finally {
+        await client.end();
+      }
+    });
+  },
+);

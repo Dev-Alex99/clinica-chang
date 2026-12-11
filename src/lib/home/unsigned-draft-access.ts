@@ -9,7 +9,10 @@ import { openPatientChart, resolveChartAccess } from "@/lib/clinical/chart-acces
 import type { GrantedChartAccess } from "@/lib/clinical/chart-access";
 import { insertChartAccessGrant } from "@/lib/clinical/chart-access-service";
 import { isDoctorWithCrm, isPsychologistWithCrp } from "@/lib/consents/consent-access";
-import { EncounterNotFoundError, EncounterValidationError } from "@/lib/encounters/encounter-errors";
+import {
+  EncounterNotFoundError,
+  EncounterValidationError,
+} from "@/lib/encounters/encounter-errors";
 import { selectUnsignedPsychologySessions } from "@/lib/psychology/psychology-inbox";
 
 export interface UnsignedDraftAccess {
@@ -74,7 +77,10 @@ export async function openOwnDraftForCompletion(
   }
   const parsedId = encounterIdSchema.safeParse(rawEncounterId);
   if (!parsedId.success) {
-    throw new EncounterValidationError("Invalid encounter ID format", "Identificador de atendimento inválido.");
+    throw new EncounterValidationError(
+      "Invalid encounter ID format",
+      "Identificador de atendimento inválido.",
+    );
   }
   const encounterId = parsedId.data;
 
@@ -90,11 +96,19 @@ export async function openOwnDraftForCompletion(
     const isOwnDraft =
       encounter.professionalId === professionalId &&
       (await hasOwnUnsignedDraft(tx, actor, professionalId, encounterId));
-    if (isOwnDraft && (await resolveChartAccess(tx, actor, encounter.patientId, now)).basis === "NONE") {
+    if (
+      isOwnDraft &&
+      (await resolveChartAccess(tx, actor, encounter.patientId, now)).basis === "NONE"
+    ) {
       await insertChartAccessGrant(
         tx,
         actor,
-        { professionalId, patientId: encounter.patientId, reasonCode: "CONTINUITY_OF_CARE", reasonNote: null },
+        {
+          professionalId,
+          patientId: encounter.patientId,
+          reasonCode: "CONTINUITY_OF_CARE",
+          reasonNote: null,
+        },
         clientMeta,
         now,
         { encounterId, implicitBasis: "OWN_UNSIGNED_DRAFT" },

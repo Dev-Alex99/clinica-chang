@@ -1,12 +1,6 @@
 import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import {
-  ciap2Codes,
-  cid10Codes,
-  patientConditions,
-  professionals,
-  users,
-} from "@/db/schema";
+import { ciap2Codes, cid10Codes, patientConditions, professionals, users } from "@/db/schema";
 import type { PatientCondition } from "@/db/schema";
 import { CONDITION_STATUSES } from "@/db/schema/enums";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
@@ -60,11 +54,7 @@ const optionalNullableClinicalCodeSchema = z.preprocess(
 
 const optionalNullableIsoDateSchema = z.preprocess(
   normalizeOptionalText,
-  z
-    .string()
-    .regex(ISO_DATE_REGEX, "Data deve estar no formato AAAA-MM-DD.")
-    .nullable()
-    .optional(),
+  z.string().regex(ISO_DATE_REGEX, "Data deve estar no formato AAAA-MM-DD.").nullable().optional(),
 );
 
 export const conditionIdParamSchema = z
@@ -156,10 +146,7 @@ function resolveActorRole(actor: AuthActor): string {
   return actor.activeRole ?? actor.roles[0] ?? "UNKNOWN";
 }
 
-function requireActorProfessionalId(
-  actor: AuthActor,
-  action: "create" | "update",
-): string {
+function requireActorProfessionalId(actor: AuthActor, action: "create" | "update"): string {
   if (actor.professionalId === null || actor.professionalId.trim().length === 0) {
     throw new AuthorizationError({
       actorId: actor.userId,
@@ -184,9 +171,7 @@ async function validateConditionCatalogCodes(
       .limit(1);
 
     if (existingCid === undefined) {
-      throw new ClinicalValidationError(
-        `Código CID-10 não encontrado no catálogo: ${cid10Code}.`,
-      );
+      throw new ClinicalValidationError(`Código CID-10 não encontrado no catálogo: ${cid10Code}.`);
     }
   }
 
@@ -198,9 +183,7 @@ async function validateConditionCatalogCodes(
       .limit(1);
 
     if (existingCiap === undefined) {
-      throw new ClinicalValidationError(
-        `Código CIAP-2 não encontrado no catálogo: ${ciap2Code}.`,
-      );
+      throw new ClinicalValidationError(`Código CIAP-2 não encontrado no catálogo: ${ciap2Code}.`);
     }
   }
 }

@@ -91,7 +91,9 @@ function measure() {
     if (casts > 0) {
       measured.apiJsonCasts[relativePath] = casts;
     }
-    const rawImports = result.messages.filter((message) => message.ruleId === RAW_DB_IMPORT_RULE).length;
+    const rawImports = result.messages.filter(
+      (message) => message.ruleId === RAW_DB_IMPORT_RULE,
+    ).length;
     if (rawImports > 0) {
       measured.rawDbImports[relativePath] = rawImports;
     }

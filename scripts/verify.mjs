@@ -59,7 +59,10 @@ function formatDuration(milliseconds) {
 function runPhase(script, logPath) {
   const fd = openSync(logPath, "w");
   return new Promise((resolve) => {
-    const child = spawn("pnpm", ["--silent", "run", script], { cwd: root, stdio: ["ignore", fd, fd] });
+    const child = spawn("pnpm", ["--silent", "run", script], {
+      cwd: root,
+      stdio: ["ignore", fd, fd],
+    });
     child.on("error", (error) => {
       closeSync(fd);
       process.stderr.write(`verify: could not start ${script}: ${error.message}\n`);
@@ -127,7 +130,9 @@ async function main() {
     const lines = log.split("\n");
     const counts = phaseCounts(phase, lines);
     const status = exitCode === 0 ? "ok" : `FAIL (exit ${String(exitCode)})`;
-    print(`  ${phase.padEnd(9)}  ${status.padEnd(4)}  ${duration.padStart(7)}${counts ? `  ${counts}` : ""}`);
+    print(
+      `  ${phase.padEnd(9)}  ${status.padEnd(4)}  ${duration.padStart(7)}${counts ? `  ${counts}` : ""}`,
+    );
 
     if (exitCode !== 0) {
       const relativeLog = path.join(LOG_DIR, `${phase}.log`);

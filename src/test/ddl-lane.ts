@@ -23,7 +23,9 @@ export function toDdlDatabaseUrl(testDatabaseUrl: string): string {
   const url = new URL(testDatabaseUrl);
   const name = decodeURIComponent(url.pathname.slice(1));
   if (!name.endsWith(TEST_SUFFIX)) {
-    throw new Error("The test database name must end in _test to derive the DDL lane's database from it.");
+    throw new Error(
+      "The test database name must end in _test to derive the DDL lane's database from it.",
+    );
   }
   url.pathname = `/${name.slice(0, -TEST_SUFFIX.length)}${DDL_SUFFIX}`;
   return url.toString();

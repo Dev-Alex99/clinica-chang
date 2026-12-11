@@ -9,7 +9,12 @@ import { isComposingKey, keyboardPlatform } from "@/lib/client/shortcuts/use-sho
 import { useDraftField } from "./draft-store";
 import type { DraftStore } from "./draft-store";
 import { SaveSnippetForm } from "./save-snippet-form";
-import { insertAsOneEdit, SECTION_OF_FIELD, snippetAtCursor, snippetsForField } from "./soap-snippets";
+import {
+  insertAsOneEdit,
+  SECTION_OF_FIELD,
+  snippetAtCursor,
+  snippetsForField,
+} from "./soap-snippets";
 import type { SoapSnippet, SoapTextField } from "./soap-snippets";
 import { appendDictatedText } from "./text-append";
 import { VoiceDictationButton } from "./voice-dictation-button";
@@ -121,7 +126,10 @@ export function SoapSnippetField({
   return (
     <div>
       <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-        <label htmlFor={inputId} className="block text-xs font-bold uppercase tracking-wide text-[#1E7A84]">
+        <label
+          htmlFor={inputId}
+          className="block text-xs font-bold uppercase tracking-wide text-[#1E7A84]"
+        >
           {label}
         </label>
         {labelAccessory}
@@ -138,8 +146,14 @@ export function SoapSnippetField({
               onClick={() => {
                 const textarea = textareaRef.current;
                 const selected =
-                  textarea === null ? "" : textarea.value.slice(textarea.selectionStart, textarea.selectionEnd).trim();
-                setSaveHint(selected.length === 0 ? "Selecione no campo o texto que deseja salvar como snippet." : null);
+                  textarea === null
+                    ? ""
+                    : textarea.value.slice(textarea.selectionStart, textarea.selectionEnd).trim();
+                setSaveHint(
+                  selected.length === 0
+                    ? "Selecione no campo o texto que deseja salvar como snippet."
+                    : null,
+                );
                 setSelectionToSave(selected.length === 0 ? null : selected);
               }}
               className="rounded-md border border-[#C3E7EC] px-1.5 py-0.5 text-[11px] font-semibold text-[#1E7A84] hover:bg-[#E6F6F8]"
@@ -169,7 +183,10 @@ export function SoapSnippetField({
         <div
           className="mt-1"
           onBlur={(event) => {
-            if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) {
+            if (!(
+              event.relatedTarget instanceof Node &&
+              event.currentTarget.contains(event.relatedTarget)
+            )) {
               setPickerRange(null);
             }
           }}
@@ -198,7 +215,9 @@ export function SoapSnippetField({
             renderOption={(snippet) => (
               <span className="block text-xs">
                 <span className="font-semibold">{snippet.name}</span>
-                {snippet.trigger !== null && <code className="ml-1.5 text-[#1E7A84]">.{snippet.trigger}</code>}
+                {snippet.trigger !== null && (
+                  <code className="ml-1.5 text-[#1E7A84]">.{snippet.trigger}</code>
+                )}
                 <span className="block truncate text-[#263547]/70">{snippet.text}</span>
               </span>
             )}

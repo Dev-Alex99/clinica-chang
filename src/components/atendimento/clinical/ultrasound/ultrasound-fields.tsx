@@ -1,7 +1,10 @@
 "use client";
 
 import { useId, useState } from "react";
-import type { UltrasoundExamDefinition, UltrasoundMeasurement } from "@/lib/clinical/ultrasound/exam-definition";
+import type {
+  UltrasoundExamDefinition,
+  UltrasoundMeasurement,
+} from "@/lib/clinical/ultrasound/exam-definition";
 import {
   computeCalculators,
   computeFormulas,
@@ -40,7 +43,12 @@ interface MeasurementFieldProps {
  * One measurement with its unit and plausible range. While focused the typed text is kept as is
  * ("2,"); the payload only changes with a number or an empty field. The server checks the range.
  */
-export function MeasurementField({ measurement, value, disabled, onChange }: MeasurementFieldProps) {
+export function MeasurementField({
+  measurement,
+  value,
+  disabled,
+  onChange,
+}: MeasurementFieldProps) {
   const inputId = useId();
   const hintId = useId();
   const [draft, setDraft] = useState<string | null>(null);
@@ -88,7 +96,13 @@ interface MeasurementGridProps {
   readonly onChange: (measurementId: string, value: number | null) => void;
 }
 
-export function MeasurementGrid({ measurements, values, item, disabled, onChange }: MeasurementGridProps) {
+export function MeasurementGrid({
+  measurements,
+  values,
+  item,
+  disabled,
+  onChange,
+}: MeasurementGridProps) {
   if (measurements.length === 0) return null;
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -125,7 +139,10 @@ export function ComputedValues({ definition, values, groupId, item }: ComputedVa
   );
   if (formulas.length === 0 && calculators.length === 0) return null;
   return (
-    <dl className="grid gap-x-4 gap-y-1 rounded-lg bg-[#E6F6F8]/60 px-3 py-2 text-xs sm:grid-cols-2" aria-live="polite">
+    <dl
+      className="grid gap-x-4 gap-y-1 rounded-lg bg-[#E6F6F8]/60 px-3 py-2 text-xs sm:grid-cols-2"
+      aria-live="polite"
+    >
       {formulas.map((entry) => (
         <div key={`${entry.formula.id}-${String(entry.item)}`} className="flex flex-wrap gap-1">
           <dt className="font-semibold text-[#263547]">{`${entry.formula.labelPt} (calculado):`}</dt>
@@ -133,7 +150,10 @@ export function ComputedValues({ definition, values, groupId, item }: ComputedVa
         </div>
       ))}
       {calculators.map((entry) => (
-        <div key={`${entry.citation.calculatorId}-${String(entry.item)}`} className="flex flex-wrap gap-1">
+        <div
+          key={`${entry.citation.calculatorId}-${String(entry.item)}`}
+          className="flex flex-wrap gap-1"
+        >
           <dt className="font-semibold text-[#263547]">{`${entry.labelPt}:`}</dt>
           <dd className="text-[#1E7A84]">{formatCalculatorOutcome(entry.outcome)}</dd>
         </div>

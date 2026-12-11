@@ -1,4 +1,8 @@
-import type { UltrasoundExamDefinition, UltrasoundMeasurement, UltrasoundRegion } from "../exam-definition";
+import type {
+  UltrasoundExamDefinition,
+  UltrasoundMeasurement,
+  UltrasoundRegion,
+} from "../exam-definition";
 import { BLADDER, PROSTATE, ellipsoidDimensions, volumeFormula } from "./general-exam-measurements";
 import { BLADDER_REGION } from "./urinary-tract-v1";
 
@@ -14,21 +18,31 @@ import { BLADDER_REGION } from "./urinary-tract-v1";
  * ranges and the cut-offs quoted in the phrases (prostate volume, post-void residual).
  */
 
-export const PROSTATE_MEASUREMENTS: readonly UltrasoundMeasurement[] = ellipsoidDimensions(PROSTATE, {
-  idPrefix: "prostate",
-  labelPt: "Próstata",
-  qualifierPt: null,
-  regionId: "prostate",
-  groupId: null,
-});
+export const PROSTATE_MEASUREMENTS: readonly UltrasoundMeasurement[] = ellipsoidDimensions(
+  PROSTATE,
+  {
+    idPrefix: "prostate",
+    labelPt: "Próstata",
+    qualifierPt: null,
+    regionId: "prostate",
+    groupId: null,
+  },
+);
 
-export const PROSTATE_VOLUME_FORMULA = volumeFormula("prostate_volume", "Volume prostático", "prostate");
+export const PROSTATE_VOLUME_FORMULA = volumeFormula(
+  "prostate_volume",
+  "Volume prostático",
+  "prostate",
+);
 
 export const SEMINAL_VESICLES_REGION: UltrasoundRegion = {
   id: "seminal_vesicles",
   labelPt: "Vesículas Seminais",
   normalPhrasePt: "Vesículas seminais simétricas, de dimensões e ecotextura normais.",
-  alternativePhrasesPt: ["Vesículas seminais assimétricas.", "Dilatação cística da vesícula seminal."],
+  alternativePhrasesPt: [
+    "Vesículas seminais assimétricas.",
+    "Dilatação cística da vesícula seminal.",
+  ],
 };
 
 export const PROSTATE_ABDOMINAL_V1: UltrasoundExamDefinition = {
@@ -37,7 +51,8 @@ export const PROSTATE_ABDOMINAL_V1: UltrasoundExamDefinition = {
   namePt: "Ultrassonografia de Próstata (via abdominal)",
   applicableSex: "MALE",
   clinicalValidation: "PENDING",
-  normalImpressionPt: "Próstata de dimensões normais. Exame ultrassonográfico dentro dos limites da normalidade.",
+  normalImpressionPt:
+    "Próstata de dimensões normais. Exame ultrassonográfico dentro dos limites da normalidade.",
   regions: [
     BLADDER_REGION,
     {
@@ -72,7 +87,10 @@ export const PROSTATE_ABDOMINAL_V1: UltrasoundExamDefinition = {
       groupId: null,
     }),
   ],
-  formulas: [PROSTATE_VOLUME_FORMULA, volumeFormula("post_void_residual", "Resíduo pós-miccional", "post_void_bladder")],
+  formulas: [
+    PROSTATE_VOLUME_FORMULA,
+    volumeFormula("post_void_residual", "Resíduo pós-miccional", "post_void_bladder"),
+  ],
   calculators: [],
   classifications: [],
 };

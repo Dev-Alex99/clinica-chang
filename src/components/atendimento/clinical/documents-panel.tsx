@@ -44,7 +44,6 @@ interface DocumentShareLinkState {
   readonly copied: boolean;
 }
 
-
 /** Lets the workspace shortcuts (`Alt+R`, `Alt+E`) start a document of a given type. */
 export interface DocumentsPanelHandle {
   readonly selectType: (type: MedicalDocumentType) => void;
@@ -125,7 +124,11 @@ const DOC_TYPE_LABELS: Readonly<Record<ClinicalDocumentType, string>> = {
 };
 
 /** The builder starts with nothing written and safety still loading. */
-const INITIAL_PRESCRIPTION_STATUS: PrescriptionDraftStatus = { hasUnsavedWork: false, isSubmitBlocked: true, documentCount: 0 };
+const INITIAL_PRESCRIPTION_STATUS: PrescriptionDraftStatus = {
+  hasUnsavedWork: false,
+  isSubmitBlocked: true,
+  documentCount: 0,
+};
 
 export function DocumentsPanel({
   ref,
@@ -212,9 +215,27 @@ export function DocumentsPanel({
     prescriptionStatus.hasUnsavedWork ||
     examsList.length > 0 ||
     usgFindings.length > 0 ||
-    [body, examInput, startDate, attendanceDate, startTime, endTime, purpose,
-      companionName, companionCpf, targetSpecialty, destination, examTitle, examDate, equipment,
-      clinicalIndication, technique, usgFindingInput, impression, usgObservations, rescueMedication,
+    [
+      body,
+      examInput,
+      startDate,
+      attendanceDate,
+      startTime,
+      endTime,
+      purpose,
+      companionName,
+      companionCpf,
+      targetSpecialty,
+      destination,
+      examTitle,
+      examDate,
+      equipment,
+      clinicalIndication,
+      technique,
+      usgFindingInput,
+      impression,
+      usgObservations,
+      rescueMedication,
     ].some((value) => value.trim().length > 0);
   useUnsavedWorkGuard(hasUnissuedDocument);
 
@@ -429,9 +450,7 @@ export function DocumentsPanel({
       content.includeCid10 = certificateKind === "COMPARECIMENTO" ? false : includeCid10;
     } else if (documentType === "ULTRASOUND_REPORT") {
       const findingsToSave =
-        usgFindingInput.trim().length > 0
-          ? [...usgFindings, usgFindingInput.trim()]
-          : usgFindings;
+        usgFindingInput.trim().length > 0 ? [...usgFindings, usgFindingInput.trim()] : usgFindings;
       content.examTitle = examTitle.trim();
       content.equipment = equipment.trim();
       content.clinicalIndication = clinicalIndication.trim();
@@ -744,7 +763,9 @@ export function DocumentsPanel({
 
       const result = await postDocument(payload);
       if (!result.ok) {
-        setErrorMessage(extractApiErrorMessage(result.json, "Não foi possível emitir o documento."));
+        setErrorMessage(
+          extractApiErrorMessage(result.json, "Não foi possível emitir o documento."),
+        );
         return;
       }
       prescriptionBuilderRef.current?.reset();
@@ -799,9 +820,7 @@ export function DocumentsPanel({
     documentType === "MEDICAL_CERTIFICATE" ||
     documentType === "REFERRAL" ||
     (documentType === "PRESCRIPTION" && !prescriptionStatus.hasUnsavedWork) ||
-    (documentType === "EXAM_REQUEST" &&
-      examsList.length === 0 &&
-      examInput.trim().length === 0) ||
+    (documentType === "EXAM_REQUEST" && examsList.length === 0 && examInput.trim().length === 0) ||
     (documentType === "ULTRASOUND_REPORT" &&
       usgFindings.length === 0 &&
       usgFindingInput.trim().length === 0 &&
@@ -812,9 +831,7 @@ export function DocumentsPanel({
       {/* Issue Document Form */}
       <section>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-[#263547]">
-            Emitir Documento (PDF)
-          </h3>
+          <h3 className="text-sm font-bold text-[#263547]">Emitir Documento (PDF)</h3>
           {specialtyPayload.specialty === "ULTRASSONOGRAFIA" && (
             <button
               type="button"
@@ -908,7 +925,9 @@ export function DocumentsPanel({
             active={documentType === "PRESCRIPTION"}
             encounterId={encounterId}
             patientId={patientId}
-            postPrescriptions={(payload) => postDocument(payload, "/api/v1/documents/prescriptions")}
+            postPrescriptions={(payload) =>
+              postDocument(payload, "/api/v1/documents/prescriptions")
+            }
             onIssued={completeIssue}
             onCategoryChange={handlePrescriptionCategoryChange}
             onRepeatBody={handleRepeatBody}
@@ -1004,9 +1023,7 @@ export function DocumentsPanel({
                   id="cert-kind"
                   value={certificateKind}
                   onChange={(event) => {
-                    handleSelectCertificateKind(
-                      event.target.value as MedicalCertificateKindValue,
-                    );
+                    handleSelectCertificateKind(event.target.value as MedicalCertificateKindValue);
                   }}
                   className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
                 >
@@ -1486,7 +1503,11 @@ export function DocumentsPanel({
             disabled={isSubmitting || isSubmitBlockedByUnverified}
             className="w-full rounded-xl bg-[#263547] px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] disabled:cursor-not-allowed disabled:opacity-55"
           >
-            {isSubmitting ? "Emitindo PDF..." : documentType === "PRESCRIPTION" && prescriptionStatus.documentCount > 1 ? "Emitir receitas" : "Emitir Documento (PDF)"}
+            {isSubmitting
+              ? "Emitindo PDF..."
+              : documentType === "PRESCRIPTION" && prescriptionStatus.documentCount > 1
+                ? "Emitir receitas"
+                : "Emitir Documento (PDF)"}
           </button>
         </form>
       </section>
@@ -1510,8 +1531,13 @@ export function DocumentsPanel({
               const isRevokeOpen = revokingDocId === doc.id;
               const shareState = shareLinksByDocId[doc.id];
               const docTitle = doc.payload.title ?? DOC_TYPE_LABELS[doc.documentType];
-              const whatsappHref = isRevoked || shareState === undefined
-                ? null : whatsAppHref("", documentLinkMessage(clinicName, docTitle, shareState.url, null));
+              const whatsappHref =
+                isRevoked || shareState === undefined
+                  ? null
+                  : whatsAppHref(
+                      "",
+                      documentLinkMessage(clinicName, docTitle, shareState.url, null),
+                    );
 
               return (
                 <li
@@ -1703,7 +1729,6 @@ export function DocumentsPanel({
         encounterId={encounterId}
         specialty={specialtyPayload.specialty}
       />
-
     </div>
   );
 }

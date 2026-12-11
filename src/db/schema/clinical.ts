@@ -34,15 +34,10 @@ export const clinicalRecords = pgTable(
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
-    encounterId: uuid("encounter_id")
-      .notNull()
-      .unique(),
-    patientId: uuid("patient_id")
-      .notNull(),
-    professionalId: uuid("professional_id")
-      .notNull(),
-    specialtyId: uuid("specialty_id")
-      .notNull(),
+    encounterId: uuid("encounter_id").notNull().unique(),
+    patientId: uuid("patient_id").notNull(),
+    professionalId: uuid("professional_id").notNull(),
+    specialtyId: uuid("specialty_id").notNull(),
     subjective: text("subjective"),
     objective: text("objective"),
     assessment: text("assessment"),
@@ -83,7 +78,11 @@ export const clinicalRecords = pgTable(
   (table) => [
     unique("uq_clinical_records_clinic_id_id").on(table.clinicId, table.id),
     // With the patient: a child row of another patient than its parent's is refused (review N2).
-    unique("uq_clinical_records_clinic_id_id_patient").on(table.clinicId, table.id, table.patientId),
+    unique("uq_clinical_records_clinic_id_id_patient").on(
+      table.clinicId,
+      table.id,
+      table.patientId,
+    ),
     foreignKey({
       name: "fk_clinical_records_encounter_id",
       columns: [table.clinicId, table.encounterId],
@@ -126,10 +125,8 @@ export const clinicalRecordAddendums = pgTable(
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
-    clinicalRecordId: uuid("clinical_record_id")
-      .notNull(),
-    authorProfessionalId: uuid("author_professional_id")
-      .notNull(),
+    clinicalRecordId: uuid("clinical_record_id").notNull(),
+    authorProfessionalId: uuid("author_professional_id").notNull(),
     reason: varchar("reason", { length: 120 }).notNull(),
     content: text("content").notNull(),
     contentHash: char("content_hash", { length: 64 }).notNull(),
@@ -157,12 +154,9 @@ export const clinicalDocuments = pgTable(
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
-    encounterId: uuid("encounter_id")
-      .notNull(),
-    patientId: uuid("patient_id")
-      .notNull(),
-    professionalId: uuid("professional_id")
-      .notNull(),
+    encounterId: uuid("encounter_id").notNull(),
+    patientId: uuid("patient_id").notNull(),
+    professionalId: uuid("professional_id").notNull(),
     documentType: clinicalDocumentTypeEnum("document_type").notNull(),
     payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
     verificationCode: varchar("verification_code", { length: 24 }).notNull().unique(),
@@ -204,8 +198,7 @@ export const clinicalDocumentFiles = pgTable(
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
-    documentId: uuid("document_id")
-      .notNull(),
+    documentId: uuid("document_id").notNull(),
     kind: documentFileKindEnum("kind").notNull(),
     storageBucket: varchar("storage_bucket", { length: 100 }).notNull(),
     storageKey: text("storage_key").notNull().unique(),
@@ -231,8 +224,7 @@ export const attachments = pgTable(
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
-    patientId: uuid("patient_id")
-      .notNull(),
+    patientId: uuid("patient_id").notNull(),
     encounterId: uuid("encounter_id"),
     clinicalRecordId: uuid("clinical_record_id"),
     category: attachmentCategoryEnum("category").notNull(),

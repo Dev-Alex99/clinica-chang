@@ -1,5 +1,9 @@
 import type { UltrasoundExamDefinition } from "../exam-definition";
-import { LYMPH_NODE_GROUP, LYMPH_NODE_SOLBIATI_FORMULA, lymphNodeMeasurements } from "./lymph-nodes";
+import {
+  LYMPH_NODE_GROUP,
+  LYMPH_NODE_SOLBIATI_FORMULA,
+  lymphNodeMeasurements,
+} from "./lymph-nodes";
 
 /**
  * Ultrassonografia Cervical, v1 (ticket 15): salivary glands, cervical lymph nodes and soft
@@ -40,7 +44,8 @@ export const CERVICAL_V1: UltrasoundExamDefinition = {
     {
       id: "lymph_nodes",
       labelPt: "Linfonodos Cervicais",
-      normalPhrasePt: "Linfonodos cervicais de dimensões normais, forma alongada e hilo ecogênico preservado.",
+      normalPhrasePt:
+        "Linfonodos cervicais de dimensões normais, forma alongada e hilo ecogênico preservado.",
       alternativePhrasesPt: [
         "Linfonodos de aspecto reacional, com hilo ecogênico preservado.",
         "Linfonodo arredondado (eixo curto acima de 1 cm), sem hilo ecogênico caracterizável, a esclarecer.",
@@ -49,7 +54,8 @@ export const CERVICAL_V1: UltrasoundExamDefinition = {
     {
       id: "soft_tissues",
       labelPt: "Partes Moles e Vasos Cervicais",
-      normalPhrasePt: "Partes moles cervicais sem alterações. Vasos cervicais de trajeto e calibre habituais.",
+      normalPhrasePt:
+        "Partes moles cervicais sem alterações. Vasos cervicais de trajeto e calibre habituais.",
       alternativePhrasesPt: [
         "Imagem cística anecogênica na linha média cervical, sugestiva de cisto do ducto tireoglosso.",
         "Imagem cística junto à borda anterior do músculo esternocleidomastoideo, sugestiva de cisto branquial.",

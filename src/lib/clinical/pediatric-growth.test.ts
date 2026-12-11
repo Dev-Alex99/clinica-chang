@@ -12,7 +12,14 @@ const NO_MEASUREMENTS = { weightKg: null, lengthHeightCm: null, headCircumferenc
 const TERM = { weeks: 39, days: 0 };
 
 function input(overrides: Partial<PediatricGrowthInput>): PediatricGrowthInput {
-  return { sex: "MALE", chronologicalAgeDays: 0, birth: TERM, position: null, measurements: NO_MEASUREMENTS, ...overrides };
+  return {
+    sex: "MALE",
+    chronologicalAgeDays: 0,
+    birth: TERM,
+    position: null,
+    measurements: NO_MEASUREMENTS,
+    ...overrides,
+  };
 }
 
 function zOf(assessment: ReturnType<typeof assessPediatricGrowth>, indicator: string): number {
@@ -26,7 +33,10 @@ describe("assessPediatricGrowth (spec 04, ticket 09; pending clinical validation
   it("reads the WHO median as z = 0 and P50", () => {
     const assessment = assessPediatricGrowth(
       who,
-      input({ chronologicalAgeDays: 730, measurements: { weightKg: 12.148, lengthHeightCm: 87.802, headCircumferenceCm: 48.249 } }),
+      input({
+        chronologicalAgeDays: 730,
+        measurements: { weightKg: 12.148, lengthHeightCm: 87.802, headCircumferenceCm: 48.249 },
+      }),
     );
     expect(zOf(assessment, "WEIGHT_FOR_AGE")).toBeCloseTo(0, 2);
     expect(zOf(assessment, "LENGTH_HEIGHT_FOR_AGE")).toBeCloseTo(0, 2);
@@ -42,20 +52,32 @@ describe("assessPediatricGrowth (spec 04, ticket 09; pending clinical validation
   it("adds 0.7 cm to a child under two measured standing, and takes it from one over two measured lying", () => {
     const standing = assessPediatricGrowth(
       who,
-      input({ chronologicalAgeDays: 730, position: "STANDING", measurements: { ...NO_MEASUREMENTS, lengthHeightCm: 87.102 } }),
+      input({
+        chronologicalAgeDays: 730,
+        position: "STANDING",
+        measurements: { ...NO_MEASUREMENTS, lengthHeightCm: 87.102 },
+      }),
     );
     expect(standing.rows[0]).toMatchObject({ value: 87.802, adjusted: true });
     expect(zOf(standing, "LENGTH_HEIGHT_FOR_AGE")).toBeCloseTo(0, 2);
 
     const lying = assessPediatricGrowth(
       who,
-      input({ chronologicalAgeDays: 731, position: "RECUMBENT", measurements: { ...NO_MEASUREMENTS, lengthHeightCm: 87.83 } }),
+      input({
+        chronologicalAgeDays: 731,
+        position: "RECUMBENT",
+        measurements: { ...NO_MEASUREMENTS, lengthHeightCm: 87.83 },
+      }),
     );
     expect(zOf(lying, "LENGTH_HEIGHT_FOR_AGE")).toBeCloseTo(0, 2);
 
     const expected = assessPediatricGrowth(
       who,
-      input({ chronologicalAgeDays: 731, position: "STANDING", measurements: { ...NO_MEASUREMENTS, lengthHeightCm: 87.13 } }),
+      input({
+        chronologicalAgeDays: 731,
+        position: "STANDING",
+        measurements: { ...NO_MEASUREMENTS, lengthHeightCm: 87.13 },
+      }),
     );
     expect(expected.rows[0]).toMatchObject({ value: 87.13, adjusted: false });
   });
@@ -64,7 +86,11 @@ describe("assessPediatricGrowth (spec 04, ticket 09; pending clinical validation
     const preterm = { weeks: 30, days: 0 };
     const atTerm = assessPediatricGrowth(
       who,
-      input({ chronologicalAgeDays: 70, birth: preterm, measurements: { ...NO_MEASUREMENTS, weightKg: 3.346 } }),
+      input({
+        chronologicalAgeDays: 70,
+        birth: preterm,
+        measurements: { ...NO_MEASUREMENTS, weightKg: 3.346 },
+      }),
     );
     expect(atTerm.age).toEqual({
       status: "WHO",
@@ -74,9 +100,19 @@ describe("assessPediatricGrowth (spec 04, ticket 09; pending clinical validation
     });
     expect(zOf(atTerm, "WEIGHT_FOR_AGE")).toBeCloseTo(0, 2);
 
-    const afterTwo = assessPediatricGrowth(who, input({ chronologicalAgeDays: 800, birth: preterm }));
-    expect(afterTwo.age).toEqual({ status: "WHO", chronologicalAgeDays: 800, ageDays: 800, corrected: null });
-    expect(assessPediatricGrowth(who, input({ chronologicalAgeDays: 70, birth: TERM })).age).toMatchObject({ status: "WHO", corrected: null });
+    const afterTwo = assessPediatricGrowth(
+      who,
+      input({ chronologicalAgeDays: 800, birth: preterm }),
+    );
+    expect(afterTwo.age).toEqual({
+      status: "WHO",
+      chronologicalAgeDays: 800,
+      ageDays: 800,
+      corrected: null,
+    });
+    expect(
+      assessPediatricGrowth(who, input({ chronologicalAgeDays: 70, birth: TERM })).age,
+    ).toMatchObject({ status: "WHO", corrected: null });
   });
 
   // Review I9: before term-equivalent age the WHO curves do not apply (Fenton & Kim 2013;
@@ -84,7 +120,11 @@ describe("assessPediatricGrowth (spec 04, ticket 09; pending clinical validation
   it("reads no WHO curve for a preterm child before term-equivalent age", () => {
     const beforeTerm = assessPediatricGrowth(
       who,
-      input({ chronologicalAgeDays: 50, birth: { weeks: 32, days: 0 }, measurements: { ...NO_MEASUREMENTS, weightKg: 2.9 } }),
+      input({
+        chronologicalAgeDays: 50,
+        birth: { weeks: 32, days: 0 },
+        measurements: { ...NO_MEASUREMENTS, weightKg: 2.9 },
+      }),
     );
     expect(beforeTerm.age).toEqual({
       status: "PRETERM_CURVES",
@@ -96,7 +136,11 @@ describe("assessPediatricGrowth (spec 04, ticket 09; pending clinical validation
 
     const atTermEquivalent = assessPediatricGrowth(
       who,
-      input({ chronologicalAgeDays: 56, birth: { weeks: 32, days: 0 }, measurements: { ...NO_MEASUREMENTS, weightKg: 2.9 } }),
+      input({
+        chronologicalAgeDays: 56,
+        birth: { weeks: 32, days: 0 },
+        measurements: { ...NO_MEASUREMENTS, weightKg: 2.9 },
+      }),
     );
     expect(atTermEquivalent.age).toMatchObject({ status: "WHO", ageDays: 0 });
     expect(zOf(atTermEquivalent, "WEIGHT_FOR_AGE")).toBeGreaterThan(-1.5);
@@ -105,17 +149,34 @@ describe("assessPediatricGrowth (spec 04, ticket 09; pending clinical validation
   it("reads no WHO curve under two years for a birth below 22 weeks, which the correction does not cover", () => {
     const assessment = assessPediatricGrowth(
       who,
-      input({ chronologicalAgeDays: 200, birth: { weeks: 21, days: 3 }, measurements: { ...NO_MEASUREMENTS, weightKg: 5 } }),
+      input({
+        chronologicalAgeDays: 200,
+        birth: { weeks: 21, days: 3 },
+        measurements: { ...NO_MEASUREMENTS, weightKg: 5 },
+      }),
     );
-    expect(assessment.age).toEqual({ status: "PRETERM_CURVES", reason: "GESTATIONAL_AGE_BELOW_22_WEEKS", chronologicalAgeDays: 200, prematurityDays: 130 });
+    expect(assessment.age).toEqual({
+      status: "PRETERM_CURVES",
+      reason: "GESTATIONAL_AGE_BELOW_22_WEEKS",
+      chronologicalAgeDays: 200,
+      prematurityDays: 130,
+    });
     expect(assessment.rows).toEqual([]);
-    expect(assessPediatricGrowth(who, input({ chronologicalAgeDays: 800, birth: { weeks: 21, days: 3 } })).age).toMatchObject({ status: "WHO", ageDays: 800 });
+    expect(
+      assessPediatricGrowth(
+        who,
+        input({ chronologicalAgeDays: 800, birth: { weeks: 21, days: 3 } }),
+      ).age,
+    ).toMatchObject({ status: "WHO", ageDays: 800 });
   });
 
   it("leaves out the head circumference after the second birthday", () => {
     const assessment = assessPediatricGrowth(
       who,
-      input({ chronologicalAgeDays: 731, measurements: { ...NO_MEASUREMENTS, headCircumferenceCm: 48.254 } }),
+      input({
+        chronologicalAgeDays: 731,
+        measurements: { ...NO_MEASUREMENTS, headCircumferenceCm: 48.254 },
+      }),
     );
     expect(assessment.rows).toEqual([]);
   });

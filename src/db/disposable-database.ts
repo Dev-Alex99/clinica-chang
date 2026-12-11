@@ -3,7 +3,10 @@ import { parse } from "pg-connection-string";
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
 
 /** Host and database a connection URL really reaches, read the way `pg` reads it. */
-export function connectionTarget(databaseUrl: string): { host: string | null; database: string | null } {
+export function connectionTarget(databaseUrl: string): {
+  host: string | null;
+  database: string | null;
+} {
   const { host, database } = parse(databaseUrl);
   return { host, database: database ?? null };
 }

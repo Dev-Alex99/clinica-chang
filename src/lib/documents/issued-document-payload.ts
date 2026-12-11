@@ -8,7 +8,9 @@ type ParsedCreateClinicalDocument = z.output<typeof createClinicalDocumentSchema
  * The payload stored with a new document: the request minus what the issuing rules forbid
  * (psychology declarations never reach reception; CID-10 only where allowed and requested).
  */
-export function buildIssuedDocumentPayload(parsed: ParsedCreateClinicalDocument): PersistedDocumentPayload {
+export function buildIssuedDocumentPayload(
+  parsed: ParsedCreateClinicalDocument,
+): PersistedDocumentPayload {
   // Psychology declarations are NEVER released to reception (CFP/CRP isolation)
   const effectiveReleasedForReception =
     parsed.documentType === "PSYCHOLOGY_DECLARATION" ? false : parsed.releasedForReception;

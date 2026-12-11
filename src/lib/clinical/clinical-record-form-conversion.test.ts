@@ -169,7 +169,10 @@ describe("converting a legacy prontuário draft to its encounter's clinical form
       scope,
       doctorActor,
       recordId,
-      { subjective: "Dor pélvica há uma semana, piora à noite.", specialtyPayload: LEGACY_ULTRASOUND_PAYLOAD },
+      {
+        subjective: "Dor pélvica há uma semana, piora à noite.",
+        specialtyPayload: LEGACY_ULTRASOUND_PAYLOAD,
+      },
       CLIENT_META,
     );
 
@@ -177,14 +180,17 @@ describe("converting a legacy prontuário draft to its encounter's clinical form
     await expect(attempt).rejects.toMatchObject({
       statusCode: 422,
       code: "SPECIALTY_FORM_MISMATCH",
-      userMessagePtBr: "O formulário clínico enviado não corresponde à especialidade do atendimento.",
+      userMessagePtBr:
+        "O formulário clínico enviado não corresponde à especialidade do atendimento.",
     });
   });
 
   it("refuses to sign a draft whose form differs from the encounter's, so the wrong form never becomes permanent", async () => {
     const recordId = await insertLegacyDraft();
 
-    await expect(signClinicalRecord(scope, doctorActor, recordId, CLIENT_META)).rejects.toMatchObject({
+    await expect(
+      signClinicalRecord(scope, doctorActor, recordId, CLIENT_META),
+    ).rejects.toMatchObject({
       statusCode: 422,
       code: "SPECIALTY_FORM_MISMATCH",
     });
@@ -194,7 +200,12 @@ describe("converting a legacy prontuário draft to its encounter's clinical form
       .where(eq(clinicalRecords.id, recordId));
     expect(stored?.status).toBe("DRAFT");
 
-    const { record: converted } = await convertClinicalRecordForm(scope, doctorActor, recordId, CLIENT_META);
+    const { record: converted } = await convertClinicalRecordForm(
+      scope,
+      doctorActor,
+      recordId,
+      CLIENT_META,
+    );
     const signed = await signClinicalRecord(scope, doctorActor, converted.id, CLIENT_META);
     expect(signed.status).toBe("SIGNED");
   });
@@ -202,7 +213,12 @@ describe("converting a legacy prontuário draft to its encounter's clinical form
   it("replaces the structured form, keeping its filled fields as text in the Objetivo and recording who converted it", async () => {
     const recordId = await insertLegacyDraft();
 
-    const { record: converted, preservedText } = await convertClinicalRecordForm(scope, doctorActor, recordId, CLIENT_META);
+    const { record: converted, preservedText } = await convertClinicalRecordForm(
+      scope,
+      doctorActor,
+      recordId,
+      CLIENT_META,
+    );
 
     const previousForm = [
       "Tipo de exame: Ultrassonografia Transvaginal",
@@ -216,7 +232,11 @@ describe("converting a legacy prontuário draft to its encounter's clinical form
     expect(converted.objective).toBe(`Abdome flácido, indolor.\n${preservedText ?? ""}`);
 
     // The converted prontuário takes the form's current version (Clínica Geral v2, spec 04 D5).
-    expect(converted.specialtyPayload).toEqual({ specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} });
+    expect(converted.specialtyPayload).toEqual({
+      specialty: "CLINICA_GERAL",
+      schemaVersion: 2,
+      values: {},
+    });
     expect(converted.schemaVersion).toBe("general_medicine_v2");
     expect(converted.subjective).toBe("Dor pélvica há uma semana.");
     expect(converted.plan).toBe("Retorno com exames.");
@@ -260,9 +280,14 @@ describe("converting a legacy prontuário draft to its encounter's clinical form
 
   it("refuses to convert, discarding nothing, when the preserved fields would not fit in the Objetivo", async () => {
     const recordId = await insertLegacyDraft();
-    await db.update(clinicalRecords).set({ objective: "x".repeat(19_990) }).where(eq(clinicalRecords.id, recordId));
+    await db
+      .update(clinicalRecords)
+      .set({ objective: "x".repeat(19_990) })
+      .where(eq(clinicalRecords.id, recordId));
 
-    await expect(convertClinicalRecordForm(scope, doctorActor, recordId, CLIENT_META)).rejects.toMatchObject({
+    await expect(
+      convertClinicalRecordForm(scope, doctorActor, recordId, CLIENT_META),
+    ).rejects.toMatchObject({
       statusCode: 422,
       userMessagePtBr:
         "Os dados do formulário anterior não cabem no campo Objetivo. Resuma o Objetivo e tente converter novamente.",
@@ -278,11 +303,16 @@ describe("converting a legacy prontuário draft to its encounter's clinical form
     const draft = await createClinicalRecord(
       scope,
       doctorActor,
-      { encounterId: await startEncounter(), specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} } },
+      {
+        encounterId: await startEncounter(),
+        specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} },
+      },
       CLIENT_META,
     );
 
-    await expect(convertClinicalRecordForm(scope, doctorActor, draft.id, CLIENT_META)).rejects.toMatchObject({
+    await expect(
+      convertClinicalRecordForm(scope, doctorActor, draft.id, CLIENT_META),
+    ).rejects.toMatchObject({
       statusCode: 422,
       userMessagePtBr: "O prontuário já usa o formulário clínico da especialidade do atendimento.",
     });
@@ -290,7 +320,10 @@ describe("converting a legacy prontuário draft to its encounter's clinical form
       .select({ id: auditLogs.id })
       .from(auditLogs)
       .where(
-        and(eq(auditLogs.resourceId, draft.id), eq(auditLogs.action, "CLINICAL_RECORD_FORM_CONVERTED")),
+        and(
+          eq(auditLogs.resourceId, draft.id),
+          eq(auditLogs.action, "CLINICAL_RECORD_FORM_CONVERTED"),
+        ),
       );
     expect(audits).toEqual([]);
   });
@@ -299,7 +332,10 @@ describe("converting a legacy prontuário draft to its encounter's clinical form
     const draft = await createClinicalRecord(
       scope,
       doctorActor,
-      { encounterId: await startEncounter(), specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} } },
+      {
+        encounterId: await startEncounter(),
+        specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} },
+      },
       CLIENT_META,
     );
     await signClinicalRecord(scope, doctorActor, draft.id, CLIENT_META);

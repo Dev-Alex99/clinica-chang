@@ -95,7 +95,8 @@ describe("PostgreSQL immutability, retention, and atomic audit invariants", () =
     await db.insert(users).values({
       id: userId,
       email: `invariant.test.${runSuffix}@clinicachang.local`,
-      passwordHash: "scrypt$N=16384,r=8,p=1$00112233445566778899aabbccddeeff$00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
+      passwordHash:
+        "scrypt$N=16384,r=8,p=1$00112233445566778899aabbccddeeff$00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
       fullName: "Dr. Invariant Test",
     });
 
@@ -168,9 +169,7 @@ describe("PostgreSQL immutability, retention, and atomic audit invariants", () =
       contentHash: recordHash,
     });
 
-    const addendumHash = createHash("sha256")
-      .update(`addendum-${addendumId}`)
-      .digest("hex");
+    const addendumHash = createHash("sha256").update(`addendum-${addendumId}`).digest("hex");
 
     await db.insert(clinicalRecordAddendums).values({
       id: addendumId,
@@ -236,10 +235,7 @@ describe("PostgreSQL immutability, retention, and atomic audit invariants", () =
 
   it("blocks DELETE on a SIGNED clinical_records row with SQLSTATE 42501", async () => {
     await expectPgErrorCode(
-      () =>
-        db
-          .delete(clinicalRecords)
-          .where(eq(clinicalRecords.id, signedClinicalRecordId)),
+      () => db.delete(clinicalRecords).where(eq(clinicalRecords.id, signedClinicalRecordId)),
       "42501",
     );
   });
@@ -255,21 +251,14 @@ describe("PostgreSQL immutability, retention, and atomic audit invariants", () =
     );
 
     await expectPgErrorCode(
-      () =>
-        db
-          .delete(clinicalRecordAddendums)
-          .where(eq(clinicalRecordAddendums.id, addendumId)),
+      () => db.delete(clinicalRecordAddendums).where(eq(clinicalRecordAddendums.id, addendumId)),
       "42501",
     );
   });
 
   it("blocks UPDATE and DELETE on audit_logs with SQLSTATE 42501", async () => {
     await expectPgErrorCode(
-      () =>
-        db
-          .update(auditLogs)
-          .set({ action: "TAMPERED" })
-          .where(eq(auditLogs.id, auditLogId)),
+      () => db.update(auditLogs).set({ action: "TAMPERED" }).where(eq(auditLogs.id, auditLogId)),
       "42501",
     );
 
@@ -296,7 +285,11 @@ describe("PostgreSQL immutability, retention, and atomic audit invariants", () =
   });
 
   it("denies the application role UPDATE and DELETE on append-only tables", async () => {
-    const result = await db.execute<{ table_name: string; can_update: boolean; can_delete: boolean }>(sql`
+    const result = await db.execute<{
+      table_name: string;
+      can_update: boolean;
+      can_delete: boolean;
+    }>(sql`
       SELECT t.table_name,
         has_table_privilege('clinica_chang_app', t.table_name, 'UPDATE') AS can_update,
         has_table_privilege('clinica_chang_app', t.table_name, 'DELETE') AS can_delete
@@ -322,10 +315,7 @@ describe("PostgreSQL immutability, retention, and atomic audit invariants", () =
   });
 
   it("blocks DELETE on a patient with linked clinical_records with SQLSTATE 42501", async () => {
-    await expectPgErrorCode(
-      () => db.delete(patients).where(eq(patients.id, patientId)),
-      "42501",
-    );
+    await expectPgErrorCode(() => db.delete(patients).where(eq(patients.id, patientId)), "42501");
   });
 
   it("lets a patient allergy report leave PENDING_REVIEW exactly once and never be deleted", async () => {
@@ -374,7 +364,12 @@ describe("PostgreSQL immutability, retention, and atomic audit invariants", () =
       () =>
         db
           .update(patientAllergyReports)
-          .set({ status: "PENDING_REVIEW", reviewedByProfessionalId: null, reviewedAt: null, dismissReason: null })
+          .set({
+            status: "PENDING_REVIEW",
+            reviewedByProfessionalId: null,
+            reviewedAt: null,
+            dismissReason: null,
+          })
           .where(eq(patientAllergyReports.id, reportId)),
       "42501",
     );
@@ -388,7 +383,10 @@ describe("PostgreSQL immutability, retention, and atomic audit invariants", () =
     );
 
     const [stored] = await db
-      .select({ status: patientAllergyReports.status, dismissReason: patientAllergyReports.dismissReason })
+      .select({
+        status: patientAllergyReports.status,
+        dismissReason: patientAllergyReports.dismissReason,
+      })
       .from(patientAllergyReports)
       .where(eq(patientAllergyReports.id, reportId));
     expect(stored).toEqual({ status: "DISMISSED", dismissReason: "Relato duplicado" });

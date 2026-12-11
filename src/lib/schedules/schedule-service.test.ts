@@ -327,18 +327,14 @@ describe("Professional Schedules & Smart Slot Grid Service (Integration)", () =>
       expect(auditRows[0]?.actorId).toBe(secretaryUserId);
 
       // List returns ordered blocks for DOCTOR & PSYCHOLOGIST too
-      const listedByDoc = await listProfessionalSchedules(
-        clinic.scope,
-        configuredDocActor,
-        { professionalId: configuredProfId },
-      );
+      const listedByDoc = await listProfessionalSchedules(clinic.scope, configuredDocActor, {
+        professionalId: configuredProfId,
+      });
       expect(listedByDoc).toHaveLength(3);
 
-      const listedByPsych = await listProfessionalSchedules(
-        clinic.scope,
-        psychActor,
-        { professionalId: configuredProfId },
-      );
+      const listedByPsych = await listProfessionalSchedules(clinic.scope, psychActor, {
+        professionalId: configuredProfId,
+      });
       expect(listedByPsych).toHaveLength(3);
 
       // Delete Wednesday block and verify audit log
@@ -353,11 +349,9 @@ describe("Professional Schedules & Smart Slot Grid Service (Integration)", () =>
         );
         expect(deleted.id).toBe(wednesdayBlock.id);
 
-        const afterDelete = await listProfessionalSchedules(
-          clinic.scope,
-          secretaryActor,
-          { professionalId: configuredProfId },
-        );
+        const afterDelete = await listProfessionalSchedules(clinic.scope, secretaryActor, {
+          professionalId: configuredProfId,
+        });
         expect(afterDelete).toHaveLength(2);
 
         const [deleteAudit] = await db
@@ -491,8 +485,17 @@ describe("Professional Schedules & Smart Slot Grid Service (Integration)", () =>
         },
         clientMeta,
       );
-      const cancellation = { status: "CANCELLED", cancellationReason: "Paciente desmarcou" } as const;
-      await updateAppointment(clinic.scope, secretaryActor, cancelledAppt.id, cancellation, clientMeta);
+      const cancellation = {
+        status: "CANCELLED",
+        cancellationReason: "Paciente desmarcou",
+      } as const;
+      await updateAppointment(
+        clinic.scope,
+        secretaryActor,
+        cancelledAppt.id,
+        cancellation,
+        clientMeta,
+      );
 
       // Book an off-grid encaixe during lunch (12:30-13:00)
       const lunchEncaixe = await createAppointment(
@@ -511,11 +514,10 @@ describe("Professional Schedules & Smart Slot Grid Service (Integration)", () =>
         clientMeta,
       );
 
-      const grid = await getDaySlotsGrid(
-        clinic.scope,
-        secretaryActor,
-        { date: MONDAY_DATE, professionalId: configuredProfId },
-      );
+      const grid = await getDaySlotsGrid(clinic.scope, secretaryActor, {
+        date: MONDAY_DATE,
+        professionalId: configuredProfId,
+      });
 
       expect(grid.date).toBe(MONDAY_DATE);
       expect(grid.dayOfWeek).toBe(1);
@@ -574,11 +576,10 @@ describe("Professional Schedules & Smart Slot Grid Service (Integration)", () =>
         clientMeta,
       );
 
-      const grid = await getDaySlotsGrid(
-        clinic.scope,
-        secretaryActor,
-        { date: TUESDAY_DATE, professionalId: configuredProfId },
-      );
+      const grid = await getDaySlotsGrid(clinic.scope, secretaryActor, {
+        date: TUESDAY_DATE,
+        professionalId: configuredProfId,
+      });
 
       const docGrid = grid.professionals[0];
       expect(docGrid).toBeDefined();
@@ -594,11 +595,10 @@ describe("Professional Schedules & Smart Slot Grid Service (Integration)", () =>
     });
 
     it("offers no availability to a professional without configured working hours", async () => {
-      const grid = await getDaySlotsGrid(
-        clinic.scope,
-        secretaryActor,
-        { date: TUESDAY_DATE, professionalId: unconfiguredProfId },
-      );
+      const grid = await getDaySlotsGrid(clinic.scope, secretaryActor, {
+        date: TUESDAY_DATE,
+        professionalId: unconfiguredProfId,
+      });
 
       const docGrid = grid.professionals[0];
       expect(docGrid?.hasConfiguredSchedule).toBe(false);
@@ -610,11 +610,10 @@ describe("Professional Schedules & Smart Slot Grid Service (Integration)", () =>
 
   describe("getWeekOccupancy", () => {
     it("returns Monday-Saturday (6 days) occupancy summary for the week containing date", async () => {
-      const occupancy = await getWeekOccupancy(
-        clinic.scope,
-        secretaryActor,
-        { date: WEDNESDAY_DATE, professionalId: configuredProfId },
-      );
+      const occupancy = await getWeekOccupancy(clinic.scope, secretaryActor, {
+        date: WEDNESDAY_DATE,
+        professionalId: configuredProfId,
+      });
 
       expect(occupancy.weekStart).toBe(MONDAY_DATE);
       expect(occupancy.weekEnd).toBe("2027-04-10");
@@ -679,33 +678,34 @@ describe("Professional Schedules & Smart Slot Grid Service (Integration)", () =>
       ).rejects.toBeInstanceOf(AuthorizationError);
 
       await expect(
-        deleteProfessionalScheduleBlock(clinic.scope, configuredDocActor, generateUuidV7(), clientMeta),
+        deleteProfessionalScheduleBlock(
+          clinic.scope,
+          configuredDocActor,
+          generateUuidV7(),
+          clientMeta,
+        ),
       ).rejects.toBeInstanceOf(AuthorizationError);
     });
 
     it("scopes DOCTOR slot queries to their own professionalId and denies querying another professional", async () => {
-      const ownGrid = await getDaySlotsGrid(
-        clinic.scope,
-        configuredDocActor,
-        { date: MONDAY_DATE },
-      );
+      const ownGrid = await getDaySlotsGrid(clinic.scope, configuredDocActor, {
+        date: MONDAY_DATE,
+      });
       expect(ownGrid.professionals).toHaveLength(1);
       expect(ownGrid.professionals[0]?.professionalId).toBe(configuredProfId);
 
       await expect(
-        getDaySlotsGrid(
-          clinic.scope,
-          configuredDocActor,
-          { date: MONDAY_DATE, professionalId: unconfiguredProfId },
-        ),
+        getDaySlotsGrid(clinic.scope, configuredDocActor, {
+          date: MONDAY_DATE,
+          professionalId: unconfiguredProfId,
+        }),
       ).rejects.toBeInstanceOf(AuthorizationError);
 
       await expect(
-        getWeekOccupancy(
-          clinic.scope,
-          configuredDocActor,
-          { date: MONDAY_DATE, professionalId: unconfiguredProfId },
-        ),
+        getWeekOccupancy(clinic.scope, configuredDocActor, {
+          date: MONDAY_DATE,
+          professionalId: unconfiguredProfId,
+        }),
       ).rejects.toBeInstanceOf(AuthorizationError);
 
       await expect(

@@ -91,11 +91,7 @@ function parseApiError(payload: unknown, fallbackMessage: string): ApiErrorPaylo
     const details: ApiErrorDetail[] = [];
     if (Array.isArray(err.details)) {
       for (const item of err.details) {
-        if (
-          isRecord(item) &&
-          typeof item.path === "string" &&
-          typeof item.message === "string"
-        ) {
+        if (isRecord(item) && typeof item.path === "string" && typeof item.message === "string") {
           details.push({ path: item.path, message: item.message });
         }
       }
@@ -244,14 +240,11 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
     async function loadConsent() {
       setPageState({ kind: "loading" });
       try {
-        const response = await fetch(
-          `/api/public/termo/${encodeURIComponent(token)}`,
-          {
-            method: "GET",
-            cache: "no-store",
-            signal: controller.signal,
-          },
-        );
+        const response = await fetch(`/api/public/termo/${encodeURIComponent(token)}`, {
+          method: "GET",
+          cache: "no-store",
+          signal: controller.signal,
+        });
 
         let payload: unknown = null;
         try {
@@ -280,8 +273,7 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
             kind: "error",
             status: 500,
             code: "INVALID_RESPONSE",
-            message:
-              "Recebemos uma resposta inesperada do servidor. Tente recarregar a página.",
+            message: "Recebemos uma resposta inesperada do servidor. Tente recarregar a página.",
           });
           return;
         }
@@ -486,16 +478,12 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
       }
 
       if (!hasDrawn) {
-        setSubmitError(
-          "Desenhe sua assinatura na área indicada antes de confirmar.",
-        );
+        setSubmitError("Desenhe sua assinatura na área indicada antes de confirmar.");
         return;
       }
 
       if (!accepted) {
-        setSubmitError(
-          "Marque a confirmação de leitura e aceite do termo para prosseguir.",
-        );
+        setSubmitError("Marque a confirmação de leitura e aceite do termo para prosseguir.");
         return;
       }
 
@@ -514,22 +502,19 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
       setSubmitError(null);
 
       try {
-        const response = await fetch(
-          `/api/public/termo/${encodeURIComponent(token)}/sign`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              signerName: trimmedName,
-              signerRole,
-              signerCpf: trimmedCpf.length > 0 ? trimmedCpf : null,
-              signatureDataUrl,
-              accepted: true,
-            }),
+        const response = await fetch(`/api/public/termo/${encodeURIComponent(token)}/sign`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
           },
-        );
+          body: JSON.stringify({
+            signerName: trimmedName,
+            signerRole,
+            signerCpf: trimmedCpf.length > 0 ? trimmedCpf : null,
+            signatureDataUrl,
+            accepted: true,
+          }),
+        });
 
         let payload: unknown = null;
         try {
@@ -644,9 +629,7 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
           <section className="rounded-2xl border border-[#C3E7EC] bg-white p-6 shadow-[0_12px_36px_-14px_rgba(38,53,71,0.12)] sm:p-8">
             <div
               className={`inline-flex h-12 w-12 items-center justify-center rounded-full ${
-                isAlreadySigned
-                  ? "bg-[#E6F6F8] text-[#1E7A84]"
-                  : "bg-[#FDF2F2] text-[#9F1239]"
+                isAlreadySigned ? "bg-[#E6F6F8] text-[#1E7A84]" : "bg-[#FDF2F2] text-[#9F1239]"
               }`}
             >
               {isAlreadySigned ? (
@@ -662,13 +645,9 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
               {heading}
             </h1>
 
-            <p className="mt-2.5 text-[15px] leading-relaxed text-[#355362]">
-              {pageState.message}
-            </p>
+            <p className="mt-2.5 text-[15px] leading-relaxed text-[#355362]">{pageState.message}</p>
 
-            <p className="mt-3 text-sm leading-relaxed text-[#476072]">
-              {recoveryText}
-            </p>
+            <p className="mt-3 text-sm leading-relaxed text-[#476072]">{recoveryText}</p>
 
             {pageState.status === 0 && (
               <div className="mt-6">
@@ -717,9 +696,7 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
             <dl className="mt-6 divide-y divide-[#E6F6F8] rounded-xl border border-[#C3E7EC] bg-[#F8FCFD] px-4 py-1 text-sm sm:px-5">
               <div className="flex flex-col gap-0.5 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
                 <dt className="font-medium text-[#476072]">Documento</dt>
-                <dd className="font-semibold text-[#263547] sm:text-right">
-                  {data.title}
-                </dd>
+                <dd className="font-semibold text-[#263547] sm:text-right">{data.title}</dd>
               </div>
               <div className="flex flex-col gap-0.5 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
                 <dt className="font-medium text-[#476072]">Paciente</dt>
@@ -740,9 +717,7 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
                 </dd>
               </div>
               <div className="flex flex-col gap-0.5 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-                <dt className="font-medium text-[#476072]">
-                  Código de integridade
-                </dt>
+                <dt className="font-medium text-[#476072]">Código de integridade</dt>
                 <dd className="font-mono text-xs font-semibold tracking-wider text-[#1E7A84] sm:text-right">
                   {verificationCode}
                 </dd>
@@ -752,8 +727,7 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
             <p className="mt-5 flex items-center gap-2 text-xs text-[#476072]">
               <ShieldCheckIcon className="h-4 w-4 shrink-0 text-[#1E7A84]" />
               <span>
-                Você já pode fechar esta janela ou devolver o dispositivo à
-                equipe da clínica.
+                Você já pode fechar esta janela ou devolver o dispositivo à equipe da clínica.
               </span>
             </p>
           </section>
@@ -764,11 +738,7 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
 
   const { data } = pageState;
   const canSubmit =
-    !isSubmitting &&
-    signerName.trim().length >= 2 &&
-    signerRole !== null &&
-    hasDrawn &&
-    accepted;
+    !isSubmitting && signerName.trim().length >= 2 && signerRole !== null && hasDrawn && accepted;
 
   return (
     <main className="min-h-screen bg-[#F4FAFB] px-4 py-6 sm:px-6 sm:py-10">
@@ -796,15 +766,11 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
               </dd>
             </div>
             <div>
-              <dt className="text-xs font-semibold text-[#1E7A84]">
-                Profissional responsável
-              </dt>
+              <dt className="text-xs font-semibold text-[#1E7A84]">Profissional responsável</dt>
               <dd className="mt-0.5 text-sm font-semibold text-[#263547]">
                 {data.professionalName}
               </dd>
-              <dd className="text-xs font-medium text-[#355362]">
-                {data.councilLabel}
-              </dd>
+              <dd className="text-xs font-medium text-[#355362]">{data.councilLabel}</dd>
             </div>
           </dl>
 
@@ -866,8 +832,8 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
                     className="mt-1.5 block min-h-[46px] w-full rounded-xl border border-[#C3E7EC] bg-white px-3.5 py-2.5 text-[15px] text-[#263547] placeholder:text-[#5B7485] caret-[#1E7A84] transition-colors focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:cursor-not-allowed disabled:bg-[#F4FAFB]"
                   />
                   <p id="signer-name-hint" className="mt-1 text-xs text-[#476072]">
-                    Caso o responsável legal esteja assinando, informe o nome
-                    completo do responsável.
+                    Caso o responsável legal esteja assinando, informe o nome completo do
+                    responsável.
                   </p>
                 </div>
 
@@ -921,9 +887,7 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
 
                 <div
                   className={`relative mt-2 overflow-hidden rounded-xl border-2 bg-white transition-colors ${
-                    hasDrawn
-                      ? "border-[#1E7A84]"
-                      : "border-dashed border-[#9ED8DF]"
+                    hasDrawn ? "border-[#1E7A84]" : "border-dashed border-[#9ED8DF]"
                   }`}
                 >
                   <canvas
@@ -1005,8 +969,7 @@ export function ConsentSignClient({ token, brandName }: ConsentSignClientProps) 
                 <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-[#476072]">
                   <ShieldCheckIcon className="h-3.5 w-3.5 shrink-0 text-[#1E7A84]" />
                   <span>
-                    Documento protegido e arquivado diretamente no prontuário da{" "}
-                    {data.clinicName}.
+                    Documento protegido e arquivado diretamente no prontuário da {data.clinicName}.
                   </span>
                 </p>
               </div>

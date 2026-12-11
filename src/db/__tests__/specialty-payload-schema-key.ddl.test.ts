@@ -9,7 +9,11 @@ import * as schema from "@/db/schema";
 import { specialties } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
-import { PayloadSchemaDomainChangeError, SHIPPED_PAYLOAD_SCHEMAS, syncPayloadSchemas } from "@/db/seed-payload-schemas";
+import {
+  PayloadSchemaDomainChangeError,
+  SHIPPED_PAYLOAD_SCHEMAS,
+  syncPayloadSchemas,
+} from "@/db/seed-payload-schemas";
 import { clinicSessionOptions } from "@/test/test-clinic";
 
 const FOREIGN_KEY_VIOLATION = "23503";
@@ -55,13 +59,20 @@ describe("specialties.payload_schema_key (clinica_chang_test)", () => {
       () => null,
       (rejection: unknown) => rejection,
     );
-    const cause = error instanceof Error && error.cause instanceof DatabaseError ? error.cause : error;
+    const cause =
+      error instanceof Error && error.cause instanceof DatabaseError ? error.cause : error;
     expect(cause).toBeInstanceOf(DatabaseError);
-    expect(cause).toMatchObject({ code: FOREIGN_KEY_VIOLATION, constraint: "fk_specialties_payload_schema" });
+    expect(cause).toMatchObject({
+      code: FOREIGN_KEY_VIOLATION,
+      constraint: "fk_specialties_payload_schema",
+    });
   }
 
   beforeAll(() => {
-    pool = new Pool({ connectionString: inject("testDatabaseUrl"), options: clinicSessionOptions(LEGACY_CLINIC_ID) });
+    pool = new Pool({
+      connectionString: inject("testDatabaseUrl"),
+      options: clinicSessionOptions(LEGACY_CLINIC_ID),
+    });
     db = drizzle(pool, { schema });
   });
 
@@ -108,7 +119,10 @@ describe("specialties.payload_schema_key (clinica_chang_test)", () => {
     const rolledBack = new Error("rollback");
     const outcome = await db
       .transaction(async (tx) => {
-        await syncPayloadSchemas(tx, [...SHIPPED_PAYLOAD_SCHEMAS, { key: "dermatology_v1", recordDomain: "MEDICAL" }]);
+        await syncPayloadSchemas(tx, [
+          ...SHIPPED_PAYLOAD_SCHEMAS,
+          { key: "dermatology_v1", recordDomain: "MEDICAL" },
+        ]);
         await tx.insert(specialties).values({
           code: `PSK_${generateUuidV7().replace(/-/g, "").slice(-12)}`,
           namePt: `Dermatologia ${runSuffix}`,
@@ -155,7 +169,9 @@ describe("specialties.payload_schema_key (clinica_chang_test)", () => {
       await client.query(
         'ALTER TABLE "specialties" DROP CONSTRAINT "fk_specialties_payload_schema"',
       );
-      await client.query('ALTER TABLE "specialties" ALTER COLUMN "payload_schema_key" DROP NOT NULL');
+      await client.query(
+        'ALTER TABLE "specialties" ALTER COLUMN "payload_schema_key" DROP NOT NULL',
+      );
       const medicalId = generateUuidV7();
       const psychologyId = generateUuidV7();
       await client.query(

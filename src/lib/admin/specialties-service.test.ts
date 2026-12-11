@@ -15,10 +15,20 @@ import {
 } from "./clinic-catalog-errors";
 import { createSpecialty, deleteSpecialty, updateSpecialty } from "./specialties-service";
 
-const clientMeta: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-specialties-service" };
+const clientMeta: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-specialties-service",
+};
 
 function actorOf(userId: string, role: Role): AuthActor {
-  return { userId, roles: [role], isActive: true, professionalId: null, councilType: null, councilNumber: null };
+  return {
+    userId,
+    roles: [role],
+    isActive: true,
+    professionalId: null,
+    councilType: null,
+    councilNumber: null,
+  };
 }
 
 describe("specialties belong to one clinic (clinica_chang_app)", () => {
@@ -60,8 +70,20 @@ describe("specialties belong to one clinic (clinica_chang_app)", () => {
       open: inScope(clinicA.scope),
       hold: (tx) => lockClinicCatalog(tx, "specialties"),
       racers: [
-        () => createSpecialty(clinicA.scope, adminA, { name, code: "RACE_A", defaultDurationMinutes: 30 }, clientMeta),
-        () => createSpecialty(clinicA.scope, adminA, { name, code: "RACE_B", defaultDurationMinutes: 30 }, clientMeta),
+        () =>
+          createSpecialty(
+            clinicA.scope,
+            adminA,
+            { name, code: "RACE_A", defaultDurationMinutes: 30 },
+            clientMeta,
+          ),
+        () =>
+          createSpecialty(
+            clinicA.scope,
+            adminA,
+            { name, code: "RACE_B", defaultDurationMinutes: 30 },
+            clientMeta,
+          ),
       ],
     });
 
@@ -70,7 +92,12 @@ describe("specialties belong to one clinic (clinica_chang_app)", () => {
   });
 
   it("answers NotFound for a specialty of another clinic and leaves it untouched", async () => {
-    const ofB = await createSpecialty(clinicB.scope, adminB, { name: `Cardiologia ${Date.now()}` }, clientMeta);
+    const ofB = await createSpecialty(
+      clinicB.scope,
+      adminB,
+      { name: `Cardiologia ${Date.now()}` },
+      clientMeta,
+    );
 
     await expect(
       updateSpecialty(clinicA.scope, adminA, ofB.id, { isActive: false }, clientMeta),
@@ -79,12 +106,19 @@ describe("specialties belong to one clinic (clinica_chang_app)", () => {
       SpecialtyNotFoundError,
     );
 
-    const [row] = await clinicB.scope.run((tx) => tx.select().from(specialties).where(eq(specialties.id, ofB.id)));
+    const [row] = await clinicB.scope.run((tx) =>
+      tx.select().from(specialties).where(eq(specialties.id, ofB.id)),
+    );
     expect(row?.isActive).toBe(true);
   });
 
   it("edits and deletes its own unused specialty with an audit trail in the clinic", async () => {
-    const created = await createSpecialty(clinicA.scope, adminA, { name: `Dermatologia ${Date.now()}` }, clientMeta);
+    const created = await createSpecialty(
+      clinicA.scope,
+      adminA,
+      { name: `Dermatologia ${Date.now()}` },
+      clientMeta,
+    );
 
     const updated = await updateSpecialty(
       clinicA.scope,
@@ -94,10 +128,15 @@ describe("specialties belong to one clinic (clinica_chang_app)", () => {
       clientMeta,
     );
     expect(updated).toMatchObject({ defaultDurationMin: 45, isActive: false });
-    expect((await deleteSpecialty(clinicA.scope, adminA, created.id, clientMeta)).id).toBe(created.id);
+    expect((await deleteSpecialty(clinicA.scope, adminA, created.id, clientMeta)).id).toBe(
+      created.id,
+    );
 
     const trail = await clinicA.scope.run((tx) =>
-      tx.select({ action: auditLogs.action }).from(auditLogs).where(eq(auditLogs.resourceId, created.id)),
+      tx
+        .select({ action: auditLogs.action })
+        .from(auditLogs)
+        .where(eq(auditLogs.resourceId, created.id)),
     );
     expect(trail.map((row) => row.action).sort()).toEqual([
       "SPECIALTY_CREATED",
@@ -115,7 +154,13 @@ describe("specialties belong to one clinic (clinica_chang_app)", () => {
     );
     expect(created.defaultFollowUpDays).toBe(60);
 
-    const cleared = await updateSpecialty(clinicA.scope, adminA, created.id, { defaultFollowUpDays: null }, clientMeta);
+    const cleared = await updateSpecialty(
+      clinicA.scope,
+      adminA,
+      created.id,
+      { defaultFollowUpDays: null },
+      clientMeta,
+    );
     expect(cleared.defaultFollowUpDays).toBeNull();
 
     await expect(
@@ -126,9 +171,9 @@ describe("specialties belong to one clinic (clinica_chang_app)", () => {
   it("refuses to delete a specialty a professional practises", async () => {
     const graph = await clinicA.fixtures.encounterGraph();
 
-    await expect(deleteSpecialty(clinicA.scope, adminA, graph.specialtyId, clientMeta)).rejects.toBeInstanceOf(
-      AdminResourceInUseError,
-    );
+    await expect(
+      deleteSpecialty(clinicA.scope, adminA, graph.specialtyId, clientMeta),
+    ).rejects.toBeInstanceOf(AdminResourceInUseError);
   });
 
   it("keeps non-admins out", async () => {

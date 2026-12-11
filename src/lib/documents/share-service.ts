@@ -39,9 +39,7 @@ export const createDocumentShareLinkOptionsSchema = z.object({
     .default(DEFAULT_SHARE_EXPIRES_IN_HOURS),
 });
 
-export type CreateDocumentShareLinkOptions = z.input<
-  typeof createDocumentShareLinkOptionsSchema
->;
+export type CreateDocumentShareLinkOptions = z.input<typeof createDocumentShareLinkOptionsSchema>;
 
 export const cpfLast4Schema = z
   .string()
@@ -56,8 +54,7 @@ export class DocumentRevokedError extends Error {
   public readonly statusCode = 410 as const;
   public readonly code = "CLINICAL_DOCUMENT_REVOKED" as const;
   public readonly documentId: string;
-  public readonly userMessagePtBr =
-    "Este documento foi revogado e não pode ser compartilhado.";
+  public readonly userMessagePtBr = "Este documento foi revogado e não pode ser compartilhado.";
 
   constructor(documentId: string) {
     super(`Clinical document ${documentId} has been revoked`);
@@ -69,8 +66,7 @@ export class DocumentRevokedError extends Error {
 export class DocumentShareMissingCpfError extends Error {
   public readonly statusCode = 422 as const;
   public readonly code = "PATIENT_CPF_REQUIRED" as const;
-  public readonly userMessagePtBr =
-    "Paciente não possui CPF cadastrado para proteção do link.";
+  public readonly userMessagePtBr = "Paciente não possui CPF cadastrado para proteção do link.";
 
   constructor() {
     super("Patient does not have a registered CPF for share link protection");

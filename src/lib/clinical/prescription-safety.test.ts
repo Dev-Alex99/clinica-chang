@@ -37,10 +37,7 @@ describe("evaluatePrescriptionSafety", () => {
   describe("pharmacological cross-reactivity alerts", () => {
     it("flags Penicilina allergy against Amoxicilina (CRITICAL) and Cefalexina (WARNING)", () => {
       const alerts = evaluatePrescriptionSafety({
-        prescribedMedications: [
-          "Cefalexina 500 mg (comprimido)",
-          "Amoxicilina 500 mg (cápsula)",
-        ],
+        prescribedMedications: ["Cefalexina 500 mg (comprimido)", "Amoxicilina 500 mg (cápsula)"],
         activeAllergies: [{ substance: "Penicilina", severity: "SEVERE" }],
         activeMedications: [],
       });
@@ -99,9 +96,7 @@ describe("evaluatePrescriptionSafety", () => {
       });
 
       expect(alerts).toHaveLength(2);
-      expect(alerts.every((a) => a.kind === "ALLERGY_CROSS_REACTIVITY")).toBe(
-        true,
-      );
+      expect(alerts.every((a) => a.kind === "ALLERGY_CROSS_REACTIVITY")).toBe(true);
       expect(alerts.every((a) => a.severity === "CRITICAL")).toBe(true);
     });
 
@@ -139,9 +134,7 @@ describe("evaluatePrescriptionSafety", () => {
         activeMedications: [],
       });
 
-      const allergyAlerts = alerts.filter(
-        (a) => a.kind === "ALLERGY_CROSS_REACTIVITY",
-      );
+      const allergyAlerts = alerts.filter((a) => a.kind === "ALLERGY_CROSS_REACTIVITY");
       expect(allergyAlerts).toHaveLength(3);
     });
   });
@@ -218,20 +211,14 @@ describe("evaluatePrescriptionSafety", () => {
       const kinds = alerts.map((a) => a.kind);
       expect(kinds.every((k) => k === "DRUG_INTERACTION")).toBe(true);
       // Includes CRITICAL: Metronidazol+Varfarina, Cetoprofeno+Varfarina, Azitromicina+Varfarina, Clonazepam+Codeína
-      const criticalCount = alerts.filter(
-        (a) => a.severity === "CRITICAL",
-      ).length;
+      const criticalCount = alerts.filter((a) => a.severity === "CRITICAL").length;
       expect(criticalCount).toBeGreaterThanOrEqual(4);
       // Includes WARNING: Prednisona+Cetoprofeno, Cetoprofeno+Enalapril, Azitromicina+Ondansetrona, Azitromicina+Sinvastatina
-      const warningCount = alerts.filter(
-        (a) => a.severity === "WARNING",
-      ).length;
+      const warningCount = alerts.filter((a) => a.severity === "WARNING").length;
       expect(warningCount).toBeGreaterThanOrEqual(4);
       // CRITICAL must come before WARNING
       const firstWarningIdx = alerts.findIndex((a) => a.severity === "WARNING");
-      const lastCriticalIdx = alerts.findLastIndex(
-        (a) => a.severity === "CRITICAL",
-      );
+      const lastCriticalIdx = alerts.findLastIndex((a) => a.severity === "CRITICAL");
       expect(lastCriticalIdx).toBeLessThan(firstWarningIdx);
     });
 
@@ -267,10 +254,7 @@ describe("evaluatePrescriptionSafety", () => {
   describe("duplicate therapy checks", () => {
     it("detects duplicate identical medication within the same prescription", () => {
       const alerts = evaluatePrescriptionSafety({
-        prescribedMedications: [
-          "Dipirona 500mg",
-          "Dipirona Sódica 1 g (comprimido)",
-        ],
+        prescribedMedications: ["Dipirona 500mg", "Dipirona Sódica 1 g (comprimido)"],
         activeAllergies: [],
         activeMedications: [],
       });
@@ -304,10 +288,7 @@ describe("evaluatePrescriptionSafety", () => {
   describe("clean prescriptions and deduplication", () => {
     it("returns an empty array for clean safe prescriptions", () => {
       const alerts = evaluatePrescriptionSafety({
-        prescribedMedications: [
-          "Paracetamol 500 mg (comprimido)",
-          "Loratadina 10 mg (comprimido)",
-        ],
+        prescribedMedications: ["Paracetamol 500 mg (comprimido)", "Loratadina 10 mg (comprimido)"],
         activeAllergies: [
           { substance: "Poeira Doméstica", severity: "MODERATE" },
           { substance: "Penicilina", severity: "SEVERE" },
@@ -330,21 +311,12 @@ describe("evaluatePrescriptionSafety", () => {
 
     it("deduplicates identical alerts and sorts CRITICAL before WARNING", () => {
       const alerts = evaluatePrescriptionSafety({
-        prescribedMedications: [
-          "Ibuprofeno 400 mg",
-          "Ibuprofeno 600 mg",
-          "Dipirona 500mg",
-        ],
-        activeAllergies: [
-          { substance: "Dipirona" },
-          { substance: "Dipirona" },
-        ],
+        prescribedMedications: ["Ibuprofeno 400 mg", "Ibuprofeno 600 mg", "Dipirona 500mg"],
+        activeAllergies: [{ substance: "Dipirona" }, { substance: "Dipirona" }],
         activeMedications: ["Losartana 50 mg"],
       });
 
-      const directDipironaAlerts = alerts.filter(
-        (a) => a.kind === "ALLERGY_DIRECT",
-      );
+      const directDipironaAlerts = alerts.filter((a) => a.kind === "ALLERGY_DIRECT");
       expect(directDipironaAlerts).toHaveLength(1);
       expect(alerts[0]?.severity).toBe("CRITICAL");
     });

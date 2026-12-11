@@ -32,7 +32,8 @@ const UNIQUE_VIOLATION = "23505";
 /** SQLSTATEs that mean a concurrent writer got in the way; retrying after a reload succeeds or explains. */
 const CONFLICT_SQLSTATES = new Set(["40001", "40P01", "55P03"]);
 
-export const CONCURRENT_UPDATE_MESSAGE = "Outro usuário alterou este registro. Recarregue e tente novamente.";
+export const CONCURRENT_UPDATE_MESSAGE =
+  "Outro usuário alterou este registro. Recarregue e tente novamente.";
 export const INTERNAL_ERROR_MESSAGE = "Erro interno ao processar a solicitação.";
 const DEFAULT_VALIDATION_MESSAGE = "Dados inválidos.";
 
@@ -115,7 +116,11 @@ interface ErrorBody {
   readonly details?: readonly { readonly path: string; readonly message: string }[];
 }
 
-function errorResponse(format: ApiHandlerOptions["format"], status: number, body: ErrorBody): NextResponse {
+function errorResponse(
+  format: ApiHandlerOptions["format"],
+  status: number,
+  body: ErrorBody,
+): NextResponse {
   if (format === "problem") {
     const problem = {
       type: "about:blank",
@@ -131,16 +136,26 @@ function errorResponse(format: ApiHandlerOptions["format"], status: number, body
 }
 
 /** The default response for an error the route did not map itself. */
-function defaultErrorResponse(route: string, error: unknown, options: ApiHandlerOptions): NextResponse {
+function defaultErrorResponse(
+  route: string,
+  error: unknown,
+  options: ApiHandlerOptions,
+): NextResponse {
   const { format } = options;
   if (isHttpDomainError(error)) {
-    return errorResponse(format, error.statusCode, { code: error.code, message: error.userMessagePtBr });
+    return errorResponse(format, error.statusCode, {
+      code: error.code,
+      message: error.userMessagePtBr,
+    });
   }
   if (error instanceof ZodError) {
     return errorResponse(format, 422, {
       code: "VALIDATION_ERROR",
       message: options.validationMessage ?? error.issues[0]?.message ?? DEFAULT_VALIDATION_MESSAGE,
-      details: error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message })),
+      details: error.issues.map((issue) => ({
+        path: issue.path.join("."),
+        message: issue.message,
+      })),
     });
   }
   const pgCode = sqlStateOf(error);
@@ -148,12 +163,19 @@ function defaultErrorResponse(route: string, error: unknown, options: ApiHandler
     const constraint = extractPgConstraint(error);
     const { conflict, known } = uniqueConflictFor(constraint);
     if (!known) {
-      logger.warn("Unmapped unique violation in API route", { route, pgCode, constraint: constraint ?? null });
+      logger.warn("Unmapped unique violation in API route", {
+        route,
+        pgCode,
+        constraint: constraint ?? null,
+      });
     }
     return errorResponse(format, 409, { code: conflict.code, message: conflict.message });
   }
   if (pgCode !== undefined && CONFLICT_SQLSTATES.has(pgCode)) {
-    return errorResponse(format, 409, { code: "CONCURRENT_UPDATE", message: CONCURRENT_UPDATE_MESSAGE });
+    return errorResponse(format, 409, {
+      code: "CONCURRENT_UPDATE",
+      message: CONCURRENT_UPDATE_MESSAGE,
+    });
   }
   // Only the route, the error's class and its SQLSTATE: messages and details can carry patient data.
   logger.error("Unhandled error in API route", {
@@ -178,13 +200,19 @@ export function apiHandler<Args extends unknown[]>(
       return await handler(...args);
     } catch (error: unknown) {
       unstable_rethrow(error);
-      return routeErrorResponse(route, error, options) ?? defaultErrorResponse(route, error, options);
+      return (
+        routeErrorResponse(route, error, options) ?? defaultErrorResponse(route, error, options)
+      );
     }
   };
 }
 
 /** The route's own `mapError` answer; a mapping that throws is logged and treated as no answer. */
-function routeErrorResponse(route: string, error: unknown, options: ApiHandlerOptions): Response | undefined {
+function routeErrorResponse(
+  route: string,
+  error: unknown,
+  options: ApiHandlerOptions,
+): Response | undefined {
   try {
     return options.mapError?.(error);
   } catch (mappingError: unknown) {

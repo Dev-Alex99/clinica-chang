@@ -305,7 +305,7 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
           dataWrapper.data.expectedName.trim().length > 0
         ) {
           setFullName((current) =>
-            current.trim().length === 0 ? dataWrapper.data?.expectedName ?? "" : current,
+            current.trim().length === 0 ? (dataWrapper.data?.expectedName ?? "") : current,
           );
         }
         setPageStatus("ready");
@@ -344,7 +344,8 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
         const errPayload = payload as ApiErrorPayload | null;
         setCepLookupState("error");
         setCepLookupMessage(
-          errPayload?.error?.message ?? "CEP não encontrado. Você pode preencher o endereço manualmente.",
+          errPayload?.error?.message ??
+            "CEP não encontrado. Você pode preencher o endereço manualmente.",
         );
         return;
       }
@@ -443,7 +444,7 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
     }
 
     if (!motherNameUnknown && motherName.trim().length < 2) {
-      clientErrors.motherName = "Informe o nome da mãe ou marque \"Não consta\".";
+      clientErrors.motherName = 'Informe o nome da mãe ou marque "Não consta".';
     }
 
     const phoneDigits = stripNonDigits(phone);
@@ -540,8 +541,7 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
         const errPayload = responsePayload as ApiErrorPayload | null;
         if (response.status === 404 || response.status === 410) {
           setInvalidMessage(
-            errPayload?.error?.message ??
-              "Este link de pré-cadastro já foi utilizado ou expirou.",
+            errPayload?.error?.message ?? "Este link de pré-cadastro já foi utilizado ou expirou.",
           );
           setPageStatus("invalid");
           return;
@@ -637,8 +637,8 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
                 {invalidMessage}
               </p>
               <p className="mt-4 rounded-xl bg-[#f4fafb] px-4 py-3 text-xs leading-relaxed text-[#355163]">
-                Caso precise de um novo link, entre em contato com a recepção da clínica ou
-                realize o cadastro diretamente ao chegar.
+                Caso precise de um novo link, entre em contato com a recepção da clínica ou realize
+                o cadastro diretamente ao chegar.
               </p>
             </div>
           </section>
@@ -687,8 +687,7 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
               </h1>
               <p className="mt-1.5 text-sm leading-relaxed text-[#476072]">
                 Preencha seus dados antes da consulta para agilizar seu atendimento na recepção da{" "}
-                <strong className="font-semibold text-[#263547]">{clinicName}</strong>
-                .
+                <strong className="font-semibold text-[#263547]">{clinicName}</strong>.
               </p>
               {tokenData?.expiresAt !== undefined && (
                 <p className="mt-2 text-xs text-[#1e7a84] tabular-nums">
@@ -842,9 +841,7 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
                       required
                       aria-invalid={Boolean(fieldErrors.biologicalSex)}
                       aria-describedby={
-                        fieldErrors.biologicalSex !== undefined
-                          ? "biologicalSex-error"
-                          : undefined
+                        fieldErrors.biologicalSex !== undefined ? "biologicalSex-error" : undefined
                       }
                       value={biologicalSex}
                       onChange={(e) => {
@@ -930,7 +927,9 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
                       setMotherName(e.target.value);
                       clearFieldError("motherName");
                     }}
-                    placeholder={motherNameUnknown ? "Não consta no documento" : "Nome completo da mãe"}
+                    placeholder={
+                      motherNameUnknown ? "Não consta no documento" : "Nome completo da mãe"
+                    }
                     className={inputBaseClass}
                   />
                   {fieldErrors.motherName !== undefined && (
@@ -970,10 +969,7 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
                       className={inputBaseClass}
                     />
                     {fieldErrors.guardianName !== undefined && (
-                      <p
-                        id="guardianName-error"
-                        className="mt-1 text-xs font-medium text-rose-700"
-                      >
+                      <p id="guardianName-error" className="mt-1 text-xs font-medium text-rose-700">
                         {fieldErrors.guardianName}
                       </p>
                     )}
@@ -1162,10 +1158,7 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
                       )}
                     </div>
                     {fieldErrors.addressCep !== undefined && (
-                      <p
-                        id="addressCep-error"
-                        className="mt-1 text-xs font-medium text-rose-700"
-                      >
+                      <p id="addressCep-error" className="mt-1 text-xs font-medium text-rose-700">
                         {fieldErrors.addressCep}
                       </p>
                     )}
@@ -1397,9 +1390,9 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
                   />
                   <span>
                     Autorizo o tratamento dos meus dados pessoais e de saúde pela{" "}
-                    <strong className="font-semibold">{clinicName}</strong>{" "}
-                    exclusivamente para fins de cadastro, agendamento e assistência clínica, em
-                    conformidade com a Lei Geral de Proteção de Dados (LGPD — Lei nº 13.709/2018).{" "}
+                    <strong className="font-semibold">{clinicName}</strong> exclusivamente para fins
+                    de cadastro, agendamento e assistência clínica, em conformidade com a Lei Geral
+                    de Proteção de Dados (LGPD — Lei nº 13.709/2018).{" "}
                     <span className="font-semibold text-[#1e7a84]">*</span>
                   </span>
                 </label>

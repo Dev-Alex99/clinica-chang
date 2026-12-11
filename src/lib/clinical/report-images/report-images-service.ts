@@ -15,10 +15,17 @@ import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { chartAccessAuditMetadata, openEncounterChart } from "@/lib/clinical/chart-access";
 import type { PatientChart } from "@/lib/clinical/chart-access";
-import { ClinicalRecordImmutableError, ClinicalRecordNotFoundError } from "@/lib/clinical/clinical-errors";
+import {
+  ClinicalRecordImmutableError,
+  ClinicalRecordNotFoundError,
+} from "@/lib/clinical/clinical-errors";
 import { recordAccessDenied, resolveActorRole } from "@/lib/documents/document-issuer";
 import { clinicObjectKey } from "@/lib/storage/clinic-object-store";
-import { ReportImageNotFoundError, ReportImagesChangedError, ReportImageValidationError } from "./report-image-errors";
+import {
+  ReportImageNotFoundError,
+  ReportImagesChangedError,
+  ReportImageValidationError,
+} from "./report-image-errors";
 import {
   arrangeReportImagesSchema,
   clinicalRecordIdParamSchema,
@@ -65,14 +72,27 @@ async function authorize(
     assertAuthorized(actor, "ultrasound_reports", action);
   } catch (error: unknown) {
     if (error instanceof AuthorizationError) {
-      await recordAccessDenied(scope, actor, "clinical_record_image", clinicalRecordId, null, clientMeta, `Denied ${action} on report images`);
+      await recordAccessDenied(
+        scope,
+        actor,
+        "clinical_record_image",
+        clinicalRecordId,
+        null,
+        clientMeta,
+        `Denied ${action} on report images`,
+      );
     }
     throw error;
   }
 }
 
 /** The record (404 for another clinic's or patient's) and its patient's chart, opened through its encounter. */
-async function openRecord(tx: TenantTx, actor: AuthActor, record: ClinicalRecord | null | undefined, clinicalRecordId: string): Promise<OpenedRecord> {
+async function openRecord(
+  tx: TenantTx,
+  actor: AuthActor,
+  record: ClinicalRecord | null | undefined,
+  clinicalRecordId: string,
+): Promise<OpenedRecord> {
   if (record === null || record === undefined) {
     throw new ClinicalRecordNotFoundError(clinicalRecordId);
   }
@@ -109,16 +129,30 @@ async function selectImages(tx: TenantTx, clinicalRecordId: string): Promise<Rep
     })
     .from(clinicalRecordImages)
     .innerJoin(attachments, eq(attachments.id, clinicalRecordImages.attachmentId))
-    .where(and(eq(clinicalRecordImages.clinicalRecordId, clinicalRecordId), isNull(clinicalRecordImages.removedAt)))
+    .where(
+      and(
+        eq(clinicalRecordImages.clinicalRecordId, clinicalRecordId),
+        isNull(clinicalRecordImages.removedAt),
+      ),
+    )
     .orderBy(asc(clinicalRecordImages.position));
   return rows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }));
 }
 
-async function imagesDto(tx: TenantTx, record: ClinicalRecord, images: readonly ReportImageDto[]): Promise<ReportImagesDto> {
+async function imagesDto(
+  tx: TenantTx,
+  record: ClinicalRecord,
+  images: readonly ReportImageDto[],
+): Promise<ReportImagesDto> {
   const removed = await tx
     .select({ attachmentId: clinicalRecordImages.attachmentId })
     .from(clinicalRecordImages)
-    .where(and(eq(clinicalRecordImages.clinicalRecordId, record.id), isNotNull(clinicalRecordImages.removedAt)))
+    .where(
+      and(
+        eq(clinicalRecordImages.clinicalRecordId, record.id),
+        isNotNull(clinicalRecordImages.removedAt),
+      ),
+    )
     .orderBy(asc(clinicalRecordImages.removedAt));
   return {
     clinicalRecordId: record.id,
@@ -130,14 +164,24 @@ async function imagesDto(tx: TenantTx, record: ClinicalRecord, images: readonly 
 }
 
 /** The report's images, not removed, renumbered 1..n in `orderedIds` order (every one of them, once). */
-async function writePositions(tx: TenantTx, clinicalRecordId: string, orderedIds: readonly string[]): Promise<void> {
-  const active = and(eq(clinicalRecordImages.clinicalRecordId, clinicalRecordId), isNull(clinicalRecordImages.removedAt));
+async function writePositions(
+  tx: TenantTx,
+  clinicalRecordId: string,
+  orderedIds: readonly string[],
+): Promise<void> {
+  const active = and(
+    eq(clinicalRecordImages.clinicalRecordId, clinicalRecordId),
+    isNull(clinicalRecordImages.removedAt),
+  );
   await tx
     .update(clinicalRecordImages)
     .set({ position: sql`${clinicalRecordImages.position} + ${POSITION_SHIFT}` })
     .where(active);
   for (const [index, id] of orderedIds.entries()) {
-    await tx.update(clinicalRecordImages).set({ position: index + 1 }).where(eq(clinicalRecordImages.id, id));
+    await tx
+      .update(clinicalRecordImages)
+      .set({ position: index + 1 })
+      .where(eq(clinicalRecordImages.id, id));
   }
 }
 
@@ -153,7 +197,15 @@ async function auditRefusalAfterRollback<T>(
     return await work;
   } catch (error: unknown) {
     if (error instanceof AuthorizationError && error.code !== "CHART_ACCESS_REASON_REQUIRED") {
-      await recordAccessDenied(scope, actor, "clinical_record_image", clinicalRecordId, null, clientMeta, "Denied update on report images");
+      await recordAccessDenied(
+        scope,
+        actor,
+        "clinical_record_image",
+        clinicalRecordId,
+        null,
+        clientMeta,
+        "Denied update on report images",
+      );
     }
     throw error;
   }
@@ -207,7 +259,11 @@ export async function listReportImages(
   const recordId = clinicalRecordIdParamSchema.parse(clinicalRecordId);
   await authorize(scope, actor, "read", recordId, clientMeta);
   return scope.run(async (tx) => {
-    const [row] = await tx.select().from(clinicalRecords).where(eq(clinicalRecords.id, recordId)).limit(1);
+    const [row] = await tx
+      .select()
+      .from(clinicalRecords)
+      .where(eq(clinicalRecords.id, recordId))
+      .limit(1);
     const { record, chart } = await openRecord(tx, actor, row, recordId);
     const images = await selectImages(tx, recordId);
     await recordAuditEvent(tx, {
@@ -219,7 +275,11 @@ export async function listReportImages(
       patientId: record.patientId,
       ipAddress: clientMeta.ipAddress,
       userAgent: clientMeta.userAgent,
-      metadata: { clinicalRecordId: recordId, resultCount: images.length, ...chartAccessAuditMetadata(chart) },
+      metadata: {
+        clinicalRecordId: recordId,
+        resultCount: images.length,
+        ...chartAccessAuditMetadata(chart),
+      },
     });
     return imagesDto(tx, record, images);
   });
@@ -249,7 +309,11 @@ export async function addReportImages(
     recordId,
     clientMeta,
     scope.run(async (tx) => {
-      const [row] = await tx.select().from(clinicalRecords).where(eq(clinicalRecords.id, recordId)).limit(1);
+      const [row] = await tx
+        .select()
+        .from(clinicalRecords)
+        .where(eq(clinicalRecords.id, recordId))
+        .limit(1);
       const { record } = await openRecord(tx, actor, row, recordId);
       assertEditable(actor, record);
     }),
@@ -261,7 +325,10 @@ export async function addReportImages(
       attachmentId,
       file,
       mimeType,
-      storageKey: clinicObjectKey(scope.clinicId, `ultrasound_image/${attachmentId}.${EXTENSIONS[mimeType]}`),
+      storageKey: clinicObjectKey(
+        scope.clinicId,
+        `ultrasound_image/${attachmentId}.${EXTENSIONS[mimeType]}`,
+      ),
       sha256: createHash("sha256").update(file.data).digest("hex"),
     };
   });
@@ -276,12 +343,25 @@ export async function addReportImages(
       recordId,
       clientMeta,
       scope.run(async (tx) => {
-        const { record, chart } = await openRecord(tx, actor, await lockClinicalRecord(tx, recordId), recordId);
+        const { record, chart } = await openRecord(
+          tx,
+          actor,
+          await lockClinicalRecord(tx, recordId),
+          recordId,
+        );
         assertEditable(actor, record);
         const existing = await tx
-          .select({ position: clinicalRecordImages.position, includeInReport: clinicalRecordImages.includeInReport })
+          .select({
+            position: clinicalRecordImages.position,
+            includeInReport: clinicalRecordImages.includeInReport,
+          })
           .from(clinicalRecordImages)
-          .where(and(eq(clinicalRecordImages.clinicalRecordId, recordId), isNull(clinicalRecordImages.removedAt)));
+          .where(
+            and(
+              eq(clinicalRecordImages.clinicalRecordId, recordId),
+              isNull(clinicalRecordImages.removedAt),
+            ),
+          );
         if (existing.length + stored.length > MAX_REPORT_IMAGES_PER_RECORD) {
           throw new ReportImageValidationError(
             "REPORT_IMAGE_LIMIT",
@@ -374,14 +454,27 @@ export async function arrangeReportImages(
     recordId,
     clientMeta,
     scope.run(async (tx) => {
-      const { record, chart } = await openRecord(tx, actor, await lockClinicalRecord(tx, recordId), recordId);
+      const { record, chart } = await openRecord(
+        tx,
+        actor,
+        await lockClinicalRecord(tx, recordId),
+        recordId,
+      );
       assertEditable(actor, record);
       const current = await tx
         .select({ id: clinicalRecordImages.id })
         .from(clinicalRecordImages)
-        .where(and(eq(clinicalRecordImages.clinicalRecordId, recordId), isNull(clinicalRecordImages.removedAt)));
+        .where(
+          and(
+            eq(clinicalRecordImages.clinicalRecordId, recordId),
+            isNull(clinicalRecordImages.removedAt),
+          ),
+        );
       const named = new Set(parsed.images.map((image) => image.id));
-      if (current.length !== parsed.images.length || current.some((image) => !named.has(image.id))) {
+      if (
+        current.length !== parsed.images.length ||
+        current.some((image) => !named.has(image.id))
+      ) {
         throw new ReportImagesChangedError(recordId);
       }
 
@@ -442,12 +535,26 @@ export async function removeReportImage(
     recordId,
     clientMeta,
     scope.run(async (tx) => {
-      const { record, chart } = await openRecord(tx, actor, await lockClinicalRecord(tx, recordId), recordId);
+      const { record, chart } = await openRecord(
+        tx,
+        actor,
+        await lockClinicalRecord(tx, recordId),
+        recordId,
+      );
       assertEditable(actor, record);
       const [image] = await tx
-        .select({ id: clinicalRecordImages.id, attachmentId: clinicalRecordImages.attachmentId, removedAt: clinicalRecordImages.removedAt })
+        .select({
+          id: clinicalRecordImages.id,
+          attachmentId: clinicalRecordImages.attachmentId,
+          removedAt: clinicalRecordImages.removedAt,
+        })
         .from(clinicalRecordImages)
-        .where(and(eq(clinicalRecordImages.id, parsedImageId), eq(clinicalRecordImages.clinicalRecordId, recordId)))
+        .where(
+          and(
+            eq(clinicalRecordImages.id, parsedImageId),
+            eq(clinicalRecordImages.clinicalRecordId, recordId),
+          ),
+        )
         .limit(1);
       if (image === undefined) {
         throw new ReportImageNotFoundError(parsedImageId);
@@ -459,7 +566,12 @@ export async function removeReportImage(
       const removedAt = new Date();
       await tx
         .update(clinicalRecordImages)
-        .set({ removedAt, removedByUserId: actor.userId, includeInReport: false, updatedAt: removedAt })
+        .set({
+          removedAt,
+          removedByUserId: actor.userId,
+          includeInReport: false,
+          updatedAt: removedAt,
+        })
         .where(eq(clinicalRecordImages.id, image.id));
       const remaining = await selectImages(tx, recordId);
       await writePositions(

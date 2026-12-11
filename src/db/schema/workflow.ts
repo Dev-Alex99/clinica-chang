@@ -75,11 +75,9 @@ export const internalReferrals = pgTable(
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
-    patientId: uuid("patient_id")
-      .notNull(),
+    patientId: uuid("patient_id").notNull(),
     sourceEncounterId: uuid("source_encounter_id"),
-    fromProfessionalId: uuid("from_professional_id")
-      .notNull(),
+    fromProfessionalId: uuid("from_professional_id").notNull(),
     targetSpecialtyId: uuid("target_specialty_id"),
     targetProfessionalId: uuid("target_professional_id"),
     kind: internalReferralKindEnum("kind").notNull(),
@@ -134,8 +132,7 @@ export const clinicalTemplates = pgTable(
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
-    professionalId: uuid("professional_id")
-      .notNull(),
+    professionalId: uuid("professional_id").notNull(),
     category: clinicalTemplateCategoryEnum("category").notNull(),
     title: varchar("title", { length: 160 }).notNull(),
     /** Validated against `templateContentSchema` on write and on read (spec 03, D8). */
@@ -157,7 +154,11 @@ export const clinicalTemplates = pgTable(
       foreignColumns: [professionals.clinicId, professionals.id],
     }).onDelete("cascade"),
     index("idx_clinical_templates_prof_category").on(table.professionalId, table.category),
-    index("idx_clinical_templates_clinic_scope_category").on(table.clinicId, table.scope, table.category),
+    index("idx_clinical_templates_clinic_scope_category").on(
+      table.clinicId,
+      table.scope,
+      table.category,
+    ),
     uniqueIndex("uq_clinical_templates_personal_trigger")
       .on(table.clinicId, table.professionalId, table.trigger)
       .where(sql`${table.scope} = 'PERSONAL' AND ${table.trigger} IS NOT NULL`),
@@ -185,8 +186,7 @@ export const documentShareLinks = pgTable(
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
-    documentId: uuid("document_id")
-      .notNull(),
+    documentId: uuid("document_id").notNull(),
     tokenHash: char("token_hash", { length: 64 }).notNull().unique(),
     createdByUserId: uuid("created_by_user_id")
       .notNull()
@@ -223,7 +223,10 @@ export const tvDisplayDevices = pgTable(
     deviceTokenHash: char("device_token_hash", { length: 64 }).notNull().unique(),
     label: varchar("label", { length: 120 }).notNull().default("TV Sala de Espera"),
     status: tvDeviceStatusEnum("status").notNull().default("PENDING"),
-    pairingExpiresAt: timestamp("pairing_expires_at", { withTimezone: true, mode: "date" }).notNull(),
+    pairingExpiresAt: timestamp("pairing_expires_at", {
+      withTimezone: true,
+      mode: "date",
+    }).notNull(),
     pairedByUserId: uuid("paired_by_user_id").references(() => users.id),
     pairedAt: timestamp("paired_at", { withTimezone: true, mode: "date" }),
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true, mode: "date" }),
@@ -243,12 +246,10 @@ export const examOrders = pgTable(
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
-    patientId: uuid("patient_id")
-      .notNull(),
+    patientId: uuid("patient_id").notNull(),
     encounterId: uuid("encounter_id"),
     sourceDocumentId: uuid("source_document_id"),
-    requestedByProfessionalId: uuid("requested_by_professional_id")
-      .notNull(),
+    requestedByProfessionalId: uuid("requested_by_professional_id").notNull(),
     examName: varchar("exam_name", { length: 200 }).notNull(),
     examCategory: varchar("exam_category", { length: 80 }),
     clinicalIndication: text("clinical_indication"),
@@ -316,8 +317,7 @@ export const patientMedications = pgTable(
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
-    patientId: uuid("patient_id")
-      .notNull(),
+    patientId: uuid("patient_id").notNull(),
     medicationName: varchar("medication_name", { length: 200 }).notNull(),
     dosage: varchar("dosage", { length: 120 }),
     frequency: varchar("frequency", { length: 120 }),
@@ -327,8 +327,7 @@ export const patientMedications = pgTable(
     startedAt: date("started_at"),
     stoppedAt: date("stopped_at"),
     notes: text("notes"),
-    recordedByProfessionalId: uuid("recorded_by_professional_id")
-      .notNull(),
+    recordedByProfessionalId: uuid("recorded_by_professional_id").notNull(),
     /** Spec 03, D9: the prescription whose issuance created this row (null when recorded by hand). */
     sourceDocumentId: uuid("source_document_id"),
     /** The latest prescription that included this medication. */
@@ -398,8 +397,7 @@ export const payments = pgTable(
     clinicId: tenantColumn(),
     // Unique per clinic (uq_payments_clinic_receipt_number): each clinic numbers its own receipts.
     receiptNumber: varchar("receipt_number", { length: 32 }).notNull(),
-    patientId: uuid("patient_id")
-      .notNull(),
+    patientId: uuid("patient_id").notNull(),
     appointmentId: uuid("appointment_id"),
     encounterId: uuid("encounter_id"),
     serviceName: varchar("service_name", { length: 200 }).notNull(),
@@ -480,11 +478,9 @@ export const consentTerms = pgTable(
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
-    patientId: uuid("patient_id")
-      .notNull(),
+    patientId: uuid("patient_id").notNull(),
     encounterId: uuid("encounter_id"),
-    professionalId: uuid("professional_id")
-      .notNull(),
+    professionalId: uuid("professional_id").notNull(),
     templateKey: varchar("template_key", { length: 80 }).notNull(),
     title: varchar("title", { length: 200 }).notNull(),
     bodyText: text("body_text").notNull(),
@@ -530,10 +526,7 @@ export const consentTerms = pgTable(
     index("idx_consent_terms_patient_created").on(table.patientId, table.createdAt),
     index("idx_consent_terms_encounter").on(table.encounterId),
     index("idx_consent_terms_reissued_from").on(table.reissuedFromId),
-    check(
-      "chk_consent_terms_failed_sign_attempts",
-      sql`${table.failedSignAttempts} >= 0`,
-    ),
+    check("chk_consent_terms_failed_sign_attempts", sql`${table.failedSignAttempts} >= 0`),
   ],
 );
 

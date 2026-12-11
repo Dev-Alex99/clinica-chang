@@ -16,13 +16,27 @@ import {
   updatePatientAllergy,
 } from "./allergies-service";
 
-const clientMeta: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-allergies-service" };
+const clientMeta: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-allergies-service",
+};
 
 function staffActor(userId: string, role: "SECRETARY" | "ADMIN"): AuthActor {
-  return { userId, roles: [role], isActive: true, professionalId: null, councilType: null, councilNumber: null };
+  return {
+    userId,
+    roles: [role],
+    isActive: true,
+    professionalId: null,
+    councilType: null,
+    councilNumber: null,
+  };
 }
 
-async function doctorIn(databases: TestDatabases, clinic: TestClinic, fullName: string): Promise<AuthActor> {
+async function doctorIn(
+  databases: TestDatabases,
+  clinic: TestClinic,
+  fullName: string,
+): Promise<AuthActor> {
   const { userId, professionalId } = await clinic.fixtures.professional({ councilType: "CRM" });
   await databases.owner.update(users).set({ fullName }).where(eq(users.id, userId));
   return {
@@ -103,7 +117,10 @@ describe("Patient allergies (persistent clinical alerts) service", () => {
     expect(updated.reaction).toBe("Angioedema e broncoespasmo");
 
     const allergyAudits = await clinic.scope.run((tx) =>
-      tx.select({ action: auditLogs.action }).from(auditLogs).where(eq(auditLogs.resourceId, created.id)),
+      tx
+        .select({ action: auditLogs.action })
+        .from(auditLogs)
+        .where(eq(auditLogs.resourceId, created.id)),
     );
     expect(allergyAudits.map((audit) => audit.action).sort()).toEqual([
       "PATIENT_ALLERGY_CREATED",
@@ -113,9 +130,9 @@ describe("Patient allergies (persistent clinical alerts) service", () => {
 
   it("denies SECRETARY and ADMIN-only actors with 403", async () => {
     for (const deniedActor of [secretaryActor, adminActor]) {
-      await expect(listPatientAllergies(clinic.scope, deniedActor, patientId, clientMeta)).rejects.toBeInstanceOf(
-        AuthorizationError,
-      );
+      await expect(
+        listPatientAllergies(clinic.scope, deniedActor, patientId, clientMeta),
+      ).rejects.toBeInstanceOf(AuthorizationError);
       await expect(
         createPatientAllergy(
           clinic.scope,
@@ -133,7 +150,14 @@ describe("Patient allergies (persistent clinical alerts) service", () => {
       listPatientAllergies(clinic.scope, doctorActor, generateUuidV7(), clientMeta),
     ).rejects.toBeInstanceOf(PatientNotFoundError);
     await expect(
-      updatePatientAllergy(clinic.scope, doctorActor, patientId, generateUuidV7(), { severity: "MILD" }, clientMeta),
+      updatePatientAllergy(
+        clinic.scope,
+        doctorActor,
+        patientId,
+        generateUuidV7(),
+        { severity: "MILD" },
+        clientMeta,
+      ),
     ).rejects.toBeInstanceOf(AllergyNotFoundError);
   });
 
@@ -162,6 +186,8 @@ describe("Patient allergies (persistent clinical alerts) service", () => {
     ).rejects.toBeInstanceOf(PatientNotFoundError);
 
     const listed = await listPatientAllergies(clinic.scope, doctorActor, patientId, clientMeta);
-    expect(listed.map(({ id, status }) => ({ id, status }))).toEqual([{ id: allergyId, status: "ACTIVE" }]);
+    expect(listed.map(({ id, status }) => ({ id, status }))).toEqual([
+      { id: allergyId, status: "ACTIVE" },
+    ]);
   });
 });

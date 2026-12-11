@@ -41,7 +41,9 @@ describe("Public routes inventory", () => {
   );
 
   it("finds the public route modules", () => {
-    expect(routes).toEqual(expect.arrayContaining(["termo/[token]/sign", "cep/[cep]", "painel/status"]));
+    expect(routes).toEqual(
+      expect.arrayContaining(["termo/[token]/sign", "cep/[cep]", "painel/status"]),
+    );
   });
 
   it("wraps every handler of every non-exempt public route with the rate limit", async () => {

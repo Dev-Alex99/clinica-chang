@@ -64,14 +64,18 @@ export const OBSTETRIC_V1: UltrasoundExamDefinition = {
     {
       id: "placenta",
       labelPt: "Placenta",
-      normalPhrasePt: "Inserção tópica, ecotextura homogênea, grau compatível com idade gestacional.",
+      normalPhrasePt:
+        "Inserção tópica, ecotextura homogênea, grau compatível com idade gestacional.",
       alternativePhrasesPt: ["Placenta de inserção baixa."],
     },
     {
       id: "amniotic_fluid",
       labelPt: "Líquido Amniótico",
       normalPhrasePt: "Volume normal para a idade gestacional (ILA adequado).",
-      alternativePhrasesPt: ["Volume reduzido para a idade gestacional.", "Volume aumentado para a idade gestacional."],
+      alternativePhrasesPt: [
+        "Volume reduzido para a idade gestacional.",
+        "Volume aumentado para a idade gestacional.",
+      ],
     },
   ],
   groups: [{ id: "fetus", itemLabelPt: "Feto", maxItems: 4 }],
@@ -95,7 +99,9 @@ export const OBSTETRIC_V1: UltrasoundExamDefinition = {
         decimals: 1,
         arg: {
           op: "sum",
-          args: [1, 2, 3, 4].map((quadrant) => ({ op: "measurement", id: `afi_q${String(quadrant)}` }) as const),
+          args: [1, 2, 3, 4].map(
+            (quadrant) => ({ op: "measurement", id: `afi_q${String(quadrant)}` }) as const,
+          ),
         },
       },
       groupId: null,

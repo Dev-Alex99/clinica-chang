@@ -41,11 +41,46 @@ const carotidRegion = (side: Side): string => `${side}_carotid`;
 const vertebralRegion = (side: Side): string => `${side}_vertebral`;
 
 const VELOCITIES: readonly VelocitySpec[] = [
-  { id: "cca_psv", vesselPt: "ACC", code: "USG_CCA_PSV", codeDisplayPt: "Artéria carótida comum — VPS", max: 700, regionOf: carotidRegion },
-  { id: "cca_edv", vesselPt: "ACC", code: "USG_CCA_EDV", codeDisplayPt: "Artéria carótida comum — VDF", max: 400, regionOf: carotidRegion },
-  { id: "ica_psv", vesselPt: "ACI", code: "USG_ICA_PSV", codeDisplayPt: "Artéria carótida interna — VPS", max: 700, regionOf: carotidRegion },
-  { id: "ica_edv", vesselPt: "ACI", code: "USG_ICA_EDV", codeDisplayPt: "Artéria carótida interna — VDF", max: 400, regionOf: carotidRegion },
-  { id: "eca_psv", vesselPt: "ACE", code: "USG_ECA_PSV", codeDisplayPt: "Artéria carótida externa — VPS", max: 700, regionOf: carotidRegion },
+  {
+    id: "cca_psv",
+    vesselPt: "ACC",
+    code: "USG_CCA_PSV",
+    codeDisplayPt: "Artéria carótida comum — VPS",
+    max: 700,
+    regionOf: carotidRegion,
+  },
+  {
+    id: "cca_edv",
+    vesselPt: "ACC",
+    code: "USG_CCA_EDV",
+    codeDisplayPt: "Artéria carótida comum — VDF",
+    max: 400,
+    regionOf: carotidRegion,
+  },
+  {
+    id: "ica_psv",
+    vesselPt: "ACI",
+    code: "USG_ICA_PSV",
+    codeDisplayPt: "Artéria carótida interna — VPS",
+    max: 700,
+    regionOf: carotidRegion,
+  },
+  {
+    id: "ica_edv",
+    vesselPt: "ACI",
+    code: "USG_ICA_EDV",
+    codeDisplayPt: "Artéria carótida interna — VDF",
+    max: 400,
+    regionOf: carotidRegion,
+  },
+  {
+    id: "eca_psv",
+    vesselPt: "ACE",
+    code: "USG_ECA_PSV",
+    codeDisplayPt: "Artéria carótida externa — VPS",
+    max: 700,
+    regionOf: carotidRegion,
+  },
   {
     id: "vertebral_psv",
     vesselPt: "Vertebral",
@@ -103,7 +138,11 @@ function resistiveIndex(psvId: string, edvId: string): FormulaExpression {
     decimals: 2,
     arg: {
       op: "quotient",
-      left: { op: "difference", left: { op: "measurement", id: psvId }, right: { op: "measurement", id: edvId } },
+      left: {
+        op: "difference",
+        left: { op: "measurement", id: psvId },
+        right: { op: "measurement", id: edvId },
+      },
       right: { op: "measurement", id: psvId },
     },
   };
@@ -214,11 +253,21 @@ function sideCodedFields(side: Side): UltrasoundCodedField[] {
  */
 function stenosisRules(side: Side): ProposalRule[] {
   const psv = `${side}_ica_psv`;
-  const plaque: ProposalRule["when"][number] = { source: "coded", id: `${side}_ica_plaque`, codes: ["PRESENT"] };
+  const plaque: ProposalRule["when"][number] = {
+    source: "coded",
+    id: `${side}_ica_plaque`,
+    codes: ["PRESENT"],
+  };
   return [
-    { category: "OCCLUSION", when: [{ source: "coded", id: `${side}_ica_flow`, codes: ["ABSENT"] }] },
+    {
+      category: "OCCLUSION",
+      when: [{ source: "coded", id: `${side}_ica_flow`, codes: ["ABSENT"] }],
+    },
     { category: "GE70", when: [{ source: "measurement", id: psv, op: "gt", value: 230 }, plaque] },
-    { category: "50-69", when: [{ source: "measurement", id: psv, op: "gte", value: 125 }, plaque] },
+    {
+      category: "50-69",
+      when: [{ source: "measurement", id: psv, op: "gte", value: 125 }, plaque],
+    },
     {
       category: "LT50",
       when: [
@@ -283,7 +332,8 @@ function stenosisClassification(side: Side): UltrasoundExamDefinition["classific
       {
         code: "OCCLUSION",
         labelPt: "Oclusão total",
-        descriptionPt: "Sem fluxo detectável ao Doppler espectral, colorido e de amplitude; lúmen não visível ou preenchido.",
+        descriptionPt:
+          "Sem fluxo detectável ao Doppler espectral, colorido e de amplitude; lúmen não visível ou preenchido.",
         recommendationPt: REFER_FOR_CONFIRMATION,
       },
     ],
@@ -330,11 +380,21 @@ export const DOPPLER_CAROTID_VERTEBRAL_V1: UltrasoundExamDefinition = {
   clinicalValidation: "PENDING",
   normalImpressionPt:
     "Estudo Doppler das artérias carótidas e vertebrais dentro dos limites da normalidade, sem sinais de estenose hemodinamicamente significativa.",
-  regions: [carotidRegionOf("right"), carotidRegionOf("left"), vertebralRegionOf("right"), vertebralRegionOf("left")],
+  regions: [
+    carotidRegionOf("right"),
+    carotidRegionOf("left"),
+    vertebralRegionOf("right"),
+    vertebralRegionOf("left"),
+  ],
   groups: [],
   measurements: [...sideMeasurements("right"), ...sideMeasurements("left")],
   codedFields: [...sideCodedFields("right"), ...sideCodedFields("left")],
-  formulas: [...sideFormulas("right"), ...sideFormulas("left"), vertebralFormula("right"), vertebralFormula("left")],
+  formulas: [
+    ...sideFormulas("right"),
+    ...sideFormulas("left"),
+    vertebralFormula("right"),
+    vertebralFormula("left"),
+  ],
   calculators: [],
   classifications: [stenosisClassification("right"), stenosisClassification("left")],
 };

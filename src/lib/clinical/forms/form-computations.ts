@@ -18,7 +18,9 @@ function isoDatePtBr(isoDate: string): string {
   return `${day ?? ""}/${month ?? ""}/${year ?? ""}`;
 }
 
-export const COMPUTED_FIELD_EVALUATORS: Readonly<Partial<Record<CalculatorId, ComputedFieldEvaluator>>> = {
+export const COMPUTED_FIELD_EVALUATORS: Readonly<
+  Partial<Record<CalculatorId, ComputedFieldEvaluator>>
+> = {
   naegele_lmp: (inputs, referenceDate) => {
     const lmp = inputs["lmp"];
     if (typeof lmp !== "string") {

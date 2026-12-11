@@ -14,7 +14,11 @@ export interface SignInOptions {
 }
 
 /** Signs in on a fresh browser context, so each staff member has their own cookies. */
-export async function signIn(browser: Browser, credentials: StaffCredentials, options: SignInOptions = {}): Promise<Page> {
+export async function signIn(
+  browser: Browser,
+  credentials: StaffCredentials,
+  options: SignInOptions = {},
+): Promise<Page> {
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto("/login");
@@ -37,6 +41,8 @@ async function enrollAuthenticator(page: Page): Promise<void> {
   await page.getByRole("textbox", { name: /Código de 6 dígitos/ }).fill(code);
   await page.getByRole("button", { name: "Ativar verificação em duas etapas" }).click();
   await expect(page.getByRole("list", { name: "Códigos de recuperação" })).toBeVisible();
-  await page.getByRole("checkbox", { name: "Guardei meus códigos de recuperação em local seguro." }).check();
+  await page
+    .getByRole("checkbox", { name: "Guardei meus códigos de recuperação em local seguro." })
+    .check();
   await page.getByRole("button", { name: "Continuar para o sistema" }).click();
 }

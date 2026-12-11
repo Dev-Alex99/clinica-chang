@@ -42,7 +42,10 @@ export interface QuantityBounds {
 
 const CATALOG_QUANTITIES: ReadonlyMap<string, QuantityBounds> = new Map(
   OBSERVATION_CODE_SEEDS.flatMap((seed) =>
-    seed.valueType === "QUANTITY" && seed.ucum !== null && seed.minPlausible !== null && seed.maxPlausible !== null
+    seed.valueType === "QUANTITY" &&
+    seed.ucum !== null &&
+    seed.minPlausible !== null &&
+    seed.maxPlausible !== null
       ? [
           [
             seed.code,
@@ -65,7 +68,9 @@ export function quantityBounds(field: QuantityField): QuantityBounds {
   }
   const bounds = CATALOG_QUANTITIES.get(field.observationCode);
   if (bounds === undefined) {
-    throw new Error(`Observation code ${field.observationCode} is not a QUANTITY code of the catalog`);
+    throw new Error(
+      `Observation code ${field.observationCode} is not a QUANTITY code of the catalog`,
+    );
   }
   return bounds;
 }
@@ -133,7 +138,9 @@ function parseFieldValue(
         return undefined;
       }
       if (raw < min || raw > max) {
-        report(`${label} deve estar entre ${NUMBER_PT_BR.format(min)} e ${NUMBER_PT_BR.format(max)}${unit === "" ? "" : ` ${unit}`}.`);
+        report(
+          `${label} deve estar entre ${NUMBER_PT_BR.format(min)} e ${NUMBER_PT_BR.format(max)}${unit === "" ? "" : ` ${unit}`}.`,
+        );
         return undefined;
       }
       if (decimals === 0 && !Number.isInteger(raw)) {
@@ -172,7 +179,14 @@ function parseFieldValue(
       return trimmed.length === 0 ? null : trimmed;
     }
     case "checklist":
-      return parseCodeList(raw, field.items.map((item) => item.id), label, "item inválido", "item repetido", report);
+      return parseCodeList(
+        raw,
+        field.items.map((item) => item.id),
+        label,
+        "item inválido",
+        "item repetido",
+        report,
+      );
     case "computed":
       report(`${label} é calculado e não é salvo.`);
       return undefined;
@@ -252,14 +266,17 @@ export function formValuesSchema(
 ): z.ZodEffects<z.ZodType<unknown>, FormValues, unknown> {
   const fields = definition.sections.flatMap((section) => section.fields);
   const sectionVisibility = new Map(
-    definition.sections.flatMap((section) => section.fields.map((field) => [field.id, section.visibility] as const)),
+    definition.sections.flatMap((section) =>
+      section.fields.map((field) => [field.id, section.visibility] as const),
+    ),
   );
   return z.custom<unknown>().transform((raw, ctx): FormValues => {
     const parsed = parseValues(
       fields,
       raw,
       patient,
-      (message, path = []) => ctx.addIssue({ code: z.ZodIssueCode.custom, message, path: [...path] }),
+      (message, path = []) =>
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message, path: [...path] }),
       (field) => [sectionVisibility.get(field.id)],
     );
     return parsed ?? z.NEVER;
@@ -271,5 +288,9 @@ export function formPayloadSchema<Key extends FormDefinition["key"], Version ext
   definition: FormDefinition<Key, Version>,
   patient?: FormPatientContext,
 ) {
-  return versionedPayloadSchema(definition.key, definition.version, formValuesSchema(definition, patient));
+  return versionedPayloadSchema(
+    definition.key,
+    definition.version,
+    formValuesSchema(definition, patient),
+  );
 }

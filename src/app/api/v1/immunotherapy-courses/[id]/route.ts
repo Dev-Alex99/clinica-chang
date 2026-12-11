@@ -16,7 +16,9 @@ function jsonResponse(body: unknown, status: number): NextResponse {
   return NextResponse.json(body, { status, headers: NO_STORE_HEADERS });
 }
 
-async function readJson(request: NextRequest): Promise<{ readonly ok: true; readonly body: unknown } | { readonly ok: false }> {
+async function readJson(
+  request: NextRequest,
+): Promise<{ readonly ok: true; readonly body: unknown } | { readonly ok: false }> {
   try {
     return { ok: true, body: await request.json() };
   } catch {
@@ -24,25 +26,30 @@ async function readJson(request: NextRequest): Promise<{ readonly ok: true; read
   }
 }
 
-const INVALID_JSON = { error: { code: "INVALID_JSON", message: "Corpo da requisição JSON inválido." } };
+const INVALID_JSON = {
+  error: { code: "INVALID_JSON", message: "Corpo da requisição JSON inválido." },
+};
 
 /** `PATCH`: changes the course's lot, concentration, phase, interval or status. */
-export const PATCH = apiHandler("PATCH /api/v1/immunotherapy-courses/[id]", async (request: NextRequest, context: RouteContext): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const json = await readJson(request);
-  if (!json.ok) {
-    return jsonResponse(INVALID_JSON, 400);
-  }
-  const { id } = await context.params;
-  const course = await updateImmunotherapyCourse(
-    tenant.scope,
-    tenant.actor,
-    id,
-    updateImmunotherapyCourseInputSchema.parse(json.body),
-    extractRequestClientMetadata(request.headers),
-  );
-  return jsonResponse({ data: course }, 200);
-});
+export const PATCH = apiHandler(
+  "PATCH /api/v1/immunotherapy-courses/[id]",
+  async (request: NextRequest, context: RouteContext): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const json = await readJson(request);
+    if (!json.ok) {
+      return jsonResponse(INVALID_JSON, 400);
+    }
+    const { id } = await context.params;
+    const course = await updateImmunotherapyCourse(
+      tenant.scope,
+      tenant.actor,
+      id,
+      updateImmunotherapyCourseInputSchema.parse(json.body),
+      extractRequestClientMetadata(request.headers),
+    );
+    return jsonResponse({ data: course }, 200);
+  },
+);

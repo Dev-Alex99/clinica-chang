@@ -4,7 +4,11 @@ import { apiHandler } from "@/lib/http/api-handler";
 import { mapEncounterRouteError } from "./encounter-service";
 
 function uniqueViolation(constraint: string): Error {
-  const error = new DatabaseError(`duplicate key value violates unique constraint "${constraint}"`, 0, "error");
+  const error = new DatabaseError(
+    `duplicate key value violates unique constraint "${constraint}"`,
+    0,
+    "error",
+  );
   error.code = "23505";
   error.severity = "ERROR";
   error.constraint = constraint;
@@ -25,16 +29,18 @@ async function encounterRouteAnswer(thrown: unknown) {
 
 describe("encounter routes answering a unique violation", () => {
   it("call a second encounter for the same appointment an ENCOUNTER_CONFLICT", async () => {
-    expect(await encounterRouteAnswer(uniqueViolation("encounters_appointment_id_unique"))).toEqual({
-      status: 409,
-      body: {
-        type: "about:blank",
-        title: "Conflict",
+    expect(await encounterRouteAnswer(uniqueViolation("encounters_appointment_id_unique"))).toEqual(
+      {
         status: 409,
-        code: "ENCOUNTER_CONFLICT",
-        detail: "Este agendamento já possui um atendimento registrado.",
+        body: {
+          type: "about:blank",
+          title: "Conflict",
+          status: 409,
+          code: "ENCOUNTER_CONFLICT",
+          detail: "Este agendamento já possui um atendimento registrado.",
+        },
       },
-    });
+    );
   });
 
   it("do not blame the appointment for another table's unique violation", async () => {

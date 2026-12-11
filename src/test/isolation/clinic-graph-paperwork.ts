@@ -148,9 +148,12 @@ export async function insertPaperwork(
     examName: `Exame ${tag}`,
   });
   const servicePriceId = generateUuidV7();
-  await tx
-    .insert(servicePrices)
-    .values({ id: servicePriceId, name: `Consulta ${tag}`, specialtyId: team.specialtyId, amountCents: 15_000 });
+  await tx.insert(servicePrices).values({
+    id: servicePriceId,
+    name: `Consulta ${tag}`,
+    specialtyId: team.specialtyId,
+    amountCents: 15_000,
+  });
   const paymentId = generateUuidV7();
   await tx.insert(payments).values({
     id: paymentId,

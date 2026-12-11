@@ -31,10 +31,7 @@ const CATALOG: ClinicCatalogDto = {
     { id: ROOM_1, code: "C1", namePt: "Consultório 01", roomType: "GENERAL" },
     { id: ROOM_2, code: "C2", namePt: "Consultório 02", roomType: "GENERAL" },
   ],
-  professionals: [
-    professional(PROF_WITH_ROOM, ROOM_2),
-    professional(PROF_WITHOUT_ROOM, null),
-  ],
+  professionals: [professional(PROF_WITH_ROOM, ROOM_2), professional(PROF_WITHOUT_ROOM, null)],
 };
 
 const checkInBodySchema = z.object({
@@ -98,7 +95,10 @@ describe("appointment check-in room", () => {
     const api = fakeEncountersApi();
     const onSettled = vi.fn<(outcome: CheckInOutcome) => void>();
     render(
-      <CheckInHarness appointment={appointmentFor(PROF_WITHOUT_ROOM, null)} onSettled={onSettled} />,
+      <CheckInHarness
+        appointment={appointmentFor(PROF_WITHOUT_ROOM, null)}
+        onSettled={onSettled}
+      />,
     );
 
     await user.click(screen.getByRole("button", { name: "Check-in" }));
@@ -119,7 +119,11 @@ describe("appointment check-in room", () => {
       expect(onSettled).toHaveBeenCalledWith({ ok: true });
     });
     expect(api.postedBodies).toEqual([
-      { appointmentId: "0193a1b2-0000-7000-8000-0000000000f1", priorityLevel: "NORMAL", roomId: ROOM_1 },
+      {
+        appointmentId: "0193a1b2-0000-7000-8000-0000000000f1",
+        priorityLevel: "NORMAL",
+        roomId: ROOM_1,
+      },
     ]);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -129,7 +133,10 @@ describe("appointment check-in room", () => {
     const api = fakeEncountersApi();
     const onSettled = vi.fn<(outcome: CheckInOutcome) => void>();
     render(
-      <CheckInHarness appointment={appointmentFor(PROF_WITHOUT_ROOM, null)} onSettled={onSettled} />,
+      <CheckInHarness
+        appointment={appointmentFor(PROF_WITHOUT_ROOM, null)}
+        onSettled={onSettled}
+      />,
     );
 
     await user.click(screen.getByRole("button", { name: "Check-in" }));

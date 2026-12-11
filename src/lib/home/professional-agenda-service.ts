@@ -2,7 +2,10 @@ import { and, asc, eq, gte, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { appointments, encounters, encounterTriages, patients, specialties } from "@/db/schema";
 import type { TenantScope } from "@/db/tenant-scope";
-import { formatDateInClinicTimezone, parseClinicRangeBoundary } from "@/lib/appointments/appointment-schemas";
+import {
+  formatDateInClinicTimezone,
+  parseClinicRangeBoundary,
+} from "@/lib/appointments/appointment-schemas";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import { isDoctorWithCrm, isPsychologistWithCrp } from "@/lib/consents/consent-access";
@@ -23,7 +26,10 @@ function shiftIsoDate(isoDate: string, days: number): string {
 }
 
 /** First and last clinic day of the range that contains `now`: today, or Monday to Sunday. */
-function clinicDaysOf(range: AgendaRange, now: Date): { readonly fromDate: string; readonly toDate: string } {
+function clinicDaysOf(
+  range: AgendaRange,
+  now: Date,
+): { readonly fromDate: string; readonly toDate: string } {
   const today = formatDateInClinicTimezone(now);
   if (range === "TODAY") {
     return { fromDate: today, toDate: today };
@@ -70,10 +76,10 @@ export async function getProfessionalAgenda(
         receptionNote: appointments.notesReception,
         specialtyName: specialties.namePt,
         hasTriage: sql<boolean>`exists (${tx
-            .select({ id: encounterTriages.id })
-            .from(encounterTriages)
-            .innerJoin(encounters, eq(encounters.id, encounterTriages.encounterId))
-            .where(eq(encounters.appointmentId, appointments.id))})`,
+          .select({ id: encounterTriages.id })
+          .from(encounterTriages)
+          .innerJoin(encounters, eq(encounters.id, encounterTriages.encounterId))
+          .where(eq(encounters.appointmentId, appointments.id))})`,
       })
       .from(appointments)
       .innerJoin(patients, eq(patients.id, appointments.patientId))

@@ -13,7 +13,10 @@ import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { MAX_REPORT_PDF_IMAGES } from "@/lib/clinical/report-images/report-image-schemas";
 import type { ReportImageDto } from "@/lib/clinical/report-images/report-image-schemas";
-import { addReportImages, arrangeReportImages } from "@/lib/clinical/report-images/report-images-service";
+import {
+  addReportImages,
+  arrangeReportImages,
+} from "@/lib/clinical/report-images/report-images-service";
 import { LocalFilesystemObjectStore } from "@/lib/storage/local-object-store";
 import { fulfilledValue, inScope, raceBehindLock } from "@/test/concurrency";
 import { REPORT_TEST_JPEG, REPORT_TEST_PNG } from "@/test/fixtures/report-images";
@@ -23,7 +26,10 @@ import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { EncounterGraph, TestClinic, TestDatabases } from "@/test/test-clinic";
 import { createClinicalDocument, downloadClinicalDocumentPdf } from "./document-service";
 
-const CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-report-images-pdf" };
+const CLIENT_META: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-report-images-pdf",
+};
 
 /** The images a PDF holds: its image XObjects, without the alpha masks (`SMask`) of PNG images. */
 async function embeddedImageCount(pdfBytes: Uint8Array): Promise<number> {
@@ -31,7 +37,10 @@ async function embeddedImageCount(pdfBytes: Uint8Array): Promise<number> {
   const images: string[] = [];
   const masks = new Set<string>();
   for (const [ref, object] of pdf.context.enumerateIndirectObjects()) {
-    if (object instanceof PDFRawStream && object.dict.get(PDFName.of("Subtype")) === PDFName.of("Image")) {
+    if (
+      object instanceof PDFRawStream &&
+      object.dict.get(PDFName.of("Subtype")) === PDFName.of("Image")
+    ) {
       images.push(ref.toString());
       const mask = object.dict.get(PDFName.of("SMask"));
       if (mask !== undefined) {
@@ -58,7 +67,10 @@ describe("The laudo PDF embeds the report's chosen images (spec 04, D8; ticket 1
     doctor = doctorActor(graph);
     tempDir = await mkdtemp(join(tmpdir(), "clinica-chang-report-images-pdf-"));
     documentStore = new LocalFilesystemObjectStore(join(tempDir, "documents"), "test-documents");
-    attachmentStorage = new LocalFilesystemAttachmentStorage(join(tempDir, "attachments"), "test-attachments");
+    attachmentStorage = new LocalFilesystemAttachmentStorage(
+      join(tempDir, "attachments"),
+      "test-attachments",
+    );
   });
 
   afterAll(async () => {
@@ -91,8 +103,16 @@ describe("The laudo PDF embeds the report's chosen images (spec 04, D8; ticket 1
   function addImages(recordId: string, count: number): Promise<readonly ReportImageDto[]> {
     const files = Array.from({ length: count }, (_, index) =>
       index % 2 === 0
-        ? { fileName: `corte-${String(index + 1)}.jpg`, mimeType: "image/jpeg", data: REPORT_TEST_JPEG }
-        : { fileName: `corte-${String(index + 1)}.png`, mimeType: "image/png", data: REPORT_TEST_PNG },
+        ? {
+            fileName: `corte-${String(index + 1)}.jpg`,
+            mimeType: "image/jpeg",
+            data: REPORT_TEST_JPEG,
+          }
+        : {
+            fileName: `corte-${String(index + 1)}.png`,
+            mimeType: "image/png",
+            data: REPORT_TEST_PNG,
+          },
     );
     return addReportImages(clinic.scope, doctor, recordId, files, CLIENT_META, attachmentStorage);
   }
@@ -114,7 +134,13 @@ describe("The laudo PDF embeds the report's chosen images (spec 04, D8; ticket 1
       documentStore,
       attachmentStorage,
     );
-    const downloaded = await downloadClinicalDocumentPdf(clinic.scope, doctor, document.id, CLIENT_META, documentStore);
+    const downloaded = await downloadClinicalDocumentPdf(
+      clinic.scope,
+      doctor,
+      document.id,
+      CLIENT_META,
+      documentStore,
+    );
     return { id: document.id, pdf: downloaded.bytes };
   }
 
@@ -169,7 +195,12 @@ describe("The laudo PDF embeds the report's chosen images (spec 04, D8; ticket 1
     await databases.owner
       .update(clinicalRecordImages)
       .set({ includeInReport: true })
-      .where(inArray(clinicalRecordImages.id, images.map((image) => image.id)));
+      .where(
+        inArray(
+          clinicalRecordImages.id,
+          images.map((image) => image.id),
+        ),
+      );
 
     const { pdf } = await issueReport(encounterId);
 
@@ -189,7 +220,10 @@ describe("The laudo PDF embeds the report's chosen images (spec 04, D8; ticket 1
       open: inScope(clinic.scope),
       hold: async (tx) => {
         await lockClinicalRecord(tx, recordId);
-        await tx.update(clinicalRecordImages).set({ includeInReport: false }).where(eq(clinicalRecordImages.id, first.id));
+        await tx
+          .update(clinicalRecordImages)
+          .set({ includeInReport: false })
+          .where(eq(clinicalRecordImages.id, first.id));
       },
       racers: [
         async () => {

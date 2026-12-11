@@ -14,7 +14,9 @@ describe("correctedAge", () => {
   ])(
     "born at $ga days of gestation, $chronological days old: corrected age $corrected days",
     ({ ga, chronological, corrected, prematurity }) => {
-      expect(correctedAge({ gestationalAgeAtBirthDays: ga, chronologicalAgeDays: chronological })).toEqual({
+      expect(
+        correctedAge({ gestationalAgeAtBirthDays: ga, chronologicalAgeDays: chronological }),
+      ).toEqual({
         status: "OK",
         value: { correctedAgeDays: corrected, prematurityDays: prematurity },
       });
@@ -35,8 +37,12 @@ describe("correctedAge", () => {
   );
 
   it("applies up to 730 days of chronological age and not from the second birthday (731 days)", () => {
-    expect(correctedAge({ gestationalAgeAtBirthDays: weeks(30), chronologicalAgeDays: 730 }).status).toBe("OK");
-    expect(correctedAge({ gestationalAgeAtBirthDays: weeks(30), chronologicalAgeDays: 731 })).toEqual({
+    expect(
+      correctedAge({ gestationalAgeAtBirthDays: weeks(30), chronologicalAgeDays: 730 }).status,
+    ).toBe("OK");
+    expect(
+      correctedAge({ gestationalAgeAtBirthDays: weeks(30), chronologicalAgeDays: 731 }),
+    ).toEqual({
       status: "OUT_OF_RANGE",
       input: "chronologicalAgeDays",
       min: 70,
@@ -46,14 +52,18 @@ describe("correctedAge", () => {
   });
 
   it("refuses an age before term-equivalent age, where the WHO curves do not apply", () => {
-    expect(correctedAge({ gestationalAgeAtBirthDays: weeks(30), chronologicalAgeDays: 69 })).toEqual({
+    expect(
+      correctedAge({ gestationalAgeAtBirthDays: weeks(30), chronologicalAgeDays: 69 }),
+    ).toEqual({
       status: "OUT_OF_RANGE",
       input: "chronologicalAgeDays",
       min: 70,
       max: 730,
       unit: "d",
     });
-    expect(correctedAge({ gestationalAgeAtBirthDays: weeks(30), chronologicalAgeDays: 70 })).toEqual({
+    expect(
+      correctedAge({ gestationalAgeAtBirthDays: weeks(30), chronologicalAgeDays: 70 }),
+    ).toEqual({
       status: "OK",
       value: { correctedAgeDays: 0, prematurityDays: 70 },
     });
@@ -64,10 +74,15 @@ describe("correctedAge", () => {
     { ga: Number.NaN, chronological: 100, input: "gestationalAgeAtBirthDays" },
     { ga: weeks(30), chronological: -1, input: "chronologicalAgeDays" },
     { ga: weeks(30), chronological: 100.5, input: "chronologicalAgeDays" },
-  ])("rejects gestational age $ga with chronological age $chronological as invalid $input", ({ ga, chronological, input }) => {
-    expect(correctedAge({ gestationalAgeAtBirthDays: ga, chronologicalAgeDays: chronological })).toEqual({
-      status: "INVALID_INPUT",
-      input,
-    });
-  });
+  ])(
+    "rejects gestational age $ga with chronological age $chronological as invalid $input",
+    ({ ga, chronological, input }) => {
+      expect(
+        correctedAge({ gestationalAgeAtBirthDays: ga, chronologicalAgeDays: chronological }),
+      ).toEqual({
+        status: "INVALID_INPUT",
+        input,
+      });
+    },
+  );
 });

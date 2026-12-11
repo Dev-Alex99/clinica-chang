@@ -70,9 +70,15 @@ async function checkIn(reception: Page, walkIn: WalkIn): Promise<void> {
 async function openConsult(doctor: Page, patientName: string): Promise<void> {
   await test.step(`the doctor calls ${patientName} and opens the chart`, async () => {
     await doctor.goto("/atendimento");
-    const waiting = doctor.getByRole("region", { name: "Próximos na Fila" }).getByRole("listitem").filter({ hasText: patientName });
+    const waiting = doctor
+      .getByRole("region", { name: "Próximos na Fila" })
+      .getByRole("listitem")
+      .filter({ hasText: patientName });
     await waiting.getByRole("button", { name: "Chamar" }).click();
-    const current = doctor.getByRole("region", { name: "Atendimento Atual" }).getByRole("article").filter({ hasText: patientName });
+    const current = doctor
+      .getByRole("region", { name: "Atendimento Atual" })
+      .getByRole("article")
+      .filter({ hasText: patientName });
     await current.getByRole("button", { name: "Iniciar Atendimento" }).click();
     await current.getByRole("link", { name: "Abrir Prontuário Clínico" }).click();
     await expect(doctor.getByRole("heading", { level: 1, name: patientName })).toBeVisible();
@@ -86,7 +92,9 @@ async function signAndFinish(doctor: Page, subjective: string): Promise<void> {
     await doctor.getByRole("button", { name: "Assinar e finalizar" }).click();
     const close = doctor.getByRole("dialog", { name: "Assinar e finalizar" });
     await close.getByRole("button", { name: "Assinar e finalizar" }).click();
-    await expect(doctor.getByText("Prontuário assinado e atendimento finalizado com sucesso.")).toBeVisible();
+    await expect(
+      doctor.getByText("Prontuário assinado e atendimento finalizado com sucesso."),
+    ).toBeVisible();
   });
 }
 
@@ -104,10 +112,16 @@ function report(actions: ActionCounter, scenario: string): void {
  * result reads "Valores alterados", and the consult that follows shows the point flagged in
  * "Evolução". The result table and "Evolução" pass axe without a serious or critical violation.
  */
-test("the doctor records a received blood count from the inbox and the next consult shows it in Evolução", async ({ browser }) => {
+test("the doctor records a received blood count from the inbox and the next consult shows it in Evolução", async ({
+  browser,
+}) => {
   const reception = await signIn(browser, SECRETARY);
   // The patient returns with his lab report.
-  await checkIn(reception, { patientName: PATIENT_NAME, specialty: "Clínica Geral", room: "Consultório 2" });
+  await checkIn(reception, {
+    patientName: PATIENT_NAME,
+    specialty: "Clínica Geral",
+    room: "Consultório 2",
+  });
   const doctor = await signIn(browser, DOCTOR, { landsOn: /\/atendimento$/ });
 
   await test.step("the doctor's hemograma order receives its PDF, registered by the reception", async () => {
@@ -116,7 +130,11 @@ test("the doctor records a received blood count from the inbox and the next cons
     const examOrderId = await idOf(
       await doctor.request.post("/api/v1/exam-orders", {
         headers: CLINIC_HEADERS,
-        data: { patientId: PATIENT_ID, examName: "Hemograma Completo", clinicalIndication: "Astenia." },
+        data: {
+          patientId: PATIENT_ID,
+          examName: "Hemograma Completo",
+          clinicalIndication: "Astenia.",
+        },
       }),
     );
     const attachmentId = await idOf(
@@ -144,7 +162,9 @@ test("the doctor records a received blood count from the inbox and the next cons
     const inbox = doctor.getByRole("region", { name: "Pendências" });
     const result = inbox.getByRole("listitem").filter({ hasText: PATIENT_NAME });
     await actions.click(
-      result.getByRole("button", { name: `Lançar valores do resultado de exame de ${PATIENT_NAME}` }),
+      result.getByRole("button", {
+        name: `Lançar valores do resultado de exame de ${PATIENT_NAME}`,
+      }),
       "Valores",
     );
     const table = result.getByRole("form", { name: "Valores do resultado — Hemograma completo" });
@@ -160,7 +180,11 @@ test("the doctor records a received blood count from the inbox and the next cons
     const hemoglobinRow = table.getByRole("row", { name: /^Hemoglobina/ });
     await expect(hemoglobinRow.getByText("Abaixo da referência")).toBeAttached();
     await expectNoSeriousAccessibilityViolations(doctor, "the lab result table");
-    await actions.press(table.getByRole("textbox", { name: "HCM", exact: true }), "Enter", "Salvar valores");
+    await actions.press(
+      table.getByRole("textbox", { name: "HCM", exact: true }),
+      "Enter",
+      "Salvar valores",
+    );
     await expect(table).toBeHidden();
     await expect(result).toContainText("Valores alterados");
   });
@@ -171,7 +195,9 @@ test("the doctor records a received blood count from the inbox and the next cons
   await openConsult(doctor, PATIENT_NAME);
 
   await test.step("in the consult that follows, Evolução shows the hemoglobin flagged low", async () => {
-    const sidePanel = doctor.getByRole("complementary", { name: "Contexto clínico, exames e documentos" });
+    const sidePanel = doctor.getByRole("complementary", {
+      name: "Contexto clínico, exames e documentos",
+    });
     await sidePanel.getByRole("tab", { name: /^Evolução/ }).click();
     const labs = sidePanel.getByRole("region", { name: "Exames laboratoriais" });
     const hemoglobin = labs.getByRole("button", { name: /^Hemoglobina/ });
@@ -184,7 +210,10 @@ test("the doctor records a received blood count from the inbox and the next cons
     const point = values.getByRole("row").filter({ hasText: "10,2" });
     await expect(point).toContainText("Baixo");
     await expect(point).toContainText(DOCTOR_NAME);
-    await expectNoSeriousAccessibilityViolations(doctor, "the Hemoglobina chart and table in Evolução");
+    await expectNoSeriousAccessibilityViolations(
+      doctor,
+      "the Hemoglobina chart and table in Evolução",
+    );
   });
 
   await signAndFinish(doctor, "Retorno com hemograma: anemia microcítica.");
@@ -196,7 +225,9 @@ test("the doctor records a received blood count from the inbox and the next cons
  * immunotherapy with "Em observação" on the home, and the USG report) pass axe without a serious
  * or critical violation. Each consult is a walk-in of a seeded patient, closed without a call.
  */
-test("the Pediatria, Gineco, Alergologia and USG screens have no serious axe violation", async ({ browser }) => {
+test("the Pediatria, Gineco, Alergologia and USG screens have no serious axe violation", async ({
+  browser,
+}) => {
   const reception = await signIn(browser, SECRETARY);
   const doctor = await signIn(browser, DOCTOR, { landsOn: /\/atendimento$/ });
 
@@ -210,7 +241,11 @@ test("the Pediatria, Gineco, Alergologia and USG screens have no serious axe vio
   await signAndFinish(doctor, "Consulta de puericultura.");
 
   const woman = "Juliana Mendes Carvalho";
-  await checkIn(reception, { patientName: woman, specialty: "Ginecologia e Obstetrícia", room: "Consultório 2" });
+  await checkIn(reception, {
+    patientName: woman,
+    specialty: "Ginecologia e Obstetrícia",
+    room: "Consultório 2",
+  });
   await openConsult(doctor, woman);
   await test.step("the Gineco form", async () => {
     await expect(doctor.getByText(/Data da última menstruação|DUM/).first()).toBeVisible();
@@ -219,11 +254,18 @@ test("the Pediatria, Gineco, Alergologia and USG screens have no serious axe vio
   await signAndFinish(doctor, "Consulta ginecológica de rotina.");
 
   const allergic = "Rafael Nascimento Silva";
-  await checkIn(reception, { patientName: allergic, specialty: "Alergologia e Imunologia", room: "Consultório 2" });
+  await checkIn(reception, {
+    patientName: allergic,
+    specialty: "Alergologia e Imunologia",
+    room: "Consultório 2",
+  });
   await openConsult(doctor, allergic);
   await test.step("the prick test 2.0 and the immunotherapy, with a dose under observation", async () => {
     await expect(doctor.getByText("Prick Test (Teste Cutâneo de Puntura)")).toBeVisible();
-    await expectNoSeriousAccessibilityViolations(doctor, "the Alergologia form with the prick test");
+    await expectNoSeriousAccessibilityViolations(
+      doctor,
+      "the Alergologia form with the prick test",
+    );
 
     await doctor.getByRole("button", { name: "Nova imunoterapia" }).click();
     const course = doctor.getByRole("form", { name: "Nova imunoterapia" });
@@ -237,23 +279,39 @@ test("the Pediatria, Gineco, Alergologia and USG screens have no serious axe vio
     await apply.getByLabel("Dose (ml)").fill("0.1");
     await apply.getByRole("button", { name: "Registrar aplicação" }).click();
     await expect(doctor.getByText(/Em observação/).first()).toBeVisible();
-    await expectNoSeriousAccessibilityViolations(doctor, "the immunotherapy course with a dose under observation");
+    await expectNoSeriousAccessibilityViolations(
+      doctor,
+      "the immunotherapy course with a dose under observation",
+    );
   });
   await signAndFinish(doctor, "Rinite alérgica: imunoterapia iniciada.");
 
-  await test.step("the doctor's home keeps the patient \"Em observação\"", async () => {
+  await test.step('the doctor\'s home keeps the patient "Em observação"', async () => {
     await doctor.goto("/atendimento");
     const observations = doctor.getByRole("region", { name: "Imunoterapia em observação" });
     await expect(observations).toContainText(allergic);
     // The queue loads on its own: axe reads the "Chamar Próximo" buttons (header and queue) once
     // they have faded in, not mid-transition.
-    await expect(doctor.getByRole("button", { name: "Chamar Próximo Alt+C" })).toHaveCSS("opacity", "1");
-    await expect(doctor.getByRole("button", { name: /^Chamar Próximo \(/ })).toHaveCSS("opacity", "1");
-    await expectNoSeriousAccessibilityViolations(doctor, "the home with an immunotherapy under observation");
+    await expect(doctor.getByRole("button", { name: "Chamar Próximo Alt+C" })).toHaveCSS(
+      "opacity",
+      "1",
+    );
+    await expect(doctor.getByRole("button", { name: /^Chamar Próximo \(/ })).toHaveCSS(
+      "opacity",
+      "1",
+    );
+    await expectNoSeriousAccessibilityViolations(
+      doctor,
+      "the home with an immunotherapy under observation",
+    );
   });
 
   const usgPatient = "Maria Clara Souza Santos";
-  await checkIn(reception, { patientName: usgPatient, specialty: "Ultrassonografia", room: "Sala de Ultrassom" });
+  await checkIn(reception, {
+    patientName: usgPatient,
+    specialty: "Ultrassonografia",
+    room: "Sala de Ultrassom",
+  });
   await openConsult(doctor, usgPatient);
   await test.step("the USG report with a TI-RADS classification", async () => {
     await doctor.getByRole("combobox", { name: "Tipo de exame" }).selectOption("thyroid@1");

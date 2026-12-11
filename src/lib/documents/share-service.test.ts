@@ -353,10 +353,7 @@ describe("CPF-Protected Document Share Links integration tests (clinica_chang_te
       .select()
       .from(auditLogs)
       .where(
-        and(
-          eq(auditLogs.resourceId, share.id),
-          eq(auditLogs.action, "DOCUMENT_SHARE_CREATED"),
-        ),
+        and(eq(auditLogs.resourceId, share.id), eq(auditLogs.action, "DOCUMENT_SHARE_CREATED")),
       );
     expect(createdAudits).toHaveLength(1);
     expect(createdAudits[0]?.metadata).not.toHaveProperty("token");
@@ -419,10 +416,7 @@ describe("CPF-Protected Document Share Links integration tests (clinica_chang_te
       .select()
       .from(auditLogs)
       .where(
-        and(
-          eq(auditLogs.resourceId, share.id),
-          eq(auditLogs.action, "DOCUMENT_SHARE_DOWNLOADED"),
-        ),
+        and(eq(auditLogs.resourceId, share.id), eq(auditLogs.action, "DOCUMENT_SHARE_DOWNLOADED")),
       );
     expect(downloadAudits).toHaveLength(1);
   });
@@ -537,17 +531,35 @@ describe("CPF-Protected Document Share Links integration tests (clinica_chang_te
       documentType: "MEDICAL_CERTIFICATE",
       body: "Atestado para teste de bloqueio.",
     });
-    const lockShare = await createDocumentShareLink(scope, doctorActor, lockDoc.id, {}, CLIENT_META);
+    const lockShare = await createDocumentShareLink(
+      scope,
+      doctorActor,
+      lockDoc.id,
+      {},
+      CLIENT_META,
+    );
 
     for (let attempt = 1; attempt <= MAX_SHARE_FAILED_ATTEMPTS; attempt += 1) {
       await expect(
-        downloadSharedDocumentPdf(lockShare.token, "9999", CLIENT_META, documentStore, databases.app),
+        downloadSharedDocumentPdf(
+          lockShare.token,
+          "9999",
+          CLIENT_META,
+          documentStore,
+          databases.app,
+        ),
       ).rejects.toBeInstanceOf(DocumentSharePinMismatchError);
     }
 
     // 6th attempt (even with correct PIN!) and metadata check must both return 410
     await expect(
-      downloadSharedDocumentPdf(lockShare.token, patientCpfLast4, CLIENT_META, documentStore, databases.app),
+      downloadSharedDocumentPdf(
+        lockShare.token,
+        patientCpfLast4,
+        CLIENT_META,
+        documentStore,
+        databases.app,
+      ),
     ).rejects.toBeInstanceOf(DocumentShareGoneError);
     await expect(getPublicDocumentShareMeta(lockShare.token, databases.app)).rejects.toBeInstanceOf(
       DocumentShareGoneError,
@@ -557,10 +569,7 @@ describe("CPF-Protected Document Share Links integration tests (clinica_chang_te
       .select()
       .from(auditLogs)
       .where(
-        and(
-          eq(auditLogs.resourceId, lockShare.id),
-          eq(auditLogs.action, "DOCUMENT_SHARE_FAILED"),
-        ),
+        and(eq(auditLogs.resourceId, lockShare.id), eq(auditLogs.action, "DOCUMENT_SHARE_FAILED")),
       );
     expect(failedAudits).toHaveLength(MAX_SHARE_FAILED_ATTEMPTS);
 
@@ -577,11 +586,17 @@ describe("CPF-Protected Document Share Links integration tests (clinica_chang_te
       .set({ expiresAt: new Date(Date.now() - 60_000) })
       .where(eq(documentShareLinks.id, expiredShare.id));
 
-    await expect(getPublicDocumentShareMeta(expiredShare.token, databases.app)).rejects.toBeInstanceOf(
-      DocumentShareGoneError,
-    );
     await expect(
-      downloadSharedDocumentPdf(expiredShare.token, patientCpfLast4, CLIENT_META, documentStore, databases.app),
+      getPublicDocumentShareMeta(expiredShare.token, databases.app),
+    ).rejects.toBeInstanceOf(DocumentShareGoneError);
+    await expect(
+      downloadSharedDocumentPdf(
+        expiredShare.token,
+        patientCpfLast4,
+        CLIENT_META,
+        documentStore,
+        databases.app,
+      ),
     ).rejects.toBeInstanceOf(DocumentShareGoneError);
   });
 });

@@ -48,7 +48,8 @@ export function formatClinicAddress(clinic: AddressFields): string {
   const uf = present(clinic.addressUf);
   const city = present(clinic.city);
 
-  const isStructured = number !== null || complement !== null || neighborhood !== null || cep !== null || uf !== null;
+  const isStructured =
+    number !== null || complement !== null || neighborhood !== null || cep !== null || uf !== null;
   if (!isStructured) {
     return street ?? city ?? "";
   }

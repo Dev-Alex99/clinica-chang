@@ -23,7 +23,10 @@ import {
 } from "./api-schemas";
 import type { ControlledPrescriptionBlockDto, PrescriptionSafetyAlertDto } from "./api-schemas";
 import { PrescriptionSafetyDialog } from "./prescription-safety-dialog";
-import { ControlledPrescriptionBlockedNotice, OutOfCatalogNotice } from "./controlled-prescription-notices";
+import {
+  ControlledPrescriptionBlockedNotice,
+  OutOfCatalogNotice,
+} from "./controlled-prescription-notices";
 import {
   draftFromCatalog,
   draftFromItem,
@@ -34,7 +37,11 @@ import {
   readOptionalBoolean,
   readPrescriptionItems,
 } from "./prescription-draft";
-import type { DraftPrescriptionItem, PrescriptionCategoryValue, PrescriptionItemDraft } from "./prescription-draft";
+import type {
+  DraftPrescriptionItem,
+  PrescriptionCategoryValue,
+  PrescriptionItemDraft,
+} from "./prescription-draft";
 import { PrescriptionGroupingSummary } from "./prescription-grouping-summary";
 import { PrescriptionItemForm } from "./prescription-item-form";
 import { PrescriptionItemList } from "./prescription-item-list";
@@ -45,8 +52,7 @@ import { usePrescriptionFavorites } from "./use-prescription-favorites";
 
 /** What `POST /api/v1/documents/prescriptions` answered, as the documents panel relays it. */
 export type PostDocumentResult =
-  | { readonly ok: true }
-  | { readonly ok: false; readonly status: number; readonly json: unknown };
+  { readonly ok: true } | { readonly ok: false; readonly status: number; readonly json: unknown };
 
 /** What the documents panel needs to know about the prescription being written. */
 export interface PrescriptionDraftStatus {
@@ -85,7 +91,9 @@ interface PrescriptionBuilderProps {
   readonly encounterId: string;
   readonly patientId: string;
   /** Posts to `POST /api/v1/documents/prescriptions`. */
-  readonly postPrescriptions: (payload: Readonly<Record<string, unknown>>) => Promise<PostDocumentResult>;
+  readonly postPrescriptions: (
+    payload: Readonly<Record<string, unknown>>,
+  ) => Promise<PostDocumentResult>;
   readonly onIssued: (outcome: { readonly documentCount: number }) => Promise<void>;
   /** The main prescription's category changed with the items; the panel may retitle. */
   readonly onCategoryChange: (category: PrescriptionCategoryValue) => void;
@@ -205,7 +213,10 @@ export function PrescriptionBuilder({
   }, [active, items, draft.medication, activeAllergies, activeMedications]);
 
   // One prescription per printed form, recomputed with the items (the server groups the same way).
-  const grouping = useMemo(() => groupPrescriptionItems(items, { markAsAntimicrobial }), [items, markAsAntimicrobial]);
+  const grouping = useMemo(
+    () => groupPrescriptionItems(items, { markAsAntimicrobial }),
+    [items, markAsAntimicrobial],
+  );
   const mainCategory: PrescriptionCategoryValue = grouping.groups[0]?.category ?? "SIMPLE";
   const clientBlock: ControlledPrescriptionBlockDto | null =
     grouping.blocked.length === 0
@@ -223,7 +234,8 @@ export function PrescriptionBuilder({
 
   const hasUnsavedWork = items.length > 0 || draft.medication.trim().length > 0;
   const isSubmitBlocked =
-    active && (safetyStatus === "loading" || (safetyStatus === "failed" && !unverifiedAcknowledged));
+    active &&
+    (safetyStatus === "loading" || (safetyStatus === "failed" && !unverifiedAcknowledged));
   const documentCount = grouping.groups.length;
   useEffect(() => {
     onStatusChange({ hasUnsavedWork, isSubmitBlocked, documentCount });
@@ -246,7 +258,9 @@ export function PrescriptionBuilder({
 
   /** The items with the form's item added, or put back in place while editing. */
   function withDraftItem(item: PrescriptionItemDraft): readonly PrescriptionItemDraft[] {
-    return editingIndex === null ? [...items, item] : items.map((current, idx) => (idx === editingIndex ? item : current));
+    return editingIndex === null
+      ? [...items, item]
+      : items.map((current, idx) => (idx === editingIndex ? item : current));
   }
 
   function clearForm(): void {
@@ -292,7 +306,8 @@ export function PrescriptionBuilder({
   }
 
   /** What would be issued now: the list plus the item still in the form, or why it cannot be. */
-  function effectiveItems(): { readonly items: readonly PrescriptionItemDraft[] } | { readonly error: string } {
+  function effectiveItems():
+    { readonly items: readonly PrescriptionItemDraft[] } | { readonly error: string } {
     if (draft.medication.trim().length === 0) {
       return { items };
     }
@@ -302,7 +317,12 @@ export function PrescriptionBuilder({
 
   /** `Ctrl+Enter` issues the prescription from anywhere in the builder; `Ctrl+Shift+Enter` is the close. */
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
-    if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey) {
+    if (
+      event.key === "Enter" &&
+      (event.ctrlKey || event.metaKey) &&
+      !event.shiftKey &&
+      !event.altKey
+    ) {
       event.preventDefault();
       if (event.repeat) {
         return; // A held Ctrl+Enter issues once.
@@ -315,7 +335,9 @@ export function PrescriptionBuilder({
     if (lastPrescription === null) {
       return;
     }
-    const clonedItems = lastPrescription.items.flatMap((item) => prescriptionItemFromRecord(item) ?? []);
+    const clonedItems = lastPrescription.items.flatMap(
+      (item) => prescriptionItemFromRecord(item) ?? [],
+    );
     setItems(clonedItems);
     clearForm();
     if (lastPrescription.body.length > 0) {
@@ -388,7 +410,9 @@ export function PrescriptionBuilder({
   async function issue(basePayload: Readonly<Record<string, unknown>>): Promise<void> {
     const fresh = await refreshSafetyContext();
     if (fresh === null && !unverifiedAcknowledged) {
-      onError("Não foi possível verificar alergias e medicações agora. Revise o aviso antes de emitir.");
+      onError(
+        "Não foi possível verificar alergias e medicações agora. Revise o aviso antes de emitir.",
+      );
       return;
     }
     const effective = effectiveItems();
@@ -403,7 +427,11 @@ export function PrescriptionBuilder({
     }
     // The server derives each prescription's category and prints the RCE's own title.
     const { documentType: _documentType, title, ...common } = basePayload;
-    const payload: Record<string, unknown> = { ...common, idempotencyKey: issuanceKey, items: sentItems };
+    const payload: Record<string, unknown> = {
+      ...common,
+      idempotencyKey: issuanceKey,
+      items: sentItems,
+    };
     if (typeof title === "string" && !isDefaultPrescriptionTitle(title)) {
       payload.title = title;
     }
@@ -442,7 +470,11 @@ export function PrescriptionBuilder({
     category: () => mainCategory,
     templateContent: () => {
       const effective = effectiveItems();
-      return { items: "items" in effective ? effective.items : items, prescriptionCategory: mainCategory, continuousUse };
+      return {
+        items: "items" in effective ? effective.items : items,
+        prescriptionCategory: mainCategory,
+        continuousUse,
+      };
     },
     applyTemplate: (content) => {
       // A kit adds its items; their classification is derived again, never taken from the kit.
@@ -464,7 +496,10 @@ export function PrescriptionBuilder({
   return (
     <>
       {active && (
-        <div onKeyDown={handleKeyDown} className="space-y-2.5 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-3">
+        <div
+          onKeyDown={handleKeyDown}
+          className="space-y-2.5 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-3"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-wide text-[#1E7A84]">
               Medicamentos ({items.length})

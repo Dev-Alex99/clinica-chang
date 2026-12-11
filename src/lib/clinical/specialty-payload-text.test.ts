@@ -11,7 +11,13 @@ describe("convertedFormTextPtBr", () => {
         {
           specialty: "CLINICA_GERAL",
           schemaVersion: 1,
-          vitals: { bpSystolic: 120, bpDiastolic: 80, heartRate: 72, temperatureC: 36.5, weightKg: 70.25 },
+          vitals: {
+            bpSystolic: 120,
+            bpDiastolic: 80,
+            heartRate: 72,
+            temperatureC: 36.5,
+            weightKg: 70.25,
+          },
           physicalExam: "Abdome flácido, indolor.",
           followUpDays: 30,
         },
@@ -65,7 +71,11 @@ describe("convertedFormTextPtBr", () => {
             { allergen: "D. pteronyssinus", whealMm: 6.5, positive: true },
             { allergen: "Histamina", whealMm: 4, positive: true },
           ],
-          immunotherapyProtocol: { vaccineName: "Ácaros 1:100", dose: "0,1 mL", nextDoseDate: "2027-01-05" },
+          immunotherapyProtocol: {
+            vaccineName: "Ácaros 1:100",
+            dose: "0,1 mL",
+            nextDoseDate: "2027-01-05",
+          },
           anaphylaxisActionPlan: null,
         },
         CONVERTED_AT,
@@ -83,7 +93,10 @@ describe("convertedFormTextPtBr", () => {
 
   it("returns null when the previous form had nothing filled", () => {
     expect(
-      convertedFormTextPtBr({ specialty: "CLINICA_GERAL", schemaVersion: 1, vitals: {}, physicalExam: null }, CONVERTED_AT),
+      convertedFormTextPtBr(
+        { specialty: "CLINICA_GERAL", schemaVersion: 1, vitals: {}, physicalExam: null },
+        CONVERTED_AT,
+      ),
     ).toBeNull();
   });
 });

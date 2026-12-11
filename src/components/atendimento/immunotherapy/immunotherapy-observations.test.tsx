@@ -40,7 +40,10 @@ function reactedDose() {
 }
 
 function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
 }
 
 /** The server: the doses awaiting a reaction, until one is recorded. */
@@ -93,7 +96,9 @@ describe("ImmunotherapyObservations (the doctor's home)", () => {
     });
 
     await waitFor(() =>
-      expect(screen.getByRole("status").textContent).toBe("Observação de Maria da Silva terminou: registre a reação."),
+      expect(screen.getByRole("status").textContent).toBe(
+        "Observação de Maria da Silva terminou: registre a reação.",
+      ),
     );
     screen.getByText("Observação encerrada às 11:20: registre a reação");
     await user.click(screen.getByRole("button", { name: "Sem reação: Maria da Silva" }));

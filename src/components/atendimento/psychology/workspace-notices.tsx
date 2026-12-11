@@ -19,7 +19,13 @@ export function WorkspaceFeedback({ feedback }: { readonly feedback: FeedbackBan
 }
 
 /** The record could not be loaded: editing stays blocked so an existing record is never overwritten. */
-export function WorkspaceLoadError({ message, onRetry }: { readonly message: string; readonly onRetry: () => void }) {
+export function WorkspaceLoadError({
+  message,
+  onRetry,
+}: {
+  readonly message: string;
+  readonly onRetry: () => void;
+}) {
   return (
     <div
       role="alert"
@@ -27,9 +33,7 @@ export function WorkspaceLoadError({ message, onRetry }: { readonly message: str
     >
       <p className="font-semibold">Erro ao carregar prontuário psicológico</p>
       <p className="mt-0.5">{message}</p>
-      <p className="mt-0.5">
-        A edição está bloqueada para não sobrescrever um registro existente.
-      </p>
+      <p className="mt-0.5">A edição está bloqueada para não sobrescrever um registro existente.</p>
       <button
         type="button"
         onClick={onRetry}

@@ -8,12 +8,22 @@ import { createTenantScope } from "@/db/tenant-scope";
 import { recordPlatformAuditEvent } from "@/lib/audit/audit-service";
 import { listUserClinics, resolveClinicActorProfile } from "@/lib/auth/clinic-membership";
 import type { ClinicMembership } from "@/lib/auth/clinic-membership";
-import { assertValidTotp, defaultMfaDependencies, MfaError, redeemRecoveryCode } from "@/lib/auth/mfa/mfa-service";
+import {
+  assertValidTotp,
+  defaultMfaDependencies,
+  MfaError,
+  redeemRecoveryCode,
+} from "@/lib/auth/mfa/mfa-service";
 import type { MfaDependencies } from "@/lib/auth/mfa/mfa-service";
 import { isMfaRequired } from "@/lib/auth/mfa/mfa-policy";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import type { Role } from "@/lib/auth/roles";
-import { createSession, findSessionIdentity, recordClinicSelected, revokeSession } from "@/lib/auth/session";
+import {
+  createSession,
+  findSessionIdentity,
+  recordClinicSelected,
+  revokeSession,
+} from "@/lib/auth/session";
 import type { CreatedSession, RequestClientMetadata } from "@/lib/auth/session";
 
 const DEFAULT_USERNAME_DOMAIN = "clinicachang.cloud";
@@ -167,8 +177,10 @@ async function findLoginUser(
   };
 }
 
-async function findUserByIdentifier(db: PlatformDb, identifier: string): Promise<LoginUserRow | undefined> {
-
+async function findUserByIdentifier(
+  db: PlatformDb,
+  identifier: string,
+): Promise<LoginUserRow | undefined> {
   if (identifier.includes("@")) {
     const [exactMatch] = await db
       .select(loginUserColumns)
@@ -188,7 +200,8 @@ async function findUserByIdentifier(db: PlatformDb, identifier: string): Promise
   return defaultDomainMatch;
 }
 
-type SecondFactorResult = "VERIFIED" | "MFA_REQUIRED" | "MFA_INVALID" | { readonly retryAfterSeconds: number };
+type SecondFactorResult =
+  "VERIFIED" | "MFA_REQUIRED" | "MFA_INVALID" | { readonly retryAfterSeconds: number };
 
 async function checkSecondFactor(
   userRow: LoginUserRow,
@@ -203,7 +216,9 @@ async function checkSecondFactor(
       return "VERIFIED";
     }
     if (input.recoveryCode !== undefined) {
-      return (await redeemRecoveryCode(subject, input.recoveryCode, deps)) === null ? "MFA_INVALID" : "VERIFIED";
+      return (await redeemRecoveryCode(subject, input.recoveryCode, deps)) === null
+        ? "MFA_INVALID"
+        : "VERIFIED";
     }
     return "MFA_REQUIRED";
   } catch (error: unknown) {
@@ -252,7 +267,11 @@ export async function loginWithPassword(
       userAgent,
       metadata: {
         reason:
-          userRow === undefined ? "user_not_found" : !userRow.isActive ? "user_inactive" : "invalid_password",
+          userRow === undefined
+            ? "user_not_found"
+            : !userRow.isActive
+              ? "user_inactive"
+              : "invalid_password",
       },
     });
     return { kind: "INVALID_CREDENTIALS" };
@@ -271,7 +290,9 @@ export async function loginWithPassword(
   const clinics = await listUserClinics(db, userRow.id);
   const activeClinic = pickLoginClinic(clinics, input.clinicId ?? found.currentClinicId);
   const profile =
-    activeClinic === null ? null : await resolveClinicActorProfile(db, userRow.id, activeClinic.clinicId);
+    activeClinic === null
+      ? null
+      : await resolveClinicActorProfile(db, userRow.id, activeClinic.clinicId);
   const noClinicToEnter =
     clinics.length === 0 && !(await hasPendingInvitation(db, userRow.id, deps.clock()));
   if (noClinicToEnter || (activeClinic !== null && profile === null)) {
@@ -291,7 +312,13 @@ export async function loginWithPassword(
   const openSession = async (tx: PlatformTx): Promise<CreatedSession> => {
     // Rotate: the session being replaced (including a locked one) must not stay usable.
     await revokeSession(context.currentSessionToken, tx);
-    const created = await createSession(userRow.id, ipAddress, userAgent, tx, activeClinic?.clinicId ?? null);
+    const created = await createSession(
+      userRow.id,
+      ipAddress,
+      userAgent,
+      tx,
+      activeClinic?.clinicId ?? null,
+    );
     await tx
       .update(users)
       .set({ lastLoginAt: new Date(), updatedAt: new Date() })
@@ -304,7 +331,10 @@ export async function loginWithPassword(
       resourceId: created.sessionId,
       ipAddress,
       userAgent,
-      metadata: { roles, mfa: userRow.mfaEnabled ? "verified" : mfaSetupRequired ? "setup_required" : "not_enrolled" },
+      metadata: {
+        roles,
+        mfa: userRow.mfaEnabled ? "verified" : mfaSetupRequired ? "setup_required" : "not_enrolled",
+      },
     });
     return created;
   };
@@ -313,7 +343,13 @@ export async function loginWithPassword(
   const session = await platformTransaction(db, openSession);
   if (activeClinic !== null) {
     await createTenantScope(activeClinic.clinicId, db).run((tx) =>
-      recordClinicSelected(tx, { sessionId: session.sessionId, userId: userRow.id }, roles, context.clientMeta, "login"),
+      recordClinicSelected(
+        tx,
+        { sessionId: session.sessionId, userId: userRow.id },
+        roles,
+        context.clientMeta,
+        "login",
+      ),
     );
   }
 

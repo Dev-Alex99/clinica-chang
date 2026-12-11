@@ -127,7 +127,11 @@ describe("Document PDF maintenance: legacy backfill and orphan reconciliation", 
     return key;
   }
 
-  async function issueOldReferencedObject(): Promise<{ documentId: string; key: string; sha256: string }> {
+  async function issueOldReferencedObject(): Promise<{
+    documentId: string;
+    key: string;
+    sha256: string;
+  }> {
     const documentId = await issueDocument();
     const [file] = await db
       .select({ key: clinicalDocumentFiles.storageKey, sha256: clinicalDocumentFiles.sha256 })
@@ -308,7 +312,9 @@ describe("Document PDF maintenance: legacy backfill and orphan reconciliation", 
           throw new Error("process killed");
         },
       };
-      const interrupted = await backfillMissingDocumentPdfs(scope, crashingStore, { documentIds: [legacyId] });
+      const interrupted = await backfillMissingDocumentPdfs(scope, crashingStore, {
+        documentIds: [legacyId],
+      });
 
       const run = await backfillMissingDocumentPdfs(scope, store, { documentIds: [legacyId] });
       const archive = await snapshotArchive([legacyId]);

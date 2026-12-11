@@ -15,17 +15,12 @@ export function generateMetadata(): Metadata {
 }
 
 export default async function PainelPage() {
-  const [tenant, tvDevice] = await Promise.all([
-    findTenantPageContext(),
-    getCurrentTvDevice(),
-  ]);
+  const [tenant, tvDevice] = await Promise.all([findTenantPageContext(), getCurrentTvDevice()]);
 
   const initialPaired = tvDevice?.status === "PAIRED" || tenant !== null;
   const initialLabel = tvDevice?.status === "PAIRED" ? tvDevice.label : null;
   const initialPendingCode =
-    !initialPaired && tvDevice?.status === "PENDING"
-      ? tvDevice.pairingCodeFormatted
-      : null;
+    !initialPaired && tvDevice?.status === "PENDING" ? tvDevice.pairingCodeFormatted : null;
   const initialExpiresAt =
     !initialPaired && tvDevice?.status === "PENDING"
       ? tvDevice.pairingExpiresAt.toISOString()
@@ -33,7 +28,9 @@ export default async function PainelPage() {
   // The calls shown are those of the staff session's clinic, else of the TV's (as the calls API).
   const brandName =
     tenant?.shellClinic.displayName ??
-    (tvDevice?.status === "PAIRED" ? (await tvDevice.scope.run(getClinicBranding)).name : getPlatformName());
+    (tvDevice?.status === "PAIRED"
+      ? (await tvDevice.scope.run(getClinicBranding)).name
+      : getPlatformName());
 
   return (
     <TvPanelClient

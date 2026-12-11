@@ -1,7 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import type { AlergologiaPayload, AlergologiaV1Payload, SpecialtyPayload } from "@/lib/clinical/clinical-schemas";
+import type {
+  AlergologiaPayload,
+  AlergologiaV1Payload,
+  SpecialtyPayload,
+} from "@/lib/clinical/clinical-schemas";
 import { PediatricDoseCalculator } from "./clinical-calculators";
 import { LegacyAllergyPlanFields } from "./legacy-allergy-plan-fields";
 import { PrickTestSection } from "./prick-test-section";
@@ -200,7 +204,9 @@ export function AlergologiaForm({ payload, disabled, onChange }: AlergologiaForm
               </table>
             </div>
           ) : (
-            <p className="mb-2 text-xs text-slate-500">Nenhum resultado de Prick Test registrado.</p>
+            <p className="mb-2 text-xs text-slate-500">
+              Nenhum resultado de Prick Test registrado.
+            </p>
           )}
 
           {!disabled && (
@@ -276,4 +282,3 @@ export function AlergologiaForm({ payload, disabled, onChange }: AlergologiaForm
     </div>
   );
 }
-

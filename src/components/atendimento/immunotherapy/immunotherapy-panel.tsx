@@ -21,7 +21,12 @@ export interface ImmunotherapyPanelProps {
  * application of a dose by the doctor during the consultation (which starts its 30-minute
  * observation), the reaction and the next date. Pending clinical validation (Dra. Adalfa).
  */
-export function ImmunotherapyPanel({ patientId, patientLabel, encounterId, canApply }: ImmunotherapyPanelProps) {
+export function ImmunotherapyPanel({
+  patientId,
+  patientLabel,
+  encounterId,
+  canApply,
+}: ImmunotherapyPanelProps) {
   const [courses, setCourses] = useState<readonly ImmunotherapyCourseView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
@@ -47,14 +52,19 @@ export function ImmunotherapyPanel({ patientId, patientLabel, encounterId, canAp
   }, [load]);
 
   // Open courses first, the most recent on top.
-  const ordered = [...(courses ?? [])].reverse().sort(
-    (left, right) =>
-      Number(CLOSED_IMMUNOTHERAPY_COURSE_STATUSES.includes(left.status)) -
-      Number(CLOSED_IMMUNOTHERAPY_COURSE_STATUSES.includes(right.status)),
-  );
+  const ordered = [...(courses ?? [])]
+    .reverse()
+    .sort(
+      (left, right) =>
+        Number(CLOSED_IMMUNOTHERAPY_COURSE_STATUSES.includes(left.status)) -
+        Number(CLOSED_IMMUNOTHERAPY_COURSE_STATUSES.includes(right.status)),
+    );
 
   return (
-    <section aria-labelledby="immunotherapy-panel-heading" className="space-y-3 rounded-2xl border border-[#C3E7EC] bg-[#F4FAFB] p-4">
+    <section
+      aria-labelledby="immunotherapy-panel-heading"
+      className="space-y-3 rounded-2xl border border-[#C3E7EC] bg-[#F4FAFB] p-4"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="immunotherapy-panel-heading" className="text-sm font-bold text-[#263547]">
           Imunoterapia
@@ -84,7 +94,11 @@ export function ImmunotherapyPanel({ patientId, patientLabel, encounterId, canAp
         <p className="text-xs text-slate-600">Carregando imunoterapia...</p>
       ) : (
         courses !== null &&
-        courses.length === 0 && <p className="text-xs text-slate-600">Nenhuma imunoterapia registrada para este paciente.</p>
+        courses.length === 0 && (
+          <p className="text-xs text-slate-600">
+            Nenhuma imunoterapia registrada para este paciente.
+          </p>
+        )
       )}
       {ordered.map((course) => (
         <CourseCard

@@ -16,7 +16,13 @@ import type {
 const FACTS: PrescriptionIssuanceFacts = {
   activeAllergies: [],
   activeMedications: [],
-  patientAddress: { street: "Rua das Flores", number: "10", neighborhood: "Centro", city: "Pau Brasil", uf: "BA" },
+  patientAddress: {
+    street: "Rua das Flores",
+    number: "10",
+    neighborhood: "Centro",
+    city: "Pau Brasil",
+    uf: "BA",
+  },
   clinicPhone: "(73) 3284-1234",
 };
 
@@ -45,11 +51,20 @@ function rejectionOf(decision: PrescriptionIssuanceDecision) {
 
 describe("decidePrescriptionIssuance — controlled drugs in free text", () => {
   it("blocks a B1 drug written in the body next to a structured item", () => {
-    const rejection = rejectionOf(decide({ items: [DIPYRONE], body: "Clonazepam 2 mg, 1 cp à noite" }));
+    const rejection = rejectionOf(
+      decide({ items: [DIPYRONE], body: "Clonazepam 2 mg, 1 cp à noite" }),
+    );
 
     expect(rejection).toMatchObject({
       code: "CONTROLLED_PRESCRIPTION_FORM_REQUIRED",
-      blockedItems: [{ itemIndex: -1, medication: "Clonazepam", list: "B1", requiredForm: "NOTIFICACAO_RECEITA_B" }],
+      blockedItems: [
+        {
+          itemIndex: -1,
+          medication: "Clonazepam",
+          list: "B1",
+          requiredForm: "NOTIFICACAO_RECEITA_B",
+        },
+      ],
     });
   });
 
@@ -66,21 +81,34 @@ describe("decidePrescriptionIssuance — controlled drugs in free text", () => {
   });
 
   it("requires structured items for a C1 drug written in the body next to another item", () => {
-    const rejection = rejectionOf(decide({ items: [DIPYRONE], body: "Fluoxetina 20 mg pela manhã" }));
+    const rejection = rejectionOf(
+      decide({ items: [DIPYRONE], body: "Fluoxetina 20 mg pela manhã" }),
+    );
 
-    expect(rejection).toMatchObject({ code: "CONTROLLED_PRESCRIPTION_INCOMPLETE", missing: ["STRUCTURED_ITEMS"] });
+    expect(rejection).toMatchObject({
+      code: "CONTROLLED_PRESCRIPTION_INCOMPLETE",
+      missing: ["STRUCTURED_ITEMS"],
+    });
   });
 
   it("accepts a body that restates the structured C1 item it accompanies", () => {
-    const decision = decide({ items: [SERTRALINE_ITEM], body: "Tomar a sertralina sempre pela manhã." });
+    const decision = decide({
+      items: [SERTRALINE_ITEM],
+      body: "Tomar a sertralina sempre pela manhã.",
+    });
 
     expect(decision).toMatchObject({ outcome: "ISSUE", category: "CONTROLLED_SPECIAL" });
   });
 
   it("requires structured items for an antimicrobial written in the body of a Receita de Controle Especial", () => {
-    const rejection = rejectionOf(decide({ items: [SERTRALINE_ITEM], body: "Amoxicilina 500 mg 8/8h por 7 dias" }));
+    const rejection = rejectionOf(
+      decide({ items: [SERTRALINE_ITEM], body: "Amoxicilina 500 mg 8/8h por 7 dias" }),
+    );
 
-    expect(rejection).toMatchObject({ code: "CONTROLLED_PRESCRIPTION_INCOMPLETE", missing: ["STRUCTURED_ITEMS"] });
+    expect(rejection).toMatchObject({
+      code: "CONTROLLED_PRESCRIPTION_INCOMPLETE",
+      missing: ["STRUCTURED_ITEMS"],
+    });
   });
 });
 
@@ -89,7 +117,11 @@ describe("decidePrescriptionIssuance — safety and category of free text", () =
 
   it("requires acknowledgement of a penicillin allergy for amoxicillin prescribed only in the body", () => {
     const decision = decide(
-      { items: [], body: "Amoxicilina 500 mg, 1 cápsula de 8/8h por 7 dias", requestedCategory: "ANTIMICROBIAL" },
+      {
+        items: [],
+        body: "Amoxicilina 500 mg, 1 cápsula de 8/8h por 7 dias",
+        requestedCategory: "ANTIMICROBIAL",
+      },
       { activeAllergies: [PENICILLIN_ALLERGY] },
     );
 
@@ -111,10 +143,17 @@ describe("decidePrescriptionIssuance — safety and category of free text", () =
       requestedCategory: "ANTIMICROBIAL",
     };
     const first = decide(request, { activeAllergies: [PENICILLIN_ALLERGY] });
-    const acknowledgedAlertIds = first.outcome === "SAFETY_ACK_REQUIRED" ? first.alerts.map((alert) => alert.id) : [];
+    const acknowledgedAlertIds =
+      first.outcome === "SAFETY_ACK_REQUIRED" ? first.alerts.map((alert) => alert.id) : [];
 
     const decision = decide(
-      { ...request, safetyOverride: { acknowledgedAlertIds, justification: "Teste de provocação negativo em 2025." } },
+      {
+        ...request,
+        safetyOverride: {
+          acknowledgedAlertIds,
+          justification: "Teste de provocação negativo em 2025.",
+        },
+      },
       { activeAllergies: [PENICILLIN_ALLERGY] },
     );
 
@@ -128,7 +167,11 @@ describe("decidePrescriptionIssuance — safety and category of free text", () =
     );
 
     expect(decision.outcome === "SAFETY_ACK_REQUIRED" ? decision.alerts : []).toEqual([
-      expect.objectContaining({ kind: "DRUG_INTERACTION", severity: "CRITICAL", medicationName: "Ibuprofeno 600 mg se dor" }),
+      expect.objectContaining({
+        kind: "DRUG_INTERACTION",
+        severity: "CRITICAL",
+        medicationName: "Ibuprofeno 600 mg se dor",
+      }),
     ]);
   });
 
@@ -143,10 +186,17 @@ describe("decidePrescriptionIssuance — safety and category of free text", () =
 
   it("rejects a body-only antimicrobial sent as SIMPLE", () => {
     const rejection = rejectionOf(
-      decide({ items: [], body: "Azitromicina 500 mg 1x ao dia por 3 dias", requestedCategory: "SIMPLE" }),
+      decide({
+        items: [],
+        body: "Azitromicina 500 mg 1x ao dia por 3 dias",
+        requestedCategory: "SIMPLE",
+      }),
     );
 
-    expect(rejection).toMatchObject({ code: "PRESCRIPTION_CATEGORY_MISMATCH", derivedCategory: "ANTIMICROBIAL" });
+    expect(rejection).toMatchObject({
+      code: "PRESCRIPTION_CATEGORY_MISMATCH",
+      derivedCategory: "ANTIMICROBIAL",
+    });
   });
 
   it("rejects a simple item list sent as SIMPLE when the body adds an antimicrobial", () => {
@@ -154,7 +204,10 @@ describe("decidePrescriptionIssuance — safety and category of free text", () =
       decide({ items: [DIPYRONE], body: "Cefalexina 500 mg de 6/6h", requestedCategory: "SIMPLE" }),
     );
 
-    expect(rejection).toMatchObject({ code: "PRESCRIPTION_CATEGORY_MISMATCH", derivedCategory: "ANTIMICROBIAL" });
+    expect(rejection).toMatchObject({
+      code: "PRESCRIPTION_CATEGORY_MISMATCH",
+      derivedCategory: "ANTIMICROBIAL",
+    });
   });
 
   it("does not flag shared posology text between items as duplicate therapy", () => {
@@ -165,7 +218,11 @@ describe("decidePrescriptionIssuance — safety and category of free text", () =
       ],
     });
 
-    expect(decision).toMatchObject({ outcome: "ISSUE", category: "SIMPLE", safetyReview: { alerts: [] } });
+    expect(decision).toMatchObject({
+      outcome: "ISSUE",
+      category: "SIMPLE",
+      safetyReview: { alerts: [] },
+    });
   });
 
   it("issues a body of plain orientations with no recognized medication as SIMPLE without alerts", () => {
@@ -186,6 +243,9 @@ describe("decidePrescriptionIssuance — antimicrobials typed outside the catalo
   ])("derives ANTIMICROBIAL for %s and rejects it as SIMPLE", (medication) => {
     const rejection = rejectionOf(decide({ items: [{ medication }], requestedCategory: "SIMPLE" }));
 
-    expect(rejection).toMatchObject({ code: "PRESCRIPTION_CATEGORY_MISMATCH", derivedCategory: "ANTIMICROBIAL" });
+    expect(rejection).toMatchObject({
+      code: "PRESCRIPTION_CATEGORY_MISMATCH",
+      derivedCategory: "ANTIMICROBIAL",
+    });
   });
 });

@@ -1,6 +1,14 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -15,10 +23,14 @@ const SHARED_MIGRATIONS = 30;
 let repo: string;
 
 function git(...args: string[]): string {
-  return execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], {
-    cwd: repo,
-    encoding: "utf8",
-  });
+  return execFileSync(
+    "git",
+    ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args],
+    {
+      cwd: repo,
+      encoding: "utf8",
+    },
+  );
 }
 
 function commit(message: string): void {
@@ -37,7 +49,10 @@ function generate(name: string): void {
 }
 
 function writeSchema(source: string): void {
-  writeFileSync(path.join(repo, "schema.ts"), `import { pgTable, text, uuid } from "drizzle-orm/pg-core";\n\n${source}`);
+  writeFileSync(
+    path.join(repo, "schema.ts"),
+    `import { pgTable, text, uuid } from "drizzle-orm/pg-core";\n\n${source}`,
+  );
 }
 
 function readText(relativePath: string): string {
@@ -74,8 +89,14 @@ function appendCustomMigrations(count: number): void {
       readText(`drizzle/meta/${String(last.idx).padStart(4, "0")}_snapshot.json`),
     );
     const snapshot = { ...previous, id: randomUUID(), prevId: previous.id };
-    writeFileSync(path.join(repo, `drizzle/meta/${prefix}_snapshot.json`), JSON.stringify(snapshot, null, 2));
-    writeFileSync(path.join(repo, `drizzle/${prefix}_step_${idx}.sql`), `-- Custom SQL migration ${idx}\nSELECT 1;\n`);
+    writeFileSync(
+      path.join(repo, `drizzle/meta/${prefix}_snapshot.json`),
+      JSON.stringify(snapshot, null, 2),
+    );
+    writeFileSync(
+      path.join(repo, `drizzle/${prefix}_step_${idx}.sql`),
+      `-- Custom SQL migration ${idx}\nSELECT 1;\n`,
+    );
     journal.entries.push({ ...last, idx, when: last.when + 1, tag: `${prefix}_step_${idx}` });
   }
   writeFileSync(journalPath, JSON.stringify(journal, null, 2));
@@ -94,7 +115,10 @@ export const rooms = pgTable("rooms", {
 });
 `;
 
-const NICKNAME_SCHEMA = BASE_SCHEMA.replace(`notNull(),\n`, `notNull(),\n  nickname: text("nickname"),\n`);
+const NICKNAME_SCHEMA = BASE_SCHEMA.replace(
+  `notNull(),\n`,
+  `notNull(),\n  nickname: text("nickname"),\n`,
+);
 
 const ROOMS_CUSTOM_SQL = `--> statement-breakpoint
 CREATE FUNCTION rooms_touch() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END; $$;
@@ -112,7 +136,12 @@ CREATE POLICY patients_rows ON patients FOR ALL USING (true) WITH CHECK (true);
 `;
 
 /** Adds a migration on a new branch from `main`: generated from `schema`, plus hand-written SQL. */
-function branchWithMigration(branch: string, schema: string, name: string, customSql: string): string {
+function branchWithMigration(
+  branch: string,
+  schema: string,
+  name: string,
+  customSql: string,
+): string {
   git("checkout", "-q", "-b", branch, "main");
   writeSchema(schema);
   generate(name);
@@ -155,8 +184,18 @@ afterEach(() => {
 describe("pnpm db:rebase-migrations <integration>", () => {
   it("renumbers the branch's 0030 after the integration's 0030, keeping its SQL and a valid journal and snapshot chain", () => {
     // The branch generates its migration first, so its timestamp is older than the integration's.
-    const nicknameSql = branchWithMigration("feature", NICKNAME_SCHEMA, "patient_nickname", NICKNAME_CUSTOM_SQL);
-    const roomsSql = branchWithMigration("integ", `${BASE_SCHEMA}${ROOMS_TABLE}`, "add_rooms", ROOMS_CUSTOM_SQL);
+    const nicknameSql = branchWithMigration(
+      "feature",
+      NICKNAME_SCHEMA,
+      "patient_nickname",
+      NICKNAME_CUSTOM_SQL,
+    );
+    const roomsSql = branchWithMigration(
+      "integ",
+      `${BASE_SCHEMA}${ROOMS_TABLE}`,
+      "add_rooms",
+      ROOMS_CUSTOM_SQL,
+    );
     git("checkout", "-q", "feature");
 
     const result = rebase("integ");
@@ -190,7 +229,14 @@ describe("pnpm db:rebase-migrations <integration>", () => {
 
   it("keeps the order and the snapshot chain of several branch migrations", () => {
     branchWithMigration("feature", NICKNAME_SCHEMA, "patient_nickname", "");
-    const custom = drizzle("generate", "--config", "drizzle.config.ts", "--custom", "--name", "nickname_backfill");
+    const custom = drizzle(
+      "generate",
+      "--config",
+      "drizzle.config.ts",
+      "--custom",
+      "--name",
+      "nickname_backfill",
+    );
     expect(custom.status, custom.output).toBe(0);
     appendFileSync(path.join(repo, "drizzle/0031_nickname_backfill.sql"), NICKNAME_CUSTOM_SQL);
     const backfillSql = readText("drizzle/0031_nickname_backfill.sql");
@@ -201,19 +247,19 @@ describe("pnpm db:rebase-migrations <integration>", () => {
     const result = rebase("integ");
 
     expect(result.status, result.stderr).toBe(0);
-    expect(readJournal().map((entry) => entry.tag).slice(-3)).toEqual([
-      "0030_add_rooms",
-      "0031_patient_nickname",
-      "0032_nickname_backfill",
-    ]);
+    expect(
+      readJournal()
+        .map((entry) => entry.tag)
+        .slice(-3),
+    ).toEqual(["0030_add_rooms", "0031_patient_nickname", "0032_nickname_backfill"]);
     expect(readText("drizzle/0032_nickname_backfill.sql")).toBe(backfillSql);
     expect(snapshotIds(32).prevId).toBe(snapshotIds(31).id);
     const check = drizzle("check", "--dialect", "postgresql", "--out", "drizzle");
     expect(check.status, check.output).toBe(0);
     writeSchema(`${NICKNAME_SCHEMA}${ROOMS_TABLE}`);
-    expect(drizzle("generate", "--config", "drizzle.config.ts", "--name", "leftover").output).toContain(
-      "No schema changes",
-    );
+    expect(
+      drizzle("generate", "--config", "drizzle.config.ts", "--name", "leftover").output,
+    ).toContain("No schema changes");
   });
 
   it("is idempotent: a second run leaves every migration file as the first run wrote it", () => {
@@ -232,7 +278,10 @@ describe("pnpm db:rebase-migrations <integration>", () => {
 
   it("fails without writing anything when both branches define the same column differently", () => {
     branchWithMigration("feature", NICKNAME_SCHEMA, "patient_nickname", "");
-    const requiredNickname = NICKNAME_SCHEMA.replace(`text("nickname")`, `text("nickname").notNull().default("")`);
+    const requiredNickname = NICKNAME_SCHEMA.replace(
+      `text("nickname")`,
+      `text("nickname").notNull().default("")`,
+    );
     branchWithMigration("integ", requiredNickname, "required_nickname", "");
     git("checkout", "-q", "feature");
 

@@ -41,7 +41,12 @@ function QueueTriageFacts({ triage }: { readonly triage: NonNullable<QueueTriage
 }
 
 /** The patient's age, the visit type, the reception note and the triage, on a doctor's or reception queue row. */
-export function QueueVisitFacts({ patientAgeLabel, appointmentType, receptionNote, triage = null }: QueueVisitFactsProps) {
+export function QueueVisitFacts({
+  patientAgeLabel,
+  appointmentType,
+  receptionNote,
+  triage = null,
+}: QueueVisitFactsProps) {
   return (
     <div className="space-y-0.5">
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-600">

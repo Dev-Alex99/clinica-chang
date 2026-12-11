@@ -10,15 +10,23 @@ interface TemplateRouteContext {
 }
 
 /** Copies a template the actor sees into a new personal template of theirs. */
-export const POST = apiHandler("POST /api/v1/templates/[id]/duplicate", async (request: NextRequest, context: TemplateRouteContext): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
+export const POST = apiHandler(
+  "POST /api/v1/templates/[id]/duplicate",
+  async (request: NextRequest, context: TemplateRouteContext): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const { actor, scope } = tenant;
 
-  const { id } = await context.params;
-  const validId = templateIdParamSchema.parse(id);
-  const copy = await duplicateTemplate(scope, actor, validId, extractRequestClientMetadata(request.headers));
-  return templateJsonResponse({ data: copy }, 201);
-});
+    const { id } = await context.params;
+    const validId = templateIdParamSchema.parse(id);
+    const copy = await duplicateTemplate(
+      scope,
+      actor,
+      validId,
+      extractRequestClientMetadata(request.headers),
+    );
+    return templateJsonResponse({ data: copy }, 201);
+  },
+);

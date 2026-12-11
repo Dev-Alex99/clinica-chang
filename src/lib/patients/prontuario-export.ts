@@ -17,7 +17,10 @@ import {
   users,
 } from "@/db/schema";
 import type { TenantScope } from "@/db/tenant-scope";
-import { ALLERGY_CATEGORY_LABELS, ALLERGY_VERIFICATION_LABELS } from "@/lib/clinical/allergy-labels";
+import {
+  ALLERGY_CATEGORY_LABELS,
+  ALLERGY_VERIFICATION_LABELS,
+} from "@/lib/clinical/allergy-labels";
 import type {
   AllergySeverity,
   AllergyStatus,
@@ -41,8 +44,14 @@ import {
 } from "@/lib/documents/pdf-renderer";
 import { getClinicBranding } from "@/lib/clinic/clinic-branding";
 import type { ClinicProfile } from "@/lib/clinic/clinic-profile";
-import { describeExportAllergyReport, loadExportAllergyReports } from "./prontuario-export-allergy-reports";
-import { exportRecordDetailLinesPtBr, loadExportRecordFiles } from "./prontuario-export-record-details";
+import {
+  describeExportAllergyReport,
+  loadExportAllergyReports,
+} from "./prontuario-export-allergy-reports";
+import {
+  exportRecordDetailLinesPtBr,
+  loadExportRecordFiles,
+} from "./prontuario-export-record-details";
 import type { ExportRecordFile } from "./prontuario-export-record-details";
 import type { ExportAllergyReportItem } from "./prontuario-export-allergy-reports";
 import { patientIdParamSchema } from "./patient-schemas";
@@ -347,12 +356,7 @@ function formatBahiaDateCompact(date: Date): string {
   return `${y}${m}${d}`;
 }
 
-function wrapParagraph(
-  text: string,
-  font: PDFFont,
-  fontSize: number,
-  maxWidth: number,
-): string[] {
+function wrapParagraph(text: string, font: PDFFont, fontSize: number, maxWidth: number): string[] {
   const safe = sanitizeWinAnsi(text);
   const rawLines = safe.split("\n");
   const wrapped: string[] = [];
@@ -1030,9 +1034,7 @@ async function renderIntegralProntuarioPdfBytes(
   const displayPatientName = hasDistinctSocialName ? trimmedSocialName : trimmedFullName;
 
   pdfDoc.setTitle(sanitizeWinAnsi(`CÓPIA INTEGRAL DO PRONTUÁRIO MÉDICO - ${input.clinic.name}`));
-  pdfDoc.setAuthor(
-    sanitizeWinAnsi(input.exportingDoctor?.fullName ?? input.clinic.name),
-  );
+  pdfDoc.setAuthor(sanitizeWinAnsi(input.exportingDoctor?.fullName ?? input.clinic.name));
   pdfDoc.setCreator("Prontuário Eletrônico");
   pdfDoc.setProducer("PDF Engine (LGPD Art. 18 / CFM 1.821/2007)");
   pdfDoc.setCreationDate(input.exportedAt);
@@ -1045,13 +1047,7 @@ async function renderIntegralProntuarioPdfBytes(
   const createNewPage = (): { page: PDFPage; cursorY: number } => {
     const page = pdfDoc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
     pages.push(page);
-    const cursorY = drawPageHeader(
-      page,
-      fontRegular,
-      fontBold,
-      input.clinic,
-      displayPatientName,
-    );
+    const cursorY = drawPageHeader(page, fontRegular, fontBold, input.clinic, displayPatientName);
     return { page, cursorY };
   };
 
@@ -1155,16 +1151,33 @@ async function renderIntegralProntuarioPdfBytes(
   };
 
   /** A list entry: a bold header, then a smaller detail paragraph. */
-  const drawBulletEntry = (header: string, detail: string | null, detailColor: RGB = TEXT_MUTED): void => {
+  const drawBulletEntry = (
+    header: string,
+    detail: string | null,
+    detailColor: RGB = TEXT_MUTED,
+  ): void => {
     const headerWrapped = wrapParagraph(header, fontBold, 8.8, CONTENT_WIDTH - 8);
-    const detailWrapped = detail === null ? [] : wrapParagraph(detail, fontRegular, 8.2, CONTENT_WIDTH - 12);
+    const detailWrapped =
+      detail === null ? [] : wrapParagraph(detail, fontRegular, 8.2, CONTENT_WIDTH - 12);
     ensureSpace((headerWrapped.length + detailWrapped.length) * 12 + 4);
     for (const line of headerWrapped) {
-      page.drawText(line, { x: MARGIN_X + 4, y: cursorY, size: 8.8, font: fontBold, color: BRAND_NAVY });
+      page.drawText(line, {
+        x: MARGIN_X + 4,
+        y: cursorY,
+        size: 8.8,
+        font: fontBold,
+        color: BRAND_NAVY,
+      });
       cursorY -= 12;
     }
     for (const line of detailWrapped) {
-      page.drawText(line, { x: MARGIN_X + 8, y: cursorY, size: 8.2, font: fontRegular, color: detailColor });
+      page.drawText(line, {
+        x: MARGIN_X + 8,
+        y: cursorY,
+        size: 8.2,
+        font: fontRegular,
+        color: detailColor,
+      });
       cursorY -= 11;
     }
     cursorY -= 4;
@@ -1441,9 +1454,7 @@ async function renderIntegralProntuarioPdfBytes(
         },
       );
       page.drawText(
-        sanitizeWinAnsi(
-          `Profissional: ${rec.professional.fullName} (${councilStr}${rqeStr})`,
-        ),
+        sanitizeWinAnsi(`Profissional: ${rec.professional.fullName} (${councilStr}${rqeStr})`),
         {
           x: MARGIN_X + 10,
           y: cursorY - 24,
@@ -1716,8 +1727,7 @@ async function renderIntegralProntuarioPdfBytes(
       input.exportingDoctor.councilUf,
     );
     const rqePart =
-      input.exportingDoctor.rqeNumber !== null &&
-      input.exportingDoctor.rqeNumber.trim().length > 0
+      input.exportingDoctor.rqeNumber !== null && input.exportingDoctor.rqeNumber.trim().length > 0
         ? `  •  RQE ${input.exportingDoctor.rqeNumber.trim()}`
         : "";
     page.drawRectangle({

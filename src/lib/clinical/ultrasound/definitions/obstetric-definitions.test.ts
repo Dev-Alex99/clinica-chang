@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { currentUltrasoundExamDefinitions, ultrasoundExamDefinition } from "../exam-catalog";
 import type { UltrasoundExamDefinition } from "../exam-definition";
-import { computeCalculators, computeFormulas, reportObservations, ultrasoundReportText } from "../report-evaluation";
+import {
+  computeCalculators,
+  computeFormulas,
+  reportObservations,
+  ultrasoundReportText,
+} from "../report-evaluation";
 import { newUltrasoundReportValues, ultrasoundReportValuesSchema } from "../report-payload";
 import type { UltrasoundReportValues } from "../report-payload";
 
@@ -18,7 +23,11 @@ function definition(key: string, version: number): UltrasoundExamDefinition {
 
 type Entry = readonly [measurementId: string, item: number | null, value: number];
 
-function report(exam: UltrasoundExamDefinition, entries: readonly Entry[], fetuses = 1): UltrasoundReportValues {
+function report(
+  exam: UltrasoundExamDefinition,
+  entries: readonly Entry[],
+  fetuses = 1,
+): UltrasoundReportValues {
   return ultrasoundReportValuesSchema(exam).parse({
     ...newUltrasoundReportValues(exam),
     groupItems: { fetus: fetuses },
@@ -26,14 +35,25 @@ function report(exam: UltrasoundExamDefinition, entries: readonly Entry[], fetus
   });
 }
 
-function calculatorText(exam: UltrasoundExamDefinition, values: UltrasoundReportValues, calculatorId: string, item: number) {
+function calculatorText(
+  exam: UltrasoundExamDefinition,
+  values: UltrasoundReportValues,
+  calculatorId: string,
+  item: number,
+) {
   const computed = computeCalculators(exam, values).find(
     (entry) => entry.citation.calculatorId === calculatorId && entry.item === item,
   );
   return computed?.outcome.status === "OK" ? computed.outcome.textPt : computed?.outcome.status;
 }
 
-const biometry = (item: number, bpdMm: number, hcMm: number, acMm: number, flMm: number): Entry[] => [
+const biometry = (
+  item: number,
+  bpdMm: number,
+  hcMm: number,
+  acMm: number,
+  flMm: number,
+): Entry[] => [
   ["bpd", item, bpdMm],
   ["hc", item, hcMm],
   ["ac", item, acMm],
@@ -56,19 +76,29 @@ describe.each([
   ["obstetric", 2],
   ["obstetric_morphology", 1],
 ] as const)("%s v%i: fetal biometry by Hadlock", (key, version) => {
-  it.each(HADLOCK_TABLE_ROWS)("the %i-week row of Hadlock's table gives its GA and weight", (_weeks, [bpd, hc, ac, fl], age, weight) => {
-    const exam = definition(key, version);
-    const values = report(exam, biometry(1, bpd, hc, ac, fl));
-    expect(calculatorText(exam, values, "hadlock_ga_combined", 1)).toBe(age);
-    expect(calculatorText(exam, values, "hadlock_efw", 1)).toBe(weight);
-  });
+  it.each(HADLOCK_TABLE_ROWS)(
+    "the %i-week row of Hadlock's table gives its GA and weight",
+    (_weeks, [bpd, hc, ac, fl], age, weight) => {
+      const exam = definition(key, version);
+      const values = report(exam, biometry(1, bpd, hc, ac, fl));
+      expect(calculatorText(exam, values, "hadlock_ga_combined", 1)).toBe(age);
+      expect(calculatorText(exam, values, "hadlock_efw", 1)).toBe(weight);
+    },
+  );
 
   it("dates each parameter alone too (20-week row)", () => {
     const exam = definition(key, version);
     const values = report(exam, biometry(1, 46, 177, 150, 33));
     expect(
-      ["hadlock_ga_bpd", "hadlock_ga_hc", "hadlock_ga_ac", "hadlock_ga_fl"].map((id) => calculatorText(exam, values, id, 1)),
-    ).toEqual(["19 semanas e 6 dias", "20 semanas e 1 dia", "20 semanas e 2 dias", "20 semanas e 2 dias"]);
+      ["hadlock_ga_bpd", "hadlock_ga_hc", "hadlock_ga_ac", "hadlock_ga_fl"].map((id) =>
+        calculatorText(exam, values, id, 1),
+      ),
+    ).toEqual([
+      "19 semanas e 6 dias",
+      "20 semanas e 1 dia",
+      "20 semanas e 2 dias",
+      "20 semanas e 2 dias",
+    ]);
   });
 
   it("is offered to female patients only", () => {
@@ -83,14 +113,19 @@ describe.each([
 ] as const)("%s v%i: GA by the LMP beside GA by biometry", (key, version) => {
   const withDates = (dates: Record<string, string>, entries: readonly Entry[] = []) => {
     const exam = definition(key, version);
-    return { exam, values: ultrasoundReportValuesSchema(exam).safeParse({ ...report(exam, entries), dates }) };
+    return {
+      exam,
+      values: ultrasoundReportValuesSchema(exam).safeParse({ ...report(exam, entries), dates }),
+    };
   };
 
   it("dates the pregnancy by the LMP (Naegele) at the exam date", () => {
     // 2026-07-01 → 2026-12-11 is 163 days = 23w2d; DPP = LMP + 280 days = 2027-04-07.
     const { exam, values } = withDates({ lmp: "2026-07-01", exam_date: "2026-12-11" });
     if (!values.success) throw values.error;
-    const lmp = computeCalculators(exam, values.data).find((entry) => entry.citation.calculatorId === "naegele_lmp");
+    const lmp = computeCalculators(exam, values.data).find(
+      (entry) => entry.citation.calculatorId === "naegele_lmp",
+    );
     expect(lmp?.outcome).toEqual({ status: "OK", textPt: "23 semanas e 2 dias; DPP 07/04/2027" });
     expect(ultrasoundReportText(exam, values.data).findings).toEqual(
       expect.arrayContaining([
@@ -104,13 +139,19 @@ describe.each([
   it("waits for both dates and refuses a date that does not exist", () => {
     const { exam, values } = withDates({ lmp: "2026-07-01" });
     if (!values.success) throw values.error;
-    expect(computeCalculators(exam, values.data).find((entry) => entry.citation.calculatorId === "naegele_lmp")?.outcome.status).toBe(
-      "MISSING_INPUT",
-    );
+    expect(
+      computeCalculators(exam, values.data).find(
+        (entry) => entry.citation.calculatorId === "naegele_lmp",
+      )?.outcome.status,
+    ).toBe("MISSING_INPUT");
     const invalid = withDates({ lmp: "2026-02-30" }).values;
-    expect(invalid.success ? [] : invalid.error.issues.map((issue) => issue.message)).toEqual(["Data da última menstruação (DUM): data inválida."]);
+    expect(invalid.success ? [] : invalid.error.issues.map((issue) => issue.message)).toEqual([
+      "Data da última menstruação (DUM): data inválida.",
+    ]);
     const unknown = withDates({ birthday: "2026-01-01" }).values;
-    expect(unknown.success ? [] : unknown.error.issues.map((issue) => issue.message)).toEqual(["Data inexistente neste exame."]);
+    expect(unknown.success ? [] : unknown.error.issues.map((issue) => issue.message)).toEqual([
+      "Data inexistente neste exame.",
+    ]);
   });
 });
 
@@ -128,7 +169,9 @@ describe("obstetric v2 (2nd/3rd trimester)", () => {
   });
 
   it("is the current obstetric exam a new report chooses", () => {
-    expect(currentUltrasoundExamDefinitions().find((exam) => exam.key === "obstetric")?.version).toBe(2);
+    expect(
+      currentUltrasoundExamDefinitions().find((exam) => exam.key === "obstetric")?.version,
+    ).toBe(2);
   });
 });
 
@@ -183,9 +226,16 @@ describe("twins: each fetus is measured, calculated and projected on its own", (
 
   it("2nd/3rd trimester: two biometries, two weights, two projections", () => {
     const exam = definition("obstetric", 2);
-    const values = report(exam, [...biometry(1, 76, 284, 261, 58), ...biometry(2, 89, 328, 318, 70), ["fhr", 2, 140]], 2);
+    const values = report(
+      exam,
+      [...biometry(1, 76, 284, 261, 58), ...biometry(2, 89, 328, 318, 70), ["fhr", 2, 140]],
+      2,
+    );
 
-    expect([1, 2].map((item) => calculatorText(exam, values, "hadlock_efw", item))).toEqual(["1.563 g", "2.813 g"]);
+    expect([1, 2].map((item) => calculatorText(exam, values, "hadlock_efw", item))).toEqual([
+      "1.563 g",
+      "2.813 g",
+    ]);
     expect(reportObservations(exam, values)).toEqual(
       expect.arrayContaining([
         { code: "USG_FETAL_BPD", value: 76, qualifier: "Feto 1" },
@@ -209,7 +259,13 @@ describe("obstetric_morphology v1", () => {
   it("starts with a normal phrase for each anatomical system of the checklist", () => {
     const exam = definition("obstetric_morphology", 1);
     expect(exam.regions.map((region) => region.labelPt)).toEqual(
-      expect.arrayContaining(["Crânio e sistema nervoso central", "Face", "Coluna vertebral", "Coração", "Membros"]),
+      expect.arrayContaining([
+        "Crânio e sistema nervoso central",
+        "Face",
+        "Coluna vertebral",
+        "Coração",
+        "Membros",
+      ]),
     );
     const values = newUltrasoundReportValues(exam);
     for (const region of exam.regions) {

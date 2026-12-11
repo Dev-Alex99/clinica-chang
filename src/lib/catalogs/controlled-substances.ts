@@ -10,7 +10,18 @@ import { z } from "zod";
  * "pending clinical validation" to find each rule to relax.
  */
 
-export const CONTROLLED_LISTS = ["A1", "A2", "A3", "B1", "B2", "C1", "C2", "C3", "C4", "C5"] as const;
+export const CONTROLLED_LISTS = [
+  "A1",
+  "A2",
+  "A3",
+  "B1",
+  "B2",
+  "C1",
+  "C2",
+  "C3",
+  "C4",
+  "C5",
+] as const;
 export type ControlledList = (typeof CONTROLLED_LISTS)[number];
 
 export const CONTROLLED_PRESCRIPTION_FORMS = [
@@ -56,7 +67,9 @@ function rce(list: "C1" | "C5", substanceDcb: string): ControlledClassification 
  * Classification of the catalog entries (`BR_MEDICATIONS_CATALOG` ids). Entries absent
  * here are not controlled.
  */
-export const CATALOG_CONTROLLED_CLASSIFICATIONS: Readonly<Record<string, ControlledClassification>> = {
+export const CATALOG_CONTROLLED_CLASSIFICATIONS: Readonly<
+  Record<string, ControlledClassification>
+> = {
   "med-sertralina-50": rce("C1", "sertralina"),
   "med-escitalopram-10": rce("C1", "escitalopram"),
   "med-fluoxetina-20": rce("C1", "fluoxetina"),
@@ -66,13 +79,29 @@ export const CATALOG_CONTROLLED_CLASSIFICATIONS: Readonly<Record<string, Control
   "med-trazodona-50": rce("C1", "trazodona"),
   "med-pregabalina-75": rce("C1", "pregabalina"),
   "med-gabapentina-300": rce("C1", "gabapentina"),
-  "med-clonazepam-0-5": { list: "B1", requiredForm: "NOTIFICACAO_RECEITA_B", substanceDcb: "clonazepam" },
-  "med-alprazolam-0-5": { list: "B1", requiredForm: "NOTIFICACAO_RECEITA_B", substanceDcb: "alprazolam" },
+  "med-clonazepam-0-5": {
+    list: "B1",
+    requiredForm: "NOTIFICACAO_RECEITA_B",
+    substanceDcb: "clonazepam",
+  },
+  "med-alprazolam-0-5": {
+    list: "B1",
+    requiredForm: "NOTIFICACAO_RECEITA_B",
+    substanceDcb: "alprazolam",
+  },
   // Pending clinical validation: does zolpidem need Notificação B at every dose?
-  "med-zolpidem-10": { list: "B1", requiredForm: "NOTIFICACAO_RECEITA_B", substanceDcb: "zolpidem" },
+  "med-zolpidem-10": {
+    list: "B1",
+    requiredForm: "NOTIFICACAO_RECEITA_B",
+    substanceDcb: "zolpidem",
+  },
   // Pending clinical validation: the A2 "adendo" may allow a Receita de Controle Especial
   // below a dose per unit; until confirmed, the strict A2 form applies (blocked).
-  "med-tramadol-50-caps": { list: "A2", requiredForm: "NOTIFICACAO_RECEITA_A", substanceDcb: "tramadol" },
+  "med-tramadol-50-caps": {
+    list: "A2",
+    requiredForm: "NOTIFICACAO_RECEITA_A",
+    substanceDcb: "tramadol",
+  },
   "med-paracetamol-codeina-500-30": {
     list: "A2",
     requiredForm: "NOTIFICACAO_RECEITA_A",
@@ -111,15 +140,27 @@ export const ADDITIONAL_CONTROLLED_SUBSTANCES: readonly ControlledClassification
     "topiramato",
   ].map((dcb) => rce("C1", dcb)),
   ...["testosterona", "oxandrolona", "nandrolona"].map((dcb) => rce("C5", dcb)),
-  ...["diazepam", "lorazepam", "bromazepam", "midazolam"].map(
-    (dcb): ControlledClassification => ({ list: "B1", requiredForm: "NOTIFICACAO_RECEITA_B", substanceDcb: dcb }),
-  ),
+  ...["diazepam", "lorazepam", "bromazepam", "midazolam"].map((dcb): ControlledClassification => ({
+    list: "B1",
+    requiredForm: "NOTIFICACAO_RECEITA_B",
+    substanceDcb: dcb,
+  })),
   { list: "B2", requiredForm: "NOTIFICACAO_RECEITA_B2", substanceDcb: "sibutramina" },
-  ...["morfina", "metadona", "oxicodona", "fentanila"].map(
-    (dcb): ControlledClassification => ({ list: "A1", requiredForm: "NOTIFICACAO_RECEITA_A", substanceDcb: dcb }),
-  ),
+  ...["morfina", "metadona", "oxicodona", "fentanila"].map((dcb): ControlledClassification => ({
+    list: "A1",
+    requiredForm: "NOTIFICACAO_RECEITA_A",
+    substanceDcb: dcb,
+  })),
   { list: "A3", requiredForm: "NOTIFICACAO_RECEITA_A", substanceDcb: "metilfenidato" },
-  { list: "C2", requiredForm: "NOTIFICACAO_RECEITA_ESPECIAL_RETINOIDES", substanceDcb: "isotretinoína" },
-  { list: "C2", requiredForm: "NOTIFICACAO_RECEITA_ESPECIAL_RETINOIDES", substanceDcb: "acitretina" },
+  {
+    list: "C2",
+    requiredForm: "NOTIFICACAO_RECEITA_ESPECIAL_RETINOIDES",
+    substanceDcb: "isotretinoína",
+  },
+  {
+    list: "C2",
+    requiredForm: "NOTIFICACAO_RECEITA_ESPECIAL_RETINOIDES",
+    substanceDcb: "acitretina",
+  },
   { list: "C3", requiredForm: "NOTIFICACAO_RECEITA_TALIDOMIDA", substanceDcb: "talidomida" },
 ];

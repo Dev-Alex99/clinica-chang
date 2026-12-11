@@ -24,7 +24,10 @@ import type { FormDefinition, FormValues } from "./forms/form-definition";
 import { formHistoryPrefill } from "./forms/form-history-service";
 import { formObservations } from "./forms/form-observations";
 
-const CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-form-engine" };
+const CLIENT_META: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-form-engine",
+};
 
 describe("Clínica Geral v2 on the form engine, and HISTORY fields (spec 04, ticket 07)", () => {
   let databases: TestDatabases;
@@ -48,7 +51,10 @@ describe("Clínica Geral v2 on the form engine, and HISTORY fields (spec 04, tic
     const record = await createClinicalRecord(
       clinic.scope,
       doctor,
-      { encounterId: await newEncounter(), specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} } },
+      {
+        encounterId: await newEncounter(),
+        specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} },
+      },
       CLIENT_META,
     );
     return record.id;
@@ -98,16 +104,28 @@ describe("Clínica Geral v2 on the form engine, and HISTORY fields (spec 04, tic
   async function signHistory(recordId: string, values: FormValues) {
     return clinic.scope.run(async (tx) => {
       const chart = await openPatientChart(tx, doctor, graph.patientId);
-      const [record] = await tx.select().from(clinicalRecords).where(eq(clinicalRecords.id, recordId));
+      const [record] = await tx
+        .select()
+        .from(clinicalRecords)
+        .where(eq(clinicalRecords.id, recordId));
       if (record === undefined) throw new Error("record not found");
-      return writeObservationProjections(tx, chart, record, formObservations(historyForm, values), doctor.userId, new Date());
+      return writeObservationProjections(
+        tx,
+        chart,
+        record,
+        formObservations(historyForm, values),
+        doctor.userId,
+        new Date(),
+      );
     });
   }
 
   async function prefill(): Promise<FormValues> {
-    return clinic.scope.run(async (tx) =>
-      formHistoryPrefill(tx, await openPatientChart(tx, doctor, graph.patientId), historyForm),
-    ).then((prefilled) => prefilled.values);
+    return clinic.scope
+      .run(async (tx) =>
+        formHistoryPrefill(tx, await openPatientChart(tx, doctor, graph.patientId), historyForm),
+      )
+      .then((prefilled) => prefilled.values);
   }
 
   beforeAll(async () => {
@@ -135,7 +153,14 @@ describe("Clínica Geral v2 on the form engine, and HISTORY fields (spec 04, tic
         {
           id: "birth",
           titlePt: "Nascimento",
-          fields: [{ kind: "quantity", id: "birthWeight", labelPt: "Peso ao nascer", observationCode: historyCode }],
+          fields: [
+            {
+              kind: "quantity",
+              id: "birthWeight",
+              labelPt: "Peso ao nascer",
+              observationCode: historyCode,
+            },
+          ],
         },
       ],
     };
@@ -152,7 +177,11 @@ describe("Clínica Geral v2 on the form engine, and HISTORY fields (spec 04, tic
       {
         encounterId: await newEncounter(),
         vitalSigns: { weightKg: 70.5, heartRate: 72 },
-        specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: { followUpDays: 30 } },
+        specialtyPayload: {
+          specialty: "CLINICA_GERAL",
+          schemaVersion: 2,
+          values: { followUpDays: 30 },
+        },
       },
       CLIENT_META,
     );
@@ -196,7 +225,10 @@ describe("Clínica Geral v2 on the form engine, and HISTORY fields (spec 04, tic
         createClinicalRecord(
           clinic.scope,
           doctor,
-          { encounterId, specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values } },
+          {
+            encounterId,
+            specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values },
+          },
           CLIENT_META,
         ),
       ).rejects.toBeInstanceOf(ZodError);
@@ -208,7 +240,14 @@ describe("Clínica Geral v2 on the form engine, and HISTORY fields (spec 04, tic
     const refused = await createClinicalRecord(
       clinic.scope,
       doctor,
-      { encounterId, specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1, vitals: { heartRate: 72 } } },
+      {
+        encounterId,
+        specialtyPayload: {
+          specialty: "CLINICA_GERAL",
+          schemaVersion: 1,
+          vitals: { heartRate: 72 },
+        },
+      },
       CLIENT_META,
     ).then(
       () => null,
@@ -228,10 +267,19 @@ describe("Clínica Geral v2 on the form engine, and HISTORY fields (spec 04, tic
     const v1 = await legacyDraft();
     const attempts = [
       { id: v2, payload: { specialty: "CLINICA_GERAL", schemaVersion: 1, followUpDays: 7 } },
-      { id: v1, payload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: { followUpDays: 7 } } },
+      {
+        id: v1,
+        payload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: { followUpDays: 7 } },
+      },
     ] as const;
     for (const { id, payload } of attempts) {
-      const refused = await updateClinicalRecord(clinic.scope, doctor, id, { specialtyPayload: payload }, CLIENT_META).then(
+      const refused = await updateClinicalRecord(
+        clinic.scope,
+        doctor,
+        id,
+        { specialtyPayload: payload },
+        CLIENT_META,
+      ).then(
         () => null,
         (error: unknown) => error,
       );
@@ -255,7 +303,14 @@ describe("Clínica Geral v2 on the form engine, and HISTORY fields (spec 04, tic
       clinic.scope,
       doctor,
       created.id,
-      { specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1, physicalExam: "Sem alterações.", followUpDays: 7 } },
+      {
+        specialtyPayload: {
+          specialty: "CLINICA_GERAL",
+          schemaVersion: 1,
+          physicalExam: "Sem alterações.",
+          followUpDays: 7,
+        },
+      },
       CLIENT_META,
     );
     await signClinicalRecord(clinic.scope, doctor, created.id, CLIENT_META);
@@ -273,7 +328,10 @@ describe("Clínica Geral v2 on the form engine, and HISTORY fields (spec 04, tic
     const first = await newDraft();
     expect(await prefill()).toEqual({});
 
-    expect(await signHistory(first, { birthWeight: 3200 })).toEqual({ observations: 1, vitalSigns: 0 });
+    expect(await signHistory(first, { birthWeight: 3200 })).toEqual({
+      observations: 1,
+      vitalSigns: 0,
+    });
     expect(await observationsOf(first)).toEqual([
       { code: historyCode, value: 3200, unit: "g", effectiveDatePrecision: "DAY" },
     ]);
@@ -285,7 +343,10 @@ describe("Clínica Geral v2 on the form engine, and HISTORY fields (spec 04, tic
     expect(await observationsOf(second)).toEqual([]);
 
     const third = await newDraft();
-    expect(await signHistory(third, { birthWeight: 3250 })).toEqual({ observations: 1, vitalSigns: 0 });
+    expect(await signHistory(third, { birthWeight: 3250 })).toEqual({
+      observations: 1,
+      vitalSigns: 0,
+    });
     expect(await prefill()).toEqual({ birthWeight: 3250 });
     expect(await historyRowsOfPatient()).toEqual([3200, 3250]);
   });
@@ -301,7 +362,10 @@ describe("Clínica Geral v2 on the form engine, and HISTORY fields (spec 04, tic
       observer: databases.owner,
       open: inScope(clinic.scope),
       hold: (tx) => lockPatient(tx, graph.patientId),
-      racers: [() => signHistory(a, { birthWeight: 3400 }), () => signHistory(b, { birthWeight: 3400 })],
+      racers: [
+        () => signHistory(a, { birthWeight: 3400 }),
+        () => signHistory(b, { birthWeight: 3400 }),
+      ],
     });
 
     expect([fulfilledValue(first), fulfilledValue(second)]).toEqual(

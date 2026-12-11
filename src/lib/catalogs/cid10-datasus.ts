@@ -31,7 +31,10 @@ function toRoman(value: number): string {
 }
 
 /** Rows of a DATASUS table keyed by its header; the files have no quoting and end each line with `;`. */
-function parseTable(text: string, required: readonly string[]): readonly Readonly<Record<string, string>>[] {
+function parseTable(
+  text: string,
+  required: readonly string[],
+): readonly Readonly<Record<string, string>>[] {
   const lines = text.split(/\r?\n/).filter((line) => line.trim().length > 0);
   const header = (lines[0] ?? "").split(";");
   for (const column of required) {
@@ -115,13 +118,19 @@ export function convertDatasusCid10(
       continue;
     }
     const code = `${category}.${raw.slice(3)}`;
-    const shared = restrictionsByCategory.get(category) ?? new Set<Cid10SexRestriction | undefined>();
+    const shared =
+      restrictionsByCategory.get(category) ?? new Set<Cid10SexRestriction | undefined>();
     shared.add(restriction);
     restrictionsByCategory.set(category, shared);
     entries.set(
       code,
       withRestriction(
-        { code, descriptionPt: cell(row, "DESCRICAO"), category, chapter: chapterOf(chapters, category) },
+        {
+          code,
+          descriptionPt: cell(row, "DESCRICAO"),
+          category,
+          chapter: chapterOf(chapters, category),
+        },
         restriction,
       ),
     );
@@ -138,7 +147,12 @@ export function convertDatasusCid10(
     entries.set(
       category,
       withRestriction(
-        { code: category, descriptionPt: cell(row, "DESCRICAO"), category, chapter: chapterOf(chapters, category) },
+        {
+          code: category,
+          descriptionPt: cell(row, "DESCRICAO"),
+          category,
+          chapter: chapterOf(chapters, category),
+        },
         restriction,
       ),
     );
@@ -148,12 +162,23 @@ export function convertDatasusCid10(
     const official = entries.get(entry.code);
     if (official !== undefined) {
       const { localCorrection } = entry;
-      if (localCorrection !== undefined && localCorrection.datasusDescriptionPt === official.descriptionPt) {
+      if (
+        localCorrection !== undefined &&
+        localCorrection.datasusDescriptionPt === official.descriptionPt
+      ) {
         // Our correction of the text DATASUS still prints (ticket 21).
-        entries.set(entry.code, { ...official, descriptionPt: entry.descriptionPt, localCorrection });
+        entries.set(entry.code, {
+          ...official,
+          descriptionPt: entry.descriptionPt,
+          localCorrection,
+        });
       }
       // The synonyms are ours, not DATASUS's: they survive every rebuild.
-      if (entry.synonyms !== undefined) entries.set(entry.code, { ...(entries.get(entry.code) ?? official), synonyms: entry.synonyms });
+      if (entry.synonyms !== undefined)
+        entries.set(entry.code, {
+          ...(entries.get(entry.code) ?? official),
+          synonyms: entry.synonyms,
+        });
     } else if (entry.localAddition !== undefined) {
       // A WHO code DATASUS lacks (U07.1, A92.5) stays as it was added, until DATASUS lists it.
       entries.set(entry.code, entry);

@@ -17,7 +17,10 @@ export async function backendPid(tx: Pick<PlatformDb, "execute">): Promise<numbe
 }
 
 /** Backend PIDs of the sessions waiting, directly or through another waiter, on `holderPid`. */
-export async function blockedPidsBehind(observer: Pick<PlatformDb, "execute">, holderPid: number): Promise<number[]> {
+export async function blockedPidsBehind(
+  observer: Pick<PlatformDb, "execute">,
+  holderPid: number,
+): Promise<number[]> {
   const result = await observer.execute<{ pid: number }>(sql`
     WITH RECURSIVE blocked(pid) AS (
       SELECT activity.pid FROM pg_stat_activity activity
@@ -30,7 +33,10 @@ export async function blockedPidsBehind(observer: Pick<PlatformDb, "execute">, h
   return result.rows.map((row) => row.pid);
 }
 
-export async function countBlockedBehind(observer: Pick<PlatformDb, "execute">, holderPid: number): Promise<number> {
+export async function countBlockedBehind(
+  observer: Pick<PlatformDb, "execute">,
+  holderPid: number,
+): Promise<number> {
   return (await blockedPidsBehind(observer, holderPid)).length;
 }
 

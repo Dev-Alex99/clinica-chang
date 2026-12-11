@@ -31,14 +31,21 @@ async function appliedMigrations(databaseUrl: string): Promise<AppliedMigration[
  * position (same SQL hash and timestamp), so migrating only has to append the rest of the
  * journal. False when the history diverged, for example after a migration was renumbered.
  */
-export async function isMigrationHistoryPrefix(databaseUrl: string, migrationsFolder: string): Promise<boolean> {
+export async function isMigrationHistoryPrefix(
+  databaseUrl: string,
+  migrationsFolder: string,
+): Promise<boolean> {
   const journal = readMigrationFiles({ migrationsFolder });
   const applied = await appliedMigrations(databaseUrl);
   return (
     applied.length <= journal.length &&
     applied.every((migration, index) => {
       const entry = journal[index];
-      return entry !== undefined && entry.hash === migration.hash && entry.folderMillis === migration.createdAt;
+      return (
+        entry !== undefined &&
+        entry.hash === migration.hash &&
+        entry.folderMillis === migration.createdAt
+      );
     })
   );
 }

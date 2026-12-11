@@ -83,7 +83,9 @@ describe("decidePrescriptionIssuance", () => {
   it("rejects an override that does not cover a CRITICAL alert raised after it was written", () => {
     const before = factsWith({ activeAllergies: [PENICILLIN_ALLERGY] });
     const staleIds = alertIdsOf(decidePrescriptionIssuance(rx([AMOXICILLIN]), before));
-    const after = factsWith({ activeAllergies: [PENICILLIN_ALLERGY, { substance: "Amoxicilina", severity: "SEVERE" }] });
+    const after = factsWith({
+      activeAllergies: [PENICILLIN_ALLERGY, { substance: "Amoxicilina", severity: "SEVERE" }],
+    });
 
     const decision = decidePrescriptionIssuance(
       {
@@ -147,7 +149,8 @@ describe("decidePrescriptionIssuance", () => {
       kind: "ALLERGY_DIRECT",
       severity: "CRITICAL",
       conflictingWith: "Dipirona e pólen",
-      titlePt: "Alergia direta registrada: Dipirona e pólen (relatada pelo paciente, não verificada)",
+      titlePt:
+        "Alergia direta registrada: Dipirona e pólen (relatada pelo paciente, não verificada)",
     });
   });
 
@@ -162,13 +165,19 @@ describe("decidePrescriptionIssuance", () => {
       }),
     );
 
-    expect(decision.outcome === "SAFETY_ACK_REQUIRED" ? decision.alerts.map((alert) => alert.titlePt) : []).toEqual([
-      "Alergia direta registrada: Dipirona",
-    ]);
+    expect(
+      decision.outcome === "SAFETY_ACK_REQUIRED"
+        ? decision.alerts.map((alert) => alert.titlePt)
+        : [],
+    ).toEqual(["Alergia direta registrada: Dipirona"]);
   });
 });
 
-const C1_SERTRALINE = { list: "C1", requiredForm: "RECEITA_CONTROLE_ESPECIAL", substanceDcb: "sertralina" };
+const C1_SERTRALINE = {
+  list: "C1",
+  requiredForm: "RECEITA_CONTROLE_ESPECIAL",
+  substanceDcb: "sertralina",
+};
 
 const SERTRALINE_ITEM = {
   medication: "Cloridrato de Sertralina 50 mg (comprimido)",
@@ -198,7 +207,11 @@ describe("decidePrescriptionIssuance — Portaria SVS/MS nº 344/1998", () => {
   it("blocks a B1 benzodiazepine with the pt-BR message naming the medication, list and required form", () => {
     const rejection = rejectionOf(
       decidePrescriptionIssuance(
-        { items: [{ medication: "Clonazepam 0,5 mg", quantity: "30 comprimidos", duration: "30 dias" }] },
+        {
+          items: [
+            { medication: "Clonazepam 0,5 mg", quantity: "30 comprimidos", duration: "30 dias" },
+          ],
+        },
         factsWith(),
       ),
     );
@@ -208,7 +221,12 @@ describe("decidePrescriptionIssuance — Portaria SVS/MS nº 344/1998", () => {
       message:
         "Clonazepam 0,5 mg pertence à lista B1 da Portaria SVS/MS nº 344/1998 e exige Notificação de Receita B, em talonário numerado fornecido pela Vigilância Sanitária. O sistema não pode emitir esta receita. Preencha a notificação no talonário e registre o medicamento na lista de medicações do paciente.",
       blockedItems: [
-        { itemIndex: 0, medication: "Clonazepam 0,5 mg", list: "B1", requiredForm: "NOTIFICACAO_RECEITA_B" },
+        {
+          itemIndex: 0,
+          medication: "Clonazepam 0,5 mg",
+          list: "B1",
+          requiredForm: "NOTIFICACAO_RECEITA_B",
+        },
       ],
     });
   });
@@ -223,9 +241,9 @@ describe("decidePrescriptionIssuance — Portaria SVS/MS nº 344/1998", () => {
     const rejection = rejectionOf(decidePrescriptionIssuance(rx([medication]), factsWith()));
 
     expect(rejection.code).toBe("CONTROLLED_PRESCRIPTION_FORM_REQUIRED");
-    expect(rejection.code === "CONTROLLED_PRESCRIPTION_FORM_REQUIRED" && rejection.blockedItems).toEqual([
-      { itemIndex: 0, medication, list, requiredForm },
-    ]);
+    expect(
+      rejection.code === "CONTROLLED_PRESCRIPTION_FORM_REQUIRED" && rejection.blockedItems,
+    ).toEqual([{ itemIndex: 0, medication, list, requiredForm }]);
   });
 
   it("does not treat a brand name (Rivotril) as a controlled substance: it stays unclassified", () => {
@@ -251,7 +269,10 @@ describe("decidePrescriptionIssuance — Portaria SVS/MS nº 344/1998", () => {
 
   it("blocks a controlled drug written only in the free-text body of a prescription without items", () => {
     const rejection = rejectionOf(
-      decidePrescriptionIssuance({ items: [], body: "Alprazolam 0,5 mg, 1 comprimido à noite." }, factsWith()),
+      decidePrescriptionIssuance(
+        { items: [], body: "Alprazolam 0,5 mg, 1 comprimido à noite." },
+        factsWith(),
+      ),
     );
 
     expect(rejection.code).toBe("CONTROLLED_PRESCRIPTION_FORM_REQUIRED");
@@ -259,7 +280,10 @@ describe("decidePrescriptionIssuance — Portaria SVS/MS nº 344/1998", () => {
 
   it("rejects an antimicrobial sent as SIMPLE", () => {
     const rejection = rejectionOf(
-      decidePrescriptionIssuance({ ...rx([AMOXICILLIN]), requestedCategory: "SIMPLE" }, factsWith()),
+      decidePrescriptionIssuance(
+        { ...rx([AMOXICILLIN]), requestedCategory: "SIMPLE" },
+        factsWith(),
+      ),
     );
 
     expect(rejection).toEqual({
@@ -272,12 +296,19 @@ describe("decidePrescriptionIssuance — Portaria SVS/MS nº 344/1998", () => {
 
   it("rejects a controlled item sent as SIMPLE, and a Controle Especial without controlled items", () => {
     expect(
-      rejectionOf(decidePrescriptionIssuance({ items: [SERTRALINE_ITEM], requestedCategory: "SIMPLE" }, factsWith()))
-        .code,
+      rejectionOf(
+        decidePrescriptionIssuance(
+          { items: [SERTRALINE_ITEM], requestedCategory: "SIMPLE" },
+          factsWith(),
+        ),
+      ).code,
     ).toBe("PRESCRIPTION_CATEGORY_MISMATCH");
     expect(
       rejectionOf(
-        decidePrescriptionIssuance({ ...rx(["Loratadina 10 mg (comprimido)"]), requestedCategory: "CONTROLLED_SPECIAL" }, factsWith()),
+        decidePrescriptionIssuance(
+          { ...rx(["Loratadina 10 mg (comprimido)"]), requestedCategory: "CONTROLLED_SPECIAL" },
+          factsWith(),
+        ),
       ).code,
     ).toBe("PRESCRIPTION_CATEGORY_MISMATCH");
   });
@@ -294,7 +325,13 @@ describe("decidePrescriptionIssuance — Portaria SVS/MS nº 344/1998", () => {
   it("rejects mixing a controlled item with others and returns the groups to split into", () => {
     const rejection = rejectionOf(
       decidePrescriptionIssuance(
-        { items: [SERTRALINE_ITEM, { medication: "Dipirona Sódica 500 mg (comprimido)" }, { medication: AMOXICILLIN }] },
+        {
+          items: [
+            SERTRALINE_ITEM,
+            { medication: "Dipirona Sódica 500 mg (comprimido)" },
+            { medication: AMOXICILLIN },
+          ],
+        },
         factsWith(),
       ),
     );
@@ -314,7 +351,10 @@ describe("decidePrescriptionIssuance — Portaria SVS/MS nº 344/1998", () => {
     const rejection = rejectionOf(
       decidePrescriptionIssuance(
         { items: [SERTRALINE_ITEM] },
-        factsWith({ patientAddress: { ...FULL_ADDRESS, number: " ", neighborhood: null }, clinicPhone: null }),
+        factsWith({
+          patientAddress: { ...FULL_ADDRESS, number: " ", neighborhood: null },
+          clinicPhone: null,
+        }),
       ),
     );
 
@@ -325,7 +365,9 @@ describe("decidePrescriptionIssuance — Portaria SVS/MS nº 344/1998", () => {
         "A Receita de Controle Especial exige o endereço completo do paciente (logradouro, número, bairro, cidade e UF) e o telefone da clínica (configure em Administração). Complete os dados para emitir.",
     });
     expect(
-      rejectionOf(decidePrescriptionIssuance({ items: [SERTRALINE_ITEM] }, factsWith({ clinicPhone: "" }))),
+      rejectionOf(
+        decidePrescriptionIssuance({ items: [SERTRALINE_ITEM] }, factsWith({ clinicPhone: "" })),
+      ),
     ).toMatchObject({ missing: ["CLINIC_PHONE"] });
   });
 
@@ -351,7 +393,10 @@ describe("decidePrescriptionIssuance — Portaria SVS/MS nº 344/1998", () => {
     ["9 semanas", "REJECT"],
     ["3 meses", "REJECT"],
   ])("enforces the 60-day treatment limit (%s → %s)", (duration, outcome) => {
-    const decision = decidePrescriptionIssuance({ items: [{ ...SERTRALINE_ITEM, duration }] }, factsWith());
+    const decision = decidePrescriptionIssuance(
+      { items: [{ ...SERTRALINE_ITEM, duration }] },
+      factsWith(),
+    );
 
     expect(decision.outcome).toBe(outcome);
     if (decision.outcome === "REJECT") {

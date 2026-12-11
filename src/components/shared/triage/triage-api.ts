@@ -73,9 +73,14 @@ export function triageUrl(encounterId: string): string {
   return `/api/v1/encounters/${encodeURIComponent(encounterId)}/triage`;
 }
 
-export type TriageApiResult<T> = { readonly ok: true; readonly data: T } | { readonly ok: false; readonly message: string };
+export type TriageApiResult<T> =
+  { readonly ok: true; readonly data: T } | { readonly ok: false; readonly message: string };
 
-async function readResult<T>(response: Response, schema: z.ZodType<{ data: T }>, fallback: string): Promise<TriageApiResult<T>> {
+async function readResult<T>(
+  response: Response,
+  schema: z.ZodType<{ data: T }>,
+  fallback: string,
+): Promise<TriageApiResult<T>> {
   const body: unknown = await response.json().catch(() => null);
   if (response.ok) {
     const parsed = schema.safeParse(body);
@@ -85,10 +90,20 @@ async function readResult<T>(response: Response, schema: z.ZodType<{ data: T }>,
   return { ok: false, message: error.success ? error.data.error.message : fallback };
 }
 
-export async function fetchEncounterTriage(encounterId: string): Promise<TriageApiResult<EncounterTriageResultDto>> {
+export async function fetchEncounterTriage(
+  encounterId: string,
+): Promise<TriageApiResult<EncounterTriageResultDto>> {
   try {
-    const response = await apiFetch(triageUrl(encounterId), { method: "GET", credentials: "same-origin", cache: "no-store" });
-    return await readResult(response, getTriageResponseSchema, "Não foi possível carregar a triagem.");
+    const response = await apiFetch(triageUrl(encounterId), {
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+    return await readResult(
+      response,
+      getTriageResponseSchema,
+      "Não foi possível carregar a triagem.",
+    );
   } catch {
     return { ok: false, message: "Erro de conexão ao carregar a triagem." };
   }
@@ -110,7 +125,11 @@ export async function saveEncounterTriage(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    return await readResult(response, putTriageResponseSchema, "Não foi possível salvar a triagem.");
+    return await readResult(
+      response,
+      putTriageResponseSchema,
+      "Não foi possível salvar a triagem.",
+    );
   } catch {
     return { ok: false, message: "Erro de conexão ao salvar a triagem." };
   }

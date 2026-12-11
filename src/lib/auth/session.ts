@@ -255,7 +255,10 @@ export type SessionContext =
     };
 
 /** What a caller that opts in to a session owing a second factor gets: never `MFA_ENROLLMENT_REQUIRED`. */
-export type SessionContextWithPendingMfa = Exclude<SessionContext, { readonly kind: "MFA_ENROLLMENT_REQUIRED" }>;
+export type SessionContextWithPendingMfa = Exclude<
+  SessionContext,
+  { readonly kind: "MFA_ENROLLMENT_REQUIRED" }
+>;
 
 export type SessionContextOptions = SessionLookupOptions & {
   /** Only the MFA enrollment flow may act on a session of a role that must enroll first. */
@@ -267,7 +270,10 @@ export async function resolveSessionContext(
   token: string,
   options: SessionContextOptions & { readonly includePendingMfaEnrollment: true },
 ): Promise<SessionContextWithPendingMfa>;
-export async function resolveSessionContext(token: string, options?: SessionContextOptions): Promise<SessionContext>;
+export async function resolveSessionContext(
+  token: string,
+  options?: SessionContextOptions,
+): Promise<SessionContext>;
 export async function resolveSessionContext(
   token: string,
   options: SessionContextOptions = {},
@@ -281,7 +287,9 @@ export async function resolveSessionContext(
   const clinics = await listUserClinics(db, identity.userId);
   const clinic = clinics.find((candidate) => candidate.clinicId === identity.activeClinicId);
   const profile =
-    clinic === undefined ? null : await resolveClinicActorProfile(db, identity.userId, clinic.clinicId);
+    clinic === undefined
+      ? null
+      : await resolveClinicActorProfile(db, identity.userId, clinic.clinicId);
   const holdsPending = options.includePendingMfaEnrollment === true;
   if (clinic === undefined || profile === null) {
     // The account-wide mandate applies before a clinic is chosen too, so the session cannot act
@@ -345,7 +353,9 @@ export async function selectActiveClinic(
     (candidate) => candidate.clinicId === clinicId,
   );
   const profile =
-    clinic === undefined ? null : await resolveClinicActorProfile(db, identity.userId, clinic.clinicId);
+    clinic === undefined
+      ? null
+      : await resolveClinicActorProfile(db, identity.userId, clinic.clinicId);
   if (clinic === undefined || profile === null) {
     return { kind: "CLINIC_NOT_AVAILABLE" };
   }

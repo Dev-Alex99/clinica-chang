@@ -24,9 +24,7 @@ export async function generateMetadata({ params }: PublicConsentPageProps): Prom
   };
 }
 
-export default async function PublicConsentPage({
-  params,
-}: PublicConsentPageProps) {
+export default async function PublicConsentPage({ params }: PublicConsentPageProps) {
   const { token } = await params;
   const brandName = await publicPageClinicName(() => getPublicConsentByToken(token));
 

@@ -47,7 +47,9 @@ export const PSYCHOLOGY_PAYLOAD_SCHEMA_KEY = "psychology_v1";
 
 /** The medical form a `payload_schema_key` opens, or `null` when it is not a medical form. */
 export function formKeyForPayloadSchemaKey(payloadSchemaKey: string | null): MedicalFormKey | null {
-  return MEDICAL_FORM_KEYS.find((key) => MEDICAL_PAYLOAD_SCHEMA_KEYS[key] === payloadSchemaKey) ?? null;
+  return (
+    MEDICAL_FORM_KEYS.find((key) => MEDICAL_PAYLOAD_SCHEMA_KEYS[key] === payloadSchemaKey) ?? null
+  );
 }
 
 /**
@@ -89,7 +91,11 @@ export function createDefaultSpecialtyPayload(formKey: MedicalFormKey): Specialt
         values: newUltrasoundReportValues(DEFAULT_ULTRASOUND_EXAM_DEFINITION),
       };
     case "GINECOLOGIA_OBSTETRICIA":
-      return { specialty: "GINECOLOGIA_OBSTETRICIA", schemaVersion: GYNECOLOGY_OBSTETRICS_V1.version, values: {} };
+      return {
+        specialty: "GINECOLOGIA_OBSTETRICIA",
+        schemaVersion: GYNECOLOGY_OBSTETRICS_V1.version,
+        values: {},
+      };
     case "PEDIATRIA":
       return { specialty: "PEDIATRIA", schemaVersion: PEDIATRICS_V1.version, values: {} };
   }

@@ -5,11 +5,7 @@ import type { FormEvent } from "react";
 import { z } from "zod";
 import { BIOLOGICAL_SEXES, RACE_COLORS } from "@/db/schema/enums";
 import type { BiologicalSex, RaceColor } from "@/db/schema/enums";
-import {
-  BRAZILIAN_UFS,
-  calculateAgeYears,
-  isMinorBirthDate,
-} from "@/lib/patients/patient-schemas";
+import { BRAZILIAN_UFS, calculateAgeYears, isMinorBirthDate } from "@/lib/patients/patient-schemas";
 import { formatCns, formatCpf, stripNonDigits } from "@/lib/validators/br";
 import {
   BIOLOGICAL_SEX_LABELS,
@@ -234,54 +230,57 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
 
   const beginPatientsRequest = useLatestRequest();
 
-  const fetchPatients = useCallback(async (query: string) => {
-    const isLatest = beginPatientsRequest();
-    setIsLoading(true);
-    setLoadError(null);
-    try {
-      const params = new URLSearchParams({ limit: "30" });
-      if (query.trim().length > 0) {
-        params.set("q", query.trim());
-      }
-      const response = await apiFetch(`/api/v1/patients?${params.toString()}`, {
-        credentials: "same-origin",
-        cache: "no-store",
-      });
-
-      let rawBody: unknown = null;
+  const fetchPatients = useCallback(
+    async (query: string) => {
+      const isLatest = beginPatientsRequest();
+      setIsLoading(true);
+      setLoadError(null);
       try {
-        rawBody = await response.json();
+        const params = new URLSearchParams({ limit: "30" });
+        if (query.trim().length > 0) {
+          params.set("q", query.trim());
+        }
+        const response = await apiFetch(`/api/v1/patients?${params.toString()}`, {
+          credentials: "same-origin",
+          cache: "no-store",
+        });
+
+        let rawBody: unknown = null;
+        try {
+          rawBody = await response.json();
+        } catch {
+          rawBody = null;
+        }
+        if (!isLatest()) {
+          return;
+        }
+
+        if (!response.ok) {
+          const parsedErr = parseApiError(rawBody, "Não foi possível carregar os pacientes.");
+          setLoadError(parsedErr.message);
+          return;
+        }
+
+        const parsed = patientsListResponseSchema.safeParse(rawBody);
+        if (!parsed.success) {
+          setLoadError("Formato inesperado ao listar pacientes.");
+          return;
+        }
+
+        setPatients(parsed.data.data);
+        setTotalPatients(parsed.data.pagination?.total ?? parsed.data.data.length);
       } catch {
-        rawBody = null;
+        if (isLatest()) {
+          setLoadError("Erro de conexão ao buscar pacientes.");
+        }
+      } finally {
+        if (isLatest()) {
+          setIsLoading(false);
+        }
       }
-      if (!isLatest()) {
-        return;
-      }
-
-      if (!response.ok) {
-        const parsedErr = parseApiError(rawBody, "Não foi possível carregar os pacientes.");
-        setLoadError(parsedErr.message);
-        return;
-      }
-
-      const parsed = patientsListResponseSchema.safeParse(rawBody);
-      if (!parsed.success) {
-        setLoadError("Formato inesperado ao listar pacientes.");
-        return;
-      }
-
-      setPatients(parsed.data.data);
-      setTotalPatients(parsed.data.pagination?.total ?? parsed.data.data.length);
-    } catch {
-      if (isLatest()) {
-        setLoadError("Erro de conexão ao buscar pacientes.");
-      }
-    } finally {
-      if (isLatest()) {
-        setIsLoading(false);
-      }
-    }
-  }, [beginPatientsRequest]);
+    },
+    [beginPatientsRequest],
+  );
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -290,8 +289,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
     return () => clearTimeout(timer);
   }, [searchQuery, fetchPatients]);
 
-  const isMinor =
-    formState.birthDate.length === 10 && isMinorBirthDate(formState.birthDate);
+  const isMinor = formState.birthDate.length === 10 && isMinorBirthDate(formState.birthDate);
   const calculatedAge =
     formState.birthDate.length === 10 ? calculateAgeYears(formState.birthDate) : -1;
 
@@ -364,9 +362,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
     setIsLinkModalOpen(false);
   }
 
-  async function handleGenerateOnboardingLink(
-    event: FormEvent<HTMLFormElement>,
-  ): Promise<void> {
+  async function handleGenerateOnboardingLink(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (isGeneratingLink) {
       return;
@@ -401,10 +397,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
       }
 
       if (!response.ok) {
-        const parsedErr = parseApiError(
-          rawBody,
-          "Não foi possível gerar o link de pré-cadastro.",
-        );
+        const parsedErr = parseApiError(rawBody, "Não foi possível gerar o link de pré-cadastro.");
         setLinkError(parsedErr.fieldMessages[0] ?? parsedErr.message);
         return;
       }
@@ -447,7 +440,11 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
   }
 
   function getOnboardingWhatsAppHref(): string {
-    const message = onboardingLinkMessage(clinicName, generatedLink?.expectedName ?? "", getGeneratedOnboardingUrl());
+    const message = onboardingLinkMessage(
+      clinicName,
+      generatedLink?.expectedName ?? "",
+      getGeneratedOnboardingUrl(),
+    );
     return whatsAppHref(generatedLink?.expectedPhone ?? linkExpectedPhone, message);
   }
 
@@ -505,10 +502,8 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
         (detail.addressStreet !== null && detail.addressStreet.length > 0) ||
         (detail.addressNeighborhood !== null && detail.addressNeighborhood.length > 0) ||
         (detail.addressCity !== null && detail.addressCity.length > 0) ||
-        (detail.emergencyContactName !== null &&
-          detail.emergencyContactName.length > 0) ||
-        (detail.emergencyContactPhone !== null &&
-          detail.emergencyContactPhone.length > 0);
+        (detail.emergencyContactName !== null && detail.emergencyContactName.length > 0) ||
+        (detail.emergencyContactPhone !== null && detail.emergencyContactPhone.length > 0);
 
       setEditingPatientId(detail.id);
       setFormState({
@@ -534,9 +529,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
         guardianRelationship: detail.guardianRelationship ?? "",
         emergencyContactName: detail.emergencyContactName ?? "",
         emergencyContactPhone:
-          detail.emergencyContactPhone !== null
-            ? formatPhoneBr(detail.emergencyContactPhone)
-            : "",
+          detail.emergencyContactPhone !== null ? formatPhoneBr(detail.emergencyContactPhone) : "",
       });
       setShowExtendedFields(hasExtendedData);
       setSubmitError(null);
@@ -572,8 +565,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
     try {
       const payload: Record<string, unknown> = {
         fullName: formState.fullName.trim(),
-        socialName:
-          formState.socialName.trim().length > 0 ? formState.socialName.trim() : null,
+        socialName: formState.socialName.trim().length > 0 ? formState.socialName.trim() : null,
         cpf: formState.cpf.trim().length > 0 ? formState.cpf.trim() : null,
         cns: formState.cns.trim().length > 0 ? formState.cns.trim() : null,
         birthDate: formState.birthDate,
@@ -588,24 +580,17 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
         phone: formState.phone.trim(),
         phoneIsWhatsapp: formState.phoneIsWhatsapp,
         email: formState.email.trim().length > 0 ? formState.email.trim() : null,
-        addressCep:
-          formState.addressCep.trim().length > 0 ? formState.addressCep.trim() : null,
+        addressCep: formState.addressCep.trim().length > 0 ? formState.addressCep.trim() : null,
         addressStreet:
-          formState.addressStreet.trim().length > 0
-            ? formState.addressStreet.trim()
-            : null,
+          formState.addressStreet.trim().length > 0 ? formState.addressStreet.trim() : null,
         addressNumber:
-          formState.addressNumber.trim().length > 0
-            ? formState.addressNumber.trim()
-            : null,
+          formState.addressNumber.trim().length > 0 ? formState.addressNumber.trim() : null,
         addressNeighborhood:
           formState.addressNeighborhood.trim().length > 0
             ? formState.addressNeighborhood.trim()
             : null,
-        addressCity:
-          formState.addressCity.trim().length > 0 ? formState.addressCity.trim() : null,
-        addressUf:
-          formState.addressUf.trim().length > 0 ? formState.addressUf.trim() : null,
+        addressCity: formState.addressCity.trim().length > 0 ? formState.addressCity.trim() : null,
+        addressUf: formState.addressUf.trim().length > 0 ? formState.addressUf.trim() : null,
         emergencyContactName:
           formState.emergencyContactName.trim().length > 0
             ? formState.emergencyContactName.trim()
@@ -618,18 +603,14 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
 
       if (isMinor) {
         payload.guardianName =
-          formState.guardianName.trim().length > 0
-            ? formState.guardianName.trim()
-            : null;
+          formState.guardianName.trim().length > 0 ? formState.guardianName.trim() : null;
         payload.guardianRelationship =
           formState.guardianRelationship.trim().length > 0
             ? formState.guardianRelationship.trim()
             : null;
       }
 
-      const url = isEditing
-        ? `/api/v1/patients/${editingPatientId}`
-        : "/api/v1/patients";
+      const url = isEditing ? `/api/v1/patients/${editingPatientId}` : "/api/v1/patients";
       const method = isEditing ? "PATCH" : "POST";
 
       const response = await apiFetch(url, {
@@ -722,9 +703,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
         </search>
 
         <span className="inline-flex h-9 shrink-0 items-center rounded-lg bg-[#E6F6F8]/70 px-2.5 text-xs font-semibold tabular-nums text-[#1E7A84]">
-          {isLoading
-            ? "Buscando..."
-            : `${patients.length} de ${totalPatients} registro(s)`}
+          {isLoading ? "Buscando..." : `${patients.length} de ${totalPatients} registro(s)`}
         </span>
 
         <button
@@ -828,9 +807,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                       >
                         <td className="px-4 py-2.5 align-middle">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-semibold text-[#263547]">
-                              {displayName}
-                            </span>
+                            <span className="font-semibold text-[#263547]">{displayName}</span>
                             {age >= 0 && (
                               <span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-700">
                                 {age} {age === 1 ? "ano" : "anos"}
@@ -853,9 +830,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                             )}
                           </div>
                           {hasSocialName && (
-                            <p className="text-[11px] text-slate-500">
-                              Civil: {patient.fullName}
-                            </p>
+                            <p className="text-[11px] text-slate-500">Civil: {patient.fullName}</p>
                           )}
                         </td>
 
@@ -873,9 +848,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                         </td>
 
                         <td className="px-3 py-2.5 align-middle text-xs text-slate-700">
-                          <div className="tabular-nums">
-                            {formatIsoDateToBr(patient.birthDate)}
-                          </div>
+                          <div className="tabular-nums">{formatIsoDateToBr(patient.birthDate)}</div>
                           <div className="text-[11px] text-slate-500">
                             {BIOLOGICAL_SEX_LABELS[patient.biologicalSex]}
                           </div>
@@ -883,9 +856,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
 
                         <td className="px-3 py-2.5 align-middle text-xs tabular-nums text-slate-800">
                           <div className="flex items-center gap-1.5">
-                            <span className="font-medium">
-                              {formatPhoneBr(patient.phone)}
-                            </span>
+                            <span className="font-medium">{formatPhoneBr(patient.phone)}</span>
                             {patient.phoneIsWhatsapp && (
                               <span className="inline-flex rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
                                 WhatsApp
@@ -937,9 +908,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <h3 className="text-sm font-semibold text-[#263547]">
-                            {displayName}
-                          </h3>
+                          <h3 className="text-sm font-semibold text-[#263547]">{displayName}</h3>
                           {age >= 0 && (
                             <span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-700">
                               {age} {age === 1 ? "ano" : "anos"}
@@ -947,9 +916,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                           )}
                         </div>
                         {hasSocialName && (
-                          <p className="text-[11px] text-slate-500">
-                            Civil: {patient.fullName}
-                          </p>
+                          <p className="text-[11px] text-slate-500">Civil: {patient.fullName}</p>
                         )}
                       </div>
 
@@ -996,10 +963,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
         >
           <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#C3E7EC] bg-[#E6F6F8]/60 px-5 py-3.5">
             <div>
-              <h2
-                id="patient-modal-title"
-                className="text-base font-bold text-[#263547]"
-              >
+              <h2 id="patient-modal-title" className="text-base font-bold text-[#263547]">
                 {editingPatientId !== null ? "Editar Paciente" : "Novo Paciente"}
               </h2>
               <p className="text-xs text-slate-600">
@@ -1037,13 +1001,9 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                 }`}
               >
                 <p className="font-semibold">
-                  {duplicateField !== null
-                    ? "Cadastro duplicado detectado"
-                    : submitError}
+                  {duplicateField !== null ? "Cadastro duplicado detectado" : submitError}
                 </p>
-                {duplicateField !== null && (
-                  <p className="mt-1 text-sm">{submitError}</p>
-                )}
+                {duplicateField !== null && <p className="mt-1 text-sm">{submitError}</p>}
                 {submitFieldErrors.length > 0 && (
                   <ul className="mt-2 list-disc space-y-1 pl-5 text-xs">
                     {submitFieldErrors.map((msg, index) => (
@@ -1083,8 +1043,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                   htmlFor="patient-social-name"
                   className="mb-1 block text-xs font-semibold text-slate-800"
                 >
-                  Nome Social{" "}
-                  <span className="font-normal text-slate-500">(opcional)</span>
+                  Nome Social <span className="font-normal text-slate-500">(opcional)</span>
                 </label>
                 <input
                   id="patient-social-name"
@@ -1472,9 +1431,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                     {cepStatus !== null && (
                       <p
                         className={`mt-1 text-[11px] font-medium ${
-                          cepStatus.tone === "success"
-                            ? "text-[#1E7A84]"
-                            : "text-amber-800"
+                          cepStatus.tone === "success" ? "text-[#1E7A84]" : "text-amber-800"
                         }`}
                       >
                         {cepStatus.text}
@@ -1680,10 +1637,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
         >
           <div className="flex items-center justify-between border-b border-[#C3E7EC] bg-[#E6F6F8]/60 px-5 py-3.5">
             <div>
-              <h2
-                id="onboarding-link-modal-title"
-                className="text-base font-bold text-[#263547]"
-              >
+              <h2 id="onboarding-link-modal-title" className="text-base font-bold text-[#263547]">
                 Link de Pré-Cadastro
               </h2>
               <p className="text-xs text-slate-600">
@@ -1724,8 +1678,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                   htmlFor="onboarding-expected-name"
                   className="mb-1 block text-xs font-semibold text-slate-800"
                 >
-                  Nome do paciente{" "}
-                  <span className="font-normal text-slate-500">(opcional)</span>
+                  Nome do paciente <span className="font-normal text-slate-500">(opcional)</span>
                 </label>
                 <input
                   id="onboarding-expected-name"
@@ -1742,8 +1695,7 @@ export function PatientPanel({ openPatientId = null }: { readonly openPatientId?
                   htmlFor="onboarding-expected-phone"
                   className="mb-1 block text-xs font-semibold text-slate-800"
                 >
-                  WhatsApp{" "}
-                  <span className="font-normal text-slate-500">(opcional)</span>
+                  WhatsApp <span className="font-normal text-slate-500">(opcional)</span>
                 </label>
                 <input
                   id="onboarding-expected-phone"

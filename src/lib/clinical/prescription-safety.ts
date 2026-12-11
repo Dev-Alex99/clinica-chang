@@ -4,10 +4,7 @@ import { DRUG_INTERACTION_RULES } from "./drug-interaction-rules";
 export type SafetyAlertSeverity = "CRITICAL" | "WARNING";
 
 export type SafetyAlertKind =
-  | "ALLERGY_DIRECT"
-  | "ALLERGY_CROSS_REACTIVITY"
-  | "DRUG_INTERACTION"
-  | "DUPLICATE_THERAPY";
+  "ALLERGY_DIRECT" | "ALLERGY_CROSS_REACTIVITY" | "DRUG_INTERACTION" | "DUPLICATE_THERAPY";
 
 export interface PrescriptionSafetyAlert {
   readonly id: string;
@@ -124,13 +121,7 @@ const ALLERGY_GROUPS: readonly AllergyCrossReactivityGroup[] = [
   {
     id: "DIPIRONA",
     labelPt: "Derivados Pirazolônicos (Dipirona)",
-    terms: [
-      "dipirona",
-      "metamizol",
-      "buscopan composto",
-      "dorflex",
-      "neosaldina",
-    ],
+    terms: ["dipirona", "metamizol", "buscopan composto", "dorflex", "neosaldina"],
   },
   {
     id: "SULFONAMIDE",
@@ -149,13 +140,7 @@ const ALLERGY_GROUPS: readonly AllergyCrossReactivityGroup[] = [
   {
     id: "MACROLIDE",
     labelPt: "Macrolídeos",
-    terms: [
-      "macrolideo",
-      "macrolideos",
-      "azitromicina",
-      "claritromicina",
-      "eritromicina",
-    ],
+    terms: ["macrolideo", "macrolideos", "azitromicina", "claritromicina", "eritromicina"],
   },
   {
     id: "FLUOROQUINOLONE",
@@ -278,10 +263,7 @@ function matchesTerm(searchableText: string, rawTerm: string): boolean {
   return ` ${searchableText} `.includes(` ${normalizedTerm} `);
 }
 
-function matchesAnyTerm(
-  searchableText: string,
-  terms: readonly string[],
-): boolean {
+function matchesAnyTerm(searchableText: string, terms: readonly string[]): boolean {
   for (const term of terms) {
     if (matchesTerm(searchableText, term)) {
       return true;
@@ -291,10 +273,7 @@ function matchesAnyTerm(
 }
 
 function extractCoreTokens(value: string): string[] {
-  const withoutParentheticals = normalizeSearchText(value).replace(
-    /\([^)]*\)/g,
-    " ",
-  );
+  const withoutParentheticals = normalizeSearchText(value).replace(/\([^)]*\)/g, " ");
   const cleaned = withoutParentheticals
     .replace(/\b\d+(?:[.,]\d+)*\s*(?:mg|g|ml|mcg|ui|%)(?:\/\d*\s*(?:mg|g|ml))?\b/g, " ")
     .replace(/[^a-z0-9]+/g, " ")
@@ -325,9 +304,7 @@ function getCanonicalMedicationKey(value: string): string {
   return toWordBoundarySearchable(value);
 }
 
-function findMatchingAllergyGroups(
-  searchableText: string,
-): readonly AllergyCrossReactivityGroup[] {
+function findMatchingAllergyGroups(searchableText: string): readonly AllergyCrossReactivityGroup[] {
   const matched: AllergyCrossReactivityGroup[] = [];
   for (const group of ALLERGY_GROUPS) {
     if (matchesAnyTerm(searchableText, group.terms)) {
@@ -343,17 +320,11 @@ function isDirectAllergyMatch(
   allergySearchable: string,
   allergyTokens: readonly string[],
 ): boolean {
-  if (
-    allergySearchable.length >= 3 &&
-    matchesTerm(medicationSearchable, allergySearchable)
-  ) {
+  if (allergySearchable.length >= 3 && matchesTerm(medicationSearchable, allergySearchable)) {
     return true;
   }
 
-  if (
-    medicationSearchable.length >= 3 &&
-    matchesTerm(allergySearchable, medicationSearchable)
-  ) {
+  if (medicationSearchable.length >= 3 && matchesTerm(allergySearchable, medicationSearchable)) {
     return true;
   }
 
@@ -383,9 +354,7 @@ function evaluateAllergiesForMedication(
   activeAllergies: readonly ActiveAllergyInput[],
   alertsById: Map<string, PrescriptionSafetyAlert>,
 ): void {
-  const medicationGroupIds = new Set<AllergyGroupId>(
-    medicationGroups.map((group) => group.id),
-  );
+  const medicationGroupIds = new Set<AllergyGroupId>(medicationGroups.map((group) => group.id));
 
   for (const allergy of activeAllergies) {
     const allergySubstance = allergy.substance.trim();
@@ -401,18 +370,9 @@ function evaluateAllergiesForMedication(
     const allergyTokens = extractCoreTokens(allergySubstance);
 
     if (
-      isDirectAllergyMatch(
-        medicationSearchable,
-        medicationTokens,
-        allergySearchable,
-        allergyTokens,
-      )
+      isDirectAllergyMatch(medicationSearchable, medicationTokens, allergySearchable, allergyTokens)
     ) {
-      const id = buildAlertId([
-        "ALLERGY_DIRECT",
-        medicationName,
-        allergySubstance,
-      ]);
+      const id = buildAlertId(["ALLERGY_DIRECT", medicationName, allergySubstance]);
       if (!alertsById.has(id)) {
         alertsById.set(id, {
           id,
@@ -607,15 +567,8 @@ export function evaluatePrescriptionSafety(
         continue;
       }
 
-      if (
-        medA.canonicalKey.length > 0 &&
-        medA.canonicalKey === medB.canonicalKey
-      ) {
-        const id = buildAlertId([
-          "DUPLICATE_THERAPY",
-          "PRESCRIPTION",
-          medA.canonicalKey,
-        ]);
+      if (medA.canonicalKey.length > 0 && medA.canonicalKey === medB.canonicalKey) {
+        const id = buildAlertId(["DUPLICATE_THERAPY", "PRESCRIPTION", medA.canonicalKey]);
         if (!alertsById.has(id)) {
           alertsById.set(id, {
             id,
@@ -630,13 +583,7 @@ export function evaluatePrescriptionSafety(
         continue;
       }
 
-      evaluateInteractionPair(
-        medA.name,
-        medA.searchable,
-        medB.name,
-        medB.searchable,
-        alertsById,
-      );
+      evaluateInteractionPair(medA.name, medA.searchable, medB.name, medB.searchable, alertsById);
     }
   }
 

@@ -41,7 +41,9 @@ describe("queue rows carry the patient's age, the visit type and the reception n
     const secretary = secretaryActor(await clinic.fixtures.user({ roles: ["SECRETARY"] }));
 
     for (const actor of [doctor, secretary]) {
-      const row = (await listEncounters(clinic.scope, actor)).find((item) => item.id === graph.encounterId);
+      const row = (await listEncounters(clinic.scope, actor)).find(
+        (item) => item.id === graph.encounterId,
+      );
       expect(row?.patientAgeLabel).toBe("42 anos");
       expect(row?.appointmentType).toBe("FOLLOW_UP");
       expect(row?.receptionNote).toHaveLength(140);
@@ -58,7 +60,9 @@ describe("queue rows carry the patient's age, the visit type and the reception n
       roomId: graph.roomId,
     });
 
-    const row = (await listEncounters(clinic.scope, doctor)).find((item) => item.id === encounterId);
+    const row = (await listEncounters(clinic.scope, doctor)).find(
+      (item) => item.id === encounterId,
+    );
 
     expect(row).toMatchObject({ appointmentType: "WALK_IN", receptionNote: null });
   });

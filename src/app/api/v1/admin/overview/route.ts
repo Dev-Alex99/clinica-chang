@@ -19,61 +19,79 @@ function jsonResponse(body: unknown, status: number): NextResponse {
   return NextResponse.json(body, { status, headers: NO_STORE_HEADERS });
 }
 
-export const GET = apiHandler("GET /api/v1/admin/overview", async (request: NextRequest): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
+export const GET = apiHandler(
+  "GET /api/v1/admin/overview",
+  async (request: NextRequest): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const { actor, scope } = tenant;
 
-  const overview = await getAdminOverview(scope, actor);
-  return jsonResponse({ data: overview }, 200);
-}, { validationMessage: "Dados inválidos." });
+    const overview = await getAdminOverview(scope, actor);
+    return jsonResponse({ data: overview }, 200);
+  },
+  { validationMessage: "Dados inválidos." },
+);
 
-export const POST = apiHandler("POST /api/v1/admin/overview", async (request: NextRequest): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
+export const POST = apiHandler(
+  "POST /api/v1/admin/overview",
+  async (request: NextRequest): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const { actor, scope } = tenant;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonResponse(
-      { error: { code: "INVALID_JSON", message: "Corpo da requisição inválido." } },
-      400,
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return jsonResponse(
+        { error: { code: "INVALID_JSON", message: "Corpo da requisição inválido." } },
+        400,
+      );
+    }
+
+    const parsed = createRoomSchema.parse(body);
+    const clientMeta = extractRequestClientMetadata(request.headers);
+    const createdRoom = await createRoom(scope, actor, parsed, clientMeta);
+
+    return jsonResponse({ data: createdRoom }, 201);
+  },
+  { validationMessage: "Dados inválidos." },
+);
+
+export const PATCH = apiHandler(
+  "PATCH /api/v1/admin/overview",
+  async (request: NextRequest): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const { actor, scope } = tenant;
+
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return jsonResponse(
+        { error: { code: "INVALID_JSON", message: "Corpo da requisição inválido." } },
+        400,
+      );
+    }
+
+    const parsed = toggleRoomActiveSchema.parse(body);
+    const clientMeta = extractRequestClientMetadata(request.headers);
+    const updatedRoom = await toggleRoomActive(
+      scope,
+      actor,
+      parsed.roomId,
+      parsed.isActive,
+      clientMeta,
     );
-  }
 
-  const parsed = createRoomSchema.parse(body);
-  const clientMeta = extractRequestClientMetadata(request.headers);
-  const createdRoom = await createRoom(scope, actor, parsed, clientMeta);
-
-  return jsonResponse({ data: createdRoom }, 201);
-}, { validationMessage: "Dados inválidos." });
-
-export const PATCH = apiHandler("PATCH /api/v1/admin/overview", async (request: NextRequest): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
-
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonResponse(
-      { error: { code: "INVALID_JSON", message: "Corpo da requisição inválido." } },
-      400,
-    );
-  }
-
-  const parsed = toggleRoomActiveSchema.parse(body);
-  const clientMeta = extractRequestClientMetadata(request.headers);
-  const updatedRoom = await toggleRoomActive(scope, actor, parsed.roomId, parsed.isActive, clientMeta);
-
-  return jsonResponse({ data: updatedRoom }, 200);
-}, { validationMessage: "Dados inválidos." });
+    return jsonResponse({ data: updatedRoom }, 200);
+  },
+  { validationMessage: "Dados inválidos." },
+);

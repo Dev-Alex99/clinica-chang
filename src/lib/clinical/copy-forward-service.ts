@@ -10,7 +10,11 @@ import { chartAccessAuditMetadata, openPatientChart } from "./chart-access";
 import type { PatientChart } from "./chart-access";
 import { ClinicalRecordNotFoundError, ClinicalValidationError } from "./clinical-errors";
 import { clinicalRecordIdParamSchema, specialtyPayloadSchema } from "./clinical-schemas";
-import { copyForwardProvenanceSchema, copyForwardSectionsFor, extractCopyForwardSections } from "./copy-forward";
+import {
+  copyForwardProvenanceSchema,
+  copyForwardSectionsFor,
+  extractCopyForwardSections,
+} from "./copy-forward";
 import type { CopyForwardProvenance, CopyForwardSource } from "./copy-forward";
 import { encounterFormKey } from "./specialty-form-guard";
 
@@ -71,7 +75,10 @@ export async function getCopyForwardSource(
                 ne(clinicalRecords.id, current.id),
               ),
             )
-            .orderBy(sql`(${clinicalRecords.specialtyId} = ${current.specialtyId}) DESC`, desc(clinicalRecords.signedAt))
+            .orderBy(
+              sql`(${clinicalRecords.specialtyId} = ${current.specialtyId}) DESC`,
+              desc(clinicalRecords.signedAt),
+            )
             .limit(1);
 
     await recordAuditEvent(tx, {
@@ -100,7 +107,11 @@ export async function getCopyForwardSource(
       signedAt: source.record.signedAt.toISOString(),
       professionalName: source.professionalName,
       specialtyNamePt: source.specialtyNamePt,
-      sections: extractCopyForwardSections(source.record, payload.success ? payload.data : null, formKey),
+      sections: extractCopyForwardSections(
+        source.record,
+        payload.success ? payload.data : null,
+        formKey,
+      ),
     };
   });
 }
@@ -129,11 +140,17 @@ export async function prepareCopyForwardProvenance(
   const formKey = await encounterFormKey(tx, draft.encounterId);
   const allowed = formKey === null ? [] : copyForwardSectionsFor(formKey);
   if (provenance.sections.some((section) => !allowed.includes(section.key))) {
-    throw new ClinicalValidationError("Esta seção não pode ser copiada no formulário deste atendimento.");
+    throw new ClinicalValidationError(
+      "Esta seção não pode ser copiada no formulário deste atendimento.",
+    );
   }
 
   const [source] = await tx
-    .select({ id: clinicalRecords.id, patientId: clinicalRecords.patientId, status: clinicalRecords.status })
+    .select({
+      id: clinicalRecords.id,
+      patientId: clinicalRecords.patientId,
+      status: clinicalRecords.status,
+    })
     .from(clinicalRecords)
     .where(eq(clinicalRecords.id, provenance.sourceRecordId))
     .limit(1);

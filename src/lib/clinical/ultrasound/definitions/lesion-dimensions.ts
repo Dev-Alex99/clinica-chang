@@ -34,5 +34,9 @@ export function lesionDimensions(spec: LesionDimensionsSpec): UltrasoundMeasurem
     regionId: spec.regionId,
     groupId: spec.groupId,
   });
-  return [dimension("length", "Comprimento"), dimension("width", "Largura"), dimension("depth", "Espessura")];
+  return [
+    dimension("length", "Comprimento"),
+    dimension("width", "Largura"),
+    dimension("depth", "Espessura"),
+  ];
 }

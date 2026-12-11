@@ -21,7 +21,10 @@ function appointment(overrides: Partial<AgendaItem>): AgendaItem {
 }
 
 function json(body: unknown): Response {
-  return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
 }
 
 /** `GET /api/v1/agenda` answering from `byRange`, which the test may change between loads. */
@@ -46,7 +49,9 @@ function fakeAgendaApi(byRange: Record<AgendaRange, readonly AgendaItem[]>): voi
 describe("ProfessionalAgenda", () => {
   it("shows today's appointments with status, visit type, reception note and triage, then the week", async () => {
     fakeAgendaApi({
-      TODAY: [appointment({ status: "CHECKED_IN", receptionNote: "Trouxe exames.", hasTriage: true })],
+      TODAY: [
+        appointment({ status: "CHECKED_IN", receptionNote: "Trouxe exames.", hasTriage: true }),
+      ],
       WEEK: [
         appointment({}),
         appointment({
@@ -72,11 +77,16 @@ describe("ProfessionalAgenda", () => {
 
     const week = await within(agenda).findByRole("tabpanel", { name: "Semana" });
     await within(week).findByText("José Pereira");
-    expect(within(agenda).getByRole("tab", { name: "Semana" }).getAttribute("aria-selected")).toBe("true");
+    expect(within(agenda).getByRole("tab", { name: "Semana" }).getAttribute("aria-selected")).toBe(
+      "true",
+    );
   });
 
   it("announces a patient who checks in after the agenda was loaded", async () => {
-    const byRange: Record<AgendaRange, readonly AgendaItem[]> = { TODAY: [appointment({})], WEEK: [] };
+    const byRange: Record<AgendaRange, readonly AgendaItem[]> = {
+      TODAY: [appointment({})],
+      WEEK: [],
+    };
     fakeAgendaApi(byRange);
 
     const { rerender } = render(<ProfessionalAgenda refreshToken={0} />);

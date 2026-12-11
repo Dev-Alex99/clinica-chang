@@ -8,7 +8,10 @@ import {
   downloadSharedDocumentBodySchema,
   downloadSharedDocumentPdf,
 } from "@/lib/documents/share-service";
-import { DocumentPdfIntegrityError, DocumentPdfNotStoredError } from "@/lib/documents/issued-document-pdf";
+import {
+  DocumentPdfIntegrityError,
+  DocumentPdfNotStoredError,
+} from "@/lib/documents/issued-document-pdf";
 import { logger } from "@/lib/logger";
 import { PUBLIC_RATE_LIMITS, withTokenRateLimit } from "@/lib/rate-limit/public-route";
 import { createDocumentObjectStore } from "@/lib/storage/document-object-store";
@@ -105,4 +108,7 @@ async function downloadSharedDocument(
   }
 }
 
-export const POST = withTokenRateLimit(PUBLIC_RATE_LIMITS.documentShareDownload, downloadSharedDocument);
+export const POST = withTokenRateLimit(
+  PUBLIC_RATE_LIMITS.documentShareDownload,
+  downloadSharedDocument,
+);

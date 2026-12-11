@@ -18,16 +18,30 @@ import type { RequestClientMetadata } from "@/lib/auth/session";
 import { createPostgresRateLimitStore } from "@/lib/rate-limit/rate-limit-store";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { TestClinic, TestDatabases } from "@/test/test-clinic";
-import { createInvitationAttemptLimiter, INVITATION_ATTEMPT_WINDOW_MS, INVITATION_MAX_ATTEMPTS } from "./attempt-limiter";
+import {
+  createInvitationAttemptLimiter,
+  INVITATION_ATTEMPT_WINDOW_MS,
+  INVITATION_MAX_ATTEMPTS,
+} from "./attempt-limiter";
 import { acceptClinicInvitation } from "./invitation-acceptance";
 import type { InvitationAcceptanceInput, InvitationDependencies } from "./invitation-acceptance";
 
-const clientMeta: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-invitation-acceptance" };
+const clientMeta: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-invitation-acceptance",
+};
 const TEMPORARY_PASSWORD = "SenhaTemporaria!2026";
 const INVITATION_TTL_SECONDS = 72 * 60 * 60;
 
 function actorOf(userId: string, role: Role): AuthActor {
-  return { userId, roles: [role], isActive: true, professionalId: null, councilType: null, councilNumber: null };
+  return {
+    userId,
+    roles: [role],
+    isActive: true,
+    professionalId: null,
+    councilType: null,
+    councilNumber: null,
+  };
 }
 
 function suffix(): string {
@@ -58,7 +72,9 @@ describe("joining a clinic with an invitation code its holder accepts (spec 02, 
     loginDeps = createMfaTestDependencies(databases.app, clock);
     invitationDeps = {
       db: databases.app,
-      limiter: createInvitationAttemptLimiter(createPostgresRateLimitStore(databases.app, { now: clock.now })),
+      limiter: createInvitationAttemptLimiter(
+        createPostgresRateLimitStore(databases.app, { now: clock.now }),
+      ),
       clock: clock.now,
     };
   });
@@ -80,7 +96,11 @@ describe("joining a clinic with an invitation code its holder accepts (spec 02, 
     if (outcome.kind !== "SUCCESS") {
       throw new Error(`Expected a session, got ${outcome.kind}`);
     }
-    return { token: outcome.session.token, userId: outcome.actor.userId, mustChangePassword: outcome.mustChangePassword };
+    return {
+      token: outcome.session.token,
+      userId: outcome.actor.userId,
+      mustChangePassword: outcome.mustChangePassword,
+    };
   }
 
   function accept(token: string, input: InvitationAcceptanceInput) {
@@ -114,14 +134,22 @@ describe("joining a clinic with an invitation code its holder accepts (spec 02, 
     const first = await signIn(email, TEMPORARY_PASSWORD);
     expect(first.mustChangePassword).toBe(true);
     const changed = await changeOwnPassword(
-      { userId: first.userId, roles: [], professionalId: null, councilType: null, councilNumber: null },
+      {
+        userId: first.userId,
+        roles: [],
+        professionalId: null,
+        councilType: null,
+        councilNumber: null,
+      },
       first.token,
       { currentPassword: TEMPORARY_PASSWORD, newPassword: known },
       clientMeta,
       databases.app,
     );
     expect(changed).toBe(true);
-    expect(await accept(first.token, { code: invitation.code })).toMatchObject({ kind: "ACCEPTED" });
+    expect(await accept(first.token, { code: invitation.code })).toMatchObject({
+      kind: "ACCEPTED",
+    });
     expect(await clinicIdsOf(first.userId)).toEqual([clinicB.clinicId]);
     return { email, password: known, userId: first.userId };
   }
@@ -130,7 +158,13 @@ describe("joining a clinic with an invitation code its holder accepts (spec 02, 
     const { invitation } = await inviteClinicMember(
       clinicA.scope,
       adminA,
-      { identifier: email, fullName: "Nome Qualquer", password: "OutraSenha!2026", roles: ["SECRETARY"], ...input },
+      {
+        identifier: email,
+        fullName: "Nome Qualquer",
+        password: "OutraSenha!2026",
+        roles: ["SECRETARY"],
+        ...input,
+      },
       clientMeta,
       { now: clock.now },
     );
@@ -140,11 +174,20 @@ describe("joining a clinic with an invitation code its holder accepts (spec 02, 
   /** A new account invited to A, signed in with its own password and holding its code. */
   async function newAccountInvitedToA() {
     const email = `nova.${suffix()}@clinicachang.local`;
-    const invitation = await inviteToA(email, { password: TEMPORARY_PASSWORD, fullName: "Recepção Nova" });
+    const invitation = await inviteToA(email, {
+      password: TEMPORARY_PASSWORD,
+      fullName: "Recepção Nova",
+    });
     const first = await signIn(email, TEMPORARY_PASSWORD);
     expect(first.mustChangePassword).toBe(true);
     const changed = await changeOwnPassword(
-      { userId: first.userId, roles: [], professionalId: null, councilType: null, councilNumber: null },
+      {
+        userId: first.userId,
+        roles: [],
+        professionalId: null,
+        councilType: null,
+        councilNumber: null,
+      },
       first.token,
       { currentPassword: TEMPORARY_PASSWORD, newPassword: `SenhaPropria!${suffix()}` },
       clientMeta,
@@ -161,7 +204,9 @@ describe("joining a clinic with an invitation code its holder accepts (spec 02, 
     // Inviting links nothing: the account still works in B only.
     const attacker = await signIn(target.email, target.password);
     expect(await clinicIdsOf(target.userId)).toEqual([clinicB.clinicId]);
-    expect(await selectActiveClinic(attacker.token, clinicA.clinicId, clientMeta, databases.app)).toEqual({
+    expect(
+      await selectActiveClinic(attacker.token, clinicA.clinicId, clientMeta, databases.app),
+    ).toEqual({
       kind: "CLINIC_NOT_AVAILABLE",
     });
 
@@ -176,17 +221,29 @@ describe("joining a clinic with an invitation code its holder accepts (spec 02, 
     clock.advanceSeconds(INVITATION_ATTEMPT_WINDOW_MS / 1000 + 1);
 
     // With the code, but without replacing the password, nothing is accepted.
-    expect((await accept(attacker.token, { code: invitation.code })).kind).toBe("NEW_PASSWORD_REQUIRED");
-    expect(await resolveClinicActorProfile(databases.app, target.userId, clinicA.clinicId)).toBeNull();
+    expect((await accept(attacker.token, { code: invitation.code })).kind).toBe(
+      "NEW_PASSWORD_REQUIRED",
+    );
+    expect(
+      await resolveClinicActorProfile(databases.app, target.userId, clinicA.clinicId),
+    ).toBeNull();
 
     // Accepting replaces the password and clears the second factor: the session must enrol a new
     // one before it works in any clinic, and the password B's admin knew stops working.
     const newPassword = `SenhaNova!${suffix()}`;
     expect(
-      await accept(attacker.token, { code: invitation.code, currentPassword: target.password, newPassword }),
+      await accept(attacker.token, {
+        code: invitation.code,
+        currentPassword: target.password,
+        newPassword,
+      }),
     ).toMatchObject({ kind: "ACCEPTED", mfaSetupRequired: true });
-    expect((await resolveSessionContext(attacker.token, { db: databases.app })).kind).toBe("MFA_ENROLLMENT_REQUIRED");
-    expect(await selectActiveClinic(attacker.token, clinicA.clinicId, clientMeta, databases.app)).toMatchObject({
+    expect((await resolveSessionContext(attacker.token, { db: databases.app })).kind).toBe(
+      "MFA_ENROLLMENT_REQUIRED",
+    );
+    expect(
+      await selectActiveClinic(attacker.token, clinicA.clinicId, clientMeta, databases.app),
+    ).toMatchObject({
       kind: "SELECTED",
       mfaSetupRequired: true,
     });
@@ -199,26 +256,48 @@ describe("joining a clinic with an invitation code its holder accepts (spec 02, 
     const target = await accountMadeByAdminB();
     const session = await signIn(target.email, target.password);
     // As after `clinic-admin reset-mfa`: the account-wide mandate stands, and no clinic is active yet.
-    await databases.owner.update(users).set({ mfaRequired: true, mfaEnabled: false }).where(eq(users.id, target.userId));
-    await databases.owner.update(sessions).set({ activeClinicId: null }).where(eq(sessions.userId, target.userId));
+    await databases.owner
+      .update(users)
+      .set({ mfaRequired: true, mfaEnabled: false })
+      .where(eq(users.id, target.userId));
+    await databases.owner
+      .update(sessions)
+      .set({ activeClinicId: null })
+      .where(eq(sessions.userId, target.userId));
     const invitation = await inviteToA(target.email);
 
-    expect((await resolveSessionContext(session.token, { db: databases.app })).kind).toBe("MFA_ENROLLMENT_REQUIRED");
+    expect((await resolveSessionContext(session.token, { db: databases.app })).kind).toBe(
+      "MFA_ENROLLMENT_REQUIRED",
+    );
     expect(
-      (await resolveSessionContext(session.token, { db: databases.app, includePendingMfaEnrollment: true })).kind,
+      (
+        await resolveSessionContext(session.token, {
+          db: databases.app,
+          includePendingMfaEnrollment: true,
+        })
+      ).kind,
     ).toBe("NO_CLINIC");
     const newPassword = `SenhaNova!${suffix()}`;
     expect(
-      await accept(session.token, { code: invitation.code, currentPassword: target.password, newPassword }),
+      await accept(session.token, {
+        code: invitation.code,
+        currentPassword: target.password,
+        newPassword,
+      }),
     ).toEqual({ kind: "MFA_ENROLLMENT_REQUIRED" });
     expect(await clinicIdsOf(target.userId)).toEqual([clinicB.clinicId]);
   });
 
   it("lets an account with no clinic yet accept its code despite the mandate: it enrols in that clinic", async () => {
     const pending = await newAccountInvitedToA();
-    await databases.owner.update(users).set({ mfaRequired: true, mfaEnabled: false }).where(eq(users.id, pending.userId));
+    await databases.owner
+      .update(users)
+      .set({ mfaRequired: true, mfaEnabled: false })
+      .where(eq(users.id, pending.userId));
 
-    expect((await resolveSessionContext(pending.token, { db: databases.app })).kind).toBe("NO_CLINIC");
+    expect((await resolveSessionContext(pending.token, { db: databases.app })).kind).toBe(
+      "NO_CLINIC",
+    );
     expect(await accept(pending.token, { code: pending.code })).toMatchObject({
       kind: "ACCEPTED",
       mfaSetupRequired: true,
@@ -242,20 +321,32 @@ describe("joining a clinic with an invitation code its holder accepts (spec 02, 
 
     // The holder signs in with password and second factor; another session stays open elsewhere.
     expect((await login(target.email, target.password)).kind).toBe("MFA_REQUIRED");
-    const holder = await signIn(target.email, target.password, { totpCode: totpCodeAt(key, clock.unixSeconds()) });
+    const holder = await signIn(target.email, target.password, {
+      totpCode: totpCodeAt(key, clock.unixSeconds()),
+    });
     clock.advanceSeconds(30);
-    const elsewhere = await signIn(target.email, target.password, { recoveryCode: recoveryCodes[0] ?? "" });
+    const elsewhere = await signIn(target.email, target.password, {
+      recoveryCode: recoveryCodes[0] ?? "",
+    });
 
     const newPassword = `SenhaNova!${suffix()}`;
     expect(
-      await accept(holder.token, { code: invitation.code, currentPassword: target.password, newPassword }),
+      await accept(holder.token, {
+        code: invitation.code,
+        currentPassword: target.password,
+        newPassword,
+      }),
     ).toMatchObject({ kind: "ACCEPTED", mfaSetupRequired: true });
 
-    expect((await resolveSessionContext(elsewhere.token, { db: databases.app })).kind).toBe("UNAUTHENTICATED");
+    expect((await resolveSessionContext(elsewhere.token, { db: databases.app })).kind).toBe(
+      "UNAUTHENTICATED",
+    );
     const [account] = await databases.owner.select().from(users).where(eq(users.id, target.userId));
     expect(account).toMatchObject({ mfaEnabled: false, mfaSecretEnc: null });
     // The old second factor no longer opens the account: the next login enrols a new one.
-    const relogin = await login(target.email, newPassword, { recoveryCode: recoveryCodes[1] ?? "" });
+    const relogin = await login(target.email, newPassword, {
+      recoveryCode: recoveryCodes[1] ?? "",
+    });
     expect(relogin).toMatchObject({ kind: "SUCCESS", mfaSetupRequired: true });
   });
 
@@ -272,13 +363,17 @@ describe("joining a clinic with an invitation code its holder accepts (spec 02, 
     const credentials = { currentPassword: owner.password, newPassword: `SenhaNova!${suffix()}` };
     // Typed as shown to the admin or in lower case with spaces, it is the same code.
     const typed = ` ${invitation.code.toLowerCase()} `;
-    expect(await accept(holder.token, { code: typed, ...credentials })).toMatchObject({ kind: "ACCEPTED" });
+    expect(await accept(holder.token, { code: typed, ...credentials })).toMatchObject({
+      kind: "ACCEPTED",
+    });
     // Once accepted, the code is spent: the other account still cannot use it.
     expect((await accept(intruder.token, { code: invitation.code })).kind).toBe("INVALID_CODE");
 
     // An account that already accepted cannot accept the same code again.
     const newcomer = await newAccountInvitedToA();
-    expect(await accept(newcomer.token, { code: newcomer.code })).toMatchObject({ kind: "ACCEPTED" });
+    expect(await accept(newcomer.token, { code: newcomer.code })).toMatchObject({
+      kind: "ACCEPTED",
+    });
     expect((await accept(newcomer.token, { code: newcomer.code })).kind).toBe("INVALID_CODE");
 
     const late = await accountMadeByAdminB();
@@ -286,22 +381,36 @@ describe("joining a clinic with an invitation code its holder accepts (spec 02, 
     clock.advanceSeconds(INVITATION_TTL_SECONDS + 1);
     const lateSession = await signIn(late.email, late.password);
     expect(
-      (await accept(lateSession.token, { code: expiring.code, currentPassword: late.password, newPassword: "X!Nova2026abc" }))
-        .kind,
+      (
+        await accept(lateSession.token, {
+          code: expiring.code,
+          currentPassword: late.password,
+          newPassword: "X!Nova2026abc",
+        })
+      ).kind,
     ).toBe("INVALID_CODE");
     expect(await clinicIdsOf(late.userId)).toEqual([clinicB.clinicId]);
   });
 
   it("lets a new account sign in only to accept its invitation, after replacing the temporary password", async () => {
     const email = `nova.${suffix()}@clinicachang.local`;
-    const invitation = await inviteToA(email, { password: TEMPORARY_PASSWORD, fullName: "Recepção Nova" });
+    const invitation = await inviteToA(email, {
+      password: TEMPORARY_PASSWORD,
+      fullName: "Recepção Nova",
+    });
     const first = await signIn(email, TEMPORARY_PASSWORD);
     expect(first.mustChangePassword).toBe(true);
 
     // The temporary password belongs to the admin who typed it: it must be replaced first.
     expect((await accept(first.token, { code: invitation.code })).kind).toBe("UNAUTHENTICATED");
     await changeOwnPassword(
-      { userId: first.userId, roles: [], professionalId: null, councilType: null, councilNumber: null },
+      {
+        userId: first.userId,
+        roles: [],
+        professionalId: null,
+        councilType: null,
+        councilNumber: null,
+      },
       first.token,
       { currentPassword: TEMPORARY_PASSWORD, newPassword: `SenhaPropria!${suffix()}` },
       clientMeta,
@@ -321,7 +430,9 @@ describe("joining a clinic with an invitation code its holder accepts (spec 02, 
       tx
         .select({ id: auditLogs.id })
         .from(auditLogs)
-        .where(and(eq(auditLogs.actorId, first.userId), eq(auditLogs.action, "INVITATION_ACCEPTED"))),
+        .where(
+          and(eq(auditLogs.actorId, first.userId), eq(auditLogs.action, "INVITATION_ACCEPTED")),
+        ),
     );
     expect(accepted).toHaveLength(1);
   });

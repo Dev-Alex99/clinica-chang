@@ -51,8 +51,16 @@ describe("bundled CID-10 catalog (DATASUS, spec 04 D9)", () => {
   });
 
   it("adds the WHO codes DATASUS 2008 lacks, U07.1 (COVID-19) and A92.5 (Zika), each with its source (review I10)", () => {
-    expect(byCode.get("U07.1")).toMatchObject({ descriptionPt: "COVID-19, vírus identificado", category: "U07", chapter: "XXII" });
-    expect(byCode.get("A92.5")).toMatchObject({ descriptionPt: "Doença pelo vírus Zika", category: "A92", chapter: "I" });
+    expect(byCode.get("U07.1")).toMatchObject({
+      descriptionPt: "COVID-19, vírus identificado",
+      category: "U07",
+      chapter: "XXII",
+    });
+    expect(byCode.get("A92.5")).toMatchObject({
+      descriptionPt: "Doença pelo vírus Zika",
+      category: "A92",
+      chapter: "I",
+    });
     for (const code of ["U07.1", "A92.5"]) {
       expect(byCode.get(code)?.active).not.toBe(false);
       expect(byCode.get(code)?.localAddition?.source).toContain("OMS");
@@ -63,9 +71,13 @@ describe("bundled CID-10 catalog (DATASUS, spec 04 D9)", () => {
     const withSynonyms = catalog.cid10.filter((entry) => entry.synonyms !== undefined);
 
     expect(withSynonyms.length).toBeGreaterThanOrEqual(100);
-    expect(withSynonyms.filter((entry) => entry.active === false).map((entry) => entry.code)).toEqual([]);
+    expect(
+      withSynonyms.filter((entry) => entry.active === false).map((entry) => entry.code),
+    ).toEqual([]);
     expect(byCode.get("I64")?.synonyms).toContain("AVC");
-    expect(byCode.get("I64")?.descriptionPt).toBe("Acidente vascular cerebral, não especificado como hemorrágico ou isquêmico");
+    expect(byCode.get("I64")?.descriptionPt).toBe(
+      "Acidente vascular cerebral, não especificado como hemorrágico ou isquêmico",
+    );
   });
 
   it("leaves CIAP-2 as it was", () => {

@@ -307,7 +307,11 @@ describe("LGPD Integral Medical Record PDF Export integration tests", () => {
           plan: "Manter corticosteroide inalatório.",
           vitalSigns: { systolicBpMmHg: 120, diastolicBpMmHg: 80, heartRateBpm: 72 },
           schemaVersion: "general_medicine.v1",
-          specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1, physicalExam: specialtyFormSentinel },
+          specialtyPayload: {
+            specialty: "CLINICA_GERAL",
+            schemaVersion: 1,
+            physicalExam: specialtyFormSentinel,
+          },
           status: "SIGNED",
           signedAt: new Date(),
           contentHash: sha256Hex(signedSoapSentinel),
@@ -417,7 +421,12 @@ describe("LGPD Integral Medical Record PDF Export integration tests", () => {
   });
 
   it("allows active-CRM DOCTOR to export valid PDF, persists PATIENT_RECORD_EXPORTED audit log, and excludes psychology_records", async () => {
-    const result = await exportPatientIntegralProntuarioPdf(clinic.scope, doctorActor, patientId, clientMeta);
+    const result = await exportPatientIntegralProntuarioPdf(
+      clinic.scope,
+      doctorActor,
+      patientId,
+      clientMeta,
+    );
 
     expect(result.filename).toMatch(/^prontuario-integral-[a-f0-9-]+-\d{8}\.pdf$/);
     expect(result.pdfBytes.byteLength).toBeGreaterThan(1000);
@@ -532,13 +541,23 @@ describe("LGPD Integral Medical Record PDF Export integration tests", () => {
 
   it("answers NotFound when a doctor of another clinic exports this clinic's patient, and audits no export", async () => {
     await expect(
-      exportPatientIntegralProntuarioPdf(otherClinic.scope, doctorOfOtherClinic, patientId, clientMeta),
+      exportPatientIntegralProntuarioPdf(
+        otherClinic.scope,
+        doctorOfOtherClinic,
+        patientId,
+        clientMeta,
+      ),
     ).rejects.toBeInstanceOf(PatientNotFoundError);
 
     const exports = await databases.owner
       .select()
       .from(auditLogs)
-      .where(and(eq(auditLogs.action, "PATIENT_RECORD_EXPORTED"), eq(auditLogs.actorId, doctorOfOtherClinic.userId)));
+      .where(
+        and(
+          eq(auditLogs.action, "PATIENT_RECORD_EXPORTED"),
+          eq(auditLogs.actorId, doctorOfOtherClinic.userId),
+        ),
+      );
     expect(exports).toEqual([]);
   });
 });

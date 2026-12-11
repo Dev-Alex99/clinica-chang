@@ -70,7 +70,12 @@ async function findIssuedRequest(
   const rows = await tx
     .select()
     .from(clinicalDocuments)
-    .where(and(eq(clinicalDocuments.encounterId, existing.encounterId), inArray(clinicalDocuments.id, existing.documentIds)));
+    .where(
+      and(
+        eq(clinicalDocuments.encounterId, existing.encounterId),
+        inArray(clinicalDocuments.id, existing.documentIds),
+      ),
+    );
   const byId = new Map(rows.map((row) => [row.id, row]));
   return existing.documentIds.flatMap((id) => byId.get(id) ?? []);
 }

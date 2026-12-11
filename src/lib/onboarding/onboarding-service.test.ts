@@ -30,7 +30,14 @@ const clientMeta: RequestClientMetadata = {
 };
 
 function staffActor(userId: string, role: "SECRETARY" | "ADMIN"): AuthActor {
-  return { userId, roles: [role], isActive: true, professionalId: null, councilType: null, councilNumber: null };
+  return {
+    userId,
+    roles: [role],
+    isActive: true,
+    professionalId: null,
+    councilType: null,
+    councilNumber: null,
+  };
 }
 
 async function clinicalActor(clinic: TestClinic, councilType: "CRM" | "CRP"): Promise<AuthActor> {
@@ -62,7 +69,11 @@ function patientWithCpf(scope: TenantScope, cpf: string) {
 
 function onboardingLinkOf(scope: TenantScope, linkId: string) {
   return scope.run(async (tx) => {
-    const [row] = await tx.select().from(patientOnboardingLinks).where(eq(patientOnboardingLinks.id, linkId)).limit(1);
+    const [row] = await tx
+      .select()
+      .from(patientOnboardingLinks)
+      .where(eq(patientOnboardingLinks.id, linkId))
+      .limit(1);
     return row;
   });
 }
@@ -72,7 +83,9 @@ function completedAuditsOf(scope: TenantScope, linkId: string) {
     tx
       .select()
       .from(auditLogs)
-      .where(and(eq(auditLogs.resourceId, linkId), eq(auditLogs.action, "ONBOARDING_LINK_COMPLETED"))),
+      .where(
+        and(eq(auditLogs.resourceId, linkId), eq(auditLogs.action, "ONBOARDING_LINK_COMPLETED")),
+      ),
   );
 }
 
@@ -144,7 +157,9 @@ describe("Patient onboarding links service integration tests", () => {
       tx
         .select()
         .from(auditLogs)
-        .where(and(eq(auditLogs.resourceId, link.id), eq(auditLogs.action, "ONBOARDING_LINK_CREATED"))),
+        .where(
+          and(eq(auditLogs.resourceId, link.id), eq(auditLogs.action, "ONBOARDING_LINK_CREATED")),
+        ),
     );
     expect(auditRows).toHaveLength(1);
     expect(auditRows[0]?.actorId).toBe(secretaryActor.userId);
@@ -182,7 +197,9 @@ describe("Patient onboarding links service integration tests", () => {
     expect(valid.expectedName).toBe(`Validação Pública ${runSuffix}`);
     expect(valid.expiresAt.getTime()).toBe(link.expiresAt.getTime());
 
-    const unknownErr = await captureError(validateOnboardingToken("nonexistent-token-value-1234567890", databases.app));
+    const unknownErr = await captureError(
+      validateOnboardingToken("nonexistent-token-value-1234567890", databases.app),
+    );
     expect(unknownErr).toBeInstanceOf(OnboardingLinkInvalidError);
     if (unknownErr instanceof OnboardingLinkInvalidError) {
       expect(unknownErr.statusCode).toBe(404);
@@ -296,12 +313,18 @@ describe("Patient onboarding links service integration tests", () => {
       phone: "(71) 99111-2222",
       lgpdConsent: true as const,
     };
-    expect((await submitOnboardingRegistration(linkOfB.token, payload, clientMeta, databases.app)).status).toBe(
-      "CREATED",
-    );
+    expect(
+      (await submitOnboardingRegistration(linkOfB.token, payload, clientMeta, databases.app))
+        .status,
+    ).toBe("CREATED");
 
     const linkOfA = await createOnboardingLink(clinicA.scope, secretaryActor, {}, clientMeta);
-    const inA = await submitOnboardingRegistration(linkOfA.token, payload, clientMeta, databases.app);
+    const inA = await submitOnboardingRegistration(
+      linkOfA.token,
+      payload,
+      clientMeta,
+      databases.app,
+    );
 
     expect(inA.status).toBe("CREATED");
     expect((await patientWithCpf(clinicA.scope, cpf))?.id).toBe(inA.patientId);
@@ -312,9 +335,15 @@ describe("Patient onboarding links service integration tests", () => {
 
   it("answers a token of a suspended clinic with the same 404 as an unknown token", async () => {
     const suspended = await createTestClinic(databases);
-    const secretaryOfSuspended = staffActor(await suspended.fixtures.user({ roles: ["SECRETARY"] }), "SECRETARY");
+    const secretaryOfSuspended = staffActor(
+      await suspended.fixtures.user({ roles: ["SECRETARY"] }),
+      "SECRETARY",
+    );
     const link = await createOnboardingLink(suspended.scope, secretaryOfSuspended, {}, clientMeta);
-    await databases.owner.update(clinics).set({ status: "SUSPENDED" }).where(eq(clinics.id, suspended.clinicId));
+    await databases.owner
+      .update(clinics)
+      .set({ status: "SUSPENDED" })
+      .where(eq(clinics.id, suspended.clinicId));
 
     for (const attempt of [
       validateOnboardingToken(link.token, databases.app),
@@ -467,10 +496,12 @@ describe("Patient onboarding links service integration tests", () => {
 
   it("enforces RBAC denial for unauthorized or inactive roles", async () => {
     for (const actor of [doctorActor, psychologistActor, inactiveSecretaryActor]) {
-      await expect(createOnboardingLink(clinicA.scope, actor, {}, clientMeta)).rejects.toBeInstanceOf(
+      await expect(
+        createOnboardingLink(clinicA.scope, actor, {}, clientMeta),
+      ).rejects.toBeInstanceOf(AuthorizationError);
+      await expect(listOnboardingLinks(clinicA.scope, actor)).rejects.toBeInstanceOf(
         AuthorizationError,
       );
-      await expect(listOnboardingLinks(clinicA.scope, actor)).rejects.toBeInstanceOf(AuthorizationError);
     }
   });
 });

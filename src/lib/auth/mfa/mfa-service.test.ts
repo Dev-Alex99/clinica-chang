@@ -24,7 +24,10 @@ import { createMfaTestDependencies, createTestClock, insertStaffUser } from "./t
 import type { StaffFixture } from "./test-fixtures";
 import { decodeBase32, totpCodeAt } from "./totp";
 
-const clientMeta: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-mfa-service" };
+const clientMeta: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-mfa-service",
+};
 
 describe("MFA enrollment, status and admin reset", () => {
   let pool: Pool;
@@ -107,7 +110,12 @@ describe("MFA enrollment, status and admin reset", () => {
     const wrongCode = totpCodeAt(decodeBase32(secret), clock.unixSeconds() - 600);
 
     await expect(
-      confirmMfaEnrollment(user.actor, { code: wrongCode }, { currentSessionToken: "", clientMeta }, deps),
+      confirmMfaEnrollment(
+        user.actor,
+        { code: wrongCode },
+        { currentSessionToken: "", clientMeta },
+        deps,
+      ),
     ).rejects.toMatchObject({ code: "MFA_CODE_INVALID", status: 422 });
 
     expect(await getMfaStatus(user.actor, deps)).toEqual({
@@ -121,12 +129,19 @@ describe("MFA enrollment, status and admin reset", () => {
   it("refuses to confirm before an enrollment was started and to restart once enabled", async () => {
     const user = await insertStaffUser(db, ["ADMIN"]);
     await expect(
-      confirmMfaEnrollment(user.actor, { code: "123456" }, { currentSessionToken: "", clientMeta }, deps),
+      confirmMfaEnrollment(
+        user.actor,
+        { code: "123456" },
+        { currentSessionToken: "", clientMeta },
+        deps,
+      ),
     ).rejects.toMatchObject({ code: "MFA_ENROLLMENT_NOT_STARTED", status: 409 });
 
     await enroll(user);
     await expect(startMfaEnrollment(user.actor, deps)).rejects.toBeInstanceOf(MfaError);
-    await expect(startMfaEnrollment(user.actor, deps)).rejects.toMatchObject({ code: "MFA_ALREADY_ENABLED" });
+    await expect(startMfaEnrollment(user.actor, deps)).rejects.toMatchObject({
+      code: "MFA_ALREADY_ENABLED",
+    });
   });
 
   it("stores the secret encrypted and never writes it to the audit trail", async () => {
@@ -238,7 +253,14 @@ describe("MFA enrollment, status and admin reset", () => {
       const { key } = await enroll(admin);
       clock.advanceSeconds(30);
       await expect(
-        resetUserMfa(legacyScope(), admin.actor, admin.id, { code: totpCodeAt(key, clock.unixSeconds()) }, clientMeta, deps),
+        resetUserMfa(
+          legacyScope(),
+          admin.actor,
+          admin.id,
+          { code: totpCodeAt(key, clock.unixSeconds()) },
+          clientMeta,
+          deps,
+        ),
       ).rejects.toMatchObject({ code: "MFA_RESET_SELF", status: 422 });
     });
   });

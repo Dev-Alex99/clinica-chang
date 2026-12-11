@@ -75,9 +75,7 @@ export function formatBrlCents(amountCents: number): string {
   const absCents = Math.abs(Math.round(amountCents));
   const reais = Math.floor(absCents / 100);
   const cents = absCents % 100;
-  const reaisFormatted = reais
-    .toString()
-    .replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const reaisFormatted = reais.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
   const centsFormatted = cents.toString().padStart(2, "0");
   return `${isNegative ? "-" : ""}R$ ${reaisFormatted},${centsFormatted}`;
 }
@@ -90,9 +88,7 @@ export function formatBrlDecimalCents(amountCents: number): string {
   const absCents = Math.abs(Math.round(amountCents));
   const reais = Math.floor(absCents / 100);
   const cents = absCents % 100;
-  const reaisFormatted = reais
-    .toString()
-    .replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const reaisFormatted = reais.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
   const centsFormatted = cents.toString().padStart(2, "0");
   return `${isNegative ? "-" : ""}${reaisFormatted},${centsFormatted}`;
 }
@@ -168,12 +164,7 @@ function formatFormalDateBahiaPtBr(date: Date): string {
   return `${day} de ${month} de ${year}`;
 }
 
-function wrapParagraph(
-  text: string,
-  font: PDFFont,
-  fontSize: number,
-  maxWidth: number,
-): string[] {
+function wrapParagraph(text: string, font: PDFFont, fontSize: number, maxWidth: number): string[] {
   const safe = sanitizeWinAnsi(text);
   const rawLines = safe.split("\n");
   const wrapped: string[] = [];
@@ -400,16 +391,13 @@ export async function renderPaymentReceiptPdf(
     color: WHITE,
   });
 
-  page.drawText(
-    sanitizeWinAnsi("Medicina  •  Ultrassonografia  •  Alergologia  •  Psicologia"),
-    {
-      x: textStartX,
-      y: PAGE_HEIGHT - 48,
-      size: 8.5,
-      font: fontRegular,
-      color: BRAND_AQUA,
-    },
-  );
+  page.drawText(sanitizeWinAnsi("Medicina  •  Ultrassonografia  •  Alergologia  •  Psicologia"), {
+    x: textStartX,
+    y: PAGE_HEIGHT - 48,
+    size: 8.5,
+    font: fontRegular,
+    color: BRAND_AQUA,
+  });
 
   let legalY = PAGE_HEIGHT - 63;
   for (const line of legalLines) {
@@ -599,7 +587,10 @@ export async function renderPaymentReceiptPdf(
     { label: "Serviço / Procedimento", value: input.serviceName.trim() },
     { label: "Forma de Pagamento", value: methodPt },
     { label: "Valor Pago", value: amountFormatted },
-    { label: "Emitente", value: `${clinic.clinicName}${clinic.cnpj !== null ? ` — CNPJ ${clinic.cnpj}` : ""}` },
+    {
+      label: "Emitente",
+      value: `${clinic.clinicName}${clinic.cnpj !== null ? ` — CNPJ ${clinic.cnpj}` : ""}`,
+    },
     { label: "Endereço da Clínica", value: clinic.address },
     { label: "Recebido por", value: input.receivedByName.trim() },
   ];
@@ -619,8 +610,10 @@ export async function renderPaymentReceiptPdf(
   }));
 
   const detailsBoxHeight =
-    renderedRows.reduce((acc, row) => acc + Math.max(1, row.valueLines.length) * rowLineHeight + 8, 0) +
-    14;
+    renderedRows.reduce(
+      (acc, row) => acc + Math.max(1, row.valueLines.length) * rowLineHeight + 8,
+      0,
+    ) + 14;
 
   page.drawRectangle({
     x: MARGIN_X,
@@ -674,7 +667,9 @@ export async function renderPaymentReceiptPdf(
   cursorY -= detailsBoxHeight + 34;
 
   // 6. Location, Date & Receiver Signature Line
-  const cityDateText = sanitizeWinAnsi(`${clinic.city}, ${formatFormalDateBahiaPtBr(input.paidAt)}.`);
+  const cityDateText = sanitizeWinAnsi(
+    `${clinic.city}, ${formatFormalDateBahiaPtBr(input.paidAt)}.`,
+  );
   const cityDateWidth = fontRegular.widthOfTextAtSize(cityDateText, 10);
   page.drawText(cityDateText, {
     x: (PAGE_WIDTH - cityDateWidth) / 2,

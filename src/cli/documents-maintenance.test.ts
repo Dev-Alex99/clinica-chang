@@ -74,7 +74,10 @@ describe("documents maintenance command", () => {
   it("reconcile-orphans lists the orphans and deletes nothing without --apply", async () => {
     const orphanKey = await leaveOldOrphan();
 
-    const exitCode = await runDocumentsMaintenance(["reconcile-orphans", "--all-clinics"], dependencies());
+    const exitCode = await runDocumentsMaintenance(
+      ["reconcile-orphans", "--all-clinics"],
+      dependencies(),
+    );
 
     expect(exitCode).toBe(0);
     expect(stdout.join("")).toContain(orphanKey);
@@ -85,7 +88,10 @@ describe("documents maintenance command", () => {
   it("reconcile-orphans --apply deletes the orphans it lists", async () => {
     const orphanKey = await leaveOldOrphan();
 
-    const exitCode = await runDocumentsMaintenance(["reconcile-orphans", "--all-clinics", "--apply"], dependencies());
+    const exitCode = await runDocumentsMaintenance(
+      ["reconcile-orphans", "--all-clinics", "--apply"],
+      dependencies(),
+    );
 
     expect(exitCode).toBe(0);
     expect(stdout.join("")).toContain("1 orphan(s), 1 deleted");
@@ -95,7 +101,10 @@ describe("documents maintenance command", () => {
   it("reconcile-orphans judges a clinic's objects inside that clinic and deletes its orphans", async () => {
     const orphanKey = await leaveOldOrphan(clinic);
 
-    const exitCode = await runDocumentsMaintenance(["reconcile-orphans", "--all-clinics", "--apply"], dependencies());
+    const exitCode = await runDocumentsMaintenance(
+      ["reconcile-orphans", "--all-clinics", "--apply"],
+      dependencies(),
+    );
 
     expect(exitCode).toBe(0);
     expect(stdout.join("")).toContain(orphanKey);
@@ -132,10 +141,17 @@ describe("documents maintenance command", () => {
 
   it("reconcile-orphans --all-clinics never deletes objects of a clinic the owner does not list", async () => {
     const unknownClinicKey = `clinics/${generateUuidV7()}/documents/${generateUuidV7()}/issued.pdf`;
-    await store.putImmutable(unknownClinicKey, new TextEncoder().encode("%PDF-1.7 unknown"), "application/pdf");
+    await store.putImmutable(
+      unknownClinicKey,
+      new TextEncoder().encode("%PDF-1.7 unknown"),
+      "application/pdf",
+    );
     await utimes(join(storageDir, unknownClinicKey), THREE_HOURS_AGO, THREE_HOURS_AGO);
 
-    const exitCode = await runDocumentsMaintenance(["reconcile-orphans", "--all-clinics", "--apply"], dependencies());
+    const exitCode = await runDocumentsMaintenance(
+      ["reconcile-orphans", "--all-clinics", "--apply"],
+      dependencies(),
+    );
 
     expect(exitCode).toBe(0);
     expect(stdout.join("")).toContain("1 object(s) of unlisted clinics left untouched");
@@ -149,7 +165,9 @@ describe("documents maintenance command", () => {
     );
 
     expect(exitCode).toBe(0);
-    expect(stdout.join("")).toContain(`Document PDF backfill (clinic ${clinic.clinicId}): 0 archived, 0 failed`);
+    expect(stdout.join("")).toContain(
+      `Document PDF backfill (clinic ${clinic.clinicId}): 0 archived, 0 failed`,
+    );
   });
 
   it("backfill-pdfs --all-clinics runs once for every clinic the owner lists", async () => {
@@ -159,15 +177,27 @@ describe("documents maintenance command", () => {
     );
 
     expect(exitCode).toBe(0);
-    expect(stdout.join("")).toContain(`Document PDF backfill (clinic ${LEGACY_CLINIC_ID}): 0 archived, 0 failed`);
-    expect(stdout.join("")).toContain(`Document PDF backfill (clinic ${clinic.clinicId}): 0 archived, 0 failed`);
+    expect(stdout.join("")).toContain(
+      `Document PDF backfill (clinic ${LEGACY_CLINIC_ID}): 0 archived, 0 failed`,
+    );
+    expect(stdout.join("")).toContain(
+      `Document PDF backfill (clinic ${clinic.clinicId}): 0 archived, 0 failed`,
+    );
   });
 
   it("rejects an unknown command or option with usage and exit code 2", async () => {
     expect(await runDocumentsMaintenance(["delete-everything"], dependencies())).toBe(2);
-    expect(await runDocumentsMaintenance(["reconcile-orphans", "--all-clinics", "--force"], dependencies())).toBe(2);
     expect(
-      await runDocumentsMaintenance(["backfill-pdfs", "--all-clinics", "--document-id", "not-a-uuid"], dependencies()),
+      await runDocumentsMaintenance(
+        ["reconcile-orphans", "--all-clinics", "--force"],
+        dependencies(),
+      ),
+    ).toBe(2);
+    expect(
+      await runDocumentsMaintenance(
+        ["backfill-pdfs", "--all-clinics", "--document-id", "not-a-uuid"],
+        dependencies(),
+      ),
     ).toBe(2);
     expect(
       await runDocumentsMaintenance(["backfill-pdfs", "--clinic", "not-a-uuid"], dependencies()),
@@ -182,7 +212,10 @@ describe("documents maintenance command", () => {
       ),
     ).toBe(2);
     expect(
-      await runDocumentsMaintenance(["reconcile-orphans", "--all-clinics", "--document-id", generateUuidV7()], dependencies()),
+      await runDocumentsMaintenance(
+        ["reconcile-orphans", "--all-clinics", "--document-id", generateUuidV7()],
+        dependencies(),
+      ),
     ).toBe(2);
 
     expect(stderr.join("")).toContain("Usage:");

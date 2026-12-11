@@ -19,7 +19,11 @@ export type FormulaExpression =
   | { readonly op: "formula"; readonly id: string }
   | { readonly op: "constant"; readonly value: number }
   | { readonly op: "sum" | "product"; readonly args: readonly FormulaExpression[] }
-  | { readonly op: "difference" | "quotient"; readonly left: FormulaExpression; readonly right: FormulaExpression }
+  | {
+      readonly op: "difference" | "quotient";
+      readonly left: FormulaExpression;
+      readonly right: FormulaExpression;
+    }
   | { readonly op: "round"; readonly decimals: number; readonly arg: FormulaExpression };
 
 const MAX_ROUND_DECIMALS = 4;
@@ -29,12 +33,25 @@ export const formulaExpressionSchema: z.ZodType<FormulaExpression> = z.lazy(() =
     z.object({ op: z.literal("measurement"), id: z.string().min(1) }).strict(),
     z.object({ op: z.literal("formula"), id: z.string().min(1) }).strict(),
     z.object({ op: z.literal("constant"), value: z.number().finite() }).strict(),
-    z.object({ op: z.enum(["sum", "product"]), args: z.array(formulaExpressionSchema).min(2).max(12) }).strict(),
     z
-      .object({ op: z.enum(["difference", "quotient"]), left: formulaExpressionSchema, right: formulaExpressionSchema })
+      .object({
+        op: z.enum(["sum", "product"]),
+        args: z.array(formulaExpressionSchema).min(2).max(12),
+      })
       .strict(),
     z
-      .object({ op: z.literal("round"), decimals: z.number().int().min(0).max(MAX_ROUND_DECIMALS), arg: formulaExpressionSchema })
+      .object({
+        op: z.enum(["difference", "quotient"]),
+        left: formulaExpressionSchema,
+        right: formulaExpressionSchema,
+      })
+      .strict(),
+    z
+      .object({
+        op: z.literal("round"),
+        decimals: z.number().int().min(0).max(MAX_ROUND_DECIMALS),
+        arg: formulaExpressionSchema,
+      })
       .strict(),
   ]),
 );
@@ -80,11 +97,17 @@ function fold(
 }
 
 /** Evaluates `expression`; never returns `NaN` or an infinity. */
-export function evaluateFormula(expression: FormulaExpression, inputs: FormulaInputs): FormulaResult {
+export function evaluateFormula(
+  expression: FormulaExpression,
+  inputs: FormulaInputs,
+): FormulaResult {
   switch (expression.op) {
     case "measurement":
     case "formula": {
-      const value = expression.op === "measurement" ? inputs.measurement(expression.id) : inputs.formula(expression.id);
+      const value =
+        expression.op === "measurement"
+          ? inputs.measurement(expression.id)
+          : inputs.formula(expression.id);
       return value === null ? { status: "MISSING_INPUT", id: expression.id } : ok(value);
     }
     case "constant":
@@ -110,7 +133,10 @@ export function evaluateFormula(expression: FormulaExpression, inputs: FormulaIn
 }
 
 /** Every measurement and formula id an expression reads, for the catalog's integrity checks. */
-export function formulaReferences(expression: FormulaExpression): { measurements: string[]; formulas: string[] } {
+export function formulaReferences(expression: FormulaExpression): {
+  measurements: string[];
+  formulas: string[];
+} {
   switch (expression.op) {
     case "measurement":
       return { measurements: [expression.id], formulas: [] };
@@ -123,14 +149,21 @@ export function formulaReferences(expression: FormulaExpression): { measurements
       return mergeReferences(expression.args.map(formulaReferences));
     case "difference":
     case "quotient":
-      return mergeReferences([formulaReferences(expression.left), formulaReferences(expression.right)]);
+      return mergeReferences([
+        formulaReferences(expression.left),
+        formulaReferences(expression.right),
+      ]);
     case "round":
       return formulaReferences(expression.arg);
   }
 }
 
-function mergeReferences(
-  parts: readonly { measurements: string[]; formulas: string[] }[],
-): { measurements: string[]; formulas: string[] } {
-  return { measurements: parts.flatMap((part) => part.measurements), formulas: parts.flatMap((part) => part.formulas) };
+function mergeReferences(parts: readonly { measurements: string[]; formulas: string[] }[]): {
+  measurements: string[];
+  formulas: string[];
+} {
+  return {
+    measurements: parts.flatMap((part) => part.measurements),
+    formulas: parts.flatMap((part) => part.formulas),
+  };
 }

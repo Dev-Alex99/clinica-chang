@@ -24,7 +24,11 @@ describe("LocalFilesystemObjectStore (write-once)", () => {
 
   it("returns exactly the bytes that were written", async () => {
     const bytes = new TextEncoder().encode("%PDF-1.7 issued");
-    await store.putImmutable("documents/0190a1b2-0000-7000-8000-000000000001/issued.pdf", bytes, "application/pdf");
+    await store.putImmutable(
+      "documents/0190a1b2-0000-7000-8000-000000000001/issued.pdf",
+      bytes,
+      "application/pdf",
+    );
 
     const read = await store.get("documents/0190a1b2-0000-7000-8000-000000000001/issued.pdf");
 
@@ -45,9 +49,17 @@ describe("LocalFilesystemObjectStore (write-once)", () => {
 
   it("publishes only the complete object and leaves no temporary file behind, even when the key exists", async () => {
     const directory = "documents/0190a1b2-0000-7000-8000-000000000005";
-    await store.putImmutable(`${directory}/issued.pdf`, new TextEncoder().encode("%PDF-whole"), "application/pdf");
+    await store.putImmutable(
+      `${directory}/issued.pdf`,
+      new TextEncoder().encode("%PDF-whole"),
+      "application/pdf",
+    );
     await expect(
-      store.putImmutable(`${directory}/issued.pdf`, new TextEncoder().encode("%PDF-again"), "application/pdf"),
+      store.putImmutable(
+        `${directory}/issued.pdf`,
+        new TextEncoder().encode("%PDF-again"),
+        "application/pdf",
+      ),
     ).rejects.toBeInstanceOf(ObjectAlreadyExistsError);
 
     expect(await readdir(join(baseDir, directory))).toEqual(["issued.pdf"]);
@@ -76,7 +88,13 @@ describe("LocalFilesystemObjectStore (write-once)", () => {
   });
 
   it("rejects keys that could escape the storage directory", async () => {
-    for (const key of ["../outside.pdf", "/etc/passwd", "documents/../../x.pdf", "Documents/X.pdf", ""]) {
+    for (const key of [
+      "../outside.pdf",
+      "/etc/passwd",
+      "documents/../../x.pdf",
+      "Documents/X.pdf",
+      "",
+    ]) {
       await expect(
         store.putImmutable(key, new TextEncoder().encode("x"), "application/pdf"),
       ).rejects.toBeInstanceOf(InvalidObjectKeyError);

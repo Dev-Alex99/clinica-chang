@@ -5,7 +5,10 @@ import { AutocompleteInput } from "@/components/shared/autocomplete-input";
 import { ALLERGY_CATEGORIES, ALLERGY_SEVERITIES, ALLERGY_VERIFICATIONS } from "@/db/schema/enums";
 import type { AllergyCategory, AllergySeverity, AllergyVerification } from "@/db/schema/enums";
 import { normalizeSearchText, searchAllergens } from "@/lib/catalogs/br-clinical-catalogs";
-import { ALLERGY_CATEGORY_LABELS, ALLERGY_VERIFICATION_LABELS } from "@/lib/clinical/allergy-labels";
+import {
+  ALLERGY_CATEGORY_LABELS,
+  ALLERGY_VERIFICATION_LABELS,
+} from "@/lib/clinical/allergy-labels";
 import type { BrAllergenCatalogItem } from "@/lib/catalogs/br-clinical-catalogs";
 
 export const CATEGORY_LABELS: Readonly<Record<AllergyCategory, string>> = ALLERGY_CATEGORY_LABELS;
@@ -29,7 +32,13 @@ export interface AllergyDraft {
 }
 
 export function emptyAllergyDraft(substance = ""): AllergyDraft {
-  return { category: "MEDICATION", substance, severity: "MODERATE", reaction: "", verification: "CONFIRMED" };
+  return {
+    category: "MEDICATION",
+    substance,
+    severity: "MODERATE",
+    reaction: "",
+    verification: "CONFIRMED",
+  };
 }
 
 /** The request body for one new active allergy (`createAllergySchema`). */
@@ -84,7 +93,10 @@ interface AllergyFieldsProps {
  */
 export function AllergyFields({ draft, onChange, autoFocus = false }: AllergyFieldsProps) {
   const fieldId = useId();
-  const allergenSuggestions = useMemo(() => searchAllergens(draft.substance, 12), [draft.substance]);
+  const allergenSuggestions = useMemo(
+    () => searchAllergens(draft.substance, 12),
+    [draft.substance],
+  );
 
   return (
     <>
@@ -110,7 +122,10 @@ export function AllergyFields({ draft, onChange, autoFocus = false }: AllergyFie
               ...draft,
               substance: item.name,
               category: mapCatalogAllergenCategory(item),
-              reaction: useDefaultReaction && item.defaultReaction !== undefined ? item.defaultReaction : draft.reaction,
+              reaction:
+                useDefaultReaction && item.defaultReaction !== undefined
+                  ? item.defaultReaction
+                  : draft.reaction,
             });
           }}
           getSearchText={(item) => `${item.category} ${item.defaultReaction ?? ""}`}

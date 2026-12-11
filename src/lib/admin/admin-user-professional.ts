@@ -4,7 +4,11 @@ import type { CouncilType } from "@/db/schema/enums";
 import type { TenantTx } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
 import type { Role } from "@/lib/auth/roles";
-import { AdminUserValidationError, DEFAULT_CBO_DOCTOR, DEFAULT_CBO_PSYCHOLOGIST } from "./admin-user-schemas";
+import {
+  AdminUserValidationError,
+  DEFAULT_CBO_DOCTOR,
+  DEFAULT_CBO_PSYCHOLOGIST,
+} from "./admin-user-schemas";
 
 /** The professional profile a user holds in the clinic of `tx`, if any. */
 export async function findClinicProfessional(tx: TenantTx, userId: string) {
@@ -35,7 +39,10 @@ export type ClinicProfessional = NonNullable<Awaited<ReturnType<typeof findClini
  */
 export async function assertReferencesInClinic(
   tx: TenantTx,
-  references: { readonly defaultRoomId?: string | null | undefined; readonly specialtyIds?: readonly string[] | undefined },
+  references: {
+    readonly defaultRoomId?: string | null | undefined;
+    readonly specialtyIds?: readonly string[] | undefined;
+  },
 ): Promise<void> {
   const invalid = new AdminUserValidationError(
     "INVALID_REFERENCE",
@@ -43,7 +50,10 @@ export async function assertReferencesInClinic(
     "Sala padrão ou especialidade informada não existe.",
   );
   if (references.defaultRoomId !== undefined && references.defaultRoomId !== null) {
-    const [room] = await tx.select({ id: rooms.id }).from(rooms).where(eq(rooms.id, references.defaultRoomId));
+    const [room] = await tx
+      .select({ id: rooms.id })
+      .from(rooms)
+      .where(eq(rooms.id, references.defaultRoomId));
     if (room === undefined) {
       throw invalid;
     }
@@ -88,11 +98,17 @@ export async function replaceProfessionalSpecialties(
   professionalId: string,
   specialtyIds: readonly string[],
 ): Promise<void> {
-  await tx.delete(professionalSpecialties).where(eq(professionalSpecialties.professionalId, professionalId));
+  await tx
+    .delete(professionalSpecialties)
+    .where(eq(professionalSpecialties.professionalId, professionalId));
   const unique = Array.from(new Set(specialtyIds));
   if (unique.length > 0) {
     await tx.insert(professionalSpecialties).values(
-      unique.map((specialtyId, index) => ({ professionalId, specialtyId, isPrimary: index === 0 })),
+      unique.map((specialtyId, index) => ({
+        professionalId,
+        specialtyId,
+        isPrimary: index === 0,
+      })),
     );
   }
 }
@@ -111,7 +127,10 @@ export interface NewProfessionalProfile {
 }
 
 /** Creates the user's profile in the clinic of `tx`, or rewrites the one left there earlier. */
-export async function saveProfessionalProfile(tx: TenantTx, profile: NewProfessionalProfile): Promise<string> {
+export async function saveProfessionalProfile(
+  tx: TenantTx,
+  profile: NewProfessionalProfile,
+): Promise<string> {
   const { specialtyIds, ...values } = profile;
   const existing = await findClinicProfessional(tx, profile.userId);
   let professionalId: string;

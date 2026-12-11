@@ -8,12 +8,13 @@ import type { ClinicalTemplateListItemDto } from "./api-schemas";
 
 export type SoapTextField = "subjective" | "objective" | "assessment" | "plan";
 
-export const SECTION_OF_FIELD: Readonly<Record<SoapTextField, Exclude<SoapSnippetSection, "ANY">>> = {
-  subjective: "S",
-  objective: "O",
-  assessment: "A",
-  plan: "P",
-};
+export const SECTION_OF_FIELD: Readonly<Record<SoapTextField, Exclude<SoapSnippetSection, "ANY">>> =
+  {
+    subjective: "S",
+    objective: "O",
+    assessment: "A",
+    plan: "P",
+  };
 
 /** A doctor's SOAP snippet (`SOAP_SNIPPET` template) as the SOAP fields use it. */
 export interface SoapSnippet {
@@ -29,7 +30,9 @@ export interface SoapSnippet {
 }
 
 /** Templates whose content no longer fits are left out: they cannot be applied. */
-export function snippetsFromTemplates(templates: readonly ClinicalTemplateListItemDto[]): readonly SoapSnippet[] {
+export function snippetsFromTemplates(
+  templates: readonly ClinicalTemplateListItemDto[],
+): readonly SoapSnippet[] {
   return templates.flatMap((template) => {
     const content = soapSnippetContentSchema.safeParse(template.content);
     if (template.category !== "SOAP_SNIPPET" || !template.compatible || !content.success) {
@@ -48,7 +51,10 @@ export function snippetsFromTemplates(templates: readonly ClinicalTemplateListIt
   });
 }
 
-export function snippetsForField(snippets: readonly SoapSnippet[], field: SoapTextField): readonly SoapSnippet[] {
+export function snippetsForField(
+  snippets: readonly SoapSnippet[],
+  field: SoapTextField,
+): readonly SoapSnippet[] {
   const section = SECTION_OF_FIELD[field];
   return snippets.filter((snippet) => snippet.section === section || snippet.section === "ANY");
 }
@@ -80,7 +86,8 @@ export function snippetAtCursor(
   const snippet = snippets
     .filter((candidate) => candidate.trigger === trigger)
     .reduce<SoapSnippet | undefined>(
-      (best, candidate) => (best === undefined || precedence(candidate) < precedence(best) ? candidate : best),
+      (best, candidate) =>
+        best === undefined || precedence(candidate) < precedence(best) ? candidate : best,
       undefined,
     );
   return snippet === undefined ? null : { snippet, length: match[0].length };
@@ -91,10 +98,17 @@ export function snippetAtCursor(
  * undoes it. Returns `false` when the browser cannot (no `insertText` command): the caller then
  * writes the new value itself.
  */
-export function insertAsOneEdit(field: HTMLTextAreaElement, start: number, end: number, text: string): boolean {
+export function insertAsOneEdit(
+  field: HTMLTextAreaElement,
+  start: number,
+  end: number,
+  text: string,
+): boolean {
   field.focus();
   field.setSelectionRange(start, end);
-  return typeof document.execCommand === "function" && document.execCommand("insertText", false, text);
+  return (
+    typeof document.execCommand === "function" && document.execCommand("insertText", false, text)
+  );
 }
 
 /** The signed-in doctor's snippets; a failed load leaves the fields without snippets, still usable. */

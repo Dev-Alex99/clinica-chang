@@ -15,7 +15,8 @@ export function formatAgeLabel(birthDate: string, now: Date = new Date()): strin
   const today = utcDayOf(formatDateInClinicTimezone(now));
 
   let months =
-    (today.getUTCFullYear() - birth.getUTCFullYear()) * 12 + (today.getUTCMonth() - birth.getUTCMonth());
+    (today.getUTCFullYear() - birth.getUTCFullYear()) * 12 +
+    (today.getUTCMonth() - birth.getUTCMonth());
   if (today.getUTCDate() < birth.getUTCDate()) {
     months -= 1;
   }

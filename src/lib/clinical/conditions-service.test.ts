@@ -19,10 +19,21 @@ import {
 } from "./conditions-service";
 
 function staffActor(userId: string, role: "SECRETARY" | "ADMIN"): AuthActor {
-  return { userId, roles: [role], isActive: true, professionalId: null, councilType: null, councilNumber: null };
+  return {
+    userId,
+    roles: [role],
+    isActive: true,
+    professionalId: null,
+    councilType: null,
+    councilNumber: null,
+  };
 }
 
-async function doctorIn(databases: TestDatabases, clinic: TestClinic, fullName: string): Promise<AuthActor> {
+async function doctorIn(
+  databases: TestDatabases,
+  clinic: TestClinic,
+  fullName: string,
+): Promise<AuthActor> {
   const { userId, professionalId } = await clinic.fixtures.professional({ councilType: "CRM" });
   await databases.owner.update(users).set({ fullName }).where(eq(users.id, userId));
   return {
@@ -148,10 +159,7 @@ describe("Patient chronic conditions service integration tests", () => {
       .select()
       .from(auditLogs)
       .where(
-        and(
-          eq(auditLogs.patientId, patientId),
-          eq(auditLogs.action, "PATIENT_CONDITIONS_VIEWED"),
-        ),
+        and(eq(auditLogs.patientId, patientId), eq(auditLogs.action, "PATIENT_CONDITIONS_VIEWED")),
       );
     expect(viewedAudits.length).toBeGreaterThanOrEqual(1);
   });
@@ -311,7 +319,13 @@ describe("Patient chronic conditions service integration tests", () => {
       listPatientConditions(otherClinic.scope, doctorOfOtherClinic, patientId, clientMeta),
     ).rejects.toBeInstanceOf(PatientNotFoundError);
     await expect(
-      createPatientCondition(otherClinic.scope, doctorOfOtherClinic, patientId, { description: "Asma brônquica" }, clientMeta),
+      createPatientCondition(
+        otherClinic.scope,
+        doctorOfOtherClinic,
+        patientId,
+        { description: "Asma brônquica" },
+        clientMeta,
+      ),
     ).rejects.toBeInstanceOf(PatientNotFoundError);
     await expect(
       updatePatientCondition(

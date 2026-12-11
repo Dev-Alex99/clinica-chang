@@ -33,7 +33,12 @@ function stubSettingsApi(): { readonly patches: unknown[] } {
     }
     const body: unknown = JSON.parse(String(init.body));
     patches.push(body);
-    if (typeof body === "object" && body !== null && "verificationPrefix" in body && body.verificationPrefix === "XY") {
+    if (
+      typeof body === "object" &&
+      body !== null &&
+      "verificationPrefix" in body &&
+      body.verificationPrefix === "XY"
+    ) {
       return Promise.resolve(
         Response.json(
           {
@@ -65,9 +70,16 @@ describe("ClinicSettingsPanel", () => {
     await user.type(number, "12");
     await user.click(screen.getByRole("button", { name: "Salvar dados da clínica" }));
 
-    expect(await screen.findByText("Dados atualizados — os novos PDFs já usarão estas informações.")).toBeDefined();
+    expect(
+      await screen.findByText("Dados atualizados — os novos PDFs já usarão estas informações."),
+    ).toBeDefined();
     expect(api.patches).toEqual([
-      expect.objectContaining({ addressStreet: "Rua Roque Reinaldo", addressNumber: "12", addressUf: "BA", cnes: "" }),
+      expect.objectContaining({
+        addressStreet: "Rua Roque Reinaldo",
+        addressNumber: "12",
+        addressUf: "BA",
+        cnes: "",
+      }),
     ]);
     expect(onSaved).toHaveBeenCalledTimes(1);
   });
@@ -77,7 +89,9 @@ describe("ClinicSettingsPanel", () => {
     const user = userEvent.setup();
     render(<ClinicSettingsPanel refreshKey={0} onSaved={() => undefined} />);
 
-    const toggle = await screen.findByRole("checkbox", { name: "A recepção registra a triagem (motivo e sinais vitais)" });
+    const toggle = await screen.findByRole("checkbox", {
+      name: "A recepção registra a triagem (motivo e sinais vitais)",
+    });
     expect(toggle).toHaveProperty("checked", true);
     await user.click(toggle);
     await user.click(screen.getByRole("button", { name: "Salvar dados da clínica" }));
@@ -97,7 +111,9 @@ describe("ClinicSettingsPanel", () => {
     await user.click(screen.getByRole("button", { name: "Salvar dados da clínica" }));
 
     expect(
-      await screen.findByText("Este prefixo de verificação já é usado por outra clínica. Escolha outro."),
+      await screen.findByText(
+        "Este prefixo de verificação já é usado por outra clínica. Escolha outro.",
+      ),
     ).toBeDefined();
   });
 });

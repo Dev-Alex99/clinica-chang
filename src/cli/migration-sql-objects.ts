@@ -44,7 +44,7 @@ function codeOnly(sql: string): string {
 
 const IDENTIFIER = String.raw`(?:"(?:[^"]|"")+"|[A-Za-z_][\w$]*)`;
 const IDENTIFIERS = new RegExp(IDENTIFIER, "g");
-const QUALIFIED_NAME =String.raw`${IDENTIFIER}(?:\s*\.\s*${IDENTIFIER})?`;
+const QUALIFIED_NAME = String.raw`${IDENTIFIER}(?:\s*\.\s*${IDENTIFIER})?`;
 
 const DEFINITION = new RegExp(
   String.raw`\b(?:CREATE(?:\s+OR\s+REPLACE)?|DROP|ALTER)\s+(?:(?:UNIQUE|MATERIALIZED|CONSTRAINT)\s+)?` +
@@ -81,7 +81,9 @@ export function sqlObjects(sql: string): Set<string> {
       continue;
     }
     const table = TARGET_TABLE.exec(code.slice(match.index + statement.length))?.[1];
-    objects.add(table === undefined ? `${kind} ${name}` : `${kind} ${name} on ${normalizeName(table)}`);
+    objects.add(
+      table === undefined ? `${kind} ${name}` : `${kind} ${name} on ${normalizeName(table)}`,
+    );
   }
   return objects;
 }

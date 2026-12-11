@@ -41,9 +41,15 @@ export function ShortcutsHelp() {
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b border-[#C3E7EC] text-xs uppercase tracking-wide text-[#1E7A84]">
-              <th scope="col" className="py-1.5 pr-3">Atalho</th>
-              <th scope="col" className="py-1.5 pr-3">Ação</th>
-              <th scope="col" className="py-1.5">Onde</th>
+              <th scope="col" className="py-1.5 pr-3">
+                Atalho
+              </th>
+              <th scope="col" className="py-1.5 pr-3">
+                Ação
+              </th>
+              <th scope="col" className="py-1.5">
+                Onde
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -55,7 +61,9 @@ export function ShortcutsHelp() {
                   </kbd>
                 </td>
                 <td className="py-1.5 pr-3">{shortcut.description}</td>
-                <td className="py-1.5 text-xs text-[#263547]/70">{SHORTCUT_CONTEXT_LABELS[shortcut.context]}</td>
+                <td className="py-1.5 text-xs text-[#263547]/70">
+                  {SHORTCUT_CONTEXT_LABELS[shortcut.context]}
+                </td>
               </tr>
             ))}
           </tbody>

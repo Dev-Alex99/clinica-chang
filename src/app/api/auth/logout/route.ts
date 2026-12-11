@@ -33,7 +33,10 @@ export async function POST(request: NextRequest) {
       const actor =
         session.kind === "UNAUTHENTICATED"
           ? null
-          : { userId: session.identity.userId, roles: session.kind === "NO_CLINIC" ? [] : session.actor.roles };
+          : {
+              userId: session.identity.userId,
+              roles: session.kind === "NO_CLINIC" ? [] : session.actor.roles,
+            };
       await platformTransaction(getPlatformDb(), async (tx) => {
         const revoked = await revokeSession(token, tx);
         await recordPlatformAuditEvent(tx, {
@@ -48,10 +51,7 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    const response = NextResponse.json(
-      { ok: true },
-      { status: 200, headers: NO_STORE_HEADERS },
-    );
+    const response = NextResponse.json({ ok: true }, { status: 200, headers: NO_STORE_HEADERS });
 
     response.cookies.set(SESSION_COOKIE_NAME, "", getClearSessionCookieOptions());
 

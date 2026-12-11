@@ -78,9 +78,13 @@ describe("encounter service psychology boundary", () => {
     expect(bindings.filter((binding) => /^psycholog/i.test(binding.name))).toEqual([]);
     // A namespace import of the schema would reach the psychology tables without naming them.
     expect(
-      bindings.filter((binding) => binding.name === "*" && binding.moduleSpecifier.startsWith("@/db")),
+      bindings.filter(
+        (binding) => binding.name === "*" && binding.moduleSpecifier.startsWith("@/db"),
+      ),
     ).toEqual([]);
-    const mentionsTable = files.filter((file) => /psychology_record/i.test(readFileSync(file, "utf8")));
+    const mentionsTable = files.filter((file) =>
+      /psychology_record/i.test(readFileSync(file, "utf8")),
+    );
     expect(mentionsTable.map((file) => path.basename(file))).toEqual([]);
   });
 });

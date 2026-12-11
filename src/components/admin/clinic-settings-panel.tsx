@@ -30,7 +30,10 @@ const clinicSettingsSchema = z.object({
 const clinicSettingsResponseSchema = z.object({ settings: clinicSettingsSchema });
 
 type ClinicSettingsDto = z.infer<typeof clinicSettingsSchema>;
-type FormField = Exclude<keyof ClinicSettingsDto, "clinicId" | "updatedAt" | "receptionPreTriageEnabled">;
+type FormField = Exclude<
+  keyof ClinicSettingsDto,
+  "clinicId" | "updatedAt" | "receptionPreTriageEnabled"
+>;
 type FormValues = Record<FormField, string>;
 
 const EMPTY_FORM: FormValues = {
@@ -65,19 +68,106 @@ interface FieldSpec {
 
 /** Order and wording of the form, in pt-BR. `section-clinic` keeps autofill from mixing in the admin's own data. */
 const FIELDS: readonly FieldSpec[] = [
-  { name: "displayName", label: "Nome da clínica", required: true, maxLength: 160, autoComplete: "section-clinic organization", placeholder: "Ex.: Clínica São Lucas" },
-  { name: "legalName", label: "Razão social", required: true, maxLength: 200, autoComplete: "off", placeholder: "Ex.: Clínica São Lucas Serviços Médicos Ltda" },
-  { name: "cnpj", label: "CNPJ", maxLength: 32, autoComplete: "off", placeholder: "00.000.000/0001-00" },
-  { name: "cnes", label: "CNES", maxLength: 32, autoComplete: "off", inputMode: "numeric", placeholder: "1234567" },
-  { name: "addressStreet", label: "Logradouro", required: true, maxLength: 500, autoComplete: "section-clinic address-line1", placeholder: "Ex.: Rua Roque Reinaldo", wide: true },
-  { name: "addressNumber", label: "Número", maxLength: 20, autoComplete: "off", placeholder: "Ex.: 11" },
-  { name: "addressComplement", label: "Complemento", maxLength: 120, autoComplete: "section-clinic address-line2", placeholder: "Ex.: Sala 2" },
-  { name: "addressNeighborhood", label: "Bairro", maxLength: 120, autoComplete: "section-clinic address-level3", placeholder: "Ex.: Ruy Falcão" },
-  { name: "addressCep", label: "CEP", maxLength: 9, autoComplete: "section-clinic postal-code", inputMode: "numeric", placeholder: "45890-000" },
-  { name: "city", label: "Cidade", required: true, maxLength: 120, autoComplete: "section-clinic address-level2", placeholder: "Ex.: Pau Brasil" },
-  { name: "addressUf", label: "UF", maxLength: 2, autoComplete: "section-clinic address-level1", placeholder: "BA" },
-  { name: "phone", label: "Telefone", type: "tel", maxLength: 40, autoComplete: "section-clinic work tel", placeholder: "(73) 3284-1234" },
-  { name: "email", label: "E-mail", type: "email", maxLength: 160, autoComplete: "section-clinic work email", placeholder: "contato@clinica.com.br" },
+  {
+    name: "displayName",
+    label: "Nome da clínica",
+    required: true,
+    maxLength: 160,
+    autoComplete: "section-clinic organization",
+    placeholder: "Ex.: Clínica São Lucas",
+  },
+  {
+    name: "legalName",
+    label: "Razão social",
+    required: true,
+    maxLength: 200,
+    autoComplete: "off",
+    placeholder: "Ex.: Clínica São Lucas Serviços Médicos Ltda",
+  },
+  {
+    name: "cnpj",
+    label: "CNPJ",
+    maxLength: 32,
+    autoComplete: "off",
+    placeholder: "00.000.000/0001-00",
+  },
+  {
+    name: "cnes",
+    label: "CNES",
+    maxLength: 32,
+    autoComplete: "off",
+    inputMode: "numeric",
+    placeholder: "1234567",
+  },
+  {
+    name: "addressStreet",
+    label: "Logradouro",
+    required: true,
+    maxLength: 500,
+    autoComplete: "section-clinic address-line1",
+    placeholder: "Ex.: Rua Roque Reinaldo",
+    wide: true,
+  },
+  {
+    name: "addressNumber",
+    label: "Número",
+    maxLength: 20,
+    autoComplete: "off",
+    placeholder: "Ex.: 11",
+  },
+  {
+    name: "addressComplement",
+    label: "Complemento",
+    maxLength: 120,
+    autoComplete: "section-clinic address-line2",
+    placeholder: "Ex.: Sala 2",
+  },
+  {
+    name: "addressNeighborhood",
+    label: "Bairro",
+    maxLength: 120,
+    autoComplete: "section-clinic address-level3",
+    placeholder: "Ex.: Ruy Falcão",
+  },
+  {
+    name: "addressCep",
+    label: "CEP",
+    maxLength: 9,
+    autoComplete: "section-clinic postal-code",
+    inputMode: "numeric",
+    placeholder: "45890-000",
+  },
+  {
+    name: "city",
+    label: "Cidade",
+    required: true,
+    maxLength: 120,
+    autoComplete: "section-clinic address-level2",
+    placeholder: "Ex.: Pau Brasil",
+  },
+  {
+    name: "addressUf",
+    label: "UF",
+    maxLength: 2,
+    autoComplete: "section-clinic address-level1",
+    placeholder: "BA",
+  },
+  {
+    name: "phone",
+    label: "Telefone",
+    type: "tel",
+    maxLength: 40,
+    autoComplete: "section-clinic work tel",
+    placeholder: "(73) 3284-1234",
+  },
+  {
+    name: "email",
+    label: "E-mail",
+    type: "email",
+    maxLength: 160,
+    autoComplete: "section-clinic work email",
+    placeholder: "contato@clinica.com.br",
+  },
   {
     name: "verificationPrefix",
     label: "Prefixo de verificação",
@@ -134,9 +224,10 @@ export function ClinicSettingsPanel({ refreshKey, onSaved }: ClinicSettingsPanel
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isExpanded, setIsExpanded] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  const [feedback, setFeedback] = useState<{ readonly kind: "success" | "error"; readonly message: string } | null>(
-    null,
-  );
+  const [feedback, setFeedback] = useState<{
+    readonly kind: "success" | "error";
+    readonly message: string;
+  } | null>(null);
 
   const applySettings = useCallback((next: ClinicSettingsDto) => {
     setSettings(next);
@@ -155,11 +246,15 @@ export function ClinicSettingsPanel({ refreshKey, onSaved }: ClinicSettingsPanel
       });
       const json: unknown = await response.json();
       if (!response.ok) {
-        throw new Error(extractApiErrorMessage(json, "Não foi possível carregar os dados da clínica."));
+        throw new Error(
+          extractApiErrorMessage(json, "Não foi possível carregar os dados da clínica."),
+        );
       }
       applySettings(clinicSettingsResponseSchema.parse(json).settings);
     } catch (error: unknown) {
-      setLoadError(error instanceof Error ? error.message : "Erro ao carregar os dados da clínica.");
+      setLoadError(
+        error instanceof Error ? error.message : "Erro ao carregar os dados da clínica.",
+      );
     } finally {
       setIsLoading(false);
     }
@@ -192,7 +287,10 @@ export function ClinicSettingsPanel({ refreshKey, onSaved }: ClinicSettingsPanel
         return;
       }
       applySettings(clinicSettingsResponseSchema.parse(json).settings);
-      setFeedback({ kind: "success", message: "Dados atualizados — os novos PDFs já usarão estas informações." });
+      setFeedback({
+        kind: "success",
+        message: "Dados atualizados — os novos PDFs já usarão estas informações.",
+      });
       onSaved();
     } catch {
       setFeedback({ kind: "error", message: "Erro de comunicação ao salvar os dados da clínica." });
@@ -222,7 +320,11 @@ export function ClinicSettingsPanel({ refreshKey, onSaved }: ClinicSettingsPanel
 
       <ClinicSettingsScopeNotice />
       {!isExpanded && settings !== null && (
-        <ClinicSettingsSummary clinicName={settings.displayName} city={settings.city ?? ""} cnpj={settings.cnpj} />
+        <ClinicSettingsSummary
+          clinicName={settings.displayName}
+          city={settings.city ?? ""}
+          cnpj={settings.cnpj}
+        />
       )}
 
       {isExpanded && (
@@ -268,8 +370,14 @@ export function ClinicSettingsPanel({ refreshKey, onSaved }: ClinicSettingsPanel
                 {FIELDS.map((field) => {
                   const inputId = `${idPrefix}-${field.name}`;
                   return (
-                    <div key={field.name} className={field.wide === true ? "sm:col-span-2" : undefined}>
-                      <label htmlFor={inputId} className="block text-[11px] font-semibold text-[#263547]">
+                    <div
+                      key={field.name}
+                      className={field.wide === true ? "sm:col-span-2" : undefined}
+                    >
+                      <label
+                        htmlFor={inputId}
+                        className="block text-[11px] font-semibold text-[#263547]"
+                      >
                         {field.label}
                         {field.required === true && (
                           <span aria-hidden="true" className="text-rose-600">
@@ -315,8 +423,12 @@ export function ClinicSettingsPanel({ refreshKey, onSaved }: ClinicSettingsPanel
                   />
                   A recepção registra a triagem (motivo e sinais vitais)
                 </label>
-                <p id={`${idPrefix}-pre-triage-hint`} className="mt-1 pl-6 text-[11px] text-slate-500">
-                  O médico sempre pode registrar a triagem. Não se aplica a atendimentos de Psicologia.
+                <p
+                  id={`${idPrefix}-pre-triage-hint`}
+                  className="mt-1 pl-6 text-[11px] text-slate-500"
+                >
+                  O médico sempre pode registrar a triagem. Não se aplica a atendimentos de
+                  Psicologia.
                 </p>
               </div>
 

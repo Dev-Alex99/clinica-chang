@@ -30,12 +30,9 @@ export const appointments = pgTable(
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
-    patientId: uuid("patient_id")
-      .notNull(),
-    professionalId: uuid("professional_id")
-      .notNull(),
-    specialtyId: uuid("specialty_id")
-      .notNull(),
+    patientId: uuid("patient_id").notNull(),
+    professionalId: uuid("professional_id").notNull(),
+    specialtyId: uuid("specialty_id").notNull(),
     roomId: uuid("room_id"),
     scheduledStart: timestamp("scheduled_start", { withTimezone: true, mode: "date" }).notNull(),
     scheduledEnd: timestamp("scheduled_end", { withTimezone: true, mode: "date" }).notNull(),
@@ -91,16 +88,11 @@ export const encounters = pgTable(
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
-    appointmentId: uuid("appointment_id")
-      .unique(),
-    patientId: uuid("patient_id")
-      .notNull(),
-    professionalId: uuid("professional_id")
-      .notNull(),
-    specialtyId: uuid("specialty_id")
-      .notNull(),
-    roomId: uuid("room_id")
-      .notNull(),
+    appointmentId: uuid("appointment_id").unique(),
+    patientId: uuid("patient_id").notNull(),
+    professionalId: uuid("professional_id").notNull(),
+    specialtyId: uuid("specialty_id").notNull(),
+    roomId: uuid("room_id").notNull(),
     queueNumber: varchar("queue_number", { length: 16 }).notNull(),
     priorityLevel: encounterPriorityEnum("priority_level").notNull().default("NORMAL"),
     status: encounterStatusEnum("status").notNull().default("WAITING"),

@@ -32,12 +32,7 @@ function preferredClinic(): { readonly clinicId?: string } {
 export const DEFAULT_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 const ACTIVITY_THROTTLE_MS = 1_000;
 
-const ACTIVITY_EVENTS = [
-  "mousemove",
-  "keydown",
-  "mousedown",
-  "touchstart",
-] as const;
+const ACTIVITY_EVENTS = ["mousemove", "keydown", "mousedown", "touchstart"] as const;
 
 const loginErrorSchema = z.object({
   error: z.string(),
@@ -164,14 +159,17 @@ export function InactivityLock({
         window.clearTimeout(timerRef.current);
       }
 
-      timerRef.current = window.setTimeout(() => {
-        const elapsed = idleMs();
-        if (elapsed >= idleTimeoutMs) {
-          setLocked(true);
-        } else {
-          scheduleLockCheck(idleTimeoutMs - elapsed);
-        }
-      }, Math.max(100, delayMs));
+      timerRef.current = window.setTimeout(
+        () => {
+          const elapsed = idleMs();
+          if (elapsed >= idleTimeoutMs) {
+            setLocked(true);
+          } else {
+            scheduleLockCheck(idleTimeoutMs - elapsed);
+          }
+        },
+        Math.max(100, delayMs),
+      );
     };
 
     lastActivityAtRef.current = Date.now();
@@ -332,15 +330,11 @@ export function InactivityLock({
         } else if (parsedError.success) {
           setErrorMessage(parsedError.data.error);
         } else if (response.status === 429) {
-          setErrorMessage(
-            "Muitas tentativas de acesso. Aguarde alguns minutos e tente novamente.",
-          );
+          setErrorMessage("Muitas tentativas de acesso. Aguarde alguns minutos e tente novamente.");
         } else if (response.status === 401) {
           setErrorMessage("Senha incorreta. Tente novamente.");
         } else {
-          setErrorMessage(
-            "Não foi possível desbloquear no momento. Tente novamente.",
-          );
+          setErrorMessage("Não foi possível desbloquear no momento. Tente novamente.");
         }
         setPassword("");
         passwordInputRef.current?.focus();
@@ -349,9 +343,7 @@ export function InactivityLock({
 
       finishUnlock();
     } catch {
-      setErrorMessage(
-        "Erro de conexão com o servidor. Verifique sua rede e tente novamente.",
-      );
+      setErrorMessage("Erro de conexão com o servidor. Verifique sua rede e tente novamente.");
     } finally {
       setIsUnlocking(false);
     }
@@ -399,167 +391,163 @@ export function InactivityLock({
     >
       {isLocked ? (
         <>
-        {/* Coastal-aqua brand header band */}
-        <div className="border-b border-[#C3E7EC] bg-gradient-to-br from-[#9ED8DF] via-[#BCE6EB] to-[#D7F1F4] px-6 py-5 text-center">
-          <div className="flex flex-col items-center">
-            <ClinicaChangLogo variant="full" name={clinicName} />
-            <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[#263547]/15 bg-white/80 px-3 py-1 text-xs font-semibold text-[#263547] shadow-2xs">
-              <svg
-                aria-hidden="true"
-                className="h-3.5 w-3.5 text-[#1E7A84]"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-              </svg>
-              <span id={titleId}>Tela bloqueada por segurança</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Body */}
-        <div className="space-y-4 p-6">
-          <div className="rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] px-4 py-3 text-center">
-            <p className="text-xs font-medium uppercase tracking-wide text-[#476072]">
-              Sessão ativa
-            </p>
-            <p className="mt-0.5 text-sm font-bold text-[#263547]">{actorLabel}</p>
-            {trimmedEmail.length > 0 && (
-              <p className="mt-0.5 truncate text-xs text-[#476072]">{trimmedEmail}</p>
-            )}
-          </div>
-
-          <p
-            id={descriptionId}
-            className="text-center text-xs leading-relaxed text-[#476072]"
-          >
-            Digite sua senha para continuar de onde parou sem perder os dados
-            preenchidos na tela.
-          </p>
-
-          {errorMessage !== null && (
-            <div
-              role="alert"
-              className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800"
-            >
-              {errorMessage}
-            </div>
-          )}
-
-          <form
-            onSubmit={(event) => {
-              void handleUnlock(event);
-            }}
-            className="space-y-4"
-            noValidate
-          >
-            {needsFullLogin && (
-              <div>
-                <label
-                  htmlFor={identifierInputId}
-                  className="mb-1.5 block text-sm font-semibold text-[#263547]"
-                >
-                  Usuário ou E-mail
-                </label>
-                <input
-                  id={identifierInputId}
-                  name="username"
-                  type="text"
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  required
-                  value={identifier}
-                  onChange={(event) => {
-                    setIdentifier(event.target.value);
-                  }}
-                  className="block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/25"
-                />
-              </div>
-            )}
-
-            <div>
-              <label
-                htmlFor={passwordInputId}
-                className="mb-1.5 block text-sm font-semibold text-[#263547]"
-              >
-                Senha
-              </label>
-              <input
-                ref={passwordInputRef}
-                id={passwordInputId}
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                enterKeyHint="done"
-                required
-                disabled={isUnlocking || isLoggingOut}
-                value={password}
-                onChange={(event) => {
-                  setPassword(event.target.value);
-                  if (errorMessage !== null) {
-                    setErrorMessage(null);
-                  }
-                }}
-                placeholder="Digite sua senha para desbloquear"
-                className="block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-[#263547] placeholder:text-slate-500 transition-colors focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/25 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:opacity-70"
-              />
-            </div>
-
-            {needsFullLogin && secondFactor !== null && (
-              <SecondFactorField
-                value={secondFactor}
-                onChange={setSecondFactor}
-                disabled={isUnlocking || isLoggingOut}
-              />
-            )}
-
-            <div className="flex flex-col gap-2.5">
-              <button
-                type="submit"
-                disabled={isUnlocking || isLoggingOut}
-                className="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-[#263547] px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {isUnlocking ? "Desbloqueando..." : "Desbloquear"}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  void handleLogout();
-                }}
-                disabled={isUnlocking || isLoggingOut}
-                className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-[#C3E7EC] bg-white px-4 py-2 text-sm font-semibold text-[#263547] transition-colors hover:border-[#9ED8DF] hover:bg-[#E6F6F8] hover:text-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-              >
+          {/* Coastal-aqua brand header band */}
+          <div className="border-b border-[#C3E7EC] bg-gradient-to-br from-[#9ED8DF] via-[#BCE6EB] to-[#D7F1F4] px-6 py-5 text-center">
+            <div className="flex flex-col items-center">
+              <ClinicaChangLogo variant="full" name={clinicName} />
+              <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[#263547]/15 bg-white/80 px-3 py-1 text-xs font-semibold text-[#263547] shadow-2xs">
                 <svg
                   aria-hidden="true"
-                  className="h-4 w-4"
+                  className="h-3.5 w-3.5 text-[#1E7A84]"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="2"
+                  strokeWidth="2.2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 >
-                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                  <polyline points="16 17 21 12 16 7" />
-                  <line x1="21" y1="12" x2="9" y2="12" />
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
                 </svg>
-                <span>{isLoggingOut ? "Saindo..." : "Sair da Conta"}</span>
-              </button>
+                <span id={titleId}>Tela bloqueada por segurança</span>
+              </div>
             </div>
-          </form>
-        </div>
+          </div>
 
-        {/* Clinic footer */}
-        <div className="border-t border-[#C3E7EC]/70 bg-[#F4FAFB] px-6 py-2.5 text-center text-xs text-[#263547]/75">
-          {clinicName} • Proteção de Prontuário Eletrônico
-        </div>
+          {/* Body */}
+          <div className="space-y-4 p-6">
+            <div className="rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] px-4 py-3 text-center">
+              <p className="text-xs font-medium uppercase tracking-wide text-[#476072]">
+                Sessão ativa
+              </p>
+              <p className="mt-0.5 text-sm font-bold text-[#263547]">{actorLabel}</p>
+              {trimmedEmail.length > 0 && (
+                <p className="mt-0.5 truncate text-xs text-[#476072]">{trimmedEmail}</p>
+              )}
+            </div>
+
+            <p id={descriptionId} className="text-center text-xs leading-relaxed text-[#476072]">
+              Digite sua senha para continuar de onde parou sem perder os dados preenchidos na tela.
+            </p>
+
+            {errorMessage !== null && (
+              <div
+                role="alert"
+                className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800"
+              >
+                {errorMessage}
+              </div>
+            )}
+
+            <form
+              onSubmit={(event) => {
+                void handleUnlock(event);
+              }}
+              className="space-y-4"
+              noValidate
+            >
+              {needsFullLogin && (
+                <div>
+                  <label
+                    htmlFor={identifierInputId}
+                    className="mb-1.5 block text-sm font-semibold text-[#263547]"
+                  >
+                    Usuário ou E-mail
+                  </label>
+                  <input
+                    id={identifierInputId}
+                    name="username"
+                    type="text"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    required
+                    value={identifier}
+                    onChange={(event) => {
+                      setIdentifier(event.target.value);
+                    }}
+                    className="block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/25"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor={passwordInputId}
+                  className="mb-1.5 block text-sm font-semibold text-[#263547]"
+                >
+                  Senha
+                </label>
+                <input
+                  ref={passwordInputRef}
+                  id={passwordInputId}
+                  name="password"
+                  type="password"
+                  autoComplete="current-password"
+                  enterKeyHint="done"
+                  required
+                  disabled={isUnlocking || isLoggingOut}
+                  value={password}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    if (errorMessage !== null) {
+                      setErrorMessage(null);
+                    }
+                  }}
+                  placeholder="Digite sua senha para desbloquear"
+                  className="block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-[#263547] placeholder:text-slate-500 transition-colors focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/25 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:opacity-70"
+                />
+              </div>
+
+              {needsFullLogin && secondFactor !== null && (
+                <SecondFactorField
+                  value={secondFactor}
+                  onChange={setSecondFactor}
+                  disabled={isUnlocking || isLoggingOut}
+                />
+              )}
+
+              <div className="flex flex-col gap-2.5">
+                <button
+                  type="submit"
+                  disabled={isUnlocking || isLoggingOut}
+                  className="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-[#263547] px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isUnlocking ? "Desbloqueando..." : "Desbloquear"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleLogout();
+                  }}
+                  disabled={isUnlocking || isLoggingOut}
+                  className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-[#C3E7EC] bg-white px-4 py-2 text-sm font-semibold text-[#263547] transition-colors hover:border-[#9ED8DF] hover:bg-[#E6F6F8] hover:text-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <svg
+                    aria-hidden="true"
+                    className="h-4 w-4"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                    <polyline points="16 17 21 12 16 7" />
+                    <line x1="21" y1="12" x2="9" y2="12" />
+                  </svg>
+                  <span>{isLoggingOut ? "Saindo..." : "Sair da Conta"}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          {/* Clinic footer */}
+          <div className="border-t border-[#C3E7EC]/70 bg-[#F4FAFB] px-6 py-2.5 text-center text-xs text-[#263547]/75">
+            {clinicName} • Proteção de Prontuário Eletrônico
+          </div>
         </>
       ) : null}
     </dialog>

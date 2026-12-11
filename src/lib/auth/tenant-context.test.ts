@@ -16,7 +16,10 @@ import { loginWithPassword } from "./login-service";
 import type { PasswordLoginInput } from "./login-service";
 import { requireTenantContext } from "./tenant-context";
 
-const clientMeta: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-tenant-context" };
+const clientMeta: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-tenant-context",
+};
 
 interface Account {
   readonly id: string;
@@ -42,7 +45,9 @@ describe("identity across clinics: login, active clinic and the request seam", (
   });
 
   /** A global account (identity table) with a real password and no clinic yet. */
-  async function createAccount(email = `conta.${randomBytes(6).toString("hex")}@clinicachang.local`): Promise<Account> {
+  async function createAccount(
+    email = `conta.${randomBytes(6).toString("hex")}@clinicachang.local`,
+  ): Promise<Account> {
     const id = generateUuidV7();
     const password = `Senha-Teste-${randomBytes(4).toString("hex")}`;
     await databases.owner.insert(users).values({
@@ -56,13 +61,21 @@ describe("identity across clinics: login, active clinic and the request seam", (
 
   function login(account: Account, extra: Partial<PasswordLoginInput> = {}) {
     return loginWithPassword(
-      { identifier: account.email, password: account.password, unlockCurrentSession: false, ...extra },
+      {
+        identifier: account.email,
+        password: account.password,
+        unlockCurrentSession: false,
+        ...extra,
+      },
       { currentSessionToken: "", clientMeta },
       deps,
     );
   }
 
-  async function signedInToken(account: Account, extra: Partial<PasswordLoginInput> = {}): Promise<string> {
+  async function signedInToken(
+    account: Account,
+    extra: Partial<PasswordLoginInput> = {},
+  ): Promise<string> {
     const outcome = await login(account, extra);
     if (outcome.kind !== "SUCCESS") {
       throw new Error(`expected SUCCESS, got ${outcome.kind}`);
@@ -70,12 +83,18 @@ describe("identity across clinics: login, active clinic and the request seam", (
     return outcome.session.token;
   }
 
-  function apiRequest(token: string, init: { readonly method?: string; readonly clinicId?: string } = {}) {
+  function apiRequest(
+    token: string,
+    init: { readonly method?: string; readonly clinicId?: string } = {},
+  ) {
     const headers = new Headers({ cookie: `cc_session=${token}` });
     if (init.clinicId !== undefined) {
       headers.set("X-Clinic-Id", init.clinicId);
     }
-    return new NextRequest("http://localhost/api/v1/patients", { method: init.method ?? "GET", headers });
+    return new NextRequest("http://localhost/api/v1/patients", {
+      method: init.method ?? "GET",
+      headers,
+    });
   }
 
   async function errorCodeOf(response: Response): Promise<unknown> {
@@ -110,7 +129,9 @@ describe("identity across clinics: login, active clinic and the request seam", (
     const account = await createAccount();
     await clinicA.fixtures.member(account.id, { roles: ["SECRETARY"] });
 
-    expect((await login({ ...account, password: "senha-errada-123" })).kind).toBe("INVALID_CREDENTIALS");
+    expect((await login({ ...account, password: "senha-errada-123" })).kind).toBe(
+      "INVALID_CREDENTIALS",
+    );
     expect((await login(account)).kind).toBe("SUCCESS");
 
     const events = await databases.owner
@@ -142,7 +163,9 @@ describe("identity across clinics: login, active clinic and the request seam", (
     expect(beforePicking.ok).toBe(false);
     if (!beforePicking.ok) {
       expect(beforePicking.response.status).toBe(409);
-      expect(await errorCodeOf(beforePicking.response)).toMatchObject({ code: "CLINIC_SELECTION_REQUIRED" });
+      expect(await errorCodeOf(beforePicking.response)).toMatchObject({
+        code: "CLINIC_SELECTION_REQUIRED",
+      });
     }
 
     const selected = await selectActiveClinic(token, clinicB.clinicId, clientMeta, databases.app);
@@ -213,10 +236,15 @@ describe("identity across clinics: login, active clinic and the request seam", (
     expect(staleTab.ok).toBe(false);
     if (!staleTab.ok) {
       expect(staleTab.response.status).toBe(409);
-      expect(await errorCodeOf(staleTab.response)).toMatchObject({ code: "CLINIC_CONTEXT_CHANGED" });
+      expect(await errorCodeOf(staleTab.response)).toMatchObject({
+        code: "CLINIC_CONTEXT_CHANGED",
+      });
     }
 
-    const withoutHeader = await requireTenantContext(apiRequest(token, { method: "PATCH" }), databases.app);
+    const withoutHeader = await requireTenantContext(
+      apiRequest(token, { method: "PATCH" }),
+      databases.app,
+    );
     expect(withoutHeader.ok).toBe(false);
 
     const currentTab = await requireTenantContext(
@@ -239,7 +267,10 @@ describe("identity across clinics: login, active clinic and the request seam", (
     const member = await createAccount();
     await clinicC.fixtures.member(member.id, { roles: ["DOCTOR"] });
     const memberToken = await signedInToken(member);
-    await databases.owner.update(clinics).set({ status: "SUSPENDED" }).where(eq(clinics.id, clinicC.clinicId));
+    await databases.owner
+      .update(clinics)
+      .set({ status: "SUSPENDED" })
+      .where(eq(clinics.id, clinicC.clinicId));
     const suspended = await requireTenantContext(apiRequest(memberToken), databases.app);
     expect(!suspended.ok && suspended.response.status).toBe(409);
   });
@@ -259,7 +290,10 @@ describe("identity across clinics: login, active clinic and the request seam", (
           .from(auditLogs)
           .where(and(eq(auditLogs.actorId, account.id), eq(auditLogs.action, "CLINIC_SELECTED"))),
       );
-    expect(await selectionsIn(clinicB)).toEqual([{ clinicId: clinicB.clinicId }, { clinicId: clinicB.clinicId }]);
+    expect(await selectionsIn(clinicB)).toEqual([
+      { clinicId: clinicB.clinicId },
+      { clinicId: clinicB.clinicId },
+    ]);
     expect(await selectionsIn(clinicA)).toEqual([{ clinicId: clinicA.clinicId }]);
   });
 
@@ -279,7 +313,9 @@ describe("identity across clinics: login, active clinic and the request seam", (
     const localPart = `usuario${randomBytes(5).toString("hex")}`;
     const otherDomain = await createAccount(`${localPart}@outra-clinica.test`);
     await clinicA.fixtures.member(otherDomain.id, { roles: ["SECRETARY"] });
-    expect(await login(otherDomain, { identifier: localPart })).toEqual({ kind: "INVALID_CREDENTIALS" });
+    expect(await login(otherDomain, { identifier: localPart })).toEqual({
+      kind: "INVALID_CREDENTIALS",
+    });
     expect((await login(otherDomain)).kind).toBe("SUCCESS");
 
     const shortcut = `usuario${randomBytes(5).toString("hex")}`;

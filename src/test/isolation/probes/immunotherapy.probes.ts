@@ -1,4 +1,7 @@
-import { recordImmunotherapyDose, recordImmunotherapyReaction } from "@/lib/immunotherapy/immunotherapy-dose-service";
+import {
+  recordImmunotherapyDose,
+  recordImmunotherapyReaction,
+} from "@/lib/immunotherapy/immunotherapy-dose-service";
 import {
   getEncounterImmunotherapy,
   listOwnImmunotherapyObservations,
@@ -32,7 +35,8 @@ export const IMMUNOTHERAPY_PROBES: readonly ServiceProbe[] = [
     operation: startImmunotherapyCourse,
     scenario: "starts a course for the other clinic's patient",
     expect: "notFound",
-    run: (w) => startImmunotherapyCourse(w.scope, w.actors.doctor, w.target.patientId, COURSE, META),
+    run: (w) =>
+      startImmunotherapyCourse(w.scope, w.actors.doctor, w.target.patientId, COURSE, META),
   },
   {
     operation: updateImmunotherapyCourse,
@@ -77,7 +81,14 @@ export const IMMUNOTHERAPY_PROBES: readonly ServiceProbe[] = [
     operation: recordImmunotherapyReaction,
     scenario: "records the reaction to the other clinic's dose",
     expect: "notFound",
-    run: (w) => recordImmunotherapyReaction(w.scope, w.actors.doctor, w.target.immunotherapyDoseId, { grade: "NONE" }, META),
+    run: (w) =>
+      recordImmunotherapyReaction(
+        w.scope,
+        w.actors.doctor,
+        w.target.immunotherapyDoseId,
+        { grade: "NONE" },
+        META,
+      ),
   },
   {
     operation: getEncounterImmunotherapy,

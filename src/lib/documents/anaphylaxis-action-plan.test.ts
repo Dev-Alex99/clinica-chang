@@ -19,7 +19,10 @@ import { lockIssuanceRequest } from "./document-issuance-requests";
 import { AnaphylaxisPlanWithoutConfirmedAllergiesError } from "./anaphylaxis-action-plan";
 import { createClinicalDocument, downloadClinicalDocumentPdf } from "./document-service";
 
-const CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-anaphylaxis-plan" };
+const CLIENT_META: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-anaphylaxis-plan",
+};
 const RESCUE = "Adrenalina autoinjetora 0,15 mg IM na face externa da coxa.";
 
 describe("Plano de Ação de Anafilaxia (spec 04, D7; ticket 13)", () => {
@@ -86,7 +89,12 @@ describe("Plano de Ação de Anafilaxia (spec 04, D7; ticket 13)", () => {
     return createClinicalDocument(
       clinic.scope,
       actor,
-      { idempotencyKey, encounterId, documentType: "ANAPHYLAXIS_ACTION_PLAN", rescueMedication: RESCUE },
+      {
+        idempotencyKey,
+        encounterId,
+        documentType: "ANAPHYLAXIS_ACTION_PLAN",
+        rescueMedication: RESCUE,
+      },
       CLIENT_META,
       documentStore,
     );
@@ -110,7 +118,13 @@ describe("Plano de Ação de Anafilaxia (spec 04, D7; ticket 13)", () => {
     const created = await issuePlan(doctor, encounterId, randomUUID());
 
     expect(created.documentType).toBe("ANAPHYLAXIS_ACTION_PLAN");
-    const pdf = await downloadClinicalDocumentPdf(clinic.scope, doctor, created.id, CLIENT_META, documentStore);
+    const pdf = await downloadClinicalDocumentPdf(
+      clinic.scope,
+      doctor,
+      created.id,
+      CLIENT_META,
+      documentStore,
+    );
     expect(pdf.sha256).toBe(created.pdfSha256);
     const text = await extractPdfRawStreamText(pdf.bytes);
     for (const expected of [
@@ -150,7 +164,8 @@ describe("Plano de Ação de Anafilaxia (spec 04, D7; ticket 13)", () => {
     const { patientId, encounterId } = await newPatientEncounter();
     await addAllergy(patientId, "Amendoim", "CONFIRMED");
     const idempotencyKey = randomUUID();
-    const issue = () => issuePlan(doctor, encounterId, idempotencyKey).then((document) => document.id);
+    const issue = () =>
+      issuePlan(doctor, encounterId, idempotencyKey).then((document) => document.id);
 
     const [a, b] = await raceBehindLock({
       observer: databases.owner,
@@ -183,7 +198,10 @@ describe("Plano de Ação de Anafilaxia (spec 04, D7; ticket 13)", () => {
       observer: databases.owner,
       open: inScope(clinic.scope),
       hold: (tx) =>
-        tx.update(patientAllergies).set({ verification: "SUSPECTED" }).where(eq(patientAllergies.id, allergyId)),
+        tx
+          .update(patientAllergies)
+          .set({ verification: "SUSPECTED" })
+          .where(eq(patientAllergies.id, allergyId)),
       racers: [() => issuePlan(doctor, encounterId, randomUUID())],
     });
 
@@ -214,7 +232,12 @@ describe("Plano de Ação de Anafilaxia (spec 04, D7; ticket 13)", () => {
       createClinicalDocument(
         clinic.scope,
         doctor,
-        { idempotencyKey: randomUUID(), encounterId, documentType: "ANAPHYLAXIS_ACTION_PLAN", body: "Orientações." },
+        {
+          idempotencyKey: randomUUID(),
+          encounterId,
+          documentType: "ANAPHYLAXIS_ACTION_PLAN",
+          body: "Orientações.",
+        },
         CLIENT_META,
         documentStore,
       ),

@@ -16,7 +16,10 @@ interface RecepcaoPageProps {
 
 export default async function RecepcaoPage({ searchParams }: RecepcaoPageProps) {
   // `?paciente=<id>` (the patient search, spec 03 D5) opens that patient's record.
-  const requested = z.string().uuid().safeParse((await searchParams).paciente);
+  const requested = z
+    .string()
+    .uuid()
+    .safeParse((await searchParams).paciente);
   const openPatientId = requested.success ? requested.data : null;
   const tenant = await requireTenantPageContext();
   const { actor } = tenant;

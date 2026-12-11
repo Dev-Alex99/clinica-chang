@@ -86,7 +86,13 @@ export async function toggleRoomActive(
   isActive: boolean,
   clientMeta: RequestClientMetadata,
 ): Promise<Room> {
-  await authorizeClinicConfigChange(scope, actor, "update", clientMeta, "Denied room toggle on clinic_config");
+  await authorizeClinicConfigChange(
+    scope,
+    actor,
+    "update",
+    clientMeta,
+    "Denied room toggle on clinic_config",
+  );
   const parsed = toggleRoomActiveSchema.parse({ roomId, isActive });
 
   return scope.run(async (tx) => {
@@ -126,7 +132,13 @@ export async function createRoom(
   input: CreateRoomInput,
   clientMeta: RequestClientMetadata,
 ): Promise<Room> {
-  await authorizeClinicConfigChange(scope, actor, "update", clientMeta, "Denied room creation on clinic_config");
+  await authorizeClinicConfigChange(
+    scope,
+    actor,
+    "update",
+    clientMeta,
+    "Denied room creation on clinic_config",
+  );
   const parsed = createRoomSchema.parse(input);
   const roomCode = generateRoomCode(parsed.name, parsed.code);
 
@@ -195,10 +207,17 @@ export async function updateRoom(
   input: UpdateRoomInput,
   clientMeta: RequestClientMetadata,
 ): Promise<Room> {
-  await authorizeClinicConfigChange(scope, actor, "update", clientMeta, "Denied room update on clinic_config");
+  await authorizeClinicConfigChange(
+    scope,
+    actor,
+    "update",
+    clientMeta,
+    "Denied room update on clinic_config",
+  );
   const validRoomId = ROOM_ID_SCHEMA.parse(roomId);
   const parsed = updateRoomSchema.parse(input);
-  const normalizedCode = parsed.code !== undefined ? parsed.code.trim().toUpperCase().slice(0, 20) : undefined;
+  const normalizedCode =
+    parsed.code !== undefined ? parsed.code.trim().toUpperCase().slice(0, 20) : undefined;
 
   try {
     return await scope.run(async (tx) => {
@@ -254,7 +273,11 @@ export async function updateRoom(
         updatedFields.push("description");
       }
 
-      const [updated] = await tx.update(rooms).set(updateValues).where(eq(rooms.id, validRoomId)).returning();
+      const [updated] = await tx
+        .update(rooms)
+        .set(updateValues)
+        .where(eq(rooms.id, validRoomId))
+        .returning();
       if (updated === undefined) {
         throw new RoomNotFoundError(validRoomId);
       }
@@ -301,7 +324,13 @@ export async function deleteRoom(
   roomId: string,
   clientMeta: RequestClientMetadata,
 ): Promise<DeletedAdminResource> {
-  await authorizeClinicConfigChange(scope, actor, "delete", clientMeta, "Denied room deletion on clinic_config");
+  await authorizeClinicConfigChange(
+    scope,
+    actor,
+    "delete",
+    clientMeta,
+    "Denied room deletion on clinic_config",
+  );
   const validRoomId = ROOM_ID_SCHEMA.parse(roomId);
 
   try {

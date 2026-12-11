@@ -14,9 +14,7 @@ export function buildSearchIndex<T>(
 ): readonly IndexedCatalogEntry<T>[] {
   return items.map((item) => {
     const primaryNormalized = normalizeSearchText(getPrimaryText(item));
-    const primaryWords = primaryNormalized
-      .split(/[\s/+()-]+/)
-      .filter((word) => word.length > 0);
+    const primaryWords = primaryNormalized.split(/[\s/+()-]+/).filter((word) => word.length > 0);
     const secondaryNormalized = getSecondaryTexts(item)
       .map((text) => normalizeSearchText(text))
       .filter((text) => text.length > 0);
@@ -52,9 +50,7 @@ export function runIndexedSearch<T>(
   for (const entry of index) {
     if (
       entry.primaryNormalized.startsWith(normalizedQuery) ||
-      entry.secondaryNormalized.some((secondary) =>
-        secondary.startsWith(normalizedQuery),
-      )
+      entry.secondaryNormalized.some((secondary) => secondary.startsWith(normalizedQuery))
     ) {
       startsWithMatches.push(entry.item);
       continue;
@@ -67,16 +63,11 @@ export function runIndexedSearch<T>(
 
     if (
       entry.primaryNormalized.includes(normalizedQuery) ||
-      entry.secondaryNormalized.some((secondary) =>
-        secondary.includes(normalizedQuery),
-      )
+      entry.secondaryNormalized.some((secondary) => secondary.includes(normalizedQuery))
     ) {
       includesMatches.push(entry.item);
     }
   }
 
-  return [...startsWithMatches, ...wordStartsWithMatches, ...includesMatches].slice(
-    0,
-    safeLimit,
-  );
+  return [...startsWithMatches, ...wordStartsWithMatches, ...includesMatches].slice(0, safeLimit);
 }

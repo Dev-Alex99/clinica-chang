@@ -22,11 +22,16 @@ const CAPTION_LINE_HEIGHT = 12;
 export type NewPdfPage = () => { readonly page: PDFPage; readonly cursorY: number };
 
 async function embed(pdfDoc: PDFDocument, image: PdfReportImage): Promise<PDFImage> {
-  return image.mimeType === "image/png" ? pdfDoc.embedPng(image.bytes) : pdfDoc.embedJpg(image.bytes);
+  return image.mimeType === "image/png"
+    ? pdfDoc.embedPng(image.bytes)
+    : pdfDoc.embedJpg(image.bytes);
 }
 
 function captionLines(index: number, image: PdfReportImage, font: PDFFont): string[] {
-  const caption = image.caption === null ? `Figura ${String(index + 1)}` : `Figura ${String(index + 1)} - ${image.caption}`;
+  const caption =
+    image.caption === null
+      ? `Figura ${String(index + 1)}`
+      : `Figura ${String(index + 1)} - ${image.caption}`;
   return wrapParagraph(caption, font, CAPTION_SIZE, CONTENT_WIDTH);
 }
 
@@ -46,7 +51,13 @@ export async function appendReportImagePages(
     return;
   }
   let { page, cursorY } = newPage();
-  page.drawText(sanitizeWinAnsi("IMAGENS DO EXAME"), { x: MARGIN_X, y: cursorY, size: 9, font: fonts.bold, color: BRAND_NAVY });
+  page.drawText(sanitizeWinAnsi("IMAGENS DO EXAME"), {
+    x: MARGIN_X,
+    y: cursorY,
+    size: 9,
+    font: fonts.bold,
+    color: BRAND_NAVY,
+  });
   cursorY -= 18;
 
   for (const [index, image] of chosen.entries()) {
@@ -61,10 +72,23 @@ export async function appendReportImagePages(
     }
     const x = (PAGE_WIDTH - width) / 2;
     page.drawImage(embedded, { x, y: cursorY - height, width, height });
-    page.drawRectangle({ x, y: cursorY - height, width, height, borderColor: BORDER_LIGHT, borderWidth: 0.6 });
+    page.drawRectangle({
+      x,
+      y: cursorY - height,
+      width,
+      height,
+      borderColor: BORDER_LIGHT,
+      borderWidth: 0.6,
+    });
     cursorY -= height + 8 + CAPTION_SIZE;
     for (const line of lines) {
-      page.drawText(line, { x: MARGIN_X, y: cursorY, size: CAPTION_SIZE, font: fonts.regular, color: TEXT_DARK });
+      page.drawText(line, {
+        x: MARGIN_X,
+        y: cursorY,
+        size: CAPTION_SIZE,
+        font: fonts.regular,
+        color: TEXT_DARK,
+      });
       cursorY -= CAPTION_LINE_HEIGHT;
     }
     cursorY -= 16;

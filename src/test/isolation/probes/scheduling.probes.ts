@@ -1,4 +1,8 @@
-import { createAppointment, listAppointments, updateAppointment } from "@/lib/appointments/appointment-service";
+import {
+  createAppointment,
+  listAppointments,
+  updateAppointment,
+} from "@/lib/appointments/appointment-service";
 import type { CreateAppointmentInput } from "@/lib/appointments/appointment-schemas";
 import { getClinicCatalog } from "@/lib/appointments/clinic-catalog";
 import {
@@ -10,7 +14,11 @@ import {
 import { closeEncounter } from "@/lib/encounters/close-encounter-service";
 import { getPainelCalls } from "@/lib/painel/painel-service";
 import { listTvDevices, pairTvDeviceByCode, revokeTvDevice } from "@/lib/painel/tv-device-service";
-import { createScheduleBlock, deleteScheduleBlock, listScheduleBlocks } from "@/lib/schedules/schedule-blocks-service";
+import {
+  createScheduleBlock,
+  deleteScheduleBlock,
+  listScheduleBlocks,
+} from "@/lib/schedules/schedule-blocks-service";
 import {
   deleteProfessionalScheduleBlock,
   getDaySlotsGrid,
@@ -22,7 +30,10 @@ import { PROBE_CLIENT_META as META } from "../service-probe";
 import type { ProbeWorld, ServiceProbe } from "../service-probe";
 
 /** An encaixe two days ahead, so working hours and overlaps never refuse it first. */
-function encaixeSlot(): Pick<CreateAppointmentInput, "scheduledStart" | "scheduledEnd" | "isWalkIn" | "allowOverlap"> {
+function encaixeSlot(): Pick<
+  CreateAppointmentInput,
+  "scheduledStart" | "scheduledEnd" | "isWalkIn" | "allowOverlap"
+> {
   const start = new Date();
   start.setUTCDate(start.getUTCDate() + 2);
   start.setUTCHours(13, 0, 0, 0);
@@ -35,7 +46,10 @@ function encaixeSlot(): Pick<CreateAppointmentInput, "scheduledStart" | "schedul
 }
 
 /** An appointment of the acting clinic's own rows, with `foreign` replacing one reference. */
-function appointmentWith(w: ProbeWorld, foreign: Partial<CreateAppointmentInput>): CreateAppointmentInput {
+function appointmentWith(
+  w: ProbeWorld,
+  foreign: Partial<CreateAppointmentInput>,
+): CreateAppointmentInput {
   return {
     patientId: w.own.patientId,
     professionalId: w.own.doctorProfessionalId,
@@ -49,7 +63,11 @@ function appointmentWith(w: ProbeWorld, foreign: Partial<CreateAppointmentInput>
 /** A walk-in of the acting clinic's own rows, with `foreign` replacing one reference. */
 function walkInWith(
   w: ProbeWorld,
-  foreign: { readonly patientId?: string; readonly professionalId?: string; readonly roomId?: string },
+  foreign: {
+    readonly patientId?: string;
+    readonly professionalId?: string;
+    readonly roomId?: string;
+  },
 ) {
   return {
     patientId: w.own.patientId,
@@ -74,13 +92,22 @@ export const SCHEDULING_PROBES: readonly ServiceProbe[] = [
     scenario: "lists today's agenda of the other clinic's doctor",
     expect: "noLeak",
     run: (w) =>
-      listAppointments(w.scope, w.actors.secretary, { date: w.today, professionalId: w.target.doctorProfessionalId }),
+      listAppointments(w.scope, w.actors.secretary, {
+        date: w.today,
+        professionalId: w.target.doctorProfessionalId,
+      }),
   },
   {
     operation: createAppointment,
     scenario: "books the other clinic's patient",
     expect: "refused",
-    run: (w) => createAppointment(w.scope, w.actors.secretary, appointmentWith(w, { patientId: w.target.patientId }), META),
+    run: (w) =>
+      createAppointment(
+        w.scope,
+        w.actors.secretary,
+        appointmentWith(w, { patientId: w.target.patientId }),
+        META,
+      ),
   },
   {
     operation: createAppointment,
@@ -99,25 +126,50 @@ export const SCHEDULING_PROBES: readonly ServiceProbe[] = [
     scenario: "books in the other clinic's specialty",
     expect: "refused",
     run: (w) =>
-      createAppointment(w.scope, w.actors.secretary, appointmentWith(w, { specialtyId: w.target.specialtyId }), META),
+      createAppointment(
+        w.scope,
+        w.actors.secretary,
+        appointmentWith(w, { specialtyId: w.target.specialtyId }),
+        META,
+      ),
   },
   {
     operation: createAppointment,
     scenario: "books in the other clinic's room",
     expect: "refused",
-    run: (w) => createAppointment(w.scope, w.actors.secretary, appointmentWith(w, { roomId: w.target.roomId }), META),
+    run: (w) =>
+      createAppointment(
+        w.scope,
+        w.actors.secretary,
+        appointmentWith(w, { roomId: w.target.roomId }),
+        META,
+      ),
   },
   {
     operation: updateAppointment,
     scenario: "confirms the other clinic's appointment",
     expect: "notFound",
-    run: (w) => updateAppointment(w.scope, w.actors.secretary, w.target.appointmentId, { status: "CONFIRMED" }, META),
+    run: (w) =>
+      updateAppointment(
+        w.scope,
+        w.actors.secretary,
+        w.target.appointmentId,
+        { status: "CONFIRMED" },
+        META,
+      ),
   },
   {
     operation: updateAppointment,
     scenario: "moves its own appointment to the other clinic's room",
     expect: "refused",
-    run: (w) => updateAppointment(w.scope, w.actors.secretary, w.own.appointmentId, { roomId: w.target.roomId }, META),
+    run: (w) =>
+      updateAppointment(
+        w.scope,
+        w.actors.secretary,
+        w.own.appointmentId,
+        { roomId: w.target.roomId },
+        META,
+      ),
   },
   {
     operation: getClinicCatalog,
@@ -129,7 +181,10 @@ export const SCHEDULING_PROBES: readonly ServiceProbe[] = [
     operation: listProfessionalSchedules,
     scenario: "lists the working hours of the other clinic's doctor",
     expect: "noLeak",
-    run: (w) => listProfessionalSchedules(w.scope, w.actors.secretary, { professionalId: w.target.doctorProfessionalId }),
+    run: (w) =>
+      listProfessionalSchedules(w.scope, w.actors.secretary, {
+        professionalId: w.target.doctorProfessionalId,
+      }),
   },
   {
     operation: saveProfessionalSchedules,
@@ -179,26 +234,37 @@ export const SCHEDULING_PROBES: readonly ServiceProbe[] = [
     operation: getDaySlotsGrid,
     scenario: "reads today's slots of the other clinic's doctor",
     expect: "noLeak",
-    run: (w) => getDaySlotsGrid(w.scope, w.actors.secretary, { date: w.today, professionalId: w.target.doctorProfessionalId }),
+    run: (w) =>
+      getDaySlotsGrid(w.scope, w.actors.secretary, {
+        date: w.today,
+        professionalId: w.target.doctorProfessionalId,
+      }),
   },
   {
     operation: getWeekOccupancy,
     scenario: "reads this week's occupancy of the other clinic's doctor",
     expect: "noLeak",
     run: (w) =>
-      getWeekOccupancy(w.scope, w.actors.secretary, { date: w.today, professionalId: w.target.doctorProfessionalId }),
+      getWeekOccupancy(w.scope, w.actors.secretary, {
+        date: w.today,
+        professionalId: w.target.doctorProfessionalId,
+      }),
   },
   {
     operation: listScheduleBlocks,
     scenario: "lists today's calendar blocks",
     expect: "noLeak",
-    run: (w) => listScheduleBlocks(w.scope, w.actors.secretary, { fromDate: w.today, toDate: w.today }),
+    run: (w) =>
+      listScheduleBlocks(w.scope, w.actors.secretary, { fromDate: w.today, toDate: w.today }),
   },
   {
     operation: listScheduleBlocks,
     scenario: "lists the calendar blocks of the other clinic's doctor",
     expect: "noLeak",
-    run: (w) => listScheduleBlocks(w.scope, w.actors.secretary, { professionalId: w.target.doctorProfessionalId }),
+    run: (w) =>
+      listScheduleBlocks(w.scope, w.actors.secretary, {
+        professionalId: w.target.doctorProfessionalId,
+      }),
   },
   {
     operation: createScheduleBlock,
@@ -233,19 +299,34 @@ export const SCHEDULING_PROBES: readonly ServiceProbe[] = [
     operation: listEncounters,
     scenario: "lists the queue of the other clinic's doctor",
     expect: "noLeak",
-    run: (w) => listEncounters(w.scope, w.actors.secretary, { professionalId: w.target.doctorProfessionalId }),
+    run: (w) =>
+      listEncounters(w.scope, w.actors.secretary, {
+        professionalId: w.target.doctorProfessionalId,
+      }),
   },
   {
     operation: checkInEncounter,
     scenario: "checks in the other clinic's appointment",
     expect: "refused",
-    run: (w) => checkInEncounter(w.scope, w.actors.secretary, { appointmentId: w.target.appointmentId }, META),
+    run: (w) =>
+      checkInEncounter(
+        w.scope,
+        w.actors.secretary,
+        { appointmentId: w.target.appointmentId },
+        META,
+      ),
   },
   {
     operation: checkInEncounter,
     scenario: "enqueues the other clinic's patient as a walk-in",
     expect: "refused",
-    run: (w) => checkInEncounter(w.scope, w.actors.secretary, walkInWith(w, { patientId: w.target.patientId }), META),
+    run: (w) =>
+      checkInEncounter(
+        w.scope,
+        w.actors.secretary,
+        walkInWith(w, { patientId: w.target.patientId }),
+        META,
+      ),
   },
   {
     operation: checkInEncounter,
@@ -264,7 +345,13 @@ export const SCHEDULING_PROBES: readonly ServiceProbe[] = [
     scenario: "calls the other clinic's encounter",
     expect: "notFound",
     run: (w) =>
-      transitionEncounter(w.scope, w.actors.secretary, w.target.encounterId, { targetStatus: "CALLED", version: 1 }, META),
+      transitionEncounter(
+        w.scope,
+        w.actors.secretary,
+        w.target.encounterId,
+        { targetStatus: "CALLED", version: 1 },
+        META,
+      ),
   },
   {
     operation: closeEncounter,
@@ -290,7 +377,13 @@ export const SCHEDULING_PROBES: readonly ServiceProbe[] = [
     scenario: "moves the other clinic's encounter to its own room",
     expect: "notFound",
     run: (w) =>
-      reassignEncounter(w.scope, w.actors.secretary, w.target.encounterId, { roomId: w.own.roomId, version: 1 }, META),
+      reassignEncounter(
+        w.scope,
+        w.actors.secretary,
+        w.target.encounterId,
+        { roomId: w.own.roomId, version: 1 },
+        META,
+      ),
   },
   {
     operation: reassignEncounter,

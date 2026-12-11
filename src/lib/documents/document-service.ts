@@ -30,15 +30,9 @@ import { cascadeDocumentIssuance } from "./document-issuance-cascade";
 import { issuanceRequestHash, issueOnce } from "./document-issuance-requests";
 import { openDocumentChart } from "./document-listing";
 import { cascadeDocumentRevocation } from "./document-revocation-cascade";
-import {
-  DocumentPdfIntegrityError,
-  getIssuedDocumentPdf,
-} from "./issued-document-pdf";
+import { DocumentPdfIntegrityError, getIssuedDocumentPdf } from "./issued-document-pdf";
 import type { IssuedDocumentPdf } from "./issued-document-pdf";
-import {
-  ClinicalDocumentNotFoundError,
-  DocumentRevokedError,
-} from "./document-errors";
+import { ClinicalDocumentNotFoundError, DocumentRevokedError } from "./document-errors";
 import {
   approvePrescriptionIssuance,
   patientAddressFactsOf,
@@ -132,7 +126,10 @@ function parsePersistedPayload(raw: Record<string, unknown>): PersistedDocumentP
 }
 
 /** The document as the scope's clinic sees it; another clinic's id is simply not found (404). */
-async function findClinicalDocument(scope: TenantScope, documentId: string): Promise<ClinicalDocument> {
+async function findClinicalDocument(
+  scope: TenantScope,
+  documentId: string,
+): Promise<ClinicalDocument> {
   const [document] = await scope.run((tx) =>
     tx.select().from(clinicalDocuments).where(eq(clinicalDocuments.id, documentId)).limit(1),
   );
@@ -158,7 +155,13 @@ export async function createClinicalDocument(
   const parsed = createClinicalDocumentSchema.parse(input);
   const resource = resolveDocumentResource(parsed.documentType);
   const validatedPayload = buildIssuedDocumentPayload(parsed);
-  const issuingProfessionalId = await authorizeDocumentIssuer(scope, actor, resource, parsed.patientId, clientMeta);
+  const issuingProfessionalId = await authorizeDocumentIssuer(
+    scope,
+    actor,
+    resource,
+    parsed.patientId,
+    clientMeta,
+  );
   // Set once the issuing transaction opened the chart: a blocked prescription is audited on it.
   const opened: { context: IssuanceContext | null } = { context: null };
 
@@ -188,7 +191,12 @@ export async function createClinicalDocument(
           : validatedPayload;
     const reportImages =
       parsed.documentType === "ULTRASOUND_REPORT"
-        ? await loadReportImagesForPdf(tx, medicalChartOf(context), context.encounterRow.id, attachmentStorage)
+        ? await loadReportImagesForPdf(
+            tx,
+            medicalChartOf(context),
+            context.encounterRow.id,
+            attachmentStorage,
+          )
         : [];
     const { created, pdfSha256 } = await renderAndInsertDocument(tx, clinicStore, {
       context,
@@ -204,8 +212,19 @@ export async function createClinicalDocument(
       ipAddress: clientMeta.ipAddress,
       userAgent: clientMeta.userAgent,
     };
-    const { createdExamOrdersCount = 0 } = await cascadeDocumentIssuance(tx, context.chart, created, payload, actorMeta);
-    const auditBase = { ...actorMeta, resourceType: resource, resourceId: created.id, patientId: created.patientId };
+    const { createdExamOrdersCount = 0 } = await cascadeDocumentIssuance(
+      tx,
+      context.chart,
+      created,
+      payload,
+      actorMeta,
+    );
+    const auditBase = {
+      ...actorMeta,
+      resourceType: resource,
+      resourceId: created.id,
+      patientId: created.patientId,
+    };
     await recordAuditEvent(tx, {
       ...auditBase,
       action: "DOCUMENT_CREATED",
@@ -217,7 +236,10 @@ export async function createClinicalDocument(
         pdfSha256,
         ...(createdExamOrdersCount > 0 ? { createdExamOrdersCount } : {}),
         ...(reportImages.length > 0
-          ? { reportImageCount: reportImages.length, reportImageIds: reportImages.map((image) => image.imageId) }
+          ? {
+              reportImageCount: reportImages.length,
+              reportImageIds: reportImages.map((image) => image.imageId),
+            }
           : {}),
       },
     });
@@ -258,7 +280,14 @@ export async function createClinicalDocument(
     return await issue;
   } catch (error: unknown) {
     if (opened.context !== null) {
-      await auditControlledPrescriptionBlocked(scope, actor, resource, opened.context.encounterRow, clientMeta, error);
+      await auditControlledPrescriptionBlocked(
+        scope,
+        actor,
+        resource,
+        opened.context.encounterRow,
+        clientMeta,
+        error,
+      );
     }
     throw error;
   }
@@ -294,7 +323,8 @@ export async function revokeClinicalDocument(
     actor.professionalId.trim().length > 0 &&
     actor.professionalId === existing.professionalId;
 
-  const canRevoke = existing.documentType === "PSYCHOLOGY_DECLARATION" ? isPsychologist && isOwner : isDoctor;
+  const canRevoke =
+    existing.documentType === "PSYCHOLOGY_DECLARATION" ? isPsychologist && isOwner : isDoctor;
 
   if (!canRevoke) {
     await recordAccessDenied(

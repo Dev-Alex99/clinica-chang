@@ -43,12 +43,7 @@ export const ALLERGY_CATEGORIES = [
 export type AllergyCategory = (typeof ALLERGY_CATEGORIES)[number];
 export const allergyCategoryEnum = pgEnum("allergy_category", ALLERGY_CATEGORIES);
 
-export const ALLERGY_SEVERITIES = [
-  "MILD",
-  "MODERATE",
-  "SEVERE",
-  "LIFE_THREATENING",
-] as const;
+export const ALLERGY_SEVERITIES = ["MILD", "MODERATE", "SEVERE", "LIFE_THREATENING"] as const;
 export type AllergySeverity = (typeof ALLERGY_SEVERITIES)[number];
 export const allergySeverityEnum = pgEnum("allergy_severity", ALLERGY_SEVERITIES);
 
@@ -111,10 +106,7 @@ export const encounterStatusEnum = pgEnum("encounter_status", ENCOUNTER_STATUSES
 
 export const CLINICAL_RECORD_STATUSES = ["DRAFT", "SIGNED"] as const;
 export type ClinicalRecordStatus = (typeof CLINICAL_RECORD_STATUSES)[number];
-export const clinicalRecordStatusEnum = pgEnum(
-  "clinical_record_status",
-  CLINICAL_RECORD_STATUSES,
-);
+export const clinicalRecordStatusEnum = pgEnum("clinical_record_status", CLINICAL_RECORD_STATUSES);
 
 export const CLINICAL_DOCUMENT_TYPES = [
   "PRESCRIPTION",
@@ -126,10 +118,7 @@ export const CLINICAL_DOCUMENT_TYPES = [
   "ANAPHYLAXIS_ACTION_PLAN",
 ] as const;
 export type ClinicalDocumentType = (typeof CLINICAL_DOCUMENT_TYPES)[number];
-export const clinicalDocumentTypeEnum = pgEnum(
-  "clinical_document_type",
-  CLINICAL_DOCUMENT_TYPES,
-);
+export const clinicalDocumentTypeEnum = pgEnum("clinical_document_type", CLINICAL_DOCUMENT_TYPES);
 
 export const ATTACHMENT_CATEGORIES = [
   "ULTRASOUND_IMAGE",
@@ -185,18 +174,16 @@ export const clinicalTemplateCategoryEnum = pgEnum(
 
 export const CLINICAL_TEMPLATE_SCOPES = ["PERSONAL", "CLINIC"] as const;
 export type ClinicalTemplateScope = (typeof CLINICAL_TEMPLATE_SCOPES)[number];
-export const clinicalTemplateScopeEnum = pgEnum("clinical_template_scope", CLINICAL_TEMPLATE_SCOPES);
+export const clinicalTemplateScopeEnum = pgEnum(
+  "clinical_template_scope",
+  CLINICAL_TEMPLATE_SCOPES,
+);
 
 export const TV_DEVICE_STATUSES = ["PENDING", "PAIRED", "REVOKED"] as const;
 export type TvDeviceStatus = (typeof TV_DEVICE_STATUSES)[number];
 export const tvDeviceStatusEnum = pgEnum("tv_device_status", TV_DEVICE_STATUSES);
 
-export const EXAM_ORDER_STATUSES = [
-  "PENDING",
-  "RESULT_RECEIVED",
-  "REVIEWED",
-  "CANCELLED",
-] as const;
+export const EXAM_ORDER_STATUSES = ["PENDING", "RESULT_RECEIVED", "REVIEWED", "CANCELLED"] as const;
 export type ExamOrderStatus = (typeof EXAM_ORDER_STATUSES)[number];
 export const examOrderStatusEnum = pgEnum("exam_order_status", EXAM_ORDER_STATUSES);
 
@@ -215,12 +202,7 @@ export const PAYMENT_STATUSES = ["PAID", "PENDING", "CANCELLED"] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 export const paymentStatusEnum = pgEnum("payment_status", PAYMENT_STATUSES);
 
-export const SCHEDULE_BLOCK_TYPES = [
-  "HOLIDAY",
-  "VACATION",
-  "UNAVAILABLE",
-  "MAINTENANCE",
-] as const;
+export const SCHEDULE_BLOCK_TYPES = ["HOLIDAY", "VACATION", "UNAVAILABLE", "MAINTENANCE"] as const;
 export type ScheduleBlockType = (typeof SCHEDULE_BLOCK_TYPES)[number];
 export const scheduleBlockTypeEnum = pgEnum("schedule_block_type", SCHEDULE_BLOCK_TYPES);
 

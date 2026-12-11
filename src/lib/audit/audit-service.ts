@@ -93,7 +93,10 @@ export async function recordAuditEvent(tx: TenantTx, input: AuditEventInput): Pr
  * {@link PLATFORM_AUDIT_ACTIONS} pass, at compile time and at run time. Fail-closed like
  * {@link recordAuditEvent}.
  */
-export async function recordPlatformAuditEvent(tx: PlatformTx, input: PlatformAuditEventInput): Promise<AuditLog> {
+export async function recordPlatformAuditEvent(
+  tx: PlatformTx,
+  input: PlatformAuditEventInput,
+): Promise<AuditLog> {
   return insertAuditEvent(tx, platformAuditEventInputSchema.parse(input));
 }
 

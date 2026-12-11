@@ -4,9 +4,15 @@ import { useId, useState } from "react";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import type { BiologicalSex } from "@/db/schema/enums";
 import type { SpecialtyPayload, UltrassonografiaV2Payload } from "@/lib/clinical/clinical-schemas";
-import { currentUltrasoundExamDefinitions, ultrasoundExamDefinition } from "@/lib/clinical/ultrasound/exam-catalog";
+import {
+  currentUltrasoundExamDefinitions,
+  ultrasoundExamDefinition,
+} from "@/lib/clinical/ultrasound/exam-catalog";
 import type { UltrasoundExamDefinition } from "@/lib/clinical/ultrasound/exam-definition";
-import { classificationProposal, classificationValue } from "@/lib/clinical/ultrasound/report-evaluation";
+import {
+  classificationProposal,
+  classificationValue,
+} from "@/lib/clinical/ultrasound/report-evaluation";
 import {
   hasWrittenContent,
   withAddedItem,
@@ -51,7 +57,11 @@ interface UltrasoundReportFormProps {
 
 type PendingReplacement =
   | { readonly kind: "exam"; readonly definition: UltrasoundExamDefinition }
-  | { readonly kind: "template"; readonly template: PersonalUltrasoundTemplate; readonly title: string };
+  | {
+      readonly kind: "template";
+      readonly template: PersonalUltrasoundTemplate;
+      readonly title: string;
+    };
 
 const SEX_LABELS = { FEMALE: "sexo feminino", MALE: "sexo masculino" } as const;
 
@@ -65,11 +75,19 @@ function examOptionLabel(definition: UltrasoundExamDefinition): string {
  * The exam types the picker offers: the current version of each one that applies to the patient
  * (the server refuses the others), plus the report's own exam so it stays selected.
  */
-function examOptions(exam: UltrasoundExamDefinition, patientSex: BiologicalSex | undefined): readonly UltrasoundExamDefinition[] {
+function examOptions(
+  exam: UltrasoundExamDefinition,
+  patientSex: BiologicalSex | undefined,
+): readonly UltrasoundExamDefinition[] {
   const available = currentUltrasoundExamDefinitions().filter(
-    (candidate) => candidate.applicableSex === null || patientSex === undefined || candidate.applicableSex === patientSex,
+    (candidate) =>
+      candidate.applicableSex === null ||
+      patientSex === undefined ||
+      candidate.applicableSex === patientSex,
   );
-  return available.some((candidate) => candidate.key === exam.key && candidate.version === exam.version)
+  return available.some(
+    (candidate) => candidate.key === exam.key && candidate.version === exam.version,
+  )
     ? available
     : [exam, ...available];
 }
@@ -99,7 +117,10 @@ export function UltrasoundReportForm({
 
   if (definition === undefined) {
     return (
-      <p role="alert" className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800">
+      <p
+        role="alert"
+        className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800"
+      >
         Tipo de exame desconhecido neste sistema. O laudo não pode ser exibido.
       </p>
     );
@@ -118,7 +139,9 @@ export function UltrasoundReportForm({
       change(withPhrase(exam, values, regionId, phrase));
     },
     onMeasurement: (measurementId, item, value) => {
-      change(withFollowedProposals(exam, values, withMeasurement(values, measurementId, item, value)));
+      change(
+        withFollowedProposals(exam, values, withMeasurement(values, measurementId, item, value)),
+      );
     },
     onCodedValue: (fieldId, item, code) => {
       change(withFollowedProposals(exam, values, withCodedValue(values, fieldId, item, code)));
@@ -154,8 +177,12 @@ export function UltrasoundReportForm({
   }
 
   const options = examOptions(exam, patientSex);
-  const generalMeasurements = exam.measurements.filter((measurement) => measurement.regionId === null && measurement.groupId === null);
-  const generalClassifications = exam.classifications.filter((classification) => classification.groupId === null);
+  const generalMeasurements = exam.measurements.filter(
+    (measurement) => measurement.regionId === null && measurement.groupId === null,
+  );
+  const generalClassifications = exam.classifications.filter(
+    (classification) => classification.groupId === null,
+  );
 
   return (
     <div className="space-y-4">
@@ -197,13 +224,19 @@ export function UltrasoundReportForm({
             disabled={disabled}
             value={`${exam.key}@${String(exam.version)}`}
             onChange={(event) => {
-              const next = options.find((candidate) => `${candidate.key}@${String(candidate.version)}` === event.target.value);
+              const next = options.find(
+                (candidate) =>
+                  `${candidate.key}@${String(candidate.version)}` === event.target.value,
+              );
               if (next !== undefined) request({ kind: "exam", definition: next });
             }}
             className={USG_INPUT_CLASS}
           >
             {options.map((candidate) => (
-              <option key={`${candidate.key}@${String(candidate.version)}`} value={`${candidate.key}@${String(candidate.version)}`}>
+              <option
+                key={`${candidate.key}@${String(candidate.version)}`}
+                value={`${candidate.key}@${String(candidate.version)}`}
+              >
                 {examOptionLabel(candidate)}
               </option>
             ))}
@@ -220,7 +253,10 @@ export function UltrasoundReportForm({
             value={values.equipment ?? ""}
             maxLength={200}
             onChange={(event) => {
-              change({ ...values, equipment: event.target.value.trim().length === 0 ? null : event.target.value });
+              change({
+                ...values,
+                equipment: event.target.value.trim().length === 0 ? null : event.target.value,
+              });
             }}
             className={USG_INPUT_CLASS}
           />
@@ -236,7 +272,11 @@ export function UltrasoundReportForm({
             value={values.clinicalIndication ?? ""}
             maxLength={2000}
             onChange={(event) => {
-              change({ ...values, clinicalIndication: event.target.value.trim().length === 0 ? null : event.target.value });
+              change({
+                ...values,
+                clinicalIndication:
+                  event.target.value.trim().length === 0 ? null : event.target.value,
+              });
             }}
             className={USG_INPUT_CLASS}
           />
@@ -254,7 +294,14 @@ export function UltrasoundReportForm({
       />
 
       {exam.regions.map((region) => (
-        <RegionSection key={region.id} region={region} definition={exam} values={values} disabled={disabled} handlers={handlers} />
+        <RegionSection
+          key={region.id}
+          region={region}
+          definition={exam}
+          values={values}
+          disabled={disabled}
+          handlers={handlers}
+        />
       ))}
 
       <MeasurementGrid
@@ -267,7 +314,9 @@ export function UltrasoundReportForm({
         }}
       />
       <CodedFieldGrid
-        fields={(exam.codedFields ?? []).filter((field) => field.regionId === null && field.groupId === null)}
+        fields={(exam.codedFields ?? []).filter(
+          (field) => field.regionId === null && field.groupId === null,
+        )}
         values={values}
         item={null}
         disabled={disabled}
@@ -278,7 +327,14 @@ export function UltrasoundReportForm({
       <ComputedValues definition={exam} values={values} groupId={null} item={null} />
 
       {exam.groups.map((group) => (
-        <GroupSection key={group.id} group={group} definition={exam} values={values} disabled={disabled} handlers={handlers} />
+        <GroupSection
+          key={group.id}
+          group={group}
+          definition={exam}
+          values={values}
+          disabled={disabled}
+          handlers={handlers}
+        />
       ))}
 
       {generalClassifications.map((classification) => (
@@ -318,14 +374,21 @@ export function UltrasoundReportForm({
           disabled={disabled}
           value={values.impression ?? ""}
           onChange={(event) => {
-            change({ ...values, impression: event.target.value.trim().length === 0 ? null : event.target.value });
+            change({
+              ...values,
+              impression: event.target.value.trim().length === 0 ? null : event.target.value,
+            });
           }}
           className={USG_INPUT_CLASS}
         />
       </div>
 
       <UltrasoundReportImages clinicalRecordId={clinicalRecordId} disabled={disabled} />
-      <UltrasoundAttachments patientId={patientId} encounterId={encounterId} clinicalRecordId={clinicalRecordId} />
+      <UltrasoundAttachments
+        patientId={patientId}
+        encounterId={encounterId}
+        clinicalRecordId={clinicalRecordId}
+      />
     </div>
   );
 }

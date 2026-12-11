@@ -23,8 +23,13 @@ import {
   uploadAttachment,
 } from "./attachment-service";
 
-const CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-attachment-service" };
-const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
+const CLIENT_META: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-attachment-service",
+};
+const PNG_BYTES = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+]);
 
 describe("Attachment service: storage, RBAC and clinic isolation", () => {
   let databases: TestDatabases;
@@ -143,7 +148,13 @@ describe("Attachment service: storage, RBAC and clinic isolation", () => {
     const listed = await listAttachments(scope, doctorOfA, { patientId, encounterId }, CLIENT_META);
     expect(listed.some((item) => item.id === uploaded.id)).toBe(true);
 
-    const downloaded = await downloadAttachment(scope, doctorOfA, uploaded.id, CLIENT_META, storage);
+    const downloaded = await downloadAttachment(
+      scope,
+      doctorOfA,
+      uploaded.id,
+      CLIENT_META,
+      storage,
+    );
     expect(Buffer.from(downloaded.data).equals(Buffer.from(samplePng))).toBe(true);
 
     // SECRETARY denied download
@@ -155,8 +166,16 @@ describe("Attachment service: storage, RBAC and clinic isolation", () => {
   it("stores a new attachment under its clinic's key prefix and serves it to that clinic", async () => {
     const uploaded = await uploadImage(clinicA, doctorOfA, graphA.patientId);
 
-    expect(uploaded.storageKey).toBe(`clinics/${clinicA.clinicId}/ultrasound_image/${uploaded.id}.png`);
-    const downloaded = await downloadAttachment(clinicA.scope, doctorOfA, uploaded.id, CLIENT_META, storage);
+    expect(uploaded.storageKey).toBe(
+      `clinics/${clinicA.clinicId}/ultrasound_image/${uploaded.id}.png`,
+    );
+    const downloaded = await downloadAttachment(
+      clinicA.scope,
+      doctorOfA,
+      uploaded.id,
+      CLIENT_META,
+      storage,
+    );
     expect(Buffer.from(downloaded.data).equals(Buffer.from(PNG_BYTES))).toBe(true);
   });
 

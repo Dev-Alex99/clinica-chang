@@ -70,7 +70,9 @@ function isWholeAge(ageDays: number): boolean {
   return Number.isSafeInteger(ageDays) && ageDays >= 0;
 }
 
-export function assessGrowth(input: GrowthInput): CalculatorResult<GrowthAssessment, GrowthInputField> {
+export function assessGrowth(
+  input: GrowthInput,
+): CalculatorResult<GrowthAssessment, GrowthInputField> {
   const { indicator, sex, ageDays, value } = input;
   if (!isWholeAge(ageDays)) return { status: "INVALID_INPUT", input: "ageDays" };
   if (!Number.isFinite(value) || value <= 0) return { status: "INVALID_INPUT", input: "value" };
@@ -78,7 +80,13 @@ export function assessGrowth(input: GrowthInput): CalculatorResult<GrowthAssessm
 
   const lookup = lmsAtAge(indicator, sex, ageDays);
   if (lookup.kind === "AGE_ABOVE_TABLE") {
-    return { status: "OUT_OF_RANGE", input: "ageDays", min: 0, max: lastTableAgeDays(indicator, sex), unit: "d" };
+    return {
+      status: "OUT_OF_RANGE",
+      input: "ageDays",
+      min: 0,
+      max: lastTableAgeDays(indicator, sex),
+      unit: "d",
+    };
   }
 
   const { lms, reference } = lookup.value;
@@ -93,7 +101,10 @@ export function assessGrowth(input: GrowthInput): CalculatorResult<GrowthAssessm
       unit: MEASUREMENT_UNIT[indicator],
     };
   }
-  return { status: "OK", value: { zScore, percentile: standardNormalCdf(zScore) * 100, reference } };
+  return {
+    status: "OK",
+    value: { zScore, percentile: standardNormalCdf(zScore) * 100, reference },
+  };
 }
 
 /** z-scores of the percentiles the growth chart draws: Φ⁻¹(0.03) and Φ⁻¹(0.15), and their mirrors. */
@@ -125,7 +136,9 @@ export interface PercentileCurvesInput {
 export function growthPercentileCurves(input: PercentileCurvesInput): PercentileCurvePoint[] {
   const { indicator, sex, fromAgeDays, toAgeDays, stepDays } = input;
   if (!isWholeAge(fromAgeDays) || !isWholeAge(toAgeDays) || fromAgeDays > toAgeDays) {
-    throw new RangeError("growthPercentileCurves: fromAgeDays and toAgeDays must be whole days, from ≤ to");
+    throw new RangeError(
+      "growthPercentileCurves: fromAgeDays and toAgeDays must be whole days, from ≤ to",
+    );
   }
   if (!Number.isSafeInteger(stepDays) || stepDays < 1) {
     throw new RangeError("growthPercentileCurves: stepDays must be a whole number ≥ 1");

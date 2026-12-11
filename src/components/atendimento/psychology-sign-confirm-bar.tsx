@@ -31,7 +31,11 @@ export function PsychologySignConfirmBar({
           disabled={isBusy}
           className="inline-flex min-h-8 items-center rounded-lg bg-[#263547] px-3 py-1 text-xs font-semibold text-white hover:bg-[#1B2735] disabled:opacity-60"
         >
-          {isSigning ? "Assinando..." : finishAfterSign ? "Assinar e finalizar" : "Confirmar e Assinar"}
+          {isSigning
+            ? "Assinando..."
+            : finishAfterSign
+              ? "Assinar e finalizar"
+              : "Confirmar e Assinar"}
         </button>
         <button
           type="button"

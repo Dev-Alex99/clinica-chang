@@ -3,7 +3,12 @@
 import { useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { apiFetch } from "@/lib/client/api-fetch";
-import { AllergyFields, allergyRequestFromDraft, emptyAllergyDraft, SUBSTANCE_REQUIRED_MESSAGE } from "./allergy-fields";
+import {
+  AllergyFields,
+  allergyRequestFromDraft,
+  emptyAllergyDraft,
+  SUBSTANCE_REQUIRED_MESSAGE,
+} from "./allergy-fields";
 import type { AllergyDraft } from "./allergy-fields";
 import type { PatientAllergyReportDto } from "./api-schemas";
 import { allergyReportReviewUrl } from "./patient-reported-allergies";
@@ -28,11 +33,18 @@ interface ConfirmAllergyReportFormProps {
  * Turns one patient report into one or more recorded allergies ("Dipirona e pólen" is two), sent
  * together so the report is confirmed in a single request.
  */
-export function ConfirmAllergyReportForm({ patientId, report, onCancel, onConfirmed }: ConfirmAllergyReportFormProps) {
+export function ConfirmAllergyReportForm({
+  patientId,
+  report,
+  onCancel,
+  onConfirmed,
+}: ConfirmAllergyReportFormProps) {
   const introId = useId();
   const nextKey = useRef(1);
   const addButtonRef = useRef<HTMLButtonElement>(null);
-  const [rows, setRows] = useState<readonly DraftRow[]>([{ key: 0, draft: emptyAllergyDraft(report.reportedText) }]);
+  const [rows, setRows] = useState<readonly DraftRow[]>([
+    { key: 0, draft: emptyAllergyDraft(report.reportedText) },
+  ]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -64,7 +76,10 @@ export function ConfirmAllergyReportForm({ patientId, report, onCancel, onConfir
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ outcome: "CONFIRMED", allergies: rows.map((row) => allergyRequestFromDraft(row.draft)) }),
+        body: JSON.stringify({
+          outcome: "CONFIRMED",
+          allergies: rows.map((row) => allergyRequestFromDraft(row.draft)),
+        }),
       });
       const json: unknown = await response.json().catch(() => null);
       if (!response.ok) {
@@ -89,15 +104,17 @@ export function ConfirmAllergyReportForm({ patientId, report, onCancel, onConfir
       className="mt-2 rounded-xl border border-red-200 bg-white p-2.5"
     >
       <p id={introId} className="text-[11px] text-amber-900">
-        Relato do paciente: “{report.reportedText}”. Ajuste a substância antes de salvar e registre uma
-        alergia para cada substância relatada.
+        Relato do paciente: “{report.reportedText}”. Ajuste a substância antes de salvar e registre
+        uma alergia para cada substância relatada.
       </p>
       {rows.map((row, index) => (
         <fieldset
           key={row.key}
           className="mt-2 grid gap-2 border-t border-red-100 pt-1.5 first-of-type:border-t-0 sm:grid-cols-2 lg:grid-cols-12"
         >
-          <legend className="text-[11px] font-bold uppercase tracking-wide text-red-800">Alergia {index + 1}</legend>
+          <legend className="text-[11px] font-bold uppercase tracking-wide text-red-800">
+            Alergia {index + 1}
+          </legend>
           <AllergyFields
             draft={row.draft}
             autoFocus={row.key !== 0}

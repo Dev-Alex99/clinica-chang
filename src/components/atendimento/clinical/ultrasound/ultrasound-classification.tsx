@@ -2,7 +2,11 @@
 
 import { useId } from "react";
 import { categoryOf } from "@/lib/clinical/ultrasound/classification";
-import type { CategoryProposal, ClassificationAnswers, ClassificationDefinition } from "@/lib/clinical/ultrasound/classification";
+import type {
+  CategoryProposal,
+  ClassificationAnswers,
+  ClassificationDefinition,
+} from "@/lib/clinical/ultrasound/classification";
 import type { UltrasoundClassificationValue } from "@/lib/clinical/ultrasound/report-payload";
 import { USG_INPUT_CLASS } from "./ultrasound-fields";
 
@@ -48,11 +52,16 @@ export function ClassificationField({
   const answers = entry?.answers ?? {};
   const chosen = entry?.category ?? null;
   const chosenCategory = chosen === null ? undefined : categoryOf(classification, chosen);
-  const title = itemLabel === null ? classification.labelPt : `${classification.labelPt} — ${itemLabel}`;
+  const title =
+    itemLabel === null ? classification.labelPt : `${classification.labelPt} — ${itemLabel}`;
 
   function toggle(descriptorId: string, code: string, multiple: boolean, checked: boolean): void {
     const current = answers[descriptorId] ?? [];
-    const next = multiple ? (checked ? [...current, code] : current.filter((value) => value !== code)) : [code];
+    const next = multiple
+      ? checked
+        ? [...current, code]
+        : current.filter((value) => value !== code)
+      : [code];
     onAnswers({ ...answers, [descriptorId]: next });
   }
 
@@ -66,7 +75,10 @@ export function ClassificationField({
             {/* Each option a 24 px row, 8 px apart: the WCAG 2.2 target size axe checks. */}
             <div className="flex flex-wrap gap-x-4 gap-y-2">
               {descriptor.options.map((option) => (
-                <label key={option.code} className="inline-flex min-h-6 items-center gap-1.5 text-xs text-[#263547]">
+                <label
+                  key={option.code}
+                  className="inline-flex min-h-6 items-center gap-1.5 text-xs text-[#263547]"
+                >
                   <input
                     type={descriptor.multiple ? "checkbox" : "radio"}
                     name={`${selectId}-${descriptor.id}`}
@@ -112,7 +124,9 @@ export function ClassificationField({
       {chosenCategory !== undefined && (
         <p className="text-xs text-[#263547]/80">
           {chosenCategory.descriptionPt}
-          {chosenCategory.recommendationPt === null ? "" : ` Recomendação: ${chosenCategory.recommendationPt}`}
+          {chosenCategory.recommendationPt === null
+            ? ""
+            : ` Recomendação: ${chosenCategory.recommendationPt}`}
         </p>
       )}
     </fieldset>

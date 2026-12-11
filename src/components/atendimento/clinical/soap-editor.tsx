@@ -95,7 +95,11 @@ export const SoapEditor = memo(function SoapEditor({
         </div>
         {!isSigned && snippets.length > 0 && (
           <span className="text-[11px] text-[#263547]/70">
-            <span>{snippets.length === 1 ? "1 trecho SOAP disponível" : `${snippets.length} trechos SOAP disponíveis`}</span>
+            <span>
+              {snippets.length === 1
+                ? "1 trecho SOAP disponível"
+                : `${snippets.length} trechos SOAP disponíveis`}
+            </span>
             {" · Ctrl+Espaço ou .atalho + Tab"}
           </span>
         )}
@@ -119,10 +123,17 @@ export const SoapEditor = memo(function SoapEditor({
             snippets={snippets}
             onSnippetSaved={reload}
             labelAccessory={
-              <CopyForwardControl store={store} sectionKey={section.field} source={copySource} disabled={isSigned} />
+              <CopyForwardControl
+                store={store}
+                sectionKey={section.field}
+                source={copySource}
+                disabled={isSigned}
+              />
             }
           >
-            {section.field === "objective" && <TriageCard store={store} encounterId={encounterId} disabled={isSigned} />}
+            {section.field === "objective" && (
+              <TriageCard store={store} encounterId={encounterId} disabled={isSigned} />
+            )}
             {section.field === "objective" && (
               <VitalSignsSection
                 store={store}
@@ -134,7 +145,12 @@ export const SoapEditor = memo(function SoapEditor({
         ))}
       </div>
 
-      <SoapCodes store={store} disabled={isSigned} onPromote={onPromoteCode} patientSex={patientSex} />
+      <SoapCodes
+        store={store}
+        disabled={isSigned}
+        onPromote={onPromoteCode}
+        patientSex={patientSex}
+      />
     </section>
   );
 });

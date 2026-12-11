@@ -61,7 +61,11 @@ function strictest(
     if (candidate === null) {
       continue;
     }
-    if (chosen === null || (isPrintableControlledForm(chosen.requiredForm) && !isPrintableControlledForm(candidate.requiredForm))) {
+    if (
+      chosen === null ||
+      (isPrintableControlledForm(chosen.requiredForm) &&
+        !isPrintableControlledForm(candidate.requiredForm))
+    ) {
       chosen = candidate;
     }
   }

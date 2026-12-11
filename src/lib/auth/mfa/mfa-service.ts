@@ -21,7 +21,6 @@ import { generateRecoveryCodes, hashRecoveryCode } from "./recovery-codes";
 import { decryptMfaSecret, encryptMfaSecret } from "./secret-crypto";
 import { buildOtpauthUri, encodeBase32, generateTotpSecret, matchTotpStep } from "./totp";
 
-
 export const mfaCodeSchema = z.object({
   code: z.string().trim().min(1, "Informe o código do aplicativo autenticador.").max(32),
 });
@@ -29,12 +28,19 @@ export type MfaCodeInput = z.infer<typeof mfaCodeSchema>;
 
 const MFA_ERRORS = {
   MFA_ALREADY_ENABLED: { status: 409, message: "A verificação em duas etapas já está ativa." },
-  MFA_ENROLLMENT_NOT_STARTED: { status: 409, message: "Inicie a configuração da verificação em duas etapas." },
-  MFA_NOT_ENABLED: { status: 409, message: "Ative sua verificação em duas etapas antes de continuar." },
+  MFA_ENROLLMENT_NOT_STARTED: {
+    status: 409,
+    message: "Inicie a configuração da verificação em duas etapas.",
+  },
+  MFA_NOT_ENABLED: {
+    status: 409,
+    message: "Ative sua verificação em duas etapas antes de continuar.",
+  },
   MFA_CODE_INVALID: { status: 422, message: "Código de verificação inválido." },
   MFA_RESET_SELF: {
     status: 422,
-    message: "Você não pode redefinir sua própria verificação em duas etapas. Peça a outro administrador.",
+    message:
+      "Você não pode redefinir sua própria verificação em duas etapas. Peça a outro administrador.",
   },
   MFA_USER_NOT_FOUND: { status: 404, message: "Usuário não encontrado." },
   MFA_RESET_SHARED_ACCOUNT: {
@@ -42,7 +48,10 @@ const MFA_ERRORS = {
     message:
       "Esta conta também pertence a outra clínica. A verificação em duas etapas só pode ser redefinida pelo suporte da plataforma.",
   },
-  MFA_RATE_LIMITED: { status: 429, message: "Muitas tentativas. Aguarde alguns minutos e tente novamente." },
+  MFA_RATE_LIMITED: {
+    status: 429,
+    message: "Muitas tentativas. Aguarde alguns minutos e tente novamente.",
+  },
 } as const;
 
 export type MfaErrorCode = keyof typeof MFA_ERRORS;
@@ -124,7 +133,11 @@ async function acceptTotpCode(
   code: string,
   deps: MfaDependencies,
 ): Promise<boolean> {
-  const step = matchTotpStep(decryptMfaSecret(secretEnvelope), code, Math.floor(deps.clock().getTime() / 1000));
+  const step = matchTotpStep(
+    decryptMfaSecret(secretEnvelope),
+    code,
+    Math.floor(deps.clock().getTime() / 1000),
+  );
   if (step === null) {
     return false;
   }
@@ -278,11 +291,19 @@ export async function startMfaEnrollment(
     throw new MfaError("MFA_ALREADY_ENABLED");
   }
 
-  const otpauthUri = buildOtpauthUri({ secret, issuer: getPlatformName(), accountName: account.email });
+  const otpauthUri = buildOtpauthUri({
+    secret,
+    issuer: getPlatformName(),
+    accountName: account.email,
+  });
   return {
     secret: encodeBase32(secret),
     otpauthUri,
-    qrCodeDataUrl: await toDataURL(otpauthUri, { errorCorrectionLevel: "M", margin: 1, width: 240 }),
+    qrCodeDataUrl: await toDataURL(otpauthUri, {
+      errorCorrectionLevel: "M",
+      margin: 1,
+      width: 240,
+    }),
   };
 }
 
@@ -324,10 +345,16 @@ export async function confirmMfaEnrollment(
   const recoveryCodes = generateRecoveryCodes();
   await platformTransaction(deps.db, async (tx) => {
     const now = deps.clock();
-    await tx.update(users).set({ mfaEnabled: true, updatedAt: now }).where(eq(users.id, actor.userId));
+    await tx
+      .update(users)
+      .set({ mfaEnabled: true, updatedAt: now })
+      .where(eq(users.id, actor.userId));
     await tx.delete(userMfaRecoveryCodes).where(eq(userMfaRecoveryCodes.userId, actor.userId));
     await tx.insert(userMfaRecoveryCodes).values(
-      recoveryCodes.map((recoveryCode) => ({ userId: actor.userId, codeHash: hashRecoveryCode(recoveryCode) })),
+      recoveryCodes.map((recoveryCode) => ({
+        userId: actor.userId,
+        codeHash: hashRecoveryCode(recoveryCode),
+      })),
     );
     const revoked = await tx
       .update(sessions)
@@ -372,7 +399,11 @@ async function resetInClinic(
   proveAdmin: () => Promise<void>,
   now: Date,
 ): Promise<MfaResetOutcome> {
-  const [target] = await tx.select({ id: users.id }).from(users).where(eq(users.id, targetUserId)).for("update");
+  const [target] = await tx
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.id, targetUserId))
+    .for("update");
   if (target === undefined || (await clinicRolesOf(tx, targetUserId)).length === 0) {
     return { kind: "NOT_MEMBER" };
   }
@@ -426,7 +457,11 @@ export async function resetUserMfa(
         metadata: { reason: "Denied MFA reset" },
       }),
     );
-    throw new AuthorizationError({ actorId: actor.userId, resource: "clinic_config", action: "update" });
+    throw new AuthorizationError({
+      actorId: actor.userId,
+      resource: "clinic_config",
+      action: "update",
+    });
   }
 
   const { code } = mfaCodeSchema.parse(input);
@@ -437,7 +472,9 @@ export async function resetUserMfa(
     throw new MfaError("MFA_USER_NOT_FOUND");
   }
   const proveAdmin = () => assertValidTotp(subject, code, "admin_reset", deps);
-  const outcome = await scope.run((tx) => resetInClinic(tx, subject, targetUserId, proveAdmin, deps.clock()));
+  const outcome = await scope.run((tx) =>
+    resetInClinic(tx, subject, targetUserId, proveAdmin, deps.clock()),
+  );
   switch (outcome.kind) {
     case "NOT_MEMBER":
       throw new MfaError("MFA_USER_NOT_FOUND");

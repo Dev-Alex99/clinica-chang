@@ -1,6 +1,10 @@
 import { criticalInterpretation } from "./lab-critical-values";
 import type { LabCriticalLimits } from "./lab-critical-values";
-import type { ObservationCodeAnswer, ObservationInterpretation, ObservationValueType } from "./observation-codes";
+import type {
+  ObservationCodeAnswer,
+  ObservationInterpretation,
+  ObservationValueType,
+} from "./observation-codes";
 
 /**
  * How a lab value reads against its range (spec 04, D2/D4). Pure and without server dependencies:
@@ -17,8 +21,13 @@ export const ABNORMAL_INTERPRETATIONS = [
   "ABNORMAL",
 ] as const satisfies readonly ObservationInterpretation[];
 
-export function isAbnormalInterpretation(interpretation: ObservationInterpretation | null): boolean {
-  return interpretation !== null && (ABNORMAL_INTERPRETATIONS as readonly ObservationInterpretation[]).includes(interpretation);
+export function isAbnormalInterpretation(
+  interpretation: ObservationInterpretation | null,
+): boolean {
+  return (
+    interpretation !== null &&
+    (ABNORMAL_INTERPRETATIONS as readonly ObservationInterpretation[]).includes(interpretation)
+  );
 }
 
 export interface InterpretationInput {
@@ -48,7 +57,8 @@ const PRECISION_EPSILON = 1e-6;
  */
 export function interpretObservation(input: InterpretationInput): ObservationInterpretation | null {
   if (input.valueType === "QUANTITY") {
-    const critical = input.value === null ? null : criticalInterpretation(input.value, input.critical ?? null);
+    const critical =
+      input.value === null ? null : criticalInterpretation(input.value, input.critical ?? null);
     if (critical !== null) {
       return critical;
     }
@@ -57,8 +67,10 @@ export function interpretObservation(input: InterpretationInput): ObservationInt
     }
     const scale = input.decimals === null ? null : 10 ** input.decimals;
     const value = input.value;
-    const below = (low: number) => (scale === null ? value < low : value * scale <= low * scale - 1 + PRECISION_EPSILON);
-    const above = (high: number) => (scale === null ? value > high : value * scale >= high * scale + 1 - PRECISION_EPSILON);
+    const below = (low: number) =>
+      scale === null ? value < low : value * scale <= low * scale - 1 + PRECISION_EPSILON;
+    const above = (high: number) =>
+      scale === null ? value > high : value * scale >= high * scale + 1 - PRECISION_EPSILON;
     if (input.referenceLow !== null && below(input.referenceLow)) {
       return "LOW";
     }
@@ -78,7 +90,9 @@ export function interpretObservation(input: InterpretationInput): ObservationInt
 }
 
 /** ↑ for a high value, ↓ for a low one, nothing otherwise. */
-export function interpretationArrow(interpretation: ObservationInterpretation | null): "↑" | "↓" | null {
+export function interpretationArrow(
+  interpretation: ObservationInterpretation | null,
+): "↑" | "↓" | null {
   if (interpretation === "HIGH" || interpretation === "CRITICAL_HIGH") {
     return "↑";
   }

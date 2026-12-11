@@ -263,10 +263,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
 
   const patientInputRef = useRef<HTMLInputElement | null>(null);
 
-  const activePrices = useMemo(
-    () => prices.filter((price) => price.isActive),
-    [prices],
-  );
+  const activePrices = useMemo(() => prices.filter((price) => price.isActive), [prices]);
 
   const cardTotalCents = summary.byMethod.CREDIT_CARD + summary.byMethod.DEBIT_CARD;
   const isTodaySelected = selectedDate === todayBahia;
@@ -288,10 +285,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
       const payload: unknown = await response.json();
       if (!response.ok) {
         setPaymentsError(
-          extractApiErrorMessage(
-            payload,
-            "Não foi possível carregar os pagamentos do dia.",
-          ),
+          extractApiErrorMessage(payload, "Não foi possível carregar os pagamentos do dia."),
         );
         return;
       }
@@ -412,9 +406,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
     setPatientResults([]);
     setPatientSearchError(null);
     setServiceName(prefillPrice !== undefined ? prefillPrice.name : "");
-    setAmountInput(
-      prefillPrice !== undefined ? formatBrlInput(prefillPrice.amountCents) : "",
-    );
+    setAmountInput(prefillPrice !== undefined ? formatBrlInput(prefillPrice.amountCents) : "");
     setPaymentMethod("PIX");
     setNotes("");
     setCreateError(null);
@@ -471,9 +463,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
 
       const payload: unknown = await response.json();
       if (!response.ok) {
-        setCreateError(
-          extractApiErrorMessage(payload, "Não foi possível registrar o pagamento."),
-        );
+        setCreateError(extractApiErrorMessage(payload, "Não foi possível registrar o pagamento."));
         return;
       }
 
@@ -542,9 +532,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
 
       const payload: unknown = await response.json();
       if (!response.ok) {
-        setCancelError(
-          extractApiErrorMessage(payload, "Não foi possível cancelar o pagamento."),
-        );
+        setCancelError(extractApiErrorMessage(payload, "Não foi possível cancelar o pagamento."));
         return;
       }
 
@@ -654,9 +642,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
       <section className="rounded-xl border border-[#C3E7EC] bg-white px-4 py-3 shadow-[0_1px_2px_rgba(38,53,71,0.04)]">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-lg font-bold tracking-tight text-[#263547]">
-              Caixa Particular
-            </h1>
+            <h1 className="text-lg font-bold tracking-tight text-[#263547]">Caixa Particular</h1>
 
             <div className="flex items-center gap-1.5">
               <label htmlFor="caixa-date-picker" className="sr-only">
@@ -831,9 +817,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
         <div className="col-span-2 px-4 py-3 sm:col-span-1">
           <p className="text-xs font-semibold text-[#263547]/70">Atendimentos Pagos</p>
           <div className="mt-1 flex items-baseline gap-2">
-            <p className="text-lg font-bold tabular-nums text-[#263547]">
-              {summary.countPaid}
-            </p>
+            <p className="text-lg font-bold tabular-nums text-[#263547]">{summary.countPaid}</p>
             {summary.countCancelled > 0 && (
               <span className="text-xs font-medium tabular-nums text-rose-700">
                 ({summary.countCancelled}{" "}
@@ -851,8 +835,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6F6F8] px-4 py-3">
             <h2 className="text-sm font-bold text-[#263547]">Pagamentos do Dia</h2>
             <span className="text-xs font-medium tabular-nums text-[#263547]/65">
-              {payments.length}{" "}
-              {payments.length === 1 ? "lançamento" : "lançamentos"}
+              {payments.length} {payments.length === 1 ? "lançamento" : "lançamentos"}
             </span>
           </div>
 
@@ -872,10 +855,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
           ) : isLoadingPayments ? (
             <div className="space-y-2.5 px-4 py-5">
               {[0, 1, 2, 3].map((rowIndex) => (
-                <div
-                  key={rowIndex}
-                  className="h-10 animate-pulse rounded-lg bg-[#E6F6F8]/70"
-                />
+                <div key={rowIndex} className="h-10 animate-pulse rounded-lg bg-[#E6F6F8]/70" />
               ))}
             </div>
           ) : payments.length === 0 ? (
@@ -884,8 +864,8 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                 Nenhum pagamento registrado nesta data
               </p>
               <p className="mt-1 max-w-sm text-xs text-[#263547]/70">
-                Lance um recebimento particular para emitir o recibo em PDF e atualizar o
-                fechamento do caixa.
+                Lance um recebimento particular para emitir o recibo em PDF e atualizar o fechamento
+                do caixa.
               </p>
               <button
                 type="button"
@@ -955,9 +935,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                           )}
                         </td>
                         <td className="px-3 py-2.5">
-                          <div className="text-sm text-[#263547]">
-                            {payment.serviceName}
-                          </div>
+                          <div className="text-sm text-[#263547]">{payment.serviceName}</div>
                           {isCancelled && payment.cancellationReason !== null && (
                             <p className="mt-0.5 max-w-[240px] text-xs text-rose-700">
                               Motivo: {payment.cancellationReason}
@@ -969,9 +947,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                         </td>
                         <td
                           className={`whitespace-nowrap px-3 py-2.5 text-right text-sm font-bold tabular-nums ${
-                            isCancelled
-                              ? "text-[#263547]/45 line-through"
-                              : "text-[#263547]"
+                            isCancelled ? "text-[#263547]/45 line-through" : "text-[#263547]"
                           }`}
                         >
                           {formatBrl(payment.amountCents)}
@@ -1078,10 +1054,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
               ) : isLoadingPrices ? (
                 <div className="space-y-2 px-4 py-4">
                   {[0, 1, 2].map((index) => (
-                    <div
-                      key={index}
-                      className="h-9 animate-pulse rounded-lg bg-[#E6F6F8]/70"
-                    />
+                    <div key={index} className="h-9 animate-pulse rounded-lg bg-[#E6F6F8]/70" />
                   ))}
                 </div>
               ) : visiblePrices.length === 0 ? (
@@ -1090,8 +1063,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                     Nenhum serviço cadastrado na tabela de preços.
                   </p>
                   <p className="mt-1 text-xs text-[#263547]/60">
-                    Você ainda pode lançar pagamentos informando serviço e valor
-                    manualmente.
+                    Você ainda pode lançar pagamentos informando serviço e valor manualmente.
                   </p>
                 </div>
               ) : (
@@ -1168,10 +1140,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
           className="max-w-xl rounded-xl border-[#C3E7EC]"
         >
           <div className="flex items-center justify-between border-b border-[#E6F6F8] px-5 py-3.5">
-            <h2
-              id="registrar-pagamento-title"
-              className="text-base font-bold text-[#263547]"
-            >
+            <h2 id="registrar-pagamento-title" className="text-base font-bold text-[#263547]">
               Registrar Pagamento
             </h2>
             <button
@@ -1222,8 +1191,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                       {resolvePatientName(selectedPatient)}
                     </p>
                     <p className="text-xs tabular-nums text-[#263547]/75">
-                      {formatCpf(selectedPatient.cpf) ?? "Sem CPF"} ·{" "}
-                      {selectedPatient.phone}
+                      {formatCpf(selectedPatient.cpf) ?? "Sem CPF"} · {selectedPatient.phone}
                     </p>
                   </div>
                   <button
@@ -1261,9 +1229,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
                   )}
 
                   {patientSearchError !== null && (
-                    <p className="text-xs font-medium text-rose-700">
-                      {patientSearchError}
-                    </p>
+                    <p className="text-xs font-medium text-rose-700">{patientSearchError}</p>
                   )}
 
                   {!isSearchingPatients &&
@@ -1393,9 +1359,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
 
             {/* Payment Method Pills */}
             <div>
-              <span className="block text-xs font-semibold text-[#263547]">
-                Forma de Pagamento
-              </span>
+              <span className="block text-xs font-semibold text-[#263547]">Forma de Pagamento</span>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {PAYMENT_METHOD_OPTIONS.map((option) => {
                   const isSelected = paymentMethod === option.value;
@@ -1480,10 +1444,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
           className="max-w-md rounded-xl border-[#C3E7EC]"
         >
           <div className="flex items-center justify-between border-b border-[#E6F6F8] px-5 py-3.5">
-            <h2
-              id="cancelar-pagamento-title"
-              className="text-base font-bold text-[#263547]"
-            >
+            <h2 id="cancelar-pagamento-title" className="text-base font-bold text-[#263547]">
               Estornar / Cancelar Pagamento
             </h2>
             <button
@@ -1520,12 +1481,8 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
           >
             <div className="rounded-lg border border-rose-200 bg-rose-50/70 px-3.5 py-2.5 text-xs text-[#263547]">
               <div className="flex items-center justify-between font-semibold">
-                <span className="font-mono tabular-nums">
-                  {cancellingPayment.receiptNumber}
-                </span>
-                <span className="tabular-nums">
-                  {formatBrl(cancellingPayment.amountCents)}
-                </span>
+                <span className="font-mono tabular-nums">{cancellingPayment.receiptNumber}</span>
+                <span className="tabular-nums">{formatBrl(cancellingPayment.amountCents)}</span>
               </div>
               <p className="mt-1 text-[#263547]/80">
                 {cancellingPayment.patientDisplayName} — {cancellingPayment.serviceName}
@@ -1592,10 +1549,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
           className="max-w-md rounded-xl border-[#C3E7EC]"
         >
           <div className="flex items-center justify-between border-b border-[#E6F6F8] px-5 py-3.5">
-            <h2
-              id="tabela-preco-modal-title"
-              className="text-base font-bold text-[#263547]"
-            >
+            <h2 id="tabela-preco-modal-title" className="text-base font-bold text-[#263547]">
               {editingPriceId !== null ? "Editar Serviço" : "Novo Serviço"}
             </h2>
             <button
@@ -1631,10 +1585,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
             className="space-y-4 px-5 py-4"
           >
             <div>
-              <label
-                htmlFor="preco-nome"
-                className="block text-xs font-semibold text-[#263547]"
-              >
+              <label htmlFor="preco-nome" className="block text-xs font-semibold text-[#263547]">
                 Nome do Serviço
               </label>
               <input
@@ -1651,10 +1602,7 @@ export function FinanceiroClient({ isAdmin }: FinanceiroClientProps) {
             </div>
 
             <div>
-              <label
-                htmlFor="preco-valor"
-                className="block text-xs font-semibold text-[#263547]"
-              >
+              <label htmlFor="preco-valor" className="block text-xs font-semibold text-[#263547]">
                 Valor Padrão (R$)
               </label>
               <div className="relative mt-1.5">

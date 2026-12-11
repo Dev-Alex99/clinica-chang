@@ -185,10 +185,7 @@ export function decryptPsychologyPayload(payload: DecryptPsychologyInput): strin
     });
     decipher.setAuthTag(payload.authTag);
 
-    const decrypted = Buffer.concat([
-      decipher.update(payload.ciphertext),
-      decipher.final(),
-    ]);
+    const decrypted = Buffer.concat([decipher.update(payload.ciphertext), decipher.final()]);
 
     return decrypted.toString("utf8");
   } catch (error: unknown) {

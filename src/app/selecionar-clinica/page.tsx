@@ -22,7 +22,10 @@ export default async function SelectClinicPage() {
   return (
     <ClinicPicker
       platformName={getPlatformName()}
-      clinics={session.clinics.map((clinic) => ({ clinicId: clinic.clinicId, displayName: clinic.displayName }))}
+      clinics={session.clinics.map((clinic) => ({
+        clinicId: clinic.clinicId,
+        displayName: clinic.displayName,
+      }))}
       activeClinicId={session.kind === "NO_CLINIC" ? null : session.clinic.clinicId}
     />
   );

@@ -32,7 +32,14 @@ import { FormMismatchNotice } from "./clinical/form-mismatch-notice";
 import { usePromoteCode } from "./clinical/promote-code";
 import { ReferralPopover, ScheduleReturnButton } from "./clinical/referral-popover";
 import { SignConfirmModal } from "./clinical/sign-confirm-modal";
-import { draftFollowUpDays, draftFromRecord, emptyDraft, recordPayloadFromDraft, serializeDraft, withPreloadedValues } from "./clinical/soap-draft";
+import {
+  draftFollowUpDays,
+  draftFromRecord,
+  emptyDraft,
+  recordPayloadFromDraft,
+  serializeDraft,
+  withPreloadedValues,
+} from "./clinical/soap-draft";
 import { SoapEditor } from "./clinical/soap-editor";
 import { SpecialtySection } from "./clinical/specialty-section";
 import { proposedFollowUpDays } from "./clinical/close-encounter-dialog";
@@ -55,7 +62,10 @@ export function ClinicalEncounterWorkspace({ encounter }: ClinicalEncounterWorks
   const formKey = encounterFormKeySchema.safeParse(encounter.formKey);
   if (!formKey.success) {
     return (
-      <div role="alert" className="rounded-2xl border border-red-300 bg-red-50 p-8 text-center text-sm text-red-900">
+      <div
+        role="alert"
+        className="rounded-2xl border border-red-300 bg-red-50 p-8 text-center text-sm text-red-900"
+      >
         <p className="font-bold">O formulário clínico do atendimento não foi carregado</p>
         <p className="mt-1">{UNEXPECTED_RESPONSE_MESSAGE}</p>
       </div>
@@ -252,7 +262,10 @@ function EncounterWorkspace({
       }
 
       const saved = parsed.data.data;
-      if (current === null) store.updateField("specialtyPayload", (local) => withPreloadedValues(local, saved.specialtyPayload));
+      if (current === null)
+        store.updateField("specialtyPayload", (local) =>
+          withPreloadedValues(local, saved.specialtyPayload),
+        );
       recordRef.current = saved;
       setRecord(saved);
       setSaveProblem(null);
@@ -288,7 +301,10 @@ function EncounterWorkspace({
     const isSaved = await saveDraft("manual", true);
     const target = recordRef.current;
     if (!isSaved || target === null) {
-      setFeedbackError((previous) => `${previous ?? "Não foi possível salvar o rascunho."} O prontuário não foi assinado.`);
+      setFeedbackError(
+        (previous) =>
+          `${previous ?? "Não foi possível salvar o rascunho."} O prontuário não foi assinado.`,
+      );
       return null;
     }
     if (autosaveRef.current?.isDirtyNow() ?? false) {
@@ -310,7 +326,11 @@ function EncounterWorkspace({
     onClosed: (result, callNext) => {
       if (callNext) {
         const called = result.nextCalled;
-        router.push(called === null ? "/atendimento" : `/atendimento?chamado=${encodeURIComponent(called.encounterId)}`);
+        router.push(
+          called === null
+            ? "/atendimento"
+            : `/atendimento?chamado=${encodeURIComponent(called.encounterId)}`,
+        );
         return;
       }
       setEncounterStatus(result.encounter.status);
@@ -395,7 +415,10 @@ function EncounterWorkspace({
         <ScheduleReturnButton
           onClick={() => {
             quickReturn.open(
-              proposedFollowUpDays(draftFollowUpDays(store.getSnapshot()), encounter.specialty.defaultFollowUpDays),
+              proposedFollowUpDays(
+                draftFollowUpDays(store.getSnapshot()),
+                encounter.specialty.defaultFollowUpDays,
+              ),
               encounter.specialty.id,
             );
           }}
@@ -411,7 +434,12 @@ function EncounterWorkspace({
           ref={autosaveRef}
           store={store}
           enabled={canEditDraft}
-          paused={isSigning || showSignConfirmModal || closeEncounter.isClosing || closeEncounter.isDialogOpen}
+          paused={
+            isSigning ||
+            showSignConfirmModal ||
+            closeEncounter.isClosing ||
+            closeEncounter.isDialogOpen
+          }
           isSaving={isSaving}
           problem={saveProblem}
           showStatus={canEditDraft}
@@ -445,15 +473,28 @@ function EncounterWorkspace({
       {/* Always mounted, so screen readers announce each new message. */}
       <div aria-live="polite" className="space-y-4 empty:hidden">
         {feedbackError !== null && (
-          <FeedbackMessage tone="error" message={feedbackError} onClose={() => setFeedbackError(null)} />
+          <FeedbackMessage
+            tone="error"
+            message={feedbackError}
+            onClose={() => setFeedbackError(null)}
+          />
         )}
         {feedbackSuccess !== null && (
-          <FeedbackMessage tone="success" message={feedbackSuccess} onClose={() => setFeedbackSuccess(null)} />
+          <FeedbackMessage
+            tone="success"
+            message={feedbackSuccess}
+            onClose={() => setFeedbackSuccess(null)}
+          />
         )}
       </div>
 
       {formMismatch !== null && record !== null && !isSigned && (
-        <FormMismatchNotice recordId={record.id} formKey={formKey} message={formMismatch} onConverted={handleFormConverted} />
+        <FormMismatchNotice
+          recordId={record.id}
+          formKey={formKey}
+          message={formMismatch}
+          onConverted={handleFormConverted}
+        />
       )}
 
       <div className="hidden justify-end lg:flex">
@@ -513,7 +554,12 @@ function EncounterWorkspace({
                 onPromoteCode={promoteCode}
                 copySource={copySource}
               />
-              <SpecialtyCopyForwardStrip store={store} formKey={formKey} source={copySource} disabled={isSigned} />
+              <SpecialtyCopyForwardStrip
+                store={store}
+                formKey={formKey}
+                source={copySource}
+                disabled={isSigned}
+              />
               <SpecialtySection
                 store={store}
                 patientId={encounter.patient.id}
@@ -526,13 +572,20 @@ function EncounterWorkspace({
               {formKey === "ALERGOLOGIA" && (
                 <ImmunotherapyPanel
                   patientId={encounter.patient.id}
-                  patientLabel={patientDisplayName(encounter.patient.fullName, encounter.patient.socialName)}
+                  patientLabel={patientDisplayName(
+                    encounter.patient.fullName,
+                    encounter.patient.socialName,
+                  )}
                   encounterId={encounter.id}
                   canApply={encounterStatus === "IN_PROGRESS" || encounterStatus === "CALLED"}
                 />
               )}
               {isSigned && record !== null && (
-                <AddendumSection record={record} onFeedback={showFeedback} onAdded={loadCurrentRecord} />
+                <AddendumSection
+                  record={record}
+                  onFeedback={showFeedback}
+                  onAdded={loadCurrentRecord}
+                />
               )}
             </>
           )}

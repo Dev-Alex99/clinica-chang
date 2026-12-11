@@ -99,7 +99,9 @@ export async function convertClinicalRecordForm(
 
     const parsedPrevious = parsePersistedSpecialtyPayload(previousPayload);
     // A form-engine payload keeps its fields under `values`.
-    const discardedFields = Object.entries(isVersionedPayload(parsedPrevious) ? parsedPrevious.values : previousPayload)
+    const discardedFields = Object.entries(
+      isVersionedPayload(parsedPrevious) ? parsedPrevious.values : previousPayload,
+    )
       .filter(([key, value]) => !PAYLOAD_IDENTITY_FIELDS.has(key) && isFilled(value))
       .map(([key]) => key)
       .sort();
@@ -107,7 +109,9 @@ export async function convertClinicalRecordForm(
     const convertedAt = new Date();
     const preservedText = convertedFormTextPtBr(parsedPrevious, convertedAt);
     const objective =
-      preservedText === null ? existing.objective : appendToObjective(existing.objective, preservedText);
+      preservedText === null
+        ? existing.objective
+        : appendToObjective(existing.objective, preservedText);
     if (objective !== null && objective.length > MAX_OBJECTIVE_LENGTH) {
       throw new ClinicalValidationError(
         "Os dados do formulário anterior não cabem no campo Objetivo. Resuma o Objetivo e tente converter novamente.",

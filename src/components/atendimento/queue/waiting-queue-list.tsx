@@ -1,7 +1,13 @@
 import { QueueVisitFacts } from "@/components/shared/queue-visit-facts";
 import { EmptyWaitingQueue } from "../called-encounter-focus";
 import type { EncounterQueueItemDto, EncounterStatus } from "../doctor-queue-schemas";
-import { computeElapsedMinutes, formatBahiaTime, formatWaitDuration, getWaitBadgeClass, PriorityBadge } from "./queue-presentation";
+import {
+  computeElapsedMinutes,
+  formatBahiaTime,
+  formatWaitDuration,
+  getWaitBadgeClass,
+  PriorityBadge,
+} from "./queue-presentation";
 
 export interface WaitingQueueListProps {
   readonly encounters: readonly EncounterQueueItemDto[];
@@ -12,27 +18,25 @@ export interface WaitingQueueListProps {
 }
 
 /** "Próximos na Fila": who waits, in legal priority and arrival order, with "Chamar". */
-export function WaitingQueueList({ encounters, nowMs, highlightedIds, pendingActionId, onTransition }: WaitingQueueListProps) {
+export function WaitingQueueList({
+  encounters,
+  nowMs,
+  highlightedIds,
+  pendingActionId,
+  onTransition,
+}: WaitingQueueListProps) {
   return (
-    <section
-      aria-labelledby="waiting-queue-heading"
-      className="space-y-2.5 lg:col-span-7"
-    >
+    <section aria-labelledby="waiting-queue-heading" className="space-y-2.5 lg:col-span-7">
       <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
         <div className="flex items-center gap-2">
-          <h2
-            id="waiting-queue-heading"
-            className="text-sm font-bold text-[#263547]"
-          >
+          <h2 id="waiting-queue-heading" className="text-sm font-bold text-[#263547]">
             Próximos na Fila
           </h2>
           <span className="rounded-full bg-[#E6F6F8] px-2 py-0.5 text-xs font-semibold tabular-nums text-[#263547]">
             {encounters.length}
           </span>
         </div>
-        <p className="text-xs text-slate-500">
-          Prioridade legal e ordem de chegada
-        </p>
+        <p className="text-xs text-slate-500">Prioridade legal e ordem de chegada</p>
       </div>
 
       {encounters.length === 0 ? (

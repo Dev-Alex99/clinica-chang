@@ -82,10 +82,17 @@ function isJsonBodyCall(node) {
 function annotationClaimsShape(annotation) {
   const type = field(annotation, "typeAnnotation");
   if (type === undefined || nodeType(type) === "TSUnknownKeyword") return false;
-  if (nodeType(type) === "TSTypeReference" && identifierName(field(type, "typeName")) === "Promise") {
+  if (
+    nodeType(type) === "TSTypeReference" &&
+    identifierName(field(type, "typeName")) === "Promise"
+  ) {
     const typeArguments = field(type, "typeArguments") ?? field(type, "typeParameters");
     const params = field(typeArguments, "params");
-    return !(Array.isArray(params) && params.length === 1 && nodeType(params[0]) === "TSUnknownKeyword");
+    return !(
+      Array.isArray(params) &&
+      params.length === 1 &&
+      nodeType(params[0]) === "TSUnknownKeyword"
+    );
   }
   return true;
 }
@@ -108,7 +115,8 @@ function enclosingFunction(node) {
  * @returns {Node | undefined}
  */
 function thenCallback(call) {
-  if (call?.type !== "CallExpression" || memberPropertyName(field(call, "callee")) !== "then") return undefined;
+  if (call?.type !== "CallExpression" || memberPropertyName(field(call, "callee")) !== "then")
+    return undefined;
   const [callback] = call.arguments;
   return isFunction(callback) ? callback : undefined;
 }
@@ -213,7 +221,10 @@ export const noApiJsonCast = {
       const [start, end] = param.range ?? [0, -1];
       for (const variable of sourceCode.getDeclaredVariables(callback)) {
         const declaredInParam = variable.defs.some(
-          (def) => def.type === "Parameter" && (def.name.range?.[0] ?? -1) >= start && (def.name.range?.[1] ?? Infinity) <= end,
+          (def) =>
+            def.type === "Parameter" &&
+            (def.name.range?.[0] ?? -1) >= start &&
+            (def.name.range?.[1] ?? Infinity) <= end,
         );
         if (declaredInParam) taint(variable, untyped);
       }
@@ -260,7 +271,9 @@ export const noApiJsonCast = {
         const annotation = field(holder.id, "typeAnnotation");
         if (untyped && annotationClaimsShape(annotation)) record(holder.id, "apiAnnotation");
         const stillUntyped = untyped && annotation === undefined;
-        sourceCode.getDeclaredVariables(holder).forEach((variable) => taint(variable, stillUntyped));
+        sourceCode
+          .getDeclaredVariables(holder)
+          .forEach((variable) => taint(variable, stillUntyped));
       } else if (holder?.type === "AssignmentExpression" && holder.right === current) {
         const name = identifierName(holder.left);
         const variable = name ? findVariable(sourceCode.getScope(holder), name) : undefined;

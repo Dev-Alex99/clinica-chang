@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
-import { listObservationSeries, observationSeriesOptionsSchema } from "@/lib/clinical/observation-series-service";
+import {
+  listObservationSeries,
+  observationSeriesOptionsSchema,
+} from "@/lib/clinical/observation-series-service";
 import type { ObservationSeriesOptions } from "@/lib/clinical/observation-series-service";
 import { apiHandler } from "@/lib/http/api-handler";
 import { patientIdParamSchema } from "@/lib/patients/patient-schemas";

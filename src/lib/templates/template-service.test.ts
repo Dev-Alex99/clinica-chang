@@ -25,7 +25,10 @@ const CLIENT_META: RequestClientMetadata = {
   userAgent: "vitest-template-service",
 };
 
-function psychologistActor(fixture: { readonly userId: string; readonly professionalId: string }): AuthActor {
+function psychologistActor(fixture: {
+  readonly userId: string;
+  readonly professionalId: string;
+}): AuthActor {
   return {
     userId: fixture.userId,
     roles: ["PSYCHOLOGIST"],
@@ -105,7 +108,10 @@ describe("clinical template service (spec 03, D8)", () => {
         { category: "SOAP_SNIPPET", title: "Sem seção", content: { text: "Nega febre." } },
         CLIENT_META,
       ),
-    ).rejects.toMatchObject({ statusCode: 422, userMessagePtBr: "Escolha a seção do trecho SOAP." });
+    ).rejects.toMatchObject({
+      statusCode: 422,
+      userMessagePtBr: "Escolha a seção do trecho SOAP.",
+    });
 
     await expect(
       createTemplate(
@@ -133,10 +139,19 @@ describe("clinical template service (spec 03, D8)", () => {
     const created = await createTemplate(
       scope,
       doctor,
-      { category: "SOAP_SNIPPET", title: "Exame normal", content: { section: "O", text: "BEG, corado." } },
+      {
+        category: "SOAP_SNIPPET",
+        title: "Exame normal",
+        content: { section: "O", text: "BEG, corado." },
+      },
       CLIENT_META,
     );
-    expect(created).toMatchObject({ scope: "PERSONAL", isOwn: true, canEdit: true, compatible: true });
+    expect(created).toMatchObject({
+      scope: "PERSONAL",
+      isOwn: true,
+      canEdit: true,
+      compatible: true,
+    });
 
     const updated = await updateTemplate(
       scope,
@@ -152,12 +167,23 @@ describe("clinical template service (spec 03, D8)", () => {
     const [audit] = await db
       .select()
       .from(auditLogs)
-      .where(and(eq(auditLogs.resourceId, created.id), eq(auditLogs.action, "CLINICAL_TEMPLATE_UPDATED")));
+      .where(
+        and(
+          eq(auditLogs.resourceId, created.id),
+          eq(auditLogs.action, "CLINICAL_TEMPLATE_UPDATED"),
+        ),
+      );
     expect(audit?.actorId).toBe(doctor.userId);
     expect(JSON.stringify(audit?.metadata)).not.toContain("BEG");
 
     await expect(
-      updateTemplate(scope, doctor, created.id, { content: { section: "O", text: "" } }, CLIENT_META),
+      updateTemplate(
+        scope,
+        doctor,
+        created.id,
+        { content: { section: "O", text: "" } },
+        CLIENT_META,
+      ),
     ).rejects.toMatchObject({ statusCode: 422, userMessagePtBr: "Informe o texto do trecho." });
   });
 
@@ -174,7 +200,9 @@ describe("clinical template service (spec 03, D8)", () => {
     await expect(
       updateTemplate(scope, colleague, own.id, { title: "Invasão" }, CLIENT_META),
     ).rejects.toBeInstanceOf(AuthorizationError);
-    await expect(deleteTemplate(scope, colleague, own.id, CLIENT_META)).rejects.toBeInstanceOf(AuthorizationError);
+    await expect(deleteTemplate(scope, colleague, own.id, CLIENT_META)).rejects.toBeInstanceOf(
+      AuthorizationError,
+    );
     expect(await auditCount(own.id, "ACCESS_DENIED")).toBe(2);
   });
 
@@ -182,7 +210,11 @@ describe("clinical template service (spec 03, D8)", () => {
     const original = await createTemplate(
       scope,
       doctor,
-      { category: "MEDICAL_CERTIFICATE", title: "Atestado 3 dias", content: { certificateKind: "AFASTAMENTO", daysOff: "3" } },
+      {
+        category: "MEDICAL_CERTIFICATE",
+        title: "Atestado 3 dias",
+        content: { certificateKind: "AFASTAMENTO", daysOff: "3" },
+      },
       CLIENT_META,
     );
     const copy = await duplicateTemplate(scope, doctor, original.id, CLIENT_META);
@@ -219,7 +251,11 @@ describe("clinical template service (spec 03, D8)", () => {
       createTemplate(
         scope,
         doctor,
-        { category: "PSYCHOLOGY_SESSION", title: "Indevido", content: { fields: { sessionEvolution: "x" } } },
+        {
+          category: "PSYCHOLOGY_SESSION",
+          title: "Indevido",
+          content: { fields: { sessionEvolution: "x" } },
+        },
         CLIENT_META,
       ),
     ).rejects.toBeInstanceOf(AuthorizationError);
@@ -231,7 +267,9 @@ describe("clinical template service (spec 03, D8)", () => {
         CLIENT_META,
       ),
     ).rejects.toBeInstanceOf(AuthorizationError);
-    await expect(deleteTemplate(scope, doctor, session.id, CLIENT_META)).rejects.toBeInstanceOf(AuthorizationError);
+    await expect(deleteTemplate(scope, doctor, session.id, CLIENT_META)).rejects.toBeInstanceOf(
+      AuthorizationError,
+    );
   });
 
   it("lists a row that no longer validates as incompatible, without content, and lets the author fix it", async () => {
@@ -248,7 +286,9 @@ describe("clinical template service (spec 03, D8)", () => {
     );
     const legacyId = legacy?.id ?? "";
 
-    const listed = (await listTemplates(scope, doctor)).find((template) => template.id === legacyId);
+    const listed = (await listTemplates(scope, doctor)).find(
+      (template) => template.id === legacyId,
+    );
     expect(listed).toMatchObject({ compatible: false, content: null });
 
     const fixed = await updateTemplate(

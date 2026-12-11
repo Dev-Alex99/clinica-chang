@@ -21,7 +21,9 @@ const DEFAULT_TITLE = "Laudo de Ultrassonografia";
  * exam definition (regions, values, computed values and chosen categories, spec 04, D8); for v1,
  * its free regions as before. `null` when the payload is not an ultrasound report.
  */
-export function ultrasoundDocumentPrefill(payload: SpecialtyPayload): UltrasoundDocumentPrefill | null {
+export function ultrasoundDocumentPrefill(
+  payload: SpecialtyPayload,
+): UltrasoundDocumentPrefill | null {
   if (payload.specialty !== "ULTRASSONOGRAFIA") {
     return null;
   }
@@ -43,7 +45,9 @@ export function ultrasoundDocumentPrefill(payload: SpecialtyPayload): Ultrasound
     };
   }
   const equipment = [payload.equipment, payload.probe]
-    .filter((value): value is string => value !== null && value !== undefined && value.trim().length > 0)
+    .filter(
+      (value): value is string => value !== null && value !== undefined && value.trim().length > 0,
+    )
     .join(" • ");
   return {
     title: payload.examType.trim() || DEFAULT_TITLE,
@@ -54,7 +58,9 @@ export function ultrasoundDocumentPrefill(payload: SpecialtyPayload): Ultrasound
       .map((item) => {
         const region = item.region.trim();
         const description = item.description.trim();
-        return region.length > 0 && description.length > 0 ? `${region}: ${description}` : description || region;
+        return region.length > 0 && description.length > 0
+          ? `${region}: ${description}`
+          : description || region;
       })
       .filter((line) => line.length > 0),
     impression: payload.conclusion ?? "",

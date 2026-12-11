@@ -6,11 +6,19 @@ import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { doctorActor, psychologistActor, secretaryActor } from "@/test/test-actors";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
-import type { EncounterGraph, ProfessionalFixture, TestClinic, TestDatabases } from "@/test/test-clinic";
+import type {
+  EncounterGraph,
+  ProfessionalFixture,
+  TestClinic,
+  TestDatabases,
+} from "@/test/test-clinic";
 import { getChartAccessStatus } from "./chart-access-service";
 import { openExamResultForReview } from "./exam-result-review-access";
 
-const META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-exam-result-review" };
+const META: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-exam-result-review",
+};
 
 describe("openExamResultForReview (spec 03, ticket 10)", () => {
   let databases: TestDatabases;
@@ -60,17 +68,25 @@ describe("openExamResultForReview (spec 03, ticket 10)", () => {
     const opened = await openExamResultForReview(clinic.scope, doctor, examOrderId, META);
 
     expect(opened).toMatchObject({ patientId, basis: "GRANT" });
-    expect(await getChartAccessStatus(clinic.scope, doctor, patientId)).toMatchObject({ basis: "GRANT" });
+    expect(await getChartAccessStatus(clinic.scope, doctor, patientId)).toMatchObject({
+      basis: "GRANT",
+    });
     const grants = await clinic.scope.run((tx) =>
       tx.select().from(chartAccessGrants).where(eq(chartAccessGrants.patientId, patientId)),
     );
     expect(grants).toHaveLength(1);
-    expect(grants[0]).toMatchObject({ userId: doctor.userId, reasonCode: "EXAM_RESULT_REVIEW", reasonNote: null });
+    expect(grants[0]).toMatchObject({
+      userId: doctor.userId,
+      reasonCode: "EXAM_RESULT_REVIEW",
+      reasonNote: null,
+    });
     const audits = await clinic.scope.run((tx) =>
       tx
         .select({ metadata: auditLogs.metadata })
         .from(auditLogs)
-        .where(and(eq(auditLogs.patientId, patientId), eq(auditLogs.action, "CHART_ACCESS_GRANTED"))),
+        .where(
+          and(eq(auditLogs.patientId, patientId), eq(auditLogs.action, "CHART_ACCESS_GRANTED")),
+        ),
     );
     expect(audits).toEqual([{ metadata: { reasonCode: "EXAM_RESULT_REVIEW", examOrderId } }]);
   });
@@ -82,7 +98,10 @@ describe("openExamResultForReview (spec 03, ticket 10)", () => {
     await openExamResultForReview(clinic.scope, doctor, examOrderId, META);
 
     const grants = await clinic.scope.run((tx) =>
-      tx.select({ id: chartAccessGrants.id }).from(chartAccessGrants).where(eq(chartAccessGrants.patientId, patientId)),
+      tx
+        .select({ id: chartAccessGrants.id })
+        .from(chartAccessGrants)
+        .where(eq(chartAccessGrants.patientId, patientId)),
     );
     expect(grants).toHaveLength(1);
   });
@@ -92,11 +111,15 @@ describe("openExamResultForReview (spec 03, ticket 10)", () => {
     const pending = await resultOf(graph.professionalId, "PENDING");
 
     for (const { examOrderId, patientId } of [foreign, pending]) {
-      await expect(openExamResultForReview(clinic.scope, doctor, examOrderId, META)).rejects.toMatchObject({
+      await expect(
+        openExamResultForReview(clinic.scope, doctor, examOrderId, META),
+      ).rejects.toMatchObject({
         statusCode: 403,
         code: "CHART_ACCESS_REASON_REQUIRED",
       });
-      expect(await getChartAccessStatus(clinic.scope, doctor, patientId)).toEqual({ basis: "NONE" });
+      expect(await getChartAccessStatus(clinic.scope, doctor, patientId)).toEqual({
+        basis: "NONE",
+      });
     }
   });
 
@@ -104,17 +127,22 @@ describe("openExamResultForReview (spec 03, ticket 10)", () => {
     const yesterday = new Date(Date.now() - 36 * 60 * 60 * 1000);
     const { patientId, examOrderId } = await resultOf(graph.professionalId, "REVIEWED", yesterday);
 
-    await expect(openExamResultForReview(clinic.scope, doctor, examOrderId, META)).rejects.toMatchObject({
+    await expect(
+      openExamResultForReview(clinic.scope, doctor, examOrderId, META),
+    ).rejects.toMatchObject({
       statusCode: 403,
       code: "CHART_ACCESS_REASON_REQUIRED",
     });
     expect(await getChartAccessStatus(clinic.scope, doctor, patientId)).toEqual({ basis: "NONE" });
   });
 
-  it("still opens an order the doctor reviewed today, as after \"Marcar como revisado\"", async () => {
+  it('still opens an order the doctor reviewed today, as after "Marcar como revisado"', async () => {
     const { patientId, examOrderId } = await resultOf(graph.professionalId, "REVIEWED", new Date());
 
-    expect(await openExamResultForReview(clinic.scope, doctor, examOrderId, META)).toMatchObject({ patientId, basis: "GRANT" });
+    expect(await openExamResultForReview(clinic.scope, doctor, examOrderId, META)).toMatchObject({
+      patientId,
+      basis: "GRANT",
+    });
   });
 
   it("refuses reception and psychologists with 403, and an unknown order with 404", async () => {
@@ -122,12 +150,19 @@ describe("openExamResultForReview (spec 03, ticket 10)", () => {
     const psychologist = await clinic.fixtures.professional({ councilType: "CRP" });
 
     await expect(
-      openExamResultForReview(clinic.scope, secretaryActor(await clinic.fixtures.user()), examOrderId, META),
+      openExamResultForReview(
+        clinic.scope,
+        secretaryActor(await clinic.fixtures.user()),
+        examOrderId,
+        META,
+      ),
     ).rejects.toMatchObject({ statusCode: 403 });
     await expect(
       openExamResultForReview(clinic.scope, psychologistActor(psychologist), examOrderId, META),
     ).rejects.toMatchObject({ statusCode: 403 });
-    await expect(openExamResultForReview(clinic.scope, doctor, generateUuidV7(), META)).rejects.toMatchObject({
+    await expect(
+      openExamResultForReview(clinic.scope, doctor, generateUuidV7(), META),
+    ).rejects.toMatchObject({
       statusCode: 404,
       code: "EXAM_ORDER_NOT_FOUND",
     });

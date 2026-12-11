@@ -25,7 +25,11 @@ import {
   saveProfessionalProfile,
 } from "./admin-user-professional";
 import type { ClinicProfessional } from "./admin-user-professional";
-import { adminUserIdSchema, AdminUserValidationError, updateAdminUserSchema } from "./admin-user-schemas";
+import {
+  adminUserIdSchema,
+  AdminUserValidationError,
+  updateAdminUserSchema,
+} from "./admin-user-schemas";
 import type { AdminUserSummary, UpdateAdminUserInput } from "./admin-user-schemas";
 
 type ParsedUpdate = ReturnType<typeof updateAdminUserSchema.parse>;
@@ -76,13 +80,19 @@ async function replaceClinicRoles(
     await tx
       .delete(userRoles)
       .where(
-        and(eq(userRoles.userId, userId), eq(userRoles.clinicId, tx.__tenant), inArray(userRoles.role, rolesToRemove)),
+        and(
+          eq(userRoles.userId, userId),
+          eq(userRoles.clinicId, tx.__tenant),
+          inArray(userRoles.role, rolesToRemove),
+        ),
       );
   }
   if (rolesToAdd.length > 0) {
     await tx
       .insert(userRoles)
-      .values(rolesToAdd.map((role) => ({ id: generateUuidV7(), userId, role, grantedBy: actor.userId })));
+      .values(
+        rolesToAdd.map((role) => ({ id: generateUuidV7(), userId, role, grantedBy: actor.userId })),
+      );
   }
 }
 
@@ -110,7 +120,8 @@ async function updateExistingProfessional(
         councilNumber,
         councilUf,
         rqeNumber,
-        defaultRoomId: parsed.defaultRoomId !== undefined ? parsed.defaultRoomId : existing.defaultRoomId,
+        defaultRoomId:
+          parsed.defaultRoomId !== undefined ? parsed.defaultRoomId : existing.defaultRoomId,
         signatureTitlePt,
         isActive: parsed.isActive ?? existing.isActive,
         updatedAt: new Date(),
@@ -203,7 +214,9 @@ async function endSharedMembership(
   member: AdminUserSummary,
   clientMeta: RequestClientMetadata,
 ): Promise<AdminUserSummary> {
-  await tx.delete(userRoles).where(and(eq(userRoles.userId, member.id), eq(userRoles.clinicId, tx.__tenant)));
+  await tx
+    .delete(userRoles)
+    .where(and(eq(userRoles.userId, member.id), eq(userRoles.clinicId, tx.__tenant)));
   if (member.professional !== null) {
     await tx
       .update(professionals)
@@ -243,7 +256,8 @@ export async function updateAdminUser(
   const validTargetId = adminUserIdSchema.parse(targetUserId);
   const parsed = updateAdminUserSchema.parse(input);
   assertNotLockingSelfOut(actor, validTargetId, parsed);
-  const nextPasswordHash = parsed.newPassword !== undefined ? await hashPassword(parsed.newPassword) : undefined;
+  const nextPasswordHash =
+    parsed.newPassword !== undefined ? await hashPassword(parsed.newPassword) : undefined;
 
   try {
     return await scope.run(async (tx) => {
@@ -270,21 +284,39 @@ export async function updateAdminUser(
           : {}),
       };
       if (Object.keys(accountChanges).length > 0) {
-        await tx.update(users).set({ ...accountChanges, updatedAt: now }).where(eq(users.id, validTargetId));
+        await tx
+          .update(users)
+          .set({ ...accountChanges, updatedAt: now })
+          .where(eq(users.id, validTargetId));
       }
 
-      const roles: Role[] = parsed.roles !== undefined ? Array.from(new Set(parsed.roles)) : [...member.roles];
+      const roles: Role[] =
+        parsed.roles !== undefined ? Array.from(new Set(parsed.roles)) : [...member.roles];
       if (parsed.roles !== undefined) {
         await replaceClinicRoles(tx, actor, validTargetId, member.roles, roles);
       }
 
-      await assertReferencesInClinic(tx, { defaultRoomId: parsed.defaultRoomId, specialtyIds: parsed.specialtyIds });
+      await assertReferencesInClinic(tx, {
+        defaultRoomId: parsed.defaultRoomId,
+        specialtyIds: parsed.specialtyIds,
+      });
       const fullName = parsed.fullName ?? member.fullName;
       const existingProfessional = await findClinicProfessional(tx, validTargetId);
       if (existingProfessional !== undefined) {
         await updateExistingProfessional(tx, existingProfessional, parsed, fullName);
-      } else if (roles.includes("DOCTOR") || roles.includes("PSYCHOLOGIST") || hasProfessionalEdits(parsed)) {
-        await createMissingProfessional(tx, validTargetId, parsed, roles, fullName, parsed.isActive ?? member.isActive);
+      } else if (
+        roles.includes("DOCTOR") ||
+        roles.includes("PSYCHOLOGIST") ||
+        hasProfessionalEdits(parsed)
+      ) {
+        await createMissingProfessional(
+          tx,
+          validTargetId,
+          parsed,
+          roles,
+          fullName,
+          parsed.isActive ?? member.isActive,
+        );
       }
 
       let revokedSessionsCount = 0;
@@ -311,7 +343,11 @@ export async function updateAdminUser(
         await recordAuditEvent(tx, { ...auditBase, action: "USER_UPDATED", metadata });
       }
       if (nextPasswordHash !== undefined) {
-        await recordAuditEvent(tx, { ...auditBase, action: "USER_PASSWORD_RESET", metadata: { revokedSessionsCount } });
+        await recordAuditEvent(tx, {
+          ...auditBase,
+          action: "USER_PASSWORD_RESET",
+          metadata: { revokedSessionsCount },
+        });
       }
 
       return requireMember(tx, validTargetId);

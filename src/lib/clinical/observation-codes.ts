@@ -1,5 +1,8 @@
 import { GYNECOLOGY_HISTORY_OBSERVATION_CODES } from "./gynecology-history-codes";
-import { SHIPPED_ULTRASOUND_EXAM_DEFINITIONS, ultrasoundObservationCodeSeeds } from "./ultrasound/exam-catalog";
+import {
+  SHIPPED_ULTRASOUND_EXAM_DEFINITIONS,
+  ultrasoundObservationCodeSeeds,
+} from "./ultrasound/exam-catalog";
 import { VITAL_SIGN_CODES, VITAL_SIGN_DEFINITIONS, VITAL_SIGN_SOURCES } from "./vital-sign-codes";
 import type { VitalSignCode } from "./vital-sign-codes";
 import { LAB_OBSERVATION_CODES } from "./lab-observation-codes";

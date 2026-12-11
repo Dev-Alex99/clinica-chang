@@ -7,12 +7,7 @@ import type { AuthActor, Role } from "@/lib/auth/roles";
 import { isTvDeviceStillPaired, touchTvDeviceLastSeen } from "@/lib/painel/tv-device-service";
 import type { ClinicTvDevice } from "@/lib/painel/tv-device-service";
 
-const PAINEL_ALLOWED_ROLES: readonly Role[] = [
-  "SECRETARY",
-  "ADMIN",
-  "DOCTOR",
-  "PSYCHOLOGIST",
-];
+const PAINEL_ALLOWED_ROLES: readonly Role[] = ["SECRETARY", "ADMIN", "DOCTOR", "PSYCHOLOGIST"];
 
 const PAINEL_CALL_STATUSES = ["CALLED", "IN_PROGRESS", "FINISHED"] as const;
 export type PainelCallStatus = (typeof PAINEL_CALL_STATUSES)[number];
@@ -99,10 +94,7 @@ function isPainelCallStatus(status: string): status is PainelCallStatus {
   return status === "CALLED" || status === "IN_PROGRESS" || status === "FINISHED";
 }
 
-async function queryPainelCalls(
-  tx: TenantTx,
-  now: Date,
-): Promise<PainelCallsPayload> {
+async function queryPainelCalls(tx: TenantTx, now: Date): Promise<PainelCallsPayload> {
   const { dateBahia, startUtc, endUtc } = getTodayBahiaUtcRange(now);
 
   const rows = await tx
@@ -139,9 +131,7 @@ async function queryPainelCalls(
 
     const socialName = row.patientSocialName?.trim();
     const fullDisplayName =
-      socialName !== undefined && socialName.length > 0
-        ? socialName
-        : row.patientFullName.trim();
+      socialName !== undefined && socialName.length > 0 ? socialName : row.patientFullName.trim();
 
     items.push({
       id: row.id,

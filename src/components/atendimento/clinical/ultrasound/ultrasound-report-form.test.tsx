@@ -43,10 +43,17 @@ function renderReport(
     "fetch",
     vi.fn<typeof fetch>(async (input) => {
       const data = String(input).startsWith("/api/v1/templates") ? templates : [];
-      return new Response(JSON.stringify({ data }), { status: 200, headers: { "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ data }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
     }),
   );
-  const initial: SpecialtyPayload = { specialty: "ULTRASSONOGRAFIA", schemaVersion: 2, values: newUltrasoundReportValues(definition) };
+  const initial: SpecialtyPayload = {
+    specialty: "ULTRASSONOGRAFIA",
+    schemaVersion: 2,
+    values: newUltrasoundReportValues(definition),
+  };
   const changes: SpecialtyPayload[] = [];
   function Harness() {
     return (
@@ -71,7 +78,8 @@ function renderReport(
 
 function lastValues(changes: readonly SpecialtyPayload[]) {
   const last = changes.at(-1);
-  if (last?.specialty !== "ULTRASSONOGRAFIA" || last.schemaVersion !== 2) throw new Error("Expected a v2 report");
+  if (last?.specialty !== "ULTRASSONOGRAFIA" || last.schemaVersion !== 2)
+    throw new Error("Expected a v2 report");
   return last.values;
 }
 
@@ -82,8 +90,15 @@ describe("generic ultrasound report renderer (spec 04, D8)", () => {
 
     const lesionsText = screen.getByRole("textbox", { name: "Achados — Lesões" });
     expect(lesionsText).toHaveProperty("value", "Ausência de lesões focais.");
-    await user.click(within(screen.getByRole("group", { name: "Frases para Lesões" })).getByRole("button", { name: "Lesões focais descritas abaixo." }));
-    expect(screen.getByRole("textbox", { name: "Achados — Lesões" })).toHaveProperty("value", "Lesões focais descritas abaixo.");
+    await user.click(
+      within(screen.getByRole("group", { name: "Frases para Lesões" })).getByRole("button", {
+        name: "Lesões focais descritas abaixo.",
+      }),
+    );
+    expect(screen.getByRole("textbox", { name: "Achados — Lesões" })).toHaveProperty(
+      "value",
+      "Lesões focais descritas abaixo.",
+    );
 
     const lesion = screen.getByRole("group", { name: "Lesão 1" });
     await user.type(within(lesion).getByRole("textbox", { name: "Comprimento (cm)" }), "2");
@@ -95,7 +110,9 @@ describe("generic ultrasound report renderer (spec 04, D8)", () => {
     await user.click(within(score).getByRole("radio", { name: "Sólida (2)" }));
     await user.click(within(score).getByRole("checkbox", { name: "Focos puntiformes (3)" }));
     expect(within(score).getByRole("status").textContent).toBe("Proposta: Nível 3 (5 pontos)");
-    const category = within(score).getByRole("combobox", { name: "Categoria — Escore de teste — Lesão 1" });
+    const category = within(score).getByRole("combobox", {
+      name: "Categoria — Escore de teste — Lesão 1",
+    });
     expect(category).toHaveProperty("value", "L3");
 
     await user.selectOptions(category, "L2");
@@ -111,7 +128,12 @@ describe("generic ultrasound report renderer (spec 04, D8)", () => {
       ]),
     );
     expect(values.classifications).toEqual([
-      { classificationId: "lesion_score", item: 1, answers: { composition: ["SOLID"], foci: ["PUNCTATE"] }, category: "L2" },
+      {
+        classificationId: "lesion_score",
+        item: 1,
+        answers: { composition: ["SOLID"], foci: ["PUNCTATE"] },
+        category: "L2",
+      },
     ]);
     expect(specialtyPayloadSchema.safeParse(changes.at(-1)).success).toBe(true);
   });
@@ -122,33 +144,64 @@ describe("generic ultrasound report renderer (spec 04, D8)", () => {
 
     const lesion = screen.getByRole("group", { name: "Lesão 1" });
     const vascularity = within(lesion).getByRole("combobox", { name: "Vascularização ao Doppler" });
-    expect(within(vascularity).getAllByRole("option").map((option) => option.textContent)).toEqual(["Não informado", "Ausente", "Presente"]);
+    expect(
+      within(vascularity)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["Não informado", "Ausente", "Presente"]);
     await user.selectOptions(vascularity, "PRESENT");
-    expect(lastValues(changes).codedValues).toEqual([{ fieldId: "lesion_vascularity", item: 1, code: "PRESENT" }]);
+    expect(lastValues(changes).codedValues).toEqual([
+      { fieldId: "lesion_vascularity", item: 1, code: "PRESENT" },
+    ]);
     expect(specialtyPayloadSchema.safeParse(changes.at(-1)).success).toBe(true);
 
-    await user.selectOptions(within(screen.getByRole("group", { name: "Lesão 1" })).getByRole("combobox", { name: "Vascularização ao Doppler" }), "");
+    await user.selectOptions(
+      within(screen.getByRole("group", { name: "Lesão 1" })).getByRole("combobox", {
+        name: "Vascularização ao Doppler",
+      }),
+      "",
+    );
     expect(lastValues(changes).codedValues).toEqual([]);
   });
 
   it("proposes a categorical grade from threshold rules while the values are typed; the doctor's choice stays", async () => {
     const user = userEvent.setup();
     const { changes } = renderReport([], undefined, DOPPLER_CAROTID_VERTEBRAL_V1);
-    const grade = () => screen.getByRole("group", { name: "Grau de estenose da ACI direita (critérios SRU 2003)" });
+    const grade = () =>
+      screen.getByRole("group", { name: "Grau de estenose da ACI direita (critérios SRU 2003)" });
 
-    expect(within(grade()).getByRole("status").textContent).toBe("Proposta: informe as medidas e achados usados pelos critérios.");
+    expect(within(grade()).getByRole("status").textContent).toBe(
+      "Proposta: informe as medidas e achados usados pelos critérios.",
+    );
     await user.type(screen.getByRole("textbox", { name: "ACI direita — VPS (cm/s)" }), "300");
     // A velocity alone proposes nothing: the 50–69% and ≥ 70% grades need a visible plaque (review N22).
-    expect(within(grade()).getByRole("status").textContent).toBe("Proposta: informe as medidas e achados usados pelos critérios.");
-    await user.selectOptions(screen.getByRole("combobox", { name: "ACI direita — placa ou espessamento intimal visível" }), "PRESENT");
-    expect(within(grade()).getByRole("status").textContent).toBe("Proposta pelos critérios: Estenose ≥ 70%, sem suboclusão");
-    const category = within(grade()).getByRole("combobox", { name: "Categoria — Grau de estenose da ACI direita (critérios SRU 2003)" });
+    expect(within(grade()).getByRole("status").textContent).toBe(
+      "Proposta: informe as medidas e achados usados pelos critérios.",
+    );
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "ACI direita — placa ou espessamento intimal visível" }),
+      "PRESENT",
+    );
+    expect(within(grade()).getByRole("status").textContent).toBe(
+      "Proposta pelos critérios: Estenose ≥ 70%, sem suboclusão",
+    );
+    const category = within(grade()).getByRole("combobox", {
+      name: "Categoria — Grau de estenose da ACI direita (critérios SRU 2003)",
+    });
     expect(category).toHaveProperty("value", "GE70");
 
     await user.selectOptions(category, "NEAR_OCCLUSION");
-    await user.type(screen.getByRole("textbox", { name: "ACI direita — VPS (cm/s)" }), "{Backspace}{Backspace}");
+    await user.type(
+      screen.getByRole("textbox", { name: "ACI direita — VPS (cm/s)" }),
+      "{Backspace}{Backspace}",
+    );
     expect(lastValues(changes).classifications).toEqual([
-      { classificationId: "right_ica_stenosis", item: null, answers: {}, category: "NEAR_OCCLUSION" },
+      {
+        classificationId: "right_ica_stenosis",
+        item: null,
+        answers: {},
+        category: "NEAR_OCCLUSION",
+      },
     ]);
   });
 
@@ -157,7 +210,9 @@ describe("generic ultrasound report renderer (spec 04, D8)", () => {
     const { changes } = renderReport([], { ageDays: 12_000, sex: "FEMALE" }, OBSTETRIC_V2);
 
     await user.type(screen.getByLabelText("Data da última menstruação (DUM)"), "2026-07-01");
-    await user.click(screen.getByRole("button", { name: "Data do exame: usar a data da consulta (11/12/2026)" }));
+    await user.click(
+      screen.getByRole("button", { name: "Data do exame: usar a data da consulta (11/12/2026)" }),
+    );
     expect(lastValues(changes).dates).toEqual({ lmp: "2026-07-01", exam_date: "2026-12-11" });
     expect(screen.getByText("23 semanas e 2 dias; DPP 07/04/2027")).toBeDefined();
     expect(screen.getByText("IG pela biometria (DBP, CC, CA, CF; Hadlock):")).toBeDefined();
@@ -166,13 +221,17 @@ describe("generic ultrasound report renderer (spec 04, D8)", () => {
 
   it("offers the obstetric exam type only to a female patient", () => {
     renderReport([], { ageDays: 12_000, sex: "MALE" });
-    const maleOptions = within(screen.getByRole("combobox", { name: "Tipo de exame" })).getAllByRole("option");
+    const maleOptions = within(
+      screen.getByRole("combobox", { name: "Tipo de exame" }),
+    ).getAllByRole("option");
     expect(maleOptions.map((option) => option.getAttribute("value"))).not.toContain("obstetric@2");
     expect(maleOptions.map((option) => option.getAttribute("value"))).toContain("thyroid@1");
     cleanup();
 
     renderReport([], { ageDays: 12_000, sex: "FEMALE" });
-    const femaleOptions = within(screen.getByRole("combobox", { name: "Tipo de exame" })).getAllByRole("option");
+    const femaleOptions = within(
+      screen.getByRole("combobox", { name: "Tipo de exame" }),
+    ).getAllByRole("option");
     expect(femaleOptions.map((option) => option.getAttribute("value"))).toContain("obstetric@2");
   });
 
@@ -188,8 +247,13 @@ describe("generic ultrasound report renderer (spec 04, D8)", () => {
     expect(changes).toHaveLength(before);
 
     await user.selectOptions(screen.getByRole("combobox", { name: "Tipo de exame" }), "thyroid@1");
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Substituir" }));
-    expect(lastValues(changes)).toMatchObject({ examTemplateKey: "thyroid", impression: "Glândula tireoide de aspecto ultrassonográfico normal." });
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Substituir" }),
+    );
+    expect(lastValues(changes)).toMatchObject({
+      examTemplateKey: "thyroid",
+      impression: "Glândula tireoide de aspecto ultrassonográfico normal.",
+    });
     expect(screen.getByRole("textbox", { name: "Achados — Lobo Direito" })).toBeDefined();
   });
 
@@ -201,14 +265,20 @@ describe("generic ultrasound report renderer (spec 04, D8)", () => {
         findings: ["Lesões: Lesão cística simples.", "Lesão 1 — Comprimento: 2,0 cm"],
         impression: "Lesão cística de aspecto benigno.",
       }),
-      templateDto("t2", "Abdome normal", { examTemplateKey: "abdomen_total", findings: ["Fígado: Normal."] }),
+      templateDto("t2", "Abdome normal", {
+        examTemplateKey: "abdomen_total",
+        findings: ["Fígado: Normal."],
+      }),
     ]);
 
     await user.click(await screen.findByRole("button", { name: "Lesão cística" }));
 
     expect(screen.queryByRole("button", { name: "Abdome normal" })).toBeNull();
     expect(lastValues(changes)).toMatchObject({
-      findingsByRegion: { general: "Estruturas de aspecto habitual.", lesions: "Lesão cística simples." },
+      findingsByRegion: {
+        general: "Estruturas de aspecto habitual.",
+        lesions: "Lesão cística simples.",
+      },
       measurements: [],
       impression: "Lesão cística de aspecto benigno.",
     });
@@ -217,7 +287,10 @@ describe("generic ultrasound report renderer (spec 04, D8)", () => {
   it("also offers a spec-03 personal template that declares no exam type (review N29)", async () => {
     const user = userEvent.setup();
     const { changes } = renderReport([
-      templateDto("t3", "Laudo antigo", { findings: ["Lesões: Sem lesões focais."], impression: "Exame sem alterações." }),
+      templateDto("t3", "Laudo antigo", {
+        findings: ["Lesões: Sem lesões focais."],
+        impression: "Exame sem alterações.",
+      }),
     ]);
 
     await user.click(await screen.findByRole("button", { name: "Laudo antigo" }));

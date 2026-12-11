@@ -11,7 +11,10 @@ export interface PsychologySessionHistoryProps {
 }
 
 /** "Sessões Anteriores": the psychologist's own earlier sessions, decrypted for her only. */
-export function PsychologySessionHistory({ previousRecords, isLoadingData }: PsychologySessionHistoryProps) {
+export function PsychologySessionHistory({
+  previousRecords,
+  isLoadingData,
+}: PsychologySessionHistoryProps) {
   const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null);
   return (
     <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-4 shadow-xs">
@@ -42,9 +45,7 @@ export function PsychologySessionHistory({ previousRecords, isLoadingData }: Psy
               >
                 <button
                   type="button"
-                  onClick={() =>
-                    setExpandedHistoryId((prev) => (prev === rec.id ? null : rec.id))
-                  }
+                  onClick={() => setExpandedHistoryId((prev) => (prev === rec.id ? null : rec.id))}
                   className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left"
                 >
                   <div>
@@ -77,15 +78,11 @@ export function PsychologySessionHistory({ previousRecords, isLoadingData }: Psy
                   <div className="space-y-2 border-t border-slate-200 bg-white px-3 py-2.5 text-xs text-[#263547]">
                     <div>
                       <p className="font-semibold text-[#1E7A84]">Demanda / Queixa</p>
-                      <p className="mt-0.5 whitespace-pre-wrap">
-                        {rec.content.demandOrComplaint}
-                      </p>
+                      <p className="mt-0.5 whitespace-pre-wrap">{rec.content.demandOrComplaint}</p>
                     </div>
                     <div>
                       <p className="font-semibold text-[#1E7A84]">Evolução</p>
-                      <p className="mt-0.5 whitespace-pre-wrap">
-                        {rec.content.sessionEvolution}
-                      </p>
+                      <p className="mt-0.5 whitespace-pre-wrap">{rec.content.sessionEvolution}</p>
                     </div>
                     {rec.content.therapeuticPlan !== undefined &&
                       rec.content.therapeuticPlan !== null && (
@@ -100,26 +97,20 @@ export function PsychologySessionHistory({ previousRecords, isLoadingData }: Psy
                       rec.content.interventions !== null && (
                         <div>
                           <p className="font-semibold text-[#1E7A84]">Intervenções</p>
-                          <p className="mt-0.5 whitespace-pre-wrap">
-                            {rec.content.interventions}
-                          </p>
+                          <p className="mt-0.5 whitespace-pre-wrap">{rec.content.interventions}</p>
                         </div>
                       )}
                     {rec.content.riskAssessment !== undefined &&
                       rec.content.riskAssessment !== null && (
                         <div>
                           <p className="font-semibold text-[#1E7A84]">Avaliação de Risco</p>
-                          <p className="mt-0.5 whitespace-pre-wrap">
-                            {rec.content.riskAssessment}
-                          </p>
+                          <p className="mt-0.5 whitespace-pre-wrap">{rec.content.riskAssessment}</p>
                         </div>
                       )}
                     {rec.content.nextSessionFocus !== undefined &&
                       rec.content.nextSessionFocus !== null && (
                         <div>
-                          <p className="font-semibold text-[#1E7A84]">
-                            Foco da Próxima Sessão
-                          </p>
+                          <p className="font-semibold text-[#1E7A84]">Foco da Próxima Sessão</p>
                           <p className="mt-0.5 whitespace-pre-wrap">
                             {rec.content.nextSessionFocus}
                           </p>
@@ -132,10 +123,7 @@ export function PsychologySessionHistory({ previousRecords, isLoadingData }: Psy
                         </p>
                         <ul className="mt-1 space-y-1.5">
                           {rec.addendums.map((add) => (
-                            <li
-                              key={add.id}
-                              className="rounded-lg bg-slate-50 p-2 text-[11px]"
-                            >
+                            <li key={add.id} className="rounded-lg bg-slate-50 p-2 text-[11px]">
                               <span className="font-semibold tabular-nums text-[#1E7A84]">
                                 {formatDateTimeBahia(add.createdAt)}
                               </span>

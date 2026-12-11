@@ -10,7 +10,10 @@ import type { InvitationDependencies } from "@/lib/invitations/invitation-accept
 import { inviteClinicMember } from "@/lib/invitations/invitation-service";
 import type { TestClinic, TestDatabases } from "./test-clinic";
 
-const META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-member-invitation" };
+const META: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-member-invitation",
+};
 
 /** New password and the current one, for an account that joins while already in another clinic. */
 export interface JoiningCredentials {
@@ -39,14 +42,22 @@ export async function addMemberByInvitation(
     throw new Error("The invited account does not exist");
   }
 
-  await databases.owner.update(users).set({ mustChangePassword: false }).where(eq(users.id, account.id));
+  await databases.owner
+    .update(users)
+    .set({ mustChangePassword: false })
+    .where(eq(users.id, account.id));
   const session = await createSession(account.id, null, null, databases.app);
   const deps: InvitationDependencies = {
     db: databases.app,
     limiter: () => Promise.resolve({ allowed: true, count: 1, remaining: 1, retryAfterSeconds: 0 }),
     clock: () => new Date(),
   };
-  const outcome = await acceptClinicInvitation(session.token, { code: invitation.code, ...credentials }, META, deps);
+  const outcome = await acceptClinicInvitation(
+    session.token,
+    { code: invitation.code, ...credentials },
+    META,
+    deps,
+  );
   await databases.owner
     .update(users)
     .set({ mustChangePassword: account.mustChangePassword })

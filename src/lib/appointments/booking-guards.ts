@@ -53,7 +53,10 @@ async function findBlockingReason(
     .from(scheduleBlocks)
     .where(
       and(
-        or(isNull(scheduleBlocks.professionalId), eq(scheduleBlocks.professionalId, professionalId)),
+        or(
+          isNull(scheduleBlocks.professionalId),
+          eq(scheduleBlocks.professionalId, professionalId),
+        ),
         lte(scheduleBlocks.startDate, to.date),
         gte(scheduleBlocks.endDate, from.date),
       ),
@@ -120,9 +123,7 @@ export interface BookingSlot {
  * waives the professional's own overlapping appointments and working hours.
  */
 export async function assertSlotBookable(tx: TenantTx, slot: BookingSlot): Promise<void> {
-  await tx.execute(
-    sql`SELECT pg_advisory_xact_lock(hashtextextended(${slot.professionalId}, 0))`,
-  );
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${slot.professionalId}, 0))`);
 
   const reason = await findBlockingReason(tx, slot.professionalId, slot.start, slot.end);
   if (reason !== null) {

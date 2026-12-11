@@ -28,9 +28,7 @@ interface AtendimentoEncounterPageProps {
   readonly params: Promise<{ readonly encounterId: string }>;
 }
 
-export default async function AtendimentoEncounterPage({
-  params,
-}: AtendimentoEncounterPageProps) {
+export default async function AtendimentoEncounterPage({ params }: AtendimentoEncounterPageProps) {
   const { encounterId } = await params;
 
   const tenant = await requireTenantPageContext();

@@ -43,131 +43,130 @@ function formatZodIssues(error: ZodError): Array<{ path: string; message: string
   }));
 }
 
-export const PATCH = apiHandler("PATCH /api/v1/appointments/[id]", async (
-  request: NextRequest,
-  context: { params: Promise<{ id: string }> },
-): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
+export const PATCH = apiHandler(
+  "PATCH /api/v1/appointments/[id]",
+  async (
+    request: NextRequest,
+    context: { params: Promise<{ id: string }> },
+  ): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const { actor, scope } = tenant;
 
-  let rawBody: unknown;
-  try {
-    rawBody = await request.json();
-  } catch {
-    return NextResponse.json(
-      {
-        error: {
-          code: "INVALID_JSON",
-          message: "Corpo da requisição JSON inválido.",
-        },
-      },
-      { status: 400, headers: NO_STORE_HEADERS },
-    );
-  }
-
-  try {
-    const rawParams = await context.params;
-    const { id } = appointmentIdParamSchema.parse(rawParams);
-    const parsedBody = updateAppointmentSchema.parse(rawBody);
-    const clientMeta = extractRequestClientMetadata(request.headers);
-
-    const updated = await updateAppointment(scope, actor, id, parsedBody, clientMeta);
-
-    return NextResponse.json(
-      { data: updated },
-      { status: 200, headers: NO_STORE_HEADERS },
-    );
-  } catch (error: unknown) {
-    if (error instanceof AuthorizationError) {
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
       return NextResponse.json(
         {
           error: {
-            code: error.code,
-            message: error.userMessagePtBr,
+            code: "INVALID_JSON",
+            message: "Corpo da requisição JSON inválido.",
           },
         },
-        { status: 403, headers: NO_STORE_HEADERS },
+        { status: 400, headers: NO_STORE_HEADERS },
       );
     }
 
-    if (error instanceof ZodError) {
-      return NextResponse.json(
-        {
-          error: {
-            code: "VALIDATION_ERROR",
-            message: "Dados de atualização do agendamento inválidos.",
-            issues: formatZodIssues(error),
-          },
-        },
-        { status: 422, headers: NO_STORE_HEADERS },
-      );
-    }
+    try {
+      const rawParams = await context.params;
+      const { id } = appointmentIdParamSchema.parse(rawParams);
+      const parsedBody = updateAppointmentSchema.parse(rawBody);
+      const clientMeta = extractRequestClientMetadata(request.headers);
 
-    if (error instanceof AppointmentValidationError) {
-      return NextResponse.json(
-        {
-          error: {
-            code: error.code,
-            message: error.userMessagePtBr,
-          },
-        },
-        { status: 422, headers: NO_STORE_HEADERS },
-      );
-    }
+      const updated = await updateAppointment(scope, actor, id, parsedBody, clientMeta);
 
-    if (error instanceof AppointmentNotFoundError) {
-      return NextResponse.json(
-        {
-          error: {
-            code: error.code,
-            message: error.userMessagePtBr,
+      return NextResponse.json({ data: updated }, { status: 200, headers: NO_STORE_HEADERS });
+    } catch (error: unknown) {
+      if (error instanceof AuthorizationError) {
+        return NextResponse.json(
+          {
+            error: {
+              code: error.code,
+              message: error.userMessagePtBr,
+            },
           },
-        },
-        { status: 404, headers: NO_STORE_HEADERS },
-      );
-    }
+          { status: 403, headers: NO_STORE_HEADERS },
+        );
+      }
 
-    if (error instanceof ScheduleConflictError) {
-      return NextResponse.json(
-        {
-          error: {
-            code: error.code,
-            message: error.userMessagePtBr,
-            conflictingAppointmentId: error.conflictingAppointmentId,
+      if (error instanceof ZodError) {
+        return NextResponse.json(
+          {
+            error: {
+              code: "VALIDATION_ERROR",
+              message: "Dados de atualização do agendamento inválidos.",
+              issues: formatZodIssues(error),
+            },
           },
-        },
-        { status: 409, headers: NO_STORE_HEADERS },
-      );
-    }
+          { status: 422, headers: NO_STORE_HEADERS },
+        );
+      }
 
-    if (error instanceof InvalidAppointmentTransitionError) {
-      return NextResponse.json(
-        {
-          error: {
-            code: error.code,
-            message: error.userMessagePtBr,
+      if (error instanceof AppointmentValidationError) {
+        return NextResponse.json(
+          {
+            error: {
+              code: error.code,
+              message: error.userMessagePtBr,
+            },
           },
-        },
-        { status: 409, headers: NO_STORE_HEADERS },
-      );
-    }
+          { status: 422, headers: NO_STORE_HEADERS },
+        );
+      }
 
-    if (extractPgErrorCode(error) === "23503") {
-      return NextResponse.json(
-        {
-          error: {
-            code: "INVALID_REFERENCE",
-            message:
-              "Referência inválida: profissional, especialidade ou sala não encontrado.",
+      if (error instanceof AppointmentNotFoundError) {
+        return NextResponse.json(
+          {
+            error: {
+              code: error.code,
+              message: error.userMessagePtBr,
+            },
           },
-        },
-        { status: 422, headers: NO_STORE_HEADERS },
-      );
-    }
+          { status: 404, headers: NO_STORE_HEADERS },
+        );
+      }
 
-    throw error;
-  }
-});
+      if (error instanceof ScheduleConflictError) {
+        return NextResponse.json(
+          {
+            error: {
+              code: error.code,
+              message: error.userMessagePtBr,
+              conflictingAppointmentId: error.conflictingAppointmentId,
+            },
+          },
+          { status: 409, headers: NO_STORE_HEADERS },
+        );
+      }
+
+      if (error instanceof InvalidAppointmentTransitionError) {
+        return NextResponse.json(
+          {
+            error: {
+              code: error.code,
+              message: error.userMessagePtBr,
+            },
+          },
+          { status: 409, headers: NO_STORE_HEADERS },
+        );
+      }
+
+      if (extractPgErrorCode(error) === "23503") {
+        return NextResponse.json(
+          {
+            error: {
+              code: "INVALID_REFERENCE",
+              message: "Referência inválida: profissional, especialidade ou sala não encontrado.",
+            },
+          },
+          { status: 422, headers: NO_STORE_HEADERS },
+        );
+      }
+
+      throw error;
+    }
+  },
+);

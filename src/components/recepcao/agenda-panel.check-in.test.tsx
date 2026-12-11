@@ -82,8 +82,14 @@ describe("Agenda check-in (spec 03, backlog candidate of D3)", () => {
       vi.fn<typeof fetch>(async (input) => {
         const url = new URL(String(input), "http://localhost");
         const date = url.searchParams.get("date") ?? today;
-        const body = url.pathname === "/api/v1/appointments/slots" ? dayGrid(date, date === tomorrow ? "Bruno Amanhã" : "Ana Hoje") : { data: [] };
-        return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+        const body =
+          url.pathname === "/api/v1/appointments/slots"
+            ? dayGrid(date, date === tomorrow ? "Bruno Amanhã" : "Ana Hoje")
+            : { data: [] };
+        return new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
       }),
     );
     const user = userEvent.setup();

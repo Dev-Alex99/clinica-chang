@@ -4,7 +4,10 @@ import { authorizeUserChange } from "@/lib/admin/admin-user-access";
 import { listAuditLogs } from "@/lib/admin/audit-console-service";
 import { authorizeClinicConfigChange } from "@/lib/admin/clinic-catalog-errors";
 import { getClinicSettings, updateClinicSettings } from "@/lib/admin/clinic-settings-service";
-import { exportDailyOperationalReportCsv, getDailyOperationalReport } from "@/lib/admin/reports-service";
+import {
+  exportDailyOperationalReportCsv,
+  getDailyOperationalReport,
+} from "@/lib/admin/reports-service";
 import { createRoom, deleteRoom, toggleRoomActive, updateRoom } from "@/lib/admin/rooms-service";
 import { createSpecialty, deleteSpecialty, updateSpecialty } from "@/lib/admin/specialties-service";
 import {
@@ -48,7 +51,8 @@ export const ADMIN_PROBES: readonly ServiceProbe[] = [
     scenario: "authorizes a configuration change of its own admin",
     expect: "noLeak",
     withoutPositiveControl: "an authorization check returns nothing",
-    run: (w) => authorizeClinicConfigChange(w.scope, w.actors.admin, "update", META, "Sonda de isolamento"),
+    run: (w) =>
+      authorizeClinicConfigChange(w.scope, w.actors.admin, "update", META, "Sonda de isolamento"),
   },
   {
     operation: listAuditLogs,
@@ -60,7 +64,8 @@ export const ADMIN_PROBES: readonly ServiceProbe[] = [
     operation: listAuditLogs,
     scenario: "filters the audit trail by the other clinic's patient",
     expect: "noLeak",
-    run: (w) => listAuditLogs(w.scope, w.actors.admin, { patientId: w.target.patientId, limit: 200 }),
+    run: (w) =>
+      listAuditLogs(w.scope, w.actors.admin, { patientId: w.target.patientId, limit: 200 }),
   },
   {
     operation: getClinicSettings,
@@ -112,7 +117,14 @@ export const ADMIN_PROBES: readonly ServiceProbe[] = [
     operation: updateRoom,
     scenario: "renames the other clinic's room",
     expect: "notFound",
-    run: (w) => updateRoom(w.scope, w.actors.admin, w.target.roomId, { name: `Sala Sonda ${unique()}` }, META),
+    run: (w) =>
+      updateRoom(
+        w.scope,
+        w.actors.admin,
+        w.target.roomId,
+        { name: `Sala Sonda ${unique()}` },
+        META,
+      ),
   },
   {
     operation: toggleRoomActive,
@@ -131,14 +143,21 @@ export const ADMIN_PROBES: readonly ServiceProbe[] = [
     scenario: "creates a specialty of its own",
     expect: "noLeak",
     withoutPositiveControl: "a new specialty names no other row",
-    run: (w) => createSpecialty(w.scope, w.actors.admin, { name: `Especialidade Sonda ${unique()}` }, META),
+    run: (w) =>
+      createSpecialty(w.scope, w.actors.admin, { name: `Especialidade Sonda ${unique()}` }, META),
   },
   {
     operation: updateSpecialty,
     scenario: "renames the other clinic's specialty",
     expect: "notFound",
     run: (w) =>
-      updateSpecialty(w.scope, w.actors.admin, w.target.specialtyId, { name: `Especialidade ${unique()}` }, META),
+      updateSpecialty(
+        w.scope,
+        w.actors.admin,
+        w.target.specialtyId,
+        { name: `Especialidade ${unique()}` },
+        META,
+      ),
   },
   {
     operation: deleteSpecialty,
@@ -200,7 +219,12 @@ export const ADMIN_PROBES: readonly ServiceProbe[] = [
       const invited = await inviteClinicMember(
         w.scope,
         w.actors.admin,
-        { identifier: w.target.doctorEmail, fullName: "Nome Sonda", password: PROBE_PASSWORD, roles: ["SECRETARY"] },
+        {
+          identifier: w.target.doctorEmail,
+          fullName: "Nome Sonda",
+          password: PROBE_PASSWORD,
+          roles: ["SECRETARY"],
+        },
         META,
       );
       if (await isClinicMember(w.scope, w.target.doctorUserId)) {
@@ -245,13 +269,21 @@ export const ADMIN_PROBES: readonly ServiceProbe[] = [
     operation: updateAdminUser,
     scenario: "renames the other clinic's doctor",
     expect: "notFound",
-    run: (w) => updateAdminUser(w.scope, w.actors.admin, w.target.doctorUserId, { fullName: "Nome Sonda" }, META),
+    run: (w) =>
+      updateAdminUser(
+        w.scope,
+        w.actors.admin,
+        w.target.doctorUserId,
+        { fullName: "Nome Sonda" },
+        META,
+      ),
   },
   {
     operation: updateAdminUser,
     scenario: "deactivates the other clinic's secretary",
     expect: "notFound",
-    run: (w) => updateAdminUser(w.scope, w.actors.admin, w.target.secretaryUserId, { isActive: false }, META),
+    run: (w) =>
+      updateAdminUser(w.scope, w.actors.admin, w.target.secretaryUserId, { isActive: false }, META),
   },
   {
     operation: updateAdminUser,

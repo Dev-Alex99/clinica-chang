@@ -4,9 +4,7 @@ export const psychologyRecordIdParamSchema = z
   .string()
   .uuid("ID do registro psicológico inválido.");
 
-export const psychologyPatientIdParamSchema = z
-  .string()
-  .uuid("ID do paciente inválido.");
+export const psychologyPatientIdParamSchema = z.string().uuid("ID do paciente inválido.");
 
 const optionalNullableText = (maxLength: number) =>
   z

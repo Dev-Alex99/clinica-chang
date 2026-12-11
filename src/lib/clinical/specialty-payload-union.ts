@@ -32,8 +32,15 @@ export function payloadVariant<
   UnknownKeys extends z.UnknownKeysParam,
 >(
   schema: z.ZodObject<Shape, UnknownKeys>,
-): PayloadVariant<z.output<z.ZodObject<Shape, UnknownKeys>>, z.input<z.ZodObject<Shape, UnknownKeys>>> {
-  return { specialty: schema.shape.specialty.value, schemaVersion: schema.shape.schemaVersion.value, schema };
+): PayloadVariant<
+  z.output<z.ZodObject<Shape, UnknownKeys>>,
+  z.input<z.ZodObject<Shape, UnknownKeys>>
+> {
+  return {
+    specialty: schema.shape.specialty.value,
+    schemaVersion: schema.shape.schemaVersion.value,
+    schema,
+  };
 }
 
 /** The envelope of every payload version after 1: the form's fields live under `values`. */
@@ -92,8 +99,16 @@ export function specialtyPayloadUnion<Output, Input = Output>(
     if (variant === undefined) {
       ctx.addIssue(
         specialties.has(specialty)
-          ? { code: z.ZodIssueCode.custom, path: ["schemaVersion"], message: "Versão do formulário não suportada." }
-          : { code: z.ZodIssueCode.custom, path: ["specialty"], message: "Especialidade do formulário inválida." },
+          ? {
+              code: z.ZodIssueCode.custom,
+              path: ["schemaVersion"],
+              message: "Versão do formulário não suportada.",
+            }
+          : {
+              code: z.ZodIssueCode.custom,
+              path: ["specialty"],
+              message: "Especialidade do formulário inválida.",
+            },
       );
       return z.NEVER;
     }

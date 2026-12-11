@@ -3,7 +3,12 @@ import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
 import { generateUuidV7 } from "@/db/uuid";
 import { OBSERVATION_CODE_SEEDS } from "@/lib/clinical/observation-codes";
-import { databaseAtMigration, dropDatabase, migrateToLatest, migrationDatabaseUrl } from "@/test/migration-database";
+import {
+  databaseAtMigration,
+  dropDatabase,
+  migrateToLatest,
+  migrationDatabaseUrl,
+} from "@/test/migration-database";
 
 /** Last migration before 0050: allergies had no verification. */
 const BEFORE_TAG = "0049_observations";
@@ -20,11 +25,10 @@ const ids = {
 
 async function seed(client: Client): Promise<void> {
   const clinic = LEGACY_CLINIC_ID;
-  await client.query(`INSERT INTO users (id, email, password_hash, full_name) VALUES ($1, $2, $3, 'Dra. Alergia')`, [
-    ids.userId,
-    `allergy-verification.${ids.userId}@clinicachang.local`,
-    DUMMY_HASH,
-  ]);
+  await client.query(
+    `INSERT INTO users (id, email, password_hash, full_name) VALUES ($1, $2, $3, 'Dra. Alergia')`,
+    [ids.userId, `allergy-verification.${ids.userId}@clinicachang.local`, DUMMY_HASH],
+  );
   await client.query(
     `INSERT INTO professionals (id, clinic_id, user_id, council_type, council_number, cbo_code, signature_title_pt)
      VALUES ($1, $2, $3, 'CRM', '76543', '225110', 'Médica')`,
@@ -70,7 +74,9 @@ describe("0050: allergy verification, the insect category and the prick wheal co
       [ids.patientId],
     );
     expect(result.rows).toEqual(
-      [ids.activeAllergy, ids.resolvedAllergy].sort().map((id) => ({ id, verification: "CONFIRMED" })),
+      [ids.activeAllergy, ids.resolvedAllergy]
+        .sort()
+        .map((id) => ({ id, verification: "CONFIRMED" })),
     );
   });
 
@@ -78,7 +84,15 @@ describe("0050: allergy verification, the insect category and the prick wheal co
     const result = await client.query<{ labels: string[] }>(
       "SELECT enum_range(NULL::allergy_category)::text[] AS labels",
     );
-    expect(result.rows[0]?.labels).toEqual(["MEDICATION", "FOOD", "ENVIRONMENTAL", "LATEX", "CONTRAST", "INSECT", "OTHER"]);
+    expect(result.rows[0]?.labels).toEqual([
+      "MEDICATION",
+      "FOOD",
+      "ENVIRONMENTAL",
+      "LATEX",
+      "CONTRAST",
+      "INSECT",
+      "OTHER",
+    ]);
   });
 
   it("ships the PRICK_WHEAL_MM code as the repository declares it", async () => {
@@ -96,15 +110,17 @@ describe("0050: allergy verification, the insect category and the prick wheal co
        FROM observation_codes WHERE code = 'PRICK_WHEAL_MM'`,
     );
     const row = result.rows[0];
-    expect(row && {
-      displayPt: row.display_pt,
-      category: row.category,
-      valueType: row.value_type,
-      ucum: row.ucum,
-      decimals: row.decimals,
-      minPlausible: Number(row.min_plausible),
-      maxPlausible: Number(row.max_plausible),
-    }).toEqual({
+    expect(
+      row && {
+        displayPt: row.display_pt,
+        category: row.category,
+        valueType: row.value_type,
+        ucum: row.ucum,
+        decimals: row.decimals,
+        minPlausible: Number(row.min_plausible),
+        maxPlausible: Number(row.max_plausible),
+      },
+    ).toEqual({
       displayPt: seedRow?.displayPt,
       category: seedRow?.category,
       valueType: seedRow?.valueType,

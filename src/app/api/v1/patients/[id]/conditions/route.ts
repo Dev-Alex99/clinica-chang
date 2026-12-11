@@ -24,78 +24,81 @@ interface PatientConditionsRouteContext {
   readonly params: Promise<{ readonly id: string }>;
 }
 
-export const GET = apiHandler("GET /api/v1/patients/[id]/conditions", async (
-  request: NextRequest,
-  context: PatientConditionsRouteContext,
-): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
+export const GET = apiHandler(
+  "GET /api/v1/patients/[id]/conditions",
+  async (request: NextRequest, context: PatientConditionsRouteContext): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const { actor, scope } = tenant;
 
-  const { id } = await context.params;
-  const patientId = patientIdParamSchema.parse(id);
-  const clientMeta = extractRequestClientMetadata(request.headers);
-  const conditions = await listPatientConditions(scope, actor, patientId, clientMeta);
+    const { id } = await context.params;
+    const patientId = patientIdParamSchema.parse(id);
+    const clientMeta = extractRequestClientMetadata(request.headers);
+    const conditions = await listPatientConditions(scope, actor, patientId, clientMeta);
 
-  return jsonResponse({ data: conditions }, 200);
-}, { validationMessage: "Dados inválidos." });
+    return jsonResponse({ data: conditions }, 200);
+  },
+  { validationMessage: "Dados inválidos." },
+);
 
-export const POST = apiHandler("POST /api/v1/patients/[id]/conditions", async (
-  request: NextRequest,
-  context: PatientConditionsRouteContext,
-): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
+export const POST = apiHandler(
+  "POST /api/v1/patients/[id]/conditions",
+  async (request: NextRequest, context: PatientConditionsRouteContext): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const { actor, scope } = tenant;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonResponse(
-      { error: { code: "INVALID_JSON", message: "Corpo da requisição inválido." } },
-      400,
-    );
-  }
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return jsonResponse(
+        { error: { code: "INVALID_JSON", message: "Corpo da requisição inválido." } },
+        400,
+      );
+    }
 
-  const { id } = await context.params;
-  const patientId = patientIdParamSchema.parse(id);
-  const parsedInput = createConditionSchema.parse(body);
-  const clientMeta = extractRequestClientMetadata(request.headers);
-  const created = await createPatientCondition(scope, actor, patientId, parsedInput, clientMeta);
+    const { id } = await context.params;
+    const patientId = patientIdParamSchema.parse(id);
+    const parsedInput = createConditionSchema.parse(body);
+    const clientMeta = extractRequestClientMetadata(request.headers);
+    const created = await createPatientCondition(scope, actor, patientId, parsedInput, clientMeta);
 
-  return jsonResponse({ data: created }, 201);
-}, { validationMessage: "Dados inválidos." });
+    return jsonResponse({ data: created }, 201);
+  },
+  { validationMessage: "Dados inválidos." },
+);
 
-export const PATCH = apiHandler("PATCH /api/v1/patients/[id]/conditions", async (
-  request: NextRequest,
-  context: PatientConditionsRouteContext,
-): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
+export const PATCH = apiHandler(
+  "PATCH /api/v1/patients/[id]/conditions",
+  async (request: NextRequest, context: PatientConditionsRouteContext): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const { actor, scope } = tenant;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonResponse(
-      { error: { code: "INVALID_JSON", message: "Corpo da requisição inválido." } },
-      400,
-    );
-  }
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return jsonResponse(
+        { error: { code: "INVALID_JSON", message: "Corpo da requisição inválido." } },
+        400,
+      );
+    }
 
-  const { id } = await context.params;
-  const patientId = patientIdParamSchema.parse(id);
-  const parsedInput = patchConditionSchema.parse(body);
-  const clientMeta = extractRequestClientMetadata(request.headers);
-  const updated = await updatePatientCondition(scope, actor, patientId, parsedInput, clientMeta);
+    const { id } = await context.params;
+    const patientId = patientIdParamSchema.parse(id);
+    const parsedInput = patchConditionSchema.parse(body);
+    const clientMeta = extractRequestClientMetadata(request.headers);
+    const updated = await updatePatientCondition(scope, actor, patientId, parsedInput, clientMeta);
 
-  return jsonResponse({ data: updated }, 200);
-}, { validationMessage: "Dados inválidos." });
+    return jsonResponse({ data: updated }, 200);
+  },
+  { validationMessage: "Dados inválidos." },
+);

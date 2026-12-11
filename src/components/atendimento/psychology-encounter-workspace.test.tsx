@@ -96,7 +96,10 @@ function sessionTemplate() {
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
 }
 
 function fakePsychologyApi(options: { readonly carryOver: unknown }): void {
@@ -138,15 +141,23 @@ describe("PsychologyEncounterWorkspace: previous focus and session templates", (
     const user = userEvent.setup();
     renderInClinic(<PsychologyEncounterWorkspace {...props} />);
 
-    const card = await screen.findByRole("region", { name: "Foco planejado na sessão anterior (nº 7, 03/12/2026)" });
+    const card = await screen.findByRole("region", {
+      name: "Foco planejado na sessão anterior (nº 7, 03/12/2026)",
+    });
     expect(within(card).getByText("Retomar o conflito com a chefia.")).toBeTruthy();
-    expect(screen.getByRole("spinbutton", { name: "Número da Sessão" })).toHaveProperty("value", "8");
+    expect(screen.getByRole("spinbutton", { name: "Número da Sessão" })).toHaveProperty(
+      "value",
+      "8",
+    );
 
     const evolution = screen.getByRole("textbox", { name: /Evolução da Sessão/ });
     await user.type(evolution, "Paciente chegou calma.");
     await user.click(within(card).getByRole("button", { name: "Usar como ponto de partida" }));
 
-    expect(evolution).toHaveProperty("value", "Retomar o conflito com a chefia.\n\nPaciente chegou calma.");
+    expect(evolution).toHaveProperty(
+      "value",
+      "Retomar o conflito com a chefia.\n\nPaciente chegou calma.",
+    );
   });
 
   it("shows no card when the patient has no signed session with this psychologist", async () => {
@@ -170,9 +181,18 @@ describe("PsychologyEncounterWorkspace: previous focus and session templates", (
     await user.click(screen.getByRole("button", { name: "Aplicar modelo" }));
 
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByRole("textbox", { name: /Demanda \/ Queixa/ })).toHaveProperty("value", "Motivo da procura:");
-    expect(screen.getByRole("textbox", { name: /Evolução da Sessão/ })).toHaveProperty("value", "Acolhimento inicial.");
-    expect(screen.getByRole("textbox", { name: "Plano Terapêutico" })).toHaveProperty("value", "Psicoterapia semanal.");
+    expect(screen.getByRole("textbox", { name: /Demanda \/ Queixa/ })).toHaveProperty(
+      "value",
+      "Motivo da procura:",
+    );
+    expect(screen.getByRole("textbox", { name: /Evolução da Sessão/ })).toHaveProperty(
+      "value",
+      "Acolhimento inicial.",
+    );
+    expect(screen.getByRole("textbox", { name: "Plano Terapêutico" })).toHaveProperty(
+      "value",
+      "Psicoterapia semanal.",
+    );
   });
 
   it("asks before applying a template over a field with text, and then fills only the empty ones", async () => {
@@ -187,15 +207,23 @@ describe("PsychologyEncounterWorkspace: previous focus and session templates", (
     await user.selectOptions(picker, "Sessão de acolhimento");
     await user.click(screen.getByRole("button", { name: "Aplicar modelo" }));
 
-    const dialog = screen.getByRole("dialog", { name: "Aplicar o modelo “Sessão de acolhimento”?" });
+    const dialog = screen.getByRole("dialog", {
+      name: "Aplicar o modelo “Sessão de acolhimento”?",
+    });
     expect(within(dialog).getByText(/Evolução da sessão/)).toBeTruthy();
     expect(screen.getByRole("textbox", { name: /Demanda \/ Queixa/ })).toHaveProperty("value", "");
 
     await user.click(within(dialog).getByRole("button", { name: "Aplicar aos campos vazios" }));
 
     expect(evolution).toHaveProperty("value", "Texto já escrito.");
-    expect(screen.getByRole("textbox", { name: /Demanda \/ Queixa/ })).toHaveProperty("value", "Motivo da procura:");
-    expect(screen.getByRole("textbox", { name: "Plano Terapêutico" })).toHaveProperty("value", "Psicoterapia semanal.");
+    expect(screen.getByRole("textbox", { name: /Demanda \/ Queixa/ })).toHaveProperty(
+      "value",
+      "Motivo da procura:",
+    );
+    expect(screen.getByRole("textbox", { name: "Plano Terapêutico" })).toHaveProperty(
+      "value",
+      "Psicoterapia semanal.",
+    );
   });
 
   it("leaves the form untouched when the confirmation is cancelled", async () => {
@@ -206,7 +234,10 @@ describe("PsychologyEncounterWorkspace: previous focus and session templates", (
     const evolution = await screen.findByRole("textbox", { name: /Evolução da Sessão/ });
     await user.type(evolution, "Texto já escrito.");
     await screen.findByRole("option", { name: "Sessão de acolhimento" });
-    await user.selectOptions(screen.getByRole("combobox", { name: "Modelo de sessão" }), "Sessão de acolhimento");
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Modelo de sessão" }),
+      "Sessão de acolhimento",
+    );
     await user.click(screen.getByRole("button", { name: "Aplicar modelo" }));
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancelar" }));
 

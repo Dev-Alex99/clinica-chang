@@ -15,14 +15,28 @@ import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { reissueConsentTerm } from "@/lib/consents/consent-reissue";
 import { hashConsentToken } from "@/lib/consents/consent-service";
-import { adminActor, adminDoctorActor, doctorActor, psychologistActor, secretaryActor } from "@/test/test-actors";
+import {
+  adminActor,
+  adminDoctorActor,
+  doctorActor,
+  psychologistActor,
+  secretaryActor,
+} from "@/test/test-actors";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
-import type { EncounterGraph, ProfessionalFixture, TestClinic, TestDatabases } from "@/test/test-clinic";
+import type {
+  EncounterGraph,
+  ProfessionalFixture,
+  TestClinic,
+  TestDatabases,
+} from "@/test/test-clinic";
 import { inboxItemSchema } from "./inbox-items";
 import type { InboxItem, InboxItemKind } from "./inbox-items";
 import { countProfessionalInbox, getProfessionalInbox } from "./professional-inbox-service";
 
-const META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-professional-inbox" };
+const META: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-professional-inbox",
+};
 /** Clinical text written into every row; no inbox field may carry it. */
 const CLINICAL_SECRET = "SEGREDO-CLINICO-INBOX";
 const DAY_MS = 86_400_000;
@@ -151,7 +165,9 @@ describe("getProfessionalInbox (spec 03, ticket 10)", () => {
       roomId: graph.roomId,
     });
     await clinicA.scope.run(async (tx) => {
-      await tx.execute(sql`SELECT set_config('app.psychologist_id', ${psychologist.professionalId}, true)`);
+      await tx.execute(
+        sql`SELECT set_config('app.psychologist_id', ${psychologist.professionalId}, true)`,
+      );
       await tx.insert(psychologyRecords).values({
         encounterId,
         patientId: graph.patientId,
@@ -162,7 +178,9 @@ describe("getProfessionalInbox (spec 03, ticket 10)", () => {
         encryptionKeyId: "test-key",
         multidisciplinarySummary: `Resumo ${CLINICAL_SECRET}`,
         status,
-        ...(status === "SIGNED" ? { signedAt: new Date(), contentHash: randomBytes(32).toString("hex") } : {}),
+        ...(status === "SIGNED"
+          ? { signedAt: new Date(), contentHash: randomBytes(32).toString("hex") }
+          : {}),
       });
     });
     return encounterId;
@@ -197,8 +215,14 @@ describe("getProfessionalInbox (spec 03, ticket 10)", () => {
     expected.psychologyDraftEncounterId = await psychologySession("DRAFT");
     expected.signedPsychologyEncounterId = await psychologySession("SIGNED");
 
-    expected.resultToReviewId = await examOrder({ professionalId: graph.professionalId, status: "RESULT_RECEIVED" });
-    expected.reviewedResultId = await examOrder({ professionalId: graph.professionalId, status: "REVIEWED" });
+    expected.resultToReviewId = await examOrder({
+      professionalId: graph.professionalId,
+      status: "RESULT_RECEIVED",
+    });
+    expected.reviewedResultId = await examOrder({
+      professionalId: graph.professionalId,
+      status: "REVIEWED",
+    });
     await examOrder({ professionalId: graph.professionalId, status: "PENDING" });
     expected.otherDoctorResultId = await examOrder({
       professionalId: otherDoctor.professionalId,
@@ -210,12 +234,20 @@ describe("getProfessionalInbox (spec 03, ticket 10)", () => {
       professionalId: graph.professionalId,
       expiresAt: new Date(Date.now() - 60_000),
     });
-    expected.blockedConsentId = await consent({ professionalId: graph.professionalId, failedSignAttempts: 5 });
+    expected.blockedConsentId = await consent({
+      professionalId: graph.professionalId,
+      failedSignAttempts: 5,
+    });
     expected.reissuedBlockedConsentId = await consent({
       professionalId: graph.professionalId,
       failedSignAttempts: 5,
     });
-    const reissued = await reissueConsentTerm(clinicA.scope, doctor, expected.reissuedBlockedConsentId, META);
+    const reissued = await reissueConsentTerm(
+      clinicA.scope,
+      doctor,
+      expected.reissuedBlockedConsentId,
+      META,
+    );
     expected.reissuedSuccessorId = reissued.consent.id;
     expected.psychologyConsentId = await consent({
       professionalId: psychologist.professionalId,
@@ -223,13 +255,21 @@ describe("getProfessionalInbox (spec 03, ticket 10)", () => {
     });
 
     expected.referralToMeId = await referral({ targetProfessionalId: graph.professionalId });
-    expected.referralToMySpecialtyId = await referral({ targetSpecialtyId: graph.specialtyId, status: "ENQUEUED" });
+    expected.referralToMySpecialtyId = await referral({
+      targetSpecialtyId: graph.specialtyId,
+      status: "ENQUEUED",
+    });
     expected.referralToOtherDoctorId = await referral({
       targetProfessionalId: otherDoctor.professionalId,
       targetSpecialtyId: graph.specialtyId,
     });
-    expected.dismissedReferralId = await referral({ targetProfessionalId: graph.professionalId, status: "DISMISSED" });
-    expected.referralToPsychologistId = await referral({ targetSpecialtyId: psychologySpecialtyId });
+    expected.dismissedReferralId = await referral({
+      targetProfessionalId: graph.professionalId,
+      status: "DISMISSED",
+    });
+    expected.referralToPsychologistId = await referral({
+      targetSpecialtyId: psychologySpecialtyId,
+    });
     // Review I8: return suggestions are for the reception, never "encaminhamentos recebidos": the
     // one-click close's own (to the doctor, from the doctor) and a colleague's for the specialty.
     await referral({
@@ -298,11 +338,13 @@ describe("getProfessionalInbox (spec 03, ticket 10)", () => {
       expect(consentIds).not.toContain(expected.expiredConsentId);
       expect(consentIds).not.toContain(expected.reissuedBlockedConsentId);
       const blocked = inbox.items.find(
-        (item) => item.kind === "PENDING_CONSENT" && item.consentTermId === expected.blockedConsentId,
+        (item) =>
+          item.kind === "PENDING_CONSENT" && item.consentTermId === expected.blockedConsentId,
       );
       expect(blocked).toMatchObject({ blocked: true });
       const pending = inbox.items.find(
-        (item) => item.kind === "PENDING_CONSENT" && item.consentTermId === expected.pendingConsentId,
+        (item) =>
+          item.kind === "PENDING_CONSENT" && item.consentTermId === expected.pendingConsentId,
       );
       expect(pending).toMatchObject({ blocked: false });
     });
@@ -323,9 +365,15 @@ describe("getProfessionalInbox (spec 03, ticket 10)", () => {
 
   describe("UNSIGNED_PSYCHOLOGY_DRAFT", () => {
     it("lists the psychologist's own unsigned sessions, her TCLEs and referrals to her specialty", async () => {
-      const inbox = await getProfessionalInbox(clinicA.scope, psychologistActor(psychologist), META);
+      const inbox = await getProfessionalInbox(
+        clinicA.scope,
+        psychologistActor(psychologist),
+        META,
+      );
 
-      expect(idsOf(inbox.items, "UNSIGNED_PSYCHOLOGY_DRAFT")).toEqual([expected.psychologyDraftEncounterId]);
+      expect(idsOf(inbox.items, "UNSIGNED_PSYCHOLOGY_DRAFT")).toEqual([
+        expected.psychologyDraftEncounterId,
+      ]);
       expect(idsOf(inbox.items, "PENDING_CONSENT")).toEqual([expected.psychologyConsentId]);
       expect(idsOf(inbox.items, "INCOMING_REFERRAL")).toEqual([expected.referralToPsychologistId]);
     });
@@ -343,24 +391,33 @@ describe("getProfessionalInbox (spec 03, ticket 10)", () => {
     it.each([
       ["DOCTOR", () => doctor],
       ["ADMIN+DOCTOR", () => adminDoctorActor(graph)],
-    ])("never shows %s an unsigned psychology session or a psychology TCLE", async (_role, actorOf) => {
-      const inbox = await getProfessionalInbox(clinicA.scope, actorOf(), META);
+    ])(
+      "never shows %s an unsigned psychology session or a psychology TCLE",
+      async (_role, actorOf) => {
+        const inbox = await getProfessionalInbox(clinicA.scope, actorOf(), META);
 
-      expect(inbox.counts.UNSIGNED_PSYCHOLOGY_DRAFT).toBe(0);
-      expect(idsOf(inbox.items, "UNSIGNED_PSYCHOLOGY_DRAFT")).toEqual([]);
-      expect(JSON.stringify(inbox)).not.toContain(expected.psychologyDraftEncounterId);
-      expect(JSON.stringify(inbox)).not.toContain(expected.psychologyConsentId);
-      expect(inbox.counts.UNSIGNED_DRAFT).toBeGreaterThan(0);
-    });
+        expect(inbox.counts.UNSIGNED_PSYCHOLOGY_DRAFT).toBe(0);
+        expect(idsOf(inbox.items, "UNSIGNED_PSYCHOLOGY_DRAFT")).toEqual([]);
+        expect(JSON.stringify(inbox)).not.toContain(expected.psychologyDraftEncounterId);
+        expect(JSON.stringify(inbox)).not.toContain(expected.psychologyConsentId);
+        expect(inbox.counts.UNSIGNED_DRAFT).toBeGreaterThan(0);
+      },
+    );
 
     it("never shows the PSYCHOLOGIST a medical draft or an exam result", async () => {
-      const inbox = await getProfessionalInbox(clinicA.scope, psychologistActor(psychologist), META);
+      const inbox = await getProfessionalInbox(
+        clinicA.scope,
+        psychologistActor(psychologist),
+        META,
+      );
 
       expect(inbox.counts.UNSIGNED_DRAFT).toBe(0);
       expect(inbox.counts.EXAM_RESULT_TO_REVIEW).toBe(0);
-      expect(inbox.items.some((item) => item.kind === "UNSIGNED_DRAFT" || item.kind === "EXAM_RESULT_TO_REVIEW")).toBe(
-        false,
-      );
+      expect(
+        inbox.items.some(
+          (item) => item.kind === "UNSIGNED_DRAFT" || item.kind === "EXAM_RESULT_TO_REVIEW",
+        ),
+      ).toBe(false);
     });
 
     it.each([
@@ -369,7 +426,9 @@ describe("getProfessionalInbox (spec 03, ticket 10)", () => {
     ])("refuses %s with 403", async (_role, actorOf) => {
       const userId = await clinicA.fixtures.user();
 
-      await expect(getProfessionalInbox(clinicA.scope, actorOf(userId), META)).rejects.toMatchObject({
+      await expect(
+        getProfessionalInbox(clinicA.scope, actorOf(userId), META),
+      ).rejects.toMatchObject({
         statusCode: 403,
       });
       await expect(countProfessionalInbox(clinicA.scope, actorOf(userId))).rejects.toMatchObject({
@@ -393,8 +452,18 @@ describe("getProfessionalInbox (spec 03, ticket 10)", () => {
         }
         expect(JSON.stringify(inbox)).not.toContain(CLINICAL_SECRET);
       }
-      expect(Object.keys(inboxes[0]?.items.find((item) => item.kind === "PENDING_CONSENT") ?? {}).sort()).toEqual(
-        ["blocked", "consentTermId", "createdAt", "expiresAt", "kind", "patientDisplayName", "patientId"].sort(),
+      expect(
+        Object.keys(inboxes[0]?.items.find((item) => item.kind === "PENDING_CONSENT") ?? {}).sort(),
+      ).toEqual(
+        [
+          "blocked",
+          "consentTermId",
+          "createdAt",
+          "expiresAt",
+          "kind",
+          "patientDisplayName",
+          "patientId",
+        ].sort(),
       );
     });
   });
@@ -407,7 +476,12 @@ describe("getProfessionalInbox (spec 03, ticket 10)", () => {
         tx
           .select()
           .from(auditLogs)
-          .where(and(eq(auditLogs.actorId, doctor.userId), eq(auditLogs.action, "PROFESSIONAL_INBOX_VIEWED")))
+          .where(
+            and(
+              eq(auditLogs.actorId, doctor.userId),
+              eq(auditLogs.action, "PROFESSIONAL_INBOX_VIEWED"),
+            ),
+          )
           .orderBy(sql`${auditLogs.createdAt} desc`)
           .limit(1),
       );
@@ -420,7 +494,10 @@ describe("getProfessionalInbox (spec 03, ticket 10)", () => {
 
     it("counts the inbox for the navigation badge without auditing a read", async () => {
       const before = await clinicA.scope.run((tx) =>
-        tx.select({ id: auditLogs.id }).from(auditLogs).where(eq(auditLogs.actorId, otherDoctor.userId)),
+        tx
+          .select({ id: auditLogs.id })
+          .from(auditLogs)
+          .where(eq(auditLogs.actorId, otherDoctor.userId)),
       );
 
       const summary = await countProfessionalInbox(clinicA.scope, doctorActor(otherDoctor));
@@ -428,7 +505,10 @@ describe("getProfessionalInbox (spec 03, ticket 10)", () => {
       expect(summary.counts.EXAM_RESULT_TO_REVIEW).toBe(1);
       expect(summary.total).toBeGreaterThanOrEqual(1);
       const after = await clinicA.scope.run((tx) =>
-        tx.select({ id: auditLogs.id }).from(auditLogs).where(eq(auditLogs.actorId, otherDoctor.userId)),
+        tx
+          .select({ id: auditLogs.id })
+          .from(auditLogs)
+          .where(eq(auditLogs.actorId, otherDoctor.userId)),
       );
       expect(after).toHaveLength(before.length);
     });
@@ -436,7 +516,10 @@ describe("getProfessionalInbox (spec 03, ticket 10)", () => {
 
   describe("clinic isolation", () => {
     it("counts nothing of clinic A in clinic B, for the same account practising in both", async () => {
-      const professionalInB = await clinicB.fixtures.member(graph.userId, { roles: ["DOCTOR"], councilType: "CRM" });
+      const professionalInB = await clinicB.fixtures.member(graph.userId, {
+        roles: ["DOCTOR"],
+        councilType: "CRM",
+      });
       if (professionalInB === null) {
         throw new Error("The member fixture returned no professional profile.");
       }

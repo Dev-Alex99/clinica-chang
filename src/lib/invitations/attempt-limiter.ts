@@ -1,4 +1,8 @@
-import { getRateLimitStore, PLATFORM_RATE_LIMIT_SCOPE, rateLimitKey } from "@/lib/rate-limit/rate-limit-store";
+import {
+  getRateLimitStore,
+  PLATFORM_RATE_LIMIT_SCOPE,
+  rateLimitKey,
+} from "@/lib/rate-limit/rate-limit-store";
 import type { RateLimitDecision, RateLimitStore } from "@/lib/rate-limit/rate-limit-store";
 
 /** Invitation codes an account may try in each window, right or wrong. */

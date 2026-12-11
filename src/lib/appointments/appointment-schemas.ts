@@ -10,12 +10,10 @@ const uuidSchema = z.string().uuid("Identificador UUID inválido.");
 
 const isoDateTimeSchema = z
   .union([
-    z
-      .string()
-      .datetime({
-        offset: true,
-        message: "Data e hora devem estar no formato ISO-8601 com fuso horário.",
-      }),
+    z.string().datetime({
+      offset: true,
+      message: "Data e hora devem estar no formato ISO-8601 com fuso horário.",
+    }),
     z.date(),
   ])
   .transform((value) => (value instanceof Date ? value : new Date(value)))
@@ -23,15 +21,14 @@ const isoDateTimeSchema = z
     message: "Data e hora inválidas.",
   });
 
-const dateOrIsoDateTimeSchema = z
-  .union([
-    z.string().regex(DATE_ONLY_REGEX, "Data deve estar no formato AAAA-MM-DD."),
-    z.string().datetime({
-      offset: true,
-      message: "Data e hora devem estar no formato ISO-8601 com fuso horário.",
-    }),
-    z.date(),
-  ]);
+const dateOrIsoDateTimeSchema = z.union([
+  z.string().regex(DATE_ONLY_REGEX, "Data deve estar no formato AAAA-MM-DD."),
+  z.string().datetime({
+    offset: true,
+    message: "Data e hora devem estar no formato ISO-8601 com fuso horário.",
+  }),
+  z.date(),
+]);
 
 export const appointmentTypeSchema = z.enum(APPOINTMENT_TYPES);
 export const appointmentStatusSchema = z.enum(APPOINTMENT_STATUSES);
@@ -148,10 +145,7 @@ export type ParsedUpdateAppointmentInput = z.output<typeof updateAppointmentSche
 
 export const listAppointmentsQuerySchema = z
   .object({
-    date: z
-      .string()
-      .regex(DATE_ONLY_REGEX, "Data deve estar no formato AAAA-MM-DD.")
-      .optional(),
+    date: z.string().regex(DATE_ONLY_REGEX, "Data deve estar no formato AAAA-MM-DD.").optional(),
     startDate: dateOrIsoDateTimeSchema.optional(),
     endDate: dateOrIsoDateTimeSchema.optional(),
     professionalId: uuidSchema.optional(),
@@ -179,10 +173,7 @@ export function formatDateInClinicTimezone(date: Date): string {
  * Converts a date-only string (`YYYY-MM-DD`), ISO-8601 string, or `Date` into a UTC `Date`
  * bound in `America/Bahia` (UTC-3).
  */
-export function parseClinicRangeBoundary(
-  value: string | Date,
-  boundary: "start" | "end",
-): Date {
+export function parseClinicRangeBoundary(value: string | Date, boundary: "start" | "end"): Date {
   if (value instanceof Date) {
     return value;
   }
@@ -205,10 +196,7 @@ export function resolveAppointmentDateRange(
 ): { readonly rangeStart: Date; readonly rangeEnd: Date } {
   if (query.startDate !== undefined || query.endDate !== undefined) {
     const todayStr = formatDateInClinicTimezone(now);
-    const rangeStart = parseClinicRangeBoundary(
-      query.startDate ?? query.date ?? todayStr,
-      "start",
-    );
+    const rangeStart = parseClinicRangeBoundary(query.startDate ?? query.date ?? todayStr, "start");
     const rangeEnd = parseClinicRangeBoundary(
       query.endDate ?? query.startDate ?? query.date ?? todayStr,
       "end",

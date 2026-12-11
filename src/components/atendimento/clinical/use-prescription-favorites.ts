@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { normalizeSearchText } from "@/lib/catalogs/normalize-search-text";
-import { createTemplateRequest, fetchTemplates, updateTemplateRequest } from "../templates/template-api";
+import {
+  createTemplateRequest,
+  fetchTemplates,
+  updateTemplateRequest,
+} from "../templates/template-api";
 import { jsonObjectSchema } from "./api-schemas";
 import type { ClinicalTemplateListItemDto } from "./api-schemas";
 import { prescriptionItemFromRecord } from "./prescription-draft";
@@ -15,11 +19,15 @@ interface FavoriteItem {
   readonly item: PrescriptionItemDraft;
 }
 
-export type SaveFavoriteResult = { readonly ok: true } | { readonly ok: false; readonly message: string };
+export type SaveFavoriteResult =
+  { readonly ok: true } | { readonly ok: false; readonly message: string };
 
 export interface PrescriptionFavorites {
   /** My favorite for a medication: by catalog id first, then by its normalized name. */
-  readonly favoriteFor: (medication: string, catalogId: string | undefined) => PrescriptionItemDraft | null;
+  readonly favoriteFor: (
+    medication: string,
+    catalogId: string | undefined,
+  ) => PrescriptionItemDraft | null;
   /** Saves the item as my favorite for its medication, replacing the one I already had. */
   readonly save: (item: PrescriptionItemDraft) => Promise<SaveFavoriteResult>;
 }
@@ -47,7 +55,9 @@ function findFavorite(
     }
   }
   const name = normalizeSearchText(medication);
-  return favorites.find((favorite) => normalizeSearchText(favorite.item.medication) === name) ?? null;
+  return (
+    favorites.find((favorite) => normalizeSearchText(favorite.item.medication) === name) ?? null
+  );
 }
 
 /** The doctor's own favorite medications, loaded once per builder. */
@@ -66,7 +76,8 @@ export function usePrescriptionFavorites(): PrescriptionFavorites {
   }, [load]);
 
   const favoriteFor = useCallback(
-    (medication: string, catalogId: string | undefined) => findFavorite(favorites, medication, catalogId)?.item ?? null,
+    (medication: string, catalogId: string | undefined) =>
+      findFavorite(favorites, medication, catalogId)?.item ?? null,
     [favorites],
   );
 

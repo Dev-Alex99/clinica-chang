@@ -24,7 +24,9 @@ export type VersionedPayload = Extract<SpecialtyPayload, { values: unknown }>;
  * refuses `"values" in` and `schemaVersion === <n>` anywhere else in `src/`, so a new version is
  * taught to every reader here.
  */
-export function isVersionedPayload<P extends SpecialtyPayload>(payload: P): payload is Extract<P, VersionedPayload> {
+export function isVersionedPayload<P extends SpecialtyPayload>(
+  payload: P,
+): payload is Extract<P, VersionedPayload> {
   return "values" in payload;
 }
 
@@ -34,7 +36,11 @@ export function isVersionedPayload<P extends SpecialtyPayload>(payload: P): payl
  * report engine from an exam definition (spec 04, D8).
  */
 export function isFormEnginePayload(payload: SpecialtyPayload): payload is FormEnginePayload {
-  return isVersionedPayload(payload) && payload.specialty !== "ALERGOLOGIA" && payload.specialty !== "ULTRASSONOGRAFIA";
+  return (
+    isVersionedPayload(payload) &&
+    payload.specialty !== "ALERGOLOGIA" &&
+    payload.specialty !== "ULTRASSONOGRAFIA"
+  );
 }
 
 /** Why a payload cannot be signed: a pt-BR message and the 422 code. */
@@ -59,17 +65,25 @@ export interface VersionedPayloadContent {
 }
 
 /** The `text` fields marked `copyForward` of a form-engine payload. */
-function formCopyForwardValues(definition: FormDefinition, values: FormValues): Record<string, unknown> {
+function formCopyForwardValues(
+  definition: FormDefinition,
+  values: FormValues,
+): Record<string, unknown> {
   return Object.fromEntries(
     definition.sections
       .flatMap((section) => section.fields)
       .flatMap((field) =>
-        field.kind === "text" && field.copyForward && values[field.id] !== undefined ? [[field.id, values[field.id]]] : [],
+        field.kind === "text" && field.copyForward && values[field.id] !== undefined
+          ? [[field.id, values[field.id]]]
+          : [],
       ),
   );
 }
 
-function formEngineContent(definition: FormDefinition, values: FormValues): VersionedPayloadContent {
+function formEngineContent(
+  definition: FormDefinition,
+  values: FormValues,
+): VersionedPayloadContent {
   return {
     copyForwardValues: () => formCopyForwardValues(definition, values),
     observations: () => formObservations(definition, values),
@@ -101,7 +115,9 @@ function ultrasoundV2Content(values: UltrassonografiaV2Payload["values"]): Versi
     observations: () => {
       const exam = ultrasoundExamDefinition(values.examTemplateKey, values.examTemplateVersion);
       if (exam === undefined) {
-        throw new Error(`Unknown ultrasound exam definition ${values.examTemplateKey} v${String(values.examTemplateVersion)}`);
+        throw new Error(
+          `Unknown ultrasound exam definition ${values.examTemplateKey} v${String(values.examTemplateVersion)}`,
+        );
       }
       return reportObservations(exam, values);
     },

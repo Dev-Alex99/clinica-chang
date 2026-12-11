@@ -91,7 +91,9 @@ describe("raceBehindLock", () => {
         hold: (tx) => takeLock(tx, key),
         racers: [() => Promise.reject(new RangeError("fixture is wrong"))],
       }),
-    ).rejects.toThrow("Racer 0 finished without waiting on the held lock (it threw RangeError: fixture is wrong)");
+    ).rejects.toThrow(
+      "Racer 0 finished without waiting on the held lock (it threw RangeError: fixture is wrong)",
+    );
   });
 
   it("still catches a racer that skips the lock after a racer that queued two sessions", async () => {

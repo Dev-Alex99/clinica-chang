@@ -62,8 +62,15 @@ export function createDraftStore(initial: SoapDraft): DraftStore {
     }
     const previous = snapshot;
     // An edit of a copied section marks it reviewed ("Copiado — revise" goes away).
-    snapshot = field === "copyForward" ? { ...previous, [field]: value } : markEditedSections(previous, { ...previous, [field]: value });
-    notify(snapshot.copyForward === previous.copyForward || field === "copyForward" ? [field] : [field, "copyForward"]);
+    snapshot =
+      field === "copyForward"
+        ? { ...previous, [field]: value }
+        : markEditedSections(previous, { ...previous, [field]: value });
+    notify(
+      snapshot.copyForward === previous.copyForward || field === "copyForward"
+        ? [field]
+        : [field, "copyForward"],
+    );
   }
 
   return {

@@ -14,7 +14,10 @@ import type { TestDatabases } from "@/test/test-clinic";
 import { provisionClinic } from "./clinic-provisioning";
 import type { ProvisionClinicInput } from "./clinic-provisioning";
 
-const clientMeta: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-clinic-provisioning" };
+const clientMeta: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-clinic-provisioning",
+};
 
 function suffix(): string {
   return randomBytes(5).toString("hex");
@@ -59,7 +62,11 @@ describe("clinic provisioning", () => {
 
     const deps = createMfaTestDependencies(databases.app, clock);
     const login = await loginWithPassword(
-      { identifier: input.admin?.email ?? "", password: temporaryPassword, unlockCurrentSession: false },
+      {
+        identifier: input.admin?.email ?? "",
+        password: temporaryPassword,
+        unlockCurrentSession: false,
+      },
       { currentSessionToken: "", clientMeta },
       deps,
     );
@@ -88,7 +95,10 @@ describe("clinic provisioning", () => {
     );
     expect(changed).toBe(true);
 
-    const actor = await getSessionActor(login.session.token, { db: databases.app, includePendingMfaEnrollment: true });
+    const actor = await getSessionActor(login.session.token, {
+      db: databases.app,
+      includePendingMfaEnrollment: true,
+    });
     if (actor === null) {
       throw new Error("Expected the session to work once the password was replaced");
     }
@@ -100,7 +110,12 @@ describe("clinic provisioning", () => {
       "PSYCHOLOGY",
       "ULTRASOUND",
     ]);
-    expect(overview.rooms.map((room) => room.code)).toEqual(["CONS-01", "CONS-02", "PSI-01", "USG-01"]);
+    expect(overview.rooms.map((room) => room.code)).toEqual([
+      "CONS-01",
+      "CONS-02",
+      "PSI-01",
+      "USG-01",
+    ]);
     expect(overview.professionals).toEqual([]);
     expect(overview.todayOperationalCounts.totalAppointments).toBe(0);
   });
@@ -109,7 +124,10 @@ describe("clinic provisioning", () => {
     const first = newClinicInput();
     const firstClinic = await provisionClinic(databases.owner, first);
     const email = first.admin?.email ?? "";
-    const [before] = await databases.owner.select().from(users).where(eq(users.id, firstClinic.admin?.userId ?? ""));
+    const [before] = await databases.owner
+      .select()
+      .from(users)
+      .where(eq(users.id, firstClinic.admin?.userId ?? ""));
     await databases.owner
       .update(users)
       .set({ mustChangePassword: false, mfaRequired: false })
@@ -123,7 +141,10 @@ describe("clinic provisioning", () => {
     expect(second.admin?.userId).toBe(before?.id);
     const newPassword = second.admin?.temporaryPassword;
     expect(newPassword).toEqual(expect.any(String));
-    const [after] = await databases.owner.select().from(users).where(eq(users.id, before?.id ?? ""));
+    const [after] = await databases.owner
+      .select()
+      .from(users)
+      .where(eq(users.id, before?.id ?? ""));
     expect(after?.passwordHash).not.toBe(before?.passwordHash);
     expect(after?.fullName).toBe(before?.fullName);
     expect(after?.mustChangePassword).toBe(true);
@@ -142,9 +163,13 @@ describe("clinic provisioning", () => {
     await provisionClinic(databases.owner, first);
 
     const sameSlug = newClinicInput({ slug: first.slug });
-    await expect(provisionClinic(databases.owner, sameSlug)).rejects.toMatchObject({ code: "SLUG_TAKEN" });
+    await expect(provisionClinic(databases.owner, sameSlug)).rejects.toMatchObject({
+      code: "SLUG_TAKEN",
+    });
     const samePrefix = newClinicInput({ verificationPrefix: first.verificationPrefix });
-    await expect(provisionClinic(databases.owner, samePrefix)).rejects.toMatchObject({ code: "PREFIX_TAKEN" });
+    await expect(provisionClinic(databases.owner, samePrefix)).rejects.toMatchObject({
+      code: "PREFIX_TAKEN",
+    });
 
     const leftovers = await databases.owner
       .select({ id: users.id })

@@ -2,16 +2,28 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { AdminUserConflictError, AdminUserValidationError } from "@/lib/admin/admin-user-schemas";
 import { extractRequestClientMetadata, SESSION_COOKIE_NAME } from "@/lib/auth/session";
-import { acceptClinicInvitation, invitationAcceptanceSchema } from "@/lib/invitations/invitation-acceptance";
+import {
+  acceptClinicInvitation,
+  invitationAcceptanceSchema,
+} from "@/lib/invitations/invitation-acceptance";
 import { logger } from "@/lib/logger";
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const;
 
-function respond(body: Record<string, unknown>, status: number, headers: Record<string, string> = {}): NextResponse {
+function respond(
+  body: Record<string, unknown>,
+  status: number,
+  headers: Record<string, string> = {},
+): NextResponse {
   return NextResponse.json(body, { status, headers: { ...NO_STORE_HEADERS, ...headers } });
 }
 
-function refusal(code: string, message: string, status: number, headers: Record<string, string> = {}): NextResponse {
+function refusal(
+  code: string,
+  message: string,
+  status: number,
+  headers: Record<string, string> = {},
+): NextResponse {
   return respond({ error: { code, message } }, status, headers);
 }
 
@@ -42,11 +54,20 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           403,
         );
       case "RATE_LIMITED":
-        return refusal("INVITATION_RATE_LIMITED", "Muitas tentativas. Aguarde alguns minutos e tente novamente.", 429, {
-          "Retry-After": String(outcome.retryAfterSeconds),
-        });
+        return refusal(
+          "INVITATION_RATE_LIMITED",
+          "Muitas tentativas. Aguarde alguns minutos e tente novamente.",
+          429,
+          {
+            "Retry-After": String(outcome.retryAfterSeconds),
+          },
+        );
       case "INVALID_CODE":
-        return refusal("INVITATION_INVALID", "Código de convite inválido, expirado ou já utilizado.", 422);
+        return refusal(
+          "INVITATION_INVALID",
+          "Código de convite inválido, expirado ou já utilizado.",
+          422,
+        );
       case "ALREADY_MEMBER":
         return refusal("ALREADY_MEMBER", "Sua conta já faz parte desta clínica.", 409);
       case "NEW_PASSWORD_REQUIRED":

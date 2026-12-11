@@ -4,7 +4,10 @@ import type { AlergologiaV1Payload } from "@/lib/clinical/clinical-schemas";
 import { parseOptionalInt } from "./vital-signs-section";
 
 /** The v1 fields that v2 replaced with immunotherapy courses and the anaphylaxis plan document. */
-type AllergyV1PlanFields = Pick<AlergologiaV1Payload, "immunotherapyProtocol" | "anaphylaxisActionPlan">;
+type AllergyV1PlanFields = Pick<
+  AlergologiaV1Payload,
+  "immunotherapyProtocol" | "anaphylaxisActionPlan"
+>;
 
 interface LegacyAllergyPlanFieldsProps {
   readonly fields: AllergyV1PlanFields;
@@ -17,8 +20,13 @@ interface LegacyAllergyPlanFieldsProps {
  * prontuário. Alergologia v2 records them in immunotherapy courses and the anaphylaxis action
  * plan document instead (spec 04, D7).
  */
-export function LegacyAllergyPlanFields({ fields, disabled, onChange }: LegacyAllergyPlanFieldsProps) {
-  const hasImmunotherapy = fields.immunotherapyProtocol !== null && fields.immunotherapyProtocol !== undefined;
+export function LegacyAllergyPlanFields({
+  fields,
+  disabled,
+  onChange,
+}: LegacyAllergyPlanFieldsProps) {
+  const hasImmunotherapy =
+    fields.immunotherapyProtocol !== null && fields.immunotherapyProtocol !== undefined;
 
   function handleToggleImmunotherapy(enabled: boolean): void {
     if (!enabled) {
@@ -86,9 +94,7 @@ export function LegacyAllergyPlanFields({ fields, disabled, onChange }: LegacyAl
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-[#263547]">
-                Dose *
-              </label>
+              <label className="mb-1 block text-xs font-semibold text-[#263547]">Dose *</label>
               <input
                 type="text"
                 disabled={disabled}
@@ -108,9 +114,7 @@ export function LegacyAllergyPlanFields({ fields, disabled, onChange }: LegacyAl
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-[#263547]">
-                Lote
-              </label>
+              <label className="mb-1 block text-xs font-semibold text-[#263547]">Lote</label>
               <input
                 type="text"
                 disabled={disabled}

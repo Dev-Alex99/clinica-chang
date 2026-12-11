@@ -7,7 +7,10 @@ import { SpecialtyForms } from "./specialty-forms";
 
 /** Renders the Alergologia form as the workspace does: every change replaces the payload. */
 function renderAllergyForm(initial: SpecialtyPayload): { readonly latest: () => SpecialtyPayload } {
-  vi.stubGlobal("fetch", vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ data: [] }), { status: 200 })));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ data: [] }), { status: 200 })),
+  );
   const changes: SpecialtyPayload[] = [];
   function Harness() {
     return (
@@ -43,12 +46,26 @@ describe("Prick test 2.0 in the Alergologia form", () => {
 
     await user.click(screen.getByRole("radio", { name: "Aeroalérgenos padrão" }));
     const grid = screen.getByRole("table", { name: "Resultados do prick test" });
-    expect(within(grid).getByRole("rowheader", { name: "Dermatophagoides pteronyssinus" })).toBeDefined();
+    expect(
+      within(grid).getByRole("rowheader", { name: "Dermatophagoides pteronyssinus" }),
+    ).toBeDefined();
 
-    await user.type(screen.getByRole("textbox", { name: "Controle positivo — histamina (mm)" }), "6");
-    await user.type(screen.getByRole("textbox", { name: "Controle negativo — solução salina (mm)" }), "0,5");
-    await user.type(screen.getByRole("textbox", { name: "Pápula de Dermatophagoides pteronyssinus (mm)" }), "4");
-    await user.type(screen.getByRole("textbox", { name: "Eritema de Dermatophagoides pteronyssinus (mm)" }), "15");
+    await user.type(
+      screen.getByRole("textbox", { name: "Controle positivo — histamina (mm)" }),
+      "6",
+    );
+    await user.type(
+      screen.getByRole("textbox", { name: "Controle negativo — solução salina (mm)" }),
+      "0,5",
+    );
+    await user.type(
+      screen.getByRole("textbox", { name: "Pápula de Dermatophagoides pteronyssinus (mm)" }),
+      "4",
+    );
+    await user.type(
+      screen.getByRole("textbox", { name: "Eritema de Dermatophagoides pteronyssinus (mm)" }),
+      "15",
+    );
     await user.type(screen.getByRole("textbox", { name: "Pápula de Epitélio de gato (mm)" }), "3");
 
     const mite = within(grid).getByRole("row", { name: /Dermatophagoides pteronyssinus/ });
@@ -57,7 +74,11 @@ describe("Prick test 2.0 in the Alergologia form", () => {
     expect(within(cat).getByText("Negativo")).toBeDefined();
 
     const prickTest = prickTestOf(form.latest());
-    expect(prickTest).toMatchObject({ panelKey: "AEROALLERGENS_STANDARD", positiveControlMm: 6, negativeControlMm: 0.5 });
+    expect(prickTest).toMatchObject({
+      panelKey: "AEROALLERGENS_STANDARD",
+      positiveControlMm: 6,
+      negativeControlMm: 0.5,
+    });
     expect(prickTest?.results[0]).toEqual({
       allergen: "Dermatophagoides pteronyssinus",
       whealMm: 4,
@@ -110,8 +131,14 @@ describe("Prick test 2.0 in the Alergologia form", () => {
     await user.click(screen.getByRole("radio", { name: "Alimentos" }));
     await user.click(screen.getByRole("radio", { name: "Sim" }));
 
-    await user.type(screen.getByRole("textbox", { name: "Controle positivo — histamina (mm)" }), "1");
-    await user.type(screen.getByRole("textbox", { name: "Controle negativo — solução salina (mm)" }), "0");
+    await user.type(
+      screen.getByRole("textbox", { name: "Controle positivo — histamina (mm)" }),
+      "1",
+    );
+    await user.type(
+      screen.getByRole("textbox", { name: "Controle negativo — solução salina (mm)" }),
+      "0",
+    );
     await user.type(screen.getByRole("textbox", { name: "Pápula de Leite de vaca (mm)" }), "1");
 
     const row = screen.getByRole("row", { name: /Leite de vaca/ });

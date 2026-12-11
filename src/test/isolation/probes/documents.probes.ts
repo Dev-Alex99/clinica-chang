@@ -7,7 +7,11 @@ import {
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { denyConsentAccess } from "@/lib/consents/consent-access";
 import { reissueConsentTerm } from "@/lib/consents/consent-reissue";
-import { createConsentTerm, listPatientConsents, renderConsentTermPdf } from "@/lib/consents/consent-service";
+import {
+  createConsentTerm,
+  listPatientConsents,
+  renderConsentTermPdf,
+} from "@/lib/consents/consent-service";
 import { getTcleTemplate } from "@/lib/consents/tcle-templates";
 import { backfillMissingDocumentPdfs } from "@/lib/documents/backfill-document-pdfs";
 import {
@@ -40,7 +44,9 @@ import {
 import { PROBE_CLIENT_META as META } from "../service-probe";
 import type { ServiceProbe } from "../service-probe";
 
-const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
+const PNG_BYTES = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+]);
 
 function unique(label: string): string {
   return `${label} ${randomBytes(4).toString("hex")}`;
@@ -83,7 +89,12 @@ export const DOCUMENT_PROBES: readonly ServiceProbe[] = [
       uploadAttachment(
         w.scope,
         w.actors.doctor,
-        { patientId: w.target.patientId, fileName: "sonda.png", mimeType: "image/png", data: PNG_BYTES },
+        {
+          patientId: w.target.patientId,
+          fileName: "sonda.png",
+          mimeType: "image/png",
+          data: PNG_BYTES,
+        },
         META,
         w.attachmentStorage,
       ),
@@ -111,13 +122,21 @@ export const DOCUMENT_PROBES: readonly ServiceProbe[] = [
     operation: downloadAttachment,
     scenario: "downloads the other clinic's attachment",
     expect: "notFound",
-    run: (w) => downloadAttachment(w.scope, w.actors.doctor, w.target.attachmentId, META, w.attachmentStorage),
+    run: (w) =>
+      downloadAttachment(
+        w.scope,
+        w.actors.doctor,
+        w.target.attachmentId,
+        META,
+        w.attachmentStorage,
+      ),
   },
   {
     operation: denyConsentAccess,
     scenario: "audits a denial naming the other clinic's patient and term, and refuses",
     expect: "noLeak",
-    withoutPositiveControl: "an audit-and-throw helper: it reads no clinic row and always answers 403",
+    withoutPositiveControl:
+      "an audit-and-throw helper: it reads no clinic row and always answers 403",
     run: (w) =>
       denyConsentAccess(w.scope, w.actors.secretary, {
         resource: "medical_documents",
@@ -129,7 +148,8 @@ export const DOCUMENT_PROBES: readonly ServiceProbe[] = [
         clientMeta: META,
       }).then(
         () => Promise.reject(new Error("denyConsentAccess resolved")),
-        (error: unknown) => (error instanceof AuthorizationError ? "refused" : Promise.reject(error)),
+        (error: unknown) =>
+          error instanceof AuthorizationError ? "refused" : Promise.reject(error),
       ),
   },
   {
@@ -142,7 +162,8 @@ export const DOCUMENT_PROBES: readonly ServiceProbe[] = [
     operation: listPatientConsents,
     scenario: "lists the consent terms of the other clinic's patient",
     expect: "notFound",
-    run: (w) => listPatientConsents(w.scope, w.actors.doctor, { patientId: w.target.patientId }, META),
+    run: (w) =>
+      listPatientConsents(w.scope, w.actors.doctor, { patientId: w.target.patientId }, META),
   },
   {
     operation: listPatientConsents,
@@ -167,7 +188,13 @@ export const DOCUMENT_PROBES: readonly ServiceProbe[] = [
     operation: createConsentTerm,
     scenario: "issues a term for its own patient on the other clinic's encounter",
     expect: "notFound",
-    run: (w) => createConsentTerm(w.scope, w.actors.doctor, consentInput(w.own.patientId, w.target.encounterId), META),
+    run: (w) =>
+      createConsentTerm(
+        w.scope,
+        w.actors.doctor,
+        consentInput(w.own.patientId, w.target.encounterId),
+        META,
+      ),
   },
   {
     operation: renderConsentTermPdf,
@@ -179,20 +206,28 @@ export const DOCUMENT_PROBES: readonly ServiceProbe[] = [
     operation: listClinicalDocuments,
     scenario: "lists the documents of the other clinic's patient",
     expect: "notFound",
-    run: (w) => listClinicalDocuments(w.scope, w.actors.doctor, { patientId: w.target.patientId }, META),
+    run: (w) =>
+      listClinicalDocuments(w.scope, w.actors.doctor, { patientId: w.target.patientId }, META),
   },
   {
     operation: listClinicalDocuments,
     scenario: "lists the documents of the other clinic's encounter",
     expect: "noLeak",
-    run: (w) => listClinicalDocuments(w.scope, w.actors.doctor, { encounterId: w.target.encounterId }, META),
+    run: (w) =>
+      listClinicalDocuments(w.scope, w.actors.doctor, { encounterId: w.target.encounterId }, META),
   },
   {
     operation: createClinicalDocument,
     scenario: "issues a certificate on the other clinic's encounter",
     expect: "notFound",
     run: (w) =>
-      createClinicalDocument(w.scope, w.actors.doctor, certificateFor(w.target.encounterId), META, w.documentStore),
+      createClinicalDocument(
+        w.scope,
+        w.actors.doctor,
+        certificateFor(w.target.encounterId),
+        META,
+        w.documentStore,
+      ),
   },
   {
     operation: issuePrescriptions,
@@ -202,7 +237,11 @@ export const DOCUMENT_PROBES: readonly ServiceProbe[] = [
       issuePrescriptions(
         w.scope,
         w.actors.doctor,
-        { idempotencyKey: randomUUID(), encounterId: w.target.encounterId, items: [{ medication: "Dipirona Sódica 500 mg (comprimido)" }] },
+        {
+          idempotencyKey: randomUUID(),
+          encounterId: w.target.encounterId,
+          items: [{ medication: "Dipirona Sódica 500 mg (comprimido)" }],
+        },
         META,
         w.documentStore,
       ),
@@ -229,8 +268,16 @@ export const DOCUMENT_PROBES: readonly ServiceProbe[] = [
     operation: authorizeDocumentIssuer,
     scenario: "authorizes an issuer naming the other clinic's patient",
     expect: "noLeak",
-    withoutPositiveControl: "an RBAC check: it reads no clinic row and returns the actor's own professional id",
-    run: (w) => authorizeDocumentIssuer(w.scope, w.actors.doctor, "medical_documents", w.target.patientId, META),
+    withoutPositiveControl:
+      "an RBAC check: it reads no clinic row and returns the actor's own professional id",
+    run: (w) =>
+      authorizeDocumentIssuer(
+        w.scope,
+        w.actors.doctor,
+        "medical_documents",
+        w.target.patientId,
+        META,
+      ),
   },
   {
     operation: recordAccessDenied,
@@ -238,7 +285,15 @@ export const DOCUMENT_PROBES: readonly ServiceProbe[] = [
     expect: "noLeak",
     withoutPositiveControl: "an audit writer: it reads no clinic row and returns nothing",
     run: (w) =>
-      recordAccessDenied(w.scope, w.actors.secretary, "medical_documents", null, w.target.patientId, META, "Isolation probe"),
+      recordAccessDenied(
+        w.scope,
+        w.actors.secretary,
+        "medical_documents",
+        null,
+        w.target.patientId,
+        META,
+        "Isolation probe",
+      ),
   },
   {
     operation: auditControlledPrescriptionBlocked,
@@ -254,7 +309,12 @@ export const DOCUMENT_PROBES: readonly ServiceProbe[] = [
         META,
         new PrescriptionIssuanceRejectedError(
           formRequiredRejection([
-            { itemIndex: 0, medication: "Clonazepam", list: "B1", requiredForm: "NOTIFICACAO_RECEITA_B" },
+            {
+              itemIndex: 0,
+              medication: "Clonazepam",
+              list: "B1",
+              requiredForm: "NOTIFICACAO_RECEITA_B",
+            },
           ]),
         ),
       ),
@@ -276,20 +336,36 @@ export const DOCUMENT_PROBES: readonly ServiceProbe[] = [
     operation: revokeClinicalDocument,
     scenario: "revokes the other clinic's document",
     expect: "notFound",
-    run: (w) => revokeClinicalDocument(w.scope, w.actors.doctor, w.target.documentId, { reason: "Sonda de isolamento" }, META),
+    run: (w) =>
+      revokeClinicalDocument(
+        w.scope,
+        w.actors.doctor,
+        w.target.documentId,
+        { reason: "Sonda de isolamento" },
+        META,
+      ),
   },
   {
     operation: downloadClinicalDocumentPdf,
     scenario: "downloads the other clinic's document PDF",
     expect: "notFound",
-    run: (w) => downloadClinicalDocumentPdf(w.scope, w.actors.doctor, w.target.documentId, META, w.documentStore),
+    run: (w) =>
+      downloadClinicalDocumentPdf(
+        w.scope,
+        w.actors.doctor,
+        w.target.documentId,
+        META,
+        w.documentStore,
+      ),
   },
   {
     operation: backfillMissingDocumentPdfs,
     scenario: "backfills the PDF of the other clinic's document",
     expect: "noLeak",
-    withoutPositiveControl: "the graph's document already has its PDF file row, so nothing is backfilled in its own clinic either",
-    run: (w) => backfillMissingDocumentPdfs(w.scope, w.documentStore, { documentIds: [w.target.documentId] }),
+    withoutPositiveControl:
+      "the graph's document already has its PDF file row, so nothing is backfilled in its own clinic either",
+    run: (w) =>
+      backfillMissingDocumentPdfs(w.scope, w.documentStore, { documentIds: [w.target.documentId] }),
   },
   {
     operation: createDocumentShareLink,
@@ -302,7 +378,13 @@ export const DOCUMENT_PROBES: readonly ServiceProbe[] = [
     scenario: "creates a pre-registration link of its own",
     expect: "noLeak",
     withoutPositiveControl: "a new link has no reference to any other row",
-    run: (w) => createOnboardingLink(w.scope, w.actors.secretary, { expectedName: unique("Paciente Sonda") }, META),
+    run: (w) =>
+      createOnboardingLink(
+        w.scope,
+        w.actors.secretary,
+        { expectedName: unique("Paciente Sonda") },
+        META,
+      ),
   },
   {
     operation: listOnboardingLinks,
@@ -325,7 +407,11 @@ export const DOCUMENT_PROBES: readonly ServiceProbe[] = [
       createTemplate(
         w.scope,
         w.actors.doctor,
-        { category: "SOAP_SNIPPET", title: unique("Modelo Sonda"), content: { section: "S", text: "Sonda" } },
+        {
+          category: "SOAP_SNIPPET",
+          title: unique("Modelo Sonda"),
+          content: { section: "S", text: "Sonda" },
+        },
         META,
       ),
   },
@@ -333,7 +419,14 @@ export const DOCUMENT_PROBES: readonly ServiceProbe[] = [
     operation: updateTemplate,
     scenario: "edits the other clinic's shared template",
     expect: "notFound",
-    run: (w) => updateTemplate(w.scope, w.actors.doctor, w.target.templateId, { title: unique("Sonda") }, META),
+    run: (w) =>
+      updateTemplate(
+        w.scope,
+        w.actors.doctor,
+        w.target.templateId,
+        { title: unique("Sonda") },
+        META,
+      ),
   },
   {
     operation: duplicateTemplate,
@@ -367,7 +460,11 @@ export const DOCUMENT_PROBES: readonly ServiceProbe[] = [
       createReferral(
         w.scope,
         w.actors.doctor,
-        { patientId: w.target.patientId, kind: "INTERNAL_REFERRAL", targetSpecialtyId: w.own.psychologySpecialtyId },
+        {
+          patientId: w.target.patientId,
+          kind: "INTERNAL_REFERRAL",
+          targetSpecialtyId: w.own.psychologySpecialtyId,
+        },
         META,
       ),
   },
@@ -379,7 +476,11 @@ export const DOCUMENT_PROBES: readonly ServiceProbe[] = [
       createReferral(
         w.scope,
         w.actors.doctor,
-        { patientId: w.own.patientId, sourceEncounterId: w.target.encounterId, kind: "INTERNAL_REFERRAL" },
+        {
+          patientId: w.own.patientId,
+          sourceEncounterId: w.target.encounterId,
+          kind: "INTERNAL_REFERRAL",
+        },
         META,
       ),
   },
@@ -391,7 +492,11 @@ export const DOCUMENT_PROBES: readonly ServiceProbe[] = [
       createReferral(
         w.scope,
         w.actors.doctor,
-        { patientId: w.own.patientId, kind: "INTERNAL_REFERRAL", targetSpecialtyId: w.target.psychologySpecialtyId },
+        {
+          patientId: w.own.patientId,
+          kind: "INTERNAL_REFERRAL",
+          targetSpecialtyId: w.target.psychologySpecialtyId,
+        },
         META,
       ),
   },
@@ -415,6 +520,13 @@ export const DOCUMENT_PROBES: readonly ServiceProbe[] = [
     operation: resolveReferral,
     scenario: "resolves the other clinic's referral",
     expect: "notFound",
-    run: (w) => resolveReferral(w.scope, w.actors.secretary, w.target.referralId, { status: "DISMISSED" }, META),
+    run: (w) =>
+      resolveReferral(
+        w.scope,
+        w.actors.secretary,
+        w.target.referralId,
+        { status: "DISMISSED" },
+        META,
+      ),
   },
 ];

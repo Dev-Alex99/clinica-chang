@@ -10,7 +10,11 @@ import type { RequestClientMetadata } from "@/lib/auth/session";
 import { lockEncounterTriage } from "@/lib/triage/triage-read";
 import type { PatientChart } from "./chart-access";
 import { computeClinicalRecordContentHash } from "./clinical-content-hash";
-import { ClinicalRecordImmutableError, ClinicalRecordNotFoundError, ClinicalRecordStaleError } from "./clinical-errors";
+import {
+  ClinicalRecordImmutableError,
+  ClinicalRecordNotFoundError,
+  ClinicalRecordStaleError,
+} from "./clinical-errors";
 import { recordConsultationObservations } from "./consultation-observations-service";
 import {
   assertPayloadMatchesEncounterForm,
@@ -82,7 +86,12 @@ export async function signClinicalRecordInTx(
   }
 
   const validatedPayload = parsePersistedSpecialtyPayload(existing.specialtyPayload);
-  await assertPayloadMatchesEncounterForm(tx, existing.encounterId, validatedPayload, existing.vitalSigns);
+  await assertPayloadMatchesEncounterForm(
+    tx,
+    existing.encounterId,
+    validatedPayload,
+    existing.vitalSigns,
+  );
   assertSpecialtyPayloadSignable(validatedPayload);
   const contentHash = computeClinicalRecordContentHash({
     id: existing.id,
@@ -122,7 +131,11 @@ export async function signClinicalRecordInTx(
   const projected = await recordConsultationObservations(
     tx,
     chart,
-    { ...existing, specialtyPayload: validatedPayload, historyBase: parsePersistedHistoryBase(existing.historyBase) },
+    {
+      ...existing,
+      specialtyPayload: validatedPayload,
+      historyBase: parsePersistedHistoryBase(existing.historyBase),
+    },
     actor.userId,
     signedAt,
   );

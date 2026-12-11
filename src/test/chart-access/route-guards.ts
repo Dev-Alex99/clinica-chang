@@ -1,11 +1,19 @@
 import { randomUUID } from "node:crypto";
 import type { TenantScope } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
-import { downloadAttachment, listAttachments, uploadAttachment } from "@/lib/attachments/attachment-service";
+import {
+  downloadAttachment,
+  listAttachments,
+  uploadAttachment,
+} from "@/lib/attachments/attachment-service";
 import type { LocalFilesystemAttachmentStorage } from "@/lib/attachments/attachment-service";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { createPatientAllergy, listPatientAllergies, updatePatientAllergy } from "@/lib/clinical/allergies-service";
+import {
+  createPatientAllergy,
+  listPatientAllergies,
+  updatePatientAllergy,
+} from "@/lib/clinical/allergies-service";
 import { reviewAllergyReport } from "@/lib/clinical/allergy-report-service";
 import { convertClinicalRecordForm } from "@/lib/clinical/clinical-record-form-conversion";
 import {
@@ -16,9 +24,17 @@ import {
   signClinicalRecord,
   updateClinicalRecord,
 } from "@/lib/clinical/clinical-service";
-import { createPatientCondition, listPatientConditions, updatePatientCondition } from "@/lib/clinical/conditions-service";
+import {
+  createPatientCondition,
+  listPatientConditions,
+  updatePatientCondition,
+} from "@/lib/clinical/conditions-service";
 import { getCopyForwardSource } from "@/lib/clinical/copy-forward-service";
-import { createExamOrder, listExamOrders, updateExamOrder } from "@/lib/clinical/exam-orders-service";
+import {
+  createExamOrder,
+  listExamOrders,
+  updateExamOrder,
+} from "@/lib/clinical/exam-orders-service";
 import { openExamResultForReview } from "@/lib/clinical/exam-result-review-access";
 import {
   getExamResultEntry,
@@ -37,7 +53,11 @@ import { promoteRecordCodeToProblem } from "@/lib/clinical/promote-condition-ser
 import { listObservationSeries } from "@/lib/clinical/observation-series-service";
 import { listLatestVitalSigns } from "@/lib/clinical/vital-signs-service";
 import { reissueConsentTerm } from "@/lib/consents/consent-reissue";
-import { createConsentTerm, listPatientConsents, renderConsentTermPdf } from "@/lib/consents/consent-service";
+import {
+  createConsentTerm,
+  listPatientConsents,
+  renderConsentTermPdf,
+} from "@/lib/consents/consent-service";
 import { getTcleTemplate } from "@/lib/consents/tcle-templates";
 import {
   createClinicalDocument,
@@ -48,7 +68,10 @@ import {
 import { issuePrescriptions } from "@/lib/documents/prescription-batch-issuance";
 import { createDocumentShareLink } from "@/lib/documents/share-service";
 import { closeEncounter } from "@/lib/encounters/close-encounter-service";
-import { recordImmunotherapyDose, recordImmunotherapyReaction } from "@/lib/immunotherapy/immunotherapy-dose-service";
+import {
+  recordImmunotherapyDose,
+  recordImmunotherapyReaction,
+} from "@/lib/immunotherapy/immunotherapy-dose-service";
 import { getEncounterImmunotherapy } from "@/lib/immunotherapy/immunotherapy-observations-service";
 import {
   listImmunotherapyCourses,
@@ -75,7 +98,10 @@ import { EXEMPT_API_ROUTE_GUARDS } from "./exempt-route-guards";
  * after a reasoned grant (the operation goes through).
  */
 
-export const PROBE_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-chart-route-probe" };
+export const PROBE_META: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-chart-route-probe",
+};
 
 /** A patient whose every clinical row was written by `doctor`, whose encounters are not today's. */
 export interface ChartProbeWorld {
@@ -117,12 +143,13 @@ export type RouteGuard =
   | { readonly guard: "chart"; readonly probes: readonly ChartProbe[] }
   | { readonly guard: "exempt"; readonly reason: string };
 
-const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
+const PNG_BYTES = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+]);
 
 function chart(...probes: ChartProbe[]): RouteGuard {
   return { guard: "chart", probes };
 }
-
 
 const CONSENT_TEMPLATE = getTcleTemplate("CLINICA_GERAL_PROCEDIMENTO");
 
@@ -160,7 +187,13 @@ export const API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
     scenario: "records the triage of a still waiting encounter of another day",
     withAccess: "resolves",
     run: (w) =>
-      recordTriage(w.scope, w.doctor, w.encounterWithoutRecordId, { chiefComplaint: "Sonda de acesso." }, PROBE_META),
+      recordTriage(
+        w.scope,
+        w.doctor,
+        w.encounterWithoutRecordId,
+        { chiefComplaint: "Sonda de acesso." },
+        PROBE_META,
+      ),
   }),
   "GET /api/v1/encounters/[id]/immunotherapy": chart({
     scenario: "reads the immunotherapy of the doctor's own encounter for the close",
@@ -180,7 +213,14 @@ export const API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
         w.scope,
         w.doctor,
         w.patientId,
-        { allergens: "Ácaros", manufacturer: "Sonda", lotNumber: "S-1", concentration: "1:100", phase: "INDUCTION", intervalDays: 7 },
+        {
+          allergens: "Ácaros",
+          manufacturer: "Sonda",
+          lotNumber: "S-1",
+          concentration: "1:100",
+          phase: "INDUCTION",
+          intervalDays: 7,
+        },
         PROBE_META,
       ),
   }),
@@ -211,7 +251,14 @@ export const API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
   "POST /api/v1/immunotherapy-doses/[id]/reaction": chart({
     scenario: "records the reaction to a dose",
     withAccess: "resolves",
-    run: (w) => recordImmunotherapyReaction(w.scope, w.doctor, w.immunotherapyDoseId, { grade: "NONE" }, PROBE_META),
+    run: (w) =>
+      recordImmunotherapyReaction(
+        w.scope,
+        w.doctor,
+        w.immunotherapyDoseId,
+        { grade: "NONE" },
+        PROBE_META,
+      ),
   }),
 
   "GET /api/v1/patients/[id]/summary": chart({
@@ -228,7 +275,8 @@ export const API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
     {
       scenario: "lists the records of the doctor's own encounter",
       withAccess: "resolves",
-      run: (w) => listClinicalRecords(w.scope, w.doctor, { encounterId: w.encounterId }, PROBE_META),
+      run: (w) =>
+        listClinicalRecords(w.scope, w.doctor, { encounterId: w.encounterId }, PROBE_META),
     },
   ),
   "POST /api/v1/clinical-records": chart({
@@ -238,7 +286,10 @@ export const API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
       createClinicalRecord(
         w.scope,
         w.doctor,
-        { encounterId: w.encounterWithoutRecordId, specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} } },
+        {
+          encounterId: w.encounterWithoutRecordId,
+          specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} },
+        },
         PROBE_META,
       ),
   }),
@@ -250,7 +301,14 @@ export const API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
   "PATCH /api/v1/clinical-records/[id]": chart({
     scenario: "edits the doctor's own draft",
     withAccess: "resolves",
-    run: (w) => updateClinicalRecord(w.scope, w.doctor, w.recordId, { subjective: "Sonda de acesso." }, PROBE_META),
+    run: (w) =>
+      updateClinicalRecord(
+        w.scope,
+        w.doctor,
+        w.recordId,
+        { subjective: "Sonda de acesso." },
+        PROBE_META,
+      ),
   }),
   "POST /api/v1/clinical-records/[id]/sign": chart({
     scenario: "signs the doctor's own draft",
@@ -282,7 +340,14 @@ export const API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
   "POST /api/v1/clinical-records/[id]/promote-code": chart({
     scenario: "promotes a code of the record (refused afterwards: the code is not in the catalog)",
     withAccess: "passesGate",
-    run: (w) => promoteRecordCodeToProblem(w.scope, w.doctor, w.recordId, { system: "CID10", code: "Z999" }, PROBE_META),
+    run: (w) =>
+      promoteRecordCodeToProblem(
+        w.scope,
+        w.doctor,
+        w.recordId,
+        { system: "CID10", code: "Z999" },
+        PROBE_META,
+      ),
   }),
   "GET /api/v1/clinical-records/[id]/images": chart({
     scenario: "lists the images of the record's report",
@@ -332,7 +397,15 @@ export const API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
   "PATCH /api/v1/patients/[id]/allergies": chart({
     scenario: "edits an allergy",
     withAccess: "resolves",
-    run: (w) => updatePatientAllergy(w.scope, w.doctor, w.patientId, w.allergyId, { severity: "SEVERE" }, PROBE_META),
+    run: (w) =>
+      updatePatientAllergy(
+        w.scope,
+        w.doctor,
+        w.patientId,
+        w.allergyId,
+        { severity: "SEVERE" },
+        PROBE_META,
+      ),
   }),
   "POST /api/v1/patients/[id]/allergy-reports/[reportId]/review": chart({
     scenario: "dismisses a patient-reported allergy",
@@ -355,7 +428,14 @@ export const API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
   "POST /api/v1/patients/[id]/conditions": chart({
     scenario: "records a problem",
     withAccess: "resolves",
-    run: (w) => createPatientCondition(w.scope, w.doctor, w.patientId, { description: "Asma brônquica" }, PROBE_META),
+    run: (w) =>
+      createPatientCondition(
+        w.scope,
+        w.doctor,
+        w.patientId,
+        { description: "Asma brônquica" },
+        PROBE_META,
+      ),
   }),
   "PATCH /api/v1/patients/[id]/conditions": chart({
     scenario: "resolves a problem",
@@ -377,13 +457,26 @@ export const API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
   "POST /api/v1/patients/[id]/medications": chart({
     scenario: "records a medication in use",
     withAccess: "resolves",
-    run: (w) => createPatientMedication(w.scope, w.doctor, w.patientId, { medicationName: "Losartana 50 mg" }, PROBE_META),
+    run: (w) =>
+      createPatientMedication(
+        w.scope,
+        w.doctor,
+        w.patientId,
+        { medicationName: "Losartana 50 mg" },
+        PROBE_META,
+      ),
   }),
   "PATCH /api/v1/patients/[id]/medications": chart({
     scenario: "stops a medication",
     withAccess: "resolves",
     run: (w) =>
-      updatePatientMedication(w.scope, w.doctor, w.patientId, { medicationId: w.medicationId, isActive: false }, PROBE_META),
+      updatePatientMedication(
+        w.scope,
+        w.doctor,
+        w.patientId,
+        { medicationId: w.medicationId, isActive: false },
+        PROBE_META,
+      ),
   }),
   "GET /api/v1/patients/[id]/vital-signs": chart({
     scenario: "reads the latest vital signs",
@@ -408,7 +501,13 @@ export const API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
   "POST /api/v1/exam-orders": chart({
     scenario: "orders an exam",
     withAccess: "resolves",
-    run: (w) => createExamOrder(w.scope, w.doctor, { patientId: w.patientId, examName: "Hemograma completo" }, PROBE_META),
+    run: (w) =>
+      createExamOrder(
+        w.scope,
+        w.doctor,
+        { patientId: w.patientId, examName: "Hemograma completo" },
+        PROBE_META,
+      ),
   }),
   "GET /api/v1/exam-orders/[id]/result-values": chart({
     scenario: "reads the lab result table of an exam order",
@@ -430,7 +529,10 @@ export const API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
   "GET /api/v1/patients/[id]/external-exam-results": chart({
     scenario: "reads the empty table of an external lab result",
     withAccess: "resolves",
-    run: (w) => getExternalExamResultTemplate(w.scope, w.doctor, w.patientId, { examName: "Hemograma Completo" }),
+    run: (w) =>
+      getExternalExamResultTemplate(w.scope, w.doctor, w.patientId, {
+        examName: "Hemograma Completo",
+      }),
   }),
   "POST /api/v1/patients/[id]/external-exam-results": chart({
     scenario: "records an external lab result",
@@ -440,20 +542,26 @@ export const API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
         w.scope,
         w.doctor,
         w.patientId,
-        { examName: "Glicemia de Jejum", collectedAt: "2026-12-08", values: [{ code: "GLUCOSE_FASTING", value: 90 }] },
+        {
+          examName: "Glicemia de Jejum",
+          collectedAt: "2026-12-08",
+          values: [{ code: "GLUCOSE_FASTING", value: 90 }],
+        },
         PROBE_META,
       ),
   }),
   "PATCH /api/v1/exam-orders/[id]": chart({
     scenario: "cancels an exam order",
     withAccess: "resolves",
-    run: (w) => updateExamOrder(w.scope, w.doctor, w.examOrderId, { status: "CANCELLED" }, PROBE_META),
+    run: (w) =>
+      updateExamOrder(w.scope, w.doctor, w.examOrderId, { status: "CANCELLED" }, PROBE_META),
   }),
   // The doctor's own order without a result: no automatic EXAM_RESULT_REVIEW access.
   "POST /api/v1/encounters/[id]/draft-access": chart({
     scenario: "opens the chart from an encounter of the inbox that holds no draft of the doctor",
     withAccess: "resolves",
-    run: (w) => openOwnDraftForCompletion(w.scope, w.doctor, w.encounterWithoutRecordId, PROBE_META),
+    run: (w) =>
+      openOwnDraftForCompletion(w.scope, w.doctor, w.encounterWithoutRecordId, PROBE_META),
   }),
   "POST /api/v1/exam-orders/[id]/review-access": chart({
     scenario: "opens the chart from an exam order of the inbox",
@@ -487,7 +595,8 @@ export const API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
   "GET /api/v1/attachments/[id]": chart({
     scenario: "downloads a file",
     withAccess: "resolves",
-    run: (w) => downloadAttachment(w.scope, w.doctor, w.attachmentId, PROBE_META, w.attachmentStorage),
+    run: (w) =>
+      downloadAttachment(w.scope, w.doctor, w.attachmentId, PROBE_META, w.attachmentStorage),
   }),
   "GET /api/v1/consents": chart({
     scenario: "lists consent terms",
@@ -529,7 +638,8 @@ export const API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
     {
       scenario: "lists the documents of the doctor's own encounter",
       withAccess: "resolves",
-      run: (w) => listClinicalDocuments(w.scope, w.doctor, { encounterId: w.encounterId }, PROBE_META),
+      run: (w) =>
+        listClinicalDocuments(w.scope, w.doctor, { encounterId: w.encounterId }, PROBE_META),
     },
   ),
   "POST /api/v1/documents": chart({
@@ -556,7 +666,11 @@ export const API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
       issuePrescriptions(
         w.scope,
         w.doctor,
-        { idempotencyKey: randomUUID(), encounterId: w.encounterId, items: [{ medication: "Loratadina 10 mg", frequency: "1x ao dia" }] },
+        {
+          idempotencyKey: randomUUID(),
+          encounterId: w.encounterId,
+          items: [{ medication: "Loratadina 10 mg", frequency: "1x ao dia" }],
+        },
         PROBE_META,
         w.documentStore,
       ),
@@ -564,7 +678,8 @@ export const API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
   "GET /api/v1/documents/[id]/pdf": chart({
     scenario: "downloads a document PDF",
     withAccess: "resolves",
-    run: (w) => downloadClinicalDocumentPdf(w.scope, w.doctor, w.documentId, PROBE_META, w.documentStore),
+    run: (w) =>
+      downloadClinicalDocumentPdf(w.scope, w.doctor, w.documentId, PROBE_META, w.documentStore),
   }),
   "POST /api/v1/documents/[id]/share": chart({
     scenario: "shares a document",
@@ -574,6 +689,13 @@ export const API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
   "POST /api/v1/documents/[id]/revoke": chart({
     scenario: "revokes a document",
     withAccess: "resolves",
-    run: (w) => revokeClinicalDocument(w.scope, w.doctor, w.documentId, { reason: "Emitido por engano." }, PROBE_META),
+    run: (w) =>
+      revokeClinicalDocument(
+        w.scope,
+        w.doctor,
+        w.documentId,
+        { reason: "Emitido por engano." },
+        PROBE_META,
+      ),
   }),
 };

@@ -33,10 +33,14 @@ export async function listClinicTables(client: ClientBase): Promise<readonly str
   return result.rows.map((row) => row.table_name);
 }
 
-export type Attempt<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: unknown };
+export type Attempt<T> =
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: unknown };
 
 /** Runs `statement` in a savepoint that is always rolled back; returns its outcome. */
-export async function attempt<T>(client: ClientBase, statement: () => Promise<T>): Promise<Attempt<T>> {
+export async function attempt<T>(
+  client: ClientBase,
+  statement: () => Promise<T>,
+): Promise<Attempt<T>> {
   await client.query("SAVEPOINT isolation_probe");
   try {
     return { ok: true, value: await statement() };
@@ -51,15 +55,24 @@ export async function attempt<T>(client: ClientBase, statement: () => Promise<T>
  * Switches the current savepoint to the app role inside `clinicId`'s scope (no scope with `null`),
  * acting as the psychologist `psychologistId` when given, as owner-scoped tables require.
  */
-async function actAsApp(client: ClientBase, clinicId: string | null, psychologistId: string | null = null): Promise<void> {
+async function actAsApp(
+  client: ClientBase,
+  clinicId: string | null,
+  psychologistId: string | null = null,
+): Promise<void> {
   await client.query(`SET LOCAL ROLE ${escapeIdentifier(APP_ROLE)}`);
-  await client.query("SELECT set_config('app.clinic_id', $1, true), set_config('app.psychologist_id', $2, true)", [
-    clinicId ?? "",
-    psychologistId ?? "",
-  ]);
+  await client.query(
+    "SELECT set_config('app.clinic_id', $1, true), set_config('app.psychologist_id', $2, true)",
+    [clinicId ?? "", psychologistId ?? ""],
+  );
 }
 
-async function countWhere(client: ClientBase, table: string, where: string, params: readonly unknown[]): Promise<number> {
+async function countWhere(
+  client: ClientBase,
+  table: string,
+  where: string,
+  params: readonly unknown[],
+): Promise<number> {
   const result = await client.query<{ rows: number }>(
     `SELECT count(*)::int AS rows FROM ${escapeIdentifier(table)} WHERE ${where}`,
     [...params],
@@ -71,7 +84,11 @@ async function countWhere(client: ClientBase, table: string, where: string, para
  * Owners of `clinicId`'s rows in an owner-scoped table, read as the schema owner; `[null]` for
  * other tables. Probes act as each owner, the strongest position a psychologist could take.
  */
-async function rowOwners(client: ClientBase, table: string, clinicId: string): Promise<readonly (string | null)[]> {
+async function rowOwners(
+  client: ClientBase,
+  table: string,
+  clinicId: string,
+): Promise<readonly (string | null)[]> {
   const column = await client.query(
     `SELECT 1 FROM pg_attribute
      WHERE attrelid = to_regclass($1) AND attname = $2 AND NOT attisdropped`,
@@ -155,7 +172,11 @@ export async function probeUnscopedRows(
 }
 
 /** One row of `clinicId` in `table` as JSON, read as the owner, or `null`. */
-async function sampleRow(client: ClientBase, table: string, clinicId: string): Promise<Record<string, unknown> | null> {
+async function sampleRow(
+  client: ClientBase,
+  table: string,
+  clinicId: string,
+): Promise<Record<string, unknown> | null> {
   const result = await client.query<{ row: Record<string, unknown> }>(
     `SELECT to_jsonb(t) AS row FROM ${escapeIdentifier(table)} t WHERE clinic_id = $1 LIMIT 1`,
     [clinicId],
@@ -219,7 +240,10 @@ export async function probeForeignWrites(
           return client.query(statement, [victim]);
         });
         if (touched.ok && (touched.value.rowCount ?? 0) > 0) {
-          findings.push({ table, problem: `${verb} reached ${touched.value.rowCount} row(s) of another clinic` });
+          findings.push({
+            table,
+            problem: `${verb} reached ${touched.value.rowCount} row(s) of another clinic`,
+          });
         }
       }
     }

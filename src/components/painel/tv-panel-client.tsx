@@ -622,9 +622,7 @@ export function TvPanelClient({
       const target = event.target as HTMLElement | null;
       if (
         target !== null &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.isContentEditable)
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
       ) {
         return;
       }
@@ -817,10 +815,7 @@ export function TvPanelClient({
               )}
 
               {pairingError !== null && (
-                <p
-                  role="alert"
-                  className="mt-4 text-center text-sm font-medium text-amber-200"
-                >
+                <p role="alert" className="mt-4 text-center text-sm font-medium text-amber-200">
                   {pairingError}
                 </p>
               )}
@@ -833,16 +828,15 @@ export function TvPanelClient({
                   1
                 </span>
                 <span className="text-sm leading-snug text-[#E6F6F8]">
-                  Na recepção, clique em <strong className="font-semibold text-white">Painel TV</strong>
+                  Na recepção, clique em{" "}
+                  <strong className="font-semibold text-white">Painel TV</strong>
                 </span>
               </li>
               <li className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3.5">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#9ED8DF] text-xs font-extrabold text-[#16212E] tabular-nums">
                   2
                 </span>
-                <span className="text-sm leading-snug text-[#E6F6F8]">
-                  Digite o código acima
-                </span>
+                <span className="text-sm leading-snug text-[#E6F6F8]">Digite o código acima</span>
               </li>
               <li className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3.5">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#9ED8DF] text-xs font-extrabold text-[#16212E] tabular-nums">
@@ -883,15 +877,11 @@ export function TvPanelClient({
         <div className="flex items-center gap-4">
           <span
             title={
-              connectionState === "live"
-                ? "Conectado em tempo real"
-                : "Reconectando ao servidor"
+              connectionState === "live" ? "Conectado em tempo real" : "Reconectando ao servidor"
             }
             aria-hidden="true"
             className={`h-2.5 w-2.5 rounded-full ${
-              connectionState === "live"
-                ? "bg-[#9ED8DF]"
-                : "animate-pulse bg-amber-400"
+              connectionState === "live" ? "bg-[#9ED8DF]" : "animate-pulse bg-amber-400"
             }`}
           />
           <div className="text-right leading-tight">
@@ -912,9 +902,7 @@ export function TvPanelClient({
           aria-live="polite"
           aria-atomic="true"
           className={`relative flex min-h-0 flex-col justify-between overflow-hidden rounded-3xl border bg-white/[0.05] p-8 shadow-[0_24px_60px_rgba(8,14,22,0.45)] backdrop-blur-md transition-colors duration-500 lg:col-span-8 xl:p-12 ${
-            highlightCall
-              ? "animate-tv-spotlight-pulse border-[#9ED8DF]/80"
-              : "border-[#9ED8DF]/25"
+            highlightCall ? "animate-tv-spotlight-pulse border-[#9ED8DF]/80" : "border-[#9ED8DF]/25"
           }`}
         >
           {loadingCalls ? (
@@ -989,10 +977,7 @@ export function TvPanelClient({
               {/* Queue number pill & call timestamp */}
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <span className="inline-flex items-center gap-3 rounded-2xl border border-[#9ED8DF]/35 bg-[#9ED8DF]/15 px-5 py-2 text-xl font-extrabold tracking-[0.06em] text-[#E6F6F8] tabular-nums xl:text-2xl">
-                  <span
-                    aria-hidden="true"
-                    className="h-2.5 w-2.5 rounded-full bg-[#9ED8DF]"
-                  />
+                  <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-[#9ED8DF]" />
                   <span>SENHA {currentCall.queueNumber}</span>
                 </span>
 
@@ -1086,9 +1071,7 @@ export function TvPanelClient({
       <nav
         aria-label="Controles do painel da TV"
         className={`fixed bottom-12 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-[#9ED8DF]/25 bg-[#0F1822]/90 p-1.5 shadow-[0_18px_48px_rgba(0,0,0,0.55)] backdrop-blur-xl transition-all duration-300 ${
-          dockVisible
-            ? "translate-y-0 opacity-100"
-            : "pointer-events-none translate-y-2 opacity-0"
+          dockVisible ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-2 opacity-0"
         }`}
       >
         <button

@@ -2,13 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ZodError } from "zod";
 import type { AppDatabase } from "@/db";
-import {
-  attachments,
-  auditLogs,
-  patients,
-  professionals,
-  users,
-} from "@/db/schema";
+import { attachments, auditLogs, patients, professionals, users } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import type { TenantScope } from "@/db/tenant-scope";
 import { grantTestChartAccess } from "@/test/chart-access";
@@ -272,12 +266,7 @@ describe("Exam orders service integration tests", () => {
     const createdAudits = await db
       .select()
       .from(auditLogs)
-      .where(
-        and(
-          eq(auditLogs.resourceId, created.id),
-          eq(auditLogs.action, "EXAM_ORDER_CREATED"),
-        ),
-      );
+      .where(and(eq(auditLogs.resourceId, created.id), eq(auditLogs.action, "EXAM_ORDER_CREATED")));
 
     expect(createdAudits).toHaveLength(1);
     expect(createdAudits[0]?.patientId).toBe(patientId);
@@ -357,17 +346,19 @@ describe("Exam orders service integration tests", () => {
       .select()
       .from(auditLogs)
       .where(
-        and(
-          eq(auditLogs.resourceId, primaryOrderId),
-          eq(auditLogs.action, "EXAM_ORDER_UPDATED"),
-        ),
+        and(eq(auditLogs.resourceId, primaryOrderId), eq(auditLogs.action, "EXAM_ORDER_UPDATED")),
       );
     expect(updateAudits).toHaveLength(2);
   });
 
   it("enforces role-scoped listExamOrders visibility for DOCTOR and SECRETARY, denying PSYCHOLOGIST", async () => {
     // The doctor has no encounter with the patient today: the list needs a reason (spec 03, D5).
-    await grantChartAccess(scope, doctorActor, { patientId, reasonCode: "EXAM_RESULT_REVIEW" }, clientMeta);
+    await grantChartAccess(
+      scope,
+      doctorActor,
+      { patientId, reasonCode: "EXAM_RESULT_REVIEW" },
+      clientMeta,
+    );
     const doctorList = await listExamOrders(scope, doctorActor, { patientId }, clientMeta);
     expect(doctorList).toHaveLength(3);
     const doctorReviewed = doctorList.find((item) => item.id === primaryOrderId);
@@ -399,12 +390,7 @@ describe("Exam orders service integration tests", () => {
     const viewedAudits = await db
       .select()
       .from(auditLogs)
-      .where(
-        and(
-          eq(auditLogs.patientId, patientId),
-          eq(auditLogs.action, "EXAM_ORDERS_VIEWED"),
-        ),
-      );
+      .where(and(eq(auditLogs.patientId, patientId), eq(auditLogs.action, "EXAM_ORDERS_VIEWED")));
     expect(viewedAudits.length).toBeGreaterThanOrEqual(3);
   });
 
@@ -457,13 +443,7 @@ describe("Exam orders service integration tests", () => {
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     await expect(
-      updateExamOrder(
-        scope,
-        secretaryActor,
-        pendingOrderId,
-        { status: "CANCELLED" },
-        clientMeta,
-      ),
+      updateExamOrder(scope, secretaryActor, pendingOrderId, { status: "CANCELLED" }, clientMeta),
     ).rejects.toBeInstanceOf(AuthorizationError);
   });
 
@@ -482,13 +462,7 @@ describe("Exam orders service integration tests", () => {
     ).rejects.toBeInstanceOf(PatientNotFoundError);
 
     await expect(
-      updateExamOrder(
-        scope,
-        doctorActor,
-        generateUuidV7(),
-        { status: "CANCELLED" },
-        clientMeta,
-      ),
+      updateExamOrder(scope, doctorActor, generateUuidV7(), { status: "CANCELLED" }, clientMeta),
     ).rejects.toBeInstanceOf(ExamOrderNotFoundError);
 
     await expect(
@@ -502,12 +476,7 @@ describe("Exam orders service integration tests", () => {
     ).rejects.toBeInstanceOf(ClinicalValidationError);
 
     await expect(
-      createExamOrder(
-        scope,
-        doctorActor,
-        { patientId, examName: "A" },
-        clientMeta,
-      ),
+      createExamOrder(scope, doctorActor, { patientId, examName: "A" }, clientMeta),
     ).rejects.toBeInstanceOf(ZodError);
 
     await expect(

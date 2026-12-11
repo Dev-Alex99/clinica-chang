@@ -13,9 +13,18 @@ import type { UltrasoundExamDefinition } from "../exam-definition";
 
 type Definition = UltrasoundExamDefinition;
 
-export const LYMPH_NODE_GROUP: Definition["groups"][number] = { id: "lymph_node", itemLabelPt: "Linfonodo", maxItems: 10 };
+export const LYMPH_NODE_GROUP: Definition["groups"][number] = {
+  id: "lymph_node",
+  itemLabelPt: "Linfonodo",
+  maxItems: 10,
+};
 
-function lymphNodeAxis(id: "long" | "short", labelPt: string, codeLabelPt: string, regionId: string): Definition["measurements"][number] {
+function lymphNodeAxis(
+  id: "long" | "short",
+  labelPt: string,
+  codeLabelPt: string,
+  regionId: string,
+): Definition["measurements"][number] {
   return {
     id: `lymph_node_${id}_axis`,
     labelPt,

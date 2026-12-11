@@ -15,7 +15,10 @@ const serverEnvSchema = z.object({
    * Connections the process's pool may open. The E2E server of each worktree lowers it, so parallel
    * worktrees stay within the server's `max_connections` (env/03).
    */
-  DATABASE_POOL_MAX: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(50).default(10)),
+  DATABASE_POOL_MAX: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().min(1).max(50).default(10),
+  ),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
@@ -52,9 +55,7 @@ export function parseServerEnv(source: Readonly<Record<string, string | undefine
   });
 
   if (!parsed.success) {
-    const missingKeys = parsed.error.issues
-      .map((issue) => issue.path.join("."))
-      .join(", ");
+    const missingKeys = parsed.error.issues.map((issue) => issue.path.join(".")).join(", ");
     throw new Error(`Invalid or missing server environment variables: ${missingKeys}`);
   }
   return parsed.data;

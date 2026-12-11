@@ -8,19 +8,71 @@ import { CLASSIFICATIONS_PENDING_CLINICAL_VALIDATION } from "./controlled-substa
  * spec are classified conservatively (blocked) until Dra. Adalfa validates them.
  */
 const EXPECTED_CONTROLLED_CATALOG = {
-  "med-sertralina-50": { list: "C1", requiredForm: "RECEITA_CONTROLE_ESPECIAL", substanceDcb: "sertralina" },
-  "med-escitalopram-10": { list: "C1", requiredForm: "RECEITA_CONTROLE_ESPECIAL", substanceDcb: "escitalopram" },
-  "med-fluoxetina-20": { list: "C1", requiredForm: "RECEITA_CONTROLE_ESPECIAL", substanceDcb: "fluoxetina" },
-  "med-amitriptilina-25": { list: "C1", requiredForm: "RECEITA_CONTROLE_ESPECIAL", substanceDcb: "amitriptilina" },
-  "med-venlafaxina-75": { list: "C1", requiredForm: "RECEITA_CONTROLE_ESPECIAL", substanceDcb: "venlafaxina" },
-  "med-duloxetina-30": { list: "C1", requiredForm: "RECEITA_CONTROLE_ESPECIAL", substanceDcb: "duloxetina" },
-  "med-trazodona-50": { list: "C1", requiredForm: "RECEITA_CONTROLE_ESPECIAL", substanceDcb: "trazodona" },
-  "med-pregabalina-75": { list: "C1", requiredForm: "RECEITA_CONTROLE_ESPECIAL", substanceDcb: "pregabalina" },
-  "med-gabapentina-300": { list: "C1", requiredForm: "RECEITA_CONTROLE_ESPECIAL", substanceDcb: "gabapentina" },
-  "med-clonazepam-0-5": { list: "B1", requiredForm: "NOTIFICACAO_RECEITA_B", substanceDcb: "clonazepam" },
-  "med-alprazolam-0-5": { list: "B1", requiredForm: "NOTIFICACAO_RECEITA_B", substanceDcb: "alprazolam" },
-  "med-zolpidem-10": { list: "B1", requiredForm: "NOTIFICACAO_RECEITA_B", substanceDcb: "zolpidem" },
-  "med-tramadol-50-caps": { list: "A2", requiredForm: "NOTIFICACAO_RECEITA_A", substanceDcb: "tramadol" },
+  "med-sertralina-50": {
+    list: "C1",
+    requiredForm: "RECEITA_CONTROLE_ESPECIAL",
+    substanceDcb: "sertralina",
+  },
+  "med-escitalopram-10": {
+    list: "C1",
+    requiredForm: "RECEITA_CONTROLE_ESPECIAL",
+    substanceDcb: "escitalopram",
+  },
+  "med-fluoxetina-20": {
+    list: "C1",
+    requiredForm: "RECEITA_CONTROLE_ESPECIAL",
+    substanceDcb: "fluoxetina",
+  },
+  "med-amitriptilina-25": {
+    list: "C1",
+    requiredForm: "RECEITA_CONTROLE_ESPECIAL",
+    substanceDcb: "amitriptilina",
+  },
+  "med-venlafaxina-75": {
+    list: "C1",
+    requiredForm: "RECEITA_CONTROLE_ESPECIAL",
+    substanceDcb: "venlafaxina",
+  },
+  "med-duloxetina-30": {
+    list: "C1",
+    requiredForm: "RECEITA_CONTROLE_ESPECIAL",
+    substanceDcb: "duloxetina",
+  },
+  "med-trazodona-50": {
+    list: "C1",
+    requiredForm: "RECEITA_CONTROLE_ESPECIAL",
+    substanceDcb: "trazodona",
+  },
+  "med-pregabalina-75": {
+    list: "C1",
+    requiredForm: "RECEITA_CONTROLE_ESPECIAL",
+    substanceDcb: "pregabalina",
+  },
+  "med-gabapentina-300": {
+    list: "C1",
+    requiredForm: "RECEITA_CONTROLE_ESPECIAL",
+    substanceDcb: "gabapentina",
+  },
+  "med-clonazepam-0-5": {
+    list: "B1",
+    requiredForm: "NOTIFICACAO_RECEITA_B",
+    substanceDcb: "clonazepam",
+  },
+  "med-alprazolam-0-5": {
+    list: "B1",
+    requiredForm: "NOTIFICACAO_RECEITA_B",
+    substanceDcb: "alprazolam",
+  },
+  "med-zolpidem-10": {
+    list: "B1",
+    requiredForm: "NOTIFICACAO_RECEITA_B",
+    substanceDcb: "zolpidem",
+  },
+  "med-tramadol-50-caps": {
+    list: "A2",
+    requiredForm: "NOTIFICACAO_RECEITA_A",
+    substanceDcb: "tramadol",
+  },
   "med-paracetamol-codeina-500-30": {
     list: "A2",
     requiredForm: "NOTIFICACAO_RECEITA_A",
@@ -53,8 +105,6 @@ describe("Portaria 344 classification of the medication catalog", () => {
       (item) => item.controlled?.requiredForm === "RECEITA_CONTROLE_ESPECIAL",
     );
 
-    expect(printable.map((item) => item.defaultDuration)).toEqual(
-      printable.map(() => "30 dias"),
-    );
+    expect(printable.map((item) => item.defaultDuration)).toEqual(printable.map(() => "30 dias"));
   });
 });

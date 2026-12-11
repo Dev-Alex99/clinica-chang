@@ -24,49 +24,51 @@ interface PatientPsychologyRouteContext {
   readonly params: Promise<{ readonly id: string }>;
 }
 
-export const GET = apiHandler("GET /api/v1/patients/[id]/psychology-records", async (
-  request: NextRequest,
-  context: PatientPsychologyRouteContext,
-): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
+export const GET = apiHandler(
+  "GET /api/v1/patients/[id]/psychology-records",
+  async (request: NextRequest, context: PatientPsychologyRouteContext): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const { actor, scope } = tenant;
 
-  const { id } = await context.params;
-  const patientId = psychologyPatientIdParamSchema.parse(id);
-  const clientMeta = extractRequestClientMetadata(request.headers);
-  const records = await listPatientPsychologyRecords(scope, actor, patientId, clientMeta);
+    const { id } = await context.params;
+    const patientId = psychologyPatientIdParamSchema.parse(id);
+    const clientMeta = extractRequestClientMetadata(request.headers);
+    const records = await listPatientPsychologyRecords(scope, actor, patientId, clientMeta);
 
-  return jsonResponse({ data: records }, 200);
-}, { validationMessage: "Dados inválidos." });
+    return jsonResponse({ data: records }, 200);
+  },
+  { validationMessage: "Dados inválidos." },
+);
 
-export const POST = apiHandler("POST /api/v1/patients/[id]/psychology-records", async (
-  request: NextRequest,
-  context: PatientPsychologyRouteContext,
-): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
+export const POST = apiHandler(
+  "POST /api/v1/patients/[id]/psychology-records",
+  async (request: NextRequest, context: PatientPsychologyRouteContext): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const { actor, scope } = tenant;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonResponse(
-      { error: { code: "INVALID_JSON", message: "Corpo da requisição inválido." } },
-      400,
-    );
-  }
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return jsonResponse(
+        { error: { code: "INVALID_JSON", message: "Corpo da requisição inválido." } },
+        400,
+      );
+    }
 
-  const { id } = await context.params;
-  const patientId = psychologyPatientIdParamSchema.parse(id);
-  const parsedInput = createPsychologyRecordSchema.parse(body);
-  const clientMeta = extractRequestClientMetadata(request.headers);
-  const created = await createPsychologyRecord(scope, actor, patientId, parsedInput, clientMeta);
+    const { id } = await context.params;
+    const patientId = psychologyPatientIdParamSchema.parse(id);
+    const parsedInput = createPsychologyRecordSchema.parse(body);
+    const clientMeta = extractRequestClientMetadata(request.headers);
+    const created = await createPsychologyRecord(scope, actor, patientId, parsedInput, clientMeta);
 
-  return jsonResponse({ data: created }, 201);
-}, { validationMessage: "Dados inválidos." });
+    return jsonResponse({ data: created }, 201);
+  },
+  { validationMessage: "Dados inválidos." },
+);

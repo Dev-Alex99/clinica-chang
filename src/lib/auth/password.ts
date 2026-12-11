@@ -133,10 +133,7 @@ export async function hashPassword(plainPassword: string): Promise<string> {
  * Verifies a plaintext password against a stored scrypt hash using a
  * constant-time comparison (crypto.timingSafeEqual).
  */
-export async function verifyPassword(
-  plainPassword: string,
-  storedHash: string,
-): Promise<boolean> {
+export async function verifyPassword(plainPassword: string, storedHash: string): Promise<boolean> {
   if (plainPassword.length === 0 || storedHash.length === 0) {
     return false;
   }
@@ -146,17 +143,12 @@ export async function verifyPassword(
     return false;
   }
 
-  const candidateKey = await deriveKey(
-    plainPassword,
-    parsed.salt,
-    parsed.derivedKey.length,
-    {
-      N: parsed.cost,
-      r: parsed.blockSize,
-      p: parsed.parallelization,
-      maxmem: SCRYPT_MAXMEM,
-    },
-  );
+  const candidateKey = await deriveKey(plainPassword, parsed.salt, parsed.derivedKey.length, {
+    N: parsed.cost,
+    r: parsed.blockSize,
+    p: parsed.parallelization,
+    maxmem: SCRYPT_MAXMEM,
+  });
 
   if (candidateKey.length !== parsed.derivedKey.length) {
     return false;

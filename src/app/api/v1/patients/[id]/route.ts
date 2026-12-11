@@ -4,10 +4,7 @@ import { ZodError } from "zod";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
-import {
-  patientIdParamSchema,
-  updatePatientSchema,
-} from "@/lib/patients/patient-schemas";
+import { patientIdParamSchema, updatePatientSchema } from "@/lib/patients/patient-schemas";
 import {
   DuplicatePatientError,
   getPatientById,
@@ -67,49 +64,51 @@ interface PatientRouteContext {
   readonly params: Promise<{ readonly id: string }>;
 }
 
-export const GET = apiHandler("GET /api/v1/patients/[id]", async (
-  request: NextRequest,
-  context: PatientRouteContext,
-): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
+export const GET = apiHandler(
+  "GET /api/v1/patients/[id]",
+  async (request: NextRequest, context: PatientRouteContext): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const { actor, scope } = tenant;
 
-  const { id } = await context.params;
-  const patientId = patientIdParamSchema.parse(id);
-  const clientMeta = extractRequestClientMetadata(request.headers);
-  const patient = await getPatientById(scope, actor, patientId, clientMeta);
+    const { id } = await context.params;
+    const patientId = patientIdParamSchema.parse(id);
+    const clientMeta = extractRequestClientMetadata(request.headers);
+    const patient = await getPatientById(scope, actor, patientId, clientMeta);
 
-  return jsonResponse({ data: patient }, 200);
-}, { mapError: handlePatientDetailRouteError });
+    return jsonResponse({ data: patient }, 200);
+  },
+  { mapError: handlePatientDetailRouteError },
+);
 
-export const PATCH = apiHandler("PATCH /api/v1/patients/[id]", async (
-  request: NextRequest,
-  context: PatientRouteContext,
-): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
+export const PATCH = apiHandler(
+  "PATCH /api/v1/patients/[id]",
+  async (request: NextRequest, context: PatientRouteContext): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const { actor, scope } = tenant;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonResponse(
-      { error: { code: "INVALID_JSON", message: "Corpo da requisição inválido." } },
-      400,
-    );
-  }
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return jsonResponse(
+        { error: { code: "INVALID_JSON", message: "Corpo da requisição inválido." } },
+        400,
+      );
+    }
 
-  const { id } = await context.params;
-  const patientId = patientIdParamSchema.parse(id);
-  const parsedInput = updatePatientSchema.parse(body);
-  const clientMeta = extractRequestClientMetadata(request.headers);
-  const updated = await updatePatient(scope, actor, patientId, parsedInput, clientMeta);
+    const { id } = await context.params;
+    const patientId = patientIdParamSchema.parse(id);
+    const parsedInput = updatePatientSchema.parse(body);
+    const clientMeta = extractRequestClientMetadata(request.headers);
+    const updated = await updatePatient(scope, actor, patientId, parsedInput, clientMeta);
 
-  return jsonResponse({ data: updated }, 200);
-}, { mapError: handlePatientDetailRouteError });
+    return jsonResponse({ data: updated }, 200);
+  },
+  { mapError: handlePatientDetailRouteError },
+);

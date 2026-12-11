@@ -141,5 +141,10 @@ export const GYNECOLOGY_HISTORY_OBSERVATION_CODES: readonly ObservationCodeSeed[
     CERVICAL_SCREENING_RESULT_ANSWERS,
   ),
   dateCode("GYN_LAST_MAMMOGRAPHY_DATE", null, "Data da última mamografia"),
-  codedCode("GYN_LAST_MAMMOGRAPHY_BIRADS", null, "Resultado da última mamografia (BI-RADS)", MAMMOGRAPHY_BIRADS_ANSWERS),
+  codedCode(
+    "GYN_LAST_MAMMOGRAPHY_BIRADS",
+    null,
+    "Resultado da última mamografia (BI-RADS)",
+    MAMMOGRAPHY_BIRADS_ANSWERS,
+  ),
 ];

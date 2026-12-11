@@ -69,7 +69,10 @@ interface FakeApi {
   readonly savedTemplates: unknown[];
 }
 
-function fakeApi(patientDocuments: readonly unknown[], favorites: readonly unknown[] = []): FakeApi {
+function fakeApi(
+  patientDocuments: readonly unknown[],
+  favorites: readonly unknown[] = [],
+): FakeApi {
   const savedTemplates: unknown[] = [];
   vi.stubGlobal(
     "fetch",
@@ -96,7 +99,9 @@ function fakeApi(patientDocuments: readonly unknown[], favorites: readonly unkno
 }
 
 interface HarnessProps {
-  readonly postPrescriptions?: (payload: Readonly<Record<string, unknown>>) => Promise<PostDocumentResult>;
+  readonly postPrescriptions?: (
+    payload: Readonly<Record<string, unknown>>,
+  ) => Promise<PostDocumentResult>;
   readonly onRepeatBody?: (body: string) => void;
   readonly onSuccess?: (message: string | null) => void;
 }
@@ -106,7 +111,11 @@ const IVAS_KIT = {
   title: "IVAS adulto",
   prescriptionCategory: "SIMPLE",
   items: [
-    { medication: "Amoxicilina 500 mg (cápsula)", frequency: "8/8h", duration: { kind: "DAYS", days: 7 } },
+    {
+      medication: "Amoxicilina 500 mg (cápsula)",
+      frequency: "8/8h",
+      duration: { kind: "DAYS", days: 7 },
+    },
     { medication: "Dipirona Sódica 500 mg (comprimido)", frequency: "6/6h se dor ou febre" },
   ],
 };
@@ -146,7 +155,10 @@ function listItems(): HTMLElement[] {
   return within(screen.getByRole("list")).getAllByRole("listitem");
 }
 
-async function addMedication(user: ReturnType<typeof userEvent.setup>, medication: string): Promise<void> {
+async function addMedication(
+  user: ReturnType<typeof userEvent.setup>,
+  medication: string,
+): Promise<void> {
   const input = screen.getByRole("combobox", { name: "Buscar medicamento no catálogo" });
   await user.clear(input);
   await user.type(input, medication);
@@ -252,10 +264,14 @@ describe("PrescriptionBuilder", () => {
     await user.click(screen.getByRole("button", { name: "Emitir" }));
     expect(issued).toEqual([]);
 
-    await user.click(within(alert).getByRole("button", { name: "Registrar medicação prescrita em talonário" }));
+    await user.click(
+      within(alert).getByRole("button", { name: "Registrar medicação prescrita em talonário" }),
+    );
 
     await vi.waitFor(() => {
-      expect(onSuccess).toHaveBeenLastCalledWith("Medicação registrada na lista de medicações do paciente.");
+      expect(onSuccess).toHaveBeenLastCalledWith(
+        "Medicação registrada na lista de medicações do paciente.",
+      );
     });
     screen.getByText("Medicamentos (1)");
     expect(screen.queryByRole("alert", { name: "Receita bloqueada pela Portaria 344" })).toBeNull();
@@ -276,7 +292,9 @@ describe("PrescriptionBuilder", () => {
     expect(first?.textContent).toContain("1. Cloridrato de Sertralina 50 mg (comprimido)");
     expect(second?.textContent).toContain("2. Amoxicilina 500 mg (cápsula)");
     expect(third?.textContent).toContain("3. Dipirona Sódica 500 mg (comprimido)");
-    screen.getByText("Serão emitidas 2 receitas: Antimicrobiano (2 itens) · Controle Especial (1 item)");
+    screen.getByText(
+      "Serão emitidas 2 receitas: Antimicrobiano (2 itens) · Controle Especial (1 item)",
+    );
   });
 
   it("issues every item in one request; the server splits them by printed form", async () => {
@@ -311,14 +329,16 @@ describe("PrescriptionBuilder", () => {
     });
   });
 
-  it("edits an item's dose in place with \"Atualizar item\"", async () => {
+  it('edits an item\'s dose in place with "Atualizar item"', async () => {
     const user = userEvent.setup();
     fakeApi([]);
 
     renderInClinic(<Harness />);
     await addMedication(user, "Loratadina 10 mg");
     await addMedication(user, "Losartana Potássica 50 mg");
-    await user.click(within(listItems()[0] ?? document.body).getByRole("button", { name: "Editar" }));
+    await user.click(
+      within(listItems()[0] ?? document.body).getByRole("button", { name: "Editar" }),
+    );
 
     const dose = screen.getByRole("textbox", { name: "Dose" });
     await user.clear(dose);
@@ -350,7 +370,10 @@ describe("PrescriptionBuilder", () => {
     );
 
     renderInClinic(<Harness />);
-    await user.type(screen.getByRole("combobox", { name: "Buscar medicamento no catálogo" }), "Paracetamol 500");
+    await user.type(
+      screen.getByRole("combobox", { name: "Buscar medicamento no catálogo" }),
+      "Paracetamol 500",
+    );
     await user.keyboard("{Enter}");
 
     expect(screen.getByRole("combobox", { name: "Buscar medicamento no catálogo" })).toHaveProperty(
@@ -358,11 +381,20 @@ describe("PrescriptionBuilder", () => {
       "Paracetamol 500 mg (comprimido)",
     );
     expect(screen.getByRole("textbox", { name: "Dose" })).toHaveProperty("value", "2 comprimidos");
-    expect(screen.getByRole("combobox", { name: "Via de administração" })).toHaveProperty("value", "ORAL");
+    expect(screen.getByRole("combobox", { name: "Via de administração" })).toHaveProperty(
+      "value",
+      "ORAL",
+    );
     expect(screen.getByRole("textbox", { name: "Frequência" })).toHaveProperty("value", "8/8h");
     expect(screen.getByRole("combobox", { name: "Duração" })).toHaveProperty("value", "DAYS");
-    expect(screen.getByRole("spinbutton", { name: "Dias de tratamento" })).toHaveProperty("value", "3");
-    expect(screen.getByRole("textbox", { name: "Orientações do medicamento" })).toHaveProperty("value", "Se cefaleia.");
+    expect(screen.getByRole("spinbutton", { name: "Dias de tratamento" })).toHaveProperty(
+      "value",
+      "3",
+    );
+    expect(screen.getByRole("textbox", { name: "Orientações do medicamento" })).toHaveProperty(
+      "value",
+      "Se cefaleia.",
+    );
   });
 
   it("falls back to the catalog's posology, structured, when there is no favorite", async () => {
@@ -370,14 +402,26 @@ describe("PrescriptionBuilder", () => {
     fakeApi([]);
 
     renderInClinic(<Harness />);
-    await user.type(screen.getByRole("combobox", { name: "Buscar medicamento no catálogo" }), "Paracetamol 500");
+    await user.type(
+      screen.getByRole("combobox", { name: "Buscar medicamento no catálogo" }),
+      "Paracetamol 500",
+    );
     await user.keyboard("{Enter}");
 
     expect(screen.getByRole("textbox", { name: "Dose" })).toHaveProperty("value", "1 comprimido");
-    expect(screen.getByRole("combobox", { name: "Via de administração" })).toHaveProperty("value", "ORAL");
-    expect(screen.getByRole("textbox", { name: "Frequência" })).toHaveProperty("value", "6/6h se dor ou febre");
+    expect(screen.getByRole("combobox", { name: "Via de administração" })).toHaveProperty(
+      "value",
+      "ORAL",
+    );
+    expect(screen.getByRole("textbox", { name: "Frequência" })).toHaveProperty(
+      "value",
+      "6/6h se dor ou febre",
+    );
     expect(screen.getByRole("combobox", { name: "Duração" })).toHaveProperty("value", "DAYS");
-    expect(screen.getByRole("spinbutton", { name: "Dias de tratamento" })).toHaveProperty("value", "5");
+    expect(screen.getByRole("spinbutton", { name: "Dias de tratamento" })).toHaveProperty(
+      "value",
+      "5",
+    );
   });
 
   it("saves the item being written as a favorite with the star", async () => {
@@ -385,9 +429,19 @@ describe("PrescriptionBuilder", () => {
     const api = fakeApi([]);
 
     renderInClinic(<Harness />);
-    await user.type(screen.getByRole("combobox", { name: "Buscar medicamento no catálogo" }), "Loratadina 10 mg");
-    await user.selectOptions(screen.getByRole("combobox", { name: "Via de administração" }), "Via oral");
-    await user.click(within(screen.getByRole("group", { name: "Atalhos de frequência" })).getByRole("button", { name: "1x ao dia" }));
+    await user.type(
+      screen.getByRole("combobox", { name: "Buscar medicamento no catálogo" }),
+      "Loratadina 10 mg",
+    );
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Via de administração" }),
+      "Via oral",
+    );
+    await user.click(
+      within(screen.getByRole("group", { name: "Atalhos de frequência" })).getByRole("button", {
+        name: "1x ao dia",
+      }),
+    );
     await user.selectOptions(screen.getByRole("combobox", { name: "Duração" }), "Uso contínuo");
     await user.click(screen.getByRole("button", { name: "Salvar como favorito" }));
 
@@ -415,7 +469,9 @@ describe("PrescriptionBuilder", () => {
 
     renderInClinic(<Harness />);
     await user.click(await screen.findByRole("button", { name: "Repetir Última Receita" }));
-    await user.click(within(listItems()[1] ?? document.body).getByRole("button", { name: "Editar" }));
+    await user.click(
+      within(listItems()[1] ?? document.body).getByRole("button", { name: "Editar" }),
+    );
     const dose = screen.getByRole("textbox", { name: "Dose" });
     await user.clear(dose);
     await user.type(dose, "Meio comprimido");
@@ -430,13 +486,18 @@ describe("PrescriptionBuilder", () => {
     const user = userEvent.setup();
     fakeApi([]);
     const issued: Readonly<Record<string, unknown>>[] = [];
-    const postPrescriptions = (payload: Readonly<Record<string, unknown>>): Promise<PostDocumentResult> => {
+    const postPrescriptions = (
+      payload: Readonly<Record<string, unknown>>,
+    ): Promise<PostDocumentResult> => {
       issued.push(payload);
       return Promise.resolve({ ok: true });
     };
 
     renderInClinic(<Harness postPrescriptions={postPrescriptions} />);
-    await user.type(screen.getByRole("combobox", { name: "Buscar medicamento no catálogo" }), "Paracetamol 500");
+    await user.type(
+      screen.getByRole("combobox", { name: "Buscar medicamento no catálogo" }),
+      "Paracetamol 500",
+    );
     await user.keyboard("{Enter}");
     await user.keyboard("{Control>}{Enter}{/Control}");
 
@@ -460,7 +521,9 @@ describe("PrescriptionBuilder", () => {
     const user = userEvent.setup();
     fakeApi([]);
     const issued: Readonly<Record<string, unknown>>[] = [];
-    const postPrescriptions = (payload: Readonly<Record<string, unknown>>): Promise<PostDocumentResult> => {
+    const postPrescriptions = (
+      payload: Readonly<Record<string, unknown>>,
+    ): Promise<PostDocumentResult> => {
       issued.push(payload);
       return Promise.resolve({ ok: true });
     };
@@ -474,7 +537,10 @@ describe("PrescriptionBuilder", () => {
 
     try {
       renderInClinic(<Harness postPrescriptions={postPrescriptions} />);
-      await user.type(screen.getByRole("combobox", { name: "Buscar medicamento no catálogo" }), "Paracetamol 500");
+      await user.type(
+        screen.getByRole("combobox", { name: "Buscar medicamento no catálogo" }),
+        "Paracetamol 500",
+      );
       await user.keyboard("{Enter}");
       await user.keyboard("{Control>}{Shift>}{Enter}{/Shift}{/Control}");
 

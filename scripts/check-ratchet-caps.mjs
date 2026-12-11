@@ -52,11 +52,18 @@ function main() {
 
   /** @type {Ratchets} */
   let base = { maxLines: {}, apiJsonCasts: {} };
-  const existsAtBase = git("ls-tree", "--name-only", mergeBase, "--", RATCHETS_PATH).trim().length > 0;
+  const existsAtBase =
+    git("ls-tree", "--name-only", mergeBase, "--", RATCHETS_PATH).trim().length > 0;
   if (existsAtBase) {
-    base = parseRatchets(git("show", `${mergeBase}:${RATCHETS_PATH}`), `${RATCHETS_PATH} at ${mergeBase.slice(0, 12)}`);
+    base = parseRatchets(
+      git("show", `${mergeBase}:${RATCHETS_PATH}`),
+      `${RATCHETS_PATH} at ${mergeBase.slice(0, 12)}`,
+    );
   }
-  const head = parseRatchets(readFileSync(path.join(repoRoot, RATCHETS_PATH), "utf8"), RATCHETS_PATH);
+  const head = parseRatchets(
+    readFileSync(path.join(repoRoot, RATCHETS_PATH), "utf8"),
+    RATCHETS_PATH,
+  );
 
   const raised = [
     ...raisedCaps(base.maxLines, head.maxLines, "maxLines"),
@@ -98,6 +105,8 @@ function main() {
 try {
   main();
 } catch (error) {
-  process.stderr.write(`check-ratchet-caps: ${error instanceof Error ? error.message : String(error)}\n`);
+  process.stderr.write(
+    `check-ratchet-caps: ${error instanceof Error ? error.message : String(error)}\n`,
+  );
   process.exitCode = 2;
 }

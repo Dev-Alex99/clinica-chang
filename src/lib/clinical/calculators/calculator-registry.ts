@@ -14,12 +14,29 @@ const OBSTETRIC_CALCULATORS = [
   {
     id: "robinson_crl",
     labelPt: "IG pelo CCN (Robinson)",
-    source: "Robinson & Fleming, Br J Obstet Gynaecol 1975;82:702–710; BMUS (Loughna et al., Ultrasound 2009)",
+    source:
+      "Robinson & Fleming, Br J Obstet Gynaecol 1975;82:702–710; BMUS (Loughna et al., Ultrasound 2009)",
   },
-  { id: "hadlock_ga_bpd", labelPt: "IG pelo DBP (Hadlock)", source: "Hadlock et al., Radiology 1984;152:497–501" },
-  { id: "hadlock_ga_hc", labelPt: "IG pela CC (Hadlock)", source: "Hadlock et al., Radiology 1984;152:497–501" },
-  { id: "hadlock_ga_ac", labelPt: "IG pela CA (Hadlock)", source: "Hadlock et al., Radiology 1984;152:497–501" },
-  { id: "hadlock_ga_fl", labelPt: "IG pelo CF (Hadlock)", source: "Hadlock et al., Radiology 1984;152:497–501" },
+  {
+    id: "hadlock_ga_bpd",
+    labelPt: "IG pelo DBP (Hadlock)",
+    source: "Hadlock et al., Radiology 1984;152:497–501",
+  },
+  {
+    id: "hadlock_ga_hc",
+    labelPt: "IG pela CC (Hadlock)",
+    source: "Hadlock et al., Radiology 1984;152:497–501",
+  },
+  {
+    id: "hadlock_ga_ac",
+    labelPt: "IG pela CA (Hadlock)",
+    source: "Hadlock et al., Radiology 1984;152:497–501",
+  },
+  {
+    id: "hadlock_ga_fl",
+    labelPt: "IG pelo CF (Hadlock)",
+    source: "Hadlock et al., Radiology 1984;152:497–501",
+  },
   {
     id: "hadlock_ga_combined",
     labelPt: "IG pela biometria (DBP, CC, CA, CF; Hadlock)",
@@ -36,7 +53,8 @@ const OBSTETRIC_CALCULATORS = [
 const WHO_GROWTH_CALCULATORS = [
   {
     id: "who_growth_for_age",
-    labelPt: "Escore Z e percentil por idade (OMS: peso, comprimento/estatura, IMC, perímetro cefálico)",
+    labelPt:
+      "Escore Z e percentil por idade (OMS: peso, comprimento/estatura, IMC, perímetro cefálico)",
     source:
       "WHO Child Growth Standards (2006), 0–5 anos; WHO Growth Reference 5–19 years (2007); método LMS da OMS",
   },
@@ -61,10 +79,15 @@ export interface CalculatorInfo {
   readonly clinicalValidation: "PENDING";
 }
 
-export const CALCULATOR_IDS: readonly CalculatorId[] = CALCULATORS.map((calculator) => calculator.id);
+export const CALCULATOR_IDS: readonly CalculatorId[] = CALCULATORS.map(
+  (calculator) => calculator.id,
+);
 
 const CALCULATORS_BY_ID: ReadonlyMap<CalculatorId, CalculatorInfo> = new Map(
-  CALCULATORS.map((calculator) => [calculator.id, { ...calculator, clinicalValidation: "PENDING" }]),
+  CALCULATORS.map((calculator) => [
+    calculator.id,
+    { ...calculator, clinicalValidation: "PENDING" },
+  ]),
 );
 
 export function calculatorById(id: CalculatorId): CalculatorInfo {

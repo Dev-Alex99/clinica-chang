@@ -98,7 +98,6 @@ export function formatBirthDatePtBr(isoDate: string): string {
   return `${day}/${month}/${year}`;
 }
 
-
 export function formatCpf(cpf: string | null): string | null {
   if (cpf === null) {
     return null;
@@ -131,11 +130,7 @@ export function extractApiErrorMessage(body: unknown, fallback: string): string 
 
   if ("error" in body && typeof body.error === "object" && body.error !== null) {
     const errObj = body.error;
-    if (
-      "details" in errObj &&
-      Array.isArray(errObj.details) &&
-      errObj.details.length > 0
-    ) {
+    if ("details" in errObj && Array.isArray(errObj.details) && errObj.details.length > 0) {
       const first = errObj.details[0];
       if (
         typeof first === "object" &&

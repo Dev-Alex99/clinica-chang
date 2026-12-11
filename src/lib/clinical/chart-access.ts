@@ -1,7 +1,10 @@
 import { and, desc, eq, gt, gte, lte } from "drizzle-orm";
 import { chartAccessGrants, encounters, patients } from "@/db/schema";
 import type { AuditedRefusal, TenantTx } from "@/db/tenant-scope";
-import { formatDateInClinicTimezone, parseClinicRangeBoundary } from "@/lib/appointments/appointment-schemas";
+import {
+  formatDateInClinicTimezone,
+  parseClinicRangeBoundary,
+} from "@/lib/appointments/appointment-schemas";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
@@ -36,7 +39,8 @@ export class ChartAccessReasonRequiredError extends AuthorizationError implement
       resource: "clinical_records",
       action: "read",
       message: `No chart access basis for patient ${patientId}`,
-      userMessagePtBr: "Você não tem atendimento com este paciente hoje. Informe o motivo para acessar o prontuário.",
+      userMessagePtBr:
+        "Você não tem atendimento com este paciente hoje. Informe o motivo para acessar o prontuário.",
     });
     this.name = "ChartAccessReasonRequiredError";
     this.#patientId = patientId;
@@ -162,7 +166,11 @@ async function assertChartAccess(
 
 /** 404 for a patient the clinic does not have, another clinic's included (RLS). */
 export async function requireClinicPatient(tx: TenantTx, patientId: string): Promise<void> {
-  const [patient] = await tx.select({ id: patients.id }).from(patients).where(eq(patients.id, patientId)).limit(1);
+  const [patient] = await tx
+    .select({ id: patients.id })
+    .from(patients)
+    .where(eq(patients.id, patientId))
+    .limit(1);
   if (patient === undefined) {
     throw new PatientNotFoundError(patientId);
   }
@@ -182,8 +190,16 @@ export async function assertPatientChartAccess(
  * Opens the chart of `patientId`: 404 for a patient the clinic does not have, then 403
  * `CHART_ACCESS_REASON_REQUIRED` (audited) without today's assigned encounter or a grant.
  */
-export async function openPatientChart(tx: TenantTx, actor: AuthActor, patientId: string): Promise<PatientChart> {
-  return new PatientChart(CHART_PROOF, patientId, await assertPatientChartAccess(tx, actor, patientId));
+export async function openPatientChart(
+  tx: TenantTx,
+  actor: AuthActor,
+  patientId: string,
+): Promise<PatientChart> {
+  return new PatientChart(
+    CHART_PROOF,
+    patientId,
+    await assertPatientChartAccess(tx, actor, patientId),
+  );
 }
 
 /**
@@ -213,9 +229,10 @@ export async function openEncounterChart(
 }
 
 /** What a chart read adds to its audit metadata: the basis and, for a grant, its id. */
-export function chartAccessAuditMetadata(
-  access: GrantedChartAccess | PatientChart | null,
-): { readonly accessBasis?: Exclude<ChartAccessBasis, "NONE">; readonly grantId?: string } {
+export function chartAccessAuditMetadata(access: GrantedChartAccess | PatientChart | null): {
+  readonly accessBasis?: Exclude<ChartAccessBasis, "NONE">;
+  readonly grantId?: string;
+} {
   if (access === null) {
     return {};
   }

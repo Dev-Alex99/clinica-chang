@@ -25,7 +25,11 @@ export function codeChips(codes: ClinicalCodes): readonly CodeChip[] {
     ...(codes.primaryCid10Code === null
       ? []
       : [{ system: "CID10" as const, code: codes.primaryCid10Code, isPrimary: true }]),
-    ...codes.secondaryCid10Codes.map((code) => ({ system: "CID10" as const, code, isPrimary: false })),
+    ...codes.secondaryCid10Codes.map((code) => ({
+      system: "CID10" as const,
+      code,
+      isPrimary: false,
+    })),
     ...codes.ciap2Codes.map((code) => ({ system: "CIAP2" as const, code, isPrimary: false })),
   ];
 }
@@ -34,9 +38,16 @@ export function codeChips(codes: ClinicalCodes): readonly CodeChip[] {
  * Adds a code. A CID-10 becomes the principal when there is none or when `asPrimary`
  * (the old principal then stays as a secondary); otherwise it is a secondary.
  */
-export function addCode(codes: ClinicalCodes, system: CodeSystem, code: string, asPrimary: boolean): ClinicalCodes {
+export function addCode(
+  codes: ClinicalCodes,
+  system: CodeSystem,
+  code: string,
+  asPrimary: boolean,
+): ClinicalCodes {
   if (system === "CIAP2") {
-    return codes.ciap2Codes.includes(code) ? codes : { ...codes, ciap2Codes: [...codes.ciap2Codes, code] };
+    return codes.ciap2Codes.includes(code)
+      ? codes
+      : { ...codes, ciap2Codes: [...codes.ciap2Codes, code] };
   }
   if (codes.primaryCid10Code === code) {
     return codes;
@@ -61,5 +72,8 @@ export function removeCode(codes: ClinicalCodes, chip: CodeChip): ClinicalCodes 
   if (chip.isPrimary) {
     return { ...codes, primaryCid10Code: null };
   }
-  return { ...codes, secondaryCid10Codes: codes.secondaryCid10Codes.filter((c) => c !== chip.code) };
+  return {
+    ...codes,
+    secondaryCid10Codes: codes.secondaryCid10Codes.filter((c) => c !== chip.code),
+  };
 }

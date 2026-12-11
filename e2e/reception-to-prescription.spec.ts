@@ -17,9 +17,9 @@ test("reception checks a patient in and the doctor records a SOAP note and issue
       .getByRole("region", { name: "Grade de Dr. Carlos Chang" })
       .getByRole("button", { name: "Check-in" })
       .click();
-    await expect(reception.getByRole("status").filter({ hasText: "Check-in realizado!" })).toContainText(
-      PATIENT_NAME,
-    );
+    await expect(
+      reception.getByRole("status").filter({ hasText: "Check-in realizado!" }),
+    ).toContainText(PATIENT_NAME);
     await reception.context().close();
   });
 
@@ -56,7 +56,9 @@ test("reception checks a patient in and the doctor records a SOAP note and issue
   await test.step("on a landscape tablet the side panel sits beside the form and collapses", async () => {
     await doctor.setViewportSize({ width: 1024, height: 768 });
     const soap = doctor.getByRole("region", { name: "Evolução Clínica (SOAP)" });
-    const sidePanel = doctor.getByRole("complementary", { name: "Contexto clínico, exames e documentos" });
+    const sidePanel = doctor.getByRole("complementary", {
+      name: "Contexto clínico, exames e documentos",
+    });
     const formBefore = await soap.boundingBox();
     const panel = await sidePanel.boundingBox();
     if (formBefore === null || panel === null) {
@@ -79,18 +81,26 @@ test("reception checks a patient in and the doctor records a SOAP note and issue
   });
 
   await test.step("the doctor issues a simple prescription and its PDF downloads", async () => {
-    const sidePanel = doctor.getByRole("complementary", { name: "Contexto clínico, exames e documentos" });
+    const sidePanel = doctor.getByRole("complementary", {
+      name: "Contexto clínico, exames e documentos",
+    });
     await sidePanel.getByRole("tab", { name: /^Documentos/ }).click();
-    await sidePanel.getByRole("combobox", { name: "Buscar medicamento no catálogo" }).fill("Paracetamol");
+    await sidePanel
+      .getByRole("combobox", { name: "Buscar medicamento no catálogo" })
+      .fill("Paracetamol");
     await doctor
       .getByRole("listbox", { name: "Buscar medicamento no catálogo" })
       .getByRole("option", { name: /^Paracetamol 500 mg \(comprimido\)/ })
       .click();
     await sidePanel.getByRole("button", { name: "+ Adicionar Medicamento" }).click();
-    await expect(sidePanel.getByRole("listitem").filter({ hasText: "Paracetamol 500 mg" })).toBeVisible();
+    await expect(
+      sidePanel.getByRole("listitem").filter({ hasText: "Paracetamol 500 mg" }),
+    ).toBeVisible();
     await expect(sidePanel.getByText("Será emitida 1 receita: Simples (1 item)")).toBeVisible();
     await sidePanel.getByRole("button", { name: "Emitir Documento (PDF)" }).click();
-    await expect(sidePanel.getByText("Documento emitido com sucesso e disponível em PDF.")).toBeVisible();
+    await expect(
+      sidePanel.getByText("Documento emitido com sucesso e disponível em PDF."),
+    ).toBeVisible();
 
     const pdfLink = sidePanel.getByRole("link", { name: "Abrir PDF" });
     await expect(pdfLink).toHaveCount(1);

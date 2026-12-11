@@ -3,7 +3,12 @@ import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
 import { generateUuidV7 } from "@/db/uuid";
 import { VITAL_SIGN_CODES } from "@/lib/clinical/vital-sign-codes";
-import { databaseAtMigration, dropDatabase, migrateToLatest, migrationDatabaseUrl } from "@/test/migration-database";
+import {
+  databaseAtMigration,
+  dropDatabase,
+  migrateToLatest,
+  migrationDatabaseUrl,
+} from "@/test/migration-database";
 
 /** Last migration before `vital_sign_measurements`: production signed records hold only the JSONB snapshot. */
 const BEFORE_MEASUREMENTS_TAG = "0037_clinical_templates_v2";
@@ -42,10 +47,10 @@ async function seedSignedRecords(client: Client): Promise<void> {
     `INSERT INTO users (id, email, password_hash, full_name) VALUES ($1, $2, $3, 'Dr. Carlos Demo')`,
     [ids.userId, `backfill.${ids.userId}@clinicachang.local`, DUMMY_HASH],
   );
-  await client.query(`INSERT INTO rooms (id, clinic_id, code, name_pt) VALUES ($1, $2, 'BKF-01', 'Consultório')`, [
-    ids.roomId,
-    clinic,
-  ]);
+  await client.query(
+    `INSERT INTO rooms (id, clinic_id, code, name_pt) VALUES ($1, $2, 'BKF-01', 'Consultório')`,
+    [ids.roomId, clinic],
+  );
   await client.query(
     `INSERT INTO specialties (id, clinic_id, code, name_pt, record_domain, payload_schema_key)
      VALUES ($1, $2, 'BKF_GENERAL', 'Clínica Geral', 'MEDICAL', 'general_medicine_v1')`,
@@ -72,7 +77,12 @@ async function seedSignedRecords(client: Client): Promise<void> {
       id: ids.signedWithSnapshot,
       status: "SIGNED",
       vitalSigns: MARCOS_VITALS,
-      payload: { specialty: "CLINICA_GERAL", schemaVersion: 1, vitals: MARCOS_VITALS, followUpDays: 90 },
+      payload: {
+        specialty: "CLINICA_GERAL",
+        schemaVersion: 1,
+        vitals: MARCOS_VITALS,
+        followUpDays: 90,
+      },
     },
     {
       id: ids.signedPayloadOnly,
@@ -104,7 +114,16 @@ async function seedSignedRecords(client: Client): Promise<void> {
       `INSERT INTO encounters (id, clinic_id, patient_id, professional_id, specialty_id, room_id, queue_number,
          checked_in_by, status)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'FINISHED')`,
-      [encounterId, clinic, ids.patientId, ids.professionalId, ids.specialtyId, ids.roomId, `B${index}`, ids.userId],
+      [
+        encounterId,
+        clinic,
+        ids.patientId,
+        ids.professionalId,
+        ids.specialtyId,
+        ids.roomId,
+        `B${index}`,
+        ids.userId,
+      ],
     );
     const signed = record.status === "SIGNED";
     await client.query(
@@ -181,7 +200,10 @@ describe("backfill of vital_sign_measurements from the signed prontuários (spec
        FROM observations m WHERE patient_id = $1 ORDER BY m.clinical_record_id = $2 DESC, array_position($3::varchar[], m.code)`,
       [ids.patientId, ids.signedWithSnapshot, [...VITAL_SIGN_CODES]],
     );
-    const rows = result.rows.map((row) => `${row.clinical_record_id === ids.signedWithSnapshot ? "seed" : "payload"} ${row.code}=${row.value} ${row.unit}`);
+    const rows = result.rows.map(
+      (row) =>
+        `${row.clinical_record_id === ids.signedWithSnapshot ? "seed" : "payload"} ${row.code}=${row.value} ${row.unit}`,
+    );
 
     expect(rows).toEqual([
       "seed BP_SYSTOLIC=128.00 mm[Hg]",

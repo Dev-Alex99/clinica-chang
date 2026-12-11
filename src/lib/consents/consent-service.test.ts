@@ -297,9 +297,9 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
     expect(publicMeta.councilLabel).toContain("CRM-BA");
 
     // Unknown token returns 404
-    await expect(getPublicConsentByToken("nonexistent-token-xyz", databases.app)).rejects.toBeInstanceOf(
-      ConsentTermNotFoundError,
-    );
+    await expect(
+      getPublicConsentByToken("nonexistent-token-xyz", databases.app),
+    ).rejects.toBeInstanceOf(ConsentTermNotFoundError);
 
     // Invalid PNG signature rejected (422)
     await expect(
@@ -517,7 +517,12 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
     expect(Buffer.from(ownerPdf.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
 
     // Doctor CANNOT see psychology TCLE in list and gets 403 on PDF export
-    const doctorList = await listPatientConsents(clinic.scope, doctorActor, { patientId }, staffMeta);
+    const doctorList = await listPatientConsents(
+      clinic.scope,
+      doctorActor,
+      { patientId },
+      staffMeta,
+    );
     expect(doctorList.some((item) => item.id === createdPsy.consent.id)).toBe(false);
     expect(doctorList.some((item) => item.templateKey === "PSICOLOGIA_CONTRATO_SIGILO")).toBe(
       false,

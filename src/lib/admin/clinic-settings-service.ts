@@ -42,7 +42,9 @@ const optionalEmail = z
 const optionalCep = z
   .string()
   .transform((value) => value.replace(/\D/g, ""))
-  .refine((value) => value.length === 0 || value.length === 8, { message: "CEP deve ter 8 dígitos." })
+  .refine((value) => value.length === 0 || value.length === 8, {
+    message: "CEP deve ter 8 dígitos.",
+  })
   .transform((value) => (value.length === 0 ? null : value))
   .nullable()
   .optional()
@@ -156,7 +158,8 @@ function resolveActorRole(actor: AuthActor): string {
 }
 
 function assertCanReadClinicSettings(actor: AuthActor): void {
-  const allowed = actor.isActive !== false && (hasRole(actor, "ADMIN") || hasRole(actor, "SECRETARY"));
+  const allowed =
+    actor.isActive !== false && (hasRole(actor, "ADMIN") || hasRole(actor, "SECRETARY"));
   if (!allowed) {
     throw new AuthorizationError({
       actorId: actor.userId,
@@ -169,7 +172,10 @@ function assertCanReadClinicSettings(actor: AuthActor): void {
 }
 
 /** The clinic's settings. `ADMIN` reads to edit them; `SECRETARY` reads them. */
-export async function getClinicSettings(scope: TenantScope, actor: AuthActor): Promise<ClinicSettings> {
+export async function getClinicSettings(
+  scope: TenantScope,
+  actor: AuthActor,
+): Promise<ClinicSettings> {
   assertCanReadClinicSettings(actor);
   return scope.run(async (tx) => {
     const [row] = await tx.select().from(clinics).where(eq(clinics.id, scope.clinicId)).limit(1);
@@ -253,7 +259,9 @@ export async function updateClinicSettings(
             "city",
             "verificationPrefix",
             ...optionalFields.filter((field) => parsed[field] !== null),
-            ...(parsed.receptionPreTriageEnabled === undefined ? [] : ["receptionPreTriageEnabled"]),
+            ...(parsed.receptionPreTriageEnabled === undefined
+              ? []
+              : ["receptionPreTriageEnabled"]),
           ],
         },
       });

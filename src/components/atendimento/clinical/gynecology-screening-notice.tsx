@@ -15,7 +15,11 @@ interface GynecologyScreeningNoticeProps {
  * status region that stays mounted, so a reminder appearing or clearing as the doctor types the
  * last-exam dates is announced at the next pause. Shown, never stored.
  */
-export function GynecologyScreeningNotice({ values, patient, referenceDate }: GynecologyScreeningNoticeProps) {
+export function GynecologyScreeningNotice({
+  values,
+  patient,
+  referenceDate,
+}: GynecologyScreeningNoticeProps) {
   const reminders = overdueScreenings(values, patient, referenceDate);
   return (
     <div role="status" aria-label="Rastreamento">

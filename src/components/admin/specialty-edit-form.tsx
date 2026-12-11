@@ -3,7 +3,10 @@
 import { useState, type FormEvent } from "react";
 import { extractApiErrorMessage } from "@/components/admin/admin-api-errors";
 import { apiFetch } from "@/lib/client/api-fetch";
-import { DEFAULT_MEDICAL_FORM_KEY, formKeyForPayloadSchemaKey } from "@/lib/clinical/specialty-form-key";
+import {
+  DEFAULT_MEDICAL_FORM_KEY,
+  formKeyForPayloadSchemaKey,
+} from "@/lib/clinical/specialty-form-key";
 import { specialtyMutationResponseSchema } from "./specialty-dto";
 import type { SpecialtyDto } from "./specialty-dto";
 import { SpecialtyFormFields } from "./specialty-form-fields";
@@ -25,16 +28,22 @@ function parseFollowUpDays(raw: string): number | null | "invalid" {
     return null;
   }
   const days = Number.parseInt(trimmed, 10);
-  return Number.isInteger(days) && String(days) === trimmed && days >= 1 && days <= 3650 ? days : "invalid";
+  return Number.isInteger(days) && String(days) === trimmed && days >= 1 && days <= 3650
+    ? days
+    : "invalid";
 }
 
 /** "Editar Especialidade": name, duration, record type, clinical form and default return. */
 export function SpecialtyEditForm({ spec, onCancel, onSaved }: SpecialtyEditFormProps) {
   const [name, setName] = useState(spec.namePt);
   const [duration, setDuration] = useState(String(spec.defaultDurationMin));
-  const [followUpDays, setFollowUpDays] = useState(spec.defaultFollowUpDays === null ? "" : String(spec.defaultFollowUpDays));
+  const [followUpDays, setFollowUpDays] = useState(
+    spec.defaultFollowUpDays === null ? "" : String(spec.defaultFollowUpDays),
+  );
   const [recordDomain, setRecordDomain] = useState<SpecialtyRecordDomain>(spec.recordDomain);
-  const [formKey, setFormKey] = useState(formKeyForPayloadSchemaKey(spec.payloadSchemaKey) ?? DEFAULT_MEDICAL_FORM_KEY);
+  const [formKey, setFormKey] = useState(
+    formKeyForPayloadSchemaKey(spec.payloadSchemaKey) ?? DEFAULT_MEDICAL_FORM_KEY,
+  );
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -80,7 +89,12 @@ export function SpecialtyEditForm({ spec, onCancel, onSaved }: SpecialtyEditForm
       const json: unknown = await response.json();
 
       if (response.status === 409) {
-        setError(extractApiErrorMessage(json, "Já existe uma especialidade cadastrada com este nome ou código."));
+        setError(
+          extractApiErrorMessage(
+            json,
+            "Já existe uma especialidade cadastrada com este nome ou código.",
+          ),
+        );
         return;
       }
       if (!response.ok) {
@@ -118,7 +132,10 @@ export function SpecialtyEditForm({ spec, onCancel, onSaved }: SpecialtyEditForm
       )}
 
       <div>
-        <label htmlFor={`editSpecialtyName-${spec.id}`} className="block text-[11px] font-semibold text-[#263547]">
+        <label
+          htmlFor={`editSpecialtyName-${spec.id}`}
+          className="block text-[11px] font-semibold text-[#263547]"
+        >
           Nome <span className="text-rose-600">*</span>
         </label>
         <input
@@ -144,7 +161,10 @@ export function SpecialtyEditForm({ spec, onCancel, onSaved }: SpecialtyEditForm
       />
 
       <div>
-        <label htmlFor={`editSpecialtyFollowUp-${spec.id}`} className="block text-[11px] font-semibold text-[#263547]">
+        <label
+          htmlFor={`editSpecialtyFollowUp-${spec.id}`}
+          className="block text-[11px] font-semibold text-[#263547]"
+        >
           Retorno padrão (dias)
         </label>
         <input

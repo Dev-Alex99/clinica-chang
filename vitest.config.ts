@@ -20,7 +20,12 @@ export default defineConfig({
         test: {
           name: "node",
           environment: "node",
-          include: ["src/**/*.test.ts", "eslint-rules/**/*.test.ts", "scripts/**/*.test.ts", "e2e/**/*.test.ts"],
+          include: [
+            "src/**/*.test.ts",
+            "eslint-rules/**/*.test.ts",
+            "scripts/**/*.test.ts",
+            "e2e/**/*.test.ts",
+          ],
           exclude: [...configDefaults.exclude, DDL_TESTS],
           globalSetup: ["./src/test/global-setup.ts"],
         },

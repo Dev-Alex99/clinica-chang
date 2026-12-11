@@ -9,5 +9,8 @@ export function isMedicationInUse(
   medication: { readonly isActive: boolean; readonly stoppedAt: string | null },
   now: Date = new Date(),
 ): boolean {
-  return medication.isActive && (medication.stoppedAt === null || medication.stoppedAt >= formatDateInClinicTimezone(now));
+  return (
+    medication.isActive &&
+    (medication.stoppedAt === null || medication.stoppedAt >= formatDateInClinicTimezone(now))
+  );
 }

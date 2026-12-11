@@ -13,14 +13,19 @@ type Phase = (typeof PHASES)[number];
 let project: string;
 
 /** Writes a package.json whose phase scripts print `output` and exit with `exitCode`. */
-function writePhases(phases: Partial<Record<Phase, { output: readonly string[]; exitCode?: number }>>): void {
+function writePhases(
+  phases: Partial<Record<Phase, { output: readonly string[]; exitCode?: number }>>,
+): void {
   const scripts: Record<string, string> = {};
   for (const phase of PHASES) {
     const { output, exitCode } = phases[phase] ?? { output: [] };
     const body = `${JSON.stringify(output)}.forEach((l) => console.log(l)); process.exit(${String(exitCode ?? 0)});`;
     scripts[phase] = `node -e ${JSON.stringify(body)}`;
   }
-  writeFileSync(path.join(project, "package.json"), `${JSON.stringify({ name: "fixture", private: true, scripts }, null, 2)}\n`);
+  writeFileSync(
+    path.join(project, "package.json"),
+    `${JSON.stringify({ name: "fixture", private: true, scripts }, null, 2)}\n`,
+  );
 }
 
 function verify(env: Record<string, string> = {}): { status: number | null; lines: string[] } {
@@ -33,7 +38,10 @@ function verify(env: Record<string, string> = {}): { status: number | null; line
 
 const vitestSummary = [
   " RUN  v3.2.7 /repo",
-  ...Array.from({ length: 120 }, (_, index) => ` ✓ src/lib/module-${String(index)}.test.ts (4 tests) 12ms`),
+  ...Array.from(
+    { length: 120 },
+    (_, index) => ` ✓ src/lib/module-${String(index)}.test.ts (4 tests) 12ms`,
+  ),
   "",
   " Test Files  120 passed (120)",
   "      Tests  480 passed | 2 skipped (482)",
@@ -68,7 +76,8 @@ describe("pnpm verify", () => {
   it("shows the first error lines and exits non-zero when the typecheck fails, skipping later phases", () => {
     const tscErrors = Array.from(
       { length: 60 },
-      (_, index) => `src/lib/module-${String(index)}.ts(3,7): error TS2322: Type 'string' is not assignable to type 'number'.`,
+      (_, index) =>
+        `src/lib/module-${String(index)}.ts(3,7): error TS2322: Type 'string' is not assignable to type 'number'.`,
     );
     writePhases({ typecheck: { output: tscErrors, exitCode: 2 }, test: { output: vitestSummary } });
 
@@ -103,7 +112,11 @@ describe("pnpm verify", () => {
   it("prints the whole log of the failing phase under CI", () => {
     const lintOutput = [
       "/repo/src/a.ts",
-      ...Array.from({ length: 40 }, (_, index) => `  ${String(index + 1)}:1  error  Unexpected any  @typescript-eslint/no-explicit-any`),
+      ...Array.from(
+        { length: 40 },
+        (_, index) =>
+          `  ${String(index + 1)}:1  error  Unexpected any  @typescript-eslint/no-explicit-any`,
+      ),
       "",
       "✖ 40 problems (40 errors, 0 warnings)",
     ];
@@ -118,14 +131,21 @@ describe("pnpm verify", () => {
   });
 
   it("keeps the full output of every phase in .verify/ of the directory it ran in", () => {
-    writePhases({ test: { output: vitestSummary }, build: { output: ["build line one", "build line two"] } });
+    writePhases({
+      test: { output: vitestSummary },
+      build: { output: ["build line one", "build line two"] },
+    });
 
     verify();
 
     for (const log of ["typecheck", "format", "lint", "test", "build"]) {
       expect(existsSync(path.join(project, ".verify", `${log}.log`))).toBe(true);
     }
-    expect(readFileSync(path.join(project, ".verify", "test.log"), "utf8")).toContain("module-119.test.ts");
-    expect(readFileSync(path.join(project, ".verify", "build.log"), "utf8")).toContain("build line two");
+    expect(readFileSync(path.join(project, ".verify", "test.log"), "utf8")).toContain(
+      "module-119.test.ts",
+    );
+    expect(readFileSync(path.join(project, ".verify", "build.log"), "utf8")).toContain(
+      "build line two",
+    );
   });
 });

@@ -14,7 +14,10 @@ import { acceptClinicInvitation } from "@/lib/invitations/invitation-acceptance"
 import { hashInvitationCode } from "@/lib/invitations/invitation-code";
 import { inviteClinicMember } from "@/lib/invitations/invitation-service";
 import { getPublicConsentByToken } from "@/lib/consents/consent-service";
-import { findSharedDocumentClinicName, getPublicDocumentShareMeta } from "@/lib/documents/share-service";
+import {
+  findSharedDocumentClinicName,
+  getPublicDocumentShareMeta,
+} from "@/lib/documents/share-service";
 import { checkInEncounter } from "@/lib/encounters/encounter-service";
 import { QueueSseHub } from "@/lib/encounters/sse-hub";
 import type { QueueEventPayload } from "@/lib/encounters/sse-hub";
@@ -55,7 +58,9 @@ function locatorKey(locator: ClinicLocator, tokens: ClinicGraphTokens): string {
   }
 }
 
-const LOCATORS = Object.keys(CLINIC_LOCATORS).filter((key): key is ClinicLocator => key in CLINIC_LOCATORS);
+const LOCATORS = Object.keys(CLINIC_LOCATORS).filter(
+  (key): key is ClinicLocator => key in CLINIC_LOCATORS,
+);
 
 /**
  * Acceptance gate of spec 02 (ticket 10), the surfaces outside a staff session: public token
@@ -72,7 +77,10 @@ describe("cross-tenant isolation: tokens, queue events and psychology (clinica_c
     graphA = await buildClinicGraph(await createTestClinic(databases));
     graphB = await buildClinicGraph(await createTestClinic(databases));
     suspended = await buildClinicGraph(await createTestClinic(databases));
-    await databases.owner.update(clinics).set({ status: "SUSPENDED" }).where(eq(clinics.id, suspended.clinic.clinicId));
+    await databases.owner
+      .update(clinics)
+      .set({ status: "SUSPENDED" })
+      .where(eq(clinics.id, suspended.clinic.clinicId));
   });
 
   afterAll(async () => {
@@ -80,7 +88,9 @@ describe("cross-tenant isolation: tokens, queue events and psychology (clinica_c
   });
 
   /** Markers of `graph` (its tag and names), to find it inside a public answer. */
-  async function markersOf(graph: ClinicGraph): Promise<{ identifiers: ReadonlySet<string>; markers: string[] }> {
+  async function markersOf(
+    graph: ClinicGraph,
+  ): Promise<{ identifiers: ReadonlySet<string>; markers: string[] }> {
     const [row] = await databases.owner
       .select({ displayName: clinics.displayName, legalName: clinics.legalName })
       .from(clinics)
@@ -96,21 +106,29 @@ describe("cross-tenant isolation: tokens, queue events and psychology (clinica_c
       const located: Record<string, readonly (string | null)[]> = {};
       for (const locator of LOCATORS) {
         const scopes = await Promise.all(
-          [graphA, graphB].map((graph) => locateTenantScope(locator, locatorKey(locator, graph.tokens), databases.app)),
+          [graphA, graphB].map((graph) =>
+            locateTenantScope(locator, locatorKey(locator, graph.tokens), databases.app),
+          ),
         );
         located[locator] = scopes.map((scope) => scope?.clinicId ?? null);
       }
 
       expect(LOCATORS).toHaveLength(6);
       expect(located).toEqual(
-        Object.fromEntries(LOCATORS.map((locator) => [locator, [graphA.clinic.clinicId, graphB.clinic.clinicId]])),
+        Object.fromEntries(
+          LOCATORS.map((locator) => [locator, [graphA.clinic.clinicId, graphB.clinic.clinicId]]),
+        ),
       );
     });
 
     it("opens nothing for a token of a suspended clinic or a token that exists nowhere", async () => {
       const located: Record<string, readonly (string | null)[]> = {};
       for (const locator of LOCATORS) {
-        const suspendedScope = await locateTenantScope(locator, locatorKey(locator, suspended.tokens), databases.app);
+        const suspendedScope = await locateTenantScope(
+          locator,
+          locatorKey(locator, suspended.tokens),
+          databases.app,
+        );
         const unknownScope = await locateTenantScope(
           locator,
           createHash("sha256").update(generateUuidV7()).digest("hex"),
@@ -119,7 +137,9 @@ describe("cross-tenant isolation: tokens, queue events and psychology (clinica_c
         located[locator] = [suspendedScope?.clinicId ?? null, unknownScope?.clinicId ?? null];
       }
 
-      expect(located).toEqual(Object.fromEntries(LOCATORS.map((locator) => [locator, [null, null]])));
+      expect(located).toEqual(
+        Object.fromEntries(LOCATORS.map((locator) => [locator, [null, null]])),
+      );
     });
 
     it("answers each public route with the token's clinic only", async () => {
@@ -156,26 +176,42 @@ describe("cross-tenant isolation: tokens, queue events and psychology (clinica_c
         ),
       ]);
 
-      expect(refusals).toEqual(["OnboardingLinkInvalidError", "ConsentTermNotFoundError", "DocumentShareGoneError"]);
+      expect(refusals).toEqual([
+        "OnboardingLinkInvalidError",
+        "ConsentTermNotFoundError",
+        "DocumentShareGoneError",
+      ]);
       expect(await findSharedDocumentClinicName(suspended.tokens.share, databases.app)).toBeNull();
       expect(await getTvDeviceByToken(suspended.tokens.tvDevice, databases.app)).toBeNull();
     });
   });
 
   describe("invitation codes", () => {
-    const allowEveryAttempt = () => Promise.resolve({ allowed: true, count: 1, remaining: 1, retryAfterSeconds: 0 });
+    const allowEveryAttempt = () =>
+      Promise.resolve({ allowed: true, count: 1, remaining: 1, retryAfterSeconds: 0 });
 
     /** A new account invited to `graph`'s clinic, with a session of its own and the code. */
     async function invitedAccount(graph: ClinicGraph, email: string) {
       const { invitation } = await inviteClinicMember(
         graph.clinic.scope,
         graph.actors.admin,
-        { identifier: email, fullName: `Convidada ${graph.tag}`, password: "SenhaTemporaria!2026", roles: ["SECRETARY"] },
+        {
+          identifier: email,
+          fullName: `Convidada ${graph.tag}`,
+          password: "SenhaTemporaria!2026",
+          roles: ["SECRETARY"],
+        },
         META,
       );
-      const [account] = await databases.owner.select({ id: users.id }).from(users).where(eq(users.email, email));
+      const [account] = await databases.owner
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.email, email));
       const userId = account?.id ?? "";
-      await databases.owner.update(users).set({ mustChangePassword: false }).where(eq(users.id, userId));
+      await databases.owner
+        .update(users)
+        .set({ mustChangePassword: false })
+        .where(eq(users.id, userId));
       return { userId, code: invitation.code };
     }
 
@@ -186,20 +222,24 @@ describe("cross-tenant isolation: tokens, queue events and psychology (clinica_c
       const session = await createSession(intoA.userId, null, null, databases.app);
       const deps = { db: databases.app, limiter: allowEveryAttempt, clock: () => new Date() };
 
-      expect(await acceptClinicInvitation(session.token, { code: intoSuspended.code }, META, deps)).toEqual({
+      expect(
+        await acceptClinicInvitation(session.token, { code: intoSuspended.code }, META, deps),
+      ).toEqual({
         kind: "INVALID_CODE",
       });
-      expect(await acceptClinicInvitation(session.token, { code: intoA.code }, META, deps)).toMatchObject({
+      expect(
+        await acceptClinicInvitation(session.token, { code: intoA.code }, META, deps),
+      ).toMatchObject({
         kind: "ACCEPTED",
         clinic: { clinicId: graphA.clinic.clinicId },
       });
 
-      expect((await listUserClinics(databases.app, intoA.userId)).map((clinic) => clinic.clinicId)).toEqual([
-        graphA.clinic.clinicId,
-      ]);
-      expect((await listAdminUsers(graphB.clinic.scope, graphB.actors.admin)).map((user) => user.id)).not.toContain(
-        intoA.userId,
-      );
+      expect(
+        (await listUserClinics(databases.app, intoA.userId)).map((clinic) => clinic.clinicId),
+      ).toEqual([graphA.clinic.clinicId]);
+      expect(
+        (await listAdminUsers(graphB.clinic.scope, graphB.actors.admin)).map((user) => user.id),
+      ).not.toContain(intoA.userId);
       // Clinic B's pending invitation is not touched by A's code being accepted.
       const [pendingInB] = await graphB.clinic.scope.run((tx) =>
         tx
@@ -239,7 +279,10 @@ describe("cross-tenant isolation: tokens, queue events and psychology (clinica_c
       return encounter.id;
     }
 
-    async function eventFor(received: readonly QueueEventPayload[], encounterId: string): Promise<QueueEventPayload> {
+    async function eventFor(
+      received: readonly QueueEventPayload[],
+      encounterId: string,
+    ): Promise<QueueEventPayload> {
       const deadline = Date.now() + EVENT_TIMEOUT_MS;
       for (;;) {
         const event = received.find((candidate) => candidate.encounterId === encounterId);
@@ -256,8 +299,12 @@ describe("cross-tenant isolation: tokens, queue events and psychology (clinica_c
     it("delivers each clinic's queue events to its own subscribers only", async () => {
       const receivedByA: QueueEventPayload[] = [];
       const receivedByB: QueueEventPayload[] = [];
-      const unsubscribeA = hub.subscribe(graphA.clinic.clinicId, (event) => receivedByA.push(event));
-      const unsubscribeB = hub.subscribe(graphB.clinic.clinicId, (event) => receivedByB.push(event));
+      const unsubscribeA = hub.subscribe(graphA.clinic.clinicId, (event) =>
+        receivedByA.push(event),
+      );
+      const unsubscribeB = hub.subscribe(graphB.clinic.clinicId, (event) =>
+        receivedByB.push(event),
+      );
       await hub.ensureListening();
       try {
         const encounterA = await checkIn(graphA);
@@ -305,7 +352,10 @@ describe("cross-tenant isolation: tokens, queue events and psychology (clinica_c
         graph.clinic.scope,
         actor,
         graph.ids.patientId,
-        { encounterId, content: { schemaVersion: 1, demandOrComplaint: "Sigilo", sessionEvolution: "Sigilo" } },
+        {
+          encounterId,
+          content: { schemaVersion: 1, demandOrComplaint: "Sigilo", sessionEvolution: "Sigilo" },
+        },
         META,
       );
       return record.id;

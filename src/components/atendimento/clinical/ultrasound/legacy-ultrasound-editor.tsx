@@ -7,7 +7,8 @@ const INPUT_CLASS =
   "w-full rounded-lg border border-[#C3E7EC] px-3 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]";
 const LABEL_CLASS = "mb-1 block text-xs font-semibold text-[#263547]";
 
-type OptionalTextField = "clinicalIndication" | "equipment" | "probe" | "conclusion" | "recommendations";
+type OptionalTextField =
+  "clinicalIndication" | "equipment" | "probe" | "conclusion" | "recommendations";
 
 interface LegacyUltrasoundEditorProps {
   readonly payload: UltrassonografiaPayload;
@@ -31,7 +32,9 @@ export function LegacyUltrasoundEditor({ payload, onChange }: LegacyUltrasoundEd
   function updateFinding(index: number, field: "region" | "description", value: string): void {
     onChange({
       ...payload,
-      findingsByRegion: payload.findingsByRegion.map((item, idx) => (idx === index ? { ...item, [field]: value } : item)),
+      findingsByRegion: payload.findingsByRegion.map((item, idx) =>
+        idx === index ? { ...item, [field]: value } : item,
+      ),
     });
   }
 
@@ -41,7 +44,10 @@ export function LegacyUltrasoundEditor({ payload, onChange }: LegacyUltrasoundEd
     if (region.length === 0 || description.length === 0) {
       return;
     }
-    onChange({ ...payload, findingsByRegion: [...payload.findingsByRegion, { region, description }] });
+    onChange({
+      ...payload,
+      findingsByRegion: [...payload.findingsByRegion, { region, description }],
+    });
     setNewRegion("");
     setNewDescription("");
   }
@@ -109,11 +115,16 @@ export function LegacyUltrasoundEditor({ payload, onChange }: LegacyUltrasoundEd
       </div>
 
       <fieldset className="space-y-2">
-        <legend className="mb-2 text-xs font-bold uppercase tracking-wide text-[#1E7A84]">Achados por região anatômica</legend>
+        <legend className="mb-2 text-xs font-bold uppercase tracking-wide text-[#1E7A84]">
+          Achados por região anatômica
+        </legend>
         {payload.findingsByRegion.map((item, index) => {
           const number = index + 1;
           return (
-            <div key={`finding-${String(index)}`} className="grid gap-2 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB]/60 p-3 sm:grid-cols-12">
+            <div
+              key={`finding-${String(index)}`}
+              className="grid gap-2 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB]/60 p-3 sm:grid-cols-12"
+            >
               <input
                 type="text"
                 aria-label={`Região do achado ${String(number)}`}
@@ -136,7 +147,10 @@ export function LegacyUltrasoundEditor({ payload, onChange }: LegacyUltrasoundEd
                 type="button"
                 aria-label={`Remover achado ${String(number)}`}
                 onClick={() => {
-                  onChange({ ...payload, findingsByRegion: payload.findingsByRegion.filter((_, idx) => idx !== index) });
+                  onChange({
+                    ...payload,
+                    findingsByRegion: payload.findingsByRegion.filter((_, idx) => idx !== index),
+                  });
                 }}
                 className="self-start rounded-md border border-red-200 bg-white px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-50 sm:col-span-2"
               >

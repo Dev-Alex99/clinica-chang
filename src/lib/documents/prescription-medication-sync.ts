@@ -43,7 +43,9 @@ function identityOf(medication: string, catalogId?: string): MedicationIdentity 
 }
 
 function isSameMedication(a: MedicationIdentity, b: MedicationIdentity): boolean {
-  return a.normalizedName === b.normalizedName || (a.catalogId !== null && a.catalogId === b.catalogId);
+  return (
+    a.normalizedName === b.normalizedName || (a.catalogId !== null && a.catalogId === b.catalogId)
+  );
 }
 
 /** `YYYY-MM-DD` plus `days` calendar days. */
@@ -104,7 +106,9 @@ export async function syncPrescribedMedications(
 ): Promise<void> {
   // Review N11 (pending clinical validation): an item taken only if needed has no end, so it would
   // stay "em uso" forever and turn a dated treatment of the same drug open-ended; it is not synced.
-  const optedIn = items.filter((item) => item.addToActiveMedications !== false && item.duration?.kind !== "AS_NEEDED");
+  const optedIn = items.filter(
+    (item) => item.addToActiveMedications !== false && item.duration?.kind !== "AS_NEEDED",
+  );
   if (optedIn.length === 0) {
     return;
   }
@@ -197,7 +201,11 @@ export async function deactivateMedicationsCreatedByPrescription(
   await lockPatient(tx, chart.patientId);
   const deactivated = await tx
     .update(patientMedications)
-    .set({ isActive: false, stoppedAt: formatDateInClinicTimezone(revokedAt), updatedAt: revokedAt })
+    .set({
+      isActive: false,
+      stoppedAt: formatDateInClinicTimezone(revokedAt),
+      updatedAt: revokedAt,
+    })
     .where(
       and(
         eq(patientMedications.patientId, chart.patientId),

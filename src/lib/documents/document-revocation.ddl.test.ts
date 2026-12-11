@@ -119,7 +119,10 @@ describe("revokeClinicalDocument exam order cascade (A13)", () => {
     scope = (await createTestClinic(databases)).scope;
 
     tempStorageDir = await mkdtemp(join(tmpdir(), "clinica-chang-revocation-test-"));
-    documentStore = new LocalFilesystemObjectStore(join(tempStorageDir, "documents"), "test-documents");
+    documentStore = new LocalFilesystemObjectStore(
+      join(tempStorageDir, "documents"),
+      "test-documents",
+    );
 
     secretaryUserId = generateUuidV7();
     doctorUserId = generateUuidV7();
@@ -260,7 +263,7 @@ describe("revokeClinicalDocument exam order cascade (A13)", () => {
     const failureFunction = `fail_exam_order_cancel_${runSuffix}`;
     await db.execute(
       sql.raw(
-      `CREATE FUNCTION ${failureFunction}() RETURNS trigger LANGUAGE plpgsql AS $$
+        `CREATE FUNCTION ${failureFunction}() RETURNS trigger LANGUAGE plpgsql AS $$
        BEGIN
          IF OLD.source_document_id = '${examDoc.id}'::uuid THEN
            RAISE EXCEPTION 'simulated exam order cancellation failure';
@@ -271,7 +274,7 @@ describe("revokeClinicalDocument exam order cascade (A13)", () => {
     );
     await db.execute(
       sql.raw(
-      `CREATE TRIGGER ${failureFunction} BEFORE UPDATE ON exam_orders
+        `CREATE TRIGGER ${failureFunction} BEFORE UPDATE ON exam_orders
        FOR EACH ROW EXECUTE FUNCTION ${failureFunction}()`,
       ),
     );

@@ -11,7 +11,12 @@ import { listUserClinics, resolveClinicActorProfile } from "@/lib/auth/clinic-me
 import { listEncounters } from "@/lib/encounters/encounter-service";
 import { dropDatabase, migrationDatabaseUrl } from "@/test/migration-database";
 import { prepareTestDatabase } from "@/test/test-database";
-import { DEMO_CLINIC_ADMIN_EMAIL, DEMO_CLINIC_ID, MULTI_CLINIC_USER_EMAIL, seedDemoClinics } from "./seed-clinics";
+import {
+  DEMO_CLINIC_ADMIN_EMAIL,
+  DEMO_CLINIC_ID,
+  MULTI_CLINIC_USER_EMAIL,
+  seedDemoClinics,
+} from "./seed-clinics";
 import { listTemplates } from "@/lib/templates/template-service";
 import { CLINIC_CHANG_QUEUE_PATIENT, DEMO_CLINIC_QUEUE_PATIENT } from "./seed-demo-queues";
 import { DEMO_TEMPLATES } from "./seed-templates";
@@ -30,7 +35,11 @@ describe("dev seed clinics", () => {
     await dropDatabase(databaseUrl);
     await prepareTestDatabase(databaseUrl);
     ownerPool = new Pool({ connectionString: databaseUrl, max: 2 });
-    appPool = new Pool({ connectionString: databaseUrl, max: 2, options: "-c role=clinica_chang_app" });
+    appPool = new Pool({
+      connectionString: databaseUrl,
+      max: 2,
+      options: "-c role=clinica_chang_app",
+    });
   }, 120_000);
 
   afterAll(async () => {
@@ -50,13 +59,25 @@ describe("dev seed clinics", () => {
       { id: DEMO_CLINIC_ID, status: "ACTIVE" },
     ]);
     for (const clinicId of [LEGACY_CLINIC_ID, DEMO_CLINIC_ID]) {
-      const clinicRooms = await owner.select({ code: rooms.code }).from(rooms).where(eq(rooms.clinicId, clinicId));
+      const clinicRooms = await owner
+        .select({ code: rooms.code })
+        .from(rooms)
+        .where(eq(rooms.clinicId, clinicId));
       expect(clinicRooms).toHaveLength(4);
     }
 
-    const [account] = await owner.select({ id: users.id }).from(users).where(eq(users.email, MULTI_CLINIC_USER_EMAIL));
-    const memberships = await listUserClinics(asPlatformDb(drizzle(appPool, { schema })), account?.id ?? "");
-    expect(memberships.map((membership) => membership.clinicId).sort()).toEqual([LEGACY_CLINIC_ID, DEMO_CLINIC_ID]);
+    const [account] = await owner
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, MULTI_CLINIC_USER_EMAIL));
+    const memberships = await listUserClinics(
+      asPlatformDb(drizzle(appPool, { schema })),
+      account?.id ?? "",
+    );
+    expect(memberships.map((membership) => membership.clinicId).sort()).toEqual([
+      LEGACY_CLINIC_ID,
+      DEMO_CLINIC_ID,
+    ]);
   });
 
   it("gives the multi-clinic doctor one waiting patient in each clinic, seen only in that clinic", async () => {
@@ -64,7 +85,10 @@ describe("dev seed clinics", () => {
     const app = drizzle(appPool, { schema });
     await seedDemoClinics(owner);
 
-    const [account] = await owner.select({ id: users.id }).from(users).where(eq(users.email, MULTI_CLINIC_USER_EMAIL));
+    const [account] = await owner
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, MULTI_CLINIC_USER_EMAIL));
     const expected = [
       { clinicId: LEGACY_CLINIC_ID, patient: CLINIC_CHANG_QUEUE_PATIENT },
       { clinicId: DEMO_CLINIC_ID, patient: DEMO_CLINIC_QUEUE_PATIENT },
@@ -74,12 +98,20 @@ describe("dev seed clinics", () => {
       if (profile === null) {
         throw new Error("The multi-clinic account is not a member of the clinic.");
       }
-      const queue = await listEncounters(createTenantScope(clinicId, app), { ...profile, isActive: true }, {
-        mineOnly: true,
-      });
-      expect(queue.map((item) => ({ id: item.id, patient: item.patientDisplayName, status: item.status }))).toEqual([
-        { id: patient.encounterId, patient: patient.fullName, status: "WAITING" },
-      ]);
+      const queue = await listEncounters(
+        createTenantScope(clinicId, app),
+        { ...profile, isActive: true },
+        {
+          mineOnly: true,
+        },
+      );
+      expect(
+        queue.map((item) => ({
+          id: item.id,
+          patient: item.patientDisplayName,
+          status: item.status,
+        })),
+      ).toEqual([{ id: patient.encounterId, patient: patient.fullName, status: "WAITING" }]);
     }
   });
 
@@ -87,11 +119,21 @@ describe("dev seed clinics", () => {
     const owner = drizzle(ownerPool, { schema });
     await seedDemoClinics(owner);
 
-    const [admin] = await owner.select({ id: users.id }).from(users).where(eq(users.email, DEMO_CLINIC_ADMIN_EMAIL));
-    const profile = await resolveClinicActorProfile(drizzle(appPool, { schema }), admin?.id ?? "", DEMO_CLINIC_ID);
+    const [admin] = await owner
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, DEMO_CLINIC_ADMIN_EMAIL));
+    const profile = await resolveClinicActorProfile(
+      drizzle(appPool, { schema }),
+      admin?.id ?? "",
+      DEMO_CLINIC_ID,
+    );
     expect(profile?.roles.slice().sort()).toEqual(["ADMIN", "DOCTOR"]);
     expect(profile?.professionalId).not.toBeNull();
-    const memberships = await listUserClinics(asPlatformDb(drizzle(appPool, { schema })), admin?.id ?? "");
+    const memberships = await listUserClinics(
+      asPlatformDb(drizzle(appPool, { schema })),
+      admin?.id ?? "",
+    );
     expect(memberships.map((membership) => membership.clinicId)).toEqual([DEMO_CLINIC_ID]);
   });
 
@@ -100,13 +142,19 @@ describe("dev seed clinics", () => {
     const app = drizzle(appPool, { schema });
     await seedDemoClinics(owner);
 
-    const [account] = await owner.select({ id: users.id }).from(users).where(eq(users.email, MULTI_CLINIC_USER_EMAIL));
+    const [account] = await owner
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, MULTI_CLINIC_USER_EMAIL));
     for (const clinicId of [LEGACY_CLINIC_ID, DEMO_CLINIC_ID]) {
       const profile = await resolveClinicActorProfile(app, account?.id ?? "", clinicId);
       if (profile === null) {
         throw new Error("The multi-clinic account is not a member of the clinic.");
       }
-      const templates = await listTemplates(createTenantScope(clinicId, app), { ...profile, isActive: true });
+      const templates = await listTemplates(createTenantScope(clinicId, app), {
+        ...profile,
+        isActive: true,
+      });
       expect(templates.map((template) => template.title).sort()).toEqual(
         DEMO_TEMPLATES.map((template) => template.title).sort(),
       );

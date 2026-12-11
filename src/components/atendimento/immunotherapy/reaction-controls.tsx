@@ -22,7 +22,12 @@ const BUTTON = "rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-60
  * reaction with its description. Grading pending clinical validation (Dra. Adalfa). After the
  * immediate reaction, a late one is local or systemic only, never "Sem reação" (ticket 21, A11).
  */
-export function ReactionControls({ doseId, patientLabel, onset = "IMMEDIATE", onRecorded }: ReactionControlsProps) {
+export function ReactionControls({
+  doseId,
+  patientLabel,
+  onset = "IMMEDIATE",
+  onRecorded,
+}: ReactionControlsProps) {
   const late = onset === "LATE";
   const [open, setOpen] = useState(false);
   const [grade, setGrade] = useState<Exclude<ImmunotherapyReactionGrade, "NONE">>("LOCAL");
@@ -35,7 +40,9 @@ export function ReactionControls({ doseId, patientLabel, onset = "IMMEDIATE", on
     setBusy(true);
     const result = await recordReaction(
       doseId,
-      chosen === "NONE" ? { grade: "NONE" } : { ...(late ? { onset: "LATE" as const } : {}), grade: chosen, detail: text },
+      chosen === "NONE"
+        ? { grade: "NONE" }
+        : { ...(late ? { onset: "LATE" as const } : {}), grade: chosen, detail: text },
     );
     setBusy(false);
     if (!result.ok) {
@@ -83,7 +90,12 @@ export function ReactionControls({ doseId, patientLabel, onset = "IMMEDIATE", on
         </button>
       </div>
       {open && (
-        <form id={formId} onSubmit={onSubmit} className="space-y-2 rounded-xl border border-[#C3E7EC] p-3" aria-label={`${late ? "Reação tardia" : "Reação"}: ${patientLabel}`}>
+        <form
+          id={formId}
+          onSubmit={onSubmit}
+          className="space-y-2 rounded-xl border border-[#C3E7EC] p-3"
+          aria-label={`${late ? "Reação tardia" : "Reação"}: ${patientLabel}`}
+        >
           <fieldset className="flex flex-wrap gap-3 text-xs text-[#263547]">
             <legend className="sr-only">Tipo de reação</legend>
             {(["LOCAL", "SYSTEMIC"] as const).map((option) => (
@@ -110,7 +122,11 @@ export function ReactionControls({ doseId, patientLabel, onset = "IMMEDIATE", on
               className="mt-1 block w-full rounded-lg border border-slate-300 px-2 py-1 text-sm font-normal"
             />
           </label>
-          <button type="submit" disabled={busy} className={`${BUTTON} bg-[#263547] text-white hover:bg-[#1B2735]`}>
+          <button
+            type="submit"
+            disabled={busy}
+            className={`${BUTTON} bg-[#263547] text-white hover:bg-[#1B2735]`}
+          >
             Salvar reação
           </button>
         </form>

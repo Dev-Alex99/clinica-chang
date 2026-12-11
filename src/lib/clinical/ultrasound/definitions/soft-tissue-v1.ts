@@ -1,6 +1,14 @@
 import type { UltrasoundExamDefinition } from "../exam-definition";
-import { SOFT_TISSUE_LESION, ellipsoidDimensions, volumeFormula } from "./general-exam-measurements";
-import { LYMPH_NODE_GROUP, LYMPH_NODE_SOLBIATI_FORMULA, lymphNodeMeasurements } from "./lymph-nodes";
+import {
+  SOFT_TISSUE_LESION,
+  ellipsoidDimensions,
+  volumeFormula,
+} from "./general-exam-measurements";
+import {
+  LYMPH_NODE_GROUP,
+  LYMPH_NODE_SOLBIATI_FORMULA,
+  lymphNodeMeasurements,
+} from "./lymph-nodes";
 
 /**
  * Ultrassonografia de Partes Moles, v1 (ticket 15): skin and subcutaneous tissue, muscle planes
@@ -21,7 +29,8 @@ export const SOFT_TISSUE_V1: UltrasoundExamDefinition = {
   namePt: "Ultrassonografia de Partes Moles",
   applicableSex: null,
   clinicalValidation: "PENDING",
-  normalImpressionPt: "Exame ultrassonográfico de partes moles da região estudada dentro dos limites da normalidade.",
+  normalImpressionPt:
+    "Exame ultrassonográfico de partes moles da região estudada dentro dos limites da normalidade.",
   regions: [
     {
       id: "skin_subcutaneous",
@@ -54,7 +63,8 @@ export const SOFT_TISSUE_V1: UltrasoundExamDefinition = {
     {
       id: "lymph_nodes",
       labelPt: "Linfonodos Regionais",
-      normalPhrasePt: "Linfonodos regionais, quando caracterizados, de dimensões normais, forma alongada e hilo ecogênico preservado.",
+      normalPhrasePt:
+        "Linfonodos regionais, quando caracterizados, de dimensões normais, forma alongada e hilo ecogênico preservado.",
       alternativePhrasesPt: [
         "Linfonodos de aspecto reacional, com hilo ecogênico preservado.",
         "Linfonodo arredondado (eixo curto acima de 1 cm), sem hilo ecogênico caracterizável, a esclarecer.",
@@ -63,7 +73,13 @@ export const SOFT_TISSUE_V1: UltrasoundExamDefinition = {
   ],
   groups: [{ id: "lesion", itemLabelPt: "Lesão", maxItems: 10 }, LYMPH_NODE_GROUP],
   measurements: [
-    ...ellipsoidDimensions(SOFT_TISSUE_LESION, { idPrefix: "lesion", labelPt: null, qualifierPt: null, regionId: "lesions", groupId: "lesion" }),
+    ...ellipsoidDimensions(SOFT_TISSUE_LESION, {
+      idPrefix: "lesion",
+      labelPt: null,
+      qualifierPt: null,
+      regionId: "lesions",
+      groupId: "lesion",
+    }),
     {
       id: "lesion_skin_distance",
       labelPt: "Profundidade em relação à pele",
@@ -79,7 +95,10 @@ export const SOFT_TISSUE_V1: UltrasoundExamDefinition = {
     },
     ...lymphNodeMeasurements("lymph_nodes"),
   ],
-  formulas: [volumeFormula("lesion_volume", "Volume da lesão", "lesion", "lesion"), LYMPH_NODE_SOLBIATI_FORMULA],
+  formulas: [
+    volumeFormula("lesion_volume", "Volume da lesão", "lesion", "lesion"),
+    LYMPH_NODE_SOLBIATI_FORMULA,
+  ],
   calculators: [],
   classifications: [],
 };

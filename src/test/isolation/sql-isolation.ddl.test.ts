@@ -72,15 +72,27 @@ describe("cross-tenant isolation: SQL probes from the catalogue (clinica_chang_t
 
   it("shows clinic B's scope no row of clinic A in any table, and the reverse", async () => {
     const findings = await inRolledBackTransaction(async (client) => [
-      ...(await probeForeignRowsVisible(client, clinicTables, graphB.clinic.clinicId, graphA.clinic.clinicId)),
-      ...(await probeForeignRowsVisible(client, clinicTables, graphA.clinic.clinicId, graphB.clinic.clinicId)),
+      ...(await probeForeignRowsVisible(
+        client,
+        clinicTables,
+        graphB.clinic.clinicId,
+        graphA.clinic.clinicId,
+      )),
+      ...(await probeForeignRowsVisible(
+        client,
+        clinicTables,
+        graphA.clinic.clinicId,
+        graphB.clinic.clinicId,
+      )),
     ]);
 
     expect(findings).toEqual([]);
   });
 
   it("shows the app role no clinic row of any table without a scope", async () => {
-    const findings = await inRolledBackTransaction((client) => probeUnscopedRows(client, clinicTables, [graphA.clinic.clinicId, graphB.clinic.clinicId]));
+    const findings = await inRolledBackTransaction((client) =>
+      probeUnscopedRows(client, clinicTables, [graphA.clinic.clinicId, graphB.clinic.clinicId]),
+    );
 
     expect(findings).toEqual([]);
   });
@@ -107,24 +119,53 @@ describe("cross-tenant isolation: SQL probes from the catalogue (clinica_chang_t
       const findings = await inRolledBackTransaction(async (client) => {
         await client.query(`DROP POLICY tenant_isolation ON ${escapeIdentifier(table)}`);
         return [
-          ...(await probeForeignRowsVisible(client, [table], graphB.clinic.clinicId, graphA.clinic.clinicId)),
-          ...(await probeUnscopedRows(client, [table], [graphA.clinic.clinicId, graphB.clinic.clinicId])),
-          ...(await probeForeignWrites(client, [table], graphB.clinic.clinicId, graphA.clinic.clinicId)),
+          ...(await probeForeignRowsVisible(
+            client,
+            [table],
+            graphB.clinic.clinicId,
+            graphA.clinic.clinicId,
+          )),
+          ...(await probeUnscopedRows(
+            client,
+            [table],
+            [graphA.clinic.clinicId, graphB.clinic.clinicId],
+          )),
+          ...(await probeForeignWrites(
+            client,
+            [table],
+            graphB.clinic.clinicId,
+            graphA.clinic.clinicId,
+          )),
         ];
       });
       named.set(table, tablesOf(findings));
     }
 
-    expect(Object.fromEntries(named)).toEqual(Object.fromEntries(clinicTables.map((table) => [table, [table]])));
+    expect(Object.fromEntries(named)).toEqual(
+      Object.fromEntries(clinicTables.map((table) => [table, [table]])),
+    );
   });
 
   it("names nothing else when one table loses its policy", async () => {
     const findings = await inRolledBackTransaction(async (client) => {
       await client.query("DROP POLICY tenant_isolation ON patient_conditions");
       return [
-        ...(await probeForeignRowsVisible(client, clinicTables, graphB.clinic.clinicId, graphA.clinic.clinicId)),
-        ...(await probeUnscopedRows(client, clinicTables, [graphA.clinic.clinicId, graphB.clinic.clinicId])),
-        ...(await probeForeignWrites(client, clinicTables, graphB.clinic.clinicId, graphA.clinic.clinicId)),
+        ...(await probeForeignRowsVisible(
+          client,
+          clinicTables,
+          graphB.clinic.clinicId,
+          graphA.clinic.clinicId,
+        )),
+        ...(await probeUnscopedRows(client, clinicTables, [
+          graphA.clinic.clinicId,
+          graphB.clinic.clinicId,
+        ])),
+        ...(await probeForeignWrites(
+          client,
+          clinicTables,
+          graphB.clinic.clinicId,
+          graphA.clinic.clinicId,
+        )),
       ];
     });
 
@@ -143,7 +184,9 @@ describe("cross-tenant isolation: SQL probes from the catalogue (clinica_chang_t
          )`,
       );
       await client.query("CALL enable_tenant_isolation('isolation_probe_notes')");
-      await client.query("GRANT SELECT, INSERT, UPDATE, DELETE ON isolation_probe_notes TO clinica_chang_app");
+      await client.query(
+        "GRANT SELECT, INSERT, UPDATE, DELETE ON isolation_probe_notes TO clinica_chang_app",
+      );
       for (const graph of [graphA, graphB]) {
         await client.query(
           "INSERT INTO isolation_probe_notes (clinic_id, patient_id, loose_patient_id) VALUES ($1, $2, $2)",
@@ -151,10 +194,24 @@ describe("cross-tenant isolation: SQL probes from the catalogue (clinica_chang_t
         );
       }
       const tables = await listClinicTables(client);
-      const isolated = await probeForeignWrites(client, tables, graphB.clinic.clinicId, graphA.clinic.clinicId);
-      const references = await probeCrossClinicReferences(client, graphB.clinic.clinicId, graphA.clinic.clinicId);
+      const isolated = await probeForeignWrites(
+        client,
+        tables,
+        graphB.clinic.clinicId,
+        graphA.clinic.clinicId,
+      );
+      const references = await probeCrossClinicReferences(
+        client,
+        graphB.clinic.clinicId,
+        graphA.clinic.clinicId,
+      );
       await client.query("DROP POLICY tenant_isolation ON isolation_probe_notes");
-      const leaking = await probeForeignRowsVisible(client, tables, graphB.clinic.clinicId, graphA.clinic.clinicId);
+      const leaking = await probeForeignRowsVisible(
+        client,
+        tables,
+        graphB.clinic.clinicId,
+        graphA.clinic.clinicId,
+      );
       return {
         probed: tables.includes("isolation_probe_notes"),
         isolated,

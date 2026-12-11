@@ -57,7 +57,10 @@ export interface ClinicObjectStore {
   putImmutable(key: string, bytes: Uint8Array, contentType: string): Promise<void>;
 }
 
-export function scopeObjectStore(store: ImmutableObjectStore, clinicId: ClinicId): ClinicObjectStore {
+export function scopeObjectStore(
+  store: ImmutableObjectStore,
+  clinicId: ClinicId,
+): ClinicObjectStore {
   return {
     bucketName: store.bucketName,
     clinicId,

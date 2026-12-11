@@ -1,7 +1,12 @@
 import { eq, max } from "drizzle-orm";
 import { z } from "zod";
 import { lockEncounter, lockImmunotherapyCourse } from "@/db/row-locks";
-import { immunotherapyCourses, immunotherapyDoseReactions, immunotherapyDoses, specialties } from "@/db/schema";
+import {
+  immunotherapyCourses,
+  immunotherapyDoseReactions,
+  immunotherapyDoses,
+  specialties,
+} from "@/db/schema";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { AuthActor } from "@/lib/auth/roles";
@@ -23,7 +28,10 @@ import {
 } from "./immunotherapy-errors";
 import { actorRoleOf, loadCourseView, requireImmunotherapyClinician } from "./immunotherapy-read";
 import { observationEndsAt } from "./immunotherapy-schedule";
-import { recordImmunotherapyDoseInputSchema, recordImmunotherapyReactionInputSchema } from "./immunotherapy-schemas";
+import {
+  recordImmunotherapyDoseInputSchema,
+  recordImmunotherapyReactionInputSchema,
+} from "./immunotherapy-schemas";
 import type {
   ImmunotherapyDoseView,
   RecordImmunotherapyDoseInput,
@@ -40,7 +48,11 @@ const MAX_BACKDATING_MS = 6 * 60 * 60 * 1000;
 /** Clock skew tolerated between the doctor's device and the server. */
 const CLOCK_SKEW_MS = 2 * 60 * 1000;
 
-async function doseView(tx: TenantTx, courseId: string, doseId: string): Promise<ImmunotherapyDoseView> {
+async function doseView(
+  tx: TenantTx,
+  courseId: string,
+  doseId: string,
+): Promise<ImmunotherapyDoseView> {
   const course = await loadCourseView(tx, courseId);
   const dose = course.doses.find((item) => item.id === doseId);
   if (dose === undefined) {
@@ -203,7 +215,8 @@ export async function recordImmunotherapyReaction(
       .select({ onset: immunotherapyDoseReactions.onset })
       .from(immunotherapyDoseReactions)
       .where(eq(immunotherapyDoseReactions.doseId, doseId));
-    const has = (wanted: ImmunotherapyReactionOnset) => recorded.some((row) => row.onset === wanted);
+    const has = (wanted: ImmunotherapyReactionOnset) =>
+      recorded.some((row) => row.onset === wanted);
     if (onset === "IMMEDIATE" && has("IMMEDIATE")) {
       throw new ImmunotherapyReactionRecordedError(doseId);
     }
@@ -230,7 +243,10 @@ export async function recordImmunotherapyReaction(
     await recordAuditEvent(tx, {
       actorId: actor.userId,
       actorRole: actorRoleOf(actor),
-      action: onset === "LATE" ? "IMMUNOTHERAPY_DOSE_LATE_REACTION_RECORDED" : "IMMUNOTHERAPY_DOSE_REACTION_RECORDED",
+      action:
+        onset === "LATE"
+          ? "IMMUNOTHERAPY_DOSE_LATE_REACTION_RECORDED"
+          : "IMMUNOTHERAPY_DOSE_REACTION_RECORDED",
       resourceType: "immunotherapy_dose",
       resourceId: doseId,
       patientId: dose.patientId,

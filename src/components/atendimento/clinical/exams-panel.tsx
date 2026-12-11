@@ -7,13 +7,14 @@ import { getTodayBahiaDateString } from "@/components/shared/quick-schedule-moda
 import type { ExamResultClassification } from "@/db/schema/enums";
 import { searchExams } from "@/lib/catalogs/br-clinical-catalogs";
 import type { BrExamCatalogItem } from "@/lib/catalogs/br-clinical-catalogs";
-import {
-  extractApiErrorMessage,
-  formatBirthDatePtBr,
-  formatDateTimeBahia,
-} from "./types";
+import { extractApiErrorMessage, formatBirthDatePtBr, formatDateTimeBahia } from "./types";
 import { apiFetch } from "@/lib/client/api-fetch";
-import { CLASSIFICATION_BADGE_CLASSES, CLASSIFICATION_LABELS, CLASSIFICATION_OPTIONS, examOrdersResponseSchema } from "./exam-results/exam-order-dto";
+import {
+  CLASSIFICATION_BADGE_CLASSES,
+  CLASSIFICATION_LABELS,
+  CLASSIFICATION_OPTIONS,
+  examOrdersResponseSchema,
+} from "./exam-results/exam-order-dto";
 import type { ExamOrderDto } from "./exam-results/exam-order-dto";
 import { ExamResultValuesEditor } from "./exam-results/exam-result-values-editor";
 import { ExternalExamResultEditor } from "./exam-results/external-exam-result-editor";
@@ -68,8 +69,9 @@ export function ExamsPanel({
   // Inline "Lançar Resultado" form state
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
   const [resultDate, setResultDate] = useState<string>(() => getTodayBahiaDateString());
-  const [resultClassification, setResultClassification] =
-    useState<ExamResultClassification | null>("NORMAL");
+  const [resultClassification, setResultClassification] = useState<ExamResultClassification | null>(
+    "NORMAL",
+  );
   const [resultSummary, setResultSummary] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isSavingResult, setIsSavingResult] = useState(false);
@@ -83,10 +85,7 @@ export function ExamsPanel({
   const [insertedOrderId, setInsertedOrderId] = useState<string | null>(null);
   const insertTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const examSuggestions = useMemo(
-    () => searchExams(newExamName, 12),
-    [newExamName],
-  );
+  const examSuggestions = useMemo(() => searchExams(newExamName, 12), [newExamName]);
 
   useEffect(() => {
     return () => {
@@ -174,17 +173,13 @@ export function ExamsPanel({
           examName: trimmedName,
           examCategory: newExamCategory,
           clinicalIndication:
-            newClinicalIndication.trim().length > 0
-              ? newClinicalIndication.trim()
-              : null,
+            newClinicalIndication.trim().length > 0 ? newClinicalIndication.trim() : null,
         }),
       });
 
       const json: unknown = await response.json().catch(() => null);
       if (!response.ok) {
-        setErrorMessage(
-          extractApiErrorMessage(json, "Não foi possível registrar o exame."),
-        );
+        setErrorMessage(extractApiErrorMessage(json, "Não foi possível registrar o exame."));
         return;
       }
 
@@ -229,10 +224,7 @@ export function ExamsPanel({
         const uploadJson: unknown = await uploadResponse.json().catch(() => null);
         if (!uploadResponse.ok) {
           setErrorMessage(
-            extractApiErrorMessage(
-              uploadJson,
-              "Não foi possível enviar o arquivo do resultado.",
-            ),
+            extractApiErrorMessage(uploadJson, "Não foi possível enviar o arquivo do resultado."),
           );
           return;
         }
@@ -459,9 +451,7 @@ export function ExamsPanel({
       >
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="text-xs font-bold leading-snug text-[#263547]">
-              {order.examName}
-            </p>
+            <p className="text-xs font-bold leading-snug text-[#263547]">{order.examName}</p>
             <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#263547]/65">
               {order.examCategory !== null && (
                 <span className="rounded bg-[#E6F6F8] px-1.5 py-0.5 text-[10px] font-semibold text-[#1E7A84]">
@@ -586,9 +576,7 @@ export function ExamsPanel({
                 <path d="M9.5 2H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V5.5L9.5 2Z" />
                 <path d="M9.5 2v3.5H13" />
               </svg>
-              <span className="max-w-[140px] truncate">
-                {order.resultAttachment.fileName}
-              </span>
+              <span className="max-w-[140px] truncate">{order.resultAttachment.fileName}</span>
             </a>
           )}
         </div>
@@ -614,9 +602,7 @@ export function ExamsPanel({
     <div className="space-y-3 p-3.5">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h3 className="text-xs font-bold text-[#263547]">
-            Exames e Resultados
-          </h3>
+          <h3 className="text-xs font-bold text-[#263547]">Exames e Resultados</h3>
           <p className="text-[11px] text-[#263547]/65">
             Pedidos pendentes, PDFs anexados e histórico revisado.
           </p>
@@ -701,9 +687,7 @@ export function ExamsPanel({
               className="!rounded-lg !border-[#C3E7EC] !px-2.5 !py-1.5 !pr-8 !text-xs !text-[#263547]"
               renderOption={(item) => (
                 <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-xs font-semibold text-[#263547]">
-                    {item.name}
-                  </span>
+                  <span className="truncate text-xs font-semibold text-[#263547]">{item.name}</span>
                   <span className="shrink-0 rounded bg-[#E6F6F8] px-1.5 py-0.5 text-[10px] font-semibold text-[#1E7A84]">
                     {item.category}
                   </span>
@@ -754,9 +738,7 @@ export function ExamsPanel({
       )}
 
       {isLoading ? (
-        <p className="py-4 text-center text-xs text-slate-500">
-          Carregando exames do paciente...
-        </p>
+        <p className="py-4 text-center text-xs text-slate-500">Carregando exames do paciente...</p>
       ) : sortedAwaitingOrders.length === 0 && reviewedOrders.length === 0 ? (
         <div className="rounded-xl border border-dashed border-[#C3E7EC] bg-[#F8FCFD] px-3 py-5 text-center">
           <p className="text-xs font-semibold text-[#263547]">
@@ -791,9 +773,7 @@ export function ExamsPanel({
                   Histórico Revisado ({reviewedOrders.length})
                 </h4>
               </div>
-              <ul className="space-y-2">
-                {reviewedOrders.map((order) => renderOrderCard(order))}
-              </ul>
+              <ul className="space-y-2">{reviewedOrders.map((order) => renderOrderCard(order))}</ul>
             </div>
           )}
         </div>

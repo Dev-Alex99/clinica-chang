@@ -26,7 +26,9 @@ function parseKey(rawKey: string): Buffer {
   if (decoded.length === KEY_BYTES) {
     return decoded;
   }
-  throw new MfaSecretCryptoError("MFA_ENCRYPTION_KEY must be a 32-byte key encoded as 64-char hex or base64.");
+  throw new MfaSecretCryptoError(
+    "MFA_ENCRYPTION_KEY must be a 32-byte key encoded as 64-char hex or base64.",
+  );
 }
 
 function resolveKey(): Buffer {
@@ -62,7 +64,9 @@ export function decryptMfaSecret(envelope: Buffer): Buffer {
   const iv = envelope.subarray(1, 1 + IV_BYTES);
   const authTag = envelope.subarray(1 + IV_BYTES, HEADER_BYTES);
   try {
-    const decipher = createDecipheriv(ALGORITHM, resolveKey(), iv, { authTagLength: AUTH_TAG_BYTES });
+    const decipher = createDecipheriv(ALGORITHM, resolveKey(), iv, {
+      authTagLength: AUTH_TAG_BYTES,
+    });
     decipher.setAuthTag(authTag);
     return Buffer.concat([decipher.update(envelope.subarray(HEADER_BYTES)), decipher.final()]);
   } catch {

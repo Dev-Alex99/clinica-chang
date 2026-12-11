@@ -33,12 +33,26 @@ export const REPORT_IMAGE_PROBES: readonly ServiceProbe[] = [
     operation: arrangeReportImages,
     scenario: "arranges the images of the other clinic's record",
     expect: "notFound",
-    run: (w) => arrangeReportImages(w.scope, w.actors.doctor, w.target.clinicalRecordId, { images: [] }, META),
+    run: (w) =>
+      arrangeReportImages(
+        w.scope,
+        w.actors.doctor,
+        w.target.clinicalRecordId,
+        { images: [] },
+        META,
+      ),
   },
   {
     operation: removeReportImage,
     scenario: "removes an image of the other clinic's record",
     expect: "notFound",
-    run: (w) => removeReportImage(w.scope, w.actors.doctor, w.target.clinicalRecordId, w.target.reportImageId, META),
+    run: (w) =>
+      removeReportImage(
+        w.scope,
+        w.actors.doctor,
+        w.target.clinicalRecordId,
+        w.target.reportImageId,
+        META,
+      ),
   },
 ];

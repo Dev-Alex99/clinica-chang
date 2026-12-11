@@ -9,9 +9,7 @@ import type { AppointmentStatus } from "@/db/schema";
  */
 export type AppointmentTransitionSource = "MANUAL" | "ENCOUNTER_SYNC";
 
-type AppointmentTransitionTable = Readonly<
-  Record<AppointmentStatus, readonly AppointmentStatus[]>
->;
+type AppointmentTransitionTable = Readonly<Record<AppointmentStatus, readonly AppointmentStatus[]>>;
 
 const APPOINTMENT_TRANSITIONS: Readonly<
   Record<AppointmentTransitionSource, AppointmentTransitionTable>
@@ -59,8 +57,7 @@ export class InvalidAppointmentTransitionError extends Error {
     this.fromStatus = params.fromStatus;
     this.toStatus = params.toStatus;
     this.userMessagePtBr =
-      params.userMessagePtBr ??
-      "Transição de status não permitida para este agendamento.";
+      params.userMessagePtBr ?? "Transição de status não permitida para este agendamento.";
   }
 }
 

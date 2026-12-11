@@ -23,7 +23,10 @@ export function hasDeployNote(sql: string): boolean {
 }
 
 /** The migration files (`NNNN_name.sql`) numbered `baseline` or later, in the order given. */
-export function migrationsNeedingDeployNote(fileNames: readonly string[], baseline: number): string[] {
+export function migrationsNeedingDeployNote(
+  fileNames: readonly string[],
+  baseline: number,
+): string[] {
   return fileNames.filter((name) => {
     const match = /^(\d{4})_.+\.sql$/.exec(name);
     return match?.[1] !== undefined && Number(match[1]) >= baseline;

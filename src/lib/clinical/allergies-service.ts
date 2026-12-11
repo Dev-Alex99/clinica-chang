@@ -155,7 +155,14 @@ export async function createPatientAllergy(
   return scope.run(async (tx) => {
     const chart = await openPatientChart(tx, actor, patientId);
 
-    const created = await insertPatientAllergyWithAudit(tx, actor, chart, recordedBy, parsed, clientMeta);
+    const created = await insertPatientAllergyWithAudit(
+      tx,
+      actor,
+      chart,
+      recordedBy,
+      parsed,
+      clientMeta,
+    );
 
     return {
       ...created,
@@ -186,7 +193,9 @@ export async function updatePatientAllergy(
     const [existing] = await tx
       .select()
       .from(patientAllergies)
-      .where(and(eq(patientAllergies.id, allergyId), eq(patientAllergies.patientId, chart.patientId)))
+      .where(
+        and(eq(patientAllergies.id, allergyId), eq(patientAllergies.patientId, chart.patientId)),
+      )
       .for("update")
       .limit(1);
 

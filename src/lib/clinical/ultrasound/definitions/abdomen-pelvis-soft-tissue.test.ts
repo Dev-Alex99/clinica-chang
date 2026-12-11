@@ -31,7 +31,10 @@ import { URINARY_TRACT_V1 } from "./urinary-tract-v1";
  * values worked out by hand (ellipsoid: length × width × depth × 0.523, rounded to 0.1 mL).
  */
 
-const CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-usg-catalog-general" };
+const CLIENT_META: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-usg-catalog-general",
+};
 
 type Value = readonly [measurementId: string, item: number | null, value: number];
 type Projected = { code: string; value: number | null; unit: string; qualifier: string | null };
@@ -45,7 +48,12 @@ interface NormalCase {
   readonly formulas: Readonly<Record<string, number>>;
 }
 
-const obs = (code: string, value: number, unit: string, qualifier: string | null = null): Projected => ({
+const obs = (
+  code: string,
+  value: number,
+  unit: string,
+  qualifier: string | null = null,
+): Projected => ({
   code,
   value,
   unit,
@@ -113,7 +121,11 @@ const PELVIC_OBSERVATIONS: readonly Projected[] = [
   obs("USG_OVARY_DEPTH", 1.6, "cm", "Ovário esquerdo"),
 ];
 // 7.5 × 4.5 × 3.5 × 0.523 = 61.78; 3 × 2 × 1.5 × 0.523 = 4.71; 3.2 × 2.1 × 1.6 × 0.523 = 5.62.
-const PELVIC_FORMULAS = { "uterus_volume#null": 61.8, "right_ovary_volume#null": 4.7, "left_ovary_volume#null": 5.6 };
+const PELVIC_FORMULAS = {
+  "uterus_volume#null": 61.8,
+  "right_ovary_volume#null": 4.7,
+  "left_ovary_volume#null": 5.6,
+};
 const PROSTATE_VALUES: readonly Value[] = [
   ["prostate_length", null, 4],
   ["prostate_width", null, 4.5],
@@ -129,10 +141,19 @@ const CASES: readonly NormalCase[] = [
   {
     definition: ABDOMEN_TOTAL_V2,
     values: [...UPPER_ABDOMEN_VALUES, ...KIDNEY_VALUES, ["aorta_diameter", null, 1.8]],
-    observations: [...UPPER_ABDOMEN_OBSERVATIONS, ...KIDNEY_OBSERVATIONS, obs("USG_ABDOMINAL_AORTA_DIAMETER", 1.8, "cm")],
+    observations: [
+      ...UPPER_ABDOMEN_OBSERVATIONS,
+      ...KIDNEY_OBSERVATIONS,
+      obs("USG_ABDOMINAL_AORTA_DIAMETER", 1.8, "cm"),
+    ],
     formulas: {},
   },
-  { definition: ABDOMEN_UPPER_V1, values: UPPER_ABDOMEN_VALUES, observations: UPPER_ABDOMEN_OBSERVATIONS, formulas: {} },
+  {
+    definition: ABDOMEN_UPPER_V1,
+    values: UPPER_ABDOMEN_VALUES,
+    observations: UPPER_ABDOMEN_OBSERVATIONS,
+    formulas: {},
+  },
   {
     definition: URINARY_TRACT_V1,
     values: [
@@ -154,8 +175,18 @@ const CASES: readonly NormalCase[] = [
     // 10 × 8 × 6 × 0.523 = 251.04; 4 × 3 × 2 × 0.523 = 12.55.
     formulas: { "pre_void_bladder_volume#null": 251, "post_void_residual#null": 12.6 },
   },
-  { definition: PELVIC_TRANSABDOMINAL_V1, values: PELVIC_VALUES, observations: PELVIC_OBSERVATIONS, formulas: PELVIC_FORMULAS },
-  { definition: PELVIC_TRANSVAGINAL_V1, values: PELVIC_VALUES, observations: PELVIC_OBSERVATIONS, formulas: PELVIC_FORMULAS },
+  {
+    definition: PELVIC_TRANSABDOMINAL_V1,
+    values: PELVIC_VALUES,
+    observations: PELVIC_OBSERVATIONS,
+    formulas: PELVIC_FORMULAS,
+  },
+  {
+    definition: PELVIC_TRANSVAGINAL_V1,
+    values: PELVIC_VALUES,
+    observations: PELVIC_OBSERVATIONS,
+    formulas: PELVIC_FORMULAS,
+  },
   {
     definition: PROSTATE_ABDOMINAL_V1,
     values: [...PROSTATE_VALUES, ...POST_VOID_VALUES],
@@ -267,7 +298,10 @@ describe("ultrasound catalogue: abdomen, urinary tract, pelvis and soft tissues 
     );
     for (const sex of ["FEMALE", "MALE"] as const) {
       const patientId = await clinic.fixtures.patient();
-      await databases.owner.update(patients).set({ biologicalSex: sex }).where(eq(patients.id, patientId));
+      await databases.owner
+        .update(patients)
+        .set({ biologicalSex: sex })
+        .where(eq(patients.id, patientId));
       patientBySex.set(sex, patientId);
     }
   });
@@ -276,7 +310,12 @@ describe("ultrasound catalogue: abdomen, urinary tract, pelvis and soft tissues 
     await databases.end();
   });
 
-  it.each(CASES.map((testCase) => [`${testCase.definition.key} v${String(testCase.definition.version)}`, testCase] as const))(
+  it.each(
+    CASES.map(
+      (testCase) =>
+        [`${testCase.definition.key} v${String(testCase.definition.version)}`, testCase] as const,
+    ),
+  )(
     "%s: is in the catalogue, signs a normal report and projects its measurements",
     async (_name, testCase) => {
       const { definition } = testCase;
@@ -288,7 +327,11 @@ describe("ultrasound catalogue: abdomen, urinary tract, pelvis and soft tissues 
         ...start,
         clinicalIndication: "Avaliação de rotina.",
         groupItems: { ...start.groupItems, ...testCase.groupItems },
-        measurements: testCase.values.map(([measurementId, item, value]) => ({ measurementId, item, value })),
+        measurements: testCase.values.map(([measurementId, item, value]) => ({
+          measurementId,
+          item,
+          value,
+        })),
       };
       const computed = Object.fromEntries(
         computeFormulas(definition, values).map((entry) => [
@@ -298,7 +341,10 @@ describe("ultrasound catalogue: abdomen, urinary tract, pelvis and soft tissues 
       );
       expect(computed).toEqual(testCase.formulas);
 
-      const patientId = definition.applicableSex === null ? graph.patientId : patientBySex.get(definition.applicableSex);
+      const patientId =
+        definition.applicableSex === null
+          ? graph.patientId
+          : patientBySex.get(definition.applicableSex);
       if (patientId === undefined) throw new Error("fixture");
       const encounterId = await clinic.fixtures.encounter({
         patientId,
@@ -309,14 +355,22 @@ describe("ultrasound catalogue: abdomen, urinary tract, pelvis and soft tissues 
       const record = await createClinicalRecord(
         clinic.scope,
         doctor,
-        { encounterId, specialtyPayload: { specialty: "ULTRASSONOGRAFIA", schemaVersion: 2, values } },
+        {
+          encounterId,
+          specialtyPayload: { specialty: "ULTRASSONOGRAFIA", schemaVersion: 2, values },
+        },
         CLIENT_META,
       );
       const signed = await signClinicalRecord(clinic.scope, doctor, record.id, CLIENT_META);
       expect(signed.status).toBe("SIGNED");
 
       const rows = await databases.owner
-        .select({ code: observations.code, value: observations.value, unit: observations.unit, qualifier: observations.qualifier })
+        .select({
+          code: observations.code,
+          value: observations.value,
+          unit: observations.unit,
+          qualifier: observations.qualifier,
+        })
         .from(observations)
         .where(eq(observations.clinicalRecordId, record.id));
       expect(sorted(rows)).toEqual(sorted(testCase.observations));

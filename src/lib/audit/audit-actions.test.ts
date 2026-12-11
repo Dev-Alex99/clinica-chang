@@ -59,14 +59,23 @@ describe("audit action registry", () => {
       }),
     ).rejects.toThrow();
 
-    const rows = await db.select({ id: auditLogs.id }).from(auditLogs).where(eq(auditLogs.resourceId, resourceId));
+    const rows = await db
+      .select({ id: auditLogs.id })
+      .from(auditLogs)
+      .where(eq(auditLogs.resourceId, resourceId));
     expect(rows).toHaveLength(0);
   });
 
   it("rejects audit console filters for actions the system never records", () => {
-    expect(listAuditLogsFilterSchema.safeParse({ action: "ENCOUNTER_CHECKED_IN" }).success).toBe(false);
-    expect(listAuditLogsFilterSchema.safeParse({ action: "ENCOUNTER_TRANSITIONED" }).success).toBe(false);
-    expect(listAuditLogsFilterSchema.safeParse({ action: "ENCOUNTER_CHECK_IN" }).success).toBe(true);
+    expect(listAuditLogsFilterSchema.safeParse({ action: "ENCOUNTER_CHECKED_IN" }).success).toBe(
+      false,
+    );
+    expect(listAuditLogsFilterSchema.safeParse({ action: "ENCOUNTER_TRANSITIONED" }).success).toBe(
+      false,
+    );
+    expect(listAuditLogsFilterSchema.safeParse({ action: "ENCOUNTER_CHECK_IN" }).success).toBe(
+      true,
+    );
   });
 
   it("offers every filter option with a distinct, non-empty pt-BR label", () => {

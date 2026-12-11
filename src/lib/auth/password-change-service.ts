@@ -16,7 +16,10 @@ export const changePasswordSchema = z
     currentPassword: z.string().min(1, "Informe a senha atual.").max(MAX_PASSWORD_LENGTH),
     newPassword: z
       .string()
-      .min(MIN_PASSWORD_LENGTH, `A nova senha deve ter no mínimo ${MIN_PASSWORD_LENGTH} caracteres.`)
+      .min(
+        MIN_PASSWORD_LENGTH,
+        `A nova senha deve ter no mínimo ${MIN_PASSWORD_LENGTH} caracteres.`,
+      )
       .max(MAX_PASSWORD_LENGTH, "Senha muito longa."),
   })
   .refine((value) => value.currentPassword !== value.newPassword, {
@@ -67,7 +70,10 @@ export async function changeOwnPassword(
 
   await platformTransaction(db, async (tx) => {
     const now = new Date();
-    await tx.update(users).set({ passwordHash, mustChangePassword: false, updatedAt: now }).where(eq(users.id, actor.userId));
+    await tx
+      .update(users)
+      .set({ passwordHash, mustChangePassword: false, updatedAt: now })
+      .where(eq(users.id, actor.userId));
     await tx
       .update(sessions)
       .set({ revokedAt: now })

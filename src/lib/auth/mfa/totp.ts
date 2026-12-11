@@ -71,7 +71,11 @@ export function totpStepAt(unixSeconds: number): number {
 }
 
 /** The TOTP code valid during the step that contains `unixSeconds`. */
-export function totpCodeAt(secret: Buffer, unixSeconds: number, digits: number = TOTP_DIGITS): string {
+export function totpCodeAt(
+  secret: Buffer,
+  unixSeconds: number,
+  digits: number = TOTP_DIGITS,
+): string {
   return hotp(secret, totpStepAt(unixSeconds), digits);
 }
 

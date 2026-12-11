@@ -42,9 +42,7 @@ interface ConsentTermListItemProps {
 export function ConsentTermListItem({ consent, onReissue, isReissuing }: ConsentTermListItemProps) {
   const statusMeta = CONSENT_STATUS_META[consent.status];
   const referenceDate =
-    consent.status === "SIGNED" && consent.signedAt !== null
-      ? consent.signedAt
-      : consent.createdAt;
+    consent.status === "SIGNED" && consent.signedAt !== null ? consent.signedAt : consent.createdAt;
   const signerRoleSuffix =
     consent.signerRole === null ? "" : ` (${CONSENT_SIGNER_ROLE_LABELS[consent.signerRole]})`;
 
@@ -87,7 +85,9 @@ export function ConsentTermListItem({ consent, onReissue, isReissuing }: Consent
       )}
 
       {consent.status === "BLOCKED" && consent.isSuperseded && (
-        <span className="shrink-0 text-[11px] font-semibold text-[#263547]/70">Novo link gerado</span>
+        <span className="shrink-0 text-[11px] font-semibold text-[#263547]/70">
+          Novo link gerado
+        </span>
       )}
 
       {consent.status === "BLOCKED" && !consent.isSuperseded && (

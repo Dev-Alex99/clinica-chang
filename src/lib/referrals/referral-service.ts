@@ -39,10 +39,7 @@ function normalizeOptionalText(value: unknown): unknown {
 }
 
 const optionalNullableUuid = (message: string) =>
-  z.preprocess(
-    normalizeOptionalText,
-    z.string().uuid(message).nullable().optional(),
-  );
+  z.preprocess(normalizeOptionalText, z.string().uuid(message).nullable().optional());
 
 const optionalNullableText = (maxLength: number) =>
   z.preprocess(
@@ -50,9 +47,7 @@ const optionalNullableText = (maxLength: number) =>
     z.string().max(maxLength, `Deve ter no máximo ${maxLength} caracteres.`).nullable().optional(),
   );
 
-export const referralIdSchema = z
-  .string()
-  .uuid("Identificador do encaminhamento inválido.");
+export const referralIdSchema = z.string().uuid("Identificador do encaminhamento inválido.");
 
 export const referralIdParamSchema = z.object({
   id: referralIdSchema,
@@ -95,11 +90,7 @@ export const createReferralSchema = z.object({
   notes: optionalNullableText(2000),
 });
 
-export const RESOLVABLE_REFERRAL_STATUSES = [
-  "ENQUEUED",
-  "SCHEDULED",
-  "DISMISSED",
-] as const;
+export const RESOLVABLE_REFERRAL_STATUSES = ["ENQUEUED", "SCHEDULED", "DISMISSED"] as const;
 
 export type ResolvableReferralStatus = (typeof RESOLVABLE_REFERRAL_STATUSES)[number];
 
@@ -176,8 +167,7 @@ export class ReferralAlreadyResolvedError extends Error {
   public readonly code = "REFERRAL_ALREADY_RESOLVED" as const;
   public readonly referralId: string;
   public readonly currentStatus: InternalReferralStatus;
-  public readonly userMessagePtBr =
-    "Este encaminhamento já foi resolvido e não pode ser alterado.";
+  public readonly userMessagePtBr = "Este encaminhamento já foi resolvido e não pode ser alterado.";
 
   constructor(referralId: string, currentStatus: InternalReferralStatus) {
     super(`Internal referral ${referralId} is already in status ${currentStatus}`);

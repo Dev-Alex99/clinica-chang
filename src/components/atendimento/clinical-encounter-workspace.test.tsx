@@ -83,7 +83,12 @@ describe("ClinicalEncounterWorkspace", () => {
     fakeWorkspaceApi({ data: [] });
     const ginecologia: EncounterWorkspaceData = {
       ...encounter,
-      specialty: { id: SPECIALTY_ID, code: "GINECOLOGIA", namePt: "Ginecologia", defaultFollowUpDays: null },
+      specialty: {
+        id: SPECIALTY_ID,
+        code: "GINECOLOGIA",
+        namePt: "Ginecologia",
+        defaultFollowUpDays: null,
+      },
       formKey: "CLINICA_GERAL",
     };
 
@@ -99,7 +104,9 @@ describe("ClinicalEncounterWorkspace", () => {
   it("opens the Ultrassom form when the encounter's specialty is configured for it", async () => {
     fakeWorkspaceApi({ data: [] });
 
-    renderInClinic(<ClinicalEncounterWorkspace encounter={{ ...encounter, formKey: "ULTRASSONOGRAFIA" }} />);
+    renderInClinic(
+      <ClinicalEncounterWorkspace encounter={{ ...encounter, formKey: "ULTRASSONOGRAFIA" }} />,
+    );
 
     await screen.findByRole("textbox", { name: "S — Subjetivo" });
     expect(screen.getByText("Formulário: Ultrassonografia")).toBeDefined();
@@ -109,7 +116,9 @@ describe("ClinicalEncounterWorkspace", () => {
   it("shows the pt-BR error and no form when the encounter's form key is not a known form", async () => {
     fakeWorkspaceApi({ data: [serverDraftRecord()] });
 
-    renderInClinic(<ClinicalEncounterWorkspace encounter={{ ...encounter, formKey: "DERMATOLOGIA" }} />);
+    renderInClinic(
+      <ClinicalEncounterWorkspace encounter={{ ...encounter, formKey: "DERMATOLOGIA" }} />,
+    );
 
     await screen.findByText(UNEXPECTED_RESPONSE);
     expect(screen.queryByRole("textbox", { name: "S — Subjetivo" })).toBeNull();
@@ -130,7 +139,9 @@ describe("ClinicalEncounterWorkspace", () => {
     );
     const user = userEvent.setup();
 
-    renderInClinic(<ClinicalEncounterWorkspace encounter={{ ...encounter, formKey: "ALERGOLOGIA" }} />);
+    renderInClinic(
+      <ClinicalEncounterWorkspace encounter={{ ...encounter, formKey: "ALERGOLOGIA" }} />,
+    );
     await screen.findByRole("textbox", { name: "S — Subjetivo" });
     expect(screen.getByRole("heading", { name: "Sinais vitais" })).toBeDefined();
     await user.type(screen.getByLabelText("SpO2 (%)"), "97");
@@ -153,7 +164,12 @@ describe("ClinicalEncounterWorkspace", () => {
         const url = String(input);
         if (url === RECORD_URL) {
           return jsonResponse({
-            data: [{ ...legacyDraft, specialtyPayload: { ...legacyDraft.specialtyPayload, vitals: { bpSystolic: 130 } } }],
+            data: [
+              {
+                ...legacyDraft,
+                specialtyPayload: { ...legacyDraft.specialtyPayload, vitals: { bpSystolic: 130 } },
+              },
+            ],
           });
         }
         if (url === SAVE_URL && init?.method === "PATCH") {
@@ -193,10 +209,7 @@ describe("ClinicalEncounterWorkspace", () => {
     const user = userEvent.setup();
 
     renderInClinic(<ClinicalEncounterWorkspace encounter={encounter} />);
-    await user.type(
-      await screen.findByRole("textbox", { name: "S — Subjetivo" }),
-      "Dor torácica",
-    );
+    await user.type(await screen.findByRole("textbox", { name: "S — Subjetivo" }), "Dor torácica");
     await user.click(screen.getByRole("button", { name: "Salvar Rascunho" }));
 
     await screen.findByText("Rascunho do prontuário salvo com sucesso.");
@@ -208,9 +221,15 @@ describe("ClinicalEncounterWorkspace", () => {
     });
   });
 
-  it("signs and finishes in one request with \"Assinar e finalizar\", calling nobody", async () => {
+  it('signs and finishes in one request with "Assinar e finalizar", calling nobody', async () => {
     const closes = fakeCloseApi(() =>
-      jsonResponse({ data: { encounter: { id: ENCOUNTER_ID, status: "FINISHED", version: 4 }, nextCalled: null, callNextFailed: false } }),
+      jsonResponse({
+        data: {
+          encounter: { id: ENCOUNTER_ID, status: "FINISHED", version: 4 },
+          nextCalled: null,
+          callNextFailed: false,
+        },
+      }),
     );
 
     renderInClinic(<ClinicalEncounterWorkspace encounter={encounter} />);
@@ -230,14 +249,22 @@ describe("ClinicalEncounterWorkspace", () => {
 
   it("shows the pt-BR reason when the close is refused", async () => {
     fakeCloseApi(() =>
-      jsonResponse({ code: "CLINICAL_RECORD_STALE", detail: "Este prontuário foi alterado em outra janela ou dispositivo." }, 409),
+      jsonResponse(
+        {
+          code: "CLINICAL_RECORD_STALE",
+          detail: "Este prontuário foi alterado em outra janela ou dispositivo.",
+        },
+        409,
+      ),
     );
 
     renderInClinic(<ClinicalEncounterWorkspace encounter={encounter} />);
     await confirmSignAndFinish();
 
     await screen.findByText("Este prontuário foi alterado em outra janela ou dispositivo.");
-    expect(screen.queryByText("Prontuário assinado e atendimento finalizado com sucesso.")).toBeNull();
+    expect(
+      screen.queryByText("Prontuário assinado e atendimento finalizado com sucesso."),
+    ).toBeNull();
   });
 });
 
@@ -289,7 +316,7 @@ describe("ClinicalEncounterWorkspace context sidebar", () => {
     window.localStorage.clear();
   });
 
-  it("collapses the sidebar with \"Recolher painel\" and remembers it on the next visit", async () => {
+  it('collapses the sidebar with "Recolher painel" and remembers it on the next visit', async () => {
     fakeWorkspaceApi({ data: [serverDraftRecord()] });
     const user = userEvent.setup();
 
@@ -298,9 +325,9 @@ describe("ClinicalEncounterWorkspace context sidebar", () => {
     const collapse = screen.getByRole("button", { name: "Recolher painel" });
     expect(collapse.getAttribute("aria-expanded")).toBe("true");
     await user.click(collapse);
-    expect(screen.getByRole("button", { name: "Mostrar painel" }).getAttribute("aria-expanded")).toBe(
-      "false",
-    );
+    expect(
+      screen.getByRole("button", { name: "Mostrar painel" }).getAttribute("aria-expanded"),
+    ).toBe("false");
     first.unmount();
 
     renderInClinic(<ClinicalEncounterWorkspace encounter={encounter} />);
@@ -355,7 +382,11 @@ describe("ClinicalEncounterWorkspace with a draft saved in another clinical form
   ].join("\n");
 
   function convertedDraft() {
-    return { ...serverDraftRecord(), objective: PRESERVED_TEXT, updatedAt: "2026-12-10T12:20:00.000Z" };
+    return {
+      ...serverDraftRecord(),
+      objective: PRESERVED_TEXT,
+      updatedAt: "2026-12-10T12:20:00.000Z",
+    };
   }
 
   /** Refuses every save until the draft is converted; records the requests the workspace sent. */

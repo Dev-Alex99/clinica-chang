@@ -21,7 +21,10 @@ import * as schema from "./schema";
 import { cid10Codes } from "./schema";
 import { syncCid10Catalog, syncReferenceCatalogs } from "./seed-catalogs";
 
-const CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-catalog-sync" };
+const CLIENT_META: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-catalog-sync",
+};
 const catalog = loadCidCiapCatalog(resolve(process.cwd(), CID_CIAP_CATALOG_PATH));
 
 /**
@@ -51,8 +54,15 @@ describe("CID-10 catalog sync", () => {
 
     expect(first).toEqual({ cid10: { inserted: 0, updated: 0, retired: 0 }, ciap2Inserted: 0 });
     expect(second).toEqual(first);
-    const [n390] = await databases.owner.select().from(cid10Codes).where(eq(cid10Codes.code, "N39.0"));
-    expect(n390).toMatchObject({ isActive: true, searchText: "infeccao do trato urinario de localizacao nao especificada itu infeccao urinaria" });
+    const [n390] = await databases.owner
+      .select()
+      .from(cid10Codes)
+      .where(eq(cid10Codes.code, "N39.0"));
+    expect(n390).toMatchObject({
+      isActive: true,
+      searchText:
+        "infeccao do trato urinario de localizacao nao especificada itu infeccao urinaria",
+    });
     const [n40] = await databases.owner.select().from(cid10Codes).where(eq(cid10Codes.code, "N40"));
     expect(n40?.sexRestriction).toBe("MALE");
   });
@@ -62,7 +72,11 @@ describe("CID-10 catalog sync", () => {
     let deploys: { readonly db: PlatformDb; end(): Promise<void> };
 
     beforeAll(() => {
-      const pool = new Pool({ connectionString: inject("testDatabaseUrl"), max: 3, options: `-c role=${OWNER_ROLE}` });
+      const pool = new Pool({
+        connectionString: inject("testDatabaseUrl"),
+        max: 3,
+        options: `-c role=${OWNER_ROLE}`,
+      });
       deploys = { db: asPlatformDb(drizzle(pool, { schema })), end: () => pool.end() };
     });
 
@@ -71,7 +85,15 @@ describe("CID-10 catalog sync", () => {
     });
 
     function catalogWith(code: string): readonly Cid10CatalogEntry[] {
-      return [...catalog.cid10, { code, descriptionPt: "Código novo do DATASUS", category: code.slice(0, 3), chapter: "XXII" }];
+      return [
+        ...catalog.cid10,
+        {
+          code,
+          descriptionPt: "Código novo do DATASUS",
+          category: code.slice(0, 3),
+          chapter: "XXII",
+        },
+      ];
     }
 
     function syncRacer(entries: readonly Cid10CatalogEntry[]) {
@@ -93,7 +115,10 @@ describe("CID-10 catalog sync", () => {
         { inserted: 0, updated: 0, retired: 0 },
         { inserted: 0, updated: 0, retired: 0 },
       ]);
-      const rows = await databases.owner.select().from(cid10Codes).where(eq(cid10Codes.code, added));
+      const rows = await databases.owner
+        .select()
+        .from(cid10Codes)
+        .where(eq(cid10Codes.code, added));
       expect(rows.map((row) => row.isActive)).toEqual([true]);
       // Leave the shared table as the bundled catalog has it.
       await databases.owner.transaction((tx) => syncCid10Catalog(tx, catalog.cid10));
@@ -111,7 +136,10 @@ describe("CID-10 catalog sync", () => {
       });
 
       expect(outcomes.map(fulfilledValue)).toEqual([{ inserted: 0, updated: 1, retired: 0 }]);
-      const [row] = await databases.owner.select().from(cid10Codes).where(eq(cid10Codes.code, contested));
+      const [row] = await databases.owner
+        .select()
+        .from(cid10Codes)
+        .where(eq(cid10Codes.code, contested));
       expect(row?.isActive).toBe(true);
       await databases.owner.transaction((tx) => syncCid10Catalog(tx, catalog.cid10));
     });
@@ -119,17 +147,34 @@ describe("CID-10 catalog sync", () => {
 
   it("loads a code's synonyms into the searchable text and updates them on the next deploy, without a migration (review I10)", async () => {
     const code = `T${randomBytes(3).toString("hex").toUpperCase()}`;
-    const entry = { code, descriptionPt: "Código de teste", category: code.slice(0, 3), chapter: "XXII" };
+    const entry = {
+      code,
+      descriptionPt: "Código de teste",
+      category: code.slice(0, 3),
+      chapter: "XXII",
+    };
 
-    await databases.owner.transaction((tx) => syncCid10Catalog(tx, [...catalog.cid10, { ...entry, synonyms: ["Sinônimo A"] }]));
-    const [loaded] = await databases.owner.select().from(cid10Codes).where(eq(cid10Codes.code, code));
-    expect(loaded).toMatchObject({ descriptionPt: "Código de teste", synonyms: ["Sinônimo A"], searchText: "codigo de teste sinonimo a" });
+    await databases.owner.transaction((tx) =>
+      syncCid10Catalog(tx, [...catalog.cid10, { ...entry, synonyms: ["Sinônimo A"] }]),
+    );
+    const [loaded] = await databases.owner
+      .select()
+      .from(cid10Codes)
+      .where(eq(cid10Codes.code, code));
+    expect(loaded).toMatchObject({
+      descriptionPt: "Código de teste",
+      synonyms: ["Sinônimo A"],
+      searchText: "codigo de teste sinonimo a",
+    });
 
     const changed = await databases.owner.transaction((tx) =>
       syncCid10Catalog(tx, [...catalog.cid10, { ...entry, synonyms: ["Outro nome"] }]),
     );
     expect(changed).toEqual({ inserted: 0, updated: 1, retired: 0 });
-    const [updated] = await databases.owner.select().from(cid10Codes).where(eq(cid10Codes.code, code));
+    const [updated] = await databases.owner
+      .select()
+      .from(cid10Codes)
+      .where(eq(cid10Codes.code, code));
     expect(updated?.searchText).toBe("codigo de teste outro nome");
 
     await databases.owner.transaction((tx) => syncCid10Catalog(tx, catalog.cid10));
@@ -137,9 +182,11 @@ describe("CID-10 catalog sync", () => {
 
   it("deactivates a code the catalog drops, and a signed record keeps showing its code and description", async () => {
     const dropped = `T${randomBytes(3).toString("hex").toUpperCase()}`;
-    await databases.owner
-      .insert(cid10Codes)
-      .values({ code: dropped, descriptionPt: "Código retirado pelo DATASUS", category: dropped.slice(0, 3) });
+    await databases.owner.insert(cid10Codes).values({
+      code: dropped,
+      descriptionPt: "Código retirado pelo DATASUS",
+      category: dropped.slice(0, 3),
+    });
     const patientId = await clinic.fixtures.patient();
     const encounterOf = () =>
       clinic.fixtures.encounter({
@@ -164,9 +211,21 @@ describe("CID-10 catalog sync", () => {
     const result = await databases.owner.transaction((tx) => syncCid10Catalog(tx, catalog.cid10));
 
     expect(result).toEqual({ inserted: 0, updated: 0, retired: 1 });
-    const [row] = await databases.owner.select().from(cid10Codes).where(eq(cid10Codes.code, dropped));
+    const [row] = await databases.owner
+      .select()
+      .from(cid10Codes)
+      .where(eq(cid10Codes.code, dropped));
     expect(row?.isActive).toBe(false);
-    const summary = await getPatientSummary(clinic.scope, doctor, patientId, { encounterId: await encounterOf() }, CLIENT_META);
-    expect(summary.medical?.lastVisit?.primaryCid10).toEqual({ code: dropped, description: "Código retirado pelo DATASUS" });
+    const summary = await getPatientSummary(
+      clinic.scope,
+      doctor,
+      patientId,
+      { encounterId: await encounterOf() },
+      CLIENT_META,
+    );
+    expect(summary.medical?.lastVisit?.primaryCid10).toEqual({
+      code: dropped,
+      description: "Código retirado pelo DATASUS",
+    });
   });
 });

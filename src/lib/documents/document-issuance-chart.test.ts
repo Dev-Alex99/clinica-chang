@@ -16,7 +16,10 @@ import type { EncounterGraph, TestClinic, TestDatabases } from "@/test/test-clin
 import { createClinicalDocument } from "./document-service";
 import { issuePrescriptions } from "./prescription-batch-issuance";
 
-const CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-issuance-chart" };
+const CLIENT_META: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-issuance-chart",
+};
 
 /**
  * Review N5: the chart is opened in the transaction that issues, so access cannot lapse between
@@ -37,7 +40,8 @@ describe("document issuance opens the chart in its own transaction (review N5)",
     clinic = await createTestClinic(databases);
     graph = await clinic.fixtures.encounterGraph();
     doctor = doctorActor(graph);
-    colleagueProfessionalId = (await clinic.fixtures.professional({ councilType: "CRM" })).professionalId;
+    colleagueProfessionalId = (await clinic.fixtures.professional({ councilType: "CRM" }))
+      .professionalId;
     tempDir = await mkdtemp(join(tmpdir(), "clinica-chang-issuance-chart-"));
     documentStore = new LocalFilesystemObjectStore(join(tempDir, "documents"), "test-documents");
   });
@@ -60,11 +64,18 @@ describe("document issuance opens the chart in its own transaction (review N5)",
   }
 
   /** Runs `issue` while another transaction hands the encounter to a colleague, then commits it. */
-  async function issueWhileReassigned(encounterId: string, issue: () => Promise<unknown>): Promise<unknown> {
+  async function issueWhileReassigned(
+    encounterId: string,
+    issue: () => Promise<unknown>,
+  ): Promise<unknown> {
     const [outcome] = await raceBehindLock({
       observer: databases.owner,
       open: inScope(clinic.scope),
-      hold: (tx) => tx.update(encounters).set({ professionalId: colleagueProfessionalId }).where(eq(encounters.id, encounterId)),
+      hold: (tx) =>
+        tx
+          .update(encounters)
+          .set({ professionalId: colleagueProfessionalId })
+          .where(eq(encounters.id, encounterId)),
       racers: [issue],
     });
     return outcome?.status === "rejected" ? outcome.reason : null;
@@ -113,7 +124,9 @@ describe("document issuance opens the chart in its own transaction (review N5)",
           encounterId,
           patientId,
           body: "",
-          items: [{ medication: "Dipirona Sódica 500 mg (comprimido)", addToActiveMedications: false }],
+          items: [
+            { medication: "Dipirona Sódica 500 mg (comprimido)", addToActiveMedications: false },
+          ],
         },
         CLIENT_META,
         documentStore,

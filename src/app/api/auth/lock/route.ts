@@ -12,7 +12,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const locked = await lockSession(token, extractRequestClientMetadata(request.headers));
     return locked
       ? NextResponse.json({ ok: true }, { status: 200, headers: NO_STORE_HEADERS })
-      : NextResponse.json({ error: "Sessão expirada." }, { status: 401, headers: NO_STORE_HEADERS });
+      : NextResponse.json(
+          { error: "Sessão expirada." },
+          { status: 401, headers: NO_STORE_HEADERS },
+        );
   } catch (error: unknown) {
     logger.error("Unexpected error while locking session", {
       errorName: error instanceof Error ? error.name : "UnknownError",

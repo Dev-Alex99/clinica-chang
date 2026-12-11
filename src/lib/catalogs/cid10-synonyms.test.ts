@@ -10,7 +10,11 @@ import { CID_CIAP_CATALOG_PATH, loadCidCiapCatalog } from "./cid-ciap-catalog-fi
  * titles and inclusion notes, not from the catalog. Synonyms the doctor still has to confirm are in
  * the clinical checklist (C2, C6).
  */
-const REVIEWED: readonly (readonly [code: string, descriptionTerm: string, synonyms: readonly string[]])[] = [
+const REVIEWED: readonly (readonly [
+  code: string,
+  descriptionTerm: string,
+  synonyms: readonly string[],
+])[] = [
   ["A02.0", "salmonela", ["salmonella", "salmonelose"]],
   ["A08.4", "intestinal devida a virus", ["virose intestinal", "gastroenterite viral"]],
   ["A09", "gastroenterite de origem infecciosa", ["GECA", "gastroenterite aguda"]],
@@ -38,7 +42,11 @@ const REVIEWED: readonly (readonly [code: string, descriptionTerm: string, synon
   ["E11.4", "complicacoes neurologicas", ["diabetes tipo 2", "DM2", "neuropatia diabética"]],
   ["E11.8", "nao-insulino-dependente", ["diabetes tipo 2", "DM2"]],
   ["E11.9", "nao-insulino-dependente - sem complicacoes", ["diabetes tipo 2", "DM2"]],
-  ["E28.2", "ovario policistico", ["síndrome dos ovários policísticos", "SOP", "ovários policísticos"]],
+  [
+    "E28.2",
+    "ovario policistico",
+    ["síndrome dos ovários policísticos", "SOP", "ovários policísticos"],
+  ],
   ["E66.8", "obesidade", ["sobrepeso"]],
   ["E66.9", "obesidade", ["sobrepeso"]],
   ["E78.1", "Hipergliceridemia", ["hipertrigliceridemia", "triglicerídeos altos"]],
@@ -47,11 +55,15 @@ const REVIEWED: readonly (readonly [code: string, descriptionTerm: string, synon
   ["E87.6", "Hipopotassemia", ["hipocalemia"]],
   ["F32.9", "depressivo", ["depressão"]],
   ["F41.1", "Ansiedade generalizada", ["TAG", "ansiedade generalizada"]],
-  ["F43.0", "Reacao aguda ao \"stress\"", ["estresse agudo"]],
+  ["F43.0", 'Reacao aguda ao "stress"', ["estresse agudo"]],
   ["F43.1", "pos-traumatico", ["TEPT", "estresse pós-traumático"]],
   ["F84.0", "Autismo", ["TEA", "transtorno do espectro autista", "autismo"]],
   ["F90.0", "atividade e da atencao", ["TDAH", "déficit de atenção"]],
-  ["G45.9", "Isquemia cerebral transitoria", ["AIT", "ataque isquêmico transitório", "acidente vascular cerebral isquêmico transitório"]],
+  [
+    "G45.9",
+    "Isquemia cerebral transitoria",
+    ["AIT", "ataque isquêmico transitório", "acidente vascular cerebral isquêmico transitório"],
+  ],
   ["G51.0", "Paralisia de Bell", ["paralisia facial periférica"]],
   ["H00.0", "Hordeolo", ["terçol"]],
   ["H04.1", "glandula lacrimal", ["olho seco", "síndrome do olho seco"]],
@@ -74,7 +86,11 @@ const REVIEWED: readonly (readonly [code: string, descriptionTerm: string, synon
   ["K30", "Dispepsia", ["dispepsia funcional", "má digestão"]],
   ["K44.9", "Hernia diafragmatica", ["hérnia de hiato", "hérnia hiatal"]],
   ["K59.0", "Constipacao", ["constipação intestinal", "prisão de ventre", "intestino preso"]],
-  ["K76.0", "Degeneracao gordurosa do figado", ["esteatose hepática", "gordura no fígado", "DHGNA"]],
+  [
+    "K76.0",
+    "Degeneracao gordurosa do figado",
+    ["esteatose hepática", "gordura no fígado", "DHGNA"],
+  ],
   ["K81.0", "Colecistite aguda", ["colecistite aguda"]],
   ["L20.8", "dermatites atopicas", ["eczema atópico"]],
   ["L30.9", "Dermatite", ["eczema"]],

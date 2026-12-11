@@ -23,10 +23,15 @@ export interface PsychologyCarryOverCardProps {
 }
 
 /** The focus the psychologist planned at the end of her last signed session (spec 03, D13). */
-export function PsychologyCarryOverCard({ carryOver, disabled, onUse }: PsychologyCarryOverCardProps) {
+export function PsychologyCarryOverCard({
+  carryOver,
+  disabled,
+  onUse,
+}: PsychologyCarryOverCardProps) {
   const titleId = useId();
   const date = formatDateBahia(carryOver.signedAt);
-  const reference = carryOver.sessionNumber === null ? date : `nº ${carryOver.sessionNumber}, ${date}`;
+  const reference =
+    carryOver.sessionNumber === null ? date : `nº ${carryOver.sessionNumber}, ${date}`;
   return (
     <section
       aria-labelledby={titleId}
@@ -45,7 +50,9 @@ export function PsychologyCarryOverCard({ carryOver, disabled, onUse }: Psycholo
           Usar como ponto de partida
         </button>
       </div>
-      <p className="mt-1 whitespace-pre-wrap text-sm text-[#263547]">{carryOver.nextSessionFocus}</p>
+      <p className="mt-1 whitespace-pre-wrap text-sm text-[#263547]">
+        {carryOver.nextSessionFocus}
+      </p>
     </section>
   );
 }
@@ -65,7 +72,9 @@ export async function loadCarryOver(encounterId: string): Promise<PsychologyCarr
     if (!response.ok) {
       return null;
     }
-    const parsed = psychologyCarryOverResponseSchema.safeParse(await response.json().catch(() => null));
+    const parsed = psychologyCarryOverResponseSchema.safeParse(
+      await response.json().catch(() => null),
+    );
     return parsed.success ? parsed.data.data : null;
   } catch {
     return null;

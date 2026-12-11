@@ -27,7 +27,12 @@ function secretary(userId: string): AuthActor {
 }
 
 /** A slot two days ahead, booked as encaixe so working hours do not matter. */
-function encaixeSlot(hourUtc: number): { scheduledStart: string; scheduledEnd: string; isWalkIn: true; allowOverlap: true } {
+function encaixeSlot(hourUtc: number): {
+  scheduledStart: string;
+  scheduledEnd: string;
+  isWalkIn: true;
+  allowOverlap: true;
+} {
   const start = new Date();
   start.setUTCDate(start.getUTCDate() + 2);
   start.setUTCHours(hourUtc, 0, 0, 0);

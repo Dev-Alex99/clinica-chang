@@ -38,7 +38,10 @@ function isJpegStandaloneMarker(marker: number): boolean {
 }
 
 function isDroppedJpegSegment(marker: number): boolean {
-  return marker === JPEG_COMMENT || (marker >= 0xe0 && marker <= 0xef && !KEPT_JPEG_APP_MARKERS.has(marker));
+  return (
+    marker === JPEG_COMMENT ||
+    (marker >= 0xe0 && marker <= 0xef && !KEPT_JPEG_APP_MARKERS.has(marker))
+  );
 }
 
 /** The JPEG without its metadata segments; everything from the start of scan on is kept as is. */
@@ -116,6 +119,9 @@ function pngWithoutMetadata(data: Uint8Array): Uint8Array | null {
  * caller refuses it: a file that cannot be walked cannot be cleaned either). The caller has already
  * checked the file signature against the MIME type.
  */
-export function withoutImageMetadata(data: Uint8Array, mimeType: MetadataStrippableMimeType): Uint8Array | null {
+export function withoutImageMetadata(
+  data: Uint8Array,
+  mimeType: MetadataStrippableMimeType,
+): Uint8Array | null {
   return mimeType === "image/jpeg" ? jpegWithoutMetadata(data) : pngWithoutMetadata(data);
 }

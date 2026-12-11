@@ -35,10 +35,7 @@ export function PsychologyAddendumsSection({
       {addendums.length > 0 && (
         <ul className="mt-3 space-y-2.5">
           {addendums.map((addendum) => (
-            <li
-              key={addendum.id}
-              className="rounded-xl border border-slate-200 bg-[#F4FAFB] p-3"
-            >
+            <li key={addendum.id} className="rounded-xl border border-slate-200 bg-[#F4FAFB] p-3">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                 <span className="font-semibold tabular-nums text-[#1E7A84]">
                   {formatDateTimeBahia(addendum.createdAt).replace(", ", " às ")}
@@ -49,26 +46,16 @@ export function PsychologyAddendumsSection({
                   Motivo: {addendum.reason}
                 </p>
               )}
-              <p className="mt-1 whitespace-pre-wrap text-sm text-[#263547]">
-                {addendum.content}
-              </p>
+              <p className="mt-1 whitespace-pre-wrap text-sm text-[#263547]">{addendum.content}</p>
             </li>
           ))}
         </ul>
       )}
 
-      <form
-        onSubmit={onSubmit}
-        className="mt-4 space-y-3 border-t border-slate-100 pt-3.5"
-      >
-        <h3 className="text-sm font-semibold text-[#263547]">
-          Adicionar Adendo Sigiloso
-        </h3>
+      <form onSubmit={onSubmit} className="mt-4 space-y-3 border-t border-slate-100 pt-3.5">
+        <h3 className="text-sm font-semibold text-[#263547]">Adicionar Adendo Sigiloso</h3>
         <div>
-          <label
-            htmlFor="addendumReason"
-            className="block text-xs font-semibold text-[#263547]"
-          >
+          <label htmlFor="addendumReason" className="block text-xs font-semibold text-[#263547]">
             Motivo do Adendo (opcional)
           </label>
           <input
@@ -81,10 +68,7 @@ export function PsychologyAddendumsSection({
           />
         </div>
         <div>
-          <label
-            htmlFor="addendumContent"
-            className="block text-xs font-semibold text-[#263547]"
-          >
+          <label htmlFor="addendumContent" className="block text-xs font-semibold text-[#263547]">
             Conteúdo do Adendo <span className="text-rose-600">*</span>
           </label>
           <textarea

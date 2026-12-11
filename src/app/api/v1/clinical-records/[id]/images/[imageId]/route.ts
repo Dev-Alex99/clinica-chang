@@ -18,7 +18,16 @@ export const DELETE = apiHandler(
       return tenant.response;
     }
     const { id, imageId } = await context.params;
-    const images = await removeReportImage(tenant.scope, tenant.actor, id, imageId, extractRequestClientMetadata(request.headers));
-    return NextResponse.json({ data: images }, { status: 200, headers: { "Cache-Control": "no-store" } });
+    const images = await removeReportImage(
+      tenant.scope,
+      tenant.actor,
+      id,
+      imageId,
+      extractRequestClientMetadata(request.headers),
+    );
+    return NextResponse.json(
+      { data: images },
+      { status: 200, headers: { "Cache-Control": "no-store" } },
+    );
   },
 );

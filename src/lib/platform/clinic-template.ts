@@ -78,6 +78,12 @@ export async function seedClinicTemplate(tx: TenantTx): Promise<void> {
     .onConflictDoNothing({ target: [specialties.clinicId, specialties.code] });
   await tx
     .insert(rooms)
-    .values(ROOM_TEMPLATE.map((item) => ({ code: item.code, namePt: item.namePt, roomType: item.roomType })))
+    .values(
+      ROOM_TEMPLATE.map((item) => ({
+        code: item.code,
+        namePt: item.namePt,
+        roomType: item.roomType,
+      })),
+    )
     .onConflictDoNothing({ target: [rooms.clinicId, rooms.code] });
 }

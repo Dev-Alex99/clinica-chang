@@ -26,13 +26,23 @@ import {
 } from "./users-service";
 import type { CreateAdminUserInput } from "./users-service";
 
-const clientMeta: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-admin-users-service" };
+const clientMeta: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-admin-users-service",
+};
 const PASSWORD = "SenhaInicial!2026";
 /** The password a shared account's holder chose when it joined its second clinic. */
 const SHARED_PASSWORD = "SenhaDaTitular!2026";
 
 function actorOf(userId: string, role: Role): AuthActor {
-  return { userId, roles: [role], isActive: true, professionalId: null, councilType: null, councilNumber: null };
+  return {
+    userId,
+    roles: [role],
+    isActive: true,
+    professionalId: null,
+    councilType: null,
+    councilNumber: null,
+  };
 }
 
 function suffix(): string {
@@ -41,7 +51,8 @@ function suffix(): string {
 
 function hasCode(code: string) {
   return (error: unknown) =>
-    (error instanceof AdminUserValidationError || error instanceof AdminUserConflictError) && error.code === code;
+    (error instanceof AdminUserValidationError || error instanceof AdminUserConflictError) &&
+    error.code === code;
 }
 
 describe("clinic team: users are memberships of the active clinic (clinica_chang_app)", () => {
@@ -85,7 +96,12 @@ describe("clinic team: users are memberships of the active clinic (clinica_chang
       databases,
       clinicA,
       adminA,
-      { identifier: inB.email, fullName: "Outro Nome", password: "OutraSenha!2026", roles: ["SECRETARY"] },
+      {
+        identifier: inB.email,
+        fullName: "Outro Nome",
+        password: "OutraSenha!2026",
+        roles: ["SECRETARY"],
+      },
       { currentPassword: PASSWORD, newPassword: SHARED_PASSWORD },
     );
     return { userId: inB.id, email: inB.email, linked: inA };
@@ -101,7 +117,12 @@ describe("clinic team: users are memberships of the active clinic (clinica_chang
         inviteClinicMember(
           clinicA.scope,
           actor,
-          { identifier: `x.${suffix()}`, fullName: "Bloqueado", password: PASSWORD, roles: ["SECRETARY"] },
+          {
+            identifier: `x.${suffix()}`,
+            fullName: "Bloqueado",
+            password: PASSWORD,
+            roles: ["SECRETARY"],
+          },
           clientMeta,
         ),
       ).rejects.toBeInstanceOf(AuthorizationError);
@@ -163,9 +184,17 @@ describe("clinic team: users are memberships of the active clinic (clinica_chang
     });
 
     await expect(
-      inviteClinicMember(clinicA.scope, adminA, { ...doctor, identifier: `doc.${suffix()}` }, clientMeta),
+      inviteClinicMember(
+        clinicA.scope,
+        adminA,
+        { ...doctor, identifier: `doc.${suffix()}` },
+        clientMeta,
+      ),
     ).rejects.toSatisfy(hasCode("COUNCIL_ALREADY_EXISTS"));
-    const inB = await addMemberByInvitation(databases, clinicB, adminB, { ...doctor, identifier: `doc.${suffix()}` });
+    const inB = await addMemberByInvitation(databases, clinicB, adminB, {
+      ...doctor,
+      identifier: `doc.${suffix()}`,
+    });
     expect(inB.professional?.councilNumber).toBe(councilNumber);
   });
 
@@ -180,7 +209,12 @@ describe("clinic team: users are memberships of the active clinic (clinica_chang
     } satisfies Omit<CreateAdminUserInput, "identifier">;
 
     await expect(
-      inviteClinicMember(clinicA.scope, adminA, { ...base, identifier: `r.${suffix()}`, defaultRoomId: roomOfB }, clientMeta),
+      inviteClinicMember(
+        clinicA.scope,
+        adminA,
+        { ...base, identifier: `r.${suffix()}`, defaultRoomId: roomOfB },
+        clientMeta,
+      ),
     ).rejects.toSatisfy(hasCode("INVALID_REFERENCE"));
     await expect(
       inviteClinicMember(
@@ -195,7 +229,11 @@ describe("clinic team: users are memberships of the active clinic (clinica_chang
   it("adds an existing account by email with its own name, and the password its holder chose on accepting", async () => {
     const { userId, linked } = await sharedMember();
 
-    expect(linked).toMatchObject({ id: userId, fullName: "Dra. Compartilhada", roles: ["SECRETARY"] });
+    expect(linked).toMatchObject({
+      id: userId,
+      fullName: "Dra. Compartilhada",
+      roles: ["SECRETARY"],
+    });
     const [account] = await databases.owner.select().from(users).where(eq(users.id, userId));
     expect(account?.fullName).toBe("Dra. Compartilhada");
     expect(await verifyPassword(SHARED_PASSWORD, account?.passwordHash ?? "")).toBe(true);
@@ -220,13 +258,21 @@ describe("clinic team: users are memberships of the active clinic (clinica_chang
     expect(listedIds).not.toContain(onlyInB.id);
     expect(listedIds).not.toContain(adminB.userId);
 
-    await expect(getAdminUser(clinicA.scope, adminA, onlyInB.id)).rejects.toBeInstanceOf(AdminUserNotFoundError);
-    await expect(
-      updateAdminUser(clinicA.scope, adminA, onlyInB.id, { fullName: "Invadido", roles: ["ADMIN"] }, clientMeta),
-    ).rejects.toBeInstanceOf(AdminUserNotFoundError);
-    await expect(deleteAdminUser(clinicA.scope, adminA, onlyInB.id, clientMeta)).rejects.toBeInstanceOf(
+    await expect(getAdminUser(clinicA.scope, adminA, onlyInB.id)).rejects.toBeInstanceOf(
       AdminUserNotFoundError,
     );
+    await expect(
+      updateAdminUser(
+        clinicA.scope,
+        adminA,
+        onlyInB.id,
+        { fullName: "Invadido", roles: ["ADMIN"] },
+        clientMeta,
+      ),
+    ).rejects.toBeInstanceOf(AdminUserNotFoundError);
+    await expect(
+      deleteAdminUser(clinicA.scope, adminA, onlyInB.id, clientMeta),
+    ).rejects.toBeInstanceOf(AdminUserNotFoundError);
 
     const [account] = await databases.owner.select().from(users).where(eq(users.id, onlyInB.id));
     expect(account?.fullName).toBe("Secretária de Teste");
@@ -236,7 +282,13 @@ describe("clinic team: users are memberships of the active clinic (clinica_chang
   it("edits the roles in the active clinic without touching those of another clinic", async () => {
     const { userId } = await sharedMember();
 
-    const updated = await updateAdminUser(clinicA.scope, adminA, userId, { roles: ["ADMIN"] }, clientMeta);
+    const updated = await updateAdminUser(
+      clinicA.scope,
+      adminA,
+      userId,
+      { roles: ["ADMIN"] },
+      clientMeta,
+    );
 
     expect(updated.roles).toEqual(["ADMIN"]);
     expect((await getAdminUser(clinicB.scope, adminB, userId)).roles).toEqual(["DOCTOR"]);
@@ -249,18 +301,37 @@ describe("clinic team: users are memberships of the active clinic (clinica_chang
 
   it("deactivating a member in one clinic leaves the account working in the other", async () => {
     const { userId } = await sharedMember();
-    const session = await createSession(userId, "127.0.0.1", "vitest", databases.app, clinicB.clinicId);
+    const session = await createSession(
+      userId,
+      "127.0.0.1",
+      "vitest",
+      databases.app,
+      clinicB.clinicId,
+    );
 
-    const deactivated = await updateAdminUser(clinicA.scope, adminA, userId, { isActive: false }, clientMeta);
+    const deactivated = await updateAdminUser(
+      clinicA.scope,
+      adminA,
+      userId,
+      { isActive: false },
+      clientMeta,
+    );
 
     expect(deactivated).toMatchObject({ id: userId, isActive: false, roles: [] });
     expect(await resolveClinicActorProfile(databases.app, userId, clinicA.clinicId)).toBeNull();
-    expect((await resolveClinicActorProfile(databases.app, userId, clinicB.clinicId))?.roles).toEqual(["DOCTOR"]);
+    expect(
+      (await resolveClinicActorProfile(databases.app, userId, clinicB.clinicId))?.roles,
+    ).toEqual(["DOCTOR"]);
     const [account] = await databases.owner.select().from(users).where(eq(users.id, userId));
     expect(account?.isActive).toBe(true);
-    const [sessionRow] = await databases.owner.select().from(sessions).where(eq(sessions.id, session.sessionId));
+    const [sessionRow] = await databases.owner
+      .select()
+      .from(sessions)
+      .where(eq(sessions.id, session.sessionId));
     expect(sessionRow?.revokedAt).toBeNull();
-    expect((await listAdminUsers(clinicA.scope, adminA)).map((user) => user.id)).not.toContain(userId);
+    expect((await listAdminUsers(clinicA.scope, adminA)).map((user) => user.id)).not.toContain(
+      userId,
+    );
   });
 
   it("does not let one clinic edit the name or password of an account another clinic shares", async () => {
@@ -270,41 +341,80 @@ describe("clinic team: users are memberships of the active clinic (clinica_chang
       updateAdminUser(clinicA.scope, adminA, userId, { fullName: "Renomeada" }, clientMeta),
     ).rejects.toSatisfy(hasCode("SHARED_ACCOUNT"));
     await expect(
-      updateAdminUser(clinicA.scope, adminA, userId, { newPassword: "NovaSenha!20261" }, clientMeta),
+      updateAdminUser(
+        clinicA.scope,
+        adminA,
+        userId,
+        { newPassword: "NovaSenha!20261" },
+        clientMeta,
+      ),
     ).rejects.toSatisfy(hasCode("SHARED_ACCOUNT"));
   });
 
   it("resets the password of an account of its own, revoking its sessions", async () => {
     const target = await secretaryOf(clinicA, adminA);
-    const session = await createSession(target.id, "127.0.0.1", "vitest", databases.app, clinicA.clinicId);
+    const session = await createSession(
+      target.id,
+      "127.0.0.1",
+      "vitest",
+      databases.app,
+      clinicA.clinicId,
+    );
 
-    await updateAdminUser(clinicA.scope, adminA, target.id, { newPassword: "NovaSenha!20261" }, clientMeta);
+    await updateAdminUser(
+      clinicA.scope,
+      adminA,
+      target.id,
+      { newPassword: "NovaSenha!20261" },
+      clientMeta,
+    );
 
     const [account] = await databases.owner.select().from(users).where(eq(users.id, target.id));
     expect(await verifyPassword("NovaSenha!20261", account?.passwordHash ?? "")).toBe(true);
-    const [sessionRow] = await databases.owner.select().from(sessions).where(eq(sessions.id, session.sessionId));
+    const [sessionRow] = await databases.owner
+      .select()
+      .from(sessions)
+      .where(eq(sessions.id, session.sessionId));
     expect(sessionRow?.revokedAt).not.toBeNull();
     const audited = await clinicA.scope.run((tx) =>
       tx
         .select({ id: auditLogs.id })
         .from(auditLogs)
-        .where(and(eq(auditLogs.resourceId, target.id), eq(auditLogs.action, "USER_PASSWORD_RESET"))),
+        .where(
+          and(eq(auditLogs.resourceId, target.id), eq(auditLogs.action, "USER_PASSWORD_RESET")),
+        ),
     );
     expect(audited).toHaveLength(1);
   });
 
   it("blocks and unblocks an account of its own, revoking its sessions", async () => {
     const target = await secretaryOf(clinicA, adminA);
-    const session = await createSession(target.id, "127.0.0.1", "vitest", databases.app, clinicA.clinicId);
+    const session = await createSession(
+      target.id,
+      "127.0.0.1",
+      "vitest",
+      databases.app,
+      clinicA.clinicId,
+    );
 
-    const deactivated = await updateAdminUser(clinicA.scope, adminA, target.id, { isActive: false }, clientMeta);
+    const deactivated = await updateAdminUser(
+      clinicA.scope,
+      adminA,
+      target.id,
+      { isActive: false },
+      clientMeta,
+    );
     expect(deactivated).toMatchObject({ isActive: false, roles: ["SECRETARY"] });
-    const [sessionRow] = await databases.owner.select().from(sessions).where(eq(sessions.id, session.sessionId));
+    const [sessionRow] = await databases.owner
+      .select()
+      .from(sessions)
+      .where(eq(sessions.id, session.sessionId));
     expect(sessionRow?.revokedAt).not.toBeNull();
 
-    expect((await updateAdminUser(clinicA.scope, adminA, target.id, { isActive: true }, clientMeta)).isActive).toBe(
-      true,
-    );
+    expect(
+      (await updateAdminUser(clinicA.scope, adminA, target.id, { isActive: true }, clientMeta))
+        .isActive,
+    ).toBe(true);
   });
 
   it("protects the admin from locking themselves out", async () => {
@@ -314,9 +424,9 @@ describe("clinic team: users are memberships of the active clinic (clinica_chang
     await expect(
       updateAdminUser(clinicA.scope, adminA, adminA.userId, { roles: ["SECRETARY"] }, clientMeta),
     ).rejects.toSatisfy(hasCode("CANNOT_REMOVE_OWN_ADMIN_ROLE"));
-    await expect(deleteAdminUser(clinicA.scope, adminA, adminA.userId, clientMeta)).rejects.toSatisfy(
-      hasCode("CANNOT_DELETE_SELF"),
-    );
+    await expect(
+      deleteAdminUser(clinicA.scope, adminA, adminA.userId, clientMeta),
+    ).rejects.toSatisfy(hasCode("CANNOT_DELETE_SELF"));
   });
 
   it("edits a doctor's registration and creates the profile when a member becomes a doctor", async () => {
@@ -336,7 +446,11 @@ describe("clinic team: users are memberships of the active clinic (clinica_chang
       { roles: ["DOCTOR"], councilNumber, councilUf: "sp", specialtyIds: [specialtyId] },
       clientMeta,
     );
-    expect(promoted.professional).toMatchObject({ councilNumber, councilUf: "SP", specialtyIds: [specialtyId] });
+    expect(promoted.professional).toMatchObject({
+      councilNumber,
+      councilUf: "SP",
+      specialtyIds: [specialtyId],
+    });
 
     const edited = await updateAdminUser(
       clinicA.scope,
@@ -374,13 +488,15 @@ describe("clinic team: users are memberships of the active clinic (clinica_chang
         resourceId: generateUuidV7(),
       }),
     );
-    await expect(deleteAdminUser(clinicA.scope, adminA, withHistory.id, clientMeta)).rejects.toBeInstanceOf(
-      AdminUserInUseError,
-    );
+    await expect(
+      deleteAdminUser(clinicA.scope, adminA, withHistory.id, clientMeta),
+    ).rejects.toBeInstanceOf(AdminUserInUseError);
 
     const { userId } = await sharedMember();
     expect((await deleteAdminUser(clinicA.scope, adminA, userId, clientMeta)).id).toBe(userId);
-    await expect(getAdminUser(clinicA.scope, adminA, userId)).rejects.toBeInstanceOf(AdminUserNotFoundError);
+    await expect(getAdminUser(clinicA.scope, adminA, userId)).rejects.toBeInstanceOf(
+      AdminUserNotFoundError,
+    );
     expect((await getAdminUser(clinicB.scope, adminB, userId)).roles).toEqual(["DOCTOR"]);
   });
 });

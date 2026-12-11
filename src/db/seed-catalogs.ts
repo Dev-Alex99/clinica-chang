@@ -1,6 +1,10 @@
 import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
-import type { CidCiapCatalogFile, Cid10CatalogEntry, Ciap2CatalogEntry } from "@/lib/catalogs/cid-ciap-catalog-file";
+import type {
+  CidCiapCatalogFile,
+  Cid10CatalogEntry,
+  Ciap2CatalogEntry,
+} from "@/lib/catalogs/cid-ciap-catalog-file";
 import type { AppTransaction } from "./index";
 
 /** What one catalog sync changed in `cid10_codes`. A second run with the same file changes nothing. */
@@ -47,7 +51,9 @@ export async function syncCid10Catalog(
   // Two deploys syncing at once run one after the other, so the later one compares against what
   // the earlier one committed (a code one drops and the other lists ends as the later one says).
   // Global, and never taken together with a clinic lock (src/db/row-locks.ts).
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended('reference-catalog-sync:cid10', 0))`);
+  await tx.execute(
+    sql`SELECT pg_advisory_xact_lock(hashtextextended('reference-catalog-sync:cid10', 0))`,
+  );
   const inserted = await tx.execute(sql`
     INSERT INTO cid10_codes (code, description_pt, category, sex_restriction, is_active, synonyms)
     SELECT code, description_pt, category, sex_restriction, is_active, synonyms FROM ${incomingCid10(entries)}
@@ -67,7 +73,11 @@ export async function syncCid10Catalog(
     UPDATE cid10_codes SET is_active = FALSE
      WHERE is_active
        AND NOT EXISTS (SELECT 1 FROM ${incomingCid10(entries)} WHERE incoming.code = cid10_codes.code)`);
-  const result = { inserted: inserted.rowCount ?? 0, updated: updated.rowCount ?? 0, retired: retired.rowCount ?? 0 };
+  const result = {
+    inserted: inserted.rowCount ?? 0,
+    updated: updated.rowCount ?? 0,
+    retired: retired.rowCount ?? 0,
+  };
   if (result.inserted + result.updated + result.retired > 0) {
     // Fresh statistics, so the planner picks the search indexes right after a catalog load.
     await tx.execute(sql`ANALYZE cid10_codes`);
@@ -76,7 +86,10 @@ export async function syncCid10Catalog(
 }
 
 /** CIAP-2 is only ever added to (spec 04 leaves it unchanged, OD2). */
-async function insertCiap2Catalog(tx: AppTransaction, entries: readonly Ciap2CatalogEntry[]): Promise<number> {
+async function insertCiap2Catalog(
+  tx: AppTransaction,
+  entries: readonly Ciap2CatalogEntry[],
+): Promise<number> {
   const rows = entries.map((entry) => ({
     code: entry.code,
     description_pt: entry.descriptionPt,

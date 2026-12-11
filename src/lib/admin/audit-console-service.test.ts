@@ -86,12 +86,18 @@ describe("audit console of two clinics", () => {
     expect(consoleB.items.map((item) => item.id)).toContain(siteB.eventId);
     expect(consoleB.items.map((item) => item.id)).not.toContain(siteA.eventId);
 
-    const byPatientOfA = await listAuditLogs(siteB.clinic.scope, siteB.admin, { patientId: siteA.patientId });
+    const byPatientOfA = await listAuditLogs(siteB.clinic.scope, siteB.admin, {
+      patientId: siteA.patientId,
+    });
     expect(byPatientOfA).toMatchObject({ items: [], total: 0 });
-    const byActorOfA = await listAuditLogs(siteB.clinic.scope, siteB.admin, { actorId: siteA.admin.userId });
+    const byActorOfA = await listAuditLogs(siteB.clinic.scope, siteB.admin, {
+      actorId: siteA.admin.userId,
+    });
     expect(byActorOfA).toMatchObject({ items: [], total: 0 });
 
-    const byPatientInA = await listAuditLogs(siteA.clinic.scope, siteA.admin, { patientId: siteA.patientId });
+    const byPatientInA = await listAuditLogs(siteA.clinic.scope, siteA.admin, {
+      patientId: siteA.patientId,
+    });
     expect(byPatientInA.items.map((item) => item.id)).toEqual([siteA.eventId]);
     expect(byPatientInA.total).toBe(1);
   });
@@ -120,13 +126,17 @@ describe("audit console of two clinics", () => {
       patientId: siteA.patientId,
     });
     expect(viewed.items.map((item) => item.id).sort()).toEqual([legacyEventId, current.id].sort());
-    expect(getAuditActionLabel("VITAL_SIGNS_VIEWED")).toBe(getAuditActionLabel("OBSERVATIONS_VIEWED"));
+    expect(getAuditActionLabel("VITAL_SIGNS_VIEWED")).toBe(
+      getAuditActionLabel("OBSERVATIONS_VIEWED"),
+    );
 
     const byResource = await listAuditLogs(siteA.clinic.scope, siteA.admin, {
       resourceType: "observation",
       patientId: siteA.patientId,
     });
-    expect(byResource.items.map((item) => item.id).sort()).toEqual([legacyEventId, current.id].sort());
+    expect(byResource.items.map((item) => item.id).sort()).toEqual(
+      [legacyEventId, current.id].sort(),
+    );
   });
 
   it("hides platform events and shows members entering the clinic (CLINIC_SELECTED)", async () => {
@@ -142,14 +152,27 @@ describe("audit console of two clinics", () => {
       resourceType: "session",
     });
 
-    const session = await createSession(memberId, CLIENT_META.ipAddress, CLIENT_META.userAgent, databases.app);
-    const selected = await selectActiveClinic(session.token, siteB.clinic.clinicId, CLIENT_META, databases.app);
+    const session = await createSession(
+      memberId,
+      CLIENT_META.ipAddress,
+      CLIENT_META.userAgent,
+      databases.app,
+    );
+    const selected = await selectActiveClinic(
+      session.token,
+      siteB.clinic.clinicId,
+      CLIENT_META,
+      databases.app,
+    );
     expect(selected.kind).toBe("SELECTED");
 
     const memberInB = await listAuditLogs(siteB.clinic.scope, siteB.admin, { actorId: memberId });
     expect(memberInB.items.map((item) => item.action)).toEqual(["CLINIC_SELECTED"]);
 
-    const memberInA = await listAuditLogs(siteA.clinic.scope, siteA.admin, { actorId: memberId, limit: 200 });
+    const memberInA = await listAuditLogs(siteA.clinic.scope, siteA.admin, {
+      actorId: memberId,
+      limit: 200,
+    });
     expect(memberInA.items.map((item) => item.id)).not.toContain(platformEventId);
     expect(memberInA.items.map((item) => item.action)).not.toContain("CLINIC_SELECTED");
   });

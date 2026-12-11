@@ -16,7 +16,10 @@ const component = "src/components/recepcao/greeting.tsx";
 describe("hard-coded clinic name", () => {
   it.each([
     ["a string", 'export const text = "Bem-vindo à Clínica Chang";\n'],
-    ["a template", "export const text = (name: string) => `Olá, ${name}! Sua consulta na CLINICA CHANG`;\n"],
+    [
+      "a template",
+      "export const text = (name: string) => `Olá, ${name}! Sua consulta na CLINICA CHANG`;\n",
+    ],
     ["JSX text", "export const Title = () => <h1>Clínica Chang</h1>;\n"],
     ["a file name", "export const file = (date: string) => `clinica-chang-caixa-${date}.csv`;\n"],
   ])("rejects %s in application code", async (_label, code) => {

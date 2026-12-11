@@ -71,7 +71,10 @@ describe("deploy bootstrap of a clinic", () => {
       adminCreated: false,
     });
 
-    const roomCodes = await databases.owner.select({ code: rooms.code }).from(rooms).where(eq(rooms.clinicId, clinicId));
+    const roomCodes = await databases.owner
+      .select({ code: rooms.code })
+      .from(rooms)
+      .where(eq(rooms.clinicId, clinicId));
     expect(roomCodes.map((room) => room.code).sort()).toEqual(["CONS-01", "PSI-01", "USG-01"]);
     const specialtyCodes = await databases.owner
       .select({ code: specialties.code })
@@ -81,7 +84,10 @@ describe("deploy bootstrap of a clinic", () => {
 
     const login = await loginWithPassword(
       { identifier: admin.email, password: admin.password, unlockCurrentSession: false },
-      { currentSessionToken: "", clientMeta: { ipAddress: "127.0.0.1", userAgent: "vitest-bootstrap" } },
+      {
+        currentSessionToken: "",
+        clientMeta: { ipAddress: "127.0.0.1", userAgent: "vitest-bootstrap" },
+      },
       createMfaTestDependencies(databases.app, createTestClock()),
     );
     expect(login).toMatchObject({
@@ -90,17 +96,25 @@ describe("deploy bootstrap of a clinic", () => {
       clinic: { clinicId },
       actor: { councilType: "CRM", councilNumber: "54321" },
     });
-    expect(login.kind === "SUCCESS" ? [...login.actor.roles].sort() : []).toEqual(["ADMIN", "DOCTOR"]);
+    expect(login.kind === "SUCCESS" ? [...login.actor.roles].sort() : []).toEqual([
+      "ADMIN",
+      "DOCTOR",
+    ]);
     const audits = await databases.owner
       .select({ id: auditLogs.id })
       .from(auditLogs)
-      .where(and(eq(auditLogs.clinicId, clinicId), eq(auditLogs.action, "PLATFORM_ADMIN_BOOTSTRAPPED")));
+      .where(
+        and(eq(auditLogs.clinicId, clinicId), eq(auditLogs.action, "PLATFORM_ADMIN_BOOTSTRAPPED")),
+      );
     expect(audits).toHaveLength(1);
   });
 
   it("without deploy admin settings it only seeds the template", async () => {
     const clinicId = await emptyClinic();
 
-    expect(await bootstrapClinic(databases.owner, clinicId, null)).toEqual({ templateSeeded: true, adminCreated: false });
+    expect(await bootstrapClinic(databases.owner, clinicId, null)).toEqual({
+      templateSeeded: true,
+      adminCreated: false,
+    });
   });
 });

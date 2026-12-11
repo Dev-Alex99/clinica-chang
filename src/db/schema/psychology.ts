@@ -31,13 +31,9 @@ export const psychologyRecords = pgTable(
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
-    encounterId: uuid("encounter_id")
-      .notNull()
-      .unique(),
-    patientId: uuid("patient_id")
-      .notNull(),
-    psychologistId: uuid("psychologist_id")
-      .notNull(),
+    encounterId: uuid("encounter_id").notNull().unique(),
+    patientId: uuid("patient_id").notNull(),
+    psychologistId: uuid("psychologist_id").notNull(),
     sessionNumber: integer("session_number"),
     encryptedPayload: bytea("encrypted_payload").notNull(),
     encryptionIv: bytea("encryption_iv").notNull(),
@@ -85,10 +81,8 @@ export const psychologyRecordAddendums = pgTable(
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
-    psychologyRecordId: uuid("psychology_record_id")
-      .notNull(),
-    psychologistId: uuid("psychologist_id")
-      .notNull(),
+    psychologyRecordId: uuid("psychology_record_id").notNull(),
+    psychologistId: uuid("psychologist_id").notNull(),
     encryptedContent: bytea("encrypted_content").notNull(),
     encryptionIv: bytea("encryption_iv").notNull(),
     encryptionAuthTag: bytea("encryption_auth_tag").notNull(),

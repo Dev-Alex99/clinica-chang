@@ -39,7 +39,11 @@ export async function listClinics(owner: AppDatabase): Promise<readonly ClinicSu
     .select({ id: clinics.id, slug: clinics.slug, status: clinics.status })
     .from(clinics)
     .orderBy(asc(clinics.slug));
-  return rows.map((row) => ({ clinicId: parseClinicId(row.id), slug: row.slug, status: row.status }));
+  return rows.map((row) => ({
+    clinicId: parseClinicId(row.id),
+    slug: row.slug,
+    status: row.status,
+  }));
 }
 
 /** The clinic an operator names by id or by slug. */
@@ -85,14 +89,20 @@ export interface AddedClinicMember {
  * was not a member yet, its password and second factor are reset (see {@link joinClinic}). A
  * professional profile is completed afterwards by the clinic's ADMIN.
  */
-export async function addClinicMember(owner: AppDatabase, input: AddClinicMemberInput): Promise<AddedClinicMember> {
+export async function addClinicMember(
+  owner: AppDatabase,
+  input: AddClinicMemberInput,
+): Promise<AddedClinicMember> {
   const parsed = addClinicMemberSchema.parse(input);
   await assertTenantContractApplied(owner);
   const { clinicId } = await findClinic(owner, parsed.clinic);
   return createTenantScope(clinicId, owner).run(async (tx) => {
     const joined = await joinClinic(
       tx,
-      { email: parsed.email, ...(parsed.fullName === undefined ? {} : { fullName: parsed.fullName }) },
+      {
+        email: parsed.email,
+        ...(parsed.fullName === undefined ? {} : { fullName: parsed.fullName }),
+      },
       parsed.roles,
     );
     await recordAuditEvent(tx, {
@@ -148,7 +158,8 @@ export async function setClinicStatus(
     }
     await recordAuditEvent(tx, {
       actorRole: PLATFORM_ACTOR_ROLE,
-      action: parsed.status === "SUSPENDED" ? "PLATFORM_CLINIC_SUSPENDED" : "PLATFORM_CLINIC_REACTIVATED",
+      action:
+        parsed.status === "SUSPENDED" ? "PLATFORM_CLINIC_SUSPENDED" : "PLATFORM_CLINIC_REACTIVATED",
       resourceType: "clinic",
       resourceId: clinicId,
       metadata: { source: input.source },
@@ -208,7 +219,11 @@ export async function updatePlatformAccount(
       action: "PLATFORM_ACCOUNT_UPDATED",
       resourceType: "users",
       resourceId: updated.id,
-      metadata: { source: input.source, nameChanged: parsed.fullName !== undefined, passwordReset: parsed.resetPassword },
+      metadata: {
+        source: input.source,
+        nameChanged: parsed.fullName !== undefined,
+        passwordReset: parsed.resetPassword,
+      },
     });
     return { userId: updated.id, temporaryPassword };
   });

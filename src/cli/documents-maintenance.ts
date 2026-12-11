@@ -99,11 +99,17 @@ async function chosenClinics(
   values: CommandValues,
   deps: DocumentsMaintenanceDependencies,
 ): Promise<readonly ClinicId[]> {
-  const choice = parseOrUsage(clinicChoiceSchema, { clinic: values.clinic, allClinics: values["all-clinics"] });
+  const choice = parseOrUsage(clinicChoiceSchema, {
+    clinic: values.clinic,
+    allClinics: values["all-clinics"],
+  });
   return choice.allClinics ? deps.listClinics() : [parseClinicId(choice.clinic)];
 }
 
-async function runBackfill(values: CommandValues, deps: DocumentsMaintenanceDependencies): Promise<number> {
+async function runBackfill(
+  values: CommandValues,
+  deps: DocumentsMaintenanceDependencies,
+): Promise<number> {
   if (values.apply || values["min-age-minutes"] !== undefined) {
     throw new UsageError();
   }
@@ -129,7 +135,10 @@ async function runBackfill(values: CommandValues, deps: DocumentsMaintenanceDepe
   return failures > 0 ? EXIT_FAILURES : EXIT_OK;
 }
 
-async function runReconcile(values: CommandValues, deps: DocumentsMaintenanceDependencies): Promise<number> {
+async function runReconcile(
+  values: CommandValues,
+  deps: DocumentsMaintenanceDependencies,
+): Promise<number> {
   if (values["document-id"] !== undefined) {
     throw new UsageError();
   }
@@ -140,7 +149,11 @@ async function runReconcile(values: CommandValues, deps: DocumentsMaintenanceDep
   const clinicIds = await chosenClinics(values, deps);
   const report = await reconcileOrphanDocumentObjects(
     deps.janitor,
-    { apply, clinicIds, ...(minAgeMinutes === undefined ? {} : { minAgeMs: minAgeMinutes * 60_000 }) },
+    {
+      apply,
+      clinicIds,
+      ...(minAgeMinutes === undefined ? {} : { minAgeMs: minAgeMinutes * 60_000 }),
+    },
     deps.openScope,
   );
   for (const orphan of report.orphans) {
@@ -154,7 +167,9 @@ async function runReconcile(values: CommandValues, deps: DocumentsMaintenanceDep
       `${report.recentUnreferenced} too recent to judge\n`,
   );
   if (values["all-clinics"] && report.outsideClinics > 0) {
-    deps.stdout.write(`Warning: ${report.outsideClinics} object(s) of unlisted clinics left untouched.\n`);
+    deps.stdout.write(
+      `Warning: ${report.outsideClinics} object(s) of unlisted clinics left untouched.\n`,
+    );
   }
   if (!apply) {
     deps.stdout.write("Dry run: nothing deleted. Re-run with --apply to delete.\n");

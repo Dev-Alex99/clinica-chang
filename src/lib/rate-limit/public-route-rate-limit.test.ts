@@ -1,5 +1,15 @@
 import { NextRequest } from "next/server";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, inject, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  inject,
+  it,
+  vi,
+} from "vitest";
 import { GET as viewConsent } from "@/app/api/public/termo/[token]/route";
 import { POST as signConsent } from "@/app/api/public/termo/[token]/sign/route";
 import { closeDbPool } from "@/db";
@@ -104,7 +114,10 @@ describe("Public route rate limit (TCLE signing)", () => {
     });
 
     const otherToken = uniqueToken();
-    const otherPatient = await signConsent(signRequest(uniqueIpv4(), otherToken), tokenContext(otherToken));
+    const otherPatient = await signConsent(
+      signRequest(uniqueIpv4(), otherToken),
+      tokenContext(otherToken),
+    );
     expect(otherPatient.status).not.toBe(429);
   });
 

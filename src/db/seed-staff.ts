@@ -1,7 +1,14 @@
 import { and, eq } from "drizzle-orm";
 import { hashPassword } from "../lib/auth/password";
 import { LEGACY_CLINIC_ID } from "./clinic-id";
-import { professionalSpecialties, professionals, rooms, specialties, userRoles, users } from "./schema";
+import {
+  professionalSpecialties,
+  professionals,
+  rooms,
+  specialties,
+  userRoles,
+  users,
+} from "./schema";
 import type { CouncilType, UserRole } from "./schema";
 import type { TenantTx } from "./tenant-scope";
 
@@ -103,7 +110,10 @@ export interface DevDemoContext {
 
 /** Dev-only staff of clinic nº 1: accounts, roles, professionals and their specialties. */
 export async function seedDevStaff(db: TenantTx): Promise<DevDemoContext> {
-  const allSpecialties = await db.select().from(specialties).where(eq(specialties.clinicId, LEGACY_CLINIC_ID));
+  const allSpecialties = await db
+    .select()
+    .from(specialties)
+    .where(eq(specialties.clinicId, LEGACY_CLINIC_ID));
   const specialtyByCode = new Map(allSpecialties.map((row) => [row.code, row.id]));
 
   const allRooms = await db.select().from(rooms).where(eq(rooms.clinicId, LEGACY_CLINIC_ID));
@@ -170,7 +180,9 @@ export async function seedDevStaff(db: TenantTx): Promise<DevDemoContext> {
       const [profRow] = await db
         .select({ id: professionals.id })
         .from(professionals)
-        .where(and(eq(professionals.clinicId, LEGACY_CLINIC_ID), eq(professionals.userId, userRow.id)))
+        .where(
+          and(eq(professionals.clinicId, LEGACY_CLINIC_ID), eq(professionals.userId, userRow.id)),
+        )
         .limit(1);
 
       if (profRow === undefined) {
@@ -192,10 +204,7 @@ export async function seedDevStaff(db: TenantTx): Promise<DevDemoContext> {
             isPrimary: spec.isPrimary,
           })
           .onConflictDoNothing({
-            target: [
-              professionalSpecialties.professionalId,
-              professionalSpecialties.specialtyId,
-            ],
+            target: [professionalSpecialties.professionalId, professionalSpecialties.specialtyId],
           });
       }
     }

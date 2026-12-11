@@ -2,7 +2,14 @@ import { randomBytes } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ClinicId } from "@/db/clinic-id";
-import { auditLogs, clinicInvitations, sessions, userMfaRecoveryCodes, userRoles, users } from "@/db/schema";
+import {
+  auditLogs,
+  clinicInvitations,
+  sessions,
+  userMfaRecoveryCodes,
+  userRoles,
+  users,
+} from "@/db/schema";
 import { createSession } from "@/lib/auth/session";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { acceptClinicInvitation } from "@/lib/invitations/invitation-acceptance";
@@ -12,7 +19,10 @@ import type { TestDatabases } from "@/test/test-clinic";
 import { runClinicAdmin } from "./clinic-admin";
 import type { ClinicAdminDependencies } from "./clinic-admin";
 
-const clientMeta: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-clinic-admin-members" };
+const clientMeta: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-clinic-admin-members",
+};
 const CODE_PATTERN = /Invitation code \(shown once\): ([2-9A-HJKMNP-Z]{5}-[2-9A-HJKMNP-Z]{5})/;
 
 function suffix(): string {
@@ -50,7 +60,10 @@ describe("clinic admin command: members and shared accounts", () => {
   }
 
   async function accountId(email: string): Promise<string> {
-    const [row] = await databases.owner.select({ id: users.id }).from(users).where(sql`lower(${users.email}) = ${email}`);
+    const [row] = await databases.owner
+      .select({ id: users.id })
+      .from(users)
+      .where(sql`lower(${users.email}) = ${email}`);
     if (row === undefined) {
       throw new Error("The account does not exist");
     }
@@ -76,15 +89,33 @@ describe("clinic admin command: members and shared accounts", () => {
   async function enrollAndSignIn(userId: string): Promise<string> {
     await databases.owner
       .update(users)
-      .set({ mustChangePassword: false, mfaEnabled: true, mfaSecretEnc: randomBytes(48), mfaRequired: true })
+      .set({
+        mustChangePassword: false,
+        mfaEnabled: true,
+        mfaSecretEnc: randomBytes(48),
+        mfaRequired: true,
+      })
       .where(eq(users.id, userId));
-    await databases.owner.insert(userMfaRecoveryCodes).values({ userId, codeHash: randomBytes(32).toString("hex") });
+    await databases.owner
+      .insert(userMfaRecoveryCodes)
+      .values({ userId, codeHash: randomBytes(32).toString("hex") });
     return (await createSession(userId, null, null, databases.app)).sessionId;
   }
 
   async function forceLink(slug: string, email: string, role: string): Promise<number> {
     return runClinicAdmin(
-      ["add-member", "--clinic", slug, "--email", email, "--name", "Profissional Compartilhada", "--role", role, "--force-link"],
+      [
+        "add-member",
+        "--clinic",
+        slug,
+        "--email",
+        email,
+        "--name",
+        "Profissional Compartilhada",
+        "--role",
+        role,
+        "--force-link",
+      ],
       dependencies(),
     );
   }
@@ -108,7 +139,17 @@ describe("clinic admin command: members and shared accounts", () => {
     const email = `convidada.${suffix()}@clinica.local`;
 
     const exitCode = await runClinicAdmin(
-      ["add-member", "--clinic", clinic.slug, "--email", email, "--name", "Convidada Nova", "--role", "SECRETARY"],
+      [
+        "add-member",
+        "--clinic",
+        clinic.slug,
+        "--email",
+        email,
+        "--name",
+        "Convidada Nova",
+        "--role",
+        "SECRETARY",
+      ],
       dependencies(),
     );
 
@@ -122,7 +163,9 @@ describe("clinic admin command: members and shared accounts", () => {
     const invitations = await databases.owner
       .select({ invitedBy: clinicInvitations.invitedBy })
       .from(clinicInvitations)
-      .where(and(eq(clinicInvitations.clinicId, clinic.clinicId), eq(clinicInvitations.email, email)));
+      .where(
+        and(eq(clinicInvitations.clinicId, clinic.clinicId), eq(clinicInvitations.email, email)),
+      );
     expect(invitations).toEqual([{ invitedBy: null }]);
     const [invited] = await databases.owner
       .select({ clinicId: auditLogs.clinicId, actorRole: auditLogs.actorRole })
@@ -132,11 +175,15 @@ describe("clinic admin command: members and shared accounts", () => {
       .limit(1);
     expect(invited).toEqual({ clinicId: clinic.clinicId, actorRole: "PLATFORM" });
 
-    await databases.owner.update(users).set({ mustChangePassword: false }).where(eq(users.id, userId));
+    await databases.owner
+      .update(users)
+      .set({ mustChangePassword: false })
+      .where(eq(users.id, userId));
     const session = await createSession(userId, null, null, databases.app);
     const outcome = await acceptClinicInvitation(session.token, { code }, clientMeta, {
       db: databases.app,
-      limiter: () => Promise.resolve({ allowed: true, count: 1, remaining: 1, retryAfterSeconds: 0 }),
+      limiter: () =>
+        Promise.resolve({ allowed: true, count: 1, remaining: 1, retryAfterSeconds: 0 }),
       clock: () => new Date(),
     });
     expect(outcome.kind).toBe("ACCEPTED");
@@ -149,18 +196,31 @@ describe("clinic admin command: members and shared accounts", () => {
     expect(await forceLink(clinic.slug, email, "SECRETARY")).toBe(0);
 
     expect(
-      await runClinicAdmin(["add-member", "--clinic", clinic.slug, "--email", email, "--role", "DOCTOR"], dependencies()),
+      await runClinicAdmin(
+        ["add-member", "--clinic", clinic.slug, "--email", email, "--role", "DOCTOR"],
+        dependencies(),
+      ),
     ).toBe(1);
     expect(stderr.join("")).toContain("User is already a member of the clinic");
 
     stderr = [];
     expect(
       await runClinicAdmin(
-        ["add-member", "--clinic", clinic.slug, "--email", `sem.nome.${suffix()}@clinica.local`, "--role", "DOCTOR"],
+        [
+          "add-member",
+          "--clinic",
+          clinic.slug,
+          "--email",
+          `sem.nome.${suffix()}@clinica.local`,
+          "--role",
+          "DOCTOR",
+        ],
         dependencies(),
       ),
     ).toBe(1);
-    expect(stderr.join("")).toContain("The e-mail has no account yet: give the new account's full name.");
+    expect(stderr.join("")).toContain(
+      "The e-mail has no account yet: give the new account's full name.",
+    );
   });
 
   it("add-member --force-link links an account of another clinic and makes it replace its password and second factor", async () => {
@@ -178,15 +238,27 @@ describe("clinic admin command: members and shared accounts", () => {
     expect(stdout.join("")).toMatch(/Temporary password \(shown once\): \S{16}/);
     expect(await rolesIn(second.clinicId, userId)).toEqual(["SECRETARY"]);
     const [account] = await databases.owner
-      .select({ mustChangePassword: users.mustChangePassword, mfaEnabled: users.mfaEnabled, mfaSecretEnc: users.mfaSecretEnc })
+      .select({
+        mustChangePassword: users.mustChangePassword,
+        mfaEnabled: users.mfaEnabled,
+        mfaSecretEnc: users.mfaSecretEnc,
+      })
       .from(users)
       .where(eq(users.id, userId));
     expect(account).toEqual({ mustChangePassword: true, mfaEnabled: false, mfaSecretEnc: null });
-    const [session] = await databases.owner.select({ revokedAt: sessions.revokedAt }).from(sessions).where(eq(sessions.id, sessionId));
+    const [session] = await databases.owner
+      .select({ revokedAt: sessions.revokedAt })
+      .from(sessions)
+      .where(eq(sessions.id, sessionId));
     expect(session?.revokedAt).not.toBeNull();
     expect(await auditedIn(userId, "PLATFORM_CLINIC_MEMBER_FORCE_LINKED")).toContainEqual({
       clinicId: second.clinicId,
-      metadata: { source: "cli", roles: ["SECRETARY"], accountCreated: false, credentialsReset: true },
+      metadata: {
+        source: "cli",
+        roles: ["SECRETARY"],
+        accountCreated: false,
+        credentialsReset: true,
+      },
     });
   });
 
@@ -200,9 +272,13 @@ describe("clinic admin command: members and shared accounts", () => {
     const sessionId = await enrollAndSignIn(userId);
     stdout = [];
 
-    expect(await runClinicAdmin(["reset-mfa", "--email", email.toUpperCase()], dependencies())).toBe(0);
+    expect(
+      await runClinicAdmin(["reset-mfa", "--email", email.toUpperCase()], dependencies()),
+    ).toBe(0);
 
-    expect(stdout.join("")).toContain("Second factor reset in 2 clinics; every open session of the account was revoked.");
+    expect(stdout.join("")).toContain(
+      "Second factor reset in 2 clinics; every open session of the account was revoked.",
+    );
     const [account] = await databases.owner
       .select({ mfaEnabled: users.mfaEnabled, mfaSecretEnc: users.mfaSecretEnc })
       .from(users)
@@ -219,12 +295,19 @@ describe("clinic admin command: members and shared accounts", () => {
       .where(and(eq(sessions.id, sessionId), isNull(sessions.revokedAt)));
     expect(open).toEqual([]);
     const audited = await auditedIn(userId, "PLATFORM_ACCOUNT_MFA_RESET");
-    expect(audited.map((row) => row.clinicId).sort()).toEqual([first.clinicId, second.clinicId].sort());
+    expect(audited.map((row) => row.clinicId).sort()).toEqual(
+      [first.clinicId, second.clinicId].sort(),
+    );
     expect(audited[0]?.metadata).toEqual({ source: "cli", revokedSessionsCount: 1 });
   });
 
   it("reset-mfa refuses an unknown e-mail", async () => {
-    expect(await runClinicAdmin(["reset-mfa", "--email", `ninguem.${suffix()}@clinica.local`], dependencies())).toBe(1);
+    expect(
+      await runClinicAdmin(
+        ["reset-mfa", "--email", `ninguem.${suffix()}@clinica.local`],
+        dependencies(),
+      ),
+    ).toBe(1);
     expect(stderr.join("")).toContain("No account has this e-mail.");
   });
 });

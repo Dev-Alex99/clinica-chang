@@ -37,10 +37,7 @@ const eslintConfig = [
         "error",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
       ],
-      "@typescript-eslint/consistent-type-imports": [
-        "error",
-        { prefer: "type-imports" },
-      ],
+      "@typescript-eslint/consistent-type-imports": ["error", { prefer: "type-imports" }],
       "no-console": "error",
     },
   },
@@ -49,7 +46,12 @@ const eslintConfig = [
     // recordPlatformAuditEvent (account events, PlatformTx), which type the action and resource
     // codes. The seed writes fixed demo rows; tests insert legacy rows on purpose.
     files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/lib/audit/audit-service.ts", "src/db/seed-demo-records.ts", "src/**/*.test.{ts,tsx}", "src/**/__tests__/**"],
+    ignores: [
+      "src/lib/audit/audit-service.ts",
+      "src/db/seed-demo-records.ts",
+      "src/**/*.test.{ts,tsx}",
+      "src/**/__tests__/**",
+    ],
     rules: {
       "no-restricted-syntax": [
         "error",

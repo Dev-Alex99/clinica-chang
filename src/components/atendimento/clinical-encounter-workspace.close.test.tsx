@@ -45,7 +45,10 @@ function issuedPrescription() {
 /** The workspace API plus the close endpoint; returns the bodies the close received. */
 function fakeApi(
   options: {
-    readonly activeProblems?: readonly { readonly codeSystem: "CID10" | "CIAP2"; readonly code: string }[];
+    readonly activeProblems?: readonly {
+      readonly codeSystem: "CID10" | "CIAP2";
+      readonly code: string;
+    }[];
     readonly copyForward?: CopyForwardProvenance;
     readonly callNextFailed?: boolean;
   } = {},
@@ -83,7 +86,11 @@ function fakeApi(
             nextCalled:
               options.callNextFailed === true
                 ? null
-                : { encounterId: NEXT_ENCOUNTER_ID, queueNumber: "N004", patientDisplayName: "João Souza" },
+                : {
+                    encounterId: NEXT_ENCOUNTER_ID,
+                    queueNumber: "N004",
+                    patientDisplayName: "João Souza",
+                  },
             callNextFailed: options.callNextFailed === true,
           },
         });
@@ -107,7 +114,9 @@ describe("Assinar, finalizar e chamar próximo (spec 03, D10)", () => {
     const user = await openWorkspace();
 
     await user.keyboard("{Control>}{Shift>}{Enter}{/Shift}{/Control}");
-    const dialog = await screen.findByRole("dialog", { name: "Assinar, finalizar e chamar próximo" });
+    const dialog = await screen.findByRole("dialog", {
+      name: "Assinar, finalizar e chamar próximo",
+    });
     expect(within(dialog).getByText("R07.4")).toBeDefined();
     expect(within(dialog).getByText("Receituário")).toBeDefined();
     await user.keyboard("{Enter}");
@@ -132,8 +141,12 @@ describe("Assinar, finalizar e chamar próximo (spec 03, D10)", () => {
     const user = await openWorkspace();
 
     await user.click(screen.getByRole("button", { name: "Assinar, finalizar e chamar próximo" }));
-    const dialog = await screen.findByRole("dialog", { name: "Assinar, finalizar e chamar próximo" });
-    await user.click(within(dialog).getByRole("button", { name: "Assinar, finalizar e chamar próximo" }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "Assinar, finalizar e chamar próximo",
+    });
+    await user.click(
+      within(dialog).getByRole("button", { name: "Assinar, finalizar e chamar próximo" }),
+    );
 
     await screen.findByText(
       "Prontuário assinado e atendimento finalizado, mas não foi possível chamar o próximo paciente. Chame-o pela fila.",
@@ -143,14 +156,26 @@ describe("Assinar, finalizar e chamar próximo (spec 03, D10)", () => {
 
   it("proposes the specialty's 60-day return when the prontuário names none, and sends it to the reception", async () => {
     const closes = fakeApi();
-    const user = await openWorkspace({ ...encounter, specialty: { ...encounter.specialty, defaultFollowUpDays: 60 } });
+    const user = await openWorkspace({
+      ...encounter,
+      specialty: { ...encounter.specialty, defaultFollowUpDays: 60 },
+    });
 
     await user.click(screen.getByRole("button", { name: "Assinar, finalizar e chamar próximo" }));
-    const dialog = await screen.findByRole("dialog", { name: "Assinar, finalizar e chamar próximo" });
+    const dialog = await screen.findByRole("dialog", {
+      name: "Assinar, finalizar e chamar próximo",
+    });
 
-    expect(within(dialog).getByRole("spinbutton", { name: "Retorno em dias" })).toHaveProperty("value", "60");
-    expect(within(dialog).getByRole("checkbox", { name: "Enviar sugestão à recepção" })).toHaveProperty("checked", true);
-    await user.click(within(dialog).getByRole("button", { name: "Assinar, finalizar e chamar próximo" }));
+    expect(within(dialog).getByRole("spinbutton", { name: "Retorno em dias" })).toHaveProperty(
+      "value",
+      "60",
+    );
+    expect(
+      within(dialog).getByRole("checkbox", { name: "Enviar sugestão à recepção" }),
+    ).toHaveProperty("checked", true);
+    await user.click(
+      within(dialog).getByRole("button", { name: "Assinar, finalizar e chamar próximo" }),
+    );
 
     await vi.waitFor(() => {
       expect(closes).toEqual([expect.objectContaining({ followUp: { days: 60 } })]);
@@ -162,11 +187,17 @@ describe("Assinar, finalizar e chamar próximo (spec 03, D10)", () => {
     const user = await openWorkspace();
 
     await user.click(screen.getByRole("button", { name: "Assinar, finalizar e chamar próximo" }));
-    const dialog = await screen.findByRole("dialog", { name: "Assinar, finalizar e chamar próximo" });
-    const promote = within(dialog).getByRole("checkbox", { name: "Adicionar CID R07.4 aos problemas ativos" });
+    const dialog = await screen.findByRole("dialog", {
+      name: "Assinar, finalizar e chamar próximo",
+    });
+    const promote = within(dialog).getByRole("checkbox", {
+      name: "Adicionar CID R07.4 aos problemas ativos",
+    });
     expect(promote).toHaveProperty("checked", false);
     await user.click(promote);
-    await user.click(within(dialog).getByRole("button", { name: "Assinar, finalizar e chamar próximo" }));
+    await user.click(
+      within(dialog).getByRole("button", { name: "Assinar, finalizar e chamar próximo" }),
+    );
 
     await vi.waitFor(() => {
       expect(closes).toEqual([expect.objectContaining({ promotePrimaryCid: true })]);
@@ -178,7 +209,9 @@ describe("Assinar, finalizar e chamar próximo (spec 03, D10)", () => {
     const user = await openWorkspace();
 
     await user.click(screen.getByRole("button", { name: "Assinar, finalizar e chamar próximo" }));
-    const dialog = await screen.findByRole("dialog", { name: "Assinar, finalizar e chamar próximo" });
+    const dialog = await screen.findByRole("dialog", {
+      name: "Assinar, finalizar e chamar próximo",
+    });
 
     expect(within(dialog).queryByRole("checkbox", { name: /aos problemas ativos/ })).toBeNull();
   });
@@ -188,9 +221,13 @@ describe("Assinar, finalizar e chamar próximo (spec 03, D10)", () => {
     const user = await openWorkspace();
 
     await user.click(screen.getByRole("button", { name: "Assinar, finalizar e chamar próximo" }));
-    const dialog = await screen.findByRole("dialog", { name: "Assinar, finalizar e chamar próximo" });
+    const dialog = await screen.findByRole("dialog", {
+      name: "Assinar, finalizar e chamar próximo",
+    });
 
-    expect(within(dialog).getByRole("checkbox", { name: "Adicionar CID R07.4 aos problemas ativos" })).toBeDefined();
+    expect(
+      within(dialog).getByRole("checkbox", { name: "Adicionar CID R07.4 aos problemas ativos" }),
+    ).toBeDefined();
   });
 
   it("warns about the copied sections not yet reviewed, as the sign modal does, without blocking the close", async () => {
@@ -206,10 +243,20 @@ describe("Assinar, finalizar e chamar próximo (spec 03, D10)", () => {
     const user = await openWorkspace();
 
     await user.click(screen.getByRole("button", { name: "Assinar, finalizar e chamar próximo" }));
-    const dialog = await screen.findByRole("dialog", { name: "Assinar, finalizar e chamar próximo" });
-    const warning = within(dialog).getByRole("note", { name: "Seções copiadas da última consulta sem revisão" });
-    expect(within(warning).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["S — Subjetivo"]);
-    await user.click(within(dialog).getByRole("button", { name: "Assinar, finalizar e chamar próximo" }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "Assinar, finalizar e chamar próximo",
+    });
+    const warning = within(dialog).getByRole("note", {
+      name: "Seções copiadas da última consulta sem revisão",
+    });
+    expect(
+      within(warning)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["S — Subjetivo"]);
+    await user.click(
+      within(dialog).getByRole("button", { name: "Assinar, finalizar e chamar próximo" }),
+    );
 
     await vi.waitFor(() => {
       expect(closes).toHaveLength(1);
@@ -221,7 +268,9 @@ describe("Assinar, finalizar e chamar próximo (spec 03, D10)", () => {
     const user = await openWorkspace();
 
     await user.click(screen.getByRole("button", { name: "Assinar, finalizar e chamar próximo" }));
-    const dialog = await screen.findByRole("dialog", { name: "Assinar, finalizar e chamar próximo" });
+    const dialog = await screen.findByRole("dialog", {
+      name: "Assinar, finalizar e chamar próximo",
+    });
 
     expect(within(dialog).queryByRole("note")).toBeNull();
   });

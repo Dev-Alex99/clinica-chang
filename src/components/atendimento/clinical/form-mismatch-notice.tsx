@@ -23,7 +23,12 @@ interface FormMismatchNoticeProps {
  * encounter's specialty. The structured fields are only replaced after an explicit, audited
  * confirmation, and their content moves to the Objetivo as text; the SOAP text on screen is kept.
  */
-export function FormMismatchNotice({ recordId, formKey, message, onConverted }: FormMismatchNoticeProps) {
+export function FormMismatchNotice({
+  recordId,
+  formKey,
+  message,
+  onConverted,
+}: FormMismatchNoticeProps) {
   const titleId = useId();
   const [isConfirming, setIsConfirming] = useState(false);
   const [isConverting, setIsConverting] = useState(false);
@@ -41,7 +46,9 @@ export function FormMismatchNotice({ recordId, formKey, message, onConverted }: 
       });
       const json: unknown = await response.json().catch(() => null);
       if (!response.ok) {
-        setConversionError(extractApiErrorMessage(json, "Não foi possível converter o formulário."));
+        setConversionError(
+          extractApiErrorMessage(json, "Não foi possível converter o formulário."),
+        );
         return;
       }
       const parsed = formConversionResponseSchema.safeParse(json);
@@ -71,7 +78,9 @@ export function FormMismatchNotice({ recordId, formKey, message, onConverted }: 
         Este rascunho foi salvo em outro formulário. O texto SOAP continua na tela e será salvo
         depois da conversão.
       </p>
-      {conversionError !== null && <p className="mt-1 text-xs font-semibold text-red-800">{conversionError}</p>}
+      {conversionError !== null && (
+        <p className="mt-1 text-xs font-semibold text-red-800">{conversionError}</p>
+      )}
       <button
         type="button"
         disabled={isConverting}

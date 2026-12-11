@@ -23,7 +23,8 @@ export interface LabCriticalLimits {
   readonly source: string;
 }
 
-const KOST_1990 = "Kost GJ, JAMA 1990;263:704-7 (média dos centros, arredondada para alertar antes)";
+const KOST_1990 =
+  "Kost GJ, JAMA 1990;263:704-7 (média dos centros, arredondada para alertar antes)";
 const DIGHE_2006 = "Dighe AS et al., Am J Clin Pathol 2006;125:758-64";
 
 const LIMITS: Readonly<Record<string, LabCriticalLimits>> = {
@@ -53,7 +54,10 @@ export function labCriticalLimits(code: string): LabCriticalLimits | null {
 }
 
 /** `CRITICAL_LOW` / `CRITICAL_HIGH` for a value beyond a panic limit, otherwise `null`. */
-export function criticalInterpretation(value: number, limits: LabCriticalLimits | null): ObservationInterpretation | null {
+export function criticalInterpretation(
+  value: number,
+  limits: LabCriticalLimits | null,
+): ObservationInterpretation | null {
   if (limits === null) {
     return null;
   }
@@ -67,9 +71,14 @@ export function criticalInterpretation(value: number, limits: LabCriticalLimits 
 }
 
 /** Interpretations of a value beyond a panic limit: "Crítico". */
-export const CRITICAL_INTERPRETATIONS = ["CRITICAL_LOW", "CRITICAL_HIGH"] as const satisfies readonly ObservationInterpretation[];
+export const CRITICAL_INTERPRETATIONS = [
+  "CRITICAL_LOW",
+  "CRITICAL_HIGH",
+] as const satisfies readonly ObservationInterpretation[];
 
 /** "Crítico": a value beyond a panic limit (ticket 21, L3). */
-export function isCriticalInterpretation(interpretation: ObservationInterpretation | null): boolean {
+export function isCriticalInterpretation(
+  interpretation: ObservationInterpretation | null,
+): boolean {
   return interpretation === "CRITICAL_LOW" || interpretation === "CRITICAL_HIGH";
 }

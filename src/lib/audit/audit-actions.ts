@@ -205,7 +205,9 @@ export const LEGACY_AUDIT_ACTION_ALIASES: Readonly<Record<string, AuditAction>> 
 export function storedAuditActionCodes(action: AuditAction): string[] {
   return [
     action,
-    ...Object.entries(LEGACY_AUDIT_ACTION_ALIASES).flatMap(([legacy, current]) => (current === action ? [legacy] : [])),
+    ...Object.entries(LEGACY_AUDIT_ACTION_ALIASES).flatMap(([legacy, current]) =>
+      current === action ? [legacy] : [],
+    ),
   ];
 }
 
@@ -214,7 +216,9 @@ export function storedAuditActionCodes(action: AuditAction): string[] {
  * action that replaced it, and rows written before an action was registered fall back to the raw code.
  */
 export function getAuditActionLabel(action: string): string {
-  const current = Object.hasOwn(LEGACY_AUDIT_ACTION_ALIASES, action) ? LEGACY_AUDIT_ACTION_ALIASES[action] : undefined;
+  const current = Object.hasOwn(LEGACY_AUDIT_ACTION_ALIASES, action)
+    ? LEGACY_AUDIT_ACTION_ALIASES[action]
+    : undefined;
   if (current !== undefined) {
     return AUDIT_ACTIONS[current];
   }

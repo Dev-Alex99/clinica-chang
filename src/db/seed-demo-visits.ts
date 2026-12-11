@@ -1,11 +1,20 @@
 import { appointments, encounters } from "./schema";
-import type { AppointmentStatus, AppointmentType, EncounterPriority, EncounterStatus } from "./schema";
+import type {
+  AppointmentStatus,
+  AppointmentType,
+  EncounterPriority,
+  EncounterStatus,
+} from "./schema";
 import { DEMO_IDS, bahiaTimestamp } from "./seed-demo-ids";
 import type { DemoActors, DemoDates } from "./seed-demo-ids";
 import type { TenantTx } from "./tenant-scope";
 
 /** Today's appointments and queue in America/Bahia, plus two historical finished visits. */
-export async function seedDemoVisits(db: TenantTx, actors: DemoActors, dates: DemoDates): Promise<void> {
+export async function seedDemoVisits(
+  db: TenantTx,
+  actors: DemoActors,
+  dates: DemoDates,
+): Promise<void> {
   const {
     secretaryUserId,
     drCarlosProfId,
@@ -82,7 +91,8 @@ export async function seedDemoVisits(db: TenantTx, actors: DemoActors, dates: De
       scheduledEnd: bahiaTimestamp(todayBa, "10:20"),
       appointmentType: "FIRST_VISIT",
       status: "CHECKED_IN",
-      notesReception: "Acompanhado pela mãe (Fernanda). Crise de urticária após exposição acidental.",
+      notesReception:
+        "Acompanhado pela mãe (Fernanda). Crise de urticária após exposição acidental.",
     },
     {
       id: DEMO_IDS.appointments.todayAntonioConfirmed,
@@ -106,7 +116,8 @@ export async function seedDemoVisits(db: TenantTx, actors: DemoActors, dates: De
       scheduledEnd: bahiaTimestamp(todayBa, "15:40"),
       appointmentType: "EXAM",
       status: "SCHEDULED",
-      notesReception: "Avaliação alergológica para investigação de hipersensibilidade a analgésicos.",
+      notesReception:
+        "Avaliação alergológica para investigação de hipersensibilidade a analgésicos.",
     },
     // Dra. Mariana Oliveira — Ultrassonografia
     {

@@ -22,12 +22,22 @@ import {
   ScheduleValidationError,
 } from "./schedule-service";
 
-const clientMeta: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-schedule-isolation" };
+const clientMeta: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-schedule-isolation",
+};
 const MONDAY = "2027-04-05";
 const morning = { dayOfWeek: 1, startTime: "08:00", endTime: "12:00", slotDurationMinutes: 30 };
 
 function secretaryOf(userId: string): AuthActor {
-  return { userId, roles: ["SECRETARY"], isActive: true, professionalId: null, councilType: null, councilNumber: null };
+  return {
+    userId,
+    roles: ["SECRETARY"],
+    isActive: true,
+    professionalId: null,
+    councilType: null,
+    councilNumber: null,
+  };
 }
 
 describe("working hours and agenda blocks belong to one clinic (clinica_chang_app)", () => {
@@ -53,7 +63,10 @@ describe("working hours and agenda blocks belong to one clinic (clinica_chang_ap
 
   async function windowsOfB() {
     return clinicB.scope.run((tx) =>
-      tx.select().from(professionalSchedules).where(eq(professionalSchedules.professionalId, graphB.professionalId)),
+      tx
+        .select()
+        .from(professionalSchedules)
+        .where(eq(professionalSchedules.professionalId, graphB.professionalId)),
     );
   }
 
@@ -64,10 +77,15 @@ describe("working hours and agenda blocks belong to one clinic (clinica_chang_ap
     const grid = await getDaySlotsGrid(clinicA.scope, secretaryA, { date: MONDAY });
     expect(grid.professionals.map((row) => row.professionalId)).toEqual([graphA.professionalId]);
     const week = await getWeekOccupancy(clinicA.scope, secretaryA, { date: MONDAY });
-    expect(week.days[0]?.professionals.map((row) => row.professionalId)).toEqual([graphA.professionalId]);
+    expect(week.days[0]?.professionals.map((row) => row.professionalId)).toEqual([
+      graphA.professionalId,
+    ]);
 
     await expect(
-      getDaySlotsGrid(clinicA.scope, secretaryA, { date: MONDAY, professionalId: graphB.professionalId }),
+      getDaySlotsGrid(clinicA.scope, secretaryA, {
+        date: MONDAY,
+        professionalId: graphB.professionalId,
+      }),
     ).resolves.toMatchObject({ professionals: [] });
   });
 
@@ -111,24 +129,34 @@ describe("working hours and agenda blocks belong to one clinic (clinica_chang_ap
       clientMeta,
     );
 
-    expect((await listScheduleBlocks(clinicA.scope, secretaryA)).map((block) => block.id)).not.toContain(holidayOfB.id);
+    expect(
+      (await listScheduleBlocks(clinicA.scope, secretaryA)).map((block) => block.id),
+    ).not.toContain(holidayOfB.id);
     const grid = await getDaySlotsGrid(clinicA.scope, secretaryA, { date: MONDAY });
     expect(grid.professionals[0]?.blockedReason ?? null).toBeNull();
 
-    await expect(deleteScheduleBlock(clinicA.scope, secretaryA, holidayOfB.id, clientMeta)).rejects.toBeInstanceOf(
-      CalendarScheduleBlockNotFoundError,
-    );
+    await expect(
+      deleteScheduleBlock(clinicA.scope, secretaryA, holidayOfB.id, clientMeta),
+    ).rejects.toBeInstanceOf(CalendarScheduleBlockNotFoundError);
     await expect(
       createScheduleBlock(
         clinicA.scope,
         secretaryA,
-        { professionalId: graphB.professionalId, startDate: MONDAY, endDate: MONDAY, reason: "Férias" },
+        {
+          professionalId: graphB.professionalId,
+          startDate: MONDAY,
+          endDate: MONDAY,
+          reason: "Férias",
+        },
         clientMeta,
       ),
     ).rejects.toBeInstanceOf(CalendarScheduleBlockValidationError);
 
     const stillThere = await clinicB.scope.run((tx) =>
-      tx.select({ id: scheduleBlocks.id }).from(scheduleBlocks).where(eq(scheduleBlocks.id, holidayOfB.id)),
+      tx
+        .select({ id: scheduleBlocks.id })
+        .from(scheduleBlocks)
+        .where(eq(scheduleBlocks.id, holidayOfB.id)),
     );
     expect(stillThere).toHaveLength(1);
   });

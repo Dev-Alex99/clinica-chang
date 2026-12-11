@@ -35,10 +35,18 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
     switch (outcome.kind) {
       case "UNAUTHENTICATED":
-        return respond({ error: { code: "UNAUTHORIZED", message: "Autenticação necessária." } }, 401);
+        return respond(
+          { error: { code: "UNAUTHORIZED", message: "Autenticação necessária." } },
+          401,
+        );
       case "CLINIC_NOT_AVAILABLE":
         return respond(
-          { error: { code: "CLINIC_NOT_AVAILABLE", message: "Você não tem acesso ativo a esta clínica." } },
+          {
+            error: {
+              code: "CLINIC_NOT_AVAILABLE",
+              message: "Você não tem acesso ativo a esta clínica.",
+            },
+          },
           404,
         );
       case "SELECTED":
@@ -57,6 +65,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     logger.error("Unexpected error selecting the active clinic", {
       errorName: error instanceof Error ? error.name : "UnknownError",
     });
-    return respond({ error: { code: "INTERNAL_ERROR", message: "Erro interno ao selecionar a clínica." } }, 500);
+    return respond(
+      { error: { code: "INTERNAL_ERROR", message: "Erro interno ao selecionar a clínica." } },
+      500,
+    );
   }
 }

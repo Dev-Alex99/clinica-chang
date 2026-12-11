@@ -18,7 +18,8 @@ export class ReportImageValidationError extends Error {
 export class ReportImagesChangedError extends Error {
   public readonly statusCode = 409 as const;
   public readonly code = "REPORT_IMAGES_CHANGED" as const;
-  public readonly userMessagePtBr = "As imagens do laudo foram alteradas em outra janela. Recarregue e organize novamente.";
+  public readonly userMessagePtBr =
+    "As imagens do laudo foram alteradas em outra janela. Recarregue e organize novamente.";
 
   constructor(clinicalRecordId: string) {
     super(`Images of clinical record ${clinicalRecordId} changed since they were loaded`);

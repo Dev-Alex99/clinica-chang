@@ -25,11 +25,23 @@ export function SafetyAlertCard({ alert }: { readonly alert: PrescriptionSafetyA
         fill="none"
         aria-hidden="true"
         className={
-          isCritical ? "mt-0.5 h-4 w-4 shrink-0 text-red-700" : "mt-0.5 h-4 w-4 shrink-0 text-amber-700"
+          isCritical
+            ? "mt-0.5 h-4 w-4 shrink-0 text-red-700"
+            : "mt-0.5 h-4 w-4 shrink-0 text-amber-700"
         }
       >
-        <path d="M10 2.5L18 16.5H2L10 2.5Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-        <path d="M10 7.5V11.25M10 14H10.01" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        <path
+          d="M10 2.5L18 16.5H2L10 2.5Z"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M10 7.5V11.25M10 14H10.01"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        />
       </svg>
       <div className="min-w-0 flex-1">
         <p className="text-xs font-bold leading-snug">{alert.titlePt}</p>
@@ -89,7 +101,12 @@ export function PrescriptionSafetyDialog({
   }
 
   return (
-    <ModalDialog labelledBy={titleId} onClose={onCancel} busy={busy} className="max-w-lg rounded-2xl border-red-200 p-5">
+    <ModalDialog
+      labelledBy={titleId}
+      onClose={onCancel}
+      busy={busy}
+      className="max-w-lg rounded-2xl border-red-200 p-5"
+    >
       <form noValidate onSubmit={handleSubmit} className="space-y-3">
         <h2 id={titleId} className="text-sm font-bold text-red-900">
           Alertas críticos de segurança

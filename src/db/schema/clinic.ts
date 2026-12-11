@@ -136,10 +136,8 @@ export const professionalSpecialties = pgTable(
   "professional_specialties",
   {
     clinicId: tenantColumn(),
-    professionalId: uuid("professional_id")
-      .notNull(),
-    specialtyId: uuid("specialty_id")
-      .notNull(),
+    professionalId: uuid("professional_id").notNull(),
+    specialtyId: uuid("specialty_id").notNull(),
     isPrimary: boolean("is_primary").notNull().default(false),
   },
   (table) => [
@@ -164,8 +162,7 @@ export const professionalSchedules = pgTable(
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
-    professionalId: uuid("professional_id")
-      .notNull(),
+    professionalId: uuid("professional_id").notNull(),
     specialtyId: uuid("specialty_id"),
     roomId: uuid("room_id"),
     dayOfWeek: smallint("day_of_week").notNull(),

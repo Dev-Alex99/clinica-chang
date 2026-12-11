@@ -24,7 +24,11 @@ import type { TenantTx } from "./tenant-scope";
 /** Realistic Bahian demo data of clinic nº 1, in dependency order. */
 async function seedDevDemoData(db: TenantTx, ctx: DevDemoContext): Promise<void> {
   const actors = resolveDemoActors(ctx);
-  await seedDemoWorkingHours(db, [actors.drCarlosProfId, actors.draMarianaProfId, actors.draBeatrizProfId]);
+  await seedDemoWorkingHours(db, [
+    actors.drCarlosProfId,
+    actors.draMarianaProfId,
+    actors.draBeatrizProfId,
+  ]);
   await seedDoctorFavorite(db, actors.draMarianaProfId);
 
   // 1–3. Patients, allergies and conditions
@@ -65,7 +69,10 @@ async function seed(owner: AppDatabase, ownerUrl: string): Promise<void> {
     await seedClinicTemplate(db);
 
     // 3. CID-10 & CIAP-2 Reference Catalogs
-    await syncReferenceCatalogs(db, loadCidCiapCatalog(resolve(process.cwd(), CID_CIAP_CATALOG_PATH)));
+    await syncReferenceCatalogs(
+      db,
+      loadCidCiapCatalog(resolve(process.cwd(), CID_CIAP_CATALOG_PATH)),
+    );
     await syncObservationCodes(db);
 
     // 4. Dev-only sample clinic staff & realistic Bahian demo data (strictly skipped in production)

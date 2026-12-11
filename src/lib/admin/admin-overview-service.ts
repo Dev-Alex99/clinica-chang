@@ -71,7 +71,13 @@ async function countTodayEncounters(
   const [row] = await tx
     .select({ total: count() })
     .from(encounters)
-    .where(and(gte(encounters.checkedInAt, range.startUtc), lte(encounters.checkedInAt, range.endUtc), status));
+    .where(
+      and(
+        gte(encounters.checkedInAt, range.startUtc),
+        lte(encounters.checkedInAt, range.endUtc),
+        status,
+      ),
+    );
   return row?.total ?? 0;
 }
 
@@ -80,7 +86,10 @@ async function countTodayEncounters(
  * (ZERO clinical notes, ZERO psychology data). Strictly `ADMIN`-only. RLS confines every
  * query to the scope's clinic.
  */
-export async function getAdminOverview(scope: TenantScope, actor: AuthActor): Promise<AdminOverview> {
+export async function getAdminOverview(
+  scope: TenantScope,
+  actor: AuthActor,
+): Promise<AdminOverview> {
   // Strictly ADMIN-only: both `audit_logs:read` (no targetUserId) and `clinic_config:update` require ADMIN
   assertAuthorized(actor, "audit_logs", "read");
   assertAuthorized(actor, "clinic_config", "read");
@@ -110,7 +119,12 @@ export async function getAdminOverview(scope: TenantScope, actor: AuthActor): Pr
     const [appointmentCount] = await tx
       .select({ total: count() })
       .from(appointments)
-      .where(and(gte(appointments.scheduledStart, range.startUtc), lte(appointments.scheduledStart, range.endUtc)));
+      .where(
+        and(
+          gte(appointments.scheduledStart, range.startUtc),
+          lte(appointments.scheduledStart, range.endUtc),
+        ),
+      );
 
     return {
       specialties: specialtyRows,
@@ -119,7 +133,11 @@ export async function getAdminOverview(scope: TenantScope, actor: AuthActor): Pr
       todayOperationalCounts: {
         dateBahia: range.dateBahia,
         totalAppointments: appointmentCount?.total ?? 0,
-        waiting: await countTodayEncounters(tx, range, inArray(encounters.status, ["WAITING", "CALLED"])),
+        waiting: await countTodayEncounters(
+          tx,
+          range,
+          inArray(encounters.status, ["WAITING", "CALLED"]),
+        ),
         inProgress: await countTodayEncounters(tx, range, eq(encounters.status, "IN_PROGRESS")),
         finished: await countTodayEncounters(tx, range, eq(encounters.status, "FINISHED")),
       },

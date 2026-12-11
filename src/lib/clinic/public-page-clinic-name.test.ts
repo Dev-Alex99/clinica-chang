@@ -7,7 +7,9 @@ describe("clinic named in the title of a public link page", () => {
   });
 
   it("names the clinic that issued the link", async () => {
-    expect(await publicPageClinicName(async () => ({ clinicName: "Clínica Beta" }))).toBe("Clínica Beta");
+    expect(await publicPageClinicName(async () => ({ clinicName: "Clínica Beta" }))).toBe(
+      "Clínica Beta",
+    );
   });
 
   it("names the platform when the link has no clinic to show", async () => {

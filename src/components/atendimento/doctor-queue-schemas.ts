@@ -63,7 +63,12 @@ export const apiErrorResponseSchema = z.object({
 });
 
 export const sseEventPayloadSchema = z.object({
-  type: z.enum(["ENCOUNTER_CREATED", "ENCOUNTER_UPDATED", "ENCOUNTER_REASSIGNED", "TRIAGE_RECORDED"]),
+  type: z.enum([
+    "ENCOUNTER_CREATED",
+    "ENCOUNTER_UPDATED",
+    "ENCOUNTER_REASSIGNED",
+    "TRIAGE_RECORDED",
+  ]),
   encounterId: z.string().uuid(),
   professionalId: z.string().uuid(),
   previousProfessionalId: z.string().uuid().optional(),

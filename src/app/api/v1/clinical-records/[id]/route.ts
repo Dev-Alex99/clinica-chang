@@ -6,10 +6,7 @@ import {
   clinicalRecordIdParamSchema,
   updateClinicalRecordSchema,
 } from "@/lib/clinical/clinical-schemas";
-import {
-  getClinicalRecordById,
-  updateClinicalRecord,
-} from "@/lib/clinical/clinical-service";
+import { getClinicalRecordById, updateClinicalRecord } from "@/lib/clinical/clinical-service";
 import { apiHandler } from "@/lib/http/api-handler";
 
 const NO_STORE_HEADERS = {
@@ -24,49 +21,51 @@ interface ClinicalRecordRouteContext {
   readonly params: Promise<{ readonly id: string }>;
 }
 
-export const GET = apiHandler("GET /api/v1/clinical-records/[id]", async (
-  request: NextRequest,
-  context: ClinicalRecordRouteContext,
-): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
+export const GET = apiHandler(
+  "GET /api/v1/clinical-records/[id]",
+  async (request: NextRequest, context: ClinicalRecordRouteContext): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const { actor, scope } = tenant;
 
-  const { id } = await context.params;
-  const recordId = clinicalRecordIdParamSchema.parse(id);
-  const clientMeta = extractRequestClientMetadata(request.headers);
-  const record = await getClinicalRecordById(scope, actor, recordId, clientMeta);
+    const { id } = await context.params;
+    const recordId = clinicalRecordIdParamSchema.parse(id);
+    const clientMeta = extractRequestClientMetadata(request.headers);
+    const record = await getClinicalRecordById(scope, actor, recordId, clientMeta);
 
-  return jsonResponse({ data: record }, 200);
-}, { validationMessage: "Dados inválidos." });
+    return jsonResponse({ data: record }, 200);
+  },
+  { validationMessage: "Dados inválidos." },
+);
 
-export const PATCH = apiHandler("PATCH /api/v1/clinical-records/[id]", async (
-  request: NextRequest,
-  context: ClinicalRecordRouteContext,
-): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
+export const PATCH = apiHandler(
+  "PATCH /api/v1/clinical-records/[id]",
+  async (request: NextRequest, context: ClinicalRecordRouteContext): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const { actor, scope } = tenant;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonResponse(
-      { error: { code: "INVALID_JSON", message: "Corpo da requisição inválido." } },
-      400,
-    );
-  }
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return jsonResponse(
+        { error: { code: "INVALID_JSON", message: "Corpo da requisição inválido." } },
+        400,
+      );
+    }
 
-  const { id } = await context.params;
-  const recordId = clinicalRecordIdParamSchema.parse(id);
-  const parsedInput = updateClinicalRecordSchema.parse(body);
-  const clientMeta = extractRequestClientMetadata(request.headers);
-  const updated = await updateClinicalRecord(scope, actor, recordId, parsedInput, clientMeta);
+    const { id } = await context.params;
+    const recordId = clinicalRecordIdParamSchema.parse(id);
+    const parsedInput = updateClinicalRecordSchema.parse(body);
+    const clientMeta = extractRequestClientMetadata(request.headers);
+    const updated = await updateClinicalRecord(scope, actor, recordId, parsedInput, clientMeta);
 
-  return jsonResponse({ data: updated }, 200);
-}, { validationMessage: "Dados inválidos." });
+    return jsonResponse({ data: updated }, 200);
+  },
+  { validationMessage: "Dados inválidos." },
+);

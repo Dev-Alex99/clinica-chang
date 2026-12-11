@@ -58,7 +58,9 @@ const measurementSchema = z
     labelPt: textPt(120),
     /** `display_pt` of the observation code, without the qualifier: "Rim — comprimento". */
     codeDisplayPt: textPt(120),
-    observationCode: z.string().regex(ULTRASOUND_OBSERVATION_CODE_PATTERN, "Código de observação inválido."),
+    observationCode: z
+      .string()
+      .regex(ULTRASOUND_OBSERVATION_CODE_PATTERN, "Código de observação inválido."),
     ucum: textPt(20),
     decimals: z.number().int().min(0).max(MAX_STORED_DECIMALS),
     minPlausible: z.number().min(0).max(MAX_STORED_VALUE),
@@ -130,11 +132,13 @@ const definitionObjectSchema = z
 
 export type UltrasoundExamDefinition = z.infer<typeof definitionObjectSchema>;
 
-export const ultrasoundExamDefinitionSchema = definitionObjectSchema.superRefine((definition, ctx) => {
-  for (const issue of crossReferenceIssues(definition)) {
-    ctx.addIssue({ code: z.ZodIssueCode.custom, message: issue });
-  }
-});
+export const ultrasoundExamDefinitionSchema = definitionObjectSchema.superRefine(
+  (definition, ctx) => {
+    for (const issue of crossReferenceIssues(definition)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: issue });
+    }
+  },
+);
 
 /** A definition as a module writes it, before the schema checks it. */
 export type UltrasoundExamDefinitionInput = z.input<typeof ultrasoundExamDefinitionSchema>;
@@ -154,11 +158,14 @@ function crossReferenceIssues(definition: UltrasoundExamDefinition): string[] {
   const codedFields = definition.codedFields ?? [];
   const regionIds = new Set(definition.regions.map((region) => region.id));
   const groupIds = new Set(definition.groups.map((group) => group.id));
-  const measurementsById = new Map(definition.measurements.map((measurement) => [measurement.id, measurement]));
+  const measurementsById = new Map(
+    definition.measurements.map((measurement) => [measurement.id, measurement]),
+  );
   const groupItemLabel = (groupId: string | null): string | undefined =>
     definition.groups.find((group) => group.id === groupId)?.itemLabelPt;
   const groupOf = (groupId: string | null, owner: string): void => {
-    if (groupId !== null && !groupIds.has(groupId)) issues.push(`${owner} names unknown group ${groupId}`);
+    if (groupId !== null && !groupIds.has(groupId))
+      issues.push(`${owner} names unknown group ${groupId}`);
   };
 
   for (const [list, ids] of [
@@ -174,7 +181,8 @@ function crossReferenceIssues(definition: UltrasoundExamDefinition): string[] {
       // The stored qualifier starts with the group's item label ("Nódulo do lobo direito 2"), so
       // the group keeps one code apart without repeating the location in `qualifierPt`.
       [...definition.measurements, ...codedFields].map(
-        (owner) => `${owner.observationCode} ${groupItemLabel(owner.groupId) ?? ""} ${owner.qualifierPt ?? ""}`,
+        (owner) =>
+          `${owner.observationCode} ${groupItemLabel(owner.groupId) ?? ""} ${owner.qualifierPt ?? ""}`,
       ),
     ],
   ] as const) {
@@ -213,7 +221,10 @@ function crossReferenceIssues(definition: UltrasoundExamDefinition): string[] {
     for (const id of references.formulas) {
       if (!earlierFormulas.has(id)) {
         issues.push(`Formula ${formula.id} reads formula ${id}, which is not declared before it`);
-      } else if ((earlierFormulas.get(id) ?? null) !== null && earlierFormulas.get(id) !== formula.groupId) {
+      } else if (
+        (earlierFormulas.get(id) ?? null) !== null &&
+        earlierFormulas.get(id) !== formula.groupId
+      ) {
         issues.push(`Formula ${formula.id} reads formula ${id} of another group`);
       }
     }
@@ -229,7 +240,9 @@ function crossReferenceIssues(definition: UltrasoundExamDefinition): string[] {
     }
     const bound = Object.keys(citation.inputs).sort();
     if (bound.join() !== [...calculator.inputs].sort().join()) {
-      issues.push(`Calculator ${citation.calculatorId} binds ${bound.join()} instead of ${calculator.inputs.join()}`);
+      issues.push(
+        `Calculator ${citation.calculatorId} binds ${bound.join()} instead of ${calculator.inputs.join()}`,
+      );
     }
     if (calculator.inputKind === "DATE") {
       for (const fieldId of Object.values(citation.inputs)) {
@@ -242,11 +255,17 @@ function crossReferenceIssues(definition: UltrasoundExamDefinition): string[] {
     for (const measurementId of Object.values(citation.inputs)) {
       const measurement = measurementsById.get(measurementId);
       if (measurement === undefined) {
-        issues.push(`Calculator ${citation.calculatorId} reads unknown measurement ${measurementId}`);
+        issues.push(
+          `Calculator ${citation.calculatorId} reads unknown measurement ${measurementId}`,
+        );
       } else if (measurement.ucum !== "mm") {
-        issues.push(`Calculator ${citation.calculatorId} reads ${measurementId}, which is not in mm`);
+        issues.push(
+          `Calculator ${citation.calculatorId} reads ${measurementId}, which is not in mm`,
+        );
       } else if (measurement.groupId !== null && measurement.groupId !== citation.groupId) {
-        issues.push(`Calculator ${citation.calculatorId} reads measurement ${measurementId} of another group`);
+        issues.push(
+          `Calculator ${citation.calculatorId} reads measurement ${measurementId} of another group`,
+        );
       }
     }
   }
@@ -254,8 +273,10 @@ function crossReferenceIssues(definition: UltrasoundExamDefinition): string[] {
   for (const classification of definition.classifications) {
     groupOf(classification.groupId, `Classification ${classification.id}`);
     const codes = classification.categories.map((category) => category.code);
-    if (classification.kind === "categorical") issues.push(...proposalRuleIssues(definition, classification));
-    for (const code of duplicates(codes)) issues.push(`Classification ${classification.id} repeats category ${code}`);
+    if (classification.kind === "categorical")
+      issues.push(...proposalRuleIssues(definition, classification));
+    for (const code of duplicates(codes))
+      issues.push(`Classification ${classification.id} repeats category ${code}`);
     if (classification.kind === "points") {
       for (const id of duplicates(classification.descriptors.map((descriptor) => descriptor.id))) {
         issues.push(`Classification ${classification.id} repeats descriptor ${id}`);
@@ -266,12 +287,17 @@ function crossReferenceIssues(definition: UltrasoundExamDefinition): string[] {
         }
       }
       const minimums = classification.thresholds.map((threshold) => threshold.minPoints);
-      if (minimums[0] !== 0 || minimums.some((value, index) => index > 0 && value <= (minimums[index - 1] ?? 0))) {
+      if (
+        minimums[0] !== 0 ||
+        minimums.some((value, index) => index > 0 && value <= (minimums[index - 1] ?? 0))
+      ) {
         issues.push(`Classification ${classification.id} thresholds must start at 0 and ascend`);
       }
       for (const threshold of classification.thresholds) {
         if (!codes.includes(threshold.category)) {
-          issues.push(`Classification ${classification.id} threshold names unknown category ${threshold.category}`);
+          issues.push(
+            `Classification ${classification.id} threshold names unknown category ${threshold.category}`,
+          );
         }
       }
     }
@@ -285,7 +311,10 @@ function crossReferenceIssues(definition: UltrasoundExamDefinition): string[] {
  */
 function proposalRuleIssues(
   definition: UltrasoundExamDefinition,
-  classification: Extract<UltrasoundExamDefinition["classifications"][number], { kind: "categorical" }>,
+  classification: Extract<
+    UltrasoundExamDefinition["classifications"][number],
+    { kind: "categorical" }
+  >,
 ): string[] {
   const issues: string[] = [];
   const owner = `Classification ${classification.id} rule`;
@@ -309,7 +338,9 @@ function proposalRuleIssues(
         issues.push(`${owner} reads ${kind} ${condition.id} of another group`);
       }
       if (condition.source === "coded" && "options" in target) {
-        for (const code of condition.codes.filter((candidate) => codedFieldOption(target, candidate) === undefined)) {
+        for (const code of condition.codes.filter(
+          (candidate) => codedFieldOption(target, candidate) === undefined,
+        )) {
           issues.push(`${owner} names unknown answer ${code} of ${condition.id}`);
         }
       }

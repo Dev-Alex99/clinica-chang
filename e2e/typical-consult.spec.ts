@@ -46,7 +46,9 @@ async function checkInWithTriage(browser: Browser, options: CheckInOptions): Pro
   });
 
   await test.step("the secretary records the triage from the queue row with Alt+T and saves with Ctrl+Enter", async () => {
-    const row = reception.getByRole("article", { name: new RegExp(PATIENT_NAME) }).filter({ hasNotText: "Triagem ✓" });
+    const row = reception
+      .getByRole("article", { name: new RegExp(PATIENT_NAME) })
+      .filter({ hasNotText: "Triagem ✓" });
     await row.focus();
     await row.press("Alt+t");
     const form = reception.getByRole("dialog", { name: `Triagem — ${PATIENT_NAME}` });
@@ -61,7 +63,9 @@ async function checkInWithTriage(browser: Browser, options: CheckInOptions): Pro
     }
     await form.getByLabel("Altura (cm)").press("Control+Enter");
     await expect(form).toBeHidden();
-    await expect(reception.getByRole("article", { name: new RegExp(PATIENT_NAME) }).first()).toContainText("Triagem ✓");
+    await expect(
+      reception.getByRole("article", { name: new RegExp(PATIENT_NAME) }).first(),
+    ).toContainText("Triagem ✓");
     await reception.context().close();
   });
 }
@@ -93,7 +97,12 @@ function keyboardOf(page: Page): CountableTarget {
 }
 
 /** Presses `key` (counted) until `target` has the focus, as a keyboard user tabs to a field. */
-async function pressUntilFocused(actions: ActionCounter, keyboard: CountableTarget, key: string, target: Locator): Promise<void> {
+async function pressUntilFocused(
+  actions: ActionCounter,
+  keyboard: CountableTarget,
+  key: string,
+  target: Locator,
+): Promise<void> {
   for (let presses = 0; presses < 6; presses += 1) {
     if (await target.evaluate((element) => element === document.activeElement)) {
       return;
@@ -118,7 +127,9 @@ function report(actions: ActionCounter, scenario: string): void {
  * patient in itself, so the keyboard one also runs alone (`--grep keyboard`).
  */
 test.describe("typical Clínica Geral consult", () => {
-  test("the doctor's action count from call to signature stays within the ceiling", async ({ browser }) => {
+  test("the doctor's action count from call to signature stays within the ceiling", async ({
+    browser,
+  }) => {
     await checkInWithTriage(browser, { checksAccessibility: false });
     const doctor = await signIn(browser, DOCTOR, { landsOn: /\/atendimento$/ });
 
@@ -148,9 +159,15 @@ test.describe("typical Clínica Geral consult", () => {
         .getByRole("region", { name: "Atendimento Atual" })
         .getByRole("article")
         .filter({ hasText: PATIENT_NAME });
-      await actions.click(current.getByRole("button", { name: "Iniciar Atendimento" }), "Iniciar Atendimento");
+      await actions.click(
+        current.getByRole("button", { name: "Iniciar Atendimento" }),
+        "Iniciar Atendimento",
+      );
       await expect(current).toContainText("Em Atendimento");
-      await actions.click(current.getByRole("link", { name: "Abrir Prontuário Clínico" }), "Abrir Prontuário Clínico");
+      await actions.click(
+        current.getByRole("link", { name: "Abrir Prontuário Clínico" }),
+        "Abrir Prontuário Clínico",
+      );
       await expect(doctor.getByRole("heading", { level: 1, name: PATIENT_NAME })).toBeVisible();
     });
 
@@ -158,7 +175,9 @@ test.describe("typical Clínica Geral consult", () => {
       await expect(doctor.getByText(`Motivo (triagem): ${CHIEF_COMPLAINT}`)).toBeVisible();
       const triage = doctor.getByRole("region", { name: "Triagem da recepção" });
       await expect(triage).toContainText(/Coletado na recepção às \d{2}:\d{2} por /);
-      await expect(triage.getByRole("status")).toHaveText("Sinais vitais preenchidos com a triagem. Revise e edite se necessário.");
+      await expect(triage.getByRole("status")).toHaveText(
+        "Sinais vitais preenchidos com a triagem. Revise e edite se necessário.",
+      );
       await expect(doctor.getByLabel("PA Sistólica (mmHg)")).toHaveValue("128");
       await expect(doctor.getByLabel("Peso (kg)")).toHaveValue("81.5");
     });
@@ -181,9 +200,13 @@ test.describe("typical Clínica Geral consult", () => {
     });
 
     await test.step("the doctor prescribes her Paracetamol favorite and issues it with Ctrl+Enter", async () => {
-      const sidePanel = doctor.getByRole("complementary", { name: "Contexto clínico, exames e documentos" });
+      const sidePanel = doctor.getByRole("complementary", {
+        name: "Contexto clínico, exames e documentos",
+      });
       await actions.click(sidePanel.getByRole("tab", { name: /^Documentos/ }), "Documentos tab");
-      const medication = sidePanel.getByRole("combobox", { name: "Buscar medicamento no catálogo" });
+      const medication = sidePanel.getByRole("combobox", {
+        name: "Buscar medicamento no catálogo",
+      });
       await actions.fill(medication, "Paracetamol 500");
       await expect(
         doctor
@@ -193,10 +216,16 @@ test.describe("typical Clínica Geral consult", () => {
       ).toContainText("Paracetamol 500 mg (comprimido)");
       // Enter picks the first suggestion and applies Dra. Mariana's favorite (seeded) for it.
       await actions.press(medication, "Enter", "pick the Paracetamol favorite");
-      await expect(sidePanel.getByRole("textbox", { name: "Orientações do medicamento" })).toHaveValue("Se cefaleia ou febre.");
-      await expect(sidePanel.getByRole("spinbutton", { name: "Dias de tratamento" })).toHaveValue("3");
+      await expect(
+        sidePanel.getByRole("textbox", { name: "Orientações do medicamento" }),
+      ).toHaveValue("Se cefaleia ou febre.");
+      await expect(sidePanel.getByRole("spinbutton", { name: "Dias de tratamento" })).toHaveValue(
+        "3",
+      );
       await actions.press(medication, "Control+Enter", "Emitir");
-      await expect(sidePanel.getByText("Documento emitido com sucesso e disponível em PDF.")).toBeVisible();
+      await expect(
+        sidePanel.getByText("Documento emitido com sucesso e disponível em PDF."),
+      ).toBeVisible();
     });
 
     await test.step("the doctor signs, finishes, sends a 30-day return and calls the next patient in one step", async () => {
@@ -211,13 +240,17 @@ test.describe("typical Clínica Geral consult", () => {
       // Typing the days asks for the return; Enter confirms the dialog.
       const days = close.getByRole("spinbutton", { name: "Retorno em dias" });
       await actions.fill(days, "30");
-      await expect(close.getByRole("checkbox", { name: "Enviar sugestão à recepção" })).toBeChecked();
+      await expect(
+        close.getByRole("checkbox", { name: "Enviar sugestão à recepção" }),
+      ).toBeChecked();
       await actions.press(days, "Enter", "Confirmar");
 
       // The home opens on the patient it called, "Iniciar Atendimento" ready for Enter.
       await expect(doctor).toHaveURL(/\/atendimento\?chamado=/);
       await expect(
-        doctor.getByRole("region", { name: "Atendimento Atual" }).getByRole("button", { name: "Iniciar Atendimento" }),
+        doctor
+          .getByRole("region", { name: "Atendimento Atual" })
+          .getByRole("button", { name: "Iniciar Atendimento" }),
       ).toBeFocused();
 
       // What was typed reached the signed record, not just the screen.
@@ -234,7 +267,9 @@ test.describe("typical Clínica Geral consult", () => {
     await doctor.context().close();
   });
 
-  test("the same consult with the keyboard alone: no click after login, and no serious axe violation", async ({ browser }) => {
+  test("the same consult with the keyboard alone: no click after login, and no serious axe violation", async ({
+    browser,
+  }) => {
     await checkInWithTriage(browser, { checksAccessibility: true, priority: "Urgência" });
     const doctor = await signIn(browser, DOCTOR, { landsOn: /\/atendimento$/ });
     await createSnippet(doctor, "exk");
@@ -243,14 +278,20 @@ test.describe("typical Clínica Geral consult", () => {
     const current = doctor.getByRole("region", { name: "Atendimento Atual" });
 
     await test.step("Alt+C calls the patient, Enter starts and Enter opens the chart", async () => {
-      const waiting = doctor.getByRole("region", { name: "Próximos na Fila" }).getByRole("listitem");
+      const waiting = doctor
+        .getByRole("region", { name: "Próximos na Fila" })
+        .getByRole("listitem");
       await expect(waiting.first()).toContainText(PATIENT_NAME);
       await expect(waiting.first()).toContainText("Triagem ✓");
       await expectNoSeriousAccessibilityViolations(doctor, "the professional's home");
       await actions.press(keyboard, "Alt+c", "Chamar o próximo");
-      await expect(current.getByRole("button", { name: `Iniciar Atendimento de ${PATIENT_NAME}` })).toBeFocused();
+      await expect(
+        current.getByRole("button", { name: `Iniciar Atendimento de ${PATIENT_NAME}` }),
+      ).toBeFocused();
       await actions.press(keyboard, "Enter", "Iniciar Atendimento");
-      await expect(current.getByRole("link", { name: `Abrir Prontuário Clínico de ${PATIENT_NAME}` })).toBeFocused();
+      await expect(
+        current.getByRole("link", { name: `Abrir Prontuário Clínico de ${PATIENT_NAME}` }),
+      ).toBeFocused();
       await actions.press(keyboard, "Enter", "Abrir Prontuário Clínico");
       await expect(doctor.getByRole("heading", { level: 1, name: PATIENT_NAME })).toBeVisible();
       await expect(doctor.getByLabel("PA Sistólica (mmHg)")).toHaveValue("128");
@@ -280,16 +321,27 @@ test.describe("typical Clínica Geral consult", () => {
 
     await test.step("Alt+R opens a prescription, Enter applies the favorite and Ctrl+Enter issues it", async () => {
       await actions.press(keyboard, "Alt+r", "Nova receita");
-      const sidePanel = doctor.getByRole("complementary", { name: "Contexto clínico, exames e documentos" });
-      await expect(sidePanel.getByRole("combobox", { name: "Buscar medicamento no catálogo" })).toBeFocused();
+      const sidePanel = doctor.getByRole("complementary", {
+        name: "Contexto clínico, exames e documentos",
+      });
+      await expect(
+        sidePanel.getByRole("combobox", { name: "Buscar medicamento no catálogo" }),
+      ).toBeFocused();
       await actions.fill(keyboard, "Paracetamol 500");
       await expect(
-        doctor.getByRole("listbox", { name: "Buscar medicamento no catálogo" }).getByRole("option").first(),
+        doctor
+          .getByRole("listbox", { name: "Buscar medicamento no catálogo" })
+          .getByRole("option")
+          .first(),
       ).toContainText("Paracetamol 500 mg (comprimido)");
       await actions.press(keyboard, "Enter", "pick the Paracetamol favorite");
-      await expect(sidePanel.getByRole("textbox", { name: "Orientações do medicamento" })).toHaveValue("Se cefaleia ou febre.");
+      await expect(
+        sidePanel.getByRole("textbox", { name: "Orientações do medicamento" }),
+      ).toHaveValue("Se cefaleia ou febre.");
       await actions.press(keyboard, "Control+Enter", "Emitir");
-      await expect(sidePanel.getByText("Documento emitido com sucesso e disponível em PDF.")).toBeVisible();
+      await expect(
+        sidePanel.getByText("Documento emitido com sucesso e disponível em PDF."),
+      ).toBeVisible();
     });
 
     await test.step("Ctrl+Shift+Enter opens the close, the return is typed and Enter confirms", async () => {
@@ -308,10 +360,16 @@ test.describe("typical Clínica Geral consult", () => {
       await expect(doctor.getByRole("heading", { name: "Minha Fila Hoje" })).toBeVisible();
       await actions.press(keyboard, "Control+k", "Buscar paciente");
       const palette = doctor.getByRole("dialog", { name: "Buscar paciente" });
-      await expect(palette.getByRole("combobox", { name: "Buscar paciente por nome, CPF, CNS ou telefone" })).toBeFocused();
+      await expect(
+        palette.getByRole("combobox", { name: "Buscar paciente por nome, CPF, CNS ou telefone" }),
+      ).toBeFocused();
       await actions.fill(keyboard, "Marcos");
       await expect(palette.getByRole("option").first()).toContainText(PATIENT_NAME);
-      await expectNoSeriousAccessibilityViolations(doctor, "the Ctrl+K patient search", "dialog[open]");
+      await expectNoSeriousAccessibilityViolations(
+        doctor,
+        "the Ctrl+K patient search",
+        "dialog[open]",
+      );
       await actions.press(keyboard, "Escape", "close the search");
       await expect(palette).toBeHidden();
 

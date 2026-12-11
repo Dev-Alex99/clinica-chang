@@ -8,7 +8,12 @@ import {
   prickResultInterpretation,
   prickTestWarningsPt,
 } from "@/lib/clinical/prick-test";
-import type { AntihistamineSuspension, PrickInterpretation, PrickTest, PrickTestResultV2 } from "@/lib/clinical/prick-test";
+import type {
+  AntihistamineSuspension,
+  PrickInterpretation,
+  PrickTest,
+  PrickTestResultV2,
+} from "@/lib/clinical/prick-test";
 import { PRICK_TEST_PANEL_KEYS, PRICK_TEST_PANELS } from "@/lib/clinical/prick-test-panels";
 import type { PrickTestPanelKey } from "@/lib/clinical/prick-test-panels";
 
@@ -60,7 +65,12 @@ function withPanel(prickTest: PrickTest, panelKey: PrickTestPanelKey): PrickTest
   const kept = prickTest.results.filter(isMeasured);
   const added = PRICK_TEST_PANELS[panelKey].allergens
     .filter((allergen) => !kept.some((result) => sameAllergen(result.allergen, allergen)))
-    .map((allergen): PrickTestResultV2 => ({ allergen, whealMm: null, erythemaMm: null, interpretation: null }));
+    .map((allergen): PrickTestResultV2 => ({
+      allergen,
+      whealMm: null,
+      erythemaMm: null,
+      interpretation: null,
+    }));
   return { ...prickTest, panelKey, results: [...kept, ...added] };
 }
 
@@ -128,18 +138,26 @@ export function PrickTestSection({ prickTest, disabled, onChange }: PrickTestSec
   function updateResult(index: number, patch: Partial<PrickTestResultV2>): void {
     onChange({
       ...current,
-      results: current.results.map((result, position) => (position === index ? { ...result, ...patch } : result)),
+      results: current.results.map((result, position) =>
+        position === index ? { ...result, ...patch } : result,
+      ),
     });
   }
 
   function handleAddAllergen(): void {
     const allergen = allergenInput.trim();
-    if (allergen.length === 0 || current.results.some((result) => sameAllergen(result.allergen, allergen))) {
+    if (
+      allergen.length === 0 ||
+      current.results.some((result) => sameAllergen(result.allergen, allergen))
+    ) {
       return;
     }
     onChange({
       ...current,
-      results: [...current.results, { allergen, whealMm: null, erythemaMm: null, interpretation: null }],
+      results: [
+        ...current.results,
+        { allergen, whealMm: null, erythemaMm: null, interpretation: null },
+      ],
     });
     setAllergenInput("");
   }
@@ -151,7 +169,10 @@ export function PrickTestSection({ prickTest, disabled, onChange }: PrickTestSec
           <legend className={LEGEND_CLASS}>Painel</legend>
           <div className="flex flex-wrap gap-3">
             {PRICK_TEST_PANEL_KEYS.map((panelKey) => (
-              <label key={panelKey} className="inline-flex items-center gap-1.5 text-xs text-[#263547]">
+              <label
+                key={panelKey}
+                className="inline-flex items-center gap-1.5 text-xs text-[#263547]"
+              >
                 <input
                   type="radio"
                   name={`${fieldId}-panel`}
@@ -171,7 +192,10 @@ export function PrickTestSection({ prickTest, disabled, onChange }: PrickTestSec
           <legend className={LEGEND_CLASS}>Suspendeu os anti-histamínicos?</legend>
           <div className="flex flex-wrap gap-3">
             {ANTIHISTAMINE_SUSPENSION_ANSWERS.map((answer) => (
-              <label key={answer} className="inline-flex items-center gap-1.5 text-xs text-[#263547]">
+              <label
+                key={answer}
+                className="inline-flex items-center gap-1.5 text-xs text-[#263547]"
+              >
                 <input
                   type="radio"
                   name={`${fieldId}-antihistamine`}
@@ -228,8 +252,8 @@ export function PrickTestSection({ prickTest, disabled, onChange }: PrickTestSec
         </div>
       </div>
       <p className="text-[11px] text-slate-500">
-        Os controles são obrigatórios para assinar quando há resultados. Positivo: pápula ≥ 3 mm acima do controle
-        negativo (pendente de validação clínica).
+        Os controles são obrigatórios para assinar quando há resultados. Positivo: pápula ≥ 3 mm
+        acima do controle negativo (pendente de validação clínica).
       </p>
 
       {current.results.length > 0 ? (
@@ -238,10 +262,18 @@ export function PrickTestSection({ prickTest, disabled, onChange }: PrickTestSec
             <caption className="sr-only">Resultados do prick test</caption>
             <thead className="bg-[#F4FAFB] text-[#263547]">
               <tr>
-                <th scope="col" className="px-3 py-2 font-semibold">Alérgeno</th>
-                <th scope="col" className="px-3 py-2 font-semibold">Pápula (mm)</th>
-                <th scope="col" className="px-3 py-2 font-semibold">Eritema (mm)</th>
-                <th scope="col" className="px-3 py-2 font-semibold">Interpretação</th>
+                <th scope="col" className="px-3 py-2 font-semibold">
+                  Alérgeno
+                </th>
+                <th scope="col" className="px-3 py-2 font-semibold">
+                  Pápula (mm)
+                </th>
+                <th scope="col" className="px-3 py-2 font-semibold">
+                  Eritema (mm)
+                </th>
+                <th scope="col" className="px-3 py-2 font-semibold">
+                  Interpretação
+                </th>
                 {!disabled && (
                   <th scope="col" className="px-3 py-2 text-right font-semibold">
                     Ação
@@ -294,7 +326,9 @@ export function PrickTestSection({ prickTest, disabled, onChange }: PrickTestSec
                             disabled={disabled}
                             checked={result.interpretation === "EQUIVOCAL"}
                             onChange={(event) => {
-                              updateResult(index, { interpretation: event.target.checked ? "EQUIVOCAL" : null });
+                              updateResult(index, {
+                                interpretation: event.target.checked ? "EQUIVOCAL" : null,
+                              });
                             }}
                             className="h-3.5 w-3.5 accent-[#1E7A84]"
                           />
@@ -310,7 +344,10 @@ export function PrickTestSection({ prickTest, disabled, onChange }: PrickTestSec
                           type="button"
                           aria-label={`Remover ${result.allergen}`}
                           onClick={() => {
-                            onChange({ ...current, results: current.results.filter((_, position) => position !== index) });
+                            onChange({
+                              ...current,
+                              results: current.results.filter((_, position) => position !== index),
+                            });
                           }}
                           className="text-xs font-semibold text-red-700 hover:underline"
                         >
@@ -325,7 +362,9 @@ export function PrickTestSection({ prickTest, disabled, onChange }: PrickTestSec
           </table>
         </div>
       ) : (
-        <p className="text-xs text-slate-500">Escolha um painel ou adicione alérgenos ao prick test.</p>
+        <p className="text-xs text-slate-500">
+          Escolha um painel ou adicione alérgenos ao prick test.
+        </p>
       )}
 
       {!disabled && (

@@ -111,7 +111,8 @@ function main() {
   ]);
   const findings = [];
   for (const file of [...changed].sort()) {
-    if (!CAPPED_FILE.test(file) || legacy[file] !== undefined || !existsSync(path.join(root, file))) continue;
+    if (!CAPPED_FILE.test(file) || legacy[file] !== undefined || !existsSync(path.join(root, file)))
+      continue;
     const lines = countLines(readFileSync(path.join(root, file), "utf8"));
     if (lines <= HEADROOM_LIMIT) continue;
     const baseLines = Math.max(...baselines.map((commit) => linesAt(commit, file)));

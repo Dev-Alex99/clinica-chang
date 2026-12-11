@@ -2,13 +2,7 @@ import { and, desc, eq, gt, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import type { AppDatabase } from "@/db";
-import {
-  consentTerms,
-  encounters,
-  patients,
-  professionals,
-  users,
-} from "@/db/schema";
+import { consentTerms, encounters, patients, professionals, users } from "@/db/schema";
 import { locateTenantScope } from "@/db/tenant-scope";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
@@ -36,10 +30,7 @@ import {
   type ConsentClinicProfile,
 } from "./consent-pdf";
 import { MAX_FAILED_SIGN_ATTEMPTS, resolveConsentTermListStatus } from "./consent-term-status";
-import {
-  isPsychologyConsentTemplateKey,
-  PSYCHOLOGY_CONSENT_TEMPLATE_KEY,
-} from "./tcle-templates";
+import { isPsychologyConsentTemplateKey, PSYCHOLOGY_CONSENT_TEMPLATE_KEY } from "./tcle-templates";
 
 export {
   ConsentSignatureInvalidError,
@@ -254,7 +245,8 @@ export async function createConsentTerm(
       resource: "medical_documents",
       action: "create",
       reason: "Non-clinical actor attempted to create a consent term",
-      userMessagePtBr: "Apenas profissionais clínicos habilitados podem emitir termos de consentimento.",
+      userMessagePtBr:
+        "Apenas profissionais clínicos habilitados podem emitir termos de consentimento.",
       clientMeta,
     });
   }
@@ -342,7 +334,10 @@ export async function createConsentTerm(
  * suspended clinic, is the same 404 as a malformed one. `database` is the connection pool to use
  * (tests pass the app-role pool).
  */
-export async function scopeOfConsentToken(tokenHash: string, database?: AppDatabase): Promise<TenantScope> {
+export async function scopeOfConsentToken(
+  tokenHash: string,
+  database?: AppDatabase,
+): Promise<TenantScope> {
   const scope = await locateTenantScope("consentToken", tokenHash, database);
   if (scope === null) {
     throw new ConsentTermNotFoundError();

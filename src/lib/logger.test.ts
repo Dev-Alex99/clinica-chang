@@ -68,21 +68,21 @@ describe("PII/PHI-safe structured JSON logger", () => {
   });
 
   it("redacts raw and formatted 11-digit CPF and 15-digit CNS numbers inside strings", () => {
-    expect(
-      redactSensitivePatterns("Patient lookup failed for CPF 529.982.247-25"),
-    ).toBe("Patient lookup failed for CPF [REDACTED_CPF]");
+    expect(redactSensitivePatterns("Patient lookup failed for CPF 529.982.247-25")).toBe(
+      "Patient lookup failed for CPF [REDACTED_CPF]",
+    );
 
-    expect(
-      redactSensitivePatterns("Duplicate key value 52998224725 in patients"),
-    ).toBe("Duplicate key value [REDACTED_CPF] in patients");
+    expect(redactSensitivePatterns("Duplicate key value 52998224725 in patients")).toBe(
+      "Duplicate key value [REDACTED_CPF] in patients",
+    );
 
-    expect(
-      redactSensitivePatterns("Invalid CNS 700 0000 0000 0007 submitted"),
-    ).toBe("Invalid CNS [REDACTED_CNS] submitted");
+    expect(redactSensitivePatterns("Invalid CNS 700 0000 0000 0007 submitted")).toBe(
+      "Invalid CNS [REDACTED_CNS] submitted",
+    );
 
-    expect(
-      redactSensitivePatterns("CNS 700000000000007 already registered"),
-    ).toBe("CNS [REDACTED_CNS] already registered");
+    expect(redactSensitivePatterns("CNS 700000000000007 already registered")).toBe(
+      "CNS [REDACTED_CNS] already registered",
+    );
 
     // Non-PII short numeric IDs remain untouched
     expect(redactSensitivePatterns("Encounter 42 completed in 125ms")).toBe(
@@ -139,9 +139,7 @@ describe("PII/PHI-safe structured JSON logger", () => {
       context: { error: { name: string; message: string }; psychologyNotes: string };
     };
     expect(errorEntry.level).toBe("error");
-    expect(errorEntry.message).toBe(
-      "Failed to persist record for CNS [REDACTED_CNS]",
-    );
+    expect(errorEntry.message).toBe("Failed to persist record for CNS [REDACTED_CNS]");
     expect(errorEntry.context.error.message).toBe("Duplicate CPF [REDACTED_CPF]");
     expect(errorEntry.context.psychologyNotes).toBe(REDACTION_PLACEHOLDER);
     expect(stderrLines[0]).not.toContain("700000000000007");

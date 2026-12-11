@@ -8,7 +8,8 @@ import type { ClientBase } from "pg";
  */
 export const APP_ROLE = "clinica_chang_app";
 
-export type TablePrivilege = "SELECT" | "INSERT" | "UPDATE" | "DELETE" | "TRUNCATE" | "REFERENCES" | "TRIGGER";
+export type TablePrivilege =
+  "SELECT" | "INSERT" | "UPDATE" | "DELETE" | "TRUNCATE" | "REFERENCES" | "TRIGGER";
 export type SequencePrivilege = "USAGE" | "SELECT" | "UPDATE";
 export type SchemaPrivilege = "USAGE" | "CREATE";
 
@@ -87,7 +88,8 @@ export const APP_ROLE_TABLE_PRIVILEGES: ReadonlyMap<string, readonly TablePrivil
 ]);
 
 /** Sequences of `public`: ids are UUIDs, so there are none today. */
-export const APP_ROLE_SEQUENCE_PRIVILEGES: ReadonlyMap<string, readonly SequencePrivilege[]> = new Map();
+export const APP_ROLE_SEQUENCE_PRIVILEGES: ReadonlyMap<string, readonly SequencePrivilege[]> =
+  new Map();
 
 /**
  * Callable `SECURITY DEFINER` routines of `public` the app role may execute, as `regprocedure`
@@ -124,7 +126,12 @@ const SEQUENCE_PRIVILEGES: readonly SequencePrivilege[] = ["USAGE", "SELECT", "U
 const SCHEMA_PRIVILEGES: readonly SchemaPrivilege[] = ["USAGE", "CREATE"];
 
 /** Privileges a column grant can carry too: `has_any_column_privilege` sees table and column grants. */
-const COLUMN_GRANTABLE: ReadonlySet<TablePrivilege> = new Set(["SELECT", "INSERT", "UPDATE", "REFERENCES"]);
+const COLUMN_GRANTABLE: ReadonlySet<TablePrivilege> = new Set([
+  "SELECT",
+  "INSERT",
+  "UPDATE",
+  "REFERENCES",
+]);
 
 interface HeldRow {
   readonly object_name: string;
@@ -208,10 +215,16 @@ function compare(
     const excess = [...actual].filter((privilege) => !expected.has(privilege)).sort();
     const missing = [...expected].filter((privilege) => !actual.has(privilege)).sort();
     if (excess.length > 0) {
-      drift.push({ object: `${kind} ${name}`, problem: `granted beyond the allowlist: ${excess.join(", ")}` });
+      drift.push({
+        object: `${kind} ${name}`,
+        problem: `granted beyond the allowlist: ${excess.join(", ")}`,
+      });
     }
     if (missing.length > 0) {
-      drift.push({ object: `${kind} ${name}`, problem: `allowlisted but not granted: ${missing.join(", ")}` });
+      drift.push({
+        object: `${kind} ${name}`,
+        problem: `allowlisted but not granted: ${missing.join(", ")}`,
+      });
     }
   }
   return drift;
@@ -225,7 +238,9 @@ function compare(
 export async function findAppRolePrivilegeDrift(client: ClientBase): Promise<PrivilegeDrift[]> {
   const held = async (sql: string): Promise<Map<string, Set<string>>> =>
     heldByObject((await client.query<HeldRow>(sql, [APP_ROLE])).rows);
-  const routineAllowlist = new Map([...APP_ROLE_DEFINER_ROUTINES].map((routine) => [routine, ["EXECUTE"]]));
+  const routineAllowlist = new Map(
+    [...APP_ROLE_DEFINER_ROUTINES].map((routine) => [routine, ["EXECUTE"]]),
+  );
   return [
     ...compare("schema", await held(SCHEMAS_SQL), APP_ROLE_SCHEMA_PRIVILEGES),
     ...compare("table", await held(TABLES_SQL), APP_ROLE_TABLE_PRIVILEGES),

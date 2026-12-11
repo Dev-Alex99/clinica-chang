@@ -1,8 +1,18 @@
 import { and, asc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import { z } from "zod";
-import { encounters, immunotherapyCourses, immunotherapyDoseReactions, immunotherapyDoses, patients, specialties } from "@/db/schema";
+import {
+  encounters,
+  immunotherapyCourses,
+  immunotherapyDoseReactions,
+  immunotherapyDoses,
+  patients,
+  specialties,
+} from "@/db/schema";
 import type { TenantScope } from "@/db/tenant-scope";
-import { formatDateInClinicTimezone, parseClinicRangeBoundary } from "@/lib/appointments/appointment-schemas";
+import {
+  formatDateInClinicTimezone,
+  parseClinicRangeBoundary,
+} from "@/lib/appointments/appointment-schemas";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
@@ -44,7 +54,10 @@ export async function listOwnImmunotherapyObservations(
       .innerJoin(patients, eq(patients.id, immunotherapyDoses.patientId))
       .leftJoin(
         immunotherapyDoseReactions,
-        and(eq(immunotherapyDoseReactions.doseId, immunotherapyDoses.id), eq(immunotherapyDoseReactions.onset, "IMMEDIATE")),
+        and(
+          eq(immunotherapyDoseReactions.doseId, immunotherapyDoses.id),
+          eq(immunotherapyDoseReactions.onset, "IMMEDIATE"),
+        ),
       )
       .where(
         and(
@@ -117,8 +130,12 @@ export async function getEncounterImmunotherapy(
         dosed.map((row) => row.courseId),
       ),
     );
-    const doses = courses.flatMap((course) => course.doses).filter((dose) => dose.encounterId === encounterId);
-    const nextDates = courses.flatMap((course) => (course.nextDoseDate === null ? [] : [course.nextDoseDate])).sort();
+    const doses = courses
+      .flatMap((course) => course.doses)
+      .filter((dose) => dose.encounterId === encounterId);
+    const nextDates = courses
+      .flatMap((course) => (course.nextDoseDate === null ? [] : [course.nextDoseDate]))
+      .sort();
     await recordAuditEvent(tx, {
       actorId: actor.userId,
       actorRole: actorRoleOf(actor),

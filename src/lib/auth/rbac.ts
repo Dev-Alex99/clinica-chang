@@ -74,8 +74,7 @@ export class AuthorizationError extends Error {
     this.actorId = params.actorId;
     this.resource = params.resource;
     this.action = params.action;
-    this.userMessagePtBr =
-      params.userMessagePtBr ?? "Acesso negado para esta operação.";
+    this.userMessagePtBr = params.userMessagePtBr ?? "Acesso negado para esta operação.";
   }
 }
 
@@ -161,8 +160,7 @@ export function assertPsychologyRecordAccess(
       resource: "psychology_records",
       action: "read",
       message: `Actor ${actor.userId} denied access to isolated psychology record`,
-      userMessagePtBr:
-        "Acesso restrito ao psicólogo responsável com registro CRP ativo.",
+      userMessagePtBr: "Acesso restrito ao psicólogo responsável com registro CRP ativo.",
     });
   }
 }
@@ -192,10 +190,7 @@ export function canAccessResource(
           return isSecretary;
         case "read":
           return (
-            isSecretary ||
-            isAdmin ||
-            hasRole(actor, "DOCTOR") ||
-            hasRole(actor, "PSYCHOLOGIST")
+            isSecretary || isAdmin || hasRole(actor, "DOCTOR") || hasRole(actor, "PSYCHOLOGIST")
           );
         case "update":
           return isSecretary || hasRole(actor, "DOCTOR");
@@ -213,8 +208,7 @@ export function canAccessResource(
           return isDoctor;
         case "read":
           return (
-            isDoctor ||
-            (isPsychologist && context?.allergyAlertsSharedWithPsychology === true)
+            isDoctor || (isPsychologist && context?.allergyAlertsSharedWithPsychology === true)
           );
         case "delete":
         case "sign":
@@ -276,10 +270,7 @@ export function canAccessResource(
         case "create":
         case "read":
         case "update":
-          return (
-            isDoctor ||
-            (isSecretary && context?.preTriageEnabledForReception !== false)
-          );
+          return isDoctor || (isSecretary && context?.preTriageEnabledForReception !== false);
         case "delete":
         case "sign":
         case "export":
@@ -321,16 +312,14 @@ export function canAccessResource(
             context?.recordOwnerProfessionalId ?? null,
             context?.authorizedTransferToProfessionalId !== undefined
               ? {
-                  authorizedTransferToProfessionalId:
-                    context.authorizedTransferToProfessionalId,
+                  authorizedTransferToProfessionalId: context.authorizedTransferToProfessionalId,
                 }
               : undefined,
           );
         case "update":
         case "sign":
           return (
-            context?.recordStatus !== "SIGNED" &&
-            isOwner(actor, context?.recordOwnerProfessionalId)
+            context?.recordStatus !== "SIGNED" && isOwner(actor, context?.recordOwnerProfessionalId)
           );
         case "delete":
           return false;
@@ -350,9 +339,7 @@ export function canAccessResource(
             matchesOwnerIfSpecified(actor, context?.recordOwnerProfessionalId)
           );
         case "export":
-          return (
-            isDoctor || (isSecretary && context?.releasedForReception === true)
-          );
+          return isDoctor || (isSecretary && context?.releasedForReception === true);
         case "delete":
           return false;
       }
@@ -371,9 +358,7 @@ export function canAccessResource(
             matchesOwnerIfSpecified(actor, context?.recordOwnerProfessionalId)
           );
         case "export":
-          return (
-            isDoctor || (isSecretary && context?.releasedForReception === true)
-          );
+          return isDoctor || (isSecretary && context?.releasedForReception === true);
         case "delete":
           return false;
       }
@@ -393,16 +378,14 @@ export function canAccessResource(
             context?.recordOwnerProfessionalId ?? null,
             context?.authorizedTransferToProfessionalId !== undefined
               ? {
-                  authorizedTransferToProfessionalId:
-                    context.authorizedTransferToProfessionalId,
+                  authorizedTransferToProfessionalId: context.authorizedTransferToProfessionalId,
                 }
               : undefined,
           );
         case "update":
         case "sign":
           return (
-            context?.recordStatus !== "SIGNED" &&
-            isOwner(actor, context?.recordOwnerProfessionalId)
+            context?.recordStatus !== "SIGNED" && isOwner(actor, context?.recordOwnerProfessionalId)
           );
         case "delete":
           return false;
@@ -415,10 +398,7 @@ export function canAccessResource(
           return isDoctor || isPsychologist;
         case "read":
           return (
-            isSecretary ||
-            isAdmin ||
-            hasRole(actor, "DOCTOR") ||
-            hasRole(actor, "PSYCHOLOGIST")
+            isSecretary || isAdmin || hasRole(actor, "DOCTOR") || hasRole(actor, "PSYCHOLOGIST")
           );
         case "update":
           return isSecretary;
@@ -460,9 +440,7 @@ export function canAccessResource(
         case "delete":
           return isAdmin;
         case "read":
-          return (
-            isAdmin || hasRole(actor, "DOCTOR") || hasRole(actor, "PSYCHOLOGIST")
-          );
+          return isAdmin || hasRole(actor, "DOCTOR") || hasRole(actor, "PSYCHOLOGIST");
         case "sign":
         case "export":
           return false;

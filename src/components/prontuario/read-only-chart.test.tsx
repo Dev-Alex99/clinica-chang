@@ -12,15 +12,30 @@ vi.mock("next/navigation", () => ({
 const PATIENT_ID = "01a262fb-0000-7000-8000-000000000001";
 
 const SUMMARY = {
-  patient: { id: PATIENT_ID, displayName: "Maria da Silva", ageLabel: "36 anos", birthDate: "1990-03-02", biologicalSex: "FEMALE" },
+  patient: {
+    id: PATIENT_ID,
+    displayName: "Maria da Silva",
+    ageLabel: "36 anos",
+    birthDate: "1990-03-02",
+    biologicalSex: "FEMALE",
+  },
   visit: null,
   medical: {
     lastVisit: null,
     lastVitals: [],
     activeProblems: [
-      { id: "c1", codeSystem: "CID10", code: "I10", description: "Hipertensão arterial", onsetDate: null, notes: null },
+      {
+        id: "c1",
+        codeSystem: "CID10",
+        code: "I10",
+        description: "Hipertensão arterial",
+        onsetDate: null,
+        notes: null,
+      },
     ],
-    currentMedications: [{ id: "m1", name: "Losartana 50 mg", dosage: null, frequency: "1x ao dia", stopsOn: null }],
+    currentMedications: [
+      { id: "m1", name: "Losartana 50 mg", dosage: null, frequency: "1x ao dia", stopsOn: null },
+    ],
     pendingResults: { awaitingResult: 0, awaitingReview: 0, recent: [] },
   },
   psychology: null,
@@ -35,7 +50,10 @@ function stubChartApi(): { readonly grants: unknown[] } {
       const url = new URL(String(input), "http://localhost");
       if (url.pathname.endsWith("/chart-access") && init?.method === "POST") {
         grants.push(JSON.parse(String(init.body)));
-        return Response.json({ data: { grantId: "g1", expiresAt: "2026-12-11T02:59:59.999Z" } }, { status: 201 });
+        return Response.json(
+          { data: { grantId: "g1", expiresAt: "2026-12-11T02:59:59.999Z" } },
+          { status: 201 },
+        );
       }
       if (url.pathname.endsWith("/summary")) {
         return grants.length === 0
@@ -77,7 +95,9 @@ describe("ReadOnlyChart", () => {
     expect(api.grants).toEqual([{ reasonCode: "CONTINUITY_OF_CARE", reasonNote: null }]);
     expect(screen.getByText(/Hipertensão arterial/)).toBeDefined();
     expect(screen.getByText(/Losartana 50 mg/)).toBeDefined();
-    expect(screen.queryByRole("button", { name: /Adicionar|Editar|Salvar|Assinar|Emitir/ })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /Adicionar|Editar|Salvar|Assinar|Emitir/ }),
+    ).toBeNull();
   });
 
   it("loads the evolution only when the doctor opens it", async () => {
@@ -89,7 +109,8 @@ describe("ReadOnlyChart", () => {
     await user.click(within(dialog).getByRole("button", { name: "Abrir prontuário" }));
     await screen.findByRole("heading", { name: "Maria da Silva" });
     const requested = (): number =>
-      vi.mocked(fetch).mock.calls.filter(([input]) => String(input).endsWith("/observations")).length;
+      vi.mocked(fetch).mock.calls.filter(([input]) => String(input).endsWith("/observations"))
+        .length;
     expect(requested()).toBe(0);
 
     const toggle = screen.getByRole("button", { name: "Evolução" });

@@ -1,8 +1,15 @@
 import { z } from "zod";
 import { EXAM_ORDER_STATUSES } from "@/db/schema/enums";
-import { OBSERVATION_INTERPRETATIONS, OBSERVATION_VALUE_TYPES } from "@/lib/clinical/observation-codes";
+import {
+  OBSERVATION_INTERPRETATIONS,
+  OBSERVATION_VALUE_TYPES,
+} from "@/lib/clinical/observation-codes";
 
-const rangeSchema = z.object({ low: z.number().nullable(), high: z.number().nullable(), text: z.string().nullable() });
+const rangeSchema = z.object({
+  low: z.number().nullable(),
+  high: z.number().nullable(),
+  text: z.string().nullable(),
+});
 
 const analyteSchema = z.object({
   code: z.string(),
@@ -10,7 +17,9 @@ const analyteSchema = z.object({
   valueType: z.enum(OBSERVATION_VALUE_TYPES),
   unit: z.string().nullable(),
   decimals: z.number().nullable(),
-  answers: z.array(z.object({ code: z.string(), labelPt: z.string(), normal: z.boolean().optional() })).nullable(),
+  answers: z
+    .array(z.object({ code: z.string(), labelPt: z.string(), normal: z.boolean().optional() }))
+    .nullable(),
   defaultRange: rangeSchema.nullable(),
   current: z
     .object({

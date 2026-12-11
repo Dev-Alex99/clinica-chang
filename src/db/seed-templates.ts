@@ -25,8 +25,17 @@ export const DEMO_TEMPLATES: readonly DemoTemplate[] = [
       prescriptionCategory: "ANTIMICROBIAL",
       continuousUse: false,
       items: [
-        { medication: "Amoxicilina 500mg cápsula", usageType: "USO_INTERNO", frequency: "8/8h", duration: "10 dias" },
-        { medication: "Dipirona 1g comprimido", usageType: "USO_INTERNO", frequency: "6/6h se dor ou febre" },
+        {
+          medication: "Amoxicilina 500mg cápsula",
+          usageType: "USO_INTERNO",
+          frequency: "8/8h",
+          duration: "10 dias",
+        },
+        {
+          medication: "Dipirona 1g comprimido",
+          usageType: "USO_INTERNO",
+          frequency: "6/6h se dor ou febre",
+        },
       ],
     },
   },
@@ -36,7 +45,13 @@ export const DEMO_TEMPLATES: readonly DemoTemplate[] = [
     scope: "PERSONAL",
     title: "Dipirona 1g — se dor",
     trigger: null,
-    content: { item: { medication: "Dipirona 1g comprimido", frequency: "6/6h", instructions: "Se dor ou febre." } },
+    content: {
+      item: {
+        medication: "Dipirona 1g comprimido",
+        frequency: "6/6h",
+        instructions: "Se dor ou febre.",
+      },
+    },
   },
   {
     key: "exames-checkup",
@@ -44,7 +59,11 @@ export const DEMO_TEMPLATES: readonly DemoTemplate[] = [
     scope: "CLINIC",
     title: "Check-up adulto",
     trigger: null,
-    content: { title: "Solicitação de Exames", body: "", exams: ["Hemograma completo", "Glicemia de jejum", "Perfil lipídico"] },
+    content: {
+      title: "Solicitação de Exames",
+      body: "",
+      exams: ["Hemograma completo", "Glicemia de jejum", "Perfil lipídico"],
+    },
   },
   {
     key: "atestado-3-dias",
@@ -52,7 +71,14 @@ export const DEMO_TEMPLATES: readonly DemoTemplate[] = [
     scope: "PERSONAL",
     title: "Afastamento de 3 dias",
     trigger: null,
-    content: { title: "Atestado Médico", body: "", certificateKind: "AFASTAMENTO", daysOff: "3", purpose: "", includeCid10: false },
+    content: {
+      title: "Atestado Médico",
+      body: "",
+      certificateKind: "AFASTAMENTO",
+      daysOff: "3",
+      purpose: "",
+      includeCid10: false,
+    },
   },
   {
     key: "snippet-ivas",
@@ -60,7 +86,10 @@ export const DEMO_TEMPLATES: readonly DemoTemplate[] = [
     scope: "PERSONAL",
     title: "IVAS — anamnese",
     trigger: "ivas",
-    content: { section: "S", text: "Nega febre, dispneia ou dor torácica. Coriza hialina há 3 dias." },
+    content: {
+      section: "S",
+      text: "Nega febre, dispneia ou dor torácica. Coriza hialina há 3 dias.",
+    },
   },
 ];
 
@@ -70,7 +99,11 @@ function demoTemplateId(clinicOrdinal: number, index: number): string {
 }
 
 /** Writes the demo templates of `professionalId` in the transaction's clinic; idempotent. */
-export async function seedDemoTemplates(tx: TenantTx, clinicOrdinal: number, professionalId: string): Promise<void> {
+export async function seedDemoTemplates(
+  tx: TenantTx,
+  clinicOrdinal: number,
+  professionalId: string,
+): Promise<void> {
   await tx
     .insert(clinicalTemplates)
     .values(

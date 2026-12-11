@@ -19,12 +19,7 @@ export interface BrMedicationCatalogItem {
   readonly controlled: ControlledClassification | null;
 }
 
-export type BrExamCategory =
-  | "Laboratorial"
-  | "Imagem"
-  | "Alergologia"
-  | "Cardiologia"
-  | "Outros";
+export type BrExamCategory = "Laboratorial" | "Imagem" | "Alergologia" | "Cardiologia" | "Outros";
 
 export interface BrExamCatalogItem {
   readonly id: string;
@@ -32,12 +27,7 @@ export interface BrExamCatalogItem {
   readonly category: BrExamCategory;
 }
 
-export type BrAllergenCategory =
-  | "Medicamento"
-  | "Alimento"
-  | "Ambiental"
-  | "Inseto"
-  | "Contato";
+export type BrAllergenCategory = "Medicamento" | "Alimento" | "Ambiental" | "Inseto" | "Contato";
 
 export interface BrAllergenCatalogItem {
   readonly id: string;
@@ -53,11 +43,7 @@ export interface BrConditionCatalogItem {
   readonly category: string;
 }
 
-export type ClinicalCatalogType =
-  | "medications"
-  | "exams"
-  | "allergens"
-  | "conditions";
+export type ClinicalCatalogType = "medications" | "exams" | "allergens" | "conditions";
 
 export { normalizeSearchText } from "./normalize-search-text";
 
@@ -2170,9 +2156,17 @@ export const BR_EXAMS_CATALOG: readonly BrExamCatalogItem[] = [
   { id: "exam-hemograma", name: "Hemograma Completo", category: "Laboratorial" },
   { id: "exam-glicemia-jejum", name: "Glicemia de Jejum", category: "Laboratorial" },
   { id: "exam-hba1c", name: "Hemoglobina Glicada (HbA1c)", category: "Laboratorial" },
-  { id: "exam-totg-75g", name: "Teste Oral de Tolerância à Glicose (TOTG 75g)", category: "Laboratorial" },
+  {
+    id: "exam-totg-75g",
+    name: "Teste Oral de Tolerância à Glicose (TOTG 75g)",
+    category: "Laboratorial",
+  },
   { id: "exam-insulina-basal", name: "Insulina Basal (Índice HOMA-IR)", category: "Laboratorial" },
-  { id: "exam-colesterol-total-fracoes", name: "Colesterol Total e Frações (HDL, LDL, VLDL)", category: "Laboratorial" },
+  {
+    id: "exam-colesterol-total-fracoes",
+    name: "Colesterol Total e Frações (HDL, LDL, VLDL)",
+    category: "Laboratorial",
+  },
   { id: "exam-triglicerideos", name: "Triglicerídeos", category: "Laboratorial" },
   { id: "exam-ureia", name: "Ureia", category: "Laboratorial" },
   { id: "exam-creatinina", name: "Creatinina Sérica (com TFG estimada)", category: "Laboratorial" },
@@ -2191,17 +2185,29 @@ export const BR_EXAMS_CATALOG: readonly BrExamCatalogItem[] = [
   { id: "exam-fosforo", name: "Fósforo Sérico", category: "Laboratorial" },
   { id: "exam-tsh", name: "TSH (Hormônio Tireoestimulante)", category: "Laboratorial" },
   { id: "exam-t4-livre", name: "T4 Livre", category: "Laboratorial" },
-  { id: "exam-anti-tpo", name: "Anticorpo Anti-TPO (Antiperoxidase Tireoidiana)", category: "Laboratorial" },
+  {
+    id: "exam-anti-tpo",
+    name: "Anticorpo Anti-TPO (Antiperoxidase Tireoidiana)",
+    category: "Laboratorial",
+  },
   { id: "exam-vitamina-d", name: "Vitamina D (25-OH-Vitamina D)", category: "Laboratorial" },
   { id: "exam-vitamina-b12", name: "Vitamina B12 (Cianocobalamina)", category: "Laboratorial" },
   { id: "exam-acido-folico", name: "Ácido Fólico Sérico", category: "Laboratorial" },
   { id: "exam-ferritina", name: "Ferritina Sérica", category: "Laboratorial" },
   { id: "exam-ferro-serico", name: "Ferro Sérico", category: "Laboratorial" },
-  { id: "exam-ist-transferrina", name: "Índice de Saturação de Transferrina (IST)", category: "Laboratorial" },
+  {
+    id: "exam-ist-transferrina",
+    name: "Índice de Saturação de Transferrina (IST)",
+    category: "Laboratorial",
+  },
   { id: "exam-reticulocitos", name: "Contagem de Reticulócitos", category: "Laboratorial" },
   { id: "exam-pcr", name: "PCR (Proteína C Reativa Quantitativa)", category: "Laboratorial" },
   { id: "exam-vhs", name: "VHS (Velocidade de Hemossedimentação)", category: "Laboratorial" },
-  { id: "exam-coagulograma", name: "Coagulograma Completo (TAP/INR, TTPA)", category: "Laboratorial" },
+  {
+    id: "exam-coagulograma",
+    name: "Coagulograma Completo (TAP/INR, TTPA)",
+    category: "Laboratorial",
+  },
   { id: "exam-cpk", name: "CPK (Creatinofosfoquinase Total)", category: "Laboratorial" },
   { id: "exam-ldh", name: "LDH (Desidrogenase Lática)", category: "Laboratorial" },
   { id: "exam-psa-total-livre", name: "PSA Total e Livre", category: "Laboratorial" },
@@ -2211,83 +2217,219 @@ export const BR_EXAMS_CATALOG: readonly BrExamCatalogItem[] = [
   { id: "exam-pth", name: "PTH (Paratormônio Intacto)", category: "Laboratorial" },
   { id: "exam-prolactina", name: "Prolactina", category: "Laboratorial" },
   { id: "exam-fsh-lh-estradiol", name: "FSH, LH e Estradiol", category: "Laboratorial" },
-  { id: "exam-testosterona-total-livre", name: "Testosterona Total e Livre", category: "Laboratorial" },
+  {
+    id: "exam-testosterona-total-livre",
+    name: "Testosterona Total e Livre",
+    category: "Laboratorial",
+  },
 
   // =========================================================================
   // Laboratorial — Urina, Fezes, Gestação e Sorologias
   // =========================================================================
-  { id: "exam-eas-urina-1", name: "EAS (Urina Tipo I / Sumário de Urina)", category: "Laboratorial" },
+  {
+    id: "exam-eas-urina-1",
+    name: "EAS (Urina Tipo I / Sumário de Urina)",
+    category: "Laboratorial",
+  },
   { id: "exam-urocultura", name: "Urocultura com Antibiograma", category: "Laboratorial" },
-  { id: "exam-microalbuminuria", name: "Relação Albumina/Creatinina Urinária (Microalbuminúria)", category: "Laboratorial" },
+  {
+    id: "exam-microalbuminuria",
+    name: "Relação Albumina/Creatinina Urinária (Microalbuminúria)",
+    category: "Laboratorial",
+  },
   { id: "exam-epf", name: "Parasitológico de Fezes (EPF — 3 amostras)", category: "Laboratorial" },
-  { id: "exam-sangue-oculto-fezes", name: "Pesquisa de Sangue Oculto nas Fezes", category: "Laboratorial" },
+  {
+    id: "exam-sangue-oculto-fezes",
+    name: "Pesquisa de Sangue Oculto nas Fezes",
+    category: "Laboratorial",
+  },
   { id: "exam-beta-hcg", name: "Beta-HCG Quantitativo", category: "Laboratorial" },
-  { id: "exam-tipagem-sanguinea", name: "Tipagem Sanguínea ABO e Fator Rh", category: "Laboratorial" },
+  {
+    id: "exam-tipagem-sanguinea",
+    name: "Tipagem Sanguínea ABO e Fator Rh",
+    category: "Laboratorial",
+  },
   { id: "exam-hiv", name: "Sorologia para HIV 1 e 2 (Anti-HIV)", category: "Laboratorial" },
   { id: "exam-vdrl-sifilis", name: "VDRL / Sorologia para Sífilis", category: "Laboratorial" },
-  { id: "exam-hbsag", name: "HBsAg (Antígeno de Superfície — Hepatite B)", category: "Laboratorial" },
+  {
+    id: "exam-hbsag",
+    name: "HBsAg (Antígeno de Superfície — Hepatite B)",
+    category: "Laboratorial",
+  },
   { id: "exam-anti-hbs", name: "Anti-HBs (Imunidade Hepatite B)", category: "Laboratorial" },
   { id: "exam-anti-hcv", name: "Anti-HCV (Sorologia para Hepatite C)", category: "Laboratorial" },
-  { id: "exam-toxoplasmose", name: "Sorologia para Toxoplasmose (IgG e IgM)", category: "Laboratorial" },
+  {
+    id: "exam-toxoplasmose",
+    name: "Sorologia para Toxoplasmose (IgG e IgM)",
+    category: "Laboratorial",
+  },
   { id: "exam-rubeola", name: "Sorologia para Rubéola (IgG e IgM)", category: "Laboratorial" },
-  { id: "exam-citomegalovirus", name: "Sorologia para Citomegalovírus (IgG e IgM)", category: "Laboratorial" },
-  { id: "exam-dengue-ns1-sorologia", name: "Pesquisa de Dengue (NS1 / IgM / IgG)", category: "Laboratorial" },
+  {
+    id: "exam-citomegalovirus",
+    name: "Sorologia para Citomegalovírus (IgG e IgM)",
+    category: "Laboratorial",
+  },
+  {
+    id: "exam-dengue-ns1-sorologia",
+    name: "Pesquisa de Dengue (NS1 / IgM / IgG)",
+    category: "Laboratorial",
+  },
 
   // =========================================================================
   // Alergologia e Imunologia
   // =========================================================================
   { id: "exam-ige-total", name: "IgE Total Sérica", category: "Alergologia" },
-  { id: "exam-ige-acaros", name: "IgE Específica para Ácaros (D. pteronyssinus, D. farinae, B. tropicalis)", category: "Alergologia" },
-  { id: "exam-ige-alimentos", name: "IgE Específica para Alimentos (Leite, Ovo, Trigo, Soja, Amendoim, Camarão)", category: "Alergologia" },
-  { id: "exam-ige-inalantes", name: "IgE Específica Painel de Inalantes (Ácaros, Fungos, Epitélios, Pólens)", category: "Alergologia" },
-  { id: "exam-ige-himeno", name: "IgE Específica para Venenos de Himenópteros (Abelha, Vespa, Formiga)", category: "Alergologia" },
-  { id: "exam-prick-test-inalantes", name: "Teste Cutâneo de Leitura Imediata (Prick Test — Inalantes)", category: "Alergologia" },
-  { id: "exam-prick-test-alimentos", name: "Teste Cutâneo de Leitura Imediata (Prick Test — Alimentos)", category: "Alergologia" },
-  { id: "exam-patch-test", name: "Teste de Contato (Patch Test — Bateria Padrão Brasileira)", category: "Alergologia" },
-  { id: "exam-imunoglobulinas", name: "Dosagem de Imunoglobulinas (IgA, IgG, IgM)", category: "Alergologia" },
+  {
+    id: "exam-ige-acaros",
+    name: "IgE Específica para Ácaros (D. pteronyssinus, D. farinae, B. tropicalis)",
+    category: "Alergologia",
+  },
+  {
+    id: "exam-ige-alimentos",
+    name: "IgE Específica para Alimentos (Leite, Ovo, Trigo, Soja, Amendoim, Camarão)",
+    category: "Alergologia",
+  },
+  {
+    id: "exam-ige-inalantes",
+    name: "IgE Específica Painel de Inalantes (Ácaros, Fungos, Epitélios, Pólens)",
+    category: "Alergologia",
+  },
+  {
+    id: "exam-ige-himeno",
+    name: "IgE Específica para Venenos de Himenópteros (Abelha, Vespa, Formiga)",
+    category: "Alergologia",
+  },
+  {
+    id: "exam-prick-test-inalantes",
+    name: "Teste Cutâneo de Leitura Imediata (Prick Test — Inalantes)",
+    category: "Alergologia",
+  },
+  {
+    id: "exam-prick-test-alimentos",
+    name: "Teste Cutâneo de Leitura Imediata (Prick Test — Alimentos)",
+    category: "Alergologia",
+  },
+  {
+    id: "exam-patch-test",
+    name: "Teste de Contato (Patch Test — Bateria Padrão Brasileira)",
+    category: "Alergologia",
+  },
+  {
+    id: "exam-imunoglobulinas",
+    name: "Dosagem de Imunoglobulinas (IgA, IgG, IgM)",
+    category: "Alergologia",
+  },
   { id: "exam-triptase", name: "Triptase Sérica Basal", category: "Alergologia" },
-  { id: "exam-espirometria", name: "Espirometria com Prova Broncodilatadora", category: "Alergologia" },
+  {
+    id: "exam-espirometria",
+    name: "Espirometria com Prova Broncodilatadora",
+    category: "Alergologia",
+  },
 
   // =========================================================================
   // Cardiologia
   // =========================================================================
-  { id: "exam-ecg", name: "Eletrocardiograma (ECG de Repouso 12 Derivações)", category: "Cardiologia" },
-  { id: "exam-ecocardiograma", name: "Ecocardiograma Transtorácico com Doppler", category: "Cardiologia" },
+  {
+    id: "exam-ecg",
+    name: "Eletrocardiograma (ECG de Repouso 12 Derivações)",
+    category: "Cardiologia",
+  },
+  {
+    id: "exam-ecocardiograma",
+    name: "Ecocardiograma Transtorácico com Doppler",
+    category: "Cardiologia",
+  },
   { id: "exam-teste-ergometrico", name: "Teste Ergométrico (Esforço)", category: "Cardiologia" },
-  { id: "exam-mapa-24h", name: "MAPA 24 horas (Monitorização Ambulatorial da PA)", category: "Cardiologia" },
-  { id: "exam-holter-24h", name: "Holter 24 horas (Eletrocardiografia Dinâmica)", category: "Cardiologia" },
+  {
+    id: "exam-mapa-24h",
+    name: "MAPA 24 horas (Monitorização Ambulatorial da PA)",
+    category: "Cardiologia",
+  },
+  {
+    id: "exam-holter-24h",
+    name: "Holter 24 horas (Eletrocardiografia Dinâmica)",
+    category: "Cardiologia",
+  },
 
   // =========================================================================
   // Imagem
   // =========================================================================
   { id: "exam-rx-torax", name: "Raio-X de Tórax PA e Perfil", category: "Imagem" },
   { id: "exam-rx-seios-face", name: "Raio-X de Seios da Face", category: "Imagem" },
-  { id: "exam-rx-coluna-lombar", name: "Raio-X de Coluna Lombossacra AP e Perfil", category: "Imagem" },
+  {
+    id: "exam-rx-coluna-lombar",
+    name: "Raio-X de Coluna Lombossacra AP e Perfil",
+    category: "Imagem",
+  },
   { id: "exam-rx-joelho", name: "Raio-X de Joelho AP e Perfil com Carga", category: "Imagem" },
   { id: "exam-usg-abdome-total", name: "Ultrassonografia de Abdome Total", category: "Imagem" },
-  { id: "exam-usg-abdome-superior", name: "Ultrassonografia de Abdome Superior", category: "Imagem" },
+  {
+    id: "exam-usg-abdome-superior",
+    name: "Ultrassonografia de Abdome Superior",
+    category: "Imagem",
+  },
   { id: "exam-usg-tireoide", name: "Ultrassonografia de Tireoide com Doppler", category: "Imagem" },
   { id: "exam-usg-obstetrica", name: "Ultrassonografia Obstétrica", category: "Imagem" },
-  { id: "exam-usg-morfologica", name: "Ultrassonografia Obstétrica Morfológica", category: "Imagem" },
-  { id: "exam-usg-pelvica-transvaginal", name: "Ultrassonografia Pélvica / Transvaginal", category: "Imagem" },
+  {
+    id: "exam-usg-morfologica",
+    name: "Ultrassonografia Obstétrica Morfológica",
+    category: "Imagem",
+  },
+  {
+    id: "exam-usg-pelvica-transvaginal",
+    name: "Ultrassonografia Pélvica / Transvaginal",
+    category: "Imagem",
+  },
   { id: "exam-usg-mamas", name: "Ultrassonografia de Mamas Bilateral", category: "Imagem" },
-  { id: "exam-usg-rins-vias", name: "Ultrassonografia de Rins e Vias Urinárias", category: "Imagem" },
-  { id: "exam-usg-prostata", name: "Ultrassonografia de Próstata (Via Abdominal)", category: "Imagem" },
+  {
+    id: "exam-usg-rins-vias",
+    name: "Ultrassonografia de Rins e Vias Urinárias",
+    category: "Imagem",
+  },
+  {
+    id: "exam-usg-prostata",
+    name: "Ultrassonografia de Próstata (Via Abdominal)",
+    category: "Imagem",
+  },
   { id: "exam-usg-partes-moles", name: "Ultrassonografia de Partes Moles", category: "Imagem" },
-  { id: "exam-usg-doppler-venoso", name: "Ultrassonografia com Doppler Venoso de Membros Inferiores", category: "Imagem" },
+  {
+    id: "exam-usg-doppler-venoso",
+    name: "Ultrassonografia com Doppler Venoso de Membros Inferiores",
+    category: "Imagem",
+  },
   { id: "exam-mamografia", name: "Mamografia Bilateral Digital", category: "Imagem" },
-  { id: "exam-densitometria", name: "Densitometria Óssea (Coluna Lombar e Fêmur)", category: "Imagem" },
+  {
+    id: "exam-densitometria",
+    name: "Densitometria Óssea (Coluna Lombar e Fêmur)",
+    category: "Imagem",
+  },
   { id: "exam-tc-torax", name: "Tomografia Computadorizada de Tórax", category: "Imagem" },
-  { id: "exam-tc-seios-face", name: "Tomografia Computadorizada de Seios da Face", category: "Imagem" },
+  {
+    id: "exam-tc-seios-face",
+    name: "Tomografia Computadorizada de Seios da Face",
+    category: "Imagem",
+  },
   { id: "exam-tc-cranio", name: "Tomografia Computadorizada de Crânio", category: "Imagem" },
-  { id: "exam-rm-coluna-lombar", name: "Ressonância Magnética de Coluna Lombar", category: "Imagem" },
+  {
+    id: "exam-rm-coluna-lombar",
+    name: "Ressonância Magnética de Coluna Lombar",
+    category: "Imagem",
+  },
 
   // =========================================================================
   // Outros
   // =========================================================================
-  { id: "exam-endoscopia", name: "Endoscopia Digestiva Alta (EDA) com Pesquisa de H. pylori", category: "Outros" },
+  {
+    id: "exam-endoscopia",
+    name: "Endoscopia Digestiva Alta (EDA) com Pesquisa de H. pylori",
+    category: "Outros",
+  },
   { id: "exam-colonoscopia", name: "Colonoscopia", category: "Outros" },
-  { id: "exam-citopatologico-colo", name: "Citopatológico do Colo do Útero (Papanicolau)", category: "Outros" },
+  {
+    id: "exam-citopatologico-colo",
+    name: "Citopatológico do Colo do Útero (Papanicolau)",
+    category: "Outros",
+  },
   { id: "exam-audiometria", name: "Audiometria Tonal e Vocal", category: "Outros" },
   { id: "exam-nasofibrolaringoscopia", name: "Nasofibrolaringoscopia", category: "Outros" },
 ];
@@ -2296,146 +2438,601 @@ export const BR_ALLERGENS_CATALOG: readonly BrAllergenCatalogItem[] = [
   // =========================================================================
   // Medicamentos
   // =========================================================================
-  { id: "alg-dipirona", name: "Dipirona", defaultReaction: "Urticária / Angioedema", category: "Medicamento" },
-  { id: "alg-penicilina", name: "Penicilina", defaultReaction: "Exantema maculopapular / Urticária", category: "Medicamento" },
-  { id: "alg-amoxicilina", name: "Amoxicilina", defaultReaction: "Rash cutâneo / Prurido", category: "Medicamento" },
-  { id: "alg-cefalosporinas", name: "Cefalosporinas (Cefalexina / Ceftriaxona)", defaultReaction: "Urticária", category: "Medicamento" },
-  { id: "alg-aas", name: "Ácido Acetilsalicílico (AAS)", defaultReaction: "Angioedema / Broncoespasmo", category: "Medicamento" },
-  { id: "alg-ibuprofeno-aines", name: "Ibuprofeno / AINEs (Anti-inflamatórios)", defaultReaction: "Angioedema palpebral / Urticária", category: "Medicamento" },
-  { id: "alg-diclofenaco", name: "Diclofenaco", defaultReaction: "Urticária / Edema", category: "Medicamento" },
-  { id: "alg-nimesulida", name: "Nimesulida", defaultReaction: "Urticária / Prurido", category: "Medicamento" },
-  { id: "alg-paracetamol", name: "Paracetamol", defaultReaction: "Urticária", category: "Medicamento" },
-  { id: "alg-sulfa", name: "Sulfa (Sulfametoxazol / Sulfonamidas)", defaultReaction: "Exantema cutâneo", category: "Medicamento" },
-  { id: "alg-azitromicina", name: "Azitromicina / Macrolídeos", defaultReaction: "Rash cutâneo", category: "Medicamento" },
-  { id: "alg-ciprofloxacino", name: "Ciprofloxacino / Quinolonas", defaultReaction: "Urticária / Prurido", category: "Medicamento" },
-  { id: "alg-iodo-contraste", name: "Iodo / Contraste Iodado", defaultReaction: "Urticária / Reação anafilactoide", category: "Medicamento" },
-  { id: "alg-anestesico-local", name: "Anestésicos Locais (Lidocaína)", defaultReaction: "Edema local / Urticária", category: "Medicamento" },
-  { id: "alg-ieca", name: "IECA (Enalapril / Captopril)", defaultReaction: "Angioedema / Tosse persistente", category: "Medicamento" },
-  { id: "alg-anticonvulsivantes", name: "Anticonvulsivantes (Carbamazepina / Fenitoína)", defaultReaction: "Farmacodermia", category: "Medicamento" },
-  { id: "alg-neomicina", name: "Neomicina Tópica", defaultReaction: "Dermatite de contato", category: "Medicamento" },
+  {
+    id: "alg-dipirona",
+    name: "Dipirona",
+    defaultReaction: "Urticária / Angioedema",
+    category: "Medicamento",
+  },
+  {
+    id: "alg-penicilina",
+    name: "Penicilina",
+    defaultReaction: "Exantema maculopapular / Urticária",
+    category: "Medicamento",
+  },
+  {
+    id: "alg-amoxicilina",
+    name: "Amoxicilina",
+    defaultReaction: "Rash cutâneo / Prurido",
+    category: "Medicamento",
+  },
+  {
+    id: "alg-cefalosporinas",
+    name: "Cefalosporinas (Cefalexina / Ceftriaxona)",
+    defaultReaction: "Urticária",
+    category: "Medicamento",
+  },
+  {
+    id: "alg-aas",
+    name: "Ácido Acetilsalicílico (AAS)",
+    defaultReaction: "Angioedema / Broncoespasmo",
+    category: "Medicamento",
+  },
+  {
+    id: "alg-ibuprofeno-aines",
+    name: "Ibuprofeno / AINEs (Anti-inflamatórios)",
+    defaultReaction: "Angioedema palpebral / Urticária",
+    category: "Medicamento",
+  },
+  {
+    id: "alg-diclofenaco",
+    name: "Diclofenaco",
+    defaultReaction: "Urticária / Edema",
+    category: "Medicamento",
+  },
+  {
+    id: "alg-nimesulida",
+    name: "Nimesulida",
+    defaultReaction: "Urticária / Prurido",
+    category: "Medicamento",
+  },
+  {
+    id: "alg-paracetamol",
+    name: "Paracetamol",
+    defaultReaction: "Urticária",
+    category: "Medicamento",
+  },
+  {
+    id: "alg-sulfa",
+    name: "Sulfa (Sulfametoxazol / Sulfonamidas)",
+    defaultReaction: "Exantema cutâneo",
+    category: "Medicamento",
+  },
+  {
+    id: "alg-azitromicina",
+    name: "Azitromicina / Macrolídeos",
+    defaultReaction: "Rash cutâneo",
+    category: "Medicamento",
+  },
+  {
+    id: "alg-ciprofloxacino",
+    name: "Ciprofloxacino / Quinolonas",
+    defaultReaction: "Urticária / Prurido",
+    category: "Medicamento",
+  },
+  {
+    id: "alg-iodo-contraste",
+    name: "Iodo / Contraste Iodado",
+    defaultReaction: "Urticária / Reação anafilactoide",
+    category: "Medicamento",
+  },
+  {
+    id: "alg-anestesico-local",
+    name: "Anestésicos Locais (Lidocaína)",
+    defaultReaction: "Edema local / Urticária",
+    category: "Medicamento",
+  },
+  {
+    id: "alg-ieca",
+    name: "IECA (Enalapril / Captopril)",
+    defaultReaction: "Angioedema / Tosse persistente",
+    category: "Medicamento",
+  },
+  {
+    id: "alg-anticonvulsivantes",
+    name: "Anticonvulsivantes (Carbamazepina / Fenitoína)",
+    defaultReaction: "Farmacodermia",
+    category: "Medicamento",
+  },
+  {
+    id: "alg-neomicina",
+    name: "Neomicina Tópica",
+    defaultReaction: "Dermatite de contato",
+    category: "Medicamento",
+  },
 
   // =========================================================================
   // Alimentos
   // =========================================================================
-  { id: "alg-camarao-crustaceos", name: "Camarão / Crustáceos", defaultReaction: "Urticária / Angioedema / Anafilaxia", category: "Alimento" },
-  { id: "alg-peixe", name: "Peixe", defaultReaction: "Urticária / Prurido oral", category: "Alimento" },
-  { id: "alg-leite-vaca", name: "Leite de Vaca (APLV)", defaultReaction: "Urticária / Sintomas gastrointestinais", category: "Alimento" },
-  { id: "alg-ovo", name: "Ovo", defaultReaction: "Urticária / Dermatite atópica", category: "Alimento" },
-  { id: "alg-amendoim", name: "Amendoim", defaultReaction: "Urticária / Anafilaxia", category: "Alimento" },
-  { id: "alg-castanhas-nozes", name: "Castanhas / Nozes (Castanha de Caju, Pará)", defaultReaction: "Urticária / Angioedema", category: "Alimento" },
-  { id: "alg-trigo-gluten", name: "Trigo / Glúten", defaultReaction: "Desconforto abdominal / Urticária", category: "Alimento" },
-  { id: "alg-soja", name: "Soja", defaultReaction: "Urticária / Sintomas gastrointestinais", category: "Alimento" },
-  { id: "alg-corantes", name: "Corantes Alimentares (Tartrazina / Carmim)", defaultReaction: "Urticária", category: "Alimento" },
-  { id: "alg-sulfitos", name: "Sulfitos / Conservantes Alimentares", defaultReaction: "Broncoespasmo / Urticária", category: "Alimento" },
-  { id: "alg-frutas-tropicais", name: "Frutas Tropicais (Banana, Abacate, Kiwi, Manga)", defaultReaction: "Síndrome da alergia oral", category: "Alimento" },
-  { id: "alg-carne-suina", name: "Carne Suína / Frutos do Mar (Moluscos)", defaultReaction: "Urticária", category: "Alimento" },
-  { id: "alg-gergelim", name: "Gergelim", defaultReaction: "Urticária / Angioedema", category: "Alimento" },
+  {
+    id: "alg-camarao-crustaceos",
+    name: "Camarão / Crustáceos",
+    defaultReaction: "Urticária / Angioedema / Anafilaxia",
+    category: "Alimento",
+  },
+  {
+    id: "alg-peixe",
+    name: "Peixe",
+    defaultReaction: "Urticária / Prurido oral",
+    category: "Alimento",
+  },
+  {
+    id: "alg-leite-vaca",
+    name: "Leite de Vaca (APLV)",
+    defaultReaction: "Urticária / Sintomas gastrointestinais",
+    category: "Alimento",
+  },
+  {
+    id: "alg-ovo",
+    name: "Ovo",
+    defaultReaction: "Urticária / Dermatite atópica",
+    category: "Alimento",
+  },
+  {
+    id: "alg-amendoim",
+    name: "Amendoim",
+    defaultReaction: "Urticária / Anafilaxia",
+    category: "Alimento",
+  },
+  {
+    id: "alg-castanhas-nozes",
+    name: "Castanhas / Nozes (Castanha de Caju, Pará)",
+    defaultReaction: "Urticária / Angioedema",
+    category: "Alimento",
+  },
+  {
+    id: "alg-trigo-gluten",
+    name: "Trigo / Glúten",
+    defaultReaction: "Desconforto abdominal / Urticária",
+    category: "Alimento",
+  },
+  {
+    id: "alg-soja",
+    name: "Soja",
+    defaultReaction: "Urticária / Sintomas gastrointestinais",
+    category: "Alimento",
+  },
+  {
+    id: "alg-corantes",
+    name: "Corantes Alimentares (Tartrazina / Carmim)",
+    defaultReaction: "Urticária",
+    category: "Alimento",
+  },
+  {
+    id: "alg-sulfitos",
+    name: "Sulfitos / Conservantes Alimentares",
+    defaultReaction: "Broncoespasmo / Urticária",
+    category: "Alimento",
+  },
+  {
+    id: "alg-frutas-tropicais",
+    name: "Frutas Tropicais (Banana, Abacate, Kiwi, Manga)",
+    defaultReaction: "Síndrome da alergia oral",
+    category: "Alimento",
+  },
+  {
+    id: "alg-carne-suina",
+    name: "Carne Suína / Frutos do Mar (Moluscos)",
+    defaultReaction: "Urticária",
+    category: "Alimento",
+  },
+  {
+    id: "alg-gergelim",
+    name: "Gergelim",
+    defaultReaction: "Urticária / Angioedema",
+    category: "Alimento",
+  },
 
   // =========================================================================
   // Ambientais
   // =========================================================================
-  { id: "alg-poeira-acaros", name: "Poeira Doméstica / Ácaros", defaultReaction: "Rinite alérgica / Asma", category: "Ambiental" },
-  { id: "alg-mofo-fungos", name: "Mofo / Fungos (Umidade)", defaultReaction: "Rinite alérgica / Broncoespasmo", category: "Ambiental" },
-  { id: "alg-polen", name: "Pólen (Gramíneas e Árvores)", defaultReaction: "Rinoconjuntivite alérgica", category: "Ambiental" },
-  { id: "alg-pelo-cao", name: "Pelo / Epitélio de Cão", defaultReaction: "Rinite / Conjuntivite alérgica", category: "Ambiental" },
-  { id: "alg-pelo-gato", name: "Pelo / Epitélio de Gato", defaultReaction: "Rinite / Asma / Urticária de contato", category: "Ambiental" },
-  { id: "alg-barata", name: "Antígenos de Barata", defaultReaction: "Rinite / Exacerbação de asma", category: "Ambiental" },
-  { id: "alg-fumaca-poluicao", name: "Fumaça / Odores Fortes / Poluição", defaultReaction: "Irritação nasal / Tosse", category: "Ambiental" },
+  {
+    id: "alg-poeira-acaros",
+    name: "Poeira Doméstica / Ácaros",
+    defaultReaction: "Rinite alérgica / Asma",
+    category: "Ambiental",
+  },
+  {
+    id: "alg-mofo-fungos",
+    name: "Mofo / Fungos (Umidade)",
+    defaultReaction: "Rinite alérgica / Broncoespasmo",
+    category: "Ambiental",
+  },
+  {
+    id: "alg-polen",
+    name: "Pólen (Gramíneas e Árvores)",
+    defaultReaction: "Rinoconjuntivite alérgica",
+    category: "Ambiental",
+  },
+  {
+    id: "alg-pelo-cao",
+    name: "Pelo / Epitélio de Cão",
+    defaultReaction: "Rinite / Conjuntivite alérgica",
+    category: "Ambiental",
+  },
+  {
+    id: "alg-pelo-gato",
+    name: "Pelo / Epitélio de Gato",
+    defaultReaction: "Rinite / Asma / Urticária de contato",
+    category: "Ambiental",
+  },
+  {
+    id: "alg-barata",
+    name: "Antígenos de Barata",
+    defaultReaction: "Rinite / Exacerbação de asma",
+    category: "Ambiental",
+  },
+  {
+    id: "alg-fumaca-poluicao",
+    name: "Fumaça / Odores Fortes / Poluição",
+    defaultReaction: "Irritação nasal / Tosse",
+    category: "Ambiental",
+  },
 
   // =========================================================================
   // Insetos
   // =========================================================================
-  { id: "alg-abelha-vespa", name: "Picada de Abelha / Vespa (Marimbondo)", defaultReaction: "Edema extenso / Anafilaxia", category: "Inseto" },
-  { id: "alg-formiga", name: "Picada de Formiga (Lava-pés / Solenopsis)", defaultReaction: "Pústula local / Urticária / Anafilaxia", category: "Inseto" },
-  { id: "alg-pernilongo-mosquito", name: "Picada de Mosquito / Pernilongo (Estrófulo)", defaultReaction: "Pápulas pruriginosas (prurigo estrófulo)", category: "Inseto" },
-  { id: "alg-pulga", name: "Picada de Pulga", defaultReaction: "Pápulas pruriginosas", category: "Inseto" },
+  {
+    id: "alg-abelha-vespa",
+    name: "Picada de Abelha / Vespa (Marimbondo)",
+    defaultReaction: "Edema extenso / Anafilaxia",
+    category: "Inseto",
+  },
+  {
+    id: "alg-formiga",
+    name: "Picada de Formiga (Lava-pés / Solenopsis)",
+    defaultReaction: "Pústula local / Urticária / Anafilaxia",
+    category: "Inseto",
+  },
+  {
+    id: "alg-pernilongo-mosquito",
+    name: "Picada de Mosquito / Pernilongo (Estrófulo)",
+    defaultReaction: "Pápulas pruriginosas (prurigo estrófulo)",
+    category: "Inseto",
+  },
+  {
+    id: "alg-pulga",
+    name: "Picada de Pulga",
+    defaultReaction: "Pápulas pruriginosas",
+    category: "Inseto",
+  },
 
   // =========================================================================
   // Contato
   // =========================================================================
-  { id: "alg-latex", name: "Látex (Borracha Natural)", defaultReaction: "Urticária de contato / Dermatite / Anafilaxia", category: "Contato" },
-  { id: "alg-niquel", name: "Níquel (Bijuterias e Metais)", defaultReaction: "Dermatite de contato eczematosa", category: "Contato" },
-  { id: "alg-fragrancias-perfumes", name: "Fragrâncias / Perfumes", defaultReaction: "Dermatite de contato / Rinite", category: "Contato" },
-  { id: "alg-esmalte-tolueno", name: "Esmaltes / Formaldeído / Tolueno", defaultReaction: "Dermatite palpebral e cervical", category: "Contato" },
-  { id: "alg-tintura-cabelo", name: "Tintura Capilar (Parafenilenodiamina — PPD)", defaultReaction: "Dermatite de contato em couro cabeludo", category: "Contato" },
-  { id: "alg-esparadrapo-adesivo", name: "Esparadrapo / Adesivos Médicos (Colofônia)", defaultReaction: "Eritema e prurido local", category: "Contato" },
-  { id: "alg-produtos-limpeza", name: "Produtos de Limpeza / Detergentes", defaultReaction: "Dermatite irritativa / de contato nas mãos", category: "Contato" },
+  {
+    id: "alg-latex",
+    name: "Látex (Borracha Natural)",
+    defaultReaction: "Urticária de contato / Dermatite / Anafilaxia",
+    category: "Contato",
+  },
+  {
+    id: "alg-niquel",
+    name: "Níquel (Bijuterias e Metais)",
+    defaultReaction: "Dermatite de contato eczematosa",
+    category: "Contato",
+  },
+  {
+    id: "alg-fragrancias-perfumes",
+    name: "Fragrâncias / Perfumes",
+    defaultReaction: "Dermatite de contato / Rinite",
+    category: "Contato",
+  },
+  {
+    id: "alg-esmalte-tolueno",
+    name: "Esmaltes / Formaldeído / Tolueno",
+    defaultReaction: "Dermatite palpebral e cervical",
+    category: "Contato",
+  },
+  {
+    id: "alg-tintura-cabelo",
+    name: "Tintura Capilar (Parafenilenodiamina — PPD)",
+    defaultReaction: "Dermatite de contato em couro cabeludo",
+    category: "Contato",
+  },
+  {
+    id: "alg-esparadrapo-adesivo",
+    name: "Esparadrapo / Adesivos Médicos (Colofônia)",
+    defaultReaction: "Eritema e prurido local",
+    category: "Contato",
+  },
+  {
+    id: "alg-produtos-limpeza",
+    name: "Produtos de Limpeza / Detergentes",
+    defaultReaction: "Dermatite irritativa / de contato nas mãos",
+    category: "Contato",
+  },
 ];
 
 export const BR_CONDITIONS_CATALOG: readonly BrConditionCatalogItem[] = [
   // =========================================================================
   // Cardiovascular
   // =========================================================================
-  { id: "cond-has", name: "Hipertensão Arterial Sistêmica", cid10Code: "I10", category: "Cardiovascular" },
+  {
+    id: "cond-has",
+    name: "Hipertensão Arterial Sistêmica",
+    cid10Code: "I10",
+    category: "Cardiovascular",
+  },
   { id: "cond-ic", name: "Insuficiência Cardíaca", cid10Code: "I50.9", category: "Cardiovascular" },
   { id: "cond-fa", name: "Fibrilação Atrial", cid10Code: "I48", category: "Cardiovascular" },
-  { id: "cond-dac", name: "Doença Arterial Coronariana Crônica", cid10Code: "I25.9", category: "Cardiovascular" },
-  { id: "cond-ivc", name: "Insuficiência Venosa Crônica (Varizes)", cid10Code: "I87.2", category: "Cardiovascular" },
-  { id: "cond-avc-previo", name: "Sequela de Acidente Vascular Cerebral", cid10Code: "I69.4", category: "Cardiovascular" },
+  {
+    id: "cond-dac",
+    name: "Doença Arterial Coronariana Crônica",
+    cid10Code: "I25.9",
+    category: "Cardiovascular",
+  },
+  {
+    id: "cond-ivc",
+    name: "Insuficiência Venosa Crônica (Varizes)",
+    cid10Code: "I87.2",
+    category: "Cardiovascular",
+  },
+  {
+    id: "cond-avc-previo",
+    name: "Sequela de Acidente Vascular Cerebral",
+    cid10Code: "I69.4",
+    category: "Cardiovascular",
+  },
 
   // =========================================================================
   // Endócrino e Metabólico
   // =========================================================================
-  { id: "cond-dm2", name: "Diabetes Mellitus Tipo 2", cid10Code: "E11", category: "Endócrino e Metabólico" },
-  { id: "cond-dm1", name: "Diabetes Mellitus Tipo 1", cid10Code: "E10", category: "Endócrino e Metabólico" },
-  { id: "cond-hipotireoidismo", name: "Hipotireoidismo", cid10Code: "E03.9", category: "Endócrino e Metabólico" },
-  { id: "cond-hipertireoidismo", name: "Hipertireoidismo", cid10Code: "E05.9", category: "Endócrino e Metabólico" },
-  { id: "cond-dislipidemia", name: "Dislipidemia", cid10Code: "E78.5", category: "Endócrino e Metabólico" },
-  { id: "cond-obesidade", name: "Obesidade", cid10Code: "E66.9", category: "Endócrino e Metabólico" },
-  { id: "cond-hiperuricemia-gota", name: "Gota / Hiperuricemia", cid10Code: "M10.9", category: "Endócrino e Metabólico" },
-  { id: "cond-esteatose-hepatica", name: "Esteatose Hepática Não Alcoólica", cid10Code: "K76.0", category: "Endócrino e Metabólico" },
-  { id: "cond-sop", name: "Síndrome dos Ovários Policísticos (SOP)", cid10Code: "E28.2", category: "Endócrino e Metabólico" },
+  {
+    id: "cond-dm2",
+    name: "Diabetes Mellitus Tipo 2",
+    cid10Code: "E11",
+    category: "Endócrino e Metabólico",
+  },
+  {
+    id: "cond-dm1",
+    name: "Diabetes Mellitus Tipo 1",
+    cid10Code: "E10",
+    category: "Endócrino e Metabólico",
+  },
+  {
+    id: "cond-hipotireoidismo",
+    name: "Hipotireoidismo",
+    cid10Code: "E03.9",
+    category: "Endócrino e Metabólico",
+  },
+  {
+    id: "cond-hipertireoidismo",
+    name: "Hipertireoidismo",
+    cid10Code: "E05.9",
+    category: "Endócrino e Metabólico",
+  },
+  {
+    id: "cond-dislipidemia",
+    name: "Dislipidemia",
+    cid10Code: "E78.5",
+    category: "Endócrino e Metabólico",
+  },
+  {
+    id: "cond-obesidade",
+    name: "Obesidade",
+    cid10Code: "E66.9",
+    category: "Endócrino e Metabólico",
+  },
+  {
+    id: "cond-hiperuricemia-gota",
+    name: "Gota / Hiperuricemia",
+    cid10Code: "M10.9",
+    category: "Endócrino e Metabólico",
+  },
+  {
+    id: "cond-esteatose-hepatica",
+    name: "Esteatose Hepática Não Alcoólica",
+    cid10Code: "K76.0",
+    category: "Endócrino e Metabólico",
+  },
+  {
+    id: "cond-sop",
+    name: "Síndrome dos Ovários Policísticos (SOP)",
+    cid10Code: "E28.2",
+    category: "Endócrino e Metabólico",
+  },
 
   // =========================================================================
   // Alergologia, Imunologia e Respiratório
   // =========================================================================
-  { id: "cond-asma", name: "Asma Brônquica", cid10Code: "J45", category: "Respiratório e Alergologia" },
-  { id: "cond-rinite-alergica", name: "Rinite Alérgica", cid10Code: "J30.4", category: "Respiratório e Alergologia" },
-  { id: "cond-rinossinusite-cronica", name: "Rinossinusite Crônica", cid10Code: "J32.9", category: "Respiratório e Alergologia" },
-  { id: "cond-dermatite-atopica", name: "Dermatite Atópica", cid10Code: "L20", category: "Respiratório e Alergologia" },
-  { id: "cond-urticaria-cronica", name: "Urticária Crônica", cid10Code: "L50.8", category: "Respiratório e Alergologia" },
-  { id: "cond-dermatite-contato", name: "Dermatite Alérgica de Contato", cid10Code: "L23.9", category: "Respiratório e Alergologia" },
-  { id: "cond-conjuntivite-alergica", name: "Conjuntivite Alérgica", cid10Code: "H10.1", category: "Respiratório e Alergologia" },
-  { id: "cond-dpoc", name: "DPOC (Doença Pulmonar Obstrutiva Crônica)", cid10Code: "J44.9", category: "Respiratório e Alergologia" },
-  { id: "cond-alergia-alimentar", name: "Alergia Alimentar", cid10Code: "T78.1", category: "Respiratório e Alergologia" },
+  {
+    id: "cond-asma",
+    name: "Asma Brônquica",
+    cid10Code: "J45",
+    category: "Respiratório e Alergologia",
+  },
+  {
+    id: "cond-rinite-alergica",
+    name: "Rinite Alérgica",
+    cid10Code: "J30.4",
+    category: "Respiratório e Alergologia",
+  },
+  {
+    id: "cond-rinossinusite-cronica",
+    name: "Rinossinusite Crônica",
+    cid10Code: "J32.9",
+    category: "Respiratório e Alergologia",
+  },
+  {
+    id: "cond-dermatite-atopica",
+    name: "Dermatite Atópica",
+    cid10Code: "L20",
+    category: "Respiratório e Alergologia",
+  },
+  {
+    id: "cond-urticaria-cronica",
+    name: "Urticária Crônica",
+    cid10Code: "L50.8",
+    category: "Respiratório e Alergologia",
+  },
+  {
+    id: "cond-dermatite-contato",
+    name: "Dermatite Alérgica de Contato",
+    cid10Code: "L23.9",
+    category: "Respiratório e Alergologia",
+  },
+  {
+    id: "cond-conjuntivite-alergica",
+    name: "Conjuntivite Alérgica",
+    cid10Code: "H10.1",
+    category: "Respiratório e Alergologia",
+  },
+  {
+    id: "cond-dpoc",
+    name: "DPOC (Doença Pulmonar Obstrutiva Crônica)",
+    cid10Code: "J44.9",
+    category: "Respiratório e Alergologia",
+  },
+  {
+    id: "cond-alergia-alimentar",
+    name: "Alergia Alimentar",
+    cid10Code: "T78.1",
+    category: "Respiratório e Alergologia",
+  },
 
   // =========================================================================
   // Gastrointestinal
   // =========================================================================
-  { id: "cond-drge", name: "Doença do Refluxo Gastroesofágico (DRGE)", cid10Code: "K21", category: "Gastrointestinal" },
-  { id: "cond-gastrite-cronica", name: "Gastrite Crônica", cid10Code: "K29.5", category: "Gastrointestinal" },
-  { id: "cond-sii", name: "Síndrome do Intestino Irritável", cid10Code: "K58.9", category: "Gastrointestinal" },
-  { id: "cond-colelitiase", name: "Colelitíase (Cálculo Biliar)", cid10Code: "K80.2", category: "Gastrointestinal" },
+  {
+    id: "cond-drge",
+    name: "Doença do Refluxo Gastroesofágico (DRGE)",
+    cid10Code: "K21",
+    category: "Gastrointestinal",
+  },
+  {
+    id: "cond-gastrite-cronica",
+    name: "Gastrite Crônica",
+    cid10Code: "K29.5",
+    category: "Gastrointestinal",
+  },
+  {
+    id: "cond-sii",
+    name: "Síndrome do Intestino Irritável",
+    cid10Code: "K58.9",
+    category: "Gastrointestinal",
+  },
+  {
+    id: "cond-colelitiase",
+    name: "Colelitíase (Cálculo Biliar)",
+    cid10Code: "K80.2",
+    category: "Gastrointestinal",
+  },
 
   // =========================================================================
   // Neurologia e Saúde Mental
   // =========================================================================
-  { id: "cond-enxaqueca", name: "Enxaqueca", cid10Code: "G43.9", category: "Neurologia e Saúde Mental" },
-  { id: "cond-tag", name: "Transtorno de Ansiedade Generalizada", cid10Code: "F41.1", category: "Neurologia e Saúde Mental" },
-  { id: "cond-depressao", name: "Episódio Depressivo", cid10Code: "F32.9", category: "Neurologia e Saúde Mental" },
-  { id: "cond-insonia", name: "Insônia", cid10Code: "G47.0", category: "Neurologia e Saúde Mental" },
-  { id: "cond-epilepsia", name: "Epilepsia", cid10Code: "G40.9", category: "Neurologia e Saúde Mental" },
-  { id: "cond-tdah", name: "Transtorno de Déficit de Atenção e Hiperatividade (TDAH)", cid10Code: "F90.0", category: "Neurologia e Saúde Mental" },
+  {
+    id: "cond-enxaqueca",
+    name: "Enxaqueca",
+    cid10Code: "G43.9",
+    category: "Neurologia e Saúde Mental",
+  },
+  {
+    id: "cond-tag",
+    name: "Transtorno de Ansiedade Generalizada",
+    cid10Code: "F41.1",
+    category: "Neurologia e Saúde Mental",
+  },
+  {
+    id: "cond-depressao",
+    name: "Episódio Depressivo",
+    cid10Code: "F32.9",
+    category: "Neurologia e Saúde Mental",
+  },
+  {
+    id: "cond-insonia",
+    name: "Insônia",
+    cid10Code: "G47.0",
+    category: "Neurologia e Saúde Mental",
+  },
+  {
+    id: "cond-epilepsia",
+    name: "Epilepsia",
+    cid10Code: "G40.9",
+    category: "Neurologia e Saúde Mental",
+  },
+  {
+    id: "cond-tdah",
+    name: "Transtorno de Déficit de Atenção e Hiperatividade (TDAH)",
+    cid10Code: "F90.0",
+    category: "Neurologia e Saúde Mental",
+  },
 
   // =========================================================================
   // Musculoesquelético
   // =========================================================================
-  { id: "cond-osteoartrite", name: "Osteoartrite (Artrose)", cid10Code: "M19.9", category: "Musculoesquelético" },
-  { id: "cond-lombalgia-cronica", name: "Lombalgia Crônica", cid10Code: "M54.5", category: "Musculoesquelético" },
-  { id: "cond-osteoporose", name: "Osteoporose", cid10Code: "M81.9", category: "Musculoesquelético" },
-  { id: "cond-fibromialgia", name: "Fibromialgia", cid10Code: "M79.7", category: "Musculoesquelético" },
-  { id: "cond-artrite-reumatoide", name: "Artrite Reumatoide", cid10Code: "M06.9", category: "Musculoesquelético" },
+  {
+    id: "cond-osteoartrite",
+    name: "Osteoartrite (Artrose)",
+    cid10Code: "M19.9",
+    category: "Musculoesquelético",
+  },
+  {
+    id: "cond-lombalgia-cronica",
+    name: "Lombalgia Crônica",
+    cid10Code: "M54.5",
+    category: "Musculoesquelético",
+  },
+  {
+    id: "cond-osteoporose",
+    name: "Osteoporose",
+    cid10Code: "M81.9",
+    category: "Musculoesquelético",
+  },
+  {
+    id: "cond-fibromialgia",
+    name: "Fibromialgia",
+    cid10Code: "M79.7",
+    category: "Musculoesquelético",
+  },
+  {
+    id: "cond-artrite-reumatoide",
+    name: "Artrite Reumatoide",
+    cid10Code: "M06.9",
+    category: "Musculoesquelético",
+  },
 
   // =========================================================================
   // Renal, Hematológico, Dermatológico e Saúde da Mulher
   // =========================================================================
-  { id: "cond-drc", name: "Doença Renal Crônica", cid10Code: "N18.9", category: "Renal e Urológico" },
-  { id: "cond-nefrolitiase", name: "Nefrolitíase (Cálculo Renal)", cid10Code: "N20.0", category: "Renal e Urológico" },
-  { id: "cond-hpb", name: "Hiperplasia Prostática Benigna (HPB)", cid10Code: "N40", category: "Renal e Urológico" },
-  { id: "cond-anemia-ferropriva", name: "Anemia Ferropriva", cid10Code: "D50.9", category: "Hematológico" },
+  {
+    id: "cond-drc",
+    name: "Doença Renal Crônica",
+    cid10Code: "N18.9",
+    category: "Renal e Urológico",
+  },
+  {
+    id: "cond-nefrolitiase",
+    name: "Nefrolitíase (Cálculo Renal)",
+    cid10Code: "N20.0",
+    category: "Renal e Urológico",
+  },
+  {
+    id: "cond-hpb",
+    name: "Hiperplasia Prostática Benigna (HPB)",
+    cid10Code: "N40",
+    category: "Renal e Urológico",
+  },
+  {
+    id: "cond-anemia-ferropriva",
+    name: "Anemia Ferropriva",
+    cid10Code: "D50.9",
+    category: "Hematológico",
+  },
   { id: "cond-psoriase", name: "Psoríase", cid10Code: "L40.9", category: "Dermatológico" },
-  { id: "cond-gestacao", name: "Gestação em Acompanhamento (Pré-Natal)", cid10Code: "Z34.9", category: "Saúde da Mulher" },
-  { id: "cond-endometriose", name: "Endometriose", cid10Code: "N80.9", category: "Saúde da Mulher" },
+  {
+    id: "cond-gestacao",
+    name: "Gestação em Acompanhamento (Pré-Natal)",
+    cid10Code: "Z34.9",
+    category: "Saúde da Mulher",
+  },
+  {
+    id: "cond-endometriose",
+    name: "Endometriose",
+    cid10Code: "N80.9",
+    category: "Saúde da Mulher",
+  },
 ];
 
 const MEDICATIONS_INDEX = buildSearchIndex(
@@ -2462,30 +3059,18 @@ const CONDITIONS_INDEX = buildSearchIndex(
   (item) => [item.cid10Code, item.category],
 );
 
-export function searchMedications(
-  query: string,
-  limit = 10,
-): readonly BrMedicationCatalogItem[] {
+export function searchMedications(query: string, limit = 10): readonly BrMedicationCatalogItem[] {
   return runIndexedSearch(MEDICATIONS_INDEX, query, limit);
 }
 
-export function searchExams(
-  query: string,
-  limit = 10,
-): readonly BrExamCatalogItem[] {
+export function searchExams(query: string, limit = 10): readonly BrExamCatalogItem[] {
   return runIndexedSearch(EXAMS_INDEX, query, limit);
 }
 
-export function searchAllergens(
-  query: string,
-  limit = 10,
-): readonly BrAllergenCatalogItem[] {
+export function searchAllergens(query: string, limit = 10): readonly BrAllergenCatalogItem[] {
   return runIndexedSearch(ALLERGENS_INDEX, query, limit);
 }
 
-export function searchConditions(
-  query: string,
-  limit = 10,
-): readonly BrConditionCatalogItem[] {
+export function searchConditions(query: string, limit = 10): readonly BrConditionCatalogItem[] {
   return runIndexedSearch(CONDITIONS_INDEX, query, limit);
 }

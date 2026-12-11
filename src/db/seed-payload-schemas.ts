@@ -15,14 +15,19 @@ export interface PayloadSchemaSeed {
 
 /** Every clinical form key the repository ships: the medical forms, and the isolated psychology record. */
 export const SHIPPED_PAYLOAD_SCHEMAS: readonly PayloadSchemaSeed[] = [
-  ...MEDICAL_FORM_KEYS.map((formKey) => ({ key: MEDICAL_PAYLOAD_SCHEMA_KEYS[formKey], recordDomain: "MEDICAL" as const })),
+  ...MEDICAL_FORM_KEYS.map((formKey) => ({
+    key: MEDICAL_PAYLOAD_SCHEMA_KEYS[formKey],
+    recordDomain: "MEDICAL" as const,
+  })),
   { key: PSYCHOLOGY_PAYLOAD_SCHEMA_KEY, recordDomain: "PSYCHOLOGY" },
 ];
 
 /** A shipped key already stored under another record domain: specialties may point at it. */
 export class PayloadSchemaDomainChangeError extends Error {
   constructor(keys: readonly string[]) {
-    super(`Payload schema keys cannot change their record domain: ${keys.join(", ")}. Ship a new key instead.`);
+    super(
+      `Payload schema keys cannot change their record domain: ${keys.join(", ")}. Ship a new key instead.`,
+    );
     this.name = "PayloadSchemaDomainChangeError";
   }
 }
@@ -57,7 +62,9 @@ export async function syncPayloadSchemas(
         ),
       );
     const domainByKey = new Map(stored.map((row) => [row.key, row.recordDomain]));
-    const moved = seeds.filter((seed) => domainByKey.get(seed.key) !== seed.recordDomain).map((seed) => seed.key);
+    const moved = seeds
+      .filter((seed) => domainByKey.get(seed.key) !== seed.recordDomain)
+      .map((seed) => seed.key);
     if (moved.length > 0) {
       throw new PayloadSchemaDomainChangeError(moved);
     }

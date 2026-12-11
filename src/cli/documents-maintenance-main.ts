@@ -52,7 +52,8 @@ async function main(): Promise<void> {
   try {
     process.exitCode = await runDocumentsMaintenance(process.argv.slice(2), deps);
   } catch (error: unknown) {
-    const detail = error instanceof MissingOwnerCredentialsError ? error.message : describeError(error);
+    const detail =
+      error instanceof MissingOwnerCredentialsError ? error.message : describeError(error);
     process.stderr.write(`Documents maintenance failed: ${detail}\n`);
     process.exitCode = 1;
   } finally {

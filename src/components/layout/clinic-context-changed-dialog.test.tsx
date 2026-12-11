@@ -21,7 +21,8 @@ function stubClinicGuardedApi(): { readonly sentClinicIds: Array<string | null> 
           {
             error: {
               code: "CLINIC_CONTEXT_CHANGED",
-              message: "A clínica ativa foi alterada em outra aba. Recarregue a página para continuar.",
+              message:
+                "A clínica ativa foi alterada em outra aba. Recarregue a página para continuar.",
             },
           },
           { status: 409 },

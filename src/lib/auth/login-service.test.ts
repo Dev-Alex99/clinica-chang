@@ -10,7 +10,11 @@ import { updateAdminUser } from "@/lib/admin/users-service";
 import { MFA_MAX_ATTEMPTS } from "@/lib/auth/mfa/attempt-limiter";
 import { confirmMfaEnrollment, startMfaEnrollment } from "@/lib/auth/mfa/mfa-service";
 import type { MfaDependencies } from "@/lib/auth/mfa/mfa-service";
-import { createMfaTestDependencies, createTestClock, insertStaffUser } from "@/lib/auth/mfa/test-fixtures";
+import {
+  createMfaTestDependencies,
+  createTestClock,
+  insertStaffUser,
+} from "@/lib/auth/mfa/test-fixtures";
 import type { StaffFixture } from "@/lib/auth/mfa/test-fixtures";
 import { decodeBase32, totpCodeAt } from "@/lib/auth/mfa/totp";
 import { getSessionActor, lockSession } from "@/lib/auth/session";
@@ -19,7 +23,10 @@ import { loginWithPassword } from "./login-service";
 import type { PasswordLoginInput } from "./login-service";
 import { legacyClinicScope } from "@/test/test-clinic";
 
-const clientMeta: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-login-service" };
+const clientMeta: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-login-service",
+};
 
 describe("password login with a second factor", () => {
   let pool: Pool;
@@ -84,7 +91,9 @@ describe("password login with a second factor", () => {
       kind: "MFA_INVALID",
     });
     // A wrong password never reveals that the account has a second factor.
-    expect(await login(user, { password: "senha-errada-123" })).toEqual({ kind: "INVALID_CREDENTIALS" });
+    expect(await login(user, { password: "senha-errada-123" })).toEqual({
+      kind: "INVALID_CREDENTIALS",
+    });
 
     expect(await activeSessionCount(user.id)).toBe(0);
     expect(await auditActionsFor(user.id)).toContain("MFA_VERIFICATION_FAILED");
@@ -116,7 +125,11 @@ describe("password login with a second factor", () => {
     const wrongCode = totpCodeAt(key, clock.unixSeconds() - 600);
 
     let outcome = await login(user, { totpCode: wrongCode });
-    for (let attempt = 1; attempt < MFA_MAX_ATTEMPTS && outcome.kind === "MFA_INVALID"; attempt += 1) {
+    for (
+      let attempt = 1;
+      attempt < MFA_MAX_ATTEMPTS && outcome.kind === "MFA_INVALID";
+      attempt += 1
+    ) {
       outcome = await login(user, { totpCode: wrongCode });
     }
     const blocked = await login(user, { totpCode: totpCodeAt(key, clock.unixSeconds()) });
@@ -157,7 +170,13 @@ describe("password login with a second factor", () => {
     const { user: owner } = await enrolledUser(["SECRETARY"]);
     const temporaryPassword = "Temporaria-2026!";
 
-    await updateAdminUser(legacyClinicScope(db), admin.actor, owner.id, { newPassword: temporaryPassword }, clientMeta);
+    await updateAdminUser(
+      legacyClinicScope(db),
+      admin.actor,
+      owner.id,
+      { newPassword: temporaryPassword },
+      clientMeta,
+    );
 
     expect(await login(owner, { password: temporaryPassword })).toEqual({ kind: "MFA_REQUIRED" });
     expect(await activeSessionCount(owner.id)).toBe(0);
@@ -196,6 +215,8 @@ describe("password login with a second factor", () => {
       throw new Error(`expected SUCCESS, got ${outcome.kind}`);
     }
     expect(outcome.mfaSetupRequired).toBe(false);
-    expect(await getSessionActor(outcome.session.token, { db })).toMatchObject({ userId: doctor.id });
+    expect(await getSessionActor(outcome.session.token, { db })).toMatchObject({
+      userId: doctor.id,
+    });
   });
 });

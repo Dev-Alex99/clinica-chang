@@ -16,7 +16,10 @@ import { examOrderIdParamSchema, ExamOrderNotFoundError } from "./exam-orders-se
  * result the doctor reviewed counts only on the clinic day of the review ("Marcar como revisado"),
  * never an old one.
  */
-function isReviewableResult(order: { readonly status: string; readonly reviewedAt: Date | null }, now: Date): boolean {
+function isReviewableResult(
+  order: { readonly status: string; readonly reviewedAt: Date | null },
+  now: Date,
+): boolean {
   if (order.status === "RESULT_RECEIVED") {
     return true;
   }
@@ -76,11 +79,19 @@ export async function openExamResultForReview(
       throw new ExamOrderNotFoundError(examOrderId);
     }
     const isOwnResult = order.requestedBy === professionalId && isReviewableResult(order, now);
-    if (isOwnResult && (await resolveChartAccess(tx, actor, order.patientId, now)).basis === "NONE") {
+    if (
+      isOwnResult &&
+      (await resolveChartAccess(tx, actor, order.patientId, now)).basis === "NONE"
+    ) {
       await insertChartAccessGrant(
         tx,
         actor,
-        { professionalId, patientId: order.patientId, reasonCode: "EXAM_RESULT_REVIEW", reasonNote: null },
+        {
+          professionalId,
+          patientId: order.patientId,
+          reasonCode: "EXAM_RESULT_REVIEW",
+          reasonNote: null,
+        },
         clientMeta,
         now,
         { examOrderId },

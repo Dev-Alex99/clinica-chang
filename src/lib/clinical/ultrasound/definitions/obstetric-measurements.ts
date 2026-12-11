@@ -22,11 +22,46 @@ interface FetalCode {
 }
 
 const FETAL_CODES = {
-  bpd: { labelPt: "Diâmetro biparietal (DBP)", observationCode: "USG_FETAL_BPD", ucum: "mm", decimals: 1, minPlausible: 5, maxPlausible: 120 },
-  hc: { labelPt: "Circunferência cefálica (CC)", observationCode: "USG_FETAL_HC", ucum: "mm", decimals: 1, minPlausible: 20, maxPlausible: 450 },
-  ac: { labelPt: "Circunferência abdominal (CA)", observationCode: "USG_FETAL_AC", ucum: "mm", decimals: 1, minPlausible: 20, maxPlausible: 500 },
-  fl: { labelPt: "Comprimento do fêmur (CF)", observationCode: "USG_FETAL_FL", ucum: "mm", decimals: 1, minPlausible: 2, maxPlausible: 100 },
-  humerus: { labelPt: "Comprimento do úmero", observationCode: "USG_FETAL_HUMERUS", ucum: "mm", decimals: 1, minPlausible: 2, maxPlausible: 90 },
+  bpd: {
+    labelPt: "Diâmetro biparietal (DBP)",
+    observationCode: "USG_FETAL_BPD",
+    ucum: "mm",
+    decimals: 1,
+    minPlausible: 5,
+    maxPlausible: 120,
+  },
+  hc: {
+    labelPt: "Circunferência cefálica (CC)",
+    observationCode: "USG_FETAL_HC",
+    ucum: "mm",
+    decimals: 1,
+    minPlausible: 20,
+    maxPlausible: 450,
+  },
+  ac: {
+    labelPt: "Circunferência abdominal (CA)",
+    observationCode: "USG_FETAL_AC",
+    ucum: "mm",
+    decimals: 1,
+    minPlausible: 20,
+    maxPlausible: 500,
+  },
+  fl: {
+    labelPt: "Comprimento do fêmur (CF)",
+    observationCode: "USG_FETAL_FL",
+    ucum: "mm",
+    decimals: 1,
+    minPlausible: 2,
+    maxPlausible: 100,
+  },
+  humerus: {
+    labelPt: "Comprimento do úmero",
+    observationCode: "USG_FETAL_HUMERUS",
+    ucum: "mm",
+    decimals: 1,
+    minPlausible: 2,
+    maxPlausible: 90,
+  },
   gestational_sac: {
     labelPt: "Diâmetro médio do saco gestacional",
     observationCode: "USG_GESTATIONAL_SAC_MSD",
@@ -35,8 +70,22 @@ const FETAL_CODES = {
     minPlausible: 1,
     maxPlausible: 100,
   },
-  crl: { labelPt: "Comprimento cabeça-nádega (CCN)", observationCode: "USG_FETAL_CRL", ucum: "mm", decimals: 1, minPlausible: 1, maxPlausible: 100 },
-  nt: { labelPt: "Translucência nucal (TN)", observationCode: "USG_FETAL_NT", ucum: "mm", decimals: 1, minPlausible: 0.1, maxPlausible: 15 },
+  crl: {
+    labelPt: "Comprimento cabeça-nádega (CCN)",
+    observationCode: "USG_FETAL_CRL",
+    ucum: "mm",
+    decimals: 1,
+    minPlausible: 1,
+    maxPlausible: 100,
+  },
+  nt: {
+    labelPt: "Translucência nucal (TN)",
+    observationCode: "USG_FETAL_NT",
+    ucum: "mm",
+    decimals: 1,
+    minPlausible: 0.1,
+    maxPlausible: 15,
+  },
   fhr: {
     labelPt: "Frequência cardíaca fetal (BCF)",
     observationCode: "USG_FETAL_HEART_RATE",
@@ -53,7 +102,14 @@ const FETAL_CODES = {
     minPlausible: 5,
     maxPlausible: 70,
   },
-  cisterna_magna: { labelPt: "Cisterna magna", observationCode: "USG_FETAL_CISTERNA_MAGNA", ucum: "mm", decimals: 1, minPlausible: 0.5, maxPlausible: 20 },
+  cisterna_magna: {
+    labelPt: "Cisterna magna",
+    observationCode: "USG_FETAL_CISTERNA_MAGNA",
+    ucum: "mm",
+    decimals: 1,
+    minPlausible: 0.5,
+    maxPlausible: 20,
+  },
   lateral_ventricle: {
     labelPt: "Átrio do ventrículo lateral",
     observationCode: "USG_FETAL_LATERAL_VENTRICLE",
@@ -62,7 +118,14 @@ const FETAL_CODES = {
     minPlausible: 1,
     maxPlausible: 40,
   },
-  nuchal_fold: { labelPt: "Prega nucal", observationCode: "USG_FETAL_NUCHAL_FOLD", ucum: "mm", decimals: 1, minPlausible: 0.5, maxPlausible: 20 },
+  nuchal_fold: {
+    labelPt: "Prega nucal",
+    observationCode: "USG_FETAL_NUCHAL_FOLD",
+    ucum: "mm",
+    decimals: 1,
+    minPlausible: 0.5,
+    maxPlausible: 20,
+  },
   dvp: {
     labelPt: "Maior bolsão vertical de líquido amniótico",
     observationCode: "USG_AMNIOTIC_DVP",
@@ -173,11 +236,36 @@ export const PRESENTATION_CLASSIFICATION: Definition["classifications"][number] 
   labelPt: "Situação e apresentação",
   groupId: FETUS_GROUP.id,
   categories: [
-    { code: "CEPHALIC", labelPt: "Cefálica", descriptionPt: "Situação longitudinal, apresentação cefálica.", recommendationPt: null },
-    { code: "BREECH", labelPt: "Pélvica", descriptionPt: "Situação longitudinal, apresentação pélvica.", recommendationPt: null },
-    { code: "TRANSVERSE", labelPt: "Córmica", descriptionPt: "Situação transversa, apresentação córmica.", recommendationPt: null },
-    { code: "OBLIQUE", labelPt: "Oblíqua", descriptionPt: "Situação oblíqua.", recommendationPt: null },
-    { code: "VARIABLE", labelPt: "Variável", descriptionPt: "Situação e apresentação variáveis no momento do exame.", recommendationPt: null },
+    {
+      code: "CEPHALIC",
+      labelPt: "Cefálica",
+      descriptionPt: "Situação longitudinal, apresentação cefálica.",
+      recommendationPt: null,
+    },
+    {
+      code: "BREECH",
+      labelPt: "Pélvica",
+      descriptionPt: "Situação longitudinal, apresentação pélvica.",
+      recommendationPt: null,
+    },
+    {
+      code: "TRANSVERSE",
+      labelPt: "Córmica",
+      descriptionPt: "Situação transversa, apresentação córmica.",
+      recommendationPt: null,
+    },
+    {
+      code: "OBLIQUE",
+      labelPt: "Oblíqua",
+      descriptionPt: "Situação oblíqua.",
+      recommendationPt: null,
+    },
+    {
+      code: "VARIABLE",
+      labelPt: "Variável",
+      descriptionPt: "Situação e apresentação variáveis no momento do exame.",
+      recommendationPt: null,
+    },
   ],
 };
 
@@ -188,10 +276,30 @@ export const PLACENTAL_GRADE_CLASSIFICATION: Definition["classifications"][numbe
   labelPt: "Grau placentário (Grannum)",
   groupId: null,
   categories: [
-    { code: "0", labelPt: "Grau 0", descriptionPt: "Placa basal e placa coriônica lisas, parênquima homogêneo.", recommendationPt: null },
-    { code: "I", labelPt: "Grau I", descriptionPt: "Placa coriônica com ondulações discretas e calcificações esparsas.", recommendationPt: null },
-    { code: "II", labelPt: "Grau II", descriptionPt: "Indentações da placa coriônica e calcificações na placa basal.", recommendationPt: null },
-    { code: "III", labelPt: "Grau III", descriptionPt: "Indentações até a placa basal, delimitando cotilédones, com calcificações.", recommendationPt: null },
+    {
+      code: "0",
+      labelPt: "Grau 0",
+      descriptionPt: "Placa basal e placa coriônica lisas, parênquima homogêneo.",
+      recommendationPt: null,
+    },
+    {
+      code: "I",
+      labelPt: "Grau I",
+      descriptionPt: "Placa coriônica com ondulações discretas e calcificações esparsas.",
+      recommendationPt: null,
+    },
+    {
+      code: "II",
+      labelPt: "Grau II",
+      descriptionPt: "Indentações da placa coriônica e calcificações na placa basal.",
+      recommendationPt: null,
+    },
+    {
+      code: "III",
+      labelPt: "Grau III",
+      descriptionPt: "Indentações até a placa basal, delimitando cotilédones, com calcificações.",
+      recommendationPt: null,
+    },
   ],
 };
 
@@ -202,12 +310,18 @@ export const CHORIONICITY_CLASSIFICATION: Definition["classifications"][number] 
   labelPt: "Corionicidade (gestação múltipla)",
   groupId: null,
   categories: [
-    { code: "DCDA", labelPt: "Dicoriônica e diamniótica", descriptionPt: "Duas placentas e duas cavidades amnióticas (sinal do lambda).", recommendationPt: null },
+    {
+      code: "DCDA",
+      labelPt: "Dicoriônica e diamniótica",
+      descriptionPt: "Duas placentas e duas cavidades amnióticas (sinal do lambda).",
+      recommendationPt: null,
+    },
     {
       code: "MCDA",
       labelPt: "Monocoriônica e diamniótica",
       descriptionPt: "Placenta única e duas cavidades amnióticas (sinal do T).",
-      recommendationPt: "Seguimento ultrassonográfico seriado, conforme protocolo de gestação monocoriônica.",
+      recommendationPt:
+        "Seguimento ultrassonográfico seriado, conforme protocolo de gestação monocoriônica.",
     },
     {
       code: "MCMA",

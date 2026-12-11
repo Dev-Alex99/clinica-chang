@@ -14,9 +14,20 @@ import { AuthorizationError } from "@/lib/auth/rbac";
 import type { Action } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { canAuthor, canEdit, canRead, isAuthor, listableCategories, resolveTemplateAccess } from "./template-access";
+import {
+  canAuthor,
+  canEdit,
+  canRead,
+  isAuthor,
+  listableCategories,
+  resolveTemplateAccess,
+} from "./template-access";
 import type { TemplateAccess } from "./template-access";
-import { TEMPLATE_CATEGORY_DOMAIN, parseSnippetTrigger, parseTemplateContent } from "./template-content";
+import {
+  TEMPLATE_CATEGORY_DOMAIN,
+  parseSnippetTrigger,
+  parseTemplateContent,
+} from "./template-content";
 import type { TemplateContent } from "./template-content";
 
 export const clinicalTemplateCategorySchema = z.enum(CLINICAL_TEMPLATE_CATEGORIES);
@@ -33,7 +44,11 @@ const templateTitleSchema = z
   .min(1, "Informe o título do modelo.")
   .max(160, "O título do modelo deve ter no máximo 160 caracteres.");
 
-const triggerInputSchema = z.string().max(40, "O atalho deve ter no máximo 24 caracteres.").nullable().optional();
+const triggerInputSchema = z
+  .string()
+  .max(40, "O atalho deve ter no máximo 24 caracteres.")
+  .nullable()
+  .optional();
 
 /** `content` is checked against its category's shape by the service (`templateContentSchema`). */
 export const createClinicalTemplateSchema = z.object({
@@ -51,9 +66,13 @@ export const updateClinicalTemplateSchema = z
     content: z.unknown().optional(),
     trigger: triggerInputSchema,
   })
-  .refine((value) => value.title !== undefined || value.content !== undefined || value.trigger !== undefined, {
-    message: "Nada a alterar no modelo.",
-  });
+  .refine(
+    (value) =>
+      value.title !== undefined || value.content !== undefined || value.trigger !== undefined,
+    {
+      message: "Nada a alterar no modelo.",
+    },
+  );
 
 export type UpdateClinicalTemplateInput = z.input<typeof updateClinicalTemplateSchema>;
 
@@ -140,14 +159,20 @@ function resolveActorRole(actor: AuthActor): string {
 }
 
 function denied(actor: AuthActor, action: Action, userMessagePtBr: string): AuthorizationError {
-  return new AuthorizationError({ actorId: actor.userId, resource: "clinical_records", action, userMessagePtBr });
+  return new AuthorizationError({
+    actorId: actor.userId,
+    resource: "clinical_records",
+    action,
+    userMessagePtBr,
+  });
 }
 
 const NO_ACCESS_MESSAGE =
   "Acesso negado: apenas médicos ou psicólogos com registro ativo podem gerenciar modelos clínicos.";
 const NOT_EDITABLE_MESSAGE =
   "Acesso negado: um modelo pessoal só pode ser alterado pelo autor; um modelo da clínica, pelo autor ou por um administrador.";
-const CATEGORY_DENIED_MESSAGE = "Acesso negado: esta categoria de modelo não pertence ao seu conselho profissional.";
+const CATEGORY_DENIED_MESSAGE =
+  "Acesso negado: esta categoria de modelo não pertence ao seu conselho profissional.";
 
 /** Commits the ACCESS_DENIED audit in its own transaction, so it survives the error that follows. */
 async function recordTemplateAccessDenied(
@@ -189,7 +214,12 @@ async function recordTemplateEvent(
     patientId: null,
     ipAddress: clientMeta.ipAddress,
     userAgent: clientMeta.userAgent,
-    metadata: { category: template.category, scope: template.scope, professionalId: template.professionalId, ...extra },
+    metadata: {
+      category: template.category,
+      scope: template.scope,
+      professionalId: template.professionalId,
+      ...extra,
+    },
   });
 }
 
@@ -203,7 +233,13 @@ async function requireAccess(
   const access = resolveTemplateAccess(actor);
   if (access === null) {
     if (clientMeta !== null) {
-      await recordTemplateAccessDenied(scope, actor, resourceId, clientMeta, "Actor holds no clinical council nor ADMIN");
+      await recordTemplateAccessDenied(
+        scope,
+        actor,
+        resourceId,
+        clientMeta,
+        "Actor holds no clinical council nor ADMIN",
+      );
     }
     throw denied(actor, action, NO_ACCESS_MESSAGE);
   }
@@ -219,7 +255,10 @@ function validContent(category: ClinicalTemplateCategory, content: unknown): Tem
 }
 
 /** `undefined` keeps the current shortcut; `null` or blank clears it. */
-function resolveTrigger(category: ClinicalTemplateCategory, raw: string | null | undefined): string | null | undefined {
+function resolveTrigger(
+  category: ClinicalTemplateCategory,
+  raw: string | null | undefined,
+): string | null | undefined {
   if (raw === undefined) {
     return undefined;
   }
@@ -273,7 +312,13 @@ async function loadReadable(
 ): Promise<ClinicalTemplate> {
   const row = await loadTemplate(scope, templateId);
   if (!canRead(access, row)) {
-    await recordTemplateAccessDenied(scope, actor, templateId, clientMeta, `Template not visible to actor (${action})`);
+    await recordTemplateAccessDenied(
+      scope,
+      actor,
+      templateId,
+      clientMeta,
+      `Template not visible to actor (${action})`,
+    );
     throw denied(actor, action, NOT_EDITABLE_MESSAGE);
   }
   return row;
@@ -289,7 +334,13 @@ async function loadEditable(
 ): Promise<ClinicalTemplate> {
   const row = await loadReadable(scope, actor, access, templateId, action, clientMeta);
   if (!canEdit(access, row)) {
-    await recordTemplateAccessDenied(scope, actor, templateId, clientMeta, `Template not editable by actor (${action})`);
+    await recordTemplateAccessDenied(
+      scope,
+      actor,
+      templateId,
+      clientMeta,
+      `Template not editable by actor (${action})`,
+    );
     throw denied(actor, action, NOT_EDITABLE_MESSAGE);
   }
   return row;
@@ -352,7 +403,10 @@ export async function listTemplates(
     visibility.push(eq(clinicalTemplates.professionalId, access.professionalId));
   }
   const conditions: SQL[] = [
-    inArray(clinicalTemplates.category, parsedFilters.category === undefined ? [...categories] : [parsedFilters.category]),
+    inArray(
+      clinicalTemplates.category,
+      parsedFilters.category === undefined ? [...categories] : [parsedFilters.category],
+    ),
   ];
   const visible = or(...visibility);
   if (visible !== undefined) {
@@ -360,7 +414,11 @@ export async function listTemplates(
   }
 
   const rows = await scope.run((tx) =>
-    tx.select().from(clinicalTemplates).where(and(...conditions)).orderBy(asc(clinicalTemplates.title)),
+    tx
+      .select()
+      .from(clinicalTemplates)
+      .where(and(...conditions))
+      .orderBy(asc(clinicalTemplates.title)),
   );
   return rows.filter((row) => canRead(access, row)).map((row) => toView(access, row));
 }
@@ -375,8 +433,18 @@ export async function createTemplate(
   const parsed = createClinicalTemplateSchema.parse(input);
   const access = await requireAccess(scope, actor, "create", null, clientMeta);
   if (access.professionalId === null || !canAuthor(access, parsed.category)) {
-    await recordTemplateAccessDenied(scope, actor, null, clientMeta, "Category outside the actor's council domain");
-    throw denied(actor, "create", access.professionalId === null ? NO_ACCESS_MESSAGE : CATEGORY_DENIED_MESSAGE);
+    await recordTemplateAccessDenied(
+      scope,
+      actor,
+      null,
+      clientMeta,
+      "Category outside the actor's council domain",
+    );
+    throw denied(
+      actor,
+      "create",
+      access.professionalId === null ? NO_ACCESS_MESSAGE : CATEGORY_DENIED_MESSAGE,
+    );
   }
   const content = validContent(parsed.category, parsed.content);
   const trigger = resolveTrigger(parsed.category, parsed.trigger) ?? null;
@@ -385,7 +453,14 @@ export async function createTemplate(
     scope,
     actor,
     access,
-    { professionalId: access.professionalId, category: parsed.category, scope: "PERSONAL", title: parsed.title, trigger, content },
+    {
+      professionalId: access.professionalId,
+      category: parsed.category,
+      scope: "PERSONAL",
+      title: parsed.title,
+      trigger,
+      content,
+    },
     { action: "CLINICAL_TEMPLATE_CREATED" },
     clientMeta,
   );
@@ -404,7 +479,8 @@ export async function updateTemplate(
   const access = await requireAccess(scope, actor, "update", validTemplateId, clientMeta);
   const existing = await loadEditable(scope, actor, access, validTemplateId, "update", clientMeta);
 
-  const content = parsed.content === undefined ? undefined : validContent(existing.category, parsed.content);
+  const content =
+    parsed.content === undefined ? undefined : validContent(existing.category, parsed.content);
   const trigger = resolveTrigger(existing.category, parsed.trigger);
 
   return writeWithTrigger(scope, async (tx) => {
@@ -446,7 +522,13 @@ export async function duplicateTemplate(
   const access = await requireAccess(scope, actor, "create", validTemplateId, clientMeta);
   const source = await loadReadable(scope, actor, access, validTemplateId, "create", clientMeta);
   if (access.professionalId === null || !canAuthor(access, source.category)) {
-    await recordTemplateAccessDenied(scope, actor, validTemplateId, clientMeta, "Duplicate without authoring rights");
+    await recordTemplateAccessDenied(
+      scope,
+      actor,
+      validTemplateId,
+      clientMeta,
+      "Duplicate without authoring rights",
+    );
     throw denied(actor, "create", NO_ACCESS_MESSAGE);
   }
   const content = validContent(source.category, source.content);
@@ -483,73 +565,96 @@ export async function shareTemplate(
   const source = await loadReadable(scope, actor, access, validTemplateId, "create", clientMeta);
 
   if (TEMPLATE_CATEGORY_DOMAIN[source.category] === "PSYCHOLOGY") {
-    await recordTemplateAccessDenied(scope, actor, validTemplateId, clientMeta, "Psychology templates are never shared");
+    await recordTemplateAccessDenied(
+      scope,
+      actor,
+      validTemplateId,
+      clientMeta,
+      "Psychology templates are never shared",
+    );
     throw denied(actor, "create", "Modelos de psicologia não podem ser compartilhados.");
   }
   if (!isAuthor(access, source)) {
-    await recordTemplateAccessDenied(scope, actor, validTemplateId, clientMeta, "Only the author shares a template");
+    await recordTemplateAccessDenied(
+      scope,
+      actor,
+      validTemplateId,
+      clientMeta,
+      "Only the author shares a template",
+    );
     throw denied(actor, "create", "Acesso negado: apenas o autor pode compartilhar este modelo.");
   }
   if (source.scope === "CLINIC") {
     throw new ClinicalTemplateValidationError("Este modelo já é compartilhado com a clínica.");
   }
 
-  return writeWithTrigger(scope, async (tx) => {
-    // Review I6: one clinic copy per personal template. Locking the source serializes concurrent
-    // shares, and the copy is made from the source as read under that lock; the unique index on
-    // `shared_from_template_id` is the database's backstop.
-    const [locked] = await tx
-      .select()
-      .from(clinicalTemplates)
-      .where(eq(clinicalTemplates.id, source.id))
-      .for("no key update")
-      .limit(1);
-    if (locked === undefined) {
-      throw new ClinicalTemplateNotFoundError(source.id);
-    }
-    const [alreadyShared] = await tx
-      .select()
-      .from(clinicalTemplates)
-      .where(eq(clinicalTemplates.sharedFromTemplateId, locked.id))
-      .limit(1);
-    if (alreadyShared !== undefined) {
-      return toView(access, alreadyShared);
-    }
-    const content = parseTemplateContent(locked.category, locked.content);
-    if (!content.ok) {
-      throw new ClinicalTemplateValidationError("Corrija o modelo antes de compartilhá-lo.");
-    }
-    if (locked.trigger !== null) {
-      const [clash] = await tx
-        .select({ id: clinicalTemplates.id })
+  return writeWithTrigger(
+    scope,
+    async (tx) => {
+      // Review I6: one clinic copy per personal template. Locking the source serializes concurrent
+      // shares, and the copy is made from the source as read under that lock; the unique index on
+      // `shared_from_template_id` is the database's backstop.
+      const [locked] = await tx
+        .select()
         .from(clinicalTemplates)
-        .where(and(eq(clinicalTemplates.scope, "CLINIC"), eq(clinicalTemplates.trigger, locked.trigger)))
+        .where(eq(clinicalTemplates.id, source.id))
+        .for("no key update")
         .limit(1);
-      if (clash !== undefined) {
-        throw new ClinicalTemplateValidationError(clinicTriggerTakenMessage(locked.trigger));
+      if (locked === undefined) {
+        throw new ClinicalTemplateNotFoundError(source.id);
       }
-    }
-    const [created] = await tx
-      .insert(clinicalTemplates)
-      .values({
-        id: generateUuidV7(),
-        professionalId: locked.professionalId,
-        category: locked.category,
-        scope: "CLINIC",
-        title: locked.title,
-        trigger: locked.trigger,
-        content: content.content,
-        sharedFromTemplateId: locked.id,
-        updatedByUserId: actor.userId,
-      })
-      .returning();
-    if (created === undefined) {
-      throw new Error("Clinical template insert returned no row");
-    }
-    await recordTemplateEvent(tx, actor, "CLINICAL_TEMPLATE_SHARED", created, clientMeta, { sourceTemplateId: locked.id });
-    return toView(access, created);
-    // A share racing another one that takes the same shortcut meets the unique index instead.
-  }, clinicTriggerTakenMessage(source.trigger));
+      const [alreadyShared] = await tx
+        .select()
+        .from(clinicalTemplates)
+        .where(eq(clinicalTemplates.sharedFromTemplateId, locked.id))
+        .limit(1);
+      if (alreadyShared !== undefined) {
+        return toView(access, alreadyShared);
+      }
+      const content = parseTemplateContent(locked.category, locked.content);
+      if (!content.ok) {
+        throw new ClinicalTemplateValidationError("Corrija o modelo antes de compartilhá-lo.");
+      }
+      if (locked.trigger !== null) {
+        const [clash] = await tx
+          .select({ id: clinicalTemplates.id })
+          .from(clinicalTemplates)
+          .where(
+            and(
+              eq(clinicalTemplates.scope, "CLINIC"),
+              eq(clinicalTemplates.trigger, locked.trigger),
+            ),
+          )
+          .limit(1);
+        if (clash !== undefined) {
+          throw new ClinicalTemplateValidationError(clinicTriggerTakenMessage(locked.trigger));
+        }
+      }
+      const [created] = await tx
+        .insert(clinicalTemplates)
+        .values({
+          id: generateUuidV7(),
+          professionalId: locked.professionalId,
+          category: locked.category,
+          scope: "CLINIC",
+          title: locked.title,
+          trigger: locked.trigger,
+          content: content.content,
+          sharedFromTemplateId: locked.id,
+          updatedByUserId: actor.userId,
+        })
+        .returning();
+      if (created === undefined) {
+        throw new Error("Clinical template insert returned no row");
+      }
+      await recordTemplateEvent(tx, actor, "CLINICAL_TEMPLATE_SHARED", created, clientMeta, {
+        sourceTemplateId: locked.id,
+      });
+      return toView(access, created);
+      // A share racing another one that takes the same shortcut meets the unique index instead.
+    },
+    clinicTriggerTakenMessage(source.trigger),
+  );
 }
 
 /** Deletes a template: the author, or an ADMIN for a clinic template. */

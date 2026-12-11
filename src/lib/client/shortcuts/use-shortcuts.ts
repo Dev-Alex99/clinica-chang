@@ -16,10 +16,13 @@ export interface UseShortcutsOptions {
   readonly ownDialog?: string;
 }
 
-const OPEN_DIALOG_SELECTOR = 'dialog[open], [role="dialog"]:not(dialog), [role="alertdialog"]:not(dialog)';
+const OPEN_DIALOG_SELECTOR =
+  'dialog[open], [role="dialog"]:not(dialog), [role="alertdialog"]:not(dialog)';
 
 export function keyboardPlatform(): KeyboardPlatform {
-  return typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent) ? "mac" : "other";
+  return typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent)
+    ? "mac"
+    : "other";
 }
 
 /** True while the user composes text with an IME: its keys belong to the composition. */
@@ -61,7 +64,8 @@ export function useShortcuts(
   useListedShortcuts(
     SHORTCUTS.filter(
       (shortcut) =>
-        (shortcut.context === context || shortcut.context === "GLOBAL") && handlers[shortcut.id] !== undefined,
+        (shortcut.context === context || shortcut.context === "GLOBAL") &&
+        handlers[shortcut.id] !== undefined,
     ).map((shortcut) => shortcut.id),
     enabled,
   );

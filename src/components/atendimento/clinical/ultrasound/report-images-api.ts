@@ -25,13 +25,23 @@ const reportImagesSchema = z.object({
 export type ReportImage = z.infer<typeof reportImageSchema>;
 export type ReportImages = z.infer<typeof reportImagesSchema>;
 
-export type ApiResult<T> = { readonly ok: true; readonly data: T } | { readonly ok: false; readonly message: string };
+export type ApiResult<T> =
+  { readonly ok: true; readonly data: T } | { readonly ok: false; readonly message: string };
 
 const COMMUNICATION_ERROR = "Erro de comunicação com o servidor. Tente novamente.";
 
-async function call<T>(path: string, init: RequestInit, schema: z.ZodType<T>, fallback: string): Promise<ApiResult<T>> {
+async function call<T>(
+  path: string,
+  init: RequestInit,
+  schema: z.ZodType<T>,
+  fallback: string,
+): Promise<ApiResult<T>> {
   try {
-    const response = await apiFetch(path, { credentials: "same-origin", cache: "no-store", ...init });
+    const response = await apiFetch(path, {
+      credentials: "same-origin",
+      cache: "no-store",
+      ...init,
+    });
     const json: unknown = await response.json().catch(() => null);
     if (!response.ok) {
       return { ok: false, message: extractApiErrorMessage(json, fallback) };
@@ -49,19 +59,35 @@ function imagesPath(clinicalRecordId: string): string {
 }
 
 export function fetchReportImages(clinicalRecordId: string): Promise<ApiResult<ReportImages>> {
-  return call(imagesPath(clinicalRecordId), { method: "GET" }, reportImagesSchema, "Não foi possível carregar as imagens do laudo.");
+  return call(
+    imagesPath(clinicalRecordId),
+    { method: "GET" },
+    reportImagesSchema,
+    "Não foi possível carregar as imagens do laudo.",
+  );
 }
 
-export function uploadReportImages(clinicalRecordId: string, files: readonly File[]): Promise<ApiResult<readonly ReportImage[]>> {
+export function uploadReportImages(
+  clinicalRecordId: string,
+  files: readonly File[],
+): Promise<ApiResult<readonly ReportImage[]>> {
   const body = new FormData();
   for (const file of files) {
     body.append("files", file);
   }
-  return call(imagesPath(clinicalRecordId), { method: "POST", body }, z.array(reportImageSchema), "Não foi possível enviar as imagens.");
+  return call(
+    imagesPath(clinicalRecordId),
+    { method: "POST", body },
+    z.array(reportImageSchema),
+    "Não foi possível enviar as imagens.",
+  );
 }
 
 /** Removes one image from the draft's report (review N4); answers the report's images. */
-export function removeReportImage(clinicalRecordId: string, imageId: string): Promise<ApiResult<ReportImages>> {
+export function removeReportImage(
+  clinicalRecordId: string,
+  imageId: string,
+): Promise<ApiResult<ReportImages>> {
   return call(
     `${imagesPath(clinicalRecordId)}/${encodeURIComponent(imageId)}`,
     { method: "DELETE" },
@@ -82,7 +108,11 @@ export function saveReportImageArrangement(
 ): Promise<ApiResult<ReportImages>> {
   return call(
     imagesPath(clinicalRecordId),
-    { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ images }) },
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ images }),
+    },
     reportImagesSchema,
     "Não foi possível salvar a organização das imagens.",
   );

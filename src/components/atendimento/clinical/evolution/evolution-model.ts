@@ -6,7 +6,11 @@ import {
   OBSERVATION_SOURCES,
   OBSERVATION_VALUE_TYPES,
 } from "@/lib/clinical/observation-codes";
-import type { ObservationCategory, ObservationInterpretation, ObservationSource } from "@/lib/clinical/observation-codes";
+import type {
+  ObservationCategory,
+  ObservationInterpretation,
+  ObservationSource,
+} from "@/lib/clinical/observation-codes";
 
 const pointSchema = z.object({
   id: z.string().nullable(),
@@ -33,12 +37,20 @@ const seriesSchema = z.object({
   unit: z.string().nullable(),
   decimals: z.number().nullable(),
   derived: z.boolean(),
-  referenceRange: z.object({ low: z.number().nullable(), high: z.number().nullable(), text: z.string().nullable() }).nullable(),
+  referenceRange: z
+    .object({
+      low: z.number().nullable(),
+      high: z.number().nullable(),
+      text: z.string().nullable(),
+    })
+    .nullable(),
   points: z.array(pointSchema),
 });
 
 /** `GET /api/v1/patients/:id/observations`. */
-export const observationSeriesResponseSchema = z.object({ data: z.object({ series: z.array(seriesSchema) }) });
+export const observationSeriesResponseSchema = z.object({
+  data: z.object({ series: z.array(seriesSchema) }),
+});
 
 export type ObservationSeriesDto = z.infer<typeof seriesSchema>;
 export type ObservationPointDto = z.infer<typeof pointSchema>;
@@ -105,7 +117,9 @@ const BLOOD_PRESSURE_LABEL = "Pressão arterial (mmHg)";
 
 /** The numeric series as list entries, blood pressure merged into one, in the server's order. */
 export function evolutionEntries(series: readonly ObservationSeriesDto[]): EvolutionEntry[] {
-  const numeric = series.filter((entry) => entry.valueType === "QUANTITY" && entry.points.some((point) => point.value !== null));
+  const numeric = series.filter(
+    (entry) => entry.valueType === "QUANTITY" && entry.points.some((point) => point.value !== null),
+  );
   const systolic = numeric.find((entry) => entry.code === "BP_SYSTOLIC");
   const diastolic = numeric.find((entry) => entry.code === "BP_DIASTOLIC");
   const entries: EvolutionEntry[] = [];
@@ -201,7 +215,11 @@ export function latestValueText(entry: EvolutionEntry, start: Date | null): stri
   if (values.some((value) => value === undefined)) {
     return null;
   }
-  return values.map((value) => (value === undefined ? "" : formatObservationValue(value.value, entry.decimals))).join("/");
+  return values
+    .map((value) =>
+      value === undefined ? "" : formatObservationValue(value.value, entry.decimals),
+    )
+    .join("/");
 }
 
 /** "Faixa de referência: 70–99 mg/dL", from the first line's range; `null` without one. */

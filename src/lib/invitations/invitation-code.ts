@@ -12,7 +12,9 @@ export const INVITATION_TTL_MS = 72 * 60 * 60 * 1000;
 
 /** A fresh code, shown once as `XXXXX-XXXXX`. */
 export function generateInvitationCode(): string {
-  const characters = Array.from({ length: INVITATION_CODE_LENGTH }, () => CODE_ALPHABET.charAt(randomInt(CODE_ALPHABET.length)));
+  const characters = Array.from({ length: INVITATION_CODE_LENGTH }, () =>
+    CODE_ALPHABET.charAt(randomInt(CODE_ALPHABET.length)),
+  );
   const half = INVITATION_CODE_LENGTH / 2;
   return `${characters.slice(0, half).join("")}-${characters.slice(half).join("")}`;
 }

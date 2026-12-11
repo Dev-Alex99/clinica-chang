@@ -27,11 +27,15 @@ function onTestDatabase(documentedUrl: string): string {
 
 describe("seed database URL", () => {
   it("seeds with the schema owner's MIGRATION_DATABASE_URL, since the app's DATABASE_URL cannot create clinics", () => {
-    expect(seedDatabaseUrl({ DATABASE_URL: APP_URL, MIGRATION_DATABASE_URL: OWNER_URL })).toBe(OWNER_URL);
+    expect(seedDatabaseUrl({ DATABASE_URL: APP_URL, MIGRATION_DATABASE_URL: OWNER_URL })).toBe(
+      OWNER_URL,
+    );
   });
 
   it("falls back to DATABASE_URL when no owner URL is configured (E2E passes the owner there)", () => {
-    expect(seedDatabaseUrl({ DATABASE_URL: OWNER_URL, MIGRATION_DATABASE_URL: "" })).toBe(OWNER_URL);
+    expect(seedDatabaseUrl({ DATABASE_URL: OWNER_URL, MIGRATION_DATABASE_URL: "" })).toBe(
+      OWNER_URL,
+    );
   });
 
   it("refuses to guess when neither URL is configured", () => {
@@ -41,7 +45,9 @@ describe("seed database URL", () => {
 
 describe(".env.example for local development", () => {
   it("runs `pnpm dev` as the application role, which the start-up guard accepts", async () => {
-    const role = await assertRuntimeRoleIsRestricted(onTestDatabase(envExample().DATABASE_URL ?? ""));
+    const role = await assertRuntimeRoleIsRestricted(
+      onTestDatabase(envExample().DATABASE_URL ?? ""),
+    );
     expect(role).toEqual({ name: "clinica_chang_app", rlsEnforced: true });
   });
 

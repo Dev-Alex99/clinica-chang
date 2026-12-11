@@ -78,7 +78,10 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
     db = databases.owner;
 
     tempStorageDir = await mkdtemp(join(tmpdir(), "clinica-chang-att-test-"));
-    documentStore = new LocalFilesystemObjectStore(join(tempStorageDir, "documents"), "test-documents");
+    documentStore = new LocalFilesystemObjectStore(
+      join(tempStorageDir, "documents"),
+      "test-documents",
+    );
 
     adminUserId = generateUuidV7();
     secretaryUserId = generateUuidV7();
@@ -310,17 +313,18 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
     const createdAudits = await db
       .select()
       .from(auditLogs)
-      .where(
-        and(
-          eq(auditLogs.resourceId, created.id),
-          eq(auditLogs.action, "DOCUMENT_CREATED"),
-        ),
-      );
+      .where(and(eq(auditLogs.resourceId, created.id), eq(auditLogs.action, "DOCUMENT_CREATED")));
     expect(createdAudits).toHaveLength(1);
     expect(createdAudits[0]?.patientId).toBe(patientId);
 
     // Render PDF as DOCTOR
-    const rendered = await downloadClinicalDocumentPdf(scope, doctorActor, created.id, CLIENT_META, documentStore);
+    const rendered = await downloadClinicalDocumentPdf(
+      scope,
+      doctorActor,
+      created.id,
+      CLIENT_META,
+      documentStore,
+    );
     expect(rendered.mimeType).toBe("application/pdf");
     expect(rendered.bytes.byteLength).toBeGreaterThan(500);
 
@@ -336,12 +340,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
     const exportAudits = await db
       .select()
       .from(auditLogs)
-      .where(
-        and(
-          eq(auditLogs.resourceId, created.id),
-          eq(auditLogs.action, "DOCUMENT_EXPORTED"),
-        ),
-      );
+      .where(and(eq(auditLogs.resourceId, created.id), eq(auditLogs.action, "DOCUMENT_EXPORTED")));
     expect(exportAudits).toHaveLength(1);
     expect(exportAudits[0]?.actorId).toBe(doctorUserId);
 
@@ -482,7 +481,13 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
       CLIENT_META,
       documentStore,
     );
-    const certPdf = await downloadClinicalDocumentPdf(scope, doctorActor, certWithCid.id, CLIENT_META, documentStore);
+    const certPdf = await downloadClinicalDocumentPdf(
+      scope,
+      doctorActor,
+      certWithCid.id,
+      CLIENT_META,
+      documentStore,
+    );
     expect(Buffer.from(certPdf.bytes.slice(0, 5)).toString("ascii")).toBe("%PDF-");
 
     // Structured PRESCRIPTION with items[] (including route & quantity) and empty body succeeds
@@ -601,7 +606,13 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
 
     // Another PSYCHOLOGIST without care transfer is DENIED
     await expect(
-      downloadClinicalDocumentPdf(scope, otherPsychologistActor, psyDoc.id, CLIENT_META, documentStore),
+      downloadClinicalDocumentPdf(
+        scope,
+        otherPsychologistActor,
+        psyDoc.id,
+        CLIENT_META,
+        documentStore,
+      ),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     // DOCTOR, SECRETARY, and ADMIN are DENIED
@@ -617,7 +628,12 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
     expect(doctorList.some((doc) => doc.documentType === "PSYCHOLOGY_DECLARATION")).toBe(false);
 
     // Owner PSYCHOLOGIST listing sees ONLY their own PSYCHOLOGY_DECLARATION
-    const psyList = await listClinicalDocuments(scope, psychologistActor, { patientId }, CLIENT_META);
+    const psyList = await listClinicalDocuments(
+      scope,
+      psychologistActor,
+      { patientId },
+      CLIENT_META,
+    );
     expect(psyList.some((doc) => doc.id === psyDoc.id)).toBe(true);
     expect(psyList.every((doc) => doc.documentType === "PSYCHOLOGY_DECLARATION")).toBe(true);
   });
@@ -783,7 +799,9 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
   it("allows ADMIN to inspect audit logs, operational overview, and toggle rooms while denying non-ADMIN", async () => {
     // Non-ADMIN denied audit logs and admin overview
     await expect(listAuditLogs(scope, doctorActor, {})).rejects.toBeInstanceOf(AuthorizationError);
-    await expect(listAuditLogs(scope, secretaryActor, {})).rejects.toBeInstanceOf(AuthorizationError);
+    await expect(listAuditLogs(scope, secretaryActor, {})).rejects.toBeInstanceOf(
+      AuthorizationError,
+    );
     await expect(getAdminOverview(scope, doctorActor)).rejects.toBeInstanceOf(AuthorizationError);
     await expect(
       toggleRoomActive(scope, secretaryActor, roomId, false, CLIENT_META),
@@ -821,22 +839,12 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
     const roomAuditRows = await db
       .select()
       .from(auditLogs)
-      .where(
-        and(
-          eq(auditLogs.resourceId, roomId),
-          eq(auditLogs.action, "ROOM_STATUS_UPDATED"),
-        ),
-      );
+      .where(and(eq(auditLogs.resourceId, roomId), eq(auditLogs.action, "ROOM_STATUS_UPDATED")));
     expect(roomAuditRows.length).toBeGreaterThanOrEqual(2);
 
     // Non-ADMIN denied creating a room
     await expect(
-      createRoom(
-        scope,
-        secretaryActor,
-        { name: `Consultório Negado ${runSuffix}` },
-        CLIENT_META,
-      ),
+      createRoom(scope, secretaryActor, { name: `Consultório Negado ${runSuffix}` }, CLIENT_META),
     ).rejects.toBeInstanceOf(AuthorizationError);
 
     // ADMIN creates a new room with fail-closed ROOM_CREATED audit log
@@ -856,22 +864,12 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
     const createdRoomAudits = await db
       .select()
       .from(auditLogs)
-      .where(
-        and(
-          eq(auditLogs.resourceId, createdRoom.id),
-          eq(auditLogs.action, "ROOM_CREATED"),
-        ),
-      );
+      .where(and(eq(auditLogs.resourceId, createdRoom.id), eq(auditLogs.action, "ROOM_CREATED")));
     expect(createdRoomAudits).toHaveLength(1);
 
     // Duplicate room name rejects with RoomAlreadyExistsError (409)
     await expect(
-      createRoom(
-        scope,
-        adminActor,
-        { name: newRoomName },
-        CLIENT_META,
-      ),
+      createRoom(scope, adminActor, { name: newRoomName }, CLIENT_META),
     ).rejects.toBeInstanceOf(RoomAlreadyExistsError);
   });
 
@@ -1001,10 +999,7 @@ describe("Phase 3 Documents, Attachments & Admin integration tests (clinica_chan
       .select()
       .from(auditLogs)
       .where(
-        and(
-          eq(auditLogs.resourceId, medicalDoc.id),
-          eq(auditLogs.action, "DOCUMENT_REVOKED"),
-        ),
+        and(eq(auditLogs.resourceId, medicalDoc.id), eq(auditLogs.action, "DOCUMENT_REVOKED")),
       );
     expect(revokeAudits).toHaveLength(1);
     expect(revokeAudits[0]?.actorId).toBe(doctorUserId);

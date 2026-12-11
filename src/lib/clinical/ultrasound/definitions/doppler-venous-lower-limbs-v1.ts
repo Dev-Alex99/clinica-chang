@@ -43,7 +43,10 @@ const SEGMENTS: readonly Segment[] = [
 ];
 
 const SIDE_ADJECTIVE: Record<Side, string> = { right: "direita", left: "esquerda" };
-const SIDE_LIMB: Record<Side, string> = { right: "Membro Inferior Direito", left: "Membro Inferior Esquerdo" };
+const SIDE_LIMB: Record<Side, string> = {
+  right: "Membro Inferior Direito",
+  left: "Membro Inferior Esquerdo",
+};
 
 function regionId(side: Side, system: System): string {
   return `${side}_${system}`;

@@ -110,7 +110,10 @@ export interface FormSection {
   readonly fields: readonly FormField[];
 }
 
-export interface FormDefinition<Key extends MedicalFormKey = MedicalFormKey, Version extends number = number> {
+export interface FormDefinition<
+  Key extends MedicalFormKey = MedicalFormKey,
+  Version extends number = number,
+> {
   readonly key: Key;
   /** Pinned into `specialty_payload.schemaVersion` when the prontuário is created. */
   readonly version: Version;
@@ -165,12 +168,19 @@ export function ageInDays(birthDate: string, at: Date): number {
   return Math.round((Date.parse(calendarDateInBahia(at)) - Date.parse(birthDate)) / MS_PER_DAY);
 }
 
-export function formPatientContext(birthDate: string, sex: BiologicalSex, at: Date): FormPatientContext {
+export function formPatientContext(
+  birthDate: string,
+  sex: BiologicalSex,
+  at: Date,
+): FormPatientContext {
   return { ageDays: ageInDays(birthDate, at), sex };
 }
 
 /** Whether a rule applies to the patient; without a patient every field is shown. */
-export function isVisibleFor(visibility: Visibility | undefined, patient: FormPatientContext | undefined): boolean {
+export function isVisibleFor(
+  visibility: Visibility | undefined,
+  patient: FormPatientContext | undefined,
+): boolean {
   if (visibility === undefined || patient === undefined) {
     return true;
   }
@@ -188,5 +198,7 @@ export function isVisibleFor(visibility: Visibility | undefined, patient: FormPa
 
 /** Every field, repeatable sub-fields included, depth first. */
 export function allFields(fields: readonly FormField[]): FormField[] {
-  return fields.flatMap((field) => (field.kind === "repeatable" ? [field, ...allFields(field.fields)] : [field]));
+  return fields.flatMap((field) =>
+    field.kind === "repeatable" ? [field, ...allFields(field.fields)] : [field],
+  );
 }

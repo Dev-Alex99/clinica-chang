@@ -98,7 +98,9 @@ export function PrescriptionItemForm({
                 renderOption={(item) => (
                   <div className="flex flex-col gap-0.5">
                     <div className="flex items-center justify-between gap-1.5">
-                      <span className="truncate text-xs font-semibold text-[#263547]">{item.name}</span>
+                      <span className="truncate text-xs font-semibold text-[#263547]">
+                        {item.name}
+                      </span>
                       {item.isAntimicrobial && (
                         <span className="shrink-0 rounded-full border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
                           Antimicrobiano
@@ -214,7 +216,13 @@ export function PrescriptionItemForm({
           )}
         </div>
         {textInput("quantity", "Quantidade", "Quantidade (ex.: 1 caixa)")}
-        <div className="col-span-2">{textInput("instructions", "Orientações do medicamento", "Orientações (ex.: Se dor ou febre)")}</div>
+        <div className="col-span-2">
+          {textInput(
+            "instructions",
+            "Orientações do medicamento",
+            "Orientações (ex.: Se dor ou febre)",
+          )}
+        </div>
       </div>
 
       <div className="flex gap-2">

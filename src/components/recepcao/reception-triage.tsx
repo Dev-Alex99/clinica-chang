@@ -15,7 +15,9 @@ export interface ReceptionTriage {
   readonly offers: (encounter: EncounterQueueItemDto) => boolean;
   readonly open: (encounter: EncounterQueueItemDto) => void;
   /** `Alt+T` on the focused row (or any of its controls) opens the triage. */
-  readonly rowKeyDown: (encounter: EncounterQueueItemDto) => (event: KeyboardEvent<HTMLElement>) => void;
+  readonly rowKeyDown: (
+    encounter: EncounterQueueItemDto,
+  ) => (event: KeyboardEvent<HTMLElement>) => void;
   /** The open triage form, or `null`. */
   readonly dialog: ReactNode;
 }
@@ -24,11 +26,16 @@ export interface ReceptionTriage {
  * Reception pre-triage from the queue (spec 03, D3). `canRecord` comes from the server: a
  * secretary only while the clinic keeps `reception_pre_triage_enabled` on.
  */
-export function useReceptionTriage(canRecord: boolean, onSaved: (patientDisplayName: string) => void): ReceptionTriage {
+export function useReceptionTriage(
+  canRecord: boolean,
+  onSaved: (patientDisplayName: string) => void,
+): ReceptionTriage {
   const [target, setTarget] = useState<TriageTarget | null>(null);
 
   const offers = (encounter: EncounterQueueItemDto): boolean =>
-    canRecord && encounter.triage !== null && (encounter.status === "WAITING" || encounter.status === "CALLED");
+    canRecord &&
+    encounter.triage !== null &&
+    (encounter.status === "WAITING" || encounter.status === "CALLED");
 
   const open = (encounter: EncounterQueueItemDto): void => {
     if (offers(encounter)) {

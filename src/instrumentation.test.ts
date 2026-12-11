@@ -27,7 +27,9 @@ describe("Server start-up refuses a database role that can bypass Row-Level Secu
   });
 
   it("starts with the application role clinica_chang_app", async () => {
-    await expect(startApp(withSessionRole(inject("testDatabaseUrl"), "clinica_chang_app"))).resolves.toBeUndefined();
+    await expect(
+      startApp(withSessionRole(inject("testDatabaseUrl"), "clinica_chang_app")),
+    ).resolves.toBeUndefined();
   });
 
   it("does not start when it cannot verify the role, because the database is unreachable", async () => {

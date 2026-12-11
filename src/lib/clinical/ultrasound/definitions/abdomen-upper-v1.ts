@@ -50,7 +50,8 @@ export const UPPER_ABDOMEN_REGIONS: readonly UltrasoundRegion[] = [
   {
     id: "pancreas",
     labelPt: "Pâncreas",
-    normalPhrasePt: "Pâncreas de dimensões, contornos e ecotextura normais. Ducto pancreático principal não dilatado.",
+    normalPhrasePt:
+      "Pâncreas de dimensões, contornos e ecotextura normais. Ducto pancreático principal não dilatado.",
     alternativePhrasesPt: [
       "Pâncreas parcialmente caracterizado devido à interposição gasosa.",
       "Pâncreas não caracterizado devido à interposição gasosa.",
@@ -61,7 +62,10 @@ export const UPPER_ABDOMEN_REGIONS: readonly UltrasoundRegion[] = [
     id: "spleen",
     labelPt: "Baço",
     normalPhrasePt: "Baço de dimensões normais, contornos regulares e ecotextura homogênea.",
-    alternativePhrasesPt: ["Esplenomegalia, com ecotextura homogênea.", "Baço acessório junto ao hilo esplênico."],
+    alternativePhrasesPt: [
+      "Esplenomegalia, com ecotextura homogênea.",
+      "Baço acessório junto ao hilo esplênico.",
+    ],
   },
 ];
 
@@ -71,7 +75,8 @@ export const ABDOMEN_UPPER_V1: UltrasoundExamDefinition = {
   namePt: "Ultrassonografia de Abdome Superior",
   applicableSex: null,
   clinicalValidation: "PENDING",
-  normalImpressionPt: "Exame ultrassonográfico do abdome superior dentro dos limites da normalidade.",
+  normalImpressionPt:
+    "Exame ultrassonográfico do abdome superior dentro dos limites da normalidade.",
   regions: [...UPPER_ABDOMEN_REGIONS],
   groups: [],
   measurements: [

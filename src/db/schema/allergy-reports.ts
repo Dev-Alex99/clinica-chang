@@ -19,12 +19,13 @@ export const patientAllergyReports = pgTable(
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
-    patientId: uuid("patient_id")
-      .notNull(),
+    patientId: uuid("patient_id").notNull(),
     source: allergyReportSourceEnum("source").notNull(),
     onboardingLinkId: uuid("onboarding_link_id"),
     reportedText: text("reported_text").notNull(),
-    reportedAt: timestamp("reported_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    reportedAt: timestamp("reported_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
     status: allergyReportStatusEnum("status").notNull().default("PENDING_REVIEW"),
     reviewedByProfessionalId: uuid("reviewed_by_professional_id"),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true, mode: "date" }),

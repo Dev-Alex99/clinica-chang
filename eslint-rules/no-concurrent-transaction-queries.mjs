@@ -71,9 +71,18 @@ export const noConcurrentTransactionQueries = {
               // Walk outwards, without leaving the scope that declares the client.
               /** @type {Node} */
               let current = /** @type {Node} */ (reference.identifier);
-              for (let parent = current.parent; parent && current !== variable.scope.block; parent = current.parent) {
-                if (parent.type === "ArrayExpression" && isConcurrentCombinatorCall(parent.parent) && parent.parent) {
-                  const slot = current.type === "SpreadElement" ? "fan-out" : parent.elements.indexOf(current);
+              for (
+                let parent = current.parent;
+                parent && current !== variable.scope.block;
+                parent = current.parent
+              ) {
+                if (
+                  parent.type === "ArrayExpression" &&
+                  isConcurrentCombinatorCall(parent.parent) &&
+                  parent.parent
+                ) {
+                  const slot =
+                    current.type === "SpreadElement" ? "fan-out" : parent.elements.indexOf(current);
                   recordUse(parent.parent, variable, slot);
                   break;
                 }

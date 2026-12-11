@@ -14,7 +14,9 @@ function shipped(key: string): UltrasoundExamDefinition {
 }
 
 function tirads(): PointsClassification {
-  const classification = shipped("thyroid").classifications.find((candidate) => candidate.id === "right_nodule_tirads");
+  const classification = shipped("thyroid").classifications.find(
+    (candidate) => candidate.id === "right_nodule_tirads",
+  );
   if (classification?.kind !== "points") throw new Error("thyroid ships a points TI-RADS");
   return classification;
 }
@@ -26,17 +28,43 @@ function nodule(
   margin: string,
   foci: readonly string[] = ["NONE_COMET_TAIL"],
 ): Record<string, string[]> {
-  return { composition: [composition], echogenicity: [echogenicity], shape: [shape], margin: [margin], echogenic_foci: [...foci] };
+  return {
+    composition: [composition],
+    echogenicity: [echogenicity],
+    shape: [shape],
+    margin: [margin],
+    echogenic_foci: [...foci],
+  };
 }
 
 describe("ACR TI-RADS 2017 (Tessler et al., JACR 2017) as shipped in the thyroid exam", () => {
   it.each([
-    ["cystic, anechoic", nodule("CYSTIC", "ANECHOIC", "WIDER", "SMOOTH", ["NONE_COMET_TAIL"]), 0, "TR1"],
+    [
+      "cystic, anechoic",
+      nodule("CYSTIC", "ANECHOIC", "WIDER", "SMOOTH", ["NONE_COMET_TAIL"]),
+      0,
+      "TR1",
+    ],
     // ACR chart footnote: spongiform — "do not add further points for other categories".
-    ["spongiform, isoechoic (no further points)", nodule("SPONGIFORM", "HYPER_ISO", "WIDER", "SMOOTH"), 0, "TR1"],
-    ["spongiform with punctate foci (no further points)", nodule("SPONGIFORM", "HYPO", "TALLER", "SMOOTH", ["PUNCTATE"]), 0, "TR1"],
+    [
+      "spongiform, isoechoic (no further points)",
+      nodule("SPONGIFORM", "HYPER_ISO", "WIDER", "SMOOTH"),
+      0,
+      "TR1",
+    ],
+    [
+      "spongiform with punctate foci (no further points)",
+      nodule("SPONGIFORM", "HYPO", "TALLER", "SMOOTH", ["PUNCTATE"]),
+      0,
+      "TR1",
+    ],
     ["spongiform, other descriptors unanswered", { composition: ["SPONGIFORM"] }, 0, "TR1"],
-    ["mixed cystic and solid, isoechoic", nodule("MIXED", "HYPER_ISO", "WIDER", "SMOOTH"), 2, "TR2"],
+    [
+      "mixed cystic and solid, isoechoic",
+      nodule("MIXED", "HYPER_ISO", "WIDER", "SMOOTH"),
+      2,
+      "TR2",
+    ],
     ["solid, isoechoic", nodule("SOLID", "HYPER_ISO", "WIDER", "ILL_DEFINED"), 3, "TR3"],
     ["solid, hypoechoic", nodule("SOLID", "HYPO", "WIDER", "SMOOTH"), 4, "TR4"],
     [
@@ -45,9 +73,19 @@ describe("ACR TI-RADS 2017 (Tessler et al., JACR 2017) as shipped in the thyroid
       4,
       "TR4",
     ],
-    ["solid, hypoechoic, lobulated", nodule("SOLID", "HYPO", "WIDER", "LOBULATED_IRREGULAR"), 6, "TR4"],
+    [
+      "solid, hypoechoic, lobulated",
+      nodule("SOLID", "HYPO", "WIDER", "LOBULATED_IRREGULAR"),
+      6,
+      "TR4",
+    ],
     ["solid, hypoechoic, taller-than-wide", nodule("SOLID", "HYPO", "TALLER", "SMOOTH"), 7, "TR5"],
-    ["solid, very hypoechoic, punctate foci", nodule("SOLID", "VERY_HYPO", "WIDER", "SMOOTH", ["PUNCTATE"]), 8, "TR5"],
+    [
+      "solid, very hypoechoic, punctate foci",
+      nodule("SOLID", "VERY_HYPO", "WIDER", "SMOOTH", ["PUNCTATE"]),
+      8,
+      "TR5",
+    ],
     [
       "solid, hypoechoic, extrathyroidal, peripheral and punctate foci (foci add up)",
       nodule("SOLID", "HYPO", "WIDER", "EXTRATHYROIDAL", ["PERIPHERAL", "PUNCTATE"]),
@@ -55,7 +93,11 @@ describe("ACR TI-RADS 2017 (Tessler et al., JACR 2017) as shipped in the thyroid
       "TR5",
     ],
   ])("%s", (_name, answers, points, category) => {
-    expect(proposeCategory(tirads(), answers)).toMatchObject({ status: "OK", points, category: { code: category } });
+    expect(proposeCategory(tirads(), answers)).toMatchObject({
+      status: "OK",
+      points,
+      category: { code: category },
+    });
   });
 
   it("proposes no category while the echogenic foci are unanswered (review N21)", () => {
@@ -67,7 +109,9 @@ describe("ACR TI-RADS 2017 (Tessler et al., JACR 2017) as shipped in the thyroid
   });
 
   it("gives each level the ACR FNA and follow-up size thresholds", () => {
-    const recommendations = Object.fromEntries(tirads().categories.map((category) => [category.code, category.recommendationPt]));
+    const recommendations = Object.fromEntries(
+      tirads().categories.map((category) => [category.code, category.recommendationPt]),
+    );
     expect(recommendations).toEqual({
       TR1: "Sem indicação de PAAF.",
       TR2: "Sem indicação de PAAF.",
@@ -79,7 +123,9 @@ describe("ACR TI-RADS 2017 (Tessler et al., JACR 2017) as shipped in the thyroid
 
   it("scores every nodule location with the same TI-RADS", () => {
     const thyroid = shipped("thyroid");
-    expect(thyroid.classifications.map((classification) => [classification.id, classification.groupId])).toEqual([
+    expect(
+      thyroid.classifications.map((classification) => [classification.id, classification.groupId]),
+    ).toEqual([
       ["right_nodule_tirads", "right_nodule"],
       ["left_nodule_tirads", "left_nodule"],
       ["isthmus_nodule_tirads", "isthmus_nodule"],
@@ -106,7 +152,11 @@ describe("closed BI-RADS and O-RADS US lists", () => {
         "6",
       ]);
     }
-    expect(breast.classifications.map((classification) => classification.groupId)).toEqual(["right_lesion", "left_lesion", null]);
+    expect(breast.classifications.map((classification) => classification.groupId)).toEqual([
+      "right_lesion",
+      "left_lesion",
+      null,
+    ]);
   });
 
   it("ships the O-RADS US v2022 scores per adnexal lesion, only for female patients", () => {
@@ -114,7 +164,14 @@ describe("closed BI-RADS and O-RADS US lists", () => {
     expect(adnexa.applicableSex).toBe("FEMALE");
     for (const classification of adnexa.classifications) {
       expect(classification.kind).toBe("categorical");
-      expect(classification.categories.map((category) => category.code)).toEqual(["0", "1", "2", "3", "4", "5"]);
+      expect(classification.categories.map((category) => category.code)).toEqual([
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+      ]);
     }
   });
 });
@@ -130,9 +187,24 @@ describe("several lesions in one report are classified one by one and projected 
         { measurementId: "left_nodule_length", item: 1, value: 1.1 },
       ],
       [
-        { classificationId: "right_nodule_tirads", item: 1, answers: nodule("SOLID", "HYPO", "WIDER", "SMOOTH"), category: "TR4" },
-        { classificationId: "right_nodule_tirads", item: 2, answers: nodule("CYSTIC", "ANECHOIC", "WIDER", "SMOOTH"), category: "TR1" },
-        { classificationId: "left_nodule_tirads", item: 1, answers: nodule("SOLID", "HYPO", "TALLER", "SMOOTH"), category: "TR5" },
+        {
+          classificationId: "right_nodule_tirads",
+          item: 1,
+          answers: nodule("SOLID", "HYPO", "WIDER", "SMOOTH"),
+          category: "TR4",
+        },
+        {
+          classificationId: "right_nodule_tirads",
+          item: 2,
+          answers: nodule("CYSTIC", "ANECHOIC", "WIDER", "SMOOTH"),
+          category: "TR1",
+        },
+        {
+          classificationId: "left_nodule_tirads",
+          item: 1,
+          answers: nodule("SOLID", "HYPO", "TALLER", "SMOOTH"),
+          category: "TR5",
+        },
       ],
       [
         { code: "USG_THYROID_NODULE_LENGTH", value: 1.8, qualifier: "Nódulo do lobo direito 1" },
@@ -182,7 +254,10 @@ describe("several lesions in one report are classified one by one and projected 
         { code: "USG_ADNEXAL_LESION_LENGTH", value: 4.2, qualifier: "Lesão anexial direita 1" },
         { code: "USG_ADNEXAL_LESION_LENGTH", value: 2.5, qualifier: "Lesão anexial direita 2" },
       ],
-      ["Lesão anexial direita 1 — O-RADS US: O-RADS 4 — Risco intermediário", "Lesão anexial direita 2 — O-RADS US: O-RADS 2 — Quase certamente benigno"],
+      [
+        "Lesão anexial direita 1 — O-RADS US: O-RADS 4 — Risco intermediário",
+        "Lesão anexial direita 2 — O-RADS US: O-RADS 2 — Quase certamente benigno",
+      ],
     ],
   ])("%s", (key, groupItems, measurements, classifications, projected, printed) => {
     const definition = shipped(key);
@@ -191,7 +266,9 @@ describe("several lesions in one report are classified one by one and projected 
       examTemplateVersion: definition.version,
       clinicalIndication: null,
       equipment: null,
-      findingsByRegion: Object.fromEntries(definition.regions.map((region) => [region.id, region.normalPhrasePt])),
+      findingsByRegion: Object.fromEntries(
+        definition.regions.map((region) => [region.id, region.normalPhrasePt]),
+      ),
       groupItems,
       measurements,
       classifications,
@@ -217,9 +294,13 @@ describe("several lesions in one report are classified one by one and projected 
       findingsByRegion: {},
       groupItems: { right_lesion: 1, left_lesion: 0 },
       measurements: [],
-      classifications: [{ classificationId: "right_lesion_birads", item: 1, answers: {}, category: "7" }],
+      classifications: [
+        { classificationId: "right_lesion_birads", item: 1, answers: {}, category: "7" },
+      ],
       impression: null,
     };
-    expect(reportIssues(breast, values).map((issue) => issue.message)).toEqual(["Categoria inexistente nesta classificação."]);
+    expect(reportIssues(breast, values).map((issue) => issue.message)).toEqual([
+      "Categoria inexistente nesta classificação.",
+    ]);
   });
 });

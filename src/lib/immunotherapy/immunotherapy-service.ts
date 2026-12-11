@@ -13,8 +13,16 @@ import {
   ImmunotherapyCourseNotFoundError,
   ImmunotherapyCourseStaleError,
 } from "./immunotherapy-errors";
-import { actorRoleOf, loadCourseView, loadCourseViews, requireImmunotherapyClinician } from "./immunotherapy-read";
-import { startImmunotherapyCourseInputSchema, updateImmunotherapyCourseInputSchema } from "./immunotherapy-schemas";
+import {
+  actorRoleOf,
+  loadCourseView,
+  loadCourseViews,
+  requireImmunotherapyClinician,
+} from "./immunotherapy-read";
+import {
+  startImmunotherapyCourseInputSchema,
+  updateImmunotherapyCourseInputSchema,
+} from "./immunotherapy-schemas";
 import type {
   ImmunotherapyCourseView,
   StartImmunotherapyCourseInput,
@@ -26,7 +34,14 @@ const patientIdSchema = z.string().uuid("Identificador de paciente inválido.");
 const courseIdSchema = z.string().uuid("Identificador de imunoterapia inválido.");
 
 /** What an update may change; the allergens and the manufacturer make a new course instead. */
-const UPDATABLE_FIELDS = ["lotNumber", "concentration", "phase", "scheduleDescription", "intervalDays", "status"] as const;
+const UPDATABLE_FIELDS = [
+  "lotNumber",
+  "concentration",
+  "phase",
+  "scheduleDescription",
+  "intervalDays",
+  "status",
+] as const;
 
 function parsePatientId(rawPatientId: string): string {
   const parsed = patientIdSchema.safeParse(rawPatientId);
@@ -157,7 +172,9 @@ export async function updateImmunotherapyCourse(
     if (course.updatedAt.getTime() !== new Date(expectedUpdatedAt).getTime()) {
       throw new ImmunotherapyCourseStaleError(courseId);
     }
-    const changedFields = UPDATABLE_FIELDS.filter((field) => changes[field] !== undefined && changes[field] !== course[field]);
+    const changedFields = UPDATABLE_FIELDS.filter(
+      (field) => changes[field] !== undefined && changes[field] !== course[field],
+    );
     if (changedFields.length === 0) {
       return loadCourseView(tx, courseId);
     }

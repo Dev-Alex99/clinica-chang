@@ -4,9 +4,15 @@ import { join } from "node:path";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { auditLogs, encounters } from "@/db/schema";
-import { LocalFilesystemAttachmentStorage, uploadAttachment } from "@/lib/attachments/attachment-service";
+import {
+  LocalFilesystemAttachmentStorage,
+  uploadAttachment,
+} from "@/lib/attachments/attachment-service";
 import { createPatientAllergy } from "@/lib/clinical/allergies-service";
-import { listPendingAllergyReports, recordOnboardingAllergyReport } from "@/lib/clinical/allergy-report-service";
+import {
+  listPendingAllergyReports,
+  recordOnboardingAllergyReport,
+} from "@/lib/clinical/allergy-report-service";
 import { ChartAccessReasonRequiredError } from "@/lib/clinical/chart-access";
 import { createClinicalRecord } from "@/lib/clinical/clinical-service";
 import { createPatientCondition } from "@/lib/clinical/conditions-service";
@@ -28,10 +34,14 @@ import { API_ROUTE_GUARDS, PROBE_META } from "./route-guards";
 import type { ChartProbe, ChartProbeWorld } from "./route-guards";
 
 const THREE_DAYS_MS = 3 * 86_400_000;
-const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
+const PNG_BYTES = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+]);
 
-const CHART_PROBES: ReadonlyArray<readonly [string, ChartProbe]> = Object.entries(API_ROUTE_GUARDS).flatMap(
-  ([method, guard]) => (guard.guard === "chart" ? guard.probes.map((probe) => [method, probe] as const) : []),
+const CHART_PROBES: ReadonlyArray<readonly [string, ChartProbe]> = Object.entries(
+  API_ROUTE_GUARDS,
+).flatMap(([method, guard]) =>
+  guard.guard === "chart" ? guard.probes.map((probe) => [method, probe] as const) : [],
 );
 
 /**
@@ -56,8 +66,14 @@ describe("chart access on every clinical API route (clinica_chang_test)", () => 
   beforeAll(async () => {
     databases = openTestDatabases();
     storageDir = await mkdtemp(join(tmpdir(), "clinica-chang-chart-routes-"));
-    const documentStore = new LocalFilesystemObjectStore(join(storageDir, "documents"), "test-documents");
-    const attachmentStorage = new LocalFilesystemAttachmentStorage(join(storageDir, "attachments"), "test-attachments");
+    const documentStore = new LocalFilesystemObjectStore(
+      join(storageDir, "documents"),
+      "test-documents",
+    );
+    const attachmentStorage = new LocalFilesystemAttachmentStorage(
+      join(storageDir, "attachments"),
+      "test-attachments",
+    );
     const clinic = await createTestClinic(databases);
     const { scope } = clinic;
     const graph = await clinic.fixtures.encounterGraph();
@@ -87,13 +103,35 @@ describe("chart access on every clinical API route (clinica_chang_test)", () => 
       { category: "MEDICATION", substance: "Penicilina", severity: "SEVERE" },
       PROBE_META,
     );
-    const condition = await createPatientCondition(scope, doctor, patientId, { description: "Hipertensão" }, PROBE_META);
-    const medication = await createPatientMedication(scope, doctor, patientId, { medicationName: "Enalapril 10 mg" }, PROBE_META);
-    const examOrder = await createExamOrder(scope, doctor, { patientId, examName: "Glicemia de jejum" }, PROBE_META);
+    const condition = await createPatientCondition(
+      scope,
+      doctor,
+      patientId,
+      { description: "Hipertensão" },
+      PROBE_META,
+    );
+    const medication = await createPatientMedication(
+      scope,
+      doctor,
+      patientId,
+      { medicationName: "Enalapril 10 mg" },
+      PROBE_META,
+    );
+    const examOrder = await createExamOrder(
+      scope,
+      doctor,
+      { patientId, examName: "Glicemia de jejum" },
+      PROBE_META,
+    );
     const document = await createClinicalDocument(
       scope,
       doctor,
-      { encounterId, documentType: "MEDICAL_CERTIFICATE", body: "Atestado.", certificateKind: "COMPARECIMENTO" },
+      {
+        encounterId,
+        documentType: "MEDICAL_CERTIFICATE",
+        body: "Atestado.",
+        certificateKind: "COMPARECIMENTO",
+      },
       PROBE_META,
       documentStore,
     );
@@ -104,7 +142,12 @@ describe("chart access on every clinical API route (clinica_chang_test)", () => 
       PROBE_META,
       attachmentStorage,
     );
-    const link = await createOnboardingLink(scope, secretaryActor(await clinic.fixtures.user()), {}, PROBE_META);
+    const link = await createOnboardingLink(
+      scope,
+      secretaryActor(await clinic.fixtures.user()),
+      {},
+      PROBE_META,
+    );
     await scope.run((tx) =>
       recordOnboardingAllergyReport(tx, {
         patientId,
@@ -129,11 +172,21 @@ describe("chart access on every clinical API route (clinica_chang_test)", () => 
       scope,
       doctor,
       patientId,
-      { allergens: "Ácaros", manufacturer: "IPI", lotNumber: "L-1", concentration: "1:1000", phase: "INDUCTION", intervalDays: 7 },
+      {
+        allergens: "Ácaros",
+        manufacturer: "IPI",
+        lotNumber: "L-1",
+        concentration: "1:1000",
+        phase: "INDUCTION",
+        intervalDays: 7,
+      },
       PROBE_META,
     );
     const doseEncounterId = await encounterOf();
-    await databases.owner.update(encounters).set({ status: "IN_PROGRESS" }).where(eq(encounters.id, doseEncounterId));
+    await databases.owner
+      .update(encounters)
+      .set({ status: "IN_PROGRESS" })
+      .where(eq(encounters.id, doseEncounterId));
     const dose = await recordImmunotherapyDose(
       scope,
       doctor,
@@ -190,7 +243,9 @@ describe("chart access on every clinical API route (clinica_chang_test)", () => 
         code: "CHART_ACCESS_REASON_REQUIRED",
         statusCode: 403,
       });
-      expect(await deniedAuditCount(), `${method}: ${probe.scenario} audited`).toBe(denialsBefore + 1);
+      expect(await deniedAuditCount(), `${method}: ${probe.scenario} audited`).toBe(
+        denialsBefore + 1,
+      );
     }
   });
 
@@ -201,9 +256,12 @@ describe("chart access on every clinical API route (clinica_chang_test)", () => 
       const outcome = await outcomeOf(() => probe.run(world));
       const label = `${method}: ${probe.scenario}`;
       if (probe.withAccess === "resolves") {
-        expect(outcome.kind === "resolved" ? outcome.kind : JSON.stringify(outcome), label).toBe("resolved");
+        expect(outcome.kind === "resolved" ? outcome.kind : JSON.stringify(outcome), label).toBe(
+          "resolved",
+        );
       } else {
-        const refusal = outcome.kind === "rejected" ? `${outcome.name}/${outcome.statusCode ?? "-"}` : "resolved";
+        const refusal =
+          outcome.kind === "rejected" ? `${outcome.name}/${outcome.statusCode ?? "-"}` : "resolved";
         expect(refusal, label).toMatch(/\/(409|422)$/);
       }
     }

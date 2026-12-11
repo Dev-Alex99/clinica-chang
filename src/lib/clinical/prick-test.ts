@@ -47,7 +47,10 @@ export const prickTestResultV2Schema = z
       .string()
       .trim()
       .min(1, "Alérgeno é obrigatório.")
-      .max(PRICK_ALLERGEN_MAX_LENGTH, `Alérgeno deve ter no máximo ${PRICK_ALLERGEN_MAX_LENGTH} caracteres.`),
+      .max(
+        PRICK_ALLERGEN_MAX_LENGTH,
+        `Alérgeno deve ter no máximo ${PRICK_ALLERGEN_MAX_LENGTH} caracteres.`,
+      ),
     /** `null` while the allergen has not been read: the row is not projected. */
     whealMm: millimetres("Pápula").nullable(),
     erythemaMm: millimetres("Eritema").nullable(),
@@ -58,7 +61,9 @@ export const prickTestResultV2Schema = z
 
 export const prickTestSchema = z
   .object({
-    panelKey: z.enum(PRICK_TEST_PANEL_KEYS, { errorMap: () => ({ message: "Painel de prick test inválido." }) }),
+    panelKey: z.enum(PRICK_TEST_PANEL_KEYS, {
+      errorMap: () => ({ message: "Painel de prick test inválido." }),
+    }),
     antihistamineSuspended: z.enum(ANTIHISTAMINE_SUSPENSION_ANSWERS, {
       errorMap: () => ({ message: "Informe se o paciente suspendeu os anti-histamínicos." }),
     }),
@@ -71,7 +76,8 @@ export const prickTestSchema = z
       .max(100)
       .refine(
         (results) =>
-          new Set(results.map((result) => result.allergen.toLocaleLowerCase("pt-BR"))).size === results.length,
+          new Set(results.map((result) => result.allergen.toLocaleLowerCase("pt-BR"))).size ===
+          results.length,
         { message: "Alérgeno repetido no prick test." },
       ),
   })
@@ -109,7 +115,10 @@ export type PrickControls = Pick<PrickTest, "positiveControlMm" | "negativeContr
  * Whether the histamine control failed to react (less than 3 mm above saline): antihistamines or
  * poor skin reactivity, so a negative result cannot be read. `false` until both are measured.
  */
-function positiveControlNonReactive({ positiveControlMm, negativeControlMm }: PrickControls): boolean {
+function positiveControlNonReactive({
+  positiveControlMm,
+  negativeControlMm,
+}: PrickControls): boolean {
   return (
     positiveControlMm !== null &&
     negativeControlMm !== null &&
@@ -134,7 +143,9 @@ export function prickResultInterpretation(
     return result.interpretation;
   }
   const calculated = calculatePrickInterpretation(result.whealMm, controls.negativeControlMm);
-  return calculated === "NEGATIVE" && positiveControlNonReactive(controls) ? "NOT_INTERPRETABLE" : calculated;
+  return calculated === "NEGATIVE" && positiveControlNonReactive(controls)
+    ? "NOT_INTERPRETABLE"
+    : calculated;
 }
 
 /** Rows whose wheal was measured: the results of the test. */
@@ -169,7 +180,9 @@ export function prickControlWarningsPt(controls: PrickControls): string[] {
       ? ["Controle positivo não reativo: resultados negativos não interpretáveis."]
       : []),
     ...(negativeControlReactive(controls)
-      ? ["Controle negativo ≥ 3 mm (possível dermografismo): resultados positivos podem ser falsos positivos."]
+      ? [
+          "Controle negativo ≥ 3 mm (possível dermografismo): resultados positivos podem ser falsos positivos.",
+        ]
       : []),
   ];
 }

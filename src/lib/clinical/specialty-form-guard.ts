@@ -12,7 +12,11 @@ import { formValuesSchema } from "./forms/form-payload-schema";
 import { formDefinitionFor } from "./forms/form-registry";
 import { observationProjectionsSchema } from "./consultation-observations";
 import type { ObservationProjection } from "./consultation-observations";
-import { currentPayloadSchemaVersion, formKeyForPayloadSchemaKey, schemaVersionKeyFor } from "./specialty-form-key";
+import {
+  currentPayloadSchemaVersion,
+  formKeyForPayloadSchemaKey,
+  schemaVersionKeyFor,
+} from "./specialty-form-key";
 import type { MedicalFormKey } from "./specialty-form-key";
 import { ultrasoundExamDefinition } from "./ultrasound/exam-catalog";
 import { isFormEnginePayload, isVersionedPayload } from "./versioned-payload";
@@ -54,7 +58,8 @@ async function encounterForm(
     .limit(1);
   return {
     formKey: formKeyForPayloadSchemaKey(row?.payloadSchemaKey ?? null),
-    patient: row === undefined ? null : formPatientContext(row.birthDate, row.biologicalSex, new Date()),
+    patient:
+      row === undefined ? null : formPatientContext(row.birthDate, row.biologicalSex, new Date()),
     birthDate: row?.birthDate ?? null,
     encounterDate: row === undefined ? null : dateInBahia(row.checkedInAt),
   };
@@ -83,9 +88,13 @@ export async function assertPayloadMatchesEncounterForm(
       "SPECIALTY_FORM_MISMATCH",
     );
   }
-  const definition = isFormEnginePayload(payload) ? formDefinitionFor(payload.specialty, payload.schemaVersion) : null;
+  const definition = isFormEnginePayload(payload)
+    ? formDefinitionFor(payload.specialty, payload.schemaVersion)
+    : null;
   if (definition !== null && patient !== null) {
-    const checked = formValuesSchema(definition, patient).safeParse(isVersionedPayload(payload) ? payload.values : {});
+    const checked = formValuesSchema(definition, patient).safeParse(
+      isVersionedPayload(payload) ? payload.values : {},
+    );
     if (!checked.success) {
       const [issue] = checked.error.issues;
       const field = issue?.path.join(".") ?? "";
@@ -96,9 +105,14 @@ export async function assertPayloadMatchesEncounterForm(
     }
   }
   if (payload.specialty === "ULTRASSONOGRAFIA" && isVersionedPayload(payload)) {
-    const exam = ultrasoundExamDefinition(payload.values.examTemplateKey, payload.values.examTemplateVersion);
+    const exam = ultrasoundExamDefinition(
+      payload.values.examTemplateKey,
+      payload.values.examTemplateVersion,
+    );
     if (exam !== undefined && exam.applicableSex !== null && patient?.sex !== exam.applicableSex) {
-      throw new ClinicalValidationError(`${exam.namePt} não se aplica ao sexo biológico registrado do paciente.`);
+      throw new ClinicalValidationError(
+        `${exam.namePt} não se aplica ao sexo biológico registrado do paciente.`,
+      );
     }
   }
   if (
@@ -142,7 +156,9 @@ export async function newRecordSpecialtyPayload(
       "SPECIALTY_FORM_VERSION_MISMATCH",
     );
   }
-  const definition = isFormEnginePayload(payload) ? formDefinitionFor(payload.specialty, payload.schemaVersion) : null;
+  const definition = isFormEnginePayload(payload)
+    ? formDefinitionFor(payload.specialty, payload.schemaVersion)
+    : null;
   if (!isFormEnginePayload(payload) || definition === null) {
     return { specialtyPayload: payload, historyBase: null };
   }
@@ -158,7 +174,10 @@ export async function newRecordSpecialtyPayload(
  * with (spec 04, D5; ADR 0005; review I12): a record keeps its version, so an old tab can neither
  * downgrade a draft nor move it to another version. Changing the form is the explicit conversion.
  */
-export function assertPayloadKeepsRecordVersion(storedSchemaVersion: string, payload: SpecialtyPayload): void {
+export function assertPayloadKeepsRecordVersion(
+  storedSchemaVersion: string,
+  payload: SpecialtyPayload,
+): void {
   if (schemaVersionKeyFor(payload) !== storedSchemaVersion) {
     throw new ClinicalValidationError(
       "O formulário enviado está em outra versão que a deste prontuário. Recarregue a página.",
@@ -184,7 +203,9 @@ export function parsePersistedHistoryBase(raw: unknown): readonly ObservationPro
 }
 
 /** A stored `specialty_payload`, validated on read (CODING_STANDARDS §2.3). */
-export function parsePersistedSpecialtyPayload(rawPayload: Record<string, unknown>): SpecialtyPayload {
+export function parsePersistedSpecialtyPayload(
+  rawPayload: Record<string, unknown>,
+): SpecialtyPayload {
   const parsed = specialtyPayloadSchema.safeParse(rawPayload);
   if (!parsed.success) {
     throw new ClinicalValidationError(

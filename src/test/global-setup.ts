@@ -10,7 +10,11 @@ import { CID_CIAP_CATALOG_PATH, loadCidCiapCatalog } from "../lib/catalogs/cid-c
 import { connectionBudgetWarning } from "./connection-budget";
 import { OWNER_ROLE } from "./database-owner";
 import { installDdlGuard } from "./ddl-lane";
-import { loadTestDatabaseContext, prepareTestDatabase, resolveTestDatabaseUrl } from "./test-database";
+import {
+  loadTestDatabaseContext,
+  prepareTestDatabase,
+  resolveTestDatabaseUrl,
+} from "./test-database";
 
 declare module "vitest" {
   export interface ProvidedContext {
@@ -29,13 +33,14 @@ export function worktreeTestDatabaseUrl(): string {
  * (built by a superuser, or whose applied migrations diverged from the journal) is rebuilt, and
  * the run says why.
  */
-export async function provideTestDatabase(project: TestProject, databaseUrl: string): Promise<void> {
+export async function provideTestDatabase(
+  project: TestProject,
+  databaseUrl: string,
+): Promise<void> {
   const { reason } = await prepareTestDatabase(databaseUrl);
   if (reason !== null) {
     const databaseName = new URL(databaseUrl).pathname.slice(1);
-    process.stderr.write(
-      `Test database ${databaseName} was recreated: ${reason}.\n`,
-    );
+    process.stderr.write(`Test database ${databaseName} was recreated: ${reason}.\n`);
   }
   project.provide("testDatabaseUrl", databaseUrl);
 }
@@ -46,7 +51,11 @@ export async function provideTestDatabase(project: TestProject, databaseUrl: str
  * both syncs write no row (review N5), and take only their advisory locks.
  */
 export async function loadReferenceCatalogs(databaseUrl: string): Promise<void> {
-  const pool = new Pool({ connectionString: databaseUrl, max: 1, options: `-c role=${OWNER_ROLE}` });
+  const pool = new Pool({
+    connectionString: databaseUrl,
+    max: 1,
+    options: `-c role=${OWNER_ROLE}`,
+  });
   try {
     const catalog = loadCidCiapCatalog(resolve(process.cwd(), CID_CIAP_CATALOG_PATH));
     await drizzle(pool, { schema }).transaction(async (tx) => {

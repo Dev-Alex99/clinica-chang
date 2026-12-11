@@ -6,7 +6,10 @@ import {
   routeFromText,
   storedPrescriptionDurationSchema,
 } from "@/lib/documents/prescription-posology";
-import type { PrescriptionRoute, StructuredPrescriptionDuration } from "@/lib/documents/prescription-posology";
+import type {
+  PrescriptionRoute,
+  StructuredPrescriptionDuration,
+} from "@/lib/documents/prescription-posology";
 import { jsonObjectSchema } from "./api-schemas";
 
 /** Prescription drafts of the documents panel: items being written, templates and titles. */
@@ -29,7 +32,9 @@ export function isDefaultPrescriptionTitle(title: string): boolean {
   return title.trim().length === 0 || Object.values(PRESCRIPTION_TITLES).includes(title);
 }
 
-export function isPrescriptionCategoryValue(value: string | null): value is PrescriptionCategoryValue {
+export function isPrescriptionCategoryValue(
+  value: string | null,
+): value is PrescriptionCategoryValue {
   return value === "SIMPLE" || value === "ANTIMICROBIAL" || value === "CONTROLLED_SPECIAL";
 }
 
@@ -43,7 +48,10 @@ export function readOptionalBoolean(record: Record<string, unknown>, key: string
   return typeof value === "boolean" ? value : null;
 }
 
-export function readStringArray(record: Record<string, unknown>, key: string): readonly string[] | null {
+export function readStringArray(
+  record: Record<string, unknown>,
+  key: string,
+): readonly string[] | null {
   const value = record[key];
   if (!Array.isArray(value)) {
     return null;
@@ -97,7 +105,9 @@ function instructionsWithUnreadText(
   instructions: string | undefined,
   unread: readonly (readonly [label: string, text: string | undefined])[],
 ): string | undefined {
-  const notes = unread.flatMap(([label, text]) => (text === undefined ? [] : [`${label}: ${text}.`]));
+  const notes = unread.flatMap(([label, text]) =>
+    text === undefined ? [] : [`${label}: ${text}.`],
+  );
   const joined = [instructions, ...notes].filter((part) => part !== undefined).join(" ");
   return joined.length === 0 ? undefined : joined;
 }
@@ -107,7 +117,9 @@ function instructionsWithUnreadText(
  * ("Via Oral") or duration ("7 dias") becomes its structured value. Text that states none is
  * moved to the item's instructions, so the doctor still reads it and can fill in the field.
  */
-export function prescriptionItemFromRecord(record: Readonly<Record<string, unknown>>): PrescriptionItemDraft | null {
+export function prescriptionItemFromRecord(
+  record: Readonly<Record<string, unknown>>,
+): PrescriptionItemDraft | null {
   const medication = nonEmptyString(record.medication);
   if (medication === undefined) {
     return null;
@@ -115,7 +127,10 @@ export function prescriptionItemFromRecord(record: Readonly<Record<string, unkno
   const catalogId = nonEmptyString(record.catalogId);
   const dosage = nonEmptyString(record.dosage);
   const pharmaceuticalForm = nonEmptyString(record.pharmaceuticalForm);
-  const usageType = record.usageType === "USO_INTERNO" || record.usageType === "USO_EXTERNO" ? record.usageType : undefined;
+  const usageType =
+    record.usageType === "USO_INTERNO" || record.usageType === "USO_EXTERNO"
+      ? record.usageType
+      : undefined;
   const routeText = nonEmptyString(record.route);
   const route = routeFromText(routeText) ?? undefined;
   const frequency = nonEmptyString(record.frequency);
@@ -219,7 +234,9 @@ export function draftFromCatalog(entry: BrMedicationCatalogItem): DraftPrescript
     quantity: entry.defaultQuantity,
     usageType: entry.usageType,
   });
-  return item === null ? { ...EMPTY_PRESCRIPTION_DRAFT, medication: entry.name, catalogId: entry.id } : draftFromItem(item);
+  return item === null
+    ? { ...EMPTY_PRESCRIPTION_DRAFT, medication: entry.name, catalogId: entry.id }
+    : draftFromItem(item);
 }
 
 export type DraftItemResult =
@@ -228,7 +245,9 @@ export type DraftItemResult =
 
 const DAYS_PATTERN = /^\d{1,3}$/;
 
-function durationOfDraft(draft: DraftPrescriptionItem): StructuredPrescriptionDuration | null | undefined {
+function durationOfDraft(
+  draft: DraftPrescriptionItem,
+): StructuredPrescriptionDuration | null | undefined {
   switch (draft.durationKind) {
     case "":
       return undefined;
@@ -238,7 +257,9 @@ function durationOfDraft(draft: DraftPrescriptionItem): StructuredPrescriptionDu
     case "DAYS": {
       const text = draft.durationDays.trim();
       const days = Number(text);
-      return DAYS_PATTERN.test(text) && days >= 1 && days <= MAX_PRESCRIPTION_DAYS ? { kind: "DAYS", days } : null;
+      return DAYS_PATTERN.test(text) && days >= 1 && days <= MAX_PRESCRIPTION_DAYS
+        ? { kind: "DAYS", days }
+        : null;
     }
   }
 }

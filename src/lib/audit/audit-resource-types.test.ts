@@ -73,8 +73,13 @@ describe("audit resource type registry", () => {
       }),
     );
 
-    const result = await listAuditLogs(clinic.scope, ADMIN_ACTOR, { resourceType: "patient", patientId });
-    expect(result.items.map((item) => item.id).sort()).toEqual([legacyRowId, canonicalRow.id].sort());
+    const result = await listAuditLogs(clinic.scope, ADMIN_ACTOR, {
+      resourceType: "patient",
+      patientId,
+    });
+    expect(result.items.map((item) => item.id).sort()).toEqual(
+      [legacyRowId, canonicalRow.id].sort(),
+    );
 
     const [storedLegacyRow] = await databases.owner
       .select({ resourceType: auditLogs.resourceType })

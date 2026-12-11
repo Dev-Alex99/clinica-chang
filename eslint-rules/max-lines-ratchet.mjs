@@ -45,8 +45,7 @@ export const maxLinesRatchet = {
         "File has {{actual}} lines; the maximum for new files is {{max}}. Split it into smaller modules.",
       legacyGrew:
         "Legacy file has {{actual}} lines but its ratchet cap is {{cap}}. Oversized files may shrink, never grow: extract code instead of adding to it.",
-      legacyShrank:
-        "Legacy file shrank to {{actual}} lines (cap {{cap}}). " + REGENERATE_HINT,
+      legacyShrank: "Legacy file shrank to {{actual}} lines (cap {{cap}}). " + REGENERATE_HINT,
     },
   },
   create(context) {

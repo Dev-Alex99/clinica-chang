@@ -47,7 +47,9 @@ const CONDITION_STATUS_LABELS: Readonly<Record<ConditionStatus, string>> = {
 export function ConditionsStrip({ patientId, problems, status, onChanged }: ConditionsStripProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
-  const [inactiveConditions, setInactiveConditions] = useState<readonly ConditionHistoryItem[] | null>(null);
+  const [inactiveConditions, setInactiveConditions] = useState<
+    readonly ConditionHistoryItem[] | null
+  >(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [pendingRemoval, setPendingRemoval] = useState<ActiveProblem | null>(null);
@@ -56,10 +58,7 @@ export function ConditionsStrip({ patientId, problems, status, onChanged }: Cond
   const [cid10Code, setCid10Code] = useState("");
   const [notes, setNotes] = useState("");
 
-  const conditionSuggestions = useMemo(
-    () => searchConditions(description, 12),
-    [description],
-  );
+  const conditionSuggestions = useMemo(() => searchConditions(description, 12), [description]);
 
   /** The resolved and in-remission conditions, loaded only when the doctor asks for them. */
   async function loadInactiveConditions(): Promise<void> {
@@ -73,7 +72,9 @@ export function ConditionsStrip({ patientId, problems, status, onChanged }: Cond
       const json: unknown = await response.json().catch(() => null);
       const parsed = conditionHistorySchema.safeParse(json);
       if (!response.ok || !parsed.success) {
-        setErrorMessage(extractApiErrorMessage(json, "Não foi possível carregar as condições resolvidas."));
+        setErrorMessage(
+          extractApiErrorMessage(json, "Não foi possível carregar as condições resolvidas."),
+        );
         return;
       }
       setInactiveConditions(parsed.data.data.filter((item) => item.clinicalStatus !== "ACTIVE"));
@@ -215,7 +216,9 @@ export function ConditionsStrip({ patientId, problems, status, onChanged }: Cond
                       · {condition.code}
                     </span>
                   ) : null}
-                  {condition.notes !== null ? <span className="sr-only">{`Observações: ${condition.notes}`}</span> : null}
+                  {condition.notes !== null ? (
+                    <span className="sr-only">{`Observações: ${condition.notes}`}</span>
+                  ) : null}
                 </span>
                 <button
                   type="button"

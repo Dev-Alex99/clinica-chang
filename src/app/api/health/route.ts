@@ -22,7 +22,9 @@ export async function GET() {
 
   const isHealthy = role !== null && role.rlsEnforced;
   if (role !== null && !role.rlsEnforced) {
-    logger.error("Health check found a database role that bypasses Row-Level Security", { role: role.name });
+    logger.error("Health check found a database role that bypasses Row-Level Security", {
+      role: role.name,
+    });
   }
 
   return NextResponse.json(

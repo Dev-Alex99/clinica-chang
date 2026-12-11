@@ -71,7 +71,9 @@ export async function buildAnaphylaxisPlan(
   return persistedAnaphylaxisPlanSchema.parse({
     allergens: rows.map((row) => {
       const reaction = row.reaction?.trim() ?? "";
-      return reaction.length > 0 ? { substance: row.substance, reaction } : { substance: row.substance };
+      return reaction.length > 0
+        ? { substance: row.substance, reaction }
+        : { substance: row.substance };
     }),
     rescueMedication,
   });

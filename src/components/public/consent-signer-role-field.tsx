@@ -51,7 +51,10 @@ export function ConsentSignerRoleField({ value, onChange, disabled }: ConsentSig
                 className="mt-0.5 h-5 w-5 shrink-0 accent-[#1E7A84]"
               />
               <span>
-                <span id={`${inputId}-label`} className="block text-sm font-semibold text-[#263547]">
+                <span
+                  id={`${inputId}-label`}
+                  className="block text-sm font-semibold text-[#263547]"
+                >
                   {option.label}
                 </span>
                 <span id={`${inputId}-hint`} className="block text-xs text-[#476072]">

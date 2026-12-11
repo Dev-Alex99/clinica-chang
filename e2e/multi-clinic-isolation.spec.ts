@@ -8,11 +8,17 @@ import { signIn } from "./support/staff-session";
 // E2E database: clinic A is Clínica Chang (nº 1), clinic B the demo clinic.
 const CLINIC_A_NAME = "Clínica Chang";
 const CLINIC_B_NAME = "Clínica Demo Ilhéus";
-const CLINIC_A_SECRETARY = { email: "secretaria@clinicachang.local", password: "DevOnly!Secretary2026" };
+const CLINIC_A_SECRETARY = {
+  email: "secretaria@clinicachang.local",
+  password: "DevOnly!Secretary2026",
+};
 /** ADMIN and doctor of clinic B only. */
 const CLINIC_B_USER = { email: "admin@clinicademo.local", password: "DevOnly!DemoAdmin2026" };
 /** A doctor in both clinics, with one waiting patient in each. */
-const MULTI_CLINIC_USER = { email: "multiclinica@clinicachang.local", password: "DevOnly!MultiClinic2026" };
+const MULTI_CLINIC_USER = {
+  email: "multiclinica@clinicachang.local",
+  password: "DevOnly!MultiClinic2026",
+};
 
 // Seeded in clinic A by `src/db/seed.ts`: Marcos Vinícius Santana's prescription, released for
 // reception. Its PDF is never archived by the seed, so the page is checked up to the CPF prompt.
@@ -20,7 +26,9 @@ const CLINIC_A_DOCUMENT_ID = "42000000-0000-4000-8000-000000000001";
 const CLINIC_A_DOCUMENT_TITLE = "Receituário de Uso Contínuo";
 const CLINIC_A_DOCUMENT_PATIENT_INITIALS = "M. V. S.";
 
-const shareResponseSchema = z.object({ data: z.object({ path: z.string().startsWith("/documento/") }) });
+const shareResponseSchema = z.object({
+  data: z.object({ path: z.string().startsWith("/documento/") }),
+});
 
 async function searchPatients(page: Page, term: string): Promise<void> {
   await page.getByRole("searchbox", { name: /Buscar paciente/ }).fill(term);
@@ -57,7 +65,9 @@ test("a user of clinic B finds nothing of clinic A, and only a shared link opens
 
     for (const term of [CLINIC_CHANG_QUEUE_PATIENT.fullName, CLINIC_CHANG_QUEUE_PATIENT.cpf]) {
       await searchPatients(clinicBUser, term);
-      await expect(patientList.getByText("Nenhum paciente encontrado para o filtro informado.")).toBeVisible();
+      await expect(
+        patientList.getByText("Nenhum paciente encontrado para o filtro informado."),
+      ).toBeVisible();
       await expect(patientList.getByText(CLINIC_CHANG_QUEUE_PATIENT.fullName)).toHaveCount(0);
     }
   });
@@ -66,7 +76,9 @@ test("a user of clinic B finds nothing of clinic A, and only a shared link opens
     // The root loading boundary streams the response, so the status is already sent (200) when
     // the page calls notFound(): what the user gets is the not-found page itself.
     await clinicBUser.goto(`/atendimento/${CLINIC_CHANG_QUEUE_PATIENT.encounterId}`);
-    await expect(clinicBUser.getByRole("heading", { level: 1, name: "Página não encontrada" })).toBeVisible();
+    await expect(
+      clinicBUser.getByRole("heading", { level: 1, name: "Página não encontrada" }),
+    ).toBeVisible();
     await expect(clinicBUser.getByText(CLINIC_CHANG_QUEUE_PATIENT.fullName)).toHaveCount(0);
   });
 
@@ -83,12 +95,18 @@ test("a user of clinic B finds nothing of clinic A, and only a shared link opens
     // Opened in the browser where the clinic B user is signed in.
     await clinicBUser.goto(path);
     await expect(clinicBUser).toHaveTitle(`Documento Clínico — ${CLINIC_A_NAME}`);
-    await expect(clinicBUser.getByRole("heading", { level: 1, name: CLINIC_A_DOCUMENT_TITLE })).toBeVisible();
+    await expect(
+      clinicBUser.getByRole("heading", { level: 1, name: CLINIC_A_DOCUMENT_TITLE }),
+    ).toBeVisible();
     // The issuing clinic, named under the document title (the header logo is the platform's).
-    await expect(clinicBUser.getByRole("paragraph").filter({ hasText: new RegExp(`^${CLINIC_A_NAME}$`) })).toBeVisible();
+    await expect(
+      clinicBUser.getByRole("paragraph").filter({ hasText: new RegExp(`^${CLINIC_A_NAME}$`) }),
+    ).toBeVisible();
     await expect(clinicBUser.getByText(CLINIC_B_NAME)).toHaveCount(0);
 
-    await expect(clinicBUser.getByRole("definition").filter({ hasText: CLINIC_A_DOCUMENT_PATIENT_INITIALS })).toBeVisible();
+    await expect(
+      clinicBUser.getByRole("definition").filter({ hasText: CLINIC_A_DOCUMENT_PATIENT_INITIALS }),
+    ).toBeVisible();
     await expect(clinicBUser.getByLabel("Últimos 4 dígitos do CPF")).toBeVisible();
   });
 });
@@ -100,7 +118,9 @@ test("a doctor in two clinics works in the chosen one, and a tab left in the oth
 
   await test.step("choosing clinic A shows clinic A's queue", async () => {
     await chooseClinic(firstTab, CLINIC_A_NAME);
-    await expect(waitingQueue(firstTab).getByText(CLINIC_CHANG_QUEUE_PATIENT.fullName)).toBeVisible();
+    await expect(
+      waitingQueue(firstTab).getByText(CLINIC_CHANG_QUEUE_PATIENT.fullName),
+    ).toBeVisible();
     await expect(firstTab.getByText(DEMO_CLINIC_QUEUE_PATIENT.fullName)).toHaveCount(0);
   });
 
@@ -109,7 +129,9 @@ test("a doctor in two clinics works in the chosen one, and a tab left in the oth
     await secondTab.goto("/atendimento");
     await secondTab.getByRole("link", { name: "Trocar clínica" }).click();
     await chooseClinic(secondTab, CLINIC_B_NAME);
-    await expect(waitingQueue(secondTab).getByText(DEMO_CLINIC_QUEUE_PATIENT.fullName)).toBeVisible();
+    await expect(
+      waitingQueue(secondTab).getByText(DEMO_CLINIC_QUEUE_PATIENT.fullName),
+    ).toBeVisible();
     await expect(secondTab.getByText(CLINIC_CHANG_QUEUE_PATIENT.fullName)).toHaveCount(0);
   });
 
@@ -125,7 +147,9 @@ test("a doctor in two clinics works in the chosen one, and a tab left in the oth
     // Reloading renders the tab in the session's clinic, B.
     await notice.getByRole("button", { name: "Recarregar página" }).click();
     await expect(firstTab.getByTitle("Clínica ativa")).toHaveText(CLINIC_B_NAME);
-    await expect(waitingQueue(firstTab).getByText(DEMO_CLINIC_QUEUE_PATIENT.fullName)).toBeVisible();
+    await expect(
+      waitingQueue(firstTab).getByText(DEMO_CLINIC_QUEUE_PATIENT.fullName),
+    ).toBeVisible();
   });
 
   await test.step("back in clinic A, the patient was never called", async () => {
@@ -138,7 +162,9 @@ test("a doctor in two clinics works in the chosen one, and a tab left in the oth
         .getByRole("button", { name: "Chamar" }),
     ).toBeVisible();
     await expect(
-      firstTab.getByRole("region", { name: "Atendimento Atual" }).getByText(CLINIC_CHANG_QUEUE_PATIENT.fullName),
+      firstTab
+        .getByRole("region", { name: "Atendimento Atual" })
+        .getByText(CLINIC_CHANG_QUEUE_PATIENT.fullName),
     ).toHaveCount(0);
   });
 });

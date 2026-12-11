@@ -99,7 +99,9 @@ describe("ConsentTermsSection", () => {
     expect(api.reissueCalls).toEqual([REISSUE_URL]);
     await screen.findByText("Link de assinatura pronto");
     screen.getByText(`${window.location.origin}/termo/novo-token`);
-    const whatsApp = new URL(screen.getByRole("link", { name: "WhatsApp" }).getAttribute("href") ?? "");
+    const whatsApp = new URL(
+      screen.getByRole("link", { name: "WhatsApp" }).getAttribute("href") ?? "",
+    );
     expect(whatsApp.searchParams.get("text")).toContain(`da ${TEST_CLINIC_NAME}:`);
     const list = screen.getByRole("list");
     await within(list).findByText("Pendente");

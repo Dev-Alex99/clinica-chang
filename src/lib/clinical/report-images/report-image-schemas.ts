@@ -36,7 +36,10 @@ export const arrangeReportImagesSchema = z.object({
         caption: z
           .string()
           .trim()
-          .max(REPORT_IMAGE_CAPTION_MAX_LENGTH, `A legenda deve ter no máximo ${String(REPORT_IMAGE_CAPTION_MAX_LENGTH)} caracteres.`)
+          .max(
+            REPORT_IMAGE_CAPTION_MAX_LENGTH,
+            `A legenda deve ter no máximo ${String(REPORT_IMAGE_CAPTION_MAX_LENGTH)} caracteres.`,
+          )
           .nullable()
           .transform((value) => (value === null || value.length === 0 ? null : value)),
         includeInReport: z.boolean(),
@@ -46,9 +49,12 @@ export const arrangeReportImagesSchema = z.object({
     .refine((images) => new Set(images.map((image) => image.id)).size === images.length, {
       message: "Cada imagem deve aparecer uma única vez.",
     })
-    .refine((images) => images.filter((image) => image.includeInReport).length <= MAX_REPORT_PDF_IMAGES, {
-      message: `Escolha no máximo ${String(MAX_REPORT_PDF_IMAGES)} imagens para o PDF do laudo.`,
-    }),
+    .refine(
+      (images) => images.filter((image) => image.includeInReport).length <= MAX_REPORT_PDF_IMAGES,
+      {
+        message: `Escolha no máximo ${String(MAX_REPORT_PDF_IMAGES)} imagens para o PDF do laudo.`,
+      },
+    ),
 });
 
 export type ArrangeReportImagesInput = z.input<typeof arrangeReportImagesSchema>;

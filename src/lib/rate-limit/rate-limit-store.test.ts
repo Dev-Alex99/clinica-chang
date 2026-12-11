@@ -8,7 +8,12 @@ import * as schema from "@/db/schema";
 import { rateLimitCounters } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import { parseClinicId } from "@/db/clinic-id";
-import { clinicRateLimitScope, createPostgresRateLimitStore, PLATFORM_RATE_LIMIT_SCOPE, rateLimitKey } from "./rate-limit-store";
+import {
+  clinicRateLimitScope,
+  createPostgresRateLimitStore,
+  PLATFORM_RATE_LIMIT_SCOPE,
+  rateLimitKey,
+} from "./rate-limit-store";
 
 const PLATFORM = PLATFORM_RATE_LIMIT_SCOPE;
 
@@ -81,10 +86,18 @@ describe("Postgres rate limit store", () => {
     const rule = { maxRequests: 1, windowMs: TEN_MINUTES_MS };
     const subject = uniqueSubject();
 
-    expect((await store.consume(rateLimitKey(PLATFORM, "login", subject), rule)).allowed).toBe(true);
-    expect((await store.consume(rateLimitKey(PLATFORM, "tv-pairing", subject), rule)).allowed).toBe(true);
-    expect((await store.consume(rateLimitKey(PLATFORM, "login", uniqueSubject()), rule)).allowed).toBe(true);
-    expect((await store.consume(rateLimitKey(PLATFORM, "login", subject), rule)).allowed).toBe(false);
+    expect((await store.consume(rateLimitKey(PLATFORM, "login", subject), rule)).allowed).toBe(
+      true,
+    );
+    expect((await store.consume(rateLimitKey(PLATFORM, "tv-pairing", subject), rule)).allowed).toBe(
+      true,
+    );
+    expect(
+      (await store.consume(rateLimitKey(PLATFORM, "login", uniqueSubject()), rule)).allowed,
+    ).toBe(true);
+    expect((await store.consume(rateLimitKey(PLATFORM, "login", subject), rule)).allowed).toBe(
+      false,
+    );
   });
 
   it("keeps each clinic's counters apart from another clinic's and from the platform's", async () => {
@@ -94,16 +107,28 @@ describe("Postgres rate limit store", () => {
     const clinicA = clinicRateLimitScope(parseClinicId(generateUuidV7()));
     const clinicB = clinicRateLimitScope(parseClinicId(generateUuidV7()));
 
-    expect((await store.consume(rateLimitKey(clinicA, "tv-pairing", subject), rule)).allowed).toBe(true);
-    expect((await store.consume(rateLimitKey(clinicB, "tv-pairing", subject), rule)).allowed).toBe(true);
-    expect((await store.consume(rateLimitKey(PLATFORM, "tv-pairing", subject), rule)).allowed).toBe(true);
-    expect((await store.consume(rateLimitKey(clinicA, "tv-pairing", subject), rule)).allowed).toBe(false);
+    expect((await store.consume(rateLimitKey(clinicA, "tv-pairing", subject), rule)).allowed).toBe(
+      true,
+    );
+    expect((await store.consume(rateLimitKey(clinicB, "tv-pairing", subject), rule)).allowed).toBe(
+      true,
+    );
+    expect((await store.consume(rateLimitKey(PLATFORM, "tv-pairing", subject), rule)).allowed).toBe(
+      true,
+    );
+    expect((await store.consume(rateLimitKey(clinicA, "tv-pairing", subject), rule)).allowed).toBe(
+      false,
+    );
   });
 
   it("derives keys as the SHA-256 of scope, route and subject, never the subject in clear", () => {
     const clinicId = parseClinicId("00000000-0000-7000-8000-0000000000aa");
     const platformKey = rateLimitKey(PLATFORM, "GET /api/public/cep/[cep]", "198.51.100.7");
-    const clinicKey = rateLimitKey(clinicRateLimitScope(clinicId), "GET /api/public/cep/[cep]", "198.51.100.7");
+    const clinicKey = rateLimitKey(
+      clinicRateLimitScope(clinicId),
+      "GET /api/public/cep/[cep]",
+      "198.51.100.7",
+    );
 
     expect(platformKey).toBe(
       createHash("sha256")
@@ -142,7 +167,9 @@ describe("Postgres rate limit store", () => {
   it("never prunes a live counter because another instance's clock runs ahead", async () => {
     const rule = { maxRequests: 5, windowMs: 60_000 };
     const key = rateLimitKey(PLATFORM, "skewed", uniqueSubject());
-    const store = createPostgresRateLimitStore(dbA, { now: () => new Date(WINDOW_START_MS + 30_000) });
+    const store = createPostgresRateLimitStore(dbA, {
+      now: () => new Date(WINDOW_START_MS + 30_000),
+    });
     await store.consume(key, rule);
 
     const aheadStore = createPostgresRateLimitStore(dbB, {

@@ -7,19 +7,30 @@ import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { ChartAccessReasonRequiredError } from "@/lib/clinical/chart-access";
 import { getPatientSummary } from "@/lib/clinical/patient-summary-service";
-import { EncounterNotFoundError, listEncounters, transitionEncounter } from "@/lib/encounters/encounter-service";
+import {
+  EncounterNotFoundError,
+  listEncounters,
+  transitionEncounter,
+} from "@/lib/encounters/encounter-service";
 import { lockEncounter } from "@/db/row-locks";
 import { fulfilledValue, inDatabase, inScope, raceBehindLock } from "@/test/concurrency";
 import { doctorActor, secretaryActor } from "@/test/test-actors";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { EncounterGraph, TestClinic, TestDatabases } from "@/test/test-clinic";
-import { canRecordReceptionTriage, getEncounterTriage, recordTriage, TriageLockedError, TriageNotAvailableError } from "./triage-service";
+import {
+  canRecordReceptionTriage,
+  getEncounterTriage,
+  recordTriage,
+  TriageLockedError,
+  TriageNotAvailableError,
+} from "./triage-service";
 
 const CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-triage" };
 const LOCKED_VIOLATION = "42501";
 
 function pgErrorCode(error: unknown): string | undefined {
-  const cause = error instanceof Error && error.cause instanceof DatabaseError ? error.cause : error;
+  const cause =
+    error instanceof Error && error.cause instanceof DatabaseError ? error.cause : error;
   return cause instanceof DatabaseError ? cause.code : undefined;
 }
 
@@ -48,7 +59,9 @@ describe("Reception pre-triage (spec 03, ticket 07)", () => {
     const rows = await databases.owner
       .select({ action: auditLogs.action })
       .from(auditLogs)
-      .where(and(eq(auditLogs.resourceType, "encounter_triage"), eq(auditLogs.resourceId, triageId)))
+      .where(
+        and(eq(auditLogs.resourceType, "encounter_triage"), eq(auditLogs.resourceId, triageId)),
+      )
       .orderBy(auditLogs.createdAt);
     return rows.map((row) => row.action);
   }
@@ -72,7 +85,10 @@ describe("Reception pre-triage (spec 03, ticket 07)", () => {
       clinic.scope,
       secretary,
       encounterId,
-      { chiefComplaint: "Febre há 2 dias\nTosse seca", vitalSigns: { bpSystolic: 150, bpDiastolic: 95, temperatureC: 38.2 } },
+      {
+        chiefComplaint: "Febre há 2 dias\nTosse seca",
+        vitalSigns: { bpSystolic: 150, bpDiastolic: 95, temperatureC: 38.2 },
+      },
       CLIENT_META,
     );
     const { triage } = await getEncounterTriage(clinic.scope, doctor, encounterId, CLIENT_META);
@@ -86,13 +102,22 @@ describe("Reception pre-triage (spec 03, ticket 07)", () => {
     });
     expect(await auditActionsFor(encounterId)).toEqual(["TRIAGE_RECORDED", "TRIAGE_VIEWED"]);
 
-    const row = (await listEncounters(clinic.scope, doctor)).find((item) => item.id === encounterId);
-    expect(row?.triage).toEqual({ recorded: true, chiefComplaintPreview: "Febre há 2 dias", flags: ["BP_HIGH", "FEVER"] });
+    const row = (await listEncounters(clinic.scope, doctor)).find(
+      (item) => item.id === encounterId,
+    );
+    expect(row?.triage).toEqual({
+      recorded: true,
+      chiefComplaintPreview: "Febre há 2 dias",
+      flags: ["BP_HIGH", "FEVER"],
+    });
   });
 
   it("corrects BP with a new row that supersedes the old one, and the summary shows the new value", async () => {
     const encounterId = await newEncounter();
-    const input = { chiefComplaint: "Cefaleia", vitalSigns: { bpSystolic: 160, bpDiastolic: 100, heartRate: 80 } };
+    const input = {
+      chiefComplaint: "Cefaleia",
+      vitalSigns: { bpSystolic: 160, bpDiastolic: 100, heartRate: 80 },
+    };
     await recordTriage(clinic.scope, secretary, encounterId, input, CLIENT_META);
     await recordTriage(
       clinic.scope,
@@ -103,7 +128,11 @@ describe("Reception pre-triage (spec 03, ticket 07)", () => {
     );
 
     const systolic = await databases.owner
-      .select({ id: observations.id, value: observations.value, supersedesId: observations.supersedesId })
+      .select({
+        id: observations.id,
+        value: observations.value,
+        supersedesId: observations.supersedesId,
+      })
       .from(observations)
       .where(and(eq(observations.encounterId, encounterId), eq(observations.code, "BP_SYSTOLIC")))
       .orderBy(observations.createdAt);
@@ -118,16 +147,30 @@ describe("Reception pre-triage (spec 03, ticket 07)", () => {
 
     const summary = await getPatientSummary(clinic.scope, doctor, graph.patientId, { encounterId });
     expect(summary.visit?.triage).toMatchObject({ chiefComplaint: "Cefaleia", flags: [] });
-    expect(summary.medical?.lastVitals.find((vital) => vital.code === "BP_SYSTOLIC")).toMatchObject({
-      value: 130,
-      source: "TRIAGE",
-    });
+    expect(summary.medical?.lastVitals.find((vital) => vital.code === "BP_SYSTOLIC")).toMatchObject(
+      {
+        value: 130,
+        source: "TRIAGE",
+      },
+    );
   });
 
   it("locks the triage when the consultation starts: the service answers 409 and the trigger refuses even the owner", async () => {
     const encounterId = await newEncounter();
-    await recordTriage(clinic.scope, secretary, encounterId, { chiefComplaint: "Dor lombar" }, CLIENT_META);
-    const called = await transitionEncounter(clinic.scope, doctor, encounterId, { targetStatus: "CALLED", version: 1 }, CLIENT_META);
+    await recordTriage(
+      clinic.scope,
+      secretary,
+      encounterId,
+      { chiefComplaint: "Dor lombar" },
+      CLIENT_META,
+    );
+    const called = await transitionEncounter(
+      clinic.scope,
+      doctor,
+      encounterId,
+      { targetStatus: "CALLED", version: 1 },
+      CLIENT_META,
+    );
     await transitionEncounter(
       clinic.scope,
       doctor,
@@ -139,7 +182,13 @@ describe("Reception pre-triage (spec 03, ticket 07)", () => {
     const { triage } = await getEncounterTriage(clinic.scope, doctor, encounterId, CLIENT_META);
     expect(triage?.lockedAt).not.toBeNull();
     await expect(
-      recordTriage(clinic.scope, doctor, encounterId, { chiefComplaint: "Outra coisa" }, CLIENT_META),
+      recordTriage(
+        clinic.scope,
+        doctor,
+        encounterId,
+        { chiefComplaint: "Outra coisa" },
+        CLIENT_META,
+      ),
     ).rejects.toBeInstanceOf(TriageLockedError);
     const ownerUpdate = databases.owner
       .update(encounterTriages)
@@ -150,8 +199,20 @@ describe("Reception pre-triage (spec 03, ticket 07)", () => {
 
   it("treats a started encounter's triage as chart (ADR 0003): only the assigned doctor or a grant reads it", async () => {
     const encounterId = await newEncounter();
-    await recordTriage(clinic.scope, secretary, encounterId, { chiefComplaint: "Cefaleia" }, CLIENT_META);
-    const called = await transitionEncounter(clinic.scope, doctor, encounterId, { targetStatus: "CALLED", version: 1 }, CLIENT_META);
+    await recordTriage(
+      clinic.scope,
+      secretary,
+      encounterId,
+      { chiefComplaint: "Cefaleia" },
+      CLIENT_META,
+    );
+    const called = await transitionEncounter(
+      clinic.scope,
+      doctor,
+      encounterId,
+      { targetStatus: "CALLED", version: 1 },
+      CLIENT_META,
+    );
     await transitionEncounter(
       clinic.scope,
       doctor,
@@ -163,16 +224,18 @@ describe("Reception pre-triage (spec 03, ticket 07)", () => {
 
     const { triage } = await getEncounterTriage(clinic.scope, doctor, encounterId, CLIENT_META);
     expect(triage?.chiefComplaint).toBe("Cefaleia");
-    await expect(getEncounterTriage(clinic.scope, secretary, encounterId, CLIENT_META)).rejects.toBeInstanceOf(
-      ChartAccessReasonRequiredError,
-    );
-    await expect(getEncounterTriage(clinic.scope, otherDoctor, encounterId, CLIENT_META)).rejects.toBeInstanceOf(
-      ChartAccessReasonRequiredError,
-    );
+    await expect(
+      getEncounterTriage(clinic.scope, secretary, encounterId, CLIENT_META),
+    ).rejects.toBeInstanceOf(ChartAccessReasonRequiredError);
+    await expect(
+      getEncounterTriage(clinic.scope, otherDoctor, encounterId, CLIENT_META),
+    ).rejects.toBeInstanceOf(ChartAccessReasonRequiredError);
     const [viewed] = await databases.owner
       .select({ metadata: auditLogs.metadata })
       .from(auditLogs)
-      .where(and(eq(auditLogs.action, "TRIAGE_VIEWED"), eq(auditLogs.resourceId, triage?.id ?? "")));
+      .where(
+        and(eq(auditLogs.action, "TRIAGE_VIEWED"), eq(auditLogs.resourceId, triage?.id ?? "")),
+      );
     expect(viewed?.metadata).toMatchObject({ encounterId, accessBasis: "ASSIGNED_ENCOUNTER" });
   });
 
@@ -186,16 +249,22 @@ describe("Reception pre-triage (spec 03, ticket 07)", () => {
     await expect(
       recordTriage(clinic.scope, secretary, encounterId, { chiefComplaint: "Tosse" }, CLIENT_META),
     ).rejects.toBeInstanceOf(ChartAccessReasonRequiredError);
-    await expect(getEncounterTriage(clinic.scope, secretary, encounterId, CLIENT_META)).rejects.toBeInstanceOf(
-      ChartAccessReasonRequiredError,
-    );
+    await expect(
+      getEncounterTriage(clinic.scope, secretary, encounterId, CLIENT_META),
+    ).rejects.toBeInstanceOf(ChartAccessReasonRequiredError);
   });
 
   it("answers 422 TRIAGE_NOT_AVAILABLE for a Psychology encounter, whose queue row has no triage", async () => {
     const psychologySpecialtyId = await clinic.fixtures.specialty({ recordDomain: "PSYCHOLOGY" });
     const encounterId = await newEncounter(psychologySpecialtyId);
 
-    const attempt = recordTriage(clinic.scope, secretary, encounterId, { chiefComplaint: "Ansiedade" }, CLIENT_META);
+    const attempt = recordTriage(
+      clinic.scope,
+      secretary,
+      encounterId,
+      { chiefComplaint: "Ansiedade" },
+      CLIENT_META,
+    );
 
     await expect(attempt).rejects.toBeInstanceOf(TriageNotAvailableError);
     await expect(attempt).rejects.toMatchObject({
@@ -203,7 +272,9 @@ describe("Reception pre-triage (spec 03, ticket 07)", () => {
       code: "TRIAGE_NOT_AVAILABLE",
       userMessagePtBr: "A triagem não se aplica a atendimentos de Psicologia.",
     });
-    const row = (await listEncounters(clinic.scope, secretary)).find((item) => item.id === encounterId);
+    const row = (await listEncounters(clinic.scope, secretary)).find(
+      (item) => item.id === encounterId,
+    );
     expect(row?.triage).toBeNull();
   });
 
@@ -211,17 +282,32 @@ describe("Reception pre-triage (spec 03, ticket 07)", () => {
     const other = await createTestClinic(databases);
     const otherGraph = await other.fixtures.encounterGraph();
     const otherSecretary = secretaryActor(await other.fixtures.user({ roles: ["SECRETARY"] }));
-    await databases.owner.update(clinics).set({ receptionPreTriageEnabled: false }).where(eq(clinics.id, other.clinicId));
+    await databases.owner
+      .update(clinics)
+      .set({ receptionPreTriageEnabled: false })
+      .where(eq(clinics.id, other.clinicId));
 
     expect(await canRecordReceptionTriage(other.scope, otherSecretary)).toBe(false);
-    const refused = recordTriage(other.scope, otherSecretary, otherGraph.encounterId, { chiefComplaint: "Tosse" }, CLIENT_META);
+    const refused = recordTriage(
+      other.scope,
+      otherSecretary,
+      otherGraph.encounterId,
+      { chiefComplaint: "Tosse" },
+      CLIENT_META,
+    );
     await expect(refused).rejects.toBeInstanceOf(AuthorizationError);
     await expect(refused).rejects.toMatchObject({
       statusCode: 403,
       userMessagePtBr: "A triagem pela recepção está desativada nesta clínica.",
     });
     await expect(
-      recordTriage(other.scope, doctorActor(otherGraph), otherGraph.encounterId, { chiefComplaint: "Tosse" }, CLIENT_META),
+      recordTriage(
+        other.scope,
+        doctorActor(otherGraph),
+        otherGraph.encounterId,
+        { chiefComplaint: "Tosse" },
+        CLIENT_META,
+      ),
     ).resolves.toMatchObject({ chiefComplaint: "Tosse" });
     expect(await canRecordReceptionTriage(clinic.scope, secretary)).toBe(true);
   });
@@ -231,15 +317,27 @@ describe("Reception pre-triage (spec 03, ticket 07)", () => {
     await expect(
       recordTriage(clinic.scope, secretary, encounterId, { chiefComplaint: "   " }, CLIENT_META),
     ).rejects.toThrow("Informe o motivo da consulta.");
-    await recordTriage(clinic.scope, secretary, encounterId, { chiefComplaint: "Tontura" }, CLIENT_META);
+    await recordTriage(
+      clinic.scope,
+      secretary,
+      encounterId,
+      { chiefComplaint: "Tontura" },
+      CLIENT_META,
+    );
 
     const clinicB = await createTestClinic(databases);
     const graphB = await clinicB.fixtures.encounterGraph();
-    await expect(getEncounterTriage(clinicB.scope, doctorActor(graphB), encounterId, CLIENT_META)).rejects.toBeInstanceOf(
-      EncounterNotFoundError,
-    );
     await expect(
-      recordTriage(clinicB.scope, doctorActor(graphB), encounterId, { chiefComplaint: "Invasão" }, CLIENT_META),
+      getEncounterTriage(clinicB.scope, doctorActor(graphB), encounterId, CLIENT_META),
+    ).rejects.toBeInstanceOf(EncounterNotFoundError);
+    await expect(
+      recordTriage(
+        clinicB.scope,
+        doctorActor(graphB),
+        encounterId,
+        { chiefComplaint: "Invasão" },
+        CLIENT_META,
+      ),
     ).rejects.toBeInstanceOf(EncounterNotFoundError);
   });
 
@@ -251,7 +349,11 @@ describe("Reception pre-triage (spec 03, ticket 07)", () => {
       open: inDatabase(databases.owner),
       // What another first save does, held open: lock the encounter and insert its triage.
       hold: async (tx) => {
-        await tx.select({ id: encounters.id }).from(encounters).where(eq(encounters.id, encounterId)).for("update");
+        await tx
+          .select({ id: encounters.id })
+          .from(encounters)
+          .where(eq(encounters.id, encounterId))
+          .for("update");
         await tx.insert(encounterTriages).values({
           clinicId: clinic.clinicId,
           encounterId,
@@ -262,7 +364,13 @@ describe("Reception pre-triage (spec 03, ticket 07)", () => {
       },
       racers: [
         () =>
-          recordTriage(clinic.scope, doctor, encounterId, { chiefComplaint: "Febre alta", vitalSigns: { heartRate: 96 } }, CLIENT_META),
+          recordTriage(
+            clinic.scope,
+            doctor,
+            encounterId,
+            { chiefComplaint: "Febre alta", vitalSigns: { heartRate: 96 } },
+            CLIENT_META,
+          ),
       ],
     });
 
@@ -273,19 +381,37 @@ describe("Reception pre-triage (spec 03, ticket 07)", () => {
   describe("racing the start of the consultation (review I3: one lock order, encounter first)", () => {
     async function calledEncounter(): Promise<{ encounterId: string; version: number }> {
       const encounterId = await newEncounter();
-      const called = await transitionEncounter(clinic.scope, doctor, encounterId, { targetStatus: "CALLED", version: 1 }, CLIENT_META);
+      const called = await transitionEncounter(
+        clinic.scope,
+        doctor,
+        encounterId,
+        { targetStatus: "CALLED", version: 1 },
+        CLIENT_META,
+      );
       return { encounterId, version: called.version };
     }
 
     function start(encounterId: string, version: number): Promise<unknown> {
-      return transitionEncounter(clinic.scope, doctor, encounterId, { targetStatus: "IN_PROGRESS", version }, CLIENT_META).then(
+      return transitionEncounter(
+        clinic.scope,
+        doctor,
+        encounterId,
+        { targetStatus: "IN_PROGRESS", version },
+        CLIENT_META,
+      ).then(
         (encounter) => encounter.status,
         (error: unknown) => error,
       );
     }
 
     function save(encounterId: string, chiefComplaint: string): Promise<unknown> {
-      return recordTriage(clinic.scope, secretary, encounterId, { chiefComplaint, vitalSigns: { temperatureC: 38.5 } }, CLIENT_META).then(
+      return recordTriage(
+        clinic.scope,
+        secretary,
+        encounterId,
+        { chiefComplaint, vitalSigns: { temperatureC: 38.5 } },
+        CLIENT_META,
+      ).then(
         () => "saved",
         (error: unknown) => error,
       );
@@ -301,14 +427,27 @@ describe("Reception pre-triage (spec 03, ticket 07)", () => {
 
     it("answers 409 to a save of an existing triage racing Iniciar, never a deadlock", async () => {
       const { encounterId, version } = await calledEncounter();
-      await recordTriage(clinic.scope, secretary, encounterId, { chiefComplaint: "Dor de garganta" }, CLIENT_META);
+      await recordTriage(
+        clinic.scope,
+        secretary,
+        encounterId,
+        { chiefComplaint: "Dor de garganta" },
+        CLIENT_META,
+      );
       const [started, saved] = await raceBehindLock({
         observer: databases.owner,
         open: inDatabase(databases.owner),
         // Holds the triage row, so the start and the save both queue before either proceeds.
         hold: (tx) =>
-          tx.select({ id: encounterTriages.id }).from(encounterTriages).where(eq(encounterTriages.encounterId, encounterId)).for("update"),
-        racers: [() => start(encounterId, version), () => save(encounterId, "Dor de garganta forte")],
+          tx
+            .select({ id: encounterTriages.id })
+            .from(encounterTriages)
+            .where(eq(encounterTriages.encounterId, encounterId))
+            .for("update"),
+        racers: [
+          () => start(encounterId, version),
+          () => save(encounterId, "Dor de garganta forte"),
+        ],
       });
 
       expect(fulfilledValue(started)).toBe("IN_PROGRESS");
@@ -334,7 +473,10 @@ describe("Reception pre-triage (spec 03, ticket 07)", () => {
 
   it("stores a weight of more than two decimals rounded, so saving it again adds no row (review N12)", async () => {
     const encounterId = await newEncounter();
-    const input = { chiefComplaint: "Febre", vitalSigns: { weightKg: 3.455, temperatureC: 38.004 } };
+    const input = {
+      chiefComplaint: "Febre",
+      vitalSigns: { weightKg: 3.455, temperatureC: 38.004 },
+    };
 
     const first = await recordTriage(clinic.scope, secretary, encounterId, input, CLIENT_META);
     await recordTriage(clinic.scope, secretary, encounterId, input, CLIENT_META);
@@ -372,19 +514,33 @@ describe("Reception pre-triage (spec 03, ticket 07)", () => {
     expect(updated.vitalSigns).toEqual({ bpSystolic: 85 });
     expect(updated.flags).toEqual(["BP_LOW"]);
     const heartRates = await databases.owner
-      .select({ id: observations.id, value: observations.value, supersedesId: observations.supersedesId })
+      .select({
+        id: observations.id,
+        value: observations.value,
+        supersedesId: observations.supersedesId,
+      })
       .from(observations)
       .where(and(eq(observations.encounterId, encounterId), eq(observations.code, "HEART_RATE")))
       .orderBy(observations.createdAt);
     expect(heartRates.map((row) => row.value)).toEqual([110, null]);
     expect(heartRates[1]?.supersedesId).toBe(heartRates[0]?.id);
-    const row = (await listEncounters(clinic.scope, doctor)).find((item) => item.id === encounterId);
+    const row = (await listEncounters(clinic.scope, doctor)).find(
+      (item) => item.id === encounterId,
+    );
     expect(row?.triage?.flags).toEqual(["BP_LOW"]);
     // The summary falls back to the patient's previous heart rate (96, from the racing save above).
     const summary = await getPatientSummary(clinic.scope, doctor, graph.patientId, { encounterId });
-    expect(summary.medical?.lastVitals.find((vital) => vital.code === "HEART_RATE")?.value).toBe(96);
+    expect(summary.medical?.lastVitals.find((vital) => vital.code === "HEART_RATE")?.value).toBe(
+      96,
+    );
 
-    const complaintOnly = await recordTriage(clinic.scope, secretary, encounterId, { chiefComplaint: "Tontura ao levantar" }, CLIENT_META);
+    const complaintOnly = await recordTriage(
+      clinic.scope,
+      secretary,
+      encounterId,
+      { chiefComplaint: "Tontura ao levantar" },
+      CLIENT_META,
+    );
     expect(complaintOnly.vitalSigns).toEqual({ bpSystolic: 85 });
   });
 });

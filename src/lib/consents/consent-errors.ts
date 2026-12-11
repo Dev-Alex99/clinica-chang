@@ -23,8 +23,7 @@ const GONE_CODES = {
 const GONE_MESSAGES: Readonly<Record<ConsentTermGoneReason, string>> = {
   SIGNED: "Este termo de consentimento já foi assinado.",
   EXPIRED: "Este link de assinatura do termo de consentimento expirou.",
-  BLOCKED:
-    "Este termo foi bloqueado por tentativas inválidas. Solicite um novo link à clínica.",
+  BLOCKED: "Este termo foi bloqueado por tentativas inválidas. Solicite um novo link à clínica.",
 };
 
 export class ConsentTermGoneError extends Error {
@@ -53,10 +52,7 @@ export class ConsentTermConflictError extends Error {
   public readonly code: ConsentTermConflictCode;
   public readonly userMessagePtBr: string;
 
-  constructor(
-    code: ConsentTermConflictCode,
-    userMessagePtBr: string,
-  ) {
+  constructor(code: ConsentTermConflictCode, userMessagePtBr: string) {
     super(`Consent term conflict (${code})`);
     this.name = "ConsentTermConflictError";
     this.code = code;

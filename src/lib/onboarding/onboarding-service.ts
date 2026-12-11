@@ -41,9 +41,7 @@ export type OnboardingLinkStatus = "ACTIVE" | "USED" | "EXPIRED";
 export class OnboardingLinkInvalidError extends Error {
   public readonly statusCode: 404 | 410;
   public readonly code:
-    | "ONBOARDING_LINK_NOT_FOUND"
-    | "ONBOARDING_LINK_USED"
-    | "ONBOARDING_LINK_EXPIRED";
+    "ONBOARDING_LINK_NOT_FOUND" | "ONBOARDING_LINK_USED" | "ONBOARDING_LINK_EXPIRED";
   public readonly reason: OnboardingLinkInvalidReason;
   public readonly userMessagePtBr = ONBOARDING_LINK_INVALID_MESSAGE_PT_BR;
 
@@ -293,18 +291,18 @@ export async function listOnboardingLinks(
 
   const rows = await scope.run((tx) =>
     tx
-    .select({
-      id: patientOnboardingLinks.id,
-      expectedName: patientOnboardingLinks.expectedName,
-      expectedPhone: patientOnboardingLinks.expectedPhone,
-      expiresAt: patientOnboardingLinks.expiresAt,
-      usedAt: patientOnboardingLinks.usedAt,
-      patientId: patientOnboardingLinks.patientId,
-      createdAt: patientOnboardingLinks.createdAt,
-    })
-    .from(patientOnboardingLinks)
-    .orderBy(desc(patientOnboardingLinks.createdAt))
-    .limit(LIST_ONBOARDING_LINKS_LIMIT),
+      .select({
+        id: patientOnboardingLinks.id,
+        expectedName: patientOnboardingLinks.expectedName,
+        expectedPhone: patientOnboardingLinks.expectedPhone,
+        expiresAt: patientOnboardingLinks.expiresAt,
+        usedAt: patientOnboardingLinks.usedAt,
+        patientId: patientOnboardingLinks.patientId,
+        createdAt: patientOnboardingLinks.createdAt,
+      })
+      .from(patientOnboardingLinks)
+      .orderBy(desc(patientOnboardingLinks.createdAt))
+      .limit(LIST_ONBOARDING_LINKS_LIMIT),
   );
 
   const now = new Date();
@@ -319,7 +317,10 @@ export async function listOnboardingLinks(
  * public route has no session: the link alone decides the clinic, whatever session the browser
  * holds. An unknown token, or one of a suspended clinic, is `NOT_FOUND` (404).
  */
-async function scopeOfOnboardingToken(tokenHash: string, database: AppDatabase | undefined): Promise<TenantScope> {
+async function scopeOfOnboardingToken(
+  tokenHash: string,
+  database: AppDatabase | undefined,
+): Promise<TenantScope> {
   const scope = await locateTenantScope("onboardingToken", tokenHash, database);
   if (scope === null) {
     throw new OnboardingLinkInvalidError("NOT_FOUND");

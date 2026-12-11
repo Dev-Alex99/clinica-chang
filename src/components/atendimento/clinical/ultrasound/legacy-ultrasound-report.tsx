@@ -16,7 +16,12 @@ interface LegacyUltrasoundReportProps {
  * draft open at the deploy keeps its v1 editor (spec 04, D5). Either way the encounter's files
  * (images and PDFs attached before the report images existed) stay listed.
  */
-export function LegacyUltrasoundReport({ encounterId, payload, disabled, onChange }: LegacyUltrasoundReportProps) {
+export function LegacyUltrasoundReport({
+  encounterId,
+  payload,
+  disabled,
+  onChange,
+}: LegacyUltrasoundReportProps) {
   const lines = specialtyPayloadLinesPtBr(payload);
   return (
     <div className="space-y-3">

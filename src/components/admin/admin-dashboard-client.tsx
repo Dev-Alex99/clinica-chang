@@ -8,12 +8,19 @@ import { ModalDialog } from "@/components/shared/modal-dialog";
 import { ClinicSettingsPanel } from "./clinic-settings-panel";
 import { auditActionTone, type AuditActionTone } from "@/lib/audit/audit-action-tone";
 import { AUDIT_ACTION_OPTIONS, getAuditActionLabel } from "@/lib/audit/audit-actions";
-import { AUDIT_RESOURCE_TYPE_OPTIONS, getAuditResourceTypeLabel } from "@/lib/audit/audit-resource-types";
+import {
+  AUDIT_RESOURCE_TYPE_OPTIONS,
+  getAuditResourceTypeLabel,
+} from "@/lib/audit/audit-resource-types";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { DEFAULT_MEDICAL_FORM_KEY } from "@/lib/clinical/specialty-form-key";
 import { memberInvitationMessage } from "./member-invitation-message";
 import { PendingInvitationsPanel } from "./pending-invitations-panel";
-import { formatSpecialtyFollowUp, specialtyDtoSchema, specialtyMutationResponseSchema } from "./specialty-dto";
+import {
+  formatSpecialtyFollowUp,
+  specialtyDtoSchema,
+  specialtyMutationResponseSchema,
+} from "./specialty-dto";
 import type { SpecialtyDto } from "./specialty-dto";
 import { SpecialtyEditForm } from "./specialty-edit-form";
 import { formatSpecialtyForm, SpecialtyFormFields } from "./specialty-form-fields";
@@ -480,9 +487,7 @@ export function AdminDashboardClient() {
         return;
       }
       setDailyReportError(
-        error instanceof Error
-          ? error.message
-          : "Erro ao carregar o resumo operacional do dia.",
+        error instanceof Error ? error.message : "Erro ao carregar o resumo operacional do dia.",
       );
     } finally {
       if (signal?.aborted !== true) {
@@ -545,9 +550,7 @@ export function AdminDashboardClient() {
           ? null
           : {
               ...prev,
-              rooms: prev.rooms.map((item) =>
-                item.id === parsed.data.id ? parsed.data : item,
-              ),
+              rooms: prev.rooms.map((item) => (item.id === parsed.data.id ? parsed.data : item)),
             },
       );
       setRoomFeedback({
@@ -647,7 +650,10 @@ export function AdminDashboardClient() {
     setEditRoomError(null);
   }
 
-  async function handleSaveRoomEdit(event: FormEvent<HTMLFormElement>, room: RoomDto): Promise<void> {
+  async function handleSaveRoomEdit(
+    event: FormEvent<HTMLFormElement>,
+    room: RoomDto,
+  ): Promise<void> {
     event.preventDefault();
     if (isSavingRoomEdit) {
       return;
@@ -687,9 +693,7 @@ export function AdminDashboardClient() {
       }
 
       if (!response.ok) {
-        setEditRoomError(
-          extractApiErrorMessage(json, "Não foi possível atualizar o consultório."),
-        );
+        setEditRoomError(extractApiErrorMessage(json, "Não foi possível atualizar o consultório."));
         return;
       }
 
@@ -699,9 +703,7 @@ export function AdminDashboardClient() {
           ? null
           : {
               ...prev,
-              rooms: prev.rooms.map((item) =>
-                item.id === parsed.data.id ? parsed.data : item,
-              ),
+              rooms: prev.rooms.map((item) => (item.id === parsed.data.id ? parsed.data : item)),
             },
       );
       cancelEditRoom();
@@ -805,10 +807,16 @@ export function AdminDashboardClient() {
     setOverview((prev) =>
       prev === null
         ? null
-        : { ...prev, specialties: prev.specialties.map((item) => (item.id === updated.id ? updated : item)) },
+        : {
+            ...prev,
+            specialties: prev.specialties.map((item) => (item.id === updated.id ? updated : item)),
+          },
     );
     cancelEditSpecialty();
-    setSpecialtyFeedback({ kind: "success", message: `Especialidade ${updated.namePt} atualizada com sucesso.` });
+    setSpecialtyFeedback({
+      kind: "success",
+      message: `Especialidade ${updated.namePt} atualizada com sucesso.`,
+    });
     void loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter);
   }
 
@@ -1003,12 +1011,15 @@ export function AdminDashboardClient() {
     try {
       if (deleteTarget.kind === "room") {
         const targetRoom = deleteTarget.room;
-        const response = await apiFetch(`/api/v1/admin/rooms/${encodeURIComponent(targetRoom.id)}`, {
-          method: "PATCH",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ isActive: false }),
-        });
+        const response = await apiFetch(
+          `/api/v1/admin/rooms/${encodeURIComponent(targetRoom.id)}`,
+          {
+            method: "PATCH",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ isActive: false }),
+          },
+        );
         const json: unknown = await response.json();
         if (!response.ok) {
           setDeleteError({
@@ -1023,9 +1034,7 @@ export function AdminDashboardClient() {
             ? null
             : {
                 ...prev,
-                rooms: prev.rooms.map((item) =>
-                  item.id === parsed.data.id ? parsed.data : item,
-                ),
+                rooms: prev.rooms.map((item) => (item.id === parsed.data.id ? parsed.data : item)),
               },
         );
         setRoomFeedback({
@@ -1068,12 +1077,15 @@ export function AdminDashboardClient() {
         });
       } else {
         const targetUser = deleteTarget.user;
-        const response = await apiFetch(`/api/v1/admin/users/${encodeURIComponent(targetUser.id)}`, {
-          method: "PATCH",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ isActive: false }),
-        });
+        const response = await apiFetch(
+          `/api/v1/admin/users/${encodeURIComponent(targetUser.id)}`,
+          {
+            method: "PATCH",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ isActive: false }),
+          },
+        );
         const json: unknown = await response.json();
         if (!response.ok) {
           setDeleteError({
@@ -1083,9 +1095,7 @@ export function AdminDashboardClient() {
           return;
         }
         const parsed = adminUserMutationResponseSchema.parse(json);
-        setUsers((prev) =>
-          prev.map((item) => (item.id === parsed.user.id ? parsed.user : item)),
-        );
+        setUsers((prev) => prev.map((item) => (item.id === parsed.user.id ? parsed.user : item)));
         setUserFeedback({
           kind: "success",
           message: `Usuário ${parsed.user.fullName} desativado com sucesso.`,
@@ -1389,9 +1399,7 @@ export function AdminDashboardClient() {
       }
 
       const parsed = adminUserMutationResponseSchema.parse(json);
-      setUsers((prev) =>
-        prev.map((item) => (item.id === parsed.user.id ? parsed.user : item)),
-      );
+      setUsers((prev) => prev.map((item) => (item.id === parsed.user.id ? parsed.user : item)));
       setUserFeedback({
         kind: "success",
         message: `Usuário ${parsed.user.fullName} marcado como ${
@@ -1415,7 +1423,9 @@ export function AdminDashboardClient() {
   function handleCredentialsChanged(message: string): void {
     const target = credentialsDialog;
     if (target?.kind === "mfa") {
-      setUsers((prev) => prev.map((item) => (item.id === target.user.id ? { ...item, mfaEnabled: false } : item)));
+      setUsers((prev) =>
+        prev.map((item) => (item.id === target.user.id ? { ...item, mfaEnabled: false } : item)),
+      );
     }
     setCredentialsDialog(null);
     setUserFeedback({ kind: "success", message });
@@ -1684,7 +1694,10 @@ export function AdminDashboardClient() {
         </div>
 
         {usersError !== null && (
-          <div role="alert" className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900">
+          <div
+            role="alert"
+            className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900"
+          >
             {usersError}
           </div>
         )}
@@ -1859,7 +1872,10 @@ export function AdminDashboardClient() {
           </table>
         </div>
       </section>
-      <PendingInvitationsPanel refreshKey={userFeedback} onRevoked={() => void loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter)} />
+      <PendingInvitationsPanel
+        refreshKey={userFeedback}
+        onRevoked={() => void loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter)}
+      />
 
       {/* Consultórios / Salas + Especialidades */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -2263,7 +2279,12 @@ export function AdminDashboardClient() {
             ) : overview !== null && overview.specialties.length > 0 ? (
               overview.specialties.map((spec) =>
                 editingSpecialtyId === spec.id ? (
-                  <SpecialtyEditForm key={spec.id} spec={spec} onCancel={cancelEditSpecialty} onSaved={handleSpecialtySaved} />
+                  <SpecialtyEditForm
+                    key={spec.id}
+                    spec={spec}
+                    onCancel={cancelEditSpecialty}
+                    onSaved={handleSpecialtySaved}
+                  />
                 ) : (
                   <div
                     key={spec.id}
@@ -2285,7 +2306,8 @@ export function AdminDashboardClient() {
                         </span>
                       </div>
                       <p className="mt-0.5 text-[11px] tabular-nums text-slate-500">
-                        Duração padrão: {spec.defaultDurationMin} min{formatSpecialtyForm(spec)}{formatSpecialtyFollowUp(spec)}
+                        Duração padrão: {spec.defaultDurationMin} min{formatSpecialtyForm(spec)}
+                        {formatSpecialtyFollowUp(spec)}
                       </p>
                     </div>
 
@@ -2403,9 +2425,7 @@ export function AdminDashboardClient() {
                           {prof.councilType} {prof.councilNumber}-{prof.councilUf}
                         </span>
                         {prof.rqeNumber !== null && (
-                          <p className="mt-0.5 text-[10px] text-slate-500">
-                            RQE {prof.rqeNumber}
-                          </p>
+                          <p className="mt-0.5 text-[10px] text-slate-500">RQE {prof.rqeNumber}</p>
                         )}
                       </td>
                       <td className="px-2.5 py-2 text-slate-700">{prof.signatureTitlePt}</td>
@@ -3019,8 +3039,8 @@ export function AdminDashboardClient() {
               ) : deleteTarget.kind === "specialty" ? (
                 <>
                   Tem certeza que deseja excluir permanentemente a especialidade{" "}
-                  <strong className="text-[#263547]">{deleteTarget.specialty.namePt}</strong>?
-                  Esta ação não poderá ser desfeita.
+                  <strong className="text-[#263547]">{deleteTarget.specialty.namePt}</strong>? Esta
+                  ação não poderá ser desfeita.
                 </>
               ) : (
                 <>

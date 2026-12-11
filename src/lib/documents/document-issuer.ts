@@ -59,7 +59,10 @@ export async function recordAccessDenied(
   );
 }
 
-type IssuableResource = Extract<Resource, "medical_documents" | "psychology_documents" | "ultrasound_reports">;
+type IssuableResource = Extract<
+  Resource,
+  "medical_documents" | "psychology_documents" | "ultrasound_reports"
+>;
 
 /**
  * The issuing professional's id, after RBAC; a denial is audited, in its own transaction, before
@@ -73,10 +76,20 @@ export async function authorizeDocumentIssuer(
   clientMeta: RequestClientMetadata,
 ): Promise<string> {
   try {
-    assertAuthorized(actor, resource, "create", { recordOwnerProfessionalId: actor.professionalId });
+    assertAuthorized(actor, resource, "create", {
+      recordOwnerProfessionalId: actor.professionalId,
+    });
   } catch (error: unknown) {
     if (error instanceof AuthorizationError) {
-      await recordAccessDenied(scope, actor, resource, null, patientId ?? null, clientMeta, `Denied create on ${resource}`);
+      await recordAccessDenied(
+        scope,
+        actor,
+        resource,
+        null,
+        patientId ?? null,
+        clientMeta,
+        `Denied create on ${resource}`,
+      );
     }
     throw error;
   }
@@ -139,7 +152,10 @@ export async function openDocumentIssuance(
   }
   // A psychology declaration keeps its CRP rule (RBAC on the issuer); medical documents
   // go through the chart of the encounter's patient.
-  const chart = resource === "psychology_documents" ? null : await openEncounterChart(tx, actor, encounterRow.id);
+  const chart =
+    resource === "psychology_documents"
+      ? null
+      : await openEncounterChart(tx, actor, encounterRow.id);
   if (chart === undefined) {
     throw new DocumentEncounterNotFoundError(target.encounterId);
   }

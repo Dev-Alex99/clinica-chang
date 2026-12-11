@@ -10,11 +10,7 @@ import {
   ENCOUNTER_PRIORITIES,
   SCHEDULE_BLOCK_TYPES,
 } from "@/db/schema/enums";
-import type {
-  AppointmentType,
-  BiologicalSex,
-  EncounterPriority,
-} from "@/db/schema/enums";
+import type { AppointmentType, BiologicalSex, EncounterPriority } from "@/db/schema/enums";
 import { stripNonDigits } from "@/lib/validators/br";
 import { ScheduleConfigModal } from "./schedule-config-modal";
 import { useAppointmentCheckIn } from "./use-appointment-check-in";
@@ -35,11 +31,7 @@ import {
   patientsListResponseSchema,
   PRIORITY_LABELS,
 } from "./types";
-import type {
-  AppointmentListItemDto,
-  ClinicCatalogDto,
-  PatientListItemDto,
-} from "./types";
+import type { AppointmentListItemDto, ClinicCatalogDto, PatientListItemDto } from "./types";
 import { ModalDialog } from "@/components/shared/modal-dialog";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { appointmentConfirmationMessage, whatsAppHref } from "@/lib/client/patient-messages";
@@ -436,9 +428,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
 
   // Schedule Config Modal state
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
-  const [scheduleModalProfId, setScheduleModalProfId] = useState<string | undefined>(
-    undefined,
-  );
+  const [scheduleModalProfId, setScheduleModalProfId] = useState<string | undefined>(undefined);
 
   // Quick-Book / Encaixe Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -459,8 +449,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
 
   const [formState, setFormState] = useState<NewAppointmentFormState>(() => {
     const firstProf = catalog.professionals[0];
-    const firstSpecId =
-      firstProf?.specialtyIds[0] ?? catalog.specialties[0]?.id ?? "";
+    const firstSpecId = firstProf?.specialtyIds[0] ?? catalog.specialties[0]?.id ?? "";
     const firstSpec = catalog.specialties.find((spec) => spec.id === firstSpecId);
     const defaultDuration = firstSpec?.defaultDurationMin ?? 30;
     return {
@@ -680,8 +669,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
   }): void {
     const targetProfId = prefill?.professionalId ?? professionalFilter;
     const defaultProf =
-      catalog.professionals.find((prof) => prof.id === targetProfId) ??
-      catalog.professionals[0];
+      catalog.professionals.find((prof) => prof.id === targetProfId) ?? catalog.professionals[0];
     const defaultSpecId =
       (prefill?.specialtyId !== undefined &&
       prefill.specialtyId !== null &&
@@ -721,7 +709,9 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
   }
 
   function openScheduleConfig(profId?: string): void {
-    setScheduleModalProfId(profId ?? (professionalFilter.length > 0 ? professionalFilter : undefined));
+    setScheduleModalProfId(
+      profId ?? (professionalFilter.length > 0 ? professionalFilter : undefined),
+    );
     setIsScheduleModalOpen(true);
   }
 
@@ -832,14 +822,8 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
       }
 
       if (!response.ok) {
-        const parsedErr = parseApiError(
-          rawBody,
-          "Não foi possível cadastrar o paciente.",
-        );
-        const detail =
-          parsedErr.fieldMessages.length > 0
-            ? ` ${parsedErr.fieldMessages[0]}`
-            : "";
+        const parsedErr = parseApiError(rawBody, "Não foi possível cadastrar o paciente.");
+        const detail = parsedErr.fieldMessages.length > 0 ? ` ${parsedErr.fieldMessages[0]}` : "";
         setQuickPatientError(`${parsedErr.message}${detail}`);
         return;
       }
@@ -875,9 +859,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
     }
   }
 
-  async function handleCreateAppointment(
-    event: FormEvent<HTMLFormElement>,
-  ): Promise<void> {
+  async function handleCreateAppointment(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setSubmitError(null);
 
@@ -970,10 +952,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
       }
 
       if (!response.ok) {
-        const parsedErr = parseApiError(
-          rawBody,
-          "Não foi possível atualizar o agendamento.",
-        );
+        const parsedErr = parseApiError(rawBody, "Não foi possível atualizar o agendamento.");
         setActionBanner({ tone: "error", text: parsedErr.message });
         if (response.status === 409) {
           await fetchActiveView();
@@ -1013,9 +992,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
     });
   }
 
-  async function handleRescheduleSubmit(
-    event: FormEvent<HTMLFormElement>,
-  ): Promise<void> {
+  async function handleRescheduleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (rescheduleDraft === null || isRescheduling) {
       return;
@@ -1027,21 +1004,18 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
       const scheduledStart = `${rescheduleDraft.date}T${rescheduleDraft.startTime}:00${BAHIA_UTC_OFFSET}`;
       const scheduledEnd = `${rescheduleDraft.date}T${rescheduleDraft.endTime}:00${BAHIA_UTC_OFFSET}`;
 
-      const response = await apiFetch(
-        `/api/v1/appointments/${rescheduleDraft.appointmentId}`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          credentials: "same-origin",
-          body: JSON.stringify({
-            professionalId: rescheduleDraft.professionalId,
-            roomId: rescheduleDraft.roomId.length > 0 ? rescheduleDraft.roomId : null,
-            scheduledStart,
-            scheduledEnd,
-            version: rescheduleDraft.version,
-          }),
-        },
-      );
+      const response = await apiFetch(`/api/v1/appointments/${rescheduleDraft.appointmentId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          professionalId: rescheduleDraft.professionalId,
+          roomId: rescheduleDraft.roomId.length > 0 ? rescheduleDraft.roomId : null,
+          scheduledStart,
+          scheduledEnd,
+          version: rescheduleDraft.version,
+        }),
+      });
 
       let rawBody: unknown = null;
       try {
@@ -1051,10 +1025,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
       }
 
       if (!response.ok) {
-        const parsedErr = parseApiError(
-          rawBody,
-          "Não foi possível reagendar o atendimento.",
-        );
+        const parsedErr = parseApiError(rawBody, "Não foi possível reagendar o atendimento.");
         setRescheduleError(parsedErr.message);
         return;
       }
@@ -1094,19 +1065,16 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
 
     try {
       const trimmedReason = cancelDraft.reason.trim();
-      const response = await apiFetch(
-        `/api/v1/appointments/${cancelDraft.appointmentId}`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          credentials: "same-origin",
-          body: JSON.stringify({
-            status: "CANCELLED",
-            cancellationReason: trimmedReason.length > 0 ? trimmedReason : null,
-            version: cancelDraft.version,
-          }),
-        },
-      );
+      const response = await apiFetch(`/api/v1/appointments/${cancelDraft.appointmentId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          status: "CANCELLED",
+          cancellationReason: trimmedReason.length > 0 ? trimmedReason : null,
+          version: cancelDraft.version,
+        }),
+      });
 
       let rawBody: unknown = null;
       try {
@@ -1116,10 +1084,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
       }
 
       if (!response.ok) {
-        const parsedErr = parseApiError(
-          rawBody,
-          "Não foi possível cancelar o agendamento.",
-        );
+        const parsedErr = parseApiError(rawBody, "Não foi possível cancelar o agendamento.");
         setCancelError(parsedErr.message);
         return;
       }
@@ -1171,7 +1136,13 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
       const dateBr = formatIsoDateToBr(getDatePartBahia(appointment.scheduledStart));
       const timeBr = formatTimeBahia(appointment.scheduledStart);
       const { patientDisplayName, professionalName } = appointment;
-      const message = appointmentConfirmationMessage(clinicName, patientDisplayName, dateBr, timeBr, professionalName);
+      const message = appointmentConfirmationMessage(
+        clinicName,
+        patientDisplayName,
+        dateBr,
+        timeBr,
+        professionalName,
+      );
       const waUrl = whatsAppHref(phone, message);
 
       window.open(waUrl, "_blank", "noopener,noreferrer");
@@ -1219,24 +1190,17 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
   const isTomorrowSelected = selectedDate === tomorrowIso;
   const dateStepDelta = viewMode === "week" ? 7 : 1;
 
-  const activeProf = catalog.professionals.find(
-    (prof) => prof.id === formState.professionalId,
-  );
+  const activeProf = catalog.professionals.find((prof) => prof.id === formState.professionalId);
   const availableSpecialties =
     activeProf !== undefined && activeProf.specialtyIds.length > 0
       ? catalog.specialties.filter((spec) => activeProf.specialtyIds.includes(spec.id))
       : catalog.specialties;
   const activeRoom = catalog.rooms.find((r) => r.id === formState.roomId);
 
-  const workingProfessionals =
-    dayGrid?.professionals.filter((prof) => prof.worksToday) ?? [];
-  const offDutyProfessionals =
-    dayGrid?.professionals.filter((prof) => !prof.worksToday) ?? [];
+  const workingProfessionals = dayGrid?.professionals.filter((prof) => prof.worksToday) ?? [];
+  const offDutyProfessionals = dayGrid?.professionals.filter((prof) => !prof.worksToday) ?? [];
 
-  function renderOccupiedCard(
-    appt: SlotAppointmentDto,
-    professionalName: string,
-  ) {
+  function renderOccupiedCard(appt: SlotAppointmentDto, professionalName: string) {
     const actionable: ActionableAppointment = {
       id: appt.id,
       patientId: appt.patientId,
@@ -1252,8 +1216,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
     const isScheduled = appt.status === "SCHEDULED";
     const isConfirmed = appt.status === "CONFIRMED";
     const isBusy = actionBusyId === appt.id;
-    const selectedPriority: EncounterPriority =
-      priorityByAppointment[appt.id] ?? "NORMAL";
+    const selectedPriority: EncounterPriority = priorityByAppointment[appt.id] ?? "NORMAL";
 
     return (
       <div
@@ -1288,9 +1251,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
               <span className="truncate">{APPOINTMENT_TYPE_LABELS[appt.appointmentType]}</span>
             </div>
             {appt.notes !== null && appt.notes.length > 0 && (
-              <p className="mt-1 truncate text-[11px] text-slate-500">
-                Obs.: {appt.notes}
-              </p>
+              <p className="mt-1 truncate text-[11px] text-slate-500">Obs.: {appt.notes}</p>
             )}
           </div>
         </div>
@@ -1395,20 +1356,13 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
     );
   }
 
-  function renderDoctorDayColumn(
-    prof: ProfessionalDayGridDto,
-    isSingleDoctorLayout: boolean,
-  ) {
+  function renderDoctorDayColumn(prof: ProfessionalDayGridDto, isSingleDoctorLayout: boolean) {
     const occupancyPct =
       prof.totalSlots > 0
         ? Math.min(100, Math.round((prof.bookedSlots / prof.totalSlots) * 100))
         : 0;
     const barColorClass =
-      occupancyPct >= 100
-        ? "bg-red-500"
-        : occupancyPct >= 80
-          ? "bg-amber-500"
-          : "bg-[#1E7A84]";
+      occupancyPct >= 100 ? "bg-red-500" : occupancyPct >= 80 ? "bg-amber-500" : "bg-[#1E7A84]";
 
     return (
       <section
@@ -1480,9 +1434,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
         {/* Slots body */}
         <div
           className={`p-2.5 ${
-            isSingleDoctorLayout
-              ? "grid grid-cols-1 gap-2 md:grid-cols-2"
-              : "space-y-1.5"
+            isSingleDoctorLayout ? "grid grid-cols-1 gap-2 md:grid-cols-2" : "space-y-1.5"
           }`}
         >
           {prof.slots.map((slot) => {
@@ -1548,9 +1500,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
 
             return (
               <div key={slot.startIso} className="space-y-1.5">
-                {slot.appointments.map((appt) =>
-                  renderOccupiedCard(appt, prof.professionalName),
-                )}
+                {slot.appointments.map((appt) => renderOccupiedCard(appt, prof.professionalName))}
               </div>
             );
           })}
@@ -1803,7 +1753,9 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                               </span>
                             ) : (
                               <span className="inline-flex items-center rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                                {prof.hasConfiguredSchedule ? "Não atende neste dia" : "Agenda não configurada"}
+                                {prof.hasConfiguredSchedule
+                                  ? "Não atende neste dia"
+                                  : "Agenda não configurada"}
                               </span>
                             )}
                           </div>
@@ -1884,9 +1836,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                   <div
                     key={day.date}
                     className={`flex flex-col overflow-hidden rounded-xl border bg-white shadow-xs ${
-                      isDayToday
-                        ? "border-[#1E7A84] ring-1 ring-[#1E7A84]/25"
-                        : "border-[#C3E7EC]"
+                      isDayToday ? "border-[#1E7A84] ring-1 ring-[#1E7A84]/25" : "border-[#C3E7EC]"
                     }`}
                   >
                     <button
@@ -1920,10 +1870,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                         const isCompletelyFree = !noSchedule && prof.bookedSlots === 0;
                         const pct =
                           prof.totalSlots > 0
-                            ? Math.min(
-                                100,
-                                Math.round((prof.bookedSlots / prof.totalSlots) * 100),
-                              )
+                            ? Math.min(100, Math.round((prof.bookedSlots / prof.totalSlots) * 100))
                             : 0;
 
                         return (
@@ -1972,15 +1919,11 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                               ) : isCompletelyFree ? (
                                 <>
                                   <span className="text-emerald-700">Livre</span>
-                                  <span className="text-slate-500">
-                                    0/{prof.totalSlots}
-                                  </span>
+                                  <span className="text-slate-500">0/{prof.totalSlots}</span>
                                 </>
                               ) : (
                                 <>
-                                  <span className="text-[#1E7A84]">
-                                    {prof.freeSlots} livres
-                                  </span>
+                                  <span className="text-[#1E7A84]">{prof.freeSlots} livres</span>
                                   <span className="text-[#263547]">
                                     {prof.bookedSlots}/{prof.totalSlots}
                                   </span>
@@ -2085,9 +2028,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                         </p>
 
                         {appointment.notes !== null && appointment.notes.length > 0 && (
-                          <p className="text-[11px] text-slate-500">
-                            Obs.: {appointment.notes}
-                          </p>
+                          <p className="text-[11px] text-slate-500">Obs.: {appointment.notes}</p>
                         )}
                         {appointment.cancellationReason !== null &&
                           appointment.cancellationReason.length > 0 && (
@@ -2155,10 +2096,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
 
                     {isConfirmed && getDatePartBahia(appointment.scheduledStart) === todayIso && (
                       <div className="flex flex-wrap items-center gap-1.5 lg:shrink-0">
-                        <label
-                          htmlFor={`priority-${appointment.id}`}
-                          className="sr-only"
-                        >
+                        <label htmlFor={`priority-${appointment.id}`} className="sr-only">
                           Prioridade para check-in de {appointment.patientDisplayName}
                         </label>
                         <select
@@ -2273,10 +2211,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
         >
           <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#C3E7EC] bg-[#E6F6F8]/70 px-5 py-3.5">
             <div>
-              <h2
-                id="new-appointment-modal-title"
-                className="text-base font-bold text-[#263547]"
-              >
+              <h2 id="new-appointment-modal-title" className="text-base font-bold text-[#263547]">
                 {isSlotPrefilled
                   ? "Agendamento Rápido"
                   : formState.isWalkIn
@@ -2336,18 +2271,14 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                 >
                   <UserPlusSmallIcon />
                   <span>
-                    {showQuickPatientForm
-                      ? "Voltar para busca"
-                      : "+ Cadastrar Paciente Rápido"}
+                    {showQuickPatientForm ? "Voltar para busca" : "+ Cadastrar Paciente Rápido"}
                   </span>
                 </button>
               </div>
 
               {showQuickPatientForm ? (
                 <div className="space-y-3 rounded-xl border border-[#9ED8DF] bg-[#E6F6F8]/35 p-3.5">
-                  <p className="text-xs font-bold text-[#263547]">
-                    Cadastro rápido de paciente
-                  </p>
+                  <p className="text-xs font-bold text-[#263547]">Cadastro rápido de paciente</p>
 
                   {quickPatientError !== null && (
                     <div
@@ -2481,8 +2412,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                         htmlFor="quick-patient-mother"
                         className="mb-0.5 block text-xs font-semibold text-slate-700"
                       >
-                        Nome da mãe{" "}
-                        <span className="font-normal text-slate-500">(opcional)</span>
+                        Nome da mãe <span className="font-normal text-slate-500">(opcional)</span>
                       </label>
                       <input
                         id="quick-patient-mother"
@@ -2565,9 +2495,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                       }}
                       className="inline-flex h-8 items-center rounded-lg bg-[#1E7A84] px-3 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#17626A] disabled:opacity-60"
                     >
-                      {isCreatingQuickPatient
-                        ? "Cadastrando..."
-                        : "Salvar e Selecionar Paciente"}
+                      {isCreatingQuickPatient ? "Cadastrando..." : "Salvar e Selecionar Paciente"}
                     </button>
                   </div>
                 </div>
@@ -2591,9 +2519,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
 
                   <div className="mt-2 max-h-36 divide-y divide-slate-200 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50/70">
                     {isSearchingPatients ? (
-                      <p className="px-3 py-2 text-xs text-slate-500">
-                        Buscando pacientes...
-                      </p>
+                      <p className="px-3 py-2 text-xs text-slate-500">Buscando pacientes...</p>
                     ) : patientResults.length === 0 ? (
                       <p className="px-3 py-2 text-xs text-slate-500">
                         Nenhum paciente encontrado. Clique em &ldquo;+ Cadastrar Paciente
@@ -2864,15 +2790,10 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
         >
           <div className="flex items-center justify-between border-b border-[#C3E7EC] bg-[#E6F6F8]/60 px-5 py-3.5">
             <div>
-              <h2
-                id="reschedule-modal-title"
-                className="text-base font-bold text-[#263547]"
-              >
+              <h2 id="reschedule-modal-title" className="text-base font-bold text-[#263547]">
                 Reagendar Atendimento
               </h2>
-              <p className="text-xs text-slate-600">
-                {rescheduleDraft.patientDisplayName}
-              </p>
+              <p className="text-xs text-slate-600">{rescheduleDraft.patientDisplayName}</p>
             </div>
             <button
               data-dialog-dismiss
@@ -3056,10 +2977,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
         >
           <div className="flex items-center justify-between border-b border-[#C3E7EC] bg-red-50/70 px-5 py-3.5">
             <div>
-              <h2
-                id="cancel-modal-title"
-                className="text-base font-bold text-[#263547]"
-              >
+              <h2 id="cancel-modal-title" className="text-base font-bold text-[#263547]">
                 Cancelar Agendamento
               </h2>
               <p className="text-xs text-slate-600">{cancelDraft.patientDisplayName}</p>

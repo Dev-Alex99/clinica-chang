@@ -109,9 +109,19 @@ describe("psychology records of a psychologist who works in two clinics (clinic 
     const recordA = await draftIn(siteA, actorInA);
     const recordB = await draftIn(siteB, actorInB);
 
-    const listedInA = await listPatientPsychologyRecords(siteA.clinic.scope, actorInA, siteA.patientId, CLIENT_META);
+    const listedInA = await listPatientPsychologyRecords(
+      siteA.clinic.scope,
+      actorInA,
+      siteA.patientId,
+      CLIENT_META,
+    );
     expect(listedInA.map((record) => record.id)).toEqual([recordA]);
-    const listedInB = await listPatientPsychologyRecords(siteB.clinic.scope, actorInB, siteB.patientId, CLIENT_META);
+    const listedInB = await listPatientPsychologyRecords(
+      siteB.clinic.scope,
+      actorInB,
+      siteB.patientId,
+      CLIENT_META,
+    );
     expect(listedInB.map((record) => record.id)).toEqual([recordB]);
     await expect(
       listPatientPsychologyRecords(siteB.clinic.scope, actorInB, siteA.patientId, CLIENT_META),
@@ -130,13 +140,25 @@ describe("psychology records of a psychologist who works in two clinics (clinic 
     const scopeB = siteB.clinic.scope;
 
     await expect(
-      updatePsychologyRecord(scopeB, actorInB, recordA, { multidisciplinarySummary: "De outra clínica" }, CLIENT_META),
+      updatePsychologyRecord(
+        scopeB,
+        actorInB,
+        recordA,
+        { multidisciplinarySummary: "De outra clínica" },
+        CLIENT_META,
+      ),
     ).rejects.toBeInstanceOf(PsychologyRecordNotFoundError);
-    await expect(signPsychologyRecord(scopeB, actorInB, recordA, CLIENT_META)).rejects.toBeInstanceOf(
-      PsychologyRecordNotFoundError,
-    );
     await expect(
-      addPsychologyAddendum(scopeB, actorInB, recordA, { content: "Adendo de outra clínica" }, CLIENT_META),
+      signPsychologyRecord(scopeB, actorInB, recordA, CLIENT_META),
+    ).rejects.toBeInstanceOf(PsychologyRecordNotFoundError);
+    await expect(
+      addPsychologyAddendum(
+        scopeB,
+        actorInB,
+        recordA,
+        { content: "Adendo de outra clínica" },
+        CLIENT_META,
+      ),
     ).rejects.toBeInstanceOf(PsychologyRecordNotFoundError);
     await expect(
       createPsychologyRecord(
@@ -148,7 +170,12 @@ describe("psychology records of a psychologist who works in two clinics (clinic 
       ),
     ).rejects.toBeInstanceOf(PsychologyEncounterNotFoundError);
 
-    const unchanged = await getPsychologyRecordById(siteA.clinic.scope, actorInA, recordA, CLIENT_META);
+    const unchanged = await getPsychologyRecordById(
+      siteA.clinic.scope,
+      actorInA,
+      recordA,
+      CLIENT_META,
+    );
     expect(unchanged.status).toBe("DRAFT");
     expect(unchanged.multidisciplinarySummary).toBeNull();
     expect(unchanged.addendums).toHaveLength(0);
@@ -163,7 +190,13 @@ describe("psychology records of a psychologist who works in two clinics (clinic 
   it("hides clinic A's rows from the app role scoped to clinic B even with the owning psychologist's id", async () => {
     const recordA = await draftIn(siteA, actorInA);
     await signPsychologyRecord(siteA.clinic.scope, actorInA, recordA, CLIENT_META);
-    await addPsychologyAddendum(siteA.clinic.scope, actorInA, recordA, { content: "Adendo" }, CLIENT_META);
+    await addPsychologyAddendum(
+      siteA.clinic.scope,
+      actorInA,
+      recordA,
+      { content: "Adendo" },
+      CLIENT_META,
+    );
 
     async function visibleRows(clinicId: string, psychologistId: string): Promise<number> {
       return databases.app.transaction(async (tx) => {
@@ -197,7 +230,13 @@ describe("psychology records of a psychologist who works in two clinics (clinic 
       getPsychologyRecordById(siteA.clinic.scope, colleagueActor, recordA, CLIENT_META),
     ).rejects.toSatisfy(isForbidden);
     await expect(
-      updatePsychologyRecord(siteA.clinic.scope, colleagueActor, recordA, { multidisciplinarySummary: "x" }, CLIENT_META),
+      updatePsychologyRecord(
+        siteA.clinic.scope,
+        colleagueActor,
+        recordA,
+        { multidisciplinarySummary: "x" },
+        CLIENT_META,
+      ),
     ).rejects.toSatisfy(isForbidden);
 
     const denials = await databases.owner

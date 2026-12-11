@@ -8,7 +8,11 @@ import { QUEUE_VISIT_TYPE_LABELS } from "@/components/shared/queue-visit-facts";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { useLatestRequest } from "@/lib/client/use-latest-request";
 import { AGENDA_RANGES, professionalAgendaSchema } from "@/lib/home/agenda-items";
-import type { AgendaItem, AgendaRange, ProfessionalAgenda as AgendaData } from "@/lib/home/agenda-items";
+import type {
+  AgendaItem,
+  AgendaRange,
+  ProfessionalAgenda as AgendaData,
+} from "@/lib/home/agenda-items";
 
 const BAHIA_TIMEZONE = "America/Bahia";
 const agendaResponseSchema = z.object({ data: professionalAgendaSchema });
@@ -16,9 +20,11 @@ const agendaResponseSchema = z.object({ data: professionalAgendaSchema });
 const RANGE_LABELS: Readonly<Record<AgendaRange, string>> = { TODAY: "Hoje", WEEK: "Semana" };
 
 function formatTime(iso: string): string {
-  return new Intl.DateTimeFormat("pt-BR", { timeZone: BAHIA_TIMEZONE, hour: "2-digit", minute: "2-digit" }).format(
-    new Date(iso),
-  );
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: BAHIA_TIMEZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(iso));
 }
 
 function clinicDay(iso: string): string {
@@ -35,7 +41,9 @@ function formatDayHeading(isoDate: string): string {
 }
 
 /** The appointments grouped by clinic day, in the order the server sent them. */
-function groupByDay(items: readonly AgendaItem[]): ReadonlyArray<readonly [string, readonly AgendaItem[]]> {
+function groupByDay(
+  items: readonly AgendaItem[],
+): ReadonlyArray<readonly [string, readonly AgendaItem[]]> {
   const days = new Map<string, AgendaItem[]>();
   for (const item of items) {
     const day = clinicDay(item.scheduledStart);
@@ -51,7 +59,9 @@ function AgendaRow({ item }: { readonly item: AgendaItem }) {
     <li className="flex flex-wrap items-start justify-between gap-2 px-3 py-2">
       <div className="min-w-0 space-y-0.5">
         <p className="text-xs font-semibold text-[#263547]">
-          <span className="mr-1.5 font-mono tabular-nums text-slate-600">{formatTime(item.scheduledStart)}</span>
+          <span className="mr-1.5 font-mono tabular-nums text-slate-600">
+            {formatTime(item.scheduledStart)}
+          </span>
           {item.patientDisplayName}
         </p>
         <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
@@ -113,7 +123,9 @@ export function ProfessionalAgenda({ refreshToken }: ProfessionalAgendaProps) {
         }
         const next = parsed.data.data;
         const checkedIn = new Set(
-          next.items.filter((item) => item.status === "CHECKED_IN").map((item) => item.appointmentId),
+          next.items
+            .filter((item) => item.status === "CHECKED_IN")
+            .map((item) => item.appointmentId),
         );
         const previous = checkedInRef.current;
         if (previous !== null) {
@@ -123,7 +135,10 @@ export function ProfessionalAgenda({ refreshToken }: ProfessionalAgendaProps) {
           if (arrivals.length > 0) {
             setAnnouncement(
               arrivals
-                .map((item) => `${item.patientDisplayName} chegou (horário das ${formatTime(item.scheduledStart)}).`)
+                .map(
+                  (item) =>
+                    `${item.patientDisplayName} chegou (horário das ${formatTime(item.scheduledStart)}).`,
+                )
                 .join(" "),
             );
           }
@@ -153,7 +168,12 @@ export function ProfessionalAgenda({ refreshToken }: ProfessionalAgendaProps) {
   }
 
   function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>): void {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== "Home" && event.key !== "End") {
+    if (
+      event.key !== "ArrowLeft" &&
+      event.key !== "ArrowRight" &&
+      event.key !== "Home" &&
+      event.key !== "End"
+    ) {
       return;
     }
     event.preventDefault();
@@ -163,7 +183,8 @@ export function ProfessionalAgenda({ refreshToken }: ProfessionalAgendaProps) {
         ? 0
         : event.key === "End"
           ? AGENDA_RANGES.length - 1
-          : (index + (event.key === "ArrowRight" ? 1 : -1) + AGENDA_RANGES.length) % AGENDA_RANGES.length;
+          : (index + (event.key === "ArrowRight" ? 1 : -1) + AGENDA_RANGES.length) %
+            AGENDA_RANGES.length;
     const next = AGENDA_RANGES[nextIndex] ?? range;
     selectRange(next);
     tabRefs.current[next]?.focus();
@@ -175,7 +196,11 @@ export function ProfessionalAgenda({ refreshToken }: ProfessionalAgendaProps) {
         <h2 id="professional-agenda-heading" className="text-sm font-bold text-[#263547]">
           Minha Agenda
         </h2>
-        <div role="tablist" aria-label="Período da agenda" className="flex gap-1 rounded-lg bg-slate-100 p-0.5">
+        <div
+          role="tablist"
+          aria-label="Período da agenda"
+          className="flex gap-1 rounded-lg bg-slate-100 p-0.5"
+        >
           {AGENDA_RANGES.map((option) => (
             <button
               key={option}
@@ -208,25 +233,36 @@ export function ProfessionalAgenda({ refreshToken }: ProfessionalAgendaProps) {
 
       <div role="tabpanel" aria-labelledby={`agenda-tab-${range}`}>
         {error !== null ? (
-          <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+          <p
+            role="alert"
+            className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800"
+          >
             {error}
           </p>
         ) : agenda === null ? (
           <div className="h-24 animate-pulse rounded-2xl border border-slate-200 bg-white" />
         ) : agenda.items.length === 0 ? (
           <p className="rounded-2xl border border-[#C3E7EC]/80 bg-white p-5 text-center text-xs text-slate-500">
-            {range === "TODAY" ? "Nenhuma consulta agendada para hoje." : "Nenhuma consulta agendada nesta semana."}
+            {range === "TODAY"
+              ? "Nenhuma consulta agendada para hoje."
+              : "Nenhuma consulta agendada nesta semana."}
           </p>
         ) : (
           <div className="space-y-2">
             {groupByDay(agenda.items).map(([day, dayItems]) => (
-              <div key={day} className="overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white shadow-xs">
+              <div
+                key={day}
+                className="overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white shadow-xs"
+              >
                 {range === "WEEK" && (
                   <h3 className="border-b border-slate-100 bg-[#F4FAFB] px-3 py-1.5 text-[11px] font-semibold capitalize text-slate-600">
                     {formatDayHeading(day)}
                   </h3>
                 )}
-                <ul aria-label={`Consultas de ${formatDayHeading(day)}`} className="divide-y divide-slate-100">
+                <ul
+                  aria-label={`Consultas de ${formatDayHeading(day)}`}
+                  className="divide-y divide-slate-100"
+                >
                   {dayItems.map((item) => (
                     <AgendaRow key={item.appointmentId} item={item} />
                   ))}

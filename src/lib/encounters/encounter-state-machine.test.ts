@@ -143,14 +143,7 @@ describe("encounter-state-machine", () => {
       const originalOrder = input.map((item) => item.id);
       const sorted = sortEncounterQueue(input);
 
-      expect(sorted.map((item) => item.id)).toEqual([
-        "u-1",
-        "u-2",
-        "p-1",
-        "p-2",
-        "n-1",
-        "n-2",
-      ]);
+      expect(sorted.map((item) => item.id)).toEqual(["u-1", "u-2", "p-1", "p-2", "n-1", "n-2"]);
       // Input array must remain untouched
       expect(input.map((item) => item.id)).toEqual(originalOrder);
     });

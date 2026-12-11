@@ -21,10 +21,7 @@ import { generateUuidV7 } from "@/db/uuid";
 import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
 import { clinicSessionOptions } from "@/test/test-clinic";
 
-const REPAIR_MIGRATION = resolve(
-  process.cwd(),
-  "drizzle/0012_repair_checked_in_appointments.sql",
-);
+const REPAIR_MIGRATION = resolve(process.cwd(), "drizzle/0012_repair_checked_in_appointments.sql");
 
 const DUMMY_HASH =
   "scrypt$N=16384,r=8,p=1$00112233445566778899aabbccddeeff$00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
@@ -72,7 +69,10 @@ describe("0012 repair of appointments stuck in CHECKED_IN (clinica_chang_test)",
   }
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: inject("testDatabaseUrl"), options: clinicSessionOptions(LEGACY_CLINIC_ID) });
+    pool = new Pool({
+      connectionString: inject("testDatabaseUrl"),
+      options: clinicSessionOptions(LEGACY_CLINIC_ID),
+    });
     db = drizzle(pool, { schema });
 
     await db.insert(users).values({

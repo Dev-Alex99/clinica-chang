@@ -16,7 +16,9 @@ describe("messages sent to patients name the clinic that sends them", () => {
     expect(onboardingLinkMessage(CLINIC, "Ana", "https://x.test/cadastro/t")).toBe(
       "Olá, Ana! Tudo bem? Para agilizar seu atendimento na Clínica Aurora, preencha seu pré-cadastro pelo link seguro abaixo:\nhttps://x.test/cadastro/t\n\nO link é de uso único e válido por 24 horas.",
     );
-    expect(onboardingLinkMessage(CLINIC, "  ", "u")).toMatch(/^Olá! Tudo bem\? Para agilizar seu atendimento na Clínica Aurora/);
+    expect(onboardingLinkMessage(CLINIC, "  ", "u")).toMatch(
+      /^Olá! Tudo bem\? Para agilizar seu atendimento na Clínica Aurora/,
+    );
   });
 
   it("confirms an appointment in the clinic", () => {
@@ -41,10 +43,14 @@ describe("messages sent to patients name the clinic that sends them", () => {
   });
 
   it("declares attendance at the clinic, with the time range only when both ends are given", () => {
-    expect(attendanceDeclarationText(CLINIC, "Ana", "10/12/2026", { start: " 09:00", end: "10:00 " })).toBe(
+    expect(
+      attendanceDeclarationText(CLINIC, "Ana", "10/12/2026", { start: " 09:00", end: "10:00 " }),
+    ).toBe(
       "Declaro, para os devidos fins, que Ana compareceu a atendimento psicológico clínico nesta unidade (Clínica Aurora) na data de 10/12/2026, no período das 09:00 às 10:00, permanecendo sob acompanhamento profissional.",
     );
-    expect(attendanceDeclarationText(CLINIC, "Ana", "10/12/2026", { start: "09:00", end: "" })).toBe(
+    expect(
+      attendanceDeclarationText(CLINIC, "Ana", "10/12/2026", { start: "09:00", end: "" }),
+    ).toBe(
       "Declaro, para os devidos fins, que Ana compareceu a atendimento psicológico clínico nesta unidade (Clínica Aurora) na data de 10/12/2026, permanecendo sob acompanhamento profissional.",
     );
   });
@@ -58,7 +64,9 @@ describe("WhatsApp links", () => {
   });
 
   it("opens a chat with the phone when it has one, and lets the user pick a contact otherwise", () => {
-    expect(whatsAppHref("(73) 99876-5432", "Olá & até")).toBe("https://wa.me/5573998765432?text=Ol%C3%A1%20%26%20at%C3%A9");
+    expect(whatsAppHref("(73) 99876-5432", "Olá & até")).toBe(
+      "https://wa.me/5573998765432?text=Ol%C3%A1%20%26%20at%C3%A9",
+    );
     expect(whatsAppHref("", "Olá")).toBe("https://wa.me/?text=Ol%C3%A1");
   });
 });

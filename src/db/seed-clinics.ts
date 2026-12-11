@@ -7,7 +7,11 @@ import { LEGACY_CLINIC_ID, parseClinicId } from "./clinic-id";
 import type { ClinicId } from "./clinic-id";
 import type { AppDatabase } from "./index";
 import { clinics, professionalSpecialties, professionals, specialties, users } from "./schema";
-import { CLINIC_CHANG_QUEUE_PATIENT, DEMO_CLINIC_QUEUE_PATIENT, seedWaitingPatient } from "./seed-demo-queues";
+import {
+  CLINIC_CHANG_QUEUE_PATIENT,
+  DEMO_CLINIC_QUEUE_PATIENT,
+  seedWaitingPatient,
+} from "./seed-demo-queues";
 import { seedDemoWorkingHours } from "./seed-demo-support";
 import { seedDemoTemplates } from "./seed-templates";
 import { createTenantScope } from "./tenant-scope";
@@ -54,7 +58,10 @@ async function upsertDevAccount(
 }
 
 async function ensureDemoClinic(owner: AppDatabase): Promise<void> {
-  const [existing] = await owner.select({ id: clinics.id }).from(clinics).where(eq(clinics.id, DEMO_CLINIC_ID));
+  const [existing] = await owner
+    .select({ id: clinics.id })
+    .from(clinics)
+    .where(eq(clinics.id, DEMO_CLINIC_ID));
   if (existing !== undefined) {
     return;
   }
@@ -113,7 +120,9 @@ async function ensureDoctorProfile(
     await tx
       .insert(professionalSpecialties)
       .values({ professionalId: profile.id, specialtyId: generalMedicine.id, isPrimary: true })
-      .onConflictDoNothing({ target: [professionalSpecialties.professionalId, professionalSpecialties.specialtyId] });
+      .onConflictDoNothing({
+        target: [professionalSpecialties.professionalId, professionalSpecialties.specialtyId],
+      });
     await seedDemoWorkingHours(tx, [profile.id]);
     return profile.id;
   });
@@ -149,7 +158,12 @@ export async function seedDemoClinics(owner: AppDatabase): Promise<void> {
       roles: ["DOCTOR"],
       source: "seed",
     });
-    const professionalId = await ensureDoctorProfile(owner, clinicId, member.userId, MULTI_CLINIC_USER);
+    const professionalId = await ensureDoctorProfile(
+      owner,
+      clinicId,
+      member.userId,
+      MULTI_CLINIC_USER,
+    );
     await createTenantScope(clinicId, owner).run(async (tx) => {
       await seedWaitingPatient(tx, clinicId, patient, { professionalId, userId: member.userId });
       await seedDemoTemplates(tx, ordinal + 1, professionalId);

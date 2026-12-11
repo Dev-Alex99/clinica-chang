@@ -19,5 +19,7 @@ export const specialtyMutationResponseSchema = z.object({
 
 /** " · Retorno padrão: N dias" for a specialty's list row; empty when it proposes no return. */
 export function formatSpecialtyFollowUp(spec: Pick<SpecialtyDto, "defaultFollowUpDays">): string {
-  return spec.defaultFollowUpDays === null ? "" : ` · Retorno padrão: ${spec.defaultFollowUpDays} dias`;
+  return spec.defaultFollowUpDays === null
+    ? ""
+    : ` · Retorno padrão: ${spec.defaultFollowUpDays} dias`;
 }

@@ -18,7 +18,10 @@ const RESULTS_PER_SYSTEM = 8;
 
 type SexRestriction = "FEMALE" | "MALE";
 
-const SEX_LABELS: Readonly<Record<SexRestriction, string>> = { FEMALE: "feminino", MALE: "masculino" };
+const SEX_LABELS: Readonly<Record<SexRestriction, string>> = {
+  FEMALE: "feminino",
+  MALE: "masculino",
+};
 
 interface CodeOption {
   readonly id: string;
@@ -43,11 +46,17 @@ function sexRestrictionOf(option: object): SexRestriction | null {
   if (!("sexRestriction" in option)) {
     return null;
   }
-  return option.sexRestriction === "FEMALE" || option.sexRestriction === "MALE" ? option.sexRestriction : null;
+  return option.sexRestriction === "FEMALE" || option.sexRestriction === "MALE"
+    ? option.sexRestriction
+    : null;
 }
 
 /** The non-blocking warning for a code restricted to the sex the patient is not registered with. */
-function sexMismatchWarning(code: string, restriction: SexRestriction, patientSex: BiologicalSex | undefined): string | null {
+function sexMismatchWarning(
+  code: string,
+  restriction: SexRestriction,
+  patientSex: BiologicalSex | undefined,
+): string | null {
   if ((patientSex !== "FEMALE" && patientSex !== "MALE") || patientSex === restriction) {
     return null;
   }
@@ -65,7 +74,11 @@ function isClinicalCodeOption(item: unknown): item is ClinicalCodeOption {
   );
 }
 
-async function searchSystem(system: CodeSystem, query: string, signal: AbortSignal): Promise<readonly CodeOption[]> {
+async function searchSystem(
+  system: CodeSystem,
+  query: string,
+  signal: AbortSignal,
+): Promise<readonly CodeOption[]> {
   const url = `/api/v1/catalog/codes?system=${system}&q=${encodeURIComponent(query)}&limit=${RESULTS_PER_SYSTEM}`;
   const response = await apiFetch(url, { method: "GET", credentials: "same-origin", signal });
   if (!response.ok) {
@@ -90,7 +103,13 @@ async function searchSystem(system: CodeSystem, query: string, signal: AbortSign
  * (principal if there is none), `Shift+Enter` makes it the principal, `Backspace` in the empty
  * search removes the last chip and `Esc` closes the list.
  */
-export function CodeAutocomplete({ codes, disabled, onChange, onPromote, patientSex }: CodeAutocompleteProps) {
+export function CodeAutocomplete({
+  codes,
+  disabled,
+  onChange,
+  onPromote,
+  patientSex,
+}: CodeAutocompleteProps) {
   const [query, setQuery] = useState("");
   const [promotingKey, setPromotingKey] = useState<string | null>(null);
   const [promoteMessage, setPromoteMessage] = useState<string | null>(null);
@@ -98,11 +117,16 @@ export function CodeAutocomplete({ codes, disabled, onChange, onPromote, patient
   const [isSearching, setIsSearching] = useState(false);
   // Sex restrictions of the prontuário's CID-10 codes (`null`: none), as the search returned them
   // when picked or, for codes already saved or copied forward, as looked up below (review N28).
-  const [restrictions, setRestrictions] = useState<Readonly<Record<string, SexRestriction | null>>>({});
+  const [restrictions, setRestrictions] = useState<Readonly<Record<string, SexRestriction | null>>>(
+    {},
+  );
   const chips = codeChips(codes);
   const sexWarnings = chips.flatMap((chip) => {
     const restriction = chip.system === "CID10" ? restrictions[chip.code] : undefined;
-    const warning = restriction === undefined || restriction === null ? null : sexMismatchWarning(chip.code, restriction, patientSex);
+    const warning =
+      restriction === undefined || restriction === null
+        ? null
+        : sexMismatchWarning(chip.code, restriction, patientSex);
     return warning === null ? [] : [{ code: chip.code, warning }];
   });
   const sexKnown = patientSex === "FEMALE" || patientSex === "MALE";
@@ -119,7 +143,10 @@ export function CodeAutocomplete({ codes, disabled, onChange, onPromote, patient
     void Promise.all(
       uncheckedCodes.split(" ").map(async (code) => {
         const found = await searchSystem("CID10", code, controller.signal);
-        return [code, found.find((option) => option.code === code)?.sexRestriction ?? null] as const;
+        return [
+          code,
+          found.find((option) => option.code === code)?.sexRestriction ?? null,
+        ] as const;
       }),
     )
       .then((entries) => {
@@ -185,12 +212,18 @@ export function CodeAutocomplete({ codes, disabled, onChange, onPromote, patient
 
   return (
     <div>
-      <span id={`${CODE_SEARCH_INPUT_ID}-label`} className="mb-1 block text-xs font-semibold text-[#263547]">
+      <span
+        id={`${CODE_SEARCH_INPUT_ID}-label`}
+        className="mb-1 block text-xs font-semibold text-[#263547]"
+      >
         CID-10 e CIAP-2
       </span>
 
       {chips.length > 0 ? (
-        <ul aria-labelledby={`${CODE_SEARCH_INPUT_ID}-label`} className="mb-1.5 flex flex-wrap gap-1">
+        <ul
+          aria-labelledby={`${CODE_SEARCH_INPUT_ID}-label`}
+          className="mb-1.5 flex flex-wrap gap-1"
+        >
           {chips.map((chip) => (
             <li
               key={`${chip.system}:${chip.code}`}
@@ -198,17 +231,27 @@ export function CodeAutocomplete({ codes, disabled, onChange, onPromote, patient
               tabIndex={onPromote === undefined ? undefined : 0}
               aria-keyshortcuts={onPromote === undefined ? undefined : "Alt+Shift+P"}
               onKeyDown={(event) => {
-                if (event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey && event.code === "KeyP") {
+                if (
+                  event.altKey &&
+                  event.shiftKey &&
+                  !event.ctrlKey &&
+                  !event.metaKey &&
+                  event.code === "KeyP"
+                ) {
                   event.preventDefault();
                   void promote(chip);
                 }
               }}
               className="inline-flex items-center gap-1 rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-2 py-0.5 text-xs font-semibold text-[#263547]"
             >
-              <span className="text-[10px] uppercase text-[#1E7A84]">{CODE_SYSTEM_LABELS[chip.system]}</span>
+              <span className="text-[10px] uppercase text-[#1E7A84]">
+                {CODE_SYSTEM_LABELS[chip.system]}
+              </span>
               <span className="font-mono text-[11px]">{chip.code}</span>
               {chip.isPrimary && (
-                <span className="rounded bg-[#263547] px-1 text-[10px] font-bold uppercase text-white">Principal</span>
+                <span className="rounded bg-[#263547] px-1 text-[10px] font-bold uppercase text-white">
+                  Principal
+                </span>
               )}
               {onPromote !== undefined && (
                 <button
@@ -286,7 +329,8 @@ export function CodeAutocomplete({ codes, disabled, onChange, onPromote, patient
             )}
           />
           <p className="mt-1 text-[11px] text-[#263547]/80">
-            Enter adiciona (principal se não houver) · Shift+Enter define como principal · Backspace remove o último
+            Enter adiciona (principal se não houver) · Shift+Enter define como principal · Backspace
+            remove o último
           </p>
         </>
       )}

@@ -1,10 +1,7 @@
 /** The kinds of Atestado Médico the documents panel offers (CFM Res. 2.381/2024). */
 
 export type MedicalCertificateKindValue =
-  | "AFASTAMENTO"
-  | "COMPARECIMENTO"
-  | "ACOMPANHAMENTO"
-  | "SAUDE";
+  "AFASTAMENTO" | "COMPARECIMENTO" | "ACOMPANHAMENTO" | "SAUDE";
 
 export const CERTIFICATE_KIND_OPTIONS: readonly {
   readonly value: MedicalCertificateKindValue;

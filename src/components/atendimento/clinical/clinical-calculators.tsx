@@ -78,12 +78,16 @@ export function PediatricDoseCalculator({
             }
             return next;
           });
-          const hasWeight = weightInput.trim().length > 0 || (initialWeightKg !== null && initialWeightKg > 0);
+          const hasWeight =
+            weightInput.trim().length > 0 || (initialWeightKg !== null && initialWeightKg > 0);
           if (!isOpen && !hasWeight && !requestedLatestWeight && loadLatestWeightKg !== undefined) {
             setRequestedLatestWeight(true);
             void loadLatestWeightKg()
               .then((latest) => {
-                if (latest !== null) setWeightInput((current) => (current.trim().length === 0 ? String(latest) : current));
+                if (latest !== null)
+                  setWeightInput((current) =>
+                    current.trim().length === 0 ? String(latest) : current,
+                  );
               })
               .catch(() => undefined);
           }

@@ -1,5 +1,11 @@
 import type { UltrasoundExamDefinition, UltrasoundRegion } from "../exam-definition";
-import { BLADDER, bladderWallThickness, ellipsoidDimensions, kidneyMeasurements, volumeFormula } from "./general-exam-measurements";
+import {
+  BLADDER,
+  bladderWallThickness,
+  ellipsoidDimensions,
+  kidneyMeasurements,
+  volumeFormula,
+} from "./general-exam-measurements";
 
 /**
  * Ultrassonografia de Rins e Vias Urinárias, v1 (ticket 15): kidneys, ureters and bladder, with
@@ -45,14 +51,18 @@ export const URINARY_TRACT_V1: UltrasoundExamDefinition = {
   namePt: "Ultrassonografia de Rins e Vias Urinárias",
   applicableSex: null,
   clinicalValidation: "PENDING",
-  normalImpressionPt: "Exame ultrassonográfico dos rins e vias urinárias dentro dos limites da normalidade.",
+  normalImpressionPt:
+    "Exame ultrassonográfico dos rins e vias urinárias dentro dos limites da normalidade.",
   regions: [
     KIDNEYS_REGION,
     {
       id: "ureters",
       labelPt: "Ureteres",
       normalPhrasePt: "Ureteres não caracterizados, sem sinais de dilatação.",
-      alternativePhrasesPt: ["Ureter dilatado em todo o seu trajeto.", "Jatos ureterais presentes bilateralmente ao estudo Doppler."],
+      alternativePhrasesPt: [
+        "Ureter dilatado em todo o seu trajeto.",
+        "Jatos ureterais presentes bilateralmente ao estudo Doppler.",
+      ],
     },
     BLADDER_REGION,
     {

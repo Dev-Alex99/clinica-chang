@@ -19,7 +19,11 @@ interface ExternalExamResultEditorProps {
  * "Registrar resultado externo" (spec 04, D4): a result the patient brought without an order of the
  * clinic. The doctor names the exam, gets its table, and saving creates the order with its values.
  */
-export function ExternalExamResultEditor({ patientId, onSaved, onCancel }: ExternalExamResultEditorProps) {
+export function ExternalExamResultEditor({
+  patientId,
+  onSaved,
+  onCancel,
+}: ExternalExamResultEditorProps) {
   const idPrefix = useId();
   const url = `/api/v1/patients/${encodeURIComponent(patientId)}/external-exam-results`;
   const [examName, setExamName] = useState("");
@@ -36,7 +40,9 @@ export function ExternalExamResultEditor({ patientId, onSaved, onCancel }: Exter
     }
     setIsBusy(true);
     setErrorMessage(null);
-    const result = await fetchExamResultEntry(`${url}?examName=${encodeURIComponent(examName.trim())}`);
+    const result = await fetchExamResultEntry(
+      `${url}?examName=${encodeURIComponent(examName.trim())}`,
+    );
     setIsBusy(false);
     if (typeof result === "string") {
       setErrorMessage(result);
@@ -81,7 +87,10 @@ export function ExternalExamResultEditor({ patientId, onSaved, onCancel }: Exter
         Registrar resultado externo
       </h4>
       <div>
-        <label htmlFor={`${idPrefix}-exam`} className="mb-0.5 block text-[11px] font-semibold text-[#263547]">
+        <label
+          htmlFor={`${idPrefix}-exam`}
+          className="mb-0.5 block text-[11px] font-semibold text-[#263547]"
+        >
           Exame trazido pelo paciente *
         </label>
         <AutocompleteInput<BrExamCatalogItem>
@@ -98,11 +107,16 @@ export function ExternalExamResultEditor({ patientId, onSaved, onCancel }: Exter
           ariaLabel="Exame trazido pelo paciente"
           emptyMessage="Exame fora do catálogo: adicione os analitos um a um."
           className="!rounded-lg !border-[#C3E7EC] !px-2.5 !py-1.5 !pr-8 !text-xs !text-[#263547]"
-          renderOption={(item) => <span className="truncate text-xs font-semibold text-[#263547]">{item.name}</span>}
+          renderOption={(item) => (
+            <span className="truncate text-xs font-semibold text-[#263547]">{item.name}</span>
+          )}
         />
       </div>
       {errorMessage !== null && (
-        <p role="alert" className="rounded-lg border border-red-300 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-900">
+        <p
+          role="alert"
+          className="rounded-lg border border-red-300 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-900"
+        >
           {errorMessage}
         </p>
       )}

@@ -161,13 +161,9 @@ export const createClinicalDocumentSchema = z
 
     const hasBody = data.body.trim().length > 0;
     const hasPrescriptionItems =
-      data.documentType === "PRESCRIPTION" &&
-      data.items !== undefined &&
-      data.items.length > 0;
+      data.documentType === "PRESCRIPTION" && data.items !== undefined && data.items.length > 0;
     const hasExams =
-      data.documentType === "EXAM_REQUEST" &&
-      data.exams !== undefined &&
-      data.exams.length > 0;
+      data.documentType === "EXAM_REQUEST" && data.exams !== undefined && data.exams.length > 0;
     const hasUltrasoundStructured =
       data.documentType === "ULTRASOUND_REPORT" &&
       (data.findings !== undefined ||

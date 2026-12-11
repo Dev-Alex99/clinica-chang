@@ -449,12 +449,12 @@ describe("Clinical records and addendums integration tests", () => {
 
     expect(updated.status).toBe("DRAFT");
     expect(updated.plan).toContain("retorno em 15 dias");
-    expect(updated.specialtyPayload).toMatchObject({ schemaVersion: 2, values: { followUpDays: 15 } });
+    expect(updated.specialtyPayload).toMatchObject({
+      schemaVersion: 2,
+      values: { followUpDays: 15 },
+    });
 
-    const audits = await db
-      .select()
-      .from(auditLogs)
-      .where(eq(auditLogs.resourceId, created.id));
+    const audits = await db.select().from(auditLogs).where(eq(auditLogs.resourceId, created.id));
     const actions = audits.map((a) => a.action);
     expect(actions).toContain("CLINICAL_RECORD_CREATED");
     expect(actions).toContain("CLINICAL_RECORD_UPDATED");
@@ -462,25 +462,31 @@ describe("Clinical records and addendums integration tests", () => {
 
   it("supports ALERGOLOGIA and ULTRASSONOGRAFIA versioned specialty payloads and blocks PSYCHOLOGY domain", async () => {
     const allergyPayload: SpecialtyPayloadInput = {
-          specialty: "ALERGOLOGIA",
-          schemaVersion: 1,
-          triggers: ["Ácaros", "Poeira doméstica"],
-          prickTestResults: [
-            { allergen: "Dermatophagoides pteronyssinus", whealMm: 7.5, positive: true },
-            { allergen: "Epitélio de gato", whealMm: 0, positive: false },
-          ],
-          immunotherapyProtocol: {
-            vaccineName: "Extrato de Ácaros Sublingual",
-            dose: "3 gotas/dia",
-            batch: "LOT-2026-A",
-            nextDoseDate: "2026-12-15",
-            observationMinutes: 30,
-          },
-          anaphylaxisActionPlan: "Orientado uso de adrenalina autoinjetável em caso de reação sistêmica.",
+      specialty: "ALERGOLOGIA",
+      schemaVersion: 1,
+      triggers: ["Ácaros", "Poeira doméstica"],
+      prickTestResults: [
+        { allergen: "Dermatophagoides pteronyssinus", whealMm: 7.5, positive: true },
+        { allergen: "Epitélio de gato", whealMm: 0, positive: false },
+      ],
+      immunotherapyProtocol: {
+        vaccineName: "Extrato de Ácaros Sublingual",
+        dose: "3 gotas/dia",
+        batch: "LOT-2026-A",
+        nextDoseDate: "2026-12-15",
+        observationMinutes: 30,
+      },
+      anaphylaxisActionPlan:
+        "Orientado uso de adrenalina autoinjetável em caso de reação sistêmica.",
     };
     // A new record is never created in v1 (review I12); a v1 draft saved before spec 04 still reads.
     await expect(
-      createClinicalRecord(scope, doctorActor, { encounterId: encounterAllergyId, specialtyPayload: allergyPayload }, clientMeta),
+      createClinicalRecord(
+        scope,
+        doctorActor,
+        { encounterId: encounterAllergyId, specialtyPayload: allergyPayload },
+        clientMeta,
+      ),
     ).rejects.toMatchObject({ statusCode: 422, code: "SPECIALTY_FORM_VERSION_MISMATCH" });
     const allergyRecord = await getClinicalRecordById(
       scope,
@@ -493,18 +499,21 @@ describe("Clinical records and addendums integration tests", () => {
     expect(allergyRecord.specialtyPayload).toEqual(allergyPayload);
 
     const usgPayload: SpecialtyPayloadInput = {
-          specialty: "ULTRASSONOGRAFIA",
-          schemaVersion: 1,
-          examType: "Ultrassonografia de Abdome Total",
-          clinicalIndication: "Investigação de dor abdominal.",
-          equipment: "GE Logiq P9",
-          probe: "Convexo 3.5 MHz",
-          findingsByRegion: [
-            { region: "Fígado", description: "Dimensões normais, ecogenicidade aumentada difusamente." },
-            { region: "Vesícula biliar", description: "Normodistendida, paredes finas, sem cálculos." },
-          ],
-          conclusion: "Sinais ultrassonográficos de esteatose hepática grau I.",
-          recommendations: "Correlação clínica e laboratorial.",
+      specialty: "ULTRASSONOGRAFIA",
+      schemaVersion: 1,
+      examType: "Ultrassonografia de Abdome Total",
+      clinicalIndication: "Investigação de dor abdominal.",
+      equipment: "GE Logiq P9",
+      probe: "Convexo 3.5 MHz",
+      findingsByRegion: [
+        {
+          region: "Fígado",
+          description: "Dimensões normais, ecogenicidade aumentada difusamente.",
+        },
+        { region: "Vesícula biliar", description: "Normodistendida, paredes finas, sem cálculos." },
+      ],
+      conclusion: "Sinais ultrassonográficos de esteatose hepática grau I.",
+      recommendations: "Correlação clínica e laboratorial.",
     };
     const usgRecord = await getClinicalRecordById(
       scope,
@@ -566,12 +575,7 @@ describe("Clinical records and addendums integration tests", () => {
     ).rejects.toBeInstanceOf(ClinicalValidationError);
 
     // Sign record
-    const signed = await signClinicalRecord(
-      scope,
-      doctorActor,
-      createdGeneralRecordId,
-      clientMeta,
-    );
+    const signed = await signClinicalRecord(scope, doctorActor, createdGeneralRecordId, clientMeta);
 
     expect(signed.status).toBe("SIGNED");
     expect(signed.signedAt).toBeInstanceOf(Date);
@@ -694,10 +698,7 @@ describe("Clinical records and addendums integration tests", () => {
       .select()
       .from(auditLogs)
       .where(
-        and(
-          eq(auditLogs.patientId, patientId),
-          eq(auditLogs.action, "CLINICAL_RECORD_VIEWED"),
-        ),
+        and(eq(auditLogs.patientId, patientId), eq(auditLogs.action, "CLINICAL_RECORD_VIEWED")),
       );
     expect(viewedAudits.length).toBeGreaterThanOrEqual(3);
 

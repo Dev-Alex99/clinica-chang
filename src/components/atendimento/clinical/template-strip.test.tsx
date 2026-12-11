@@ -26,7 +26,10 @@ function template(id: string, title: string, overrides: Record<string, unknown>)
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
 }
 
 function fakeApi() {
@@ -44,7 +47,11 @@ function fakeApi() {
         return jsonResponse({
           data: [
             own,
-            template(SHARED_ID, "Check-up da clínica", { scope: "CLINIC", isOwn: false, canEdit: false }),
+            template(SHARED_ID, "Check-up da clínica", {
+              scope: "CLINIC",
+              isOwn: false,
+              canEdit: false,
+            }),
             template(LEGACY_ID, "Modelo antigo", { compatible: false, content: null }),
           ],
         });
@@ -81,11 +88,15 @@ describe("TemplateStrip", () => {
     const title = screen.getByRole("textbox", { name: "Título do modelo" });
     await user.clear(title);
     await user.type(title, "Check-up anual");
-    await user.click(screen.getByRole("checkbox", { name: "Substituir o conteúdo pelo formulário atual" }));
+    await user.click(
+      screen.getByRole("checkbox", { name: "Substituir o conteúdo pelo formulário atual" }),
+    );
     await user.click(screen.getByRole("button", { name: "Salvar alterações" }));
 
     await screen.findByRole("button", { name: "Check-up anual" });
-    expect(api.patches).toEqual([{ title: "Check-up anual", content: { exams: ["Hemograma", "TSH"] } }]);
+    expect(api.patches).toEqual([
+      { title: "Check-up anual", content: { exams: ["Hemograma", "TSH"] } },
+    ]);
     expect(onSuccess).toHaveBeenLastCalledWith('Modelo "Check-up anual" atualizado.');
   });
 });

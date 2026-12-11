@@ -24,7 +24,11 @@ const CLIENT_META: RequestClientMetadata = {
 const DUMMY_HASH =
   "scrypt$N=16384,r=8,p=1$00112233445566778899aabbccddeeff$00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
 
-const GENERAL_PAYLOAD = { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} } satisfies SpecialtyPayload;
+const GENERAL_PAYLOAD = {
+  specialty: "CLINICA_GERAL",
+  schemaVersion: 2,
+  values: {},
+} satisfies SpecialtyPayload;
 
 const ULTRASOUND_PAYLOAD: SpecialtyPayload = createDefaultSpecialtyPayload("ULTRASSONOGRAFIA");
 
@@ -39,7 +43,6 @@ describe("prontuário specialty payload must match the encounter's clinical form
   const patientId = generateUuidV7();
   const generalSpecialtyId = generateUuidV7();
   const ultrasoundSpecialtyId = generateUuidV7();
-
 
   let doctorActor: AuthActor;
 
@@ -151,7 +154,8 @@ describe("prontuário specialty payload must match the encounter's clinical form
     await expect(attempt).rejects.toBeInstanceOf(ClinicalValidationError);
     await expect(attempt).rejects.toMatchObject({
       statusCode: 422,
-      userMessagePtBr: "O formulário clínico enviado não corresponde à especialidade do atendimento.",
+      userMessagePtBr:
+        "O formulário clínico enviado não corresponde à especialidade do atendimento.",
     });
   });
 
@@ -174,7 +178,8 @@ describe("prontuário specialty payload must match the encounter's clinical form
 
     await expect(attempt).rejects.toMatchObject({
       statusCode: 422,
-      userMessagePtBr: "O formulário clínico enviado não corresponde à especialidade do atendimento.",
+      userMessagePtBr:
+        "O formulário clínico enviado não corresponde à especialidade do atendimento.",
     });
     const unchanged = await updateClinicalRecord(
       scope,

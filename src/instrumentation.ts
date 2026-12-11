@@ -6,7 +6,8 @@
 export async function register(): Promise<void> {
   // The positive runtime check lets the bundler drop Node-only code from the edge build.
   if (process.env.NEXT_RUNTIME === "nodejs") {
-    const { assertProductionEnvironment, assertRestrictedDatabaseRole } = await import("./instrumentation-node");
+    const { assertProductionEnvironment, assertRestrictedDatabaseRole } =
+      await import("./instrumentation-node");
     assertProductionEnvironment();
     await assertRestrictedDatabaseRole();
   }

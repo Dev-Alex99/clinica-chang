@@ -51,7 +51,13 @@ export async function createSpecialty(
   input: CreateSpecialtyInput,
   clientMeta: RequestClientMetadata,
 ): Promise<Specialty> {
-  await authorizeClinicConfigChange(scope, actor, "create", clientMeta, "Denied specialty creation on clinic_config");
+  await authorizeClinicConfigChange(
+    scope,
+    actor,
+    "create",
+    clientMeta,
+    "Denied specialty creation on clinic_config",
+  );
   const parsed = createSpecialtySchema.parse(input);
   const specialtyCode = generateSpecialtyCode(parsed.name, parsed.code);
   const recordDomain: RecordDomain =
@@ -129,14 +135,24 @@ export async function updateSpecialty(
   input: UpdateSpecialtyInput,
   clientMeta: RequestClientMetadata,
 ): Promise<Specialty> {
-  await authorizeClinicConfigChange(scope, actor, "update", clientMeta, "Denied specialty update on clinic_config");
+  await authorizeClinicConfigChange(
+    scope,
+    actor,
+    "update",
+    clientMeta,
+    "Denied specialty update on clinic_config",
+  );
   const validSpecialtyId = SPECIALTY_ID_SCHEMA.parse(specialtyId);
   const parsed = updateSpecialtySchema.parse(input);
 
   try {
     return await scope.run(async (tx) => {
       await lockClinicCatalog(tx, "specialties");
-      const [existing] = await tx.select().from(specialties).where(eq(specialties.id, validSpecialtyId)).limit(1);
+      const [existing] = await tx
+        .select()
+        .from(specialties)
+        .where(eq(specialties.id, validSpecialtyId))
+        .limit(1);
       if (existing === undefined) {
         throw new SpecialtyNotFoundError(validSpecialtyId);
       }
@@ -244,7 +260,13 @@ export async function deleteSpecialty(
   specialtyId: string,
   clientMeta: RequestClientMetadata,
 ): Promise<DeletedAdminResource> {
-  await authorizeClinicConfigChange(scope, actor, "delete", clientMeta, "Denied specialty deletion on clinic_config");
+  await authorizeClinicConfigChange(
+    scope,
+    actor,
+    "delete",
+    clientMeta,
+    "Denied specialty deletion on clinic_config",
+  );
   const validSpecialtyId = SPECIALTY_ID_SCHEMA.parse(specialtyId);
 
   try {

@@ -13,7 +13,11 @@ import type { AttachmentCategory } from "@/db/schema/enums";
 import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
-import { chartAccessAuditMetadata, openEncounterChart, openPatientChart } from "@/lib/clinical/chart-access";
+import {
+  chartAccessAuditMetadata,
+  openEncounterChart,
+  openPatientChart,
+} from "@/lib/clinical/chart-access";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { assertObjectKeyBelongsToClinic, clinicObjectKey } from "@/lib/storage/clinic-object-store";
@@ -38,7 +42,6 @@ const MIME_TO_EXTENSION: Readonly<Record<AllowedAttachmentMimeType, string>> = {
 
 /** `<category>/<uuid>.<ext>`, under `clinics/<clinicId>/` since multi-tenancy (legacy keys stay valid). */
 const SAFE_STORAGE_KEY_REGEX = /^(clinics\/[0-9a-f-]{36}\/)?[a-z0-9_-]+\/[0-9a-f-]+\.[a-z0-9]+$/;
-
 
 /**
  * Storage abstraction designed for seamless migration from local filesystem
@@ -100,8 +103,7 @@ export class LocalFilesystemAttachmentStorage implements AttachmentStorage {
   }
 }
 
-export const defaultAttachmentStorage: AttachmentStorage =
-  new LocalFilesystemAttachmentStorage();
+export const defaultAttachmentStorage: AttachmentStorage = new LocalFilesystemAttachmentStorage();
 
 export const listAttachmentsFilterSchema = z.object({
   patientId: z.string().uuid("ID de paciente inválido.").optional(),
@@ -352,9 +354,7 @@ export async function uploadAttachment(
   const parsedMeta = uploadAttachmentMetadataSchema.parse({
     patientId: input.patientId,
     ...(input.encounterId !== undefined ? { encounterId: input.encounterId } : {}),
-    ...(input.clinicalRecordId !== undefined
-      ? { clinicalRecordId: input.clinicalRecordId }
-      : {}),
+    ...(input.clinicalRecordId !== undefined ? { clinicalRecordId: input.clinicalRecordId } : {}),
     category: input.category ?? "ULTRASOUND_IMAGE",
     fileName: sanitizeDisplayFileName(input.fileName),
     mimeType: input.mimeType,
@@ -381,7 +381,9 @@ export async function uploadAttachment(
         .where(eq(encounters.id, parsedMeta.encounterId))
         .limit(1);
       if (linked?.patientId !== parsedMeta.patientId) {
-        throw new AttachmentValidationError("O atendimento informado não pertence a este paciente.");
+        throw new AttachmentValidationError(
+          "O atendimento informado não pertence a este paciente.",
+        );
       }
     }
 

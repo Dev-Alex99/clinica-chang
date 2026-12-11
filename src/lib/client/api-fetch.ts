@@ -27,7 +27,10 @@ export async function apiFetch(input: string, init?: RequestInit): Promise<Respo
     reportSessionExpired(requestEpoch);
   }
   if (response.status === 409) {
-    const body: unknown = await response.clone().json().catch(() => null);
+    const body: unknown = await response
+      .clone()
+      .json()
+      .catch(() => null);
     if (isClinicContextError(body)) {
       reportClinicContextChanged();
     }

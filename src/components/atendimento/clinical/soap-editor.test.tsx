@@ -30,7 +30,10 @@ const SNIPPETS = [
   snippet("s3", "Retorno 30 dias", "ret", "ANY", "Retorno em 30 dias com exames."),
 ];
 
-function stubTemplatesApi(onCreate?: (body: unknown) => void, snippets: readonly unknown[] = SNIPPETS): void {
+function stubTemplatesApi(
+  onCreate?: (body: unknown) => void,
+  snippets: readonly unknown[] = SNIPPETS,
+): void {
   vi.stubGlobal(
     "fetch",
     vi.fn<typeof fetch>(async (input, init) => {
@@ -38,10 +41,15 @@ function stubTemplatesApi(onCreate?: (body: unknown) => void, snippets: readonly
       if (url === "/api/v1/templates" && init?.method === "POST") {
         const body: unknown = JSON.parse(String(init.body));
         onCreate?.(body);
-        return new Response(JSON.stringify({ data: snippet("s9", "Novo", "nov", "P", "x") }), { status: 201 });
+        return new Response(JSON.stringify({ data: snippet("s9", "Novo", "nov", "P", "x") }), {
+          status: 201,
+        });
       }
       const data = url === TEMPLATES_URL ? snippets : [];
-      return new Response(JSON.stringify({ data }), { status: 200, headers: { "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ data }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
     }),
   );
 }
@@ -49,7 +57,14 @@ function stubTemplatesApi(onCreate?: (body: unknown) => void, snippets: readonly
 function renderEditor() {
   const store = createDraftStore(emptyDraft("CLINICA_GERAL"));
   render(
-    <SoapEditor store={store} encounterId="enc-1" patientBirthDate="1980-05-10" patientSex="FEMALE" isSigned={false} draftUpdatedAt={null} />,
+    <SoapEditor
+      store={store}
+      encounterId="enc-1"
+      patientBirthDate="1980-05-10"
+      patientSex="FEMALE"
+      isSigned={false}
+      draftUpdatedAt={null}
+    />,
   );
   return store;
 }
@@ -114,8 +129,13 @@ describe("SoapEditor snippets", () => {
     await user.keyboard("{Control>} {/Control}");
 
     const picker = await screen.findByRole("listbox", { name: "Buscar trecho SOAP" });
-    const options = Array.from(picker.querySelectorAll('[role="option"]')).map((option) => option.textContent);
-    expect(options).toEqual([expect.stringContaining("Nega febre"), expect.stringContaining("Retorno 30 dias")]);
+    const options = Array.from(picker.querySelectorAll('[role="option"]')).map(
+      (option) => option.textContent,
+    );
+    expect(options).toEqual([
+      expect.stringContaining("Nega febre"),
+      expect.stringContaining("Retorno 30 dias"),
+    ]);
 
     await user.keyboard("{Enter}");
 
@@ -144,7 +164,12 @@ describe("SoapEditor snippets", () => {
 
     await screen.findByText("Trecho “Hidratação” salvo. Digite .hid e Tab para usar.");
     expect(created).toEqual([
-      { category: "SOAP_SNIPPET", title: "Hidratação", trigger: "hid", content: { section: "P", text: "Hidratação oral." } },
+      {
+        category: "SOAP_SNIPPET",
+        title: "Hidratação",
+        trigger: "hid",
+        content: { section: "P", text: "Hidratação oral." },
+      },
     ]);
   });
 });

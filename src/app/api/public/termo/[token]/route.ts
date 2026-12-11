@@ -29,10 +29,7 @@ async function viewConsent(
     const data = await getPublicConsentByToken(token);
     return jsonResponse({ data }, 200);
   } catch (error: unknown) {
-    if (
-      error instanceof ConsentTermNotFoundError ||
-      error instanceof ConsentTermGoneError
-    ) {
+    if (error instanceof ConsentTermNotFoundError || error instanceof ConsentTermGoneError) {
       return jsonResponse(
         { error: { code: error.code, message: error.userMessagePtBr } },
         error.statusCode,

@@ -25,7 +25,12 @@ export const GYNECOLOGY_OBSTETRICS_V1 = {
       titlePt: "Antecedentes ginecológicos e obstétricos",
       visibility: NOT_MALE,
       fields: [
-        { kind: "quantity", id: "menarcheAge", labelPt: "Menarca (idade)", observationCode: "GYN_MENARCHE_AGE" },
+        {
+          kind: "quantity",
+          id: "menarcheAge",
+          labelPt: "Menarca (idade)",
+          observationCode: "GYN_MENARCHE_AGE",
+        },
         {
           kind: "quantity",
           id: "cycleInterval",
@@ -39,10 +44,25 @@ export const GYNECOLOGY_OBSTETRICS_V1 = {
           observationCode: "GYN_CYCLE_REGULARITY",
           options: CYCLE_REGULARITY_ANSWERS,
         },
-        { kind: "quantity", id: "gravida", labelPt: "Gestações (G)", observationCode: "OB_GRAVIDA" },
+        {
+          kind: "quantity",
+          id: "gravida",
+          labelPt: "Gestações (G)",
+          observationCode: "OB_GRAVIDA",
+        },
         { kind: "quantity", id: "para", labelPt: "Partos (P)", observationCode: "OB_PARA" },
-        { kind: "quantity", id: "abortions", labelPt: "Abortos (A)", observationCode: "OB_ABORTIONS" },
-        { kind: "quantity", id: "cesareans", labelPt: "Cesáreas (C)", observationCode: "OB_CESAREANS" },
+        {
+          kind: "quantity",
+          id: "abortions",
+          labelPt: "Abortos (A)",
+          observationCode: "OB_ABORTIONS",
+        },
+        {
+          kind: "quantity",
+          id: "cesareans",
+          labelPt: "Cesáreas (C)",
+          observationCode: "OB_CESAREANS",
+        },
         {
           kind: "coded",
           id: "contraceptiveMethod",

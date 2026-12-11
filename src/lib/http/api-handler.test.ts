@@ -12,7 +12,11 @@ import { DUPLICATE_RECORD_CONFLICT } from "./unique-constraint-conflicts";
 const ROUTE = "POST /api/v1/example";
 
 function pgError(code: string, constraint?: string): DatabaseError {
-  const error = new DatabaseError(`duplicate key value violates unique constraint "${constraint ?? "?"}"`, 0, "error");
+  const error = new DatabaseError(
+    `duplicate key value violates unique constraint "${constraint ?? "?"}"`,
+    0,
+    "error",
+  );
   error.code = code;
   error.severity = "ERROR";
   error.detail = "Key (cpf)=(52998224725) already exists.";
@@ -34,7 +38,11 @@ async function respond(thrown: unknown, options?: Parameters<typeof apiHandler>[
     options,
   );
   const response = await handler();
-  return { status: response.status, body: await response.json(), cacheControl: response.headers.get("cache-control") };
+  return {
+    status: response.status,
+    body: await response.json(),
+    cacheControl: response.headers.get("cache-control"),
+  };
 }
 
 describe("apiHandler", () => {
@@ -43,7 +51,9 @@ describe("apiHandler", () => {
   });
 
   it("passes the handler's response through and forwards its arguments", async () => {
-    const handler = apiHandler(ROUTE, async (id: string, n: number) => NextResponse.json({ data: `${id}:${n}` }, { status: 201 }));
+    const handler = apiHandler(ROUTE, async (id: string, n: number) =>
+      NextResponse.json({ data: `${id}:${n}` }, { status: 201 }),
+    );
 
     const response = await handler("abc", 2);
 
@@ -57,14 +67,20 @@ describe("apiHandler", () => {
       body: { error: { code: "ENCOUNTER_NOT_FOUND", message: "Atendimento não encontrado." } },
       cacheControl: "no-store",
     });
-    expect(await respond(new AuthorizationError({ actorId: "u-1", resource: "patients", action: "update" }))).toMatchObject({
+    expect(
+      await respond(
+        new AuthorizationError({ actorId: "u-1", resource: "patients", action: "update" }),
+      ),
+    ).toMatchObject({
       status: 403,
       body: { error: { code: "FORBIDDEN", message: "Acesso negado para esta operação." } },
     });
   });
 
   it("answers a ZodError with 422 and the field messages", async () => {
-    const parsed = z.object({ name: z.string({ required_error: "Informe o nome." }) }).safeParse({});
+    const parsed = z
+      .object({ name: z.string({ required_error: "Informe o nome." }) })
+      .safeParse({});
     const error = parsed.success ? undefined : parsed.error;
 
     expect(await respond(error)).toEqual({
@@ -78,9 +94,9 @@ describe("apiHandler", () => {
       },
       cacheControl: "no-store",
     });
-    expect((await respond(error, { validationMessage: "Dados da sala inválidos." })).body.error.message).toBe(
-      "Dados da sala inválidos.",
-    );
+    expect(
+      (await respond(error, { validationMessage: "Dados da sala inválidos." })).body.error.message,
+    ).toBe("Dados da sala inválidos.");
   });
 
   it("answers 409 'reload and try again' to a serialization failure, a deadlock and a lock timeout, never 500", async () => {
@@ -99,10 +115,17 @@ describe("apiHandler", () => {
 
     expect(await respond(drizzleWrapped(pgError("23505", "uq_patients_clinic_cpf")))).toEqual({
       status: 409,
-      body: { error: { code: "DUPLICATE_PATIENT", message: "Já existe um paciente cadastrado com este CPF." } },
+      body: {
+        error: {
+          code: "DUPLICATE_PATIENT",
+          message: "Já existe um paciente cadastrado com este CPF.",
+        },
+      },
       cacheControl: "no-store",
     });
-    expect((await respond(pgError("23505", "uq_rooms_clinic_code"))).body.error.code).toBe("ROOM_ALREADY_EXISTS");
+    expect((await respond(pgError("23505", "uq_rooms_clinic_code"))).body.error.code).toBe(
+      "ROOM_ALREADY_EXISTS",
+    );
     expect(warned).not.toHaveBeenCalled();
   });
 
@@ -112,7 +135,12 @@ describe("apiHandler", () => {
     for (const constraint of ["uq_something_new", undefined, "constructor"]) {
       expect(await respond(drizzleWrapped(pgError("23505", constraint)))).toEqual({
         status: 409,
-        body: { error: { code: DUPLICATE_RECORD_CONFLICT.code, message: DUPLICATE_RECORD_CONFLICT.message } },
+        body: {
+          error: {
+            code: DUPLICATE_RECORD_CONFLICT.code,
+            message: DUPLICATE_RECORD_CONFLICT.message,
+          },
+        },
         cacheControl: "no-store",
       });
     }
@@ -121,7 +149,11 @@ describe("apiHandler", () => {
       pgCode: "23505",
       constraint: "uq_something_new",
     });
-    expect(warned).toHaveBeenCalledWith("Unmapped unique violation in API route", { route: ROUTE, pgCode: "23505", constraint: null });
+    expect(warned).toHaveBeenCalledWith("Unmapped unique violation in API route", {
+      route: ROUTE,
+      pgCode: "23505",
+      constraint: null,
+    });
     expect(JSON.stringify(warned.mock.calls)).not.toContain("52998224725");
   });
 
@@ -136,15 +168,22 @@ describe("apiHandler", () => {
       status: 500,
       body: { error: { code: "INTERNAL_ERROR" } },
     });
-    expect(logged).toHaveBeenCalledWith("Route error mapping failed in API route", { route: ROUTE, errorName: "TypeError" });
+    expect(logged).toHaveBeenCalledWith("Route error mapping failed in API route", {
+      route: ROUTE,
+      errorName: "TypeError",
+    });
   });
 
   it("rethrows Next's control-flow errors (redirect, notFound) instead of answering them", async () => {
     const redirecting = apiHandler(ROUTE, async (): Promise<Response> => redirect("/login"));
     const missing = apiHandler(ROUTE, async (): Promise<Response> => notFound());
 
-    await expect(redirecting()).rejects.toMatchObject({ digest: expect.stringContaining("NEXT_REDIRECT") });
-    await expect(missing()).rejects.toMatchObject({ digest: expect.stringContaining("NEXT_HTTP_ERROR_FALLBACK;404") });
+    await expect(redirecting()).rejects.toMatchObject({
+      digest: expect.stringContaining("NEXT_REDIRECT"),
+    });
+    await expect(missing()).rejects.toMatchObject({
+      digest: expect.stringContaining("NEXT_HTTP_ERROR_FALLBACK;404"),
+    });
   });
 
   it("logs anything else without its message or details and answers 500", async () => {
@@ -157,7 +196,11 @@ describe("apiHandler", () => {
       body: { error: { code: "INTERNAL_ERROR", message: INTERNAL_ERROR_MESSAGE } },
       cacheControl: "no-store",
     });
-    expect(logged).toHaveBeenCalledWith("Unhandled error in API route", { route: ROUTE, errorName: "Error", pgCode: "23503" });
+    expect(logged).toHaveBeenCalledWith("Unhandled error in API route", {
+      route: ROUTE,
+      errorName: "Error",
+      pgCode: "23503",
+    });
     expect(JSON.stringify(logged.mock.calls)).not.toContain("52998224725");
   });
 
@@ -170,9 +213,14 @@ describe("apiHandler", () => {
 
   it("tries the route's own mapping first and falls through when it returns undefined", async () => {
     const mapError = (error: unknown) =>
-      error instanceof EncounterNotFoundError ? NextResponse.json({ custom: true }, { status: 410 }) : undefined;
+      error instanceof EncounterNotFoundError
+        ? NextResponse.json({ custom: true }, { status: 410 })
+        : undefined;
 
-    expect(await respond(new EncounterNotFoundError("e-1"), { mapError })).toMatchObject({ status: 410, body: { custom: true } });
+    expect(await respond(new EncounterNotFoundError("e-1"), { mapError })).toMatchObject({
+      status: 410,
+      body: { custom: true },
+    });
     expect((await respond(drizzleWrapped(pgError("40001")), { mapError })).status).toBe(409);
   });
 

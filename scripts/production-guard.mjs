@@ -28,7 +28,10 @@ const ZERO_SHA = /^0+$/;
  */
 function git(args) {
   try {
-    return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    return execFileSync("git", args, {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
   } catch {
     return null;
   }
@@ -46,7 +49,9 @@ function isAncestor(ancestor, descendant) {
 function developTips(remote) {
   const refs = [`refs/heads/${DEVELOP}`];
   if (remote !== undefined) refs.push(`refs/remotes/${remote}/${DEVELOP}`);
-  return refs.map((ref) => git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`])).filter((sha) => sha !== null);
+  return refs
+    .map((ref) => git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]))
+    .filter((sha) => sha !== null);
 }
 
 /** @param {string} sha @param {readonly string[]} tips */
@@ -56,7 +61,9 @@ function inDevelop(sha, tips) {
 
 /** @param {string} message */
 function refuse(message) {
-  process.stderr.write(`\n✖ ${message}\n  Work on a branch from \`${DEVELOP}\`; deploy by merging \`${DEVELOP}\` into \`${PRODUCTION}\`.\n\n`);
+  process.stderr.write(
+    `\n✖ ${message}\n  Work on a branch from \`${DEVELOP}\`; deploy by merging \`${DEVELOP}\` into \`${PRODUCTION}\`.\n\n`,
+  );
   process.exit(1);
 }
 
@@ -72,7 +79,10 @@ function mergeHeads() {
   const mergeHeadPath = git(["rev-parse", "--git-path", "MERGE_HEAD"]);
   const fromFile =
     mergeHeadPath !== null && existsSync(mergeHeadPath)
-      ? readFileSync(mergeHeadPath, "utf8").split("\n").map((line) => line.trim()).filter((line) => line !== "")
+      ? readFileSync(mergeHeadPath, "utf8")
+          .split("\n")
+          .map((line) => line.trim())
+          .filter((line) => line !== "")
       : [];
   return [...fromEnv, ...fromFile];
 }
@@ -101,7 +111,8 @@ function onlyDevelopOnTop(localSha, remoteSha, tips) {
     const [sha, , ...mergedParents] = line.split(" ");
     if (sha === undefined) return false;
     if (inDevelop(sha, tips)) return true;
-    if (mergedParents.length === 0 || !mergedParents.every((parent) => inDevelop(parent, tips))) return false;
+    if (mergedParents.length === 0 || !mergedParents.every((parent) => inDevelop(parent, tips)))
+      return false;
   }
   return true;
 }
@@ -109,7 +120,9 @@ function onlyDevelopOnTop(localSha, remoteSha, tips) {
 /** @param {string | undefined} remote */
 function guardPush(remote) {
   const tips = developTips(remote);
-  const updates = readFileSync(0, "utf8").split("\n").filter((line) => line.trim() !== "");
+  const updates = readFileSync(0, "utf8")
+    .split("\n")
+    .filter((line) => line.trim() !== "");
   for (const update of updates) {
     const [, localSha = "", remoteRef = "", remoteSha = ""] = update.split(" ");
     if (remoteRef !== `refs/heads/${PRODUCTION}`) continue;
@@ -118,10 +131,14 @@ function guardPush(remote) {
     }
     const knownRemote = ZERO_SHA.test(remoteSha) ? null : remoteSha;
     if (knownRemote !== null && !isAncestor(knownRemote, localSha)) {
-      refuse(`Pushes to \`${PRODUCTION}\` must be a fast-forward (fetch first if the remote moved).`);
+      refuse(
+        `Pushes to \`${PRODUCTION}\` must be a fast-forward (fetch first if the remote moved).`,
+      );
     }
     if (!onlyDevelopOnTop(localSha, knownRemote, tips)) {
-      refuse(`\`${PRODUCTION}\` only takes commits from \`${DEVELOP}\` (a fast-forward or a merge of \`${DEVELOP}\`).`);
+      refuse(
+        `\`${PRODUCTION}\` only takes commits from \`${DEVELOP}\` (a fast-forward or a merge of \`${DEVELOP}\`).`,
+      );
     }
   }
 }

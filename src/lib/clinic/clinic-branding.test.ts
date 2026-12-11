@@ -36,7 +36,12 @@ describe("clinic branding printed on PDFs (clinica_chang_app)", () => {
     await databases.owner
       .update(clinics)
       // Like clinic nº 1 when its settings were copied: a typed address and no CNPJ.
-      .set({ displayName: "Clínica Alfa", cnpj: null, addressStreet: "Rua das Flores, 10 - Itabuna/BA", city: "Itabuna/BA" })
+      .set({
+        displayName: "Clínica Alfa",
+        cnpj: null,
+        addressStreet: "Rua das Flores, 10 - Itabuna/BA",
+        city: "Itabuna/BA",
+      })
       .where(eq(clinics.id, clinicA.clinicId));
   });
 
@@ -53,7 +58,8 @@ describe("clinic branding printed on PDFs (clinica_chang_app)", () => {
       legalName: "Clínica Beta Serviços Médicos Ltda",
       cnpj: "11.222.333/0001-81",
       cnes: "7654321",
-      address: "Avenida Sete de Setembro, nº 120 - Sala 4 - Bairro Centro - Salvador - BA - CEP 40060-000",
+      address:
+        "Avenida Sete de Setembro, nº 120 - Sala 4 - Bairro Centro - Salvador - BA - CEP 40060-000",
       city: "Salvador/BA",
       phone: "(71) 3333-0000",
       email: "contato@beta.example",

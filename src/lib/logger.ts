@@ -74,9 +74,7 @@ function isSensitiveKey(key: string): boolean {
     return true;
   }
   return (
-    normalized.includes("password") ||
-    normalized.includes("token") ||
-    normalized.includes("secret")
+    normalized.includes("password") || normalized.includes("token") || normalized.includes("secret")
   );
 }
 
@@ -91,11 +89,7 @@ export function redactSensitivePatterns(input: string): string {
     .replace(RAW_CPF_REGEX, REDACTED_CPF_PLACEHOLDER);
 }
 
-function redactValueInternal(
-  value: unknown,
-  seen: WeakSet<object>,
-  depth: number,
-): unknown {
+function redactValueInternal(value: unknown, seen: WeakSet<object>, depth: number): unknown {
   if (value === null || value === undefined) {
     return value;
   }
@@ -162,9 +156,7 @@ export function redactPii(value: unknown): unknown {
   return redactValueInternal(value, new WeakSet<object>(), 0);
 }
 
-function redactContextRecord(
-  context: Record<string, unknown>,
-): Record<string, unknown> {
+function redactContextRecord(context: Record<string, unknown>): Record<string, unknown> {
   const seen = new WeakSet<object>();
   seen.add(context);
 
@@ -220,11 +212,7 @@ export function createLogger(options?: LoggerOptions): Logger {
   const writer = options?.writer ?? defaultWriter;
   const now = options?.now ?? (() => new Date());
 
-  const write = (
-    level: LogLevel,
-    message: string,
-    context?: Record<string, unknown>,
-  ): void => {
+  const write = (level: LogLevel, message: string, context?: Record<string, unknown>): void => {
     const sanitizedMessage = redactSensitivePatterns(message);
     const entry: LogEntry =
       context !== undefined

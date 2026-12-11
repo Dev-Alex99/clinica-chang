@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { evaluatePrescriptionSafetyWithReports, SUSPECTED_ALLERGY_MARK_PT } from "./reported-allergy-safety";
+import {
+  evaluatePrescriptionSafetyWithReports,
+  SUSPECTED_ALLERGY_MARK_PT,
+} from "./reported-allergy-safety";
 
 describe("prescription alerts for confirmed and suspected allergies (spec 04, D7)", () => {
   it("alerts a suspected allergy exactly like a confirmed one, labelled Suspeita", () => {
@@ -20,7 +23,9 @@ describe("prescription alerts for confirmed and suspected allergies (spec 04, D7
     );
     expect(confirmed[0]?.severity).toBe("CRITICAL");
     expect(confirmed[0]?.titlePt).not.toContain(SUSPECTED_ALLERGY_MARK_PT);
-    expect(suspected[0]?.titlePt).toBe(`${confirmed[0]?.titlePt ?? ""} ${SUSPECTED_ALLERGY_MARK_PT}`);
+    expect(suspected[0]?.titlePt).toBe(
+      `${confirmed[0]?.titlePt ?? ""} ${SUSPECTED_ALLERGY_MARK_PT}`,
+    );
   });
 
   it("does not label as suspected a substance that is also confirmed", () => {

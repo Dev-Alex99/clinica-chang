@@ -8,7 +8,10 @@ import {
   PSYCHOLOGY_SESSION_FIELD_LABELS,
   PSYCHOLOGY_SESSION_TEXT_FIELDS,
 } from "@/lib/templates/template-content";
-import type { PsychologySessionTextField, TemplateContentOf } from "@/lib/templates/template-content";
+import type {
+  PsychologySessionTextField,
+  TemplateContentOf,
+} from "@/lib/templates/template-content";
 import { fetchTemplates, INCOMPATIBLE_TEMPLATE_LABEL } from "../templates/template-api";
 import type { SessionFormState } from "./workspace-model";
 
@@ -30,11 +33,16 @@ export function occupiedTemplateFields(
   form: SessionFormState,
   fields: SessionTemplateFields,
 ): readonly PsychologySessionTextField[] {
-  return PSYCHOLOGY_SESSION_TEXT_FIELDS.filter((field) => hasText(fields[field]) && hasText(form[field]));
+  return PSYCHOLOGY_SESSION_TEXT_FIELDS.filter(
+    (field) => hasText(fields[field]) && hasText(form[field]),
+  );
 }
 
 /** Fills only the empty fields of `form` with the template's text. */
-export function fillEmptyFields(form: SessionFormState, fields: SessionTemplateFields): SessionFormState {
+export function fillEmptyFields(
+  form: SessionFormState,
+  fields: SessionTemplateFields,
+): SessionFormState {
   const next: SessionFormState = { ...form };
   for (const field of PSYCHOLOGY_SESSION_TEXT_FIELDS) {
     const text = fields[field];
@@ -56,7 +64,11 @@ export interface PsychologySessionTemplatesProps {
  * The psychologist's own `PSYCHOLOGY_SESSION` templates (never shared with the clinic, spec 03 D8).
  * A template fills only the empty fields; when a field it would fill holds text, it asks first.
  */
-export function PsychologySessionTemplates({ form, disabled, onApply }: PsychologySessionTemplatesProps) {
+export function PsychologySessionTemplates({
+  form,
+  disabled,
+  onApply,
+}: PsychologySessionTemplatesProps) {
   const selectId = useId();
   const [options, setOptions] = useState<readonly SessionTemplateOption[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -79,8 +91,13 @@ export function PsychologySessionTemplates({ form, disabled, onApply }: Psycholo
       }
       setOptions(
         result.value.map((template) => {
-          const parsed = template.compatible ? parseTemplateContent("PSYCHOLOGY_SESSION", template.content) : null;
-          const fields = parsed !== null && parsed.ok && "fields" in parsed.content ? parsed.content.fields : null;
+          const parsed = template.compatible
+            ? parseTemplateContent("PSYCHOLOGY_SESSION", template.content)
+            : null;
+          const fields =
+            parsed !== null && parsed.ok && "fields" in parsed.content
+              ? parsed.content.fields
+              : null;
           return { id: template.id, title: template.title, fields };
         }),
       );
@@ -120,11 +137,15 @@ export function PsychologySessionTemplates({ form, disabled, onApply }: Psycholo
             className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:bg-slate-50"
           >
             <option value="">
-              {options !== null && options.length === 0 ? "Nenhum modelo de sessão salvo" : "Escolha um modelo"}
+              {options !== null && options.length === 0
+                ? "Nenhum modelo de sessão salvo"
+                : "Escolha um modelo"}
             </option>
             {(options ?? []).map((option) => (
               <option key={option.id} value={option.id} disabled={option.fields === null}>
-                {option.fields === null ? `${option.title} — ${INCOMPATIBLE_TEMPLATE_LABEL}` : option.title}
+                {option.fields === null
+                  ? `${option.title} — ${INCOMPATIBLE_TEMPLATE_LABEL}`
+                  : option.title}
               </option>
             ))}
           </select>
@@ -140,7 +161,10 @@ export function PsychologySessionTemplates({ form, disabled, onApply }: Psycholo
       </div>
       <p className="mt-1.5 text-[11px] text-slate-600">
         Modelos não devem conter dados de pacientes.{" "}
-        <Link href="/atendimento/modelos" className="font-semibold text-[#1E7A84] underline-offset-2 hover:underline">
+        <Link
+          href="/atendimento/modelos"
+          className="font-semibold text-[#1E7A84] underline-offset-2 hover:underline"
+        >
           Gerenciar meus modelos
         </Link>
       </p>

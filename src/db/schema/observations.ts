@@ -40,8 +40,14 @@ import { examOrders } from "./workflow";
 export const observationCategoryEnum = pgEnum("observation_category", OBSERVATION_CATEGORIES);
 export const observationValueTypeEnum = pgEnum("observation_value_type", OBSERVATION_VALUE_TYPES);
 export const observationSourceEnum = pgEnum("observation_source", OBSERVATION_SOURCES);
-export const observationInterpretationEnum = pgEnum("observation_interpretation", OBSERVATION_INTERPRETATIONS);
-export const effectiveDatePrecisionEnum = pgEnum("effective_date_precision", EFFECTIVE_DATE_PRECISIONS);
+export const observationInterpretationEnum = pgEnum(
+  "observation_interpretation",
+  OBSERVATION_INTERPRETATIONS,
+);
+export const effectiveDatePrecisionEnum = pgEnum(
+  "effective_date_precision",
+  EFFECTIVE_DATE_PRECISIONS,
+);
 
 /**
  * Global catalog of observation codes (spec 04, D2): curated by the platform, loaded by the
@@ -63,13 +69,24 @@ export const observationCodes = pgTable(
     /** `CODED` only: the closed list of answers with their pt-BR label. */
     answers: jsonb("answers").$type<readonly ObservationCodeAnswer[]>(),
     /** Pending clinical validation (spec 04, Further Notes). */
-    defaultReferenceLow: numeric("default_reference_low", { precision: 7, scale: 2, mode: "number" }),
-    defaultReferenceHigh: numeric("default_reference_high", { precision: 7, scale: 2, mode: "number" }),
+    defaultReferenceLow: numeric("default_reference_low", {
+      precision: 7,
+      scale: 2,
+      mode: "number",
+    }),
+    defaultReferenceHigh: numeric("default_reference_high", {
+      precision: 7,
+      scale: 2,
+      mode: "number",
+    }),
     defaultReferenceText: varchar("default_reference_text", { length: 200 }),
     isActive: boolean("is_active").notNull().default(true),
   },
   (table) => [
-    check("chk_observation_codes_quantity_unit", sql`${table.valueType} <> 'QUANTITY' OR ${table.ucum} IS NOT NULL`),
+    check(
+      "chk_observation_codes_quantity_unit",
+      sql`${table.valueType} <> 'QUANTITY' OR ${table.ucum} IS NOT NULL`,
+    ),
     check(
       "chk_observation_codes_coded_answers",
       sql`(${table.valueType} = 'CODED') = (${table.answers} IS NOT NULL AND jsonb_typeof(${table.answers}) = 'array')`,
@@ -131,7 +148,12 @@ export const observationPanelMembers = pgTable(
       .references(() => observationCodes.code),
     position: smallint("position").notNull(),
   },
-  (table) => [primaryKey({ name: "observation_panel_members_pkey", columns: [table.panelCode, table.observationCode] })],
+  (table) => [
+    primaryKey({
+      name: "observation_panel_members_pkey",
+      columns: [table.panelCode, table.observationCode],
+    }),
+  ],
 );
 
 /**
@@ -174,7 +196,9 @@ export const observations = pgTable(
     /** The allergen of a prick test, the region of an ultrasound measurement, a side. */
     qualifier: varchar("qualifier", { length: 120 }),
     measuredAt: timestamp("measured_at", { withTimezone: true, mode: "date" }).notNull(),
-    effectiveDatePrecision: effectiveDatePrecisionEnum("effective_date_precision").notNull().default("INSTANT"),
+    effectiveDatePrecision: effectiveDatePrecisionEnum("effective_date_precision")
+      .notNull()
+      .default("INSTANT"),
     source: observationSourceEnum("source").notNull(),
     recordedByUserId: uuid("recorded_by_user_id")
       .notNull()
@@ -222,7 +246,10 @@ export const observations = pgTable(
       "chk_observations_one_origin",
       sql`num_nonnulls(${table.triageId}, ${table.clinicalRecordId}, ${table.examOrderId}) = 1`,
     ),
-    check("chk_observations_encounter", sql`${table.encounterId} IS NOT NULL OR ${table.examOrderId} IS NOT NULL`),
+    check(
+      "chk_observations_encounter",
+      sql`${table.encounterId} IS NOT NULL OR ${table.examOrderId} IS NOT NULL`,
+    ),
     index("idx_observations_patient_code_measured").on(
       table.clinicId,
       table.patientId,

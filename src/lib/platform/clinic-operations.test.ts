@@ -18,7 +18,10 @@ import type { TestDatabases } from "@/test/test-clinic";
 import { addClinicMember, setClinicStatus, updatePlatformAccount } from "./clinic-operations";
 import { provisionClinic } from "./clinic-provisioning";
 
-const clientMeta: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-clinic-operations" };
+const clientMeta: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-clinic-operations",
+};
 
 function suffix(): string {
   return randomBytes(5).toString("hex");
@@ -74,7 +77,10 @@ describe("clinic operations", () => {
     if (login.kind !== "SUCCESS") {
       throw new Error(`Expected a successful login, got ${login.kind}`);
     }
-    const actor = await getSessionActor(login.session.token, { db: databases.app, includePendingPasswordChange: true });
+    const actor = await getSessionActor(login.session.token, {
+      db: databases.app,
+      includePendingPasswordChange: true,
+    });
     if (actor === null) {
       throw new Error("Expected the secretary's session to resolve");
     }
@@ -89,7 +95,9 @@ describe("clinic operations", () => {
   }
 
   function apiRequest(token: string): NextRequest {
-    return new NextRequest("http://localhost/api/v1/patients", { headers: new Headers({ cookie: `cc_session=${token}` }) });
+    return new NextRequest("http://localhost/api/v1/patients", {
+      headers: new Headers({ cookie: `cc_session=${token}` }),
+    });
   }
 
   async function pairedTvToken(clinicId: ClinicId): Promise<string> {
@@ -128,7 +136,13 @@ describe("clinic operations", () => {
     expect(await getTvDeviceByToken(tvToken, databases.app)).not.toBeNull();
     await expect(validateOnboardingToken(linkToken, databases.app)).resolves.toBeDefined();
 
-    expect(await setClinicStatus(databases.owner, { clinic: clinicId, status: "SUSPENDED", source: "test" })).toEqual({
+    expect(
+      await setClinicStatus(databases.owner, {
+        clinic: clinicId,
+        status: "SUSPENDED",
+        source: "test",
+      }),
+    ).toEqual({
       changed: true,
     });
 
@@ -138,7 +152,9 @@ describe("clinic operations", () => {
     }
     expect(whileSuspended.response.status).toBe(409);
     expect(await getTvDeviceByToken(tvToken, databases.app)).toBeNull();
-    await expect(validateOnboardingToken(linkToken, databases.app)).rejects.toMatchObject({ reason: "NOT_FOUND" });
+    await expect(validateOnboardingToken(linkToken, databases.app)).rejects.toMatchObject({
+      reason: "NOT_FOUND",
+    });
 
     await setClinicStatus(databases.owner, { clinic: clinicId, status: "ACTIVE", source: "test" });
 
@@ -201,14 +217,26 @@ describe("clinic operations", () => {
       source: "test",
     });
     expect(again.temporaryPassword).toBeNull();
-    const [unchanged] = await databases.owner.select().from(users).where(eq(users.id, created.userId));
+    const [unchanged] = await databases.owner
+      .select()
+      .from(users)
+      .where(eq(users.id, created.userId));
     expect(unchanged?.passwordHash).toBe(after?.passwordHash);
     const memberAudits = await databases.owner
       .select({ clinicId: auditLogs.clinicId })
       .from(auditLogs)
-      .where(and(eq(auditLogs.resourceId, created.userId), eq(auditLogs.action, "PLATFORM_CLINIC_MEMBER_ADDED")))
+      .where(
+        and(
+          eq(auditLogs.resourceId, created.userId),
+          eq(auditLogs.action, "PLATFORM_CLINIC_MEMBER_ADDED"),
+        ),
+      )
       .orderBy(auditLogs.createdAt);
-    expect(memberAudits).toEqual([{ clinicId: firstClinic }, { clinicId: secondClinic }, { clinicId: secondClinic }]);
+    expect(memberAudits).toEqual([
+      { clinicId: firstClinic },
+      { clinicId: secondClinic },
+      { clinicId: secondClinic },
+    ]);
   });
 
   it("refuses a new account without a name and a clinic nobody has", async () => {
@@ -222,14 +250,21 @@ describe("clinic operations", () => {
       }),
     ).rejects.toMatchObject({ code: "ACCOUNT_NAME_REQUIRED" });
     await expect(
-      setClinicStatus(databases.owner, { clinic: `inexistente-${suffix()}`, status: "SUSPENDED", source: "test" }),
+      setClinicStatus(databases.owner, {
+        clinic: `inexistente-${suffix()}`,
+        status: "SUSPENDED",
+        source: "test",
+      }),
     ).rejects.toMatchObject({ code: "CLINIC_NOT_FOUND" });
   });
 
   it("renames a shared account and resets its password, revoking its sessions, as a platform event", async () => {
     const clinicId = await newClinic();
     const secretary = await signedInSecretary(clinicId);
-    const [account] = await databases.owner.select({ email: users.email }).from(users).where(eq(users.id, secretary.userId));
+    const [account] = await databases.owner
+      .select({ email: users.email })
+      .from(users)
+      .where(eq(users.id, secretary.userId));
 
     const updated = await updatePlatformAccount(databases.owner, {
       email: account?.email ?? "",
@@ -243,15 +278,28 @@ describe("clinic operations", () => {
     expect(await getSessionActor(secretary.token, { db: databases.app })).toBeNull();
     const deps = createMfaTestDependencies(databases.app, clock);
     const login = await loginWithPassword(
-      { identifier: account?.email ?? "", password: updated.temporaryPassword ?? "", unlockCurrentSession: false },
+      {
+        identifier: account?.email ?? "",
+        password: updated.temporaryPassword ?? "",
+        unlockCurrentSession: false,
+      },
       { currentSessionToken: "", clientMeta },
       deps,
     );
-    expect(login).toMatchObject({ kind: "SUCCESS", mustChangePassword: true, actor: { fullName: "Secretária Renomeada" } });
+    expect(login).toMatchObject({
+      kind: "SUCCESS",
+      mustChangePassword: true,
+      actor: { fullName: "Secretária Renomeada" },
+    });
     const audits = await databases.owner
       .select({ clinicId: auditLogs.clinicId })
       .from(auditLogs)
-      .where(and(eq(auditLogs.resourceId, secretary.userId), eq(auditLogs.action, "PLATFORM_ACCOUNT_UPDATED")));
+      .where(
+        and(
+          eq(auditLogs.resourceId, secretary.userId),
+          eq(auditLogs.action, "PLATFORM_ACCOUNT_UPDATED"),
+        ),
+      );
     expect(audits).toEqual([{ clinicId: null }]);
   });
 });

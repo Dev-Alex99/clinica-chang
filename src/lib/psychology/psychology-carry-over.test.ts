@@ -16,7 +16,10 @@ import {
   signPsychologyRecord,
 } from "./psychology-service";
 
-const CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-psychology-carry-over" };
+const CLIENT_META: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-psychology-carry-over",
+};
 
 function staffActor(
   userId: string,
@@ -118,8 +121,15 @@ describe("getPsychologyCarryOver (previous session focus, spec 03 D13)", () => {
     if (adminDoctorProfile === null) {
       throw new Error("Expected a CRM profile for the admin doctor");
     }
-    adminDoctor = staffActor(adminDoctorUserId, ["ADMIN", "DOCTOR"], { id: adminDoctorProfile, councilType: "CRM" });
-    secretary = staffActor(await clinic.fixtures.user({ roles: ["SECRETARY"] }), ["SECRETARY"], null);
+    adminDoctor = staffActor(adminDoctorUserId, ["ADMIN", "DOCTOR"], {
+      id: adminDoctorProfile,
+      councilType: "CRM",
+    });
+    secretary = staffActor(
+      await clinic.fixtures.user({ roles: ["SECRETARY"] }),
+      ["SECRETARY"],
+      null,
+    );
     admin = staffActor(await clinic.fixtures.user({ roles: ["ADMIN"] }), ["ADMIN"], null);
   });
 
@@ -168,7 +178,11 @@ describe("getPsychologyCarryOver (previous session focus, spec 03 D13)", () => {
       await siteA.newEncounter(patientId, professionalOf(psychOne)),
       CLIENT_META,
     );
-    expect(forOne).toMatchObject({ sourceRecordId: oneLast, sessionNumber: 7, nextSessionFocus: focusOne });
+    expect(forOne).toMatchObject({
+      sourceRecordId: oneLast,
+      sessionNumber: 7,
+      nextSessionFocus: focusOne,
+    });
     expect(forOne?.signedAt).toBeInstanceOf(Date);
 
     const forTwo = await getPsychologyCarryOver(
@@ -177,7 +191,11 @@ describe("getPsychologyCarryOver (previous session focus, spec 03 D13)", () => {
       await siteA.newEncounter(patientId, professionalOf(psychTwo)),
       CLIENT_META,
     );
-    expect(forTwo).toMatchObject({ sourceRecordId: twoLast, sessionNumber: 3, nextSessionFocus: focusTwo });
+    expect(forTwo).toMatchObject({
+      sourceRecordId: twoLast,
+      sessionNumber: 3,
+      nextSessionFocus: focusTwo,
+    });
 
     const [viewed] = await owner
       .select()
@@ -215,7 +233,11 @@ describe("getPsychologyCarryOver (previous session focus, spec 03 D13)", () => {
     });
 
     const carried = await getPsychologyCarryOver(scope, psychOne, current, CLIENT_META);
-    expect(carried).toMatchObject({ sourceRecordId: signed, sessionNumber: 1, nextSessionFocus: "Foco assinado" });
+    expect(carried).toMatchObject({
+      sourceRecordId: signed,
+      sessionNumber: 1,
+      nextSessionFocus: "Foco assinado",
+    });
   });
 
   it("refuses another psychologist's encounter with 403 and an audited ACCESS_DENIED", async () => {
@@ -230,9 +252,9 @@ describe("getPsychologyCarryOver (previous session focus, spec 03 D13)", () => {
     });
     const encounterOfOne = await siteA.newEncounter(patientId, professionalOf(psychOne));
 
-    await expect(getPsychologyCarryOver(scope, psychTwo, encounterOfOne, CLIENT_META)).rejects.toBeInstanceOf(
-      AuthorizationError,
-    );
+    await expect(
+      getPsychologyCarryOver(scope, psychTwo, encounterOfOne, CLIENT_META),
+    ).rejects.toBeInstanceOf(AuthorizationError);
     const denials = await owner
       .select()
       .from(auditLogs)
@@ -245,48 +267,59 @@ describe("getPsychologyCarryOver (previous session focus, spec 03 D13)", () => {
     ["ADMIN + DOCTOR", () => adminDoctor],
     ["SECRETARY", () => secretary],
     ["ADMIN", () => admin],
-  ] as const)("refuses %s with 403, an audited ACCESS_DENIED and no content", async (_role, actorOf) => {
-    const actor = actorOf();
-    const { scope } = siteA.clinic;
-    const patientId = await siteA.clinic.fixtures.patient();
-    const secret = `Foco restrito ${tag} ${_role}`;
-    await session(scope, psychOne, {
-      patientId,
-      encounterId: await siteA.newEncounter(patientId, professionalOf(psychOne)),
-      sessionNumber: 4,
-      focus: secret,
-      sign: true,
-    });
-    const current = await siteA.newEncounter(patientId, professionalOf(psychOne));
+  ] as const)(
+    "refuses %s with 403, an audited ACCESS_DENIED and no content",
+    async (_role, actorOf) => {
+      const actor = actorOf();
+      const { scope } = siteA.clinic;
+      const patientId = await siteA.clinic.fixtures.patient();
+      const secret = `Foco restrito ${tag} ${_role}`;
+      await session(scope, psychOne, {
+        patientId,
+        encounterId: await siteA.newEncounter(patientId, professionalOf(psychOne)),
+        sessionNumber: 4,
+        focus: secret,
+        sign: true,
+      });
+      const current = await siteA.newEncounter(patientId, professionalOf(psychOne));
 
-    const outcome = await getPsychologyCarryOver(scope, actor, current, CLIENT_META).then(
-      (value) => ({ ok: true as const, value }),
-      (error: unknown) => ({ ok: false as const, error }),
-    );
-    expect(outcome.ok).toBe(false);
-    if (!outcome.ok) {
-      expect(outcome.error).toBeInstanceOf(AuthorizationError);
-      expect(JSON.stringify(outcome.error)).not.toContain(secret);
-    }
+      const outcome = await getPsychologyCarryOver(scope, actor, current, CLIENT_META).then(
+        (value) => ({ ok: true as const, value }),
+        (error: unknown) => ({ ok: false as const, error }),
+      );
+      expect(outcome.ok).toBe(false);
+      if (!outcome.ok) {
+        expect(outcome.error).toBeInstanceOf(AuthorizationError);
+        expect(JSON.stringify(outcome.error)).not.toContain(secret);
+      }
 
-    const denials = await owner
-      .select()
-      .from(auditLogs)
-      .where(and(eq(auditLogs.actorId, actor.userId), eq(auditLogs.action, "ACCESS_DENIED")));
-    expect(denials.length).toBeGreaterThan(0);
-    expect(JSON.stringify(denials.map((row) => row.metadata))).not.toContain(secret);
-    const views = await owner
-      .select()
-      .from(auditLogs)
-      .where(and(eq(auditLogs.actorId, actor.userId), eq(auditLogs.action, "PSYCHOLOGY_RECORD_VIEWED")));
-    expect(views).toEqual([]);
-  });
+      const denials = await owner
+        .select()
+        .from(auditLogs)
+        .where(and(eq(auditLogs.actorId, actor.userId), eq(auditLogs.action, "ACCESS_DENIED")));
+      expect(denials.length).toBeGreaterThan(0);
+      expect(JSON.stringify(denials.map((row) => row.metadata))).not.toContain(secret);
+      const views = await owner
+        .select()
+        .from(auditLogs)
+        .where(
+          and(
+            eq(auditLogs.actorId, actor.userId),
+            eq(auditLogs.action, "PSYCHOLOGY_RECORD_VIEWED"),
+          ),
+        );
+      expect(views).toEqual([]);
+    },
+  );
 
   it("never carries a session of clinic A into clinic B for a psychologist of both clinics", async () => {
     const clinicB = await createTestClinic(databases);
     const siteB = await site(clinicB);
     const shared = await siteA.clinic.fixtures.professional({ councilType: "CRP" });
-    const profileInB = await clinicB.fixtures.member(shared.userId, { roles: ["PSYCHOLOGIST"], councilType: "CRP" });
+    const profileInB = await clinicB.fixtures.member(shared.userId, {
+      roles: ["PSYCHOLOGIST"],
+      councilType: "CRP",
+    });
     if (profileInB === null) {
       throw new Error("Expected a CRP profile in clinic B");
     }
@@ -303,14 +336,15 @@ describe("getPsychologyCarryOver (previous session focus, spec 03 D13)", () => {
       sign: true,
     });
     const nextInA = await siteA.newEncounter(patientA, shared.professionalId);
-    expect((await getPsychologyCarryOver(siteA.clinic.scope, inA, nextInA, CLIENT_META))?.nextSessionFocus).toBe(
-      focusA,
-    );
+    expect(
+      (await getPsychologyCarryOver(siteA.clinic.scope, inA, nextInA, CLIENT_META))
+        ?.nextSessionFocus,
+    ).toBe(focusA);
 
     const encounterInB = await siteB.newEncounter(patientB, profileInB);
     expect(await getPsychologyCarryOver(clinicB.scope, inB, encounterInB, CLIENT_META)).toBeNull();
-    await expect(getPsychologyCarryOver(clinicB.scope, inB, nextInA, CLIENT_META)).rejects.toBeInstanceOf(
-      PsychologyEncounterNotFoundError,
-    );
+    await expect(
+      getPsychologyCarryOver(clinicB.scope, inB, nextInA, CLIENT_META),
+    ).rejects.toBeInstanceOf(PsychologyEncounterNotFoundError);
   });
 });

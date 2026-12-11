@@ -40,7 +40,10 @@ export interface CloseEncounterDialogProps {
 const MAX_FOLLOW_UP_DAYS = 3650;
 
 /** The return interval the close proposes: the prontuário's own, else the specialty's (spec 03, D10). */
-export function proposedFollowUpDays(payloadDays: number | null | undefined, specialtyDays: number | null): number | null {
+export function proposedFollowUpDays(
+  payloadDays: number | null | undefined,
+  specialtyDays: number | null,
+): number | null {
   if (payloadDays !== null && payloadDays !== undefined && payloadDays >= 1) {
     return payloadDays;
   }
@@ -49,15 +52,28 @@ export function proposedFollowUpDays(payloadDays: number | null | undefined, spe
 
 function parseDays(raw: string): number | null {
   const days = Number.parseInt(raw.trim(), 10);
-  return Number.isInteger(days) && String(days) === raw.trim() && days >= 1 && days <= MAX_FOLLOW_UP_DAYS ? days : null;
+  return Number.isInteger(days) &&
+    String(days) === raw.trim() &&
+    days >= 1 &&
+    days <= MAX_FOLLOW_UP_DAYS
+    ? days
+    : null;
 }
 
 /**
  * The one confirmation of "Assinar, finalizar e chamar próximo" and "Assinar e finalizar": CID,
  * documents, the return for the reception and the active problem. `Enter` confirms.
  */
-export function CloseEncounterDialog({ context, callNext, isClosing, onCancel, onConfirm }: CloseEncounterDialogProps) {
-  const [days, setDays] = useState(context.defaultFollowUpDays === null ? "" : String(context.defaultFollowUpDays));
+export function CloseEncounterDialog({
+  context,
+  callNext,
+  isClosing,
+  onCancel,
+  onConfirm,
+}: CloseEncounterDialogProps) {
+  const [days, setDays] = useState(
+    context.defaultFollowUpDays === null ? "" : String(context.defaultFollowUpDays),
+  );
   const [sendFollowUp, setSendFollowUp] = useState(context.defaultFollowUpDays !== null);
   const [promoteCid, setPromoteCid] = useState(false);
   const [error, setError] = useState<string | null>(null);

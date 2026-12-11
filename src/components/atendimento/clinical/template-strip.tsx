@@ -70,10 +70,17 @@ interface EditingTemplate {
 
 const chipClass =
   "inline-flex items-center overflow-hidden rounded-lg border border-[#9ED8DF] bg-white text-[11px] font-semibold text-[#263547]";
-const chipActionClass = "border-l border-[#E6F6F8] px-1.5 py-1 text-[#263547]/60 transition-colors disabled:opacity-50";
+const chipActionClass =
+  "border-l border-[#E6F6F8] px-1.5 py-1 text-[#263547]/60 transition-colors disabled:opacity-50";
 
 /** The favorite templates of one document category: apply, save, edit and delete. */
-function CategoryTemplates({ category, buildContent, onApply, onError, onSuccess }: CategoryTemplatesProps) {
+function CategoryTemplates({
+  category,
+  buildContent,
+  onApply,
+  onError,
+  onSuccess,
+}: CategoryTemplatesProps) {
   const [templates, setTemplates] = useState<readonly ClinicalTemplateListItemDto[]>([]);
   const [isLoadingTemplates, setIsLoadingTemplates] = useState(false);
   const [showSaveTemplateForm, setShowSaveTemplateForm] = useState(false);
@@ -105,7 +112,11 @@ function CategoryTemplates({ category, buildContent, onApply, onError, onSuccess
     setIsSaving(true);
     onError(null);
     onSuccess(null);
-    const result = await createTemplateRequest({ category, title: cleanTitle, content: buildContent() });
+    const result = await createTemplateRequest({
+      category,
+      title: cleanTitle,
+      content: buildContent(),
+    });
     setIsSaving(false);
     if (!result.ok) {
       onError(result.message);
@@ -315,7 +326,9 @@ function CategoryTemplates({ category, buildContent, onApply, onError, onSuccess
           })}
         </div>
       ) : (
-        <p className="text-[11px] text-[#263547]/65">Nenhum modelo salvo para este tipo de documento.</p>
+        <p className="text-[11px] text-[#263547]/65">
+          Nenhum modelo salvo para este tipo de documento.
+        </p>
       )}
 
       {pendingDeletion !== null && (

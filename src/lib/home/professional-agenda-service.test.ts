@@ -4,7 +4,12 @@ import { generateUuidV7 } from "@/db/uuid";
 import type { AuthActor } from "@/lib/auth/roles";
 import { doctorActor, psychologistActor, secretaryActor } from "@/test/test-actors";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
-import type { EncounterGraph, ProfessionalFixture, TestClinic, TestDatabases } from "@/test/test-clinic";
+import type {
+  EncounterGraph,
+  ProfessionalFixture,
+  TestClinic,
+  TestDatabases,
+} from "@/test/test-clinic";
 import { getProfessionalAgenda } from "./professional-agenda-service";
 
 /**
@@ -103,7 +108,10 @@ describe("getProfessionalAgenda (spec 03, ticket 10)", () => {
     const agenda = await getProfessionalAgenda(clinic.scope, doctor, { range: "TODAY" }, NOW);
 
     expect(agenda).toMatchObject({ range: "TODAY", fromDate: "2027-03-11", toDate: "2027-03-11" });
-    expect(agenda.items.map((item) => item.appointmentId)).toEqual([ids.todayMorning, ids.todayAfternoon]);
+    expect(agenda.items.map((item) => item.appointmentId)).toEqual([
+      ids.todayMorning,
+      ids.todayAfternoon,
+    ]);
     expect(agenda.items[0]).toMatchObject({
       status: "CHECKED_IN",
       appointmentType: "FOLLOW_UP",
@@ -128,7 +136,12 @@ describe("getProfessionalAgenda (spec 03, ticket 10)", () => {
   });
 
   it("shows the colleague only the colleague's appointments", async () => {
-    const agenda = await getProfessionalAgenda(clinic.scope, doctorActor(colleague), { range: "WEEK" }, NOW);
+    const agenda = await getProfessionalAgenda(
+      clinic.scope,
+      doctorActor(colleague),
+      { range: "WEEK" },
+      NOW,
+    );
 
     expect(agenda.items.map((item) => item.appointmentId)).toEqual([ids.colleagueToday]);
   });
@@ -136,11 +149,23 @@ describe("getProfessionalAgenda (spec 03, ticket 10)", () => {
   it("gives a psychologist her own empty agenda and refuses reception with 403", async () => {
     const psychologist = await clinic.fixtures.professional({ councilType: "CRP" });
 
-    expect((await getProfessionalAgenda(clinic.scope, psychologistActor(psychologist), { range: "TODAY" }, NOW)).items).toEqual(
-      [],
-    );
+    expect(
+      (
+        await getProfessionalAgenda(
+          clinic.scope,
+          psychologistActor(psychologist),
+          { range: "TODAY" },
+          NOW,
+        )
+      ).items,
+    ).toEqual([]);
     await expect(
-      getProfessionalAgenda(clinic.scope, secretaryActor(await clinic.fixtures.user()), { range: "TODAY" }, NOW),
+      getProfessionalAgenda(
+        clinic.scope,
+        secretaryActor(await clinic.fixtures.user()),
+        { range: "TODAY" },
+        NOW,
+      ),
     ).rejects.toMatchObject({ statusCode: 403 });
   });
 });

@@ -11,7 +11,10 @@ import type { CorrectedAge, GrowthIndicator } from "./calculators/who-growth";
  * dynamic `import()` only when a growth view opens. Pending clinical validation (Dra. Adalfa).
  */
 
-export type WhoGrowthModule = Pick<typeof WhoGrowth, "assessGrowth" | "correctedAge" | "growthPercentileCurves">;
+export type WhoGrowthModule = Pick<
+  typeof WhoGrowth,
+  "assessGrowth" | "correctedAge" | "growthPercentileCurves"
+>;
 
 export type LengthPosition = "RECUMBENT" | "STANDING";
 
@@ -68,32 +71,58 @@ export function growthAge(
   chronologicalAgeDays: number,
   birth: BirthGestationalAge,
 ): GrowthAge {
-  const chronological: GrowthAge = { status: "WHO", chronologicalAgeDays, ageDays: chronologicalAgeDays, corrected: null };
+  const chronological: GrowthAge = {
+    status: "WHO",
+    chronologicalAgeDays,
+    ageDays: chronologicalAgeDays,
+    corrected: null,
+  };
   if (birth.weeks === null) {
     return chronological;
   }
   const gestationalAgeAtBirthDays = birth.weeks * 7 + (birth.days ?? 0);
   const result = who.correctedAge({ gestationalAgeAtBirthDays, chronologicalAgeDays });
   if (result.status === "OK") {
-    return { status: "WHO", chronologicalAgeDays, ageDays: result.value.correctedAgeDays, corrected: result.value };
+    return {
+      status: "WHO",
+      chronologicalAgeDays,
+      ageDays: result.value.correctedAgeDays,
+      corrected: result.value,
+    };
   }
   if (result.status !== "OUT_OF_RANGE" || chronologicalAgeDays > LAST_RECUMBENT_DAY) {
     return chronological;
   }
   const prematurityDays = TERM_DAYS - gestationalAgeAtBirthDays;
   if (result.input === "gestationalAgeAtBirthDays" && gestationalAgeAtBirthDays < result.min) {
-    return { status: "PRETERM_CURVES", reason: "GESTATIONAL_AGE_BELOW_22_WEEKS", chronologicalAgeDays, prematurityDays };
+    return {
+      status: "PRETERM_CURVES",
+      reason: "GESTATIONAL_AGE_BELOW_22_WEEKS",
+      chronologicalAgeDays,
+      prematurityDays,
+    };
   }
   if (result.input === "chronologicalAgeDays" && chronologicalAgeDays < result.min) {
-    return { status: "PRETERM_CURVES", reason: "BEFORE_TERM_EQUIVALENT", chronologicalAgeDays, prematurityDays };
+    return {
+      status: "PRETERM_CURVES",
+      reason: "BEFORE_TERM_EQUIVALENT",
+      chronologicalAgeDays,
+      prematurityDays,
+    };
   }
   return chronological;
 }
 
 /** The length/height to read on the curves: the measured one, adjusted when the position is not WHO's for the age. */
-export function adjustedLengthHeightCm(valueCm: number, ageDays: number, position: LengthPosition | null): number {
-  if (position === "STANDING" && ageDays <= LAST_RECUMBENT_DAY) return valueCm + POSITION_ADJUSTMENT_CM;
-  if (position === "RECUMBENT" && ageDays > LAST_RECUMBENT_DAY) return valueCm - POSITION_ADJUSTMENT_CM;
+export function adjustedLengthHeightCm(
+  valueCm: number,
+  ageDays: number,
+  position: LengthPosition | null,
+): number {
+  if (position === "STANDING" && ageDays <= LAST_RECUMBENT_DAY)
+    return valueCm + POSITION_ADJUSTMENT_CM;
+  if (position === "RECUMBENT" && ageDays > LAST_RECUMBENT_DAY)
+    return valueCm - POSITION_ADJUSTMENT_CM;
   return valueCm;
 }
 
@@ -128,7 +157,10 @@ export interface PediatricGrowthInput {
   readonly measurements: GrowthMeasurements;
 }
 
-export function assessPediatricGrowth(who: WhoGrowthModule, input: PediatricGrowthInput): PediatricGrowthAssessment {
+export function assessPediatricGrowth(
+  who: WhoGrowthModule,
+  input: PediatricGrowthInput,
+): PediatricGrowthAssessment {
   const age = growthAge(who, input.chronologicalAgeDays, input.birth);
   if (age.status === "PRETERM_CURVES") {
     return { age, rows: [] };
@@ -148,7 +180,9 @@ export function assessPediatricGrowth(who: WhoGrowthModule, input: PediatricGrow
     });
   };
   const lengthHeight =
-    lengthHeightCm === null ? null : adjustedLengthHeightCm(lengthHeightCm, age.ageDays, input.position);
+    lengthHeightCm === null
+      ? null
+      : adjustedLengthHeightCm(lengthHeightCm, age.ageDays, input.position);
   if (weightKg !== null) add("WEIGHT_FOR_AGE", weightKg, false);
   if (lengthHeight !== null && lengthHeightCm !== null) {
     add("LENGTH_HEIGHT_FOR_AGE", lengthHeight, lengthHeight !== lengthHeightCm);
@@ -166,12 +200,15 @@ const DAYS_PER_MONTH = 30.4375;
 
 /** "3 meses e 12 dias", "1 ano e 4 meses", "6 anos": an age in days as a pediatrician reads it. */
 export function formatAgeDaysPtBr(ageDays: number): string {
-  const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
+  const plural = (count: number, one: string, many: string): string =>
+    `${count} ${count === 1 ? one : many}`;
   const totalMonths = Math.floor(ageDays / DAYS_PER_MONTH);
   if (totalMonths < 1) return plural(ageDays, "dia", "dias");
   if (totalMonths < 12) {
     const days = Math.floor(ageDays - totalMonths * DAYS_PER_MONTH);
-    return days === 0 ? plural(totalMonths, "mês", "meses") : `${plural(totalMonths, "mês", "meses")} e ${plural(days, "dia", "dias")}`;
+    return days === 0
+      ? plural(totalMonths, "mês", "meses")
+      : `${plural(totalMonths, "mês", "meses")} e ${plural(days, "dia", "dias")}`;
   }
   const years = Math.floor(totalMonths / 12);
   const months = totalMonths % 12;
@@ -182,7 +219,10 @@ export function formatAgeDaysPtBr(ageDays: number): string {
 
 /** "−1,23" with a true minus sign, two decimals. */
 export function formatZScorePtBr(zScore: number): string {
-  const text = Math.abs(zScore).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const text = Math.abs(zScore).toLocaleString("pt-BR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
   return zScore < 0 && text !== "0,00" ? `−${text}` : text;
 }
 

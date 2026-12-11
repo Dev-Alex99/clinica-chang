@@ -135,7 +135,9 @@ describe("AdminDashboardClient — specialty clinical form", () => {
     const user = userEvent.setup();
     render(<AdminDashboardClient />);
 
-    await user.click(await screen.findByRole("button", { name: "Editar especialidade Ultrassonografia" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Editar especialidade Ultrassonografia" }),
+    );
     const form = screen.getByRole("form", { name: "Editar Especialidade" });
     const formSelect = within(form).getByRole("combobox", { name: /Formulário clínico/ });
     expect(formSelect).toHaveProperty("value", "ULTRASSONOGRAFIA");
@@ -157,14 +159,19 @@ describe("AdminDashboardClient — specialty clinical form", () => {
     const user = userEvent.setup();
     render(<AdminDashboardClient />);
 
-    await user.click(await screen.findByRole("button", { name: "Editar especialidade Ultrassonografia" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Editar especialidade Ultrassonografia" }),
+    );
     const form = screen.getByRole("form", { name: "Editar Especialidade" });
     await user.type(within(form).getByRole("spinbutton", { name: "Retorno padrão (dias)" }), "60");
     await user.click(within(form).getByRole("button", { name: "Salvar" }));
 
     await screen.findByText("Especialidade Ginecologia atualizada com sucesso.");
     expect(mutations).toEqual([
-      expect.objectContaining({ method: "PATCH", body: expect.objectContaining({ defaultFollowUpDays: 60 }) }),
+      expect.objectContaining({
+        method: "PATCH",
+        body: expect.objectContaining({ defaultFollowUpDays: 60 }),
+      }),
     ]);
   });
 });

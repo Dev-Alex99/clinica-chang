@@ -10,7 +10,12 @@ import {
   listServicePrices,
 } from "@/lib/finance/finance-service";
 import { exportPatientIntegralProntuarioPdf } from "@/lib/patients/prontuario-export";
-import { createPatient, getPatientById, searchPatients, updatePatient } from "@/lib/patients/patient-service";
+import {
+  createPatient,
+  getPatientById,
+  searchPatients,
+  updatePatient,
+} from "@/lib/patients/patient-service";
 import { runAsPsychologist } from "@/lib/psychology/psychologist-scope";
 import { getPsychologyCarryOver } from "@/lib/psychology/psychology-carry-over";
 import {
@@ -61,25 +66,35 @@ export const PATIENT_PROBES: readonly ServiceProbe[] = [
     operation: updatePatient,
     scenario: "renames the other clinic's patient",
     expect: "notFound",
-    run: (w) => updatePatient(w.scope, w.actors.secretary, w.target.patientId, { fullName: "Nome Alterado" }, META),
+    run: (w) =>
+      updatePatient(
+        w.scope,
+        w.actors.secretary,
+        w.target.patientId,
+        { fullName: "Nome Alterado" },
+        META,
+      ),
   },
   {
     operation: exportPatientIntegralProntuarioPdf,
     scenario: "exports the other clinic's patient record",
     expect: "notFound",
-    run: (w) => exportPatientIntegralProntuarioPdf(w.scope, w.actors.doctor, w.target.patientId, META),
+    run: (w) =>
+      exportPatientIntegralProntuarioPdf(w.scope, w.actors.doctor, w.target.patientId, META),
   },
   {
     operation: listPatientPsychologyRecords,
     scenario: "lists the psychology records of the other clinic's patient",
     expect: "notFound",
-    run: (w) => listPatientPsychologyRecords(w.scope, w.actors.psychologist, w.target.patientId, META),
+    run: (w) =>
+      listPatientPsychologyRecords(w.scope, w.actors.psychologist, w.target.patientId, META),
   },
   {
     operation: getPsychologyRecordById,
     scenario: "reads the other clinic's psychology record",
     expect: "notFound",
-    run: (w) => getPsychologyRecordById(w.scope, w.actors.psychologist, w.target.psychologyRecordId, META),
+    run: (w) =>
+      getPsychologyRecordById(w.scope, w.actors.psychologist, w.target.psychologyRecordId, META),
   },
   {
     operation: createPsychologyRecord,
@@ -114,20 +129,28 @@ export const PATIENT_PROBES: readonly ServiceProbe[] = [
     operation: signPsychologyRecord,
     scenario: "signs the other clinic's psychology record",
     expect: "notFound",
-    run: (w) => signPsychologyRecord(w.scope, w.actors.psychologist, w.target.psychologyRecordId, META),
+    run: (w) =>
+      signPsychologyRecord(w.scope, w.actors.psychologist, w.target.psychologyRecordId, META),
   },
   {
     operation: addPsychologyAddendum,
     scenario: "appends to the other clinic's psychology record",
     expect: "notFound",
     run: (w) =>
-      addPsychologyAddendum(w.scope, w.actors.psychologist, w.target.psychologyRecordId, { content: "Sonda" }, META),
+      addPsychologyAddendum(
+        w.scope,
+        w.actors.psychologist,
+        w.target.psychologyRecordId,
+        { content: "Sonda" },
+        META,
+      ),
   },
   {
     operation: getPsychologyCarryOver,
     scenario: "reads the previous session focus for the other clinic's psychology encounter",
     expect: "notFound",
-    run: (w) => getPsychologyCarryOver(w.scope, w.actors.psychologist, w.target.psychologyEncounterId, META),
+    run: (w) =>
+      getPsychologyCarryOver(w.scope, w.actors.psychologist, w.target.psychologyEncounterId, META),
   },
   {
     operation: runAsPsychologist,
@@ -135,7 +158,10 @@ export const PATIENT_PROBES: readonly ServiceProbe[] = [
     expect: "noLeak",
     run: (w) =>
       runAsPsychologist(w.scope, w.target.psychologistProfessionalId, (tx) =>
-        tx.select().from(psychologyRecords).where(eq(psychologyRecords.id, w.target.psychologyRecordId)),
+        tx
+          .select()
+          .from(psychologyRecords)
+          .where(eq(psychologyRecords.id, w.target.psychologyRecordId)),
       ),
   },
   {
@@ -182,7 +208,12 @@ export const PATIENT_PROBES: readonly ServiceProbe[] = [
       createPayment(
         w.scope,
         w.actors.secretary,
-        { patientId: w.target.patientId, serviceName: "Consulta Sonda", amountCents: 100, paymentMethod: "PIX" },
+        {
+          patientId: w.target.patientId,
+          serviceName: "Consulta Sonda",
+          amountCents: 100,
+          paymentMethod: "PIX",
+        },
         META,
       ),
   },
@@ -209,7 +240,14 @@ export const PATIENT_PROBES: readonly ServiceProbe[] = [
     operation: cancelPayment,
     scenario: "cancels the other clinic's payment",
     expect: "notFound",
-    run: (w) => cancelPayment(w.scope, w.actors.admin, w.target.paymentId, { reason: "Sonda de isolamento" }, META),
+    run: (w) =>
+      cancelPayment(
+        w.scope,
+        w.actors.admin,
+        w.target.paymentId,
+        { reason: "Sonda de isolamento" },
+        META,
+      ),
   },
   {
     operation: exportDailyCashflowCsv,

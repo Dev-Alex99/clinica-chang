@@ -50,7 +50,10 @@ async function seedClinicOne(client: Client, ids: ClinicOneIds): Promise<void> {
       `INSERT INTO users (id, email, password_hash, full_name) VALUES ($1, 'contract.doctor@clinicachang.local', $2, 'Dr. Demo')`,
       [ids.userId, DUMMY_HASH],
     ],
-    [`INSERT INTO user_roles (id, user_id, role) VALUES ($1, $2, 'DOCTOR')`, [generateUuidV7(), ids.userId]],
+    [
+      `INSERT INTO user_roles (id, user_id, role) VALUES ($1, $2, 'DOCTOR')`,
+      [generateUuidV7(), ids.userId],
+    ],
     [`INSERT INTO rooms (id, code, name_pt) VALUES ($1, 'CONS-01', 'Consultório 1')`, [ids.roomId]],
     [
       `INSERT INTO specialties (id, code, name_pt, record_domain, payload_schema_key)
@@ -140,7 +143,11 @@ describe("contract migration of clinic nº 1's database after the expand", () =>
     await migrateToLatest(databaseUrl);
     owner = new Client({ connectionString: databaseUrl });
     await owner.connect();
-    appPool = new Pool({ connectionString: databaseUrl, max: 2, options: "-c role=clinica_chang_app" });
+    appPool = new Pool({
+      connectionString: databaseUrl,
+      max: 2,
+      options: "-c role=clinica_chang_app",
+    });
   });
 
   afterAll(async () => {
@@ -173,7 +180,9 @@ describe("contract migration of clinic nº 1's database after the expand", () =>
 
     const branding = await scope.run((tx) => getClinicBranding(tx));
     const visiblePatients = await scope.run((tx) => tx.select({ id: patients.id }).from(patients));
-    const unscoped = await app.execute<{ rows: number }>(sql`SELECT count(*)::int AS rows FROM patients`);
+    const unscoped = await app.execute<{ rows: number }>(
+      sql`SELECT count(*)::int AS rows FROM patients`,
+    );
 
     expect(branding).toMatchObject({
       clinicId: LEGACY_CLINIC_ID,

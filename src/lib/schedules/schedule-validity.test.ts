@@ -3,7 +3,11 @@ import type { AppDatabase } from "@/db";
 import { professionals, users } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import type { AuthActor } from "@/lib/auth/roles";
-import { getDaySlotsGrid, getWeekOccupancy, saveProfessionalSchedules } from "@/lib/schedules/schedule-service";
+import {
+  getDaySlotsGrid,
+  getWeekOccupancy,
+  saveProfessionalSchedules,
+} from "@/lib/schedules/schedule-service";
 import { configureWorkingHours, MONDAY_TO_FRIDAY } from "@/test/fixtures/working-hours";
 import { createTestClinic, openClinicOwnerDatabase, openTestDatabases } from "@/test/test-clinic";
 import type { TestClinic, TestDatabases } from "@/test/test-clinic";
@@ -47,9 +51,24 @@ describe("agenda grid honours the validity period of working hours (clinica_chan
     db = owner.db;
 
     await db.insert(users).values([
-      { id: secretaryUserId, email: `sv.sec.${runSuffix}@clinicachang.local`, passwordHash: DUMMY_HASH, fullName: "Rita Vigência" },
-      { id: locumUserId, email: `sv.doc.${runSuffix}@clinicachang.local`, passwordHash: DUMMY_HASH, fullName: "Dra. Tânia Plantonista" },
-      { id: newcomerUserId, email: `sv.new.${runSuffix}@clinicachang.local`, passwordHash: DUMMY_HASH, fullName: "Dr. Nilo Recém-Chegado" },
+      {
+        id: secretaryUserId,
+        email: `sv.sec.${runSuffix}@clinicachang.local`,
+        passwordHash: DUMMY_HASH,
+        fullName: "Rita Vigência",
+      },
+      {
+        id: locumUserId,
+        email: `sv.doc.${runSuffix}@clinicachang.local`,
+        passwordHash: DUMMY_HASH,
+        fullName: "Dra. Tânia Plantonista",
+      },
+      {
+        id: newcomerUserId,
+        email: `sv.new.${runSuffix}@clinicachang.local`,
+        passwordHash: DUMMY_HASH,
+        fullName: "Dr. Nilo Recém-Chegado",
+      },
     ]);
 
     await db.insert(professionals).values(
@@ -71,7 +90,15 @@ describe("agenda grid honours the validity period of working hours (clinica_chan
     await configureWorkingHours(
       db,
       [locumId],
-      [{ days: MONDAY_TO_FRIDAY, startTime: "08:00", endTime: "10:00", validFrom: TUESDAY, validUntil: WEDNESDAY }],
+      [
+        {
+          days: MONDAY_TO_FRIDAY,
+          startTime: "08:00",
+          endTime: "10:00",
+          validFrom: TUESDAY,
+          validUntil: WEDNESDAY,
+        },
+      ],
     );
   });
 
@@ -110,16 +137,22 @@ describe("agenda grid honours the validity period of working hours (clinica_chan
     const first = await dayGrid(TUESDAY);
     const last = await dayGrid(WEDNESDAY);
 
-    expect(first?.slots.map((slot) => slot.startLabel)).toEqual(["08:00", "08:30", "09:00", "09:30"]);
+    expect(first?.slots.map((slot) => slot.startLabel)).toEqual([
+      "08:00",
+      "08:30",
+      "09:00",
+      "09:30",
+    ]);
     expect(last?.freeSlots).toBe(4);
   });
 
   it("counts week occupancy only on the days the hours are in force", async () => {
-    const week = await getWeekOccupancy(clinic.scope, secretary, { date: WEDNESDAY, professionalId: locumId });
+    const week = await getWeekOccupancy(clinic.scope, secretary, {
+      date: WEDNESDAY,
+      professionalId: locumId,
+    });
 
-    expect(
-      week.days.map((day) => [day.date, day.professionals[0]?.totalSlots]),
-    ).toEqual([
+    expect(week.days.map((day) => [day.date, day.professionals[0]?.totalSlots])).toEqual([
       [MONDAY, 0],
       [TUESDAY, 4],
       [WEDNESDAY, 4],
@@ -138,10 +171,16 @@ describe("agenda grid honours the validity period of working hours (clinica_chan
     await saveProfessionalSchedules(
       clinic.scope,
       secretary,
-      { professionalId: newcomerId, blocks: [{ dayOfWeek: 1, startTime: "23:00", endTime: "23:30" }] },
+      {
+        professionalId: newcomerId,
+        blocks: [{ dayOfWeek: 1, startTime: "23:00", endTime: "23:30" }],
+      },
       undefined,
     );
-    const grid = await getDaySlotsGrid(clinic.scope, secretary, { date: savedOn, professionalId: newcomerId });
+    const grid = await getDaySlotsGrid(clinic.scope, secretary, {
+      date: savedOn,
+      professionalId: newcomerId,
+    });
 
     expect(grid.professionals[0]?.slots.map((slot) => slot.startLabel)).toEqual(["23:00"]);
   });

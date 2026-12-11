@@ -102,7 +102,11 @@ function boundIdentifiers(pattern) {
       const properties = field(pattern, "properties");
       return Array.isArray(properties)
         ? properties.flatMap((property) =>
-            boundIdentifiers(nodeType(property) === "RestElement" ? field(property, "argument") : field(property, "value")),
+            boundIdentifiers(
+              nodeType(property) === "RestElement"
+                ? field(property, "argument")
+                : field(property, "value"),
+            ),
           )
         : [];
     }
@@ -129,7 +133,7 @@ export const apiRouteUsesHandler = {
     },
     schema: [],
     messages: {
-      wrap: "Export `{{method}}` as `export const {{method}} = apiHandler(\"{{method}} /api/v1/…\", async (request) => { … })` with `apiHandler` imported from @/lib/http/api-handler, so its errors get the shared mapping.",
+      wrap: 'Export `{{method}}` as `export const {{method}} = apiHandler("{{method}} /api/v1/…", async (request) => { … })` with `apiHandler` imported from @/lib/http/api-handler, so its errors get the shared mapping.',
       exportAll:
         "Do not `export *` from a route file: the rule cannot see whether the methods it re-exports are wrapped in `apiHandler`. Declare each method here as `export const GET = apiHandler(…)`.",
     },
@@ -146,7 +150,10 @@ export const apiRouteUsesHandler = {
       ExportNamedDeclaration(node) {
         const scope = sourceCode.getScope(node);
         const declaration = node.declaration;
-        if (declaration?.type === "FunctionDeclaration" || declaration?.type === "ClassDeclaration") {
+        if (
+          declaration?.type === "FunctionDeclaration" ||
+          declaration?.type === "ClassDeclaration"
+        ) {
           const method = identifierName(declaration.id);
           if (method !== undefined && HTTP_METHODS.has(method)) {
             context.report({ node: declaration, messageId: "wrap", data: { method } });
@@ -173,7 +180,8 @@ export const apiRouteUsesHandler = {
           const local = identifierName(specifier.local);
           // `export { x as GET }` passes only when `x` is a local `const x = apiHandler(...)`;
           // a re-export from another module (`export { GET } from "./x"`) cannot be checked.
-          const wrapped = node.source === null && local !== undefined && isLocalApiHandlerConst(local, scope);
+          const wrapped =
+            node.source === null && local !== undefined && isLocalApiHandlerConst(local, scope);
           if (!wrapped) {
             context.report({ node: specifier, messageId: "wrap", data: { method } });
           }

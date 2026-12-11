@@ -1,5 +1,9 @@
 import { specialtyPayloadSchema } from "@/lib/clinical/clinical-schemas";
-import { isCopyForwardValueEmpty, payloadWithSpecialtySection, specialtySectionsOf } from "@/lib/clinical/copy-forward";
+import {
+  isCopyForwardValueEmpty,
+  payloadWithSpecialtySection,
+  specialtySectionsOf,
+} from "@/lib/clinical/copy-forward";
 import type {
   CopyForwardProvenance,
   CopyForwardSectionKey,
@@ -51,7 +55,10 @@ export function isDraftSectionEmpty(draft: SoapDraft, key: CopyForwardSectionKey
   return isCopyForwardValueEmpty(readDraftSection(draft, key));
 }
 
-function appendText(current: string | null | undefined, addition: string | null | undefined): string {
+function appendText(
+  current: string | null | undefined,
+  addition: string | null | undefined,
+): string {
   const base = current ?? "";
   const extra = (addition ?? "").trim();
   if (extra.length === 0) {
@@ -67,12 +74,23 @@ function unique(values: readonly string[]): string[] {
   return [...new Set(values)];
 }
 
-function withSpecialtySection(draft: SoapDraft, key: SpecialtyCopyForwardSection, value: SectionValue): SoapDraft {
-  const payload = specialtyPayloadSchema.parse(payloadWithSpecialtySection(draft.specialtyPayload, key, value));
+function withSpecialtySection(
+  draft: SoapDraft,
+  key: SpecialtyCopyForwardSection,
+  value: SectionValue,
+): SoapDraft {
+  const payload = specialtyPayloadSchema.parse(
+    payloadWithSpecialtySection(draft.specialtyPayload, key, value),
+  );
   return { ...draft, specialtyPayload: payload };
 }
 
-function withContent(draft: SoapDraft, key: CopyForwardSectionKey, source: CopyForwardSections, mode: CopyMode): SoapDraft {
+function withContent(
+  draft: SoapDraft,
+  key: CopyForwardSectionKey,
+  source: CopyForwardSections,
+  mode: CopyMode,
+): SoapDraft {
   const append = mode === "append" && canAppendSection(key);
   switch (key) {
     case "subjective":
@@ -162,7 +180,8 @@ export function markEditedSections(previous: SoapDraft, next: SoapDraft): SoapDr
   const sections = provenance.sections.map((section) => {
     if (
       section.editedAfterCopy ||
-      JSON.stringify(readDraftSection(previous, section.key)) === JSON.stringify(readDraftSection(next, section.key))
+      JSON.stringify(readDraftSection(previous, section.key)) ===
+        JSON.stringify(readDraftSection(next, section.key))
     ) {
       return section;
     }
@@ -174,5 +193,7 @@ export function markEditedSections(previous: SoapDraft, next: SoapDraft): SoapDr
 
 /** The copied sections the doctor has not edited yet, for the signature warning. */
 export function uneditedCopiedSections(draft: SoapDraft): readonly CopyForwardSectionKey[] {
-  return (draft.copyForward?.sections ?? []).filter((section) => !section.editedAfterCopy).map((section) => section.key);
+  return (draft.copyForward?.sections ?? [])
+    .filter((section) => !section.editedAfterCopy)
+    .map((section) => section.key);
 }

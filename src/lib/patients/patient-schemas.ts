@@ -220,10 +220,9 @@ const optionalUfField = z
   .string()
   .trim()
   .transform((value) => (value.length === 0 ? null : value.toUpperCase()))
-  .refine(
-    (value) => value === null || (BRAZILIAN_UFS as readonly string[]).includes(value),
-    { message: "UF inválida." },
-  )
+  .refine((value) => value === null || (BRAZILIAN_UFS as readonly string[]).includes(value), {
+    message: "UF inválida.",
+  })
   .nullable();
 
 const birthDateField = z
@@ -296,38 +295,36 @@ const patientBaseObjectSchema = z.object({
 /**
  * Strict e-SUS APS / CadSUS patient creation schema.
  */
-export const createPatientSchema = patientBaseObjectSchema
-  .strict()
-  .superRefine((data, ctx) => {
-    const motherName = data.motherName ?? null;
-    if (!data.motherNameUnknown && (motherName === null || motherName.length < 2)) {
+export const createPatientSchema = patientBaseObjectSchema.strict().superRefine((data, ctx) => {
+  const motherName = data.motherName ?? null;
+  if (!data.motherNameUnknown && (motherName === null || motherName.length < 2)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["motherName"],
+      message: "Nome da mãe é obrigatório (ou marque como desconhecido).",
+    });
+  }
+
+  if (isMinorBirthDate(data.birthDate)) {
+    const guardianName = data.guardianName ?? null;
+    if (guardianName === null || guardianName.length < 2) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        path: ["motherName"],
-        message: "Nome da mãe é obrigatório (ou marque como desconhecido).",
+        path: ["guardianName"],
+        message: "Nome do responsável legal é obrigatório para menores de 18 anos.",
       });
     }
 
-    if (isMinorBirthDate(data.birthDate)) {
-      const guardianName = data.guardianName ?? null;
-      if (guardianName === null || guardianName.length < 2) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["guardianName"],
-          message: "Nome do responsável legal é obrigatório para menores de 18 anos.",
-        });
-      }
-
-      const guardianRelationship = data.guardianRelationship ?? null;
-      if (guardianRelationship === null || guardianRelationship.length < 2) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["guardianRelationship"],
-          message: "Vínculo do responsável legal é obrigatório para menores de 18 anos.",
-        });
-      }
+    const guardianRelationship = data.guardianRelationship ?? null;
+    if (guardianRelationship === null || guardianRelationship.length < 2) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["guardianRelationship"],
+        message: "Vínculo do responsável legal é obrigatório para menores de 18 anos.",
+      });
     }
-  });
+  }
+});
 
 export type CreatePatientInput = z.input<typeof createPatientSchema>;
 export type ParsedCreatePatientInput = z.output<typeof createPatientSchema>;

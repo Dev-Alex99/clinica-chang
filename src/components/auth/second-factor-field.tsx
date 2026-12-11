@@ -14,7 +14,9 @@ export const EMPTY_SECOND_FACTOR: SecondFactorValue = { kind: "totp", code: "" }
 export function secondFactorPayload(
   value: SecondFactorValue,
 ): { readonly totpCode: string } | { readonly recoveryCode: string } {
-  return value.kind === "totp" ? { totpCode: value.code.trim() } : { recoveryCode: value.code.trim() };
+  return value.kind === "totp"
+    ? { totpCode: value.code.trim() }
+    : { recoveryCode: value.code.trim() };
 }
 
 export function isSecondFactorComplete(value: SecondFactorValue): boolean {
@@ -54,7 +56,12 @@ export function SecondFactorField({ value, onChange, disabled = false }: SecondF
           name={isTotp ? "totp" : "recovery-code"}
           type="text"
           {...(isTotp
-            ? { inputMode: "numeric", autoComplete: "one-time-code", pattern: "\\d{6}", maxLength: 6 }
+            ? {
+                inputMode: "numeric",
+                autoComplete: "one-time-code",
+                pattern: "\\d{6}",
+                maxLength: 6,
+              }
             : { autoComplete: "off", autoCapitalize: "characters", maxLength: 24 })}
           spellCheck={false}
           required

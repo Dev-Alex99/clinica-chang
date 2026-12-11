@@ -88,20 +88,58 @@ describe("booking rules: encaixe scope and professional working hours (clinica_c
   }
 
   beforeAll(async () => {
-    pool = new Pool({ connectionString: inject("testDatabaseUrl"), options: clinicSessionOptions(LEGACY_CLINIC_ID) });
+    pool = new Pool({
+      connectionString: inject("testDatabaseUrl"),
+      options: clinicSessionOptions(LEGACY_CLINIC_ID),
+    });
     db = drizzle(pool, { schema });
 
     await db.insert(users).values([
-      { id: secretaryUserId, email: `br.sec.${runSuffix}@clinicachang.local`, passwordHash: DUMMY_HASH, fullName: "Rita Agenda" },
-      { id: doctorAUserId, email: `br.doca.${runSuffix}@clinicachang.local`, passwordHash: DUMMY_HASH, fullName: "Dra. Ana Horário" },
-      { id: doctorBUserId, email: `br.docb.${runSuffix}@clinicachang.local`, passwordHash: DUMMY_HASH, fullName: "Dr. Bruno Sala" },
-      { id: unconfiguredUserId, email: `br.docu.${runSuffix}@clinicachang.local`, passwordHash: DUMMY_HASH, fullName: "Dr. Caio Sem Agenda" },
-      { id: temporaryUserId, email: `br.doct.${runSuffix}@clinicachang.local`, passwordHash: DUMMY_HASH, fullName: "Dra. Tânia Temporária" },
+      {
+        id: secretaryUserId,
+        email: `br.sec.${runSuffix}@clinicachang.local`,
+        passwordHash: DUMMY_HASH,
+        fullName: "Rita Agenda",
+      },
+      {
+        id: doctorAUserId,
+        email: `br.doca.${runSuffix}@clinicachang.local`,
+        passwordHash: DUMMY_HASH,
+        fullName: "Dra. Ana Horário",
+      },
+      {
+        id: doctorBUserId,
+        email: `br.docb.${runSuffix}@clinicachang.local`,
+        passwordHash: DUMMY_HASH,
+        fullName: "Dr. Bruno Sala",
+      },
+      {
+        id: unconfiguredUserId,
+        email: `br.docu.${runSuffix}@clinicachang.local`,
+        passwordHash: DUMMY_HASH,
+        fullName: "Dr. Caio Sem Agenda",
+      },
+      {
+        id: temporaryUserId,
+        email: `br.doct.${runSuffix}@clinicachang.local`,
+        passwordHash: DUMMY_HASH,
+        fullName: "Dra. Tânia Temporária",
+      },
     ]);
 
     await db.insert(rooms).values([
-      { id: roomAId, code: `BRA-${runSuffix.slice(0, 6)}`, namePt: `Consultório A ${runSuffix}`, roomType: "GENERAL" },
-      { id: roomBId, code: `BRB-${runSuffix.slice(0, 6)}`, namePt: `Consultório B ${runSuffix}`, roomType: "GENERAL" },
+      {
+        id: roomAId,
+        code: `BRA-${runSuffix.slice(0, 6)}`,
+        namePt: `Consultório A ${runSuffix}`,
+        roomType: "GENERAL",
+      },
+      {
+        id: roomBId,
+        code: `BRB-${runSuffix.slice(0, 6)}`,
+        namePt: `Consultório B ${runSuffix}`,
+        roomType: "GENERAL",
+      },
     ]);
 
     await db.insert(specialties).values({
@@ -153,7 +191,15 @@ describe("booking rules: encaixe scope and professional working hours (clinica_c
     await configureWorkingHours(
       db,
       [temporaryId],
-      [{ days: MONDAY_TO_FRIDAY, startTime: "08:00", endTime: "18:00", validFrom: TUESDAY, validUntil: WEDNESDAY }],
+      [
+        {
+          days: MONDAY_TO_FRIDAY,
+          startTime: "08:00",
+          endTime: "18:00",
+          validFrom: TUESDAY,
+          validUntil: WEDNESDAY,
+        },
+      ],
     );
 
     await createScheduleBlock(
@@ -185,10 +231,20 @@ describe("booking rules: encaixe scope and professional working hours (clinica_c
     });
 
     it("is refused in a room another professional already occupies", async () => {
-      await book({ professionalId: doctorBId, roomId: roomBId, start: at(MONDAY, "15:00"), end: at(MONDAY, "15:30") });
+      await book({
+        professionalId: doctorBId,
+        roomId: roomBId,
+        start: at(MONDAY, "15:00"),
+        end: at(MONDAY, "15:30"),
+      });
 
       await expect(
-        book({ roomId: roomBId, start: at(MONDAY, "15:00"), end: at(MONDAY, "15:30"), encaixe: true }),
+        book({
+          roomId: roomBId,
+          start: at(MONDAY, "15:00"),
+          end: at(MONDAY, "15:30"),
+          encaixe: true,
+        }),
       ).rejects.toMatchObject({
         statusCode: 422,
         userMessagePtBr: "O consultório já está reservado neste horário. Escolha outra sala.",
@@ -198,15 +254,27 @@ describe("booking rules: encaixe scope and professional working hours (clinica_c
     it("may overlap another appointment of the same professional", async () => {
       await book({ start: at(MONDAY, "09:00"), end: at(MONDAY, "09:30") });
 
-      const encaixe = await book({ start: at(MONDAY, "09:15"), end: at(MONDAY, "09:45"), encaixe: true });
+      const encaixe = await book({
+        start: at(MONDAY, "09:15"),
+        end: at(MONDAY, "09:45"),
+        encaixe: true,
+      });
 
       expect(encaixe.status).toBe("SCHEDULED");
       expect(encaixe.appointmentType).toBe("WALK_IN");
     });
 
     it("may fall outside the professional's working hours", async () => {
-      const lunch = await book({ start: at(MONDAY, "12:30"), end: at(MONDAY, "13:00"), encaixe: true });
-      const sunday = await book({ start: at(SUNDAY, "10:00"), end: at(SUNDAY, "10:30"), encaixe: true });
+      const lunch = await book({
+        start: at(MONDAY, "12:30"),
+        end: at(MONDAY, "13:00"),
+        encaixe: true,
+      });
+      const sunday = await book({
+        start: at(SUNDAY, "10:00"),
+        end: at(SUNDAY, "10:30"),
+        encaixe: true,
+      });
 
       expect(lunch.status).toBe("SCHEDULED");
       expect(sunday.status).toBe("SCHEDULED");
@@ -236,7 +304,11 @@ describe("booking rules: encaixe scope and professional working hours (clinica_c
 
     it("refuses any slot for a professional without configured hours", async () => {
       await expect(
-        book({ professionalId: unconfiguredId, start: at(TUESDAY, "10:00"), end: at(TUESDAY, "10:30") }),
+        book({
+          professionalId: unconfiguredId,
+          start: at(TUESDAY, "10:00"),
+          end: at(TUESDAY, "10:30"),
+        }),
       ).rejects.toMatchObject(outsideWorkingHours);
     });
 
@@ -266,10 +338,17 @@ describe("booking rules: encaixe scope and professional working hours (clinica_c
           legacyClinicScope(db),
           secretary,
           appointment.id,
-          { scheduledStart: at(WEDNESDAY, "09:00"), scheduledEnd: at(WEDNESDAY, "09:30"), allowOverlap: true },
+          {
+            scheduledStart: at(WEDNESDAY, "09:00"),
+            scheduledEnd: at(WEDNESDAY, "09:30"),
+            allowOverlap: true,
+          },
           CLIENT_META,
         ),
-      ).rejects.toMatchObject({ statusCode: 422, userMessagePtBr: "Horário bloqueado na agenda: Feriado de teste." });
+      ).rejects.toMatchObject({
+        statusCode: 422,
+        userMessagePtBr: "Horário bloqueado na agenda: Feriado de teste.",
+      });
     });
   });
 
@@ -278,7 +357,12 @@ describe("booking rules: encaixe scope and professional working hours (clinica_c
 
     function bookLocum(date: string, hhmm: string) {
       const start = at(date, hhmm);
-      return book({ professionalId: temporaryId, roomId: roomBId, start, end: new Date(start.getTime() + 30 * 60_000) });
+      return book({
+        professionalId: temporaryId,
+        roomId: roomBId,
+        start,
+        end: new Date(start.getTime() + 30 * 60_000),
+      });
     }
 
     it("refuses a booking before the hours come into force", async () => {

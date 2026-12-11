@@ -27,7 +27,10 @@ export function useFocusNextStep(
   encounters: readonly unknown[],
   isBusy: boolean,
 ): (encounterId: string, status: string) => void {
-  const [target, setTarget] = useState<{ readonly encounterId: string; readonly attribute: string } | null>(null);
+  const [target, setTarget] = useState<{
+    readonly encounterId: string;
+    readonly attribute: string;
+  } | null>(null);
   useEffect(() => {
     if (target === null || isBusy) {
       return;
@@ -39,7 +42,12 @@ export function useFocusNextStep(
     }
   }, [target, encounters, isBusy]);
   return useCallback((encounterId, status) => {
-    const attribute = status === "CALLED" ? START_ENCOUNTER_ATTRIBUTE : status === "IN_PROGRESS" ? OPEN_RECORD_ATTRIBUTE : null;
+    const attribute =
+      status === "CALLED"
+        ? START_ENCOUNTER_ATTRIBUTE
+        : status === "IN_PROGRESS"
+          ? OPEN_RECORD_ATTRIBUTE
+          : null;
     setTarget(attribute === null ? null : { encounterId, attribute });
   }, []);
 }
@@ -48,7 +56,9 @@ export function useFocusNextStep(
  * After the one-click close (spec 03, D10) the home opens with `?chamado=<id>`: once that card is
  * on screen, its "Iniciar Atendimento" gets the focus, so `Enter` starts the next consultation.
  */
-export function useFocusCalledEncounter(calledEncounters: readonly { readonly id: string }[]): void {
+export function useFocusCalledEncounter(
+  calledEncounters: readonly { readonly id: string }[],
+): void {
   const isDone = useRef(false);
   useEffect(() => {
     if (isDone.current) {

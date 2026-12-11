@@ -61,16 +61,27 @@ describe("ultrasound attachments of a v2 report", () => {
           : url.endsWith("/images")
             ? REPORT_IMAGES
             : null;
-        return new Response(JSON.stringify({ data }), { status: 200, headers: { "Content-Type": "application/json" } });
+        return new Response(JSON.stringify({ data }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
       }),
     );
 
-    render(<UltrasoundAttachments patientId={PATIENT_ID} encounterId={ENCOUNTER_ID} clinicalRecordId={RECORD_ID} />);
+    render(
+      <UltrasoundAttachments
+        patientId={PATIENT_ID}
+        encounterId={ENCOUNTER_ID}
+        clinicalRecordId={RECORD_ID}
+      />,
+    );
 
     const earlier = await screen.findByRole("region", { name: "Imagens anteriores" });
-    expect(within(earlier).getByRole("link", { name: "Visualizar figado-antes-do-deploy.png" }).getAttribute("href")).toBe(
-      `/api/v1/attachments/${EARLIER_IMAGE_ID}`,
-    );
+    expect(
+      within(earlier)
+        .getByRole("link", { name: "Visualizar figado-antes-do-deploy.png" })
+        .getAttribute("href"),
+    ).toBe(`/api/v1/attachments/${EARLIER_IMAGE_ID}`);
     expect(within(earlier).queryByRole("link", { name: "Visualizar corte-laudo.jpg" })).toBeNull();
     // An image removed from the report is not offered back as an earlier one (review N4).
     expect(screen.queryByRole("link", { name: "Visualizar foto-errada.jpg" })).toBeNull();

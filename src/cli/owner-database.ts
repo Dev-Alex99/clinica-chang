@@ -23,7 +23,10 @@ export class MissingOwnerCredentialsError extends Error {
  * commands. The entrypoint removes the variable from the web server's environment, but
  * `docker exec` sessions in the container still receive it.
  */
-export function openOwnerDatabase(env: NodeJS.ProcessEnv): { readonly db: PlatformDb; end(): Promise<void> } {
+export function openOwnerDatabase(env: NodeJS.ProcessEnv): {
+  readonly db: PlatformDb;
+  end(): Promise<void>;
+} {
   const parsed = ownerUrlSchema.safeParse(env.MIGRATION_DATABASE_URL);
   if (!parsed.success) {
     throw new MissingOwnerCredentialsError();

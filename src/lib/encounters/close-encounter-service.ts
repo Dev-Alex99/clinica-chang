@@ -13,7 +13,11 @@ import { ClinicalValidationError } from "@/lib/clinical/clinical-errors";
 import { signClinicalRecordInTx } from "@/lib/clinical/clinical-sign";
 import { promoteRecordCodeInTx } from "@/lib/clinical/promote-condition-service";
 import { createReferralInTx } from "@/lib/referrals/referral-service";
-import { EncounterNotFoundError, EncounterValidationError, OptimisticLockError } from "./encounter-errors";
+import {
+  EncounterNotFoundError,
+  EncounterValidationError,
+  OptimisticLockError,
+} from "./encounter-errors";
 import { transitionEncounterInTx } from "./encounter-transition";
 
 /** Audit `via` of the signature and the transitions the one-click close makes. */
@@ -24,7 +28,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const closeEncounterInputSchema = z.object({
   /** Optimistic lock of the draft being signed. */
-  recordExpectedUpdatedAt: z.string().datetime({ offset: true, message: "Versão do prontuário inválida." }),
+  recordExpectedUpdatedAt: z
+    .string()
+    .datetime({ offset: true, message: "Versão do prontuário inválida." }),
   encounterVersion: z.number().int().positive(),
   /** Creates a `RETURN_SUGGESTION` for the reception; `null` suggests no return. */
   followUp: z
@@ -49,7 +55,11 @@ export interface CalledPatient {
 }
 
 export interface CloseEncounterResult {
-  readonly encounter: { readonly id: string; readonly status: "FINISHED"; readonly version: number };
+  readonly encounter: {
+    readonly id: string;
+    readonly status: "FINISHED";
+    readonly version: number;
+  };
   readonly nextCalled: CalledPatient | null;
   /**
    * The close committed but calling the next patient failed (review I9): the client must not
@@ -63,7 +73,10 @@ const encounterIdSchema = z.string().uuid();
 function parseEncounterId(rawId: string): string {
   const parsed = encounterIdSchema.safeParse(rawId);
   if (!parsed.success) {
-    throw new EncounterValidationError("Invalid encounter ID format", "Identificador de atendimento inválido.");
+    throw new EncounterValidationError(
+      "Invalid encounter ID format",
+      "Identificador de atendimento inválido.",
+    );
   }
   return parsed.data;
 }
@@ -108,9 +121,13 @@ async function closeInTx(
   if (encounter === undefined) {
     throw new EncounterNotFoundError(encounterId);
   }
-  assertAuthorized(actor, "encounters", "update", { recordOwnerProfessionalId: encounter.professionalId });
+  assertAuthorized(actor, "encounters", "update", {
+    recordOwnerProfessionalId: encounter.professionalId,
+  });
   if (encounter.recordDomain === "PSYCHOLOGY") {
-    throw new ClinicalValidationError("A sessão de Psicologia é assinada e finalizada no fluxo próprio.");
+    throw new ClinicalValidationError(
+      "A sessão de Psicologia é assinada e finalizada no fluxo próprio.",
+    );
   }
   // The encounter's own professional with chart access, or a GRANT (ticket 20).
   const chart = await openEncounterChart(tx, actor, encounter.id);
@@ -127,7 +144,9 @@ async function closeInTx(
     .where(eq(clinicalRecords.encounterId, encounter.id))
     .limit(1);
   if (record === undefined) {
-    throw new ClinicalValidationError("Salve o prontuário antes de assinar e finalizar o atendimento.");
+    throw new ClinicalValidationError(
+      "Salve o prontuário antes de assinar e finalizar o atendimento.",
+    );
   }
 
   // 1–2. The signature, with the consultation's vital sign measurements.
@@ -140,9 +159,18 @@ async function closeInTx(
   // 3. The primary CID as an active problem.
   if (input.promotePrimaryCid) {
     if (signed.primaryCid10Code === null) {
-      throw new ClinicalValidationError("O prontuário não tem CID principal para adicionar aos problemas ativos.");
+      throw new ClinicalValidationError(
+        "O prontuário não tem CID principal para adicionar aos problemas ativos.",
+      );
     }
-    await promoteRecordCodeInTx(tx, actor, chart, record.id, { system: "CID10", code: signed.primaryCid10Code }, clientMeta);
+    await promoteRecordCodeInTx(
+      tx,
+      actor,
+      chart,
+      record.id,
+      { system: "CID10", code: signed.primaryCid10Code },
+      clientMeta,
+    );
   }
 
   // 4. The return suggestion for the reception.
@@ -178,7 +206,9 @@ async function closeInTx(
 }
 
 function todayBounds(): { readonly start: Date; readonly end: Date } {
-  const start = new Date(`${formatDateInClinicTimezone(new Date())}T00:00:00.000${BAHIA_UTC_OFFSET}`);
+  const start = new Date(
+    `${formatDateInClinicTimezone(new Date())}T00:00:00.000${BAHIA_UTC_OFFSET}`,
+  );
   return { start, end: new Date(start.getTime() + DAY_MS) };
 }
 
@@ -275,12 +305,18 @@ export async function closeEncounter(
   const encounterId = parseEncounterId(rawEncounterId);
   const input = closeEncounterInputSchema.parse(rawInput);
 
-  const encounter = await scope.run((tx) => closeInTx(tx, actor, professionalId, encounterId, input, clientMeta));
+  const encounter = await scope.run((tx) =>
+    closeInTx(tx, actor, professionalId, encounterId, input, clientMeta),
+  );
   if (!input.callNext) {
     return { encounter, nextCalled: null, callNextFailed: false };
   }
   try {
-    return { encounter, nextCalled: await callNextWaiting(scope, actor, clientMeta), callNextFailed: false };
+    return {
+      encounter,
+      nextCalled: await callNextWaiting(scope, actor, clientMeta),
+      callNextFailed: false,
+    };
   } catch (error: unknown) {
     // The record is already signed and the encounter finished: answering 500 would tell the doctor
     // the close failed. Report the close, and the failed call apart; no PII in the log.

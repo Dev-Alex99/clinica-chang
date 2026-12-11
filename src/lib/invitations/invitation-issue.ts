@@ -37,7 +37,10 @@ export interface IssuedInvitation {
  * signing in. A new email also gets its account. A new code replaces any pending one for the same
  * email. Refuses a current member. The caller audits.
  */
-export async function issueInvitation(tx: TenantTx, request: InvitationRequest): Promise<IssuedInvitation> {
+export async function issueInvitation(
+  tx: TenantTx,
+  request: InvitationRequest,
+): Promise<IssuedInvitation> {
   const [account] = await tx
     .select({ id: users.id })
     .from(users)
@@ -76,16 +79,14 @@ export async function issueInvitation(tx: TenantTx, request: InvitationRequest):
     accountCreated = created.length > 0;
   }
 
-  await tx
-    .delete(clinicInvitations)
-    .where(
-      and(
-        // Explicit: the operator's owner connection is not confined by RLS.
-        eq(clinicInvitations.clinicId, tx.__tenant),
-        eq(clinicInvitations.email, request.email),
-        isNull(clinicInvitations.acceptedAt),
-      ),
-    );
+  await tx.delete(clinicInvitations).where(
+    and(
+      // Explicit: the operator's owner connection is not confined by RLS.
+      eq(clinicInvitations.clinicId, tx.__tenant),
+      eq(clinicInvitations.email, request.email),
+      isNull(clinicInvitations.acceptedAt),
+    ),
+  );
   const invitationId = generateUuidV7();
   const code = generateInvitationCode();
   const expiresAt = new Date(request.now.getTime() + INVITATION_TTL_MS);

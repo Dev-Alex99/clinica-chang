@@ -59,7 +59,10 @@ describe("structured prescription items (Rx 2.0)", () => {
         })
         .where(eq(patients.id, patientId)),
     );
-    await databases.owner.update(clinics).set({ phone: "(73) 3284-1234" }).where(eq(clinics.id, clinic.clinicId));
+    await databases.owner
+      .update(clinics)
+      .set({ phone: "(73) 3284-1234" })
+      .where(eq(clinics.id, clinic.clinicId));
     const encounterId = await clinic.fixtures.encounter({
       patientId,
       professionalId: professional.professionalId,
@@ -106,21 +109,42 @@ describe("structured prescription items (Rx 2.0)", () => {
   it("refuses a route outside the closed list with 422", async () => {
     // As `POST /api/v1/documents` receives it: an untyped JSON body.
     const body: unknown = JSON.parse(
-      JSON.stringify({ ...encounter, documentType: "PRESCRIPTION", items: [{ medication: "Loratadina 10 mg", route: "BUCAL" }] }),
+      JSON.stringify({
+        ...encounter,
+        documentType: "PRESCRIPTION",
+        items: [{ medication: "Loratadina 10 mg", route: "BUCAL" }],
+      }),
     );
-    const issues = await validationIssues(Promise.resolve().then(() => createClinicalDocumentSchema.parse(body)));
+    const issues = await validationIssues(
+      Promise.resolve().then(() => createClinicalDocumentSchema.parse(body)),
+    );
 
     expect(issues).toEqual(["items.0.route: Escolha a via de administração da lista."]);
   });
 
   it("stores the structured route and duration and prints them in pt-BR", async () => {
     const created = await prescribe([
-      { medication: "Loratadina 10 mg", route: "ORAL", frequency: "1x ao dia", duration: { kind: "DAYS", days: 7 } },
+      {
+        medication: "Loratadina 10 mg",
+        route: "ORAL",
+        frequency: "1x ao dia",
+        duration: { kind: "DAYS", days: 7 },
+      },
       { medication: "Losartana Potássica 50 mg", route: "ORAL", duration: { kind: "CONTINUOUS" } },
-      { medication: "Dipirona Sódica 500 mg (comprimido)", route: "ORAL", duration: { kind: "AS_NEEDED" } },
+      {
+        medication: "Dipirona Sódica 500 mg (comprimido)",
+        route: "ORAL",
+        duration: { kind: "AS_NEEDED" },
+      },
     ]);
 
-    const pdf = await downloadClinicalDocumentPdf(scope, doctor, created.id, CLIENT_META, documentStore);
+    const pdf = await downloadClinicalDocumentPdf(
+      scope,
+      doctor,
+      created.id,
+      CLIENT_META,
+      documentStore,
+    );
     const text = await extractPdfRawStreamText(pdf.bytes);
     expect(text).toContain("Via oral · Posologia: 1x ao dia · Duração: 7 dias");
     expect(text).toContain("Via oral · Uso contínuo");
@@ -150,7 +174,10 @@ describe("structured prescription items (Rx 2.0)", () => {
       CLIENT_META,
     );
     const [favorite] = await listTemplates(scope, doctor, { category: "PRESCRIPTION_ITEM" });
-    const item = favorite?.content !== null && favorite !== undefined && "item" in favorite.content ? favorite.content.item : null;
+    const item =
+      favorite?.content !== null && favorite !== undefined && "item" in favorite.content
+        ? favorite.content.item
+        : null;
     if (item === null) {
       throw new Error("Expected the saved favorite");
     }
@@ -163,9 +190,15 @@ describe("structured prescription items (Rx 2.0)", () => {
       },
     ]);
 
-    const listed = await listClinicalDocuments(scope, doctor, { encounterId: encounter.encounterId }, CLIENT_META);
+    const listed = await listClinicalDocuments(
+      scope,
+      doctor,
+      { encounterId: encounter.encounterId },
+      CLIENT_META,
+    );
     const issued = listed.find(
-      (document) => "payload" in document && document.payload.items?.[0]?.catalogId === "med-sertralina-50",
+      (document) =>
+        "payload" in document && document.payload.items?.[0]?.catalogId === "med-sertralina-50",
     );
     const payload = issued !== undefined && "payload" in issued ? issued.payload : null;
     expect(payload?.prescriptionCategory).toBe("CONTROLLED_SPECIAL");

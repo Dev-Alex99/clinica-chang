@@ -9,8 +9,7 @@ import { getPlatformName } from "@/lib/env";
 export function generateMetadata(): Metadata {
   return {
     title: `Administração — ${getPlatformName()}`,
-    description:
-      "Painel operacional de consultórios, profissionais e registro de atividades.",
+    description: "Painel operacional de consultórios, profissionais e registro de atividades.",
   };
 }
 

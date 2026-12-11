@@ -45,16 +45,19 @@ const TABS: readonly { readonly id: RecepcaoTab; readonly label: string }[] = [
   { id: "patients", label: "Pacientes" },
 ];
 
-export function RecepcaoWorkspace({ initialCatalog, openPatientId = null, canRecordTriage }: RecepcaoWorkspaceProps) {
-  const [activeTab, setActiveTab] = useState<RecepcaoTab>(openPatientId === null ? "queue" : "patients");
+export function RecepcaoWorkspace({
+  initialCatalog,
+  openPatientId = null,
+  canRecordTriage,
+}: RecepcaoWorkspaceProps) {
+  const [activeTab, setActiveTab] = useState<RecepcaoTab>(
+    openPatientId === null ? "queue" : "patients",
+  );
   const [catalog, setCatalog] = useState<ClinicCatalogDto>(initialCatalog);
   const [queueRefreshSignal, setQueueRefreshSignal] = useState(0);
 
   useEffect(() => {
-    if (
-      initialCatalog.professionals.length > 0 &&
-      initialCatalog.specialties.length > 0
-    ) {
+    if (initialCatalog.professionals.length > 0 && initialCatalog.specialties.length > 0) {
       return;
     }
 
@@ -116,13 +119,14 @@ export function RecepcaoWorkspace({ initialCatalog, openPatientId = null, canRec
 
       <div>
         {activeTab === "queue" && (
-          <QueueBoard catalog={catalog} refreshSignal={queueRefreshSignal} canRecordTriage={canRecordTriage} />
+          <QueueBoard
+            catalog={catalog}
+            refreshSignal={queueRefreshSignal}
+            canRecordTriage={canRecordTriage}
+          />
         )}
         {activeTab === "agenda" && (
-          <AgendaPanel
-            catalog={catalog}
-            onCheckedIn={handleAppointmentCheckedIn}
-          />
+          <AgendaPanel catalog={catalog} onCheckedIn={handleAppointmentCheckedIn} />
         )}
         {activeTab === "patients" && <PatientPanel openPatientId={openPatientId} />}
       </div>

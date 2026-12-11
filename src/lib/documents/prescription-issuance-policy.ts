@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { CONTROLLED_FORM_LABELS_PT, isPrintableControlledForm } from "@/lib/catalogs/controlled-substances";
+import {
+  CONTROLLED_FORM_LABELS_PT,
+  isPrintableControlledForm,
+} from "@/lib/catalogs/controlled-substances";
 import type {
   ControlledClassification,
   ControlledList,
@@ -37,7 +40,10 @@ const SAFETY_ALERT_KINDS = [
   "DUPLICATE_THERAPY",
 ] as const satisfies readonly SafetyAlertKind[];
 
-const SAFETY_ALERT_SEVERITIES = ["CRITICAL", "WARNING"] as const satisfies readonly SafetyAlertSeverity[];
+const SAFETY_ALERT_SEVERITIES = [
+  "CRITICAL",
+  "WARNING",
+] as const satisfies readonly SafetyAlertSeverity[];
 
 const alertIdSchema = z.string().trim().min(1).max(2000);
 
@@ -149,11 +155,7 @@ export interface BlockedControlledItem {
 }
 
 export type ControlledPrescriptionMissingField =
-  | "PATIENT_ADDRESS"
-  | "CLINIC_PHONE"
-  | "ITEM_QUANTITY"
-  | "ITEM_DURATION"
-  | "STRUCTURED_ITEMS";
+  "PATIENT_ADDRESS" | "CLINIC_PHONE" | "ITEM_QUANTITY" | "ITEM_DURATION" | "STRUCTURED_ITEMS";
 
 export interface PrescriptionCategoryGroup {
   readonly category: PrescriptionCategory;
@@ -288,7 +290,9 @@ function checkFreeTextControlled(
   itemBlocked: readonly BlockedControlledItem[],
 ): PrescriptionIssuanceRejection | null {
   const structured = new Set(
-    request.items.flatMap((item) => findControlledSubstances(item.medication).map((found) => found.substanceDcb)),
+    request.items.flatMap((item) =>
+      findControlledSubstances(item.medication).map((found) => found.substanceDcb),
+    ),
   );
   const unstructured = controlledSubstancesInFreeText(freeText).filter(
     (substance) => !structured.has(substance.substanceDcb),
@@ -332,7 +336,13 @@ function checkRceCompleteness(
 ): PrescriptionIssuanceRejection | null {
   const missing: ControlledPrescriptionMissingField[] = [];
   const address = facts.patientAddress;
-  const addressParts = [address.street, address.number, address.neighborhood, address.city, address.uf];
+  const addressParts = [
+    address.street,
+    address.number,
+    address.neighborhood,
+    address.city,
+    address.uf,
+  ];
   if (!addressParts.every(hasText)) {
     missing.push("PATIENT_ADDRESS");
   }
@@ -396,7 +406,9 @@ function blockedItemsOf(
       return [];
     }
     const medication = request.items[itemIndex]?.medication ?? "";
-    return [{ itemIndex, medication, list: controlled.list, requiredForm: controlled.requiredForm }];
+    return [
+      { itemIndex, medication, list: controlled.list, requiredForm: controlled.requiredForm },
+    ];
   });
 }
 
@@ -410,12 +422,19 @@ function assessControlledPrescription(
   facts: PrescriptionIssuanceFacts,
 ): LegalAssessment {
   const classified = request.items.map(classifyPrescriptionItem);
-  const freeTextRejection = checkFreeTextControlled(freeText, request, blockedItemsOf(request, classified));
+  const freeTextRejection = checkFreeTextControlled(
+    freeText,
+    request,
+    blockedItemsOf(request, classified),
+  );
   if (freeTextRejection !== null) {
     return { ok: false, rejection: freeTextRejection };
   }
 
-  const controlledIndexes = indexesWhere(classified, (item) => item.category === "CONTROLLED_SPECIAL");
+  const controlledIndexes = indexesWhere(
+    classified,
+    (item) => item.category === "CONTROLLED_SPECIAL",
+  );
   const otherIndexes = indexesWhere(classified, (item) => item.category !== "CONTROLLED_SPECIAL");
   const freeTextAntimicrobial = freeTextNamesAntimicrobial(freeText);
   // An antimicrobial in the free text of an RCE has to become an item, which then splits off.
@@ -441,7 +460,8 @@ function assessControlledPrescription(
     };
   }
 
-  const derived: PrescriptionCategory = controlledIndexes.length > 0 ? "CONTROLLED_SPECIAL" : othersCategory;
+  const derived: PrescriptionCategory =
+    controlledIndexes.length > 0 ? "CONTROLLED_SPECIAL" : othersCategory;
   const requested = request.requestedCategory ?? derived;
   // The doctor may mark an antimicrobial the catalog does not know; nothing else may differ.
   const category: PrescriptionCategory =
@@ -457,7 +477,8 @@ function assessControlledPrescription(
     };
   }
 
-  const incomplete = category === "CONTROLLED_SPECIAL" ? checkRceCompleteness(request.items, facts) : null;
+  const incomplete =
+    category === "CONTROLLED_SPECIAL" ? checkRceCompleteness(request.items, facts) : null;
   if (incomplete !== null) {
     return { ok: false, rejection: incomplete };
   }
@@ -474,7 +495,11 @@ export function assessPrescriptionLegality(
   request: PrescriptionIssuanceRequest,
   facts: PrescriptionIssuanceFacts,
 ): LegalAssessment {
-  return assessControlledPrescription(request, printedFreeTextOf(request.body, request.items), facts);
+  return assessControlledPrescription(
+    request,
+    printedFreeTextOf(request.body, request.items),
+    facts,
+  );
 }
 
 export type PrescriptionSafetyOutcome =
@@ -484,7 +509,10 @@ export type PrescriptionSafetyOutcome =
       /** The CRITICAL alerts issued over; empty when nothing was overridden. */
       readonly overriddenAlerts: readonly OverriddenAlert[];
     }
-  | { readonly outcome: "SAFETY_ACK_REQUIRED"; readonly alerts: readonly PrescriptionSafetyAlert[] };
+  | {
+      readonly outcome: "SAFETY_ACK_REQUIRED";
+      readonly alerts: readonly PrescriptionSafetyAlert[];
+    };
 
 /**
  * CRITICAL alerts (allergy, cross-reactivity or interaction) block issuance unless the

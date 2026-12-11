@@ -10,7 +10,9 @@ import { z } from "zod";
  */
 
 const idSchema = z.string().regex(/^[a-z][a-z0-9_]{0,39}$/, "Identificador inválido.");
-const categoryCodeSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,19}$/, "Código de categoria inválido.");
+const categoryCodeSchema = z
+  .string()
+  .regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,19}$/, "Código de categoria inválido.");
 
 export const COMPARISONS = ["lt", "lte", "gt", "gte"] as const;
 export type Comparison = (typeof COMPARISONS)[number];
@@ -25,7 +27,11 @@ const numericConditionSchema = z
   .strict();
 
 const codedConditionSchema = z
-  .object({ source: z.literal("coded"), id: idSchema, codes: z.array(z.string().min(1).max(40)).min(1).max(12) })
+  .object({
+    source: z.literal("coded"),
+    id: idSchema,
+    codes: z.array(z.string().min(1).max(40)).min(1).max(12),
+  })
   .strict();
 
 export const ruleConditionSchema = z.union([numericConditionSchema, codedConditionSchema]);
@@ -62,11 +68,16 @@ function holds(condition: RuleCondition, inputs: RuleInputs): boolean {
     const code = inputs.coded(condition.id);
     return code !== null && condition.codes.includes(code);
   }
-  const value = condition.source === "measurement" ? inputs.measurement(condition.id) : inputs.formula(condition.id);
+  const value =
+    condition.source === "measurement"
+      ? inputs.measurement(condition.id)
+      : inputs.formula(condition.id);
   return value !== null && compare(value, condition.op, condition.value);
 }
 
 /** The category code of the first rule that holds, or `null` when none does yet. */
 export function categoryByRules(rules: readonly ProposalRule[], inputs: RuleInputs): string | null {
-  return rules.find((rule) => rule.when.every((condition) => holds(condition, inputs)))?.category ?? null;
+  return (
+    rules.find((rule) => rule.when.every((condition) => holds(condition, inputs)))?.category ?? null
+  );
 }

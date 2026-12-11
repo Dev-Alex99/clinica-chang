@@ -1,6 +1,12 @@
 import type { ObservationProjection } from "../consultation-observations";
 import { codeList, isVisibleFor } from "./form-definition";
-import type { FormDefinition, FormField, FormPatientContext, FormValue, FormValues } from "./form-definition";
+import type {
+  FormDefinition,
+  FormField,
+  FormPatientContext,
+  FormValue,
+  FormValues,
+} from "./form-definition";
 
 /**
  * The observations a form's values project when the prontuário is signed (spec 04, D5): one row
@@ -8,7 +14,10 @@ import type { FormDefinition, FormField, FormPatientContext, FormValue, FormValu
  * Text, checklists, computed values and repeatable entries never project.
  */
 
-function fieldObservations(field: FormField, value: FormValue | undefined): ObservationProjection[] {
+function fieldObservations(
+  field: FormField,
+  value: FormValue | undefined,
+): ObservationProjection[] {
   if (value === undefined || value === null) {
     return [];
   }
@@ -32,7 +41,10 @@ function fieldObservations(field: FormField, value: FormValue | undefined): Obse
   }
 }
 
-export function formObservations(definition: FormDefinition, values: FormValues): ObservationProjection[] {
+export function formObservations(
+  definition: FormDefinition,
+  values: FormValues,
+): ObservationProjection[] {
   return definition.sections.flatMap((section) =>
     section.fields.flatMap((field) => fieldObservations(field, values[field.id])),
   );
@@ -49,8 +61,12 @@ export function observedFields(
         return [];
       }
       const single =
-        field.kind === "quantity" || field.kind === "date" || (field.kind === "coded" && field.multiple !== true);
-      return single && field.observationCode !== undefined ? [{ field, observationCode: field.observationCode }] : [];
+        field.kind === "quantity" ||
+        field.kind === "date" ||
+        (field.kind === "coded" && field.multiple !== true);
+      return single && field.observationCode !== undefined
+        ? [{ field, observationCode: field.observationCode }]
+        : [];
     }),
   );
 }

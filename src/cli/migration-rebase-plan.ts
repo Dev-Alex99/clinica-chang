@@ -95,13 +95,17 @@ function parseJsonFile(content: Buffer, description: string): Json {
 }
 
 function readJournal(folder: MigrationFolder, where: string): Journal {
-  const parsed = journalSchema.safeParse(parseJsonFile(readRequired(folder, JOURNAL_PATH, where), `${where}: ${JOURNAL_PATH}`));
+  const parsed = journalSchema.safeParse(
+    parseJsonFile(readRequired(folder, JOURNAL_PATH, where), `${where}: ${JOURNAL_PATH}`),
+  );
   if (!parsed.success) {
     throw new MigrationRebaseError(`${where}: ${JOURNAL_PATH} is not a Drizzle journal.`);
   }
   for (const [index, entry] of parsed.data.entries.entries()) {
     if (entry.idx !== index || !entry.tag.startsWith(`${migrationNumber(index)}_`)) {
-      throw new MigrationRebaseError(`${where}: journal entry ${index} (${entry.tag}) is out of sequence.`);
+      throw new MigrationRebaseError(
+        `${where}: journal entry ${index} (${entry.tag}) is out of sequence.`,
+      );
     }
   }
   return parsed.data;
@@ -199,26 +203,35 @@ export function planMigrationRebase({ local, integration }: RebaseInputs): Migra
     for (const path of result.conflicts) {
       const baseValue = jsonAt(base.content, path);
       const theirTag =
-        integrationMigrations.find(({ snapshot }) => !jsonEqual(jsonAt(snapshot.content, path), baseValue))?.entry
-          .tag ?? integration.name;
+        integrationMigrations.find(
+          ({ snapshot }) => !jsonEqual(jsonAt(snapshot.content, path), baseValue),
+        )?.entry.tag ?? integration.name;
       conflictLines.push(
         `  ${describePath(path)}: changed by ${entry.tag} (this branch) and ${theirTag} (${integration.name})`,
       );
     }
     if (!isJsonObject(result.value)) {
-      throw new MigrationRebaseError(`${branchWhere}: snapshot of ${entry.tag} could not be merged.`);
+      throw new MigrationRebaseError(
+        `${branchWhere}: snapshot of ${entry.tag} could not be merged.`,
+      );
     }
     return { entry, id: ours.id, merged: result.value };
   });
   const integrationSqlObjects = integrationNew.map((entry) => ({
     tag: entry.tag,
-    objects: sqlObjects(readRequired(integration, sqlPath(entry.tag), integration.name).toString("utf8")),
+    objects: sqlObjects(
+      readRequired(integration, sqlPath(entry.tag), integration.name).toString("utf8"),
+    ),
   }));
   for (const entry of own) {
-    for (const object of sqlObjects(readRequired(local, sqlPath(entry.tag), branchWhere).toString("utf8"))) {
+    for (const object of sqlObjects(
+      readRequired(local, sqlPath(entry.tag), branchWhere).toString("utf8"),
+    )) {
       const theirs = integrationSqlObjects.find(({ objects }) => objects.has(object));
       if (theirs !== undefined) {
-        conflictLines.push(`  ${object}: changed by ${entry.tag} (this branch) and ${theirs.tag} (${integration.name})`);
+        conflictLines.push(
+          `  ${object}: changed by ${entry.tag} (this branch) and ${theirs.tag} (${integration.name})`,
+        );
       }
     }
   }
@@ -256,7 +269,9 @@ export function planMigrationRebase({ local, integration }: RebaseInputs): Migra
   }
   target.set(JOURNAL_PATH, drizzleJson({ ...integrationJournal, entries: journalEntries }));
 
-  const writes = new Map([...target].filter(([path, content]) => !(local.read(path)?.equals(content) ?? false)));
+  const writes = new Map(
+    [...target].filter(([path, content]) => !(local.read(path)?.equals(content) ?? false)),
+  );
   const deletes = own
     .flatMap((entry) => [sqlPath(entry.tag), snapshotPath(entry.idx)])
     .filter((path) => !target.has(path) && local.read(path) !== undefined);

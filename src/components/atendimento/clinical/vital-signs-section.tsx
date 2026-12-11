@@ -70,7 +70,9 @@ export const VitalSignsSection = memo(function VitalSignsSection({
   const vitals = useDraftField(store, "vitalSigns");
   const bmi = bodyMassIndex(vitals.weightKg, vitals.heightCm);
   const showsHeadCircumference = isUnderTwoYearsOld(patientBirthDate, getTodayBahiaDateString());
-  const codes = VITAL_SIGN_CODES.filter((code) => code !== "HEAD_CIRCUMFERENCE" || showsHeadCircumference);
+  const codes = VITAL_SIGN_CODES.filter(
+    (code) => code !== "HEAD_CIRCUMFERENCE" || showsHeadCircumference,
+  );
 
   return (
     <div className="space-y-2" data-shortcut-target={VITALS_SHORTCUT_TARGET}>
@@ -90,7 +92,10 @@ export const VitalSignsSection = memo(function VitalSignsSection({
           const parse = definition.integer ? parseOptionalInt : parseOptionalFloat;
           return (
             <div key={code}>
-              <label htmlFor={inputId} className="mb-1 block text-[11px] font-semibold text-[#263547]">
+              <label
+                htmlFor={inputId}
+                className="mb-1 block text-[11px] font-semibold text-[#263547]"
+              >
                 {definition.labelPt}
               </label>
               <input
@@ -103,7 +108,10 @@ export const VitalSignsSection = memo(function VitalSignsSection({
                 value={vitals[definition.field] ?? ""}
                 onChange={(event) => {
                   const value = parse(event.target.value);
-                  store.updateField("vitalSigns", (previous): VitalsInput => ({ ...previous, [definition.field]: value }));
+                  store.updateField("vitalSigns", (previous): VitalsInput => ({
+                    ...previous,
+                    [definition.field]: value,
+                  }));
                 }}
                 placeholder={PLACEHOLDERS[code]}
                 className={VITAL_INPUT_CLASS}
@@ -112,7 +120,6 @@ export const VitalSignsSection = memo(function VitalSignsSection({
           );
         })}
       </div>
-
     </div>
   );
 });

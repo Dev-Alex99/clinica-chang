@@ -6,12 +6,19 @@ import { getProfessionalInbox } from "@/lib/home/professional-inbox-service";
 import { apiHandler } from "@/lib/http/api-handler";
 
 /** `GET`: the professional's inbox (spec 03, D6), metadata only, audited. */
-export const GET = apiHandler("GET /api/v1/inbox", async (request: NextRequest): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
-  const inbox = await getProfessionalInbox(scope, actor, extractRequestClientMetadata(request.headers));
-  return homeJsonResponse({ data: inbox }, 200);
-});
+export const GET = apiHandler(
+  "GET /api/v1/inbox",
+  async (request: NextRequest): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const { actor, scope } = tenant;
+    const inbox = await getProfessionalInbox(
+      scope,
+      actor,
+      extractRequestClientMetadata(request.headers),
+    );
+    return homeJsonResponse({ data: inbox }, 200);
+  },
+);

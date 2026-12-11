@@ -60,7 +60,10 @@ export type PrescriptionDuration =
   /** Free text of prescriptions issued before D9; the builder never produces it. */
   | { readonly kind: "TEXT"; readonly text: string };
 
-export type StructuredPrescriptionDuration = Exclude<PrescriptionDuration, { readonly kind: "TEXT" }>;
+export type StructuredPrescriptionDuration = Exclude<
+  PrescriptionDuration,
+  { readonly kind: "TEXT" }
+>;
 
 const daysDurationSchema = z.object({
   kind: z.literal("DAYS"),
@@ -72,11 +75,17 @@ const daysDurationSchema = z.object({
 });
 const continuousDurationSchema = z.object({ kind: z.literal("CONTINUOUS") });
 const asNeededDurationSchema = z.object({ kind: z.literal("AS_NEEDED") });
-const textDurationSchema = z.object({ kind: z.literal("TEXT"), text: z.string().trim().min(1).max(120) });
+const textDurationSchema = z.object({
+  kind: z.literal("TEXT"),
+  text: z.string().trim().min(1).max(120),
+});
 
 const DURATION_KIND_MESSAGE = "Escolha a duração: número de dias, uso contínuo ou se necessário.";
 
-function durationErrorMap(issue: z.ZodIssueOptionalMessage, ctx: z.ErrorMapCtx): { message: string } {
+function durationErrorMap(
+  issue: z.ZodIssueOptionalMessage,
+  ctx: z.ErrorMapCtx,
+): { message: string } {
   return issue.code === "invalid_union_discriminator" || issue.code === "invalid_type"
     ? { message: DURATION_KIND_MESSAGE }
     : { message: ctx.defaultError };
@@ -101,9 +110,13 @@ export const storedPrescriptionDurationSchema = z.preprocess(
     return value.trim().length === 0 ? undefined : { kind: "TEXT", text: value };
   },
   z
-    .discriminatedUnion("kind", [daysDurationSchema, continuousDurationSchema, asNeededDurationSchema, textDurationSchema], {
-      errorMap: durationErrorMap,
-    })
+    .discriminatedUnion(
+      "kind",
+      [daysDurationSchema, continuousDurationSchema, asNeededDurationSchema, textDurationSchema],
+      {
+        errorMap: durationErrorMap,
+      },
+    )
     .optional(),
 );
 
@@ -162,7 +175,13 @@ export function printedPosologyDetails(item: {
 }
 
 /** Frequency shortcuts of the builder; the field still takes free text. */
-export const PRESCRIPTION_FREQUENCY_SHORTCUTS = ["1x ao dia", "12/12h", "8/8h", "6/6h", "Dose única"] as const;
+export const PRESCRIPTION_FREQUENCY_SHORTCUTS = [
+  "1x ao dia",
+  "12/12h",
+  "8/8h",
+  "6/6h",
+  "Dose única",
+] as const;
 
 const ROUTE_KEYWORDS: readonly (readonly [string, PrescriptionRoute])[] = [
   ["sublingual", "SUBLINGUAL"],
@@ -214,6 +233,10 @@ export function durationFromText(text: string | undefined): StructuredPrescripti
   }
   const amount = Number(match[1]);
   const unit = match[2] ?? "";
-  const days = unit.startsWith("dia") ? amount : unit.startsWith("semana") ? amount * 7 : amount * 30;
+  const days = unit.startsWith("dia")
+    ? amount
+    : unit.startsWith("semana")
+      ? amount * 7
+      : amount * 30;
   return days >= 1 && days <= MAX_PRESCRIPTION_DAYS ? { kind: "DAYS", days } : null;
 }

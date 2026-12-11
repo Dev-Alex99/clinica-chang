@@ -12,7 +12,10 @@ import type { ClinicGraphActors, ClinicGraphIds } from "./clinic-graph";
  * the suite runs it with clinic A's ids and with phantom ids that exist nowhere, and compares.
  */
 
-export const PROBE_CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-isolation-probe" };
+export const PROBE_CLIENT_META: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-isolation-probe",
+};
 
 /** What a probe sees: the acting clinic, its own rows, and the ids it aims at. */
 export interface ProbeWorld {
@@ -126,7 +129,13 @@ export async function outcomeOf(run: () => Promise<unknown>): Promise<ProbeOutco
     return { kind: "resolved", value: await run() };
   } catch (error: unknown) {
     if (typeof error !== "object" || error === null) {
-      return { kind: "rejected", name: typeof error, code: null, statusCode: null, message: String(error) };
+      return {
+        kind: "rejected",
+        name: typeof error,
+        code: null,
+        statusCode: null,
+        message: String(error),
+      };
     }
     return {
       kind: "rejected",

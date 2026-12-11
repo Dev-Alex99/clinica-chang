@@ -14,7 +14,12 @@ import { apiFetch } from "@/lib/client/api-fetch";
 import { outcomeForStatus, useDraftAutosave } from "@/lib/client/use-draft-autosave";
 import type { PersistOutcome, SaveTrigger } from "@/lib/client/use-draft-autosave";
 import { PsychologyAddendumsSection } from "./psychology/addendums-section";
-import { carriableFocus, loadCarryOver, prependFocus, PsychologyCarryOverCard } from "./psychology/carry-over-card";
+import {
+  carriableFocus,
+  loadCarryOver,
+  prependFocus,
+  PsychologyCarryOverCard,
+} from "./psychology/carry-over-card";
 import { PsychologyDeclarationPanel } from "./psychology/declaration-panel";
 import { PsychologySessionForm } from "./psychology/session-form";
 import { PsychologySessionHistory } from "./psychology/session-history";
@@ -76,7 +81,6 @@ export function PsychologyEncounterWorkspace({
   const [isSubmittingAddendum, setIsSubmittingAddendum] = useState(false);
 
   const [showQuickScheduleModal, setShowQuickScheduleModal] = useState(false);
-
 
   const currentRecord = useMemo(
     () => records.find((item) => item.encounterId === initialEncounter.id) ?? null,
@@ -148,7 +152,9 @@ export function PsychologyEncounterWorkspace({
         setIsSummaryExpanded(false);
       }
 
-      setCarryOver(matchingRecord?.status === "SIGNED" ? null : await loadCarryOver(initialEncounter.id));
+      setCarryOver(
+        matchingRecord?.status === "SIGNED" ? null : await loadCarryOver(initialEncounter.id),
+      );
     } catch (error: unknown) {
       setLoadError(
         error instanceof Error && !(error instanceof z.ZodError) && !(error instanceof TypeError)
@@ -203,9 +209,7 @@ export function PsychologyEncounterWorkspace({
     };
 
     const summaryValue =
-      form.multidisciplinarySummary.trim().length > 0
-        ? form.multidisciplinarySummary.trim()
-        : null;
+      form.multidisciplinarySummary.trim().length > 0 ? form.multidisciplinarySummary.trim() : null;
 
     setIsSaving(true);
     if (isManual) {
@@ -320,9 +324,7 @@ export function PsychologyEncounterWorkspace({
 
       const parsed = singlePsychologyRecordResponseSchema.parse(responseJson);
       currentRecordRef.current = parsed.data;
-      setRecords((prev) =>
-        prev.map((item) => (item.id === parsed.data.id ? parsed.data : item)),
-      );
+      setRecords((prev) => prev.map((item) => (item.id === parsed.data.id ? parsed.data : item)));
       const signedForm = populateFormFromRecord(parsed.data);
       setForm(signedForm);
       resetBaseline(JSON.stringify(signedForm));
@@ -416,7 +418,9 @@ export function PsychologyEncounterWorkspace({
     }
   }
 
-  async function handleTransitionEncounter(targetStatus: "IN_PROGRESS" | "FINISHED"): Promise<void> {
+  async function handleTransitionEncounter(
+    targetStatus: "IN_PROGRESS" | "FINISHED",
+  ): Promise<void> {
     if (isTransitioning) {
       return;
     }
@@ -541,7 +545,10 @@ export function PsychologyEncounterWorkspace({
                     carryOver={focusToCarry}
                     disabled={isSigning}
                     onUse={(focus) =>
-                      setForm((prev) => ({ ...prev, sessionEvolution: prependFocus(focus, prev.sessionEvolution) }))
+                      setForm((prev) => ({
+                        ...prev,
+                        sessionEvolution: prependFocus(focus, prev.sessionEvolution),
+                      }))
                     }
                   />
                 )}
@@ -576,7 +583,10 @@ export function PsychologyEncounterWorkspace({
             patientId={patient.id}
             patientDisplayName={patientDisplayName}
           />
-          <PsychologySessionHistory previousRecords={previousRecords} isLoadingData={isLoadingData} />
+          <PsychologySessionHistory
+            previousRecords={previousRecords}
+            isLoadingData={isLoadingData}
+          />
         </div>
       </div>
       <QuickScheduleModal

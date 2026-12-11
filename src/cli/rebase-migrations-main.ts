@@ -8,6 +8,8 @@ try {
     stderr: process.stderr,
   });
 } catch (error: unknown) {
-  process.stderr.write(`Rebasing migrations failed: ${error instanceof Error ? error.message : String(error)}\n`);
+  process.stderr.write(
+    `Rebasing migrations failed: ${error instanceof Error ? error.message : String(error)}\n`,
+  );
   process.exitCode = 1;
 }

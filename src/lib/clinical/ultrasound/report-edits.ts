@@ -24,7 +24,11 @@ export function withPhrase(
   return { ...values, findingsByRegion: { ...values.findingsByRegion, [regionId]: next } };
 }
 
-export function withRegionText(values: UltrasoundReportValues, regionId: string, text: string): UltrasoundReportValues {
+export function withRegionText(
+  values: UltrasoundReportValues,
+  regionId: string,
+  text: string,
+): UltrasoundReportValues {
   return { ...values, findingsByRegion: { ...values.findingsByRegion, [regionId]: text } };
 }
 
@@ -35,8 +39,13 @@ export function withMeasurement(
   item: number | null,
   value: number | null,
 ): UltrasoundReportValues {
-  const others = values.measurements.filter((entry) => !(entry.measurementId === measurementId && entry.item === item));
-  return { ...values, measurements: value === null ? others : [...others, { measurementId, item, value }] };
+  const others = values.measurements.filter(
+    (entry) => !(entry.measurementId === measurementId && entry.item === item),
+  );
+  return {
+    ...values,
+    measurements: value === null ? others : [...others, { measurementId, item, value }],
+  };
 }
 
 /** Sets (or, with `null`, clears) the answer of one coded field. */
@@ -46,18 +55,32 @@ export function withCodedValue(
   item: number | null,
   code: string | null,
 ): UltrasoundReportValues {
-  const others = (values.codedValues ?? []).filter((entry) => !(entry.fieldId === fieldId && entry.item === item));
+  const others = (values.codedValues ?? []).filter(
+    (entry) => !(entry.fieldId === fieldId && entry.item === item),
+  );
   return { ...values, codedValues: code === null ? others : [...others, { fieldId, item, code }] };
 }
 
 /** Sets (or, with `null`, clears) one date field. */
-export function withDate(values: UltrasoundReportValues, fieldId: string, date: string | null): UltrasoundReportValues {
-  const others = Object.fromEntries(Object.entries(values.dates ?? {}).filter(([id]) => id !== fieldId));
+export function withDate(
+  values: UltrasoundReportValues,
+  fieldId: string,
+  date: string | null,
+): UltrasoundReportValues {
+  const others = Object.fromEntries(
+    Object.entries(values.dates ?? {}).filter(([id]) => id !== fieldId),
+  );
   return { ...values, dates: date === null ? others : { ...others, [fieldId]: date } };
 }
 
-export function withAddedItem(values: UltrasoundReportValues, groupId: string): UltrasoundReportValues {
-  return { ...values, groupItems: { ...values.groupItems, [groupId]: (values.groupItems[groupId] ?? 0) + 1 } };
+export function withAddedItem(
+  values: UltrasoundReportValues,
+  groupId: string,
+): UltrasoundReportValues {
+  return {
+    ...values,
+    groupItems: { ...values.groupItems, [groupId]: (values.groupItems[groupId] ?? 0) + 1 },
+  };
 }
 
 /** Removes one item of a group with its values; the items after it move up one number. */
@@ -81,18 +104,36 @@ export function withoutItem(
             .filter((entry) => !(inGroup(entry.fieldId, codedFields) && entry.item === item))
             .map((entry) => (inGroup(entry.fieldId, codedFields) ? renumber(entry) : entry)),
         }),
-    groupItems: { ...values.groupItems, [groupId]: Math.max(0, (values.groupItems[groupId] ?? 0) - 1) },
+    groupItems: {
+      ...values.groupItems,
+      [groupId]: Math.max(0, (values.groupItems[groupId] ?? 0) - 1),
+    },
     measurements: values.measurements
-      .filter((entry) => !(inGroup(entry.measurementId, definition.measurements) && entry.item === item))
-      .map((entry) => (inGroup(entry.measurementId, definition.measurements) ? renumber(entry) : entry)),
+      .filter(
+        (entry) => !(inGroup(entry.measurementId, definition.measurements) && entry.item === item),
+      )
+      .map((entry) =>
+        inGroup(entry.measurementId, definition.measurements) ? renumber(entry) : entry,
+      ),
     classifications: values.classifications
-      .filter((entry) => !(inGroup(entry.classificationId, definition.classifications) && entry.item === item))
-      .map((entry) => (inGroup(entry.classificationId, definition.classifications) ? renumber(entry) : entry)),
+      .filter(
+        (entry) =>
+          !(inGroup(entry.classificationId, definition.classifications) && entry.item === item),
+      )
+      .map((entry) =>
+        inGroup(entry.classificationId, definition.classifications) ? renumber(entry) : entry,
+      ),
   };
 }
 
-function proposedCode(definition: UltrasoundExamDefinition, classificationId: string, answers: ClassificationAnswers): string | null {
-  const classification = definition.classifications.find((candidate) => candidate.id === classificationId);
+function proposedCode(
+  definition: UltrasoundExamDefinition,
+  classificationId: string,
+  answers: ClassificationAnswers,
+): string | null {
+  const classification = definition.classifications.find(
+    (candidate) => candidate.id === classificationId,
+  );
   if (classification?.kind !== "points") return null;
   const proposal = proposeCategory(classification, answers);
   return proposal.status === "OK" ? proposal.category.code : null;
@@ -109,21 +150,35 @@ export function withAnswers(
   item: number | null,
   answers: ClassificationAnswers,
 ): UltrasoundReportValues {
-  const existing = values.classifications.find((entry) => entry.classificationId === classificationId && entry.item === item);
+  const existing = values.classifications.find(
+    (entry) => entry.classificationId === classificationId && entry.item === item,
+  );
   const previousProposal = proposedCode(definition, classificationId, existing?.answers ?? {});
-  const followsProposal = existing === undefined || existing.category === null || existing.category === previousProposal;
-  const category = followsProposal ? proposedCode(definition, classificationId, answers) : existing.category;
+  const followsProposal =
+    existing === undefined || existing.category === null || existing.category === previousProposal;
+  const category = followsProposal
+    ? proposedCode(definition, classificationId, answers)
+    : existing.category;
   const entry = {
     classificationId,
     item,
     answers: Object.fromEntries(Object.entries(answers).map(([id, codes]) => [id, [...codes]])),
     category,
   };
-  return { ...values, classifications: [...withoutClassification(values, classificationId, item), entry] };
+  return {
+    ...values,
+    classifications: [...withoutClassification(values, classificationId, item), entry],
+  };
 }
 
-function withoutClassification(values: UltrasoundReportValues, classificationId: string, item: number | null) {
-  return values.classifications.filter((entry) => !(entry.classificationId === classificationId && entry.item === item));
+function withoutClassification(
+  values: UltrasoundReportValues,
+  classificationId: string,
+  item: number | null,
+) {
+  return values.classifications.filter(
+    (entry) => !(entry.classificationId === classificationId && entry.item === item),
+  );
 }
 
 function ruleProposalCode(
@@ -148,11 +203,16 @@ export function withFollowedProposals(
 ): UltrasoundReportValues {
   let next = after;
   for (const classification of definition.classifications) {
-    if (classification.kind !== "categorical" || classification.proposalRules === undefined) continue;
+    if (classification.kind !== "categorical" || classification.proposalRules === undefined)
+      continue;
     for (const item of itemsOf(after, classification.groupId)) {
       const kept = classificationValue(after, classification.id, item)?.category ?? null;
       const proposed = ruleProposalCode(definition, after, classification, item);
-      if (kept === proposed || (kept !== null && kept !== ruleProposalCode(definition, before, classification, item))) continue;
+      if (
+        kept === proposed ||
+        (kept !== null && kept !== ruleProposalCode(definition, before, classification, item))
+      )
+        continue;
       next = withCategory(next, classification.id, item, proposed);
     }
   }
@@ -166,13 +226,21 @@ export function withCategory(
   item: number | null,
   category: string | null,
 ): UltrasoundReportValues {
-  const existing = values.classifications.find((entry) => entry.classificationId === classificationId && entry.item === item);
+  const existing = values.classifications.find(
+    (entry) => entry.classificationId === classificationId && entry.item === item,
+  );
   const entry = { classificationId, item, answers: existing?.answers ?? {}, category };
-  return { ...values, classifications: [...withoutClassification(values, classificationId, item), entry] };
+  return {
+    ...values,
+    classifications: [...withoutClassification(values, classificationId, item), entry],
+  };
 }
 
 /** Whether the report holds anything the doctor wrote beyond a fresh report of its definition. */
-export function hasWrittenContent(definition: UltrasoundExamDefinition, values: UltrasoundReportValues): boolean {
+export function hasWrittenContent(
+  definition: UltrasoundExamDefinition,
+  values: UltrasoundReportValues,
+): boolean {
   const fresh = newUltrasoundReportValues(definition);
   const regionEdited = Object.entries(values.findingsByRegion).some(
     ([regionId, text]) => text.trim() !== (fresh.findingsByRegion[regionId] ?? "").trim(),
@@ -188,8 +256,15 @@ export function hasWrittenContent(definition: UltrasoundExamDefinition, values: 
 }
 
 /** A fresh report of another exam type, keeping the indication and the equipment. */
-export function withExamType(values: UltrasoundReportValues, definition: UltrasoundExamDefinition): UltrasoundReportValues {
-  return { ...newUltrasoundReportValues(definition), clinicalIndication: values.clinicalIndication, equipment: values.equipment };
+export function withExamType(
+  values: UltrasoundReportValues,
+  definition: UltrasoundExamDefinition,
+): UltrasoundReportValues {
+  return {
+    ...newUltrasoundReportValues(definition),
+    clinicalIndication: values.clinicalIndication,
+    equipment: values.equipment,
+  };
 }
 
 /** The content of a personal `ULTRASOUND_REPORT` template (spec 03) the report applies. */
@@ -216,11 +291,18 @@ export function withPersonalTemplate(
     }
   }
   const impression = (template.impression ?? "").trim();
-  return { ...values, findingsByRegion, impression: impression.length > 0 ? impression : values.impression };
+  return {
+    ...values,
+    findingsByRegion,
+    impression: impression.length > 0 ? impression : values.impression,
+  };
 }
 
 /** The template content the report saves: its exam type, region lines and impression. */
-export function personalTemplateContent(definition: UltrasoundExamDefinition, values: UltrasoundReportValues) {
+export function personalTemplateContent(
+  definition: UltrasoundExamDefinition,
+  values: UltrasoundReportValues,
+) {
   const findings = definition.regions.flatMap((region) => {
     const text = (values.findingsByRegion[region.id] ?? "").trim();
     return text.length === 0 ? [] : [`${region.labelPt}: ${text}`];
@@ -232,4 +314,3 @@ export function personalTemplateContent(definition: UltrasoundExamDefinition, va
     ...(values.impression === null ? {} : { impression: values.impression }),
   };
 }
-

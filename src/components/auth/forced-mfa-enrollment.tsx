@@ -20,8 +20,8 @@ export function ForcedMfaEnrollment({ platformName }: { readonly platformName: s
         <div className="space-y-3 p-6">
           <h1 className="text-lg font-bold text-[#263547]">Ative a verificação em duas etapas</h1>
           <p className="text-sm text-slate-700">
-            Seu perfil dá acesso a dados sensíveis. Para continuar, proteja sua conta com um
-            segundo fator além da senha.
+            Seu perfil dá acesso a dados sensíveis. Para continuar, proteja sua conta com um segundo
+            fator além da senha.
           </p>
           <MfaEnrollment
             finishLabel="Continuar para o sistema"
@@ -33,7 +33,10 @@ export function ForcedMfaEnrollment({ platformName }: { readonly platformName: s
           <button
             type="button"
             onClick={() => {
-              void fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).finally(() => {
+              void fetch("/api/auth/logout", {
+                method: "POST",
+                credentials: "same-origin",
+              }).finally(() => {
                 router.push("/login");
                 router.refresh();
               });

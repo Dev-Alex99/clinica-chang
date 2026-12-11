@@ -15,7 +15,10 @@ function namesTransactionType(type) {
     const members = field(type, "types");
     return Array.isArray(members) && members.some(namesTransactionType);
   }
-  return nodeType(type) === "TSTypeReference" && TRANSACTION_TYPES.has(identifierName(field(type, "typeName")) ?? "");
+  return (
+    nodeType(type) === "TSTypeReference" &&
+    TRANSACTION_TYPES.has(identifierName(field(type, "typeName")) ?? "")
+  );
 }
 
 /** Methods whose callback receives a transaction client: `db.transaction` and `TenantScope.run`. */

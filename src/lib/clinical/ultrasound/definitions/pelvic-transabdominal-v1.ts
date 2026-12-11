@@ -1,4 +1,8 @@
-import type { UltrasoundExamDefinition, UltrasoundMeasurement, UltrasoundRegion } from "../exam-definition";
+import type {
+  UltrasoundExamDefinition,
+  UltrasoundMeasurement,
+  UltrasoundRegion,
+} from "../exam-definition";
 import {
   OVARY,
   UTERUS,
@@ -38,7 +42,8 @@ export const UTERUS_REGION: UltrasoundRegion = {
 export const ENDOMETRIUM_REGION: UltrasoundRegion = {
   id: "endometrium",
   labelPt: "Endométrio",
-  normalPhrasePt: "Eco endometrial centrado, regular e de espessura compatível com a fase do ciclo menstrual.",
+  normalPhrasePt:
+    "Eco endometrial centrado, regular e de espessura compatível com a fase do ciclo menstrual.",
   alternativePhrasesPt: [
     "Endométrio de aspecto trilaminar (fase proliferativa).",
     "Endométrio homogêneo e hiperecogênico (fase secretora).",
@@ -53,7 +58,8 @@ function ovaryRegion(side: Side): UltrasoundRegion {
   return {
     id: `${side}_ovary`,
     labelPt: side === "right" ? "Ovário Direito" : "Ovário Esquerdo",
-    normalPhrasePt: "Tópico, de dimensões normais e ecotextura habitual, com folículos de aspecto fisiológico.",
+    normalPhrasePt:
+      "Tópico, de dimensões normais e ecotextura habitual, com folículos de aspecto fisiológico.",
     alternativePhrasesPt: [
       "Imagem anecogênica, de paredes finas e regulares, compatível com cisto folicular.",
       "Imagem cística com conteúdo em vidro fosco (ecos finos homogêneos), sugestiva de endometrioma.",
@@ -64,7 +70,10 @@ function ovaryRegion(side: Side): UltrasoundRegion {
   };
 }
 
-export const OVARY_REGIONS: readonly UltrasoundRegion[] = [ovaryRegion("right"), ovaryRegion("left")];
+export const OVARY_REGIONS: readonly UltrasoundRegion[] = [
+  ovaryRegion("right"),
+  ovaryRegion("left"),
+];
 
 export const ADNEXA_REGION: UltrasoundRegion = {
   id: "adnexa",
@@ -78,11 +87,23 @@ export const ADNEXA_REGION: UltrasoundRegion = {
 
 function ovaryDimensions(side: Side): UltrasoundMeasurement[] {
   const labelPt = `Ovário ${sideMasculinePt(side)}`;
-  return ellipsoidDimensions(OVARY, { idPrefix: `${side}_ovary`, labelPt, qualifierPt: labelPt, regionId: `${side}_ovary`, groupId: null });
+  return ellipsoidDimensions(OVARY, {
+    idPrefix: `${side}_ovary`,
+    labelPt,
+    qualifierPt: labelPt,
+    regionId: `${side}_ovary`,
+    groupId: null,
+  });
 }
 
 export const PELVIC_MEASUREMENTS: readonly UltrasoundMeasurement[] = [
-  ...ellipsoidDimensions(UTERUS, { idPrefix: "uterus", labelPt: "Útero", qualifierPt: null, regionId: "uterus", groupId: null }),
+  ...ellipsoidDimensions(UTERUS, {
+    idPrefix: "uterus",
+    labelPt: "Útero",
+    qualifierPt: null,
+    regionId: "uterus",
+    groupId: null,
+  }),
   endometriumThickness("endometrium"),
   ...ovaryDimensions("right"),
   ...ovaryDimensions("left"),
@@ -100,7 +121,8 @@ export const PELVIC_TRANSABDOMINAL_V1: UltrasoundExamDefinition = {
   namePt: "Ultrassonografia Pélvica (via abdominal)",
   applicableSex: "FEMALE",
   clinicalValidation: "PENDING",
-  normalImpressionPt: "Exame ultrassonográfico pélvico por via abdominal dentro dos limites da normalidade.",
+  normalImpressionPt:
+    "Exame ultrassonográfico pélvico por via abdominal dentro dos limites da normalidade.",
   regions: [BLADDER_REGION, UTERUS_REGION, ENDOMETRIUM_REGION, ...OVARY_REGIONS, ADNEXA_REGION],
   groups: [],
   measurements: [...PELVIC_MEASUREMENTS],

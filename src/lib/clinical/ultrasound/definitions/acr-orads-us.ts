@@ -19,13 +19,15 @@ export function acrOradsUsClassification(id: string, groupId: string): Classific
       {
         code: "0",
         labelPt: "O-RADS 0 — Avaliação incompleta",
-        descriptionPt: "Características relevantes para a estratificação de risco não avaliáveis por fatores técnicos.",
+        descriptionPt:
+          "Características relevantes para a estratificação de risco não avaliáveis por fatores técnicos.",
         recommendationPt: "Repetir a ultrassonografia ou realizar ressonância magnética.",
       },
       {
         code: "1",
         labelPt: "O-RADS 1 — Ovário normal",
-        descriptionPt: "Sem lesão ovariana ou cisto fisiológico: folículo (≤ 3 cm) ou corpo lúteo (tipicamente ≤ 3 cm).",
+        descriptionPt:
+          "Sem lesão ovariana ou cisto fisiológico: folículo (≤ 3 cm) ou corpo lúteo (tipicamente ≤ 3 cm).",
         recommendationPt: "Nenhuma conduta.",
       },
       {

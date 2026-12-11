@@ -243,7 +243,12 @@ describe("finishing an encounter requires a signed prontuário (clinica_chang_te
   it("finishes a psychology encounter once its record is signed", async () => {
     const encounterId = await inProgressEncounter("PSYCHOLOGY");
     const recordId = await createPsychologyDraft(encounterId);
-    await signPsychologyRecord(createTenantScope(LEGACY_CLINIC_ID, db), psychologistActor, recordId, CLIENT_META);
+    await signPsychologyRecord(
+      createTenantScope(LEGACY_CLINIC_ID, db),
+      psychologistActor,
+      recordId,
+      CLIENT_META,
+    );
 
     const finished = await finish(psychologistActor, encounterId);
 
@@ -253,7 +258,12 @@ describe("finishing an encounter requires a signed prontuário (clinica_chang_te
   it("finishes a psychology encounter on a single pooled connection: the check never waits for a second one", async () => {
     const encounterId = await inProgressEncounter("PSYCHOLOGY");
     const recordId = await createPsychologyDraft(encounterId);
-    await signPsychologyRecord(createTenantScope(LEGACY_CLINIC_ID, db), psychologistActor, recordId, CLIENT_META);
+    await signPsychologyRecord(
+      createTenantScope(LEGACY_CLINIC_ID, db),
+      psychologistActor,
+      recordId,
+      CLIENT_META,
+    );
     const singlePool = new Pool({
       connectionString: inject("testDatabaseUrl"),
       options: "-c role=clinica_chang_app",

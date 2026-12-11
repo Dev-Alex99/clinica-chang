@@ -6,9 +6,12 @@ import { observationSeriesResponseSchema } from "../evolution/evolution-model";
  * series (spec 04, D3), or `null` when there is none. Pediatria's dose calculator reads it.
  */
 export async function fetchLatestWeightKg(patientId: string): Promise<number | null> {
-  const response = await apiFetch(`/api/v1/patients/${encodeURIComponent(patientId)}/observations?codes=WEIGHT`, {
-    cache: "no-store",
-  });
+  const response = await apiFetch(
+    `/api/v1/patients/${encodeURIComponent(patientId)}/observations?codes=WEIGHT`,
+    {
+      cache: "no-store",
+    },
+  );
   const parsed = observationSeriesResponseSchema.safeParse(await response.json().catch(() => null));
   if (!response.ok || !parsed.success) {
     return null;

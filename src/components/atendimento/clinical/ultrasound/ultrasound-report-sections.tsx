@@ -2,8 +2,16 @@
 
 import { useId } from "react";
 import type { ClassificationAnswers } from "@/lib/clinical/ultrasound/classification";
-import type { UltrasoundExamDefinition, UltrasoundGroup, UltrasoundRegion } from "@/lib/clinical/ultrasound/exam-definition";
-import { classificationProposal, classificationValue, itemsOf } from "@/lib/clinical/ultrasound/report-evaluation";
+import type {
+  UltrasoundExamDefinition,
+  UltrasoundGroup,
+  UltrasoundRegion,
+} from "@/lib/clinical/ultrasound/exam-definition";
+import {
+  classificationProposal,
+  classificationValue,
+  itemsOf,
+} from "@/lib/clinical/ultrasound/report-evaluation";
 import type { UltrasoundReportValues } from "@/lib/clinical/ultrasound/report-payload";
 import { appendDictatedText } from "../text-append";
 import { VoiceDictationButton } from "../voice-dictation-button";
@@ -18,10 +26,22 @@ const PHRASE_BUTTON_CLASS =
 export interface ReportSectionHandlers {
   readonly onRegionText: (regionId: string, text: string) => void;
   readonly onPhrase: (regionId: string, phrase: string) => void;
-  readonly onMeasurement: (measurementId: string, item: number | null, value: number | null) => void;
+  readonly onMeasurement: (
+    measurementId: string,
+    item: number | null,
+    value: number | null,
+  ) => void;
   readonly onCodedValue: (fieldId: string, item: number | null, code: string | null) => void;
-  readonly onAnswers: (classificationId: string, item: number | null, answers: ClassificationAnswers) => void;
-  readonly onCategory: (classificationId: string, item: number | null, category: string | null) => void;
+  readonly onAnswers: (
+    classificationId: string,
+    item: number | null,
+    answers: ClassificationAnswers,
+  ) => void;
+  readonly onCategory: (
+    classificationId: string,
+    item: number | null,
+    category: string | null,
+  ) => void;
   readonly onAddItem: (groupId: string) => void;
   readonly onRemoveItem: (groupId: string, item: number) => void;
 }
@@ -34,7 +54,13 @@ interface SectionProps {
 }
 
 /** One region: its free text, the normal and alternative phrases with one click, and its measurements. */
-export function RegionSection({ region, definition, values, disabled, handlers }: SectionProps & { readonly region: UltrasoundRegion }) {
+export function RegionSection({
+  region,
+  definition,
+  values,
+  disabled,
+  handlers,
+}: SectionProps & { readonly region: UltrasoundRegion }) {
   const textId = useId();
   const text = values.findingsByRegion[region.id] ?? "";
   const measurements = definition.measurements.filter(
@@ -42,9 +68,15 @@ export function RegionSection({ region, definition, values, disabled, handlers }
   );
   return (
     <fieldset className="space-y-2 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB]/60 p-3">
-      <legend className="px-1 text-xs font-bold uppercase tracking-wide text-[#1E7A84]">{region.labelPt}</legend>
+      <legend className="px-1 text-xs font-bold uppercase tracking-wide text-[#1E7A84]">
+        {region.labelPt}
+      </legend>
       {!disabled && (
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label={`Frases para ${region.labelPt}`}>
+        <div
+          className="flex flex-wrap gap-1.5"
+          role="group"
+          aria-label={`Frases para ${region.labelPt}`}
+        >
           {[region.normalPhrasePt, ...region.alternativePhrasesPt].map((phrase, index) => (
             <button
               key={phrase}
@@ -95,7 +127,9 @@ export function RegionSection({ region, definition, values, disabled, handlers }
         }}
       />
       <CodedFieldGrid
-        fields={(definition.codedFields ?? []).filter((field) => field.regionId === region.id && field.groupId === null)}
+        fields={(definition.codedFields ?? []).filter(
+          (field) => field.regionId === region.id && field.groupId === null,
+        )}
         values={values}
         item={null}
         disabled={disabled}
@@ -108,17 +142,30 @@ export function RegionSection({ region, definition, values, disabled, handlers }
 }
 
 /** A repeatable group (nodules, fetuses): each item with its measurements, computed values and classifications. */
-export function GroupSection({ group, definition, values, disabled, handlers }: SectionProps & { readonly group: UltrasoundGroup }) {
+export function GroupSection({
+  group,
+  definition,
+  values,
+  disabled,
+  handlers,
+}: SectionProps & { readonly group: UltrasoundGroup }) {
   const items = itemsOf(values, group.id);
-  const measurements = definition.measurements.filter((measurement) => measurement.groupId === group.id);
+  const measurements = definition.measurements.filter(
+    (measurement) => measurement.groupId === group.id,
+  );
   const codedFields = (definition.codedFields ?? []).filter((field) => field.groupId === group.id);
-  const classifications = definition.classifications.filter((classification) => classification.groupId === group.id);
+  const classifications = definition.classifications.filter(
+    (classification) => classification.groupId === group.id,
+  );
   return (
     <section className="space-y-2" aria-label={`${group.itemLabelPt} — itens`}>
       {items.map((item) => {
         const itemLabel = `${group.itemLabelPt} ${String(item)}`;
         return (
-          <fieldset key={itemLabel} className="space-y-2 rounded-xl border border-[#C3E7EC] bg-white p-3">
+          <fieldset
+            key={itemLabel}
+            className="space-y-2 rounded-xl border border-[#C3E7EC] bg-white p-3"
+          >
             <legend className="px-1 text-xs font-bold text-[#263547]">{itemLabel}</legend>
             <MeasurementGrid
               measurements={measurements}
@@ -138,7 +185,12 @@ export function GroupSection({ group, definition, values, disabled, handlers }: 
                 handlers.onCodedValue(fieldId, item, code);
               }}
             />
-            <ComputedValues definition={definition} values={values} groupId={group.id} item={item} />
+            <ComputedValues
+              definition={definition}
+              values={values}
+              groupId={group.id}
+              item={item}
+            />
             {classifications.map((classification) => (
               <ClassificationField
                 key={classification.id}

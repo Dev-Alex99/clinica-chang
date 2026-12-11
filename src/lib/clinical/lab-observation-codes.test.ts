@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { BR_EXAMS_CATALOG } from "@/lib/catalogs/br-clinical-catalogs";
-import { ADULT_FROM_DAYS, EXAM_CATALOG_PANELS, LAB_OBSERVATION_CODES, OBSERVATION_PANEL_SEEDS } from "./lab-observation-codes";
+import {
+  ADULT_FROM_DAYS,
+  EXAM_CATALOG_PANELS,
+  LAB_OBSERVATION_CODES,
+  OBSERVATION_PANEL_SEEDS,
+} from "./lab-observation-codes";
 import { interpretObservation, selectDefaultRange } from "./lab-result-interpretation";
 import type { ReferenceRangeRow } from "./lab-result-interpretation";
 import { OBSERVATION_CODE_SEEDS } from "./observation-codes";
@@ -36,7 +41,10 @@ describe("lab analytes and panels catalog (spec 04, D4)", () => {
 
   it("marks exactly the negative answer of each coded analyte as normal", () => {
     for (const seed of LAB_OBSERVATION_CODES.filter((entry) => entry.valueType === "CODED")) {
-      expect(seed.answers?.filter((answer) => answer.normal === true).map((answer) => answer.code), seed.code).toEqual(["NEGATIVE"]);
+      expect(
+        seed.answers?.filter((answer) => answer.normal === true).map((answer) => answer.code),
+        seed.code,
+      ).toEqual(["NEGATIVE"]);
     }
   });
 
@@ -46,7 +54,10 @@ describe("lab analytes and panels catalog (spec 04, D4)", () => {
     expect(panels.size).toBe(OBSERVATION_PANEL_SEEDS.length);
     for (const panel of OBSERVATION_PANEL_SEEDS) {
       expect(panel.members.length, panel.code).toBeGreaterThan(0);
-      expect(panel.members.filter((member) => !codes.has(member)), panel.code).toEqual([]);
+      expect(
+        panel.members.filter((member) => !codes.has(member)),
+        panel.code,
+      ).toEqual([]);
     }
     const examIds = new Set(BR_EXAMS_CATALOG.map((exam) => exam.id));
     for (const [examId, panelCode] of Object.entries(EXAM_CATALOG_PANELS)) {
@@ -68,7 +79,9 @@ describe("interpretObservation", () => {
     [250, null, 189, "HIGH"],
     [35, 40, null, "LOW"],
   ] as const)("reads %s against [%s, %s] as %s", (value, referenceLow, referenceHigh, expected) => {
-    expect(interpretObservation({ ...quantity, value, referenceLow, referenceHigh })).toBe(expected);
+    expect(interpretObservation({ ...quantity, value, referenceLow, referenceHigh })).toBe(
+      expected,
+    );
   });
 
   // Review N19: a bound is the last normal value at the code's precision ("< 5,7" is stored as 5,6),
@@ -81,9 +94,14 @@ describe("interpretObservation", () => {
     ["potassium 3,45 against 3,5–5,1", 3.45, 3.5, 5.1, 1, "NORMAL"],
     ["potassium 3,4 against 3,5–5,1", 3.4, 3.5, 5.1, 1, "LOW"],
     ["a lab range at the code's precision", 4.21, 0.27, 4.2, 2, "HIGH"],
-  ] as const)("reads %s at the code's precision", (_label, value, referenceLow, referenceHigh, decimals, expected) => {
-    expect(interpretObservation({ ...quantity, value, referenceLow, referenceHigh, decimals })).toBe(expected);
-  });
+  ] as const)(
+    "reads %s at the code's precision",
+    (_label, value, referenceLow, referenceHigh, decimals, expected) => {
+      expect(
+        interpretObservation({ ...quantity, value, referenceLow, referenceHigh, decimals }),
+      ).toBe(expected);
+    },
+  );
 
   it("reads the catalogue's '> 40' and '> 20' bounds as exclusive (review N19)", () => {
     const hdl = LAB_OBSERVATION_CODES.find((code) => code.code === "HDL");
@@ -103,7 +121,9 @@ describe("interpretObservation", () => {
   });
 
   it("has no interpretation without a range", () => {
-    expect(interpretObservation({ ...quantity, value: 5, referenceLow: null, referenceHigh: null })).toBeNull();
+    expect(
+      interpretObservation({ ...quantity, value: 5, referenceLow: null, referenceHigh: null }),
+    ).toBeNull();
   });
 
   it("reads a coded answer by the catalog's normal mark", () => {
@@ -111,7 +131,14 @@ describe("interpretObservation", () => {
       { code: "NEGATIVE", labelPt: "Negativo", normal: true },
       { code: "POS1", labelPt: "+", normal: false },
     ];
-    const coded = { valueType: "CODED", value: null, referenceLow: null, referenceHigh: null, answers, decimals: null } as const;
+    const coded = {
+      valueType: "CODED",
+      value: null,
+      referenceLow: null,
+      referenceHigh: null,
+      answers,
+      decimals: null,
+    } as const;
     expect(interpretObservation({ ...coded, valueCode: "NEGATIVE" })).toBe("NORMAL");
     expect(interpretObservation({ ...coded, valueCode: "POS1" })).toBe("ABNORMAL");
   });
@@ -119,22 +146,50 @@ describe("interpretObservation", () => {
 
 describe("selectDefaultRange", () => {
   const rows: ReferenceRangeRow[] = [
-    { biologicalSex: "MALE", ageFromDays: ADULT_FROM_DAYS, ageToDays: null, low: 13.5, high: 17.5, text: null },
-    { biologicalSex: "FEMALE", ageFromDays: ADULT_FROM_DAYS, ageToDays: null, low: 12, high: 15.5, text: null },
+    {
+      biologicalSex: "MALE",
+      ageFromDays: ADULT_FROM_DAYS,
+      ageToDays: null,
+      low: 13.5,
+      high: 17.5,
+      text: null,
+    },
+    {
+      biologicalSex: "FEMALE",
+      ageFromDays: ADULT_FROM_DAYS,
+      ageToDays: null,
+      low: 12,
+      high: 15.5,
+      text: null,
+    },
   ];
   const adultDays = 40 * 365;
 
   it("picks the patient's sex among adult rows", () => {
-    expect(selectDefaultRange(rows, { biologicalSex: "FEMALE", ageInDays: adultDays }, null)).toEqual({ low: 12, high: 15.5, text: null });
-    expect(selectDefaultRange(rows, { biologicalSex: "MALE", ageInDays: adultDays }, null)).toEqual({ low: 13.5, high: 17.5, text: null });
+    expect(
+      selectDefaultRange(rows, { biologicalSex: "FEMALE", ageInDays: adultDays }, null),
+    ).toEqual({ low: 12, high: 15.5, text: null });
+    expect(selectDefaultRange(rows, { biologicalSex: "MALE", ageInDays: adultDays }, null)).toEqual(
+      { low: 13.5, high: 17.5, text: null },
+    );
   });
 
   it("gives no default to a child or to a sex the rows do not name", () => {
-    expect(selectDefaultRange(rows, { biologicalSex: "FEMALE", ageInDays: 3 * 365 }, null)).toBeNull();
-    expect(selectDefaultRange(rows, { biologicalSex: "UNKNOWN", ageInDays: adultDays }, null)).toBeNull();
+    expect(
+      selectDefaultRange(rows, { biologicalSex: "FEMALE", ageInDays: 3 * 365 }, null),
+    ).toBeNull();
+    expect(
+      selectDefaultRange(rows, { biologicalSex: "UNKNOWN", ageInDays: adultDays }, null),
+    ).toBeNull();
   });
 
   it("falls back on the catalog default when the code has no rows", () => {
-    expect(selectDefaultRange([], { biologicalSex: "MALE", ageInDays: null }, { low: 1, high: 2, text: null })).toEqual({ low: 1, high: 2, text: null });
+    expect(
+      selectDefaultRange(
+        [],
+        { biologicalSex: "MALE", ageInDays: null },
+        { low: 1, high: 2, text: null },
+      ),
+    ).toEqual({ low: 1, high: 2, text: null });
   });
 });

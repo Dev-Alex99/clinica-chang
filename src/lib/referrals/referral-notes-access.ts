@@ -49,10 +49,12 @@ async function withReadableNotes(
   for (const item of items) {
     const isParty =
       actor.professionalId !== null &&
-      (actor.professionalId === item.fromProfessionalId || actor.professionalId === item.targetProfessionalId);
+      (actor.professionalId === item.fromProfessionalId ||
+        actor.professionalId === item.targetProfessionalId);
     const readsNotes =
       item.notes !== null &&
-      (isParty || (isPhysician && item.fromCouncilType === "CRM" && (await isChartOpen(item.patientId))));
+      (isParty ||
+        (isPhysician && item.fromCouncilType === "CRM" && (await isChartOpen(item.patientId))));
     visible.push(readsNotes ? item : { ...item, notes: null });
   }
   return visible;
@@ -68,7 +70,10 @@ async function auditReferralNotesRead(
   const referralIdsByPatient = new Map<string, string[]>();
   for (const item of items) {
     if (item.notes !== null) {
-      referralIdsByPatient.set(item.patientId, [...(referralIdsByPatient.get(item.patientId) ?? []), item.id]);
+      referralIdsByPatient.set(item.patientId, [
+        ...(referralIdsByPatient.get(item.patientId) ?? []),
+        item.id,
+      ]);
     }
   }
   for (const [patientId, referralIds] of referralIdsByPatient) {

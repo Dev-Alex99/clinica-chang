@@ -3,7 +3,10 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
-import type { ImmunotherapyCourseView, UpdateImmunotherapyCourseInput } from "@/lib/immunotherapy/immunotherapy-schemas";
+import type {
+  ImmunotherapyCourseView,
+  UpdateImmunotherapyCourseInput,
+} from "@/lib/immunotherapy/immunotherapy-schemas";
 import {
   CLOSED_IMMUNOTHERAPY_COURSE_STATUSES,
   DEFAULT_INTERVAL_DAYS,
@@ -14,7 +17,10 @@ import {
   IMMUNOTHERAPY_PHASES,
   IMMUNOTHERAPY_REACTION_LABELS,
 } from "@/lib/immunotherapy/immunotherapy-vocabulary";
-import type { ImmunotherapyArm, ImmunotherapyCourseStatus } from "@/lib/immunotherapy/immunotherapy-vocabulary";
+import type {
+  ImmunotherapyArm,
+  ImmunotherapyCourseStatus,
+} from "@/lib/immunotherapy/immunotherapy-vocabulary";
 import { formatClinicDate, formatClinicTime, recordDose, updateCourse } from "./immunotherapy-api";
 import { FIELD_CLASS, LABEL_CLASS, PRIMARY_BUTTON } from "./new-course-form";
 import { ReactionControls } from "./reaction-controls";
@@ -22,9 +28,17 @@ import { ReactionControls } from "./reaction-controls";
 const SECONDARY_BUTTON =
   "rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#263547] hover:bg-slate-50 disabled:opacity-60";
 
-const CLOSING_TEXT: Readonly<Record<"COMPLETED" | "STOPPED", { readonly label: string; readonly message: string }>> = {
-  COMPLETED: { label: "Concluir", message: "A imunoterapia concluída não aceita novas aplicações nem alterações." },
-  STOPPED: { label: "Interromper", message: "A imunoterapia interrompida não aceita novas aplicações nem alterações." },
+const CLOSING_TEXT: Readonly<
+  Record<"COMPLETED" | "STOPPED", { readonly label: string; readonly message: string }>
+> = {
+  COMPLETED: {
+    label: "Concluir",
+    message: "A imunoterapia concluída não aceita novas aplicações nem alterações.",
+  },
+  STOPPED: {
+    label: "Interromper",
+    message: "A imunoterapia interrompida não aceita novas aplicações nem alterações.",
+  },
 };
 
 function formatDateTime(iso: string): string {
@@ -42,7 +56,14 @@ export interface CourseCardProps {
 }
 
 /** One course: its extract and schedule, the next date, the dose form and the dose history. */
-export function CourseCard({ course, encounterId, patientLabel, now, canApply, onChanged }: CourseCardProps) {
+export function CourseCard({
+  course,
+  encounterId,
+  patientLabel,
+  now,
+  canApply,
+  onChanged,
+}: CourseCardProps) {
   const [doseMl, setDoseMl] = useState("");
   const [arm, setArm] = useState<ImmunotherapyArm>("LEFT");
   const [editing, setEditing] = useState(false);
@@ -58,7 +79,9 @@ export function CourseCard({ course, encounterId, patientLabel, now, canApply, o
   const closed = CLOSED_IMMUNOTHERAPY_COURSE_STATUSES.includes(course.status);
   const headingId = `immunotherapy-course-${course.id}`;
 
-  async function change(input: Omit<UpdateImmunotherapyCourseInput, "expectedUpdatedAt">): Promise<void> {
+  async function change(
+    input: Omit<UpdateImmunotherapyCourseInput, "expectedUpdatedAt">,
+  ): Promise<void> {
     setBusy(true);
     const result = await updateCourse(course.id, { ...input, expectedUpdatedAt: course.updatedAt });
     setBusy(false);
@@ -72,7 +95,11 @@ export function CourseCard({ course, encounterId, patientLabel, now, canApply, o
   async function onApply(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setBusy(true);
-    const result = await recordDose(course.id, { encounterId, doseMl: Number.parseFloat(doseMl.replace(",", ".")), arm });
+    const result = await recordDose(course.id, {
+      encounterId,
+      doseMl: Number.parseFloat(doseMl.replace(",", ".")),
+      arm,
+    });
     setBusy(false);
     setError(result.ok ? null : result.message);
     if (result.ok) {
@@ -86,7 +113,11 @@ export function CourseCard({ course, encounterId, patientLabel, now, canApply, o
       <button
         type="button"
         disabled={busy}
-        onClick={() => (status === "COMPLETED" || status === "STOPPED" ? setClosing(status) : void change({ status }))}
+        onClick={() =>
+          status === "COMPLETED" || status === "STOPPED"
+            ? setClosing(status)
+            : void change({ status })
+        }
         className={SECONDARY_BUTTON}
       >
         {label}
@@ -95,19 +126,26 @@ export function CourseCard({ course, encounterId, patientLabel, now, canApply, o
   }
 
   return (
-    <article aria-labelledby={headingId} className="space-y-3 rounded-xl border border-[#C3E7EC] bg-white p-3">
+    <article
+      aria-labelledby={headingId}
+      className="space-y-3 rounded-xl border border-[#C3E7EC] bg-white p-3"
+    >
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h4 id={headingId} className="text-sm font-bold text-[#263547]">
             {course.allergens}
           </h4>
           <p className="text-xs text-slate-600">
-            {course.manufacturer} · Lote {course.lotNumber} · {course.concentration} · {IMMUNOTHERAPY_PHASE_LABELS[course.phase]} · a
-            cada {course.intervalDays} dias
+            {course.manufacturer} · Lote {course.lotNumber} · {course.concentration} ·{" "}
+            {IMMUNOTHERAPY_PHASE_LABELS[course.phase]} · a cada {course.intervalDays} dias
           </p>
-          {course.scheduleDescription !== null && <p className="text-xs text-slate-600">Esquema: {course.scheduleDescription}</p>}
+          {course.scheduleDescription !== null && (
+            <p className="text-xs text-slate-600">Esquema: {course.scheduleDescription}</p>
+          )}
           <p className="text-xs font-semibold text-[#263547]">
-            {course.nextDoseDate === null ? "Sem próxima aplicação prevista" : `Próxima aplicação: ${formatClinicDate(course.nextDoseDate)}`}
+            {course.nextDoseDate === null
+              ? "Sem próxima aplicação prevista"
+              : `Próxima aplicação: ${formatClinicDate(course.nextDoseDate)}`}
           </p>
         </div>
         <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 ring-1 ring-inset ring-slate-200">
@@ -117,10 +155,17 @@ export function CourseCard({ course, encounterId, patientLabel, now, canApply, o
 
       {!closed && (
         <div className="flex flex-wrap gap-2">
-          {course.status === "ACTIVE" ? statusButton("PAUSED", "Pausar") : statusButton("ACTIVE", "Reativar")}
+          {course.status === "ACTIVE"
+            ? statusButton("PAUSED", "Pausar")
+            : statusButton("ACTIVE", "Reativar")}
           {statusButton("COMPLETED", "Concluir")}
           {statusButton("STOPPED", "Interromper")}
-          <button type="button" aria-expanded={editing} onClick={() => setEditing((value) => !value)} className={SECONDARY_BUTTON}>
+          <button
+            type="button"
+            aria-expanded={editing}
+            onClick={() => setEditing((value) => !value)}
+            className={SECONDARY_BUTTON}
+          >
             Alterar lote ou fase
           </button>
         </div>
@@ -131,24 +176,42 @@ export function CourseCard({ course, encounterId, patientLabel, now, canApply, o
           aria-label="Alterar imunoterapia"
           onSubmit={(event) => {
             event.preventDefault();
-            void change({ lotNumber, concentration, phase, intervalDays: Number.parseInt(intervalDays, 10) });
+            void change({
+              lotNumber,
+              concentration,
+              phase,
+              intervalDays: Number.parseInt(intervalDays, 10),
+            });
           }}
           className="grid gap-2 sm:grid-cols-4"
         >
           <label className={LABEL_CLASS}>
             Lote
-            <input required maxLength={60} value={lotNumber} onChange={(e) => setLotNumber(e.target.value)} className={FIELD_CLASS} />
+            <input
+              required
+              maxLength={60}
+              value={lotNumber}
+              onChange={(e) => setLotNumber(e.target.value)}
+              className={FIELD_CLASS}
+            />
           </label>
           <label className={LABEL_CLASS}>
             Concentração
-            <input required maxLength={60} value={concentration} onChange={(e) => setConcentration(e.target.value)} className={FIELD_CLASS} />
+            <input
+              required
+              maxLength={60}
+              value={concentration}
+              onChange={(e) => setConcentration(e.target.value)}
+              className={FIELD_CLASS}
+            />
           </label>
           <label className={LABEL_CLASS}>
             Fase
             <select
               value={phase}
               onChange={(e) => {
-                const next = IMMUNOTHERAPY_PHASES.find((option) => option === e.target.value) ?? phase;
+                const next =
+                  IMMUNOTHERAPY_PHASES.find((option) => option === e.target.value) ?? phase;
                 setPhase(next);
                 if (!intervalTyped) {
                   setIntervalDays(String(DEFAULT_INTERVAL_DAYS[next]));
@@ -178,14 +241,22 @@ export function CourseCard({ course, encounterId, patientLabel, now, canApply, o
               className={FIELD_CLASS}
             />
           </label>
-          <button type="submit" disabled={busy} className={`${PRIMARY_BUTTON} sm:col-span-4 sm:justify-self-start`}>
+          <button
+            type="submit"
+            disabled={busy}
+            className={`${PRIMARY_BUTTON} sm:col-span-4 sm:justify-self-start`}
+          >
             Salvar alterações
           </button>
         </form>
       )}
 
       {course.status === "ACTIVE" && canApply && (
-        <form onSubmit={(event) => void onApply(event)} aria-label="Registrar aplicação" className="flex flex-wrap items-end gap-2">
+        <form
+          onSubmit={(event) => void onApply(event)}
+          aria-label="Registrar aplicação"
+          className="flex flex-wrap items-end gap-2"
+        >
           <label className={LABEL_CLASS}>
             Dose (ml)
             <input
@@ -204,7 +275,9 @@ export function CourseCard({ course, encounterId, patientLabel, now, canApply, o
             Braço
             <select
               value={arm}
-              onChange={(e) => setArm(IMMUNOTHERAPY_ARMS.find((option) => option === e.target.value) ?? "LEFT")}
+              onChange={(e) =>
+                setArm(IMMUNOTHERAPY_ARMS.find((option) => option === e.target.value) ?? "LEFT")
+              }
               className={FIELD_CLASS}
             >
               {IMMUNOTHERAPY_ARMS.map((option) => (
@@ -278,7 +351,11 @@ export function CourseCard({ course, encounterId, patientLabel, now, canApply, o
                           ? `Em observação até ${formatClinicTime(dose.observationEndsAt)}`
                           : `Observação encerrada às ${formatClinicTime(dose.observationEndsAt)}: registre a reação`}
                       </p>
-                      <ReactionControls doseId={dose.id} patientLabel={`${patientLabel}, aplicação ${dose.doseNumber}`} onRecorded={onChanged} />
+                      <ReactionControls
+                        doseId={dose.id}
+                        patientLabel={`${patientLabel}, aplicação ${dose.doseNumber}`}
+                        onRecorded={onChanged}
+                      />
                     </>
                   )}
                 </td>

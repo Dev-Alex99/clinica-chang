@@ -59,7 +59,10 @@ function worktreeDatabaseName(worktreeRoot: string): string {
  * `clinica_chang_<worktree>_<hash>_test` on the server configured in the main checkout's `.env`.
  */
 export function resolveTestDatabaseUrl(context: TestDatabaseContext): string {
-  const explicit = firstNonEmpty(context.processEnv.DATABASE_URL_TEST, context.worktreeEnvFile.DATABASE_URL_TEST);
+  const explicit = firstNonEmpty(
+    context.processEnv.DATABASE_URL_TEST,
+    context.worktreeEnvFile.DATABASE_URL_TEST,
+  );
   if (explicit !== undefined) {
     return explicit;
   }
@@ -103,11 +106,15 @@ function readEnvFile(directory: string): Record<string, string> {
 function locateWorktree(cwd: string): { worktreeRoot: string; mainWorktreeRoot: string } {
   let output: string;
   try {
-    output = execFileSync("git", ["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"], {
-      cwd,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    });
+    output = execFileSync(
+      "git",
+      ["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"],
+      {
+        cwd,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      },
+    );
   } catch {
     // Not inside a git checkout (e.g. an exported tarball): it is its own main checkout.
     return { worktreeRoot: cwd, mainWorktreeRoot: cwd };
@@ -172,7 +179,9 @@ async function createDatabaseIfMissing(databaseUrl: string): Promise<void> {
 function safeDatabaseName(databaseUrl: string): string {
   const databaseName = connectionTarget(databaseUrl).database ?? "";
   if (!/^[a-z0-9_]+$/.test(databaseName)) {
-    throw new Error("The test database name may only contain lowercase letters, digits and underscores.");
+    throw new Error(
+      "The test database name may only contain lowercase letters, digits and underscores.",
+    );
   }
   return databaseName;
 }
@@ -198,7 +207,9 @@ async function onMaintenanceDatabase(databaseUrl: string, statement: string): Pr
 async function ownerRoleExists(databaseUrl: string): Promise<boolean> {
   const client = await connectToMaintenanceDatabase(databaseUrl);
   try {
-    return (await client.query("SELECT 1 FROM pg_roles WHERE rolname = $1", [OWNER_ROLE])).rowCount === 1;
+    return (
+      (await client.query("SELECT 1 FROM pg_roles WHERE rolname = $1", [OWNER_ROLE])).rowCount === 1
+    );
   } finally {
     await client.end();
   }
@@ -246,7 +257,11 @@ async function isOwnedByOwnerRole(databaseUrl: string): Promise<boolean> {
  * The session may change the schema of a database that refuses DDL to tests (`./ddl-lane`).
  */
 export async function migrateAsOwner(databaseUrl: string, migrationsFolder: string): Promise<void> {
-  const pool = new Pool({ connectionString: databaseUrl, max: 1, options: `-c role=${OWNER_ROLE} ${ALLOW_DDL_OPTION}` });
+  const pool = new Pool({
+    connectionString: databaseUrl,
+    max: 1,
+    options: `-c role=${OWNER_ROLE} ${ALLOW_DDL_OPTION}`,
+  });
   try {
     await migrate(drizzle(pool), { migrationsFolder });
   } finally {
@@ -271,7 +286,9 @@ async function withDatabaseLock(databaseUrl: string, work: () => Promise<void>):
 
 function assertDisposable(databaseUrl: string): void {
   if (!isDisposableDatabaseUrl(databaseUrl)) {
-    throw new Error("Refusing to run tests: the test database must be local and end in _test or _dev.");
+    throw new Error(
+      "Refusing to run tests: the test database must be local and end in _test or _dev.",
+    );
   }
 }
 
@@ -281,10 +298,18 @@ function assertDisposable(databaseUrl: string): void {
  * development database or a worktree's unit-test database.
  */
 export async function recreateTestDatabase(databaseUrl: string): Promise<void> {
-  if (!isDisposableDatabaseUrl(databaseUrl) || !safeDatabaseName(databaseUrl).endsWith(E2E_DATABASE_SUFFIX)) {
-    throw new Error("Refusing to drop the database: only local databases ending in _e2e_test are recreated.");
+  if (
+    !isDisposableDatabaseUrl(databaseUrl) ||
+    !safeDatabaseName(databaseUrl).endsWith(E2E_DATABASE_SUFFIX)
+  ) {
+    throw new Error(
+      "Refusing to drop the database: only local databases ending in _e2e_test are recreated.",
+    );
   }
-  await onMaintenanceDatabase(databaseUrl, `DROP DATABASE IF EXISTS "${safeDatabaseName(databaseUrl)}" WITH (FORCE)`);
+  await onMaintenanceDatabase(
+    databaseUrl,
+    `DROP DATABASE IF EXISTS "${safeDatabaseName(databaseUrl)}" WITH (FORCE)`,
+  );
   await prepareTestDatabase(databaseUrl);
 }
 
@@ -320,12 +345,18 @@ async function staleReason(databaseUrl: string, migrationsFolder: string): Promi
  * may hold someone's data and is left to a human.
  */
 async function dropStaleDatabase(databaseUrl: string, reason: string): Promise<void> {
-  if (!isDisposableDatabaseUrl(databaseUrl) || !safeDatabaseName(databaseUrl).endsWith(DATABASE_SUFFIX)) {
+  if (
+    !isDisposableDatabaseUrl(databaseUrl) ||
+    !safeDatabaseName(databaseUrl).endsWith(DATABASE_SUFFIX)
+  ) {
     throw new Error(
       `Refusing to drop the database: ${reason}, and only local databases ending in _test are recreated automatically.`,
     );
   }
-  await onMaintenanceDatabase(databaseUrl, `DROP DATABASE IF EXISTS "${safeDatabaseName(databaseUrl)}" WITH (FORCE)`);
+  await onMaintenanceDatabase(
+    databaseUrl,
+    `DROP DATABASE IF EXISTS "${safeDatabaseName(databaseUrl)}" WITH (FORCE)`,
+  );
 }
 
 /**

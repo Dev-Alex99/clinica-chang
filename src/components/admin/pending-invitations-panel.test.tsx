@@ -57,11 +57,17 @@ describe("PendingInvitationsPanel", () => {
     const user = userEvent.setup();
     render(<PendingInvitationsPanel refreshKey={0} onRevoked={onRevoked} />);
 
-    await user.click(await screen.findByRole("button", { name: "Revogar convite de ma***@clinicachang.local" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Revogar convite de ma***@clinicachang.local" }),
+    );
     expect(api.deleted).toEqual([]);
-    await user.click(screen.getByRole("button", { name: "Confirmar revogação de ma***@clinicachang.local" }));
+    await user.click(
+      screen.getByRole("button", { name: "Confirmar revogação de ma***@clinicachang.local" }),
+    );
 
-    expect((await screen.findByRole("status")).textContent).toBe("Convite revogado; o código não funciona mais.");
+    expect((await screen.findByRole("status")).textContent).toBe(
+      "Convite revogado; o código não funciona mais.",
+    );
     expect(api.deleted).toEqual(["01900000-0000-7000-8000-0000000000a1"]);
     expect(screen.queryByText("ma***@clinicachang.local")).toBeNull();
     expect(onRevoked).toHaveBeenCalledTimes(1);

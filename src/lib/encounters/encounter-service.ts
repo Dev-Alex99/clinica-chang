@@ -52,10 +52,7 @@ const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const uuidSchema = z.string().uuid();
 
 export const listEncountersFilterSchema = z.object({
-  date: z
-    .string()
-    .regex(ISO_DATE_REGEX, "Data deve estar no formato AAAA-MM-DD.")
-    .optional(),
+  date: z.string().regex(ISO_DATE_REGEX, "Data deve estar no formato AAAA-MM-DD.").optional(),
   status: z.enum(ENCOUNTER_STATUSES).optional(),
   professionalId: z.string().uuid().optional(),
   mineOnly: z.boolean().optional(),
@@ -74,8 +71,7 @@ export const checkInEncounterInputSchema = z
     queueNumber: z.string().trim().min(1).max(16).optional(),
   })
   .superRefine((data, ctx) => {
-    const hasAppointment =
-      data.appointmentId !== undefined && data.appointmentId !== null;
+    const hasAppointment = data.appointmentId !== undefined && data.appointmentId !== null;
     if (!hasAppointment) {
       if (data.patientId === undefined) {
         ctx.addIssue({
@@ -267,10 +263,7 @@ export async function listEncounters(
   const targetDate = filters.date ?? formatDateInClinicTimezone(new Date());
   const { start, nextDayStart } = getBahiaDayBounds(targetDate);
 
-  const conditions = [
-    gte(encounters.checkedInAt, start),
-    lt(encounters.checkedInAt, nextDayStart),
-  ];
+  const conditions = [gte(encounters.checkedInAt, start), lt(encounters.checkedInAt, nextDayStart)];
 
   if (effectiveProfessionalId !== undefined) {
     conditions.push(eq(encounters.professionalId, effectiveProfessionalId));
@@ -387,10 +380,7 @@ export async function checkInEncounter(
           updatedAt: now,
         })
         .where(
-          and(
-            eq(appointments.id, appointment.id),
-            eq(appointments.version, appointment.version),
-          ),
+          and(eq(appointments.id, appointment.id), eq(appointments.version, appointment.version)),
         )
         .returning({ id: appointments.id });
 
@@ -560,7 +550,10 @@ export async function reassignEncounter(
       );
     }
 
-    await assertReferencesInClinic(tx, { professionalId: input.professionalId, roomId: input.roomId });
+    await assertReferencesInClinic(tx, {
+      professionalId: input.professionalId,
+      roomId: input.roomId,
+    });
 
     const nextProfessionalId = input.professionalId ?? existing.professionalId;
     const nextRoomId = input.roomId ?? existing.roomId;
@@ -577,9 +570,7 @@ export async function reassignEncounter(
         version: sql`${encounters.version} + 1`,
         updatedAt: now,
       })
-      .where(
-        and(eq(encounters.id, existing.id), eq(encounters.version, input.version)),
-      )
+      .where(and(eq(encounters.id, existing.id), eq(encounters.version, input.version)))
       .returning();
 
     if (updated === undefined) {

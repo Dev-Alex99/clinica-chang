@@ -1,6 +1,11 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { clinicalRecordAddendums, clinicalRecords, examOrders, patientMedications } from "@/db/schema";
+import {
+  clinicalRecordAddendums,
+  clinicalRecords,
+  examOrders,
+  patientMedications,
+} from "@/db/schema";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { EncounterNotFoundError } from "@/lib/encounters/encounter-service";
@@ -26,16 +31,27 @@ import {
   ClinicalRecordNotFoundError,
   createClinicalRecord,
   getClinicalRecordById,
-
   listClinicalRecords,
   signClinicalRecord,
   updateClinicalRecord,
 } from "./clinical-service";
 import { createPatientCondition, listPatientConditions } from "./conditions-service";
-import { createExamOrder, ExamOrderNotFoundError, listExamOrders, updateExamOrder } from "./exam-orders-service";
-import { createPatientMedication, listPatientMedications, updatePatientMedication } from "./medications-service";
+import {
+  createExamOrder,
+  ExamOrderNotFoundError,
+  listExamOrders,
+  updateExamOrder,
+} from "./exam-orders-service";
+import {
+  createPatientMedication,
+  listPatientMedications,
+  updatePatientMedication,
+} from "./medications-service";
 
-const CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-clinical-tenancy" };
+const CLIENT_META: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-clinical-tenancy",
+};
 
 describe("The medical record of one clinic is invisible to every other clinic", () => {
   let databases: TestDatabases;
@@ -76,20 +92,30 @@ describe("The medical record of one clinic is invisible to every other clinic", 
     const { id: recordId } = await createClinicalRecord(
       clinicA.scope,
       doctorOfA,
-      { encounterId, subjective: "Cefaleia.", specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} } },
+      {
+        encounterId,
+        subjective: "Cefaleia.",
+        specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} },
+      },
       CLIENT_META,
     );
     const before = await recordRow(recordId);
 
-    await expect(getClinicalRecordById(clinicB.scope, doctorOfB, recordId, CLIENT_META)).rejects.toBeInstanceOf(
-      ClinicalRecordNotFoundError,
-    );
     await expect(
-      updateClinicalRecord(clinicB.scope, doctorOfB, recordId, { subjective: "Alterado por outra clínica." }, CLIENT_META),
+      getClinicalRecordById(clinicB.scope, doctorOfB, recordId, CLIENT_META),
     ).rejects.toBeInstanceOf(ClinicalRecordNotFoundError);
-    await expect(signClinicalRecord(clinicB.scope, doctorOfB, recordId, CLIENT_META)).rejects.toBeInstanceOf(
-      ClinicalRecordNotFoundError,
-    );
+    await expect(
+      updateClinicalRecord(
+        clinicB.scope,
+        doctorOfB,
+        recordId,
+        { subjective: "Alterado por outra clínica." },
+        CLIENT_META,
+      ),
+    ).rejects.toBeInstanceOf(ClinicalRecordNotFoundError);
+    await expect(
+      signClinicalRecord(clinicB.scope, doctorOfB, recordId, CLIENT_META),
+    ).rejects.toBeInstanceOf(ClinicalRecordNotFoundError);
     await expect(
       addClinicalRecordAddendum(
         clinicB.scope,
@@ -118,7 +144,10 @@ describe("The medical record of one clinic is invisible to every other clinic", 
     const error = await createClinicalRecord(
       clinicB.scope,
       doctorOfB,
-      { encounterId: graphA.encounterId, specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} } },
+      {
+        encounterId: graphA.encounterId,
+        specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} },
+      },
       CLIENT_META,
     ).then(
       () => null,
@@ -150,15 +179,21 @@ describe("The medical record of one clinic is invisible to every other clinic", 
       CLIENT_META,
     );
 
-    await expect(listPatientConditions(clinicB.scope, doctorOfB, patientOfA, CLIENT_META)).rejects.toBeInstanceOf(
-      PatientNotFoundError,
-    );
     await expect(
-      createPatientCondition(clinicB.scope, doctorOfB, patientOfA, { description: "Asma brônquica" }, CLIENT_META),
+      listPatientConditions(clinicB.scope, doctorOfB, patientOfA, CLIENT_META),
     ).rejects.toBeInstanceOf(PatientNotFoundError);
-    await expect(listPatientMedications(clinicB.scope, doctorOfB, patientOfA, CLIENT_META)).rejects.toBeInstanceOf(
-      PatientNotFoundError,
-    );
+    await expect(
+      createPatientCondition(
+        clinicB.scope,
+        doctorOfB,
+        patientOfA,
+        { description: "Asma brônquica" },
+        CLIENT_META,
+      ),
+    ).rejects.toBeInstanceOf(PatientNotFoundError);
+    await expect(
+      listPatientMedications(clinicB.scope, doctorOfB, patientOfA, CLIENT_META),
+    ).rejects.toBeInstanceOf(PatientNotFoundError);
     await expect(
       updatePatientMedication(
         clinicB.scope,
@@ -202,10 +237,18 @@ describe("The medical record of one clinic is invisible to every other clinic", 
     );
     const secretaryOfB = secretaryActor(await clinicB.fixtures.user());
 
-    const listedInB = await listReferrals(clinicB.scope, secretaryOfB, { kind: "RETURN_SUGGESTION" });
+    const listedInB = await listReferrals(clinicB.scope, secretaryOfB, {
+      kind: "RETURN_SUGGESTION",
+    });
     expect(listedInB.some((item) => item.id === referral.id)).toBe(false);
     await expect(
-      resolveReferral(clinicB.scope, secretaryOfB, referral.id, { status: "SCHEDULED" }, CLIENT_META),
+      resolveReferral(
+        clinicB.scope,
+        secretaryOfB,
+        referral.id,
+        { status: "SCHEDULED" },
+        CLIENT_META,
+      ),
     ).rejects.toBeInstanceOf(ReferralNotFoundError);
   });
 
@@ -232,9 +275,9 @@ describe("The medical record of one clinic is invisible to every other clinic", 
     );
 
     expect(await listTemplates(clinicB.scope, inB)).toEqual([]);
-    await expect(deleteTemplate(clinicB.scope, inB, template.id, CLIENT_META)).rejects.toBeInstanceOf(
-      ClinicalTemplateNotFoundError,
-    );
+    await expect(
+      deleteTemplate(clinicB.scope, inB, template.id, CLIENT_META),
+    ).rejects.toBeInstanceOf(ClinicalTemplateNotFoundError);
     expect((await listTemplates(clinicA.scope, inA)).map((item) => item.id)).toEqual([template.id]);
   });
 });

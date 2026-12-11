@@ -15,9 +15,7 @@ const RETRY_MS = 30_000;
 const LEAVE_MESSAGE = "Há alterações ainda não salvas. Sair desta página mesmo assim?";
 
 export function outcomeForStatus(status: number): PersistOutcome {
-  return status === 401 || status === 408 || status === 429 || status >= 500
-    ? "retry"
-    : "rejected";
+  return status === 401 || status === 408 || status === 429 || status >= 500 ? "retry" : "rejected";
 }
 
 interface DraftAutosaveOptions {

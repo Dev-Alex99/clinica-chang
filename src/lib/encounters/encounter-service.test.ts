@@ -341,12 +341,7 @@ describe("encounter-service integration tests (clinica_chang_test)", () => {
     const encounterAudits = await db
       .select({ action: auditLogs.action })
       .from(auditLogs)
-      .where(
-        and(
-          eq(auditLogs.resourceType, "encounter"),
-          eq(auditLogs.resourceId, checkedIn.id),
-        ),
-      );
+      .where(and(eq(auditLogs.resourceType, "encounter"), eq(auditLogs.resourceId, checkedIn.id)));
     expect(encounterAudits).toHaveLength(4);
     expect(encounterAudits.map((row) => row.action)).toEqual([
       "ENCOUNTER_CHECK_IN",
@@ -423,8 +418,7 @@ describe("encounter-service integration tests (clinica_chang_test)", () => {
 
     // Verify ENCOUNTER_REASSIGNED notification contains previousProfessionalId
     const reassignNotif = receivedNotifications.find(
-      (evt) =>
-        evt.encounterId === reassigned.id && evt.type === "ENCOUNTER_REASSIGNED",
+      (evt) => evt.encounterId === reassigned.id && evt.type === "ENCOUNTER_REASSIGNED",
     );
     expect(reassignNotif).toBeDefined();
     expect(reassignNotif?.professionalId).toBe(doctor2ProfId);
@@ -454,7 +448,13 @@ describe("encounter-service integration tests (clinica_chang_test)", () => {
       hold: (tx) => lockEncounter(tx, enc.id),
       racers: [
         () =>
-          transitionEncounter(legacyClinicScope(db), secretary1Actor, enc.id, { targetStatus: "CALLED", version: 1 }, CLIENT_META),
+          transitionEncounter(
+            legacyClinicScope(db),
+            secretary1Actor,
+            enc.id,
+            { targetStatus: "CALLED", version: 1 },
+            CLIENT_META,
+          ),
         () =>
           transitionEncounter(
             legacyClinicScope(db),
@@ -572,7 +572,9 @@ describe("encounter-service integration tests (clinica_chang_test)", () => {
       CLIENT_META,
     );
 
-    const checkInOption = AUDIT_ACTION_OPTIONS.find((option) => option.label === "Check-in realizado");
+    const checkInOption = AUDIT_ACTION_OPTIONS.find(
+      (option) => option.label === "Check-in realizado",
+    );
     const statusChangeOption = AUDIT_ACTION_OPTIONS.find(
       (option) => option.label === "Status de atendimento alterado",
     );
@@ -582,11 +584,11 @@ describe("encounter-service integration tests (clinica_chang_test)", () => {
       return;
     }
 
-    const checkInResult = await listAuditLogs(
-      createTenantScope(LEGACY_CLINIC_ID, db),
-      adminActor,
-      { action: checkInOption.value, resourceType: "encounter", limit: 200 },
-    );
+    const checkInResult = await listAuditLogs(createTenantScope(LEGACY_CLINIC_ID, db), adminActor, {
+      action: checkInOption.value,
+      resourceType: "encounter",
+      limit: 200,
+    });
     expect(checkInResult.items.some((item) => item.resourceId === checkedIn.id)).toBe(true);
 
     const statusChangeResult = await listAuditLogs(

@@ -68,11 +68,7 @@ export const DOCUMENT_TITLE_PT: Readonly<Record<ClinicalDocumentType, string>> =
 };
 
 export type PrescriptionUsageType = "USO_INTERNO" | "USO_EXTERNO";
-export type MedicalCertificateKind =
-  | "AFASTAMENTO"
-  | "COMPARECIMENTO"
-  | "ACOMPANHAMENTO"
-  | "SAUDE";
+export type MedicalCertificateKind = "AFASTAMENTO" | "COMPARECIMENTO" | "ACOMPANHAMENTO" | "SAUDE";
 
 export type PdfPrescriptionItem = PdfPrescriptionItemLine;
 
@@ -175,7 +171,9 @@ export function resolveDocumentTitlePt(
   return DOCUMENT_TITLE_PT[documentType];
 }
 
-function formatPatientAddressPtBr(patient: RenderClinicalDocumentPdfInput["patient"]): string | null {
+function formatPatientAddressPtBr(
+  patient: RenderClinicalDocumentPdfInput["patient"],
+): string | null {
   const street = patient.addressStreet?.trim() ?? "";
   const number = patient.addressNumber?.trim() ?? "";
   const complement = patient.addressComplement?.trim() ?? "";
@@ -596,16 +594,13 @@ function drawHeader(
   });
 
   // Specialties line
-  page.drawText(
-    sanitizeWinAnsi("Medicina  •  Ultrassonografia  •  Alergologia  •  Psicologia"),
-    {
-      x: textStartX,
-      y: PAGE_HEIGHT - 48,
-      size: 8.5,
-      font: fontRegular,
-      color: BRAND_AQUA,
-    },
-  );
+  page.drawText(sanitizeWinAnsi("Medicina  •  Ultrassonografia  •  Alergologia  •  Psicologia"), {
+    x: textStartX,
+    y: PAGE_HEIGHT - 48,
+    size: 8.5,
+    font: fontRegular,
+    color: BRAND_AQUA,
+  });
 
   // Legal / contact metadata lines under brand name (wrapped so long addresses never clip)
   let legalY = PAGE_HEIGHT - 63;
@@ -719,7 +714,10 @@ export async function renderClinicalDocumentPdfBytes(
     input.payload.prescriptionCategory,
   );
   const vias = resolveDocumentVias(prescriptionCategory);
-  const validityNotice = prescriptionValidityNotice(prescriptionCategory, input.payload.continuousUse);
+  const validityNotice = prescriptionValidityNotice(
+    prescriptionCategory,
+    input.payload.continuousUse,
+  );
 
   const createNewPage = (): { page: PDFPage; cursorY: number } => {
     const page = pdfDoc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
@@ -740,15 +738,14 @@ export async function renderClinicalDocumentPdfBytes(
     input.documentType === "PRESCRIPTION" ||
     input.documentType === "ULTRASOUND_REPORT" ||
     input.documentType === "ANAPHYLAXIS_ACTION_PLAN";
-  const computedAge = showAgeAndSex ? computeAgePtBr(input.patient.birthDate, input.issuedAt) : null;
+  const computedAge = showAgeAndSex
+    ? computeAgePtBr(input.patient.birthDate, input.issuedAt)
+    : null;
   const formattedSex = showAgeAndSex ? formatBiologicalSexPtBr(input.patient.biologicalSex) : null;
   const patientAddress =
     input.documentType === "PRESCRIPTION" ? formatPatientAddressPtBr(input.patient) : null;
 
-  const patientMetaLineParts = [
-    `CPF: ${cpfFormatted}`,
-    `Data de Nascimento: ${birthFormatted}`,
-  ];
+  const patientMetaLineParts = [`CPF: ${cpfFormatted}`, `Data de Nascimento: ${birthFormatted}`];
   if (showAgeAndSex) {
     if (computedAge !== null) {
       patientMetaLineParts.push(`Idade: ${computedAge}`);
@@ -979,16 +976,13 @@ export async function renderClinicalDocumentPdfBytes(
         borderWidth: 0.8,
       });
 
-      page.drawText(
-        sanitizeWinAnsi(`CID-10: ${input.payload.cid10Code.trim().toUpperCase()}`),
-        {
-          x: MARGIN_X + 12,
-          y: cursorY - 18,
-          size: 10,
-          font: fontBold,
-          color: BRAND_NAVY,
-        },
-      );
+      page.drawText(sanitizeWinAnsi(`CID-10: ${input.payload.cid10Code.trim().toUpperCase()}`), {
+        x: MARGIN_X + 12,
+        y: cursorY - 18,
+        size: 10,
+        font: fontBold,
+        color: BRAND_NAVY,
+      });
 
       let authY = cursorY - 33;
       for (const line of authLines) {
@@ -1181,7 +1175,10 @@ export async function renderClinicalDocumentPdfBytes(
     }
   }
 
-  await appendReportImagePages(pdfDoc, input.reportImages ?? [], createNewPage, { regular: fontRegular, bold: fontBold });
+  await appendReportImagePages(pdfDoc, input.reportImages ?? [], createNewPage, {
+    regular: fontRegular,
+    bold: fontBold,
+  });
 
   // Render footers with page counts across all pages
   const totalPages = pages.length;

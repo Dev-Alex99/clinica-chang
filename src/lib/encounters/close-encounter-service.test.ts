@@ -5,7 +5,11 @@ import { z } from "zod";
 import { auditLogs } from "@/db/schema";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import type { AuthActor } from "@/lib/auth/roles";
-import { ClinicalRecordStaleError, getClinicalRecordById, updateClinicalRecord } from "@/lib/clinical/clinical-service";
+import {
+  ClinicalRecordStaleError,
+  getClinicalRecordById,
+  updateClinicalRecord,
+} from "@/lib/clinical/clinical-service";
 import { getPatientSummary } from "@/lib/clinical/patient-summary-service";
 import { listReferrals } from "@/lib/referrals/referral-service";
 import {
@@ -28,7 +32,10 @@ import type { QueueEventPayload } from "./sse-hub";
 
 const viaMetadataSchema = z.object({ via: z.string().optional() });
 
-const CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-close-encounter" };
+const CLIENT_META: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-close-encounter",
+};
 
 async function rejection(attempt: Promise<unknown>): Promise<unknown> {
   return attempt.then(
@@ -51,7 +58,10 @@ describe("closeEncounter: Assinar, finalizar e chamar próximo (spec 03, D10, ti
     await databases.end();
   });
 
-  async function viaOf(resourceId: string, action: "CLINICAL_RECORD_SIGNED" | "ENCOUNTER_STATUS_CHANGE"): Promise<unknown[]> {
+  async function viaOf(
+    resourceId: string,
+    action: "CLINICAL_RECORD_SIGNED" | "ENCOUNTER_STATUS_CHANGE",
+  ): Promise<unknown[]> {
     const rows = await databases.owner
       .select({ metadata: auditLogs.metadata })
       .from(auditLogs)
@@ -85,25 +95,42 @@ describe("closeEncounter: Assinar, finalizar e chamar próximo (spec 03, D10, ti
       patientDisplayName: "Paciente de Teste",
     });
 
-    const record = await getClinicalRecordById(clinic.scope, consult.doctor, consult.graph.clinicalRecordId, CLIENT_META);
+    const record = await getClinicalRecordById(
+      clinic.scope,
+      consult.doctor,
+      consult.graph.clinicalRecordId,
+      CLIENT_META,
+    );
     expect(record.status).toBe("SIGNED");
 
     const secretary = secretaryActor(await clinic.fixtures.user({ roles: ["SECRETARY"] }));
     const suggestions = await listReferrals(clinic.scope, secretary, { kind: "RETURN_SUGGESTION" });
-    expect(suggestions.filter((item) => item.sourceEncounterId === consult.graph.encounterId)).toEqual([
-      expect.objectContaining({ suggestedDays: 30, targetSpecialtyId: consult.graph.specialtyId, status: "PENDING" }),
+    expect(
+      suggestions.filter((item) => item.sourceEncounterId === consult.graph.encounterId),
+    ).toEqual([
+      expect.objectContaining({
+        suggestedDays: 30,
+        targetSpecialtyId: consult.graph.specialtyId,
+        status: "PENDING",
+      }),
     ]);
 
     const summary = await getPatientSummary(clinic.scope, consult.doctor, consult.graph.patientId, {
       encounterId: consult.graph.encounterId,
     });
-    expect(summary.medical?.activeProblems).toContainEqual(expect.objectContaining({ code: CLOSE_TEST_CID }));
+    expect(summary.medical?.activeProblems).toContainEqual(
+      expect.objectContaining({ code: CLOSE_TEST_CID }),
+    );
 
     const queue = await listEncounters(clinic.scope, consult.doctor, {});
     expect(queue.find((item) => item.id === priority)?.status).toBe("CALLED");
 
-    expect(await viaOf(consult.graph.clinicalRecordId, "CLINICAL_RECORD_SIGNED")).toEqual(["ONE_CLICK_CLOSE"]);
-    expect(await viaOf(consult.graph.encounterId, "ENCOUNTER_STATUS_CHANGE")).toContain("ONE_CLICK_CLOSE");
+    expect(await viaOf(consult.graph.clinicalRecordId, "CLINICAL_RECORD_SIGNED")).toEqual([
+      "ONE_CLICK_CLOSE",
+    ]);
+    expect(await viaOf(consult.graph.encounterId, "ENCOUNTER_STATUS_CHANGE")).toContain(
+      "ONE_CLICK_CLOSE",
+    );
   });
 
   async function suggestionsOf(encounterId: string): Promise<readonly unknown[]> {
@@ -121,7 +148,13 @@ describe("closeEncounter: Assinar, finalizar e chamar próximo (spec 03, D10, ti
     const consult = await consultInProgress(clinic, CLIENT_META);
     const waiting = await waitingPatient(clinic, databases, consult.graph);
     // The draft was saved again in another window after the doctor reviewed it.
-    await updateClinicalRecord(clinic.scope, consult.doctor, consult.graph.clinicalRecordId, { plan: "Repouso." }, CLIENT_META);
+    await updateClinicalRecord(
+      clinic.scope,
+      consult.doctor,
+      consult.graph.clinicalRecordId,
+      { plan: "Repouso." },
+      CLIENT_META,
+    );
 
     const error = await rejection(
       closeEncounter(
@@ -140,7 +173,12 @@ describe("closeEncounter: Assinar, finalizar e chamar próximo (spec 03, D10, ti
     );
 
     expect(error).toBeInstanceOf(ClinicalRecordStaleError);
-    const record = await getClinicalRecordById(clinic.scope, consult.doctor, consult.graph.clinicalRecordId, CLIENT_META);
+    const record = await getClinicalRecordById(
+      clinic.scope,
+      consult.doctor,
+      consult.graph.clinicalRecordId,
+      CLIENT_META,
+    );
     expect(record.status).toBe("DRAFT");
     expect(await suggestionsOf(consult.graph.encounterId)).toEqual([]);
     expect(await statusOf(consult.graph.encounterId, consult.doctor)).toBe("IN_PROGRESS");
@@ -176,7 +214,10 @@ describe("closeEncounter: Assinar, finalizar e chamar próximo (spec 03, D10, ti
     const doctorA = await consultInProgress(clinic, CLIENT_META);
     const doctorB = await consultInProgress(clinic, CLIENT_META);
     const secondOfA = await secondConsultOf(clinic, doctorA, CLIENT_META);
-    const waitingA = [await waitingPatient(clinic, databases, doctorA.graph), await waitingPatient(clinic, databases, doctorA.graph)];
+    const waitingA = [
+      await waitingPatient(clinic, databases, doctorA.graph),
+      await waitingPatient(clinic, databases, doctorA.graph),
+    ];
     const waitingB = await waitingPatient(clinic, databases, doctorB.graph);
 
     const close = (consult: ConsultInProgress) =>
@@ -194,9 +235,15 @@ describe("closeEncounter: Assinar, finalizar e chamar próximo (spec 03, D10, ti
         CLIENT_META,
       );
 
-    const [first, second, third] = await Promise.all([close(doctorA), close(secondOfA), close(doctorB)]);
+    const [first, second, third] = await Promise.all([
+      close(doctorA),
+      close(secondOfA),
+      close(doctorB),
+    ]);
 
-    const calledByA = [first.nextCalled?.encounterId, second.nextCalled?.encounterId].filter((id) => id !== undefined);
+    const calledByA = [first.nextCalled?.encounterId, second.nextCalled?.encounterId].filter(
+      (id) => id !== undefined,
+    );
     expect(calledByA).toHaveLength(1);
     expect(waitingA).toContain(calledByA[0]);
     expect(third.nextCalled?.encounterId).toBe(waitingB);
@@ -205,7 +252,10 @@ describe("closeEncounter: Assinar, finalizar e chamar próximo (spec 03, D10, ti
   it("calls nobody while the doctor already has a called patient, even when two closes queue at once (review I6)", async () => {
     const consult = await consultInProgress(clinic, CLIENT_META);
     const secondConsult = await secondConsultOf(clinic, consult, CLIENT_META);
-    const waiting = [await waitingPatient(clinic, databases, consult.graph), await waitingPatient(clinic, databases, consult.graph)];
+    const waiting = [
+      await waitingPatient(clinic, databases, consult.graph),
+      await waitingPatient(clinic, databases, consult.graph),
+    ];
     const close = (target: ConsultInProgress) =>
       closeEncounter(
         clinic.scope,
@@ -244,7 +294,11 @@ describe("closeEncounter: Assinar, finalizar e chamar próximo (spec 03, D10, ti
       const heard = new Promise<QueueEventPayload>((resolve) => {
         listener.on("notification", (message) => {
           const event = queueEventPayloadSchema.safeParse(JSON.parse(message.payload ?? "null"));
-          if (event.success && event.data.encounterId === consult.graph.encounterId && event.data.status === "FINISHED") {
+          if (
+            event.success &&
+            event.data.encounterId === consult.graph.encounterId &&
+            event.data.status === "FINISHED"
+          ) {
             resolve(event.data);
           }
         });
@@ -266,7 +320,9 @@ describe("closeEncounter: Assinar, finalizar e chamar próximo (spec 03, D10, ti
 
       const event = await heard;
       expect(event).toMatchObject({ type: "ENCOUNTER_UPDATED", clinicId: clinic.clinicId });
-      expect(await suggestionsOf(consult.graph.encounterId)).toEqual([expect.objectContaining({ suggestedDays: 45 })]);
+      expect(await suggestionsOf(consult.graph.encounterId)).toEqual([
+        expect.objectContaining({ suggestedDays: 45 }),
+      ]);
     } finally {
       await listener.end();
     }

@@ -11,15 +11,16 @@ import { storedPrescriptionDurationSchema } from "@/lib/documents/prescription-p
 export type TemplateDomain = "MEDICAL" | "PSYCHOLOGY";
 
 /** Which council's domain each category belongs to: doctors (CRM) or psychologists (CRP). */
-export const TEMPLATE_CATEGORY_DOMAIN: Readonly<Record<ClinicalTemplateCategory, TemplateDomain>> = {
-  PRESCRIPTION: "MEDICAL",
-  PRESCRIPTION_ITEM: "MEDICAL",
-  EXAM_REQUEST: "MEDICAL",
-  MEDICAL_CERTIFICATE: "MEDICAL",
-  ULTRASOUND_REPORT: "MEDICAL",
-  SOAP_SNIPPET: "MEDICAL",
-  PSYCHOLOGY_SESSION: "PSYCHOLOGY",
-};
+export const TEMPLATE_CATEGORY_DOMAIN: Readonly<Record<ClinicalTemplateCategory, TemplateDomain>> =
+  {
+    PRESCRIPTION: "MEDICAL",
+    PRESCRIPTION_ITEM: "MEDICAL",
+    EXAM_REQUEST: "MEDICAL",
+    MEDICAL_CERTIFICATE: "MEDICAL",
+    ULTRASOUND_REPORT: "MEDICAL",
+    SOAP_SNIPPET: "MEDICAL",
+    PSYCHOLOGY_SESSION: "PSYCHOLOGY",
+  };
 
 /** Display order of the categories, as "Meus modelos" groups them. */
 const CATEGORY_ORDER: readonly ClinicalTemplateCategory[] = [
@@ -56,7 +57,11 @@ function contentObject<T extends z.ZodRawShape>(shape: T) {
 }
 
 function optionalText(maxLength: number) {
-  return z.string().trim().max(maxLength, `O texto deve ter no máximo ${maxLength} caracteres.`).optional();
+  return z
+    .string()
+    .trim()
+    .max(maxLength, `O texto deve ter no máximo ${maxLength} caracteres.`)
+    .optional();
 }
 
 /** Free text of every document form: the title and general instructions the panel keeps. */
@@ -90,7 +95,9 @@ export type TemplatePrescriptionItem = z.infer<typeof templatePrescriptionItemSc
 const prescriptionKitContentSchema = contentObject({
   ...documentFormShape,
   items: z
-    .array(templatePrescriptionItemSchema, { required_error: "O kit de receita precisa de ao menos um medicamento." })
+    .array(templatePrescriptionItemSchema, {
+      required_error: "O kit de receita precisa de ao menos um medicamento.",
+    })
     .min(1, "O kit de receita precisa de ao menos um medicamento.")
     .max(50, "O kit de receita pode ter no máximo 50 medicamentos."),
   prescriptionCategory: z.enum(PRESCRIPTION_CATEGORIES).optional(),
@@ -117,7 +124,10 @@ export const soapSnippetContentSchema = contentObject({
 
 const examRequestContentSchema = contentObject({
   ...documentFormShape,
-  exams: z.array(z.string().trim().min(1).max(300)).max(100, "O modelo pode ter no máximo 100 exames.").default([]),
+  exams: z
+    .array(z.string().trim().min(1).max(300))
+    .max(100, "O modelo pode ter no máximo 100 exames.")
+    .default([]),
 }).refine((content) => content.exams.length > 0 || (content.body ?? "").length > 0, {
   message: "Inclua ao menos um exame no modelo.",
 });
@@ -125,7 +135,11 @@ const examRequestContentSchema = contentObject({
 const medicalCertificateContentSchema = contentObject({
   ...documentFormShape,
   certificateKind: z.enum(["AFASTAMENTO", "COMPARECIMENTO", "ACOMPANHAMENTO", "SAUDE"]).optional(),
-  daysOff: z.string().trim().regex(/^\d{0,3}$/, "Dias de afastamento inválidos.").optional(),
+  daysOff: z
+    .string()
+    .trim()
+    .regex(/^\d{0,3}$/, "Dias de afastamento inválidos.")
+    .optional(),
   purpose: optionalText(500),
   includeCid10: z.boolean().optional(),
 });
@@ -136,7 +150,11 @@ const ultrasoundReportContentSchema = contentObject({
    * The exam definition (spec 04, D8) the template applies over in the USG report: its findings
    * ("Região: texto") fill the regions of that exam type and its impression the impression.
    */
-  examTemplateKey: z.string().trim().regex(/^[a-z][a-z0-9_]{1,59}$/, "Tipo de exame inválido.").optional(),
+  examTemplateKey: z
+    .string()
+    .trim()
+    .regex(/^[a-z][a-z0-9_]{1,59}$/, "Tipo de exame inválido.")
+    .optional(),
   examTitle: optionalText(200),
   equipment: optionalText(200),
   clinicalIndication: optionalText(2000),
@@ -163,14 +181,15 @@ export const PSYCHOLOGY_SESSION_TEXT_FIELDS = [
 ] as const;
 export type PsychologySessionTextField = (typeof PSYCHOLOGY_SESSION_TEXT_FIELDS)[number];
 
-export const PSYCHOLOGY_SESSION_FIELD_LABELS: Readonly<Record<PsychologySessionTextField, string>> = {
-  demandOrComplaint: "Demanda ou queixa principal",
-  sessionEvolution: "Evolução da sessão",
-  therapeuticPlan: "Plano terapêutico",
-  interventions: "Intervenções",
-  riskAssessment: "Avaliação de risco",
-  nextSessionFocus: "Foco da próxima sessão",
-};
+export const PSYCHOLOGY_SESSION_FIELD_LABELS: Readonly<Record<PsychologySessionTextField, string>> =
+  {
+    demandOrComplaint: "Demanda ou queixa principal",
+    sessionEvolution: "Evolução da sessão",
+    therapeuticPlan: "Plano terapêutico",
+    interventions: "Intervenções",
+    riskAssessment: "Avaliação de risco",
+    nextSessionFocus: "Foco da próxima sessão",
+  };
 
 const psychologySessionContentSchema = contentObject({
   fields: z.object({
@@ -190,7 +209,10 @@ export const templateContentSchema = z.discriminatedUnion("category", [
   z.object({ category: z.literal("PRESCRIPTION"), content: prescriptionKitContentSchema }),
   z.object({ category: z.literal("PRESCRIPTION_ITEM"), content: prescriptionItemContentSchema }),
   z.object({ category: z.literal("EXAM_REQUEST"), content: examRequestContentSchema }),
-  z.object({ category: z.literal("MEDICAL_CERTIFICATE"), content: medicalCertificateContentSchema }),
+  z.object({
+    category: z.literal("MEDICAL_CERTIFICATE"),
+    content: medicalCertificateContentSchema,
+  }),
   z.object({ category: z.literal("ULTRASOUND_REPORT"), content: ultrasoundReportContentSchema }),
   z.object({ category: z.literal("SOAP_SNIPPET"), content: soapSnippetContentSchema }),
   z.object({ category: z.literal("PSYCHOLOGY_SESSION"), content: psychologySessionContentSchema }),
@@ -208,7 +230,10 @@ export type TemplateContentResult =
   | { readonly ok: false; readonly message: string };
 
 /** Validates `content` against the shape of `category`; the message is the first pt-BR issue. */
-export function parseTemplateContent(category: ClinicalTemplateCategory, content: unknown): TemplateContentResult {
+export function parseTemplateContent(
+  category: ClinicalTemplateCategory,
+  content: unknown,
+): TemplateContentResult {
   const parsed = templateContentSchema.safeParse({ category, content });
   if (parsed.success) {
     return { ok: true, content: parsed.data.content };

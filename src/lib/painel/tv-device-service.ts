@@ -169,7 +169,6 @@ function generateRawDeviceToken(): string {
   return randomBytes(TV_DEVICE_TOKEN_BYTES).toString("base64url");
 }
 
-
 const UNIQUE_VIOLATION = "23505";
 
 function resolvePrimaryActorRole(actor: AuthActor): string {
@@ -182,17 +181,13 @@ function resolvePrimaryActorRole(actor: AuthActor): string {
   return actor.roles[0] ?? "UNKNOWN";
 }
 
-function assertCanManageTvDevices(
-  actor: AuthActor,
-  action: "read" | "update" | "delete",
-): void {
+function assertCanManageTvDevices(actor: AuthActor, action: "read" | "update" | "delete"): void {
   if (actor.isActive === false || !hasAnyRole(actor, TV_ADMIN_ROLES)) {
     throw new AuthorizationError({
       actorId: actor.userId,
       resource: "clinic_config",
       action,
-      userMessagePtBr:
-        "Apenas a recepção ou administração podem gerenciar TVs do painel.",
+      userMessagePtBr: "Apenas a recepção ou administração podem gerenciar TVs do painel.",
     });
   }
 }
@@ -213,7 +208,6 @@ export function getTvDeviceCookieOptions(): {
   };
 }
 
-
 /**
  * Creates a pairing request with an unambiguous 6-char code (displayed as `XXX-XXX`) and a
  * 256-bit opaque device token stored only as SHA-256. The request belongs to no clinic yet: it
@@ -226,7 +220,9 @@ export async function requestTvPairing(
   const expiresAt = new Date(now.getTime() + TV_PAIRING_TTL_MS);
   await database
     .delete(tvPairingRequests)
-    .where(lt(tvPairingRequests.expiresAt, new Date(now.getTime() - PAIRING_REQUEST_PRUNE_GRACE_MS)));
+    .where(
+      lt(tvPairingRequests.expiresAt, new Date(now.getTime() - PAIRING_REQUEST_PRUNE_GRACE_MS)),
+    );
 
   for (let attempt = 0; attempt < MAX_PAIRING_CODE_ATTEMPTS; attempt += 1) {
     const id = generateUuidV7();
@@ -248,7 +244,10 @@ export async function requestTvPairing(
         expiresAt,
       };
     } catch (error: unknown) {
-      if (extractPgErrorCode(error) === UNIQUE_VIOLATION && attempt < MAX_PAIRING_CODE_ATTEMPTS - 1) {
+      if (
+        extractPgErrorCode(error) === UNIQUE_VIOLATION &&
+        attempt < MAX_PAIRING_CODE_ATTEMPTS - 1
+      ) {
         continue;
       }
       throw error;

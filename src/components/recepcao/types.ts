@@ -270,9 +270,7 @@ export const RACE_COLOR_LABELS: Readonly<Record<RaceColor, string>> = {
   UNINFORMED: "Não informada",
 };
 
-export const CLINICAL_DOCUMENT_TYPE_LABELS: Readonly<
-  Record<ClinicalDocumentType, string>
-> = {
+export const CLINICAL_DOCUMENT_TYPE_LABELS: Readonly<Record<ClinicalDocumentType, string>> = {
   PRESCRIPTION: "Receituário",
   MEDICAL_CERTIFICATE: "Atestado Médico",
   REFERRAL: "Encaminhamento",

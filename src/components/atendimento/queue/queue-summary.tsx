@@ -6,7 +6,12 @@ export interface QueueSummaryPillsProps {
 }
 
 /** The four counters of today's queue in the header strip. */
-export function QueueSummaryPills({ waiting, called, inProgress, finished }: QueueSummaryPillsProps) {
+export function QueueSummaryPills({
+  waiting,
+  called,
+  inProgress,
+  finished,
+}: QueueSummaryPillsProps) {
   return (
     <section aria-label="Resumo da fila de hoje" className="flex flex-wrap items-center gap-1.5">
       <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C3E7EC] bg-[#F4FAFB] px-2.5 py-1 text-xs font-medium text-[#263547]">
@@ -37,7 +42,12 @@ export interface NewArrivalBannerProps {
 }
 
 /** Polite announcement of a patient who just joined the queue. */
-export function NewArrivalBanner({ patientDisplayName, queueNumber, roomName, onDismiss }: NewArrivalBannerProps) {
+export function NewArrivalBanner({
+  patientDisplayName,
+  queueNumber,
+  roomName,
+  onDismiss,
+}: NewArrivalBannerProps) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#C3E7EC] bg-[#E6F6F8] px-4 py-2.5 text-xs text-[#263547] shadow-2xs">
       <div className="flex items-center gap-2">

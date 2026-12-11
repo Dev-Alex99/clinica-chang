@@ -20,10 +20,19 @@ const clientMeta: RequestClientMetadata = {
 };
 
 function actorOf(userId: string, role: Role): AuthActor {
-  return { userId, roles: [role], isActive: true, professionalId: null, councilType: null, councilNumber: null };
+  return {
+    userId,
+    roles: [role],
+    isActive: true,
+    professionalId: null,
+    councilType: null,
+    councilNumber: null,
+  };
 }
 
-function settingsInput(overrides: Partial<UpdateClinicSettingsInput> = {}): UpdateClinicSettingsInput {
+function settingsInput(
+  overrides: Partial<UpdateClinicSettingsInput> = {},
+): UpdateClinicSettingsInput {
   return {
     displayName: "Clínica Alfa",
     legalName: "Clínica Alfa Serviços Médicos Ltda",
@@ -85,7 +94,9 @@ describe("clinic settings: each clinic edits only its own legal and contact data
       verificationPrefix: prefix,
     });
     const branding = await clinicA.scope.run((tx) => getClinicBranding(tx));
-    expect(branding.address).toBe("Rua Roque Reinaldo, nº 11 - Bairro Ruy Falcão - Pau Brasil - BA - CEP 45890-000");
+    expect(branding.address).toBe(
+      "Rua Roque Reinaldo, nº 11 - Bairro Ruy Falcão - Pau Brasil - BA - CEP 45890-000",
+    );
     expect(branding.cnpj).toBe("51.534.778/0001-11");
     expect(await getClinicSettings(clinicB.scope, adminB)).toEqual(before);
 
@@ -93,7 +104,12 @@ describe("clinic settings: each clinic edits only its own legal and contact data
       tx
         .select({ id: auditLogs.id })
         .from(auditLogs)
-        .where(and(eq(auditLogs.actorId, adminA.userId), eq(auditLogs.action, "CLINIC_SETTINGS_UPDATED"))),
+        .where(
+          and(
+            eq(auditLogs.actorId, adminA.userId),
+            eq(auditLogs.action, "CLINIC_SETTINGS_UPDATED"),
+          ),
+        ),
     );
     expect(audited).toHaveLength(1);
   });
@@ -120,7 +136,12 @@ describe("clinic settings: each clinic edits only its own legal and contact data
     const prefixOfB = (await getClinicSettings(clinicB.scope, adminB)).verificationPrefix;
 
     await expect(
-      updateClinicSettings(clinicA.scope, adminA, settingsInput({ verificationPrefix: prefixOfB }), clientMeta),
+      updateClinicSettings(
+        clinicA.scope,
+        adminA,
+        settingsInput({ verificationPrefix: prefixOfB }),
+        clientMeta,
+      ),
     ).rejects.toBeInstanceOf(ClinicSettingsConflictError);
     expect((await getClinicSettings(clinicB.scope, adminB)).verificationPrefix).toBe(prefixOfB);
   });
@@ -136,7 +157,12 @@ describe("clinic settings: each clinic edits only its own legal and contact data
       clientMeta,
     );
     expect(disabled.receptionPreTriageEnabled).toBe(false);
-    const kept = await updateClinicSettings(clinicA.scope, adminA, settingsInput({ verificationPrefix: prefix }), clientMeta);
+    const kept = await updateClinicSettings(
+      clinicA.scope,
+      adminA,
+      settingsInput({ verificationPrefix: prefix }),
+      clientMeta,
+    );
     expect(kept.receptionPreTriageEnabled).toBe(false);
     expect((await getClinicSettings(clinicB.scope, adminB)).receptionPreTriageEnabled).toBe(true);
 
@@ -151,17 +177,28 @@ describe("clinic settings: each clinic edits only its own legal and contact data
 
   it("lets the reception read but not edit, and keeps doctors out", async () => {
     expect((await getClinicSettings(clinicA.scope, secretaryA)).clinicId).toBe(clinicA.clinicId);
-    await expect(getClinicSettings(clinicA.scope, doctorA)).rejects.toBeInstanceOf(AuthorizationError);
+    await expect(getClinicSettings(clinicA.scope, doctorA)).rejects.toBeInstanceOf(
+      AuthorizationError,
+    );
 
     await expect(
-      updateClinicSettings(clinicA.scope, secretaryA, settingsInput({ verificationPrefix: "ZZ" }), clientMeta),
-    ).rejects.toSatisfy((error: unknown) => error instanceof AuthorizationError && error.statusCode === 403);
+      updateClinicSettings(
+        clinicA.scope,
+        secretaryA,
+        settingsInput({ verificationPrefix: "ZZ" }),
+        clientMeta,
+      ),
+    ).rejects.toSatisfy(
+      (error: unknown) => error instanceof AuthorizationError && error.statusCode === 403,
+    );
 
     const denied = await clinicA.scope.run((tx) =>
       tx
         .select({ id: auditLogs.id })
         .from(auditLogs)
-        .where(and(eq(auditLogs.actorId, secretaryA.userId), eq(auditLogs.action, "ACCESS_DENIED"))),
+        .where(
+          and(eq(auditLogs.actorId, secretaryA.userId), eq(auditLogs.action, "ACCESS_DENIED")),
+        ),
     );
     expect(denied).toHaveLength(1);
   });

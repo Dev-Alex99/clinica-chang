@@ -50,24 +50,38 @@ export function MfaSettingsDialog({ onClose }: MfaSettingsDialogProps) {
   }, []);
 
   return (
-    <ModalDialog labelledBy={titleId} onClose={onClose} className="max-w-md rounded-2xl border-[#C3E7EC] p-6">
+    <ModalDialog
+      labelledBy={titleId}
+      onClose={onClose}
+      className="max-w-md rounded-2xl border-[#C3E7EC] p-6"
+    >
       <h2 id={titleId} className="text-lg font-bold text-[#263547]">
         Verificação em duas etapas
       </h2>
       <div className="mt-3">
         {loadError !== null && (
-          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-800">
+          <p
+            role="alert"
+            className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-800"
+          >
             {loadError}
           </p>
         )}
-        {status === null && loadError === null && <p className="text-sm text-slate-600">Carregando...</p>}
+        {status === null && loadError === null && (
+          <p className="text-sm text-slate-600">Carregando...</p>
+        )}
         {status?.enabled === true && (
           <div className="space-y-2 text-sm text-slate-700">
-            <p className="font-semibold text-emerald-800">Ativa: cada login pede o código do aplicativo autenticador.</p>
+            <p className="font-semibold text-emerald-800">
+              Ativa: cada login pede o código do aplicativo autenticador.
+            </p>
             <p>
               Códigos de recuperação disponíveis: <strong>{status.recoveryCodesRemaining}</strong>.
             </p>
-            <p>Perdeu o celular? Peça a um administrador para redefinir sua verificação em duas etapas.</p>
+            <p>
+              Perdeu o celular? Peça a um administrador para redefinir sua verificação em duas
+              etapas.
+            </p>
           </div>
         )}
         {status?.enabled === false && <MfaEnrollment finishLabel="Concluir" onFinished={onClose} />}

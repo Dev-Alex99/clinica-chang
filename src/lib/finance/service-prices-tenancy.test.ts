@@ -6,10 +6,20 @@ import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import { FinanceConflictError, FinanceNotFoundError } from "./finance-schemas";
 import { createOrUpdateServicePrice, listServicePrices } from "./finance-service";
 
-const clientMeta: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-service-prices-tenancy" };
+const clientMeta: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-service-prices-tenancy",
+};
 
 function adminOf(userId: string): AuthActor {
-  return { userId, roles: ["ADMIN"], isActive: true, professionalId: null, councilType: null, councilNumber: null };
+  return {
+    userId,
+    roles: ["ADMIN"],
+    isActive: true,
+    professionalId: null,
+    councilType: null,
+    councilNumber: null,
+  };
 }
 
 describe("each clinic keeps its own price table (clinica_chang_app)", () => {
@@ -34,13 +44,18 @@ describe("each clinic keeps its own price table (clinica_chang_app)", () => {
   it("lets two clinics price a service with the same name, but not twice in one clinic", async () => {
     const price = { name: "Consulta particular", amountCents: 25000 };
     const inA = await createOrUpdateServicePrice(clinicA.scope, adminA, price, clientMeta);
-    const inB = await createOrUpdateServicePrice(clinicB.scope, adminB, { ...price, amountCents: 30000 }, clientMeta);
+    const inB = await createOrUpdateServicePrice(
+      clinicB.scope,
+      adminB,
+      { ...price, amountCents: 30000 },
+      clientMeta,
+    );
 
     expect((await listServicePrices(clinicA.scope, adminA)).map((row) => row.id)).toEqual([inA.id]);
     expect((await listServicePrices(clinicB.scope, adminB)).map((row) => row.id)).toEqual([inB.id]);
-    await expect(createOrUpdateServicePrice(clinicA.scope, adminA, price, clientMeta)).rejects.toBeInstanceOf(
-      FinanceConflictError,
-    );
+    await expect(
+      createOrUpdateServicePrice(clinicA.scope, adminA, price, clientMeta),
+    ).rejects.toBeInstanceOf(FinanceConflictError);
   });
 
   it("does not let one clinic edit another clinic's price", async () => {
@@ -52,8 +67,16 @@ describe("each clinic keeps its own price table (clinica_chang_app)", () => {
     );
 
     await expect(
-      createOrUpdateServicePrice(clinicA.scope, adminA, { id: ofB.id, name: "Retorno", amountCents: 1 }, clientMeta),
+      createOrUpdateServicePrice(
+        clinicA.scope,
+        adminA,
+        { id: ofB.id, name: "Retorno", amountCents: 1 },
+        clientMeta,
+      ),
     ).rejects.toBeInstanceOf(FinanceNotFoundError);
-    expect((await listServicePrices(clinicB.scope, adminB)).find((row) => row.id === ofB.id)?.amountCents).toBe(10000);
+    expect(
+      (await listServicePrices(clinicB.scope, adminB)).find((row) => row.id === ofB.id)
+        ?.amountCents,
+    ).toBe(10000);
   });
 });

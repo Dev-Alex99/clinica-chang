@@ -90,7 +90,11 @@ function minimalPatient(fullName: string, cpf: string) {
   };
 }
 
-async function auditRowsOf(scope: TenantScope, resourceId: string, action: "PATIENT_CREATED" | "PATIENT_VIEWED" | "PATIENT_UPDATED") {
+async function auditRowsOf(
+  scope: TenantScope,
+  resourceId: string,
+  action: "PATIENT_CREATED" | "PATIENT_VIEWED" | "PATIENT_UPDATED",
+) {
   return scope.run((tx) =>
     tx
       .select()
@@ -308,7 +312,9 @@ describe("Patients backend service (e-SUS APS / CadSUS) integration tests", () =
   });
 
   it("searches patients by formatted CPF, raw CPF, CNS, fullName, socialName, and phone with pagination", async () => {
-    const byFormattedCpf = await searchPatients(clinicA.scope, secretaryActor, { q: formatCpfString(adultCpf) });
+    const byFormattedCpf = await searchPatients(clinicA.scope, secretaryActor, {
+      q: formatCpfString(adultCpf),
+    });
     expect(byFormattedCpf.items.map((p) => p.id)).toEqual([createdAdultPatientId]);
 
     const byCpfParam = await searchPatients(clinicA.scope, doctorActor, { cpf: adultCpf });
@@ -342,7 +348,10 @@ describe("Patients backend service (e-SUS APS / CadSUS) integration tests", () =
     expect(byName.items).toEqual([]);
     expect(byName.total).toBe(0);
 
-    const everything = await searchPatients(clinicB.scope, secretaryOfB, { includeInactive: true, limit: 50 });
+    const everything = await searchPatients(clinicB.scope, secretaryOfB, {
+      includeInactive: true,
+      limit: 50,
+    });
     expect(everything.items.map((p) => p.id)).toEqual([samePersonInBId]);
   });
 
@@ -365,19 +374,41 @@ describe("Patients backend service (e-SUS APS / CadSUS) integration tests", () =
       }),
     );
 
-    const withoutChart = await getPatientById(clinicA.scope, doctorActor, createdAdultPatientId, clientMeta);
+    const withoutChart = await getPatientById(
+      clinicA.scope,
+      doctorActor,
+      createdAdultPatientId,
+      clientMeta,
+    );
     expect(withoutChart.id).toBe(createdAdultPatientId);
     expect(withoutChart.allergies).toBeNull();
 
     await grantTestChartAccess(clinicA.scope, doctorActor, createdAdultPatientId);
-    const doctorView = await getPatientById(clinicA.scope, doctorActor, createdAdultPatientId, clientMeta);
-    expect(doctorView.allergies?.some((a) => a.id === allergyId && a.substance === "Dipirona")).toBe(true);
+    const doctorView = await getPatientById(
+      clinicA.scope,
+      doctorActor,
+      createdAdultPatientId,
+      clientMeta,
+    );
+    expect(
+      doctorView.allergies?.some((a) => a.id === allergyId && a.substance === "Dipirona"),
+    ).toBe(true);
 
-    const secretaryView = await getPatientById(clinicA.scope, secretaryActor, createdAdultPatientId, clientMeta);
+    const secretaryView = await getPatientById(
+      clinicA.scope,
+      secretaryActor,
+      createdAdultPatientId,
+      clientMeta,
+    );
     expect(secretaryView.id).toBe(createdAdultPatientId);
     expect(secretaryView.allergies).toBeNull();
 
-    const adminView = await getPatientById(clinicA.scope, adminActor, createdAdultPatientId, clientMeta);
+    const adminView = await getPatientById(
+      clinicA.scope,
+      adminActor,
+      createdAdultPatientId,
+      clientMeta,
+    );
     expect(adminView.allergies).toBeNull();
 
     const viewAudits = await auditRowsOf(clinicA.scope, createdAdultPatientId, "PATIENT_VIEWED");
@@ -418,10 +449,21 @@ describe("Patients backend service (e-SUS APS / CadSUS) integration tests", () =
     ).rejects.toBeInstanceOf(PatientNotFoundError);
 
     await expect(
-      updatePatient(clinicB.scope, secretaryOfB, createdAdultPatientId, { occupation: "Invasor" }, clientMeta),
+      updatePatient(
+        clinicB.scope,
+        secretaryOfB,
+        createdAdultPatientId,
+        { occupation: "Invasor" },
+        clientMeta,
+      ),
     ).rejects.toBeInstanceOf(PatientNotFoundError);
 
-    const unchanged = await getPatientById(clinicA.scope, secretaryActor, createdAdultPatientId, clientMeta);
+    const unchanged = await getPatientById(
+      clinicA.scope,
+      secretaryActor,
+      createdAdultPatientId,
+      clientMeta,
+    );
     expect(unchanged.occupation).toBe("Professora");
     expect(await auditRowsOf(clinicB.scope, createdAdultPatientId, "PATIENT_VIEWED")).toEqual([]);
   });
@@ -435,20 +477,32 @@ describe("Patients backend service (e-SUS APS / CadSUS) integration tests", () =
       phone: "71993334444",
     };
 
-    await expect(createPatient(clinicA.scope, doctorActor, validPayload, clientMeta)).rejects.toBeInstanceOf(
-      AuthorizationError,
-    );
-    await expect(createPatient(clinicA.scope, psychologistActor, validPayload, clientMeta)).rejects.toBeInstanceOf(
-      AuthorizationError,
-    );
-    await expect(createPatient(clinicA.scope, adminActor, validPayload, clientMeta)).rejects.toBeInstanceOf(
-      AuthorizationError,
-    );
     await expect(
-      updatePatient(clinicA.scope, psychologistActor, createdAdultPatientId, { occupation: "Outro" }, clientMeta),
+      createPatient(clinicA.scope, doctorActor, validPayload, clientMeta),
     ).rejects.toBeInstanceOf(AuthorizationError);
     await expect(
-      updatePatient(clinicA.scope, adminActor, createdAdultPatientId, { occupation: "Outro" }, clientMeta),
+      createPatient(clinicA.scope, psychologistActor, validPayload, clientMeta),
+    ).rejects.toBeInstanceOf(AuthorizationError);
+    await expect(
+      createPatient(clinicA.scope, adminActor, validPayload, clientMeta),
+    ).rejects.toBeInstanceOf(AuthorizationError);
+    await expect(
+      updatePatient(
+        clinicA.scope,
+        psychologistActor,
+        createdAdultPatientId,
+        { occupation: "Outro" },
+        clientMeta,
+      ),
+    ).rejects.toBeInstanceOf(AuthorizationError);
+    await expect(
+      updatePatient(
+        clinicA.scope,
+        adminActor,
+        createdAdultPatientId,
+        { occupation: "Outro" },
+        clientMeta,
+      ),
     ).rejects.toBeInstanceOf(AuthorizationError);
     await expect(
       searchPatients(clinicA.scope, inactiveSecretaryActor, { q: "Maria" }),

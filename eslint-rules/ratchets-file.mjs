@@ -64,7 +64,9 @@ export function formatRatchets(ratchets) {
   const sorted = {
     maxLines: sortedEntries(ratchets.maxLines),
     apiJsonCasts: sortedEntries(ratchets.apiJsonCasts),
-    ...(ratchets.rawDbImports === undefined ? {} : { rawDbImports: sortedEntries(ratchets.rawDbImports) }),
+    ...(ratchets.rawDbImports === undefined
+      ? {}
+      : { rawDbImports: sortedEntries(ratchets.rawDbImports) }),
   };
   return `${JSON.stringify(sorted, null, 2)}\n`;
 }

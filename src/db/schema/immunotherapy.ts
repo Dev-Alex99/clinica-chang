@@ -29,11 +29,20 @@ import { patients } from "./patients";
 import { encounters } from "./scheduling";
 import { tenantColumn } from "./tenancy";
 
-export const immunotherapyCourseStatusEnum = pgEnum("immunotherapy_course_status", IMMUNOTHERAPY_COURSE_STATUSES);
+export const immunotherapyCourseStatusEnum = pgEnum(
+  "immunotherapy_course_status",
+  IMMUNOTHERAPY_COURSE_STATUSES,
+);
 export const immunotherapyPhaseEnum = pgEnum("immunotherapy_phase", IMMUNOTHERAPY_PHASES);
 export const immunotherapyArmEnum = pgEnum("immunotherapy_arm", IMMUNOTHERAPY_ARMS);
-export const immunotherapyReactionGradeEnum = pgEnum("immunotherapy_reaction_grade", IMMUNOTHERAPY_REACTION_GRADES);
-export const immunotherapyReactionOnsetEnum = pgEnum("immunotherapy_reaction_onset", IMMUNOTHERAPY_REACTION_ONSETS);
+export const immunotherapyReactionGradeEnum = pgEnum(
+  "immunotherapy_reaction_grade",
+  IMMUNOTHERAPY_REACTION_GRADES,
+);
+export const immunotherapyReactionOnsetEnum = pgEnum(
+  "immunotherapy_reaction_onset",
+  IMMUNOTHERAPY_REACTION_ONSETS,
+);
 
 /**
  * A patient's allergen immunotherapy (spec 04, D7): the extract and its current phase, schedule
@@ -66,7 +75,11 @@ export const immunotherapyCourses = pgTable(
   (table) => [
     unique("uq_immunotherapy_courses_clinic_id_id").on(table.clinicId, table.id),
     // With the patient: a child row of another patient than its parent's is refused (review N2).
-    unique("uq_immunotherapy_courses_clinic_id_id_patient").on(table.clinicId, table.id, table.patientId),
+    unique("uq_immunotherapy_courses_clinic_id_id_patient").on(
+      table.clinicId,
+      table.id,
+      table.patientId,
+    ),
     foreignKey({
       name: "fk_immunotherapy_courses_patient_id",
       columns: [table.clinicId, table.patientId],
@@ -107,18 +120,33 @@ export const immunotherapyDoses = pgTable(
     recordedByUserId: uuid("recorded_by_user_id")
       .notNull()
       .references(() => users.id),
-    observationEndsAt: timestamp("observation_ends_at", { withTimezone: true, mode: "date" }).notNull(),
+    observationEndsAt: timestamp("observation_ends_at", {
+      withTimezone: true,
+      mode: "date",
+    }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
     unique("uq_immunotherapy_doses_clinic_id_id").on(table.clinicId, table.id),
     // With the patient: a child row of another patient than its parent's is refused (review N2).
-    unique("uq_immunotherapy_doses_clinic_id_id_patient").on(table.clinicId, table.id, table.patientId),
-    unique("uq_immunotherapy_doses_course_number").on(table.clinicId, table.courseId, table.doseNumber),
+    unique("uq_immunotherapy_doses_clinic_id_id_patient").on(
+      table.clinicId,
+      table.id,
+      table.patientId,
+    ),
+    unique("uq_immunotherapy_doses_course_number").on(
+      table.clinicId,
+      table.courseId,
+      table.doseNumber,
+    ),
     foreignKey({
       name: "fk_immunotherapy_doses_course_id",
       columns: [table.clinicId, table.courseId, table.patientId],
-      foreignColumns: [immunotherapyCourses.clinicId, immunotherapyCourses.id, immunotherapyCourses.patientId],
+      foreignColumns: [
+        immunotherapyCourses.clinicId,
+        immunotherapyCourses.id,
+        immunotherapyCourses.patientId,
+      ],
     }),
     foreignKey({
       name: "fk_immunotherapy_doses_patient_id",
@@ -142,7 +170,10 @@ export const immunotherapyDoses = pgTable(
     ),
     check("chk_immunotherapy_doses_number", sql`${table.doseNumber} >= 1`),
     check("chk_immunotherapy_doses_ml", sql`${table.doseMl} > 0 AND ${table.doseMl} <= 5`),
-    check("chk_immunotherapy_doses_observation", sql`${table.observationEndsAt} >= ${table.administeredAt}`),
+    check(
+      "chk_immunotherapy_doses_observation",
+      sql`${table.observationEndsAt} >= ${table.administeredAt}`,
+    ),
   ],
 );
 
@@ -166,15 +197,25 @@ export const immunotherapyDoseReactions = pgTable(
     recordedByUserId: uuid("recorded_by_user_id")
       .notNull()
       .references(() => users.id),
-    recordedAt: timestamp("recorded_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    recordedAt: timestamp("recorded_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     unique("uq_immunotherapy_dose_reactions_clinic_id_id").on(table.clinicId, table.id),
-    unique("uq_immunotherapy_dose_reactions_dose_onset").on(table.clinicId, table.doseId, table.onset),
+    unique("uq_immunotherapy_dose_reactions_dose_onset").on(
+      table.clinicId,
+      table.doseId,
+      table.onset,
+    ),
     foreignKey({
       name: "fk_immunotherapy_dose_reactions_dose_id",
       columns: [table.clinicId, table.doseId, table.patientId],
-      foreignColumns: [immunotherapyDoses.clinicId, immunotherapyDoses.id, immunotherapyDoses.patientId],
+      foreignColumns: [
+        immunotherapyDoses.clinicId,
+        immunotherapyDoses.id,
+        immunotherapyDoses.patientId,
+      ],
     }),
     foreignKey({
       name: "fk_immunotherapy_dose_reactions_patient_id",
@@ -185,7 +226,10 @@ export const immunotherapyDoseReactions = pgTable(
       "chk_immunotherapy_dose_reactions_detail",
       sql`(${table.grade} = 'NONE' AND ${table.detail} IS NULL) OR (${table.grade} <> 'NONE' AND char_length(btrim(${table.detail})) > 0)`,
     ),
-    check("chk_immunotherapy_dose_reactions_late_grade", sql`${table.onset} = 'IMMEDIATE' OR ${table.grade} <> 'NONE'`),
+    check(
+      "chk_immunotherapy_dose_reactions_late_grade",
+      sql`${table.onset} = 'IMMEDIATE' OR ${table.grade} <> 'NONE'`,
+    ),
   ],
 );
 

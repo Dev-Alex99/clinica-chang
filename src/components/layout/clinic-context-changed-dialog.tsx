@@ -2,7 +2,10 @@
 
 import { useId, useSyncExternalStore } from "react";
 import { ModalDialog } from "@/components/shared/modal-dialog";
-import { getClinicContextChangedSnapshot, subscribeClinicContext } from "@/lib/client/clinic-context";
+import {
+  getClinicContextChangedSnapshot,
+  subscribeClinicContext,
+} from "@/lib/client/clinic-context";
 
 interface ClinicContextChangedDialogProps {
   /** Reloads the page so it renders in the session's current clinic. */
@@ -14,14 +17,23 @@ interface ClinicContextChangedDialogProps {
  * clinic (changed in another tab) or has no clinic at all. The request wrote nothing.
  */
 export function ClinicContextChangedDialog({ onReload }: ClinicContextChangedDialogProps) {
-  const changed = useSyncExternalStore(subscribeClinicContext, getClinicContextChangedSnapshot, () => false);
+  const changed = useSyncExternalStore(
+    subscribeClinicContext,
+    getClinicContextChangedSnapshot,
+    () => false,
+  );
   const titleId = useId();
   if (!changed) {
     return null;
   }
 
   return (
-    <ModalDialog labelledBy={titleId} busy onClose={() => {}} className="max-w-sm rounded-2xl border-[#C3E7EC] p-6">
+    <ModalDialog
+      labelledBy={titleId}
+      busy
+      onClose={() => {}}
+      className="max-w-sm rounded-2xl border-[#C3E7EC] p-6"
+    >
       <h2 id={titleId} className="text-lg font-bold text-[#263547]">
         A clínica ativa mudou
       </h2>

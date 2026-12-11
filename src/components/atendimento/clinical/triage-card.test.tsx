@@ -12,8 +12,14 @@ function stubTriage(triage: unknown): void {
   vi.stubGlobal(
     "fetch",
     vi.fn<typeof fetch>(async (input) => {
-      const body = String(input) === `/api/v1/encounters/${ENCOUNTER_ID}/triage` ? { data: { triage, asksHeadCircumference: false } } : {};
-      return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+      const body =
+        String(input) === `/api/v1/encounters/${ENCOUNTER_ID}/triage`
+          ? { data: { triage, asksHeadCircumference: false } }
+          : {};
+      return new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
     }),
   );
 }
@@ -47,7 +53,9 @@ describe("TriageCard (spec 03, D3)", () => {
       temperatureC: 38.2,
       triageId: TRIAGE_ID,
     });
-    expect(screen.getByText("Sinais vitais preenchidos com a triagem. Revise e edite se necessário.")).toBeDefined();
+    expect(
+      screen.getByText("Sinais vitais preenchidos com a triagem. Revise e edite se necessário."),
+    ).toBeDefined();
   });
 
   it("prefills empty vital signs from the triage without a click, marked as coming from it and still editable", async () => {
@@ -65,8 +73,17 @@ describe("TriageCard (spec 03, D3)", () => {
     const store = createDraftStore(emptyDraft("CLINICA_GERAL"));
     render(<TriageCard store={store} encounterId={ENCOUNTER_ID} disabled={false} />);
 
-    expect(await screen.findByText("Sinais vitais preenchidos com a triagem. Revise e edite se necessário.")).toBeDefined();
-    expect(store.getSnapshot().vitalSigns).toEqual({ bpSystolic: 128, bpDiastolic: 82, weightKg: 81.5, triageId: TRIAGE_ID });
+    expect(
+      await screen.findByText(
+        "Sinais vitais preenchidos com a triagem. Revise e edite se necessário.",
+      ),
+    ).toBeDefined();
+    expect(store.getSnapshot().vitalSigns).toEqual({
+      bpSystolic: 128,
+      bpDiastolic: 82,
+      weightKg: 81.5,
+      triageId: TRIAGE_ID,
+    });
     expect(screen.queryByRole("button", { name: "Usar no prontuário" })).toBeNull();
 
     // The doctor corrects a prefilled value: the triage is not applied again over it.
@@ -97,7 +114,9 @@ describe("TriageCard (spec 03, D3)", () => {
   it("shows nothing when reception recorded no triage", async () => {
     stubTriage(null);
     const store = createDraftStore(emptyDraft("CLINICA_GERAL"));
-    const { container } = render(<TriageCard store={store} encounterId={ENCOUNTER_ID} disabled={false} />);
+    const { container } = render(
+      <TriageCard store={store} encounterId={ENCOUNTER_ID} disabled={false} />,
+    );
     await vi.waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled());
     expect(container.textContent).toBe("");
   });

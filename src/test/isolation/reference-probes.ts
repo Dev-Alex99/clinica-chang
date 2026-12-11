@@ -79,7 +79,9 @@ async function pointAcross(
   const assignments = foreignKey.child_columns
     .map((column, index) => ({ column, parentColumn: foreignKey.parent_columns[index] ?? column }))
     .filter((pair) => pair.column !== "clinic_id")
-    .map((pair) => `${escapeIdentifier(pair.column)} = target.${escapeIdentifier(pair.parentColumn)}`)
+    .map(
+      (pair) => `${escapeIdentifier(pair.column)} = target.${escapeIdentifier(pair.parentColumn)}`,
+    )
     .join(", ");
   const update = `UPDATE ${child} SET ${assignments}
     FROM (SELECT * FROM ${parent} WHERE clinic_id = $2 LIMIT 1) target
@@ -99,7 +101,12 @@ async function pointAcross(
       await client.query("ROLLBACK TO SAVEPOINT reference_probe");
       const blocking = constraintOf(error);
       const code = extractPgErrorCode(error);
-      if (code === undefined || !EARLIER_REFUSALS.has(code) || blocking === null || lifted >= MAX_LIFTED_CONSTRAINTS) {
+      if (
+        code === undefined ||
+        !EARLIER_REFUSALS.has(code) ||
+        blocking === null ||
+        lifted >= MAX_LIFTED_CONSTRAINTS
+      ) {
         return { accepted: false, error };
       }
       await liftConstraint(client, foreignKey.table_name, blocking);
@@ -125,9 +132,15 @@ export async function probeCrossClinicReferences(
     const label = `${foreignKey.constraint_name} to ${foreignKey.parent_table}`;
     const verdict = outcome.ok ? outcome.value : { accepted: false, error: outcome.error };
     if (verdict.accepted) {
-      findings.push({ table: foreignKey.table_name, problem: `${label} accepted a parent of another clinic` });
+      findings.push({
+        table: foreignKey.table_name,
+        problem: `${label} accepted a parent of another clinic`,
+      });
     } else if (extractPgErrorCode(verdict.error) !== FOREIGN_KEY_VIOLATION) {
-      findings.push({ table: foreignKey.table_name, problem: `${label}: ${String(verdict.error)}` });
+      findings.push({
+        table: foreignKey.table_name,
+        problem: `${label}: ${String(verdict.error)}`,
+      });
     }
   }
   return findings;

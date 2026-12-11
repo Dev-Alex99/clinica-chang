@@ -10,7 +10,10 @@ import {
 import { ClinicProvisioningError, provisionClinic } from "@/lib/platform/clinic-provisioning";
 import { AdminUserConflictError, AdminUserValidationError } from "@/lib/admin/admin-user-schemas";
 import { resetPlatformAccountMfa } from "@/lib/platform/account-mfa-reset";
-import { forceLinkClinicMember, inviteClinicMemberAsOperator } from "@/lib/platform/clinic-member-operations";
+import {
+  forceLinkClinicMember,
+  inviteClinicMemberAsOperator,
+} from "@/lib/platform/clinic-member-operations";
 
 export interface TextSink {
   write(text: string): void;
@@ -75,7 +78,16 @@ type OptionName = keyof typeof OPTIONS;
 
 /** Options each command accepts; any other option is a usage error. */
 const COMMAND_OPTIONS: Readonly<Record<string, readonly OptionName[]>> = {
-  create: ["slug", "display-name", "legal-name", "cnpj", "cnes", "prefix", "admin-email", "admin-name"],
+  create: [
+    "slug",
+    "display-name",
+    "legal-name",
+    "cnpj",
+    "cnes",
+    "prefix",
+    "admin-email",
+    "admin-name",
+  ],
   "add-member": ["clinic", "email", "name", "role", "force-link"],
   suspend: ["clinic"],
   reactivate: ["clinic"],
@@ -101,7 +113,10 @@ function parseCommandArgs(argv: readonly string[]) {
   }
 }
 
-function required(values: ParsedValues, name: Exclude<OptionName, "role" | "reset-password" | "force-link">): string {
+function required(
+  values: ParsedValues,
+  name: Exclude<OptionName, "role" | "reset-password" | "force-link">,
+): string {
   const value = values[name];
   if (value === undefined) {
     throw new UsageError();
@@ -118,7 +133,10 @@ async function runCreate(values: ParsedValues, deps: ClinicAdminDependencies): P
     cnpj: required(values, "cnpj"),
     cnes: required(values, "cnes"),
     verificationPrefix: required(values, "prefix"),
-    admin: { email: required(values, "admin-email"), ...(adminName === undefined ? {} : { fullName: adminName }) },
+    admin: {
+      email: required(values, "admin-email"),
+      ...(adminName === undefined ? {} : { fullName: adminName }),
+    },
     source: "cli",
   });
   deps.stdout.write(
@@ -161,18 +179,25 @@ async function runAddMember(values: ParsedValues, deps: ClinicAdminDependencies)
   const invitation = await inviteClinicMemberAsOperator(deps.owner, input);
   deps.stdout.write(
     `Invitation code (shown once): ${invitation.code}\nExpires at ${invitation.expiresAt.toISOString()}. ` +
-      "Hand it over in person; the holder accepts it under \"Convites\" after signing in.\n",
+      'Hand it over in person; the holder accepts it under "Convites" after signing in.\n',
   );
   if (invitation.temporaryPassword !== null) {
-    deps.stdout.write(`New account; temporary password (shown once): ${invitation.temporaryPassword}\n`);
+    deps.stdout.write(
+      `New account; temporary password (shown once): ${invitation.temporaryPassword}\n`,
+    );
   }
   return EXIT_OK;
 }
 
 async function runResetMfa(values: ParsedValues, deps: ClinicAdminDependencies): Promise<number> {
-  const reset = await resetPlatformAccountMfa(deps.owner, { email: required(values, "email"), source: "cli" });
+  const reset = await resetPlatformAccountMfa(deps.owner, {
+    email: required(values, "email"),
+    source: "cli",
+  });
   const clinics = reset.clinicIds.length === 1 ? "1 clinic" : `${reset.clinicIds.length} clinics`;
-  deps.stdout.write(`Second factor reset in ${clinics}; every open session of the account was revoked.\n`);
+  deps.stdout.write(
+    `Second factor reset in ${clinics}; every open session of the account was revoked.\n`,
+  );
   return EXIT_OK;
 }
 
@@ -182,14 +207,23 @@ async function runSetStatus(
   deps: ClinicAdminDependencies,
 ): Promise<number> {
   const clinic = await findClinic(deps.owner, required(values, "clinic"));
-  const { changed } = await setClinicStatus(deps.owner, { clinic: clinic.clinicId, status, source: "cli" });
+  const { changed } = await setClinicStatus(deps.owner, {
+    clinic: clinic.clinicId,
+    status,
+    source: "cli",
+  });
   deps.stdout.write(
-    changed ? `Clinic ${clinic.slug} is now ${status}.\n` : `Clinic ${clinic.slug} was already ${status}; nothing changed.\n`,
+    changed
+      ? `Clinic ${clinic.slug} is now ${status}.\n`
+      : `Clinic ${clinic.slug} was already ${status}; nothing changed.\n`,
   );
   return EXIT_OK;
 }
 
-async function runUpdateAccount(values: ParsedValues, deps: ClinicAdminDependencies): Promise<number> {
+async function runUpdateAccount(
+  values: ParsedValues,
+  deps: ClinicAdminDependencies,
+): Promise<number> {
   const resetPassword = values["reset-password"] === true;
   const result = await updatePlatformAccount(deps.owner, {
     email: required(values, "email"),
@@ -197,8 +231,13 @@ async function runUpdateAccount(values: ParsedValues, deps: ClinicAdminDependenc
     resetPassword,
     source: "cli",
   });
-  const changes = [values.name === undefined ? null : "name changed", resetPassword ? "password reset" : null];
-  deps.stdout.write(`Account updated: ${changes.filter((change) => change !== null).join(", ")}.\n`);
+  const changes = [
+    values.name === undefined ? null : "name changed",
+    resetPassword ? "password reset" : null,
+  ];
+  deps.stdout.write(
+    `Account updated: ${changes.filter((change) => change !== null).join(", ")}.\n`,
+  );
   if (result.temporaryPassword !== null) {
     deps.stdout.write(
       `Temporary password (shown once): ${result.temporaryPassword}\nEvery open session of the account was revoked.\n`,
@@ -214,7 +253,11 @@ async function runList(deps: ClinicAdminDependencies): Promise<number> {
   return EXIT_OK;
 }
 
-function runCommand(command: string, values: ParsedValues, deps: ClinicAdminDependencies): Promise<number> {
+function runCommand(
+  command: string,
+  values: ParsedValues,
+  deps: ClinicAdminDependencies,
+): Promise<number> {
   switch (command) {
     case "create":
       return runCreate(values, deps);
@@ -241,7 +284,10 @@ function runCommand(command: string, values: ParsedValues, deps: ClinicAdminDepe
  * technical ids, slugs and statuses; a temporary password only once, for a new account. Returns
  * the process exit code: 0 done, 1 refused (contract missing, duplicate, not found), 2 usage.
  */
-export async function runClinicAdmin(argv: readonly string[], deps: ClinicAdminDependencies): Promise<number> {
+export async function runClinicAdmin(
+  argv: readonly string[],
+  deps: ClinicAdminDependencies,
+): Promise<number> {
   try {
     const { values, positionals } = parseCommandArgs(argv);
     const [command] = positionals;

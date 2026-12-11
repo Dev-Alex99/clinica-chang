@@ -26,36 +26,53 @@ interface RouteContext {
  * proves their own TOTP. A member of another clinic is not found here; an account shared with
  * another clinic is refused (409) and left to the platform operator.
  */
-export const POST = apiHandler("POST /api/v1/admin/users/[id]/mfa-reset", async (request: NextRequest, context: RouteContext): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
-
-  const { id } = await context.params;
-  const parsed = mfaCodeSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) {
-    return jsonResponse(
-      { error: { code: "VALIDATION_ERROR", message: parsed.error.issues[0]?.message ?? "Dados inválidos." } },
-      422,
-    );
-  }
-
-  try {
-    const result = await resetUserMfa(scope, actor, id, parsed.data, extractRequestClientMetadata(request.headers));
-    return jsonResponse({ data: result }, 200);
-  } catch (error: unknown) {
-    if (error instanceof AuthorizationError) {
-      return jsonResponse({ error: { code: error.code, message: error.userMessagePtBr } }, error.statusCode);
+export const POST = apiHandler(
+  "POST /api/v1/admin/users/[id]/mfa-reset",
+  async (request: NextRequest, context: RouteContext): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
     }
-    if (error instanceof MfaError) {
+    const { actor, scope } = tenant;
+
+    const { id } = await context.params;
+    const parsed = mfaCodeSchema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) {
       return jsonResponse(
-        { error: { code: error.code, message: error.userMessagePtBr } },
-        error.status,
-        mfaRetryHeaders(error),
+        {
+          error: {
+            code: "VALIDATION_ERROR",
+            message: parsed.error.issues[0]?.message ?? "Dados inválidos.",
+          },
+        },
+        422,
       );
     }
-    throw error;
-  }
-});
+
+    try {
+      const result = await resetUserMfa(
+        scope,
+        actor,
+        id,
+        parsed.data,
+        extractRequestClientMetadata(request.headers),
+      );
+      return jsonResponse({ data: result }, 200);
+    } catch (error: unknown) {
+      if (error instanceof AuthorizationError) {
+        return jsonResponse(
+          { error: { code: error.code, message: error.userMessagePtBr } },
+          error.statusCode,
+        );
+      }
+      if (error instanceof MfaError) {
+        return jsonResponse(
+          { error: { code: error.code, message: error.userMessagePtBr } },
+          error.status,
+          mfaRetryHeaders(error),
+        );
+      }
+      throw error;
+    }
+  },
+);

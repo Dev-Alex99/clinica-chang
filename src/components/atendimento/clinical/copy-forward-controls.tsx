@@ -60,11 +60,14 @@ export const CopyForwardControl = memo(function CopyForwardControl({
   function copy(mode: CopyMode): void {
     setIsConfirming(false);
     if (source !== null) {
-      store.replace(applyCopiedSection(store.getSnapshot(), sectionKey, source, mode, new Date().toISOString()));
+      store.replace(
+        applyCopiedSection(store.getSnapshot(), sectionKey, source, mode, new Date().toISOString()),
+      );
     }
   }
 
-  const buttonText = source === null ? "" : `Copiar da última consulta (${formatSourceDate(source.signedAt)})`;
+  const buttonText =
+    source === null ? "" : `Copiar da última consulta (${formatSourceDate(source.signedAt)})`;
   const author =
     source !== null && provenance?.sourceRecordId === source.sourceRecordId
       ? `de ${source.professionalName}, ${formatSourceDate(source.signedAt)}`
@@ -142,7 +145,8 @@ export const SpecialtyCopyForwardStrip = memo(function SpecialtyCopyForwardStrip
   const keys = SPECIALTY_COPY_FORWARD_SECTIONS[formKey].filter(
     (key) =>
       (source !== null && !isCopyForwardValueEmpty(source.sections[key])) ||
-      (provenance?.sections.some((section) => section.key === key && !section.editedAfterCopy) ?? false),
+      (provenance?.sections.some((section) => section.key === key && !section.editedAfterCopy) ??
+        false),
   );
   if (disabled || keys.length === 0) {
     return null;
@@ -154,9 +158,17 @@ export const SpecialtyCopyForwardStrip = memo(function SpecialtyCopyForwardStrip
     >
       <ul className="flex flex-col gap-1.5">
         {keys.map((key) => (
-          <li key={key} className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#263547]">
+          <li
+            key={key}
+            className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#263547]"
+          >
             <span className="font-semibold">{COPY_FORWARD_SECTION_LABELS[key]}</span>
-            <CopyForwardControl store={store} sectionKey={key} source={source} disabled={disabled} />
+            <CopyForwardControl
+              store={store}
+              sectionKey={key}
+              source={source}
+              disabled={disabled}
+            />
           </li>
         ))}
       </ul>

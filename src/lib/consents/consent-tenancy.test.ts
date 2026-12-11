@@ -22,8 +22,14 @@ import { grantTestChartAccess } from "@/test/chart-access";
 const VALID_1X1_PNG_DATA_URL =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
-const staffMeta: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-consent-tenancy" };
-const tabletMeta: RequestClientMetadata = { ipAddress: "192.168.10.43", userAgent: "vitest-consent-tablet" };
+const staffMeta: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-consent-tenancy",
+};
+const tabletMeta: RequestClientMetadata = {
+  ipAddress: "192.168.10.43",
+  userAgent: "vitest-consent-tablet",
+};
 
 interface ClinicWithDoctor {
   readonly clinic: TestClinic;
@@ -37,7 +43,10 @@ async function clinicWithDoctor(databases: TestDatabases): Promise<ClinicWithDoc
   const { userId, professionalId } = await clinic.fixtures.professional({ councilType: "CRM" });
   const patientId = await clinic.fixtures.patient();
   const patientCpf = await clinic.scope.run(async (tx) => {
-    const [row] = await tx.select({ cpf: patients.cpf }).from(patients).where(eq(patients.id, patientId));
+    const [row] = await tx
+      .select({ cpf: patients.cpf })
+      .from(patients)
+      .where(eq(patients.id, patientId));
     return row?.cpf ?? null;
   });
   if (patientCpf === null) {
@@ -57,7 +66,11 @@ async function clinicWithDoctor(databases: TestDatabases): Promise<ClinicWithDoc
   return { clinic, patientId, patientCpf, doctor };
 }
 
-function issueTerm({ clinic, doctor, patientId }: ClinicWithDoctor): Promise<CreatedConsentTermResult> {
+function issueTerm({
+  clinic,
+  doctor,
+  patientId,
+}: ClinicWithDoctor): Promise<CreatedConsentTermResult> {
   const template = getTcleTemplate("CLINICA_GERAL_PROCEDIMENTO");
   return createConsentTerm(
     clinic.scope,
@@ -113,13 +126,15 @@ describe("TCLE across clinics", () => {
     expect(signed.status).toBe("SIGNED");
 
     const [stored] = await a.clinic.scope.run((tx) =>
-      tx.select({ status: consentTerms.status }).from(consentTerms).where(eq(consentTerms.id, created.consent.id)),
+      tx
+        .select({ status: consentTerms.status })
+        .from(consentTerms)
+        .where(eq(consentTerms.id, created.consent.id)),
     );
     expect(stored?.status).toBe("SIGNED");
-    expect((await consentAudits(a.clinic.scope, created.consent.id)).map((row) => row.action).sort()).toEqual([
-      "CONSENT_TERM_CREATED",
-      "CONSENT_TERM_SIGNED",
-    ]);
+    expect(
+      (await consentAudits(a.clinic.scope, created.consent.id)).map((row) => row.action).sort(),
+    ).toEqual(["CONSENT_TERM_CREATED", "CONSENT_TERM_SIGNED"]);
     expect(await consentAudits(b.clinic.scope, created.consent.id)).toEqual([]);
   });
 
@@ -141,7 +156,12 @@ describe("TCLE across clinics", () => {
       createConsentTerm(
         b.clinic.scope,
         b.doctor,
-        { patientId: a.patientId, templateKey: template.key, title: template.title, bodyText: template.bodyText },
+        {
+          patientId: a.patientId,
+          templateKey: template.key,
+          title: template.title,
+          bodyText: template.bodyText,
+        },
         staffMeta,
       ),
     ).rejects.toBeInstanceOf(ConsentTermNotFoundError);
@@ -150,9 +170,14 @@ describe("TCLE across clinics", () => {
   it("answers a TCLE link of a suspended clinic with the same 404 as an unknown link", async () => {
     const suspended = await clinicWithDoctor(databases);
     const created = await issueTerm(suspended);
-    await databases.owner.update(clinics).set({ status: "SUSPENDED" }).where(eq(clinics.id, suspended.clinic.clinicId));
+    await databases.owner
+      .update(clinics)
+      .set({ status: "SUSPENDED" })
+      .where(eq(clinics.id, suspended.clinic.clinicId));
 
-    const viewError = await getPublicConsentByToken(created.token, databases.app).catch((error: unknown) => error);
+    const viewError = await getPublicConsentByToken(created.token, databases.app).catch(
+      (error: unknown) => error,
+    );
     const signError = await signPublicConsentByToken(
       created.token,
       {
@@ -171,7 +196,10 @@ describe("TCLE across clinics", () => {
       expect(error).toMatchObject({ statusCode: 404, code: "CONSENT_TERM_NOT_FOUND" });
     }
     const [stored] = await suspended.clinic.scope.run((tx) =>
-      tx.select({ status: consentTerms.status }).from(consentTerms).where(eq(consentTerms.id, created.consent.id)),
+      tx
+        .select({ status: consentTerms.status })
+        .from(consentTerms)
+        .where(eq(consentTerms.id, created.consent.id)),
     );
     expect(stored?.status).toBe("PENDING");
   });

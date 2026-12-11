@@ -8,7 +8,12 @@ const PATIENT_ID = "0193a1b2-0000-7000-8000-000000000002";
 const OBSERVATIONS_URL = `/api/v1/patients/${PATIENT_ID}/observations`;
 const DOCTOR = { userId: "0193a1b2-0000-7000-8000-0000000000aa", name: "Dr. João Chang" };
 
-function point(measuredAt: string, value: number, source: string, extra: Record<string, unknown> = {}) {
+function point(
+  measuredAt: string,
+  value: number,
+  source: string,
+  extra: Record<string, unknown> = {},
+) {
   return {
     id: null,
     measuredAt,
@@ -28,8 +33,26 @@ function point(measuredAt: string, value: number, source: string, extra: Record<
   };
 }
 
-function series(code: string, displayPt: string, category: string, unit: string, points: unknown[], extra: Record<string, unknown> = {}) {
-  return { code, displayPt, category, valueType: "QUANTITY", unit, decimals: 0, derived: false, referenceRange: null, points, ...extra };
+function series(
+  code: string,
+  displayPt: string,
+  category: string,
+  unit: string,
+  points: unknown[],
+  extra: Record<string, unknown> = {},
+) {
+  return {
+    code,
+    displayPt,
+    category,
+    valueType: "QUANTITY",
+    unit,
+    decimals: 0,
+    derived: false,
+    referenceRange: null,
+    points,
+    ...extra,
+  };
 }
 
 const SERIES = [
@@ -46,7 +69,10 @@ const SERIES = [
     "Peso (kg)",
     "VITAL",
     "kg",
-    [point("2025-01-10T12:00:00.000Z", 80, "TRIAGE"), point("2026-10-01T12:00:00.000Z", 82.5, "CONSULTATION")],
+    [
+      point("2025-01-10T12:00:00.000Z", 80, "TRIAGE"),
+      point("2026-10-01T12:00:00.000Z", 82.5, "CONSULTATION"),
+    ],
     { decimals: 2 },
   ),
   series(
@@ -54,7 +80,13 @@ const SERIES = [
     "Glicemia de jejum (mg/dL)",
     "LAB",
     "mg/dL",
-    [point("2026-11-20T12:00:00.000Z", 110, "EXAM_RESULT", { interpretation: "HIGH", referenceLow: 70, referenceHigh: 99 })],
+    [
+      point("2026-11-20T12:00:00.000Z", 110, "EXAM_RESULT", {
+        interpretation: "HIGH",
+        referenceLow: 70,
+        referenceHigh: 99,
+      }),
+    ],
     { referenceRange: { low: 70, high: 99, text: null } },
   ),
 ];
@@ -84,7 +116,9 @@ describe("Evolução panel (spec 04, D3)", () => {
     const pressure = within(vitals).getByRole("button", { name: /Pressão arterial \(mmHg\)/ });
     expect(pressure.textContent).toContain("150/95");
     expect(pressure.textContent).toContain("01/12/2026");
-    expect(within(pressure).getByRole("img", { name: "Tendência de Pressão arterial (mmHg)" })).toBeDefined();
+    expect(
+      within(pressure).getByRole("img", { name: "Tendência de Pressão arterial (mmHg)" }),
+    ).toBeDefined();
     expect(within(vitals).queryByRole("button", { name: /PA Sistólica/ })).toBeNull();
 
     const labs = screen.getByRole("region", { name: "Exames laboratoriais" });
@@ -104,10 +138,11 @@ describe("Evolução panel (spec 04, D3)", () => {
     const chart = screen.getByRole("img", { name: /^Gráfico de Glicemia de jejum \(mg\/dL\)/ });
     expect(chart.getAttribute("aria-label")).toContain("faixa de referência de 70 a 99 mg/dL");
     const legend = screen.getByRole("list", { name: "Legenda do gráfico" });
-    expect(within(legend).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-      "Exame",
-      "Faixa de referência: 70–99 mg/dL",
-    ]);
+    expect(
+      within(legend)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Exame", "Faixa de referência: 70–99 mg/dL"]);
 
     const table = screen.getByRole("table", { name: "Valores de Glicemia de jejum (mg/dL)" });
     const rows = within(table).getAllByRole("row");
@@ -130,19 +165,23 @@ describe("Evolução panel (spec 04, D3)", () => {
     const chart = screen.getByRole("img", { name: /^Gráfico de Pressão arterial \(mmHg\)/ });
     expect(chart.getAttribute("aria-label")).toContain("último 150/95");
     const legend = screen.getByRole("list", { name: "Legenda do gráfico" });
-    expect(within(legend).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-      "Sistólica",
-      "Diastólica",
-      "Triagem",
-      "Consulta",
-    ]);
+    expect(
+      within(legend)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Sistólica", "Diastólica", "Triagem", "Consulta"]);
 
     const table = screen.getByRole("table", { name: "Valores de Pressão arterial (mmHg)" });
     expect(within(table).getByRole("columnheader", { name: "Diastólica" })).toBeDefined();
     const cells = within(table)
       .getAllByRole("row")
       .slice(1)
-      .map((row) => within(row).getAllByRole("cell").slice(0, 3).map((cell) => cell.textContent));
+      .map((row) =>
+        within(row)
+          .getAllByRole("cell")
+          .slice(0, 3)
+          .map((cell) => cell.textContent),
+      );
     expect(cells).toEqual([
       ["01/12/2026", "150", "95"],
       ["01/06/2026", "140", "90"],
@@ -175,8 +214,13 @@ describe("Evolução panel (spec 04, D3)", () => {
     expect(await screen.findByText("Nenhuma observação registrada.")).toBeDefined();
     unmount();
 
-    vi.stubGlobal("fetch", vi.fn<typeof fetch>(async () => Response.json({ error: { code: "X" } }, { status: 500 })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async () => Response.json({ error: { code: "X" } }, { status: 500 })),
+    );
     renderInClinic(<EvolutionPanel patientId={PATIENT_ID} />);
-    expect((await screen.findByRole("alert")).textContent).toBe("Não foi possível carregar a evolução.");
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Não foi possível carregar a evolução.",
+    );
   });
 });

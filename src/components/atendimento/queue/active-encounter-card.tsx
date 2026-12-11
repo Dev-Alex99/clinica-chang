@@ -2,7 +2,13 @@ import Link from "next/link";
 import { QueueVisitFacts } from "@/components/shared/queue-visit-facts";
 import { OPEN_RECORD_ATTRIBUTE, START_ENCOUNTER_ATTRIBUTE } from "../called-encounter-focus";
 import type { EncounterQueueItemDto, EncounterStatus } from "../doctor-queue-schemas";
-import { computeElapsedMinutes, formatBahiaTime, formatWaitDuration, LockIcon, PriorityBadge } from "./queue-presentation";
+import {
+  computeElapsedMinutes,
+  formatBahiaTime,
+  formatWaitDuration,
+  LockIcon,
+  PriorityBadge,
+} from "./queue-presentation";
 
 export interface ActiveEncounterCardProps {
   readonly encounter: EncounterQueueItemDto;
@@ -37,7 +43,9 @@ export function ActiveEncounterCard({
     <article
       aria-label={name}
       className={`rounded-2xl border bg-white p-4 shadow-xs transition ${
-        isInProgress ? "border-[#9ED8DF] ring-1 ring-[#E6F6F8]" : "border-amber-300 ring-1 ring-amber-100"
+        isInProgress
+          ? "border-[#9ED8DF] ring-1 ring-[#E6F6F8]"
+          : "border-amber-300 ring-1 ring-amber-100"
       }`}
     >
       <div className="space-y-2.5">
@@ -45,7 +53,9 @@ export function ActiveEncounterCard({
           <div className="flex flex-wrap items-center gap-1.5">
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                isInProgress ? "bg-[#263547] text-white" : "bg-amber-100 text-amber-900 ring-1 ring-inset ring-amber-300"
+                isInProgress
+                  ? "bg-[#263547] text-white"
+                  : "bg-amber-100 text-amber-900 ring-1 ring-inset ring-amber-300"
               }`}
             >
               <span
@@ -129,7 +139,12 @@ export function ActiveEncounterCard({
                 {isPsychologistOnly ? (
                   <LockIcon className="h-3.5 w-3.5 text-[#9ED8DF]" />
                 ) : (
-                  <svg className="h-3.5 w-3.5 text-[#9ED8DF]" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                  <svg
+                    className="h-3.5 w-3.5 text-[#9ED8DF]"
+                    viewBox="0 0 20 20"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
                     <path
                       fillRule="evenodd"
                       d="M4.5 2A1.5 1.5 0 0 0 3 3.5v13A1.5 1.5 0 0 0 4.5 18h11a1.5 1.5 0 0 0 1.5-1.5V7.621a1.5 1.5 0 0 0-.44-1.06l-4.12-4.122A1.5 1.5 0 0 0 11.378 2H4.5Zm2.25 8.5a.75.75 0 0 0 0 1.5h6.5a.75.75 0 0 0 0-1.5h-6.5Zm0 3a.75.75 0 0 0 0 1.5h6.5a.75.75 0 0 0 0-1.5h-6.5Z"

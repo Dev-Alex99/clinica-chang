@@ -58,7 +58,12 @@ export const PEDIATRICS_V1 = {
       id: "birth",
       titlePt: "Antecedentes de nascimento",
       fields: [
-        { kind: "quantity", id: "birthWeight", labelPt: "Peso ao nascer", observationCode: BIRTH_HISTORY_CODES.birthWeight },
+        {
+          kind: "quantity",
+          id: "birthWeight",
+          labelPt: "Peso ao nascer",
+          observationCode: BIRTH_HISTORY_CODES.birthWeight,
+        },
         {
           kind: "quantity",
           id: "gestationalAgeWeeks",
@@ -71,8 +76,18 @@ export const PEDIATRICS_V1 = {
           labelPt: "IG ao nascer (dias)",
           observationCode: BIRTH_HISTORY_CODES.gestationalAgeDays,
         },
-        { kind: "quantity", id: "apgar1", labelPt: "Apgar 1º minuto", observationCode: BIRTH_HISTORY_CODES.apgar1 },
-        { kind: "quantity", id: "apgar5", labelPt: "Apgar 5º minuto", observationCode: BIRTH_HISTORY_CODES.apgar5 },
+        {
+          kind: "quantity",
+          id: "apgar1",
+          labelPt: "Apgar 1º minuto",
+          observationCode: BIRTH_HISTORY_CODES.apgar1,
+        },
+        {
+          kind: "quantity",
+          id: "apgar5",
+          labelPt: "Apgar 5º minuto",
+          observationCode: BIRTH_HISTORY_CODES.apgar5,
+        },
         {
           kind: "coded",
           id: "deliveryType",
@@ -169,8 +184,14 @@ export const PEDIATRICS_V1 = {
             { code: "EXCLUSIVE_BREASTFEEDING", labelPt: "Aleitamento materno exclusivo" },
             { code: "MIXED_BREASTFEEDING", labelPt: "Aleitamento materno e fórmula" },
             { code: "FORMULA", labelPt: "Fórmula infantil" },
-            { code: "COMPLEMENTARY_WITH_BREASTFEEDING", labelPt: "Alimentação complementar com aleitamento materno" },
-            { code: "COMPLEMENTARY_WITHOUT_BREASTFEEDING", labelPt: "Alimentação complementar sem aleitamento materno" },
+            {
+              code: "COMPLEMENTARY_WITH_BREASTFEEDING",
+              labelPt: "Alimentação complementar com aleitamento materno",
+            },
+            {
+              code: "COMPLEMENTARY_WITHOUT_BREASTFEEDING",
+              labelPt: "Alimentação complementar sem aleitamento materno",
+            },
             { code: "FAMILY_DIET", labelPt: "Alimentação da família" },
           ],
         },
@@ -219,7 +240,8 @@ export const PEDIATRICS_V1 = {
           maxLength: 10000,
           copyForward: true,
           multiline: true,
-          placeholderPt: "Estado geral, pele, fontanelas, ACV, AR, abdome, genitália, quadril, neurológico...",
+          placeholderPt:
+            "Estado geral, pele, fontanelas, ACV, AR, abdome, genitália, quadril, neurológico...",
         },
         {
           kind: "text",

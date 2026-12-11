@@ -10,7 +10,10 @@ import type { EncounterGraph, TestClinic, TestDatabases } from "@/test/test-clin
 import { ClinicalValidationError } from "./clinical-errors";
 import { updateClinicalRecord } from "./clinical-service";
 
-const CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-retired-cid10" };
+const CLIENT_META: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-retired-cid10",
+};
 
 /**
  * Review N6: a CID-10 code retired after a draft chose it must not block every later save of that
@@ -60,12 +63,22 @@ describe("a draft that holds a CID-10 code retired since (spec 04 review N6)", (
       CLIENT_META,
     );
 
-    expect(saved).toMatchObject({ plan: "Retorno em 30 dias.", primaryCid10Code: heldCode, secondaryCid10Codes: [heldCode] });
+    expect(saved).toMatchObject({
+      plan: "Retorno em 30 dias.",
+      primaryCid10Code: heldCode,
+      secondaryCid10Codes: [heldCode],
+    });
   });
 
   it("refuses an inactive code the save adds, saying it is inactive, and an unknown one as not found", async () => {
     const save = (secondaryCid10Codes: string[]) =>
-      updateClinicalRecord(clinic.scope, doctor, graph.clinicalRecordId, { primaryCid10Code: heldCode, secondaryCid10Codes }, CLIENT_META);
+      updateClinicalRecord(
+        clinic.scope,
+        doctor,
+        graph.clinicalRecordId,
+        { primaryCid10Code: heldCode, secondaryCid10Codes },
+        CLIENT_META,
+      );
 
     await expect(save([heldCode, otherRetiredCode])).rejects.toThrow(
       new ClinicalValidationError(`Código(s) CID-10 inativo(s) no catálogo: ${otherRetiredCode}.`),

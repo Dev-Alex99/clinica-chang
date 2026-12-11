@@ -9,8 +9,18 @@ import { lesionDimensions } from "./lesion-dimensions";
  */
 
 const SIDES = [
-  { id: "right_lesion", itemLabelPt: "Lesão da mama direita", locationPt: "Mama direita", regionId: "right_breast" },
-  { id: "left_lesion", itemLabelPt: "Lesão da mama esquerda", locationPt: "Mama esquerda", regionId: "left_breast" },
+  {
+    id: "right_lesion",
+    itemLabelPt: "Lesão da mama direita",
+    locationPt: "Mama direita",
+    regionId: "right_breast",
+  },
+  {
+    id: "left_lesion",
+    itemLabelPt: "Lesão da mama esquerda",
+    locationPt: "Mama esquerda",
+    regionId: "left_breast",
+  },
 ] as const;
 
 const BREAST_ALTERNATIVES = [
@@ -31,13 +41,15 @@ export const BREAST_V1: UltrasoundExamDefinition = {
     {
       id: "right_breast",
       labelPt: "Mama Direita",
-      normalPhrasePt: "Pele e subcutâneo preservados. Parênquima fibroglandular sem nódulos, cistos ou distorções arquiteturais.",
+      normalPhrasePt:
+        "Pele e subcutâneo preservados. Parênquima fibroglandular sem nódulos, cistos ou distorções arquiteturais.",
       alternativePhrasesPt: BREAST_ALTERNATIVES,
     },
     {
       id: "left_breast",
       labelPt: "Mama Esquerda",
-      normalPhrasePt: "Pele e subcutâneo preservados. Parênquima fibroglandular sem nódulos, cistos ou distorções arquiteturais.",
+      normalPhrasePt:
+        "Pele e subcutâneo preservados. Parênquima fibroglandular sem nódulos, cistos ou distorções arquiteturais.",
       alternativePhrasesPt: BREAST_ALTERNATIVES,
     },
     {

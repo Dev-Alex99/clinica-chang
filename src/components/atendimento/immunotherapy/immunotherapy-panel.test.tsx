@@ -2,7 +2,10 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import type { ImmunotherapyCourseView, ImmunotherapyDoseView } from "@/lib/immunotherapy/immunotherapy-schemas";
+import type {
+  ImmunotherapyCourseView,
+  ImmunotherapyDoseView,
+} from "@/lib/immunotherapy/immunotherapy-schemas";
 import { ImmunotherapyPanel } from "./immunotherapy-panel";
 
 const PATIENT_ID = "0193a1b2-0000-7000-8000-0000000000a1";
@@ -18,7 +21,10 @@ interface SentRequest {
 }
 
 function json(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
 }
 
 function course(overrides: Partial<ImmunotherapyCourseView> = {}): ImmunotherapyCourseView {
@@ -93,10 +99,17 @@ function fakeServer(initial: readonly ImmunotherapyCourseView[]): { readonly sen
         const { onset, grade, detail } = reactionBodySchema.parse(body);
         const reacted = { grade, detail: detail ?? null, recordedAt: new Date().toISOString() };
         const field = onset === "LATE" ? "lateReaction" : "reaction";
-        courses = courses.map((item) => ({ ...item, doses: item.doses.map((applied) => ({ ...applied, [field]: reacted })) }));
+        courses = courses.map((item) => ({
+          ...item,
+          doses: item.doses.map((applied) => ({ ...applied, [field]: reacted })),
+        }));
         return json({ data: courses[0]?.doses[0] }, 201);
       }
-      courses = courses.map((item) => ({ ...item, status: "COMPLETED", updatedAt: "2026-12-11T13:10:00.000Z" }));
+      courses = courses.map((item) => ({
+        ...item,
+        status: "COMPLETED",
+        updatedAt: "2026-12-11T13:10:00.000Z",
+      }));
       return json({ data: courses[0] });
     }),
   );
@@ -104,7 +117,14 @@ function fakeServer(initial: readonly ImmunotherapyCourseView[]): { readonly sen
 }
 
 function renderPanel(canApply = true) {
-  return render(<ImmunotherapyPanel patientId={PATIENT_ID} patientLabel="Maria da Silva" encounterId={ENCOUNTER_ID} canApply={canApply} />);
+  return render(
+    <ImmunotherapyPanel
+      patientId={PATIENT_ID}
+      patientLabel="Maria da Silva"
+      encounterId={ENCOUNTER_ID}
+      canApply={canApply}
+    />,
+  );
 }
 
 describe("ImmunotherapyPanel (spec 04, D7; review N13)", () => {
@@ -125,7 +145,10 @@ describe("ImmunotherapyPanel (spec 04, D7; review N13)", () => {
     await user.type(within(form).getByLabelText("Lote"), "L-1");
     await user.type(within(form).getByLabelText("Concentração"), "1:1000");
     await user.selectOptions(within(form).getByLabelText("Fase"), "MAINTENANCE");
-    expect(within(form).getByLabelText("Intervalo entre aplicações (dias)")).toHaveProperty("value", "30");
+    expect(within(form).getByLabelText("Intervalo entre aplicações (dias)")).toHaveProperty(
+      "value",
+      "30",
+    );
     await user.click(within(form).getByRole("button", { name: "Iniciar imunoterapia" }));
 
     await screen.findByRole("heading", { name: "Ácaros (D. pteronyssinus)" });
@@ -158,26 +181,43 @@ describe("ImmunotherapyPanel (spec 04, D7; review N13)", () => {
     await user.click(within(application).getByRole("button", { name: "Registrar aplicação" }));
     await screen.findByText(/^Em observação até \d{2}:\d{2}$/);
 
-    await user.click(screen.getByRole("button", { name: "Registrar reação: Maria da Silva, aplicação 1" }));
+    await user.click(
+      screen.getByRole("button", { name: "Registrar reação: Maria da Silva, aplicação 1" }),
+    );
     const reaction = screen.getByRole("form", { name: "Reação: Maria da Silva, aplicação 1" });
     await user.click(within(reaction).getByLabelText("Reação sistêmica"));
-    await user.type(within(reaction).getByLabelText("Descrição da reação"), "Urticária generalizada.");
+    await user.type(
+      within(reaction).getByLabelText("Descrição da reação"),
+      "Urticária generalizada.",
+    );
     await user.click(within(reaction).getByRole("button", { name: "Salvar reação" }));
 
     await screen.findByText("Reação sistêmica: Urticária generalizada.");
     expect(server.sent.map(({ method, url, body }) => ({ method, url, body }))).toEqual([
-      { method: "POST", url: `/api/v1/immunotherapy-courses/${COURSE_ID}/doses`, body: { encounterId: ENCOUNTER_ID, doseMl: 0.1, arm: "RIGHT" } },
-      { method: "POST", url: `/api/v1/immunotherapy-doses/${DOSE_ID}/reaction`, body: { grade: "SYSTEMIC", detail: "Urticária generalizada." } },
+      {
+        method: "POST",
+        url: `/api/v1/immunotherapy-courses/${COURSE_ID}/doses`,
+        body: { encounterId: ENCOUNTER_ID, doseMl: 0.1, arm: "RIGHT" },
+      },
+      {
+        method: "POST",
+        url: `/api/v1/immunotherapy-doses/${DOSE_ID}/reaction`,
+        body: { grade: "SYSTEMIC", detail: "Urticária generalizada." },
+      },
     ]);
   });
 
-  it("records a late reaction after \"Sem reação\", without offering \"Sem reação\" again (ticket 21, A11)", async () => {
+  it('records a late reaction after "Sem reação", without offering "Sem reação" again (ticket 21, A11)', async () => {
     const reacted = { grade: "NONE", detail: null, recordedAt: CREATED_AT } as const;
     const server = fakeServer([course({ doses: [{ ...dose(CREATED_AT), reaction: reacted }] })]);
     const user = userEvent.setup();
     renderPanel();
 
-    await user.click(await screen.findByRole("button", { name: "Registrar reação tardia: Maria da Silva, aplicação 1" }));
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Registrar reação tardia: Maria da Silva, aplicação 1",
+      }),
+    );
     const late = screen.getByRole("form", { name: "Reação tardia: Maria da Silva, aplicação 1" });
     expect(screen.queryByRole("button", { name: /^Sem reação/ })).toBeNull();
     await user.click(within(late).getByLabelText("Reação sistêmica"));
@@ -219,7 +259,16 @@ describe("ImmunotherapyPanel (spec 04, D7; review N13)", () => {
   });
 
   it("keeps the history but offers no application once the consultation is closed", async () => {
-    fakeServer([course({ doses: [{ ...dose("2026-12-11T13:30:00.000Z"), reaction: { grade: "NONE", detail: null, recordedAt: CREATED_AT } }] })]);
+    fakeServer([
+      course({
+        doses: [
+          {
+            ...dose("2026-12-11T13:30:00.000Z"),
+            reaction: { grade: "NONE", detail: null, recordedAt: CREATED_AT },
+          },
+        ],
+      }),
+    ]);
     renderPanel(false);
 
     await screen.findByRole("table", { name: "Aplicações de Ácaros (D. pteronyssinus)" });

@@ -16,7 +16,12 @@ import {
  * Pending clinical validation (Dra. Adalfa): the checklist, phrases and ranges.
  */
 
-function system(id: string, labelPt: string, normalPhrasePt: string, alternativePhrasesPt: string[]) {
+function system(
+  id: string,
+  labelPt: string,
+  normalPhrasePt: string,
+  alternativePhrasesPt: string[],
+) {
   return { id, labelPt, normalPhrasePt, alternativePhrasesPt };
 }
 
@@ -39,7 +44,12 @@ export const OBSTETRIC_MORPHOLOGY_V1: UltrasoundExamDefinition = {
       "cns",
       "Crânio e sistema nervoso central",
       "Calota craniana íntegra, de formato habitual. Linha média centrada, cavum do septo pelúcido presente, ventrículos laterais de dimensões normais, cerebelo e cisterna magna de aspecto habitual.",
-      ["Ventriculomegalia.", "Cisterna magna aumentada.", "Cavum do septo pelúcido não caracterizado.", "Cisto de plexo coroide."],
+      [
+        "Ventriculomegalia.",
+        "Cisterna magna aumentada.",
+        "Cavum do septo pelúcido não caracterizado.",
+        "Cisto de plexo coroide.",
+      ],
     ),
     system(
       "face",
@@ -47,7 +57,10 @@ export const OBSTETRIC_MORPHOLOGY_V1: UltrasoundExamDefinition = {
       "Perfil facial habitual. Órbitas presentes e simétricas. Lábio superior íntegro. Osso nasal presente.",
       ["Descontinuidade do lábio superior.", "Osso nasal hipoplásico.", "Micrognatia."],
     ),
-    system("neck", "Pescoço", "Pescoço sem massas. Prega nucal de espessura normal.", ["Prega nucal espessada.", "Higroma cístico."]),
+    system("neck", "Pescoço", "Pescoço sem massas. Prega nucal de espessura normal.", [
+      "Prega nucal espessada.",
+      "Higroma cístico.",
+    ]),
     system(
       "spine",
       "Coluna vertebral",
@@ -64,7 +77,12 @@ export const OBSTETRIC_MORPHOLOGY_V1: UltrasoundExamDefinition = {
       "heart",
       "Coração",
       "Situs solitus. Coração ocupando um terço do tórax, eixo à esquerda. Quatro câmaras simétricas, vias de saída cruzadas e corte dos três vasos de aspecto habitual. Ritmo regular.",
-      ["Foco ecogênico intracardíaco.", "Assimetria das câmaras cardíacas.", "Arritmia cardíaca.", "Derrame pericárdico."],
+      [
+        "Foco ecogênico intracardíaco.",
+        "Assimetria das câmaras cardíacas.",
+        "Arritmia cardíaca.",
+        "Derrame pericárdico.",
+      ],
     ),
     system(
       "abdomen",
@@ -76,7 +94,11 @@ export const OBSTETRIC_MORPHOLOGY_V1: UltrasoundExamDefinition = {
       "urinary",
       "Sistema urinário",
       "Rins tópicos, de dimensões e ecotextura normais, sem dilatação pielocalicial. Bexiga visível, com conteúdo líquido.",
-      ["Dilatação da pelve renal.", "Rim não caracterizado em sua loja.", "Bexiga não caracterizada."],
+      [
+        "Dilatação da pelve renal.",
+        "Rim não caracterizado em sua loja.",
+        "Bexiga não caracterizada.",
+      ],
     ),
     system(
       "limbs",
@@ -90,12 +112,10 @@ export const OBSTETRIC_MORPHOLOGY_V1: UltrasoundExamDefinition = {
       "Placenta de inserção corporal, ecotextura homogênea, distante do orifício interno do colo. Cordão umbilical com três vasos.",
       ["Placenta de inserção baixa.", "Placenta prévia.", "Artéria umbilical única."],
     ),
-    system(
-      "amniotic_fluid",
-      "Líquido amniótico",
-      "Volume normal para a idade gestacional.",
-      ["Volume reduzido para a idade gestacional (oligoâmnio).", "Volume aumentado para a idade gestacional (polidrâmnio)."],
-    ),
+    system("amniotic_fluid", "Líquido amniótico", "Volume normal para a idade gestacional.", [
+      "Volume reduzido para a idade gestacional (oligoâmnio).",
+      "Volume aumentado para a idade gestacional (polidrâmnio).",
+    ]),
   ],
   groups: [FETUS_GROUP],
   measurements: [

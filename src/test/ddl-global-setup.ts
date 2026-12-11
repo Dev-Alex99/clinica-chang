@@ -1,6 +1,10 @@
 import type { TestProject } from "vitest/node";
 import { toDdlDatabaseUrl } from "./ddl-lane";
-import { loadReferenceCatalogs, provideTestDatabase, worktreeTestDatabaseUrl } from "./global-setup";
+import {
+  loadReferenceCatalogs,
+  provideTestDatabase,
+  worktreeTestDatabaseUrl,
+} from "./global-setup";
 
 /**
  * The "ddl" project (`*.ddl.test.ts`) runs its files one at a time on `*_ddl_test`, a database

@@ -2,7 +2,12 @@ import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
 import { generateUuidV7 } from "@/db/uuid";
-import { databaseAtMigration, dropDatabase, migrateToLatest, migrationDatabaseUrl } from "@/test/migration-database";
+import {
+  databaseAtMigration,
+  dropDatabase,
+  migrateToLatest,
+  migrationDatabaseUrl,
+} from "@/test/migration-database";
 
 /** Last migration before `vital_sign_measurements` became `observations` (spec 04, ticket 01). */
 const BEFORE_OBSERVATIONS_TAG = "0048_clinical_template_shared_from";
@@ -68,15 +73,14 @@ const SEEDED = [triageHeartRate, triageRetraction, ...consultationRows];
 
 async function seedMeasurements(client: Client): Promise<void> {
   const clinic = LEGACY_CLINIC_ID;
-  await client.query(`INSERT INTO users (id, email, password_hash, full_name) VALUES ($1, $2, $3, 'Dr. Observação')`, [
-    ids.userId,
-    `observations.${ids.userId}@clinicachang.local`,
-    DUMMY_HASH,
-  ]);
-  await client.query(`INSERT INTO rooms (id, clinic_id, code, name_pt) VALUES ($1, $2, 'OBS-01', 'Consultório')`, [
-    ids.roomId,
-    clinic,
-  ]);
+  await client.query(
+    `INSERT INTO users (id, email, password_hash, full_name) VALUES ($1, $2, $3, 'Dr. Observação')`,
+    [ids.userId, `observations.${ids.userId}@clinicachang.local`, DUMMY_HASH],
+  );
+  await client.query(
+    `INSERT INTO rooms (id, clinic_id, code, name_pt) VALUES ($1, $2, 'OBS-01', 'Consultório')`,
+    [ids.roomId, clinic],
+  );
   await client.query(
     `INSERT INTO specialties (id, clinic_id, code, name_pt, record_domain, payload_schema_key)
      VALUES ($1, $2, 'OBS_GENERAL', 'Clínica Geral', 'MEDICAL', 'general_medicine_v1')`,
@@ -96,7 +100,15 @@ async function seedMeasurements(client: Client): Promise<void> {
     `INSERT INTO encounters (id, clinic_id, patient_id, professional_id, specialty_id, room_id, queue_number,
        checked_in_by, status)
      VALUES ($1, $2, $3, $4, $5, $6, 'O1', $7, 'FINISHED')`,
-    [ids.encounterId, clinic, ids.patientId, ids.professionalId, ids.specialtyId, ids.roomId, ids.userId],
+    [
+      ids.encounterId,
+      clinic,
+      ids.patientId,
+      ids.professionalId,
+      ids.specialtyId,
+      ids.roomId,
+      ids.userId,
+    ],
   );
   await client.query(
     `INSERT INTO encounter_triages (id, clinic_id, encounter_id, patient_id, chief_complaint, recorded_by_user_id)

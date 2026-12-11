@@ -10,7 +10,10 @@ import { createExamOrder } from "./exam-orders-service";
 import { recordExamResultValues } from "./exam-result-values-service";
 import { getPatientSummary } from "./patient-summary-service";
 
-const CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-exam-result-critical-values" };
+const CLIENT_META: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-exam-result-critical-values",
+};
 
 describe("critical values and units of lab results (ticket 21, L2/L3)", () => {
   let databases: TestDatabases;
@@ -19,7 +22,12 @@ describe("critical values and units of lab results (ticket 21, L2/L3)", () => {
   let doctor: AuthActor;
 
   async function newOrder(examName: string): Promise<string> {
-    const order = await createExamOrder(clinic.scope, doctor, { patientId: graph.patientId, encounterId: graph.encounterId, examName }, CLIENT_META);
+    const order = await createExamOrder(
+      clinic.scope,
+      doctor,
+      { patientId: graph.patientId, encounterId: graph.encounterId, examName },
+      CLIENT_META,
+    );
     return order.id;
   }
 
@@ -40,10 +48,17 @@ describe("critical values and units of lab results (ticket 21, L2/L3)", () => {
       clinic.scope,
       doctor,
       renal,
-      { collectedAt: "2026-12-08", values: [{ code: "POTASSIUM", value: 7, unit: "mmol/L", referenceLow: 3.5, referenceHigh: 5.5 }] },
+      {
+        collectedAt: "2026-12-08",
+        values: [
+          { code: "POTASSIUM", value: 7, unit: "mmol/L", referenceLow: 3.5, referenceHigh: 5.5 },
+        ],
+      },
       CLIENT_META,
     );
-    expect(entry.analytes.find((analyte) => analyte.code === "POTASSIUM")?.current?.interpretation).toBe("CRITICAL_HIGH");
+    expect(
+      entry.analytes.find((analyte) => analyte.code === "POTASSIUM")?.current?.interpretation,
+    ).toBe("CRITICAL_HIGH");
     expect(entry.hasCriticalValues).toBe(true);
 
     const glucose = await newOrder("Glicemia de Jejum");
@@ -54,24 +69,53 @@ describe("critical values and units of lab results (ticket 21, L2/L3)", () => {
       { collectedAt: "2026-12-08", values: [{ code: "GLUCOSE_FASTING", value: 40 }] },
       CLIENT_META,
     );
-    expect(glucoseEntry.analytes.find((analyte) => analyte.code === "GLUCOSE_FASTING")?.current?.interpretation).toBe("CRITICAL_LOW");
+    expect(
+      glucoseEntry.analytes.find((analyte) => analyte.code === "GLUCOSE_FASTING")?.current
+        ?.interpretation,
+    ).toBe("CRITICAL_LOW");
   });
 
   it("marks the critical order apart from a merely abnormal one in the inbox and the patient summary", async () => {
     const critical = await newOrder("Sódio");
-    await recordExamResultValues(clinic.scope, doctor, critical, { collectedAt: "2026-12-08", values: [{ code: "SODIUM", value: 115 }] }, CLIENT_META);
+    await recordExamResultValues(
+      clinic.scope,
+      doctor,
+      critical,
+      { collectedAt: "2026-12-08", values: [{ code: "SODIUM", value: 115 }] },
+      CLIENT_META,
+    );
     const abnormal = await newOrder("Ureia");
-    await recordExamResultValues(clinic.scope, doctor, abnormal, { collectedAt: "2026-12-08", values: [{ code: "UREA", value: 60 }] }, CLIENT_META);
+    await recordExamResultValues(
+      clinic.scope,
+      doctor,
+      abnormal,
+      { collectedAt: "2026-12-08", values: [{ code: "UREA", value: 60 }] },
+      CLIENT_META,
+    );
 
     const inbox = await getProfessionalInbox(clinic.scope, doctor, CLIENT_META);
-    const results = inbox.items.flatMap((item) => (item.kind === "EXAM_RESULT_TO_REVIEW" ? [item] : []));
-    expect(results.find((item) => item.examOrderId === critical)).toMatchObject({ abnormalValues: true, criticalValues: true });
-    expect(results.find((item) => item.examOrderId === abnormal)).toMatchObject({ abnormalValues: true, criticalValues: false });
+    const results = inbox.items.flatMap((item) =>
+      item.kind === "EXAM_RESULT_TO_REVIEW" ? [item] : [],
+    );
+    expect(results.find((item) => item.examOrderId === critical)).toMatchObject({
+      abnormalValues: true,
+      criticalValues: true,
+    });
+    expect(results.find((item) => item.examOrderId === abnormal)).toMatchObject({
+      abnormalValues: true,
+      criticalValues: false,
+    });
 
     const summary = await getPatientSummary(clinic.scope, doctor, graph.patientId, {}, CLIENT_META);
     const recent = summary.medical?.pendingResults.recent ?? [];
-    expect(recent.find((exam) => exam.examOrderId === critical)).toMatchObject({ abnormalValues: true, criticalValues: true });
-    expect(recent.find((exam) => exam.examOrderId === abnormal)).toMatchObject({ abnormalValues: true, criticalValues: false });
+    expect(recent.find((exam) => exam.examOrderId === critical)).toMatchObject({
+      abnormalValues: true,
+      criticalValues: true,
+    });
+    expect(recent.find((exam) => exam.examOrderId === abnormal)).toMatchObject({
+      abnormalValues: true,
+      criticalValues: false,
+    });
   });
 
   it("refuses (422) a value typed against a unit other than the analyte's, writing nothing", async () => {
@@ -93,6 +137,9 @@ describe("critical values and units of lab results (ticket 21, L2/L3)", () => {
       { collectedAt: "2026-12-08", values: [{ code: "CRP", value: 12, unit: "mg/L" }] },
       CLIENT_META,
     );
-    expect(accepted.analytes.find((analyte) => analyte.code === "CRP")?.current).toMatchObject({ value: 12, interpretation: "HIGH" });
+    expect(accepted.analytes.find((analyte) => analyte.code === "CRP")?.current).toMatchObject({
+      value: 12,
+      interpretation: "HIGH",
+    });
   });
 });

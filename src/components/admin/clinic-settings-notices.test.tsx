@@ -13,7 +13,11 @@ describe("clinic settings notices", () => {
 
   it("summarizes the clinic header, omitting an empty CNPJ", () => {
     const { rerender } = render(
-      <ClinicSettingsSummary clinicName="Clínica Chang" city="Pau Brasil/BA" cnpj="51.534.778/0001-11" />,
+      <ClinicSettingsSummary
+        clinicName="Clínica Chang"
+        city="Pau Brasil/BA"
+        cnpj="51.534.778/0001-11"
+      />,
     );
     expect(screen.getByText(/Pau Brasil\/BA • CNPJ 51\.534\.778\/0001-11/)).toBeTruthy();
 

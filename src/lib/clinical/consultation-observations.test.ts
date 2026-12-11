@@ -6,7 +6,12 @@ describe("consultationObservations: what signing a prontuário projects (spec 04
   it("projects the filled vital signs of the record, unqualified, in catalog order", () => {
     expect(
       consultationObservations({
-        vitalSigns: { heartRate: 72, bpSystolic: 130, bpDiastolic: null, triageId: "0193a1b2-0000-7000-8000-000000000001" },
+        vitalSigns: {
+          heartRate: 72,
+          bpSystolic: 130,
+          bpDiastolic: null,
+          triageId: "0193a1b2-0000-7000-8000-000000000001",
+        },
         specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 },
       }),
     ).toEqual([

@@ -6,8 +6,16 @@ import { selectCurrentTriageValues } from "@/lib/triage/triage-read";
 import type { CurrentTriageValues } from "@/lib/triage/triage-read";
 import type { PatientChart } from "./chart-access";
 import { consultationObservations } from "./consultation-observations";
-import type { ObservationProjection, ProjectedRecord, ProjectedValue } from "./consultation-observations";
-import { observationKey, sameObservationValue, selectCurrentObservationValues } from "./forms/form-history-service";
+import type {
+  ObservationProjection,
+  ProjectedRecord,
+  ProjectedValue,
+} from "./consultation-observations";
+import {
+  observationKey,
+  sameObservationValue,
+  selectCurrentObservationValues,
+} from "./forms/form-history-service";
 import { interpretObservation } from "./lab-result-interpretation";
 import { isVitalSignCode } from "./vital-sign-codes";
 
@@ -42,9 +50,13 @@ async function broughtInTriageValues(
   const [triage] = await tx
     .select({ id: encounterTriages.id })
     .from(encounterTriages)
-    .where(and(eq(encounterTriages.id, triageId), eq(encounterTriages.encounterId, record.encounterId)))
+    .where(
+      and(eq(encounterTriages.id, triageId), eq(encounterTriages.encounterId, record.encounterId)),
+    )
     .limit(1);
-  return triage === undefined ? undefined : (await selectCurrentTriageValues(tx, [triage.id])).get(triage.id);
+  return triage === undefined
+    ? undefined
+    : (await selectCurrentTriageValues(tx, [triage.id])).get(triage.id);
 }
 
 /**
@@ -68,7 +80,15 @@ export async function recordConsultationObservations(
       !("value" in projection) ||
       triageValues?.get(projection.code)?.value !== projection.value,
   );
-  return writeObservationProjections(tx, chart, record, projections, recordedByUserId, measuredAt, record.historyBase);
+  return writeObservationProjections(
+    tx,
+    chart,
+    record,
+    projections,
+    recordedByUserId,
+    measuredAt,
+    record.historyBase,
+  );
 }
 
 /**
@@ -103,7 +123,11 @@ export async function writeObservationProjections(
           answers: observationCodes.answers,
         })
         .from(observationCodes)
-        .where(inArray(observationCodes.code, [...new Set(projections.map((projection) => projection.code))]))
+        .where(
+          inArray(observationCodes.code, [
+            ...new Set(projections.map((projection) => projection.code)),
+          ]),
+        )
     ).map((row) => [row.code, row] as const),
   );
   const entryOf = (code: string) => {
@@ -113,13 +137,21 @@ export async function writeObservationProjections(
     }
     return entry;
   };
-  const historyCodes = [...new Set(projections.map((p) => p.code).filter((code) => entryOf(code).category === "HISTORY"))];
+  const historyCodes = [
+    ...new Set(
+      projections.map((p) => p.code).filter((code) => entryOf(code).category === "HISTORY"),
+    ),
+  ];
   let current: ReadonlyMap<string, ProjectedValue> = new Map();
   if (historyCodes.length > 0) {
     await lockPatient(tx, chart.patientId);
     current = await selectCurrentObservationValues(tx, chart.patientId, historyCodes);
   }
-  const base = new Map((historyBase ?? []).map((value) => [observationKey(value.code, value.qualifier), value] as const));
+  const base = new Map(
+    (historyBase ?? []).map(
+      (value) => [observationKey(value.code, value.qualifier), value] as const,
+    ),
+  );
   const toWrite = projections.filter((projection) => {
     const key = observationKey(projection.code, projection.qualifier);
     const prefilled = entryOf(projection.code).category === "HISTORY" ? base.get(key) : undefined;
@@ -151,7 +183,15 @@ export async function writeObservationProjections(
         interpretation:
           valueCode === null
             ? null
-            : interpretObservation({ valueType: "CODED", value: null, valueCode, referenceLow: null, referenceHigh: null, answers, decimals: null }),
+            : interpretObservation({
+                valueType: "CODED",
+                value: null,
+                valueCode,
+                referenceLow: null,
+                referenceHigh: null,
+                answers,
+                decimals: null,
+              }),
         measuredAt,
         effectiveDatePrecision: category === "HISTORY" ? ("DAY" as const) : ("INSTANT" as const),
         source: "CONSULTATION" as const,

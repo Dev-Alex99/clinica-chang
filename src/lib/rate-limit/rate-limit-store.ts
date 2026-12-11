@@ -51,8 +51,7 @@ function isRateLimitKey(value: string): value is RateLimitKey {
  * limits inside one clinic, so a noisy clinic never exhausts the others' budget.
  */
 export type RateLimitKeyScope =
-  | { readonly kind: "platform" }
-  | { readonly kind: "clinic"; readonly clinicId: ClinicId };
+  { readonly kind: "platform" } | { readonly kind: "clinic"; readonly clinicId: ClinicId };
 
 export const PLATFORM_RATE_LIMIT_SCOPE: RateLimitKeyScope = { kind: "platform" };
 
@@ -73,7 +72,11 @@ function scopeNamespace(scope: RateLimitKeyScope): string {
  * Builds the storage key for `subject` (an IP, an account id) on `route` within `scope`, hashing
  * the three together. The same route and subject count separately in each clinic.
  */
-export function rateLimitKey(scope: RateLimitKeyScope, route: string, subject: string): RateLimitKey {
+export function rateLimitKey(
+  scope: RateLimitKeyScope,
+  route: string,
+  subject: string,
+): RateLimitKey {
   const digest = createHash("sha256")
     .update(`${scopeNamespace(scope)}\u0000${route}\u0000${subject}`)
     .digest("hex");

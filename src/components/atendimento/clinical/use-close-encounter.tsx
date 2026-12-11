@@ -7,7 +7,10 @@ import { CLINICAL_DOCUMENT_TYPE_LABELS } from "@/components/recepcao/types";
 import { apiFetch } from "@/lib/client/api-fetch";
 import type { CopyForwardSectionKey } from "@/lib/clinical/copy-forward";
 import { clinicalDocumentListResponseSchema, UNEXPECTED_RESPONSE_MESSAGE } from "./api-schemas";
-import { immunotherapyFollowUpDays, loadCloseImmunotherapy } from "../immunotherapy/immunotherapy-close-notice";
+import {
+  immunotherapyFollowUpDays,
+  loadCloseImmunotherapy,
+} from "../immunotherapy/immunotherapy-close-notice";
 import { CloseEncounterDialog, proposedFollowUpDays } from "./close-encounter-dialog";
 import type { CloseEncounterChoice, CloseEncounterContext } from "./close-encounter-dialog";
 import { extractApiErrorMessage } from "./types";
@@ -16,7 +19,11 @@ import { patientSummaryResponseSchema } from "./use-patient-summary";
 
 export const closeEncounterResponseSchema = z.object({
   data: z.object({
-    encounter: z.object({ id: z.string(), status: z.literal("FINISHED"), version: z.number().int() }),
+    encounter: z.object({
+      id: z.string(),
+      status: z.literal("FINISHED"),
+      version: z.number().int(),
+    }),
     nextCalled: z
       .object({ encounterId: z.string(), queueNumber: z.string(), patientDisplayName: z.string() })
       .nullable(),
@@ -53,7 +60,11 @@ interface OpenDialog {
 
 async function getJson(url: string): Promise<{ readonly ok: boolean; readonly json: unknown }> {
   try {
-    const response = await apiFetch(url, { method: "GET", credentials: "same-origin", cache: "no-store" });
+    const response = await apiFetch(url, {
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+    });
     return { ok: response.ok, json: await response.json().catch(() => null) };
   } catch {
     return { ok: false, json: null };
@@ -73,17 +84,25 @@ async function loadContext(
   ]);
   const parsedDocuments = clinicalDocumentListResponseSchema.safeParse(documents.json);
   const parsedSummary = patientSummaryResponseSchema.safeParse(summary.json);
-  const problems = summary.ok && parsedSummary.success ? (parsedSummary.data.data.medical?.activeProblems ?? null) : null;
+  const problems =
+    summary.ok && parsedSummary.success
+      ? (parsedSummary.data.data.medical?.activeProblems ?? null)
+      : null;
   const primaryCid = record.primaryCid10Code;
   return {
     primaryCid,
     cidIsActiveProblem:
-      primaryCid === null || problems === null ? null : problems.some((problem) => problem.codeSystem === "CID10" && problem.code === primaryCid),
+      primaryCid === null || problems === null
+        ? null
+        : problems.some((problem) => problem.codeSystem === "CID10" && problem.code === primaryCid),
     documents:
       documents.ok && parsedDocuments.success
         ? parsedDocuments.data.data
             .filter((document) => document.revokedAt === null)
-            .map((document) => document.payload.title ?? CLINICAL_DOCUMENT_TYPE_LABELS[document.documentType])
+            .map(
+              (document) =>
+                document.payload.title ?? CLINICAL_DOCUMENT_TYPE_LABELS[document.documentType],
+            )
         : null,
     // The prontuário's own return first, then the next immunotherapy application, then the specialty's.
     defaultFollowUpDays: proposedFollowUpDays(
@@ -127,22 +146,27 @@ export function useCloseEncounter(options: UseCloseEncounterOptions): {
   async function confirm(dialog: OpenDialog, choice: CloseEncounterChoice): Promise<void> {
     setIsClosing(true);
     try {
-      const response = await apiFetch(`/api/v1/encounters/${encodeURIComponent(options.encounterId)}/close`, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          recordExpectedUpdatedAt: dialog.record.updatedAt,
-          encounterVersion: options.encounterVersion,
-          followUp: choice.followUp,
-          promotePrimaryCid: choice.promotePrimaryCid,
-          callNext: dialog.callNext,
-        }),
-      });
+      const response = await apiFetch(
+        `/api/v1/encounters/${encodeURIComponent(options.encounterId)}/close`,
+        {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            recordExpectedUpdatedAt: dialog.record.updatedAt,
+            encounterVersion: options.encounterVersion,
+            followUp: choice.followUp,
+            promotePrimaryCid: choice.promotePrimaryCid,
+            callNext: dialog.callNext,
+          }),
+        },
+      );
       const json: unknown = await response.json().catch(() => null);
       setOpen(null);
       if (!response.ok) {
-        options.onError(extractApiErrorMessage(json, "Não foi possível assinar e finalizar o atendimento."));
+        options.onError(
+          extractApiErrorMessage(json, "Não foi possível assinar e finalizar o atendimento."),
+        );
         return;
       }
       const parsed = closeEncounterResponseSchema.safeParse(json);

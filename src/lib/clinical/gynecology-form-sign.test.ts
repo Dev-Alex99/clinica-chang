@@ -22,7 +22,10 @@ import {
 import type { FormValues } from "./forms/form-definition";
 import { isFormEnginePayload } from "./versioned-payload";
 
-const CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-gynecology-form" };
+const CLIENT_META: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-gynecology-form",
+};
 
 function gynecologyPayload(values: FormValues): SpecialtyPayload {
   return { specialty: "GINECOLOGIA_OBSTETRICIA", schemaVersion: 1, values };
@@ -117,14 +120,62 @@ describe("Ginecologia/Obstetrícia form (spec 04, ticket 10)", () => {
     });
     await signClinicalRecord(clinic.scope, doctor, first, CLIENT_META);
     expect(await historyRowsOf(first)).toEqual([
-      { code: "GYN_CONTRACEPTIVE_METHOD", value: null, valueCode: "COPPER_IUD", valueDate: null, effectiveDatePrecision: "DAY" },
-      { code: "GYN_LAST_CERVICAL_SCREENING_DATE", value: null, valueCode: null, valueDate: "2024-03-10", effectiveDatePrecision: "DAY" },
-      { code: "GYN_LAST_CERVICAL_SCREENING_RESULT", value: null, valueCode: "NILM", valueDate: null, effectiveDatePrecision: "DAY" },
-      { code: "GYN_MENARCHE_AGE", value: 12, valueCode: null, valueDate: null, effectiveDatePrecision: "DAY" },
-      { code: "OB_ABORTIONS", value: 1, valueCode: null, valueDate: null, effectiveDatePrecision: "DAY" },
-      { code: "OB_CESAREANS", value: 0, valueCode: null, valueDate: null, effectiveDatePrecision: "DAY" },
-      { code: "OB_GRAVIDA", value: 2, valueCode: null, valueDate: null, effectiveDatePrecision: "DAY" },
-      { code: "OB_PARA", value: 1, valueCode: null, valueDate: null, effectiveDatePrecision: "DAY" },
+      {
+        code: "GYN_CONTRACEPTIVE_METHOD",
+        value: null,
+        valueCode: "COPPER_IUD",
+        valueDate: null,
+        effectiveDatePrecision: "DAY",
+      },
+      {
+        code: "GYN_LAST_CERVICAL_SCREENING_DATE",
+        value: null,
+        valueCode: null,
+        valueDate: "2024-03-10",
+        effectiveDatePrecision: "DAY",
+      },
+      {
+        code: "GYN_LAST_CERVICAL_SCREENING_RESULT",
+        value: null,
+        valueCode: "NILM",
+        valueDate: null,
+        effectiveDatePrecision: "DAY",
+      },
+      {
+        code: "GYN_MENARCHE_AGE",
+        value: 12,
+        valueCode: null,
+        valueDate: null,
+        effectiveDatePrecision: "DAY",
+      },
+      {
+        code: "OB_ABORTIONS",
+        value: 1,
+        valueCode: null,
+        valueDate: null,
+        effectiveDatePrecision: "DAY",
+      },
+      {
+        code: "OB_CESAREANS",
+        value: 0,
+        valueCode: null,
+        valueDate: null,
+        effectiveDatePrecision: "DAY",
+      },
+      {
+        code: "OB_GRAVIDA",
+        value: 2,
+        valueCode: null,
+        valueDate: null,
+        effectiveDatePrecision: "DAY",
+      },
+      {
+        code: "OB_PARA",
+        value: 1,
+        valueCode: null,
+        valueDate: null,
+        effectiveDatePrecision: "DAY",
+      },
     ]);
 
     const second = await newDraft();
@@ -146,17 +197,30 @@ describe("Ginecologia/Obstetrícia form (spec 04, ticket 10)", () => {
 
     const third = await newDraft();
     const preloaded = await getClinicalRecordById(clinic.scope, doctor, third, CLIENT_META);
-    if (!isFormEnginePayload(preloaded.specialtyPayload)) throw new Error("expected a form-engine payload");
+    if (!isFormEnginePayload(preloaded.specialtyPayload))
+      throw new Error("expected a form-engine payload");
     await updateClinicalRecord(
       clinic.scope,
       doctor,
       third,
-      { specialtyPayload: gynecologyPayload({ ...preloaded.specialtyPayload.values, gravida: 3, currentPregnancy: "YES" }) },
+      {
+        specialtyPayload: gynecologyPayload({
+          ...preloaded.specialtyPayload.values,
+          gravida: 3,
+          currentPregnancy: "YES",
+        }),
+      },
       CLIENT_META,
     );
     await signClinicalRecord(clinic.scope, doctor, third, CLIENT_META);
     expect(await historyRowsOf(third)).toEqual([
-      { code: "OB_GRAVIDA", value: 3, valueCode: null, valueDate: null, effectiveDatePrecision: "DAY" },
+      {
+        code: "OB_GRAVIDA",
+        value: 3,
+        valueCode: null,
+        valueDate: null,
+        effectiveDatePrecision: "DAY",
+      },
     ]);
   });
 
@@ -214,7 +278,11 @@ describe("Ginecologia/Obstetrícia form (spec 04, ticket 10)", () => {
     const recordId = await newDraft({ abortions: 2 });
     const before = await patientRowsOf("OB_ABORTIONS");
     const holdRecord = async (tx: TenantTx): Promise<void> => {
-      await tx.select({ id: clinicalRecords.id }).from(clinicalRecords).where(eq(clinicalRecords.id, recordId)).for("update");
+      await tx
+        .select({ id: clinicalRecords.id })
+        .from(clinicalRecords)
+        .where(eq(clinicalRecords.id, recordId))
+        .for("update");
     };
 
     const outcomes = await raceBehindLock({
@@ -239,7 +307,8 @@ describe("Ginecologia/Obstetrícia form (spec 04, ticket 10)", () => {
     const signs = outcomes.slice(0, 2).filter((outcome) => outcome.status === "fulfilled");
     expect(signs).toHaveLength(1);
     const signed = await getClinicalRecordById(clinic.scope, doctor, recordId, CLIENT_META);
-    if (!isFormEnginePayload(signed.specialtyPayload)) throw new Error("expected a form-engine payload");
+    if (!isFormEnginePayload(signed.specialtyPayload))
+      throw new Error("expected a form-engine payload");
     const rows = await historyRowsOf(recordId);
     expect(rows).toEqual([
       {
@@ -260,17 +329,23 @@ describe("Ginecologia/Obstetrícia form (spec 04, ticket 10)", () => {
         await createClinicalRecord(
           clinic.scope,
           doctor,
-          { encounterId: await newEncounter(patientId), specialtyPayload: gynecologyPayload(values) },
+          {
+            encounterId: await newEncounter(patientId),
+            specialtyPayload: gynecologyPayload(values),
+          },
           CLIENT_META,
         )
       ).id;
     const prefilledPara = async (recordId: string): Promise<unknown> => {
       const record = await getClinicalRecordById(clinic.scope, doctor, recordId, CLIENT_META);
-      if (!isFormEnginePayload(record.specialtyPayload)) throw new Error("expected a form-engine payload");
+      if (!isFormEnginePayload(record.specialtyPayload))
+        throw new Error("expected a form-engine payload");
       return record.specialtyPayload.values["para"];
     };
     const paraRowsOf = async (recordId: string) =>
-      (await historyRowsOf(recordId)).filter((row) => row.code === "OB_PARA").map((row) => row.value);
+      (await historyRowsOf(recordId))
+        .filter((row) => row.code === "OB_PARA")
+        .map((row) => row.value);
 
     await signClinicalRecord(clinic.scope, doctor, await draftFor({ para: 2 }), CLIENT_META);
     // Doctor A opens a draft: it is prefilled with para = 2.
@@ -286,7 +361,13 @@ describe("Ginecologia/Obstetrícia form (spec 04, ticket 10)", () => {
     expect(await prefilledPara(await draftFor())).toBe(3);
 
     // A doctor who changed the prefilled value states a new one: it is written.
-    await updateClinicalRecord(clinic.scope, doctor, edited, { specialtyPayload: gynecologyPayload({ para: 4 }) }, CLIENT_META);
+    await updateClinicalRecord(
+      clinic.scope,
+      doctor,
+      edited,
+      { specialtyPayload: gynecologyPayload({ para: 4 }) },
+      CLIENT_META,
+    );
     await signClinicalRecord(clinic.scope, doctor, edited, CLIENT_META);
     expect(await paraRowsOf(edited)).toEqual([4]);
     expect(await prefilledPara(await draftFor())).toBe(4);

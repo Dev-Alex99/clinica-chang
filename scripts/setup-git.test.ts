@@ -21,7 +21,11 @@ let sandbox: string;
 let clone: string;
 let remote: string;
 
-function run(cwd: string, command: string, args: readonly string[]): { status: number | null; output: string } {
+function run(
+  cwd: string,
+  command: string,
+  args: readonly string[],
+): { status: number | null; output: string } {
   const result = spawnSync(command, args, { cwd, encoding: "utf8", env: gitEnv });
   return { status: result.status, output: `${result.stdout}${result.stderr}` };
 }

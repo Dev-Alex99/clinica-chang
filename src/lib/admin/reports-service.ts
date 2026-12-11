@@ -183,9 +183,7 @@ export async function getDailyOperationalReport(
       .from(encounters)
       .innerJoin(professionals, eq(encounters.professionalId, professionals.id))
       .innerJoin(users, eq(professionals.userId, users.id))
-      .where(
-        and(gte(encounters.checkedInAt, startUtc), lte(encounters.checkedInAt, endUtc)),
-      ),
+      .where(and(gte(encounters.checkedInAt, startUtc), lte(encounters.checkedInAt, endUtc))),
     unencounteredAppointmentRows: await tx
       .select({
         appointmentId: appointments.id,

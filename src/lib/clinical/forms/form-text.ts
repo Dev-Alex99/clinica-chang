@@ -32,7 +32,9 @@ function fieldText(field: FormField, value: FormValue | undefined): string | nul
   }
   switch (field.kind) {
     case "quantity":
-      return typeof value === "number" ? `${NUMBER_PT_BR.format(value)} ${quantityBounds(field).unit}`.trimEnd() : null;
+      return typeof value === "number"
+        ? `${NUMBER_PT_BR.format(value)} ${quantityBounds(field).unit}`.trimEnd()
+        : null;
     case "coded":
       return labelsOf(
         typeof value === "string" ? [value] : codeList(value),
@@ -50,7 +52,9 @@ function fieldText(field: FormField, value: FormValue | undefined): string | nul
       const entries = entryList(value)
         .map((entry) => filledLines(field.fields, entry).join("; "))
         .filter((text) => text.length > 0);
-      return entries.length === 0 ? null : entries.map((text, index) => `${index + 1}) ${text}`).join(" ");
+      return entries.length === 0
+        ? null
+        : entries.map((text, index) => `${index + 1}) ${text}`).join(" ");
     }
   }
 }

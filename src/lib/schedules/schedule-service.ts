@@ -22,7 +22,11 @@ import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import { hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { isScheduleInForceOn, scheduleInForceOn, type ScheduleValidity } from "@/lib/schedules/schedule-validity";
+import {
+  isScheduleInForceOn,
+  scheduleInForceOn,
+  type ScheduleValidity,
+} from "@/lib/schedules/schedule-validity";
 import { retireScheduleWindow, saveScheduleVersion } from "@/lib/schedules/schedule-versioning";
 
 const BAHIA_UTC_OFFSET = "-03:00" as const;
@@ -130,12 +134,8 @@ export const scheduleBlockInputSchema = z
       .int("Dia da semana deve ser um número inteiro.")
       .min(0, "Dia da semana deve estar entre 0 (Domingo) e 6 (Sábado).")
       .max(6, "Dia da semana deve estar entre 0 (Domingo) e 6 (Sábado)."),
-    startTime: z
-      .string()
-      .regex(TIME_HH_MM_REGEX, "Horário de início deve estar no formato HH:MM."),
-    endTime: z
-      .string()
-      .regex(TIME_HH_MM_REGEX, "Horário de término deve estar no formato HH:MM."),
+    startTime: z.string().regex(TIME_HH_MM_REGEX, "Horário de início deve estar no formato HH:MM."),
+    endTime: z.string().regex(TIME_HH_MM_REGEX, "Horário de término deve estar no formato HH:MM."),
     slotDurationMinutes: z
       .number()
       .int("Duração do atendimento deve ser um número inteiro em minutos.")
@@ -452,7 +452,9 @@ function buildProfessionalDayGrid(params: {
   } = params;
 
   // Outside its validity period, a working window counts as not configured.
-  const blocksInForce = allBlocksForProfessional.filter((block) => isScheduleInForceOn(block, dateStr));
+  const blocksInForce = allBlocksForProfessional.filter((block) =>
+    isScheduleInForceOn(block, dateStr),
+  );
   const hasConfiguredSchedule = blocksInForce.length > 0;
   const configuredTodayBlocks = blocksInForce
     .filter((block) => block.dayOfWeek === dayOfWeek)
@@ -549,10 +551,7 @@ function buildProfessionalDayGrid(params: {
     const baseItem: Omit<SlotAppointmentItem, "isEncaixe"> = {
       id: appt.id,
       patientId: appt.patientId,
-      patientDisplayName: resolvePatientDisplayName(
-        appt.patientFullName,
-        appt.patientSocialName,
-      ),
+      patientDisplayName: resolvePatientDisplayName(appt.patientFullName, appt.patientSocialName),
       professionalId: appt.professionalId,
       specialtyId: appt.specialtyId,
       specialtyName: appt.specialtyName,
@@ -571,9 +570,7 @@ function buildProfessionalDayGrid(params: {
 
     if (matchedSlot !== undefined) {
       const isEncaixe =
-        appt.appointmentType === "WALK_IN" ||
-        !exactMatch ||
-        matchedSlot.appointments.length > 0;
+        appt.appointmentType === "WALK_IN" || !exactMatch || matchedSlot.appointments.length > 0;
       matchedSlot.appointments.push({
         ...baseItem,
         isEncaixe,
@@ -673,7 +670,9 @@ export async function listProfessionalSchedules(
   assertAuthorized(actor, "appointments", "read");
 
   const query = listSchedulesQuerySchema.parse(rawQuery);
-  return scope.run((tx) => selectBlocksInForce(tx, query.professionalId, formatDateInClinicTimezone(new Date())));
+  return scope.run((tx) =>
+    selectBlocksInForce(tx, query.professionalId, formatDateInClinicTimezone(new Date())),
+  );
 }
 
 /** Weekly blocks in force on `date`, ordered by `professionalId`, `dayOfWeek`, `startTime`. */
@@ -735,12 +734,20 @@ async function assertScheduleReferencesInClinic(
   blocks: SaveProfessionalSchedulesInput["blocks"],
 ): Promise<void> {
   const roomIds = [...new Set(blocks.flatMap((block) => (block.roomId ? [block.roomId] : [])))];
-  const specialtyIds = [...new Set(blocks.flatMap((block) => (block.specialtyId ? [block.specialtyId] : [])))];
-  const foundRooms = roomIds.length === 0 ? [] : await tx.select({ id: rooms.id }).from(rooms).where(inArray(rooms.id, roomIds));
+  const specialtyIds = [
+    ...new Set(blocks.flatMap((block) => (block.specialtyId ? [block.specialtyId] : []))),
+  ];
+  const foundRooms =
+    roomIds.length === 0
+      ? []
+      : await tx.select({ id: rooms.id }).from(rooms).where(inArray(rooms.id, roomIds));
   const foundSpecialties =
     specialtyIds.length === 0
       ? []
-      : await tx.select({ id: specialties.id }).from(specialties).where(inArray(specialties.id, specialtyIds));
+      : await tx
+          .select({ id: specialties.id })
+          .from(specialties)
+          .where(inArray(specialties.id, specialtyIds));
   if (foundRooms.length !== roomIds.length || foundSpecialties.length !== specialtyIds.length) {
     throw new ScheduleValidationError(
       "Schedule references a room or specialty outside the clinic",
@@ -812,7 +819,9 @@ export async function saveProfessionalSchedules(
       metadata: {
         professionalId: parsed.professionalId,
         blockCount: savedBlocks.length,
-        daysConfigured: [...new Set(savedBlocks.map((block) => block.dayOfWeek))].sort((x, y) => x - y),
+        daysConfigured: [...new Set(savedBlocks.map((block) => block.dayOfWeek))].sort(
+          (x, y) => x - y,
+        ),
         validFrom: today,
         ...change,
       },
@@ -929,10 +938,7 @@ async function loadProfessionalsAndSchedules(
     .from(professionalSpecialties)
     .innerJoin(specialties, eq(professionalSpecialties.specialtyId, specialties.id))
     .where(
-      and(
-        inArray(professionalSpecialties.professionalId, profIds),
-        eq(specialties.isActive, true),
-      ),
+      and(inArray(professionalSpecialties.professionalId, profIds), eq(specialties.isActive, true)),
     )
     .orderBy(asc(specialties.namePt));
   const scheduleRows = await db
@@ -972,7 +978,11 @@ async function loadProfessionalsAndSchedules(
   const scheduleBlocksByProf = new Map<string, InternalScheduleBlock[]>();
   for (const row of scheduleRows) {
     const list = scheduleBlocksByProf.get(row.professionalId) ?? [];
-    list.push({ ...row, startTime: normalizeDbTime(row.startTime), endTime: normalizeDbTime(row.endTime) });
+    list.push({
+      ...row,
+      startTime: normalizeDbTime(row.startTime),
+      endTime: normalizeDbTime(row.endTime),
+    });
     scheduleBlocksByProf.set(row.professionalId, list);
   }
 
@@ -1045,7 +1055,10 @@ async function selectCalendarBlocksInRange(
       and(
         lte(scheduleBlocks.startDate, toDate),
         gte(scheduleBlocks.endDate, fromDate),
-        or(isNull(scheduleBlocks.professionalId), inArray(scheduleBlocks.professionalId, [...profIds])),
+        or(
+          isNull(scheduleBlocks.professionalId),
+          inArray(scheduleBlocks.professionalId, [...profIds]),
+        ),
       ),
     )
     .orderBy(asc(scheduleBlocks.startDate), asc(scheduleBlocks.createdAt));
@@ -1070,10 +1083,7 @@ async function getDaySlotsGridInScope(
   rawQuery: { readonly date?: string; readonly professionalId?: string },
 ): Promise<DaySlotsGridResult> {
   const parsed = slotsQuerySchema.parse(rawQuery);
-  const effectiveProfessionalId = resolveScopedProfessionalIdForRead(
-    actor,
-    parsed.professionalId,
-  );
+  const effectiveProfessionalId = resolveScopedProfessionalIdForRead(actor, parsed.professionalId);
 
   const dateStr = parsed.date ?? formatDateInClinicTimezone(new Date());
   const dayOfWeek = getDayOfWeekForDate(dateStr);
@@ -1093,7 +1103,6 @@ async function getDaySlotsGridInScope(
   const dayStart = new Date(`${dateStr}T00:00:00.000${BAHIA_UTC_OFFSET}`);
   const dayEnd = new Date(`${dateStr}T23:59:59.999${BAHIA_UTC_OFFSET}`);
   const profIds = activeProfessionals.map((prof) => prof.id);
-
 
   const dayAppointmentRows = await selectAppointmentsInRange(db, profIds, dayStart, dayEnd);
   const dayCalendarBlockRows = await selectCalendarBlocksInRange(db, profIds, dateStr, dateStr);
@@ -1144,10 +1153,7 @@ async function getWeekOccupancyInScope(
   rawQuery: { readonly date?: string; readonly professionalId?: string },
 ): Promise<WeekOccupancyResult> {
   const parsed = slotsQuerySchema.parse(rawQuery);
-  const effectiveProfessionalId = resolveScopedProfessionalIdForRead(
-    actor,
-    parsed.professionalId,
-  );
+  const effectiveProfessionalId = resolveScopedProfessionalIdForRead(actor, parsed.professionalId);
 
   const anchorDate = parsed.date ?? formatDateInClinicTimezone(new Date());
   const anchorDow = getDayOfWeekForDate(anchorDate);
@@ -1155,8 +1161,11 @@ async function getWeekOccupancyInScope(
   const mondayStr = addDaysToDateString(anchorDate, offsetToMonday);
   const saturdayStr = addDaysToDateString(mondayStr, 5);
 
-  const weekDates: Array<{ readonly date: string; readonly dayOfWeek: number; readonly label: string }> =
-    [];
+  const weekDates: Array<{
+    readonly date: string;
+    readonly dayOfWeek: number;
+    readonly label: string;
+  }> = [];
   for (let i = 0; i < 6; i += 1) {
     const dStr = addDaysToDateString(mondayStr, i);
     const dow = getDayOfWeekForDate(dStr);
@@ -1188,9 +1197,13 @@ async function getWeekOccupancyInScope(
   const rangeEnd = new Date(`${saturdayStr}T23:59:59.999${BAHIA_UTC_OFFSET}`);
   const profIds = activeProfessionals.map((prof) => prof.id);
 
-
   const weekAppointments = await selectAppointmentsInRange(db, profIds, rangeStart, rangeEnd);
-  const weekCalendarBlockRows = await selectCalendarBlocksInRange(db, profIds, mondayStr, saturdayStr);
+  const weekCalendarBlockRows = await selectCalendarBlocksInRange(
+    db,
+    profIds,
+    mondayStr,
+    saturdayStr,
+  );
   // Index appointments by `${dateStr}:${professionalId}`
   const appointmentsByDayAndProf = new Map<string, InternalAppointmentRow[]>();
   for (const row of weekAppointments) {
@@ -1218,8 +1231,7 @@ async function getWeekOccupancyInScope(
           defaultSpecialty: defaultSpecialtyByProf.get(professional.id) ?? null,
           allBlocksForProfessional: scheduleBlocksByProf.get(professional.id) ?? [],
           dayCalendarBlocks,
-          dayAppointments:
-            appointmentsByDayAndProf.get(`${dayInfo.date}:${professional.id}`) ?? [],
+          dayAppointments: appointmentsByDayAndProf.get(`${dayInfo.date}:${professional.id}`) ?? [],
         });
 
         return {

@@ -49,5 +49,9 @@ export function memberPropertyName(node) {
  */
 export function isFunction(node) {
   const type = nodeType(node);
-  return type === "FunctionDeclaration" || type === "FunctionExpression" || type === "ArrowFunctionExpression";
+  return (
+    type === "FunctionDeclaration" ||
+    type === "FunctionExpression" ||
+    type === "ArrowFunctionExpression"
+  );
 }

@@ -23,7 +23,10 @@ describe("gestationalAgeByLmp (Naegele)", () => {
   ])("LMP %s on %s is %iw%id with EDD %s", (lmp, referenceDate, weeks, days, edd) => {
     expect(gestationalAgeByLmp({ lmp, referenceDate })).toEqual({
       status: "OK",
-      value: { gestationalAge: { totalDays: weeks * 7 + days, weeks, days }, estimatedDueDate: edd },
+      value: {
+        gestationalAge: { totalDays: weeks * 7 + days, weeks, days },
+        estimatedDueDate: edd,
+      },
     });
   });
 
@@ -48,12 +51,15 @@ describe("gestationalAgeByLmp (Naegele)", () => {
     });
   });
 
-  it.each([["2026-02-30"], ["2026-13-01"], ["12/03/2026"], [""]])("rejects the malformed date %j", (lmp) => {
-    expect(gestationalAgeByLmp({ lmp, referenceDate: "2026-03-12" })).toEqual({
-      status: "INVALID_INPUT",
-      input: "lmp",
-    });
-  });
+  it.each([["2026-02-30"], ["2026-13-01"], ["12/03/2026"], [""]])(
+    "rejects the malformed date %j",
+    (lmp) => {
+      expect(gestationalAgeByLmp({ lmp, referenceDate: "2026-03-12" })).toEqual({
+        status: "INVALID_INPUT",
+        input: "lmp",
+      });
+    },
+  );
 });
 
 describe("gestationalAgeByCrownRumpLength (Robinson)", () => {
@@ -71,22 +77,28 @@ describe("gestationalAgeByCrownRumpLength (Robinson)", () => {
     });
   });
 
-  it.each([[9.9], [84.1], [0]])("answers out of range for CRL %d mm, never an extrapolated age", (crownRumpLengthMm) => {
-    expect(gestationalAgeByCrownRumpLength({ crownRumpLengthMm })).toEqual({
-      status: "OUT_OF_RANGE",
-      input: "crownRumpLengthMm",
-      min: 10,
-      max: 84,
-      unit: "mm",
-    });
-  });
+  it.each([[9.9], [84.1], [0]])(
+    "answers out of range for CRL %d mm, never an extrapolated age",
+    (crownRumpLengthMm) => {
+      expect(gestationalAgeByCrownRumpLength({ crownRumpLengthMm })).toEqual({
+        status: "OUT_OF_RANGE",
+        input: "crownRumpLengthMm",
+        min: 10,
+        max: 84,
+        unit: "mm",
+      });
+    },
+  );
 
-  it.each([[Number.NaN], [Number.POSITIVE_INFINITY]])("rejects the non-finite CRL %d", (crownRumpLengthMm) => {
-    expect(gestationalAgeByCrownRumpLength({ crownRumpLengthMm })).toEqual({
-      status: "INVALID_INPUT",
-      input: "crownRumpLengthMm",
-    });
-  });
+  it.each([[Number.NaN], [Number.POSITIVE_INFINITY]])(
+    "rejects the non-finite CRL %d",
+    (crownRumpLengthMm) => {
+      expect(gestationalAgeByCrownRumpLength({ crownRumpLengthMm })).toEqual({
+        status: "INVALID_INPUT",
+        input: "crownRumpLengthMm",
+      });
+    },
+  );
 });
 
 // Expected values are worked by hand from the published Hadlock coefficients (cm in, weeks out).
@@ -137,10 +149,46 @@ describe("gestationalAgeByFetalBiometry (Hadlock 1984)", () => {
 
 describe("gestationalAgeByCombinedBiometry (Hadlock 1984, BPD + HC + AC + FL)", () => {
   it.each([
-    [{ biparietalDiameterMm: 90, headCircumferenceMm: 320, abdominalCircumferenceMm: 320, femurLengthMm: 70 }, 35, 5],
-    [{ biparietalDiameterMm: 50, headCircumferenceMm: 180, abdominalCircumferenceMm: 150, femurLengthMm: 30 }, 20, 0],
-    [{ biparietalDiameterMm: 24, headCircumferenceMm: 90, abdominalCircumferenceMm: 76, femurLengthMm: 14 }, 14, 3],
-    [{ biparietalDiameterMm: 101, headCircumferenceMm: 357, abdominalCircumferenceMm: 380, femurLengthMm: 82 }, 41, 4],
+    [
+      {
+        biparietalDiameterMm: 90,
+        headCircumferenceMm: 320,
+        abdominalCircumferenceMm: 320,
+        femurLengthMm: 70,
+      },
+      35,
+      5,
+    ],
+    [
+      {
+        biparietalDiameterMm: 50,
+        headCircumferenceMm: 180,
+        abdominalCircumferenceMm: 150,
+        femurLengthMm: 30,
+      },
+      20,
+      0,
+    ],
+    [
+      {
+        biparietalDiameterMm: 24,
+        headCircumferenceMm: 90,
+        abdominalCircumferenceMm: 76,
+        femurLengthMm: 14,
+      },
+      14,
+      3,
+    ],
+    [
+      {
+        biparietalDiameterMm: 101,
+        headCircumferenceMm: 357,
+        abdominalCircumferenceMm: 380,
+        femurLengthMm: 82,
+      },
+      41,
+      4,
+    ],
   ])("%o is %iw%id", (biometry, weeks, days) => {
     expect(gestationalAgeByCombinedBiometry(biometry)).toEqual({
       status: "OK",
@@ -162,21 +210,89 @@ describe("gestationalAgeByCombinedBiometry (Hadlock 1984, BPD + HC + AC + FL)", 
 
 describe("estimatedFetalWeightByHadlock (Hadlock 1985, BPD + HC + AC + FL)", () => {
   it.each([
-    [{ biparietalDiameterMm: 90, headCircumferenceMm: 320, abdominalCircumferenceMm: 320, femurLengthMm: 70 }, 2820],
-    [{ biparietalDiameterMm: 75, headCircumferenceMm: 270, abdominalCircumferenceMm: 250, femurLengthMm: 55 }, 1358],
-    [{ biparietalDiameterMm: 95, headCircumferenceMm: 340, abdominalCircumferenceMm: 360, femurLengthMm: 75 }, 3759],
-    [{ biparietalDiameterMm: 50, headCircumferenceMm: 180, abdominalCircumferenceMm: 150, femurLengthMm: 30 }, 320],
+    [
+      {
+        biparietalDiameterMm: 90,
+        headCircumferenceMm: 320,
+        abdominalCircumferenceMm: 320,
+        femurLengthMm: 70,
+      },
+      2820,
+    ],
+    [
+      {
+        biparietalDiameterMm: 75,
+        headCircumferenceMm: 270,
+        abdominalCircumferenceMm: 250,
+        femurLengthMm: 55,
+      },
+      1358,
+    ],
+    [
+      {
+        biparietalDiameterMm: 95,
+        headCircumferenceMm: 340,
+        abdominalCircumferenceMm: 360,
+        femurLengthMm: 75,
+      },
+      3759,
+    ],
+    [
+      {
+        biparietalDiameterMm: 50,
+        headCircumferenceMm: 180,
+        abdominalCircumferenceMm: 150,
+        femurLengthMm: 30,
+      },
+      320,
+    ],
   ])("%o weighs %i g", (biometry, grams) => {
     expect(estimatedFetalWeightByHadlock(biometry)).toEqual({ status: "OK", value: { grams } });
   });
 
   it.each([
-    [{ biparietalDiameterMm: 23, headCircumferenceMm: 320, abdominalCircumferenceMm: 320, femurLengthMm: 70 }, "biparietalDiameterMm"],
-    [{ biparietalDiameterMm: 90, headCircumferenceMm: 400, abdominalCircumferenceMm: 320, femurLengthMm: 70 }, "headCircumferenceMm"],
-    [{ biparietalDiameterMm: 90, headCircumferenceMm: 320, abdominalCircumferenceMm: 50, femurLengthMm: 70 }, "abdominalCircumferenceMm"],
-    [{ biparietalDiameterMm: 90, headCircumferenceMm: 320, abdominalCircumferenceMm: 320, femurLengthMm: 0 }, "femurLengthMm"],
+    [
+      {
+        biparietalDiameterMm: 23,
+        headCircumferenceMm: 320,
+        abdominalCircumferenceMm: 320,
+        femurLengthMm: 70,
+      },
+      "biparietalDiameterMm",
+    ],
+    [
+      {
+        biparietalDiameterMm: 90,
+        headCircumferenceMm: 400,
+        abdominalCircumferenceMm: 320,
+        femurLengthMm: 70,
+      },
+      "headCircumferenceMm",
+    ],
+    [
+      {
+        biparietalDiameterMm: 90,
+        headCircumferenceMm: 320,
+        abdominalCircumferenceMm: 50,
+        femurLengthMm: 70,
+      },
+      "abdominalCircumferenceMm",
+    ],
+    [
+      {
+        biparietalDiameterMm: 90,
+        headCircumferenceMm: 320,
+        abdominalCircumferenceMm: 320,
+        femurLengthMm: 0,
+      },
+      "femurLengthMm",
+    ],
   ])("%o is out of range on %s, never an extrapolated weight", (biometry, input) => {
-    expect(estimatedFetalWeightByHadlock(biometry)).toMatchObject({ status: "OUT_OF_RANGE", input, unit: "mm" });
+    expect(estimatedFetalWeightByHadlock(biometry)).toMatchObject({
+      status: "OUT_OF_RANGE",
+      input,
+      unit: "mm",
+    });
   });
 
   it("rejects a non-finite measurement", () => {

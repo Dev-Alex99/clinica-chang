@@ -48,7 +48,8 @@ export class SpecialtyAlreadyExistsError extends Error {
   public readonly statusCode = 409 as const;
   public readonly code = "SPECIALTY_ALREADY_EXISTS" as const;
   public readonly specialtyName: string;
-  public readonly userMessagePtBr = "Já existe uma especialidade cadastrada com este nome ou código.";
+  public readonly userMessagePtBr =
+    "Já existe uma especialidade cadastrada com este nome ou código.";
 
   constructor(specialtyName: string) {
     super(`Specialty already exists: ${specialtyName}`);

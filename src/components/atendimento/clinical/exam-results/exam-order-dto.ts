@@ -17,7 +17,9 @@ const examOrderSchema = z.object({
   resultClassification: z.enum(EXAM_RESULT_CLASSIFICATIONS).nullable(),
   resultDate: z.string().nullable(),
   resultAttachmentId: z.string().nullable(),
-  resultAttachment: z.object({ id: z.string(), fileName: z.string(), mimeType: z.string() }).nullable(),
+  resultAttachment: z
+    .object({ id: z.string(), fileName: z.string(), mimeType: z.string() })
+    .nullable(),
   /** A result the patient brought without an order ("Registrar resultado externo"). */
   externalRequest: z.boolean().optional(),
   reviewedAt: z.string().nullable(),
@@ -36,9 +38,21 @@ export const CLASSIFICATION_OPTIONS: readonly {
   readonly label: string;
   readonly activeClasses: string;
 }[] = [
-  { value: "NORMAL", label: "Normal", activeClasses: "border-emerald-600 bg-emerald-600 text-white" },
-  { value: "ABNORMAL", label: "Alterado", activeClasses: "border-amber-600 bg-amber-600 text-white" },
-  { value: "INCONCLUSIVE", label: "Inconclusivo", activeClasses: "border-slate-600 bg-slate-600 text-white" },
+  {
+    value: "NORMAL",
+    label: "Normal",
+    activeClasses: "border-emerald-600 bg-emerald-600 text-white",
+  },
+  {
+    value: "ABNORMAL",
+    label: "Alterado",
+    activeClasses: "border-amber-600 bg-amber-600 text-white",
+  },
+  {
+    value: "INCONCLUSIVE",
+    label: "Inconclusivo",
+    activeClasses: "border-slate-600 bg-slate-600 text-white",
+  },
 ];
 
 export const CLASSIFICATION_LABELS: Readonly<Record<ExamResultClassification, string>> = {

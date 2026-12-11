@@ -41,13 +41,16 @@ function lastPointValue(series: readonly ObservationSeriesDto[], code: string): 
   let latest: { readonly time: number; readonly value: number } | null = null;
   for (const point of points) {
     const time = Date.parse(point.measuredAt);
-    if (point.value !== null && (latest === null || time > latest.time)) latest = { time, value: point.value };
+    if (point.value !== null && (latest === null || time > latest.time))
+      latest = { time, value: point.value };
   }
   return latest?.value ?? null;
 }
 
 /** The gestational age at birth the patient's history records, if any. */
-export function birthGestationalAgeOf(series: readonly ObservationSeriesDto[]): BirthGestationalAge {
+export function birthGestationalAgeOf(
+  series: readonly ObservationSeriesDto[],
+): BirthGestationalAge {
   return {
     weeks: lastPointValue(series, BIRTH_HISTORY_CODES.gestationalAgeWeeks),
     days: lastPointValue(series, BIRTH_HISTORY_CODES.gestationalAgeDays),
@@ -55,7 +58,10 @@ export function birthGestationalAgeOf(series: readonly ObservationSeriesDto[]): 
 }
 
 /** Whether an entry can be drawn as a growth curve for this patient. */
-export function hasGrowthCurve(entry: EvolutionEntry, patient: GrowthPatient | undefined): patient is GrowthPatient {
+export function hasGrowthCurve(
+  entry: EvolutionEntry,
+  patient: GrowthPatient | undefined,
+): patient is GrowthPatient {
   if (patient === undefined || (patient.sex !== "MALE" && patient.sex !== "FEMALE")) return false;
   const indicator = growthIndicatorOf(entry);
   const line = entry.lines[0];
@@ -93,7 +99,12 @@ export function growthCurve(
 ): GrowthCurve | null {
   const indicator = growthIndicatorOf(entry);
   const line = entry.lines[0];
-  if (indicator === null || line === undefined || (patient.sex !== "MALE" && patient.sex !== "FEMALE")) return null;
+  if (
+    indicator === null ||
+    line === undefined ||
+    (patient.sex !== "MALE" && patient.sex !== "FEMALE")
+  )
+    return null;
   const lastDay = indicator === "HEAD_CIRCUMFERENCE_FOR_AGE" ? LAST_RECUMBENT_DAY : LAST_GROWTH_DAY;
   const points: GrowthCurvePoint[] = [];
   let pretermPointCount = 0;
@@ -105,7 +116,12 @@ export function growthCurve(
       pretermPointCount += 1;
       continue;
     }
-    const result = who.assessGrowth({ indicator, sex: patient.sex, ageDays: age.ageDays, value: point.value });
+    const result = who.assessGrowth({
+      indicator,
+      sex: patient.sex,
+      ageDays: age.ageDays,
+      value: point.value,
+    });
     points.push({
       time: point.time,
       value: point.value,

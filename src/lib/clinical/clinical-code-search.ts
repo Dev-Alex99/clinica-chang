@@ -46,9 +46,7 @@ export async function searchClinicalCodes(
 ): Promise<SearchClinicalCodesResult> {
   const isAuthorizedClinicalActor =
     canAccessResource(actor, "clinical_records", "read") ||
-    (actor.isActive !== false &&
-      hasRole(actor, "PSYCHOLOGIST") &&
-      hasActiveCouncil(actor, "CRP"));
+    (actor.isActive !== false && hasRole(actor, "PSYCHOLOGIST") && hasActiveCouncil(actor, "CRP"));
 
   if (!isAuthorizedClinicalActor) {
     throw new AuthorizationError({
@@ -63,7 +61,10 @@ export async function searchClinicalCodes(
   const trimmedQ = query.q.trim();
 
   if (query.system === "CID10") {
-    return { system: "CID10", items: await searchCid10Codes(scope, actor.professionalId, trimmedQ, query.limit) };
+    return {
+      system: "CID10",
+      items: await searchCid10Codes(scope, actor.professionalId, trimmedQ, query.limit),
+    };
   }
 
   const conditions: SQL[] = [eq(ciap2Codes.isActive, true)];

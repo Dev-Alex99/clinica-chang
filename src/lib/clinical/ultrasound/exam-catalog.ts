@@ -62,7 +62,10 @@ function catalogKey(key: string, version: number): string {
 }
 
 const definitions = new Map<string, UltrasoundExamDefinition>(
-  SHIPPED_ULTRASOUND_EXAM_DEFINITIONS.map((definition) => [catalogKey(definition.key, definition.version), definition]),
+  SHIPPED_ULTRASOUND_EXAM_DEFINITIONS.map((definition) => [
+    catalogKey(definition.key, definition.version),
+    definition,
+  ]),
 );
 
 /**
@@ -81,7 +84,10 @@ export function registerUltrasoundExamDefinition(input: unknown): UltrasoundExam
 }
 
 /** The definition a report was written with, or `undefined` when the catalogue has no such version. */
-export function ultrasoundExamDefinition(key: string, version: number): UltrasoundExamDefinition | undefined {
+export function ultrasoundExamDefinition(
+  key: string,
+  version: number,
+): UltrasoundExamDefinition | undefined {
   return definitions.get(catalogKey(key, version));
 }
 
@@ -107,38 +113,40 @@ export function ultrasoundObservationCodeSeeds(
 ): ObservationCodeSeed[] {
   const seeds = new Map<string, ObservationCodeSeed>();
   for (const definition of sources) {
-    const quantities = definition.measurements.map(
-      (measurement): ObservationCodeSeed => ({
-        code: measurement.observationCode,
-        loinc: null,
-        displayPt: measurement.codeDisplayPt,
-        category: "ULTRASOUND",
-        valueType: "QUANTITY",
-        ucum: measurement.ucum,
-        decimals: measurement.decimals,
-        minPlausible: measurement.minPlausible,
-        maxPlausible: measurement.maxPlausible,
-        answers: null,
-      }),
-    );
-    const coded = (definition.codedFields ?? []).map(
-      (field): ObservationCodeSeed => ({
-        code: field.observationCode,
-        loinc: null,
-        displayPt: field.codeDisplayPt,
-        category: "ULTRASOUND",
-        valueType: "CODED",
-        ucum: null,
-        decimals: null,
-        minPlausible: null,
-        maxPlausible: null,
-        answers: field.options.map((option) => ({ code: option.code, labelPt: option.labelPt, normal: option.normal })),
-      }),
-    );
+    const quantities = definition.measurements.map((measurement): ObservationCodeSeed => ({
+      code: measurement.observationCode,
+      loinc: null,
+      displayPt: measurement.codeDisplayPt,
+      category: "ULTRASOUND",
+      valueType: "QUANTITY",
+      ucum: measurement.ucum,
+      decimals: measurement.decimals,
+      minPlausible: measurement.minPlausible,
+      maxPlausible: measurement.maxPlausible,
+      answers: null,
+    }));
+    const coded = (definition.codedFields ?? []).map((field): ObservationCodeSeed => ({
+      code: field.observationCode,
+      loinc: null,
+      displayPt: field.codeDisplayPt,
+      category: "ULTRASOUND",
+      valueType: "CODED",
+      ucum: null,
+      decimals: null,
+      minPlausible: null,
+      maxPlausible: null,
+      answers: field.options.map((option) => ({
+        code: option.code,
+        labelPt: option.labelPt,
+        normal: option.normal,
+      })),
+    }));
     for (const seed of [...quantities, ...coded]) {
       const existing = seeds.get(seed.code);
       if (existing !== undefined && JSON.stringify(existing) !== JSON.stringify(seed)) {
-        throw new Error(`Observation code ${seed.code} is declared differently by ${definition.key} v${String(definition.version)}`);
+        throw new Error(
+          `Observation code ${seed.code} is declared differently by ${definition.key} v${String(definition.version)}`,
+        );
       }
       seeds.set(seed.code, seed);
     }

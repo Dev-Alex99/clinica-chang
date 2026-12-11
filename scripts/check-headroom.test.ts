@@ -16,11 +16,24 @@ function git(...args: string[]): void {
 function writeLines(relativePath: string, count: number): void {
   const file = path.join(repo, relativePath);
   mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, Array.from({ length: count }, (_, index) => `export const line${String(index)} = ${String(index)};\n`).join(""));
+  writeFileSync(
+    file,
+    Array.from(
+      { length: count },
+      (_, index) => `export const line${String(index)} = ${String(index)};\n`,
+    ).join(""),
+  );
 }
 
-function checkHeadroom(env: Record<string, string> = {}): { status: number | null; output: string } {
-  const run = spawnSync("node", [script], { cwd: repo, encoding: "utf8", env: { ...process.env, ...env } });
+function checkHeadroom(env: Record<string, string> = {}): {
+  status: number | null;
+  output: string;
+} {
+  const run = spawnSync("node", [script], {
+    cwd: repo,
+    encoding: "utf8",
+    env: { ...process.env, ...env },
+  });
   return { status: run.status, output: `${run.stdout}${run.stderr}` };
 }
 
@@ -29,7 +42,10 @@ beforeEach(() => {
   git("init", "-q", "-b", "develop");
   git("config", "user.email", "test@example.invalid");
   git("config", "user.name", "Test");
-  writeFileSync(path.join(repo, "ratchets.json"), `${JSON.stringify({ maxLines: { "src/legacy.ts": 900 }, apiJsonCasts: {} })}\n`);
+  writeFileSync(
+    path.join(repo, "ratchets.json"),
+    `${JSON.stringify({ maxLines: { "src/legacy.ts": 900 }, apiJsonCasts: {} })}\n`,
+  );
   writeLines("src/near-cap.ts", 550);
   writeLines("src/small.ts", 100);
   writeLines("src/legacy.ts", 900);
@@ -84,7 +100,10 @@ describe("headroom check", () => {
     writeLines("src/near-cap.ts", 575);
     git("add", ".");
     git("commit", "-q", "-m", "style: reformat");
-    const reformat = spawnSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).stdout.trim();
+    const reformat = spawnSync("git", ["rev-parse", "HEAD"], {
+      cwd: repo,
+      encoding: "utf8",
+    }).stdout.trim();
     writeFileSync(path.join(repo, ".git-blame-ignore-revs"), `# style: reformat\n${reformat}\n`);
     git("add", ".");
     git("commit", "-q", "-m", "chore: ignore the reformat in blame");
@@ -102,7 +121,10 @@ describe("headroom check", () => {
     git("checkout", "-q", "develop");
     writeLines("src/small.ts", 101);
     git("commit", "-q", "-am", "style: reformat on develop");
-    const onBase = spawnSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).stdout.trim();
+    const onBase = spawnSync("git", ["rev-parse", "HEAD"], {
+      cwd: repo,
+      encoding: "utf8",
+    }).stdout.trim();
     git("checkout", "-q", "-b", "after-reformat");
     writeFileSync(path.join(repo, ".git-blame-ignore-revs"), `${onBase}\n${"0".repeat(40)}\n`);
     writeLines("src/near-cap.ts", 571);
@@ -116,7 +138,10 @@ describe("headroom check", () => {
   it("compares with the base branch the environment names, and skips when it does not exist", () => {
     writeLines("src/near-cap.ts", 571);
 
-    const skipped = checkHeadroom({ CLINICA_RATCHETS_FILE: "ratchets.json", CLINICA_HEADROOM_BASE: "integ/missing" });
+    const skipped = checkHeadroom({
+      CLINICA_RATCHETS_FILE: "ratchets.json",
+      CLINICA_HEADROOM_BASE: "integ/missing",
+    });
 
     expect(skipped.status).toBe(0);
     expect(skipped.output).toContain("integ/missing");

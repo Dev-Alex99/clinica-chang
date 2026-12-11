@@ -17,7 +17,11 @@ export const OUT_OF_CATALOG_WARNING =
   "Medicamento fora do catálogo: verifique se é sujeito a controle especial (Portaria 344/98).";
 
 /** Items neither in the catalog nor naming a known controlled or antimicrobial substance. */
-export function OutOfCatalogNotice({ items }: { readonly items: readonly PrescriptionItemDraft[] }) {
+export function OutOfCatalogNotice({
+  items,
+}: {
+  readonly items: readonly PrescriptionItemDraft[];
+}) {
   const unrecognized = items
     .filter((item) => classifyPrescribedMedication(item.medication, item.catalogId).isUnrecognized)
     .map((item) => item.medication);
@@ -80,13 +84,20 @@ export function ControlledPrescriptionBlockedNotice({
         });
         if (!response.ok) {
           const json: unknown = await response.json().catch(() => null);
-          setError(extractApiErrorMessage(json, "Não foi possível registrar a medicação na lista do paciente."));
+          setError(
+            extractApiErrorMessage(
+              json,
+              "Não foi possível registrar a medicação na lista do paciente.",
+            ),
+          );
           setSaving(false);
           return;
         }
       }
       notifyPatientSafetyChanged();
-      onRegistered(block.blockedItems.map((blocked) => blocked.itemIndex).filter((index) => index >= 0));
+      onRegistered(
+        block.blockedItems.map((blocked) => blocked.itemIndex).filter((index) => index >= 0),
+      );
     } catch {
       setError("Erro de comunicação ao registrar a medicação.");
       setSaving(false);

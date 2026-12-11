@@ -15,7 +15,10 @@ import type { EncounterGraph, TestClinic, TestDatabases } from "@/test/test-clin
 import { IssuanceRequestConflictError, lockIssuanceRequest } from "./document-issuance-requests";
 import { createClinicalDocument } from "./document-service";
 
-const CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-issuance-idempotency" };
+const CLIENT_META: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-issuance-idempotency",
+};
 
 describe("POST /api/v1/documents idempotency (review I1)", () => {
   let databases: TestDatabases;
@@ -48,11 +51,21 @@ describe("POST /api/v1/documents idempotency (review I1)", () => {
     });
   }
 
-  function issueCertificate(encounterId: string, idempotencyKey: string, body = "Compareceu à consulta.") {
+  function issueCertificate(
+    encounterId: string,
+    idempotencyKey: string,
+    body = "Compareceu à consulta.",
+  ) {
     return createClinicalDocument(
       clinic.scope,
       doctor,
-      { idempotencyKey, encounterId, documentType: "MEDICAL_CERTIFICATE", certificateKind: "COMPARECIMENTO", body },
+      {
+        idempotencyKey,
+        encounterId,
+        documentType: "MEDICAL_CERTIFICATE",
+        certificateKind: "COMPARECIMENTO",
+        body,
+      },
       CLIENT_META,
       documentStore,
     );
@@ -80,7 +93,8 @@ describe("POST /api/v1/documents idempotency (review I1)", () => {
   it("issues once when two requests with the same key arrive together", async () => {
     const encounterId = await newEncounter();
     const idempotencyKey = randomUUID();
-    const issue = () => issueCertificate(encounterId, idempotencyKey).then((document) => document.id);
+    const issue = () =>
+      issueCertificate(encounterId, idempotencyKey).then((document) => document.id);
 
     const [a, b] = await raceBehindLock({
       observer: databases.owner,
@@ -99,9 +113,9 @@ describe("POST /api/v1/documents idempotency (review I1)", () => {
     const idempotencyKey = randomUUID();
     await issueCertificate(encounterId, idempotencyKey);
 
-    await expect(issueCertificate(encounterId, idempotencyKey, "Outro conteúdo.")).rejects.toBeInstanceOf(
-      IssuanceRequestConflictError,
-    );
+    await expect(
+      issueCertificate(encounterId, idempotencyKey, "Outro conteúdo."),
+    ).rejects.toBeInstanceOf(IssuanceRequestConflictError);
     expect(await documentCount(encounterId)).toBe(1);
   });
 

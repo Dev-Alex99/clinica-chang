@@ -40,13 +40,26 @@ import { validateCiap2CodesExist, validateCid10CodesExist } from "./clinical-cod
 import { computeAddendumContentHash } from "./clinical-content-hash";
 import { signClinicalRecordInTx } from "./clinical-sign";
 import { prepareCopyForwardProvenance } from "./copy-forward-service";
-import { assertPayloadKeepsRecordVersion, assertPayloadMatchesEncounterForm, newRecordSpecialtyPayload } from "./specialty-form-guard";
+import {
+  assertPayloadKeepsRecordVersion,
+  assertPayloadMatchesEncounterForm,
+  newRecordSpecialtyPayload,
+} from "./specialty-form-guard";
 import { schemaVersionKeyFor } from "./specialty-form-key";
 
 export { computeClinicalRecordContentHash } from "./clinical-content-hash";
 
-export { ClinicalRecordImmutableError, ClinicalRecordNotFoundError, ClinicalRecordStaleError, ClinicalValidationError };
-export type { ClinicalRecordAddendumDetail, ClinicalRecordDetail, ProfessionalSummary } from "./clinical-record-reads";
+export {
+  ClinicalRecordImmutableError,
+  ClinicalRecordNotFoundError,
+  ClinicalRecordStaleError,
+  ClinicalValidationError,
+};
+export type {
+  ClinicalRecordAddendumDetail,
+  ClinicalRecordDetail,
+  ProfessionalSummary,
+} from "./clinical-record-reads";
 
 function resolveActorRole(actor: AuthActor): string {
   return actor.activeRole ?? actor.roles[0] ?? "UNKNOWN";
@@ -80,9 +93,7 @@ function extractPgErrorDetails(error: unknown): PgErrorDetails {
 
   if ("code" in error && typeof error.code === "string") {
     const constraint =
-      "constraint" in error && typeof error.constraint === "string"
-        ? error.constraint
-        : undefined;
+      "constraint" in error && typeof error.constraint === "string" ? error.constraint : undefined;
     return constraint !== undefined ? { code: error.code, constraint } : { code: error.code };
   }
 
@@ -108,7 +119,8 @@ export async function listClinicalRecords(
 
   const filters = listClinicalRecordsQuerySchema.parse(rawFilters);
   const { patientId, encounterId } = filters;
-  const byEncounter = encounterId === undefined ? undefined : eq(clinicalRecords.encounterId, encounterId);
+  const byEncounter =
+    encounterId === undefined ? undefined : eq(clinicalRecords.encounterId, encounterId);
   return scope.run(async (tx) => {
     // Chart access (spec 03, D5): a patient of another clinic is 404; an encounter it lacks lists nothing.
     const chart =
@@ -250,7 +262,12 @@ export async function createClinicalRecord(
         );
       }
 
-      const { specialtyPayload, historyBase } = await newRecordSpecialtyPayload(tx, chart, encounter.id, parsed.specialtyPayload);
+      const { specialtyPayload, historyBase } = await newRecordSpecialtyPayload(
+        tx,
+        chart,
+        encounter.id,
+        parsed.specialtyPayload,
+      );
 
       const [existingForEncounter] = await tx
         .select({ id: clinicalRecords.id })
@@ -264,11 +281,7 @@ export async function createClinicalRecord(
         );
       }
 
-      await validateCid10CodesExist(
-        tx,
-        parsed.primaryCid10Code,
-        parsed.secondaryCid10Codes,
-      );
+      await validateCid10CodesExist(tx, parsed.primaryCid10Code, parsed.secondaryCid10Codes);
       await validateCiap2CodesExist(tx, parsed.ciap2Codes);
 
       const recordId = generateUuidV7();
@@ -419,7 +432,14 @@ export async function updateClinicalRecord(
     if (parsed.copyForward !== undefined) {
       assign(
         "copyForward",
-        await prepareCopyForwardProvenance(tx, actor, chart, existing, parsed.copyForward, clientMeta),
+        await prepareCopyForwardProvenance(
+          tx,
+          actor,
+          chart,
+          existing,
+          parsed.copyForward,
+          clientMeta,
+        ),
       );
     }
     if (parsed.specialtyPayload !== undefined) {
@@ -433,10 +453,7 @@ export async function updateClinicalRecord(
       }
     }
 
-    await tx
-      .update(clinicalRecords)
-      .set(updateValues)
-      .where(eq(clinicalRecords.id, recordId));
+    await tx.update(clinicalRecords).set(updateValues).where(eq(clinicalRecords.id, recordId));
 
     await recordAuditEvent(tx, {
       actorId: actor.userId,

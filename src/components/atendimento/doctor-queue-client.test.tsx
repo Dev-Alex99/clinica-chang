@@ -71,7 +71,11 @@ describe("DoctorQueueClient", () => {
               patientAgeLabel: "42 anos",
               appointmentType: "FOLLOW_UP",
               receptionNote: "Trouxe os exames de sangue.",
-              triage: { recorded: true, chiefComplaintPreview: "Febre há 2 dias", flags: ["FEVER", "SPO2_LOW"] },
+              triage: {
+                recorded: true,
+                chiefComplaintPreview: "Febre há 2 dias",
+                flags: ["FEVER", "SPO2_LOW"],
+              },
               status: "WAITING",
               calledAt: null,
               startedAt: null,
@@ -118,7 +122,9 @@ describe("DoctorQueueClient", () => {
     const user = userEvent.setup();
 
     render(<DoctorQueueClient actor={doctor} />);
-    await user.click(await screen.findByRole("button", { name: "Finalizar atendimento de Maria da Silva" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Finalizar atendimento de Maria da Silva" }),
+    );
 
     const alert = await screen.findByRole("alert");
     within(alert).getByText(NOT_SIGNED_MESSAGE);
@@ -126,13 +132,21 @@ describe("DoctorQueueClient", () => {
     expect(link.getAttribute("href")).toBe(`/atendimento/${ENCOUNTER_ID}`);
   });
 
-  it("arrives from \"Assinar, finalizar e chamar próximo\" with the called patient's \"Iniciar Atendimento\" focused", async () => {
+  it('arrives from "Assinar, finalizar e chamar próximo" with the called patient\'s "Iniciar Atendimento" focused', async () => {
     const calledId = "0193a1b2-0000-7000-8000-000000000031";
     vi.stubGlobal(
       "fetch",
       vi.fn<typeof fetch>(async () =>
         jsonResponse({
-          data: [{ ...inProgressEncounter, id: calledId, patientDisplayName: "João Souza", status: "CALLED", startedAt: null }],
+          data: [
+            {
+              ...inProgressEncounter,
+              id: calledId,
+              patientDisplayName: "João Souza",
+              status: "CALLED",
+              startedAt: null,
+            },
+          ],
         }),
       ),
     );
@@ -141,7 +155,9 @@ describe("DoctorQueueClient", () => {
     try {
       render(<DoctorQueueClient actor={doctor} />);
 
-      const start = await screen.findByRole("button", { name: "Iniciar Atendimento de João Souza" });
+      const start = await screen.findByRole("button", {
+        name: "Iniciar Atendimento de João Souza",
+      });
       await vi.waitFor(() => {
         expect(document.activeElement).toBe(start);
       });
@@ -166,12 +182,26 @@ describe("DoctorQueueClient", () => {
       vi.fn<typeof fetch>(async (input, init) => {
         if (String(input) === `/api/v1/encounters/${waitingId}/transition`) {
           const body: unknown = JSON.parse(String(init?.body));
-          const target = typeof body === "object" && body !== null && "targetStatus" in body ? body.targetStatus : null;
+          const target =
+            typeof body === "object" && body !== null && "targetStatus" in body
+              ? body.targetStatus
+              : null;
           return jsonResponse({
             data:
               target === "CALLED"
-                ? { ...waitingEncounter, status: "CALLED", calledAt: "2026-12-10T12:10:00.000Z", version: 2 }
-                : { ...waitingEncounter, status: "IN_PROGRESS", calledAt: "2026-12-10T12:10:00.000Z", startedAt: "2026-12-10T12:11:00.000Z", version: 3 },
+                ? {
+                    ...waitingEncounter,
+                    status: "CALLED",
+                    calledAt: "2026-12-10T12:10:00.000Z",
+                    version: 2,
+                  }
+                : {
+                    ...waitingEncounter,
+                    status: "IN_PROGRESS",
+                    calledAt: "2026-12-10T12:10:00.000Z",
+                    startedAt: "2026-12-10T12:11:00.000Z",
+                    version: 3,
+                  },
           });
         }
         return jsonResponse({ data: [waitingEncounter] });
@@ -196,8 +226,11 @@ describe("DoctorQueueClient", () => {
     });
   });
 
-  it("shows the Alt+C hint on \"Chamar Próximo\" only while someone waits to be called", async () => {
-    vi.stubGlobal("fetch", vi.fn<typeof fetch>(async () => jsonResponse({ data: [inProgressEncounter] })));
+  it('shows the Alt+C hint on "Chamar Próximo" only while someone waits to be called', async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async () => jsonResponse({ data: [inProgressEncounter] })),
+    );
 
     render(<DoctorQueueClient actor={doctor} />);
 

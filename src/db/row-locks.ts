@@ -61,19 +61,36 @@ export class LockedEncounter {
 }
 
 /** Level 2: locks the encounter row `FOR UPDATE`; `null` when it is not visible in this clinic. */
-export async function lockEncounter(tx: TenantTx, encounterId: string): Promise<LockedEncounter | null> {
-  const [row] = await tx.select().from(encounters).where(eq(encounters.id, encounterId)).for("no key update").limit(1);
+export async function lockEncounter(
+  tx: TenantTx,
+  encounterId: string,
+): Promise<LockedEncounter | null> {
+  const [row] = await tx
+    .select()
+    .from(encounters)
+    .where(eq(encounters.id, encounterId))
+    .for("no key update")
+    .limit(1);
   return row === undefined ? null : new LockedEncounter(LOCK_PROOF, row);
 }
 
 /** Level 5: serializes the writes to one patient's lists (medications, problems). */
 export async function lockPatient(tx: TenantTx, patientId: string): Promise<void> {
-  await tx.select({ id: patients.id }).from(patients).where(eq(patients.id, patientId)).for("no key update");
+  await tx
+    .select({ id: patients.id })
+    .from(patients)
+    .where(eq(patients.id, patientId))
+    .for("no key update");
 }
 
 /** Level 6: locks the exam order row; `null` when it is not visible in this clinic. */
 export async function lockExamOrder(tx: TenantTx, examOrderId: string): Promise<ExamOrder | null> {
-  const [row] = await tx.select().from(examOrders).where(eq(examOrders.id, examOrderId)).for("no key update").limit(1);
+  const [row] = await tx
+    .select()
+    .from(examOrders)
+    .where(eq(examOrders.id, examOrderId))
+    .for("no key update")
+    .limit(1);
   return row ?? null;
 }
 
@@ -82,7 +99,9 @@ export async function lockExamOrder(tx: TenantTx, examOrderId: string): Promise<
  * each other's call and never call two patients for one doctor.
  */
 export async function lockProfessionalQueue(tx: TenantTx, professionalId: string): Promise<void> {
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`call-next:${tx.__tenant}:${professionalId}`}, 0))`);
+  await tx.execute(
+    sql`SELECT pg_advisory_xact_lock(hashtextextended(${`call-next:${tx.__tenant}:${professionalId}`}, 0))`,
+  );
 }
 
 /**
@@ -90,23 +109,36 @@ export async function lockProfessionalQueue(tx: TenantTx, professionalId: string
  * and then writes the new version (`saveScheduleVersion`), with retiring one of its windows
  * (`retireScheduleWindow`).
  */
-export async function lockProfessionalSchedule(tx: TenantTx, professionalId: string): Promise<void> {
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`schedule:${tx.__tenant}:${professionalId}`}, 0))`);
+export async function lockProfessionalSchedule(
+  tx: TenantTx,
+  professionalId: string,
+): Promise<void> {
+  await tx.execute(
+    sql`SELECT pg_advisory_xact_lock(hashtextextended(${`schedule:${tx.__tenant}:${professionalId}`}, 0))`,
+  );
 }
 
 /**
  * Level 1: serializes adding or renaming one clinic's rooms or specialties. Their names are unique
  * case-insensitively, a rule the service checks and no index enforces.
  */
-export async function lockClinicCatalog(tx: TenantTx, catalog: "rooms" | "specialties"): Promise<void> {
-  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`catalog:${tx.__tenant}:${catalog}`}, 0))`);
+export async function lockClinicCatalog(
+  tx: TenantTx,
+  catalog: "rooms" | "specialties",
+): Promise<void> {
+  await tx.execute(
+    sql`SELECT pg_advisory_xact_lock(hashtextextended(${`catalog:${tx.__tenant}:${catalog}`}, 0))`,
+  );
 }
 
 /**
  * Level 4: locks an immunotherapy course row, serializing its doses (their numbers), the reactions
  * to them and the course's own changes (spec 04, D7). `null` when it is not visible in this clinic.
  */
-export async function lockImmunotherapyCourse(tx: TenantTx, courseId: string): Promise<ImmunotherapyCourse | null> {
+export async function lockImmunotherapyCourse(
+  tx: TenantTx,
+  courseId: string,
+): Promise<ImmunotherapyCourse | null> {
   const [row] = await tx
     .select()
     .from(immunotherapyCourses)
@@ -121,7 +153,10 @@ export async function lockImmunotherapyCourse(tx: TenantTx, courseId: string): P
  * the choice for the PDF) with each other and with the signature that freezes them (spec 04, D8).
  * `null` when it is not visible in this clinic.
  */
-export async function lockClinicalRecord(tx: TenantTx, clinicalRecordId: string): Promise<ClinicalRecord | null> {
+export async function lockClinicalRecord(
+  tx: TenantTx,
+  clinicalRecordId: string,
+): Promise<ClinicalRecord | null> {
   const [row] = await tx
     .select()
     .from(clinicalRecords)

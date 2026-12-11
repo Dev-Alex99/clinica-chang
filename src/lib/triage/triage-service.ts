@@ -1,7 +1,15 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { lockEncounter } from "@/db/row-locks";
-import { clinics, encounters, encounterTriages, patients, specialties, users, observations } from "@/db/schema";
+import {
+  clinics,
+  encounters,
+  encounterTriages,
+  patients,
+  specialties,
+  users,
+  observations,
+} from "@/db/schema";
 import { TRIAGE_CHIEF_COMPLAINT_MAX_LENGTH } from "@/db/schema/triage";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { formatDateInClinicTimezone } from "@/lib/appointments/appointment-schemas";
@@ -15,7 +23,11 @@ import { chartAccessAuditMetadata, openPatientChart } from "@/lib/clinical/chart
 import type { PatientChart } from "@/lib/clinical/chart-access";
 import { vitalValuesSchema } from "@/lib/clinical/clinical-schemas";
 import type { VitalFlag } from "@/lib/clinical/vital-flags";
-import { isUnderTwoYearsOld, VITAL_SIGN_CODES, VITAL_SIGN_DEFINITIONS } from "@/lib/clinical/vital-sign-codes";
+import {
+  isUnderTwoYearsOld,
+  VITAL_SIGN_CODES,
+  VITAL_SIGN_DEFINITIONS,
+} from "@/lib/clinical/vital-sign-codes";
 import type { VitalSignCode, VitalsField } from "@/lib/clinical/vital-sign-codes";
 import { EncounterNotFoundError } from "@/lib/encounters/encounter-service";
 import { emitQueueNotification } from "@/lib/encounters/sse-hub";
@@ -29,7 +41,10 @@ export const recordTriageInputSchema = z.object({
     .string()
     .trim()
     .min(1, "Informe o motivo da consulta.")
-    .max(TRIAGE_CHIEF_COMPLAINT_MAX_LENGTH, "O motivo da consulta deve ter no máximo 500 caracteres."),
+    .max(
+      TRIAGE_CHIEF_COMPLAINT_MAX_LENGTH,
+      "O motivo da consulta deve ter no máximo 500 caracteres.",
+    ),
   vitalSigns: vitalValuesSchema.optional(),
 });
 
@@ -70,7 +85,8 @@ export class TriageNotAvailableError extends Error {
 export class TriageLockedError extends Error {
   public readonly statusCode = 409 as const;
   public readonly code = "TRIAGE_LOCKED" as const;
-  public readonly userMessagePtBr = "A triagem não pode mais ser alterada: o atendimento já começou.";
+  public readonly userMessagePtBr =
+    "A triagem não pode mais ser alterada: o atendimento já começou.";
 
   constructor(encounterId: string) {
     super(`Triage of encounter ${encounterId} is locked`);
@@ -78,7 +94,10 @@ export class TriageLockedError extends Error {
   }
 }
 
-function previousValueOf(current: CurrentTriageValues | undefined, code: VitalSignCode): number | null {
+function previousValueOf(
+  current: CurrentTriageValues | undefined,
+  code: VitalSignCode,
+): number | null {
   return current?.get(code)?.value ?? null;
 }
 
@@ -165,7 +184,10 @@ async function openTriageChart(
   return inReceptionWindow ? null : openPatientChart(tx, actor, encounter.patientId);
 }
 
-async function loadTriageView(tx: TenantTx, encounterId: string): Promise<EncounterTriageView | null> {
+async function loadTriageView(
+  tx: TenantTx,
+  encounterId: string,
+): Promise<EncounterTriageView | null> {
   const [triage] = await tx
     .select({ triage: encounterTriages, recordedByName: users.fullName })
     .from(encounterTriages)
@@ -197,7 +219,10 @@ async function loadTriageView(tx: TenantTx, encounterId: string): Promise<Encoun
  * Whether the actor may record pre-triage in this clinic: always a doctor, a secretary only while
  * `reception_pre_triage_enabled` is on. Reception uses it to show or hide the "Triagem" action.
  */
-export async function canRecordReceptionTriage(scope: TenantScope, actor: AuthActor): Promise<boolean> {
+export async function canRecordReceptionTriage(
+  scope: TenantScope,
+  actor: AuthActor,
+): Promise<boolean> {
   return scope.run(async (tx) =>
     canAccessResource(actor, "pre_triage", "create", {
       preTriageEnabledForReception: await receptionPreTriageEnabled(tx),
@@ -237,7 +262,10 @@ export async function getEncounterTriage(
     }
     return {
       triage,
-      asksHeadCircumference: isUnderTwoYearsOld(encounter.birthDate, formatDateInClinicTimezone(now)),
+      asksHeadCircumference: isUnderTwoYearsOld(
+        encounter.birthDate,
+        formatDateInClinicTimezone(now),
+      ),
     };
   });
 }
@@ -272,7 +300,10 @@ export async function recordTriage(
       .where(eq(encounterTriages.encounterId, encounterId))
       .limit(1);
     await authorizeTriage(tx, actor, existing === undefined ? "create" : "update");
-    if ((encounter.status !== "WAITING" && encounter.status !== "CALLED") || (existing !== undefined && existing.lockedAt !== null)) {
+    if (
+      (encounter.status !== "WAITING" && encounter.status !== "CALLED") ||
+      (existing !== undefined && existing.lockedAt !== null)
+    ) {
       throw new TriageLockedError(encounterId);
     }
     // A waiting encounter from another day is outside the reception window.
@@ -309,7 +340,8 @@ export async function recordTriage(
     const rows = [];
     for (const code of VITAL_SIGN_CODES) {
       const definition = VITAL_SIGN_DEFINITIONS[code];
-      const value = vitals === undefined ? previousValueOf(current, code) : (vitals[definition.field] ?? null);
+      const value =
+        vitals === undefined ? previousValueOf(current, code) : (vitals[definition.field] ?? null);
       const previous = current?.get(code);
       if (value === (previous?.value ?? null)) {
         continue;
@@ -344,7 +376,8 @@ export async function recordTriage(
       metadata: {
         encounterId,
         measurementCount: rows.length,
-        correctionCount: rows.filter((row) => row.supersedesId !== null && row.value !== null).length,
+        correctionCount: rows.filter((row) => row.supersedesId !== null && row.value !== null)
+          .length,
         removedCount: rows.filter((row) => row.value === null).length,
         ...chartAccessAuditMetadata(chart),
       },

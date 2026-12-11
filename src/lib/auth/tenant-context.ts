@@ -42,8 +42,15 @@ export interface TenantRequest {
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
-function shellClinicOf(clinic: ClinicMembership, clinics: readonly ClinicMembership[]): ShellClinic {
-  return { clinicId: clinic.clinicId, displayName: clinic.displayName, canSwitchClinic: clinics.length > 1 };
+function shellClinicOf(
+  clinic: ClinicMembership,
+  clinics: readonly ClinicMembership[],
+): ShellClinic {
+  return {
+    clinicId: clinic.clinicId,
+    displayName: clinic.displayName,
+    canSwitchClinic: clinics.length > 1,
+  };
 }
 
 /**
@@ -109,15 +116,17 @@ function rejectionResponse(kind: Exclude<TenantContextResolution["kind"], "ACTIV
 }
 
 export type TenantContextResult =
-  | ({ readonly ok: true } & TenantContext)
-  | { readonly ok: false; readonly response: NextResponse };
+  ({ readonly ok: true } & TenantContext) | { readonly ok: false; readonly response: NextResponse };
 
 /**
  * The only way an API route obtains `{ actor, clinicId, scope }`. On failure it hands back the
  * response to return as is: 401 without a session, 409 without an active clinic or when a
  * mutation comes from a tab of another clinic. Nothing has run yet, so nothing was written.
  */
-export async function requireTenantContext(request: NextRequest, db?: PlatformDb): Promise<TenantContextResult> {
+export async function requireTenantContext(
+  request: NextRequest,
+  db?: PlatformDb,
+): Promise<TenantContextResult> {
   const resolution = await resolveTenantContext(
     {
       token: request.cookies.get(SESSION_COOKIE_NAME)?.value ?? "",

@@ -26,7 +26,10 @@ import { PrescriptionSafetyAckRequiredError } from "./prescription-issuance-poli
 import type { CreateClinicalDocumentInput } from "./document-service";
 import { grantTestChartAccess } from "@/test/chart-access";
 
-const CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-rx-medication-sync" };
+const CLIENT_META: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-rx-medication-sync",
+};
 
 const AMOXICILLIN_7_DAYS = {
   medication: "Amoxicilina 500 mg (cápsula)",
@@ -98,7 +101,12 @@ describe("prescription → medications in use (spec 03, D9)", () => {
 
   async function newConsultation(patientId?: string): Promise<Consultation> {
     const patient = patientId ?? (await clinic.fixtures.patient());
-    const encounterId = await clinic.fixtures.encounter({ patientId: patient, professionalId, specialtyId, roomId });
+    const encounterId = await clinic.fixtures.encounter({
+      patientId: patient,
+      professionalId,
+      specialtyId,
+      roomId,
+    });
     return { patientId: patient, encounterId };
   }
 
@@ -109,7 +117,12 @@ describe("prescription → medications in use (spec 03, D9)", () => {
     return createClinicalDocument(
       scope,
       doctor,
-      { encounterId: consultation.encounterId, patientId: consultation.patientId, documentType: "PRESCRIPTION", items },
+      {
+        encounterId: consultation.encounterId,
+        patientId: consultation.patientId,
+        documentType: "PRESCRIPTION",
+        items,
+      },
       CLIENT_META,
       documentStore,
     );
@@ -124,7 +137,13 @@ describe("prescription → medications in use (spec 03, D9)", () => {
   }
 
   function revoke(document: ClinicalDocument): Promise<ClinicalDocument> {
-    return revokeClinicalDocument(scope, doctor, document.id, { reason: "Prescrição emitida por engano." }, CLIENT_META);
+    return revokeClinicalDocument(
+      scope,
+      doctor,
+      document.id,
+      { reason: "Prescrição emitida por engano." },
+      CLIENT_META,
+    );
   }
 
   it("refuses with 403 an issuer who revokes as a psychologist, without an active CRM (review N4)", async () => {
@@ -175,13 +194,18 @@ describe("prescription → medications in use (spec 03, D9)", () => {
 
     it("leaves the stop date of the same drug already in use for a set number of days", async () => {
       const consultation = await newConsultation();
-      await prescribe(consultation, [{ ...DIPYRONE_IF_NEEDED, duration: { kind: "DAYS", days: 5 } }]);
+      await prescribe(consultation, [
+        { ...DIPYRONE_IF_NEEDED, duration: { kind: "DAYS", days: 5 } },
+      ]);
 
       await prescribe(await newConsultation(consultation.patientId), [DIPYRONE_IF_NEEDED]);
 
       const medications = await medicationsOf(consultation.patientId);
       expect(medications).toHaveLength(1);
-      expect(medications[0]).toMatchObject({ stoppedAt: clinicDateShiftedFromToday(5), isContinuous: false });
+      expect(medications[0]).toMatchObject({
+        stoppedAt: clinicDateShiftedFromToday(5),
+        isContinuous: false,
+      });
     });
   });
 
@@ -223,7 +247,10 @@ describe("prescription → medications in use (spec 03, D9)", () => {
 
   it("does not duplicate a losartan already in use: it refreshes its last prescription", async () => {
     const consultation = await newConsultation();
-    const existing = await recordByHand(consultation.patientId, "losartana potassica 50 mg (comprimido)");
+    const existing = await recordByHand(
+      consultation.patientId,
+      "losartana potassica 50 mg (comprimido)",
+    );
 
     const document = await prescribe(consultation, [LOSARTAN_CONTINUOUS]);
 
@@ -244,7 +271,12 @@ describe("prescription → medications in use (spec 03, D9)", () => {
       await prescribe(consultation, [AMOXICILLIN_7_DAYS]);
 
       await prescribe(consultation, [
-        { ...AMOXICILLIN_7_DAYS, dosage: "2 cápsulas", frequency: "12/12h", duration: { kind: "DAYS", days: 14 } },
+        {
+          ...AMOXICILLIN_7_DAYS,
+          dosage: "2 cápsulas",
+          frequency: "12/12h",
+          duration: { kind: "DAYS", days: 14 },
+        },
       ]);
 
       const medications = await medicationsOf(consultation.patientId);
@@ -262,7 +294,9 @@ describe("prescription → medications in use (spec 03, D9)", () => {
       const consultation = await newConsultation();
       await prescribe(consultation, [AMOXICILLIN_7_DAYS]);
 
-      await prescribe(consultation, [{ ...AMOXICILLIN_7_DAYS, duration: { kind: "DAYS", days: 3 } }]);
+      await prescribe(consultation, [
+        { ...AMOXICILLIN_7_DAYS, duration: { kind: "DAYS", days: 3 } },
+      ]);
 
       const [medication] = await medicationsOf(consultation.patientId);
       expect(medication?.stoppedAt).toBe(clinicDateShiftedFromToday(7));
@@ -282,7 +316,9 @@ describe("prescription → medications in use (spec 03, D9)", () => {
       const consultation = await newConsultation();
       await prescribe(consultation, [LOSARTAN_CONTINUOUS]);
 
-      await prescribe(consultation, [{ ...LOSARTAN_CONTINUOUS, duration: { kind: "DAYS", days: 30 } }]);
+      await prescribe(consultation, [
+        { ...LOSARTAN_CONTINUOUS, duration: { kind: "DAYS", days: 30 } },
+      ]);
 
       const [medication] = await medicationsOf(consultation.patientId);
       expect(medication).toMatchObject({ isContinuous: true, stoppedAt: null });
@@ -291,13 +327,21 @@ describe("prescription → medications in use (spec 03, D9)", () => {
 
   describe("concurrent writes to one patient's medications (review I6)", () => {
     /** Holds the patient's lock while `racers` start, so each one queues before any proceeds. */
-    async function raceBehindPatientLock(patientId: string, racers: ReadonlyArray<() => Promise<unknown>>) {
+    async function raceBehindPatientLock(
+      patientId: string,
+      racers: ReadonlyArray<() => Promise<unknown>>,
+    ) {
       const settled: Promise<unknown>[] = [];
       await scope.run(async (tx) => {
         await lockPatient(tx, patientId);
         const holder = await backendPid(tx);
         for (const [index, racer] of racers.entries()) {
-          settled.push(racer().then(() => "ok", (error: unknown) => error));
+          settled.push(
+            racer().then(
+              () => "ok",
+              (error: unknown) => error,
+            ),
+          );
           await waitUntilBlockedBehind(databases.owner, holder, index + 1);
         }
       });
@@ -346,7 +390,9 @@ describe("prescription → medications in use (spec 03, D9)", () => {
       { ...AMOXICILLIN_7_DAYS, addToActiveMedications: false },
     ]);
     const medications = await medicationsOf(consultation.patientId);
-    expect(medications.map((medication) => medication.medicationName)).toEqual(["Fórmula manipulada X"]);
+    expect(medications.map((medication) => medication.medicationName)).toEqual([
+      "Fórmula manipulada X",
+    ]);
 
     const audits = await databases.owner
       .select({ metadata: auditLogs.metadata })
@@ -357,7 +403,9 @@ describe("prescription → medications in use (spec 03, D9)", () => {
           eq(auditLogs.action, "PATIENT_MEDICATION_SYNCED_FROM_PRESCRIPTION"),
         ),
       );
-    expect(audits).toEqual([{ metadata: { documentId: free.id, createdCount: 1, refreshedCount: 0 } }]);
+    expect(audits).toEqual([
+      { metadata: { documentId: free.id, createdCount: 1, refreshedCount: 0 } },
+    ]);
   });
 
   it("alerts the next consultation's prescription about a drug prescribed in the previous one, while it lasts", async () => {
@@ -365,31 +413,50 @@ describe("prescription → medications in use (spec 03, D9)", () => {
     await prescribe(first, [IBUPROFEN_5_DAYS]);
     const second = await newConsultation(first.patientId);
 
-    const error: unknown = await prescribe(second, [{ medication: "Varfarina 5 mg", frequency: "1x ao dia" }]).then(
+    const error: unknown = await prescribe(second, [
+      { medication: "Varfarina 5 mg", frequency: "1x ao dia" },
+    ]).then(
       () => null,
       (rejection: unknown) => rejection,
     );
 
     expect(error).toBeInstanceOf(PrescriptionSafetyAckRequiredError);
     expect(
-      error instanceof PrescriptionSafetyAckRequiredError ? error.alerts.map((alert) => alert.kind) : [],
+      error instanceof PrescriptionSafetyAckRequiredError
+        ? error.alerts.map((alert) => alert.kind)
+        : [],
     ).toEqual(["DRUG_INTERACTION"]);
   });
 
   it("revoking deactivates only what the prescription created and nobody changed afterwards", async () => {
     const consultation = await newConsultation();
     await recordByHand(consultation.patientId, "Losartana Potássica 50 mg (comprimido)");
-    const document = await prescribe(consultation, [AMOXICILLIN_7_DAYS, LOSARTAN_CONTINUOUS, IBUPROFEN_5_DAYS]);
-    const ibuprofen = (await medicationsOf(consultation.patientId)).find((row) => row.medicationName.startsWith("Ibuprofeno"));
+    const document = await prescribe(consultation, [
+      AMOXICILLIN_7_DAYS,
+      LOSARTAN_CONTINUOUS,
+      IBUPROFEN_5_DAYS,
+    ]);
+    const ibuprofen = (await medicationsOf(consultation.patientId)).find((row) =>
+      row.medicationName.startsWith("Ibuprofeno"),
+    );
     if (ibuprofen === undefined) {
       throw new Error("Expected the prescription to add ibuprofen");
     }
-    await updatePatientMedication(scope, doctor, consultation.patientId, { id: ibuprofen.id, dosage: "1/2 comprimido" }, CLIENT_META);
+    await updatePatientMedication(
+      scope,
+      doctor,
+      consultation.patientId,
+      { id: ibuprofen.id, dosage: "1/2 comprimido" },
+      CLIENT_META,
+    );
 
     await revoke(document);
 
     const byName = new Map(
-      (await medicationsOf(consultation.patientId)).map((row) => [row.medicationName, row.isActive]),
+      (await medicationsOf(consultation.patientId)).map((row) => [
+        row.medicationName,
+        row.isActive,
+      ]),
     );
     expect(Object.fromEntries(byName)).toEqual({
       "Amoxicilina 500 mg (cápsula)": false,
@@ -426,7 +493,12 @@ describe("prescription → medications in use (spec 03, D9)", () => {
     const document = await prescribe(consultation, [AMOXICILLIN_7_DAYS]);
     await revoke(document);
 
-    const otherMedications = await listPatientMedications(other.scope, otherDoctor, otherPatient, CLIENT_META);
+    const otherMedications = await listPatientMedications(
+      other.scope,
+      otherDoctor,
+      otherPatient,
+      CLIENT_META,
+    );
     expect(otherMedications).toHaveLength(1);
     expect(otherMedications[0]).toMatchObject({
       id: otherMedication.id,

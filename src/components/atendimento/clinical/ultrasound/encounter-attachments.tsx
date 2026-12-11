@@ -20,15 +20,20 @@ export function useEncounterAttachments(encounterId: string): EncounterAttachmen
   const reload = useCallback(async (): Promise<void> => {
     setIsLoading(true);
     try {
-      const response = await apiFetch(`/api/v1/attachments?encounterId=${encodeURIComponent(encounterId)}`, {
-        method: "GET",
-        credentials: "same-origin",
-        cache: "no-store",
-      });
+      const response = await apiFetch(
+        `/api/v1/attachments?encounterId=${encodeURIComponent(encounterId)}`,
+        {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+        },
+      );
       if (!response.ok) {
         return;
       }
-      const parsed = attachmentListResponseSchema.safeParse(await response.json().catch(() => null));
+      const parsed = attachmentListResponseSchema.safeParse(
+        await response.json().catch(() => null),
+      );
       if (parsed.success) {
         setAttachments(parsed.data.data);
       }
@@ -47,11 +52,18 @@ export function useEncounterAttachments(encounterId: string): EncounterAttachmen
 }
 
 /** Files as a grid of name, size and date, each opening in a new tab. */
-export function AttachmentLinkList({ attachments }: { readonly attachments: readonly AttachmentDto[] }) {
+export function AttachmentLinkList({
+  attachments,
+}: {
+  readonly attachments: readonly AttachmentDto[];
+}) {
   return (
     <ul className="mt-3 grid gap-2 sm:grid-cols-2">
       {attachments.map((item) => (
-        <li key={item.id} className="flex items-center justify-between gap-3 rounded-xl border border-[#C3E7EC] bg-white px-3 py-2.5">
+        <li
+          key={item.id}
+          className="flex items-center justify-between gap-3 rounded-xl border border-[#C3E7EC] bg-white px-3 py-2.5"
+        >
           <div className="min-w-0">
             <p className="truncate text-xs font-semibold text-[#263547]">{item.fileName}</p>
             <p className="text-[11px] text-slate-500">
@@ -81,11 +93,15 @@ export function EncounterAttachmentsReadOnly({ encounterId }: { readonly encount
   const { attachments, isLoading } = useEncounterAttachments(encounterId);
   return (
     <div className="rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-4">
-      <h4 className="text-xs font-bold uppercase tracking-wide text-[#1E7A84]">Imagens e anexos do atendimento</h4>
+      <h4 className="text-xs font-bold uppercase tracking-wide text-[#1E7A84]">
+        Imagens e anexos do atendimento
+      </h4>
       {isLoading ? (
         <p className="mt-3 text-xs text-[#263547]/80">Carregando anexos...</p>
       ) : attachments.length === 0 ? (
-        <p className="mt-3 text-xs text-[#263547]/80">Nenhum anexo enviado para este atendimento.</p>
+        <p className="mt-3 text-xs text-[#263547]/80">
+          Nenhum anexo enviado para este atendimento.
+        </p>
       ) : (
         <AttachmentLinkList attachments={attachments} />
       )}

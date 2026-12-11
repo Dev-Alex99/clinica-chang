@@ -98,9 +98,18 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
     encounter1Id = await fixtures.encounter(encounter);
     encounter2Id = await fixtures.encounter(encounter);
 
-    ownerPsychActor = staffActor(ownerPsych.userId, ["PSYCHOLOGIST"], { id: ownerPsychProfId, councilType: "CRP" });
-    otherPsychActor = staffActor(otherPsych.userId, ["PSYCHOLOGIST"], { id: otherPsychProfId, councilType: "CRP" });
-    doctorActor = staffActor(doctor.userId, ["DOCTOR"], { id: doctor.professionalId, councilType: "CRM" });
+    ownerPsychActor = staffActor(ownerPsych.userId, ["PSYCHOLOGIST"], {
+      id: ownerPsychProfId,
+      councilType: "CRP",
+    });
+    otherPsychActor = staffActor(otherPsych.userId, ["PSYCHOLOGIST"], {
+      id: otherPsychProfId,
+      councilType: "CRP",
+    });
+    doctorActor = staffActor(doctor.userId, ["DOCTOR"], {
+      id: doctor.professionalId,
+      councilType: "CRM",
+    });
     adminActor = staffActor(adminUserId, ["ADMIN"], null);
     adminDoctorActor = staffActor(adminDoctorUserId, ["ADMIN", "DOCTOR"], {
       id: adminDoctorProfId,
@@ -311,11 +320,15 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
     for (const actor of forbiddenNonPsychActors) {
       await expect(
         listPatientPsychologyRecords(scope, actor, patientId, CLIENT_META),
-      ).rejects.toSatisfy((err: unknown) => err instanceof AuthorizationError && err.statusCode === 403);
+      ).rejects.toSatisfy(
+        (err: unknown) => err instanceof AuthorizationError && err.statusCode === 403,
+      );
 
       await expect(
         getPsychologyRecordById(scope, actor, ownedRecord.id, CLIENT_META),
-      ).rejects.toSatisfy((err: unknown) => err instanceof AuthorizationError && err.statusCode === 403);
+      ).rejects.toSatisfy(
+        (err: unknown) => err instanceof AuthorizationError && err.statusCode === 403,
+      );
 
       await expect(
         createPsychologyRecord(
@@ -332,7 +345,9 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
           },
           CLIENT_META,
         ),
-      ).rejects.toSatisfy((err: unknown) => err instanceof AuthorizationError && err.statusCode === 403);
+      ).rejects.toSatisfy(
+        (err: unknown) => err instanceof AuthorizationError && err.statusCode === 403,
+      );
 
       await expect(
         updatePsychologyRecord(
@@ -342,11 +357,15 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
           { multidisciplinarySummary: "Tentativa indevida" },
           CLIENT_META,
         ),
-      ).rejects.toSatisfy((err: unknown) => err instanceof AuthorizationError && err.statusCode === 403);
+      ).rejects.toSatisfy(
+        (err: unknown) => err instanceof AuthorizationError && err.statusCode === 403,
+      );
 
       await expect(
         signPsychologyRecord(scope, actor, ownedRecord.id, CLIENT_META),
-      ).rejects.toSatisfy((err: unknown) => err instanceof AuthorizationError && err.statusCode === 403);
+      ).rejects.toSatisfy(
+        (err: unknown) => err instanceof AuthorizationError && err.statusCode === 403,
+      );
 
       await expect(
         addPsychologyAddendum(
@@ -356,12 +375,19 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
           { content: "Adendo indevido" },
           CLIENT_META,
         ),
-      ).rejects.toSatisfy((err: unknown) => err instanceof AuthorizationError && err.statusCode === 403);
+      ).rejects.toSatisfy(
+        (err: unknown) => err instanceof AuthorizationError && err.statusCode === 403,
+      );
     }
 
     // Different PSYCHOLOGIST (active CRP, but NOT the owner of ownedRecord)
     // 1. Listing (opened with a reason, spec 03 D5) returns zero records belonging to ownerPsychActor
-    await grantChartAccess(scope, otherPsychActor, { patientId, reasonCode: "CARE_COORDINATION" }, CLIENT_META);
+    await grantChartAccess(
+      scope,
+      otherPsychActor,
+      { patientId, reasonCode: "CARE_COORDINATION" },
+      CLIENT_META,
+    );
     const otherList = await listPatientPsychologyRecords(
       scope,
       otherPsychActor,
@@ -373,7 +399,9 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
     // 2. Direct read, update, sign, and addendum on another psychologist's record -> 403 AuthorizationError
     await expect(
       getPsychologyRecordById(scope, otherPsychActor, ownedRecord.id, CLIENT_META),
-    ).rejects.toSatisfy((err: unknown) => err instanceof AuthorizationError && err.statusCode === 403);
+    ).rejects.toSatisfy(
+      (err: unknown) => err instanceof AuthorizationError && err.statusCode === 403,
+    );
 
     await expect(
       updatePsychologyRecord(
@@ -383,11 +411,15 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
         { multidisciplinarySummary: "Outro psicólogo tentando editar" },
         CLIENT_META,
       ),
-    ).rejects.toSatisfy((err: unknown) => err instanceof AuthorizationError && err.statusCode === 403);
+    ).rejects.toSatisfy(
+      (err: unknown) => err instanceof AuthorizationError && err.statusCode === 403,
+    );
 
     await expect(
       signPsychologyRecord(scope, otherPsychActor, ownedRecord.id, CLIENT_META),
-    ).rejects.toSatisfy((err: unknown) => err instanceof AuthorizationError && err.statusCode === 403);
+    ).rejects.toSatisfy(
+      (err: unknown) => err instanceof AuthorizationError && err.statusCode === 403,
+    );
 
     await expect(
       addPsychologyAddendum(
@@ -397,7 +429,9 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
         { content: "Outro psicólogo tentando adicionar adendo" },
         CLIENT_META,
       ),
-    ).rejects.toSatisfy((err: unknown) => err instanceof AuthorizationError && err.statusCode === 403);
+    ).rejects.toSatisfy(
+      (err: unknown) => err instanceof AuthorizationError && err.statusCode === 403,
+    );
 
     // 3. Verify ACCESS_DENIED events were durably recorded in audit_logs
     const deniedEvents = await db

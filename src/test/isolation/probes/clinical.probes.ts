@@ -1,6 +1,13 @@
 import { randomBytes } from "node:crypto";
-import { createPatientAllergy, listPatientAllergies, updatePatientAllergy } from "@/lib/clinical/allergies-service";
-import { listPendingAllergyReports, reviewAllergyReport } from "@/lib/clinical/allergy-report-service";
+import {
+  createPatientAllergy,
+  listPatientAllergies,
+  updatePatientAllergy,
+} from "@/lib/clinical/allergies-service";
+import {
+  listPendingAllergyReports,
+  reviewAllergyReport,
+} from "@/lib/clinical/allergy-report-service";
 import { searchCid10Codes } from "@/lib/clinical/cid10-search";
 import { searchClinicalCodes } from "@/lib/clinical/clinical-code-search";
 import { convertClinicalRecordForm } from "@/lib/clinical/clinical-record-form-conversion";
@@ -17,7 +24,11 @@ import {
   listPatientConditions,
   updatePatientCondition,
 } from "@/lib/clinical/conditions-service";
-import { createExamOrder, listExamOrders, updateExamOrder } from "@/lib/clinical/exam-orders-service";
+import {
+  createExamOrder,
+  listExamOrders,
+  updateExamOrder,
+} from "@/lib/clinical/exam-orders-service";
 import {
   getExamResultEntry,
   getExternalExamResultTemplate,
@@ -69,14 +80,28 @@ export const CLINICAL_PROBES: readonly ServiceProbe[] = [
     scenario: "edits the other clinic's allergy through the other clinic's patient",
     expect: "notFound",
     run: (w) =>
-      updatePatientAllergy(w.scope, w.actors.doctor, w.target.patientId, w.target.allergyId, { severity: "SEVERE" }, META),
+      updatePatientAllergy(
+        w.scope,
+        w.actors.doctor,
+        w.target.patientId,
+        w.target.allergyId,
+        { severity: "SEVERE" },
+        META,
+      ),
   },
   {
     operation: updatePatientAllergy,
     scenario: "edits the other clinic's allergy through its own patient",
     expect: "notFound",
     run: (w) =>
-      updatePatientAllergy(w.scope, w.actors.doctor, w.own.patientId, w.target.allergyId, { severity: "SEVERE" }, META),
+      updatePatientAllergy(
+        w.scope,
+        w.actors.doctor,
+        w.own.patientId,
+        w.target.allergyId,
+        { severity: "SEVERE" },
+        META,
+      ),
   },
   {
     operation: listPendingAllergyReports,
@@ -108,7 +133,10 @@ export const CLINICAL_PROBES: readonly ServiceProbe[] = [
         w.actors.doctor,
         w.own.patientId,
         w.target.allergyReportId,
-        { outcome: "CONFIRMED", allergies: [{ category: "FOOD", substance: unique("Sonda"), severity: "MILD" }] },
+        {
+          outcome: "CONFIRMED",
+          allergies: [{ category: "FOOD", substance: unique("Sonda"), severity: "MILD" }],
+        },
         META,
       ),
   },
@@ -135,14 +163,25 @@ export const CLINICAL_PROBES: readonly ServiceProbe[] = [
     scenario: "reads the summary of the other clinic's patient during its encounter",
     expect: "notFound",
     run: (w) =>
-      getPatientSummary(w.scope, w.actors.doctor, w.target.patientId, { encounterId: w.target.encounterId }, META),
+      getPatientSummary(
+        w.scope,
+        w.actors.doctor,
+        w.target.patientId,
+        { encounterId: w.target.encounterId },
+        META,
+      ),
   },
   {
     operation: grantChartAccess,
     scenario: "opens the chart of the other clinic's patient with a reason",
     expect: "notFound",
     run: (w) =>
-      grantChartAccess(w.scope, w.actors.doctor, { patientId: w.target.patientId, reasonCode: "CONTINUITY_OF_CARE" }, META),
+      grantChartAccess(
+        w.scope,
+        w.actors.doctor,
+        { patientId: w.target.patientId, reasonCode: "CONTINUITY_OF_CARE" },
+        META,
+      ),
   },
   {
     operation: getChartAccessStatus,
@@ -161,26 +200,30 @@ export const CLINICAL_PROBES: readonly ServiceProbe[] = [
     operation: searchCid10Codes,
     scenario: "ranks the CID-10 catalogue by the doctor's own most used codes",
     expect: "noLeak",
-    withoutPositiveControl: "the ranking counts only codes, and the catalogue is global with no clinic data",
+    withoutPositiveControl:
+      "the ranking counts only codes, and the catalogue is global with no clinic data",
     run: (w) => searchCid10Codes(w.scope, w.actors.doctor.professionalId, "", 20),
   },
   {
     operation: convertClinicalRecordForm,
     scenario: "converts the form of the other clinic's record",
     expect: "notFound",
-    run: (w) => convertClinicalRecordForm(w.scope, w.actors.doctor, w.target.clinicalRecordId, META),
+    run: (w) =>
+      convertClinicalRecordForm(w.scope, w.actors.doctor, w.target.clinicalRecordId, META),
   },
   {
     operation: listClinicalRecords,
     scenario: "lists the records of the other clinic's patient",
     expect: "notFound",
-    run: (w) => listClinicalRecords(w.scope, w.actors.doctor, { patientId: w.target.patientId }, META),
+    run: (w) =>
+      listClinicalRecords(w.scope, w.actors.doctor, { patientId: w.target.patientId }, META),
   },
   {
     operation: listClinicalRecords,
     scenario: "lists the records of the other clinic's encounter",
     expect: "noLeak",
-    run: (w) => listClinicalRecords(w.scope, w.actors.doctor, { encounterId: w.target.encounterId }, META),
+    run: (w) =>
+      listClinicalRecords(w.scope, w.actors.doctor, { encounterId: w.target.encounterId }, META),
   },
   {
     operation: getClinicalRecordById,
@@ -209,7 +252,13 @@ export const CLINICAL_PROBES: readonly ServiceProbe[] = [
     scenario: "edits the other clinic's record",
     expect: "notFound",
     run: (w) =>
-      updateClinicalRecord(w.scope, w.actors.doctor, w.target.clinicalRecordId, { subjective: "Sonda." }, META),
+      updateClinicalRecord(
+        w.scope,
+        w.actors.doctor,
+        w.target.clinicalRecordId,
+        { subjective: "Sonda." },
+        META,
+      ),
   },
   {
     operation: signClinicalRecord,
@@ -240,7 +289,14 @@ export const CLINICAL_PROBES: readonly ServiceProbe[] = [
     operation: createPatientCondition,
     scenario: "records a condition for the other clinic's patient",
     expect: "notFound",
-    run: (w) => createPatientCondition(w.scope, w.actors.doctor, w.target.patientId, { description: unique("Sonda") }, META),
+    run: (w) =>
+      createPatientCondition(
+        w.scope,
+        w.actors.doctor,
+        w.target.patientId,
+        { description: unique("Sonda") },
+        META,
+      ),
   },
   {
     operation: getCopyForwardSource,
@@ -298,7 +354,13 @@ export const CLINICAL_PROBES: readonly ServiceProbe[] = [
     scenario: "records a medication for the other clinic's patient",
     expect: "notFound",
     run: (w) =>
-      createPatientMedication(w.scope, w.actors.doctor, w.target.patientId, { medicationName: unique("Sonda") }, META),
+      createPatientMedication(
+        w.scope,
+        w.actors.doctor,
+        w.target.patientId,
+        { medicationName: unique("Sonda") },
+        META,
+      ),
   },
   {
     operation: updatePatientMedication,
@@ -337,7 +399,12 @@ export const CLINICAL_PROBES: readonly ServiceProbe[] = [
     scenario: "orders an exam for the other clinic's patient",
     expect: "notFound",
     run: (w) =>
-      createExamOrder(w.scope, w.actors.doctor, { patientId: w.target.patientId, examName: unique("Sonda") }, META),
+      createExamOrder(
+        w.scope,
+        w.actors.doctor,
+        { patientId: w.target.patientId, examName: unique("Sonda") },
+        META,
+      ),
   },
   {
     operation: createExamOrder,
@@ -347,7 +414,11 @@ export const CLINICAL_PROBES: readonly ServiceProbe[] = [
       createExamOrder(
         w.scope,
         w.actors.doctor,
-        { patientId: w.own.patientId, encounterId: w.target.encounterId, examName: unique("Sonda") },
+        {
+          patientId: w.own.patientId,
+          encounterId: w.target.encounterId,
+          examName: unique("Sonda"),
+        },
         META,
       ),
   },
@@ -359,7 +430,11 @@ export const CLINICAL_PROBES: readonly ServiceProbe[] = [
       createExamOrder(
         w.scope,
         w.actors.doctor,
-        { patientId: w.own.patientId, sourceDocumentId: w.target.documentId, examName: unique("Sonda") },
+        {
+          patientId: w.own.patientId,
+          sourceDocumentId: w.target.documentId,
+          examName: unique("Sonda"),
+        },
         META,
       ),
   },
@@ -399,7 +474,10 @@ export const CLINICAL_PROBES: readonly ServiceProbe[] = [
     operation: getExternalExamResultTemplate,
     scenario: "reads the external result table for the other clinic's patient",
     expect: "notFound",
-    run: (w) => getExternalExamResultTemplate(w.scope, w.actors.doctor, w.target.patientId, { examName: "Hemograma Completo" }),
+    run: (w) =>
+      getExternalExamResultTemplate(w.scope, w.actors.doctor, w.target.patientId, {
+        examName: "Hemograma Completo",
+      }),
   },
   {
     operation: recordExternalExamResult,
@@ -410,7 +488,11 @@ export const CLINICAL_PROBES: readonly ServiceProbe[] = [
         w.scope,
         w.actors.doctor,
         w.target.patientId,
-        { examName: unique("Sonda"), collectedAt: "2026-12-08", values: [{ code: "HEMOGLOBIN", value: 13 }] },
+        {
+          examName: unique("Sonda"),
+          collectedAt: "2026-12-08",
+          values: [{ code: "HEMOGLOBIN", value: 13 }],
+        },
         META,
       ),
   },

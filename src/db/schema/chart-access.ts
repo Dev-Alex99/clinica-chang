@@ -1,6 +1,19 @@
 import { sql } from "drizzle-orm";
-import { check, foreignKey, index, pgEnum, pgTable, timestamp, unique, uuid, varchar } from "drizzle-orm/pg-core";
-import { CHART_ACCESS_NOTE_MAX_LENGTH, CHART_ACCESS_REASONS } from "../../lib/clinical/chart-access-reasons";
+import {
+  check,
+  foreignKey,
+  index,
+  pgEnum,
+  pgTable,
+  timestamp,
+  unique,
+  uuid,
+  varchar,
+} from "drizzle-orm/pg-core";
+import {
+  CHART_ACCESS_NOTE_MAX_LENGTH,
+  CHART_ACCESS_REASONS,
+} from "../../lib/clinical/chart-access-reasons";
 import { generateUuidV7 } from "../uuid";
 import { users } from "./auth";
 import { professionals } from "./clinic";
@@ -48,7 +61,12 @@ export const chartAccessGrants = pgTable(
       sql`${table.reasonCode} <> 'OTHER' OR coalesce(length(btrim(${table.reasonNote})), 0) > 0`,
     ),
     check("chk_chart_access_grants_expiry", sql`${table.expiresAt} > ${table.grantedAt}`),
-    index("idx_chart_access_grants_lookup").on(table.clinicId, table.userId, table.patientId, table.expiresAt),
+    index("idx_chart_access_grants_lookup").on(
+      table.clinicId,
+      table.userId,
+      table.patientId,
+      table.expiresAt,
+    ),
   ],
 );
 

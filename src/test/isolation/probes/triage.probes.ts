@@ -1,4 +1,8 @@
-import { canRecordReceptionTriage, getEncounterTriage, recordTriage } from "@/lib/triage/triage-service";
+import {
+  canRecordReceptionTriage,
+  getEncounterTriage,
+  recordTriage,
+} from "@/lib/triage/triage-service";
 import { PROBE_CLIENT_META as META } from "../service-probe";
 import type { ServiceProbe } from "../service-probe";
 

@@ -9,10 +9,17 @@ import { AuthorizationError } from "@/lib/auth/rbac";
 import { hasActiveCouncil, hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { chartAccessAuditMetadata, openEncounterChart, openPatientChart } from "@/lib/clinical/chart-access";
+import {
+  chartAccessAuditMetadata,
+  openEncounterChart,
+  openPatientChart,
+} from "@/lib/clinical/chart-access";
 import type { PatientChart } from "@/lib/clinical/chart-access";
 import { recordAccessDenied, resolveActorRole } from "./document-issuer";
-import { listClinicalDocumentsFilterSchema, persistedDocumentPayloadSchema } from "./document-schemas";
+import {
+  listClinicalDocumentsFilterSchema,
+  persistedDocumentPayloadSchema,
+} from "./document-schemas";
 import type { ListClinicalDocumentsFilter, PersistedDocumentPayload } from "./document-schemas";
 import { resolveDocumentTitlePt } from "./pdf-renderer";
 
@@ -51,9 +58,7 @@ export interface ReceptionClinicalDocumentSummary {
   readonly professionalName: string;
 }
 
-export type ClinicalDocumentListItem =
-  | ClinicalDocumentSummary
-  | ReceptionClinicalDocumentSummary;
+export type ClinicalDocumentListItem = ClinicalDocumentSummary | ReceptionClinicalDocumentSummary;
 
 /**
  * The chart a physician opens to read or act on an issued medical document (spec 03, ticket 20);

@@ -1,5 +1,9 @@
 import type { UltrasoundExamDefinition } from "../exam-definition";
-import { PROSTATE_MEASUREMENTS, PROSTATE_VOLUME_FORMULA, SEMINAL_VESICLES_REGION } from "./prostate-abdominal-v1";
+import {
+  PROSTATE_MEASUREMENTS,
+  PROSTATE_VOLUME_FORMULA,
+  SEMINAL_VESICLES_REGION,
+} from "./prostate-abdominal-v1";
 
 /**
  * Ultrassonografia de Próstata Transretal, v1 (ticket 15): prostate by zones, seminal vesicles and
@@ -17,7 +21,8 @@ export const PROSTATE_TRANSRECTAL_V1: UltrasoundExamDefinition = {
   namePt: "Ultrassonografia de Próstata Transretal",
   applicableSex: "MALE",
   clinicalValidation: "PENDING",
-  normalImpressionPt: "Próstata de dimensões normais. Exame ultrassonográfico transretal dentro dos limites da normalidade.",
+  normalImpressionPt:
+    "Próstata de dimensões normais. Exame ultrassonográfico transretal dentro dos limites da normalidade.",
   regions: [
     {
       id: "prostate",
@@ -38,7 +43,9 @@ export const PROSTATE_TRANSRECTAL_V1: UltrasoundExamDefinition = {
       id: "peripheral_zone",
       labelPt: "Zona Periférica",
       normalPhrasePt: "Zona periférica de ecotextura homogênea, sem nódulos.",
-      alternativePhrasesPt: ["Nódulo hipoecogênico na zona periférica, a ser correlacionado com PSA e ressonância magnética."],
+      alternativePhrasesPt: [
+        "Nódulo hipoecogênico na zona periférica, a ser correlacionado com PSA e ressonância magnética.",
+      ],
     },
     SEMINAL_VESICLES_REGION,
   ],

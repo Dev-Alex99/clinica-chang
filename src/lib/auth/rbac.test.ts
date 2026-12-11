@@ -148,9 +148,7 @@ describe("RBAC Policy Engine — CFP/CRP Strict Psychology Isolation", () => {
         recordStatus: "DRAFT",
       }),
     ).toBe(true);
-    expect(
-      canAccessResource(psychologistActor, "psychology_records", "create"),
-    ).toBe(true);
+    expect(canAccessResource(psychologistActor, "psychology_records", "create")).toBe(true);
   });
 
   it("explicitly denies ADMIN, SECRETARY, DOCTOR, and dual-role ADMIN + DOCTOR from psychology records", () => {
@@ -169,14 +167,7 @@ describe("RBAC Policy Engine — CFP/CRP Strict Psychology Isolation", () => {
         }),
       ).toBe(false);
 
-      for (const action of [
-        "create",
-        "read",
-        "update",
-        "delete",
-        "sign",
-        "export",
-      ] as const) {
+      for (const action of ["create", "read", "update", "delete", "sign", "export"] as const) {
         expect(
           canAccessResource(actor, "psychology_records", action, {
             recordOwnerProfessionalId: "prof-psy-1",
@@ -192,9 +183,7 @@ describe("RBAC Policy Engine — CFP/CRP Strict Psychology Isolation", () => {
   });
 
   it("denies another PSYCHOLOGIST unless explicit authorized care transfer exists", () => {
-    expect(canAccessPsychologyRecord(otherPsychologistActor, "prof-psy-1")).toBe(
-      false,
-    );
+    expect(canAccessPsychologyRecord(otherPsychologistActor, "prof-psy-1")).toBe(false);
     expect(
       canAccessResource(otherPsychologistActor, "psychology_records", "read", {
         recordOwnerProfessionalId: "prof-psy-1",
@@ -225,23 +214,19 @@ describe("RBAC Policy Engine — CFP/CRP Strict Psychology Isolation", () => {
   });
 
   it("denies PSYCHOLOGIST without active CRP or with missing owner ID", () => {
-    expect(canAccessPsychologyRecord(psychologistWithoutCrp, "prof-psy-no-crp")).toBe(
+    expect(canAccessPsychologyRecord(psychologistWithoutCrp, "prof-psy-no-crp")).toBe(false);
+    expect(canAccessPsychologyRecord(psychologistWithCrmInsteadOfCrp, "prof-psy-wrong")).toBe(
       false,
     );
-    expect(
-      canAccessPsychologyRecord(psychologistWithCrmInsteadOfCrp, "prof-psy-wrong"),
-    ).toBe(false);
-    expect(
-      canAccessPsychologyRecord(psychologistWithInactiveCrp, "prof-psy-1"),
-    ).toBe(false);
+    expect(canAccessPsychologyRecord(psychologistWithInactiveCrp, "prof-psy-1")).toBe(false);
     expect(canAccessPsychologyRecord(psychologistActor, null)).toBe(false);
     expect(canAccessPsychologyRecord(psychologistActor, "")).toBe(false);
   });
 
   it("throws typed AuthorizationError (403) via assertPsychologyRecordAccess", () => {
-    expect(() =>
-      assertPsychologyRecordAccess(dualAdminDoctorActor, "prof-psy-1"),
-    ).toThrow(AuthorizationError);
+    expect(() => assertPsychologyRecordAccess(dualAdminDoctorActor, "prof-psy-1")).toThrow(
+      AuthorizationError,
+    );
 
     try {
       assertPsychologyRecordAccess(adminOnlyActor, "prof-psy-1");
@@ -305,9 +290,7 @@ describe("RBAC Policy Engine — Role Matrix & Immutability", () => {
     ).toBe(false);
 
     // Released PDF delivery only
-    expect(canAccessResource(secretaryActor, "ultrasound_reports", "export")).toBe(
-      false,
-    );
+    expect(canAccessResource(secretaryActor, "ultrasound_reports", "export")).toBe(false);
     expect(
       canAccessResource(secretaryActor, "ultrasound_reports", "export", {
         releasedForReception: true,
@@ -368,9 +351,7 @@ describe("RBAC Policy Engine — Role Matrix & Immutability", () => {
     expect(canAccessResource(psychologistActor, "appointments", "create")).toBe(true);
     expect(canAccessResource(psychologistActor, "appointments", "update")).toBe(false);
     expect(canAccessResource(psychologistActor, "appointments", "delete")).toBe(false);
-    expect(canAccessResource(psychologistWithoutCrp, "appointments", "create")).toBe(
-      false,
-    );
+    expect(canAccessResource(psychologistWithoutCrp, "appointments", "create")).toBe(false);
 
     // Own queue/agenda scoping
     expect(
@@ -386,16 +367,10 @@ describe("RBAC Policy Engine — Role Matrix & Immutability", () => {
   });
 
   it("supports dual-role ADMIN + DOCTOR for both medical care and clinic administration, while still blocking psychology", () => {
-    expect(canAccessResource(dualAdminDoctorActor, "clinic_config", "update")).toBe(
-      true,
-    );
+    expect(canAccessResource(dualAdminDoctorActor, "clinic_config", "update")).toBe(true);
     expect(canAccessResource(dualAdminDoctorActor, "audit_logs", "read")).toBe(true);
-    expect(canAccessResource(dualAdminDoctorActor, "clinical_records", "create")).toBe(
-      true,
-    );
-    expect(canAccessResource(dualAdminDoctorActor, "clinical_records", "read")).toBe(
-      true,
-    );
+    expect(canAccessResource(dualAdminDoctorActor, "clinical_records", "create")).toBe(true);
+    expect(canAccessResource(dualAdminDoctorActor, "clinical_records", "read")).toBe(true);
     expect(
       canAccessResource(dualAdminDoctorActor, "psychology_records", "read", {
         recordOwnerProfessionalId: "prof-psy-1",
@@ -405,17 +380,13 @@ describe("RBAC Policy Engine — Role Matrix & Immutability", () => {
 
   it("denies inactive actors across all resources and throws AuthorizationError via assertAuthorized", () => {
     expect(canAccessResource(inactiveDoctorActor, "patients", "read")).toBe(false);
-    expect(canAccessResource(inactiveDoctorActor, "clinical_records", "read")).toBe(
-      false,
+    expect(canAccessResource(inactiveDoctorActor, "clinical_records", "read")).toBe(false);
+
+    expect(() => assertAuthorized(secretaryActor, "clinical_records", "read")).toThrow(
+      AuthorizationError,
     );
 
-    expect(() =>
-      assertAuthorized(secretaryActor, "clinical_records", "read"),
-    ).toThrow(AuthorizationError);
-
-    expect(() =>
-      assertAuthorized(doctorActor, "clinical_records", "read"),
-    ).not.toThrow();
+    expect(() => assertAuthorized(doctorActor, "clinical_records", "read")).not.toThrow();
   });
 
   it("handles optional allergy alert sharing with psychology and self-only audit log reads", () => {

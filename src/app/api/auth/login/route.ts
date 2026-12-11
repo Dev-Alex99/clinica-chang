@@ -61,7 +61,11 @@ export async function POST(request: NextRequest) {
   try {
     const rateLimitStore = getRateLimitStore();
     const ipKey = rateLimitKey(PLATFORM_RATE_LIMIT_SCOPE, LOGIN_IP_ROUTE, clientIp);
-    const accountKey = rateLimitKey(PLATFORM_RATE_LIMIT_SCOPE, LOGIN_ACCOUNT_ROUTE, normalizedIdentifier);
+    const accountKey = rateLimitKey(
+      PLATFORM_RATE_LIMIT_SCOPE,
+      LOGIN_ACCOUNT_ROUTE,
+      normalizedIdentifier,
+    );
     const rateLimit = await rateLimitStore.consume(ipKey, {
       maxRequests: LOGIN_RATE_LIMIT_MAX_REQUESTS,
       windowMs: LOGIN_RATE_LIMIT_WINDOW_MS,
@@ -74,7 +78,11 @@ export async function POST(request: NextRequest) {
             windowMs: ACCOUNT_RATE_LIMIT_WINDOW_MS,
           })
         : null;
-    const blocked = !rateLimit.allowed ? rateLimit : accountLimit?.allowed === false ? accountLimit : null;
+    const blocked = !rateLimit.allowed
+      ? rateLimit
+      : accountLimit?.allowed === false
+        ? accountLimit
+        : null;
 
     if (blocked !== null) {
       await recordPlatformAuditEvent(db, {
@@ -90,8 +98,7 @@ export async function POST(request: NextRequest) {
 
       return NextResponse.json(
         {
-          error:
-            "Muitas tentativas de acesso. Aguarde alguns minutos e tente novamente.",
+          error: "Muitas tentativas de acesso. Aguarde alguns minutos e tente novamente.",
         },
         {
           status: 429,
@@ -109,7 +116,9 @@ export async function POST(request: NextRequest) {
         password: parsed.data.password,
         unlockCurrentSession: parsed.data.unlockCurrentSession === true,
         ...(parsed.data.totpCode !== undefined ? { totpCode: parsed.data.totpCode } : {}),
-        ...(parsed.data.recoveryCode !== undefined ? { recoveryCode: parsed.data.recoveryCode } : {}),
+        ...(parsed.data.recoveryCode !== undefined
+          ? { recoveryCode: parsed.data.recoveryCode }
+          : {}),
         ...(parsed.data.clinicId !== undefined ? { clinicId: parsed.data.clinicId } : {}),
       },
       {
@@ -122,7 +131,7 @@ export async function POST(request: NextRequest) {
       case "SESSION_EXPIRED":
         return NextResponse.json(
           {
-            error: "Sessão expirada. Clique em \"Sair da Conta\" para entrar novamente.",
+            error: 'Sessão expirada. Clique em "Sair da Conta" para entrar novamente.',
             code: "SESSION_EXPIRED",
           },
           { status: 401, headers: NO_STORE_HEADERS },
@@ -149,7 +158,10 @@ export async function POST(request: NextRequest) {
         );
       case "MFA_RATE_LIMITED":
         return NextResponse.json(
-          { error: "Muitas tentativas. Aguarde alguns minutos e tente novamente.", code: "MFA_RATE_LIMITED" },
+          {
+            error: "Muitas tentativas. Aguarde alguns minutos e tente novamente.",
+            code: "MFA_RATE_LIMITED",
+          },
           {
             status: 429,
             headers: { ...NO_STORE_HEADERS, "Retry-After": String(outcome.retryAfterSeconds) },

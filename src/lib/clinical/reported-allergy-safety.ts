@@ -33,10 +33,14 @@ export function evaluatePrescriptionSafetyWithReports(
   const reported = input.activeAllergies.filter((allergy) => allergy.patientReported === true);
   const recordedSubstances = new Set(recorded.map((allergy) => allergy.substance.trim()));
   const reportedOnly = new Set(
-    reported.map((allergy) => allergy.substance.trim()).filter((substance) => !recordedSubstances.has(substance)),
+    reported
+      .map((allergy) => allergy.substance.trim())
+      .filter((substance) => !recordedSubstances.has(substance)),
   );
   const confirmedSubstances = new Set(
-    recorded.filter((allergy) => allergy.verification !== "SUSPECTED").map((allergy) => allergy.substance.trim()),
+    recorded
+      .filter((allergy) => allergy.verification !== "SUSPECTED")
+      .map((allergy) => allergy.substance.trim()),
   );
   const suspectedOnly = new Set(
     recorded

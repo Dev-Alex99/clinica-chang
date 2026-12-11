@@ -25,9 +25,14 @@ export const GET = apiHandler(
       return tenant.response;
     }
     const { id } = await context.params;
-    const template = await getExternalExamResultTemplate(tenant.scope, tenant.actor, patientIdParamSchema.parse(id), {
-      examName: request.nextUrl.searchParams.get("examName") ?? "",
-    });
+    const template = await getExternalExamResultTemplate(
+      tenant.scope,
+      tenant.actor,
+      patientIdParamSchema.parse(id),
+      {
+        examName: request.nextUrl.searchParams.get("examName") ?? "",
+      },
+    );
     return NextResponse.json({ data: template }, { status: 200, headers: NO_STORE_HEADERS });
   },
   { validationMessage: "Nome do exame inválido." },

@@ -56,7 +56,11 @@ export interface PendingInvitationsPanelProps {
  * The clinic's invitations not yet accepted (spec 02, ticket 17): masked email, roles, when it was
  * issued and when its code expires. The ADMIN revokes one after confirming it.
  */
-export function PendingInvitationsPanel({ refreshKey, onRevoked, now }: PendingInvitationsPanelProps) {
+export function PendingInvitationsPanel({
+  refreshKey,
+  onRevoked,
+  now,
+}: PendingInvitationsPanelProps) {
   const [invitations, setInvitations] = useState<readonly PendingInvitationRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -70,7 +74,9 @@ export function PendingInvitationsPanel({ refreshKey, onRevoked, now }: PendingI
       const response = await apiFetch("/api/v1/admin/invitations", { cache: "no-store" });
       const json: unknown = await response.json().catch(() => null);
       if (!response.ok) {
-        setLoadError(extractApiErrorMessage(json, "Não foi possível carregar os convites pendentes."));
+        setLoadError(
+          extractApiErrorMessage(json, "Não foi possível carregar os convites pendentes."),
+        );
         return;
       }
       setInvitations(invitationsResponseSchema.parse(json).invitations);
@@ -89,12 +95,18 @@ export function PendingInvitationsPanel({ refreshKey, onRevoked, now }: PendingI
   async function revoke(invitation: PendingInvitationRow): Promise<void> {
     setRevokingId(invitation.id);
     try {
-      const response = await apiFetch(`/api/v1/admin/invitations/${encodeURIComponent(invitation.id)}`, {
-        method: "DELETE",
-      });
+      const response = await apiFetch(
+        `/api/v1/admin/invitations/${encodeURIComponent(invitation.id)}`,
+        {
+          method: "DELETE",
+        },
+      );
       if (!response.ok) {
         const json: unknown = await response.json().catch(() => null);
-        setFeedback({ kind: "error", message: extractApiErrorMessage(json, "Não foi possível revogar o convite.") });
+        setFeedback({
+          kind: "error",
+          message: extractApiErrorMessage(json, "Não foi possível revogar o convite."),
+        });
         return;
       }
       setFeedback({ kind: "success", message: "Convite revogado; o código não funciona mais." });
@@ -119,11 +131,15 @@ export function PendingInvitationsPanel({ refreshKey, onRevoked, now }: PendingI
         </span>
       </div>
       <p className="mt-1 text-xs text-slate-600">
-        Códigos entregues e ainda não aceitos. Revogue um código perdido ou entregue à pessoa errada.
+        Códigos entregues e ainda não aceitos. Revogue um código perdido ou entregue à pessoa
+        errada.
       </p>
 
       {loadError !== null && (
-        <div role="alert" className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900">
+        <div
+          role="alert"
+          className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900"
+        >
           {loadError}
         </div>
       )}
@@ -147,11 +163,21 @@ export function PendingInvitationsPanel({ refreshKey, onRevoked, now }: PendingI
           <table aria-label="Convites pendentes" className="w-full text-left text-xs">
             <thead className="text-[11px] uppercase tracking-wide text-slate-500">
               <tr>
-                <th scope="col" className="py-2 pr-3 font-semibold">E-mail</th>
-                <th scope="col" className="py-2 pr-3 font-semibold">Perfis</th>
-                <th scope="col" className="py-2 pr-3 font-semibold">Criado em</th>
-                <th scope="col" className="py-2 pr-3 font-semibold">Expira em</th>
-                <th scope="col" className="py-2 font-semibold"><span className="sr-only">Ações</span></th>
+                <th scope="col" className="py-2 pr-3 font-semibold">
+                  E-mail
+                </th>
+                <th scope="col" className="py-2 pr-3 font-semibold">
+                  Perfis
+                </th>
+                <th scope="col" className="py-2 pr-3 font-semibold">
+                  Criado em
+                </th>
+                <th scope="col" className="py-2 pr-3 font-semibold">
+                  Expira em
+                </th>
+                <th scope="col" className="py-2 font-semibold">
+                  <span className="sr-only">Ações</span>
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-[#263547]">
@@ -161,11 +187,17 @@ export function PendingInvitationsPanel({ refreshKey, onRevoked, now }: PendingI
                 return (
                   <tr key={invitation.id}>
                     <td className="py-2 pr-3 font-medium">{invitation.maskedEmail}</td>
-                    <td className="py-2 pr-3">{invitation.roles.map((role) => ROLE_LABELS[role]).join(", ")}</td>
-                    <td className="py-2 pr-3 tabular-nums">{formatDateTime(invitation.createdAt)}</td>
+                    <td className="py-2 pr-3">
+                      {invitation.roles.map((role) => ROLE_LABELS[role]).join(", ")}
+                    </td>
+                    <td className="py-2 pr-3 tabular-nums">
+                      {formatDateTime(invitation.createdAt)}
+                    </td>
                     <td className="py-2 pr-3 tabular-nums">
                       {expired ? (
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-600">Expirado</span>
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-600">
+                          Expirado
+                        </span>
                       ) : (
                         formatDateTime(invitation.expiresAt)
                       )}

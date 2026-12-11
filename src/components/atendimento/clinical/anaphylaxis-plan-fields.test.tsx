@@ -8,10 +8,18 @@ const ENCOUNTER_ID = "0193a1b2-0000-7000-8000-000000000001";
 const PATIENT_ID = "0193a1b2-0000-7000-8000-000000000002";
 
 function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
 }
 
-function allergy(id: string, substance: string, verification: "CONFIRMED" | "SUSPECTED", status = "ACTIVE") {
+function allergy(
+  id: string,
+  substance: string,
+  verification: "CONFIRMED" | "SUSPECTED",
+  status = "ACTIVE",
+) {
   return {
     id,
     patientId: PATIENT_ID,
@@ -32,7 +40,13 @@ function renderPanel(): void {
       encounterId={ENCOUNTER_ID}
       patientId={PATIENT_ID}
       primaryCid10Code={null}
-      specialtyPayload={{ specialty: "CLINICA_GERAL", schemaVersion: 1, vitals: {}, physicalExam: null, followUpDays: null }}
+      specialtyPayload={{
+        specialty: "CLINICA_GERAL",
+        schemaVersion: 1,
+        vitals: {},
+        physicalExam: null,
+        followUpDays: null,
+      }}
     />,
   );
 }
@@ -64,10 +78,17 @@ describe("Plano de Ação de Anafilaxia in the documents panel (spec 04, D7)", (
     );
 
     renderPanel();
-    await user.selectOptions(screen.getByLabelText("Tipo de Documento"), "Plano de Ação de Anafilaxia");
+    await user.selectOptions(
+      screen.getByLabelText("Tipo de Documento"),
+      "Plano de Ação de Anafilaxia",
+    );
 
     const allergens = await screen.findByRole("list", { name: "Alérgenos do plano" });
-    expect(within(allergens).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Amendoim"]);
+    expect(
+      within(allergens)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Amendoim"]);
 
     await user.type(screen.getByLabelText("Medicação de resgate *"), "Adrenalina autoinjetável IM");
     await user.click(screen.getByRole("button", { name: "Emitir Documento (PDF)" }));
@@ -95,7 +116,10 @@ describe("Plano de Ação de Anafilaxia in the documents panel (spec 04, D7)", (
     );
 
     renderPanel();
-    await user.selectOptions(screen.getByLabelText("Tipo de Documento"), "Plano de Ação de Anafilaxia");
+    await user.selectOptions(
+      screen.getByLabelText("Tipo de Documento"),
+      "Plano de Ação de Anafilaxia",
+    );
 
     await screen.findByText(/Nenhuma alergia confirmada e ativa/);
   });

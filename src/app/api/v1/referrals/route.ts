@@ -40,152 +40,157 @@ function formatZodIssues(error: ZodError): Array<{ path: string; message: string
   }));
 }
 
-export const GET = apiHandler("GET /api/v1/referrals", async (request: NextRequest): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
+export const GET = apiHandler(
+  "GET /api/v1/referrals",
+  async (request: NextRequest): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const { actor, scope } = tenant;
 
-  try {
-    const rawParams: Record<string, string> = {};
-    for (const [key, value] of request.nextUrl.searchParams.entries()) {
-      if (value.trim().length > 0) {
-        rawParams[key] = value;
+    try {
+      const rawParams: Record<string, string> = {};
+      for (const [key, value] of request.nextUrl.searchParams.entries()) {
+        if (value.trim().length > 0) {
+          rawParams[key] = value;
+        }
       }
+
+      const parsedQuery = listReferralsQuerySchema.parse(rawParams);
+      const items = await listReferrals(
+        scope,
+        actor,
+        parsedQuery,
+        extractRequestClientMetadata(request.headers),
+      );
+
+      return NextResponse.json({ data: items }, { status: 200, headers: NO_STORE_HEADERS });
+    } catch (error: unknown) {
+      if (error instanceof AuthorizationError) {
+        return NextResponse.json(
+          {
+            error: {
+              code: error.code,
+              message: error.userMessagePtBr,
+            },
+          },
+          { status: 403, headers: NO_STORE_HEADERS },
+        );
+      }
+
+      if (error instanceof ZodError) {
+        return NextResponse.json(
+          {
+            error: {
+              code: "VALIDATION_ERROR",
+              message: "Parâmetros de consulta inválidos.",
+              issues: formatZodIssues(error),
+            },
+          },
+          { status: 422, headers: NO_STORE_HEADERS },
+        );
+      }
+
+      throw error;
     }
+  },
+);
 
-    const parsedQuery = listReferralsQuerySchema.parse(rawParams);
-    const items = await listReferrals(scope, actor, parsedQuery, extractRequestClientMetadata(request.headers));
+export const POST = apiHandler(
+  "POST /api/v1/referrals",
+  async (request: NextRequest): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const { actor, scope } = tenant;
 
-    return NextResponse.json(
-      { data: items },
-      { status: 200, headers: NO_STORE_HEADERS },
-    );
-  } catch (error: unknown) {
-    if (error instanceof AuthorizationError) {
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
       return NextResponse.json(
         {
           error: {
-            code: error.code,
-            message: error.userMessagePtBr,
+            code: "INVALID_JSON",
+            message: "Corpo da requisição JSON inválido.",
           },
         },
-        { status: 403, headers: NO_STORE_HEADERS },
+        { status: 400, headers: NO_STORE_HEADERS },
       );
     }
 
-    if (error instanceof ZodError) {
-      return NextResponse.json(
-        {
-          error: {
-            code: "VALIDATION_ERROR",
-            message: "Parâmetros de consulta inválidos.",
-            issues: formatZodIssues(error),
+    try {
+      const parsedBody = createReferralSchema.parse(rawBody);
+      const clientMeta = extractRequestClientMetadata(request.headers);
+      const created = await createReferral(scope, actor, parsedBody, clientMeta);
+
+      return NextResponse.json({ data: created }, { status: 201, headers: NO_STORE_HEADERS });
+    } catch (error: unknown) {
+      if (error instanceof AuthorizationError) {
+        return NextResponse.json(
+          {
+            error: {
+              code: error.code,
+              message: error.userMessagePtBr,
+            },
           },
-        },
-        { status: 422, headers: NO_STORE_HEADERS },
-      );
-    }
+          { status: 403, headers: NO_STORE_HEADERS },
+        );
+      }
 
-    throw error;
-  }
-});
-
-export const POST = apiHandler("POST /api/v1/referrals", async (request: NextRequest): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
-
-  let rawBody: unknown;
-  try {
-    rawBody = await request.json();
-  } catch {
-    return NextResponse.json(
-      {
-        error: {
-          code: "INVALID_JSON",
-          message: "Corpo da requisição JSON inválido.",
-        },
-      },
-      { status: 400, headers: NO_STORE_HEADERS },
-    );
-  }
-
-  try {
-    const parsedBody = createReferralSchema.parse(rawBody);
-    const clientMeta = extractRequestClientMetadata(request.headers);
-    const created = await createReferral(scope, actor, parsedBody, clientMeta);
-
-    return NextResponse.json(
-      { data: created },
-      { status: 201, headers: NO_STORE_HEADERS },
-    );
-  } catch (error: unknown) {
-    if (error instanceof AuthorizationError) {
-      return NextResponse.json(
-        {
-          error: {
-            code: error.code,
-            message: error.userMessagePtBr,
+      if (error instanceof ZodError) {
+        return NextResponse.json(
+          {
+            error: {
+              code: "VALIDATION_ERROR",
+              message: "Dados do encaminhamento interno inválidos.",
+              issues: formatZodIssues(error),
+            },
           },
-        },
-        { status: 403, headers: NO_STORE_HEADERS },
-      );
-    }
+          { status: 422, headers: NO_STORE_HEADERS },
+        );
+      }
 
-    if (error instanceof ZodError) {
-      return NextResponse.json(
-        {
-          error: {
-            code: "VALIDATION_ERROR",
-            message: "Dados do encaminhamento interno inválidos.",
-            issues: formatZodIssues(error),
+      if (error instanceof PatientNotFoundError) {
+        return NextResponse.json(
+          {
+            error: {
+              code: error.code,
+              message: error.userMessagePtBr,
+            },
           },
-        },
-        { status: 422, headers: NO_STORE_HEADERS },
-      );
-    }
+          { status: 404, headers: NO_STORE_HEADERS },
+        );
+      }
 
-    if (error instanceof PatientNotFoundError) {
-      return NextResponse.json(
-        {
-          error: {
-            code: error.code,
-            message: error.userMessagePtBr,
+      if (error instanceof ReferralValidationError) {
+        return NextResponse.json(
+          {
+            error: {
+              code: error.code,
+              message: error.userMessagePtBr,
+            },
           },
-        },
-        { status: 404, headers: NO_STORE_HEADERS },
-      );
-    }
+          { status: 422, headers: NO_STORE_HEADERS },
+        );
+      }
 
-    if (error instanceof ReferralValidationError) {
-      return NextResponse.json(
-        {
-          error: {
-            code: error.code,
-            message: error.userMessagePtBr,
+      if (extractPgErrorCode(error) === "23503") {
+        return NextResponse.json(
+          {
+            error: {
+              code: "INVALID_REFERENCE",
+              message:
+                "Referência inválida: paciente, atendimento, especialidade ou profissional não encontrado.",
+            },
           },
-        },
-        { status: 422, headers: NO_STORE_HEADERS },
-      );
-    }
+          { status: 422, headers: NO_STORE_HEADERS },
+        );
+      }
 
-    if (extractPgErrorCode(error) === "23503") {
-      return NextResponse.json(
-        {
-          error: {
-            code: "INVALID_REFERENCE",
-            message:
-              "Referência inválida: paciente, atendimento, especialidade ou profissional não encontrado.",
-          },
-        },
-        { status: 422, headers: NO_STORE_HEADERS },
-      );
+      throw error;
     }
-
-    throw error;
-  }
-});
+  },
+);

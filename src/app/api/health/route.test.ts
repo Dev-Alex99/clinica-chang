@@ -30,7 +30,9 @@ describe("GET /api/health reports whether Row-Level Security binds the database 
   });
 
   it("answers ok when Row-Level Security binds the application role", async () => {
-    const { status, body } = await checkHealth(withSessionRole(inject("testDatabaseUrl"), "clinica_chang_app"));
+    const { status, body } = await checkHealth(
+      withSessionRole(inject("testDatabaseUrl"), "clinica_chang_app"),
+    );
 
     expect(status).toBe(200);
     expect(body.status).toBe("ok");
@@ -38,7 +40,9 @@ describe("GET /api/health reports whether Row-Level Security binds the database 
   });
 
   it("answers 503 when the connection bypasses Row-Level Security", async () => {
-    const { status, body } = await checkHealth(withSessionRole(inject("testDatabaseUrl"), OWNER_ROLE));
+    const { status, body } = await checkHealth(
+      withSessionRole(inject("testDatabaseUrl"), OWNER_ROLE),
+    );
 
     expect(status).toBe(503);
     expect(body.status).toBe("unavailable");

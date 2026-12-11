@@ -103,7 +103,11 @@ export interface UsePatientSummary {
  * Loads the patient summary in one request, again whenever `refreshKey` changes. A reload keeps the
  * previous summary on screen until the new one arrives; a failed reload shows the error state.
  */
-export function usePatientSummary(patientId: string, encounterId: string, refreshKey: string): UsePatientSummary {
+export function usePatientSummary(
+  patientId: string,
+  encounterId: string,
+  refreshKey: string,
+): UsePatientSummary {
   const [state, setState] = useState<PatientSummaryState>({ kind: "loading" });
   const latestRequest = useRef(0);
 
@@ -116,8 +120,13 @@ export function usePatientSummary(patientId: string, encounterId: string, refres
         `/api/v1/patients/${encodeURIComponent(patientId)}/summary?encounterId=${encodeURIComponent(encounterId)}`,
         { method: "GET", credentials: "same-origin", cache: "no-store" },
       );
-      const parsed = patientSummaryResponseSchema.safeParse(await response.json().catch(() => null));
-      next = response.ok && parsed.success ? { kind: "loaded", summary: parsed.data.data } : { kind: "error" };
+      const parsed = patientSummaryResponseSchema.safeParse(
+        await response.json().catch(() => null),
+      );
+      next =
+        response.ok && parsed.success
+          ? { kind: "loaded", summary: parsed.data.data }
+          : { kind: "error" };
     } catch {
       next = { kind: "error" };
     }

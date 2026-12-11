@@ -26,7 +26,8 @@ export class ImmunotherapyDoseNotFoundError extends Error {
 export class ImmunotherapyCourseClosedError extends Error {
   public readonly statusCode = 409 as const;
   public readonly code = "IMMUNOTHERAPY_COURSE_CLOSED" as const;
-  public readonly userMessagePtBr = "Esta imunoterapia foi encerrada e não aceita novas aplicações ou alterações.";
+  public readonly userMessagePtBr =
+    "Esta imunoterapia foi encerrada e não aceita novas aplicações ou alterações.";
 
   constructor(courseId: string) {
     super(`Immunotherapy course ${courseId} is closed`);
@@ -37,7 +38,8 @@ export class ImmunotherapyCourseClosedError extends Error {
 export class ImmunotherapyCoursePausedError extends Error {
   public readonly statusCode = 409 as const;
   public readonly code = "IMMUNOTHERAPY_COURSE_PAUSED" as const;
-  public readonly userMessagePtBr = "Esta imunoterapia está pausada. Reative-a antes de registrar a aplicação.";
+  public readonly userMessagePtBr =
+    "Esta imunoterapia está pausada. Reative-a antes de registrar a aplicação.";
 
   constructor(courseId: string) {
     super(`Immunotherapy course ${courseId} is paused`);
@@ -49,7 +51,8 @@ export class ImmunotherapyCoursePausedError extends Error {
 export class ImmunotherapyCourseStaleError extends Error {
   public readonly statusCode = 409 as const;
   public readonly code = "IMMUNOTHERAPY_COURSE_STALE" as const;
-  public readonly userMessagePtBr = "Esta imunoterapia foi alterada em outra tela. Recarregue e tente novamente.";
+  public readonly userMessagePtBr =
+    "Esta imunoterapia foi alterada em outra tela. Recarregue e tente novamente.";
 
   constructor(courseId: string) {
     super(`Immunotherapy course ${courseId} changed since it was read`);
@@ -108,7 +111,8 @@ export class ImmunotherapyReactionRecordedError extends Error {
 export class ImmunotherapyReactionNotRecordedError extends Error {
   public readonly statusCode = 409 as const;
   public readonly code = "IMMUNOTHERAPY_REACTION_NOT_RECORDED" as const;
-  public readonly userMessagePtBr = "Registre primeiro a reação ao fim da observação; a reação tardia vem depois dela.";
+  public readonly userMessagePtBr =
+    "Registre primeiro a reação ao fim da observação; a reação tardia vem depois dela.";
 
   constructor(doseId: string) {
     super(`Immunotherapy dose ${doseId} has no immediate reaction yet`);

@@ -24,11 +24,15 @@ export const encounterTriages = pgTable(
     clinicId: tenantColumn(),
     encounterId: uuid("encounter_id").notNull(),
     patientId: uuid("patient_id").notNull(),
-    chiefComplaint: varchar("chief_complaint", { length: TRIAGE_CHIEF_COMPLAINT_MAX_LENGTH }).notNull(),
+    chiefComplaint: varchar("chief_complaint", {
+      length: TRIAGE_CHIEF_COMPLAINT_MAX_LENGTH,
+    }).notNull(),
     recordedByUserId: uuid("recorded_by_user_id")
       .notNull()
       .references(() => users.id),
-    recordedAt: timestamp("recorded_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    recordedAt: timestamp("recorded_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     lockedAt: timestamp("locked_at", { withTimezone: true, mode: "date" }),
   },

@@ -42,20 +42,36 @@ export type { ExamResultEntry } from "./exam-result-entry";
 
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
-const optionalBound = z.number({ invalid_type_error: "Faixa de referência inválida." }).finite().nullable().optional();
+const optionalBound = z
+  .number({ invalid_type_error: "Faixa de referência inválida." })
+  .finite()
+  .nullable()
+  .optional();
 
 const resultValueSchema = z.object({
   code: z.string().trim().min(1, "Analito inválido.").max(40, "Analito inválido."),
-  value: z.number({ invalid_type_error: "Valor inválido." }).finite("Valor inválido.").nullable().optional(),
+  value: z
+    .number({ invalid_type_error: "Valor inválido." })
+    .finite("Valor inválido.")
+    .nullable()
+    .optional(),
   valueCode: z.string().trim().min(1).max(40).nullable().optional(),
   /** The UCUM unit shown next to the field; when sent it must be the analyte's (ticket 21, L2). */
   unit: z.string().trim().max(20, "Unidade inválida.").nullable().optional(),
   /** The range printed by the lab when the doctor typed it; omitted: the catalog default. */
   referenceLow: optionalBound,
   referenceHigh: optionalBound,
-  referenceText: z.string().trim().max(200, "Referência deve ter no máximo 200 caracteres.").nullable().optional(),
+  referenceText: z
+    .string()
+    .trim()
+    .max(200, "Referência deve ter no máximo 200 caracteres.")
+    .nullable()
+    .optional(),
   /** The doctor's own reading, over the computed one. */
-  interpretation: z.enum(OBSERVATION_INTERPRETATIONS, { message: "Interpretação inválida." }).nullable().optional(),
+  interpretation: z
+    .enum(OBSERVATION_INTERPRETATIONS, { message: "Interpretação inválida." })
+    .nullable()
+    .optional(),
 });
 
 export const recordExamResultValuesSchema = z.object({
@@ -70,7 +86,11 @@ export const recordExamResultValuesSchema = z.object({
 });
 
 export const recordExternalExamResultSchema = recordExamResultValuesSchema.extend({
-  examName: z.string().trim().min(2, "Nome do exame é obrigatório.").max(200, "Nome do exame deve ter no máximo 200 caracteres."),
+  examName: z
+    .string()
+    .trim()
+    .min(2, "Nome do exame é obrigatório.")
+    .max(200, "Nome do exame deve ter no máximo 200 caracteres."),
 });
 
 export type RecordExamResultValuesInput = z.input<typeof recordExamResultValuesSchema>;
@@ -96,7 +116,12 @@ function actorRole(actor: AuthActor): string {
 
 /** Only a doctor with an active CRM and a professional profile: never reception (OD10). */
 function assertLabDoctor(actor: AuthActor, action: "read" | "create"): string {
-  if (actor.isActive !== false && hasRole(actor, "DOCTOR") && hasActiveCouncil(actor, "CRM") && actor.professionalId !== null) {
+  if (
+    actor.isActive !== false &&
+    hasRole(actor, "DOCTOR") &&
+    hasActiveCouncil(actor, "CRM") &&
+    actor.professionalId !== null
+  ) {
     return actor.professionalId;
   }
   throw new AuthorizationError({
@@ -134,7 +159,10 @@ interface PlannedRow {
 }
 
 /** 422 for a value the catalog refuses, in pt-BR with the analyte's name. */
-function checkedValue(entry: LabCatalogEntry, input: ParsedValue): { value: number | null; valueCode: string | null } {
+function checkedValue(
+  entry: LabCatalogEntry,
+  input: ParsedValue,
+): { value: number | null; valueCode: string | null } {
   const value = toColumn(input.value);
   const valueCode = input.valueCode ?? null;
   if (value === null && valueCode === null) {
@@ -150,14 +178,22 @@ function checkedValue(entry: LabCatalogEntry, input: ParsedValue): { value: numb
         `${entry.displayPt}: o valor foi digitado em ${labUnitLabel(input.unit) || "—"}, mas é registrado em ${labUnitLabel(entry.unit) || "—"}. Converta o valor ou confira o laudo.`,
       );
     }
-    if ((entry.minPlausible !== null && value < entry.minPlausible) || (entry.maxPlausible !== null && value > entry.maxPlausible)) {
+    if (
+      (entry.minPlausible !== null && value < entry.minPlausible) ||
+      (entry.maxPlausible !== null && value > entry.maxPlausible)
+    ) {
       throw new ClinicalValidationError(
         `${entry.displayPt}: valor fora da faixa possível (${formatBound(entry.minPlausible)} a ${formatBound(entry.maxPlausible)}${entry.unit === null ? "" : ` ${entry.unit}`}).`,
       );
     }
     return { value, valueCode: null };
   }
-  if (entry.valueType === "CODED" && value === null && valueCode !== null && entry.answers?.some((answer) => answer.code === valueCode) === true) {
+  if (
+    entry.valueType === "CODED" &&
+    value === null &&
+    valueCode !== null &&
+    entry.answers?.some((answer) => answer.code === valueCode) === true
+  ) {
     return { value: null, valueCode };
   }
   throw new ClinicalValidationError(`${entry.displayPt}: resposta inválida.`);
@@ -202,7 +238,8 @@ async function writeValues(
   for (const submitted of input.values) {
     const entry = catalog.get(submitted.code);
     const current = entry === undefined ? undefined : currents.get(entry.code);
-    const currentHasValue = current !== undefined && (current.value !== null || current.valueCode !== null);
+    const currentHasValue =
+      current !== undefined && (current.value !== null || current.valueCode !== null);
     // A deactivated analyte takes no new value, but a recorded one stays correctable (review I5).
     if (entry === undefined || (!entry.isActive && current === undefined)) {
       throw new ClinicalValidationError("Analito desconhecido ou inativo no catálogo de exames.");
@@ -226,13 +263,18 @@ async function writeValues(
     }
     // The lab's range replaces the catalogue default as a whole: a lab that prints only "> 0,5"
     // has no upper bound, never the default's (review N20).
-    const labRange = submitted.referenceLow !== undefined || submitted.referenceHigh !== undefined || submitted.referenceText !== undefined;
+    const labRange =
+      submitted.referenceLow !== undefined ||
+      submitted.referenceHigh !== undefined ||
+      submitted.referenceText !== undefined;
     const fallback = labRange ? null : defaultRangeFor(entry, patient);
     const referenceLow = labRange ? toColumn(submitted.referenceLow) : (fallback?.low ?? null);
     const referenceHigh = labRange ? toColumn(submitted.referenceHigh) : (fallback?.high ?? null);
     const referenceText = labRange ? (submitted.referenceText ?? null) : (fallback?.text ?? null);
     if (referenceLow !== null && referenceHigh !== null && referenceLow > referenceHigh) {
-      throw new ClinicalValidationError(`${entry.displayPt}: o limite inferior da referência é maior que o superior.`);
+      throw new ClinicalValidationError(
+        `${entry.displayPt}: o limite inferior da referência é maior que o superior.`,
+      );
     }
     const row: PlannedRow = {
       code: entry.code,
@@ -280,7 +322,11 @@ async function writeValues(
               recordedByUserId: actor.userId,
             })),
           )
-          .returning({ id: observations.id, code: observations.code, supersedesId: observations.supersedesId });
+          .returning({
+            id: observations.id,
+            code: observations.code,
+            supersedesId: observations.supersedesId,
+          });
 
   // A changed value on a reviewed order invalidates the review: the order goes back to the
   // requester's inbox as "Resultado a revisar" (review I6).
@@ -302,7 +348,13 @@ async function writeValues(
     saved = updated ?? order;
   }
 
-  const audit = { actorId: actor.userId, actorRole: actorRole(actor), patientId: order.patientId, ipAddress: clientMeta?.ipAddress ?? null, userAgent: clientMeta?.userAgent ?? null };
+  const audit = {
+    actorId: actor.userId,
+    actorRole: actorRole(actor),
+    patientId: order.patientId,
+    ipAddress: clientMeta?.ipAddress ?? null,
+    userAgent: clientMeta?.userAgent ?? null,
+  };
   const corrections = written.filter((row) => row.supersedesId !== null);
   for (const correction of corrections) {
     await recordAuditEvent(tx, {
@@ -330,7 +382,9 @@ async function writeValues(
       unchangedCount: unchanged,
       previousStatus: order.status,
       status: saved.status,
-      ...(reviewReopened ? { reviewReopened: true, previousReviewedByProfessionalId: order.reviewedByProfessionalId } : {}),
+      ...(reviewReopened
+        ? { reviewReopened: true, previousReviewedByProfessionalId: order.reviewedByProfessionalId }
+        : {}),
       externalRequest: order.externalRequest,
       ...chartAccessAuditMetadata(chart),
     },
@@ -351,7 +405,11 @@ export async function getExamResultEntry(
   assertLabDoctor(actor, "read");
   const examOrderId = examOrderIdParamSchema.parse(rawExamOrderId);
   return scope.run(async (tx) => {
-    const [order] = await tx.select().from(examOrders).where(eq(examOrders.id, examOrderId)).limit(1);
+    const [order] = await tx
+      .select()
+      .from(examOrders)
+      .where(eq(examOrders.id, examOrderId))
+      .limit(1);
     if (order === undefined) {
       throw new ExamOrderNotFoundError(examOrderId);
     }
@@ -491,7 +549,12 @@ export async function recordExternalExamResult(
       patientId: chart.patientId,
       ipAddress: clientMeta?.ipAddress ?? null,
       userAgent: clientMeta?.userAgent ?? null,
-      metadata: { status: created.status, hasEncounter: false, hasCategory: created.examCategory !== null, externalRequest: true },
+      metadata: {
+        status: created.status,
+        hasEncounter: false,
+        hasCategory: created.examCategory !== null,
+        externalRequest: true,
+      },
     });
     return writeValues(tx, actor, chart, created, input, clientMeta);
   });

@@ -17,7 +17,9 @@ const inboxResponseSchema = z.object({ data: professionalInboxSchema });
 const reissueResponseSchema = z.object({ data: z.object({ path: z.string() }) });
 const reviewAccessResponseSchema = z.object({ data: z.object({ patientId: z.string() }) });
 const errorResponseSchema = z.object({ error: z.object({ message: z.string() }) });
-const reasonRequiredSchema = z.object({ error: z.object({ code: z.literal(CHART_ACCESS_REASON_REQUIRED) }) });
+const reasonRequiredSchema = z.object({
+  error: z.object({ code: z.literal(CHART_ACCESS_REASON_REQUIRED) }),
+});
 
 const KIND_HEADINGS: Readonly<Record<InboxItemKind, string>> = {
   UNSIGNED_DRAFT: "Prontuários não assinados",
@@ -34,7 +36,11 @@ type Notice =
 function formatDate(value: string): string {
   // A bare `YYYY-MM-DD` is a calendar date: read it at noon UTC so no timezone moves its day.
   const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00.000Z` : value);
-  return new Intl.DateTimeFormat("pt-BR", { timeZone: BAHIA_TIMEZONE, day: "2-digit", month: "2-digit" }).format(date);
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: BAHIA_TIMEZONE,
+    day: "2-digit",
+    month: "2-digit",
+  }).format(date);
 }
 
 function pendingLabel(total: number): string {
@@ -118,7 +124,10 @@ export function ProfessionalInbox({ navigate = assignLocation }: ProfessionalInb
         return;
       }
       if (!response.ok) {
-        setNotice({ kind: "error", message: await errorMessageOf(response, "Não foi possível carregar as pendências.") });
+        setNotice({
+          kind: "error",
+          message: await errorMessageOf(response, "Não foi possível carregar as pendências."),
+        });
         return;
       }
       const parsed = inboxResponseSchema.safeParse(await response.json());
@@ -138,25 +147,39 @@ export function ProfessionalInbox({ navigate = assignLocation }: ProfessionalInb
     void loadInbox();
   }, [loadInbox]);
 
-  async function markReviewed(item: Extract<InboxItem, { kind: "EXAM_RESULT_TO_REVIEW" }>): Promise<void> {
+  async function markReviewed(
+    item: Extract<InboxItem, { kind: "EXAM_RESULT_TO_REVIEW" }>,
+  ): Promise<void> {
     setBusyKey(itemKey(item));
     setNotice(null);
     try {
       // Reviewing reads the chart: the doctor's own result opens it with EXAM_RESULT_REVIEW (ticket 20).
-      const access = await apiFetch(`/api/v1/exam-orders/${encodeURIComponent(item.examOrderId)}/review-access`, {
-        method: "POST",
-      });
+      const access = await apiFetch(
+        `/api/v1/exam-orders/${encodeURIComponent(item.examOrderId)}/review-access`,
+        {
+          method: "POST",
+        },
+      );
       if (!access.ok) {
-        setNotice({ kind: "error", message: await errorMessageOf(access, "Não foi possível marcar como revisado.") });
+        setNotice({
+          kind: "error",
+          message: await errorMessageOf(access, "Não foi possível marcar como revisado."),
+        });
         return;
       }
-      const response = await apiFetch(`/api/v1/exam-orders/${encodeURIComponent(item.examOrderId)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "REVIEWED" }),
-      });
+      const response = await apiFetch(
+        `/api/v1/exam-orders/${encodeURIComponent(item.examOrderId)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: "REVIEWED" }),
+        },
+      );
       if (!response.ok) {
-        setNotice({ kind: "error", message: await errorMessageOf(response, "Não foi possível marcar como revisado.") });
+        setNotice({
+          kind: "error",
+          message: await errorMessageOf(response, "Não foi possível marcar como revisado."),
+        });
         return;
       }
       showItems((items ?? []).filter((other) => itemKey(other) !== itemKey(item)));
@@ -172,13 +195,18 @@ export function ProfessionalInbox({ navigate = assignLocation }: ProfessionalInb
    * review access comes first, as for "Abrir"; a result that is not the doctor's own goes to the
    * chart, which asks for the reason.
    */
-  async function openValues(item: Extract<InboxItem, { kind: "EXAM_RESULT_TO_REVIEW" }>): Promise<void> {
+  async function openValues(
+    item: Extract<InboxItem, { kind: "EXAM_RESULT_TO_REVIEW" }>,
+  ): Promise<void> {
     setBusyKey(itemKey(item));
     setNotice(null);
     try {
-      const response = await apiFetch(`/api/v1/exam-orders/${encodeURIComponent(item.examOrderId)}/review-access`, {
-        method: "POST",
-      });
+      const response = await apiFetch(
+        `/api/v1/exam-orders/${encodeURIComponent(item.examOrderId)}/review-access`,
+        {
+          method: "POST",
+        },
+      );
       const body: unknown = await response.json().catch(() => null);
       if (response.status === 403 && reasonRequiredSchema.safeParse(body).success) {
         navigate(`/pacientes/${encodeURIComponent(item.patientId)}/prontuario`);
@@ -190,19 +218,27 @@ export function ProfessionalInbox({ navigate = assignLocation }: ProfessionalInb
       }
       setValuesOrderId(item.examOrderId);
     } catch {
-      setNotice({ kind: "error", message: "Falha de comunicação ao abrir os valores do resultado." });
+      setNotice({
+        kind: "error",
+        message: "Falha de comunicação ao abrir os valores do resultado.",
+      });
     } finally {
       setBusyKey(null);
     }
   }
 
-  async function openResult(item: Extract<InboxItem, { kind: "EXAM_RESULT_TO_REVIEW" }>): Promise<void> {
+  async function openResult(
+    item: Extract<InboxItem, { kind: "EXAM_RESULT_TO_REVIEW" }>,
+  ): Promise<void> {
     setBusyKey(itemKey(item));
     setNotice(null);
     try {
-      const response = await apiFetch(`/api/v1/exam-orders/${encodeURIComponent(item.examOrderId)}/review-access`, {
-        method: "POST",
-      });
+      const response = await apiFetch(
+        `/api/v1/exam-orders/${encodeURIComponent(item.examOrderId)}/review-access`,
+        {
+          method: "POST",
+        },
+      );
       const body: unknown = await response.json().catch(() => null);
       const parsed = reviewAccessResponseSchema.safeParse(body);
       // Not the doctor's own result: the chart itself asks for the reason (ticket 09).
@@ -227,13 +263,18 @@ export function ProfessionalInbox({ navigate = assignLocation }: ProfessionalInb
    * Review I7: a draft of an earlier day is outside today's assigned encounter, so the workspace's
    * chart reads need the access to finish it first; the server records it for the own draft only.
    */
-  async function openDraft(item: Extract<InboxItem, { kind: "UNSIGNED_DRAFT" | "UNSIGNED_PSYCHOLOGY_DRAFT" }>): Promise<void> {
+  async function openDraft(
+    item: Extract<InboxItem, { kind: "UNSIGNED_DRAFT" | "UNSIGNED_PSYCHOLOGY_DRAFT" }>,
+  ): Promise<void> {
     setBusyKey(itemKey(item));
     setNotice(null);
     try {
-      const response = await apiFetch(`/api/v1/encounters/${encodeURIComponent(item.encounterId)}/draft-access`, {
-        method: "POST",
-      });
+      const response = await apiFetch(
+        `/api/v1/encounters/${encodeURIComponent(item.encounterId)}/draft-access`,
+        {
+          method: "POST",
+        },
+      );
       const body: unknown = await response.json().catch(() => null);
       if (response.status === 403 && reasonRequiredSchema.safeParse(body).success) {
         navigate(`/pacientes/${encodeURIComponent(item.patientId)}/prontuario`); // signed meanwhile
@@ -252,15 +293,23 @@ export function ProfessionalInbox({ navigate = assignLocation }: ProfessionalInb
     }
   }
 
-  async function reissueConsent(item: Extract<InboxItem, { kind: "PENDING_CONSENT" }>): Promise<void> {
+  async function reissueConsent(
+    item: Extract<InboxItem, { kind: "PENDING_CONSENT" }>,
+  ): Promise<void> {
     setBusyKey(itemKey(item));
     setNotice(null);
     try {
-      const response = await apiFetch(`/api/v1/consents/${encodeURIComponent(item.consentTermId)}/reissue`, {
-        method: "POST",
-      });
+      const response = await apiFetch(
+        `/api/v1/consents/${encodeURIComponent(item.consentTermId)}/reissue`,
+        {
+          method: "POST",
+        },
+      );
       if (!response.ok) {
-        setNotice({ kind: "error", message: await errorMessageOf(response, "Não foi possível gerar um novo link.") });
+        setNotice({
+          kind: "error",
+          message: await errorMessageOf(response, "Não foi possível gerar um novo link."),
+        });
         return;
       }
       const parsed = reissueResponseSchema.safeParse(await response.json());
@@ -385,7 +434,10 @@ export function ProfessionalInbox({ navigate = assignLocation }: ProfessionalInb
         )}
       </div>
       {notice?.kind === "error" && (
-        <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+        <p
+          role="alert"
+          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800"
+        >
           {notice.message}
         </p>
       )}
@@ -409,9 +461,15 @@ export function ProfessionalInbox({ navigate = assignLocation }: ProfessionalInb
               <h3 id={headingId} className="text-xs font-semibold text-slate-600">
                 {KIND_HEADINGS[kind]} ({ofKind.length})
               </h3>
-              <ul aria-labelledby={headingId} className="divide-y divide-slate-100 rounded-xl border border-slate-100">
+              <ul
+                aria-labelledby={headingId}
+                className="divide-y divide-slate-100 rounded-xl border border-slate-100"
+              >
                 {ofKind.map((item) => (
-                  <li key={itemKey(item)} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                  <li
+                    key={itemKey(item)}
+                    className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+                  >
                     <div className="min-w-0">
                       <p className="truncate text-xs font-semibold text-[#263547]">
                         {item.patientDisplayName}
@@ -425,29 +483,32 @@ export function ProfessionalInbox({ navigate = assignLocation }: ProfessionalInb
                             Valor crítico
                           </span>
                         )}
-                        {item.kind === "EXAM_RESULT_TO_REVIEW" && item.abnormalValues && !item.criticalValues && (
-                          <span className="ml-1.5 rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900 ring-1 ring-inset ring-amber-300">
-                            Valores alterados
-                          </span>
-                        )}
+                        {item.kind === "EXAM_RESULT_TO_REVIEW" &&
+                          item.abnormalValues &&
+                          !item.criticalValues && (
+                            <span className="ml-1.5 rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900 ring-1 ring-inset ring-amber-300">
+                              Valores alterados
+                            </span>
+                          )}
                       </p>
                       <p className="truncate text-[11px] text-slate-500">{itemDetail(item)}</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">{renderActions(item)}</div>
-                    {item.kind === "EXAM_RESULT_TO_REVIEW" && valuesOrderId === item.examOrderId && (
-                      <div className="basis-full">
-                        <ExamResultValuesEditor
-                          examOrderId={item.examOrderId}
-                          onSaved={() => {
-                            setValuesOrderId(null);
-                            void loadInbox();
-                          }}
-                          onCancel={() => {
-                            setValuesOrderId(null);
-                          }}
-                        />
-                      </div>
-                    )}
+                    {item.kind === "EXAM_RESULT_TO_REVIEW" &&
+                      valuesOrderId === item.examOrderId && (
+                        <div className="basis-full">
+                          <ExamResultValuesEditor
+                            examOrderId={item.examOrderId}
+                            onSaved={() => {
+                              setValuesOrderId(null);
+                              void loadInbox();
+                            }}
+                            onCancel={() => {
+                              setValuesOrderId(null);
+                            }}
+                          />
+                        </div>
+                      )}
                   </li>
                 ))}
               </ul>

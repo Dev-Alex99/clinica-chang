@@ -45,7 +45,9 @@ export class AllergyReportAlreadyReviewedError extends Error {
   }
 }
 
-export const allergyReportIdParamSchema = z.string().uuid("Identificador do relato de alergia inválido.");
+export const allergyReportIdParamSchema = z
+  .string()
+  .uuid("Identificador do relato de alergia inválido.");
 
 export const reviewAllergyReportSchema = z.discriminatedUnion("outcome", [
   z.object({
@@ -226,12 +228,19 @@ export async function reviewAllergyReport(
     assertAuthorized(actor, "clinical_alerts", "update"),
   );
   const input = reviewAllergyReportSchema.parse(rawInput);
-  const reviewerId = await authorizeOrAuditDenial(scope, actor, rawPatientId, clientMeta, "review", () => {
-    if (input.outcome === "CONFIRMED") {
-      assertAuthorized(actor, "clinical_alerts", "create");
-    }
-    return requireReviewerProfessionalId(actor);
-  });
+  const reviewerId = await authorizeOrAuditDenial(
+    scope,
+    actor,
+    rawPatientId,
+    clientMeta,
+    "review",
+    () => {
+      if (input.outcome === "CONFIRMED") {
+        assertAuthorized(actor, "clinical_alerts", "create");
+      }
+      return requireReviewerProfessionalId(actor);
+    },
+  );
   const patientId = patientIdParamSchema.parse(rawPatientId);
   const reportId = allergyReportIdParamSchema.parse(rawReportId);
 
@@ -241,7 +250,12 @@ export async function reviewAllergyReport(
     const [report] = await tx
       .select({ id: patientAllergyReports.id, status: patientAllergyReports.status })
       .from(patientAllergyReports)
-      .where(and(eq(patientAllergyReports.id, reportId), eq(patientAllergyReports.patientId, chart.patientId)))
+      .where(
+        and(
+          eq(patientAllergyReports.id, reportId),
+          eq(patientAllergyReports.patientId, chart.patientId),
+        ),
+      )
       .for("update")
       .limit(1);
     if (report === undefined) {
@@ -256,18 +270,35 @@ export async function reviewAllergyReport(
     if (input.outcome === "CONFIRMED") {
       const confirmedAllergyIds: string[] = [];
       for (const allergy of input.allergies) {
-        const created = await insertPatientAllergyWithAudit(tx, actor, chart, reviewerId, allergy, clientMeta);
+        const created = await insertPatientAllergyWithAudit(
+          tx,
+          actor,
+          chart,
+          reviewerId,
+          allergy,
+          clientMeta,
+        );
         confirmedAllergyIds.push(created.id);
       }
       await tx
         .update(patientAllergyReports)
-        .set({ status: "CONFIRMED", reviewedByProfessionalId: reviewerId, reviewedAt, confirmedAllergyIds })
+        .set({
+          status: "CONFIRMED",
+          reviewedByProfessionalId: reviewerId,
+          reviewedAt,
+          confirmedAllergyIds,
+        })
         .where(eq(patientAllergyReports.id, reportId));
       reviewed = { id: reportId, status: "CONFIRMED", confirmedAllergyIds };
     } else {
       await tx
         .update(patientAllergyReports)
-        .set({ status: "DISMISSED", reviewedByProfessionalId: reviewerId, reviewedAt, dismissReason: input.reason })
+        .set({
+          status: "DISMISSED",
+          reviewedByProfessionalId: reviewerId,
+          reviewedAt,
+          dismissReason: input.reason,
+        })
         .where(eq(patientAllergyReports.id, reportId));
       reviewed = { id: reportId, status: "DISMISSED", confirmedAllergyIds: [] };
     }

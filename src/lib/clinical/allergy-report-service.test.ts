@@ -5,7 +5,10 @@ import { auditLogs } from "@/db/schema";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { createOnboardingLink, submitOnboardingRegistration } from "@/lib/onboarding/onboarding-service";
+import {
+  createOnboardingLink,
+  submitOnboardingRegistration,
+} from "@/lib/onboarding/onboarding-service";
 import { PatientNotFoundError } from "@/lib/patients/patient-service";
 import { grantTestChartAccess } from "@/test/chart-access";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
@@ -69,7 +72,9 @@ describe("patient-reported allergies (allergy report service)", () => {
   });
 
   /** A new patient who declared `reportedAllergies` in the public pre-registration. */
-  async function patientWhoReported(reportedAllergies: string): Promise<{ patientId: string; reportId: string }> {
+  async function patientWhoReported(
+    reportedAllergies: string,
+  ): Promise<{ patientId: string; reportId: string }> {
     const link = await createOnboardingLink(clinic.scope, secretaryActor, {}, CLIENT_META);
     const submission = await submitOnboardingRegistration(
       link.token,
@@ -89,7 +94,12 @@ describe("patient-reported allergies (allergy report service)", () => {
       throw new Error("Expected onboarding to create a patient");
     }
     await grantTestChartAccess(clinic.scope, doctorActor, submission.patientId);
-    const [report] = await listPendingAllergyReports(clinic.scope, doctorActor, submission.patientId, CLIENT_META);
+    const [report] = await listPendingAllergyReports(
+      clinic.scope,
+      doctorActor,
+      submission.patientId,
+      CLIENT_META,
+    );
     if (report === undefined) {
       throw new Error("Expected onboarding to create a pending allergy report");
     }
@@ -101,7 +111,12 @@ describe("patient-reported allergies (allergy report service)", () => {
       tx
         .select()
         .from(auditLogs)
-        .where(and(eq(auditLogs.resourceId, reportId), eq(auditLogs.action, "PATIENT_ALLERGY_REPORT_REVIEWED"))),
+        .where(
+          and(
+            eq(auditLogs.resourceId, reportId),
+            eq(auditLogs.action, "PATIENT_ALLERGY_REPORT_REVIEWED"),
+          ),
+        ),
     );
   }
 
@@ -125,14 +140,19 @@ describe("patient-reported allergies (allergy report service)", () => {
   it("shows pending reports only to whoever may read allergies, auditing the read and every denial", async () => {
     const { patientId } = await patientWhoReported("Dipirona e pólen");
 
-    const reports = await listPendingAllergyReports(clinic.scope, doctorActor, patientId, CLIENT_META);
+    const reports = await listPendingAllergyReports(
+      clinic.scope,
+      doctorActor,
+      patientId,
+      CLIENT_META,
+    );
     expect(reports.map(({ reportedText, source }) => ({ reportedText, source }))).toEqual([
       { reportedText: "Dipirona e pólen", source: "ONBOARDING" },
     ]);
 
-    await expect(listPendingAllergyReports(clinic.scope, secretaryActor, patientId, CLIENT_META)).rejects.toBeInstanceOf(
-      AuthorizationError,
-    );
+    await expect(
+      listPendingAllergyReports(clinic.scope, secretaryActor, patientId, CLIENT_META),
+    ).rejects.toBeInstanceOf(AuthorizationError);
     await expect(
       listPendingAllergyReports(clinic.scope, psychologistActor, patientId, CLIENT_META),
     ).rejects.toBeInstanceOf(AuthorizationError);
@@ -141,9 +161,17 @@ describe("patient-reported allergies (allergy report service)", () => {
       tx
         .select({ actorId: auditLogs.actorId, metadata: auditLogs.metadata })
         .from(auditLogs)
-        .where(and(eq(auditLogs.patientId, patientId), eq(auditLogs.action, "PATIENT_ALLERGY_REPORTS_VIEWED"))),
+        .where(
+          and(
+            eq(auditLogs.patientId, patientId),
+            eq(auditLogs.action, "PATIENT_ALLERGY_REPORTS_VIEWED"),
+          ),
+        ),
     );
-    expect(readAudits).toContainEqual({ actorId: doctorActor.userId, metadata: { resultCount: 1 } });
+    expect(readAudits).toContainEqual({
+      actorId: doctorActor.userId,
+      metadata: { resultCount: 1 },
+    });
     expect(await deniedActorsOn(patientId)).toEqual(
       [secretaryActor.userId, psychologistActor.userId].sort(),
     );
@@ -159,18 +187,27 @@ describe("patient-reported allergies (allergy report service)", () => {
       reportId,
       {
         outcome: "CONFIRMED",
-        allergies: [{ category: "MEDICATION", substance: "Dipirona", severity: "SEVERE", reaction: "Urticária" }],
+        allergies: [
+          {
+            category: "MEDICATION",
+            substance: "Dipirona",
+            severity: "SEVERE",
+            reaction: "Urticária",
+          },
+        ],
       },
       CLIENT_META,
     );
 
     expect(reviewed.status).toBe("CONFIRMED");
     const allergies = await listPatientAllergies(clinic.scope, doctorActor, patientId, CLIENT_META);
-    expect(allergies.map(({ substance, severity, status }) => ({ substance, severity, status }))).toEqual([
-      { substance: "Dipirona", severity: "SEVERE", status: "ACTIVE" },
-    ]);
+    expect(
+      allergies.map(({ substance, severity, status }) => ({ substance, severity, status })),
+    ).toEqual([{ substance: "Dipirona", severity: "SEVERE", status: "ACTIVE" }]);
     expect(reviewed.confirmedAllergyIds).toEqual(allergies.map((allergy) => allergy.id));
-    expect(await listPendingAllergyReports(clinic.scope, doctorActor, patientId, CLIENT_META)).toEqual([]);
+    expect(
+      await listPendingAllergyReports(clinic.scope, doctorActor, patientId, CLIENT_META),
+    ).toEqual([]);
 
     const audits = await reviewAuditsOf(reportId);
     expect(audits).toHaveLength(1);
@@ -197,9 +234,18 @@ describe("patient-reported allergies (allergy report service)", () => {
     const { patientId, reportId } = await patientWhoReported("Camarão");
 
     await expect(
-      reviewAllergyReport(clinic.scope, doctorActor, patientId, reportId, { outcome: "DISMISSED", reason: "  " }, CLIENT_META),
+      reviewAllergyReport(
+        clinic.scope,
+        doctorActor,
+        patientId,
+        reportId,
+        { outcome: "DISMISSED", reason: "  " },
+        CLIENT_META,
+      ),
     ).rejects.toBeInstanceOf(ZodError);
-    expect(await listPendingAllergyReports(clinic.scope, doctorActor, patientId, CLIENT_META)).toHaveLength(1);
+    expect(
+      await listPendingAllergyReports(clinic.scope, doctorActor, patientId, CLIENT_META),
+    ).toHaveLength(1);
 
     const reviewed = await reviewAllergyReport(
       clinic.scope,
@@ -211,8 +257,12 @@ describe("patient-reported allergies (allergy report service)", () => {
     );
 
     expect(reviewed.status).toBe("DISMISSED");
-    expect(await listPendingAllergyReports(clinic.scope, doctorActor, patientId, CLIENT_META)).toEqual([]);
-    expect(await listPatientAllergies(clinic.scope, doctorActor, patientId, CLIENT_META)).toEqual([]);
+    expect(
+      await listPendingAllergyReports(clinic.scope, doctorActor, patientId, CLIENT_META),
+    ).toEqual([]);
+    expect(await listPatientAllergies(clinic.scope, doctorActor, patientId, CLIENT_META)).toEqual(
+      [],
+    );
     const audits = await reviewAuditsOf(reportId);
     expect(audits.map((audit) => audit.metadata)).toEqual([{ outcome: "DISMISSED" }]);
   });
@@ -263,7 +313,9 @@ describe("patient-reported allergies (allergy report service)", () => {
       ),
     ).rejects.toBeInstanceOf(PatientNotFoundError);
 
-    expect(await listPendingAllergyReports(clinic.scope, doctorActor, patientId, CLIENT_META)).toHaveLength(1);
+    expect(
+      await listPendingAllergyReports(clinic.scope, doctorActor, patientId, CLIENT_META),
+    ).toHaveLength(1);
     expect(await reviewAuditsOf(reportId)).toEqual([]);
   });
 });

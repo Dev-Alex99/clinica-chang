@@ -36,7 +36,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     // The password belongs to the account: it can change before a clinic is chosen, with no roles.
     const actor =
       session.kind === "NO_CLINIC"
-        ? { userId: session.identity.userId, roles: [], professionalId: null, councilType: null, councilNumber: null }
+        ? {
+            userId: session.identity.userId,
+            roles: [],
+            professionalId: null,
+            councilType: null,
+            councilNumber: null,
+          }
         : session.actor;
 
     const limitKey = rateLimitKey(PLATFORM_RATE_LIMIT_SCOPE, PASSWORD_ROUTE, actor.userId);

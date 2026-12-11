@@ -11,11 +11,14 @@ function jsonResponse(body: unknown, status: number): NextResponse {
 }
 
 /** `GET`: the doses the doctor applied today whose reaction is still to be recorded. */
-export const GET = apiHandler("GET /api/v1/immunotherapy/observations", async (request: NextRequest): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const observations = await listOwnImmunotherapyObservations(tenant.scope, tenant.actor);
-  return jsonResponse({ data: observations }, 200);
-});
+export const GET = apiHandler(
+  "GET /api/v1/immunotherapy/observations",
+  async (request: NextRequest): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const observations = await listOwnImmunotherapyObservations(tenant.scope, tenant.actor);
+    return jsonResponse({ data: observations }, 200);
+  },
+);

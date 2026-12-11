@@ -64,7 +64,10 @@ async function clinicsOf(owner: AppDatabase | TenantTx, userId: string): Promise
  * login. Audited as `PLATFORM_ACCOUNT_MFA_RESET` in every clinic of the account, in the same
  * transaction as the change.
  */
-export async function resetPlatformAccountMfa(owner: AppDatabase, input: ResetAccountMfaInput): Promise<AccountMfaReset> {
+export async function resetPlatformAccountMfa(
+  owner: AppDatabase,
+  input: ResetAccountMfaInput,
+): Promise<AccountMfaReset> {
   const parsed = resetAccountMfaSchema.parse(input);
   const [account] = await owner
     .select({ id: users.id })

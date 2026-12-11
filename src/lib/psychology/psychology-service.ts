@@ -9,11 +9,7 @@ import { assertPsychologyRecordAccess } from "@/lib/auth/rbac";
 import { assertPatientChartAccess, chartAccessAuditMetadata } from "@/lib/clinical/chart-access";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import {
-  computeSha256Hex,
-  decryptPsychologyPayload,
-  encryptPsychologyPayload,
-} from "./crypto";
+import { computeSha256Hex, decryptPsychologyPayload, encryptPsychologyPayload } from "./crypto";
 import {
   createPsychologyAddendumSchema,
   createPsychologyRecordSchema,
@@ -136,9 +132,7 @@ function extractPgErrorDetails(error: unknown): PgErrorDetails {
 
   if ("code" in error && typeof error.code === "string") {
     const constraint =
-      "constraint" in error && typeof error.constraint === "string"
-        ? error.constraint
-        : undefined;
+      "constraint" in error && typeof error.constraint === "string" ? error.constraint : undefined;
     return constraint !== undefined ? { code: error.code, constraint } : { code: error.code };
   }
 
@@ -163,12 +157,11 @@ interface RecordOwnership {
 }
 
 /** Resolves who owns a record without reading any of its content. */
-async function findRecordOwnership(
-  scope: TenantScope,
-  recordId: string,
-): Promise<RecordOwnership> {
+async function findRecordOwnership(scope: TenantScope, recordId: string): Promise<RecordOwnership> {
   const result = await scope.run((tx) =>
-    tx.execute(sql`SELECT patient_id, psychologist_id, status FROM psychology_record_ownership(${recordId})`),
+    tx.execute(
+      sql`SELECT patient_id, psychologist_id, status FROM psychology_record_ownership(${recordId})`,
+    ),
   );
   const [row] = result.rows;
   if (row === undefined) {
@@ -324,11 +317,7 @@ export async function listPatientPsychologyRecords(
     }
 
     const items = rows.map((row) =>
-      toRecordDetail(
-        row,
-        decryptRecordContent(row),
-        addendumsByRecordId.get(row.id) ?? [],
-      ),
+      toRecordDetail(row, decryptRecordContent(row), addendumsByRecordId.get(row.id) ?? []),
     );
 
     await recordAuditEvent(tx, {
@@ -478,8 +467,7 @@ export async function createPsychologyRecord(
     ...(clientMeta !== undefined ? { clientMeta } : {}),
   });
 
-  const resolvedSessionNumber =
-    parsed.sessionNumber ?? parsed.content.sessionNumber ?? null;
+  const resolvedSessionNumber = parsed.sessionNumber ?? parsed.content.sessionNumber ?? null;
 
   const normalizedContent: PsychologySessionContent = {
     ...parsed.content,

@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  buildOtpauthUri,
-  decodeBase32,
-  encodeBase32,
-  matchTotpStep,
-  totpCodeAt,
-} from "./totp";
+import { buildOtpauthUri, decodeBase32, encodeBase32, matchTotpStep, totpCodeAt } from "./totp";
 
 // RFC 6238 Appendix B: the SHA-1 seed is the ASCII string "12345678901234567890".
 const RFC_SECRET = Buffer.from("12345678901234567890", "ascii");

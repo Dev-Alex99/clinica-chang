@@ -46,13 +46,25 @@ describe("Doppler arterial de membros inferiores v1", () => {
       ...reportWith([]),
       codedValues: [
         { fieldId: "right_common_femoral_waveform", item: null, code: "MULTIPHASIC" },
-        { fieldId: "left_posterior_tibial_waveform", item: null, code: "MONOPHASIC_LOW_RESISTANCE" },
+        {
+          fieldId: "left_posterior_tibial_waveform",
+          item: null,
+          code: "MONOPHASIC_LOW_RESISTANCE",
+        },
       ],
     };
     expect(ultrasoundReportValuesSchema(DEFINITION).safeParse(values).success).toBe(true);
     expect(reportObservations(DEFINITION, values)).toEqual([
-      { code: "USG_ARTERIAL_WAVEFORM", valueCode: "MULTIPHASIC", qualifier: "Artéria femoral comum direita" },
-      { code: "USG_ARTERIAL_WAVEFORM", valueCode: "MONOPHASIC_LOW_RESISTANCE", qualifier: "Artéria tibial posterior esquerda" },
+      {
+        code: "USG_ARTERIAL_WAVEFORM",
+        valueCode: "MULTIPHASIC",
+        qualifier: "Artéria femoral comum direita",
+      },
+      {
+        code: "USG_ARTERIAL_WAVEFORM",
+        valueCode: "MONOPHASIC_LOW_RESISTANCE",
+        qualifier: "Artéria tibial posterior esquerda",
+      },
     ]);
   });
 
@@ -78,7 +90,9 @@ describe("Doppler arterial de membros inferiores v1", () => {
       ["stenosis_velocity_ratio", 1, 3],
       ["stenosis_velocity_ratio", 2, 1.25],
     ]);
-    expect(reportObservations(DEFINITION, values).map((observation) => observation.qualifier)).toEqual([
+    expect(
+      reportObservations(DEFINITION, values).map((observation) => observation.qualifier),
+    ).toEqual([
       "Estenose 1",
       "Estenose 1 — Segmento pré-estenótico",
       "Estenose 2",
@@ -89,7 +103,9 @@ describe("Doppler arterial de membros inferiores v1", () => {
   it("lets the doctor grade each stenosis", () => {
     const values = {
       ...reportWith([["stenosis_psv", 1, 300]], 1),
-      classifications: [{ classificationId: "stenosis_grade", item: 1, answers: {}, category: "50-99" }],
+      classifications: [
+        { classificationId: "stenosis_grade", item: 1, answers: {}, category: "50-99" },
+      ],
     };
     expect(ultrasoundReportValuesSchema(DEFINITION).safeParse(values).success).toBe(true);
   });

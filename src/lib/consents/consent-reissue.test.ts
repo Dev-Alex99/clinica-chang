@@ -216,7 +216,10 @@ describe("TCLE blocked state and link reissue", () => {
   });
 
   describe("offering a new link again (review N10)", () => {
-    async function isSuperseded(patientId: string, consentId: string): Promise<boolean | undefined> {
+    async function isSuperseded(
+      patientId: string,
+      consentId: string,
+    ): Promise<boolean | undefined> {
       const listed = await listPatientConsents(clinic.scope, doctorActor, { patientId }, staffMeta);
       return listed.find((consent) => consent.id === consentId)?.isSuperseded;
     }
@@ -246,7 +249,10 @@ describe("TCLE blocked state and link reissue", () => {
       await blockTerm(blocked.token);
       const reissued = await reissueConsentTerm(clinic.scope, doctorActor, blocked.id, staffMeta);
       const [patient] = await clinic.scope.run((tx) =>
-        tx.select({ fullName: patients.fullName, cpf: patients.cpf }).from(patients).where(eq(patients.id, patientId)),
+        tx
+          .select({ fullName: patients.fullName, cpf: patients.cpf })
+          .from(patients)
+          .where(eq(patients.id, patientId)),
       );
       await signPublicConsentByToken(
         reissued.token,

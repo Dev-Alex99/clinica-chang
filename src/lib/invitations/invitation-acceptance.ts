@@ -4,7 +4,11 @@ import type { PlatformDb } from "@/db";
 import { clinicInvitations, clinics, sessions, userMfaRecoveryCodes, users } from "@/db/schema";
 import { locateTenantScope } from "@/db/tenant-scope";
 import type { TenantTx } from "@/db/tenant-scope";
-import { belongsToOtherClinic, clinicRolesOf, translateWriteError } from "@/lib/admin/admin-user-access";
+import {
+  belongsToOtherClinic,
+  clinicRolesOf,
+  translateWriteError,
+} from "@/lib/admin/admin-user-access";
 import { recordAuditEvent, recordPlatformAuditEvent } from "@/lib/audit/audit-service";
 import type { ClinicMembership } from "@/lib/auth/clinic-membership";
 import { defaultMfaDependencies } from "@/lib/auth/mfa/mfa-service";
@@ -21,18 +25,32 @@ import type { InvitationMembership } from "./invitation-membership";
 
 export const invitationAcceptanceSchema = z
   .object({
-    code: z.string().trim().min(1, "Informe o código do convite.").max(32, "Código do convite inválido."),
-    currentPassword: z.string().min(1, "Informe a senha atual.").max(MAX_PASSWORD_LENGTH).optional(),
+    code: z
+      .string()
+      .trim()
+      .min(1, "Informe o código do convite.")
+      .max(32, "Código do convite inválido."),
+    currentPassword: z
+      .string()
+      .min(1, "Informe a senha atual.")
+      .max(MAX_PASSWORD_LENGTH)
+      .optional(),
     newPassword: z
       .string()
-      .min(MIN_PASSWORD_LENGTH, `A nova senha deve ter no mínimo ${MIN_PASSWORD_LENGTH} caracteres.`)
+      .min(
+        MIN_PASSWORD_LENGTH,
+        `A nova senha deve ter no mínimo ${MIN_PASSWORD_LENGTH} caracteres.`,
+      )
       .max(MAX_PASSWORD_LENGTH, "Senha muito longa.")
       .optional(),
   })
-  .refine((value) => value.newPassword === undefined || value.newPassword !== value.currentPassword, {
-    message: "A nova senha deve ser diferente da atual.",
-    path: ["newPassword"],
-  });
+  .refine(
+    (value) => value.newPassword === undefined || value.newPassword !== value.currentPassword,
+    {
+      message: "A nova senha deve ser diferente da atual.",
+      path: ["newPassword"],
+    },
+  );
 
 export type InvitationAcceptanceInput = z.input<typeof invitationAcceptanceSchema>;
 
@@ -78,7 +96,12 @@ interface AcceptanceRequest {
  * Replaces the password the account had (someone at the clinic that created it may know it) and
  * clears its second factor, which the session must enrol anew. Every other session ends.
  */
-async function rotateCredentials(tx: TenantTx, identity: SessionIdentity, newPassword: string, now: Date) {
+async function rotateCredentials(
+  tx: TenantTx,
+  identity: SessionIdentity,
+  newPassword: string,
+  now: Date,
+) {
   await tx
     .update(users)
     .set({
@@ -95,10 +118,19 @@ async function rotateCredentials(tx: TenantTx, identity: SessionIdentity, newPas
   await tx
     .update(sessions)
     .set({ revokedAt: now })
-    .where(and(eq(sessions.userId, identity.userId), ne(sessions.id, identity.sessionId), isNull(sessions.revokedAt)));
+    .where(
+      and(
+        eq(sessions.userId, identity.userId),
+        ne(sessions.id, identity.sessionId),
+        isNull(sessions.revokedAt),
+      ),
+    );
 }
 
-async function acceptInClinic(tx: TenantTx, request: AcceptanceRequest): Promise<InvitationAcceptanceOutcome> {
+async function acceptInClinic(
+  tx: TenantTx,
+  request: AcceptanceRequest,
+): Promise<InvitationAcceptanceOutcome> {
   const { identity, now } = request;
   const [invitation] = await tx
     .select({
@@ -109,7 +141,9 @@ async function acceptInClinic(tx: TenantTx, request: AcceptanceRequest): Promise
       expiresAt: clinicInvitations.expiresAt,
     })
     .from(clinicInvitations)
-    .where(and(eq(clinicInvitations.codeHash, request.codeHash), isNull(clinicInvitations.acceptedAt)))
+    .where(
+      and(eq(clinicInvitations.codeHash, request.codeHash), isNull(clinicInvitations.acceptedAt)),
+    )
     .for("update")
     .limit(1);
   const [account] = await tx
@@ -168,16 +202,24 @@ async function acceptInClinic(tx: TenantTx, request: AcceptanceRequest): Promise
   });
   // An account with no other clinic starts working in this one right away.
   if (!joinsAnotherClinic) {
-    await tx.update(sessions).set({ activeClinicId: tx.__tenant }).where(eq(sessions.id, identity.sessionId));
+    await tx
+      .update(sessions)
+      .set({ activeClinicId: tx.__tenant })
+      .where(eq(sessions.id, identity.sessionId));
     await recordClinicSelected(tx, identity, membership.roles, request.clientMeta, "invitation");
   }
 
-  const [clinic] = await tx.select({ displayName: clinics.displayName }).from(clinics).where(eq(clinics.id, tx.__tenant));
+  const [clinic] = await tx
+    .select({ displayName: clinics.displayName })
+    .from(clinics)
+    .where(eq(clinics.id, tx.__tenant));
   const mfaEnabled = account.mfaEnabled && !joinsAnotherClinic;
   return {
     kind: "ACCEPTED",
     clinic: { clinicId: tx.__tenant, displayName: clinic?.displayName ?? "" },
-    mfaSetupRequired: !mfaEnabled && isMfaRequired({ mfaRequired: account.mfaRequired || joinsAnotherClinic }, membership.roles),
+    mfaSetupRequired:
+      !mfaEnabled &&
+      isMfaRequired({ mfaRequired: account.mfaRequired || joinsAnotherClinic }, membership.roles),
   };
 }
 

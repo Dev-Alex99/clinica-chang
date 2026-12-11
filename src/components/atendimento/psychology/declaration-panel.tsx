@@ -47,15 +47,20 @@ export function PsychologyDeclarationPanel({
     let active = true;
     void (async () => {
       try {
-        const response = await apiFetch(`/api/v1/documents?encounterId=${encodeURIComponent(encounterId)}`, {
-          method: "GET",
-          credentials: "same-origin",
-          cache: "no-store",
-        });
+        const response = await apiFetch(
+          `/api/v1/documents?encounterId=${encodeURIComponent(encounterId)}`,
+          {
+            method: "GET",
+            credentials: "same-origin",
+            cache: "no-store",
+          },
+        );
         if (!response.ok) {
           return;
         }
-        const parsed = documentsListResponseSchema.safeParse(await response.json().catch(() => null));
+        const parsed = documentsListResponseSchema.safeParse(
+          await response.json().catch(() => null),
+        );
         if (active && parsed.success) {
           setDocuments(parsed.data.data);
         }
@@ -81,7 +86,9 @@ export function PsychologyDeclarationPanel({
     if (declarationPurpose.trim().length === 0) {
       setDeclarationPurpose("Comprovação de comparecimento a atendimento psicológico");
     }
-    setDeclarationBody(attendanceDeclarationText(clinicName, patientDisplayName, dateFormatted, timeRange));
+    setDeclarationBody(
+      attendanceDeclarationText(clinicName, patientDisplayName, dateFormatted, timeRange),
+    );
   }
 
   async function handleIssueDeclaration(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -123,9 +130,7 @@ export function PsychologyDeclarationPanel({
           endTime: declarationEndTime.trim().length > 0 ? declarationEndTime.trim() : undefined,
           body: trimmedBody,
           observations:
-            declarationObservations.trim().length > 0
-              ? declarationObservations.trim()
-              : undefined,
+            declarationObservations.trim().length > 0 ? declarationObservations.trim() : undefined,
           releasedForReception: false,
         }),
       });
@@ -168,9 +173,7 @@ export function PsychologyDeclarationPanel({
     <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-4 shadow-xs">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h2 className="text-sm font-bold text-[#263547]">
-            Declaração Psicológica (PDF)
-          </h2>
+          <h2 className="text-sm font-bold text-[#263547]">Declaração Psicológica (PDF)</h2>
           <p className="mt-0.5 text-[11px] text-slate-500">
             Resolução CFP nº 06/2019 • Nunca liberada à recepção.
           </p>
@@ -204,10 +207,7 @@ export function PsychologyDeclarationPanel({
         className="mt-3 space-y-2.5"
       >
         <div>
-          <label
-            htmlFor="declarationTitle"
-            className="block text-xs font-semibold text-[#263547]"
-          >
+          <label htmlFor="declarationTitle" className="block text-xs font-semibold text-[#263547]">
             Título do Documento
           </label>
           <input
@@ -286,10 +286,7 @@ export function PsychologyDeclarationPanel({
         </div>
 
         <div>
-          <label
-            htmlFor="declarationBody"
-            className="block text-xs font-semibold text-[#263547]"
-          >
+          <label htmlFor="declarationBody" className="block text-xs font-semibold text-[#263547]">
             Conteúdo da Declaração <span className="text-rose-600">*</span>
           </label>
           <textarea

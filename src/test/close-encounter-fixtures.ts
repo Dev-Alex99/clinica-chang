@@ -14,7 +14,13 @@ export const CLOSE_TEST_CID = "J06.9";
 export async function ensureCloseTestCid(databases: TestDatabases): Promise<void> {
   await databases.owner
     .insert(cid10Codes)
-    .values([{ code: CLOSE_TEST_CID, descriptionPt: "Infecção aguda das vias aéreas superiores", category: "J06" }])
+    .values([
+      {
+        code: CLOSE_TEST_CID,
+        descriptionPt: "Infecção aguda das vias aéreas superiores",
+        category: "J06",
+      },
+    ])
     .onConflictDoNothing({ target: cid10Codes.code });
 }
 
@@ -38,9 +44,18 @@ export async function consultInProgress(
   const doctor = doctorActor(graph);
   // The reception checked the patient in from the appointment.
   await clinic.scope.run((tx) =>
-    tx.update(appointments).set({ status: "CHECKED_IN" }).where(eq(appointments.id, graph.appointmentId)),
+    tx
+      .update(appointments)
+      .set({ status: "CHECKED_IN" })
+      .where(eq(appointments.id, graph.appointmentId)),
   );
-  const called = await transitionEncounter(clinic.scope, doctor, graph.encounterId, { targetStatus: "CALLED", version: 1 }, clientMeta);
+  const called = await transitionEncounter(
+    clinic.scope,
+    doctor,
+    graph.encounterId,
+    { targetStatus: "CALLED", version: 1 },
+    clientMeta,
+  );
   const started = await transitionEncounter(
     clinic.scope,
     doctor,
@@ -62,7 +77,12 @@ export async function consultInProgress(
     },
     clientMeta,
   );
-  return { graph, doctor, recordUpdatedAt: draft.updatedAt.toISOString(), encounterVersion: started.version };
+  return {
+    graph,
+    doctor,
+    recordUpdatedAt: draft.updatedAt.toISOString(),
+    encounterVersion: started.version,
+  };
 }
 
 /** Another patient checked into the same doctor's queue (WAITING), with its legal priority. */
@@ -80,7 +100,10 @@ export async function waitingPatient(
     roomId: graph.roomId,
   });
   if (priorityLevel !== "NORMAL") {
-    await databases.owner.update(encounters).set({ priorityLevel }).where(eq(encounters.id, encounterId));
+    await databases.owner
+      .update(encounters)
+      .set({ priorityLevel })
+      .where(eq(encounters.id, encounterId));
   }
   return encounterId;
 }
@@ -98,7 +121,13 @@ export async function secondConsultOf(
     specialtyId: first.graph.specialtyId,
     roomId: first.graph.roomId,
   });
-  const called = await transitionEncounter(clinic.scope, first.doctor, encounterId, { targetStatus: "CALLED", version: 1 }, clientMeta);
+  const called = await transitionEncounter(
+    clinic.scope,
+    first.doctor,
+    encounterId,
+    { targetStatus: "CALLED", version: 1 },
+    clientMeta,
+  );
   const started = await transitionEncounter(
     clinic.scope,
     first.doctor,
@@ -109,7 +138,11 @@ export async function secondConsultOf(
   const draft = await createClinicalRecord(
     clinic.scope,
     first.doctor,
-    { encounterId, subjective: "Tosse seca.", specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} } },
+    {
+      encounterId,
+      subjective: "Tosse seca.",
+      specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} },
+    },
     clientMeta,
   );
   return {

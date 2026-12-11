@@ -8,7 +8,10 @@ import { SpecialtyForms } from "./specialty-forms";
 
 const TODAY = "2026-12-11";
 
-function patientBorn(birthDate: string, sex: FormPatientContext["sex"] = "FEMALE"): FormPatientContext {
+function patientBorn(
+  birthDate: string,
+  sex: FormPatientContext["sex"] = "FEMALE",
+): FormPatientContext {
   return { ageDays: Math.round((Date.parse(TODAY) - Date.parse(birthDate)) / 86_400_000), sex };
 }
 
@@ -46,7 +49,9 @@ describe("Ginecologia/Obstetrícia form (spec 04, ticket 10)", () => {
     const gestationalAge = screen.getByRole("status", { name: "IG e DPP pela DUM (Naegele)" });
     expect(gestationalAge.textContent).toBe("—");
 
-    fireEvent.change(screen.getByLabelText("DUM (data da última menstruação)"), { target: { value: "2026-09-04" } });
+    fireEvent.change(screen.getByLabelText("DUM (data da última menstruação)"), {
+      target: { value: "2026-09-04" },
+    });
 
     expect(gestationalAge.textContent).toBe("14 semanas e 0 dias; DPP 11/06/2027");
   });
@@ -57,9 +62,16 @@ describe("Ginecologia/Obstetrícia form (spec 04, ticket 10)", () => {
       "30 years old, preventivo in 2020",
       patientBorn("1996-01-01"),
       { lastCervicalScreeningDate: "2020-05-04" },
-      ["Preventivo vencido: último em 04/05/2020, recomendado a cada 3 anos, após os dois primeiros com intervalo de 1 ano e normais (25 a 64 anos)."],
+      [
+        "Preventivo vencido: último em 04/05/2020, recomendado a cada 3 anos, após os dois primeiros com intervalo de 1 ano e normais (25 a 64 anos).",
+      ],
     ],
-    ["30 years old, preventivo last year", patientBorn("1996-01-01"), { lastCervicalScreeningDate: "2025-11-01" }, []],
+    [
+      "30 years old, preventivo last year",
+      patientBorn("1996-01-01"),
+      { lastCervicalScreeningDate: "2025-11-01" },
+      [],
+    ],
     [
       "52 years old, nothing recorded",
       patientBorn("1974-03-01"),
@@ -77,14 +89,18 @@ describe("Ginecologia/Obstetrícia form (spec 04, ticket 10)", () => {
     ],
   ])("screening reminder: %s", (_case, patient, values, expected) => {
     renderGynecologyForm(patient, values);
-    expect(Array.from(screeningStatus().querySelectorAll("li"), (item) => item.textContent)).toEqual(expected);
+    expect(
+      Array.from(screeningStatus().querySelectorAll("li"), (item) => item.textContent),
+    ).toEqual(expected);
   });
 
   it("clears the reminder when the doctor types a recent preventivo date", () => {
     renderGynecologyForm(patientBorn("1996-01-01"));
     expect(screeningStatus().textContent).toContain("Preventivo sem registro");
 
-    fireEvent.change(screen.getByLabelText("Último preventivo"), { target: { value: "2026-03-10" } });
+    fireEvent.change(screen.getByLabelText("Último preventivo"), {
+      target: { value: "2026-03-10" },
+    });
 
     expect(screeningStatus().textContent).toBe("");
   });
@@ -98,8 +114,13 @@ describe("Ginecologia/Obstetrícia form (spec 04, ticket 10)", () => {
   });
 
   it("shows the history fields to a female patient, with their preloaded values", () => {
-    renderGynecologyForm(patientBorn("1990-01-01"), { gravida: 2, contraceptiveMethod: "COPPER_IUD" });
+    renderGynecologyForm(patientBorn("1990-01-01"), {
+      gravida: 2,
+      contraceptiveMethod: "COPPER_IUD",
+    });
     expect(screen.getByLabelText<HTMLInputElement>("Gestações (G)").value).toBe("2");
-    expect(screen.getByLabelText<HTMLSelectElement>("Método contraceptivo").value).toBe("COPPER_IUD");
+    expect(screen.getByLabelText<HTMLSelectElement>("Método contraceptivo").value).toBe(
+      "COPPER_IUD",
+    );
   });
 });

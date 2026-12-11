@@ -224,7 +224,12 @@ describe("Finance (Caixa Particular) service integration tests", () => {
     expect(reportBefore.summary.byMethod.TRANSFER).toBe(0);
 
     // Generate branded PDF receipt
-    const receipt = await generatePaymentReceiptPdf(scope, secretaryActor, pixPayment.id, clientMeta);
+    const receipt = await generatePaymentReceiptPdf(
+      scope,
+      secretaryActor,
+      pixPayment.id,
+      clientMeta,
+    );
     expect(receipt.mimeType).toBe("application/pdf");
     expect(receipt.fileName).toBe(`recibo-${pixPayment.receiptNumber}.pdf`);
     const pdfHeader = Buffer.from(receipt.bytes.slice(0, 5)).toString("ascii");
@@ -246,11 +251,22 @@ describe("Finance (Caixa Particular) service integration tests", () => {
 
     // Double cancellation rejected with 409
     await expect(
-      cancelPayment(scope, secretaryActor, cashPayment.id, { reason: "Segunda tentativa" }, clientMeta),
+      cancelPayment(
+        scope,
+        secretaryActor,
+        cashPayment.id,
+        { reason: "Segunda tentativa" },
+        clientMeta,
+      ),
     ).rejects.toBeInstanceOf(FinanceConflictError);
 
     // Daily summary after cancellation excludes cancelled amount
-    const reportAfter = await listDailyPayments(scope, adminActor, { date: testDate }, paidAtAfternoon);
+    const reportAfter = await listDailyPayments(
+      scope,
+      adminActor,
+      { date: testDate },
+      paidAtAfternoon,
+    );
     expect(reportAfter.summary.countPaid).toBe(2);
     expect(reportAfter.summary.countCancelled).toBe(1);
     expect(reportAfter.summary.totalPaidCents).toBe(43050);
@@ -334,7 +350,7 @@ describe("Finance (Caixa Particular) service integration tests", () => {
     const csv = formatDailyCashflowCsv(syntheticReport);
     expect(csv.startsWith("﻿")).toBe(true);
     expect(csv).toContain("'=CMD|' /C calc'!A0");
-    expect(csv).toContain("\"' +Consulta Especial; VIP\"".replace("' +", "'+"));
+    expect(csv).toContain('"\' +Consulta Especial; VIP"'.replace("' +", "'+"));
     expect(csv).toContain("'@Secretaria");
   });
 
@@ -370,7 +386,13 @@ describe("Finance (Caixa Particular) service integration tests", () => {
         ),
       ).rejects.toBeInstanceOf(AuthorizationError);
       await expect(
-        cancelPayment(scope, restrictedActor, paymentIdForTest, { reason: "Bloqueado" }, clientMeta),
+        cancelPayment(
+          scope,
+          restrictedActor,
+          paymentIdForTest,
+          { reason: "Bloqueado" },
+          clientMeta,
+        ),
       ).rejects.toBeInstanceOf(AuthorizationError);
       await expect(
         generatePaymentReceiptPdf(scope, restrictedActor, paymentIdForTest, clientMeta),

@@ -42,7 +42,10 @@ function assertCanReadUsers(actor: AuthActor): void {
  * Lists the members of the clinic (users holding at least one role there) with their roles and
  * professional profile in this clinic. Strictly `ADMIN`-only. Never exposes password or MFA data.
  */
-export async function listAdminUsers(scope: TenantScope, actor: AuthActor): Promise<readonly AdminUserSummary[]> {
+export async function listAdminUsers(
+  scope: TenantScope,
+  actor: AuthActor,
+): Promise<readonly AdminUserSummary[]> {
   assertCanReadUsers(actor);
 
   return scope.run(async (tx) => {
@@ -73,7 +76,9 @@ export async function listAdminUsers(scope: TenantScope, actor: AuthActor): Prom
         defaultRoomId: professionals.defaultRoomId,
       })
       .from(professionals)
-      .where(and(eq(professionals.clinicId, scope.clinicId), inArray(professionals.userId, memberIds)));
+      .where(
+        and(eq(professionals.clinicId, scope.clinicId), inArray(professionals.userId, memberIds)),
+      );
     const profIds = professionalRows.map((row) => row.id);
     const profSpecRows =
       profIds.length === 0
@@ -92,7 +97,10 @@ export async function listAdminUsers(scope: TenantScope, actor: AuthActor): Prom
     }
     const specialtiesByProfId = new Map<string, string[]>();
     for (const row of profSpecRows) {
-      specialtiesByProfId.set(row.professionalId, [...(specialtiesByProfId.get(row.professionalId) ?? []), row.specialtyId]);
+      specialtiesByProfId.set(row.professionalId, [
+        ...(specialtiesByProfId.get(row.professionalId) ?? []),
+        row.specialtyId,
+      ]);
     }
     const professionalByUserId = new Map<string, AdminUserProfessionalSummary>();
     for (const prof of professionalRows) {
@@ -117,7 +125,11 @@ export async function listAdminUsers(scope: TenantScope, actor: AuthActor): Prom
 }
 
 /** One member of the clinic. A user who is not a member here is not found. `ADMIN`-only. */
-export async function getAdminUser(scope: TenantScope, actor: AuthActor, targetUserId: string): Promise<AdminUserSummary> {
+export async function getAdminUser(
+  scope: TenantScope,
+  actor: AuthActor,
+  targetUserId: string,
+): Promise<AdminUserSummary> {
   assertCanReadUsers(actor);
   const parsedId = adminUserIdSchema.safeParse(targetUserId);
   if (!parsedId.success) {
@@ -166,8 +178,12 @@ export async function deleteAdminUser(
 
       if (member.professional !== null) {
         const professionalId = member.professional.id;
-        await tx.delete(professionalSpecialties).where(eq(professionalSpecialties.professionalId, professionalId));
-        await tx.delete(professionalSchedules).where(eq(professionalSchedules.professionalId, professionalId));
+        await tx
+          .delete(professionalSpecialties)
+          .where(eq(professionalSpecialties.professionalId, professionalId));
+        await tx
+          .delete(professionalSchedules)
+          .where(eq(professionalSchedules.professionalId, professionalId));
         await tx.delete(professionals).where(eq(professionals.id, professionalId));
       }
       await tx

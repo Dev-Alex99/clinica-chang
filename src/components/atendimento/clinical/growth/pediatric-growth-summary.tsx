@@ -10,7 +10,12 @@ import {
   GROWTH_INDICATOR_LABELS,
   PRETERM_CURVES_ADVICE_PT_BR,
 } from "@/lib/clinical/pediatric-growth";
-import type { GrowthAge, GrowthMeasurements, GrowthRow, LengthPosition } from "@/lib/clinical/pediatric-growth";
+import type {
+  GrowthAge,
+  GrowthMeasurements,
+  GrowthRow,
+  LengthPosition,
+} from "@/lib/clinical/pediatric-growth";
 import { useWhoGrowth } from "./who-growth-loader";
 
 const NUMBER = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
@@ -51,50 +56,94 @@ interface PediatricGrowthSummaryProps {
  * curves. Computed on screen, never stored; the WHO tables load only once there is a measurement.
  * Pending clinical validation (Dra. Adalfa).
  */
-export function PediatricGrowthSummary({ patient, measurements, values }: PediatricGrowthSummaryProps) {
+export function PediatricGrowthSummary({
+  patient,
+  measurements,
+  values,
+}: PediatricGrowthSummaryProps) {
   const headingId = useId();
   const growthSex = patient.sex === "MALE" || patient.sex === "FEMALE";
   const measured =
-    measurements.weightKg !== null || measurements.lengthHeightCm !== null || measurements.headCircumferenceCm !== null;
+    measurements.weightKg !== null ||
+    measurements.lengthHeightCm !== null ||
+    measurements.headCircumferenceCm !== null;
   const state = useWhoGrowth(growthSex && measured);
 
   let body;
   if (!growthSex) {
-    body = <p className="text-xs text-[#263547]/80">As curvas da OMS são publicadas por sexo; sem sexo biológico masculino ou feminino não há escore Z.</p>;
+    body = (
+      <p className="text-xs text-[#263547]/80">
+        As curvas da OMS são publicadas por sexo; sem sexo biológico masculino ou feminino não há
+        escore Z.
+      </p>
+    );
   } else if (!measured) {
-    body = <p className="text-xs text-[#263547]/80">Registre peso, comprimento/estatura ou perímetro cefálico em Sinais vitais para ver o escore Z e o percentil.</p>;
+    body = (
+      <p className="text-xs text-[#263547]/80">
+        Registre peso, comprimento/estatura ou perímetro cefálico em Sinais vitais para ver o escore
+        Z e o percentil.
+      </p>
+    );
   } else if (state.kind === "error") {
-    body = <p role="alert" className="text-xs text-red-800">Não foi possível carregar as curvas da OMS.</p>;
+    body = (
+      <p role="alert" className="text-xs text-red-800">
+        Não foi possível carregar as curvas da OMS.
+      </p>
+    );
   } else if (state.kind !== "ready") {
-    body = <p role="status" className="text-xs text-[#263547]/80">Carregando curvas da OMS...</p>;
+    body = (
+      <p role="status" className="text-xs text-[#263547]/80">
+        Carregando curvas da OMS...
+      </p>
+    );
   } else {
     const assessment = assessPediatricGrowth(state.who, {
       sex: patient.sex,
       chronologicalAgeDays: patient.ageDays,
-      birth: { weeks: numberOrNull(values["gestationalAgeWeeks"]), days: numberOrNull(values["gestationalAgeDays"]) },
+      birth: {
+        weeks: numberOrNull(values["gestationalAgeWeeks"]),
+        days: numberOrNull(values["gestationalAgeDays"]),
+      },
       position: positionOf(values["lengthPosition"]),
       measurements,
     });
     const { age, rows } = assessment;
-    body = age.status === "PRETERM_CURVES" ? <PretermCurvesNotice age={age} /> : <WhoGrowthTable age={age} rows={rows} />;
+    body =
+      age.status === "PRETERM_CURVES" ? (
+        <PretermCurvesNotice age={age} />
+      ) : (
+        <WhoGrowthTable age={age} rows={rows} />
+      );
   }
 
   return (
     <section aria-labelledby={headingId} className="rounded-xl border border-[#E6F6F8] p-3">
-      <h4 id={headingId} className="mb-1.5 text-xs font-bold text-[#263547]">Crescimento (curvas da OMS)</h4>
+      <h4 id={headingId} className="mb-1.5 text-xs font-bold text-[#263547]">
+        Crescimento (curvas da OMS)
+      </h4>
       {body}
-      <p className="mt-1.5 text-[11px] text-[#263547]/70">Fonte: OMS, Child Growth Standards (2006) e Growth Reference 5–19 anos (2007). Cálculo pendente de validação clínica.</p>
+      <p className="mt-1.5 text-[11px] text-[#263547]/70">
+        Fonte: OMS, Child Growth Standards (2006) e Growth Reference 5–19 anos (2007). Cálculo
+        pendente de validação clínica.
+      </p>
     </section>
   );
 }
 
 /** A preterm child the WHO curves do not cover yet (review I9): no z-score, the preterm curves instead. */
-function PretermCurvesNotice({ age }: { readonly age: Extract<GrowthAge, { status: "PRETERM_CURVES" }> }) {
+function PretermCurvesNotice({
+  age,
+}: {
+  readonly age: Extract<GrowthAge, { status: "PRETERM_CURVES" }>;
+}) {
   const detail =
     age.reason === "BEFORE_TERM_EQUIVALENT"
       ? `faltam ${formatAgeDaysPtBr(age.prematurityDays - age.chronologicalAgeDays)} para o termo corrigido (prematuridade de ${weeksAndDaysPtBr(age.prematurityDays)})`
       : "idade gestacional ao nascer abaixo de 22 semanas, fora da faixa da idade corrigida";
-  const title = age.reason === "BEFORE_TERM_EQUIVALENT" ? "Antes do termo corrigido" : "Correção de idade não aplicável";
+  const title =
+    age.reason === "BEFORE_TERM_EQUIVALENT"
+      ? "Antes do termo corrigido"
+      : "Correção de idade não aplicável";
   return (
     <p role="note" className="text-xs text-amber-900">
       {`Idade: ${formatAgeDaysPtBr(age.chronologicalAgeDays)}. ${title}: ${PRETERM_CURVES_ADVICE_PT_BR}; ${detail}. Sem escore Z da OMS.`}
@@ -120,22 +169,40 @@ function WhoGrowthTable({ age, rows }: WhoGrowthTableProps) {
         <caption className="sr-only">Escore Z e percentil das medidas desta consulta</caption>
         <thead>
           <tr className="border-b border-[#C3E7EC]">
-            <th scope="col" className="py-1 pr-2 font-semibold">Indicador</th>
-            <th scope="col" className="py-1 pr-2 font-semibold">Valor</th>
-            <th scope="col" className="py-1 pr-2 font-semibold">Escore Z</th>
-            <th scope="col" className="py-1 font-semibold">Percentil</th>
+            <th scope="col" className="py-1 pr-2 font-semibold">
+              Indicador
+            </th>
+            <th scope="col" className="py-1 pr-2 font-semibold">
+              Valor
+            </th>
+            <th scope="col" className="py-1 pr-2 font-semibold">
+              Escore Z
+            </th>
+            <th scope="col" className="py-1 font-semibold">
+              Percentil
+            </th>
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
             <tr key={row.indicator} className="border-b border-[#E6F6F8] last:border-0">
-              <th scope="row" className="py-1 pr-2 font-normal">{GROWTH_INDICATOR_LABELS[row.indicator]}</th>
+              <th scope="row" className="py-1 pr-2 font-normal">
+                {GROWTH_INDICATOR_LABELS[row.indicator]}
+              </th>
               <td className="py-1 pr-2 tabular-nums">
                 {`${NUMBER.format(row.value)} ${UNITS[row.indicator]}`}
-                {row.adjusted && <span className="text-[11px] text-[#263547]/80"> (ajustado pela posição)</span>}
+                {row.adjusted && (
+                  <span className="text-[11px] text-[#263547]/80"> (ajustado pela posição)</span>
+                )}
               </td>
-              <td className="py-1 pr-2 tabular-nums">{row.result.status === "OK" ? formatZScorePtBr(row.result.zScore) : "Fora da tabela"}</td>
-              <td className="py-1 tabular-nums">{row.result.status === "OK" ? formatPercentilePtBr(row.result.percentile) : "—"}</td>
+              <td className="py-1 pr-2 tabular-nums">
+                {row.result.status === "OK"
+                  ? formatZScorePtBr(row.result.zScore)
+                  : "Fora da tabela"}
+              </td>
+              <td className="py-1 tabular-nums">
+                {row.result.status === "OK" ? formatPercentilePtBr(row.result.percentile) : "—"}
+              </td>
             </tr>
           ))}
         </tbody>

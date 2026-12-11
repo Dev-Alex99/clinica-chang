@@ -43,8 +43,11 @@ export async function openConsentChart(
   actor: AuthActor,
   consent: { readonly patientId: string; readonly templateKey: string | null },
 ): Promise<PatientChart | null> {
-  const psychologyContract = consent.templateKey !== null && isPsychologyConsentTemplateKey(consent.templateKey);
-  return isDoctorWithCrm(actor) && !psychologyContract ? openPatientChart(tx, actor, consent.patientId) : null;
+  const psychologyContract =
+    consent.templateKey !== null && isPsychologyConsentTemplateKey(consent.templateKey);
+  return isDoctorWithCrm(actor) && !psychologyContract
+    ? openPatientChart(tx, actor, consent.patientId)
+    : null;
 }
 
 /**

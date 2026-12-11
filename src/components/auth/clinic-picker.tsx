@@ -27,7 +27,12 @@ function assignLocation(path: string): void {
   window.location.assign(path);
 }
 
-export function ClinicPicker({ platformName, clinics, activeClinicId, navigate = assignLocation }: ClinicPickerProps) {
+export function ClinicPicker({
+  platformName,
+  clinics,
+  activeClinicId,
+  navigate = assignLocation,
+}: ClinicPickerProps) {
   const [pendingClinicId, setPendingClinicId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -53,7 +58,9 @@ export function ClinicPicker({ platformName, clinics, activeClinicId, navigate =
       }
       const parsedError = errorSchema.safeParse(body);
       setErrorMessage(
-        parsedError.success ? parsedError.data.error.message : "Não foi possível selecionar a clínica. Tente novamente.",
+        parsedError.success
+          ? parsedError.data.error.message
+          : "Não foi possível selecionar a clínica. Tente novamente.",
       );
     } catch {
       setErrorMessage("Erro de conexão com o servidor. Verifique sua rede e tente novamente.");
@@ -90,8 +97,8 @@ export function ClinicPicker({ platformName, clinics, activeClinicId, navigate =
 
           {clinics.length === 0 ? (
             <p className="text-sm text-[#263547]/85">
-              Sua conta ainda não tem acesso ativo a nenhuma clínica. Se recebeu um código de convite,
-              informe-o abaixo; caso contrário, fale com a administração da clínica.
+              Sua conta ainda não tem acesso ativo a nenhuma clínica. Se recebeu um código de
+              convite, informe-o abaixo; caso contrário, fale com a administração da clínica.
             </p>
           ) : (
             <ul className="space-y-2">
@@ -110,7 +117,11 @@ export function ClinicPicker({ platformName, clinics, activeClinicId, navigate =
                     >
                       <span>{clinic.displayName}</span>
                       <span className="text-xs font-medium text-[#1E7A84]">
-                        {pendingClinicId === clinic.clinicId ? "Entrando..." : isActive ? "Clínica atual" : "Entrar"}
+                        {pendingClinicId === clinic.clinicId
+                          ? "Entrando..."
+                          : isActive
+                            ? "Clínica atual"
+                            : "Entrar"}
                       </span>
                     </button>
                   </li>
@@ -124,7 +135,10 @@ export function ClinicPicker({ platformName, clinics, activeClinicId, navigate =
           <button
             type="button"
             onClick={() => {
-              void fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).finally(() => {
+              void fetch("/api/auth/logout", {
+                method: "POST",
+                credentials: "same-origin",
+              }).finally(() => {
                 navigate("/login");
               });
             }}

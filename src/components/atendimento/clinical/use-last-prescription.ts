@@ -24,9 +24,15 @@ export interface LastPrescription {
  * so the last prescription is every valid prescription of that consultation, merged in print
  * (issue) order, not only its newest form.
  */
-function mergeConsultationPrescriptions(documents: readonly ClinicalDocumentDto[]): RepeatablePrescription {
-  const inPrintOrder = [...documents].sort((a, b) => new Date(a.issuedAt).getTime() - new Date(b.issuedAt).getTime());
-  const bodies = inPrintOrder.map((doc) => doc.payload.body.trim()).filter((body) => body.length > 0);
+function mergeConsultationPrescriptions(
+  documents: readonly ClinicalDocumentDto[],
+): RepeatablePrescription {
+  const inPrintOrder = [...documents].sort(
+    (a, b) => new Date(a.issuedAt).getTime() - new Date(b.issuedAt).getTime(),
+  );
+  const bodies = inPrintOrder
+    .map((doc) => doc.payload.body.trim())
+    .filter((body) => body.length > 0);
   return {
     items: inPrintOrder.flatMap((doc) => doc.payload.items ?? []),
     body: [...new Set(bodies)].join("\n\n"),
@@ -43,11 +49,14 @@ export function useLastPrescription(
 
   const load = useCallback(async (): Promise<void> => {
     try {
-      const response = await apiFetch(`/api/v1/documents?patientId=${encodeURIComponent(patientId)}`, {
-        method: "GET",
-        credentials: "same-origin",
-        cache: "no-store",
-      });
+      const response = await apiFetch(
+        `/api/v1/documents?patientId=${encodeURIComponent(patientId)}`,
+        {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+        },
+      );
       if (!response.ok) {
         return;
       }
@@ -67,11 +76,14 @@ export function useLastPrescription(
         )
         .sort((a, b) => new Date(b.issuedAt).getTime() - new Date(a.issuedAt).getTime());
 
-      const latest = validPrescriptions.find((doc) => doc.encounterId !== encounterId) ?? validPrescriptions[0];
+      const latest =
+        validPrescriptions.find((doc) => doc.encounterId !== encounterId) ?? validPrescriptions[0];
       setPrescription(
         latest === undefined
           ? null
-          : mergeConsultationPrescriptions(validPrescriptions.filter((doc) => doc.encounterId === latest.encounterId)),
+          : mergeConsultationPrescriptions(
+              validPrescriptions.filter((doc) => doc.encounterId === latest.encounterId),
+            ),
       );
     } catch {
       // Non-blocking previous prescription lookup

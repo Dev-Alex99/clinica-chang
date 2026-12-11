@@ -14,9 +14,11 @@ import { migrateAsOwner, prepareTestDatabase } from "./test-database";
  */
 const MIGRATIONS_DIR = resolve(process.cwd(), "drizzle");
 
-const journalSchema = z.object({
-  entries: z.array(z.object({ tag: z.string() }).passthrough()),
-}).passthrough();
+const journalSchema = z
+  .object({
+    entries: z.array(z.object({ tag: z.string() }).passthrough()),
+  })
+  .passthrough();
 
 /**
  * Per-test timeout of the tests that create a database and replay migrations on it (CREATE
@@ -45,7 +47,10 @@ function migrationsFolderUpTo(tag: string): string {
   if (cut < 0) {
     throw new Error(`Migration ${tag} not found in the journal`);
   }
-  writeFileSync(journalPath, JSON.stringify({ ...journal, entries: journal.entries.slice(0, cut + 1) }));
+  writeFileSync(
+    journalPath,
+    JSON.stringify({ ...journal, entries: journal.entries.slice(0, cut + 1) }),
+  );
   return folder;
 }
 
@@ -93,7 +98,10 @@ export async function migrateToLatest(databaseUrl: string): Promise<void> {
  * Rebuilds the database as an instance deployed before ticket 13 holds it: created and migrated up
  * to `tag` by the server's superuser, which therefore owns every object.
  */
-export async function superuserDatabaseAtMigration(databaseUrl: string, tag: string): Promise<void> {
+export async function superuserDatabaseAtMigration(
+  databaseUrl: string,
+  tag: string,
+): Promise<void> {
   const folder = migrationsFolderUpTo(tag);
   try {
     await dropDatabase(databaseUrl);

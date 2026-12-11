@@ -3,7 +3,9 @@ import { matchesFileSignature } from "./file-signature";
 
 describe("matchesFileSignature", () => {
   it("accepts content matching the declared type", () => {
-    expect(matchesFileSignature(new TextEncoder().encode("%PDF-1.7"), "application/pdf")).toBe(true);
+    expect(matchesFileSignature(new TextEncoder().encode("%PDF-1.7"), "application/pdf")).toBe(
+      true,
+    );
   });
 
   it("rejects disguised or unknown content", () => {

@@ -67,11 +67,19 @@ describe("private cashier (caixa particular) of two clinics", () => {
     await databases.end();
   });
 
-  async function payIn(site: CashierSite, amountCents = 15000): Promise<{ id: string; receiptNumber: string }> {
+  async function payIn(
+    site: CashierSite,
+    amountCents = 15000,
+  ): Promise<{ id: string; receiptNumber: string }> {
     const payment = await createPayment(
       site.clinic.scope,
       site.secretary,
-      { patientId: site.patientId, serviceName: "Consulta Particular", amountCents, paymentMethod: "PIX" },
+      {
+        patientId: site.patientId,
+        serviceName: "Consulta Particular",
+        amountCents,
+        paymentMethod: "PIX",
+      },
       CLIENT_META,
       PAID_AT,
     );
@@ -117,7 +125,9 @@ describe("private cashier (caixa particular) of two clinics", () => {
     const paymentA = await payIn(siteA, 31000);
     const paymentB = await payIn(siteB, 12000);
 
-    const reportB = await listDailyPayments(siteB.clinic.scope, siteB.secretary, { date: "2026-11-03" });
+    const reportB = await listDailyPayments(siteB.clinic.scope, siteB.secretary, {
+      date: "2026-11-03",
+    });
     const idsInB = reportB.payments.map((payment) => payment.id);
     expect(idsInB).toContain(paymentB.id);
     expect(idsInB).not.toContain(paymentA.id);
@@ -147,13 +157,20 @@ describe("private cashier (caixa particular) of two clinics", () => {
       createPayment(
         scopeB,
         siteB.secretary,
-        { patientId: siteA.patientId, serviceName: "Consulta", amountCents: 1000, paymentMethod: "CASH" },
+        {
+          patientId: siteA.patientId,
+          serviceName: "Consulta",
+          amountCents: 1000,
+          paymentMethod: "CASH",
+        },
         CLIENT_META,
         PAID_AT,
       ),
     ).rejects.toBeInstanceOf(FinanceNotFoundError);
 
-    const reportA = await listDailyPayments(siteA.clinic.scope, siteA.secretary, { date: "2026-11-03" });
+    const reportA = await listDailyPayments(siteA.clinic.scope, siteA.secretary, {
+      date: "2026-11-03",
+    });
     expect(reportA.payments.find((payment) => payment.id === paymentA.id)?.status).toBe("PAID");
 
     const adminA = adminActor(await siteA.clinic.fixtures.user({ roles: ["ADMIN"] }));
@@ -166,7 +183,9 @@ describe("private cashier (caixa particular) of two clinics", () => {
       { name: priceName, amountCents: 25000 },
       CLIENT_META,
     );
-    expect((await listServicePrices(scopeB, adminB)).map((price) => price.id)).not.toContain(priceA.id);
+    expect((await listServicePrices(scopeB, adminB)).map((price) => price.id)).not.toContain(
+      priceA.id,
+    );
     await expect(
       createOrUpdateServicePrice(
         scopeB,

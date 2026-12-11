@@ -21,69 +21,66 @@ function formatZodIssues(error: ZodError): Array<{ path: string; message: string
   }));
 }
 
-export const GET = apiHandler("GET /api/v1/appointments/slots", async (request: NextRequest): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
+export const GET = apiHandler(
+  "GET /api/v1/appointments/slots",
+  async (request: NextRequest): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const { actor, scope } = tenant;
 
-  try {
-    const rawParams: Record<string, string> = {};
-    for (const [key, value] of request.nextUrl.searchParams.entries()) {
-      if (value.trim().length > 0) {
-        rawParams[key] = value;
+    try {
+      const rawParams: Record<string, string> = {};
+      for (const [key, value] of request.nextUrl.searchParams.entries()) {
+        if (value.trim().length > 0) {
+          rawParams[key] = value;
+        }
       }
-    }
 
-    const parsedQuery = slotsQuerySchema.parse(rawParams);
-    const serviceQuery: { date?: string; professionalId?: string } = {};
-    if (parsedQuery.date !== undefined) {
-      serviceQuery.date = parsedQuery.date;
-    }
-    if (parsedQuery.professionalId !== undefined) {
-      serviceQuery.professionalId = parsedQuery.professionalId;
-    }
+      const parsedQuery = slotsQuerySchema.parse(rawParams);
+      const serviceQuery: { date?: string; professionalId?: string } = {};
+      if (parsedQuery.date !== undefined) {
+        serviceQuery.date = parsedQuery.date;
+      }
+      if (parsedQuery.professionalId !== undefined) {
+        serviceQuery.professionalId = parsedQuery.professionalId;
+      }
 
-    if (parsedQuery.mode === "week") {
-      const result = await getWeekOccupancy(scope, actor, serviceQuery);
-      return NextResponse.json(
-        { data: result },
-        { status: 200, headers: NO_STORE_HEADERS },
-      );
-    }
+      if (parsedQuery.mode === "week") {
+        const result = await getWeekOccupancy(scope, actor, serviceQuery);
+        return NextResponse.json({ data: result }, { status: 200, headers: NO_STORE_HEADERS });
+      }
 
-    const result = await getDaySlotsGrid(scope, actor, serviceQuery);
-    return NextResponse.json(
-      { data: result },
-      { status: 200, headers: NO_STORE_HEADERS },
-    );
-  } catch (error: unknown) {
-    if (error instanceof AuthorizationError) {
-      return NextResponse.json(
-        {
-          error: {
-            code: error.code,
-            message: error.userMessagePtBr,
+      const result = await getDaySlotsGrid(scope, actor, serviceQuery);
+      return NextResponse.json({ data: result }, { status: 200, headers: NO_STORE_HEADERS });
+    } catch (error: unknown) {
+      if (error instanceof AuthorizationError) {
+        return NextResponse.json(
+          {
+            error: {
+              code: error.code,
+              message: error.userMessagePtBr,
+            },
           },
-        },
-        { status: 403, headers: NO_STORE_HEADERS },
-      );
-    }
+          { status: 403, headers: NO_STORE_HEADERS },
+        );
+      }
 
-    if (error instanceof ZodError) {
-      return NextResponse.json(
-        {
-          error: {
-            code: "VALIDATION_ERROR",
-            message: "Parâmetros de consulta de horários inválidos.",
-            issues: formatZodIssues(error),
+      if (error instanceof ZodError) {
+        return NextResponse.json(
+          {
+            error: {
+              code: "VALIDATION_ERROR",
+              message: "Parâmetros de consulta de horários inválidos.",
+              issues: formatZodIssues(error),
+            },
           },
-        },
-        { status: 422, headers: NO_STORE_HEADERS },
-      );
-    }
+          { status: 422, headers: NO_STORE_HEADERS },
+        );
+      }
 
-    throw error;
-  }
-});
+      throw error;
+    }
+  },
+);

@@ -58,7 +58,13 @@ interface DateFieldsProps {
 }
 
 /** The exam's date fields (DUM, exam date) that its date calculators read. */
-export function UltrasoundDateFields({ fields, dates, referenceDate, disabled, onChange }: DateFieldsProps) {
+export function UltrasoundDateFields({
+  fields,
+  dates,
+  referenceDate,
+  disabled,
+  onChange,
+}: DateFieldsProps) {
   if (fields.length === 0) return null;
   return (
     <div className="grid gap-3 sm:grid-cols-2">

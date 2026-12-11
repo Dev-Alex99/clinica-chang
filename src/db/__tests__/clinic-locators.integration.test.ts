@@ -67,7 +67,10 @@ describe("public token locators", () => {
   /** An issued document of the clinic; returns its printed verification code. */
   async function documentIn(clinic: TestClinic): Promise<{ id: string; verificationCode: string }> {
     const graph = await clinic.fixtures.encounterGraph();
-    const document = { id: generateUuidV7(), verificationCode: `TS-${newTokenHash().slice(0, 14).toUpperCase()}` };
+    const document = {
+      id: generateUuidV7(),
+      verificationCode: `TS-${newTokenHash().slice(0, 14).toUpperCase()}`,
+    };
     await clinic.scope.run((tx) =>
       tx.insert(clinicalDocuments).values({
         ...document,
@@ -146,7 +149,9 @@ describe("public token locators", () => {
     await databases.end();
   });
 
-  const locators = Object.keys(CLINIC_LOCATORS).filter((name): name is ClinicLocator => name in fixtureOf);
+  const locators = Object.keys(CLINIC_LOCATORS).filter(
+    (name): name is ClinicLocator => name in fixtureOf,
+  );
 
   it("covers every locator function", () => {
     expect(locators).toEqual(Object.keys(CLINIC_LOCATORS));
@@ -158,8 +163,12 @@ describe("public token locators", () => {
         const hashOfA = await fixtureOf[locator](clinicA);
         const hashOfB = await fixtureOf[locator](clinicB);
 
-        expect((await locateTenantScope(locator, hashOfA, databases.app))?.clinicId).toBe(clinicA.clinicId);
-        expect((await locateTenantScope(locator, hashOfB, databases.app))?.clinicId).toBe(clinicB.clinicId);
+        expect((await locateTenantScope(locator, hashOfA, databases.app))?.clinicId).toBe(
+          clinicA.clinicId,
+        );
+        expect((await locateTenantScope(locator, hashOfB, databases.app))?.clinicId).toBe(
+          clinicB.clinicId,
+        );
       });
 
       it("finds nothing for a wrong token while other tokens exist, nor for a suspended clinic's token", async () => {
@@ -167,12 +176,18 @@ describe("public token locators", () => {
         await fixtureOf[locator](clinicA);
 
         const hashOfSuspended = await fixtureOf[locator](suspended);
-        await databases.owner.update(clinics).set({ status: "SUSPENDED" }).where(eq(clinics.id, suspended.clinicId));
+        await databases.owner
+          .update(clinics)
+          .set({ status: "SUSPENDED" })
+          .where(eq(clinics.id, suspended.clinicId));
 
         expect(await locateTenantScope(locator, newTokenHash(), databases.app)).toBeNull();
         expect(await locateTenantScope(locator, hashOfSuspended, databases.app)).toBeNull();
 
-        await databases.owner.update(clinics).set({ status: "ACTIVE" }).where(eq(clinics.id, suspended.clinicId));
+        await databases.owner
+          .update(clinics)
+          .set({ status: "ACTIVE" })
+          .where(eq(clinics.id, suspended.clinicId));
       });
     });
   }
@@ -184,7 +199,9 @@ describe("public token locators", () => {
     const onboarding = await databases.app.execute(
       sql`SELECT * FROM locate_clinic_by_onboarding_token(${onboardingHash})`,
     );
-    const consent = await databases.app.execute(sql`SELECT * FROM locate_clinic_by_consent_token(${consentHash})`);
+    const consent = await databases.app.execute(
+      sql`SELECT * FROM locate_clinic_by_consent_token(${consentHash})`,
+    );
     const share = await databases.app.execute(
       sql`SELECT * FROM locate_clinic_by_share_token(${await shareLinkIn(clinicA)})`,
     );
@@ -193,7 +210,6 @@ describe("public token locators", () => {
     );
 
     for (const result of [onboarding, consent, share, verification]) {
-
       expect(result.fields.map((field) => field.name)).toHaveLength(1);
       expect(result.rows).toEqual([{ [result.fields[0]?.name ?? ""]: clinicA.clinicId }]);
     }

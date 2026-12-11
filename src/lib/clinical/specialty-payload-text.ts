@@ -16,7 +16,9 @@ const DATE_PT_BR = new Intl.DateTimeFormat("pt-BR", {
   year: "numeric",
 });
 
-function generalLines(payload: Extract<SpecialtyPayload, { specialty: "CLINICA_GERAL"; schemaVersion: 1 }>): string[] {
+function generalLines(
+  payload: Extract<SpecialtyPayload, { specialty: "CLINICA_GERAL"; schemaVersion: 1 }>,
+): string[] {
   const vitals = payload.vitals ?? {};
   const measures: string[] = [];
   if (hasNumber(vitals.bpSystolic) || hasNumber(vitals.bpDiastolic)) {
@@ -39,13 +41,17 @@ function generalLines(payload: Extract<SpecialtyPayload, { specialty: "CLINICA_G
   ];
 }
 
-function ultrasoundLines(payload: Extract<SpecialtyPayload, { specialty: "ULTRASSONOGRAFIA"; schemaVersion: 1 }>): string[] {
+function ultrasoundLines(
+  payload: Extract<SpecialtyPayload, { specialty: "ULTRASSONOGRAFIA"; schemaVersion: 1 }>,
+): string[] {
   return [
     ...labelled("Tipo de exame", payload.examType),
     ...labelled("Indicação clínica", payload.clinicalIndication),
     ...labelled("Equipamento", payload.equipment),
     ...labelled("Transdutor", payload.probe),
-    ...payload.findingsByRegion.map((finding) => `Achados — ${finding.region}: ${finding.description}`),
+    ...payload.findingsByRegion.map(
+      (finding) => `Achados — ${finding.region}: ${finding.description}`,
+    ),
     ...labelled("Conclusão", payload.conclusion),
     ...labelled("Recomendações", payload.recommendations),
   ];

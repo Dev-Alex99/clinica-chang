@@ -60,7 +60,9 @@ export async function listPendingInvitations(
         expiresAt: clinicInvitations.expiresAt,
       })
       .from(clinicInvitations)
-      .where(and(eq(clinicInvitations.clinicId, scope.clinicId), isNull(clinicInvitations.acceptedAt)))
+      .where(
+        and(eq(clinicInvitations.clinicId, scope.clinicId), isNull(clinicInvitations.acceptedAt)),
+      )
       .orderBy(desc(clinicInvitations.createdAt)),
   );
   return rows.map((row) => ({

@@ -28,7 +28,9 @@ const BMI_UNIT = "kg/m2";
 
 export const observationSeriesOptionsSchema = z.object({
   codes: z.array(z.string().trim().min(1).max(40)).min(1).max(100).optional(),
-  category: z.enum(OBSERVATION_CATEGORIES, { message: "Categoria de observação inválida." }).optional(),
+  category: z
+    .enum(OBSERVATION_CATEGORIES, { message: "Categoria de observação inválida." })
+    .optional(),
   from: z.string().datetime({ offset: true, message: "Data inicial inválida." }).optional(),
   to: z.string().datetime({ offset: true, message: "Data final inválida." }).optional(),
 });
@@ -84,21 +86,28 @@ export interface ObservationSeriesResult {
 
 /** Catalog order of the shipped codes; the BMI sits right after the height it comes from. */
 const CODE_ORDER: ReadonlyMap<string, number> = new Map(
-  OBSERVATION_CODE_SEEDS.flatMap((seed) => (seed.code === "HEIGHT" ? [seed.code, BMI_SERIES_CODE] : [seed.code])).map(
-    (code, index) => [code, index],
-  ),
+  OBSERVATION_CODE_SEEDS.flatMap((seed) =>
+    seed.code === "HEIGHT" ? [seed.code, BMI_SERIES_CODE] : [seed.code],
+  ).map((code, index) => [code, index]),
 );
 
 function compareSeries(a: ObservationSeries, b: ObservationSeries): number {
-  const byCategory = OBSERVATION_CATEGORIES.indexOf(a.category) - OBSERVATION_CATEGORIES.indexOf(b.category);
+  const byCategory =
+    OBSERVATION_CATEGORIES.indexOf(a.category) - OBSERVATION_CATEGORIES.indexOf(b.category);
   if (byCategory !== 0) {
     return byCategory;
   }
-  const byCatalog = (CODE_ORDER.get(a.code) ?? Number.MAX_SAFE_INTEGER) - (CODE_ORDER.get(b.code) ?? Number.MAX_SAFE_INTEGER);
+  const byCatalog =
+    (CODE_ORDER.get(a.code) ?? Number.MAX_SAFE_INTEGER) -
+    (CODE_ORDER.get(b.code) ?? Number.MAX_SAFE_INTEGER);
   return byCatalog !== 0 ? byCatalog : a.displayPt.localeCompare(b.displayPt, "pt-BR");
 }
 
-function rangeOf(low: number | null, high: number | null, text: string | null): ObservationReferenceRange | null {
+function rangeOf(
+  low: number | null,
+  high: number | null,
+  text: string | null,
+): ObservationReferenceRange | null {
   return low === null && high === null && text === null ? null : { low, high, text };
 }
 
@@ -106,7 +115,10 @@ function rangeOf(low: number | null, high: number | null, text: string | null): 
  * The BMI of each weight, with the height measured last at or before it (else the first height
  * after it: an adult's height barely changes). Same rounding as the vital signs card.
  */
-function bmiSeries(weight: ObservationSeries | undefined, height: ObservationSeries | undefined): ObservationSeries | null {
+function bmiSeries(
+  weight: ObservationSeries | undefined,
+  height: ObservationSeries | undefined,
+): ObservationSeries | null {
   if (weight === undefined || height === undefined) {
     return null;
   }
@@ -114,7 +126,9 @@ function bmiSeries(weight: ObservationSeries | undefined, height: ObservationSer
   const points: ObservationPoint[] = [];
   for (const point of weight.points) {
     const heightPoint =
-      heights.findLast((candidate) => candidate.measuredAt.getTime() <= point.measuredAt.getTime()) ?? heights[0];
+      heights.findLast(
+        (candidate) => candidate.measuredAt.getTime() <= point.measuredAt.getTime(),
+      ) ?? heights[0];
     const bmi = bodyMassIndex(point.value, heightPoint?.value);
     if (bmi === null) {
       continue;
@@ -170,7 +184,12 @@ export async function selectObservationSeries(
     eq(observations.patientId, chart.patientId),
     // A retraction has no value: it removes the row it supersedes and is no point itself.
     sql`num_nonnulls(${observations.value}, ${observations.valueText}, ${observations.valueCode}, ${observations.valueDate}) > 0`,
-    notExists(tx.select({ id: correction.id }).from(correction).where(eq(correction.supersedesId, observations.id))),
+    notExists(
+      tx
+        .select({ id: correction.id })
+        .from(correction)
+        .where(eq(correction.supersedesId, observations.id)),
+    ),
   ];
   if (storedCodes !== undefined) {
     conditions.push(inArray(observations.code, [...storedCodes]));
@@ -219,7 +238,14 @@ export async function selectObservationSeries(
     .where(and(...conditions))
     .orderBy(asc(observations.code), asc(observations.measuredAt), asc(observations.createdAt));
 
-  const byCode = new Map<string, { series: Omit<ObservationSeries, "points" | "referenceRange">; defaultRange: ObservationReferenceRange | null; points: ObservationPoint[] }>();
+  const byCode = new Map<
+    string,
+    {
+      series: Omit<ObservationSeries, "points" | "referenceRange">;
+      defaultRange: ObservationReferenceRange | null;
+      points: ObservationPoint[];
+    }
+  >();
   for (const row of rows) {
     let entry = byCode.get(row.code);
     if (entry === undefined) {
@@ -233,7 +259,11 @@ export async function selectObservationSeries(
           decimals: row.decimals,
           derived: false,
         },
-        defaultRange: rangeOf(row.defaultReferenceLow, row.defaultReferenceHigh, row.defaultReferenceText),
+        defaultRange: rangeOf(
+          row.defaultReferenceLow,
+          row.defaultReferenceHigh,
+          row.defaultReferenceText,
+        ),
         points: [],
       };
       byCode.set(row.code, entry);
@@ -257,11 +287,16 @@ export async function selectObservationSeries(
     });
   }
 
-  const stored: ObservationSeries[] = [...byCode.values()].map(({ series, defaultRange, points }) => {
-    const latest = points.at(-1);
-    const snapshot = latest === undefined ? null : rangeOf(latest.referenceLow, latest.referenceHigh, latest.referenceText);
-    return { ...series, referenceRange: snapshot ?? defaultRange, points };
-  });
+  const stored: ObservationSeries[] = [...byCode.values()].map(
+    ({ series, defaultRange, points }) => {
+      const latest = points.at(-1);
+      const snapshot =
+        latest === undefined
+          ? null
+          : rangeOf(latest.referenceLow, latest.referenceHigh, latest.referenceText);
+      return { ...series, referenceRange: snapshot ?? defaultRange, points };
+    },
+  );
   const bmi =
     options.codes === undefined || options.codes.includes(BMI_SERIES_CODE)
       ? bmiSeries(
@@ -270,7 +305,8 @@ export async function selectObservationSeries(
         )
       : null;
   const requested = options.codes;
-  const returned = requested === undefined ? stored : stored.filter((series) => requested.includes(series.code));
+  const returned =
+    requested === undefined ? stored : stored.filter((series) => requested.includes(series.code));
   return (bmi === null ? returned : [...returned, bmi]).sort(compareSeries);
 }
 

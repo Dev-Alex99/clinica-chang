@@ -21,12 +21,18 @@ import type {
 
 /** Client calls of allergen immunotherapy (spec 04, D7); every answer is parsed, never cast. */
 
-export type ApiResult<T> = { readonly ok: true; readonly data: T } | { readonly ok: false; readonly message: string };
+export type ApiResult<T> =
+  { readonly ok: true; readonly data: T } | { readonly ok: false; readonly message: string };
 
 const UNEXPECTED = "Resposta inesperada do servidor.";
 const NETWORK = "Falha de comunicação com o servidor.";
 
-async function call<T>(url: string, init: RequestInit, schema: z.ZodType<T>, fallback: string): Promise<ApiResult<T>> {
+async function call<T>(
+  url: string,
+  init: RequestInit,
+  schema: z.ZodType<T>,
+  fallback: string,
+): Promise<ApiResult<T>> {
   try {
     const response = await apiFetch(url, {
       credentials: "same-origin",
@@ -48,7 +54,12 @@ async function call<T>(url: string, init: RequestInit, schema: z.ZodType<T>, fal
   }
 }
 
-function post<T>(url: string, body: unknown, schema: z.ZodType<T>, fallback: string): Promise<ApiResult<T>> {
+function post<T>(
+  url: string,
+  body: unknown,
+  schema: z.ZodType<T>,
+  fallback: string,
+): Promise<ApiResult<T>> {
   return call(url, { method: "POST", body: JSON.stringify(body) }, schema, fallback);
 }
 
@@ -61,7 +72,9 @@ export function fetchOwnObservations(): Promise<ApiResult<ImmunotherapyObservati
   );
 }
 
-export function fetchPatientCourses(patientId: string): Promise<ApiResult<{ courses: ImmunotherapyCourseView[] }>> {
+export function fetchPatientCourses(
+  patientId: string,
+): Promise<ApiResult<{ courses: ImmunotherapyCourseView[] }>> {
   return call(
     `/api/v1/patients/${encodeURIComponent(patientId)}/immunotherapy-courses`,
     { method: "GET" },
@@ -70,7 +83,9 @@ export function fetchPatientCourses(patientId: string): Promise<ApiResult<{ cour
   );
 }
 
-export function fetchEncounterImmunotherapy(encounterId: string): Promise<ApiResult<EncounterImmunotherapy>> {
+export function fetchEncounterImmunotherapy(
+  encounterId: string,
+): Promise<ApiResult<EncounterImmunotherapy>> {
   return call(
     `/api/v1/encounters/${encodeURIComponent(encounterId)}/immunotherapy`,
     { method: "GET" },
@@ -79,7 +94,10 @@ export function fetchEncounterImmunotherapy(encounterId: string): Promise<ApiRes
   );
 }
 
-export function startCourse(patientId: string, input: StartImmunotherapyCourseInput): Promise<ApiResult<ImmunotherapyCourseView>> {
+export function startCourse(
+  patientId: string,
+  input: StartImmunotherapyCourseInput,
+): Promise<ApiResult<ImmunotherapyCourseView>> {
   return post(
     `/api/v1/patients/${encodeURIComponent(patientId)}/immunotherapy-courses`,
     input,
@@ -88,7 +106,10 @@ export function startCourse(patientId: string, input: StartImmunotherapyCourseIn
   );
 }
 
-export function updateCourse(courseId: string, input: UpdateImmunotherapyCourseInput): Promise<ApiResult<ImmunotherapyCourseView>> {
+export function updateCourse(
+  courseId: string,
+  input: UpdateImmunotherapyCourseInput,
+): Promise<ApiResult<ImmunotherapyCourseView>> {
   return call(
     `/api/v1/immunotherapy-courses/${encodeURIComponent(courseId)}`,
     { method: "PATCH", body: JSON.stringify(input) },
@@ -97,7 +118,10 @@ export function updateCourse(courseId: string, input: UpdateImmunotherapyCourseI
   );
 }
 
-export function recordDose(courseId: string, input: RecordImmunotherapyDoseInput): Promise<ApiResult<ImmunotherapyDoseView>> {
+export function recordDose(
+  courseId: string,
+  input: RecordImmunotherapyDoseInput,
+): Promise<ApiResult<ImmunotherapyDoseView>> {
   return post(
     `/api/v1/immunotherapy-courses/${encodeURIComponent(courseId)}/doses`,
     input,
@@ -106,7 +130,10 @@ export function recordDose(courseId: string, input: RecordImmunotherapyDoseInput
   );
 }
 
-export function recordReaction(doseId: string, input: RecordImmunotherapyReactionInput): Promise<ApiResult<ImmunotherapyDoseView>> {
+export function recordReaction(
+  doseId: string,
+  input: RecordImmunotherapyReactionInput,
+): Promise<ApiResult<ImmunotherapyDoseView>> {
   return post(
     `/api/v1/immunotherapy-doses/${encodeURIComponent(doseId)}/reaction`,
     input,
@@ -119,14 +146,18 @@ const BAHIA_TIMEZONE = "America/Bahia";
 
 /** `HH:MM` in the clinic's time zone. */
 export function formatClinicTime(iso: string): string {
-  return new Intl.DateTimeFormat("pt-BR", { timeZone: BAHIA_TIMEZONE, hour: "2-digit", minute: "2-digit" }).format(
-    new Date(iso),
-  );
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: BAHIA_TIMEZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(iso));
 }
 
 /** `DD/MM/AAAA` of a `YYYY-MM-DD` clinic date. */
 export function formatClinicDate(isoDate: string): string {
-  return new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(new Date(`${isoDate}T12:00:00.000Z`));
+  return new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format(
+    new Date(`${isoDate}T12:00:00.000Z`),
+  );
 }
 
 const TICK_MS = 15_000;

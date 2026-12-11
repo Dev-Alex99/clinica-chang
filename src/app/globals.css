@@ -22,9 +22,9 @@
   --color-brand-teal: var(--brand-teal);
   --color-surface-page: var(--surface-page);
   --color-surface-card: var(--surface-card);
-  --font-sans: var(--font-plus-jakarta-sans), ui-sans-serif, system-ui,
-    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
-    Arial, sans-serif;
+  --font-sans:
+    var(--font-plus-jakarta-sans), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 @layer base {

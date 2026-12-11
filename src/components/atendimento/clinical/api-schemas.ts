@@ -373,7 +373,9 @@ export type ClinicalDocumentPayloadDto = z.infer<typeof clinicalDocumentPayloadD
 export type ClinicalDocumentDto = z.infer<typeof clinicalDocumentDtoSchema>;
 export type ClinicalTemplateListItemDto = z.infer<typeof clinicalTemplateDtoSchema>;
 /** A template whose content fits its category, the only kind a form may apply. */
-export type ClinicalTemplateDto = ClinicalTemplateListItemDto & { readonly content: Record<string, unknown> };
+export type ClinicalTemplateDto = ClinicalTemplateListItemDto & {
+  readonly content: Record<string, unknown>;
+};
 export type ConsentTermDto = z.infer<typeof consentTermDtoSchema>;
 export type CatalogSpecialtyOption = z.infer<
   typeof catalogSpecialtiesResponseSchema

@@ -8,7 +8,11 @@ import type { FormDefinition } from "./form-definition";
  * Every published form definition (spec 04, D5; ADR 0005), old versions included: a prontuário
  * keeps the version it was created with, and signed ones are read and exported with it.
  */
-export const FORM_DEFINITIONS: readonly FormDefinition[] = [GENERAL_MEDICINE_V2, GYNECOLOGY_OBSTETRICS_V1, PEDIATRICS_V1];
+export const FORM_DEFINITIONS: readonly FormDefinition[] = [
+  GENERAL_MEDICINE_V2,
+  GYNECOLOGY_OBSTETRICS_V1,
+  PEDIATRICS_V1,
+];
 
 /**
  * The version a new prontuário of each form takes. A form missing here still uses its
@@ -23,6 +27,8 @@ export const CURRENT_FORM_DEFINITIONS: Readonly<Partial<Record<MedicalFormKey, F
 /** The definition a payload version was written with, or `null` for one not written by the form engine. */
 export function formDefinitionFor(specialty: string, schemaVersion: number): FormDefinition | null {
   return (
-    FORM_DEFINITIONS.find((definition) => definition.key === specialty && definition.version === schemaVersion) ?? null
+    FORM_DEFINITIONS.find(
+      (definition) => definition.key === specialty && definition.version === schemaVersion,
+    ) ?? null
   );
 }

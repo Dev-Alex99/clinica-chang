@@ -73,7 +73,12 @@ interface TriageFormDialogProps {
  * keyboard alone. Fields follow the reading order, take decimal input ("38,2") and `Ctrl+Enter`
  * saves from any of them. Head circumference appears only for patients under two.
  */
-export function TriageFormDialog({ encounterId, patientDisplayName, onClose, onSaved }: TriageFormDialogProps) {
+export function TriageFormDialog({
+  encounterId,
+  patientDisplayName,
+  onClose,
+  onSaved,
+}: TriageFormDialogProps) {
   const idPrefix = useId();
   const [chiefComplaint, setChiefComplaint] = useState("");
   const [texts, setTexts] = useState<VitalTexts>({});
@@ -105,7 +110,9 @@ export function TriageFormDialog({ encounterId, patientDisplayName, onClose, onS
     };
   }, [encounterId]);
 
-  const codes = VITAL_SIGN_CODES.filter((code) => code !== "HEAD_CIRCUMFERENCE" || asksHeadCircumference);
+  const codes = VITAL_SIGN_CODES.filter(
+    (code) => code !== "HEAD_CIRCUMFERENCE" || asksHeadCircumference,
+  );
 
   async function save(): Promise<void> {
     if (isSaving) {
@@ -123,7 +130,10 @@ export function TriageFormDialog({ encounterId, patientDisplayName, onClose, onS
     }
     setError(null);
     setIsSaving(true);
-    const result = await saveEncounterTriage(encounterId, { chiefComplaint: complaint, vitalSigns: parsed.values });
+    const result = await saveEncounterTriage(encounterId, {
+      chiefComplaint: complaint,
+      vitalSigns: parsed.values,
+    });
     setIsSaving(false);
     if (result.ok) {
       onSaved(result.data);
@@ -145,7 +155,12 @@ export function TriageFormDialog({ encounterId, patientDisplayName, onClose, onS
   }
 
   return (
-    <ModalDialog labelledBy={`${idPrefix}-title`} onClose={onClose} busy={isSaving} className="max-w-xl rounded-2xl border-[#C3E7EC] p-4">
+    <ModalDialog
+      labelledBy={`${idPrefix}-title`}
+      onClose={onClose}
+      busy={isSaving}
+      className="max-w-xl rounded-2xl border-[#C3E7EC] p-4"
+    >
       <form
         ref={formRef}
         onSubmit={handleSubmit}
@@ -160,11 +175,16 @@ export function TriageFormDialog({ encounterId, patientDisplayName, onClose, onS
           <h2 id={`${idPrefix}-title`} className="text-sm font-bold text-[#263547]">
             Triagem — {patientDisplayName}
           </h2>
-          <p className="text-[11px] text-slate-500">Ctrl+Enter salva. Os valores alterados ficam registrados como correção.</p>
+          <p className="text-[11px] text-slate-500">
+            Ctrl+Enter salva. Os valores alterados ficam registrados como correção.
+          </p>
         </div>
 
         <div>
-          <label htmlFor={`${idPrefix}-complaint`} className="mb-1 block text-[11px] font-semibold text-[#263547]">
+          <label
+            htmlFor={`${idPrefix}-complaint`}
+            className="mb-1 block text-[11px] font-semibold text-[#263547]"
+          >
             {CHIEF_COMPLAINT_LABEL}
           </label>
           <textarea
@@ -185,7 +205,10 @@ export function TriageFormDialog({ encounterId, patientDisplayName, onClose, onS
             const inputId = `${idPrefix}-${definition.field}`;
             return (
               <div key={code}>
-                <label htmlFor={inputId} className="mb-1 block text-[11px] font-semibold text-[#263547]">
+                <label
+                  htmlFor={inputId}
+                  className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                >
                   {definition.labelPt}
                 </label>
                 <input
@@ -206,7 +229,10 @@ export function TriageFormDialog({ encounterId, patientDisplayName, onClose, onS
         </div>
 
         {error !== null && (
-          <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900">
+          <p
+            role="alert"
+            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900"
+          >
             {error}
           </p>
         )}

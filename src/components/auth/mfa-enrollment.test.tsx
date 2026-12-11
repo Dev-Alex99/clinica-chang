@@ -8,7 +8,10 @@ const VALID_CODE = "246810";
 const RECOVERY_CODES = Array.from({ length: 10 }, (_, index) => `AB${index}C-DEFG-HJKM-NPQR`);
 
 function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
 }
 
 /** In-memory stand-in for `/api/auth/mfa/setup` and `/api/auth/mfa/enable`. */
@@ -20,12 +23,17 @@ function fakeMfaApi() {
       return jsonResponse({
         enrollment: {
           secret: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
-          otpauthUri: "otpauth://totp/Cl%C3%ADnica%20Chang:ana?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+          otpauthUri:
+            "otpauth://totp/Cl%C3%ADnica%20Chang:ana?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
           qrCodeDataUrl: "data:image/png;base64,iVBORw0KGgo=",
         },
       });
     }
-    if (url === "/api/auth/mfa/enable" && init?.method === "POST" && typeof init.body === "string") {
+    if (
+      url === "/api/auth/mfa/enable" &&
+      init?.method === "POST" &&
+      typeof init.body === "string"
+    ) {
       const body = z.object({ code: z.string() }).parse(JSON.parse(init.body));
       enableBodies.push(body);
       return body.code === VALID_CODE
@@ -47,7 +55,9 @@ describe("MfaEnrollment", () => {
 
     await user.click(screen.getByRole("button", { name: "Configurar aplicativo autenticador" }));
     expect(
-      await screen.findByRole("img", { name: "QR code para adicionar a conta ao aplicativo autenticador" }),
+      await screen.findByRole("img", {
+        name: "QR code para adicionar a conta ao aplicativo autenticador",
+      }),
     ).toBeDefined();
     expect(screen.getByLabelText("Chave de configuração").textContent).toBe(
       "JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP",
@@ -69,7 +79,11 @@ describe("MfaEnrollment", () => {
     await user.click(finish);
     expect(onFinished).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("checkbox", { name: "Guardei meus códigos de recuperação em local seguro." }));
+    await user.click(
+      screen.getByRole("checkbox", {
+        name: "Guardei meus códigos de recuperação em local seguro.",
+      }),
+    );
     await user.click(finish);
     expect(onFinished).toHaveBeenCalledTimes(1);
   });
@@ -83,7 +97,9 @@ describe("MfaEnrollment", () => {
     await user.type(await screen.findByRole("textbox", { name: /Código de 6 dígitos/ }), "12a");
     await user.click(screen.getByRole("button", { name: "Ativar verificação em duas etapas" }));
 
-    expect(screen.getByRole("alert").textContent).toBe("Digite o código de 6 dígitos exibido no aplicativo.");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Digite o código de 6 dígitos exibido no aplicativo.",
+    );
     expect(api.enableBodies).toEqual([]);
   });
 });

@@ -37,7 +37,8 @@ export const ABDOMEN_TOTAL_V2: UltrasoundExamDefinition = {
     {
       id: "aorta",
       labelPt: "Aorta e Retroperitônio",
-      normalPhrasePt: "Aorta abdominal de calibre normal. Retroperitônio sem linfonodomegalias caracterizáveis.",
+      normalPhrasePt:
+        "Aorta abdominal de calibre normal. Retroperitônio sem linfonodomegalias caracterizáveis.",
       alternativePhrasesPt: [
         "Dilatação aneurismática da aorta abdominal infrarrenal (calibre ≥ 3,0 cm).",
         "Ateromatose parietal da aorta abdominal.",
@@ -48,7 +49,11 @@ export const ABDOMEN_TOTAL_V2: UltrasoundExamDefinition = {
       id: "peritoneal_cavity",
       labelPt: "Cavidade Peritoneal",
       normalPhrasePt: "Ausência de líquido livre na cavidade peritoneal.",
-      alternativePhrasesPt: ["Pequena quantidade de líquido livre na cavidade peritoneal.", "Ascite moderada.", "Ascite volumosa."],
+      alternativePhrasesPt: [
+        "Pequena quantidade de líquido livre na cavidade peritoneal.",
+        "Ascite moderada.",
+        "Ascite volumosa.",
+      ],
     },
   ],
   groups: [],

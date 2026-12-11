@@ -19,48 +19,48 @@ interface TvDeviceByIdRouteContext {
   readonly params: Promise<{ readonly id: string }>;
 }
 
-export const DELETE = apiHandler("DELETE /api/v1/tv-devices/[id]", async (
-  request: NextRequest,
-  context: TvDeviceByIdRouteContext,
-): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
-
-  try {
-    const { id } = await context.params;
-    const clientMeta = extractRequestClientMetadata(request.headers);
-    const revoked = await revokeTvDevice(scope, actor, id, clientMeta);
-    return jsonResponse({ data: revoked }, 200);
-  } catch (error: unknown) {
-    if (error instanceof AuthorizationError) {
-      return jsonResponse(
-        { error: { code: error.code, message: error.userMessagePtBr } },
-        error.statusCode,
-      );
+export const DELETE = apiHandler(
+  "DELETE /api/v1/tv-devices/[id]",
+  async (request: NextRequest, context: TvDeviceByIdRouteContext): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
     }
+    const { actor, scope } = tenant;
 
-    if (error instanceof TvDeviceNotFoundError) {
-      return jsonResponse(
-        { error: { code: error.code, message: error.userMessagePtBr } },
-        error.statusCode,
-      );
-    }
+    try {
+      const { id } = await context.params;
+      const clientMeta = extractRequestClientMetadata(request.headers);
+      const revoked = await revokeTvDevice(scope, actor, id, clientMeta);
+      return jsonResponse({ data: revoked }, 200);
+    } catch (error: unknown) {
+      if (error instanceof AuthorizationError) {
+        return jsonResponse(
+          { error: { code: error.code, message: error.userMessagePtBr } },
+          error.statusCode,
+        );
+      }
 
-    if (error instanceof ZodError) {
-      return jsonResponse(
-        {
-          error: {
-            code: "VALIDATION_ERROR",
-            message: "Identificador de dispositivo inválido.",
+      if (error instanceof TvDeviceNotFoundError) {
+        return jsonResponse(
+          { error: { code: error.code, message: error.userMessagePtBr } },
+          error.statusCode,
+        );
+      }
+
+      if (error instanceof ZodError) {
+        return jsonResponse(
+          {
+            error: {
+              code: "VALIDATION_ERROR",
+              message: "Identificador de dispositivo inválido.",
+            },
           },
-        },
-        422,
-      );
-    }
+          422,
+        );
+      }
 
-    throw error;
-  }
-});
+      throw error;
+    }
+  },
+);

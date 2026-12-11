@@ -21,29 +21,43 @@ interface CopyForwardSourceRouteContext {
 }
 
 /** The copyable sections of the patient's last signed consultation, or `data: null` (spec 03, D7). */
-export const GET = apiHandler("GET /api/v1/clinical-records/[id]/copy-forward-source", async (request: NextRequest, context: CopyForwardSourceRouteContext): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
+export const GET = apiHandler(
+  "GET /api/v1/clinical-records/[id]/copy-forward-source",
+  async (request: NextRequest, context: CopyForwardSourceRouteContext): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
+    }
+    const { actor, scope } = tenant;
 
-  try {
-    const { id } = await context.params;
-    const source = await getCopyForwardSource(scope, actor, id, extractRequestClientMetadata(request.headers));
-    return jsonResponse({ data: source }, 200);
-  } catch (error: unknown) {
-    if (
-      error instanceof AuthorizationError ||
-      error instanceof ChartAccessReasonRequiredError ||
-      error instanceof ClinicalRecordNotFoundError ||
-      error instanceof PatientNotFoundError
-    ) {
-      return jsonResponse({ error: { code: error.code, message: error.userMessagePtBr } }, error.statusCode);
+    try {
+      const { id } = await context.params;
+      const source = await getCopyForwardSource(
+        scope,
+        actor,
+        id,
+        extractRequestClientMetadata(request.headers),
+      );
+      return jsonResponse({ data: source }, 200);
+    } catch (error: unknown) {
+      if (
+        error instanceof AuthorizationError ||
+        error instanceof ChartAccessReasonRequiredError ||
+        error instanceof ClinicalRecordNotFoundError ||
+        error instanceof PatientNotFoundError
+      ) {
+        return jsonResponse(
+          { error: { code: error.code, message: error.userMessagePtBr } },
+          error.statusCode,
+        );
+      }
+      if (error instanceof ZodError) {
+        return jsonResponse(
+          { error: { code: "VALIDATION_ERROR", message: "Dados inválidos." } },
+          422,
+        );
+      }
+      throw error;
     }
-    if (error instanceof ZodError) {
-      return jsonResponse({ error: { code: "VALIDATION_ERROR", message: "Dados inválidos." } }, 422);
-    }
-    throw error;
-  }
-});
+  },
+);

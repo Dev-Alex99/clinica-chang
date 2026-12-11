@@ -37,7 +37,9 @@ const DEFINER_ROUTINES_SQL = `
  * (no BYPASSRLS) or is a superuser (the migrations must run as the dedicated owner instead).
  * Empty means every definer routine runs with the owner's rights as designed.
  */
-export async function findDefinerOwnershipViolations(client: ClientBase): Promise<DefinerOwnershipViolation[]> {
+export async function findDefinerOwnershipViolations(
+  client: ClientBase,
+): Promise<DefinerOwnershipViolation[]> {
   const { rows } = await client.query<DefinerRow>(DEFINER_ROUTINES_SQL);
   const violations: DefinerOwnershipViolation[] = [];
   for (const row of rows) {

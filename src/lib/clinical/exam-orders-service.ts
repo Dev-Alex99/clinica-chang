@@ -10,10 +10,7 @@ import {
   users,
 } from "@/db/schema";
 import type { ExamOrder } from "@/db/schema";
-import {
-  EXAM_ORDER_STATUSES,
-  EXAM_RESULT_CLASSIFICATIONS,
-} from "@/db/schema/enums";
+import { EXAM_ORDER_STATUSES, EXAM_RESULT_CLASSIFICATIONS } from "@/db/schema/enums";
 import { generateUuidV7 } from "@/db/uuid";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
@@ -45,11 +42,7 @@ const optionalNullableText = (maxLength: number) =>
 
 const optionalNullableIsoDateSchema = z.preprocess(
   normalizeOptionalText,
-  z
-    .string()
-    .regex(ISO_DATE_REGEX, "Data deve estar no formato AAAA-MM-DD.")
-    .nullable()
-    .optional(),
+  z.string().regex(ISO_DATE_REGEX, "Data deve estar no formato AAAA-MM-DD.").nullable().optional(),
 );
 
 const optionalNullableUuidSchema = z.preprocess(
@@ -57,9 +50,7 @@ const optionalNullableUuidSchema = z.preprocess(
   z.string().uuid("Identificador inválido.").nullable().optional(),
 );
 
-export const examOrderIdParamSchema = z
-  .string()
-  .uuid("Identificador do pedido de exame inválido.");
+export const examOrderIdParamSchema = z.string().uuid("Identificador do pedido de exame inválido.");
 
 export const listExamOrdersQuerySchema = z.object({
   patientId: patientIdParamSchema,
@@ -151,7 +142,6 @@ function isDoctorWithActiveCrm(actor: AuthActor): boolean {
   return hasRole(actor, "DOCTOR") && hasActiveCouncil(actor, "CRM");
 }
 
-
 function isReceptionOnlyActor(actor: AuthActor): boolean {
   return !isDoctorWithActiveCrm(actor) && hasRole(actor, "SECRETARY");
 }
@@ -189,9 +179,7 @@ async function loadExamOrderDetail(
   }
 
   const resultAttachment: ExamOrderAttachmentMetadata | null =
-    row.attachmentId !== null &&
-    row.attachmentFileName !== null &&
-    row.attachmentMimeType !== null
+    row.attachmentId !== null && row.attachmentFileName !== null && row.attachmentMimeType !== null
       ? {
           id: row.attachmentId,
           fileName: row.attachmentFileName,
@@ -360,9 +348,7 @@ export async function createExamOrder(
         .limit(1);
 
       if (sourceDocument === undefined || sourceDocument.patientId !== parsed.patientId) {
-        throw new ClinicalValidationError(
-          "Documento de origem não encontrado para este paciente.",
-        );
+        throw new ClinicalValidationError("Documento de origem não encontrado para este paciente.");
       }
     }
 
@@ -451,8 +437,7 @@ export async function updateExamOrder(
         actorId: actor.userId,
         resource: "medical_documents",
         action: "update",
-        userMessagePtBr:
-          "A recepção pode apenas anexar o PDF de resultado de exame recebido.",
+        userMessagePtBr: "A recepção pode apenas anexar o PDF de resultado de exame recebido.",
       });
     }
 
@@ -495,9 +480,7 @@ export async function updateExamOrder(
         .limit(1);
 
       if (attachment === undefined || attachment.patientId !== existing.patientId) {
-        throw new ClinicalValidationError(
-          "Anexo de resultado não encontrado para este paciente.",
-        );
+        throw new ClinicalValidationError("Anexo de resultado não encontrado para este paciente.");
       }
     }
 

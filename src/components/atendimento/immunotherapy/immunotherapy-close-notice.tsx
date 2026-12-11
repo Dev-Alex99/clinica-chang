@@ -2,16 +2,25 @@
 
 import type { EncounterImmunotherapy } from "@/lib/immunotherapy/immunotherapy-schemas";
 import { followUpDaysUntil } from "@/lib/immunotherapy/immunotherapy-schedule";
-import { fetchEncounterImmunotherapy, formatClinicDate, formatClinicTime } from "./immunotherapy-api";
+import {
+  fetchEncounterImmunotherapy,
+  formatClinicDate,
+  formatClinicTime,
+} from "./immunotherapy-api";
 
 /** The encounter's immunotherapy for the close, or `null` when it did not load (it never blocks). */
-export async function loadCloseImmunotherapy(encounterId: string): Promise<EncounterImmunotherapy | null> {
+export async function loadCloseImmunotherapy(
+  encounterId: string,
+): Promise<EncounterImmunotherapy | null> {
   const result = await fetchEncounterImmunotherapy(encounterId);
   return result.ok ? result.data : null;
 }
 
 /** Days until the next application, the return the close proposes when the prontuário names none. */
-export function immunotherapyFollowUpDays(immunotherapy: EncounterImmunotherapy | null, now: Date): number | null {
+export function immunotherapyFollowUpDays(
+  immunotherapy: EncounterImmunotherapy | null,
+  now: Date,
+): number | null {
   if (immunotherapy === null || immunotherapy.nextDoseDate === null) {
     return null;
   }
@@ -28,12 +37,20 @@ export interface ImmunotherapyCloseNoticeProps {
  * patient stays "Em observação" on the doctor's home until the reaction is recorded.
  */
 export function ImmunotherapyCloseNotice({ immunotherapy }: ImmunotherapyCloseNoticeProps) {
-  if (immunotherapy === null || (immunotherapy.pendingReactions.length === 0 && immunotherapy.nextDoseDate === null)) {
+  if (
+    immunotherapy === null ||
+    (immunotherapy.pendingReactions.length === 0 && immunotherapy.nextDoseDate === null)
+  ) {
     return null;
   }
   const now = Date.now();
-  const running = immunotherapy.pendingReactions.filter((dose) => Date.parse(dose.observationEndsAt) > now);
-  const lastEnd = running.map((dose) => dose.observationEndsAt).sort().at(-1);
+  const running = immunotherapy.pendingReactions.filter(
+    (dose) => Date.parse(dose.observationEndsAt) > now,
+  );
+  const lastEnd = running
+    .map((dose) => dose.observationEndsAt)
+    .sort()
+    .at(-1);
   return (
     <div className="space-y-1.5">
       {immunotherapy.pendingReactions.length > 0 && (
@@ -54,7 +71,9 @@ export function ImmunotherapyCloseNotice({ immunotherapy }: ImmunotherapyCloseNo
         </div>
       )}
       {immunotherapy.nextDoseDate !== null && (
-        <p className="text-xs text-[#263547]">Próxima aplicação de imunoterapia: {formatClinicDate(immunotherapy.nextDoseDate)}</p>
+        <p className="text-xs text-[#263547]">
+          Próxima aplicação de imunoterapia: {formatClinicDate(immunotherapy.nextDoseDate)}
+        </p>
       )}
     </div>
   );

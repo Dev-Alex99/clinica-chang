@@ -1,12 +1,7 @@
 import { and, asc, eq, gte, lte } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { z } from "zod";
-import {
-  professionals,
-  SCHEDULE_BLOCK_TYPES,
-  scheduleBlocks,
-  users,
-} from "@/db/schema";
+import { professionals, SCHEDULE_BLOCK_TYPES, scheduleBlocks, users } from "@/db/schema";
 import type { ScheduleBlockType } from "@/db/schema";
 import type { TenantScope } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
@@ -45,9 +40,7 @@ const dateOnlySchema = z
     message: "Data de calendário inválida.",
   });
 
-const timeHhMmSchema = z
-  .string()
-  .regex(TIME_HH_MM_REGEX, "Horário deve estar no formato HH:MM.");
+const timeHhMmSchema = z.string().regex(TIME_HH_MM_REGEX, "Horário deve estar no formato HH:MM.");
 
 function resolveActorRole(actor: AuthActor): string | null {
   return actor.activeRole ?? actor.roles[0] ?? null;
@@ -221,9 +214,7 @@ export async function listScheduleBlocks(
     id: row.id,
     professionalId: row.professionalId,
     professionalName:
-      row.professionalId === null
-        ? CLINIC_WIDE_LABEL_PT
-        : (row.professionalName ?? "Profissional"),
+      row.professionalId === null ? CLINIC_WIDE_LABEL_PT : (row.professionalName ?? "Profissional"),
     startDate: row.startDate,
     endDate: row.endDate,
     startTime: row.startTime,
@@ -347,10 +338,7 @@ export async function deleteScheduleBlock(
   const { id } = scheduleBlockEntryIdParamSchema.parse({ id: rawId });
 
   return scope.run(async (tx) => {
-    const [deleted] = await tx
-      .delete(scheduleBlocks)
-      .where(eq(scheduleBlocks.id, id))
-      .returning();
+    const [deleted] = await tx.delete(scheduleBlocks).where(eq(scheduleBlocks.id, id)).returning();
 
     if (deleted === undefined) {
       throw new CalendarScheduleBlockNotFoundError(id);

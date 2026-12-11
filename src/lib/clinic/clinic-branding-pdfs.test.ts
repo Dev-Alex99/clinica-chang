@@ -15,7 +15,12 @@ const SIGNATURE_PNG =
 /** The CNPJ clinic nº 1 prints; no other clinic's PDF may carry it. */
 const LEGACY_CNPJ = "51.534.778/0001-11";
 
-const patient = { fullName: "Maria Fernanda Souza", socialName: null, cpf: "52998224725", birthDate: "1990-05-14" };
+const patient = {
+  fullName: "Maria Fernanda Souza",
+  socialName: null,
+  cpf: "52998224725",
+  birthDate: "1990-05-14",
+};
 const professional = {
   fullName: "Dra. Helena Souza",
   signatureTitlePt: "Médica",
@@ -97,7 +102,10 @@ describe("every PDF carries the branding of the clinic that issues it (clinica_c
       clinic: brandingB,
       patient,
       professional,
-      payload: { body: "Tomar conforme orientação.", items: [{ medication: "Loratadina 10mg", frequency: "1x ao dia" }] },
+      payload: {
+        body: "Tomar conforme orientação.",
+        items: [{ medication: "Loratadina 10mg", frequency: "1x ao dia" }],
+      },
     });
 
     for (const pdf of [prescription, await receipt(brandingB), await consentTerm(brandingB)]) {
@@ -110,7 +118,10 @@ describe("every PDF carries the branding of the clinic that issues it (clinica_c
   });
 
   it("never fills a clinic's missing CNPJ with the CNPJ of clinic nº 1", async () => {
-    for (const pdf of [await receipt(brandingWithoutCnpj), await consentTerm(brandingWithoutCnpj)]) {
+    for (const pdf of [
+      await receipt(brandingWithoutCnpj),
+      await consentTerm(brandingWithoutCnpj),
+    ]) {
       expect(await extractPdfRawStreamText(pdf)).not.toContain(LEGACY_CNPJ);
     }
   });

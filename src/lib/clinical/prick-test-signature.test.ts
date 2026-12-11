@@ -13,11 +13,19 @@ import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { EncounterGraph, TestClinic, TestDatabases } from "@/test/test-clinic";
 import { ClinicalRecordImmutableError, ClinicalValidationError } from "./clinical-errors";
 import type { SpecialtyPayloadInput } from "./clinical-schemas";
-import { createClinicalRecord, getClinicalRecordById, signClinicalRecord, updateClinicalRecord } from "./clinical-service";
+import {
+  createClinicalRecord,
+  getClinicalRecordById,
+  signClinicalRecord,
+  updateClinicalRecord,
+} from "./clinical-service";
 import { listObservationSeries } from "./observation-series-service";
 import type { PrickTest } from "./prick-test";
 
-const CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-prick-test" };
+const CLIENT_META: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-prick-test",
+};
 
 function prickTest(overrides: Partial<PrickTest> = {}): PrickTest {
   return {
@@ -26,7 +34,12 @@ function prickTest(overrides: Partial<PrickTest> = {}): PrickTest {
     positiveControlMm: 6,
     negativeControlMm: 0,
     results: [
-      { allergen: "Dermatophagoides pteronyssinus", whealMm: 7, erythemaMm: 20, interpretation: null },
+      {
+        allergen: "Dermatophagoides pteronyssinus",
+        whealMm: 7,
+        erythemaMm: 20,
+        interpretation: null,
+      },
       { allergen: "Epitélio de gato", whealMm: 2, erythemaMm: 5, interpretation: null },
       { allergen: "Blomia tropicalis", whealMm: null, erythemaMm: null, interpretation: null },
     ],
@@ -60,13 +73,23 @@ describe("Prick test 2.0 at the signature (spec 04, D7; ticket 11)", () => {
       // A v1 draft is one saved before spec 04: no new record is created in v1 (review I12).
       return insertLegacyClinicalDraft(clinic.scope, encounterId, specialtyPayload);
     }
-    const record = await createClinicalRecord(clinic.scope, doctor, { encounterId, specialtyPayload }, CLIENT_META);
+    const record = await createClinicalRecord(
+      clinic.scope,
+      doctor,
+      { encounterId, specialtyPayload },
+      CLIENT_META,
+    );
     return record.id;
   }
 
   async function whealsOf(clinicalRecordId: string) {
     return databases.owner
-      .select({ code: observations.code, value: observations.value, unit: observations.unit, qualifier: observations.qualifier })
+      .select({
+        code: observations.code,
+        value: observations.value,
+        unit: observations.unit,
+        qualifier: observations.qualifier,
+      })
       .from(observations)
       .where(eq(observations.clinicalRecordId, clinicalRecordId))
       .orderBy(asc(observations.qualifier));
@@ -96,7 +119,9 @@ describe("Prick test 2.0 at the signature (spec 04, D7; ticket 11)", () => {
   it("refuses with 422 to sign a prick test with results but without its controls", async () => {
     const recordId = await newRecord(v2Payload(prickTest({ positiveControlMm: null })));
 
-    const refusal = await signClinicalRecord(clinic.scope, doctor, recordId, CLIENT_META).catch((error: unknown) => error);
+    const refusal = await signClinicalRecord(clinic.scope, doctor, recordId, CLIENT_META).catch(
+      (error: unknown) => error,
+    );
 
     expect(refusal).toBeInstanceOf(ClinicalValidationError);
     expect(refusal).toMatchObject({
@@ -125,7 +150,14 @@ describe("Prick test 2.0 at the signature (spec 04, D7; ticket 11)", () => {
       v2Payload(
         prickTest({
           negativeControlMm: 1,
-          results: [{ allergen: "Dermatophagoides pteronyssinus", whealMm: 4.5, erythemaMm: 12, interpretation: "EQUIVOCAL" }],
+          results: [
+            {
+              allergen: "Dermatophagoides pteronyssinus",
+              whealMm: 4.5,
+              erythemaMm: 12,
+              interpretation: "EQUIVOCAL",
+            },
+          ],
         }),
       ),
     );
@@ -154,7 +186,10 @@ describe("Prick test 2.0 at the signature (spec 04, D7; ticket 11)", () => {
     );
     const mites =
       series[0]?.points.filter(
-        (point) => point.id !== null && signedIds.has(point.id) && point.qualifier === "Dermatophagoides pteronyssinus",
+        (point) =>
+          point.id !== null &&
+          signedIds.has(point.id) &&
+          point.qualifier === "Dermatophagoides pteronyssinus",
       ) ?? [];
     expect(mites.map((point) => ({ value: point.value, unit: point.unit }))).toEqual([
       { value: 7, unit: "mm" },
@@ -184,7 +219,12 @@ describe("Prick test 2.0 at the signature (spec 04, D7; ticket 11)", () => {
       .where(eq(clinicalRecords.id, recordId));
     expect(stored?.schemaVersion).toBe("allergy_immunology_v1");
     expect(await whealsOf(recordId)).toEqual([]);
-    const exported = await exportPatientIntegralProntuarioPdf(clinic.scope, doctor, graph.patientId, CLIENT_META);
+    const exported = await exportPatientIntegralProntuarioPdf(
+      clinic.scope,
+      doctor,
+      graph.patientId,
+      CLIENT_META,
+    );
     expect(exported.pdfBytes.byteLength).toBeGreaterThan(0);
   });
 
@@ -194,7 +234,12 @@ describe("Prick test 2.0 at the signature (spec 04, D7; ticket 11)", () => {
     const [first, second] = await raceBehindLock({
       observer: databases.owner,
       open: inDatabase(databases.owner),
-      hold: (tx) => tx.select({ id: clinicalRecords.id }).from(clinicalRecords).where(eq(clinicalRecords.id, recordId)).for("update"),
+      hold: (tx) =>
+        tx
+          .select({ id: clinicalRecords.id })
+          .from(clinicalRecords)
+          .where(eq(clinicalRecords.id, recordId))
+          .for("update"),
       racers: [
         () => signClinicalRecord(clinic.scope, doctor, recordId, CLIENT_META),
         () => signClinicalRecord(clinic.scope, doctor, recordId, CLIENT_META),
@@ -212,7 +257,12 @@ describe("Prick test 2.0 at the signature (spec 04, D7; ticket 11)", () => {
     const [edited, signature] = await raceBehindLock({
       observer: databases.owner,
       open: inDatabase(databases.owner),
-      hold: (tx) => tx.select({ id: clinicalRecords.id }).from(clinicalRecords).where(eq(clinicalRecords.id, recordId)).for("update"),
+      hold: (tx) =>
+        tx
+          .select({ id: clinicalRecords.id })
+          .from(clinicalRecords)
+          .where(eq(clinicalRecords.id, recordId))
+          .for("update"),
       racers: [
         () =>
           updateClinicalRecord(

@@ -33,7 +33,10 @@ describe("table tenancy classification (clinica_chang_test)", () => {
       expect(violations.filter((violation) => violation.table === "tenancy_probe_bare")).toEqual([
         { table: "tenancy_probe_bare", problem: "missing clinic_id column" },
         { table: "tenancy_probe_bare", problem: "row-level security is disabled" },
-        { table: "tenancy_probe_bare", problem: "row-level security is not forced on the table owner" },
+        {
+          table: "tenancy_probe_bare",
+          problem: "row-level security is not forced on the table owner",
+        },
         { table: "tenancy_probe_bare", problem: "missing restrictive policy tenant_isolation" },
         { table: "tenancy_probe_bare", problem: "missing permissive policy tenant_rows" },
       ]);
@@ -55,7 +58,9 @@ describe("table tenancy classification (clinica_chang_test)", () => {
       await client.query(
         "CREATE POLICY tenant_isolation ON tenancy_probe_drift AS RESTRICTIVE USING (clinic_id IS NOT NULL)",
       );
-      await client.query("CREATE POLICY tenant_rows ON tenancy_probe_drift USING (true) WITH CHECK (true)");
+      await client.query(
+        "CREATE POLICY tenant_rows ON tenancy_probe_drift USING (true) WITH CHECK (true)",
+      );
 
       const problems = (await findTenancyViolations(client))
         .filter((violation) => violation.table === "tenancy_probe_drift")

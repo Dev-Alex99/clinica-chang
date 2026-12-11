@@ -1,7 +1,10 @@
 import type { AuthActor } from "@/lib/auth/roles";
 
 /** A physician with an active CRM, acting through the professional profile of one clinic. */
-export function doctorActor(fixture: { readonly userId: string; readonly professionalId: string }): AuthActor {
+export function doctorActor(fixture: {
+  readonly userId: string;
+  readonly professionalId: string;
+}): AuthActor {
   return {
     userId: fixture.userId,
     roles: ["DOCTOR"],
@@ -28,7 +31,10 @@ export function secretaryActor(userId: string): AuthActor {
 }
 
 /** A psychologist with an active CRP, acting through the professional profile of one clinic. */
-export function psychologistActor(fixture: { readonly userId: string; readonly professionalId: string }): AuthActor {
+export function psychologistActor(fixture: {
+  readonly userId: string;
+  readonly professionalId: string;
+}): AuthActor {
   return {
     userId: fixture.userId,
     roles: ["PSYCHOLOGIST"],
@@ -47,6 +53,9 @@ export function adminActor(userId: string): AuthActor {
 }
 
 /** An administrator who also practises with an active CRM. */
-export function adminDoctorActor(fixture: { readonly userId: string; readonly professionalId: string }): AuthActor {
+export function adminDoctorActor(fixture: {
+  readonly userId: string;
+  readonly professionalId: string;
+}): AuthActor {
   return { ...doctorActor(fixture), roles: ["ADMIN", "DOCTOR"], activeRole: "DOCTOR" };
 }

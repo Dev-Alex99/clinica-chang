@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { groupPrescriptionItems } from "./prescription-grouping";
 
-const SERTRALINE = { medication: "Cloridrato de Sertralina 50 mg (comprimido)", catalogId: "med-sertralina-50" };
+const SERTRALINE = {
+  medication: "Cloridrato de Sertralina 50 mg (comprimido)",
+  catalogId: "med-sertralina-50",
+};
 const DIPYRONE = { medication: "Dipirona Sódica 500 mg (comprimido)" };
 const LORATADINE = { medication: "Loratadina 10 mg" };
 const AMOXICILLIN = { medication: "Amoxicilina 500 mg (cápsula)" };
@@ -29,7 +32,12 @@ describe("groupPrescriptionItems (Portaria 344 / RDC 471 rules of spec 01, ticke
     expect(groupPrescriptionItems([DIPYRONE, CLONAZEPAM])).toEqual({
       groups: [{ category: "SIMPLE", itemIndexes: [0], carriesBody: true }],
       blocked: [
-        { itemIndex: 1, medication: CLONAZEPAM.medication, list: "B1", requiredForm: "NOTIFICACAO_RECEITA_B" },
+        {
+          itemIndex: 1,
+          medication: CLONAZEPAM.medication,
+          list: "B1",
+          requiredForm: "NOTIFICACAO_RECEITA_B",
+        },
       ],
     });
   });
@@ -42,12 +50,14 @@ describe("groupPrescriptionItems (Portaria 344 / RDC 471 rules of spec 01, ticke
   });
 
   it("derives an antimicrobial prescription from the general instructions or the doctor's mark", () => {
-    expect(groupPrescriptionItems([LORATADINE], { body: "Após a azitromicina, manter repouso." }).groups).toEqual([
-      { category: "ANTIMICROBIAL", itemIndexes: [0], carriesBody: true },
-    ]);
-    expect(groupPrescriptionItems([{ medication: "Antibiótico manipulado" }], { markAsAntimicrobial: true }).groups).toEqual([
-      { category: "ANTIMICROBIAL", itemIndexes: [0], carriesBody: true },
-    ]);
+    expect(
+      groupPrescriptionItems([LORATADINE], { body: "Após a azitromicina, manter repouso." }).groups,
+    ).toEqual([{ category: "ANTIMICROBIAL", itemIndexes: [0], carriesBody: true }]);
+    expect(
+      groupPrescriptionItems([{ medication: "Antibiótico manipulado" }], {
+        markAsAntimicrobial: true,
+      }).groups,
+    ).toEqual([{ category: "ANTIMICROBIAL", itemIndexes: [0], carriesBody: true }]);
   });
 
   it("issues a prescription of general instructions alone as one simple prescription", () => {

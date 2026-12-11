@@ -64,13 +64,23 @@ interface ComparableRange {
 
 function rangeKey(range: ComparableRange): string {
   const decimal = (value: number | null): string => (value === null ? "-" : value.toFixed(2));
-  return [range.biologicalSex ?? "-", range.ageFromDays ?? "-", range.ageToDays ?? "-", decimal(range.low), decimal(range.high), range.text ?? "-"].join("|");
+  return [
+    range.biologicalSex ?? "-",
+    range.ageFromDays ?? "-",
+    range.ageToDays ?? "-",
+    decimal(range.low),
+    decimal(range.high),
+    range.text ?? "-",
+  ].join("|");
 }
 
 function sameKeys(left: readonly string[], right: readonly string[]): boolean {
   const sortedLeft = [...left].sort();
   const sortedRight = [...right].sort();
-  return sortedLeft.length === sortedRight.length && sortedLeft.every((key, index) => key === sortedRight[index]);
+  return (
+    sortedLeft.length === sortedRight.length &&
+    sortedLeft.every((key, index) => key === sortedRight[index])
+  );
 }
 
 /** Inserts the new codes and updates the changed ones; refuses a value-type change of a code in use. */
@@ -110,7 +120,10 @@ async function syncCodes(tx: AppTransaction, seeds: readonly ObservationCodeSeed
 }
 
 /** Replaces the default ranges of the codes whose shipped ranges differ from the stored ones. */
-async function syncRanges(tx: AppTransaction, seeds: readonly ObservationCodeSeed[]): Promise<void> {
+async function syncRanges(
+  tx: AppTransaction,
+  seeds: readonly ObservationCodeSeed[],
+): Promise<void> {
   const withRanges = seeds.filter((seed) => seed.referenceRanges !== undefined);
   if (withRanges.length === 0) {
     return;
@@ -141,7 +154,8 @@ async function syncRanges(tx: AppTransaction, seeds: readonly ObservationCodeSee
     storedKeys.set(row.code, keys);
   }
   const changed = withRanges.filter(
-    (seed) => !sameKeys((seed.referenceRanges ?? []).map(rangeKey), storedKeys.get(seed.code) ?? []),
+    (seed) =>
+      !sameKeys((seed.referenceRanges ?? []).map(rangeKey), storedKeys.get(seed.code) ?? []),
   );
   if (changed.length === 0) {
     return;
@@ -169,14 +183,19 @@ async function syncRanges(tx: AppTransaction, seeds: readonly ObservationCodeSee
 }
 
 /** Inserts new panels, renames changed ones and replaces the members of panels whose list changed. */
-async function syncPanels(tx: AppTransaction, panels: readonly ObservationPanelSeed[]): Promise<void> {
+async function syncPanels(
+  tx: AppTransaction,
+  panels: readonly ObservationPanelSeed[],
+): Promise<void> {
   if (panels.length === 0) {
     return;
   }
   await lockObservationCatalog(tx);
   const incoming = sql`jsonb_to_recordset(${JSON.stringify(panels.map((panel) => ({ code: panel.code, display_pt: panel.displayPt })))}::jsonb)
     AS incoming(code varchar(40), display_pt varchar(200))`;
-  await tx.execute(sql`INSERT INTO observation_panels (code, display_pt) SELECT code, display_pt FROM ${incoming} ON CONFLICT (code) DO NOTHING`);
+  await tx.execute(
+    sql`INSERT INTO observation_panels (code, display_pt) SELECT code, display_pt FROM ${incoming} ON CONFLICT (code) DO NOTHING`,
+  );
   await tx.execute(sql`
     UPDATE observation_panels AS current SET display_pt = incoming.display_pt FROM ${incoming}
      WHERE current.code = incoming.code AND current.display_pt IS DISTINCT FROM incoming.display_pt`);
@@ -199,7 +218,10 @@ async function syncPanels(tx: AppTransaction, panels: readonly ObservationPanelS
   }
   const changed = panels.filter((panel) => {
     const members = storedMembers.get(panel.code) ?? [];
-    return members.length !== panel.members.length || panel.members.some((code, position) => members[position] !== code);
+    return (
+      members.length !== panel.members.length ||
+      panel.members.some((code, position) => members[position] !== code)
+    );
   });
   if (changed.length === 0) {
     return;
@@ -211,7 +233,13 @@ async function syncPanels(tx: AppTransaction, panels: readonly ObservationPanelS
     ),
   );
   await tx.insert(observationPanelMembers).values(
-    changed.flatMap((panel) => panel.members.map((observationCode, position) => ({ panelCode: panel.code, observationCode, position }))),
+    changed.flatMap((panel) =>
+      panel.members.map((observationCode, position) => ({
+        panelCode: panel.code,
+        observationCode,
+        position,
+      })),
+    ),
   );
 }
 
@@ -229,7 +257,9 @@ async function syncPanels(tx: AppTransaction, panels: readonly ObservationPanelS
 export async function syncObservationCodes(
   db: AppDatabase | AppTransaction,
   seeds: readonly ObservationCodeSeed[] = OBSERVATION_CODE_SEEDS,
-  panels: readonly ObservationPanelSeed[] = seeds === OBSERVATION_CODE_SEEDS ? OBSERVATION_PANEL_SEEDS : [],
+  panels: readonly ObservationPanelSeed[] = seeds === OBSERVATION_CODE_SEEDS
+    ? OBSERVATION_PANEL_SEEDS
+    : [],
 ): Promise<number> {
   if (seeds.length === 0) {
     return 0;

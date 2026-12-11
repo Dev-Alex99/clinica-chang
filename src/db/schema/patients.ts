@@ -108,16 +108,14 @@ export const patientAllergies = pgTable(
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
-    patientId: uuid("patient_id")
-      .notNull(),
+    patientId: uuid("patient_id").notNull(),
     category: allergyCategoryEnum("category").notNull(),
     substance: text("substance").notNull(),
     reaction: text("reaction"),
     severity: allergySeverityEnum("severity").notNull(),
     status: allergyStatusEnum("status").notNull().default("ACTIVE"),
     verification: allergyVerificationEnum("verification").notNull().default("CONFIRMED"),
-    recordedBy: uuid("recorded_by")
-      .notNull(),
+    recordedBy: uuid("recorded_by").notNull(),
     recordedAt: timestamp("recorded_at", { withTimezone: true, mode: "date" })
       .notNull()
       .defaultNow(),
@@ -147,16 +145,14 @@ export const patientConditions = pgTable(
       .primaryKey()
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
-    patientId: uuid("patient_id")
-      .notNull(),
+    patientId: uuid("patient_id").notNull(),
     cid10Code: varchar("cid10_code", { length: 10 }).references(() => cid10Codes.code),
     ciap2Code: varchar("ciap2_code", { length: 10 }).references(() => ciap2Codes.code),
     description: text("description").notNull(),
     clinicalStatus: conditionStatusEnum("clinical_status").notNull().default("ACTIVE"),
     onsetDate: date("onset_date"),
     notes: text("notes"),
-    recordedBy: uuid("recorded_by")
-      .notNull(),
+    recordedBy: uuid("recorded_by").notNull(),
     /** The prontuário whose CID or CIAP code was promoted to this problem (spec 03, D4). */
     sourceClinicalRecordId: uuid("source_clinical_record_id"),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),

@@ -20,57 +20,57 @@ interface PatientExportRouteContext {
   readonly params: Promise<{ readonly id: string }>;
 }
 
-export const GET = apiHandler("GET /api/v1/patients/[id]/export", async (
-  request: NextRequest,
-  context: PatientExportRouteContext,
-): Promise<NextResponse> => {
-  const tenant = await requireTenantContext(request);
-  if (!tenant.ok) {
-    return tenant.response;
-  }
-  const { actor, scope } = tenant;
-
-  try {
-    const { id } = await context.params;
-    const patientId = patientIdParamSchema.parse(id);
-    const clientMeta = extractRequestClientMetadata(request.headers);
-
-    const { pdfBytes, filename } = await exportPatientIntegralProntuarioPdf(
-      scope,
-      actor,
-      patientId,
-      clientMeta,
-    );
-
-    return new NextResponse(Buffer.from(pdfBytes), {
-      status: 200,
-      headers: {
-        "Content-Type": "application/pdf",
-        "Content-Disposition": `attachment; filename="${filename}"`,
-        "Cache-Control": "no-store",
-        "X-Content-Type-Options": "nosniff",
-      },
-    });
-  } catch (error: unknown) {
-    if (error instanceof AuthorizationError) {
-      return jsonResponse(
-        { error: { code: error.code, message: error.userMessagePtBr } },
-        error.statusCode,
-      );
+export const GET = apiHandler(
+  "GET /api/v1/patients/[id]/export",
+  async (request: NextRequest, context: PatientExportRouteContext): Promise<NextResponse> => {
+    const tenant = await requireTenantContext(request);
+    if (!tenant.ok) {
+      return tenant.response;
     }
+    const { actor, scope } = tenant;
 
-    if (error instanceof ZodError) {
-      return jsonResponse(
-        {
-          error: {
-            code: "VALIDATION_ERROR",
-            message: "Identificador de paciente inválido.",
-          },
+    try {
+      const { id } = await context.params;
+      const patientId = patientIdParamSchema.parse(id);
+      const clientMeta = extractRequestClientMetadata(request.headers);
+
+      const { pdfBytes, filename } = await exportPatientIntegralProntuarioPdf(
+        scope,
+        actor,
+        patientId,
+        clientMeta,
+      );
+
+      return new NextResponse(Buffer.from(pdfBytes), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `attachment; filename="${filename}"`,
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
         },
-        422,
-      );
-    }
+      });
+    } catch (error: unknown) {
+      if (error instanceof AuthorizationError) {
+        return jsonResponse(
+          { error: { code: error.code, message: error.userMessagePtBr } },
+          error.statusCode,
+        );
+      }
 
-    throw error;
-  }
-});
+      if (error instanceof ZodError) {
+        return jsonResponse(
+          {
+            error: {
+              code: "VALIDATION_ERROR",
+              message: "Identificador de paciente inválido.",
+            },
+          },
+          422,
+        );
+      }
+
+      throw error;
+    }
+  },
+);

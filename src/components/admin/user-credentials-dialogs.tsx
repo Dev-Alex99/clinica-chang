@@ -42,13 +42,19 @@ function CredentialsDialogFrame(props: CredentialsDialogFrameProps) {
       dismissOnBackdrop
       className="max-w-sm rounded-2xl border-[var(--brand-aqua-border)] p-5"
     >
-      <h3 id={titleId} className="border-b border-slate-100 pb-3 text-base font-bold text-[#263547]">
+      <h3
+        id={titleId}
+        className="border-b border-slate-100 pb-3 text-base font-bold text-[#263547]"
+      >
         {props.title}
       </h3>
       <form noValidate onSubmit={props.onSubmit} className="mt-3 space-y-3">
         {props.children}
         {props.errorMessage !== null && (
-          <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900">
+          <div
+            role="alert"
+            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900"
+          >
             {props.errorMessage}
           </div>
         )}
@@ -101,7 +107,9 @@ export function ResetPasswordDialog({ user, onClose, onDone }: CredentialsDialog
       });
       if (!response.ok) {
         const json: unknown = await response.json().catch(() => null);
-        setErrorMessage(extractApiErrorMessage(json, "Não foi possível redefinir a senha do usuário."));
+        setErrorMessage(
+          extractApiErrorMessage(json, "Não foi possível redefinir a senha do usuário."),
+        );
         return;
       }
       onDone(`Senha de ${user.fullName} redefinida com sucesso.`);
@@ -122,8 +130,9 @@ export function ResetPasswordDialog({ user, onClose, onDone }: CredentialsDialog
       onSubmit={(event) => void handleSubmit(event)}
     >
       <p className="text-xs text-slate-600">
-        Definir nova senha de acesso para <strong className="text-[#263547]">{user.fullName}</strong> ({user.email}).
-        A verificação em duas etapas do usuário continua valendo.
+        Definir nova senha de acesso para{" "}
+        <strong className="text-[#263547]">{user.fullName}</strong> ({user.email}). A verificação em
+        duas etapas do usuário continua valendo.
       </p>
       <label className="block text-[11px] font-semibold text-[#263547]">
         Nova senha <span className="text-rose-600">*</span>
@@ -158,19 +167,26 @@ export function ResetMfaDialog({ user, onClose, onDone }: CredentialsDialogProps
     setIsSaving(true);
     setErrorMessage(null);
     try {
-      const response = await apiFetch(`/api/v1/admin/users/${encodeURIComponent(user.id)}/mfa-reset`, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: code.trim() }),
-      });
+      const response = await apiFetch(
+        `/api/v1/admin/users/${encodeURIComponent(user.id)}/mfa-reset`,
+        {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code: code.trim() }),
+        },
+      );
       if (!response.ok) {
         const json: unknown = await response.json().catch(() => null);
         setCode("");
-        setErrorMessage(extractApiErrorMessage(json, "Não foi possível redefinir a verificação em duas etapas."));
+        setErrorMessage(
+          extractApiErrorMessage(json, "Não foi possível redefinir a verificação em duas etapas."),
+        );
         return;
       }
-      onDone(`Verificação em duas etapas de ${user.fullName} redefinida. As sessões do usuário foram encerradas.`);
+      onDone(
+        `Verificação em duas etapas de ${user.fullName} redefinida. As sessões do usuário foram encerradas.`,
+      );
     } catch {
       setErrorMessage("Erro de comunicação ao redefinir a verificação em duas etapas.");
     } finally {
@@ -189,8 +205,8 @@ export function ResetMfaDialog({ user, onClose, onDone }: CredentialsDialogProps
     >
       <p className="text-xs text-slate-600">
         <strong className="text-[#263547]">{user.fullName}</strong> ({user.email}) deixará de usar o
-        aplicativo autenticador atual e terá as sessões encerradas. Se o perfil exigir, a configuração
-        será pedida no próximo login.
+        aplicativo autenticador atual e terá as sessões encerradas. Se o perfil exigir, a
+        configuração será pedida no próximo login.
       </p>
       <label className="block text-[11px] font-semibold text-[#263547]">
         Seu código de verificação <span className="text-rose-600">*</span>

@@ -60,10 +60,16 @@ export async function loadExportRecordFiles(
         ),
       ),
     )
-    .orderBy(sql`${clinicalRecordImages.position} ASC NULLS LAST`, asc(attachments.createdAt), asc(attachments.id));
+    .orderBy(
+      sql`${clinicalRecordImages.position} ASC NULLS LAST`,
+      asc(attachments.createdAt),
+      asc(attachments.id),
+    );
 
   for (const row of rows) {
-    const recordId = row.clinicalRecordId ?? (row.encounterId === null ? undefined : recordIdByEncounterId.get(row.encounterId));
+    const recordId =
+      row.clinicalRecordId ??
+      (row.encounterId === null ? undefined : recordIdByEncounterId.get(row.encounterId));
     if (recordId === undefined) {
       continue;
     }
@@ -129,10 +135,14 @@ function formatVitalSignsSummary(vitalSigns: Record<string, unknown> | null): st
 function specialtyFormLines(rawPayload: Record<string, unknown>): string[] {
   const parsed = specialtyPayloadSchema.safeParse(rawPayload);
   if (!parsed.success) {
-    return ["Formulário da especialidade: conteúdo em formato não reconhecido (consulte o prontuário original)."];
+    return [
+      "Formulário da especialidade: conteúdo em formato não reconhecido (consulte o prontuário original).",
+    ];
   }
   const lines = specialtyPayloadLinesPtBr(parsed.data);
-  return lines.length === 0 ? [] : ["Formulário da especialidade:", ...lines.map((line) => `  ${line}`)];
+  return lines.length === 0
+    ? []
+    : ["Formulário da especialidade:", ...lines.map((line) => `  ${line}`)];
 }
 
 function fileLines(files: readonly ExportRecordFile[]): string[] {
@@ -141,7 +151,9 @@ function fileLines(files: readonly ExportRecordFile[]): string[] {
   }
   return [
     "Imagens e anexos do atendimento:",
-    ...files.map((file) => `  - ${file.fileName}${file.caption === null ? "" : ` (${file.caption})`}`),
+    ...files.map(
+      (file) => `  - ${file.fileName}${file.caption === null ? "" : ` (${file.caption})`}`,
+    ),
   ];
 }
 

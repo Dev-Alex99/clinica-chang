@@ -34,7 +34,14 @@ const inputClass =
   "w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]";
 
 /** Inline form of one template: title, shortcut (snippets) and the category's fields. */
-export function TemplateEditor({ category, initial, saveLabel, isSaving, onSave, onCancel }: TemplateEditorProps) {
+export function TemplateEditor({
+  category,
+  initial,
+  saveLabel,
+  isSaving,
+  onSave,
+  onCancel,
+}: TemplateEditorProps) {
   const [draft, setDraft] = useState<TemplateDraft>(initial);
   const idPrefix = useId();
   const medications = category === "PRESCRIPTION" ? kitMedications(draft.content) : [];
@@ -116,7 +123,10 @@ export function TemplateEditor({ category, initial, saveLabel, isSaving, onSave,
       </div>
       {category === "SOAP_SNIPPET" && (
         <div className="space-y-1">
-          <label htmlFor={`${idPrefix}-trigger`} className="block text-xs font-semibold text-[#263547]">
+          <label
+            htmlFor={`${idPrefix}-trigger`}
+            className="block text-xs font-semibold text-[#263547]"
+          >
             Atalho (opcional, ex.: ivas)
           </label>
           <input
@@ -141,7 +151,8 @@ export function TemplateEditor({ category, initial, saveLabel, isSaving, onSave,
             ))}
           </ul>
           <p className="mt-1 text-[#263547]/70">
-            Para alterar os medicamentos, aplique o kit no atendimento, ajuste a receita e use “Editar” no modelo.
+            Para alterar os medicamentos, aplique o kit no atendimento, ajuste a receita e use
+            “Editar” no modelo.
           </p>
         </div>
       )}

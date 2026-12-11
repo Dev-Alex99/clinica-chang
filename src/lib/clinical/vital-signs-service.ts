@@ -31,16 +31,27 @@ export interface LatestVitalSigns {
  * of {@link selectObservationSeries}. Other observations (lab analytes, history) never reach the
  * vital signs card. Runs on the caller's clinic transaction and does not audit.
  */
-export async function selectLatestVitalSigns(tx: TenantTx, chart: PatientChart): Promise<LatestVitalSign[]> {
+export async function selectLatestVitalSigns(
+  tx: TenantTx,
+  chart: PatientChart,
+): Promise<LatestVitalSign[]> {
   const series = await selectObservationSeries(tx, chart, { codes: [...VITAL_SIGN_CODES] });
   const latest: LatestVitalSign[] = [];
   for (const code of VITAL_SIGN_CODES) {
     // A retraction removes a triage value; the code falls back to the measurement before it.
     const point = series
       .find((entry) => entry.code === code)
-      ?.points.findLast((candidate) => candidate.value !== null && isVitalSignSource(candidate.source));
+      ?.points.findLast(
+        (candidate) => candidate.value !== null && isVitalSignSource(candidate.source),
+      );
     if (point !== undefined && point.value !== null && isVitalSignSource(point.source)) {
-      latest.push({ code, value: point.value, unit: point.unit, measuredAt: point.measuredAt, source: point.source });
+      latest.push({
+        code,
+        value: point.value,
+        unit: point.unit,
+        measuredAt: point.measuredAt,
+        source: point.source,
+      });
     }
   }
   return latest;

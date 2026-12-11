@@ -14,14 +14,20 @@ import { createPatientCondition } from "./conditions-service";
 import { createPatientMedication, updatePatientMedication } from "./medications-service";
 import { getPatientSummary } from "./patient-summary-service";
 
-const CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-patient-summary" };
+const CLIENT_META: RequestClientMetadata = {
+  ipAddress: "127.0.0.1",
+  userAgent: "vitest-patient-summary",
+};
 
 function isoDateShiftedFromToday(days: number): string {
   const shifted = new Date(Date.now() + days * 86_400_000);
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bahia" }).format(shifted);
 }
 
-function psychologistActor(fixture: { readonly userId: string; readonly professionalId: string }): AuthActor {
+function psychologistActor(fixture: {
+  readonly userId: string;
+  readonly professionalId: string;
+}): AuthActor {
   return {
     userId: fixture.userId,
     roles: ["PSYCHOLOGIST"],
@@ -57,8 +63,17 @@ describe("getPatientSummary (spec 03, ticket 06)", () => {
     return { patientId, encounterId };
   }
 
-  function encounterOf(patientId: string, professionalId = graph.professionalId, specialtyId = graph.specialtyId) {
-    return clinicA.fixtures.encounter({ patientId, professionalId, specialtyId, roomId: graph.roomId });
+  function encounterOf(
+    patientId: string,
+    professionalId = graph.professionalId,
+    specialtyId = graph.specialtyId,
+  ) {
+    return clinicA.fixtures.encounter({
+      patientId,
+      professionalId,
+      specialtyId,
+      roomId: graph.roomId,
+    });
   }
 
   async function signedMedicalVisit(patientId: string, primaryCid10Code: string): Promise<string> {
@@ -79,8 +94,16 @@ describe("getPatientSummary (spec 03, ticket 06)", () => {
   }
 
   async function psychologySession(patientId: string): Promise<void> {
-    const encounterId = await encounterOf(patientId, psychologist.professionalId, psychologySpecialtyId);
-    await clinicA.fixtures.psychologyRecord({ psychologistId: psychologist.professionalId, patientId, encounterId });
+    const encounterId = await encounterOf(
+      patientId,
+      psychologist.professionalId,
+      psychologySpecialtyId,
+    );
+    await clinicA.fixtures.psychologyRecord({
+      psychologistId: psychologist.professionalId,
+      patientId,
+      encounterId,
+    });
   }
 
   beforeAll(async () => {
@@ -110,7 +133,13 @@ describe("getPatientSummary (spec 03, ticket 06)", () => {
     await signedMedicalVisit(patientId, "G44.2");
     await psychologySession(patientId);
 
-    const summary = await getPatientSummary(clinicA.scope, doctor, patientId, { encounterId }, CLIENT_META);
+    const summary = await getPatientSummary(
+      clinicA.scope,
+      doctor,
+      patientId,
+      { encounterId },
+      CLIENT_META,
+    );
 
     expect(summary.medical?.lastVisit).toMatchObject({
       specialtyName: "Especialidade de Teste",
@@ -126,7 +155,13 @@ describe("getPatientSummary (spec 03, ticket 06)", () => {
     const { patientId, encounterId } = await patientInConsultation();
     await psychologySession(patientId);
 
-    const summary = await getPatientSummary(clinicA.scope, doctor, patientId, { encounterId }, CLIENT_META);
+    const summary = await getPatientSummary(
+      clinicA.scope,
+      doctor,
+      patientId,
+      { encounterId },
+      CLIENT_META,
+    );
     expect(summary.medical?.lastVisit).toBeNull();
 
     const signedToday = await signedMedicalVisit(patientId, "I10");
@@ -171,7 +206,13 @@ describe("getPatientSummary (spec 03, ticket 06)", () => {
       CLIENT_META,
     );
 
-    const summary = await getPatientSummary(clinicA.scope, doctor, patientId, { encounterId }, CLIENT_META);
+    const summary = await getPatientSummary(
+      clinicA.scope,
+      doctor,
+      patientId,
+      { encounterId },
+      CLIENT_META,
+    );
 
     expect(summary.medical?.currentMedications).toEqual([
       {
@@ -188,7 +229,9 @@ describe("getPatientSummary (spec 03, ticket 06)", () => {
     const { patientId, encounterId } = await patientInConsultation();
     await databases.owner
       .insert(ciap2Codes)
-      .values([{ code: "K86", descriptionPt: "Hipertensão sem complicações", chapter: "K", component: 7 }])
+      .values([
+        { code: "K86", descriptionPt: "Hipertensão sem complicações", chapter: "K", component: 7 },
+      ])
       .onConflictDoNothing({ target: ciap2Codes.code });
     await clinicA.scope.run((tx) =>
       tx.insert(patientConditions).values({
@@ -200,7 +243,13 @@ describe("getPatientSummary (spec 03, ticket 06)", () => {
       }),
     );
 
-    const summary = await getPatientSummary(clinicA.scope, doctor, patientId, { encounterId }, CLIENT_META);
+    const summary = await getPatientSummary(
+      clinicA.scope,
+      doctor,
+      patientId,
+      { encounterId },
+      CLIENT_META,
+    );
 
     expect(summary.medical?.activeProblems).toEqual([
       expect.objectContaining({
@@ -233,36 +282,75 @@ describe("getPatientSummary (spec 03, ticket 06)", () => {
       CLIENT_META,
     );
 
-    expect(summary.patient).toMatchObject({ id: graph.patientId, displayName: "Paciente de Teste", biologicalSex: "FEMALE" });
+    expect(summary.patient).toMatchObject({
+      id: graph.patientId,
+      displayName: "Paciente de Teste",
+      biologicalSex: "FEMALE",
+    });
     expect(summary.patient.ageLabel).toMatch(/^\d+ anos$/);
-    expect(summary.visit).toEqual({ appointmentType: "FOLLOW_UP", receptionNote: "Trouxe exames do laboratório.", triage: null });
+    expect(summary.visit).toEqual({
+      appointmentType: "FOLLOW_UP",
+      receptionNote: "Trouxe exames do laboratório.",
+      triage: null,
+    });
     expect(summary.medical?.activeProblems).toEqual([
-      expect.objectContaining({ codeSystem: "CID10", code: "I10", description: "Hipertensão arterial", notes: null }),
+      expect.objectContaining({
+        codeSystem: "CID10",
+        code: "I10",
+        description: "Hipertensão arterial",
+        notes: null,
+      }),
     ]);
-    expect(summary.medical?.pendingResults).toEqual({ awaitingResult: 0, awaitingReview: 0, recent: [] });
+    expect(summary.medical?.pendingResults).toEqual({
+      awaitingResult: 0,
+      awaitingReview: 0,
+      recent: [],
+    });
 
     const audits = await databases.owner
       .select({ actorId: auditLogs.actorId, metadata: auditLogs.metadata })
       .from(auditLogs)
-      .where(and(eq(auditLogs.patientId, graph.patientId), eq(auditLogs.action, "PATIENT_SUMMARY_VIEWED")));
+      .where(
+        and(
+          eq(auditLogs.patientId, graph.patientId),
+          eq(auditLogs.action, "PATIENT_SUMMARY_VIEWED"),
+        ),
+      );
     expect(audits).toEqual([
-      { actorId: doctor.userId, metadata: { accessBasis: "ASSIGNED_ENCOUNTER", variant: "MEDICAL" } },
+      {
+        actorId: doctor.userId,
+        metadata: { accessBasis: "ASSIGNED_ENCOUNTER", variant: "MEDICAL" },
+      },
     ]);
   });
 
   it("reports a walk-in visit without an appointment as WALK_IN", async () => {
     const { patientId, encounterId } = await patientInConsultation();
 
-    const summary = await getPatientSummary(clinicA.scope, doctor, patientId, { encounterId }, CLIENT_META);
+    const summary = await getPatientSummary(
+      clinicA.scope,
+      doctor,
+      patientId,
+      { encounterId },
+      CLIENT_META,
+    );
 
-    expect(summary.visit).toEqual({ appointmentType: "WALK_IN", receptionNote: null, triage: null });
+    expect(summary.visit).toEqual({
+      appointmentType: "WALK_IN",
+      receptionNote: null,
+      triage: null,
+    });
   });
 
   it("gives a psychologist only the date of her own last session, never the medical branch", async () => {
     const { patientId } = await patientInConsultation();
     await signedMedicalVisit(patientId, "G44.2");
     await psychologySession(patientId);
-    const currentSession = await encounterOf(patientId, psychologist.professionalId, psychologySpecialtyId);
+    const currentSession = await encounterOf(
+      patientId,
+      psychologist.professionalId,
+      psychologySpecialtyId,
+    );
 
     const summary = await getPatientSummary(
       clinicA.scope,
@@ -279,7 +367,9 @@ describe("getPatientSummary (spec 03, ticket 06)", () => {
   it("refuses a secretary with 403", async () => {
     const secretary = secretaryActor(await clinicA.fixtures.user({ roles: ["SECRETARY"] }));
 
-    const error = await rejection(getPatientSummary(clinicA.scope, secretary, graph.patientId, {}, CLIENT_META));
+    const error = await rejection(
+      getPatientSummary(clinicA.scope, secretary, graph.patientId, {}, CLIENT_META),
+    );
 
     expect(error).toMatchObject({ statusCode: 403 });
   });
@@ -287,7 +377,9 @@ describe("getPatientSummary (spec 03, ticket 06)", () => {
   it("asks for a reason (403 CHART_ACCESS_REASON_REQUIRED) when the doctor has no encounter with the patient today", async () => {
     const patientId = await clinicA.fixtures.patient();
 
-    const error = await rejection(getPatientSummary(clinicA.scope, doctor, patientId, {}, CLIENT_META));
+    const error = await rejection(
+      getPatientSummary(clinicA.scope, doctor, patientId, {}, CLIENT_META),
+    );
 
     expect(error).toBeInstanceOf(ChartAccessReasonRequiredError);
     expect(error).toMatchObject({ statusCode: 403, code: "CHART_ACCESS_REASON_REQUIRED" });
@@ -296,14 +388,22 @@ describe("getPatientSummary (spec 03, ticket 06)", () => {
   it("answers 404 for the summary of a clinic A patient asked from clinic B", async () => {
     const doctorOfB = doctorActor(await clinicB.fixtures.encounterGraph());
 
-    const error = await rejection(getPatientSummary(clinicB.scope, doctorOfB, graph.patientId, {}, CLIENT_META));
+    const error = await rejection(
+      getPatientSummary(clinicB.scope, doctorOfB, graph.patientId, {}, CLIENT_META),
+    );
 
     expect(error).toBeInstanceOf(PatientNotFoundError);
   });
 
   it("answers 404 for an encounter of another patient", async () => {
     const error = await rejection(
-      getPatientSummary(clinicA.scope, doctor, graph.patientId, { encounterId: generateUuidV7() }, CLIENT_META),
+      getPatientSummary(
+        clinicA.scope,
+        doctor,
+        graph.patientId,
+        { encounterId: generateUuidV7() },
+        CLIENT_META,
+      ),
     );
 
     expect(error).toMatchObject({ statusCode: 404 });

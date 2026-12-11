@@ -16,13 +16,21 @@ function stubInvitationsApi(): { readonly bodies: z.infer<typeof acceptBodySchem
   const bodies: z.infer<typeof acceptBodySchema>[] = [];
   vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
     if (input !== "/api/auth/invitations" || init?.method !== "POST") {
-      return Response.json({ error: { code: "NOT_FOUND", message: "Não encontrado." } }, { status: 404 });
+      return Response.json(
+        { error: { code: "NOT_FOUND", message: "Não encontrado." } },
+        { status: 404 },
+      );
     }
     const body = acceptBodySchema.parse(JSON.parse(String(init.body)));
     bodies.push(body);
     if (body.code !== CODE) {
       return Response.json(
-        { error: { code: "INVITATION_INVALID", message: "Código de convite inválido, expirado ou já utilizado." } },
+        {
+          error: {
+            code: "INVITATION_INVALID",
+            message: "Código de convite inválido, expirado ou já utilizado.",
+          },
+        },
         { status: 422 },
       );
     }
@@ -32,7 +40,9 @@ function stubInvitationsApi(): { readonly bodies: z.infer<typeof acceptBodySchem
         { status: 409 },
       );
     }
-    return Response.json({ data: { clinic: { id: "c", displayName: "Clínica Aurora" }, mfaSetupRequired: true } });
+    return Response.json({
+      data: { clinic: { id: "c", displayName: "Clínica Aurora" }, mfaSetupRequired: true },
+    });
   });
   return { bodies };
 }
@@ -69,7 +79,11 @@ describe("InvitationCodeForm", () => {
     await user.type(screen.getByLabelText("Nova senha"), "SenhaNova!20261");
     await user.click(screen.getByRole("button", { name: "Aceitar convite" }));
 
-    expect(api.bodies.at(-1)).toEqual({ code: CODE, currentPassword: "SenhaAntiga!2026", newPassword: "SenhaNova!20261" });
+    expect(api.bodies.at(-1)).toEqual({
+      code: CODE,
+      currentPassword: "SenhaAntiga!2026",
+      newPassword: "SenhaNova!20261",
+    });
     expect(navigate).toHaveBeenCalledWith("/configurar-mfa");
   });
 });

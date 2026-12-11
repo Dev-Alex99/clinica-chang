@@ -105,15 +105,7 @@ export interface QuickScheduleModalProps {
   readonly onScheduled: (result: QuickScheduleResult) => void;
 }
 
-const WEEKDAY_SHORT_PT: readonly string[] = [
-  "Dom",
-  "Seg",
-  "Ter",
-  "Qua",
-  "Qui",
-  "Sex",
-  "Sáb",
-];
+const WEEKDAY_SHORT_PT: readonly string[] = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 const QUICK_JUMP_PRESETS: readonly { readonly label: string; readonly offsetDays: number }[] = [
   { label: "Amanhã", offsetDays: 1 },
@@ -172,9 +164,7 @@ function formatDateWithWeekdayPtBr(dateStr: string): string {
     return dateStr;
   }
   const probe = new Date(`${dateStr}T12:00:00-03:00`);
-  const weekday = Number.isNaN(probe.getTime())
-    ? ""
-    : (WEEKDAY_SHORT_PT[probe.getUTCDay()] ?? "");
+  const weekday = Number.isNaN(probe.getTime()) ? "" : (WEEKDAY_SHORT_PT[probe.getUTCDay()] ?? "");
   return weekday.length > 0 ? `${weekday}, ${day}/${month}/${year}` : `${day}/${month}/${year}`;
 }
 
@@ -224,9 +214,9 @@ export function QuickScheduleModal({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const pointerDownOnBackdropRef = useRef(false);
   const [catalogSpecialties, setCatalogSpecialties] = useState<readonly CatalogSpecialty[]>([]);
-  const [catalogProfessionals, setCatalogProfessionals] = useState<
-    readonly CatalogProfessional[]
-  >([]);
+  const [catalogProfessionals, setCatalogProfessionals] = useState<readonly CatalogProfessional[]>(
+    [],
+  );
   const [isLoadingCatalog, setIsLoadingCatalog] = useState(false);
   const [catalogError, setCatalogError] = useState<string | null>(null);
 
@@ -515,9 +505,7 @@ export function QuickScheduleModal({
       );
     } catch (error: unknown) {
       setSlotsError(
-        error instanceof Error
-          ? error.message
-          : "Erro ao buscar o próximo dia disponível.",
+        error instanceof Error ? error.message : "Erro ao buscar o próximo dia disponível.",
       );
     } finally {
       setIsScanningNextDay(false);
@@ -603,16 +591,12 @@ export function QuickScheduleModal({
 
       const rawBody: unknown = await response.json().catch(() => null);
       if (!response.ok) {
-        setSubmitError(
-          extractApiError(rawBody, "Não foi possível confirmar o agendamento."),
-        );
+        setSubmitError(extractApiError(rawBody, "Não foi possível confirmar o agendamento."));
         return;
       }
 
       const profName =
-        dayGrid?.professionalName ??
-        selectedProfessional?.displayName ??
-        "Profissional";
+        dayGrid?.professionalName ?? selectedProfessional?.displayName ?? "Profissional";
 
       onScheduled({
         date: selectedDate,
@@ -678,286 +662,260 @@ export function QuickScheduleModal({
     >
       {open ? (
         <>
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-[#C3E7EC] bg-[#E6F6F8]/70 px-5 py-3.5">
-          <div className="min-w-0">
-            <h2
-              id={titleId}
-              className="truncate text-base font-bold text-[#263547]"
+          {/* Header */}
+          <div className="flex items-start justify-between gap-3 border-b border-[#C3E7EC] bg-[#E6F6F8]/70 px-5 py-3.5">
+            <div className="min-w-0">
+              <h2 id={titleId} className="truncate text-base font-bold text-[#263547]">
+                {modalTitle}
+              </h2>
+              <p className="mt-0.5 truncate text-xs text-[#263547]/80">
+                Paciente: <strong className="font-semibold text-[#263547]">{patientName}</strong>
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isSubmitting}
+              aria-label="Fechar modal de agendamento"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#263547]/70 transition-colors hover:bg-[#E6F6F8] hover:text-[#263547] disabled:opacity-50"
             >
-              {modalTitle}
-            </h2>
-            <p className="mt-0.5 truncate text-xs text-[#263547]/80">
-              Paciente:{" "}
-              <strong className="font-semibold text-[#263547]">{patientName}</strong>
-            </p>
+              <svg
+                aria-hidden="true"
+                className="h-4 w-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isSubmitting}
-            aria-label="Fechar modal de agendamento"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#263547]/70 transition-colors hover:bg-[#E6F6F8] hover:text-[#263547] disabled:opacity-50"
-          >
-            <svg
-              aria-hidden="true"
-              className="h-4 w-4"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M18 6 6 18" />
-              <path d="m6 6 12 12" />
-            </svg>
-          </button>
-        </div>
 
-        {/* Body */}
-        <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
-          {/* Top Controls: Quick Jump + Date Picker */}
-          <div className="space-y-3 rounded-xl border border-[#C3E7EC]/80 bg-[#F4FAFB] p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {QUICK_JUMP_PRESETS.map((preset) => {
-                  const targetDate = addDaysToIsoDate(todayStr, preset.offsetDays);
-                  const isActive = selectedDate === targetDate;
-                  return (
-                    <button
-                      key={preset.label}
-                      type="button"
-                      onClick={() => setSelectedDate(targetDate)}
-                      className={`rounded-lg border px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors ${
-                        isActive
-                          ? "border-[#263547] bg-[#263547] text-white"
-                          : "border-[#C3E7EC] bg-white text-[#263547] hover:bg-[#E6F6F8]"
+          {/* Body */}
+          <div className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
+            {/* Top Controls: Quick Jump + Date Picker */}
+            <div className="space-y-3 rounded-xl border border-[#C3E7EC]/80 bg-[#F4FAFB] p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {QUICK_JUMP_PRESETS.map((preset) => {
+                    const targetDate = addDaysToIsoDate(todayStr, preset.offsetDays);
+                    const isActive = selectedDate === targetDate;
+                    return (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => setSelectedDate(targetDate)}
+                        className={`rounded-lg border px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors ${
+                          isActive
+                            ? "border-[#263547] bg-[#263547] text-white"
+                            : "border-[#C3E7EC] bg-white text-[#263547] hover:bg-[#E6F6F8]"
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    aria-label="Dia anterior"
+                    onClick={() => setSelectedDate((prev) => addDaysToIsoDate(prev, -1))}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#C3E7EC] bg-white text-xs font-bold text-[#263547] transition-colors hover:bg-[#E6F6F8]"
+                  >
+                    ◀
+                  </button>
+                  <input
+                    type="date"
+                    aria-label="Data do agendamento"
+                    value={selectedDate}
+                    onChange={(event) => {
+                      if (event.target.value.length === 10) {
+                        setSelectedDate(event.target.value);
+                      }
+                    }}
+                    className="h-8 rounded-lg border border-[#C3E7EC] bg-white px-2 text-xs font-semibold tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+                  />
+                  <button
+                    type="button"
+                    aria-label="Próximo dia"
+                    onClick={() => setSelectedDate((prev) => addDaysToIsoDate(prev, 1))}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#C3E7EC] bg-white text-xs font-bold text-[#263547] transition-colors hover:bg-[#E6F6F8]"
+                  >
+                    ▶
+                  </button>
+                </div>
+              </div>
+
+              {/* Professional & Specialty Selectors */}
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="quick-schedule-professional"
+                    className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                  >
+                    Profissional
+                  </label>
+                  <select
+                    id="quick-schedule-professional"
+                    disabled={isLoadingCatalog || catalogProfessionals.length === 0}
+                    value={selectedProfessionalId}
+                    onChange={(event) => setSelectedProfessionalId(event.target.value)}
+                    className="block h-9 w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 text-xs font-medium text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:opacity-60"
+                  >
+                    {catalogProfessionals.length === 0 ? (
+                      <option value="">
+                        {isLoadingCatalog ? "Carregando..." : "Nenhum profissional"}
+                      </option>
+                    ) : (
+                      catalogProfessionals.map((prof) => (
+                        <option key={prof.id} value={prof.id}>
+                          {prof.displayName} ({prof.councilType}-{prof.councilUf})
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="quick-schedule-specialty"
+                    className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                  >
+                    Especialidade
+                  </label>
+                  <select
+                    id="quick-schedule-specialty"
+                    disabled={isLoadingCatalog || availableSpecialties.length === 0}
+                    value={selectedSpecialtyId}
+                    onChange={(event) => setSelectedSpecialtyId(event.target.value)}
+                    className="block h-9 w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 text-xs font-medium text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:opacity-60"
+                  >
+                    {availableSpecialties.length === 0 ? (
+                      <option value="">
+                        {isLoadingCatalog ? "Carregando..." : "Nenhuma especialidade"}
+                      </option>
+                    ) : (
+                      availableSpecialties.map((spec) => (
+                        <option key={spec.id} value={spec.id}>
+                          {spec.namePt}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {/* Error Alerts */}
+            {(catalogError !== null || slotsError !== null || submitError !== null) && (
+              <div
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800"
+              >
+                {submitError ?? slotsError ?? catalogError}
+              </div>
+            )}
+
+            {/* Availability Header & Slot Grid */}
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-xs font-bold text-[#263547] tabular-nums">
+                    Horários em {formatDateWithWeekdayPtBr(selectedDate)}
+                  </h3>
+                  {dayGrid !== null && dayGrid.worksToday && (
+                    <span
+                      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                        dayGrid.freeSlots > 0
+                          ? "border-[#9ED8DF] bg-[#E6F6F8] text-[#1E7A84]"
+                          : "border-amber-200 bg-amber-50 text-amber-900"
                       }`}
                     >
-                      {preset.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  aria-label="Dia anterior"
-                  onClick={() => setSelectedDate((prev) => addDaysToIsoDate(prev, -1))}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#C3E7EC] bg-white text-xs font-bold text-[#263547] transition-colors hover:bg-[#E6F6F8]"
-                >
-                  ◀
-                </button>
-                <input
-                  type="date"
-                  aria-label="Data do agendamento"
-                  value={selectedDate}
-                  onChange={(event) => {
-                    if (event.target.value.length === 10) {
-                      setSelectedDate(event.target.value);
-                    }
-                  }}
-                  className="h-8 rounded-lg border border-[#C3E7EC] bg-white px-2 text-xs font-semibold tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
-                />
-                <button
-                  type="button"
-                  aria-label="Próximo dia"
-                  onClick={() => setSelectedDate((prev) => addDaysToIsoDate(prev, 1))}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#C3E7EC] bg-white text-xs font-bold text-[#263547] transition-colors hover:bg-[#E6F6F8]"
-                >
-                  ▶
-                </button>
-              </div>
-            </div>
-
-            {/* Professional & Specialty Selectors */}
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="quick-schedule-professional"
-                  className="mb-1 block text-[11px] font-semibold text-[#263547]"
-                >
-                  Profissional
-                </label>
-                <select
-                  id="quick-schedule-professional"
-                  disabled={isLoadingCatalog || catalogProfessionals.length === 0}
-                  value={selectedProfessionalId}
-                  onChange={(event) => setSelectedProfessionalId(event.target.value)}
-                  className="block h-9 w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 text-xs font-medium text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:opacity-60"
-                >
-                  {catalogProfessionals.length === 0 ? (
-                    <option value="">
-                      {isLoadingCatalog ? "Carregando..." : "Nenhum profissional"}
-                    </option>
-                  ) : (
-                    catalogProfessionals.map((prof) => (
-                      <option key={prof.id} value={prof.id}>
-                        {prof.displayName} ({prof.councilType}-{prof.councilUf})
-                      </option>
-                    ))
-                  )}
-                </select>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="quick-schedule-specialty"
-                  className="mb-1 block text-[11px] font-semibold text-[#263547]"
-                >
-                  Especialidade
-                </label>
-                <select
-                  id="quick-schedule-specialty"
-                  disabled={isLoadingCatalog || availableSpecialties.length === 0}
-                  value={selectedSpecialtyId}
-                  onChange={(event) => setSelectedSpecialtyId(event.target.value)}
-                  className="block h-9 w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 text-xs font-medium text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:opacity-60"
-                >
-                  {availableSpecialties.length === 0 ? (
-                    <option value="">
-                      {isLoadingCatalog ? "Carregando..." : "Nenhuma especialidade"}
-                    </option>
-                  ) : (
-                    availableSpecialties.map((spec) => (
-                      <option key={spec.id} value={spec.id}>
-                        {spec.namePt}
-                      </option>
-                    ))
-                  )}
-                </select>
-              </div>
-            </div>
-          </div>
-
-          {/* Error Alerts */}
-          {(catalogError !== null || slotsError !== null || submitError !== null) && (
-            <div
-              role="alert"
-              className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800"
-            >
-              {submitError ?? slotsError ?? catalogError}
-            </div>
-          )}
-
-          {/* Availability Header & Slot Grid */}
-          <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <h3 className="text-xs font-bold text-[#263547] tabular-nums">
-                  Horários em {formatDateWithWeekdayPtBr(selectedDate)}
-                </h3>
-                {dayGrid !== null && dayGrid.worksToday && (
-                  <span
-                    className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
-                      dayGrid.freeSlots > 0
-                        ? "border-[#9ED8DF] bg-[#E6F6F8] text-[#1E7A84]"
-                        : "border-amber-200 bg-amber-50 text-amber-900"
-                    }`}
-                  >
-                    {dayGrid.freeSlots}{" "}
-                    {dayGrid.freeSlots === 1 ? "livre" : "livres"} de {dayGrid.totalSlots}
-                  </span>
-                )}
-                {dayGrid !== null && !dayGrid.worksToday && dayBlockedReason !== null && (
-                  <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-100/80 px-2 py-0.5 text-[11px] font-semibold text-amber-950">
-                    Bloqueado
-                  </span>
-                )}
-              </div>
-
-              {isDayFull && (
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900">
-                  <input
-                    type="checkbox"
-                    checked={isEncaixe}
-                    onChange={(event) => {
-                      setIsEncaixe(event.target.checked);
-                      setSelectedSlotStartIso(null);
-                    }}
-                    className="h-3.5 w-3.5 rounded border-amber-400 text-[#1E7A84] focus:ring-[#1E7A84]"
-                  />
-                  <span>Liberar Encaixe</span>
-                </label>
-              )}
-            </div>
-
-            {isLoadingSlots ? (
-              <div
-                aria-busy="true"
-                className="grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-6"
-              >
-                {Array.from({ length: 12 }).map((_, idx) => (
-                  <div
-                    key={idx}
-                    className="h-10 animate-pulse rounded-lg border border-[#C3E7EC]/60 bg-[#F4FAFB]"
-                  />
-                ))}
-              </div>
-            ) : isDayOff || isAllSlotsBlocked ? (
-              <div
-                className={`flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed px-4 py-8 text-center ${
-                  dayBlockedReason !== null || isAllSlotsBlocked
-                    ? "border-amber-300 bg-amber-50/60"
-                    : "border-[#C3E7EC] bg-[#F4FAFB]/70"
-                }`}
-              >
-                {dayBlockedReason !== null || isAllSlotsBlocked ? (
-                  <>
-                    <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-100/80 px-2.5 py-0.5 text-xs font-semibold text-amber-950">
-                      Bloqueado •{" "}
-                      {dayBlockedReason ??
-                        dayGrid.slots.find((slot) => slot.status === "BLOCKED")?.blockedReason ??
-                        "Horários bloqueados"}
+                      {dayGrid.freeSlots} {dayGrid.freeSlots === 1 ? "livre" : "livres"} de{" "}
+                      {dayGrid.totalSlots}
                     </span>
-                    <p className="text-xs text-amber-950/80">
-                      {dayGrid.professionalName} possui bloqueio de agenda em{" "}
-                      <span className="font-semibold tabular-nums">
-                        {formatDateWithWeekdayPtBr(selectedDate)}
-                      </span>
-                      .
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <p className="text-sm font-semibold text-[#263547]">
-                      {dayGrid.hasConfiguredSchedule ? "Não atende neste dia" : "Agenda não configurada"}
-                    </p>
-                    <p className="text-xs text-[#263547]/70">
-                      {dayGrid.professionalName} não possui grade configurada para{" "}
-                      <span className="tabular-nums">
-                        {formatDateWithWeekdayPtBr(selectedDate)}
-                      </span>
-                      .
-                    </p>
-                  </>
-                )}
-                <button
-                  type="button"
-                  disabled={isScanningNextDay}
-                  onClick={() => {
-                    void handleFindNextAvailableDay();
-                  }}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1E7A84] px-3.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#17626A] disabled:opacity-60"
-                >
-                  {isScanningNextDay ? "Buscando próximo dia..." : "Próximo dia disponível →"}
-                </button>
-                {scanMessage !== null && (
-                  <p className="text-xs font-medium text-amber-800">{scanMessage}</p>
+                  )}
+                  {dayGrid !== null && !dayGrid.worksToday && dayBlockedReason !== null && (
+                    <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-100/80 px-2 py-0.5 text-[11px] font-semibold text-amber-950">
+                      Bloqueado
+                    </span>
+                  )}
+                </div>
+
+                {isDayFull && (
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900">
+                    <input
+                      type="checkbox"
+                      checked={isEncaixe}
+                      onChange={(event) => {
+                        setIsEncaixe(event.target.checked);
+                        setSelectedSlotStartIso(null);
+                      }}
+                      className="h-3.5 w-3.5 rounded border-amber-400 text-[#1E7A84] focus:ring-[#1E7A84]"
+                    />
+                    <span>Liberar Encaixe</span>
+                  </label>
                 )}
               </div>
-            ) : isDayFull && !isEncaixe ? (
-              <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-amber-300 bg-amber-50/50 px-4 py-7 text-center">
-                <p className="text-sm font-semibold text-[#263547]">
-                  Agenda lotada neste dia
-                </p>
-                <p className="text-xs text-[#263547]/75">
-                  Todos os {dayGrid.totalSlots} horários de {dayGrid.professionalName} já estão
-                  ocupados. Avance para o próximo dia livre ou ative <strong>Liberar Encaixe</strong>.
-                </p>
-                <div className="flex flex-wrap items-center justify-center gap-2">
+
+              {isLoadingSlots ? (
+                <div
+                  aria-busy="true"
+                  className="grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-6"
+                >
+                  {Array.from({ length: 12 }).map((_, idx) => (
+                    <div
+                      key={idx}
+                      className="h-10 animate-pulse rounded-lg border border-[#C3E7EC]/60 bg-[#F4FAFB]"
+                    />
+                  ))}
+                </div>
+              ) : isDayOff || isAllSlotsBlocked ? (
+                <div
+                  className={`flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed px-4 py-8 text-center ${
+                    dayBlockedReason !== null || isAllSlotsBlocked
+                      ? "border-amber-300 bg-amber-50/60"
+                      : "border-[#C3E7EC] bg-[#F4FAFB]/70"
+                  }`}
+                >
+                  {dayBlockedReason !== null || isAllSlotsBlocked ? (
+                    <>
+                      <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-100/80 px-2.5 py-0.5 text-xs font-semibold text-amber-950">
+                        Bloqueado •{" "}
+                        {dayBlockedReason ??
+                          dayGrid.slots.find((slot) => slot.status === "BLOCKED")?.blockedReason ??
+                          "Horários bloqueados"}
+                      </span>
+                      <p className="text-xs text-amber-950/80">
+                        {dayGrid.professionalName} possui bloqueio de agenda em{" "}
+                        <span className="font-semibold tabular-nums">
+                          {formatDateWithWeekdayPtBr(selectedDate)}
+                        </span>
+                        .
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-sm font-semibold text-[#263547]">
+                        {dayGrid.hasConfiguredSchedule
+                          ? "Não atende neste dia"
+                          : "Agenda não configurada"}
+                      </p>
+                      <p className="text-xs text-[#263547]/70">
+                        {dayGrid.professionalName} não possui grade configurada para{" "}
+                        <span className="tabular-nums">
+                          {formatDateWithWeekdayPtBr(selectedDate)}
+                        </span>
+                        .
+                      </p>
+                    </>
+                  )}
                   <button
                     type="button"
                     disabled={isScanningNextDay}
@@ -968,106 +926,129 @@ export function QuickScheduleModal({
                   >
                     {isScanningNextDay ? "Buscando próximo dia..." : "Próximo dia disponível →"}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsEncaixe(true)}
-                    className="inline-flex h-9 items-center rounded-lg border border-amber-300 bg-white px-3.5 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-50"
-                  >
-                    Agendar como Encaixe
-                  </button>
+                  {scanMessage !== null && (
+                    <p className="text-xs font-medium text-amber-800">{scanMessage}</p>
+                  )}
                 </div>
-                {scanMessage !== null && (
-                  <p className="text-xs font-medium text-amber-800">{scanMessage}</p>
-                )}
-              </div>
-            ) : visibleSlots.length > 0 ? (
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-6">
-                {visibleSlots.map((slot) => {
-                  const isSelected = selectedSlotStartIso === slot.startIso;
-                  const isOccupiedSlot = slot.status === "OCCUPIED";
-                  return (
+              ) : isDayFull && !isEncaixe ? (
+                <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-amber-300 bg-amber-50/50 px-4 py-7 text-center">
+                  <p className="text-sm font-semibold text-[#263547]">Agenda lotada neste dia</p>
+                  <p className="text-xs text-[#263547]/75">
+                    Todos os {dayGrid.totalSlots} horários de {dayGrid.professionalName} já estão
+                    ocupados. Avance para o próximo dia livre ou ative{" "}
+                    <strong>Liberar Encaixe</strong>.
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
                     <button
-                      key={slot.startIso}
                       type="button"
-                      onClick={() => setSelectedSlotStartIso(slot.startIso)}
-                      className={`flex flex-col items-center justify-center rounded-lg border px-2 py-2 text-xs font-semibold tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] ${
-                        isSelected
-                          ? "border-[#263547] bg-[#263547] text-white shadow-xs"
-                          : isOccupiedSlot
-                            ? "border-amber-300 bg-amber-50/70 text-amber-900 hover:bg-amber-100"
-                            : "border-[#9ED8DF] bg-[#E6F6F8]/60 text-[#263547] hover:border-[#1E7A84] hover:bg-[#E6F6F8]"
-                      }`}
+                      disabled={isScanningNextDay}
+                      onClick={() => {
+                        void handleFindNextAvailableDay();
+                      }}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1E7A84] px-3.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#17626A] disabled:opacity-60"
                     >
-                      <span>{slot.startLabel}</span>
-                      {isOccupiedSlot && (
-                        <span
-                          className={`mt-0.5 text-[10px] font-medium ${
-                            isSelected ? "text-[#9ED8DF]" : "text-amber-700"
-                          }`}
-                        >
-                          Encaixe
-                        </span>
-                      )}
+                      {isScanningNextDay ? "Buscando próximo dia..." : "Próximo dia disponível →"}
                     </button>
-                  );
-                })}
-              </div>
-            ) : (
-              slotsError === null && (
-                <p className="rounded-xl border border-dashed border-[#C3E7EC] bg-[#F4FAFB]/60 px-4 py-6 text-center text-xs text-[#263547]/70">
-                  Selecione um profissional e uma data para visualizar os horários disponíveis.
-                </p>
-              )
-            )}
+                    <button
+                      type="button"
+                      onClick={() => setIsEncaixe(true)}
+                      className="inline-flex h-9 items-center rounded-lg border border-amber-300 bg-white px-3.5 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-50"
+                    >
+                      Agendar como Encaixe
+                    </button>
+                  </div>
+                  {scanMessage !== null && (
+                    <p className="text-xs font-medium text-amber-800">{scanMessage}</p>
+                  )}
+                </div>
+              ) : visibleSlots.length > 0 ? (
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 md:grid-cols-6">
+                  {visibleSlots.map((slot) => {
+                    const isSelected = selectedSlotStartIso === slot.startIso;
+                    const isOccupiedSlot = slot.status === "OCCUPIED";
+                    return (
+                      <button
+                        key={slot.startIso}
+                        type="button"
+                        onClick={() => setSelectedSlotStartIso(slot.startIso)}
+                        className={`flex flex-col items-center justify-center rounded-lg border px-2 py-2 text-xs font-semibold tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] ${
+                          isSelected
+                            ? "border-[#263547] bg-[#263547] text-white shadow-xs"
+                            : isOccupiedSlot
+                              ? "border-amber-300 bg-amber-50/70 text-amber-900 hover:bg-amber-100"
+                              : "border-[#9ED8DF] bg-[#E6F6F8]/60 text-[#263547] hover:border-[#1E7A84] hover:bg-[#E6F6F8]"
+                        }`}
+                      >
+                        <span>{slot.startLabel}</span>
+                        {isOccupiedSlot && (
+                          <span
+                            className={`mt-0.5 text-[10px] font-medium ${
+                              isSelected ? "text-[#9ED8DF]" : "text-amber-700"
+                            }`}
+                          >
+                            Encaixe
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                slotsError === null && (
+                  <p className="rounded-xl border border-dashed border-[#C3E7EC] bg-[#F4FAFB]/60 px-4 py-6 text-center text-xs text-[#263547]/70">
+                    Selecione um profissional e uma data para visualizar os horários disponíveis.
+                  </p>
+                )
+              )}
+            </div>
           </div>
-        </div>
 
-        {/* Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#C3E7EC] bg-[#F4FAFB] px-5 py-3">
-          <div className="min-w-0 text-xs text-[#263547]/80">
-            {selectedSlot !== null ? (
-              <span className="font-medium tabular-nums">
-                Horário selecionado:{" "}
-                <strong className="font-bold text-[#263547]">
-                  {formatShortDatePtBr(selectedDate)} às {selectedSlot.startLabel}
-                </strong>
-                {isEncaixe ? " (Encaixe)" : ""}
-              </span>
-            ) : (
-              <span>Clique em um horário livre para habilitar a confirmação.</span>
-            )}
-          </div>
+          {/* Footer */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#C3E7EC] bg-[#F4FAFB] px-5 py-3">
+            <div className="min-w-0 text-xs text-[#263547]/80">
+              {selectedSlot !== null ? (
+                <span className="font-medium tabular-nums">
+                  Horário selecionado:{" "}
+                  <strong className="font-bold text-[#263547]">
+                    {formatShortDatePtBr(selectedDate)} às {selectedSlot.startLabel}
+                  </strong>
+                  {isEncaixe ? " (Encaixe)" : ""}
+                </span>
+              ) : (
+                <span>Clique em um horário livre para habilitar a confirmação.</span>
+              )}
+            </div>
 
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isSubmitting}
-              className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8] disabled:opacity-60"
-            >
-              Cancelar
-            </button>
-            <button
-              type="button"
-              disabled={
-                selectedSlot === null ||
-                selectedProfessionalId.length === 0 ||
-                selectedSpecialtyId.length === 0 ||
-                isSubmitting
-              }
-              onClick={() => {
-                void handleConfirmBooking();
-              }}
-              className="inline-flex h-9 items-center rounded-lg bg-[#1E7A84] px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#17626A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#263547] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {isSubmitting
-                ? "Agendando..."
-                : selectedSlot !== null
-                  ? `Confirmar ${isEncaixe ? "Encaixe" : "Agendamento"} (${formatShortDatePtBr(selectedDate)} às ${selectedSlot.startLabel})`
-                  : "Confirmar Agendamento"}
-            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={isSubmitting}
+                className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8] disabled:opacity-60"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={
+                  selectedSlot === null ||
+                  selectedProfessionalId.length === 0 ||
+                  selectedSpecialtyId.length === 0 ||
+                  isSubmitting
+                }
+                onClick={() => {
+                  void handleConfirmBooking();
+                }}
+                className="inline-flex h-9 items-center rounded-lg bg-[#1E7A84] px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#17626A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#263547] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isSubmitting
+                  ? "Agendando..."
+                  : selectedSlot !== null
+                    ? `Confirmar ${isEncaixe ? "Encaixe" : "Agendamento"} (${formatShortDatePtBr(selectedDate)} às ${selectedSlot.startLabel})`
+                    : "Confirmar Agendamento"}
+              </button>
+            </div>
           </div>
-        </div>
         </>
       ) : null}
     </dialog>

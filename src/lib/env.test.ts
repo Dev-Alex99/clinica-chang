@@ -12,7 +12,9 @@ describe("server environment", () => {
 
   it("refuses a pool size that is not a positive integer up to 50", () => {
     for (const value of ["0", "-1", "2.5", "many", "51"]) {
-      expect(() => parseServerEnv({ DATABASE_URL, DATABASE_POOL_MAX: value })).toThrow("DATABASE_POOL_MAX");
+      expect(() => parseServerEnv({ DATABASE_URL, DATABASE_POOL_MAX: value })).toThrow(
+        "DATABASE_POOL_MAX",
+      );
     }
   });
 });

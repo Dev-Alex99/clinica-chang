@@ -33,6 +33,11 @@ export function createDocumentObjectStore(env: Environment = process.env): Immut
  * Maintenance access to the same store, for the operator CLI only (orphan
  * reconciliation). Never pass it to a route handler or business service.
  */
-export function createDocumentObjectStoreJanitor(env: Environment = process.env): ObjectStoreJanitor {
-  return new LocalFilesystemObjectStoreJanitor(resolveDocumentStorageDir(env), DOCUMENT_BUCKET_NAME);
+export function createDocumentObjectStoreJanitor(
+  env: Environment = process.env,
+): ObjectStoreJanitor {
+  return new LocalFilesystemObjectStoreJanitor(
+    resolveDocumentStorageDir(env),
+    DOCUMENT_BUCKET_NAME,
+  );
 }

@@ -32,7 +32,9 @@ export function useWorkspaceShortcuts(
     focusCodes: () => focusById(CODE_SEARCH_INPUT_ID),
     focusVitals: () => {
       document
-        .querySelector<HTMLElement>(`[data-shortcut-target="${VITALS_SHORTCUT_TARGET}"] input:not([disabled])`)
+        .querySelector<HTMLElement>(
+          `[data-shortcut-target="${VITALS_SHORTCUT_TARGET}"] input:not([disabled])`,
+        )
         ?.focus();
     },
     newPrescription: () => onOpenDocument("PRESCRIPTION"),

@@ -57,7 +57,10 @@ describe("copy-forward by section (spec 03, D7)", () => {
 
     await user.click(screen.getByRole("button", { name: COPY_S }));
 
-    expect(screen.getByRole("textbox", { name: "S — Subjetivo" })).toHaveProperty("value", "Dor lombar há três semanas.");
+    expect(screen.getByRole("textbox", { name: "S — Subjetivo" })).toHaveProperty(
+      "value",
+      "Dor lombar há três semanas.",
+    );
     expect(screen.getByText("Copiado — revise")).toBeDefined();
     expect(screen.getByText(/Dra\. Helena Costa/)).toBeDefined();
     expect(store.getSnapshot().copyForward).toMatchObject({
@@ -73,11 +76,15 @@ describe("copy-forward by section (spec 03, D7)", () => {
     await user.type(subjective, "Febre ontem.");
 
     await user.click(screen.getByRole("button", { name: COPY_S }));
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Acrescentar ao final" }));
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Acrescentar ao final" }),
+    );
     expect(store.getSnapshot().subjective).toBe("Febre ontem.\nDor lombar há três semanas.");
 
     await user.click(screen.getByRole("button", { name: COPY_S }));
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Substituir" }));
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Substituir" }),
+    );
     expect(store.getSnapshot().subjective).toBe("Dor lombar há três semanas.");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -86,9 +93,16 @@ describe("copy-forward by section (spec 03, D7)", () => {
     const user = userEvent.setup();
     const store = renderEditor(SOURCE);
 
-    await user.click(screen.getByRole("button", { name: "Copiar da última consulta (12/10/2026) — A — Avaliação" }));
+    await user.click(
+      screen.getByRole("button", {
+        name: "Copiar da última consulta (12/10/2026) — A — Avaliação",
+      }),
+    );
 
-    expect(store.getSnapshot()).toMatchObject({ assessment: "Lombalgia mecânica.", primaryCid10Code: "M54.5" });
+    expect(store.getSnapshot()).toMatchObject({
+      assessment: "Lombalgia mecânica.",
+      primaryCid10Code: "M54.5",
+    });
   });
 
   it("drops the badge once the doctor edits the copied section", async () => {
@@ -112,10 +126,19 @@ describe("copy-forward by section (spec 03, D7)", () => {
   it("copies a specialty section the form declares", async () => {
     const user = userEvent.setup();
     const store = createDraftStore(emptyDraft("CLINICA_GERAL"));
-    render(<SpecialtyCopyForwardStrip store={store} formKey="CLINICA_GERAL" source={SOURCE} disabled={false} />);
+    render(
+      <SpecialtyCopyForwardStrip
+        store={store}
+        formKey="CLINICA_GERAL"
+        source={SOURCE}
+        disabled={false}
+      />,
+    );
 
     await user.click(
-      screen.getByRole("button", { name: "Copiar da última consulta (12/10/2026) — Exame Físico Detalhado" }),
+      screen.getByRole("button", {
+        name: "Copiar da última consulta (12/10/2026) — Exame Físico Detalhado",
+      }),
     );
 
     expect(store.getSnapshot().specialtyPayload).toEqual({
@@ -138,11 +161,14 @@ describe("copy-forward by section (spec 03, D7)", () => {
       />,
     );
 
-    const warning = screen.getByRole("note", { name: "Seções copiadas da última consulta sem revisão" });
-    expect(within(warning).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-      "S — Subjetivo",
-      "Exame Físico Detalhado",
-    ]);
+    const warning = screen.getByRole("note", {
+      name: "Seções copiadas da última consulta sem revisão",
+    });
+    expect(
+      within(warning)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["S — Subjetivo", "Exame Físico Detalhado"]);
     await user.click(screen.getByRole("button", { name: "Confirmar e Assinar" }));
     expect(onConfirm).toHaveBeenCalledOnce();
   });

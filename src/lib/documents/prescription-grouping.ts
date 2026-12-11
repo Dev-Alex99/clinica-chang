@@ -24,14 +24,19 @@ export interface ClassifiedGroupableItem {
 
 /** The catalog entry, the Portaria 344 classification and the category one item calls for. */
 export function classifyPrescriptionItem(item: GroupablePrescriptionItem): ClassifiedGroupableItem {
-  const { catalogItem, controlled, isAntimicrobial } = classifyPrescribedMedication(item.medication, item.catalogId);
+  const { catalogItem, controlled, isAntimicrobial } = classifyPrescribedMedication(
+    item.medication,
+    item.catalogId,
+  );
   const category: PrescriptionCategory =
     controlled !== null ? "CONTROLLED_SPECIAL" : isAntimicrobial ? "ANTIMICROBIAL" : "SIMPLE";
   return { catalogId: catalogItem?.id ?? null, controlled, category };
 }
 
 /** A medication whose required form the system cannot print (Notificação de Receita, etc.). */
-export function isBlockedClassification(controlled: ControlledClassification | null): controlled is ControlledClassification {
+export function isBlockedClassification(
+  controlled: ControlledClassification | null,
+): controlled is ControlledClassification {
   return controlled !== null && !isPrintableControlledForm(controlled.requiredForm);
 }
 
@@ -74,7 +79,12 @@ export function groupPrescriptionItems(
   classified.forEach(({ controlled, category }, itemIndex) => {
     if (isBlockedClassification(controlled)) {
       const medication = items[itemIndex]?.medication ?? "";
-      blocked.push({ itemIndex, medication, list: controlled.list, requiredForm: controlled.requiredForm });
+      blocked.push({
+        itemIndex,
+        medication,
+        list: controlled.list,
+        requiredForm: controlled.requiredForm,
+      });
     } else if (category === "CONTROLLED_SPECIAL") {
       controlledIndexes.push(itemIndex);
     } else {
@@ -98,7 +108,11 @@ export function groupPrescriptionItems(
     });
   }
   if (controlledIndexes.length > 0) {
-    groups.push({ category: "CONTROLLED_SPECIAL", itemIndexes: controlledIndexes, carriesBody: !othersCarryBody });
+    groups.push({
+      category: "CONTROLLED_SPECIAL",
+      itemIndexes: controlledIndexes,
+      carriesBody: !othersCarryBody,
+    });
   }
   return { groups, blocked };
 }

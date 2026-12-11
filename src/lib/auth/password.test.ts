@@ -30,9 +30,7 @@ describe("Password hashing and verification (scrypt)", () => {
     await expect(verifyPassword("correctpassword!1", storedHash)).resolves.toBe(false);
     await expect(verifyPassword("", storedHash)).resolves.toBe(false);
     await expect(verifyPassword("CorrectPassword!1", "")).resolves.toBe(false);
-    await expect(verifyPassword("CorrectPassword!1", "not-a-valid-hash")).resolves.toBe(
-      false,
-    );
+    await expect(verifyPassword("CorrectPassword!1", "not-a-valid-hash")).resolves.toBe(false);
     await expect(
       verifyPassword("CorrectPassword!1", "bcrypt$N=16384,r=8,p=1$abcd$ef01"),
     ).resolves.toBe(false);

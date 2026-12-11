@@ -146,12 +146,7 @@ function formatFormalDateBahiaPtBr(date: Date): string {
   return `${day} de ${month} de ${year}`;
 }
 
-function wrapParagraph(
-  text: string,
-  font: PDFFont,
-  fontSize: number,
-  maxWidth: number,
-): string[] {
+function wrapParagraph(text: string, font: PDFFont, fontSize: number, maxWidth: number): string[] {
   const safe = sanitizeWinAnsi(text);
   const rawLines = safe.split("\n");
   const wrapped: string[] = [];
@@ -355,16 +350,13 @@ function drawHeader(
     color: WHITE,
   });
 
-  page.drawText(
-    sanitizeWinAnsi("Medicina  •  Ultrassonografia  •  Alergologia  •  Psicologia"),
-    {
-      x: textStartX,
-      y: PAGE_HEIGHT - 48,
-      size: 8.5,
-      font: fontRegular,
-      color: BRAND_AQUA,
-    },
-  );
+  page.drawText(sanitizeWinAnsi("Medicina  •  Ultrassonografia  •  Alergologia  •  Psicologia"), {
+    x: textStartX,
+    y: PAGE_HEIGHT - 48,
+    size: 8.5,
+    font: fontRegular,
+    color: BRAND_AQUA,
+  });
 
   let legalY = PAGE_HEIGHT - 63;
   for (const line of legalLines) {
@@ -645,16 +637,13 @@ export async function renderConsentTermPdfBytes(
     color: BRAND_NAVY,
   });
 
-  page.drawText(
-    sanitizeWinAnsi("ASSINATURA ELETRÔNICA DO PACIENTE / RESPONSÁVEL LEGAL"),
-    {
-      x: MARGIN_X + 12,
-      y: cursorY - 14.5,
-      size: 8.5,
-      font: fontBold,
-      color: WHITE,
-    },
-  );
+  page.drawText(sanitizeWinAnsi("ASSINATURA ELETRÔNICA DO PACIENTE / RESPONSÁVEL LEGAL"), {
+    x: MARGIN_X + 12,
+    y: cursorY - 14.5,
+    size: 8.5,
+    font: fontBold,
+    color: WHITE,
+  });
 
   // Inner white signature canvas frame
   const canvasPaddingX = 14;
@@ -786,7 +775,9 @@ export async function renderConsentTermPdfBytes(
   // 5. Location/Date & Professional Signature Block
   ensureSpace(profSectionHeight);
 
-  const cityDateText = sanitizeWinAnsi(`${clinic.city}, ${formatFormalDateBahiaPtBr(input.signedAt)}.`);
+  const cityDateText = sanitizeWinAnsi(
+    `${clinic.city}, ${formatFormalDateBahiaPtBr(input.signedAt)}.`,
+  );
   const cityDateWidth = fontRegular.widthOfTextAtSize(cityDateText, 9.5);
   page.drawText(cityDateText, {
     x: (PAGE_WIDTH - cityDateWidth) / 2,

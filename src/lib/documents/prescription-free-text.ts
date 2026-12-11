@@ -1,5 +1,8 @@
 import type { ControlledClassification } from "@/lib/catalogs/controlled-substances";
-import { findControlledSubstances, mentionsAntimicrobial } from "@/lib/catalogs/medication-classification";
+import {
+  findControlledSubstances,
+  mentionsAntimicrobial,
+} from "@/lib/catalogs/medication-classification";
 import type { PrescriptionSafetyAlert } from "@/lib/clinical/prescription-safety";
 
 /**

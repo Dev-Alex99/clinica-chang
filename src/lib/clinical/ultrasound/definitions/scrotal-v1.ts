@@ -1,5 +1,15 @@
-import type { UltrasoundExamDefinition, UltrasoundMeasurement, UltrasoundRegion } from "../exam-definition";
-import { TESTIS, ellipsoidDimensions, pampiniformVeinDiameter, sideMasculinePt, volumeFormula } from "./general-exam-measurements";
+import type {
+  UltrasoundExamDefinition,
+  UltrasoundMeasurement,
+  UltrasoundRegion,
+} from "../exam-definition";
+import {
+  TESTIS,
+  ellipsoidDimensions,
+  pampiniformVeinDiameter,
+  sideMasculinePt,
+  volumeFormula,
+} from "./general-exam-measurements";
 import type { Side } from "./general-exam-measurements";
 
 /**
@@ -18,7 +28,8 @@ function testisRegion(side: Side): UltrasoundRegion {
   return {
     id: `${side}_testis`,
     labelPt: side === "right" ? "Testículo Direito" : "Testículo Esquerdo",
-    normalPhrasePt: "Tópico, de forma, dimensões e contornos normais, com ecotextura homogênea e vascularização preservada ao Doppler.",
+    normalPhrasePt:
+      "Tópico, de forma, dimensões e contornos normais, com ecotextura homogênea e vascularização preservada ao Doppler.",
     alternativePhrasesPt: [
       "Microcalcificações esparsas no parênquima testicular.",
       "Nódulo hipoecogênico intratesticular, a esclarecer.",
@@ -30,7 +41,13 @@ function testisRegion(side: Side): UltrasoundRegion {
 
 function testisDimensions(side: Side): UltrasoundMeasurement[] {
   const labelPt = `Testículo ${sideMasculinePt(side)}`;
-  return ellipsoidDimensions(TESTIS, { idPrefix: `${side}_testis`, labelPt, qualifierPt: labelPt, regionId: `${side}_testis`, groupId: null });
+  return ellipsoidDimensions(TESTIS, {
+    idPrefix: `${side}_testis`,
+    labelPt,
+    qualifierPt: labelPt,
+    regionId: `${side}_testis`,
+    groupId: null,
+  });
 }
 
 export const SCROTAL_V1: UltrasoundExamDefinition = {
@@ -39,7 +56,8 @@ export const SCROTAL_V1: UltrasoundExamDefinition = {
   namePt: "Ultrassonografia da Bolsa Escrotal",
   applicableSex: "MALE",
   clinicalValidation: "PENDING",
-  normalImpressionPt: "Exame ultrassonográfico da bolsa escrotal dentro dos limites da normalidade.",
+  normalImpressionPt:
+    "Exame ultrassonográfico da bolsa escrotal dentro dos limites da normalidade.",
   regions: [
     testisRegion("right"),
     testisRegion("left"),
@@ -56,12 +74,17 @@ export const SCROTAL_V1: UltrasoundExamDefinition = {
       id: "scrotal_wall",
       labelPt: "Parede Escrotal e Túnica Vaginal",
       normalPhrasePt: "Parede escrotal de espessura normal. Ausência de líquido na túnica vaginal.",
-      alternativePhrasesPt: ["Pequena hidrocele.", "Hidrocele volumosa.", "Espessamento difuso da parede escrotal."],
+      alternativePhrasesPt: [
+        "Pequena hidrocele.",
+        "Hidrocele volumosa.",
+        "Espessamento difuso da parede escrotal.",
+      ],
     },
     {
       id: "spermatic_cords",
       labelPt: "Cordões Espermáticos",
-      normalPhrasePt: "Veias do plexo pampiniforme de calibre normal, sem refluxo à manobra de Valsalva.",
+      normalPhrasePt:
+        "Veias do plexo pampiniforme de calibre normal, sem refluxo à manobra de Valsalva.",
       alternativePhrasesPt: [
         "Ectasia das veias do plexo pampiniforme (calibre acima de 3 mm), com refluxo à manobra de Valsalva, compatível com varicocele.",
       ],

@@ -118,10 +118,7 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
     }
   }
 
-  async function handleToggleStatus(
-    allergyId: string,
-    targetStatus: AllergyStatus,
-  ): Promise<void> {
+  async function handleToggleStatus(allergyId: string, targetStatus: AllergyStatus): Promise<void> {
     setTogglingId(allergyId);
     setErrorMessage(null);
     try {
@@ -225,7 +222,9 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
                   <span>
                     {allergy.substance} · {SEVERITY_LABELS[allergy.severity]}
                     {allergy.reaction !== null ? ` (${allergy.reaction})` : ""}
-                    {allergy.verification === "SUSPECTED" ? ` · ${ALLERGY_VERIFICATION_LABELS.SUSPECTED}` : ""}
+                    {allergy.verification === "SUSPECTED"
+                      ? ` · ${ALLERGY_VERIFICATION_LABELS.SUSPECTED}`
+                      : ""}
                   </span>
                   <button
                     type="button"
@@ -257,9 +256,7 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
               }}
               className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-slate-50"
             >
-              {showInactive
-                ? "Ocultar inativas"
-                : `Inativas (${inactiveAllergies.length})`}
+              {showInactive ? "Ocultar inativas" : `Inativas (${inactiveAllergies.length})`}
             </button>
           )}
           <button

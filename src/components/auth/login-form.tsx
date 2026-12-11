@@ -91,7 +91,11 @@ export function LoginForm({ platformName }: LoginFormProps) {
           setSecondFactor(EMPTY_SECOND_FACTOR);
           return;
         }
-        if (parsedError.success && parsedError.data.code === "MFA_INVALID" && secondFactor !== null) {
+        if (
+          parsedError.success &&
+          parsedError.data.code === "MFA_INVALID" &&
+          secondFactor !== null
+        ) {
           setSecondFactor({ kind: secondFactor.kind, code: "" });
           setErrorMessage(parsedError.data.error);
           return;
@@ -117,8 +121,7 @@ export function LoginForm({ platformName }: LoginFormProps) {
       }
 
       const roles = parsedSuccess.data.actor.roles;
-      const isReceptionOrAdmin =
-        roles.includes("SECRETARY") || roles.includes("ADMIN");
+      const isReceptionOrAdmin = roles.includes("SECRETARY") || roles.includes("ADMIN");
 
       const home = isReceptionOrAdmin ? "/recepcao" : "/atendimento";
       // The new password comes first; /trocar-senha then leads on to the clinic picker (several
@@ -278,7 +281,11 @@ export function LoginForm({ platformName }: LoginFormProps) {
               disabled={isSubmitting}
               className="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-[#263547] px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {isSubmitting ? "Entrando..." : secondFactor !== null ? "Verificar e entrar" : "Entrar no sistema"}
+              {isSubmitting
+                ? "Entrando..."
+                : secondFactor !== null
+                  ? "Verificar e entrar"
+                  : "Entrar no sistema"}
             </button>
           </form>
         </div>
