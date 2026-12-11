@@ -1,0 +1,89 @@
+import { allergyV2LinesPtBr } from "./allergy-payload-text";
+import type { AlergologiaV2Payload, FormEnginePayload, SpecialtyPayload } from "./clinical-schemas";
+import type { ClinicalValidationErrorCode } from "./clinical-errors";
+import type { ObservationProjection } from "./consultation-observations";
+import type { FormDefinition, FormValues } from "./forms/form-definition";
+import { formObservations } from "./forms/form-observations";
+import { formDefinitionFor } from "./forms/form-registry";
+import { formValuesLinesPtBr } from "./forms/form-text";
+import { prickTestObservations, prickTestSignIssue } from "./prick-test";
+
+/** A payload after v1: the envelope `{ specialty, schemaVersion, values }` (spec 04, D5). */
+export type VersionedPayload = Extract<SpecialtyPayload, { values: unknown }>;
+
+/**
+ * Whether the form engine wrote the payload: every versioned payload but Alergologia v2, whose
+ * prick test is a widget of its own (spec 04, D7).
+ */
+export function isFormEnginePayload(payload: SpecialtyPayload): payload is FormEnginePayload {
+  return "values" in payload && payload.specialty !== "ALERGOLOGIA";
+}
+
+/** Why a payload cannot be signed: a pt-BR message and the 422 code. */
+export interface PayloadSignIssue {
+  readonly messagePt: string;
+  readonly code: ClinicalValidationErrorCode;
+}
+
+/**
+ * What copy-forward, the observation projection, the text of a form conversion and the signature
+ * read from a versioned payload. Every version answers through this one seam: a form-engine version
+ * from its definition (spec 04, D5), Alergologia v2 from its prick test widget (spec 04, D7).
+ */
+export interface VersionedPayloadContent {
+  /** The values copy-forward may offer (spec 03, D7); never measurements. */
+  readonly copyForwardValues: () => Readonly<Record<string, unknown>>;
+  /** The values that become observations when the prontuário is signed. */
+  readonly observations: () => readonly ObservationProjection[];
+  readonly linesPtBr: () => string[];
+  /** What prevents signing beyond the schema (a draft may be incomplete), or `null`. */
+  readonly signIssue: () => PayloadSignIssue | null;
+}
+
+/** The `text` fields marked `copyForward` of a form-engine payload. */
+function formCopyForwardValues(definition: FormDefinition, values: FormValues): Record<string, unknown> {
+  return Object.fromEntries(
+    definition.sections
+      .flatMap((section) => section.fields)
+      .flatMap((field) =>
+        field.kind === "text" && field.copyForward && values[field.id] !== undefined ? [[field.id, values[field.id]]] : [],
+      ),
+  );
+}
+
+function formEngineContent(definition: FormDefinition, values: FormValues): VersionedPayloadContent {
+  return {
+    copyForwardValues: () => formCopyForwardValues(definition, values),
+    observations: () => formObservations(definition, values),
+    linesPtBr: () => formValuesLinesPtBr(definition, values),
+    signIssue: () => null,
+  };
+}
+
+/** Alergologia v2: its sections copy forward, each measured wheal projects, the controls gate the signature. */
+function alergologiaV2Content(values: AlergologiaV2Payload["values"]): VersionedPayloadContent {
+  return {
+    copyForwardValues: () => ({
+      triggers: values.triggers,
+      immunotherapyProtocol: values.immunotherapyProtocol,
+      anaphylaxisActionPlan: values.anaphylaxisActionPlan,
+    }),
+    observations: () => prickTestObservations(values.prickTest),
+    linesPtBr: () => allergyV2LinesPtBr(values),
+    signIssue: () => {
+      const messagePt = prickTestSignIssue(values.prickTest);
+      return messagePt === null ? null : { messagePt, code: "PRICK_TEST_CONTROLS_REQUIRED" };
+    },
+  };
+}
+
+export function versionedPayloadContent(payload: VersionedPayload): VersionedPayloadContent {
+  if (!isFormEnginePayload(payload)) {
+    return alergologiaV2Content(payload.values);
+  }
+  const definition = formDefinitionFor(payload.specialty, payload.schemaVersion);
+  if (definition === null) {
+    throw new Error(`No form definition for ${payload.specialty} v${payload.schemaVersion}`);
+  }
+  return formEngineContent(definition, payload.values);
+}

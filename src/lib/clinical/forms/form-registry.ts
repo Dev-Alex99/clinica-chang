@@ -9,14 +9,14 @@ import type { FormDefinition } from "./form-definition";
 export const FORM_DEFINITIONS: readonly FormDefinition[] = [GENERAL_MEDICINE_V2];
 
 /**
- * The version a new prontuário of each form takes. A form missing here still uses its pre-engine
- * v1 payload (Alergologia and USG have their own widgets, spec 04 D5).
+ * The version a new prontuário of each form takes. A form missing here still uses its
+ * own payload (Alergologia v2 and USG v1 have their own widgets, spec 04 D5/D7).
  */
 export const CURRENT_FORM_DEFINITIONS: Readonly<Partial<Record<MedicalFormKey, FormDefinition>>> = {
   CLINICA_GERAL: GENERAL_MEDICINE_V2,
 };
 
-/** The definition a payload version was written with, or `null` for a pre-engine (v1) payload. */
+/** The definition a payload version was written with, or `null` for one not written by the form engine. */
 export function formDefinitionFor(specialty: string, schemaVersion: number): FormDefinition | null {
   return (
     FORM_DEFINITIONS.find((definition) => definition.key === specialty && definition.version === schemaVersion) ?? null

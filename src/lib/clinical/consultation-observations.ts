@@ -1,6 +1,5 @@
 import type { SpecialtyPayload } from "./clinical-schemas";
-import { formDefinitionFor } from "./forms/form-registry";
-import { formObservations } from "./forms/form-observations";
+import { versionedPayloadContent } from "./versioned-payload";
 import { measurementsFromVitals } from "./vital-sign-codes";
 
 /** The value column an observation fills, by its code's value type. */
@@ -20,18 +19,12 @@ export type ObservationProjection = { readonly code: string; readonly qualifier:
 
 /**
  * The fields of a payload version that project: the form engine's fields with an
- * `observationCode`. The v1 payloads of before spec 04 project nothing (their vital signs live in
- * the record's `vital_signs`, and the legacy Clínica Geral `vitals` is never projected).
+ * `observationCode`, each measured wheal of an Alergologia v2 prick test (qualified by its
+ * allergen). The v1 payloads of before spec 04 project nothing (their vital signs live in the
+ * record's `vital_signs`, and the legacy Clínica Geral `vitals` is never projected).
  */
 function specialtyPayloadObservations(payload: SpecialtyPayload): readonly ObservationProjection[] {
-  if (!("values" in payload)) {
-    return [];
-  }
-  const definition = formDefinitionFor(payload.specialty, payload.schemaVersion);
-  if (definition === null) {
-    throw new Error(`No form definition for ${payload.specialty} v${payload.schemaVersion}`);
-  }
-  return formObservations(definition, payload.values);
+  return "values" in payload ? versionedPayloadContent(payload).observations() : [];
 }
 
 /** The signed record's fields the projection reads. */

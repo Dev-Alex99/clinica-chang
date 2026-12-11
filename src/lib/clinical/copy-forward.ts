@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { SpecialtyPayload } from "./clinical-schemas";
-import { formDefinitionFor } from "./forms/form-registry";
 import type { MedicalFormKey } from "./specialty-form-key";
+import { versionedPayloadContent } from "./versioned-payload";
 
 /**
  * Copy-forward by section (spec 03, D7): what may be copied from the patient's last signed
@@ -140,23 +140,15 @@ export function isCopyForwardValueEmpty(value: CopyForwardSections[CopyForwardSe
 }
 
 /**
- * The specialty sections a payload holds (any form; callers keep the ones they declare). A
- * form-engine payload offers only its `text` fields marked `copyForward`, never its measurements.
+ * The specialty sections a payload holds (any form; callers keep the ones they declare): the
+ * fields of a v1 payload, what a later version offers to copy (a form-engine payload only its
+ * `text` fields marked `copyForward`, never its measurements).
  */
 export function specialtySectionsOf(payload: SpecialtyPayload): SpecialtySections {
-  const parsed = specialtySectionsSchema.safeParse("values" in payload ? copyForwardValues(payload) : payload);
-  return parsed.success ? parsed.data : {};
-}
-
-function copyForwardValues(payload: Extract<SpecialtyPayload, { values: unknown }>): Record<string, unknown> {
-  const fields = formDefinitionFor(payload.specialty, payload.schemaVersion)?.sections.flatMap((section) => section.fields) ?? [];
-  return Object.fromEntries(
-    fields.flatMap((field) =>
-      field.kind === "text" && field.copyForward && payload.values[field.id] !== undefined
-        ? [[field.id, payload.values[field.id]]]
-        : [],
-    ),
+  const parsed = specialtySectionsSchema.safeParse(
+    "values" in payload ? versionedPayloadContent(payload).copyForwardValues() : payload,
   );
+  return parsed.success ? parsed.data : {};
 }
 
 /** The payload with one specialty section replaced (inside `values` on the form engine), still unvalidated. */

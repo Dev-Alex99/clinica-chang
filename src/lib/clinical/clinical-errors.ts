@@ -2,8 +2,13 @@
  * `SPECIALTY_FORM_MISMATCH`: the prontuário payload is not the clinical form of its encounter's
  * specialty (for example a draft saved before the form came from configuration). The workspace
  * offers an explicit, audited conversion for it.
+ * `PRICK_TEST_CONTROLS_REQUIRED`: a prick test with results lacks its histamine or saline control
+ * at the signature (spec 04, D7).
  */
-export type ClinicalValidationErrorCode = "CLINICAL_VALIDATION_ERROR" | "SPECIALTY_FORM_MISMATCH";
+export type ClinicalValidationErrorCode =
+  | "CLINICAL_VALIDATION_ERROR"
+  | "SPECIALTY_FORM_MISMATCH"
+  | "PRICK_TEST_CONTROLS_REQUIRED";
 
 /**
  * Typed domain error mapped to HTTP 422 Unprocessable Entity for clinical domain rule violations.

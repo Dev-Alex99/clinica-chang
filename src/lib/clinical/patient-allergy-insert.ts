@@ -33,6 +33,7 @@ export async function insertPatientAllergyWithAudit(
       reaction: input.reaction ?? null,
       severity: input.severity,
       status: input.status,
+      verification: input.verification,
       recordedBy,
     })
     .returning();
@@ -54,6 +55,7 @@ export async function insertPatientAllergyWithAudit(
       category: created.category,
       severity: created.severity,
       status: created.status,
+      verification: created.verification,
     },
   });
 

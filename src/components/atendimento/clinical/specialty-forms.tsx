@@ -5,6 +5,7 @@ import type { ClinicaGeralPayload, SpecialtyPayload } from "@/lib/clinical/clini
 import type { FormPatientContext } from "@/lib/clinical/forms/form-definition";
 import { formDefinitionFor } from "@/lib/clinical/forms/form-registry";
 import { MEDICAL_FORM_KEY_LABELS } from "@/lib/clinical/specialty-form-key";
+import { isFormEnginePayload } from "@/lib/clinical/versioned-payload";
 import { PediatricDoseCalculator } from "./clinical-calculators";
 import { parseOptionalInt, VITAL_INPUT_CLASS } from "./vital-signs-section";
 import { AlergologiaForm } from "./alergologia-form";
@@ -37,7 +38,7 @@ export function SpecialtyForms({
   disabled,
   onChange,
 }: SpecialtyFormsProps) {
-  const definition = "values" in payload ? formDefinitionFor(payload.specialty, payload.schemaVersion) : null;
+  const definition = isFormEnginePayload(payload) ? formDefinitionFor(payload.specialty, payload.schemaVersion) : null;
   return (
     <section className="rounded-2xl border border-[#C3E7EC] bg-white p-4 shadow-2xs">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#E6F6F8] pb-2.5">
@@ -56,7 +57,7 @@ export function SpecialtyForms({
         </span>
       </div>
 
-      {"values" in payload && definition !== null && (
+      {isFormEnginePayload(payload) && definition !== null && (
         <div className="space-y-3">
           <FormRenderer
             definition={definition}

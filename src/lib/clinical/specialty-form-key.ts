@@ -54,7 +54,7 @@ export function payloadSchemaKeyFor(
 
 /**
  * An empty payload of a clinical form, as a new prontuário starts: the current version of the
- * form (Clínica Geral is on the form engine, spec 04 D5).
+ * form (Clínica Geral is on the form engine, spec 04 D5; Alergologia v2 has its prick test widget, D7).
  */
 export function createDefaultSpecialtyPayload(formKey: MedicalFormKey): SpecialtyPayload {
   switch (formKey) {
@@ -63,11 +63,8 @@ export function createDefaultSpecialtyPayload(formKey: MedicalFormKey): Specialt
     case "ALERGOLOGIA":
       return {
         specialty: "ALERGOLOGIA",
-        schemaVersion: 1,
-        triggers: [],
-        prickTestResults: [],
-        immunotherapyProtocol: null,
-        anaphylaxisActionPlan: null,
+        schemaVersion: 2,
+        values: { triggers: [], prickTest: null, immunotherapyProtocol: null, anaphylaxisActionPlan: null },
       };
     case "ULTRASSONOGRAFIA":
       return {

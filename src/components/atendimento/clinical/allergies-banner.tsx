@@ -20,6 +20,7 @@ import {
 import { ConfirmAllergyReportForm } from "./confirm-allergy-report-form";
 import { DismissAllergyReportDialog, ReportedAllergiesGroup } from "./patient-reported-allergies";
 import { apiFetch } from "@/lib/client/api-fetch";
+import { ALLERGY_VERIFICATION_LABELS } from "@/lib/clinical/allergy-labels";
 
 interface AllergiesBannerProps {
   readonly patientId: string;
@@ -224,6 +225,7 @@ export function AllergiesBanner({ patientId, embedded = false }: AllergiesBanner
                   <span>
                     {allergy.substance} · {SEVERITY_LABELS[allergy.severity]}
                     {allergy.reaction !== null ? ` (${allergy.reaction})` : ""}
+                    {allergy.verification === "SUSPECTED" ? ` · ${ALLERGY_VERIFICATION_LABELS.SUSPECTED}` : ""}
                   </span>
                   <button
                     type="button"

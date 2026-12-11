@@ -2,6 +2,7 @@ import type { SpecialtyPayload, VitalsInput } from "@/lib/clinical/clinical-sche
 import type { CopyForwardProvenance } from "@/lib/clinical/copy-forward";
 import { createDefaultSpecialtyPayload } from "@/lib/clinical/specialty-form-key";
 import type { MedicalFormKey } from "@/lib/clinical/specialty-form-key";
+import { isFormEnginePayload } from "@/lib/clinical/versioned-payload";
 import { VITAL_SIGN_CODES, VITAL_SIGN_DEFINITIONS } from "@/lib/clinical/vital-sign-codes";
 import type { VitalsField } from "@/lib/clinical/vital-sign-codes";
 import type { ClinicalRecordDto } from "./api-schemas";
@@ -109,7 +110,12 @@ export function recordPayloadFromDraft(draft: SoapDraft) {
  * fields, spec 04 OD5) that the doctor has not filled since; the same payload when there are none.
  */
 export function withPreloadedValues(local: SpecialtyPayload, saved: SpecialtyPayload): SpecialtyPayload {
-  if (!("values" in local) || !("values" in saved) || local.schemaVersion !== saved.schemaVersion) {
+  if (
+    !isFormEnginePayload(local) ||
+    !isFormEnginePayload(saved) ||
+    local.specialty !== saved.specialty ||
+    local.schemaVersion !== saved.schemaVersion
+  ) {
     return local;
   }
   const preloaded = Object.entries(saved.values).filter(([id]) => local.values[id] === undefined);

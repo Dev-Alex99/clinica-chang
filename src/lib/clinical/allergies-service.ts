@@ -212,6 +212,7 @@ export async function updatePatientAllergy(
     if (parsed.reaction !== undefined) assign("reaction", parsed.reaction);
     if (parsed.severity !== undefined) assign("severity", parsed.severity);
     if (parsed.status !== undefined) assign("status", parsed.status);
+    if (parsed.verification !== undefined) assign("verification", parsed.verification);
 
     const [updated] = await tx
       .update(patientAllergies)
