@@ -22,8 +22,8 @@ const EMPTY_ULTRASOUND: UltrassonografiaPayload = {
 
 const WRITTEN_FINDING = { region: "Tireoide", description: "Nódulo sólido de 8 mm no lobo direito." };
 
-/** Renders the Ultrassom form as the workspace does: every change replaces the payload. */
-function renderUltrasoundForm(initial: UltrassonografiaPayload): {
+/** Renders a specialty form as the workspace does: every change replaces the payload. */
+function renderSpecialtyForm(initial: SpecialtyPayload): {
   readonly changes: SpecialtyPayload[];
 } {
   vi.stubGlobal(
@@ -58,7 +58,7 @@ function renderUltrasoundForm(initial: UltrassonografiaPayload): {
 describe("Ultrassom quick templates", () => {
   it("keeps the written findings when the doctor cancels replacing them with a template", async () => {
     const user = userEvent.setup();
-    const { changes } = renderUltrasoundForm({
+    const { changes } = renderSpecialtyForm({
       ...EMPTY_ULTRASOUND,
       findingsByRegion: [WRITTEN_FINDING],
     });
@@ -74,7 +74,7 @@ describe("Ultrassom quick templates", () => {
 
   it("asks before replacing a written conclusion and applies the template once confirmed", async () => {
     const user = userEvent.setup();
-    const { changes } = renderUltrasoundForm({
+    const { changes } = renderSpecialtyForm({
       ...EMPTY_ULTRASOUND,
       conclusion: "Exame dentro dos limites da normalidade.",
     });
@@ -93,12 +93,29 @@ describe("Ultrassom quick templates", () => {
 
   it("applies a template to an empty form without asking", async () => {
     const user = userEvent.setup();
-    const { changes } = renderUltrasoundForm(EMPTY_ULTRASOUND);
+    const { changes } = renderSpecialtyForm(EMPTY_ULTRASOUND);
 
     await user.click(screen.getByRole("button", { name: "Abdome Total" }));
 
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(changes).toHaveLength(1);
     expect(changes[0]).toMatchObject({ examType: "Ultrassonografia de Abdome Total" });
+  });
+});
+
+describe("Clínica Geral vitals", () => {
+  it("records each vital sign through its labelled field", async () => {
+    const user = userEvent.setup();
+    const { changes } = renderSpecialtyForm({ specialty: "CLINICA_GERAL", schemaVersion: 1 });
+
+    await user.type(screen.getByLabelText("PA Sistólica (mmHg)"), "130");
+    await user.type(screen.getByLabelText("PA Diastólica (mmHg)"), "85");
+    await user.type(screen.getByLabelText("FC (bpm)"), "72");
+    await user.type(screen.getByLabelText("Retorno (dias)"), "30");
+
+    expect(changes.at(-1)).toMatchObject({
+      vitals: { bpSystolic: 130, bpDiastolic: 85, heartRate: 72 },
+      followUpDays: 30,
+    });
   });
 });

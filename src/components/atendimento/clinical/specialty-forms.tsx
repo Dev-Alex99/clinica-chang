@@ -158,10 +158,10 @@ function ClinicaGeralForm({ payload, disabled, onChange }: ClinicaGeralFormProps
         </div>
 
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-6">
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-[#263547]">
+          <label>
+            <span className="mb-1 block text-[11px] font-semibold text-[#263547]">
               PA Sistólica (mmHg)
-            </label>
+            </span>
             <input
               type="number"
               min={30}
@@ -174,12 +174,12 @@ function ClinicaGeralForm({ payload, disabled, onChange }: ClinicaGeralFormProps
               placeholder="120"
               className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
             />
-          </div>
+          </label>
 
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-[#263547]">
+          <label>
+            <span className="mb-1 block text-[11px] font-semibold text-[#263547]">
               PA Diastólica (mmHg)
-            </label>
+            </span>
             <input
               type="number"
               min={20}
@@ -192,12 +192,12 @@ function ClinicaGeralForm({ payload, disabled, onChange }: ClinicaGeralFormProps
               placeholder="80"
               className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
             />
-          </div>
+          </label>
 
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-[#263547]">
+          <label>
+            <span className="mb-1 block text-[11px] font-semibold text-[#263547]">
               FC (bpm)
-            </label>
+            </span>
             <input
               type="number"
               min={20}
@@ -210,12 +210,12 @@ function ClinicaGeralForm({ payload, disabled, onChange }: ClinicaGeralFormProps
               placeholder="72"
               className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
             />
-          </div>
+          </label>
 
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-[#263547]">
+          <label>
+            <span className="mb-1 block text-[11px] font-semibold text-[#263547]">
               Temp. (°C)
-            </label>
+            </span>
             <input
               type="number"
               step="0.1"
@@ -229,12 +229,12 @@ function ClinicaGeralForm({ payload, disabled, onChange }: ClinicaGeralFormProps
               placeholder="36.5"
               className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
             />
-          </div>
+          </label>
 
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-[#263547]">
+          <label>
+            <span className="mb-1 block text-[11px] font-semibold text-[#263547]">
               SpO2 (%)
-            </label>
+            </span>
             <input
               type="number"
               min={50}
@@ -247,12 +247,12 @@ function ClinicaGeralForm({ payload, disabled, onChange }: ClinicaGeralFormProps
               placeholder="98"
               className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
             />
-          </div>
+          </label>
 
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-[#263547]">
+          <label>
+            <span className="mb-1 block text-[11px] font-semibold text-[#263547]">
               Peso (kg)
-            </label>
+            </span>
             <input
               type="number"
               step="0.1"
@@ -266,12 +266,12 @@ function ClinicaGeralForm({ payload, disabled, onChange }: ClinicaGeralFormProps
               placeholder="70.5"
               className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
             />
-          </div>
+          </label>
 
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-[#263547]">
+          <label>
+            <span className="mb-1 block text-[11px] font-semibold text-[#263547]">
               Altura (cm)
-            </label>
+            </span>
             <input
               type="number"
               step="0.5"
@@ -285,12 +285,12 @@ function ClinicaGeralForm({ payload, disabled, onChange }: ClinicaGeralFormProps
               placeholder="170"
               className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
             />
-          </div>
+          </label>
 
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-[#263547]">
+          <label>
+            <span className="mb-1 block text-[11px] font-semibold text-[#263547]">
               Retorno (dias)
-            </label>
+            </span>
             <input
               type="number"
               min={0}
@@ -306,7 +306,7 @@ function ClinicaGeralForm({ payload, disabled, onChange }: ClinicaGeralFormProps
               placeholder="30"
               className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
             />
-          </div>
+          </label>
         </div>
       </div>
 
