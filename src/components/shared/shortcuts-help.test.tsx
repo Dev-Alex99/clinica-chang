@@ -18,6 +18,7 @@ describe("ShortcutsHelp", () => {
       within(dialog).getByRole("row", { name: new RegExp(`${shortcut.description}`) });
     }
     within(dialog).getByRole("row", { name: /Alt\+C Chamar o próximo paciente Início/ });
+    within(dialog).getByRole("row", { name: /Ctrl\+K Buscar paciente Em qualquer tela/ });
   });
 
   it("lets the doctor type ? in a text field", async () => {

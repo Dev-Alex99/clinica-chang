@@ -113,7 +113,9 @@ flowchart LR
 | `POST` | `/patients` | `SECRETARY`, `ADMIN` | Crea paciente con validación de dígito verificador de CPF/CNS y responsable si es menor. |
 | `GET` | `/patients/:id` | `SECRETARY`, `DOCTOR`, `PSYCHOLOGIST`, `ADMIN` | Obtiene ficha demográfica e-SUS/CadSUS (registra evento `PATIENT_VIEW`). |
 | `PATCH` | `/patients/:id` | `SECRETARY`, `ADMIN` | Actualiza datos demográficos y de contacto. |
-| `GET` | `/patients/:id/summary` | `DOCTOR` | Devuelve resumen clínico transversal: `patient_allergies` activas, `patient_conditions` activas y últimos encuentros médicos (excluye Psicología). |
+| `GET` | `/patients/:id/summary` | `DOCTOR`, `PSYCHOLOGIST` | Devuelve resumen clínico transversal: `patient_allergies` activas, `patient_conditions` activas y últimos encuentros médicos (excluye Psicología). Sin atendimento hoy ni motivo vigente responde 403 `CHART_ACCESS_REASON_REQUIRED` (spec 03, D5). |
+| `GET` | `/patients/:id/chart-access` | `DOCTOR`, `PSYCHOLOGIST` | Adónde lleva la búsqueda `Ctrl+K`: `{ basis: "ASSIGNED_ENCOUNTER", encounterId }`, `{ basis: "GRANT", grantId }` o `{ basis: "NONE" }`. No lee contenido clínico. Paciente de otra clínica: 404. |
+| `POST` | `/patients/:id/chart-access` | `DOCTOR`, `PSYCHOLOGIST` | `{ reasonCode, reasonNote? }`: abre el prontuario hasta el final del día de la clínica (`chart_access_grants`) y audita `CHART_ACCESS_GRANTED` solo con el código. `OTHER` sin nota o una nota de más de 200 caracteres: 422. ADMIN y SECRETARY: 403. |
 | `POST` | `/patients/:id/allergies` | `DOCTOR` | Registra nueva alergia del paciente. |
 | `PATCH` | `/patients/:id/allergies/:allergyId` | `DOCTOR` | Actualiza severidad o estado (`ACTIVE`/`RESOLVED`/`REFUTED`). |
 | `GET` | `/patients/:id/allergies` | `DOCTOR` | Lista las alergias registradas (`data`) y las declaradas por el paciente pendientes de revisión (`patientReported`). |

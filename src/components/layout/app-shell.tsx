@@ -16,6 +16,7 @@ import { SessionExpiredDialog } from "@/components/layout/session-expired-dialog
 import { ActiveClinicProvider } from "@/components/layout/active-clinic";
 import { ActiveClinicBadge } from "@/components/layout/active-clinic-badge";
 import { ClinicContextChangedDialog } from "@/components/layout/clinic-context-changed-dialog";
+import { PatientSearchPalette } from "@/components/shared/patient-search-palette";
 import { ShortcutsHelp } from "@/components/shared/shortcuts-help";
 import { rememberActiveClinic } from "@/lib/client/clinic-context";
 import type { ShellClinic } from "@/lib/client/clinic-context";
@@ -361,6 +362,9 @@ export function AppShell({ actor, clinic, activePath, children }: AppShellProps)
         onLockChange={setIsScreenLocked}
       />
       <ShortcutsHelp />
+      {(canAccessAtendimento || canAccessRecepcao) && (
+        <PatientSearchPalette audience={canAccessAtendimento ? "CLINICIAN" : "RECEPTION"} />
+      )}
     </div>
     </ActiveClinicProvider>
   );

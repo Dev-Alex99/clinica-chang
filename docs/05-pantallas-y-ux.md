@@ -42,6 +42,7 @@
 | `SCR-14` | **Grade de Horários e Bloqueios** | `ADMIN` | Configuración de turnos semanales por profesional, feriados y vacaciones. |
 | `SCR-15` | **Templates de Laudos e Documentos** | `ADMIN`, `MEDICO` | Editor de plantillas de laudos de ultrassom, membrete institucional y textos frecuentes. |
 | `SCR-16` | **Auditoria e Indicadores Operacionais** | `ADMIN` | Métricas de operación (tiempos de espera, volumen, ausentismo) y visor filtrable de logs de auditoría. |
+| `SCR-17` | **Prontuário (somente leitura)** | `MEDICO`, `PSICOLOGO` | `/pacientes/[patientId]/prontuario`: cabecera de resumen, línea de tiempo, exámenes y documentos emitidos, sin ninguna edición. Sin atendimento hoy, pide primero el motivo del acceso (spec 03, D5). A una psicóloga solo le muestra sus propias sesiones. |
 
 ---
 
@@ -202,6 +203,11 @@ Todos los atajos salen de un único mapa declarativo (`src/lib/client/shortcuts/
 En la búsqueda de CID (combobox "Buscar CID-10 ou CIAP-2"): `↑`/`↓` recorren la lista, `Enter` añade el código (principal si no hay ninguno; si no, secundario), `Shift+Enter` lo añade como principal, `Backspace` con el campo vacío quita el último código y `Esc` cierra la lista.
 
 Cada atajo entra en el mapa con el ticket que implementa su acción; el diálogo `?` solo lista los que ya funcionan.
+
+**Búsqueda de pacientes (`Ctrl+K`, o `/` fuera de un campo editable; spec 03 D5, [ADR 0003](./adr/0003-acceso-al-prontuario-sin-atendimento-asignado.md)).** Es una paleta global del `AppShell` con `combobox` y `listbox` (`aria-activedescendant`): desde 3 caracteres, con debounce, busca por nombre, CPF, CNS o teléfono reutilizando `GET /patients` (audita `PATIENTS_LISTED`). Cada resultado muestra el nombre, la edad y el CPF enmascarado (`***.456.789-**`). `↑`/`↓` recorren la lista, `Enter` abre el destino y `Esc` cierra y devuelve el foco donde estaba. Con `Enter`:
+- Un clínico con un atendimento asignado hoy para ese paciente va al workspace (`/atendimento/[encounterId]`).
+- Un clínico sin atendimento asignado va al prontuario de lectura (`SCR-17`), que abre el diálogo "Motivo do acesso ao prontuário" al recibir `CHART_ACCESS_REASON_REQUIRED`; "Voltar" regresa a la fila.
+- Una secretaria (o una ADMIN) va a la ficha del paciente en recepción (`/recepcao?paciente=`).
 
 ### Estados Vacíos y Manejo de Errores
 - **Fila vacía:** Mensaje amigable (*"Nenhum paciente aguardando no momento. Você será notificado assim que a recepção encaminhar o próximo."*) sin ruido visual.

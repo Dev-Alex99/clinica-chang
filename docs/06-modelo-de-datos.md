@@ -478,6 +478,24 @@ Sinais vitais como mediciones codificadas (spec 03, D2; ver [ADR 0002](./adr/000
 - **Índices**: `(patient_id, code, measured_at)` y `(clinical_record_id)`.
 - **Generalización**: la spec 04 la convertirá en `observations` solo con cambios de metadatos (catálogo de códigos, `value_text`, rango de referencia, `exam_order_id`).
 
+#### `chart_access_grants`
+Acceso al prontuario fuera del atendimento con motivo (spec 03, D5; ver [ADR 0003](./adr/0003-acceso-al-prontuario-sin-atendimento-asignado.md)). Tabla de clínica (`tenantColumn()`, `enable_tenant_isolation`) y *append-only*.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | Identificador; `UNIQUE (clinic_id, id)` |
+| `clinic_id` | `UUID` | `NOT NULL DEFAULT app_current_clinic_id() FK -> clinics(id)` | Clínica |
+| `user_id` | `UUID` | `NOT NULL FK -> users(id)` | Cuenta que dio el motivo |
+| `professional_id` | `UUID` | `NOT NULL`, `FK (clinic_id, professional_id) -> professionals` | Perfil profesional en la clínica |
+| `patient_id` | `UUID` | `NOT NULL`, `FK (clinic_id, patient_id) -> patients` | Paciente |
+| `reason_code` | `chart_access_reason` | `NOT NULL` | `CONTINUITY_OF_CARE`, `EXAM_RESULT_REVIEW`, `PATIENT_REQUEST`, `CARE_COORDINATION`, `OTHER` |
+| `reason_note` | `VARCHAR(200)` | `NULL`; `CHECK` obligatoria y no vacía con `OTHER` | Nota libre; puede contener PHI y nunca va a la auditoría |
+| `granted_at` | `TIMESTAMPTZ` | `NOT NULL` | Momento del motivo |
+| `expires_at` | `TIMESTAMPTZ` | `NOT NULL`, `CHECK (expires_at > granted_at)` | Final del día de la clínica (America/Bahia) |
+
+- **Inmutabilidad**: triggers `trg_chart_access_grants_append_only` y `trg_chart_access_grants_no_truncate`; el rol de la aplicación solo tiene `SELECT, INSERT`. Un motivo nuevo es una fila nueva.
+- **Índice**: `(clinic_id, user_id, patient_id, expires_at)`, el de la consulta de `resolveChartAccess`.
+
 ---
 
 ### 3.5 Prontuário Psicológico (CRP — Aislamiento Estricto)

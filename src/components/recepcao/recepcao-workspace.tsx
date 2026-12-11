@@ -33,6 +33,8 @@ const catalogResponseSchema = z.object({
 
 export interface RecepcaoWorkspaceProps {
   readonly initialCatalog: ClinicCatalogDto;
+  /** A patient to open in the Pacientes tab (`/recepcao?paciente=`). */
+  readonly openPatientId?: string | null;
 }
 
 const TABS: readonly { readonly id: RecepcaoTab; readonly label: string }[] = [
@@ -41,8 +43,8 @@ const TABS: readonly { readonly id: RecepcaoTab; readonly label: string }[] = [
   { id: "patients", label: "Pacientes" },
 ];
 
-export function RecepcaoWorkspace({ initialCatalog }: RecepcaoWorkspaceProps) {
-  const [activeTab, setActiveTab] = useState<RecepcaoTab>("queue");
+export function RecepcaoWorkspace({ initialCatalog, openPatientId = null }: RecepcaoWorkspaceProps) {
+  const [activeTab, setActiveTab] = useState<RecepcaoTab>(openPatientId === null ? "queue" : "patients");
   const [catalog, setCatalog] = useState<ClinicCatalogDto>(initialCatalog);
   const [queueRefreshSignal, setQueueRefreshSignal] = useState(0);
 
@@ -120,7 +122,7 @@ export function RecepcaoWorkspace({ initialCatalog }: RecepcaoWorkspaceProps) {
             onCheckedIn={handleAppointmentCheckedIn}
           />
         )}
-        {activeTab === "patients" && <PatientPanel />}
+        {activeTab === "patients" && <PatientPanel openPatientId={openPatientId} />}
       </div>
     </div>
   );

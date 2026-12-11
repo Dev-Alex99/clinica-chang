@@ -128,7 +128,17 @@ Dado el marco ético-legal del **Conselho Federal de Psicologia (CFP)** y la **L
   - La Dra. B (si es médica) ve el historial médico previo del paciente y registra la nueva atención bajo su propio CRM.
   - Si se trata de Psicología, la cobertura requiere que el paciente consienta la atención con el nuevo psicólogo; las notas anteriores del Psicólogo A permanecen privadas salvo transferencia explícita.
 
-### 5.6 Auditoría Obligatoria (Qué se registra)
+### 5.6 Acceso al prontuario fuera del atendimento (motivo auditado)
+Spec 03, D5; ver [ADR 0003](./adr/0003-acceso-al-prontuario-sin-atendimento-asignado.md).
+- Un médico (CRM) o una psicóloga (CRP) abre el prontuario de un paciente sin pedir nada cuando es el profesional de un atendimento de ese paciente con check-in **hoy** (America/Bahia), en cualquier estado.
+- Sin ese atendimento, el resumen, el historial (listado de prontuarios por paciente), los pedidos de examen por paciente y el prontuario de lectura responden 403 `CHART_ACCESS_REASON_REQUIRED`, y la UI pide un **motivo**: "Continuidade do cuidado", "Revisão de resultado de exame", "Solicitação do paciente (relatório, receita, declaração)", "Discussão de caso com a equipe" u "Outro (descrever)" (nota obligatoria, hasta 200 caracteres).
+- El motivo se guarda en `chart_access_grants` (*append-only*) y vale **hasta el final del día de la clínica**. Se pide siempre que no haya atendimento hoy, también para pacientes vistos antes.
+- Se audita `CHART_ACCESS_GRANTED` solo con el código del motivo (la nota puede contener PHI y queda en la tabla). Cada lectura posterior lleva `accessBasis` y `grantId` en la metadata de su evento.
+- A una psicóloga el motivo solo le abre **sus propias** sesiones; la RLS de propietaria sigue mandando.
+- `ADMIN` y `SECRETARIA` no tienen prontuario: reciben 403 sin posibilidad de dar un motivo. Un paciente de otra clínica da 404.
+- La recepción conserva su vista recortada de pedidos de examen (para adjuntar resultados) sin motivo.
+
+### 5.7 Auditoría Obligatoria (Qué se registra)
 Cada evento sensible almacena: `timestamp_utc`, `usuario_id`, `rol_activo`, `accion`, `recurso`, `recurso_id`, `paciente_id` (cuando aplique), `ip_origen`, `user_agent` y `resultado` (`SUCCESS` / `DENIED`).
 - **Eventos auditados obligatoriamente:**
   - Login exitoso, login fallido, cierre de sesión, cambio de rol/modo.
