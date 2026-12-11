@@ -1,18 +1,16 @@
 import { and, asc, eq, ilike, or } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
-import { ciap2Codes, cid10Codes } from "@/db/schema";
+import { ciap2Codes } from "@/db/schema";
 import type { TenantScope } from "@/db/tenant-scope";
 import { AuthorizationError, canAccessResource } from "@/lib/auth/rbac";
 import { hasActiveCouncil, hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
+import { searchCid10Codes } from "./cid10-search";
+import type { Cid10CodeItem } from "./cid10-search";
 import { searchCodesQuerySchema } from "./clinical-schemas";
 import type { SearchCodesQueryInput } from "./clinical-schemas";
 
-export interface Cid10CodeItem {
-  readonly code: string;
-  readonly descriptionPt: string;
-  readonly category: string | null;
-}
+export type { Cid10CodeItem } from "./cid10-search";
 
 export interface Ciap2CodeItem {
   readonly code: string;
@@ -65,32 +63,7 @@ export async function searchClinicalCodes(
   const trimmedQ = query.q.trim();
 
   if (query.system === "CID10") {
-    const conditions: SQL[] = [eq(cid10Codes.isActive, true)];
-    if (trimmedQ.length > 0) {
-      const escaped = escapeLikePattern(trimmedQ);
-      const matcher = or(
-        ilike(cid10Codes.code, `%${escaped}%`),
-        ilike(cid10Codes.descriptionPt, `%${escaped}%`),
-      );
-      if (matcher !== undefined) {
-        conditions.push(matcher);
-      }
-    }
-
-    const items = await scope.run((tx) =>
-      tx
-        .select({
-          code: cid10Codes.code,
-          descriptionPt: cid10Codes.descriptionPt,
-          category: cid10Codes.category,
-        })
-        .from(cid10Codes)
-        .where(and(...conditions))
-        .orderBy(asc(cid10Codes.code))
-        .limit(query.limit),
-    );
-
-    return { system: "CID10", items };
+    return { system: "CID10", items: await searchCid10Codes(scope, actor.professionalId, trimmedQ, query.limit) };
   }
 
   const conditions: SQL[] = [eq(ciap2Codes.isActive, true)];

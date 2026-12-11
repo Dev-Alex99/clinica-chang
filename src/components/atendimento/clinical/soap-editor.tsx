@@ -1,6 +1,7 @@
 "use client";
 
 import { memo, useCallback } from "react";
+import type { BiologicalSex } from "@/db/schema/enums";
 import type { CopyForwardSource } from "@/lib/clinical/copy-forward";
 import { CodeAutocomplete } from "./code-autocomplete";
 import { CopyForwardControl } from "./copy-forward-controls";
@@ -53,6 +54,8 @@ interface SoapEditorProps {
   readonly encounterId: string;
   /** `YYYY-MM-DD`, for the head circumference of patients under two. */
   readonly patientBirthDate: string;
+  /** For the warning on a CID-10 restricted to the other sex. */
+  readonly patientSex: BiologicalSex;
   readonly isSigned: boolean;
   /** `updatedAt` of the saved draft, or `null` before the first save and once signed. */
   readonly draftUpdatedAt: string | null;
@@ -67,6 +70,7 @@ export const SoapEditor = memo(function SoapEditor({
   store,
   encounterId,
   patientBirthDate,
+  patientSex,
   isSigned,
   draftUpdatedAt,
   onPromoteCode,
@@ -130,7 +134,7 @@ export const SoapEditor = memo(function SoapEditor({
         ))}
       </div>
 
-      <SoapCodes store={store} disabled={isSigned} onPromote={onPromoteCode} />
+      <SoapCodes store={store} disabled={isSigned} onPromote={onPromoteCode} patientSex={patientSex} />
     </section>
   );
 });
@@ -139,10 +143,11 @@ interface SoapCodesProps {
   readonly store: DraftStore;
   readonly disabled: boolean;
   readonly onPromote: PromoteCode | undefined;
+  readonly patientSex: BiologicalSex;
 }
 
 /** CID-10 and CIAP-2 codes of the draft. */
-function SoapCodes({ store, disabled, onPromote }: SoapCodesProps) {
+function SoapCodes({ store, disabled, onPromote, patientSex }: SoapCodesProps) {
   const primaryCid10Code = useDraftField(store, "primaryCid10Code");
   const secondaryCid10Codes = useDraftField(store, "secondaryCid10Codes");
   const ciap2Codes = useDraftField(store, "ciap2Codes");
@@ -159,7 +164,13 @@ function SoapCodes({ store, disabled, onPromote }: SoapCodesProps) {
 
   return (
     <div className="mt-4 border-t border-[#E6F6F8] pt-3">
-      <CodeAutocomplete codes={codes} disabled={disabled} onChange={handleChange} onPromote={onPromote} />
+      <CodeAutocomplete
+        codes={codes}
+        disabled={disabled}
+        onChange={handleChange}
+        onPromote={onPromote}
+        patientSex={patientSex}
+      />
     </div>
   );
 }
