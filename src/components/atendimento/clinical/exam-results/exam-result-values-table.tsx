@@ -191,7 +191,7 @@ export function ExamResultValuesTable({ entry, isSaving, errorMessage, onSubmit,
           <h4 id={`${idPrefix}-title`} className="text-[11px] font-bold text-[#263547]">
             Valores do resultado{entry.panel === null ? "" : ` — ${entry.panel.displayPt}`}
           </h4>
-          <p className="text-[10px] text-[#263547]/60">Faixas de referência padrão de adultos: pendentes de validação clínica.</p>
+          <p className="text-[10px] text-[#263547]/80">Faixas de referência padrão de adultos: pendentes de validação clínica.</p>
         </div>
         <div>
           <label htmlFor={`${idPrefix}-collected`} className="mb-0.5 block text-[11px] font-semibold text-[#263547]">
@@ -213,7 +213,7 @@ export function ExamResultValuesTable({ entry, isSaving, errorMessage, onSubmit,
       {codes.length > 0 && (
         <table className="w-full border-collapse text-xs text-[#263547]">
           <thead>
-            <tr className="text-left text-[10px] uppercase tracking-wide text-[#263547]/60">
+            <tr className="text-left text-[10px] uppercase tracking-wide text-[#263547]/80">
               <th scope="col" className="py-1 pr-2 font-semibold">Analito</th>
               <th scope="col" className="py-1 pr-2 font-semibold">Valor</th>
               <th scope="col" className="py-1 pr-2 font-semibold">Unidade</th>
@@ -221,7 +221,7 @@ export function ExamResultValuesTable({ entry, isSaving, errorMessage, onSubmit,
             </tr>
           </thead>
           <tbody>
-            {codes.map((code) => {
+            {codes.map((code, index) => {
               const analyte = byCode.get(code);
               const row = rows.get(code);
               if (analyte === undefined || row === undefined) {
@@ -240,6 +240,8 @@ export function ExamResultValuesTable({ entry, isSaving, errorMessage, onSubmit,
                       {analyte.valueType === "CODED" ? (
                         <select
                           ref={bindValueRef(code)}
+                          // Opening the table lands on the first value: the doctor types and `Tab`s on.
+                          autoFocus={index === 0}
                           aria-labelledby={headerId}
                           value={row.valueCode}
                           onChange={(event) => {
@@ -257,6 +259,8 @@ export function ExamResultValuesTable({ entry, isSaving, errorMessage, onSubmit,
                       ) : (
                         <input
                           ref={bindValueRef(code)}
+                          // Opening the table lands on the first value: the doctor types and `Tab`s on.
+                          autoFocus={index === 0}
                           type="text"
                           inputMode="decimal"
                           autoComplete="off"

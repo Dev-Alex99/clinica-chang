@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { z } from "zod";
+import { ExamResultValuesEditor } from "@/components/atendimento/clinical/exam-results/exam-result-values-editor";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { useLatestRequest } from "@/lib/client/use-latest-request";
 import { CHART_ACCESS_REASON_REQUIRED } from "@/lib/clinical/chart-access-reasons";
@@ -95,6 +96,8 @@ export function ProfessionalInbox({ navigate = assignLocation }: ProfessionalInb
   const [items, setItems] = useState<readonly InboxItem[] | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  /** The exam order whose result table is open under its item (spec 04, D4). */
+  const [valuesOrderId, setValuesOrderId] = useState<string | null>(null);
   const beginRequest = useLatestRequest();
 
   const showItems = useCallback((next: readonly InboxItem[]) => {
@@ -154,6 +157,35 @@ export function ProfessionalInbox({ navigate = assignLocation }: ProfessionalInb
       showItems((items ?? []).filter((other) => itemKey(other) !== itemKey(item)));
     } catch {
       setNotice({ kind: "error", message: "Falha de comunicação ao marcar como revisado." });
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  /**
+   * "Valores": the doctor types the lab values of a received result right here (spec 04, D4). The
+   * review access comes first, as for "Abrir"; a result that is not the doctor's own goes to the
+   * chart, which asks for the reason.
+   */
+  async function openValues(item: Extract<InboxItem, { kind: "EXAM_RESULT_TO_REVIEW" }>): Promise<void> {
+    setBusyKey(itemKey(item));
+    setNotice(null);
+    try {
+      const response = await apiFetch(`/api/v1/exam-orders/${encodeURIComponent(item.examOrderId)}/review-access`, {
+        method: "POST",
+      });
+      const body: unknown = await response.json().catch(() => null);
+      if (response.status === 403 && reasonRequiredSchema.safeParse(body).success) {
+        navigate(`/pacientes/${encodeURIComponent(item.patientId)}/prontuario`);
+        return;
+      }
+      if (!response.ok) {
+        setNotice({ kind: "error", message: "Não foi possível abrir os valores do resultado." });
+        return;
+      }
+      setValuesOrderId(item.examOrderId);
+    } catch {
+      setNotice({ kind: "error", message: "Falha de comunicação ao abrir os valores do resultado." });
     } finally {
       setBusyKey(null);
     }
@@ -272,6 +304,17 @@ export function ProfessionalInbox({ navigate = assignLocation }: ProfessionalInb
             >
               Abrir
             </button>
+            {valuesOrderId !== item.examOrderId && (
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => void openValues(item)}
+                aria-label={`Lançar valores do resultado de exame de ${name}`}
+                className={buttonClass}
+              >
+                Valores
+              </button>
+            )}
             <button
               type="button"
               disabled={isBusy}
@@ -378,6 +421,20 @@ export function ProfessionalInbox({ navigate = assignLocation }: ProfessionalInb
                       <p className="truncate text-[11px] text-slate-500">{itemDetail(item)}</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">{renderActions(item)}</div>
+                    {item.kind === "EXAM_RESULT_TO_REVIEW" && valuesOrderId === item.examOrderId && (
+                      <div className="basis-full">
+                        <ExamResultValuesEditor
+                          examOrderId={item.examOrderId}
+                          onSaved={() => {
+                            setValuesOrderId(null);
+                            void loadInbox();
+                          }}
+                          onCancel={() => {
+                            setValuesOrderId(null);
+                          }}
+                        />
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>

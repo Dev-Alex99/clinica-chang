@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import Link from "next/link";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ExamResultEntryDto } from "@/components/atendimento/clinical/exam-results/exam-result-entry-dto";
 import type { InboxItem } from "@/lib/home/inbox-items";
 import { InboxCountBadge } from "./inbox-count-badge";
 import { publishInboxTotal } from "./inbox-count-store";
@@ -34,6 +35,18 @@ const blockedConsent: InboxItem = {
   createdAt: "2026-12-10T12:00:00.000Z",
   expiresAt: "2026-12-11T12:00:00.000Z",
   blocked: true,
+};
+
+/** The result table `GET /api/v1/exam-orders/[id]/result-values` answers for the hemograma. */
+const RESULT_ENTRY: ExamResultEntryDto = {
+  examOrder: { id: EXAM_ORDER_ID, examName: "Hemograma Completo", status: "RESULT_RECEIVED", externalRequest: false, resultDate: "2026-12-09" },
+  panel: { code: "CBC", displayPt: "Hemograma completo" },
+  panelCodes: ["HEMOGLOBIN", "HEMATOCRIT"],
+  analytes: [
+    { code: "HEMOGLOBIN", displayPt: "Hemoglobina", valueType: "QUANTITY", unit: "g/dL", decimals: 1, answers: null, defaultRange: { low: 12, high: 15.5, text: null }, current: null },
+    { code: "HEMATOCRIT", displayPt: "Hematócrito", valueType: "QUANTITY", unit: "%", decimals: 1, answers: null, defaultRange: { low: 36, high: 46, text: null }, current: null },
+  ],
+  hasAbnormalValues: false,
 };
 
 function json(body: unknown, status = 200): Response {
@@ -77,6 +90,14 @@ function fakeInboxApi(
       }
       if (url === `/api/v1/exam-orders/${EXAM_ORDER_ID}/review-access` && method === "POST") {
         return json({ data: { patientId: examResult.patientId, basis: "GRANT" } });
+      }
+      if (url === `/api/v1/exam-orders/${EXAM_ORDER_ID}/result-values`) {
+        expect(calls).toContain(`POST /api/v1/exam-orders/${EXAM_ORDER_ID}/review-access`);
+        if (method === "POST") {
+          items = items.map((item) => (item.kind === "EXAM_RESULT_TO_REVIEW" ? { ...item, abnormalValues: true } : item));
+          return json({ data: { ...RESULT_ENTRY, hasAbnormalValues: true } });
+        }
+        return json({ data: RESULT_ENTRY });
       }
       if (url === `/api/v1/exam-orders/${EXAM_ORDER_ID}` && method === "PATCH") {
         expect(calls).toContain(`POST /api/v1/exam-orders/${EXAM_ORDER_ID}/review-access`);
@@ -163,6 +184,26 @@ describe("ProfessionalInbox", () => {
     const plain = within(inbox).getByText("Rui Lima").closest("li");
     expect(flagged === null ? null : within(flagged).queryByText("Valores alterados")).not.toBeNull();
     expect(plain === null ? null : within(plain).queryByText("Valores alterados")).toBeNull();
+  });
+
+  it("records a result's values from the inbox, typed with Tab, and flags it \"Valores alterados\"", async () => {
+    const api = fakeInboxApi([examResult]);
+    const user = userEvent.setup();
+
+    render(<ProfessionalInbox />);
+    await user.click(await screen.findByRole("button", { name: "Lançar valores do resultado de exame de Maria da Silva" }));
+
+    // Opening the table records the review access first, then lands on the first value.
+    const hemoglobin = await screen.findByRole("textbox", { name: "Hemoglobina" });
+    expect(document.activeElement).toBe(hemoglobin);
+    await user.keyboard("10,2");
+    await user.tab();
+    await user.keyboard("31{Enter}");
+
+    const inbox = screen.getByRole("region", { name: "Pendências" });
+    await within(inbox).findByText("Valores alterados");
+    expect(screen.queryByRole("textbox", { name: "Hemoglobina" })).toBeNull();
+    expect(api.calls.filter((call) => call === `POST /api/v1/exam-orders/${EXAM_ORDER_ID}/result-values`)).toHaveLength(1);
   });
 
   it("says when there is nothing pending", async () => {
