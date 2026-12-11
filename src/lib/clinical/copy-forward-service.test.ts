@@ -5,11 +5,12 @@ import { auditLogs, cid10Codes, clinicalRecords } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { backendPid, waitUntilBlockedBehind } from "@/test/lock-waits";
 import { doctorActor } from "@/test/test-actors";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { EncounterGraph, TestClinic, TestDatabases } from "@/test/test-clinic";
 import { ChartAccessReasonRequiredError } from "./chart-access";
-import { ClinicalRecordNotFoundError, ClinicalValidationError } from "./clinical-errors";
+import { ClinicalRecordImmutableError, ClinicalRecordNotFoundError, ClinicalValidationError } from "./clinical-errors";
 import { signClinicalRecord, updateClinicalRecord } from "./clinical-service";
 import { getCopyForwardSource } from "./copy-forward-service";
 
@@ -277,6 +278,60 @@ describe("copy-forward by section (spec 03, D7, ticket 11)", () => {
         .from(clinicalRecords)
         .where(eq(clinicalRecords.id, draftId));
       expect(stored?.copyForward).toMatchObject({ sourceRecordId: source });
+    });
+
+    describe("concurrent autosaves (review I6)", () => {
+      /** Holds the draft row, so every racer queues on it before any proceeds. */
+      async function raceOnDraft(draftId: string, racers: ReadonlyArray<() => Promise<unknown>>): Promise<unknown[]> {
+        const settled: Promise<unknown>[] = [];
+        await clinicA.scope.run(async (tx) => {
+          await tx.select({ id: clinicalRecords.id }).from(clinicalRecords).where(eq(clinicalRecords.id, draftId)).for("update");
+          const holder = await backendPid(tx);
+          for (const [index, racer] of racers.entries()) {
+            settled.push(rejection(racer()));
+            await waitUntilBlockedBehind(databases.owner, holder, index + 1);
+          }
+        });
+        return Promise.all(settled);
+      }
+
+      async function copySetup() {
+        const patientId = await clinicA.fixtures.patient();
+        const source = await recordOf(clinicA, graph, { patientId, signedAt: new Date("2026-10-12T12:00:00Z") });
+        const draftId = await draftFor(patientId);
+        const save = () =>
+          updateClinicalRecord(clinicA.scope, doctor, draftId, {
+            subjective: "Dor lombar há três semanas.",
+            copyForward: { sourceRecordId: source, sections: [{ key: "subjective", copiedAt, editedAfterCopy: false }] },
+          });
+        return { draftId, save };
+      }
+
+      it("audits a section copied by two simultaneous autosaves once", async () => {
+        const { draftId, save } = await copySetup();
+
+        expect(await raceOnDraft(draftId, [save, save])).toEqual([null, null]);
+
+        const audits = await databases.owner
+          .select({ id: auditLogs.id })
+          .from(auditLogs)
+          .where(and(eq(auditLogs.resourceId, draftId), eq(auditLogs.action, "CLINICAL_RECORD_COPY_FORWARDED")));
+        expect(audits).toHaveLength(1);
+      });
+
+      it("refuses with 409 an autosave racing the signature, leaving the signed record as signed", async () => {
+        const { draftId, save } = await copySetup();
+
+        const [signed, saved] = await raceOnDraft(draftId, [() => signClinicalRecord(clinicA.scope, doctor, draftId, CLIENT_META), save]);
+
+        expect(signed).toBeNull();
+        expect(saved).toBeInstanceOf(ClinicalRecordImmutableError);
+        const [stored] = await databases.owner
+          .select({ status: clinicalRecords.status, copyForward: clinicalRecords.copyForward })
+          .from(clinicalRecords)
+          .where(eq(clinicalRecords.id, draftId));
+        expect(stored).toEqual({ status: "SIGNED", copyForward: null });
+      });
     });
   });
 });

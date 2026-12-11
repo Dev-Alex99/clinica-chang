@@ -160,6 +160,35 @@ describe("clinic templates: sharing, shortcuts and isolation (spec 03, D8)", () 
       expect(await clinicCopiesOf(personal.title)).toBe(1);
     });
 
+    it("answers 422 to a snippet whose shortcut a racing save just took, never a 500", async () => {
+      const racingTrigger = `r${Date.now().toString(36)}`;
+      const professionalId = author.professionalId;
+      if (professionalId === null) {
+        throw new Error("The author is a doctor with a professional profile");
+      }
+      let racer: Promise<unknown> = Promise.resolve();
+
+      await clinicA.scope.run(async (tx) => {
+        // Another save of the same shortcut, inserted and not committed yet.
+        await tx.insert(clinicalTemplates).values({
+          professionalId,
+          category: "SOAP_SNIPPET",
+          title: "Atalho concorrente",
+          trigger: racingTrigger,
+          content: { section: "S", text: "Primeiro." },
+        });
+        racer = createTemplate(
+          clinicA.scope,
+          author,
+          { category: "SOAP_SNIPPET", title: "Atalho repetido", trigger: racingTrigger, content: { section: "S", text: "Segundo." } },
+          CLIENT_META,
+        ).then(() => "created", (error: unknown) => error);
+        await waitUntilBlockedBehind(databases.owner, await backendPid(tx));
+      });
+
+      expect(await racer).toMatchObject({ statusCode: 422, userMessagePtBr: "Já existe um atalho com esse nome." });
+    });
+
     it("answers 404, copying nothing, to a share racing the deletion of its source", async () => {
       const personal = await personalKit("Gastrite — kit (removido)");
       let racer: Promise<unknown> = Promise.resolve();
