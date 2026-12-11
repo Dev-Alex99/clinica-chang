@@ -4,7 +4,6 @@ import type { TenantScope } from "@/db/tenant-scope";
 import {
   clinicalDocuments,
   encounters,
-  examOrders,
   professionals,
   users,
 } from "@/db/schema";
@@ -25,6 +24,7 @@ import {
   loadRenderPatient,
   loadRenderProfessional,
 } from "./document-render-context";
+import { cascadeDocumentIssuance } from "./document-issuance-cascade";
 import { cascadeDocumentRevocation } from "./document-revocation-cascade";
 import {
   DocumentPdfIntegrityError,
@@ -530,39 +530,14 @@ export async function createClinicalDocument(
 
     await insertDocumentFileRow(tx, issuedFile);
 
-    let createdExamOrdersCount = 0;
-    if (
-      parsed.documentType === "EXAM_REQUEST" &&
-      validatedPayload.exams !== undefined &&
-      validatedPayload.exams.length > 0
-    ) {
-      const trimmedIndication = validatedPayload.body.trim();
-      const clinicalIndication = trimmedIndication.length > 0 ? trimmedIndication : null;
-
-      await tx.insert(examOrders).values(
-        validatedPayload.exams.map((examName) => ({
-          id: generateUuidV7(),
-          patientId: encounterRow.patientId,
-          encounterId: encounterRow.id,
-          sourceDocumentId: created.id,
-          requestedByProfessionalId: issuingProfessionalId,
-          examName: examName.trim(),
-          clinicalIndication,
-          status: "PENDING" as const,
-        })),
-      );
-      createdExamOrdersCount = validatedPayload.exams.length;
-    }
-
-    const auditBase = {
+    const actorMeta = {
       actorId: actor.userId,
       actorRole: resolveActorRole(actor),
-      resourceType: resource,
-      resourceId: created.id,
-      patientId: created.patientId,
       ipAddress: clientMeta.ipAddress,
       userAgent: clientMeta.userAgent,
     };
+    const { createdExamOrdersCount = 0 } = await cascadeDocumentIssuance(tx, created, payload, actorMeta);
+    const auditBase = { ...actorMeta, resourceType: resource, resourceId: created.id, patientId: created.patientId };
     await recordAuditEvent(tx, {
       ...auditBase,
       action: "DOCUMENT_CREATED",

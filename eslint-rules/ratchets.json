@@ -22,7 +22,7 @@
     "src/lib/clinical/prescription-safety.ts": 844,
     "src/lib/consents/consent-pdf.ts": 862,
     "src/lib/documents/document-service.test.ts": 1068,
-    "src/lib/documents/document-service.ts": 807,
+    "src/lib/documents/document-service.ts": 782,
     "src/lib/documents/pdf-renderer.ts": 1327,
     "src/lib/encounters/encounter-service.ts": 915,
     "src/lib/finance/finance-service.ts": 838,

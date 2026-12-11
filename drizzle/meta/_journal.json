@@ -274,6 +274,13 @@
       "when": 1796954472006,
       "tag": "0038_vital_sign_measurements",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796956700201,
+      "tag": "0039_patient_medications_prescription_sync",
+      "breakpoints": true
     }
   ]
 }

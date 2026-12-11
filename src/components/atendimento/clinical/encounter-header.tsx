@@ -5,6 +5,7 @@ import { useEffect, useId, useState } from "react";
 import type { ReactNode } from "react";
 import type { EncounterStatus } from "@/db/schema/enums";
 import { QUEUE_VISIT_TYPE_LABELS } from "@/components/shared/queue-visit-facts";
+import { subscribePatientSafetyChanged } from "@/lib/client/patient-safety";
 import { AllergiesBanner } from "./allergies-banner";
 import { EncounterStatusBadge } from "./encounter-status-badge";
 import { PatientSummaryPanel } from "./patient-summary-panel";
@@ -53,6 +54,9 @@ export function EncounterHeader({ encounter, encounterStatus, isSigned, children
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, []);
+
+  // A prescription issued or revoked, or an allergy or medication edited, changes the summary.
+  useEffect(() => subscribePatientSafetyChanged(() => void reload()), [reload]);
 
   return (
     <header className="sticky top-14 z-20 rounded-2xl border border-[#C3E7EC] bg-white/95 shadow-sm backdrop-blur-xs">
