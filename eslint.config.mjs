@@ -42,8 +42,9 @@ const eslintConfig = [
     },
   },
   {
-    // audit_logs rows are written only through recordAuditEvent, which types the action and
-    // resource codes. The seed writes fixed demo rows; tests insert legacy rows on purpose.
+    // audit_logs rows are written only through recordAuditEvent (clinic events, TenantTx) and
+    // recordPlatformAuditEvent (account events, PlatformTx), which type the action and resource
+    // codes. The seed writes fixed demo rows; tests insert legacy rows on purpose.
     files: ["src/**/*.{ts,tsx}"],
     ignores: ["src/lib/audit/audit-service.ts", "src/db/seed.ts", "src/**/*.test.{ts,tsx}", "src/**/__tests__/**"],
     rules: {
@@ -52,7 +53,8 @@ const eslintConfig = [
         {
           selector:
             "CallExpression[callee.property.name='insert']:matches([arguments.0.name='auditLogs'], [arguments.0.property.name='auditLogs'])",
-          message: "Write audit_logs through recordAuditEvent (src/lib/audit/audit-service.ts), not with a direct insert.",
+          message:
+            "Write audit_logs through recordAuditEvent or recordPlatformAuditEvent (src/lib/audit/audit-service.ts), not with a direct insert.",
         },
       ],
     },
