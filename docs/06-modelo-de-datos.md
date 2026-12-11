@@ -686,7 +686,11 @@ Archivos binarios clínicos almacenados en Object Storage privado cifrado (imág
 | `code` | `VARCHAR(10)` | `PK` | Código CID-10 (p. ej., `J30.4`, `I10`) |
 | `description_pt` | `TEXT` | `NOT NULL` | Descripción oficial DATASUS en PT-BR |
 | `category` | `VARCHAR(10)` | `NULL` | Categoría padre (3 caracteres) |
-| `is_active` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | Vigencia |
+| `is_active` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | Vigencia; `FALSE` cuando DATASUS deja de listar el código (nunca se borra) |
+| `sex_restriction` | `biological_sex` | `NULL`, `CHECK IN ('FEMALE','MALE')` | Único sexo al que se aplica (DATASUS `RESTRSEXO`); el SOAP avisa sin bloquear (0049) |
+| `search_text` | `TEXT` | `GENERATED ALWAYS AS (clinical_search_fold(description_pt)) STORED` | Descripción sin acentos y en minúsculas, con índice trigram GIN `idx_cid10_codes_search_text_trgm` (0049) |
+
+El catálogo completo de DATASUS (≈14.200 códigos) lo carga el `bootstrap` desde `docker/cid-ciap-catalog.json` (fuente y licencia en docs/02 §2.2.1). La búsqueda prioriza el código exacto con o sin punto (índice `idx_cid10_codes_compact_code` sobre `replace(code, '.', '')`), después los códigos más usados por el profesional en sus prontuarios de los últimos 12 meses (calculado en la consulta sobre `idx_clinical_records_clinic_professional_created`), el prefijo de código y la similitud de la descripción.
 
 #### `ciap2_codes`
 | Columna | Tipo | Restricciones | Descripción |

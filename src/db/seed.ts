@@ -2,7 +2,9 @@ import { seedClinicTemplate } from "../lib/platform/clinic-template";
 import { LEGACY_CLINIC_ID } from "./clinic-id";
 import { isDisposableDatabaseUrl } from "./disposable-database";
 import type { AppDatabase } from "./index";
-import { seedReferenceCatalogs } from "./seed-catalogs";
+import { resolve } from "node:path";
+import { CID_CIAP_CATALOG_PATH, loadCidCiapCatalog } from "../lib/catalogs/cid-ciap-catalog-file";
+import { syncReferenceCatalogs } from "./seed-catalogs";
 import { seedDemoClinics } from "./seed-clinics";
 import { syncObservationCodes } from "./seed-observation-codes";
 import { openSeedOwnerDatabase } from "./seed-database";
@@ -58,7 +60,7 @@ async function seed(owner: AppDatabase, ownerUrl: string): Promise<void> {
     await seedClinicTemplate(db);
 
     // 3. CID-10 & CIAP-2 Reference Catalogs
-    await seedReferenceCatalogs(db);
+    await syncReferenceCatalogs(db, loadCidCiapCatalog(resolve(process.cwd(), CID_CIAP_CATALOG_PATH)));
     await syncObservationCodes(db);
 
     // 4. Dev-only sample clinic staff & realistic Bahian demo data (strictly skipped in production)

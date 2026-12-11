@@ -1,4 +1,11 @@
+import { resolve } from "node:path";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
 import type { TestProject } from "vitest/node";
+import * as schema from "../db/schema";
+import { syncReferenceCatalogs } from "../db/seed-catalogs";
+import { CID_CIAP_CATALOG_PATH, loadCidCiapCatalog } from "../lib/catalogs/cid-ciap-catalog-file";
+import { OWNER_ROLE } from "./database-owner";
 import { installDdlGuard } from "./ddl-lane";
 import { loadTestDatabaseContext, prepareTestDatabase, resolveTestDatabaseUrl } from "./test-database";
 
@@ -31,6 +38,20 @@ export async function provideTestDatabase(project: TestProject, databaseUrl: str
 }
 
 /**
+ * Loads the bundled CID-10 / CIAP-2 catalog as the deploy bootstrap does, so searches and FKs see the
+ * full DATASUS table. Idempotent: on an up-to-date database it changes (and locks) nothing.
+ */
+async function loadReferenceCatalogs(databaseUrl: string): Promise<void> {
+  const pool = new Pool({ connectionString: databaseUrl, max: 1, options: `-c role=${OWNER_ROLE}` });
+  try {
+    const catalog = loadCidCiapCatalog(resolve(process.cwd(), CID_CIAP_CATALOG_PATH));
+    await drizzle(pool, { schema }).transaction((tx) => syncReferenceCatalogs(tx, catalog));
+  } finally {
+    await pool.end();
+  }
+}
+
+/**
  * The "node" project's files run in parallel on this worktree's test database, so it refuses
  * DDL (ticket 03/19): schema-changing tests belong to the "ddl" project (`ddl-global-setup.ts`).
  */
@@ -38,4 +59,5 @@ export default async function setup(project: TestProject): Promise<void> {
   const databaseUrl = worktreeTestDatabaseUrl();
   await provideTestDatabase(project, databaseUrl);
   await installDdlGuard(databaseUrl);
+  await loadReferenceCatalogs(databaseUrl);
 }

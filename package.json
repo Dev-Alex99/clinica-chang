@@ -23,6 +23,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:rebase-migrations": "tsx src/cli/rebase-migrations-main.ts",
     "db:seed": "tsx src/db/seed.ts",
+    "catalog:cid10": "tsx src/cli/build-cid10-catalog-main.ts",
     "clinic:create": "tsx src/cli/clinic-admin-main.ts create",
     "clinic:add-member": "tsx src/cli/clinic-admin-main.ts add-member",
     "clinic:suspend": "tsx src/cli/clinic-admin-main.ts suspend",

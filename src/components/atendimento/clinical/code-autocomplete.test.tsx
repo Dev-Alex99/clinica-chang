@@ -2,14 +2,22 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
+import type { BiologicalSex } from "@/db/schema/enums";
 import { CodeAutocomplete } from "./code-autocomplete";
 import type { ClinicalCodes } from "./clinical-codes";
 
-const CATALOG: Readonly<Record<"CID10" | "CIAP2", readonly { code: string; descriptionPt: string }[]>> = {
+interface CatalogItem {
+  readonly code: string;
+  readonly descriptionPt: string;
+  readonly sexRestriction?: "FEMALE" | "MALE" | null;
+}
+
+const CATALOG: Readonly<Record<"CID10" | "CIAP2", readonly CatalogItem[]>> = {
   CID10: [
-    { code: "I10", descriptionPt: "Hipertensão essencial (primária)" },
-    { code: "E11", descriptionPt: "Diabetes mellitus tipo 2" },
-    { code: "G44.2", descriptionPt: "Cefaléia tensional" },
+    { code: "I10", descriptionPt: "Hipertensão essencial (primária)", sexRestriction: null },
+    { code: "E11", descriptionPt: "Diabetes mellitus tipo 2", sexRestriction: null },
+    { code: "G44.2", descriptionPt: "Cefaléia tensional", sexRestriction: null },
+    { code: "N40", descriptionPt: "Hiperplasia da próstata", sexRestriction: "MALE" },
   ],
   CIAP2: [{ code: "K86", descriptionPt: "Hipertensão sem complicações" }],
 };
@@ -34,11 +42,17 @@ function stubCatalog(): void {
 
 const NO_CODES: ClinicalCodes = { primaryCid10Code: null, secondaryCid10Codes: [], ciap2Codes: [] };
 
-function Harness({ initial = NO_CODES }: { readonly initial?: ClinicalCodes }) {
+function Harness({
+  initial = NO_CODES,
+  patientSex = "FEMALE",
+}: {
+  readonly initial?: ClinicalCodes;
+  readonly patientSex?: BiologicalSex;
+}) {
   const [codes, setCodes] = useState(initial);
   return (
     <>
-      <CodeAutocomplete codes={codes} disabled={false} onChange={setCodes} />
+      <CodeAutocomplete codes={codes} disabled={false} onChange={setCodes} patientSex={patientSex} />
       <output aria-label="Códigos do prontuário">{JSON.stringify(codes)}</output>
     </>
   );
@@ -106,6 +120,37 @@ describe("CodeAutocomplete", () => {
     expect(recordedCodes()).toEqual({ primaryCid10Code: "I10", secondaryCid10Codes: [], ciap2Codes: [] });
     expect(screen.queryByRole("button", { name: "Remover código E11" })).toBeNull();
     screen.getByRole("button", { name: "Remover código I10" });
+  });
+
+  it("warns, without blocking, when a CID-10 applies only to the patient's other sex", async () => {
+    stubCatalog();
+    const user = userEvent.setup();
+    render(<Harness patientSex="FEMALE" />);
+
+    await user.type(screen.getByRole("combobox", { name: "Buscar CID-10 ou CIAP-2" }), "N40");
+    await screen.findByRole("option", { name: /^CID-10 N40/ });
+    await user.keyboard("{Enter}");
+
+    expect(screen.getByRole("alert").textContent).toBe(
+      "O CID-10 N40 se aplica apenas ao sexo masculino, e o sexo registrado do paciente é feminino. Confira o código.",
+    );
+    expect(recordedCodes()).toEqual({ primaryCid10Code: "N40", secondaryCid10Codes: [], ciap2Codes: [] });
+
+    await user.click(screen.getByRole("button", { name: "Remover código N40" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("does not warn when the restricted code matches the patient's sex", async () => {
+    stubCatalog();
+    const user = userEvent.setup();
+    render(<Harness patientSex="MALE" />);
+
+    await user.type(screen.getByRole("combobox", { name: "Buscar CID-10 ou CIAP-2" }), "N40");
+    await screen.findByRole("option", { name: /^CID-10 N40/ });
+    await user.keyboard("{Enter}");
+
+    expect(recordedCodes()).toEqual({ primaryCid10Code: "N40", secondaryCid10Codes: [], ciap2Codes: [] });
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("closes the list with Escape", async () => {

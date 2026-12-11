@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { BiologicalSex } from "@/db/schema/enums";
 import { AutocompleteInput } from "@/components/shared/autocomplete-input";
 import type { AutocompleteSelection } from "@/components/shared/autocomplete-input";
 import { apiFetch } from "@/lib/client/api-fetch";
@@ -15,12 +16,17 @@ const SEARCH_LABEL = "Buscar CID-10 ou CIAP-2";
 const SEARCH_DELAY_MS = 220;
 const RESULTS_PER_SYSTEM = 8;
 
+type SexRestriction = "FEMALE" | "MALE";
+
+const SEX_LABELS: Readonly<Record<SexRestriction, string>> = { FEMALE: "feminino", MALE: "masculino" };
+
 interface CodeOption {
   readonly id: string;
   readonly name: string;
   readonly system: CodeSystem;
   readonly code: string;
   readonly descriptionPt: string;
+  readonly sexRestriction: SexRestriction | null;
 }
 
 interface CodeAutocompleteProps {
@@ -29,6 +35,23 @@ interface CodeAutocompleteProps {
   readonly onChange: (next: ClinicalCodes) => void;
   /** "Adicionar aos problemas ativos" on each chip (and `Alt+Shift+P` on the focused chip). */
   readonly onPromote?: PromoteCode | undefined;
+  /** For the warning on a CID-10 that applies only to the other sex (spec 04, D9). */
+  readonly patientSex?: BiologicalSex | undefined;
+}
+
+function sexRestrictionOf(option: object): SexRestriction | null {
+  if (!("sexRestriction" in option)) {
+    return null;
+  }
+  return option.sexRestriction === "FEMALE" || option.sexRestriction === "MALE" ? option.sexRestriction : null;
+}
+
+/** The non-blocking warning for a code restricted to the sex the patient is not registered with. */
+function sexMismatchWarning(code: string, restriction: SexRestriction, patientSex: BiologicalSex | undefined): string | null {
+  if ((patientSex !== "FEMALE" && patientSex !== "MALE") || patientSex === restriction) {
+    return null;
+  }
+  return `O CID-10 ${code} se aplica apenas ao sexo ${SEX_LABELS[restriction]}, e o sexo registrado do paciente é ${SEX_LABELS[patientSex]}. Confira o código.`;
 }
 
 function isClinicalCodeOption(item: unknown): item is ClinicalCodeOption {
@@ -58,6 +81,7 @@ async function searchSystem(system: CodeSystem, query: string, signal: AbortSign
     system,
     code: option.code,
     descriptionPt: option.descriptionPt,
+    sexRestriction: sexRestrictionOf(option),
   }));
 }
 
@@ -66,13 +90,20 @@ async function searchSystem(system: CodeSystem, query: string, signal: AbortSign
  * (principal if there is none), `Shift+Enter` makes it the principal, `Backspace` in the empty
  * search removes the last chip and `Esc` closes the list.
  */
-export function CodeAutocomplete({ codes, disabled, onChange, onPromote }: CodeAutocompleteProps) {
+export function CodeAutocomplete({ codes, disabled, onChange, onPromote, patientSex }: CodeAutocompleteProps) {
   const [query, setQuery] = useState("");
   const [promotingKey, setPromotingKey] = useState<string | null>(null);
   const [promoteMessage, setPromoteMessage] = useState<string | null>(null);
   const [options, setOptions] = useState<readonly CodeOption[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  // Sex restrictions of the CID-10 codes picked in this session, as the search returned them.
+  const [restrictions, setRestrictions] = useState<Readonly<Record<string, SexRestriction>>>({});
   const chips = codeChips(codes);
+  const sexWarnings = chips.flatMap((chip) => {
+    const restriction = chip.system === "CID10" ? restrictions[chip.code] : undefined;
+    const warning = restriction === undefined ? null : sexMismatchWarning(chip.code, restriction, patientSex);
+    return warning === null ? [] : [{ code: chip.code, warning }];
+  });
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -106,6 +137,10 @@ export function CodeAutocomplete({ codes, disabled, onChange, onPromote }: CodeA
 
   function handleSelect(option: CodeOption, selection: AutocompleteSelection): void {
     onChange(addCode(codes, option.system, option.code, selection.shiftKey));
+    const restriction = option.sexRestriction;
+    if (option.system === "CID10" && restriction !== null) {
+      setRestrictions((current) => ({ ...current, [option.code]: restriction }));
+    }
     setQuery("");
     setOptions([]);
   }
@@ -183,6 +218,15 @@ export function CodeAutocomplete({ codes, disabled, onChange, onPromote }: CodeA
       <p role="status" className="mb-1 text-[11px] font-semibold text-[#1E7A84] empty:hidden">
         {promoteMessage}
       </p>
+      {sexWarnings.map(({ code, warning }) => (
+        <p
+          key={code}
+          role="alert"
+          className="mb-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-800"
+        >
+          {warning}
+        </p>
+      ))}
 
       {!disabled && (
         <>
