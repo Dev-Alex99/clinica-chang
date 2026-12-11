@@ -6,6 +6,7 @@ import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { assertAuthorized } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import type { PatientChart } from "./chart-access";
 import { computeClinicalRecordContentHash } from "./clinical-content-hash";
 import { ClinicalRecordImmutableError, ClinicalRecordNotFoundError, ClinicalRecordStaleError } from "./clinical-errors";
 import { assertPayloadMatchesEncounterForm, parsePersistedSpecialtyPayload } from "./specialty-form-guard";
@@ -22,10 +23,13 @@ export interface SignClinicalRecordOptions {
 /**
  * Signs and locks a `DRAFT` medical prontuário inside the caller's transaction: content hash,
  * the consultation's vital sign measurements (spec 03, D2) and the `CLINICAL_RECORD_SIGNED` audit.
+ * Signs through the open chart of the record's patient (ticket 20): a record of another patient
+ * is not found.
  */
 export async function signClinicalRecordInTx(
   tx: TenantTx,
   actor: AuthActor,
+  chart: PatientChart,
   recordId: string,
   options: SignClinicalRecordOptions = {},
 ): Promise<ClinicalRecord> {
@@ -38,7 +42,7 @@ export async function signClinicalRecordInTx(
     .for("update")
     .limit(1);
 
-  if (existing === undefined) {
+  if (existing === undefined || existing.patientId !== chart.patientId) {
     throw new ClinicalRecordNotFoundError(recordId);
   }
 
@@ -89,7 +93,7 @@ export async function signClinicalRecordInTx(
     throw new ClinicalRecordNotFoundError(recordId);
   }
   // The snapshot stays what content_hash covers; the measurements are its coded copy (spec 03, D2).
-  const vitalSignMeasurements = await recordConsultationVitalSigns(tx, existing, actor.userId, signedAt);
+  const vitalSignMeasurements = await recordConsultationVitalSigns(tx, chart, existing, actor.userId, signedAt);
 
   await recordAuditEvent(tx, {
     actorId: actor.userId,

@@ -22,6 +22,7 @@ import {
   submitOnboardingRegistration,
   validateOnboardingToken,
 } from "./onboarding-service";
+import { grantTestChartAccess } from "@/test/chart-access";
 
 const clientMeta: RequestClientMetadata = {
   ipAddress: "127.0.0.1",
@@ -85,6 +86,12 @@ describe("Patient onboarding links service integration tests", () => {
   let secretaryActor: AuthActor;
   let adminActor: AuthActor;
   let doctorActor: AuthActor;
+
+  /** The patient's pending reports, as a doctor who opened the chart with a reason reads them. */
+  async function pendingReportsOf(patientId: string) {
+    await grantTestChartAccess(clinicA.scope, doctorActor, patientId);
+    return listPendingAllergyReports(clinicA.scope, doctorActor, patientId, clientMeta);
+  }
   let psychologistActor: AuthActor;
   let inactiveSecretaryActor: AuthActor;
   let secretaryOfB: AuthActor;
@@ -250,7 +257,7 @@ describe("Patient onboarding links service integration tests", () => {
     expect(completedAudits[0]?.actorId).toBeNull();
     expect(JSON.stringify(completedAudits[0]?.metadata)).not.toMatch(/dipirona|pólen/i);
 
-    const pendingReports = await listPendingAllergyReports(clinicA.scope, doctorActor, createdPatientId, clientMeta);
+    const pendingReports = await pendingReportsOf(createdPatientId);
     expect(pendingReports.map(({ reportedText, source }) => ({ reportedText, source }))).toEqual([
       { reportedText: "Dipirona e pólen", source: "ONBOARDING" },
     ]);
@@ -374,7 +381,7 @@ describe("Patient onboarding links service integration tests", () => {
     expect(usedLink?.usedAt).not.toBeNull();
     expect(usedLink?.patientId).toBe(originalPatient.id);
 
-    const pendingReports = await listPendingAllergyReports(clinicA.scope, doctorActor, originalPatient.id, clientMeta);
+    const pendingReports = await pendingReportsOf(originalPatient.id);
     expect(pendingReports.map((report) => report.reportedText)).toEqual(["Dipirona e pólen"]);
 
     const [completedAudit] = await completedAuditsOf(clinicA.scope, link.id);
@@ -410,7 +417,7 @@ describe("Patient onboarding links service integration tests", () => {
     if (originalPatient === undefined) {
       throw new Error("expected the original patient");
     }
-    const pendingReports = await listPendingAllergyReports(clinicA.scope, doctorActor, originalPatient.id, clientMeta);
+    const pendingReports = await pendingReportsOf(originalPatient.id);
     expect(pendingReports.map((report) => report.reportedText)).toContain("Amendoim");
     const [completedAudit] = await completedAuditsOf(clinicA.scope, link.id);
     expect(completedAudit?.metadata).toMatchObject({ allergyReportAttached: true });

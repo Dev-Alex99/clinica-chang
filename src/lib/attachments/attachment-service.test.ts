@@ -7,6 +7,7 @@ import { attachments, auditLogs } from "@/db/schema";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { PatientNotFoundError } from "@/lib/patients/patient-service";
 import { doctorActor, secretaryActor } from "@/test/test-actors";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { EncounterGraph, TestClinic, TestDatabases } from "@/test/test-clinic";
@@ -165,8 +166,9 @@ describe("Attachment service: storage, RBAC and clinic isolation", () => {
     await expect(
       downloadAttachment(clinicB.scope, doctorOfB, uploaded.id, CLIENT_META, storage),
     ).rejects.toBeInstanceOf(AttachmentNotFoundError);
-    const listedInB = await listAttachments(clinicB.scope, doctorOfB, { patientId: graphA.patientId }, CLIENT_META);
-    expect(listedInB).toEqual([]);
+    await expect(
+      listAttachments(clinicB.scope, doctorOfB, { patientId: graphA.patientId }, CLIENT_META),
+    ).rejects.toBeInstanceOf(PatientNotFoundError);
 
     const downloads = await databases.owner
       .select({ id: auditLogs.id })

@@ -7,12 +7,10 @@ import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { ClinicalValidationError } from "./clinical-errors";
 import { clinicalRecordIdParamSchema } from "./clinical-schemas";
-import {
-  ClinicalRecordImmutableError,
-  ClinicalRecordNotFoundError,
-  hydrateClinicalRecords,
-} from "./clinical-service";
-import type { ClinicalRecordDetail } from "./clinical-service";
+import { openPatientChart } from "./chart-access";
+import { ClinicalRecordImmutableError, ClinicalRecordNotFoundError } from "./clinical-errors";
+import { hydrateClinicalRecords } from "./clinical-record-reads";
+import type { ClinicalRecordDetail } from "./clinical-record-reads";
 import { encounterFormKey, parsePersistedSpecialtyPayload } from "./specialty-form-guard";
 import { createDefaultSpecialtyPayload, schemaVersionKeyFor } from "./specialty-form-key";
 import { convertedFormTextPtBr } from "./specialty-payload-text";
@@ -74,6 +72,7 @@ export async function convertClinicalRecordForm(
     if (existing === undefined) {
       throw new ClinicalRecordNotFoundError(recordId);
     }
+    const chart = await openPatientChart(tx, actor, existing.patientId);
     if (existing.status === "SIGNED") {
       throw new ClinicalRecordImmutableError(recordId);
     }
@@ -139,7 +138,7 @@ export async function convertClinicalRecordForm(
       },
     });
 
-    const [hydrated] = await hydrateClinicalRecords(tx, eq(clinicalRecords.id, recordId), {
+    const [hydrated] = await hydrateClinicalRecords(tx, chart, eq(clinicalRecords.id, recordId), {
       limit: 1,
     });
     if (hydrated === undefined) {

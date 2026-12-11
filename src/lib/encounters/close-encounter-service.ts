@@ -6,6 +6,7 @@ import { formatDateInClinicTimezone } from "@/lib/appointments/appointment-schem
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { openEncounterChart } from "@/lib/clinical/chart-access";
 import { ClinicalValidationError } from "@/lib/clinical/clinical-errors";
 import { signClinicalRecordInTx } from "@/lib/clinical/clinical-sign";
 import { promoteRecordCodeInTx } from "@/lib/clinical/promote-condition-service";
@@ -98,11 +99,16 @@ async function closeInTx(
     throw new EncounterNotFoundError(encounterId);
   }
   assertAuthorized(actor, "encounters", "update", { recordOwnerProfessionalId: encounter.professionalId });
-  if (encounter.version !== input.encounterVersion) {
-    throw new OptimisticLockError(encounter.id, input.encounterVersion);
-  }
   if (encounter.recordDomain === "PSYCHOLOGY") {
     throw new ClinicalValidationError("A sessão de Psicologia é assinada e finalizada no fluxo próprio.");
+  }
+  // The encounter's own professional with chart access, or a GRANT (ticket 20).
+  const chart = await openEncounterChart(tx, actor, encounter.id);
+  if (chart === undefined) {
+    throw new EncounterNotFoundError(encounterId);
+  }
+  if (encounter.version !== input.encounterVersion) {
+    throw new OptimisticLockError(encounter.id, input.encounterVersion);
   }
 
   const [record] = await tx
@@ -115,7 +121,7 @@ async function closeInTx(
   }
 
   // 1–2. The signature, with the consultation's vital sign measurements.
-  const signed = await signClinicalRecordInTx(tx, actor, record.id, {
+  const signed = await signClinicalRecordInTx(tx, actor, chart, record.id, {
     clientMeta,
     expectedUpdatedAt: input.recordExpectedUpdatedAt,
     via: ONE_CLICK_CLOSE_VIA,
@@ -126,7 +132,7 @@ async function closeInTx(
     if (signed.primaryCid10Code === null) {
       throw new ClinicalValidationError("O prontuário não tem CID principal para adicionar aos problemas ativos.");
     }
-    await promoteRecordCodeInTx(tx, actor, record.id, { system: "CID10", code: signed.primaryCid10Code }, clientMeta);
+    await promoteRecordCodeInTx(tx, actor, chart, record.id, { system: "CID10", code: signed.primaryCid10Code }, clientMeta);
   }
 
   // 4. The return suggestion for the reception.

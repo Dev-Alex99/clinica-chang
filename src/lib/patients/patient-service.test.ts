@@ -19,6 +19,7 @@ import {
   searchPatients,
   updatePatient,
 } from "./patient-service";
+import { grantTestChartAccess } from "@/test/chart-access";
 
 /**
  * Generates a mathematically valid 15-digit definitive CNS (starts with 1) from a 10-digit numeric seed.
@@ -345,7 +346,7 @@ describe("Patients backend service (e-SUS APS / CadSUS) integration tests", () =
     expect(everything.items.map((p) => p.id)).toEqual([samePersonInBId]);
   });
 
-  it("returns active allergies only for clinical roles authorized to read clinical_alerts and audits PATIENT_VIEWED", async () => {
+  it("returns active allergies only to clinical roles with the chart open, and audits PATIENT_VIEWED", async () => {
     const doctorProfessionalId = doctorActor.professionalId;
     if (doctorProfessionalId === null) {
       throw new Error("doctor fixture without professional profile");
@@ -364,8 +365,12 @@ describe("Patients backend service (e-SUS APS / CadSUS) integration tests", () =
       }),
     );
 
+    const withoutChart = await getPatientById(clinicA.scope, doctorActor, createdAdultPatientId, clientMeta);
+    expect(withoutChart.id).toBe(createdAdultPatientId);
+    expect(withoutChart.allergies).toBeNull();
+
+    await grantTestChartAccess(clinicA.scope, doctorActor, createdAdultPatientId);
     const doctorView = await getPatientById(clinicA.scope, doctorActor, createdAdultPatientId, clientMeta);
-    expect(doctorView.id).toBe(createdAdultPatientId);
     expect(doctorView.allergies?.some((a) => a.id === allergyId && a.substance === "Dipirona")).toBe(true);
 
     const secretaryView = await getPatientById(clinicA.scope, secretaryActor, createdAdultPatientId, clientMeta);

@@ -4,7 +4,6 @@ import {
   ciap2Codes,
   cid10Codes,
   patientConditions,
-  patients,
   professionals,
   users,
 } from "@/db/schema";
@@ -17,7 +16,7 @@ import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { patientIdParamSchema } from "@/lib/patients/patient-schemas";
-import { PatientNotFoundError } from "@/lib/patients/patient-service";
+import { openPatientChart } from "./chart-access";
 import { ClinicalValidationError } from "./clinical-service";
 import type { ProfessionalSummary } from "./clinical-service";
 
@@ -247,15 +246,7 @@ export async function listPatientConditions(
   const patientId = patientIdParamSchema.parse(rawPatientId);
 
   return scope.run(async (tx) => {
-    const [patient] = await tx
-      .select({ id: patients.id })
-      .from(patients)
-      .where(eq(patients.id, patientId))
-      .limit(1);
-
-    if (patient === undefined) {
-      throw new PatientNotFoundError(patientId);
-    }
+    await openPatientChart(tx, actor, patientId);
 
     const rows = await tx
       .select({
@@ -322,15 +313,7 @@ export async function createPatientCondition(
     parsed.onsetDate !== undefined ? parsed.onsetDate : (parsed.diagnosedAt ?? null);
 
   return scope.run(async (tx) => {
-    const [patient] = await tx
-      .select({ id: patients.id })
-      .from(patients)
-      .where(eq(patients.id, patientId))
-      .limit(1);
-
-    if (patient === undefined) {
-      throw new PatientNotFoundError(patientId);
-    }
+    await openPatientChart(tx, actor, patientId);
 
     await validateConditionCatalogCodes(tx, parsed.cid10Code, parsed.ciap2Code);
 
@@ -402,6 +385,7 @@ export async function updatePatientCondition(
   }
 
   return scope.run(async (tx) => {
+    await openPatientChart(tx, actor, patientId);
     const [existing] = await tx
       .select()
       .from(patientConditions)

@@ -7,6 +7,7 @@ import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { PatientNotFoundError } from "@/lib/patients/patient-service";
+import { grantTestChartAccess } from "@/test/chart-access";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import { ClinicalValidationError } from "./clinical-service";
@@ -92,6 +93,7 @@ describe("Patient chronic conditions service integration tests", () => {
       .onConflictDoNothing({ target: ciap2Codes.code });
 
     patientId = await clinic.fixtures.patient();
+    await grantTestChartAccess(clinic.scope, doctorActor, patientId);
   });
 
   afterAll(async () => {
@@ -319,7 +321,7 @@ describe("Patient chronic conditions service integration tests", () => {
         { conditionId: createdConditionId, clinicalStatus: "RESOLVED" },
         clientMeta,
       ),
-    ).rejects.toBeInstanceOf(ConditionNotFoundError);
+    ).rejects.toBeInstanceOf(PatientNotFoundError);
 
     const listed = await listPatientConditions(clinic.scope, doctorActor, patientId, clientMeta);
     expect(listed.map(({ id, clinicalStatus }) => ({ id, clinicalStatus }))).toEqual([

@@ -10,6 +10,7 @@ import { reissueConsentTerm } from "./consent-reissue";
 import { createConsentTerm, getPublicConsentByToken, listPatientConsents } from "./consent-service";
 import { signPublicConsentByToken } from "./consent-signing";
 import { getTcleTemplate } from "./tcle-templates";
+import { grantTestChartAccess } from "@/test/chart-access";
 
 const VALID_1X1_PNG_DATA_URL =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
@@ -65,6 +66,7 @@ describe("TCLE blocked state and link reissue", () => {
         createdBy: secretaryActor.userId,
       }),
     );
+    await grantTestChartAccess(clinic.scope, doctorActor, id);
     return id;
   }
 

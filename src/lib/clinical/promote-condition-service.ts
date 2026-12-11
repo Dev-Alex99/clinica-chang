@@ -8,7 +8,9 @@ import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import type { PatientChart } from "./chart-access";
 import { ClinicalRecordNotFoundError, ClinicalValidationError } from "./clinical-errors";
+import { openClinicalRecordChart } from "./clinical-record-reads";
 import { clinicalRecordIdParamSchema } from "./clinical-schemas";
 
 export const PROMOTABLE_CODE_SYSTEMS = ["CID10", "CIAP2"] as const;
@@ -65,6 +67,7 @@ async function catalogueDescription(tx: TenantTx, system: PromotableCodeSystem, 
 export async function promoteRecordCodeInTx(
   tx: TenantTx,
   actor: AuthActor,
+  chart: PatientChart,
   clinicalRecordId: string,
   input: z.output<typeof promoteRecordCodeSchema>,
   clientMeta?: RequestClientMetadata,
@@ -76,7 +79,7 @@ export async function promoteRecordCodeInTx(
     .from(clinicalRecords)
     .where(eq(clinicalRecords.id, clinicalRecordId))
     .limit(1);
-  if (record === undefined) {
+  if (record === undefined || record.patientId !== chart.patientId) {
     throw new ClinicalRecordNotFoundError(clinicalRecordId);
   }
   if (actor.professionalId === null || actor.professionalId !== record.professionalId) {
@@ -154,5 +157,7 @@ export async function promoteRecordCodeToProblem(
   assertAuthorized(actor, "clinical_alerts", "create");
   const clinicalRecordId = clinicalRecordIdParamSchema.parse(rawClinicalRecordId);
   const input = promoteRecordCodeSchema.parse(rawInput);
-  return scope.run((tx) => promoteRecordCodeInTx(tx, actor, clinicalRecordId, input, clientMeta));
+  return scope.run(async (tx) =>
+    promoteRecordCodeInTx(tx, actor, await openClinicalRecordChart(tx, actor, clinicalRecordId), clinicalRecordId, input, clientMeta),
+  );
 }

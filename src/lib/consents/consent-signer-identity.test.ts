@@ -11,6 +11,7 @@ import { createConsentTerm, getPublicConsentByToken, listPatientConsents } from 
 import { signPublicConsentByToken } from "./consent-signing";
 import type { SignPublicConsentInput } from "./consent-signing";
 import { getTcleTemplate } from "./tcle-templates";
+import { grantTestChartAccess } from "@/test/chart-access";
 
 const VALID_1X1_PNG_DATA_URL =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
@@ -84,6 +85,7 @@ describe("TCLE public signing: signer identity", () => {
         createdBy: secretaryUserId,
       }),
     );
+    await grantTestChartAccess(clinic.scope, doctorActor, id);
     return id;
   }
 

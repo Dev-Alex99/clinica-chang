@@ -19,6 +19,7 @@ import {
   denyConsentAccess,
   isDoctorWithCrm,
   isPsychologistWithCrp,
+  openConsentChart,
   resolveActorRole,
 } from "./consent-access";
 import {
@@ -163,6 +164,7 @@ export async function listPatientConsents(
     if (patientRow === undefined) {
       throw new ConsentTermNotFoundError("Paciente não encontrado.");
     }
+    await openConsentChart(tx, actor, { patientId: filter.patientId, templateKey: null });
     return tx
       .select({
         id: consentTerms.id,
@@ -275,6 +277,7 @@ export async function createConsentTerm(
     if (patientRow === undefined) {
       throw new ConsentTermNotFoundError("Paciente não encontrado.");
     }
+    await openConsentChart(tx, actor, parsed);
 
     // Verify encounter if provided
     const encounterId = parsed.encounterId ?? null;
@@ -426,7 +429,13 @@ export async function renderConsentTermPdf(
 
   const consentId = consentIdParamSchema.parse(rawConsentId);
 
-  const row = await scope.run((tx) => loadSignedConsentForExport(tx, consentId));
+  const row = await scope.run(async (tx) => {
+    const consent = await loadSignedConsentForExport(tx, consentId);
+    if (consent !== undefined) {
+      await openConsentChart(tx, actor, consent);
+    }
+    return consent;
+  });
 
   if (row === undefined) {
     throw new ConsentTermNotFoundError();

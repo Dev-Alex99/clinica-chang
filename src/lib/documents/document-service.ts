@@ -1,11 +1,6 @@
-import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { TenantScope } from "@/db/tenant-scope";
-import {
-  clinicalDocuments,
-  professionals,
-  users,
-} from "@/db/schema";
+import { clinicalDocuments } from "@/db/schema";
 import type { ClinicalDocument } from "@/db/schema";
 import type { ClinicalDocumentType } from "@/db/schema/enums";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
@@ -19,19 +14,20 @@ import { scopeObjectStore } from "@/lib/storage/clinic-object-store";
 import type { ImmutableObjectStore } from "@/lib/storage/object-store";
 import {
   auditControlledPrescriptionBlocked,
+  medicalChartOf,
   prepareDocumentIssuance,
   recordAccessDenied,
   renderAndInsertDocument,
   resolveActorRole,
 } from "./document-issuer";
 import { cascadeDocumentIssuance } from "./document-issuance-cascade";
+import { openDocumentChart } from "./document-listing";
 import { cascadeDocumentRevocation } from "./document-revocation-cascade";
 import {
   DocumentPdfIntegrityError,
   getIssuedDocumentPdf,
 } from "./issued-document-pdf";
 import type { IssuedDocumentPdf } from "./issued-document-pdf";
-import { resolveDocumentTitlePt } from "./pdf-renderer";
 import {
   ClinicalDocumentNotFoundError,
   DocumentRevokedError,
@@ -47,24 +43,14 @@ import { buildIssuedDocumentPayload } from "./issued-document-payload";
 import {
   createClinicalDocumentSchema,
   documentIdParamSchema,
-  listClinicalDocumentsFilterSchema,
   persistedDocumentPayloadSchema,
   revokeClinicalDocumentSchema,
 } from "./document-schemas";
 import type {
   CreateClinicalDocumentInput,
-  ListClinicalDocumentsFilter,
   PersistedDocumentPayload,
   RevokeClinicalDocumentInput,
 } from "./document-schemas";
-
-const MEDICAL_DOCUMENT_TYPES: readonly ClinicalDocumentType[] = [
-  "PRESCRIPTION",
-  "MEDICAL_CERTIFICATE",
-  "REFERRAL",
-  "EXAM_REQUEST",
-  "ULTRASOUND_REPORT",
-];
 
 export {
   createClinicalDocumentSchema,
@@ -87,36 +73,12 @@ export {
   DocumentRevokedError,
 } from "./document-errors";
 
-export interface ClinicalDocumentSummary {
-  readonly id: string;
-  readonly encounterId: string;
-  readonly patientId: string;
-  readonly professionalId: string;
-  readonly documentType: ClinicalDocumentType;
-  readonly verificationCode: string;
-  readonly releasedForReception: boolean;
-  readonly pdfSha256: string | null;
-  readonly issuedAt: Date;
-  readonly revokedAt: Date | null;
-  readonly revocationReason: string | null;
-  readonly payload: PersistedDocumentPayload;
-}
-
-export interface ReceptionClinicalDocumentSummary {
-  readonly id: string;
-  readonly encounterId: string;
-  readonly patientId: string;
-  readonly documentType: ClinicalDocumentType;
-  readonly title: string;
-  readonly verificationCode: string;
-  readonly issuedAt: Date;
-  readonly releasedForReception: true;
-  readonly professionalName: string;
-}
-
-export type ClinicalDocumentListItem =
-  | ClinicalDocumentSummary
-  | ReceptionClinicalDocumentSummary;
+export { listClinicalDocuments } from "./document-listing";
+export type {
+  ClinicalDocumentListItem,
+  ClinicalDocumentSummary,
+  ReceptionClinicalDocumentSummary,
+} from "./document-listing";
 
 export type DownloadedClinicalDocumentPdf = IssuedDocumentPdf & {
   readonly fileName: string;
@@ -173,187 +135,6 @@ async function findClinicalDocument(scope: TenantScope, documentId: string): Pro
 }
 
 /**
- * Lists clinical documents filtered by optional `patientId` and/or `encounterId`.
- *
- * RBAC:
- * - `DOCTOR` (active CRM): reads medical documents only (never `PSYCHOLOGY_DECLARATION`).
- * - `PSYCHOLOGIST` (active CRP): reads own `PSYCHOLOGY_DECLARATION` documents only.
- * - `SECRETARY` (non-clinical): reads ONLY non-psychology documents explicitly marked
- *   `releasedForReception: true` and not revoked, projecting ONLY safe metadata (never
- *   clinical `body` or `payload`).
- * - `ADMIN` (without clinical/secretary role): denied (403 + `ACCESS_DENIED` audit log).
- */
-export async function listClinicalDocuments(
-  scope: TenantScope,
-  actor: AuthActor,
-  filters: ListClinicalDocumentsFilter,
-  clientMeta: RequestClientMetadata,
-): Promise<readonly ClinicalDocumentListItem[]> {
-  const parsedFilters = listClinicalDocumentsFilterSchema.parse(filters);
-
-  const isDoctor = hasRole(actor, "DOCTOR") && hasActiveCouncil(actor, "CRM");
-  const isPsychologist = hasRole(actor, "PSYCHOLOGIST") && hasActiveCouncil(actor, "CRP");
-  const isSecretary = hasRole(actor, "SECRETARY");
-
-  if (!isDoctor && !isPsychologist && !isSecretary) {
-    await recordAccessDenied(
-      scope,
-      actor,
-      "clinical_documents",
-      null,
-      parsedFilters.patientId ?? null,
-      clientMeta,
-      "Only authorized clinical professionals or reception staff may list clinical documents",
-    );
-    throw new AuthorizationError({
-      actorId: actor.userId,
-      resource: "medical_documents",
-      action: "read",
-      userMessagePtBr:
-        "Acesso negado: apenas profissionais de saúde ou recepção autorizada podem listar documentos clínicos.",
-    });
-  }
-
-  return scope.run(async (tx) => {
-    // Reception listing: strictly non-psychology, releasedForReception=true, non-revoked, safe metadata only
-    if (isSecretary && !isDoctor && !isPsychologist) {
-      const receptionConditions: SQL[] = [
-        inArray(clinicalDocuments.documentType, [...MEDICAL_DOCUMENT_TYPES]),
-        ne(clinicalDocuments.documentType, "PSYCHOLOGY_DECLARATION"),
-        isNull(clinicalDocuments.revokedAt),
-      ];
-
-      if (parsedFilters.patientId !== undefined) {
-        receptionConditions.push(eq(clinicalDocuments.patientId, parsedFilters.patientId));
-      }
-      if (parsedFilters.encounterId !== undefined) {
-        receptionConditions.push(eq(clinicalDocuments.encounterId, parsedFilters.encounterId));
-      }
-
-      const rows = await tx
-        .select({
-          id: clinicalDocuments.id,
-          encounterId: clinicalDocuments.encounterId,
-          patientId: clinicalDocuments.patientId,
-          documentType: clinicalDocuments.documentType,
-          verificationCode: clinicalDocuments.verificationCode,
-          issuedAt: clinicalDocuments.issuedAt,
-          payload: clinicalDocuments.payload,
-          professionalName: users.fullName,
-        })
-        .from(clinicalDocuments)
-        .innerJoin(professionals, eq(clinicalDocuments.professionalId, professionals.id))
-        .innerJoin(users, eq(professionals.userId, users.id))
-        .where(and(...receptionConditions))
-        .orderBy(desc(clinicalDocuments.issuedAt));
-
-      const releasedItems: ReceptionClinicalDocumentSummary[] = [];
-      for (const row of rows) {
-        const parsedPayload = parsePersistedPayload(row.payload);
-        if (parsedPayload.releasedForReception !== true) {
-          continue;
-        }
-        releasedItems.push({
-          id: row.id,
-          encounterId: row.encounterId,
-          patientId: row.patientId,
-          documentType: row.documentType,
-          title: parsedPayload.title ?? resolveDocumentTitlePt(row.documentType, parsedPayload),
-          verificationCode: row.verificationCode,
-          issuedAt: row.issuedAt,
-          releasedForReception: true,
-          professionalName: row.professionalName,
-        });
-      }
-
-      await recordAuditEvent(tx, {
-        actorId: actor.userId,
-        actorRole: resolveActorRole(actor),
-        action: "DOCUMENT_LISTED",
-        resourceType: "clinical_documents",
-        resourceId: null,
-        patientId: parsedFilters.patientId ?? null,
-        ipAddress: clientMeta.ipAddress,
-        userAgent: clientMeta.userAgent,
-        metadata: {
-          encounterId: parsedFilters.encounterId ?? null,
-          receptionReleasedOnly: true,
-          resultCount: releasedItems.length,
-        },
-      });
-
-      return releasedItems;
-    }
-
-    const conditions: SQL[] = [];
-
-    if (parsedFilters.patientId !== undefined) {
-      conditions.push(eq(clinicalDocuments.patientId, parsedFilters.patientId));
-    }
-    if (parsedFilters.encounterId !== undefined) {
-      conditions.push(eq(clinicalDocuments.encounterId, parsedFilters.encounterId));
-    }
-
-    if (isPsychologist && !isDoctor) {
-      // Strict CFP/CRP isolation: psychologist sees ONLY their own psychology declarations
-      if (actor.professionalId === null) {
-        throw new AuthorizationError({
-          actorId: actor.userId,
-          resource: "psychology_documents",
-          action: "read",
-          userMessagePtBr: "Acesso restrito ao psicólogo responsável com registro CRP ativo.",
-        });
-      }
-      conditions.push(eq(clinicalDocuments.documentType, "PSYCHOLOGY_DECLARATION"));
-      conditions.push(eq(clinicalDocuments.professionalId, actor.professionalId));
-    } else {
-      // Physicians never see psychology declarations (CFP/CRP isolation)
-      conditions.push(inArray(clinicalDocuments.documentType, [...MEDICAL_DOCUMENT_TYPES]));
-      conditions.push(ne(clinicalDocuments.documentType, "PSYCHOLOGY_DECLARATION"));
-    }
-
-    const rows = await tx
-      .select()
-      .from(clinicalDocuments)
-      .where(conditions.length > 0 ? and(...conditions) : undefined)
-      .orderBy(desc(clinicalDocuments.issuedAt));
-
-    await recordAuditEvent(tx, {
-      actorId: actor.userId,
-      actorRole: resolveActorRole(actor),
-      action: "DOCUMENT_LISTED",
-      resourceType: "clinical_documents",
-      resourceId: null,
-      patientId: parsedFilters.patientId ?? null,
-      ipAddress: clientMeta.ipAddress,
-      userAgent: clientMeta.userAgent,
-      metadata: {
-        encounterId: parsedFilters.encounterId ?? null,
-        resultCount: rows.length,
-      },
-    });
-
-    return rows.map((row) => {
-      const parsedPayload = parsePersistedPayload(row.payload);
-      return {
-        id: row.id,
-        encounterId: row.encounterId,
-        patientId: row.patientId,
-        professionalId: row.professionalId,
-        documentType: row.documentType,
-        verificationCode: row.verificationCode,
-        releasedForReception: parsedPayload.releasedForReception,
-        pdfSha256: row.pdfSha256,
-        issuedAt: row.issuedAt,
-        revokedAt: row.revokedAt,
-        revocationReason: row.revocationReason,
-        payload: parsedPayload,
-      };
-    });
-  });
-}
-
-/**
  * Issues a clinical document: renders its PDF once (deterministically), writes it to
  * the write-once `documentStore`, then inserts the document, its `ISSUED_PDF` file row
  * and the fail-closed `DOCUMENT_CREATED` audit event in one transaction.
@@ -369,7 +150,7 @@ export async function createClinicalDocument(
   const resource = resolveDocumentResource(parsed.documentType);
   const validatedPayload = buildIssuedDocumentPayload(parsed);
   const context = await prepareDocumentIssuance(scope, actor, resource, parsed, clientMeta);
-  const { encounterRow, patient } = context;
+  const { patient } = context;
 
   // Evaluate, render once and write once inside the transaction, then commit the rows.
   const clinicStore = scopeObjectStore(documentStore, scope.clinicId);
@@ -379,7 +160,7 @@ export async function createClinicalDocument(
       parsed.documentType === "PRESCRIPTION"
         ? await approvePrescriptionIssuance(
             tx,
-            encounterRow.patientId,
+            medicalChartOf(context),
             prescriptionIssuanceRequestOf(validatedPayload, parsed.safetyOverride),
             { patientAddress: patientAddressFactsOf(patient), clinicPhone: clinic.phone },
           )
@@ -399,7 +180,7 @@ export async function createClinicalDocument(
       ipAddress: clientMeta.ipAddress,
       userAgent: clientMeta.userAgent,
     };
-    const { createdExamOrdersCount = 0 } = await cascadeDocumentIssuance(tx, created, payload, actorMeta);
+    const { createdExamOrdersCount = 0 } = await cascadeDocumentIssuance(tx, context.chart, created, payload, actorMeta);
     const auditBase = { ...actorMeta, resourceType: resource, resourceId: created.id, patientId: created.patientId };
     await recordAuditEvent(tx, {
       ...auditBase,
@@ -493,6 +274,7 @@ export async function revokeClinicalDocument(
   }
 
   return scope.run(async (tx) => {
+    const chart = await openDocumentChart(tx, actor, existing);
     const now = new Date();
 
     const [revoked] = await tx
@@ -508,7 +290,7 @@ export async function revokeClinicalDocument(
       throw new DocumentRevokedError(validDocumentId);
     }
 
-    const cascadeMetadata = await cascadeDocumentRevocation(tx, revoked, now);
+    const cascadeMetadata = await cascadeDocumentRevocation(tx, chart, revoked, now);
 
     await recordAuditEvent(tx, {
       actorId: actor.userId,
@@ -577,6 +359,7 @@ export async function downloadClinicalDocumentPdf(
 
   const clinicStore = scopeObjectStore(documentStore, scope.clinicId);
   const outcome = await scope.run(async (tx) => {
+    await openDocumentChart(tx, actor, document);
     let pdf: IssuedDocumentPdf;
     try {
       pdf = await getIssuedDocumentPdf(tx, clinicStore, document, {

@@ -2,6 +2,8 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { documentShareLinks, examOrders } from "@/db/schema";
 import type { ClinicalDocument } from "@/db/schema";
 import type { TenantTx } from "@/db/tenant-scope";
+import type { PatientChart } from "@/lib/clinical/chart-access";
+import { chartOfDocument } from "./document-issuance-cascade";
 import { deactivateMedicationsCreatedByPrescription } from "./prescription-medication-sync";
 
 /** Exam order statuses that carry a result and therefore survive revocation. */
@@ -25,10 +27,11 @@ export type DocumentRevocationCascadeMetadata =
  *   `PENDING` become `CANCELLED`, while orders that already carry a result
  *   (`RESULT_RECEIVED`/`REVIEWED`) are retained;
  * - for a `PRESCRIPTION`, the medications in use it created and nobody changed
- *   afterwards are deactivated (spec 03, D9).
+ *   afterwards are deactivated (spec 03, D9), through the open chart of its patient (ticket 20).
  */
 export async function cascadeDocumentRevocation(
   tx: TenantTx,
+  chart: PatientChart | null,
   document: ClinicalDocument,
   revokedAt: Date,
 ): Promise<DocumentRevocationCascadeMetadata> {
@@ -43,7 +46,12 @@ export async function cascadeDocumentRevocation(
   if (document.documentType === "PRESCRIPTION") {
     return {
       revokedShareLinksCount: revokedShareLinks.length,
-      deactivatedMedicationsCount: await deactivateMedicationsCreatedByPrescription(tx, document.id, revokedAt),
+      deactivatedMedicationsCount: await deactivateMedicationsCreatedByPrescription(
+        tx,
+        chartOfDocument(chart, document),
+        document.id,
+        revokedAt,
+      ),
     };
   }
 

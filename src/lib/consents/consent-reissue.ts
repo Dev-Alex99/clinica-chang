@@ -4,7 +4,7 @@ import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { canAccessPsychologyRecord } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { denyConsentAccess, isDoctorWithCrm, isPsychologistWithCrp } from "./consent-access";
+import { denyConsentAccess, isDoctorWithCrm, isPsychologistWithCrp, openConsentChart } from "./consent-access";
 import { ConsentTermConflictError, ConsentTermNotFoundError } from "./consent-errors";
 import { issuePendingConsentTerm } from "./consent-issuance";
 import type { CreatedConsentTermResult } from "./consent-issuance";
@@ -132,6 +132,8 @@ export async function reissueConsentTerm(
       clientMeta,
     });
   }
+
+  await scope.run((tx) => openConsentChart(tx, actor, previous));
 
   if (resolveConsentTermListStatus(previous, new Date()) !== "BLOCKED") {
     throw new ConsentTermConflictError("CONSENT_TERM_NOT_BLOCKED", NOT_BLOCKED_MESSAGE);

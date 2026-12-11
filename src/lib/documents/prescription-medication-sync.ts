@@ -6,6 +6,7 @@ import { formatDateInClinicTimezone } from "@/lib/appointments/appointment-schem
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { classifyPrescribedMedication } from "@/lib/catalogs/medication-classification";
 import { normalizeSearchText } from "@/lib/catalogs/normalize-search-text";
+import type { PatientChart } from "@/lib/clinical/chart-access";
 import { selectCurrentMedications } from "@/lib/clinical/current-medications";
 import type { PersistedDocumentPayload } from "./document-schemas";
 import { routeText } from "./prescription-posology";
@@ -15,7 +16,8 @@ type IssuedPrescriptionItem = NonNullable<PersistedDocumentPayload["items"]>[num
 /** The issued prescription whose items join the patient's medications in use. */
 export interface PrescriptionMedicationSyncContext {
   readonly documentId: string;
-  readonly patientId: string;
+  /** The open chart of the prescription's patient (ticket 20): the medications in use are its. */
+  readonly chart: PatientChart;
   readonly professionalId: string;
   readonly issuedAt: Date;
   readonly actor: {
@@ -72,7 +74,7 @@ export async function syncPrescribedMedications(
   }
 
   const issuedOn = formatDateInClinicTimezone(context.issuedAt);
-  const inUse = await selectCurrentMedications(tx, context.patientId, context.issuedAt);
+  const inUse = await selectCurrentMedications(tx, context.chart.patientId, context.issuedAt);
   const known = inUse.map((row) => ({ id: row.id, identity: identityOf(row.medicationName) }));
   const touchedIds = new Set<string>();
   let createdCount = 0;
@@ -101,7 +103,7 @@ export async function syncPrescribedMedications(
     const duration = item.duration;
     await tx.insert(patientMedications).values({
       id,
-      patientId: context.patientId,
+      patientId: context.chart.patientId,
       medicationName: item.medication,
       dosage: optionalText(item.dosage),
       frequency: optionalText(item.frequency),
@@ -128,7 +130,7 @@ export async function syncPrescribedMedications(
     action: "PATIENT_MEDICATION_SYNCED_FROM_PRESCRIPTION",
     resourceType: "patient_medication",
     resourceId: null,
-    patientId: context.patientId,
+    patientId: context.chart.patientId,
     metadata: { documentId: context.documentId, createdCount, refreshedCount },
   });
 }
@@ -136,10 +138,11 @@ export async function syncPrescribedMedications(
 /**
  * On revoking a prescription: deactivates, as of the revocation date, the medications in use that
  * this prescription created and that nobody changed afterwards (no edit and no later prescription).
- * Returns how many were deactivated.
+ * Returns how many were deactivated. Writes through the open chart of the prescription's patient.
  */
 export async function deactivateMedicationsCreatedByPrescription(
   tx: TenantTx,
+  chart: PatientChart,
   documentId: string,
   revokedAt: Date,
 ): Promise<number> {
@@ -148,6 +151,7 @@ export async function deactivateMedicationsCreatedByPrescription(
     .set({ isActive: false, stoppedAt: formatDateInClinicTimezone(revokedAt), updatedAt: revokedAt })
     .where(
       and(
+        eq(patientMedications.patientId, chart.patientId),
         eq(patientMedications.sourceDocumentId, documentId),
         eq(patientMedications.lastPrescribedDocumentId, documentId),
         eq(patientMedications.isActive, true),

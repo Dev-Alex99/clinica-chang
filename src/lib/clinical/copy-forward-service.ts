@@ -6,7 +6,8 @@ import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { assertAuthorized } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { assertPatientChartAccess, chartAccessAuditMetadata } from "./chart-access";
+import { chartAccessAuditMetadata, openPatientChart } from "./chart-access";
+import type { PatientChart } from "./chart-access";
 import { ClinicalRecordNotFoundError, ClinicalValidationError } from "./clinical-errors";
 import { clinicalRecordIdParamSchema, specialtyPayloadSchema } from "./clinical-schemas";
 import { copyForwardProvenanceSchema, copyForwardSectionsFor, extractCopyForwardSections } from "./copy-forward";
@@ -47,7 +48,7 @@ export async function getCopyForwardSource(
     if (current === undefined) {
       throw new ClinicalRecordNotFoundError(recordId); // another clinic's included (RLS)
     }
-    const access = await assertPatientChartAccess(tx, actor, current.patientId);
+    const chart = await openPatientChart(tx, actor, current.patientId);
     const formKey = await encounterFormKey(tx, current.encounterId);
 
     const [source] =
@@ -65,7 +66,7 @@ export async function getCopyForwardSource(
             .innerJoin(users, eq(professionals.userId, users.id))
             .where(
               and(
-                eq(clinicalRecords.patientId, current.patientId),
+                eq(clinicalRecords.patientId, chart.patientId),
                 eq(clinicalRecords.status, "SIGNED"),
                 ne(clinicalRecords.id, current.id),
               ),
@@ -86,7 +87,7 @@ export async function getCopyForwardSource(
         viewType: "copy-forward",
         targetRecordId: current.id,
         found: source !== undefined,
-        ...chartAccessAuditMetadata(access),
+        ...chartAccessAuditMetadata(chart),
       },
     });
 
@@ -109,14 +110,19 @@ export async function getCopyForwardSource(
  * the source must be a SIGNED prontuário of the same patient (422; another clinic's is 404) and
  * every section one the encounter's form copies (422). Each newly copied section is audited once
  * with `CLINICAL_RECORD_COPY_FORWARDED` (identifiers and section keys only, never clinical text).
+ * Reads the source through the open chart of the draft's patient (ticket 20).
  */
 export async function prepareCopyForwardProvenance(
   tx: TenantTx,
   actor: AuthActor,
+  chart: PatientChart,
   draft: ClinicalRecord,
   provenance: CopyForwardProvenance | null,
   clientMeta?: RequestClientMetadata,
 ): Promise<CopyForwardProvenance | null> {
+  if (draft.patientId !== chart.patientId) {
+    throw new ClinicalRecordNotFoundError(draft.id);
+  }
   if (provenance === null) {
     return null;
   }
@@ -134,7 +140,7 @@ export async function prepareCopyForwardProvenance(
   if (source === undefined) {
     throw new ClinicalRecordNotFoundError(provenance.sourceRecordId);
   }
-  if (source.patientId !== draft.patientId) {
+  if (source.patientId !== chart.patientId) {
     throw new ClinicalValidationError("O prontuário de origem é de outro paciente.");
   }
   if (source.status !== "SIGNED" || source.id === draft.id) {

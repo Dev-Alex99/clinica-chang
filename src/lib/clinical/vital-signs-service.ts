@@ -1,15 +1,16 @@
 import { and, asc, desc, eq, isNotNull, notExists } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { encounterTriages, patients, vitalSignMeasurements } from "@/db/schema";
+import { encounterTriages, vitalSignMeasurements } from "@/db/schema";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { assertAuthorized } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { patientIdParamSchema } from "@/lib/patients/patient-schemas";
-import { PatientNotFoundError } from "@/lib/patients/patient-service";
 import { selectCurrentTriageValues } from "@/lib/triage/triage-read";
 import type { CurrentTriageValues } from "@/lib/triage/triage-read";
+import { chartAccessAuditMetadata, openPatientChart } from "./chart-access";
+import type { PatientChart } from "./chart-access";
 import { bodyMassIndex, measurementsFromVitals, VITAL_SIGN_CODES } from "./vital-sign-codes";
 import type { VitalSignCode, VitalSignSource } from "./vital-sign-codes";
 
@@ -41,14 +42,19 @@ async function broughtInTriageValues(tx: TenantTx, record: SignedRecordVitals): 
 /**
  * Writes one CONSULTATION measurement per filled vital sign of a prontuário being signed, inside
  * the signature's transaction (spec 03, D2). A value brought in from the encounter's triage and left
- * unchanged is already measured, so it writes nothing. Returns how many rows it wrote.
+ * unchanged is already measured, so it writes nothing. Returns how many rows it wrote. Writes
+ * through the open chart of the record's patient (ticket 20).
  */
 export async function recordConsultationVitalSigns(
   tx: TenantTx,
+  chart: PatientChart,
   record: SignedRecordVitals,
   recordedByUserId: string,
   measuredAt: Date,
 ): Promise<number> {
+  if (record.patientId !== chart.patientId) {
+    throw new Error("Vital signs are recorded through the chart of the record's patient");
+  }
   const triageValues = await broughtInTriageValues(tx, record);
   const values = measurementsFromVitals(record.vitalSigns).filter(
     (measurement) => triageValues?.get(measurement.code)?.value !== measurement.value,
@@ -58,7 +64,7 @@ export async function recordConsultationVitalSigns(
   }
   await tx.insert(vitalSignMeasurements).values(
     values.map((measurement) => ({
-      patientId: record.patientId,
+      patientId: chart.patientId,
       encounterId: record.encounterId,
       clinicalRecordId: record.id,
       code: measurement.code,
@@ -143,15 +149,7 @@ export async function listLatestVitalSigns(
   const patientId = patientIdParamSchema.parse(rawPatientId);
 
   return scope.run(async (tx) => {
-    const [patient] = await tx
-      .select({ id: patients.id })
-      .from(patients)
-      .where(eq(patients.id, patientId))
-      .limit(1);
-    if (patient === undefined) {
-      throw new PatientNotFoundError(patientId);
-    }
-
+    const chart = await openPatientChart(tx, actor, patientId);
     const measurements = await selectLatestVitalSigns(tx, patientId);
 
     await recordAuditEvent(tx, {
@@ -163,7 +161,7 @@ export async function listLatestVitalSigns(
       patientId,
       ipAddress: clientMeta?.ipAddress ?? null,
       userAgent: clientMeta?.userAgent ?? null,
-      metadata: { resultCount: measurements.length },
+      metadata: { resultCount: measurements.length, ...chartAccessAuditMetadata(chart) },
     });
 
     const valueOf = (code: VitalSignCode): number | null =>

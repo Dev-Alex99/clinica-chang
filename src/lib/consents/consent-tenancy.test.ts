@@ -17,6 +17,7 @@ import {
 import type { CreatedConsentTermResult } from "./consent-service";
 import { signPublicConsentByToken } from "./consent-signing";
 import { getTcleTemplate } from "./tcle-templates";
+import { grantTestChartAccess } from "@/test/chart-access";
 
 const VALID_1X1_PNG_DATA_URL =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
@@ -42,21 +43,18 @@ async function clinicWithDoctor(databases: TestDatabases): Promise<ClinicWithDoc
   if (patientCpf === null) {
     throw new Error("patient fixture without CPF");
   }
-  return {
-    clinic,
-    patientId,
-    patientCpf,
-    doctor: {
-      userId,
-      roles: ["DOCTOR"],
-      activeRole: "DOCTOR",
-      isActive: true,
-      professionalId,
-      councilType: "CRM",
-      councilNumber: "TESTE-123",
-      councilActive: true,
-    },
+  const doctor: AuthActor = {
+    userId,
+    roles: ["DOCTOR"],
+    activeRole: "DOCTOR",
+    isActive: true,
+    professionalId,
+    councilType: "CRM",
+    councilNumber: "TESTE-123",
+    councilActive: true,
   };
+  await grantTestChartAccess(clinic.scope, doctor, patientId);
+  return { clinic, patientId, patientCpf, doctor };
 }
 
 function issueTerm({ clinic, doctor, patientId }: ClinicWithDoctor): Promise<CreatedConsentTermResult> {

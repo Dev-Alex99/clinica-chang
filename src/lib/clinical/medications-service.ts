@@ -2,7 +2,6 @@ import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import {
   patientMedications,
-  patients,
   professionals,
   users,
 } from "@/db/schema";
@@ -14,7 +13,7 @@ import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { patientIdParamSchema } from "@/lib/patients/patient-schemas";
-import { PatientNotFoundError } from "@/lib/patients/patient-service";
+import { openPatientChart } from "./chart-access";
 import { ClinicalValidationError } from "./clinical-service";
 import type { ProfessionalSummary } from "./clinical-service";
 
@@ -186,15 +185,7 @@ export async function listPatientMedications(
   const patientId = patientIdParamSchema.parse(rawPatientId);
 
   return scope.run(async (tx) => {
-    const [patient] = await tx
-      .select({ id: patients.id })
-      .from(patients)
-      .where(eq(patients.id, patientId))
-      .limit(1);
-
-    if (patient === undefined) {
-      throw new PatientNotFoundError(patientId);
-    }
+    await openPatientChart(tx, actor, patientId);
 
     const rows = await tx
       .select({
@@ -261,15 +252,7 @@ export async function createPatientMedication(
   const parsed = createMedicationSchema.parse(rawInput);
 
   return scope.run(async (tx) => {
-    const [patient] = await tx
-      .select({ id: patients.id })
-      .from(patients)
-      .where(eq(patients.id, patientId))
-      .limit(1);
-
-    if (patient === undefined) {
-      throw new PatientNotFoundError(patientId);
-    }
+    await openPatientChart(tx, actor, patientId);
 
     const medicationId = generateUuidV7();
     const [created] = await tx
@@ -342,6 +325,7 @@ export async function updatePatientMedication(
   }
 
   return scope.run(async (tx) => {
+    await openPatientChart(tx, actor, patientId);
     const [existing] = await tx
       .select()
       .from(patientMedications)

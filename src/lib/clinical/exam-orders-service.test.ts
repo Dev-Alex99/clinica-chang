@@ -11,6 +11,7 @@ import {
 } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import type { TenantScope } from "@/db/tenant-scope";
+import { grantTestChartAccess } from "@/test/chart-access";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { TestDatabases } from "@/test/test-clinic";
 import { AuthorizationError } from "@/lib/auth/rbac";
@@ -211,6 +212,8 @@ describe("Exam orders service integration tests", () => {
       councilType: null,
       councilNumber: null,
     };
+    await grantTestChartAccess(scope, doctorActor, patientId);
+    await grantTestChartAccess(scope, doctorActor, otherPatientId);
   });
 
   afterAll(async () => {

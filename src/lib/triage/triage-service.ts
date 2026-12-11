@@ -10,8 +10,8 @@ import type { Action } from "@/lib/auth/rbac";
 import { hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { assertChartAccess, chartAccessAuditMetadata } from "@/lib/clinical/chart-access";
-import type { GrantedChartAccess } from "@/lib/clinical/chart-access";
+import { chartAccessAuditMetadata, openPatientChart } from "@/lib/clinical/chart-access";
+import type { PatientChart } from "@/lib/clinical/chart-access";
 import { vitalValuesSchema } from "@/lib/clinical/clinical-schemas";
 import type { VitalFlag } from "@/lib/clinical/vital-flags";
 import { isUnderTwoYearsOld, VITAL_SIGN_CODES, VITAL_SIGN_DEFINITIONS } from "@/lib/clinical/vital-sign-codes";
@@ -150,19 +150,19 @@ type TriageEncounter = Awaited<ReturnType<typeof loadTriageEncounter>>;
  * Chart access (ADR 0003) for a triage read or write. An encounter checked in today that has not
  * started is the reception window: the queue already shows its triage, and `pre_triage` alone
  * decides. Outside it (a started encounter, or one checked in on another day) the triage is part of
- * the chart, so the actor needs a chart access basis, which reception never has. Returns the basis
- * used, or `null` inside the reception window.
+ * the chart, so the actor needs a chart access basis, which reception never has. Returns the open
+ * {@link PatientChart} (ticket 20), or `null` inside the reception window.
  */
-async function assertTriageChartAccess(
+async function openTriageChart(
   tx: TenantTx,
   actor: AuthActor,
   encounter: TriageEncounter,
   now: Date,
-): Promise<GrantedChartAccess | null> {
+): Promise<PatientChart | null> {
   const inReceptionWindow =
     (encounter.status === "WAITING" || encounter.status === "CALLED") &&
     formatDateInClinicTimezone(encounter.checkedInAt) === formatDateInClinicTimezone(now);
-  return inReceptionWindow ? null : assertChartAccess(tx, actor, encounter.patientId);
+  return inReceptionWindow ? null : openPatientChart(tx, actor, encounter.patientId);
 }
 
 async function loadTriageView(tx: TenantTx, encounterId: string): Promise<EncounterTriageView | null> {
@@ -220,7 +220,7 @@ export async function getEncounterTriage(
   return scope.run(async (tx) => {
     await authorizeTriage(tx, actor, "read");
     const encounter = await loadTriageEncounter(tx, encounterId);
-    const access = await assertTriageChartAccess(tx, actor, encounter, now);
+    const chart = await openTriageChart(tx, actor, encounter, now);
     const triage = await loadTriageView(tx, encounterId);
     if (triage !== null) {
       await recordAuditEvent(tx, {
@@ -232,7 +232,7 @@ export async function getEncounterTriage(
         patientId: encounter.patientId,
         ipAddress: clientMeta?.ipAddress ?? null,
         userAgent: clientMeta?.userAgent ?? null,
-        metadata: { encounterId, ...chartAccessAuditMetadata(access) },
+        metadata: { encounterId, ...chartAccessAuditMetadata(chart) },
       });
     }
     return {
@@ -272,7 +272,7 @@ export async function recordTriage(
       throw new TriageLockedError(encounterId);
     }
     // A waiting encounter from another day is outside the reception window.
-    const access = await assertTriageChartAccess(tx, actor, encounter, now);
+    const chart = await openTriageChart(tx, actor, encounter, now);
 
     let triageId: string;
     if (existing === undefined) {
@@ -342,7 +342,7 @@ export async function recordTriage(
         measurementCount: rows.length,
         correctionCount: rows.filter((row) => row.supersedesId !== null && row.value !== null).length,
         removedCount: rows.filter((row) => row.value === null).length,
-        ...chartAccessAuditMetadata(access),
+        ...chartAccessAuditMetadata(chart),
       },
     });
     await emitQueueNotification(tx, {
