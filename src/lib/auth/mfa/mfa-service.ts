@@ -4,14 +4,14 @@ import { z } from "zod";
 import { getPlatformDb, platformTransaction } from "@/db";
 import type { AppDatabase, PlatformDb } from "@/db";
 import { sessions, userMfaRecoveryCodes, users } from "@/db/schema";
-import { recordAuditEvent } from "@/lib/audit/audit-service";
+import { recordAuditEvent, recordPlatformAuditEvent } from "@/lib/audit/audit-service";
 import type { AuditEventInput } from "@/lib/audit/audit-service";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import { hashSessionToken } from "@/lib/auth/session";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import type { TenantScope } from "@/db/tenant-scope";
+import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { belongsToOtherClinic, clinicRolesOf } from "@/lib/admin/admin-user-access";
 import { defaultMfaAttemptLimiter } from "./attempt-limiter";
 import type { MfaAttemptLimiter } from "./attempt-limiter";
@@ -105,7 +105,7 @@ async function consumeAttempt(
 ): Promise<void> {
   const limit = await deps.limiter(subject.actorId);
   if (!limit.allowed) {
-    await recordAuditEvent(deps.db, {
+    await recordPlatformAuditEvent(deps.db, {
       ...auditBase(subject, subject.actorId),
       action: "MFA_RATE_LIMITED",
       metadata: { context, retryAfterSeconds: limit.retryAfterSeconds },
@@ -173,7 +173,7 @@ export async function assertValidTotp(
     state.mfaSecretEnc !== null &&
     (await acceptTotpCode(subject.actorId, state.mfaSecretEnc, code, deps));
   if (!valid) {
-    await recordAuditEvent(deps.db, {
+    await recordPlatformAuditEvent(deps.db, {
       ...auditBase(subject, subject.actorId),
       action: "MFA_VERIFICATION_FAILED",
       metadata: { context, method: "totp" },
@@ -205,7 +205,7 @@ export async function redeemRecoveryCode(
       )
       .returning({ id: userMfaRecoveryCodes.id });
     if (spent.length === 0) {
-      await recordAuditEvent(tx, {
+      await recordPlatformAuditEvent(tx, {
         ...auditBase(subject, subject.actorId),
         action: "MFA_VERIFICATION_FAILED",
         metadata: { context: "login", method: "recovery_code" },
@@ -213,7 +213,7 @@ export async function redeemRecoveryCode(
       return null;
     }
     const remaining = await countUnusedRecoveryCodes(tx, subject.actorId);
-    await recordAuditEvent(tx, {
+    await recordPlatformAuditEvent(tx, {
       ...auditBase(subject, subject.actorId),
       action: "MFA_RECOVERY_CODE_USED",
       metadata: { recoveryCodesRemaining: remaining },
@@ -313,7 +313,7 @@ export async function confirmMfaEnrollment(
 
   await consumeAttempt(subject, "enrollment", deps);
   if (!(await acceptTotpCode(actor.userId, state.mfaSecretEnc, code, deps))) {
-    await recordAuditEvent(deps.db, {
+    await recordPlatformAuditEvent(deps.db, {
       ...auditBase(subject, actor.userId),
       action: "MFA_VERIFICATION_FAILED",
       metadata: { context: "enrollment", method: "totp" },
@@ -340,7 +340,7 @@ export async function confirmMfaEnrollment(
         ),
       )
       .returning({ id: sessions.id });
-    await recordAuditEvent(tx, {
+    await recordPlatformAuditEvent(tx, {
       ...auditBase(subject, actor.userId),
       action: "MFA_ENROLLED",
       metadata: { recoveryCodesIssued: recoveryCodes.length, revokedSessionsCount: revoked.length },
@@ -350,43 +350,64 @@ export async function confirmMfaEnrollment(
   return { recoveryCodes };
 }
 
+type MfaResetOutcome =
+  | { readonly kind: "NOT_MEMBER" }
+  | { readonly kind: "SHARED" }
+  | { readonly kind: "RESET"; readonly revokedSessionsCount: number };
+
 /**
- * The target must be a member of the ADMIN's clinic and of no other one: the factor is global, so
- * one clinic's ADMIN clearing it would weaken the account in every clinic (spec 02, ticket 17).
- * A shared account's factor is reset by the platform operator (`clinic-admin reset-mfa`).
+ * Clears the factor in the clinic's own transaction, where it is audited. The target must be a
+ * member of the ADMIN's clinic and of no other one: the factor is global, so one clinic's ADMIN
+ * clearing it would weaken the account in every clinic (spec 02, ticket 17). The account's row is
+ * locked first: joining another clinic updates that row (new credentials), so an invitation
+ * accepted meanwhile either commits before the check, which then sees the account shared, or
+ * waits for this reset. A shared account's factor is reset by the operator (`clinic-admin reset-mfa`).
+ * The ADMIN proves their TOTP (`proveAdmin`) only once the target is known to be resettable, so a
+ * wrong target spends none of their attempts.
  */
-async function assertResettableInClinic(
-  scope: TenantScope,
+async function resetInClinic(
+  tx: TenantTx,
   subject: AuditSubject,
   targetUserId: string,
-): Promise<void> {
-  const verdict = await scope.run(async (tx) => {
-    if ((await clinicRolesOf(tx, targetUserId)).length === 0) {
-      return "NOT_MEMBER" as const;
-    }
-    if (!(await belongsToOtherClinic(tx, targetUserId))) {
-      return "RESETTABLE" as const;
-    }
+  proveAdmin: () => Promise<void>,
+  now: Date,
+): Promise<MfaResetOutcome> {
+  const [target] = await tx.select({ id: users.id }).from(users).where(eq(users.id, targetUserId)).for("update");
+  if (target === undefined || (await clinicRolesOf(tx, targetUserId)).length === 0) {
+    return { kind: "NOT_MEMBER" };
+  }
+  if (await belongsToOtherClinic(tx, targetUserId)) {
     await recordAuditEvent(tx, {
       ...auditBase(subject, targetUserId),
       action: "ACCESS_DENIED",
       metadata: { reason: "MFA reset of an account shared with another clinic" },
     });
-    return "SHARED" as const;
+    return { kind: "SHARED" };
+  }
+  await proveAdmin();
+  await tx
+    .update(users)
+    .set({ mfaEnabled: false, mfaSecretEnc: null, mfaLastUsedStep: null, updatedAt: now })
+    .where(eq(users.id, targetUserId));
+  await tx.delete(userMfaRecoveryCodes).where(eq(userMfaRecoveryCodes.userId, targetUserId));
+  const revoked = await tx
+    .update(sessions)
+    .set({ revokedAt: now })
+    .where(and(eq(sessions.userId, targetUserId), isNull(sessions.revokedAt)))
+    .returning({ id: sessions.id });
+  await recordAuditEvent(tx, {
+    ...auditBase(subject, targetUserId),
+    action: "MFA_RESET",
+    metadata: { revokedSessionsCount: revoked.length },
   });
-  if (verdict === "NOT_MEMBER") {
-    throw new MfaError("MFA_USER_NOT_FOUND");
-  }
-  if (verdict === "SHARED") {
-    throw new MfaError("MFA_RESET_SHARED_ACCOUNT");
-  }
+  return { kind: "RESET", revokedSessionsCount: revoked.length };
 }
 
 /**
  * Lets an ADMIN clear the second factor (lost phone) of another member of their clinic who
  * belongs to no other clinic, after proving their own TOTP. The target's sessions end and, for
  * roles that require MFA, the next login forces a new enrollment. A temporary password alone
- * never clears the factor.
+ * never clears the factor. The reset and its refusals are audited in the clinic.
  */
 export async function resetUserMfa(
   scope: TenantScope,
@@ -398,11 +419,13 @@ export async function resetUserMfa(
 ): Promise<{ readonly revokedSessionsCount: number }> {
   const subject: AuditSubject = { actorId: actor.userId, actorRole: "ADMIN", clientMeta };
   if (!hasRole(actor, "ADMIN")) {
-    await recordAuditEvent(deps.db, {
-      ...auditBase({ ...subject, actorRole: actorRoleOf(actor) }, targetUserId),
-      action: "ACCESS_DENIED",
-      metadata: { reason: "Denied MFA reset" },
-    });
+    await scope.run((tx) =>
+      recordAuditEvent(tx, {
+        ...auditBase({ ...subject, actorRole: actorRoleOf(actor) }, targetUserId),
+        action: "ACCESS_DENIED",
+        metadata: { reason: "Denied MFA reset" },
+      }),
+    );
     throw new AuthorizationError({ actorId: actor.userId, resource: "clinic_config", action: "update" });
   }
 
@@ -413,31 +436,14 @@ export async function resetUserMfa(
   if (!z.string().uuid().safeParse(targetUserId).success) {
     throw new MfaError("MFA_USER_NOT_FOUND");
   }
-  await assertResettableInClinic(scope, subject, targetUserId);
-  await assertValidTotp(subject, code, "admin_reset", deps);
-
-  return platformTransaction(deps.db, async (tx) => {
-    const now = deps.clock();
-    const cleared = await tx
-      .update(users)
-      .set({ mfaEnabled: false, mfaSecretEnc: null, mfaLastUsedStep: null, updatedAt: now })
-      .where(eq(users.id, targetUserId))
-      .returning({ id: users.id });
-    if (cleared.length === 0) {
+  const proveAdmin = () => assertValidTotp(subject, code, "admin_reset", deps);
+  const outcome = await scope.run((tx) => resetInClinic(tx, subject, targetUserId, proveAdmin, deps.clock()));
+  switch (outcome.kind) {
+    case "NOT_MEMBER":
       throw new MfaError("MFA_USER_NOT_FOUND");
-    }
-    await tx.delete(userMfaRecoveryCodes).where(eq(userMfaRecoveryCodes.userId, targetUserId));
-    const revoked = await tx
-      .update(sessions)
-      .set({ revokedAt: now })
-      .where(and(eq(sessions.userId, targetUserId), isNull(sessions.revokedAt)))
-      .returning({ id: sessions.id });
-    await recordAuditEvent(tx, {
-      ...auditBase(subject, targetUserId),
-      action: "MFA_RESET",
-      metadata: { revokedSessionsCount: revoked.length },
-    });
-    return { revokedSessionsCount: revoked.length };
-  });
+    case "SHARED":
+      throw new MfaError("MFA_RESET_SHARED_ACCOUNT");
+    case "RESET":
+      return { revokedSessionsCount: outcome.revokedSessionsCount };
+  }
 }
-

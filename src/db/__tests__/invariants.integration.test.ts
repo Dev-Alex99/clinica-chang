@@ -24,6 +24,7 @@ import {
 import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
+import { createTenantScope } from "@/db/tenant-scope";
 import { clinicSessionOptions } from "@/test/test-clinic";
 
 function extractPgErrorCode(error: unknown): string | undefined {
@@ -203,16 +204,18 @@ describe("PostgreSQL immutability, retention, and atomic audit invariants", () =
       byteSize: 1024,
     });
 
-    const createdAudit = await recordAuditEvent(db, {
-      actorId: userId,
-      actorRole: "DOCTOR",
-      action: "CLINICAL_RECORD_SIGNED",
-      resourceType: "clinical_record",
-      resourceId: signedClinicalRecordId,
-      patientId,
-      ipAddress: "127.0.0.1",
-      metadata: { source: "integration_test_fixture" },
-    });
+    const createdAudit = await createTenantScope(LEGACY_CLINIC_ID, db).run((tx) =>
+      recordAuditEvent(tx, {
+        actorId: userId,
+        actorRole: "DOCTOR",
+        action: "CLINICAL_RECORD_SIGNED",
+        resourceType: "clinical_record",
+        resourceId: signedClinicalRecordId,
+        patientId,
+        ipAddress: "127.0.0.1",
+        metadata: { source: "integration_test_fixture" },
+      }),
+    );
     auditLogId = createdAudit.id;
   });
 
@@ -398,7 +401,7 @@ describe("PostgreSQL immutability, retention, and atomic audit invariants", () =
 
   it("writes audit_logs atomically inside a transaction and rolls back when the outer transaction aborts", async () => {
     const committedResourceId = generateUuidV7();
-    const committedEvent = await platformTransaction(db, async (tx) => {
+    const committedEvent = await createTenantScope(LEGACY_CLINIC_ID, db).run(async (tx) => {
       return recordAuditEvent(tx, {
         actorId: userId,
         actorRole: "DOCTOR",
@@ -424,7 +427,7 @@ describe("PostgreSQL immutability, retention, and atomic audit invariants", () =
     let rolledBackEventId: string | undefined;
 
     await expect(
-      platformTransaction(db, async (tx) => {
+      createTenantScope(LEGACY_CLINIC_ID, db).run(async (tx) => {
         const event = await recordAuditEvent(tx, {
           actorId: userId,
           actorRole: "DOCTOR",

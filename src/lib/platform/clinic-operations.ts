@@ -7,7 +7,7 @@ import type { ClinicId } from "@/db/clinic-id";
 import { CLINIC_STATUSES, clinics, sessions, users } from "@/db/schema";
 import type { ClinicStatus, UserRole } from "@/db/schema";
 import { createTenantScope } from "@/db/tenant-scope";
-import { recordAuditEvent } from "@/lib/audit/audit-service";
+import { recordAuditEvent, recordPlatformAuditEvent } from "@/lib/audit/audit-service";
 import { hashPassword } from "@/lib/auth/password";
 import {
   assertTenantContractApplied,
@@ -203,7 +203,7 @@ export async function updatePlatformAccount(
         .set({ revokedAt: now })
         .where(and(eq(sessions.userId, updated.id), isNull(sessions.revokedAt)));
     }
-    await recordAuditEvent(tx, {
+    await recordPlatformAuditEvent(tx, {
       actorRole: PLATFORM_ACTOR_ROLE,
       action: "PLATFORM_ACCOUNT_UPDATED",
       resourceType: "users",

@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getPlatformDb, platformTransaction } from "@/db";
-import { recordAuditEvent } from "@/lib/audit/audit-service";
+import { recordPlatformAuditEvent } from "@/lib/audit/audit-service";
 import {
   SESSION_COOKIE_NAME,
   extractRequestClientMetadata,
@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
           : { userId: session.identity.userId, roles: session.kind === "NO_CLINIC" ? [] : session.actor.roles };
       await platformTransaction(getPlatformDb(), async (tx) => {
         const revoked = await revokeSession(token, tx);
-        await recordAuditEvent(tx, {
+        await recordPlatformAuditEvent(tx, {
           actorId: actor?.userId ?? null,
           actorRole: actor?.roles[0] ?? null,
           action: "LOGOUT",

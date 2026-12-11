@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getPlatformDb } from "@/db";
-import { recordAuditEvent } from "@/lib/audit/audit-service";
+import { recordPlatformAuditEvent } from "@/lib/audit/audit-service";
 import { loginBodySchema, loginWithPassword } from "@/lib/auth/login-service";
 import {
   SESSION_COOKIE_NAME,
@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
     const blocked = !rateLimit.allowed ? rateLimit : accountLimit?.allowed === false ? accountLimit : null;
 
     if (blocked !== null) {
-      await recordAuditEvent(db, {
+      await recordPlatformAuditEvent(db, {
         actorId: null,
         action: "LOGIN_RATE_LIMITED",
         resourceType: "auth",

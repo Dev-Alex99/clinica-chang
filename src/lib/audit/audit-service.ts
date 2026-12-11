@@ -43,17 +43,65 @@ export interface AuditEventInput {
 }
 
 /**
- * Records an append-only audit event in `audit_logs` using a UUIDv7 identifier.
+ * Account-level events with no clinic to own them: signing in and out, the account's own
+ * second factor and password, a failed invitation code and the operator's account edits. They
+ * are stored with `clinic_id` NULL, which no clinic's audit console sees, so nothing that happens
+ * to a clinic's data or members belongs here.
+ */
+export const PLATFORM_AUDIT_ACTIONS = [
+  "LOGIN_SUCCESS",
+  "LOGIN_FAILED",
+  "LOGIN_RATE_LIMITED",
+  "LOGOUT",
+  "MFA_RATE_LIMITED",
+  "MFA_VERIFICATION_FAILED",
+  "MFA_RECOVERY_CODE_USED",
+  "MFA_ENROLLED",
+  "PASSWORD_CHANGE_FAILED",
+  "PASSWORD_CHANGED",
+  "INVITATION_ACCEPT_FAILED",
+  "PLATFORM_ACCOUNT_UPDATED",
+] as const satisfies readonly AuditAction[];
+
+export type PlatformAuditAction = (typeof PLATFORM_AUDIT_ACTIONS)[number];
+
+/** A platform event names no patient: a patient always belongs to a clinic. */
+export type PlatformAuditEventInput = Omit<AuditEventInput, "action" | "patientId"> & {
+  readonly action: PlatformAuditAction;
+};
+
+const platformAuditEventInputSchema = auditEventInputSchema
+  .omit({ patientId: true })
+  .extend({ action: z.enum(PLATFORM_AUDIT_ACTIONS) });
+
+/**
+ * Records an append-only audit event of the clinic of `tx` (its `clinic_id` comes from the
+ * tenant scope), using a UUIDv7 identifier. Events of an account with no clinic go through
+ * {@link recordPlatformAuditEvent}; the two handles cannot be swapped, so an event about a
+ * clinic's data or members cannot be stored where the clinic does not see it.
  *
  * Fail-closed invariant (CODING_STANDARDS.md §3.3):
  * Any validation or database error is rethrown without swallowing so that an
  * enclosing PostgreSQL transaction rolls back atomically if auditing fails.
  */
-export async function recordAuditEvent(
-  dbOrTx: DbOrTx,
-  input: AuditEventInput,
-): Promise<AuditLog> {
-  const parsed = auditEventInputSchema.parse(input);
+export async function recordAuditEvent(tx: TenantTx, input: AuditEventInput): Promise<AuditLog> {
+  return insertAuditEvent(tx, auditEventInputSchema.parse(input));
+}
+
+/**
+ * Records an account-level event with no clinic (`clinic_id` NULL). Only the
+ * {@link PLATFORM_AUDIT_ACTIONS} pass, at compile time and at run time. Fail-closed like
+ * {@link recordAuditEvent}.
+ */
+export async function recordPlatformAuditEvent(tx: PlatformTx, input: PlatformAuditEventInput): Promise<AuditLog> {
+  return insertAuditEvent(tx, platformAuditEventInputSchema.parse(input));
+}
+
+type ParsedAuditEvent = Omit<z.output<typeof auditEventInputSchema>, "patientId"> & {
+  readonly patientId?: string | null | undefined;
+};
+
+async function insertAuditEvent(dbOrTx: DbOrTx, parsed: ParsedAuditEvent): Promise<AuditLog> {
   const id = generateUuidV7();
 
   try {

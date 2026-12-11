@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getPlatformDb, platformTransaction } from "@/db";
 import type { PlatformDb } from "@/db";
 import { sessions, users } from "@/db/schema";
-import { recordAuditEvent } from "@/lib/audit/audit-service";
+import { recordPlatformAuditEvent } from "@/lib/audit/audit-service";
 import type { AuditEventInput } from "@/lib/audit/audit-service";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/auth/password-policy";
@@ -59,7 +59,7 @@ export async function changeOwnPassword(
   } satisfies Omit<AuditEventInput, "action">;
 
   if (!matches) {
-    await recordAuditEvent(db, { ...auditBase, action: "PASSWORD_CHANGE_FAILED" });
+    await recordPlatformAuditEvent(db, { ...auditBase, action: "PASSWORD_CHANGE_FAILED" });
     return false;
   }
 
@@ -78,7 +78,7 @@ export async function changeOwnPassword(
           isNull(sessions.revokedAt),
         ),
       );
-    await recordAuditEvent(tx, { ...auditBase, action: "PASSWORD_CHANGED" });
+    await recordPlatformAuditEvent(tx, { ...auditBase, action: "PASSWORD_CHANGED" });
   });
 
   return true;

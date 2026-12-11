@@ -97,4 +97,27 @@ describe("an ADMIN resets the second factor only of an account of their clinic a
 
     expect(await getMfaStatus(own, deps)).toMatchObject({ enabled: false, required: true });
   });
+
+  it("audits the reset and a non-ADMIN's denied attempt in the clinic, where its audit console sees them", async () => {
+    const ownId = await clinicA.fixtures.user({ roles: ["DOCTOR"] });
+    await enroll(actorOf(ownId, "DOCTOR"));
+    const secretary = actorOf(await clinicA.fixtures.user({ roles: ["SECRETARY"] }), "SECRETARY");
+
+    await expect(resetUserMfa(clinicA.scope, secretary, ownId, adminCode(), clientMeta, deps)).rejects.toMatchObject({
+      statusCode: 403,
+    });
+    await resetUserMfa(clinicA.scope, adminA, ownId, adminCode(), clientMeta, deps);
+
+    const seenByClinic = await clinicA.scope.run((tx) =>
+      tx
+        .select({ actorId: auditLogs.actorId, action: auditLogs.action })
+        .from(auditLogs)
+        .where(eq(auditLogs.resourceId, ownId))
+        .orderBy(auditLogs.createdAt),
+    );
+    expect(seenByClinic).toEqual([
+      { actorId: secretary.userId, action: "ACCESS_DENIED" },
+      { actorId: adminA.userId, action: "MFA_RESET" },
+    ]);
+  });
 });

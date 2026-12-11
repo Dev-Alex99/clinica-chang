@@ -5,7 +5,7 @@ import type { PlatformDb, PlatformTx } from "@/db";
 import type { ClinicId } from "@/db/clinic-id";
 import { users } from "@/db/schema";
 import { createTenantScope } from "@/db/tenant-scope";
-import { recordAuditEvent } from "@/lib/audit/audit-service";
+import { recordPlatformAuditEvent } from "@/lib/audit/audit-service";
 import { listUserClinics, resolveClinicActorProfile } from "@/lib/auth/clinic-membership";
 import type { ClinicMembership } from "@/lib/auth/clinic-membership";
 import { assertValidTotp, defaultMfaDependencies, MfaError, redeemRecoveryCode } from "@/lib/auth/mfa/mfa-service";
@@ -244,7 +244,7 @@ export async function loginWithPassword(
   );
 
   if (userRow === undefined || !userRow.isActive || !verified) {
-    await recordAuditEvent(db, {
+    await recordPlatformAuditEvent(db, {
       actorId: userRow?.id ?? null,
       action: "LOGIN_FAILED",
       resourceType: "auth",
@@ -275,7 +275,7 @@ export async function loginWithPassword(
   const noClinicToEnter =
     clinics.length === 0 && !(await hasPendingInvitation(db, userRow.id, deps.clock()));
   if (noClinicToEnter || (activeClinic !== null && profile === null)) {
-    await recordAuditEvent(db, {
+    await recordPlatformAuditEvent(db, {
       actorId: userRow.id,
       action: "LOGIN_FAILED",
       resourceType: "auth",
@@ -296,7 +296,7 @@ export async function loginWithPassword(
       .update(users)
       .set({ lastLoginAt: new Date(), updatedAt: new Date() })
       .where(eq(users.id, userRow.id));
-    await recordAuditEvent(tx, {
+    await recordPlatformAuditEvent(tx, {
       actorId: userRow.id,
       actorRole: roles[0] ?? null,
       action: "LOGIN_SUCCESS",

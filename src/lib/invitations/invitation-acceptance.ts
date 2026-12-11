@@ -5,7 +5,7 @@ import { clinicInvitations, clinics, sessions, userMfaRecoveryCodes, users } fro
 import { locateTenantScope } from "@/db/tenant-scope";
 import type { TenantTx } from "@/db/tenant-scope";
 import { belongsToOtherClinic, clinicRolesOf, translateWriteError } from "@/lib/admin/admin-user-access";
-import { recordAuditEvent } from "@/lib/audit/audit-service";
+import { recordAuditEvent, recordPlatformAuditEvent } from "@/lib/audit/audit-service";
 import type { ClinicMembership } from "@/lib/auth/clinic-membership";
 import { defaultMfaDependencies } from "@/lib/auth/mfa/mfa-service";
 import { isMfaRequired } from "@/lib/auth/mfa/mfa-policy";
@@ -207,7 +207,7 @@ export async function acceptClinicInvitation(
   const { identity } = session;
 
   const recordFailure = (reason: string) =>
-    recordAuditEvent(deps.db, {
+    recordPlatformAuditEvent(deps.db, {
       actorId: identity.userId,
       action: "INVITATION_ACCEPT_FAILED",
       resourceType: "auth",

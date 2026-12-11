@@ -6,10 +6,12 @@ import { asPlatformDb } from "@/db";
 import type { PlatformDb } from "@/db";
 import * as schema from "@/db/schema";
 import { auditLogs } from "@/db/schema";
+import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
+import { createTenantScope } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
 import { listAuditLogsFilterSchema } from "@/lib/admin/audit-console-service";
 import { AUDIT_ACTION_OPTIONS, getAuditActionLabel } from "./audit-actions";
-import { recordAuditEvent } from "./audit-service";
+import { recordAuditEvent, recordPlatformAuditEvent } from "./audit-service";
 
 describe("audit action registry", () => {
   let pool: Pool;
@@ -28,18 +30,36 @@ describe("audit action registry", () => {
     const resourceId = generateUuidV7();
 
     await expect(
-      recordAuditEvent(db, {
-        // @ts-expect-error -- "ENCOUNTER_CHECKED_IN" is the stale UI name from defect A9, not a registered action
-        action: "ENCOUNTER_CHECKED_IN",
-        resourceType: "encounter",
-        resourceId,
-      }),
+      createTenantScope(LEGACY_CLINIC_ID, db).run((tx) =>
+        recordAuditEvent(tx, {
+          // @ts-expect-error -- "ENCOUNTER_CHECKED_IN" is the stale UI name from defect A9, not a registered action
+          action: "ENCOUNTER_CHECKED_IN",
+          resourceType: "encounter",
+          resourceId,
+        }),
+      ),
     ).rejects.toThrow();
 
     const rows = await db
       .select({ id: auditLogs.id })
       .from(auditLogs)
       .where(eq(auditLogs.resourceId, resourceId));
+    expect(rows).toHaveLength(0);
+  });
+
+  it("refuses a clinic event with no clinic, at compile time and at runtime, writing nothing", async () => {
+    const resourceId = generateUuidV7();
+
+    await expect(
+      recordPlatformAuditEvent(db, {
+        // @ts-expect-error -- an MFA reset happens in a clinic; with clinic_id NULL the clinic would never see it
+        action: "MFA_RESET",
+        resourceType: "users",
+        resourceId,
+      }),
+    ).rejects.toThrow();
+
+    const rows = await db.select({ id: auditLogs.id }).from(auditLogs).where(eq(auditLogs.resourceId, resourceId));
     expect(rows).toHaveLength(0);
   });
 
