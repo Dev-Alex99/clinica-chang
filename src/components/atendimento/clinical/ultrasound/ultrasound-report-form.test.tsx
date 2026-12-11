@@ -115,13 +115,13 @@ describe("generic ultrasound report renderer (spec 04, D8)", () => {
   it("offers the obstetric exam type only to a female patient", () => {
     renderReport([], { ageDays: 12_000, sex: "MALE" });
     const maleOptions = within(screen.getByRole("combobox", { name: "Tipo de exame" })).getAllByRole("option");
-    expect(maleOptions.map((option) => option.getAttribute("value"))).not.toContain("obstetric@1");
+    expect(maleOptions.map((option) => option.getAttribute("value"))).not.toContain("obstetric@2");
     expect(maleOptions.map((option) => option.getAttribute("value"))).toContain("thyroid@1");
     cleanup();
 
     renderReport([], { ageDays: 12_000, sex: "FEMALE" });
     const femaleOptions = within(screen.getByRole("combobox", { name: "Tipo de exame" })).getAllByRole("option");
-    expect(femaleOptions.map((option) => option.getAttribute("value"))).toContain("obstetric@1");
+    expect(femaleOptions.map((option) => option.getAttribute("value"))).toContain("obstetric@2");
   });
 
   it("asks before replacing written findings with another exam type", async () => {
