@@ -211,6 +211,10 @@ describe("DocumentsPanel", () => {
       await user.click(screen.getByRole("button", { name: "+ Adicionar Medicamento" }));
     }
 
+    function idempotencyKeyOf(body: unknown): unknown {
+      return typeof body === "object" && body !== null && "idempotencyKey" in body ? body.idempotencyKey : undefined;
+    }
+
     function documentRequests(requests: readonly RecordedRequest[]): unknown[] {
       return requests.filter((request) => request.url === PRESCRIPTIONS_URL).map((request) => request.body);
     }
@@ -259,6 +263,48 @@ describe("DocumentsPanel", () => {
       const issued = documentRequests(requests);
       expect(issued).toHaveLength(1);
       expect(issued[0]).toMatchObject({ items: [{ medication: SERTRALINE }, { medication: DIPYRONE }] });
+    });
+
+    it("sends one request while a Ctrl+Enter issuance is pending, keyed so a retry never reissues (review I1)", async () => {
+      const user = userEvent.setup();
+      const requests: RecordedRequest[] = [];
+      const pending: Array<(response: Response) => void> = [];
+      vi.stubGlobal(
+        "fetch",
+        vi.fn<typeof fetch>(async (input, init) => {
+          const url = String(input);
+          if (url === `/api/v1/patients/${PATIENT_ID}/allergies`) {
+            return jsonResponse({ data: [], patientReported: [] });
+          }
+          if (url !== PRESCRIPTIONS_URL || init?.method !== "POST") {
+            return jsonResponse({ data: [] });
+          }
+          requests.push({ url, body: JSON.parse(String(init.body)) });
+          // The PDF is still rendering: the response arrives when the test releases it.
+          return new Promise<Response>((resolve) => pending.push(resolve));
+        }),
+      );
+
+      renderPanel();
+      await addMedication(user, SERTRALINE);
+      const search = screen.getByRole("combobox", { name: "Buscar medicamento no catálogo" });
+      await user.click(search);
+      await user.keyboard("{Control>}{Enter}{Enter}{Enter}{/Control}");
+      await vi.waitFor(() => expect(pending).toHaveLength(1));
+      await user.keyboard("{Control>}{Enter}{/Control}");
+
+      expect(documentRequests(requests)).toHaveLength(1);
+      const firstKey = idempotencyKeyOf(requests[0]?.body);
+      expect(firstKey).toMatch(/^[0-9a-f-]{36}$/);
+      pending[0]?.(jsonResponse({ data: [serverPrescription()] }, 201));
+      await screen.findByText("Documento emitido com sucesso e disponível em PDF.");
+
+      await addMedication(user, DIPYRONE);
+      await user.click(screen.getByRole("button", { name: "Emitir Documento (PDF)" }));
+      await vi.waitFor(() => expect(pending).toHaveLength(2));
+      const secondKey = idempotencyKeyOf(requests[1]?.body);
+      expect(secondKey).toMatch(/^[0-9a-f-]{36}$/);
+      expect(secondKey).not.toBe(firstKey);
     });
 
     it("warns about a medication outside the catalog, but not about a catalog entry", async () => {

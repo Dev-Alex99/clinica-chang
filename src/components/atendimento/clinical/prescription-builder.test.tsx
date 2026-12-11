@@ -265,6 +265,7 @@ describe("PrescriptionBuilder", () => {
     expect(issued[0]).toEqual({
       encounterId: ENCOUNTER_ID,
       patientId: PATIENT_ID,
+      idempotencyKey: expect.stringMatching(/^[0-9a-f-]{36}$/),
       items: [
         expect.objectContaining({ medication: "Loratadina 10 mg" }),
         expect.objectContaining({ medication: "Cloridrato de Sertralina 50 mg (comprimido)" }),

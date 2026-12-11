@@ -1,5 +1,5 @@
 import type { ClinicalDocument } from "@/db/schema";
-import type { TenantScope } from "@/db/tenant-scope";
+import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
@@ -14,6 +14,7 @@ import {
   resolveActorRole,
 } from "./document-issuer";
 import { cascadeDocumentIssuance } from "./document-issuance-cascade";
+import { issuanceRequestHash, issueOnce } from "./document-issuance-requests";
 import { issuePrescriptionsSchema, persistedDocumentPayloadSchema } from "./document-schemas";
 import type { IssuePrescriptionsInput, PersistedDocumentPayload } from "./document-schemas";
 import { decideGroupedPrescriptionIssuance } from "./grouped-prescription-policy";
@@ -67,7 +68,14 @@ export async function issuePrescriptions(
   }
 
   const clinicStore = scopeObjectStore(documentStore, scope.clinicId);
-  const issue = scope.run(async (tx) => {
+  const issuanceRequest = {
+    idempotencyKey: parsed.idempotencyKey,
+    requestedByUserId: actor.userId,
+    encounterId: context.encounterRow.id,
+    requestSha256: issuanceRequestHash(parsed),
+  };
+  /** Every printed prescription of the request, inside the issuing transaction. */
+  async function issueGroups(tx: TenantTx): Promise<readonly ClinicalDocument[]> {
     const clinic = await getClinicBranding(tx);
     const safetyFacts = await loadPatientSafetyFacts(tx, medicalChartOf(context));
     const decision = decideGroupedPrescriptionIssuance(
@@ -134,7 +142,10 @@ export async function issuePrescriptions(
       created.push(issued.created);
     }
     return created;
-  });
+  }
+
+  // Review I1: a repeated request (double Ctrl+Enter, retry) answers what the first one issued.
+  const issue = scope.run((tx) => issueOnce(tx, issuanceRequest, () => issueGroups(tx)));
 
   try {
     return await issue;

@@ -6,6 +6,7 @@ import {
   clinicalDocuments,
   clinicalTemplates,
   consentTerms,
+  documentIssuanceRequests,
   documentShareLinks,
   examOrders,
   internalReferrals,
@@ -67,6 +68,14 @@ export async function insertPaperwork(
     documentType: "MEDICAL_CERTIFICATE",
     verificationCode: tokens.verificationCode,
     payload: { schemaVersion: 1, body: `Atestado ${tag}`, releasedForReception: true },
+  });
+  // The accepted issuance request that issued it (review I1).
+  await tx.insert(documentIssuanceRequests).values({
+    idempotencyKey: generateUuidV7(),
+    requestedByUserId: team.doctor.userId,
+    encounterId,
+    requestSha256: sha256Hex(`issuance ${tag}`),
+    documentIds: [documentId],
   });
   await tx.insert(clinicalDocumentFiles).values({
     documentId,

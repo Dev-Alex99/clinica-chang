@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { TenantScope } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
 import { downloadAttachment, listAttachments, uploadAttachment } from "@/lib/attachments/attachment-service";
@@ -493,7 +494,7 @@ export const API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
       issuePrescriptions(
         w.scope,
         w.doctor,
-        { encounterId: w.encounterId, items: [{ medication: "Loratadina 10 mg", frequency: "1x ao dia" }] },
+        { idempotencyKey: randomUUID(), encounterId: w.encounterId, items: [{ medication: "Loratadina 10 mg", frequency: "1x ao dia" }] },
         PROBE_META,
         w.documentStore,
       ),

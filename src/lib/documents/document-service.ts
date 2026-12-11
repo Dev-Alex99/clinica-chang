@@ -1,5 +1,5 @@
 import { and, eq, isNull } from "drizzle-orm";
-import type { TenantScope } from "@/db/tenant-scope";
+import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { clinicalDocuments } from "@/db/schema";
 import type { ClinicalDocument } from "@/db/schema";
 import type { ClinicalDocumentType } from "@/db/schema/enums";
@@ -21,6 +21,7 @@ import {
   resolveActorRole,
 } from "./document-issuer";
 import { cascadeDocumentIssuance } from "./document-issuance-cascade";
+import { issuanceRequestHash, issueOnce } from "./document-issuance-requests";
 import { openDocumentChart } from "./document-listing";
 import { cascadeDocumentRevocation } from "./document-revocation-cascade";
 import {
@@ -154,7 +155,7 @@ export async function createClinicalDocument(
 
   // Evaluate, render once and write once inside the transaction, then commit the rows.
   const clinicStore = scopeObjectStore(documentStore, scope.clinicId);
-  const issue = scope.run(async (tx) => {
+  async function issueDocument(tx: TenantTx): Promise<ClinicalDocument> {
     const clinic = await getClinicBranding(tx);
     const prescription =
       parsed.documentType === "PRESCRIPTION"
@@ -203,6 +204,25 @@ export async function createClinicalDocument(
     }
 
     return created;
+  }
+
+  // Review I1: with a key (the HTTP route requires one), a repeated request replays the document.
+  const { idempotencyKey } = parsed;
+  const issue = scope.run(async (tx) => {
+    if (idempotencyKey === undefined) {
+      return issueDocument(tx);
+    }
+    const request = {
+      idempotencyKey,
+      requestedByUserId: actor.userId,
+      encounterId: context.encounterRow.id,
+      requestSha256: issuanceRequestHash(parsed),
+    };
+    const [document] = await issueOnce(tx, request, async () => [await issueDocument(tx)]);
+    if (document === undefined) {
+      throw new Error("Idempotent issuance answered no document");
+    }
+    return document;
   });
 
   try {

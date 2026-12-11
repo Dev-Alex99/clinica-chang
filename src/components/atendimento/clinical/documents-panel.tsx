@@ -31,11 +31,8 @@ import {
 } from "./prescription-draft";
 import type { PrescriptionCategoryValue } from "./prescription-draft";
 import { PrescriptionBuilder } from "./prescription-builder";
-import type {
-  PostDocumentResult,
-  PrescriptionBuilderHandle,
-  PrescriptionDraftStatus,
-} from "./prescription-builder";
+import type { PrescriptionBuilderHandle, PrescriptionDraftStatus } from "./prescription-builder";
+import { postDocument, useDocumentIssuance } from "./use-document-issuance";
 
 type MedicalCertificateKindValue =
   | "AFASTAMENTO"
@@ -164,6 +161,7 @@ export function DocumentsPanel({
   const [documents, setDocuments] = useState<readonly ClinicalDocumentDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const issuance = useDocumentIssuance();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
@@ -666,6 +664,9 @@ export function DocumentsPanel({
       return;
     }
 
+    if (!issuance.tryBegin()) {
+      return;
+    }
     setIsSubmitting(true);
 
     try {
@@ -687,6 +688,7 @@ export function DocumentsPanel({
         return;
       }
 
+      payload.idempotencyKey = issuance.key;
       if (documentType === "EXAM_REQUEST" && effectiveExams.length > 0) {
         payload.exams = effectiveExams;
       }
@@ -779,23 +781,14 @@ export function DocumentsPanel({
     } catch {
       setErrorMessage("Erro de comunicação ao emitir documento clínico.");
     } finally {
+      issuance.end();
       setIsSubmitting(false);
     }
   }
 
-  async function postDocument(payload: Readonly<Record<string, unknown>>, path = "/api/v1/documents"): Promise<PostDocumentResult> {
-    const response = await apiFetch(path, {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const json: unknown = await response.json().catch(() => null);
-    return response.ok ? { ok: true } : { ok: false, status: response.status, json };
-  }
-
   /** Clears the issued document's fields and refreshes the list. */
   async function completeIssue(outcome: { readonly documentCount: number }): Promise<void> {
+    issuance.rotate();
     setBody("");
     setExamsList([]);
     setExamInput("");

@@ -6,6 +6,7 @@ import {
   DocumentEncounterNotFoundError,
   DocumentPatientMismatchError,
 } from "@/lib/documents/document-errors";
+import { IssuanceRequestConflictError } from "@/lib/documents/document-issuance-requests";
 import {
   PrescriptionIssuanceRejectedError,
   PrescriptionSafetyAckRequiredError,
@@ -67,6 +68,7 @@ export function handleDocumentRouteError(
     error instanceof ClinicalDocumentNotFoundError ||
     error instanceof DocumentEncounterNotFoundError ||
     error instanceof DocumentPatientMismatchError ||
+    error instanceof IssuanceRequestConflictError ||
     error instanceof PatientNotFoundError
   ) {
     return jsonResponse(

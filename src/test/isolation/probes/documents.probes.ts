@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import {
   downloadAttachment,
   listAttachments,
@@ -202,7 +202,7 @@ export const DOCUMENT_PROBES: readonly ServiceProbe[] = [
       issuePrescriptions(
         w.scope,
         w.actors.doctor,
-        { encounterId: w.target.encounterId, items: [{ medication: "Dipirona Sódica 500 mg (comprimido)" }] },
+        { idempotencyKey: randomUUID(), encounterId: w.target.encounterId, items: [{ medication: "Dipirona Sódica 500 mg (comprimido)" }] },
         META,
         w.documentStore,
       ),
@@ -216,6 +216,7 @@ export const DOCUMENT_PROBES: readonly ServiceProbe[] = [
         w.scope,
         w.actors.doctor,
         {
+          idempotencyKey: randomUUID(),
           encounterId: w.own.encounterId,
           patientId: w.target.patientId,
           items: [{ medication: "Dipirona Sódica 500 mg (comprimido)" }],

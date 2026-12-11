@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,11 +10,13 @@ import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { LocalFilesystemObjectStore } from "@/lib/storage/local-object-store";
 import type { ImmutableObjectStore } from "@/lib/storage/object-store";
+import { backendPid, waitUntilBlockedBehind } from "@/test/lock-waits";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import { DocumentEncounterNotFoundError } from "./document-errors";
 import { downloadClinicalDocumentPdf, listClinicalDocuments } from "./document-service";
 import type { IssuePrescriptionsInput } from "./document-schemas";
+import { IssuanceRequestConflictError, lockIssuanceRequest } from "./document-issuance-requests";
 import { issuePrescriptions } from "./prescription-batch-issuance";
 import {
   PrescriptionIssuanceRejectedError,
@@ -127,11 +130,11 @@ describe("issuePrescriptions (grouped issuance, spec 03 D9)", () => {
 
   function issue(
     target: { patientId: string; encounterId: string },
-    input: Omit<IssuePrescriptionsInput, "encounterId" | "patientId">,
+    input: Omit<IssuePrescriptionsInput, "encounterId" | "patientId" | "idempotencyKey"> & { idempotencyKey?: string },
     store: ImmutableObjectStore = documentStore,
     asScope: TenantScope = scope,
   ) {
-    return issuePrescriptions(asScope, doctor, { ...target, ...input }, CLIENT_META, store);
+    return issuePrescriptions(asScope, doctor, { idempotencyKey: randomUUID(), ...target, ...input }, CLIENT_META, store);
   }
 
   async function documentsOf(encounterId: string) {
@@ -334,5 +337,53 @@ describe("issuePrescriptions (grouped issuance, spec 03 D9)", () => {
 
     expect(error).toBeInstanceOf(DocumentEncounterNotFoundError);
     expect(await documentsOf(target.encounterId)).toHaveLength(0);
+  });
+
+  describe("idempotency (review I1: a double Ctrl+Enter must not issue two RCEs)", () => {
+    it("answers a repeated request with the documents it already issued", async () => {
+      const target = await newConsultation();
+      const idempotencyKey = randomUUID();
+
+      const first = await issue(target, { idempotencyKey, items: [DIPYRONE, SERTRALINE] });
+      const second = await issue(target, { idempotencyKey, items: [DIPYRONE, SERTRALINE] });
+
+      expect(first).toHaveLength(2);
+      expect(second.map((document) => document.id)).toEqual(first.map((document) => document.id));
+      expect(await documentsOf(target.encounterId)).toHaveLength(2);
+    });
+
+    it("issues once when two requests with the same key arrive together", async () => {
+      const target = await newConsultation();
+      const idempotencyKey = randomUUID();
+      let racers: Promise<unknown>[] = [];
+
+      await scope.run(async (tx) => {
+        // Holds the request's lock so both racers are queued before either can issue.
+        await lockIssuanceRequest(tx, idempotencyKey);
+        racers = [1, 2].map(() =>
+          issue(target, { idempotencyKey, items: [DIPYRONE, SERTRALINE] }).then(
+            (documents) => documents.map((document) => document.id),
+            (error: unknown) => error,
+          ),
+        );
+        await waitUntilBlockedBehind(databases.owner, await backendPid(tx), 2);
+      });
+      const [a, b] = await Promise.all(racers);
+
+      expect(a).toHaveLength(2);
+      expect(b).toEqual(a);
+      expect(await documentsOf(target.encounterId)).toHaveLength(2);
+    });
+
+    it("refuses the same key with another prescription (409), issuing nothing more", async () => {
+      const target = await newConsultation();
+      const idempotencyKey = randomUUID();
+      await issue(target, { idempotencyKey, items: [DIPYRONE] });
+
+      const error = await rejectionOf(issue(target, { idempotencyKey, items: [LORATADINE] }));
+
+      expect(error).toBeInstanceOf(IssuanceRequestConflictError);
+      expect(await documentsOf(target.encounterId)).toHaveLength(1);
+    });
   });
 });

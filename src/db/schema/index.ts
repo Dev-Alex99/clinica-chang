@@ -16,3 +16,4 @@ export * from "./invitations";
 export * from "./triage";
 export * from "./vital-signs";
 export * from "./chart-access";
+export * from "./document-issuance";

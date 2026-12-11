@@ -29,6 +29,8 @@ export function PsychologyDeclarationPanel({
 }: PsychologyDeclarationPanelProps) {
   const clinicName = useActiveClinicName();
   const [documents, setDocuments] = useState<readonly ClinicalDocumentDto[]>([]);
+  /** One key per declaration being written: a repeated request replays it (review I1). */
+  const [issuanceKey, setIssuanceKey] = useState(() => crypto.randomUUID());
   const [declarationTitle, setDeclarationTitle] = useState("Declaração Psicológica");
   const [declarationPurpose, setDeclarationPurpose] = useState("");
   const [declarationAttendanceDate, setDeclarationAttendanceDate] = useState<string>(() =>
@@ -106,6 +108,7 @@ export function PsychologyDeclarationPanel({
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          idempotencyKey: issuanceKey,
           encounterId: encounterId,
           patientId: patientId,
           documentType: "PSYCHOLOGY_DECLARATION",
@@ -141,6 +144,7 @@ export function PsychologyDeclarationPanel({
 
       const parsed = createdDocumentResponseSchema.parse(responseJson);
       setDocuments((prev) => [parsed.data, ...prev]);
+      setIssuanceKey(crypto.randomUUID());
       setDeclarationPurpose("");
       setDeclarationStartTime("");
       setDeclarationEndTime("");

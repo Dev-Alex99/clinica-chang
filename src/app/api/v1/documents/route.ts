@@ -9,6 +9,7 @@ import {
   listClinicalDocumentsFilterSchema,
 } from "@/lib/documents/document-service";
 import { handleDocumentRouteError, jsonResponse } from "@/lib/documents/document-route-errors";
+import { documentIssuanceKeySchema } from "@/lib/documents/document-schemas";
 import { createDocumentObjectStore } from "@/lib/storage/document-object-store";
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
@@ -52,6 +53,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   try {
+    documentIssuanceKeySchema.parse(body);
     const parsedInput = createClinicalDocumentSchema.parse(body);
     const clientMeta = extractRequestClientMetadata(request.headers);
     const created = await createClinicalDocument(

@@ -130,6 +130,8 @@ export function PrescriptionBuilder({
   const [continuousUse, setContinuousUse] = useState(false);
   const [markAsAntimicrobial, setMarkAsAntimicrobial] = useState(false);
   const [items, setItems] = useState<readonly PrescriptionItemDraft[]>([]);
+  /** One key per prescription being written: the server replays a repeated request (review I1). */
+  const [issuanceKey, setIssuanceKey] = useState(() => crypto.randomUUID());
   const [draft, setDraft] = useState<DraftPrescriptionItem>(EMPTY_PRESCRIPTION_DRAFT);
   /** The list item loaded in the form by "Editar"; "Atualizar item" puts it back in place. */
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
@@ -302,6 +304,9 @@ export function PrescriptionBuilder({
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
     if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey) {
       event.preventDefault();
+      if (event.repeat) {
+        return; // A held Ctrl+Enter issues once.
+      }
       event.currentTarget.closest("form")?.requestSubmit();
     }
   }
@@ -323,6 +328,7 @@ export function PrescriptionBuilder({
   }
 
   function reset(): void {
+    setIssuanceKey(crypto.randomUUID());
     setItems([]);
     clearForm();
     setContinuousUse(false);
@@ -397,7 +403,7 @@ export function PrescriptionBuilder({
     }
     // The server derives each prescription's category and prints the RCE's own title.
     const { documentType: _documentType, title, ...common } = basePayload;
-    const payload: Record<string, unknown> = { ...common, items: sentItems };
+    const payload: Record<string, unknown> = { ...common, idempotencyKey: issuanceKey, items: sentItems };
     if (typeof title === "string" && !isDefaultPrescriptionTitle(title)) {
       payload.title = title;
     }
