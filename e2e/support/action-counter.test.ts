@@ -67,4 +67,27 @@ describe("ActionCounter", () => {
 
     expect(counter.count).toBe(3);
   });
+
+  it("counts clicks apart, for the mouse-route ceiling, and lists every action in order", async () => {
+    const counter = new ActionCounter();
+    const target = fakeTarget();
+
+    await counter.click(target, "Chamar");
+    await counter.fill(target, ".exn");
+    await counter.press(target, "Tab");
+    await counter.click(target, "Iniciar Atendimento");
+
+    expect(counter.clicks).toBe(2);
+    expect(counter.log).toEqual(["click: Chamar", "press: Tab", "click: Iniciar Atendimento"]);
+  });
+
+  it("names a press after the key, or after the label it was given", async () => {
+    const counter = new ActionCounter();
+    const target = fakeTarget();
+
+    await counter.press(target, "Enter", "CID G44.2");
+
+    expect(counter.clicks).toBe(0);
+    expect(counter.log).toEqual(["press: Enter (CID G44.2)"]);
+  });
 });

@@ -49,6 +49,7 @@
     "zod": "^3.24.2"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/eslintrc": "^3.3.1",
     "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4.0.17",

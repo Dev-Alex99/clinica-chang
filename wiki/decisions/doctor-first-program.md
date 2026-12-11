@@ -71,6 +71,19 @@
 - Recurring pitfall: `professional_schedules.valid_from` defaults to the UTC `CURRENT_DATE`, while the service uses Bahia's date. This caused nightly test failures, and only the fixture was patched. A possible product defect is logged in `.scratch/backlog/02-multi-tenant-notes.md`.
 - Deploy precondition: run `docker/postgres/adopt-owner-role.sql` before migrations 0021–0036 on the existing production database (see docs/09).
 
+### 2026-12-11 — Spec 03 acceptance gate (ticket 18, on `integ/03-doctor-first@36c0d5f`)
+- With every other spec 03 ticket merged, the typical consult measured **11** doctor actions. The extra one was ticket 07's "Usar no prontuário" click, which brings the reception triage into O.
+- Fix: the product now needs fewer actions; the counter and the scenario were not changed. When the draft has no vital signs, the workspace copies the triage into O on its own, with `vital_signs.triageId`. The values stay editable, and the card says *"Sinais vitais preenchidos com a triagem. Revise e edite se necessário."* "Usar no prontuário" remains only to overwrite values the doctor already typed.
+- Result: `e2e/typical-consult.spec.ts` asserts ≤ 10 actions and ≤ 8 clicks, and measured **10 actions, 5 of them clicks**: Chamar, Iniciar Atendimento, Abrir Prontuário Clínico, `Tab` (snippet `.exn`), `Enter` (CID), Documentos tab, `Enter` (favorite), `Ctrl+Enter` (Emitir), "Assinar, finalizar e chamar próximo", `Enter` (Confirmar). Earlier counts were 20–25 in the audit and 14 at ticket 01.
+- A keyboard-only scenario runs the same consult with no click after login, in 18 key presses. To make that possible:
+  - On the home, calling a patient focuses "Iniciar Atendimento", and starting focuses "Abrir Prontuário Clínico".
+  - A bug was fixed: the prescription builder's `Ctrl+Enter` also caught `Ctrl+Shift+Enter`. It issued the prescription again and swallowed the close shortcut.
+- axe (`@axe-core/playwright`, a new dev dependency) reports no `serious` or `critical` violation on the six screens. Fixes needed to get there:
+  - Two accessible names that did not contain their button's visible text ("Faltou", "Resolver").
+  - Three low-contrast secondary texts.
+- Lint ratchets: the clinical workspace, the doctor queue and the psychology workspace are no longer in `ratchets.json` (all under 600 lines). The documents panel's cap went from 2359 to 1736.
+- **Coordination with spec 04 (D2):** spec 04's first observations ticket must extend `vital_sign_measurements` instead of creating a parallel table. The planned changes are metadata only: `code` becomes an FK to a code catalog, and `value_text`, reference range and `exam_order_id` are added, optionally with a rename to `observations`.
+
 ## Related Pages
 - [Wiki Index](../index.md)
 - [Brazil Healthcare Invariants](../compliance/brazil-healthcare-invariants.md)

@@ -204,6 +204,17 @@ En la búsqueda de CID (combobox "Buscar CID-10 ou CIAP-2"): `↑`/`↓` recorre
 
 Cada atajo entra en el mapa con el ticket que implementa su acción; el diálogo `?` solo lista los que ya funcionan.
 
+`Ctrl+Enter` del constructor de receta solo emite sin `Shift` ni `Alt`: `Ctrl+Shift+Enter` llega al cierre aunque el foco esté en la receta, y no vuelve a emitirla.
+
+**El foco sigue a la consulta (spec 03, ticket 18).** En el Início, cuando el médico llama a un paciente (`Alt+C` o "Chamar"), el foco pasa a su "Iniciar Atendimento"; al iniciar, pasa a "Abrir Prontuário Clínico". Así, `Alt+C`, `Enter` y `Enter` llevan de la fila al prontuario sin clic ni `Tab`. "Assinar, finalizar e chamar próximo" vuelve al Início con el foco en "Iniciar Atendimento" del paciente llamado.
+
+**Triagem en O (spec 03, D3 y ticket 18).** La tarjeta "Coletado na recepção às HH:MM por <nome>" está en los sinais vitais de O. Si el borrador aún no tiene ningún sinal vital, los valores de la triaje se copian solos al abrir el prontuario, con `vital_signs.triageId`, y la tarjeta lo indica: *"Sinais vitais preenchidos com a triagem. Revise e edite se necessário."* Siguen siendo editables. Si el médico ya escribió algún valor, no se sobrescribe nada: la tarjeta ofrece "Usar no prontuário", que copia la triaje encima de lo escrito.
+
+### Consulta típica y accesibilidad (puerta de la spec 03)
+- **Techo de acciones.** El E2E `e2e/typical-consult.spec.ts` recorre una consulta de Clínica Geral con triaje de recepción (Chamar → Iniciar → Abrir prontuário → `.exn`+`Tab` → CID `Enter` → Documentos → favorito `Enter` → `Ctrl+Enter` → "Assinar, finalizar e chamar próximo" → `Enter`) y afirma **≤ 10 acciones** (clics y teclas; escribir texto no cuenta) y **≤ 8 clics**. El 2026-12-11 midió **10 acciones, 5 de ellas clics** (eran 14 en el ticket 01 y 20–25 en la auditoría).
+- **Solo teclado.** Un segundo escenario hace la misma consulta sin ningún clic después del login: `Alt+C`, `Enter`, `Enter`, `Alt+1`, `Alt+2`, `.exn`+`Tab`, `Alt+D`, `Alt+R`, `Ctrl+Enter`, `Ctrl+Shift+Enter` y `Enter`.
+- **axe.** Ese escenario pasa `@axe-core/playwright` (reglas WCAG 2.x A y AA) por el Início, el workspace, el prontuario de lectura (`SCR-17`), la paleta `Ctrl+K`, el formulario de triaje y el diálogo de cierre. No admite ninguna violación `serious` ni `critical`. Los nombres accesibles de los botones empiezan por su texto visible ("Faltou: registrar falta de…", "Resolver <problema>"), y el texto secundario usa como mínimo `#263547` al 80 % sobre blanco, por contraste.
+
 **Búsqueda de pacientes (`Ctrl+K`, o `/` fuera de un campo editable; spec 03 D5, [ADR 0003](./adr/0003-acceso-al-prontuario-sin-atendimento-asignado.md)).** Es una paleta global del `AppShell` con `combobox` y `listbox` (`aria-activedescendant`): desde 3 caracteres, con debounce, busca por nombre, CPF, CNS o teléfono reutilizando `GET /patients` (audita `PATIENTS_LISTED`). Cada resultado muestra el nombre, la edad y el CPF enmascarado (`***.456.789-**`). `↑`/`↓` recorren la lista, `Enter` abre el destino y `Esc` cierra y devuelve el foco donde estaba. Con `Enter`:
 - Un clínico con un atendimento asignado hoy para ese paciente va al workspace (`/atendimento/[encounterId]`).
 - Un clínico sin atendimento asignado va al prontuario de lectura (`SCR-17`), que abre el diálogo "Motivo do acesso ao prontuário" al recibir `CHART_ACCESS_REASON_REQUIRED`; "Voltar" regresa a la fila.

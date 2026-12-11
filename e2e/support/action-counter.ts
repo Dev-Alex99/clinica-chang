@@ -8,22 +8,33 @@ export interface CountableTarget {
 /**
  * Counts the user's actions in a scenario, as the doctor-first success metric defines them:
  * every click and every key press (shortcuts and `Enter` to pick an option) is one action;
- * typing text is not.
+ * typing text is not. Clicks are also counted apart (the mouse-route ceiling), and every action
+ * is listed in order, so a report shows which steps the count is made of.
  */
 export class ActionCounter {
-  #count = 0;
+  readonly #log: string[] = [];
+  #clicks = 0;
 
   get count(): number {
-    return this.#count;
+    return this.#log.length;
   }
 
-  async click(target: CountableTarget): Promise<void> {
-    this.#count += 1;
+  get clicks(): number {
+    return this.#clicks;
+  }
+
+  get log(): readonly string[] {
+    return [...this.#log];
+  }
+
+  async click(target: CountableTarget, label?: string): Promise<void> {
+    this.#clicks += 1;
+    this.#log.push(label === undefined ? "click" : `click: ${label}`);
     await target.click();
   }
 
-  async press(target: CountableTarget, key: string): Promise<void> {
-    this.#count += 1;
+  async press(target: CountableTarget, key: string, label?: string): Promise<void> {
+    this.#log.push(label === undefined ? `press: ${key}` : `press: ${key} (${label})`);
     await target.press(key);
   }
 

@@ -118,7 +118,7 @@ export function HistoryPanel({
       )}
 
       {isLoading ? (
-        <p className="py-4 text-center text-xs text-[#263547]/65">
+        <p className="py-4 text-center text-xs text-[#263547]/80">
           Carregando histórico clínico...
         </p>
       ) : records.length === 0 ? (

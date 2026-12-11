@@ -214,7 +214,7 @@ export function CodeAutocomplete({ codes, disabled, onChange, onPromote }: CodeA
               </span>
             )}
           />
-          <p className="mt-1 text-[11px] text-[#263547]/65">
+          <p className="mt-1 text-[11px] text-[#263547]/80">
             Enter adiciona (principal se não houver) · Shift+Enter define como principal · Backspace remove o último
           </p>
         </>

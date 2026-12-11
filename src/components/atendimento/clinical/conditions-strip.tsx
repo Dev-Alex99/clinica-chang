@@ -219,7 +219,7 @@ export function ConditionsStrip({ patientId, problems, status, onChanged }: Cond
                 <button
                   type="button"
                   disabled={togglingId === condition.id}
-                  aria-label={`Marcar ${condition.description} como resolvida`}
+                  aria-label={`Resolver ${condition.description}`}
                   onClick={() => {
                     setPendingRemoval(condition);
                   }}

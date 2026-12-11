@@ -47,7 +47,51 @@ describe("TriageCard (spec 03, D3)", () => {
       temperatureC: 38.2,
       triageId: TRIAGE_ID,
     });
-    expect(screen.getByText("Valores da triagem no prontuário.")).toBeDefined();
+    expect(screen.getByText("Sinais vitais preenchidos com a triagem. Revise e edite se necessário.")).toBeDefined();
+  });
+
+  it("prefills empty vital signs from the triage without a click, marked as coming from it and still editable", async () => {
+    stubTriage({
+      id: TRIAGE_ID,
+      encounterId: ENCOUNTER_ID,
+      chiefComplaint: "Cefaleia há 3 dias",
+      recordedAt: "2026-12-10T12:12:00.000Z",
+      recordedByName: "Maria Souza",
+      updatedAt: "2026-12-10T12:12:00.000Z",
+      lockedAt: "2026-12-10T12:20:00.000Z",
+      vitalSigns: { bpSystolic: 128, bpDiastolic: 82, weightKg: 81.5 },
+      flags: [],
+    });
+    const store = createDraftStore(emptyDraft("CLINICA_GERAL"));
+    render(<TriageCard store={store} encounterId={ENCOUNTER_ID} disabled={false} />);
+
+    expect(await screen.findByText("Sinais vitais preenchidos com a triagem. Revise e edite se necessário.")).toBeDefined();
+    expect(store.getSnapshot().vitalSigns).toEqual({ bpSystolic: 128, bpDiastolic: 82, weightKg: 81.5, triageId: TRIAGE_ID });
+    expect(screen.queryByRole("button", { name: "Usar no prontuário" })).toBeNull();
+
+    // The doctor corrects a prefilled value: the triage is not applied again over it.
+    store.updateField("vitalSigns", (previous) => ({ ...previous, bpSystolic: 130 }));
+    expect(store.getSnapshot().vitalSigns.bpSystolic).toBe(130);
+  });
+
+  it("does not overwrite vital signs the doctor already typed; the click is still offered", async () => {
+    stubTriage({
+      id: TRIAGE_ID,
+      encounterId: ENCOUNTER_ID,
+      chiefComplaint: "Cefaleia há 3 dias",
+      recordedAt: "2026-12-10T12:12:00.000Z",
+      recordedByName: "Maria Souza",
+      updatedAt: "2026-12-10T12:12:00.000Z",
+      lockedAt: null,
+      vitalSigns: { bpSystolic: 128 },
+      flags: [],
+    });
+    const store = createDraftStore(emptyDraft("CLINICA_GERAL"));
+    store.updateField("vitalSigns", () => ({ heartRate: 90 }));
+    render(<TriageCard store={store} encounterId={ENCOUNTER_ID} disabled={false} />);
+
+    expect(await screen.findByRole("button", { name: "Usar no prontuário" })).toBeDefined();
+    expect(store.getSnapshot().vitalSigns).toEqual({ heartRate: 90 });
   });
 
   it("shows nothing when reception recorded no triage", async () => {

@@ -18,6 +18,7 @@ El stack prioriza **bajo mantenimiento operativo**, **seguridad de tipos de extr
 | **Almacenamiento de Archivos** | **AWS S3 (`sa-east-1` — São Paulo)** | Bucket estrictamente privado, cifrado SSE-KMS, residencia de datos en Brasil (LGPD) y URLs prefirmadas de corta duración para imágenes de Ultrassom y PDFs. |
 | **Generación de PDF** | **`@react-pdf/renderer`** (en servidor) | Genera *Receitas*, *Atestados*, *Encaminhamentos* y *Laudos de Ultrassom* de forma determinista y rápida (< 300 ms), sin necesidad de mantener Chromium/Puppeteer en memoria. |
 | **Autenticación** | **Better Auth** (o sesión propia sobre PostgreSQL) + **Argon2id** + **TOTP MFA** | Cookies `HttpOnly`/`Secure`, control total sobre timeouts de sesión y revocación inmediata sin depender de SaaS externos con datos fuera de Brasil. |
+| **Pruebas** | **Vitest** (unidad, integración con la base por worktree y componentes en jsdom) + **Playwright** (E2E) + **`@axe-core/playwright`** | El E2E de la consulta típica fija el techo de la spec 03 (≤ 10 acciones, ≤ 8 clics) y repite la consulta solo con teclado; axe falla ante cualquier violación `serious` o `critical` en el Início, el workspace, el prontuario de lectura, la paleta `Ctrl+K`, la triaje y el cierre. |
 
 ### 1.1 ¿Por qué SSE + PostgreSQL `LISTEN/NOTIFY` en lugar de WebSockets + Redis?
 

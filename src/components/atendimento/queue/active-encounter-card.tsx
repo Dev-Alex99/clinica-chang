@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { QueueVisitFacts } from "@/components/shared/queue-visit-facts";
-import { START_ENCOUNTER_ATTRIBUTE } from "../called-encounter-focus";
+import { OPEN_RECORD_ATTRIBUTE, START_ENCOUNTER_ATTRIBUTE } from "../called-encounter-focus";
 import type { EncounterQueueItemDto, EncounterStatus } from "../doctor-queue-schemas";
 import { computeElapsedMinutes, formatBahiaTime, formatWaitDuration, LockIcon, PriorityBadge } from "./queue-presentation";
 
@@ -112,7 +112,7 @@ export function ActiveEncounterCard({
                 type="button"
                 disabled={isBusy}
                 onClick={() => onTransition(encounter, "NO_SHOW")}
-                aria-label={`Registrar falta de ${name}`}
+                aria-label={`Faltou: registrar falta de ${name}`}
                 className="inline-flex items-center justify-center rounded-xl border border-rose-200 bg-rose-50/70 px-2.5 py-2 text-xs font-medium text-rose-700 transition hover:bg-rose-100 disabled:opacity-60"
               >
                 Faltou
@@ -122,6 +122,7 @@ export function ActiveEncounterCard({
             <>
               <Link
                 href={recordHref}
+                {...{ [OPEN_RECORD_ATTRIBUTE]: encounter.id }}
                 aria-label={`${openRecordLabel} de ${name}`}
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#263547] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1"
               >

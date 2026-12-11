@@ -6,7 +6,7 @@ import type { AuthActor } from "@/lib/auth/roles";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { useQueueStream } from "@/lib/client/use-queue-stream";
 import { ConnectionNotice } from "@/components/shared/connection-notice";
-import { useFocusCalledEncounter } from "./called-encounter-focus";
+import { useFocusCalledEncounter, useFocusNextStep } from "./called-encounter-focus";
 import { QueueAlertBanner } from "./queue-alert-banner";
 import type { QueueAlert } from "./queue-alert-banner";
 import { useLatestRequest } from "@/lib/client/use-latest-request";
@@ -245,6 +245,7 @@ export function DoctorQueueClient({ actor, onQueueChanged }: DoctorQueueClientPr
     void fetchQueue({ silent: true, detectNewArrivals: isArrivalEvent });
   });
 
+  const focusNextStep = useFocusNextStep(encounters, pendingActionId !== null);
   const handleTransition = useCallback(
     async (
       encounter: EncounterQueueItemDto,
@@ -319,6 +320,7 @@ export function DoctorQueueClient({ actor, onQueueChanged }: DoctorQueueClientPr
           if (newArrival?.encounterId === updatedItem.id) {
             setNewArrival(null);
           }
+          focusNextStep(updatedItem.id, updatedItem.status);
           setLastSyncedAt(new Date().toISOString());
         } else {
           await fetchQueue({ silent: true, detectNewArrivals: false });
@@ -332,7 +334,7 @@ export function DoctorQueueClient({ actor, onQueueChanged }: DoctorQueueClientPr
         setPendingActionId(null);
       }
     },
-    [fetchQueue, getClinicalRecordHref, newArrival?.encounterId],
+    [fetchQueue, focusNextStep, getClinicalRecordHref, newArrival?.encounterId],
   );
 
   const waitingEncounters = useMemo(

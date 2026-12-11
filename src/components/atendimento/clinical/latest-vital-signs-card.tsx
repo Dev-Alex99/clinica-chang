@@ -56,7 +56,7 @@ export function LatestVitalSignsCard({ measurements }: LatestVitalSignsCardProps
                 {VITAL_SIGN_DEFINITIONS[measurement.code].labelPt}
               </span>
               <span className="font-semibold tabular-nums">{formatVitalNumber(measurement.value)}</span>{" "}
-              <span className="text-[10px] tabular-nums text-[#263547]/60">{formatClinicDate(measurement.measuredAt)}</span>
+              <span className="text-[10px] tabular-nums text-[#263547]/80">{formatClinicDate(measurement.measuredAt)}</span>
             </li>
           ))}
         </ul>

@@ -149,4 +149,50 @@ describe("DoctorQueueClient", () => {
       window.history.replaceState(null, "", "/");
     }
   });
+
+  it("keeps the keyboard on the next step: Alt+C focuses Iniciar Atendimento, Enter then focuses the prontuário link", async () => {
+    const waitingId = "0193a1b2-0000-7000-8000-000000000041";
+    const waitingEncounter = {
+      ...inProgressEncounter,
+      id: waitingId,
+      patientDisplayName: "Ana Lima",
+      status: "WAITING",
+      calledAt: null,
+      startedAt: null,
+      version: 1,
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (input, init) => {
+        if (String(input) === `/api/v1/encounters/${waitingId}/transition`) {
+          const body: unknown = JSON.parse(String(init?.body));
+          const target = typeof body === "object" && body !== null && "targetStatus" in body ? body.targetStatus : null;
+          return jsonResponse({
+            data:
+              target === "CALLED"
+                ? { ...waitingEncounter, status: "CALLED", calledAt: "2026-12-10T12:10:00.000Z", version: 2 }
+                : { ...waitingEncounter, status: "IN_PROGRESS", calledAt: "2026-12-10T12:10:00.000Z", startedAt: "2026-12-10T12:11:00.000Z", version: 3 },
+          });
+        }
+        return jsonResponse({ data: [waitingEncounter] });
+      }),
+    );
+    const user = userEvent.setup();
+
+    render(<DoctorQueueClient actor={doctor} />);
+    await screen.findByRole("region", { name: "Próximos na Fila" });
+    await screen.findByText("Ana Lima");
+    await user.keyboard("{Alt>}c{/Alt}");
+
+    const start = await screen.findByRole("button", { name: "Iniciar Atendimento de Ana Lima" });
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(start);
+    });
+    await user.keyboard("{Enter}");
+
+    const open = await screen.findByRole("link", { name: "Abrir Prontuário Clínico de Ana Lima" });
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(open);
+    });
+  });
 });
