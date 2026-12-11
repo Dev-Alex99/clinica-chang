@@ -1,5 +1,5 @@
 {
-  "id": "82da0be3-9ea6-4690-a6fa-fcd59556551d",
+  "id": "fe23b869-892e-4af4-8f55-4c459456e9db",
   "prevId": "5e32da76-bfb7-411c-9062-80d97318ba4b",
   "version": "7",
   "dialect": "postgresql",
@@ -4333,6 +4333,26 @@
           "primaryKey": false,
           "notNull": true
         },
+        "scope": {
+          "name": "scope",
+          "type": "clinical_template_scope",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'PERSONAL'"
+        },
+        "trigger": {
+          "name": "trigger",
+          "type": "varchar(24)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_by_user_id": {
+          "name": "updated_by_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4369,6 +4389,83 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "idx_clinical_templates_clinic_scope_category": {
+          "name": "idx_clinical_templates_clinic_scope_category",
+          "columns": [
+            {
+              "expression": "clinic_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "scope",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "category",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "uq_clinical_templates_personal_trigger": {
+          "name": "uq_clinical_templates_personal_trigger",
+          "columns": [
+            {
+              "expression": "clinic_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "professional_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "trigger",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"clinical_templates\".\"scope\" = 'PERSONAL' AND \"clinical_templates\".\"trigger\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "uq_clinical_templates_clinic_trigger": {
+          "name": "uq_clinical_templates_clinic_trigger",
+          "columns": [
+            {
+              "expression": "clinic_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "trigger",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"clinical_templates\".\"scope\" = 'CLINIC' AND \"clinical_templates\".\"trigger\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -4378,6 +4475,19 @@
           "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "clinical_templates_updated_by_user_id_users_id_fk": {
+          "name": "clinical_templates_updated_by_user_id_users_id_fk",
+          "tableFrom": "clinical_templates",
+          "tableTo": "users",
+          "columnsFrom": [
+            "updated_by_user_id"
           ],
           "columnsTo": [
             "id"
@@ -4404,7 +4514,16 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "ck_clinical_templates_trigger_snippet_only": {
+          "name": "ck_clinical_templates_trigger_snippet_only",
+          "value": "\"clinical_templates\".\"trigger\" IS NULL OR \"clinical_templates\".\"category\"::text = 'SOAP_SNIPPET'"
+        },
+        "ck_clinical_templates_psychology_personal": {
+          "name": "ck_clinical_templates_psychology_personal",
+          "value": "\"clinical_templates\".\"category\"::text <> 'PSYCHOLOGY_SESSION' OR \"clinical_templates\".\"scope\" = 'PERSONAL'"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.consent_terms": {
@@ -6911,245 +7030,6 @@
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
-    },
-    "public.vital_sign_measurements": {
-      "name": "vital_sign_measurements",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "clinic_id": {
-          "name": "clinic_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "app_current_clinic_id()"
-        },
-        "patient_id": {
-          "name": "patient_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "encounter_id": {
-          "name": "encounter_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "clinical_record_id": {
-          "name": "clinical_record_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "code": {
-          "name": "code",
-          "type": "vital_sign_code",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "value": {
-          "name": "value",
-          "type": "numeric(7, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "unit": {
-          "name": "unit",
-          "type": "varchar(20)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "measured_at": {
-          "name": "measured_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "vital_sign_source",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "recorded_by_user_id": {
-          "name": "recorded_by_user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "supersedes_id": {
-          "name": "supersedes_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "idx_vital_sign_measurements_patient_code": {
-          "name": "idx_vital_sign_measurements_patient_code",
-          "columns": [
-            {
-              "expression": "patient_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "code",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "measured_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "idx_vital_sign_measurements_clinical_record": {
-          "name": "idx_vital_sign_measurements_clinical_record",
-          "columns": [
-            {
-              "expression": "clinical_record_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "vital_sign_measurements_clinic_id_clinics_id_fk": {
-          "name": "vital_sign_measurements_clinic_id_clinics_id_fk",
-          "tableFrom": "vital_sign_measurements",
-          "tableTo": "clinics",
-          "columnsFrom": [
-            "clinic_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "vital_sign_measurements_recorded_by_user_id_users_id_fk": {
-          "name": "vital_sign_measurements_recorded_by_user_id_users_id_fk",
-          "tableFrom": "vital_sign_measurements",
-          "tableTo": "users",
-          "columnsFrom": [
-            "recorded_by_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "fk_vital_sign_measurements_patient_id": {
-          "name": "fk_vital_sign_measurements_patient_id",
-          "tableFrom": "vital_sign_measurements",
-          "tableTo": "patients",
-          "columnsFrom": [
-            "clinic_id",
-            "patient_id"
-          ],
-          "columnsTo": [
-            "clinic_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "fk_vital_sign_measurements_encounter_id": {
-          "name": "fk_vital_sign_measurements_encounter_id",
-          "tableFrom": "vital_sign_measurements",
-          "tableTo": "encounters",
-          "columnsFrom": [
-            "clinic_id",
-            "encounter_id"
-          ],
-          "columnsTo": [
-            "clinic_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "fk_vital_sign_measurements_clinical_record_id": {
-          "name": "fk_vital_sign_measurements_clinical_record_id",
-          "tableFrom": "vital_sign_measurements",
-          "tableTo": "clinical_records",
-          "columnsFrom": [
-            "clinic_id",
-            "clinical_record_id"
-          ],
-          "columnsTo": [
-            "clinic_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "fk_vital_sign_measurements_supersedes_id": {
-          "name": "fk_vital_sign_measurements_supersedes_id",
-          "tableFrom": "vital_sign_measurements",
-          "tableTo": "vital_sign_measurements",
-          "columnsFrom": [
-            "clinic_id",
-            "supersedes_id"
-          ],
-          "columnsTo": [
-            "clinic_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "uq_vital_sign_measurements_clinic_id_id": {
-          "name": "uq_vital_sign_measurements_clinic_id_id",
-          "nullsNotDistinct": false,
-          "columns": [
-            "clinic_id",
-            "id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "chk_vital_sign_measurements_value_range": {
-          "name": "chk_vital_sign_measurements_value_range",
-          "value": "(\"code\" = 'BP_SYSTOLIC' AND \"value\" BETWEEN 30 AND 350) OR (\"code\" = 'BP_DIASTOLIC' AND \"value\" BETWEEN 20 AND 250) OR (\"code\" = 'HEART_RATE' AND \"value\" BETWEEN 20 AND 300) OR (\"code\" = 'RESPIRATORY_RATE' AND \"value\" BETWEEN 4 AND 80) OR (\"code\" = 'TEMPERATURE' AND \"value\" BETWEEN 30 AND 45) OR (\"code\" = 'SPO2' AND \"value\" BETWEEN 50 AND 100) OR (\"code\" = 'WEIGHT' AND \"value\" BETWEEN 0.2 AND 500) OR (\"code\" = 'HEIGHT' AND \"value\" BETWEEN 20 AND 300) OR (\"code\" = 'CAPILLARY_GLUCOSE' AND \"value\" BETWEEN 10 AND 1000) OR (\"code\" = 'HEAD_CIRCUMFERENCE' AND \"value\" BETWEEN 20 AND 70)"
-        }
-      },
-      "isRLSEnabled": false
     }
   },
   "enums": {
@@ -7279,7 +7159,17 @@
         "EXAM_REQUEST",
         "MEDICAL_CERTIFICATE",
         "ULTRASOUND_REPORT",
-        "SOAP_SNIPPET"
+        "SOAP_SNIPPET",
+        "PRESCRIPTION_ITEM",
+        "PSYCHOLOGY_SESSION"
+      ]
+    },
+    "public.clinical_template_scope": {
+      "name": "clinical_template_scope",
+      "schema": "public",
+      "values": [
+        "PERSONAL",
+        "CLINIC"
       ]
     },
     "public.condition_status": {
@@ -7470,30 +7360,6 @@
         "DOCTOR",
         "PSYCHOLOGIST",
         "ADMIN"
-      ]
-    },
-    "public.vital_sign_code": {
-      "name": "vital_sign_code",
-      "schema": "public",
-      "values": [
-        "BP_SYSTOLIC",
-        "BP_DIASTOLIC",
-        "HEART_RATE",
-        "RESPIRATORY_RATE",
-        "TEMPERATURE",
-        "SPO2",
-        "WEIGHT",
-        "HEIGHT",
-        "CAPILLARY_GLUCOSE",
-        "HEAD_CIRCUMFERENCE"
-      ]
-    },
-    "public.vital_sign_source": {
-      "name": "vital_sign_source",
-      "schema": "public",
-      "values": [
-        "TRIAGE",
-        "CONSULTATION"
       ]
     }
   },

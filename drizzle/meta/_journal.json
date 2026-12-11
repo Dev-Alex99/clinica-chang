@@ -264,8 +264,15 @@
     {
       "idx": 37,
       "version": "7",
+      "when": 1796954062885,
+      "tag": "0037_clinical_templates_v2",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
       "when": 1796954472006,
-      "tag": "0037_vital_sign_measurements",
+      "tag": "0038_vital_sign_measurements",
       "breakpoints": true
     }
   ]

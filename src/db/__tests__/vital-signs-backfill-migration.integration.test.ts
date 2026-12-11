@@ -5,7 +5,7 @@ import { generateUuidV7 } from "@/db/uuid";
 import { databaseAtMigration, dropDatabase, migrateToLatest, migrationDatabaseUrl } from "@/test/migration-database";
 
 /** Last migration before `vital_sign_measurements`: production signed records hold only the JSONB snapshot. */
-const BEFORE_MEASUREMENTS_TAG = "0036_operator_invitations";
+const BEFORE_MEASUREMENTS_TAG = "0037_clinical_templates_v2";
 const DUMMY_HASH =
   "scrypt$N=16384,r=8,p=1$00112233445566778899aabbccddeeff$00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
 
