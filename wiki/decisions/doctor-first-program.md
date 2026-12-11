@@ -110,6 +110,15 @@
   - Planned after spec 03: a `no-unlocked-check-then-insert` lint rule, a concurrency test helper and a shared `apiHandler`.
   - Planned at the boundary between specs 03 and 04: Prettier plus a format check.
 
+### 2026-12-11 — Environment ticket env/01 (`clinica-chang@ce905aa`)
+- On 2026-12-11, the chief of staff ran an environment ticket between spec 03 and spec 04, taken from the 2026-12-11 retro and review finding N6 of spec 03. As of `clinica-chang@ce905aa`:
+  - `clinica/no-unlocked-check-then-insert` flags a read followed by an insert in the same transaction with no lock, `version` check or `ON CONFLICT`. Its known limits are documented in CODING_STANDARDS §4.2.
+  - `raceBehindLock` (`src/test/concurrency.ts`) makes race tests deterministic (CODING_STANDARDS §5.1.1).
+  - All 81 `api/v1` routes use `apiHandler` (`@/lib/http/api-handler`), enforced by `clinica/api-route-uses-handler`. A 23505 maps by constraint name (`unique-constraint-conflicts.ts`) to its own 409. Serialization, deadlock and lock errors map to 409 `CONCURRENT_UPDATE`.
+  - Every chart check keeps its `PatientChart`.
+- A `code-review medium` found 1 important, 3 medium, 5 low and 5 nit findings, all fixed except one that needed no change. `pnpm verify` passed (1564 tests) and so did `pnpm test:e2e`.
+- Open follow-up: the advisory-lock key in `booking-guards.ts:124` is just the professional id, with no namespace. That predates env/01.
+
 ## Related Pages
 - [Spec 03 Deploy Checklist](./spec-03-deploy-checklist.md)
 - [Wiki Index](../index.md)
