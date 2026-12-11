@@ -1,5 +1,5 @@
 {
-  "id": "6c8c7393-ac48-4fcf-86e7-1f43efc25f53",
+  "id": "887ed5d1-32a4-4af1-8432-131f577b0a55",
   "prevId": "82da0be3-9ea6-4690-a6fa-fcd59556551d",
   "version": "7",
   "dialect": "postgresql",
@@ -1639,6 +1639,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "source_clinical_record_id": {
+          "name": "source_clinical_record_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -1708,6 +1714,21 @@
           ],
           "columnsTo": [
             "code"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "fk_patient_conditions_source_clinical_record_id": {
+          "name": "fk_patient_conditions_source_clinical_record_id",
+          "tableFrom": "patient_conditions",
+          "tableTo": "clinical_records",
+          "columnsFrom": [
+            "clinic_id",
+            "source_clinical_record_id"
+          ],
+          "columnsTo": [
+            "clinic_id",
+            "id"
           ],
           "onDelete": "no action",
           "onUpdate": "no action"
@@ -7269,184 +7290,6 @@
         }
       },
       "isRLSEnabled": false
-    },
-    "public.chart_access_grants": {
-      "name": "chart_access_grants",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "clinic_id": {
-          "name": "clinic_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "app_current_clinic_id()"
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "professional_id": {
-          "name": "professional_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "patient_id": {
-          "name": "patient_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reason_code": {
-          "name": "reason_code",
-          "type": "chart_access_reason",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reason_note": {
-          "name": "reason_note",
-          "type": "varchar(200)",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "granted_at": {
-          "name": "granted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "idx_chart_access_grants_lookup": {
-          "name": "idx_chart_access_grants_lookup",
-          "columns": [
-            {
-              "expression": "clinic_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "patient_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "expires_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "chart_access_grants_clinic_id_clinics_id_fk": {
-          "name": "chart_access_grants_clinic_id_clinics_id_fk",
-          "tableFrom": "chart_access_grants",
-          "tableTo": "clinics",
-          "columnsFrom": [
-            "clinic_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "chart_access_grants_user_id_users_id_fk": {
-          "name": "chart_access_grants_user_id_users_id_fk",
-          "tableFrom": "chart_access_grants",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "fk_chart_access_grants_professional_id": {
-          "name": "fk_chart_access_grants_professional_id",
-          "tableFrom": "chart_access_grants",
-          "tableTo": "professionals",
-          "columnsFrom": [
-            "clinic_id",
-            "professional_id"
-          ],
-          "columnsTo": [
-            "clinic_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "fk_chart_access_grants_patient_id": {
-          "name": "fk_chart_access_grants_patient_id",
-          "tableFrom": "chart_access_grants",
-          "tableTo": "patients",
-          "columnsFrom": [
-            "clinic_id",
-            "patient_id"
-          ],
-          "columnsTo": [
-            "clinic_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "uq_chart_access_grants_clinic_id_id": {
-          "name": "uq_chart_access_grants_clinic_id_id",
-          "nullsNotDistinct": false,
-          "columns": [
-            "clinic_id",
-            "id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "chk_chart_access_grants_other_needs_note": {
-          "name": "chk_chart_access_grants_other_needs_note",
-          "value": "\"chart_access_grants\".\"reason_code\" <> 'OTHER' OR coalesce(length(btrim(\"chart_access_grants\".\"reason_note\")), 0) > 0"
-        },
-        "chk_chart_access_grants_expiry": {
-          "name": "chk_chart_access_grants_expiry",
-          "value": "\"chart_access_grants\".\"expires_at\" > \"chart_access_grants\".\"granted_at\""
-        }
-      },
-      "isRLSEnabled": false
     }
   },
   "enums": {
@@ -7801,17 +7644,6 @@
       "values": [
         "TRIAGE",
         "CONSULTATION"
-      ]
-    },
-    "public.chart_access_reason": {
-      "name": "chart_access_reason",
-      "schema": "public",
-      "values": [
-        "CONTINUITY_OF_CARE",
-        "EXAM_RESULT_REVIEW",
-        "PATIENT_REQUEST",
-        "CARE_COORDINATION",
-        "OTHER"
       ]
     }
   },

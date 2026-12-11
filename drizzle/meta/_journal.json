@@ -278,8 +278,22 @@
     {
       "idx": 39,
       "version": "7",
+      "when": 1796956698574,
+      "tag": "0039_patient_condition_source_record",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1796956700201,
+      "tag": "0040_patient_medications_prescription_sync",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
       "when": 1796956728730,
-      "tag": "0039_chart_access_grants",
+      "tag": "0041_chart_access_grants",
       "breakpoints": true
     }
   ]
