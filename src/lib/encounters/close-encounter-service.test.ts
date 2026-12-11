@@ -16,6 +16,8 @@ import {
   waitingPatient,
 } from "@/test/close-encounter-fixtures";
 import type { ConsultInProgress } from "@/test/close-encounter-fixtures";
+import { lockProfessionalQueue } from "@/db/row-locks";
+import { backendPid, waitUntilBlockedBehind } from "@/test/lock-waits";
 import { secretaryActor } from "@/test/test-actors";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { TestClinic, TestDatabases } from "@/test/test-clinic";
@@ -168,7 +170,7 @@ describe("closeEncounter: Assinar, finalizar e chamar próximo (spec 03, D10, ti
     expect(await suggestionsOf(consult.graph.encounterId)).toEqual([]);
   });
 
-  it("two concurrent closes never call the same patient", async () => {
+  it("two concurrent closes never call the same patient, nor two patients for one doctor (review I6)", async () => {
     // Two doctors, each closing a consultation while the other one does; doctor A also has a
     // second consultation open in another tab, closed at the same moment.
     const doctorA = await consultInProgress(clinic, CLIENT_META);
@@ -194,9 +196,43 @@ describe("closeEncounter: Assinar, finalizar e chamar próximo (spec 03, D10, ti
 
     const [first, second, third] = await Promise.all([close(doctorA), close(secondOfA), close(doctorB)]);
 
-    const calledByA = [first.nextCalled?.encounterId, second.nextCalled?.encounterId];
-    expect(calledByA.toSorted()).toEqual(waitingA.toSorted());
+    const calledByA = [first.nextCalled?.encounterId, second.nextCalled?.encounterId].filter((id) => id !== undefined);
+    expect(calledByA).toHaveLength(1);
+    expect(waitingA).toContain(calledByA[0]);
     expect(third.nextCalled?.encounterId).toBe(waitingB);
+  });
+
+  it("calls nobody while the doctor already has a called patient, even when two closes queue at once (review I6)", async () => {
+    const consult = await consultInProgress(clinic, CLIENT_META);
+    const secondConsult = await secondConsultOf(clinic, consult, CLIENT_META);
+    const waiting = [await waitingPatient(clinic, databases, consult.graph), await waitingPatient(clinic, databases, consult.graph)];
+    const close = (target: ConsultInProgress) =>
+      closeEncounter(
+        clinic.scope,
+        target.doctor,
+        target.graph.encounterId,
+        {
+          recordExpectedUpdatedAt: target.recordUpdatedAt,
+          encounterVersion: target.encounterVersion,
+          followUp: null,
+          promotePrimaryCid: false,
+          callNext: true,
+        },
+        CLIENT_META,
+      ).then((result) => result.nextCalled?.encounterId ?? null);
+    const racers: Promise<string | null>[] = [];
+
+    await clinic.scope.run(async (tx) => {
+      // Holds the doctor's call-next lock: both closes commit, then queue to call the next patient.
+      await lockProfessionalQueue(tx, consult.graph.professionalId);
+      const holder = await backendPid(tx);
+      racers.push(close(consult), close(secondConsult));
+      await waitUntilBlockedBehind(databases.owner, holder, 2);
+    });
+
+    const called = (await Promise.all(racers)).filter((id) => id !== null);
+    expect(called).toHaveLength(1);
+    expect(waiting).toContain(called[0]);
   });
 
   it("the reception hears the close over the queue channel (SSE) and finds the return suggestion then", async () => {

@@ -1,0 +1,2 @@
+ALTER TABLE "clinical_templates" ADD COLUMN "shared_from_template_id" uuid;--> statement-breakpoint
+CREATE UNIQUE INDEX "uq_clinical_templates_shared_from" ON "clinical_templates" USING btree ("clinic_id","shared_from_template_id") WHERE "clinical_templates"."shared_from_template_id" IS NOT NULL;

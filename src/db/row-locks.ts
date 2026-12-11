@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { encounters, patients } from "./schema";
 import type { Encounter } from "./schema";
 import type { TenantTx } from "./tenant-scope";
@@ -8,7 +8,8 @@ import type { TenantTx } from "./tenant-scope";
  * takes them in this order, and only through these helpers, so two transactions can never wait on
  * each other in a cycle (PostgreSQL 40P01, a 500 for one of them):
  *
- *   1. the issuance request's advisory lock (`lockIssuanceRequest`, documents);
+ *   1. request-level advisory locks: the issuance request's (`lockIssuanceRequest`, documents) or
+ *      the professional's queue ({@link lockProfessionalQueue}, call-next);
  *   2. the encounter row ({@link lockEncounter}): before changing its status, its triage or its
  *      clinical record's state (sign, close, start of consultation);
  *   3. the clinical record row (`SELECT … FOR UPDATE` in sign and draft save);
@@ -54,4 +55,12 @@ export async function lockEncounter(tx: TenantTx, encounterId: string): Promise<
 /** Level 5: serializes the writes to one patient's lists (medications, problems). */
 export async function lockPatient(tx: TenantTx, patientId: string): Promise<void> {
   await tx.select({ id: patients.id }).from(patients).where(eq(patients.id, patientId)).for("no key update");
+}
+
+/**
+ * Level 1: serializes calling the next patient for one professional, so two concurrent closes see
+ * each other's call and never call two patients for one doctor.
+ */
+export async function lockProfessionalQueue(tx: TenantTx, professionalId: string): Promise<void> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`call-next:${tx.__tenant}:${professionalId}`}, 0))`);
 }

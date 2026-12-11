@@ -482,26 +482,52 @@ export async function shareTemplate(
   if (source.scope === "CLINIC") {
     throw new ClinicalTemplateValidationError("Este modelo já é compartilhado com a clínica.");
   }
-  const content = parseTemplateContent(source.category, source.content);
-  if (!content.ok) {
-    throw new ClinicalTemplateValidationError("Corrija o modelo antes de compartilhá-lo.");
-  }
 
-  return insertTemplate(
-    scope,
-    actor,
-    access,
-    {
-      professionalId: source.professionalId,
-      category: source.category,
-      scope: "CLINIC",
-      title: source.title,
-      trigger: source.trigger,
-      content: content.content,
-    },
-    { action: "CLINICAL_TEMPLATE_SHARED", extra: { sourceTemplateId: source.id } },
-    clientMeta,
-  );
+  return writeWithTrigger(scope, async (tx) => {
+    // Review I6: one clinic copy per personal template. Locking the source serializes concurrent
+    // shares, and the copy is made from the source as read under that lock; the unique index on
+    // `shared_from_template_id` is the database's backstop.
+    const [locked] = await tx
+      .select()
+      .from(clinicalTemplates)
+      .where(eq(clinicalTemplates.id, source.id))
+      .for("no key update")
+      .limit(1);
+    if (locked === undefined) {
+      throw new ClinicalTemplateNotFoundError(source.id);
+    }
+    const [alreadyShared] = await tx
+      .select()
+      .from(clinicalTemplates)
+      .where(eq(clinicalTemplates.sharedFromTemplateId, locked.id))
+      .limit(1);
+    if (alreadyShared !== undefined) {
+      return toView(access, alreadyShared);
+    }
+    const content = parseTemplateContent(locked.category, locked.content);
+    if (!content.ok) {
+      throw new ClinicalTemplateValidationError("Corrija o modelo antes de compartilhá-lo.");
+    }
+    const [created] = await tx
+      .insert(clinicalTemplates)
+      .values({
+        id: generateUuidV7(),
+        professionalId: locked.professionalId,
+        category: locked.category,
+        scope: "CLINIC",
+        title: locked.title,
+        trigger: locked.trigger,
+        content: content.content,
+        sharedFromTemplateId: locked.id,
+        updatedByUserId: actor.userId,
+      })
+      .returning();
+    if (created === undefined) {
+      throw new Error("Clinical template insert returned no row");
+    }
+    await recordTemplateEvent(tx, actor, "CLINICAL_TEMPLATE_SHARED", created, clientMeta, { sourceTemplateId: locked.id });
+    return toView(access, created);
+  });
 }
 
 /** Deletes a template: the author, or an ADMIN for a clinic template. */

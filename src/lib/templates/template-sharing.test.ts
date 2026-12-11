@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { auditLogs } from "@/db/schema";
+import { auditLogs, clinicalTemplates } from "@/db/schema";
+import { backendPid, waitUntilBlockedBehind } from "@/test/lock-waits";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import { doctorActor } from "@/test/test-actors";
@@ -103,6 +104,75 @@ describe("clinic templates: sharing, shortcuts and isolation (spec 03, D8)", () 
     await expect(deleteTemplate(clinicA.scope, colleague, shared.id, CLIENT_META)).rejects.toBeInstanceOf(
       AuthorizationError,
     );
+  });
+
+  describe("sharing the same template again (review I6)", () => {
+    async function personalKit(title: string) {
+      return createTemplate(
+        clinicA.scope,
+        author,
+        { category: "PRESCRIPTION", title, content: { items: [{ medication: "Dipirona 500 mg" }], prescriptionCategory: "SIMPLE" } },
+        CLIENT_META,
+      );
+    }
+
+    async function clinicCopiesOf(title: string): Promise<number> {
+      const rows = await databases.owner
+        .select({ id: clinicalTemplates.id })
+        .from(clinicalTemplates)
+        .where(
+          and(
+            eq(clinicalTemplates.clinicId, clinicA.clinicId),
+            eq(clinicalTemplates.title, title),
+            eq(clinicalTemplates.scope, "CLINIC"),
+          ),
+        );
+      return rows.length;
+    }
+
+    it("answers the clinic copy it already made instead of a second one", async () => {
+      const personal = await personalKit("Cefaleia — kit (idempotente)");
+
+      const first = await shareTemplate(clinicA.scope, author, personal.id, CLIENT_META);
+      const again = await shareTemplate(clinicA.scope, author, personal.id, CLIENT_META);
+
+      expect(again.id).toBe(first.id);
+      expect(await clinicCopiesOf(personal.title)).toBe(1);
+    });
+
+    it("makes one clinic copy when two shares of it arrive together", async () => {
+      const personal = await personalKit("Lombalgia — kit (concorrente)");
+      const racers: Promise<unknown>[] = [];
+
+      await clinicA.scope.run(async (tx) => {
+        // Holds the personal template, so both shares queue before either copies it.
+        await tx.select({ id: clinicalTemplates.id }).from(clinicalTemplates).where(eq(clinicalTemplates.id, personal.id)).for("update");
+        const holder = await backendPid(tx);
+        for (const count of [1, 2]) {
+          racers.push(shareTemplate(clinicA.scope, author, personal.id, CLIENT_META).then((view) => view.id, (error: unknown) => error));
+          await waitUntilBlockedBehind(databases.owner, holder, count);
+        }
+      });
+      const [a, b] = await Promise.all(racers);
+
+      expect(typeof a).toBe("string");
+      expect(b).toBe(a);
+      expect(await clinicCopiesOf(personal.title)).toBe(1);
+    });
+
+    it("answers 404, copying nothing, to a share racing the deletion of its source", async () => {
+      const personal = await personalKit("Gastrite — kit (removido)");
+      let racer: Promise<unknown> = Promise.resolve();
+
+      await clinicA.scope.run(async (tx) => {
+        await tx.delete(clinicalTemplates).where(eq(clinicalTemplates.id, personal.id));
+        racer = shareTemplate(clinicA.scope, author, personal.id, CLIENT_META).then(() => "shared", (error: unknown) => error);
+        await waitUntilBlockedBehind(databases.owner, await backendPid(tx));
+      });
+
+      expect(await racer).toBeInstanceOf(ClinicalTemplateNotFoundError);
+      expect(await clinicCopiesOf(personal.title)).toBe(0);
+    });
   });
 
   it("lets an ADMIN edit and remove a clinic template", async () => {

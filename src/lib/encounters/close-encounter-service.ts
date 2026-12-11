@@ -1,6 +1,6 @@
-import { and, asc, eq, gte, lt, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { z } from "zod";
-import { lockEncounter } from "@/db/row-locks";
+import { lockEncounter, lockProfessionalQueue } from "@/db/row-locks";
 import { clinicalRecords, encounters, patients, specialties } from "@/db/schema";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { formatDateInClinicTimezone } from "@/lib/appointments/appointment-schemas";
@@ -179,7 +179,8 @@ function todayBounds(): { readonly start: Date; readonly end: Date } {
 /**
  * Calls the professional's next WAITING patient of today, in the order of `Alt+C` (legal priority,
  * then check-in). The row is locked with SKIP LOCKED, so a patient another close or user is
- * calling at the same moment is skipped for the next one. `null` when nobody waits.
+ * calling at the same moment is skipped for the next one. `null` when nobody waits, or when the
+ * doctor already has a patient of today called or in consultation (another tab closed first).
  */
 async function callNextWaiting(
   scope: TenantScope,
@@ -192,6 +193,23 @@ async function callNextWaiting(
   const priorityRank = sql`CASE ${encounters.priorityLevel} WHEN 'URGENT' THEN 0 WHEN 'PRIORITY_LEGAL' THEN 1 ELSE 2 END`;
 
   return scope.run(async (tx) => {
+    // Review I6: one call at a time per doctor, and none while a called or started patient waits.
+    await lockProfessionalQueue(tx, professionalId);
+    const [busy] = await tx
+      .select({ id: encounters.id })
+      .from(encounters)
+      .where(
+        and(
+          eq(encounters.professionalId, professionalId),
+          inArray(encounters.status, ["CALLED", "IN_PROGRESS"]),
+          gte(encounters.checkedInAt, start),
+          lt(encounters.checkedInAt, end),
+        ),
+      )
+      .limit(1);
+    if (busy !== undefined) {
+      return null;
+    }
     const [next] = await tx
       .select({
         id: encounters.id,

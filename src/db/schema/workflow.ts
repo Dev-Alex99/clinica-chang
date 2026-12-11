@@ -144,6 +144,8 @@ export const clinicalTemplates = pgTable(
     scope: clinicalTemplateScopeEnum("scope").notNull().default("PERSONAL"),
     /** Shortcut of a `SOAP_SNIPPET` (`.ivas` + Tab), unique per author or per clinic. */
     trigger: varchar("trigger", { length: 24 }),
+    /** On a `CLINIC` copy: the personal template it was shared from; one copy per source (review I6). */
+    sharedFromTemplateId: uuid("shared_from_template_id"),
     updatedByUserId: uuid("updated_by_user_id").references(() => users.id),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
@@ -162,6 +164,9 @@ export const clinicalTemplates = pgTable(
     uniqueIndex("uq_clinical_templates_clinic_trigger")
       .on(table.clinicId, table.trigger)
       .where(sql`${table.scope} = 'CLINIC' AND ${table.trigger} IS NOT NULL`),
+    uniqueIndex("uq_clinical_templates_shared_from")
+      .on(table.clinicId, table.sharedFromTemplateId)
+      .where(sql`${table.sharedFromTemplateId} IS NOT NULL`),
     check(
       "ck_clinical_templates_trigger_snippet_only",
       sql`${table.trigger} IS NULL OR ${table.category}::text = 'SOAP_SNIPPET'`,
