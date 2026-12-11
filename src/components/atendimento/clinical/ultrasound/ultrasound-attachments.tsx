@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import { apiFetch } from "@/lib/client/api-fetch";
-import { attachmentListResponseSchema } from "../api-schemas";
-import { extractApiErrorMessage, formatDateTimeBahia, formatFileSize } from "../types";
+import { extractApiErrorMessage } from "../types";
 import type { AttachmentDto } from "../types";
+import { AttachmentLinkList, useEncounterAttachments } from "./encounter-attachments";
+import { fetchReportImages } from "./report-images-api";
 
 interface UltrasoundAttachmentsProps {
   readonly patientId: string;
@@ -13,40 +14,55 @@ interface UltrasoundAttachmentsProps {
   readonly clinicalRecordId: string | null;
 }
 
-/** PDFs of the encounter's ultrasound exam (external reports, requests): upload and list. The report's images have their own section. */
+/** The record's report images, as attachment ids; `"failed"` when their list did not load. */
+type ReportImageIds = "loading" | "failed" | ReadonlySet<string>;
+
+/** Read again whenever `attachments` changes, so an image added to the report since is never "earlier". */
+function useReportImageAttachmentIds(clinicalRecordId: string | null, attachments: readonly AttachmentDto[]): ReportImageIds {
+  const [ids, setIds] = useState<ReportImageIds>("loading");
+  useEffect(() => {
+    if (clinicalRecordId === null) {
+      setIds(new Set());
+      return;
+    }
+    let active = true;
+    void fetchReportImages(clinicalRecordId).then((result) => {
+      if (active) {
+        setIds(result.ok ? new Set(result.data.images.map((image) => image.attachmentId)) : "failed");
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [clinicalRecordId, attachments]);
+  return ids;
+}
+
+/** Images of the encounter that are not report images; when those did not load, every image, rather than hide one. */
+function earlierImagesOf(attachments: readonly AttachmentDto[], reportImageIds: ReportImageIds): readonly AttachmentDto[] {
+  if (reportImageIds === "loading") {
+    return [];
+  }
+  return attachments.filter(
+    (item) => item.mimeType !== "application/pdf" && (reportImageIds === "failed" || !reportImageIds.has(item.id)),
+  );
+}
+
+/**
+ * PDFs of the encounter's ultrasound exam (external reports, requests): upload and list. The
+ * report's images have their own section; images attached to the encounter before report images
+ * existed (spec 04, D8) are listed apart, read-only, so they stay reachable.
+ */
 export function UltrasoundAttachments({ patientId, encounterId, clinicalRecordId }: UltrasoundAttachmentsProps) {
-  const [attachments, setAttachments] = useState<readonly AttachmentDto[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const { attachments: all, isLoading, reload: loadAttachments } = useEncounterAttachments(encounterId);
+  const reportImageIds = useReportImageAttachmentIds(clinicalRecordId, all);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const inputId = useId();
-
-  const loadAttachments = useCallback(async (): Promise<void> => {
-    setIsLoading(true);
-    try {
-      const response = await apiFetch(`/api/v1/attachments?encounterId=${encodeURIComponent(encounterId)}`, {
-        method: "GET",
-        credentials: "same-origin",
-        cache: "no-store",
-      });
-      if (!response.ok) {
-        return;
-      }
-      const parsed = attachmentListResponseSchema.safeParse(await response.json().catch(() => null));
-      if (parsed.success) {
-        setAttachments(parsed.data.data.filter((item) => item.mimeType === "application/pdf"));
-      }
-    } catch {
-      // The list is a convenience: a failed load leaves the report usable.
-    } finally {
-      setIsLoading(false);
-    }
-  }, [encounterId]);
-
-  useEffect(() => {
-    void loadAttachments();
-  }, [loadAttachments]);
+  const earlierHeadingId = useId();
+  const attachments = all.filter((item) => item.mimeType === "application/pdf");
+  const earlierImages = earlierImagesOf(all, reportImageIds);
 
   async function handleFileUpload(event: ChangeEvent<HTMLInputElement>): Promise<void> {
     const file = event.target.files?.[0];
@@ -122,29 +138,17 @@ export function UltrasoundAttachments({ patientId, encounterId, clinicalRecordId
       ) : attachments.length === 0 ? (
         <p className="mt-3 text-xs text-[#263547]/80">Nenhum documento anexado a este atendimento.</p>
       ) : (
-        <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-          {attachments.map((item) => (
-            <li
-              key={item.id}
-              className="flex items-center justify-between gap-3 rounded-xl border border-[#C3E7EC] bg-white px-3 py-2.5"
-            >
-              <div className="min-w-0">
-                <p className="truncate text-xs font-semibold text-[#263547]">{item.fileName}</p>
-                <p className="text-[11px] text-slate-500">
-                  {formatFileSize(item.sizeBytes)} • {formatDateTimeBahia(item.createdAt)}
-                </p>
-              </div>
-              <a
-                href={`/api/v1/attachments/${item.id}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="shrink-0 rounded-lg border border-[#9ED8DF] bg-[#E6F6F8] px-2.5 py-1.5 text-xs font-semibold text-[#1E7A84] hover:bg-[#9ED8DF]/50 hover:text-[#263547]"
-              >
-                Visualizar
-              </a>
-            </li>
-          ))}
-        </ul>
+        <AttachmentLinkList attachments={attachments} />
+      )}
+
+      {earlierImages.length > 0 && (
+        <section aria-labelledby={earlierHeadingId} className="mt-4">
+          <h5 id={earlierHeadingId} className="text-xs font-bold uppercase tracking-wide text-[#1E7A84]">
+            Imagens anteriores
+          </h5>
+          <p className="text-xs text-[#263547]/70">Enviadas antes das imagens do laudo: somente consulta, não entram no PDF.</p>
+          <AttachmentLinkList attachments={earlierImages} />
+        </section>
       )}
     </div>
   );

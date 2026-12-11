@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  attachments,
   auditLogs,
   clinicalDocuments,
   clinicalRecordAddendums,
@@ -49,6 +50,8 @@ describe("LGPD Integral Medical Record PDF Export integration tests", () => {
   const patientName = `Paciente Exportacao ${runSuffix}`;
   const signedSoapSentinel = `SIGNED-SOAP-EVOLUCAO-${runSuffix}`;
   const addendumSentinel = `ADDENDUM-COMPLEMENTO-${runSuffix}`;
+  const specialtyFormSentinel = `EXAME-FISICO-ESTRUTURADO-${runSuffix}`;
+  const recordImageSentinel = `usg-figado-${runSuffix}.jpg`;
   const draftSoapSentinel = `DRAFT-NOT-SIGNED-SECRET-${runSuffix}`;
   const allergySentinel = `DIPIRONA-ALERGIA-${runSuffix}`;
   const conditionSentinel = `ASMA-PERSISTENTE-${runSuffix}`;
@@ -304,7 +307,7 @@ describe("LGPD Integral Medical Record PDF Export integration tests", () => {
           plan: "Manter corticosteroide inalatório.",
           vitalSigns: { systolicBpMmHg: 120, diastolicBpMmHg: 80, heartRateBpm: 72 },
           schemaVersion: "general_medicine.v1",
-          specialtyPayload: { schemaVersion: 1 },
+          specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1, physicalExam: specialtyFormSentinel },
           status: "SIGNED",
           signedAt: new Date(),
           contentHash: sha256Hex(signedSoapSentinel),
@@ -321,6 +324,22 @@ describe("LGPD Integral Medical Record PDF Export integration tests", () => {
           status: "DRAFT",
         },
       ]);
+
+      // A photo attached to the signed record before report images existed (spec 04, D8).
+      await db.insert(attachments).values({
+        id: generateUuidV7(),
+        patientId,
+        encounterId: signedEncounterId,
+        clinicalRecordId: signedRecordId,
+        category: "ULTRASOUND_IMAGE",
+        fileName: recordImageSentinel,
+        mimeType: "image/jpeg",
+        sizeBytes: 2048,
+        storageBucket: "test-bucket",
+        storageKey: `${clinic.clinicId}/ultrasound_image/${generateUuidV7()}.jpg`,
+        sha256Checksum: "0".repeat(64),
+        uploadedBy: doctorUserId,
+      });
 
       await db.insert(clinicalRecordAddendums).values({
         id: generateUuidV7(),
@@ -415,6 +434,9 @@ describe("LGPD Integral Medical Record PDF Export integration tests", () => {
     expect(extracted).toContain(medicationSentinel);
     expect(extracted).toContain(signedSoapSentinel);
     expect(extracted).toContain(addendumSentinel);
+    // The structured form of a signed record, and its files, are part of the record (P1).
+    expect(extracted).toContain(specialtyFormSentinel);
+    expect(extracted).toContain(recordImageSentinel);
     expect(extracted).toContain(examSentinel);
     expect(extracted).toContain(examResultSentinel);
     expect(extracted).toContain(medicalDocCode);

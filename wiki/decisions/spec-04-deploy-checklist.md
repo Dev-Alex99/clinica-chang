@@ -48,6 +48,8 @@ Steps the production deploy must include once `integ/04-structured-data` reaches
 ### 2026-12-11 — Ticket 19: images in the USG report
 - Migration `0058_clinical_record_images` creates the clinic table `clinical_record_images` (an attachment of a prontuário with its position, caption and "include in the report" flag), with tenant RLS (`enable_tenant_isolation`), the trigger `trg_clinical_record_images_signed` that freezes the images of a `SIGNED` record (and refuses every `DELETE`, for the schema owner too), a no-truncate trigger and the grants `SELECT, INSERT, UPDATE` to `clinica_chang_app`. New table only: no lock on existing rows, no bootstrap data, and an old container keeps working against it.
 - The images are ordinary `attachments` files: the deploy needs no new storage, but the attachment volume grows with the photos the doctor uploads (compressed in the browser before upload).
+- **No backfill of pre-deploy USG files into `clinical_record_images`** (the signed-record trigger would have to be bypassed). They stay reachable instead: a USG v1 record lists every file of its encounter, read-only; a v2 report lists the encounter's images that are not report images under "Imagens anteriores"; and the integral export (LGPD) lists each signed record's files and prints its structured form.
+- **USG v1 drafts open at the deploy keep a v1 editor** (spec D5: a draft opens with its version), so a laudo begun before the deploy is finished, not signed half-written. Nothing needs to be signed or discarded before deploying.
 
 ### 2026-12-11 — Ticket 20: acceptance gate
 - No migration and no bootstrap change. The doctor's inbox gains "Valores" on a received result, served by the existing `result-values` routes.

@@ -62,5 +62,5 @@ USG:
 USG:
 
 - Añadir un tipo de exame es añadir una definición (y su versión) al catálogo; el test de integridad comprueba su esquema, sus referencias, sus calculadoras y sus códigos.
-- `ULTRASOUND_TEMPLATES` y el widget v1 desaparecen; un prontuário v1 se muestra en solo lectura y se exporta igual.
+- `ULTRASOUND_TEMPLATES` y el widget v1 desaparecen; un prontuário v1 firmado se muestra en solo lectura y se exporta igual. Un borrador v1 abierto en el deploy conserva un editor v1 mínimo (D5: un borrador se abre con su versión), y los archivos del atendimiento anteriores a las imágenes del laudo siguen listados en solo lectura.
 - La copia de secciones (spec 03, D7) no copia nada del laudo de USG v2: el tipo de exame se elige en cada exame.
