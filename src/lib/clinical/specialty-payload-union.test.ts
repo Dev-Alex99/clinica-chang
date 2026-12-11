@@ -83,6 +83,30 @@ describe("specialty payload versions (spec 04, D5)", () => {
     ]);
   });
 
+  it("keeps the single-object immunotherapy and the free-text anaphylaxis plan in Alergologia v1 only", () => {
+    // Spec 04, D7: v2 records them in `immunotherapy_courses` and the ANAPHYLAXIS_ACTION_PLAN document.
+    const v2Values = { triggers: [], prickTest: null };
+    expect(specialtyPayloadSchema.parse({ specialty: "ALERGOLOGIA", schemaVersion: 2, values: v2Values })).toEqual({
+      specialty: "ALERGOLOGIA",
+      schemaVersion: 2,
+      values: v2Values,
+    });
+    for (const legacy of [
+      { immunotherapyProtocol: { vaccineName: "Ácaros", dose: "0,1 mL", nextDoseDate: "2027-01-05" } },
+      { anaphylaxisActionPlan: "Adrenalina IM." },
+      { immunotherapyProtocol: null, anaphylaxisActionPlan: null },
+    ]) {
+      const result = specialtyPayloadSchema.safeParse({
+        specialty: "ALERGOLOGIA",
+        schemaVersion: 2,
+        values: { ...v2Values, ...legacy },
+      });
+      expect(result.error?.issues.map(({ message }) => message)).toEqual([
+        "Campo não permitido no formulário de Alergologia.",
+      ]);
+    }
+  });
+
   it("refuses two variants with the same specialty and version", () => {
     expect(() =>
       specialtyPayloadUnion([payloadVariant(clinicaGeralPayloadSchema), payloadVariant(clinicaGeralPayloadSchema)]),

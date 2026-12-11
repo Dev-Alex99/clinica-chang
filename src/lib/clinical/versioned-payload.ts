@@ -71,11 +71,7 @@ function formEngineContent(definition: FormDefinition, values: FormValues): Vers
 /** Alergologia v2: its sections copy forward, each measured wheal projects, the controls gate the signature. */
 function alergologiaV2Content(values: AlergologiaV2Payload["values"]): VersionedPayloadContent {
   return {
-    copyForwardValues: () => ({
-      triggers: values.triggers,
-      immunotherapyProtocol: values.immunotherapyProtocol,
-      anaphylaxisActionPlan: values.anaphylaxisActionPlan,
-    }),
+    copyForwardValues: () => ({ triggers: values.triggers }),
     observations: () => prickTestObservations(values.prickTest),
     linesPtBr: () => allergyV2LinesPtBr(values),
     signIssue: () => {

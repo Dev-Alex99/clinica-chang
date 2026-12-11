@@ -475,7 +475,7 @@ Prontuário médico estructurado (SOAP + `specialty_payload` JSONB) para especia
     "control_scores": { "act_asthma_score": 22, "rhinitis_vas": 3 }
   }
   ```
-- **Alergologia v2** (`schemaVersion: 2`, spec 04, D7): sobre `{ specialty, schemaVersion, values }`, `values` lleva `triggers`, `immunotherapyProtocol`, `anaphylaxisActionPlan` y `prickTest`:
+- **Alergologia v2** (`schemaVersion: 2`, spec 04, D7): sobre `{ specialty, schemaVersion, values }`, `values` lleva solo `triggers` y `prickTest`. El protocolo de inmunoterapia de objeto único (`immunotherapyProtocol`) y el plan de anafilaxia en texto libre (`anaphylaxisActionPlan`) quedan solo en v1, para lectura: en v2 los sustituyen los cursos longitudinales (`immunotherapy_courses`) y el documento `ANAPHYLAXIS_ACTION_PLAN`, y un payload v2 que los envíe se rechaza (422):
   ```json
   {
     "specialty": "ALERGOLOGIA",
@@ -490,13 +490,11 @@ Prontuário médico estructurado (SOAP + `specialty_payload` JSONB) para especia
         "results": [
           { "allergen": "Dermatophagoides pteronyssinus", "whealMm": 7, "erythemaMm": 20, "interpretation": null }
         ]
-      },
-      "immunotherapyProtocol": null,
-      "anaphylaxisActionPlan": null
+      }
     }
   }
   ```
-  Los paneles (`AEROALLERGENS_STANDARD`, `FOODS`, `CUSTOM`) son datos del repositorio (`src/lib/clinical/prick-test-panels.ts`). La interpretación se calcula al leer (positivo si la pápula supera al control negativo en ≥ 3 mm) y nunca se guarda como observación; `interpretation` solo guarda el "Duvidoso" (`EQUIVOCAL`) que marca el médico. Una pápula sin medir (`whealMm: null`) no es resultado. Firmar con resultados exige ambos controles (422 `PRICK_TEST_CONTROLS_REQUIRED`) y escribe una observación `PRICK_WHEAL_MM` por alérgeno medido, con `qualifier` = alérgeno. **Pendiente de validación clínica (Dra. Adalfa):** el umbral de 3 mm, los paneles por defecto y el aviso de antihistamínicos. Los prontuarios v1 se leen y exportan sin cambios.
+  Los paneles (`AEROALLERGENS_STANDARD`, `FOODS`, `CUSTOM`) son datos del repositorio (`src/lib/clinical/prick-test-panels.ts`). La interpretación se calcula al leer (positivo si la pápula supera al control negativo en ≥ 3 mm, comparado en décimas de milímetro) y nunca se guarda como observación. Si la histamina no supera a la solución salina en ≥ 3 mm, un resultado que sería negativo se lee "não interpretável" (`NOT_INTERPRETABLE`, solo calculado) con un aviso; una solución salina ≥ 3 mm avisa de posible dermografismo, y la suspensión de antihistamínicos "Não sabe" avisa como "Não" (Heinzerling et al., *Clin Transl Allergy* 2013;3:3; Bernstein et al., *Ann Allergy Asthma Immunol* 2008;100(3 Supl. 3):S1-148). Ningún aviso bloquea la firma; `interpretation` solo guarda el "Duvidoso" (`EQUIVOCAL`) que marca el médico. Una pápula sin medir (`whealMm: null`) no es resultado. Firmar con resultados exige ambos controles (422 `PRICK_TEST_CONTROLS_REQUIRED`) y escribe una observación `PRICK_WHEAL_MM` por alérgeno medido, con `qualifier` = alérgeno. **Pendiente de validación clínica (Dra. Adalfa):** el umbral de 3 mm, las reglas de validez de los controles, los paneles por defecto y los avisos de antihistamínicos. Los prontuarios v1 se leen y exportan sin cambios.
 - **`ultrasound_v1`** (Ultrassonografia):
   ```json
   {

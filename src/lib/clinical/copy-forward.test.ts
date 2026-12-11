@@ -30,7 +30,8 @@ describe("extractCopyForwardSections (spec 03, D7)", () => {
     expect(sections).toEqual({ subjective: "Dor em hipocôndrio direito." });
   });
 
-  it("copies the immunotherapy protocol without its next dose date", () => {
+  // Spec 04, D7: courses and the anaphylaxis plan document replace those v1 fields.
+  it("copies only the triggers of an Alergologia source, never its immunotherapy protocol or anaphylaxis plan", () => {
     const sections = extractCopyForwardSections(
       { ...EMPTY_SOAP, plan: "Manter anti-histamínico." },
       {
@@ -39,14 +40,13 @@ describe("extractCopyForwardSections (spec 03, D7)", () => {
         triggers: ["Ácaros"],
         prickTestResults: [{ allergen: "D. pteronyssinus", whealMm: 8, positive: true }],
         immunotherapyProtocol: { vaccineName: "Ácaros mix", dose: "0,5 mL", batch: "L123", nextDoseDate: "2026-12-20" },
-        anaphylaxisActionPlan: null,
+        anaphylaxisActionPlan: "Adrenalina IM.",
       },
       "ALERGOLOGIA",
     );
     expect(sections).toEqual({
       plan: "Manter anti-histamínico.",
       triggers: ["Ácaros"],
-      immunotherapyProtocol: { vaccineName: "Ácaros mix", dose: "0,5 mL", batch: "L123" },
     });
   });
 

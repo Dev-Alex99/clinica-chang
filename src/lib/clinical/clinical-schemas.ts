@@ -157,7 +157,11 @@ export const alergologiaPayloadSchema = z.object({
   anaphylaxisActionPlan: optionalNullableText(5000),
 });
 
-/** Alergologia v2 (spec 04, D7): prick test 2.0 with panel, controls, wheal and erythema. */
+/**
+ * Alergologia v2 (spec 04, D7): prick test 2.0 with panel, controls, wheal and erythema. The v1
+ * single-object immunotherapy protocol and free-text anaphylaxis plan are not part of it: v2
+ * records them in `immunotherapy_courses` and the ANAPHYLAXIS_ACTION_PLAN document.
+ */
 export const alergologiaV2PayloadSchema = versionedPayloadSchema(
   "ALERGOLOGIA",
   2,
@@ -165,8 +169,6 @@ export const alergologiaV2PayloadSchema = versionedPayloadSchema(
     .object({
       triggers: allergyTriggersSchema,
       prickTest: prickTestSchema.nullable().default(null),
-      immunotherapyProtocol: immunotherapyProtocolSchema.nullable().optional(),
-      anaphylaxisActionPlan: optionalNullableText(5000),
     })
     .strict("Campo não permitido no formulário de Alergologia."),
 );

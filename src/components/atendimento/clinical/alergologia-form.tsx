@@ -3,8 +3,8 @@
 import { useState } from "react";
 import type { AlergologiaPayload, AlergologiaV1Payload, SpecialtyPayload } from "@/lib/clinical/clinical-schemas";
 import { PediatricDoseCalculator } from "./clinical-calculators";
+import { LegacyAllergyPlanFields } from "./legacy-allergy-plan-fields";
 import { PrickTestSection } from "./prick-test-section";
-import { parseOptionalInt } from "./vital-signs-section";
 
 interface AlergologiaFormProps {
   readonly payload: AlergologiaPayload;
@@ -13,11 +13,12 @@ interface AlergologiaFormProps {
 }
 
 /** The fields every Alergologia version has: flat in v1, under `values` from v2. */
-type AllergyCommonFields = Pick<AlergologiaV1Payload, "triggers" | "immunotherapyProtocol" | "anaphylaxisActionPlan">;
+type AllergyCommonFields = Pick<AlergologiaV1Payload, "triggers">;
 
 /**
- * The Alergologia specialty form: triggers, prick test, immunotherapy and anaphylaxis plan. A v1
- * prontuário keeps its simple prick grid; v2 has prick test 2.0 (spec 04, D7).
+ * The Alergologia specialty form: triggers and prick test. A v1 prontuário keeps its simple prick
+ * grid, immunotherapy protocol and anaphylaxis plan; v2 has prick test 2.0 and records
+ * immunotherapy in courses and the anaphylaxis plan as a document (spec 04, D7).
  */
 export function AlergologiaForm({ payload, disabled, onChange }: AlergologiaFormProps) {
   const fields: AllergyCommonFields = payload.schemaVersion === 1 ? payload : payload.values;
@@ -34,8 +35,6 @@ export function AlergologiaForm({ payload, disabled, onChange }: AlergologiaForm
   const [allergenInput, setAllergenInput] = useState("");
   const [whealInput, setWhealInput] = useState("0");
   const [positiveInput, setPositiveInput] = useState(false);
-
-  const hasImmunotherapy = fields.immunotherapyProtocol !== null && fields.immunotherapyProtocol !== undefined;
 
   function handleAddTrigger(): void {
     const trimmed = triggerInput.trim();
@@ -84,24 +83,6 @@ export function AlergologiaForm({ payload, disabled, onChange }: AlergologiaForm
     onChange({
       ...payload,
       prickTestResults: payload.prickTestResults.filter((_, idx) => idx !== index),
-    });
-  }
-
-  function handleToggleImmunotherapy(enabled: boolean): void {
-    if (!enabled) {
-      update({
-        immunotherapyProtocol: null,
-      });
-      return;
-    }
-    update({
-      immunotherapyProtocol: {
-        vaccineName: "",
-        dose: "",
-        batch: null,
-        nextDoseDate: null,
-        observationMinutes: 30,
-      },
     });
   }
 
@@ -280,168 +261,15 @@ export function AlergologiaForm({ payload, disabled, onChange }: AlergologiaForm
         </div>
       )}
 
-      {/* Immunotherapy */}
-      <div className="rounded-xl border border-[#C3E7EC] bg-[#F4FAFB]/60 p-3.5">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <h4 className="text-xs font-bold uppercase tracking-wide text-[#1E7A84]">
-            Protocolo de Imunoterapia
-          </h4>
-          {!disabled && (
-            <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#263547]">
-              <input
-                type="checkbox"
-                checked={hasImmunotherapy}
-                onChange={(event) => {
-                  handleToggleImmunotherapy(event.target.checked);
-                }}
-                className="h-4 w-4 accent-[#1E7A84]"
-              />
-              <span>Incluir protocolo neste atendimento</span>
-            </label>
-          )}
-        </div>
-
-        {hasImmunotherapy && fields.immunotherapyProtocol ? (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <div className="lg:col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-[#263547]">
-                Vacina / Extrato *
-              </label>
-              <input
-                type="text"
-                disabled={disabled}
-                value={fields.immunotherapyProtocol.vaccineName}
-                onChange={(event) => {
-                  if (!fields.immunotherapyProtocol) return;
-                  update({
-                    immunotherapyProtocol: {
-                      ...fields.immunotherapyProtocol,
-                      vaccineName: event.target.value,
-                    },
-                  });
-                }}
-                placeholder="Ex.: Extrato de ácaros 1:100"
-                className="w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-xs text-[#263547] disabled:bg-slate-50"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-[#263547]">
-                Dose *
-              </label>
-              <input
-                type="text"
-                disabled={disabled}
-                value={fields.immunotherapyProtocol.dose}
-                onChange={(event) => {
-                  if (!fields.immunotherapyProtocol) return;
-                  update({
-                    immunotherapyProtocol: {
-                      ...fields.immunotherapyProtocol,
-                      dose: event.target.value,
-                    },
-                  });
-                }}
-                placeholder="Ex.: 0,3 mL SC"
-                className="w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-xs text-[#263547] disabled:bg-slate-50"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-[#263547]">
-                Lote
-              </label>
-              <input
-                type="text"
-                disabled={disabled}
-                value={fields.immunotherapyProtocol.batch ?? ""}
-                onChange={(event) => {
-                  if (!fields.immunotherapyProtocol) return;
-                  const val = event.target.value;
-                  update({
-                    immunotherapyProtocol: {
-                      ...fields.immunotherapyProtocol,
-                      batch: val.trim().length === 0 ? null : val,
-                    },
-                  });
-                }}
-                placeholder="Lote"
-                className="w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-xs text-[#263547] disabled:bg-slate-50"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-[#263547]">
-                Observação (min)
-              </label>
-              <input
-                type="number"
-                min={0}
-                max={480}
-                disabled={disabled}
-                value={fields.immunotherapyProtocol.observationMinutes ?? ""}
-                onChange={(event) => {
-                  if (!fields.immunotherapyProtocol) return;
-                  update({
-                    immunotherapyProtocol: {
-                      ...fields.immunotherapyProtocol,
-                      observationMinutes: parseOptionalInt(event.target.value),
-                    },
-                  });
-                }}
-                placeholder="30"
-                className="w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-xs text-[#263547] disabled:bg-slate-50"
-              />
-            </div>
-
-            <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-[#263547]">
-                Próxima Dose (AAAA-MM-DD)
-              </label>
-              <input
-                type="date"
-                disabled={disabled}
-                value={fields.immunotherapyProtocol.nextDoseDate ?? ""}
-                onChange={(event) => {
-                  if (!fields.immunotherapyProtocol) return;
-                  const val = event.target.value;
-                  update({
-                    immunotherapyProtocol: {
-                      ...fields.immunotherapyProtocol,
-                      nextDoseDate: val.trim().length === 0 ? null : val,
-                    },
-                  });
-                }}
-                className="w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-xs text-[#263547] disabled:bg-slate-50"
-              />
-            </div>
-          </div>
-        ) : (
-          <p className="text-xs text-slate-500">
-            Nenhum protocolo de imunoterapia registrado neste atendimento.
-          </p>
-        )}
-      </div>
-
-      {/* Anaphylaxis Action Plan */}
-      <div>
-        <label className="mb-1 block text-xs font-semibold text-[#263547]">
-          Plano de Ação de Anafilaxia
-        </label>
-        <textarea
-          rows={3}
+      {payload.schemaVersion === 1 && (
+        <LegacyAllergyPlanFields
+          fields={payload}
           disabled={disabled}
-          value={fields.anaphylaxisActionPlan ?? ""}
-          onChange={(event) => {
-            const val = event.target.value;
-            update({
-              anaphylaxisActionPlan: val.trim().length === 0 ? null : val,
-            });
+          onChange={(patch) => {
+            onChange({ ...payload, ...patch });
           }}
-          placeholder="Orientações de emergência, uso de adrenalina autoinjetável, sinais de alarme e procura imediata de pronto-socorro..."
-          className="w-full rounded-xl border border-[#C3E7EC] px-3 py-2 text-sm text-[#263547] disabled:bg-slate-50"
         />
-      </div>
+      )}
 
       <PediatricDoseCalculator />
     </div>

@@ -6,10 +6,8 @@ import { PRICK_TEST_PANELS } from "./prick-test-panels";
 
 /** The filled fields of an Alergologia payload (v1 or v2) as readable pt-BR lines. */
 
-type AllergyCommonFields = Pick<
-  AlergologiaV1Payload,
-  "triggers" | "immunotherapyProtocol" | "anaphylaxisActionPlan"
->;
+/** The v1 fields that v2 replaced with immunotherapy courses and the anaphylaxis plan document. */
+type AllergyV1PlanFields = Pick<AlergologiaV1Payload, "immunotherapyProtocol" | "anaphylaxisActionPlan">;
 
 const PRICK_INTERPRETATION_PT: Readonly<Record<PrickInterpretation, string>> = {
   POSITIVE: "positivo",
@@ -38,7 +36,7 @@ function prickTestLines(prickTest: PrickTest | null): string[] {
   ];
 }
 
-function allergyLines(fields: AllergyCommonFields, prickLines: readonly string[]): string[] {
+function allergyV1PlanLines(fields: AllergyV1PlanFields): string[] {
   const protocol = fields.immunotherapyProtocol;
   const protocolParts =
     protocol === null || protocol === undefined
@@ -51,25 +49,28 @@ function allergyLines(fields: AllergyCommonFields, prickLines: readonly string[]
           ...(hasNumber(protocol.observationMinutes) ? [`observação ${protocol.observationMinutes} min`] : []),
         ];
   return [
-    ...(fields.triggers.length > 0 ? [`Desencadeantes: ${fields.triggers.join(", ")}`] : []),
-    ...prickLines,
     ...(protocolParts.length > 0 ? [`Imunoterapia: ${protocolParts.join(", ")}`] : []),
     ...labelled("Plano de ação para anafilaxia", fields.anaphylaxisActionPlan),
   ];
 }
 
+function triggerLines(triggers: readonly string[]): string[] {
+  return triggers.length > 0 ? [`Desencadeantes: ${triggers.join(", ")}`] : [];
+}
+
 /** Alergologia v1, with its simple prick grid. */
 export function allergyV1LinesPtBr(payload: AlergologiaV1Payload): string[] {
-  return allergyLines(
-    payload,
-    payload.prickTestResults.map(
+  return [
+    ...triggerLines(payload.triggers),
+    ...payload.prickTestResults.map(
       (result) =>
         `Prick test — ${result.allergen}: pápula ${NUMBER_PT_BR.format(result.whealMm)} mm, ${result.positive ? "positivo" : "negativo"}`,
     ),
-  );
+    ...allergyV1PlanLines(payload),
+  ];
 }
 
 /** Alergologia v2, with prick test 2.0 (panel, controls, interpretation). */
 export function allergyV2LinesPtBr(values: AlergologiaV2Payload["values"]): string[] {
-  return allergyLines(values, prickTestLines(values.prickTest));
+  return [...triggerLines(values.triggers), ...prickTestLines(values.prickTest)];
 }

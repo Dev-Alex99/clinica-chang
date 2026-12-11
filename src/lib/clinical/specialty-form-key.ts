@@ -78,7 +78,7 @@ export function createDefaultSpecialtyPayload(formKey: MedicalFormKey): Specialt
       return {
         specialty: "ALERGOLOGIA",
         schemaVersion: 2,
-        values: { triggers: [], prickTest: null, immunotherapyProtocol: null, anaphylaxisActionPlan: null },
+        values: { triggers: [], prickTest: null },
       };
     case "ULTRASSONOGRAFIA":
       // A new report starts as the first exam type of the catalogue, with its normal phrases.

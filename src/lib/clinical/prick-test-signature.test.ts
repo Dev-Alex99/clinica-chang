@@ -37,7 +37,7 @@ function v2Payload(test: PrickTest | null): SpecialtyPayloadInput {
   return {
     specialty: "ALERGOLOGIA",
     schemaVersion: 2,
-    values: { triggers: ["Ácaros"], prickTest: test, immunotherapyProtocol: null, anaphylaxisActionPlan: null },
+    values: { triggers: ["Ácaros"], prickTest: test },
   };
 }
 

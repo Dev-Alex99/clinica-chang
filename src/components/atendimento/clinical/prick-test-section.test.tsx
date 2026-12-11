@@ -80,8 +80,6 @@ describe("Prick test 2.0 in the Alergologia form", () => {
           negativeControlMm: 0,
           results: [{ allergen: "Látex", whealMm: 3, erythemaMm: null, interpretation: null }],
         },
-        immunotherapyProtocol: null,
-        anaphylaxisActionPlan: null,
       },
     };
     const form = renderAllergyForm(initial);
@@ -124,6 +122,12 @@ describe("Prick test 2.0 in the Alergologia form", () => {
     );
   });
 
+  it("leaves the immunotherapy protocol and anaphylaxis plan fields to v1 prontuários", () => {
+    renderAllergyForm(createDefaultSpecialtyPayload("ALERGOLOGIA"));
+    expect(screen.queryByText("Protocolo de Imunoterapia")).toBeNull();
+    expect(screen.queryByText("Plano de Ação de Anafilaxia")).toBeNull();
+  });
+
   it("still shows a v1 prontuário's simple prick grid", () => {
     renderAllergyForm({
       specialty: "ALERGOLOGIA",
@@ -135,5 +139,7 @@ describe("Prick test 2.0 in the Alergologia form", () => {
     const row = screen.getByRole("row", { name: /D\. farinae/ });
     expect(within(row).getByText("Positivo")).toBeDefined();
     expect(screen.queryByRole("radio", { name: "Aeroalérgenos padrão" })).toBeNull();
+    expect(screen.getByText("Protocolo de Imunoterapia")).toBeDefined();
+    expect(screen.getByText("Plano de Ação de Anafilaxia")).toBeDefined();
   });
 });

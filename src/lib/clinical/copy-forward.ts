@@ -31,7 +31,9 @@ export type CopyForwardSectionKey = (typeof COPY_FORWARD_SECTION_KEYS)[number];
  */
 export const SPECIALTY_COPY_FORWARD_SECTIONS: Readonly<Record<MedicalFormKey, readonly SpecialtyCopyForwardSection[]>> = {
   CLINICA_GERAL: ["physicalExam"],
-  ALERGOLOGIA: ["triggers", "immunotherapyProtocol", "anaphylaxisActionPlan"],
+  // Courses and the anaphylaxis plan document replace the v1 protocol and plan (spec 04, D7): the
+  // `immunotherapyProtocol` and `anaphylaxisActionPlan` keys stay so provenance of v1 drafts parses.
+  ALERGOLOGIA: ["triggers"],
   // The USG report (v2) is chosen per exam from its definition: nothing of it is copied. The
   // `examType`, `equipment` and `probe` keys stay so provenance of v1 drafts still parses.
   ULTRASSONOGRAFIA: [],
