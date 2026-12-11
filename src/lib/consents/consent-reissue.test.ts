@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { auditLogs, patients, professionals, users } from "@/db/schema";
+import { auditLogs, consentTerms, patients, professionals, users } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
@@ -212,6 +212,56 @@ describe("TCLE blocked state and link reissue", () => {
     await expect(getPublicConsentByToken(blocked.token, databases.app)).rejects.toMatchObject({
       statusCode: 410,
       code: "CONSENT_TERM_BLOCKED",
+    });
+  });
+
+  describe("offering a new link again (review N10)", () => {
+    async function isSuperseded(patientId: string, consentId: string): Promise<boolean | undefined> {
+      const listed = await listPatientConsents(clinic.scope, doctorActor, { patientId }, staffMeta);
+      return listed.find((consent) => consent.id === consentId)?.isSuperseded;
+    }
+
+    it("offers it again once the reissued link expired unsigned, and the server accepts it", async () => {
+      const patientId = await insertAdultPatient();
+      const blocked = await issueTerm(patientId);
+      await blockTerm(blocked.token);
+      const reissued = await reissueConsentTerm(clinic.scope, doctorActor, blocked.id, staffMeta);
+      expect(await isSuperseded(patientId, blocked.id)).toBe(true);
+
+      // The reissued link's validity runs out without a signature.
+      await databases.owner
+        .update(consentTerms)
+        .set({ expiresAt: new Date(Date.now() - 60_000) })
+        .where(eq(consentTerms.id, reissued.consent.id));
+
+      expect(await isSuperseded(patientId, blocked.id)).toBe(false);
+      const again = await reissueConsentTerm(clinic.scope, doctorActor, blocked.id, staffMeta);
+      expect(again.consent).toMatchObject({ status: "PENDING", reissuedFromId: blocked.id });
+      expect(await isSuperseded(patientId, blocked.id)).toBe(true);
+    });
+
+    it("keeps it hidden once the reissued link was signed", async () => {
+      const patientId = await insertAdultPatient();
+      const blocked = await issueTerm(patientId);
+      await blockTerm(blocked.token);
+      const reissued = await reissueConsentTerm(clinic.scope, doctorActor, blocked.id, staffMeta);
+      const [patient] = await clinic.scope.run((tx) =>
+        tx.select({ fullName: patients.fullName, cpf: patients.cpf }).from(patients).where(eq(patients.id, patientId)),
+      );
+      await signPublicConsentByToken(
+        reissued.token,
+        {
+          signerName: patient?.fullName ?? "",
+          signerRole: "PATIENT",
+          signerCpf: patient?.cpf ?? "",
+          signatureDataUrl: VALID_1X1_PNG_DATA_URL,
+          accepted: true,
+        },
+        tabletMeta,
+        databases.app,
+      );
+
+      expect(await isSuperseded(patientId, blocked.id)).toBe(true);
     });
   });
 

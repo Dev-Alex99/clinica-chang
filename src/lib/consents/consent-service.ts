@@ -1,4 +1,4 @@
-import { and, desc, eq, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import type { AppDatabase } from "@/db";
@@ -193,7 +193,17 @@ export async function listPatientConsents(
         isSuperseded: sql<boolean>`exists (${tx
           .select({ id: successor.id })
           .from(successor)
-          .where(eq(successor.reissuedFromId, consentTerms.id))})`,
+          .where(
+            and(
+              eq(successor.reissuedFromId, consentTerms.id),
+              // Review N10: a successor whose link expired unsigned no longer stands in for the term,
+              // as `assertReissuable` agrees, so "Gerar novo link" comes back.
+              or(
+                eq(successor.status, "SIGNED"),
+                and(eq(successor.status, "PENDING"), gt(successor.expiresAt, sql`now()`)),
+              ),
+            ),
+          )})`,
       })
       .from(consentTerms)
       .innerJoin(professionals, eq(consentTerms.professionalId, professionals.id))
