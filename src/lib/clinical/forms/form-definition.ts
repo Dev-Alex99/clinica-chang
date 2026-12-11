@@ -14,6 +14,8 @@ export interface Visibility {
   readonly minAgeDays?: number;
   readonly maxAgeDays?: number;
   readonly sex?: BiologicalSex;
+  /** The patient's sex is one of these (e.g. every sex but `MALE` for gyneco-obstetric fields). */
+  readonly sexes?: readonly BiologicalSex[];
 }
 
 export interface CodedOption {
@@ -176,6 +178,9 @@ export function isVisibleFor(visibility: Visibility | undefined, patient: FormPa
     return false;
   }
   if (visibility.maxAgeDays !== undefined && patient.ageDays > visibility.maxAgeDays) {
+    return false;
+  }
+  if (visibility.sexes !== undefined && !visibility.sexes.includes(patient.sex)) {
     return false;
   }
   return visibility.sex === undefined || visibility.sex === patient.sex;

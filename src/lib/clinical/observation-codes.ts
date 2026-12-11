@@ -1,4 +1,5 @@
-import { VITAL_SIGN_CODES, VITAL_SIGN_DEFINITIONS, VITAL_SIGN_SOURCES } from "./vital-sign-codes";
+import { GYNECOLOGY_HISTORY_OBSERVATION_CODES } from "./gynecology-history-codes";
+import { VITAL_SIGN_CODES,VITAL_SIGN_DEFINITIONS, VITAL_SIGN_SOURCES } from "./vital-sign-codes";
 import type { VitalSignCode } from "./vital-sign-codes";
 
 /**
@@ -107,4 +108,8 @@ const VITAL_OBSERVATION_CODES: readonly ObservationCodeSeed[] = VITAL_SIGN_CODES
 });
 
 /** Every code the platform ships; the bootstrap upserts them before the application opens. */
-export const OBSERVATION_CODE_SEEDS: readonly ObservationCodeSeed[] = [...VITAL_OBSERVATION_CODES];
+export const OBSERVATION_CODE_SEEDS: readonly ObservationCodeSeed[] = [
+  ...VITAL_OBSERVATION_CODES,
+  // Ginecologia/Obstetrícia history (spec 04, ticket 10).
+  ...GYNECOLOGY_HISTORY_OBSERVATION_CODES,
+];

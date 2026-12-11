@@ -29,6 +29,7 @@ function resolveDefaultConsentTemplateKey(
     case "ULTRASSONOGRAFIA":
       return "ULTRASSONOGRAFIA_EXAME";
     case "CLINICA_GERAL":
+    case "GINECOLOGIA_OBSTETRICIA":
       return "CLINICA_GERAL_PROCEDIMENTO";
   }
 }

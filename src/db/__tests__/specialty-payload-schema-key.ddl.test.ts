@@ -85,6 +85,17 @@ describe("specialties.payload_schema_key (clinica_chang_test)", () => {
     await expectCheckViolation(insertSpecialty("MEDICAL", "psychology_v1"));
     await expectCheckViolation(insertSpecialty("MEDICAL", "pediatrics_v1"));
     await expectCheckViolation(insertSpecialty("PSYCHOLOGY", "general_medicine_v1"));
+    await expectCheckViolation(insertSpecialty("PSYCHOLOGY", "gynecology_obstetrics_v1"));
+  });
+
+  it("accepts the Ginecologia/Obstetrícia form for a medical specialty (spec 04, ticket 10)", async () => {
+    const id = await insertSpecialty("MEDICAL", "gynecology_obstetrics_v1");
+
+    const [row] = await db
+      .select({ payloadSchemaKey: specialties.payloadSchemaKey })
+      .from(specialties)
+      .where(inArray(specialties.id, [id]));
+    expect(row?.payloadSchemaKey).toBe("gynecology_obstetrics_v1");
   });
 
   it("backfills legacy specialties with no key before enforcing the CHECK", async () => {

@@ -4,6 +4,7 @@ import { Pool } from "pg";
 import type { TestProject } from "vitest/node";
 import * as schema from "../db/schema";
 import { syncReferenceCatalogs } from "../db/seed-catalogs";
+import { syncObservationCodes } from "../db/seed-observation-codes";
 import { CID_CIAP_CATALOG_PATH, loadCidCiapCatalog } from "../lib/catalogs/cid-ciap-catalog-file";
 import { OWNER_ROLE } from "./database-owner";
 import { installDdlGuard } from "./ddl-lane";
@@ -39,13 +40,16 @@ export async function provideTestDatabase(project: TestProject, databaseUrl: str
 
 /**
  * Loads the bundled CID-10 / CIAP-2 catalog as the deploy bootstrap does, so searches and FKs see the
- * full DATASUS table. Idempotent: on an up-to-date database it changes (and locks) nothing.
+ * full DATASUS table, and upserts the observation codes the bootstrap ships (spec 04, D2). Idempotent: on an up-to-date database it changes (and locks) nothing.
  */
 async function loadReferenceCatalogs(databaseUrl: string): Promise<void> {
   const pool = new Pool({ connectionString: databaseUrl, max: 1, options: `-c role=${OWNER_ROLE}` });
   try {
     const catalog = loadCidCiapCatalog(resolve(process.cwd(), CID_CIAP_CATALOG_PATH));
-    await drizzle(pool, { schema }).transaction((tx) => syncReferenceCatalogs(tx, catalog));
+    await drizzle(pool, { schema }).transaction(async (tx) => {
+      await syncReferenceCatalogs(tx, catalog);
+      await syncObservationCodes(tx);
+    });
   } finally {
     await pool.end();
   }
