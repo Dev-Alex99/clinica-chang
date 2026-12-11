@@ -1,85 +1,12 @@
-import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
-import { ZodError } from "zod";
+import type { NextRequest, NextResponse } from "next/server";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
-import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
-import { logger } from "@/lib/logger";
+import { psychologyErrorResponse, psychologyJsonResponse } from "@/lib/psychology/psychology-http";
 import {
   psychologyRecordIdParamSchema,
   updatePsychologyRecordSchema,
 } from "@/lib/psychology/psychology-schemas";
-import {
-  getPsychologyRecordById,
-  PsychologyRecordConflictError,
-  PsychologyRecordImmutableError,
-  PsychologyRecordNotFoundError,
-  updatePsychologyRecord,
-} from "@/lib/psychology/psychology-service";
-
-const NO_STORE_HEADERS = {
-  "Cache-Control": "no-store",
-} as const;
-
-function jsonResponse(body: unknown, status: number): NextResponse {
-  return NextResponse.json(body, { status, headers: NO_STORE_HEADERS });
-}
-
-function handlePsychologyRecordRouteError(
-  error: unknown,
-  route: string,
-  actorId: string,
-): NextResponse {
-  if (error instanceof AuthorizationError) {
-    return jsonResponse(
-      { error: { code: error.code, message: error.userMessagePtBr } },
-      error.statusCode,
-    );
-  }
-
-  if (error instanceof ZodError) {
-    return jsonResponse(
-      {
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "Dados inválidos.",
-          details: error.issues.map((issue) => ({
-            path: issue.path.join("."),
-            message: issue.message,
-          })),
-        },
-      },
-      422,
-    );
-  }
-
-  if (
-    error instanceof PsychologyRecordNotFoundError ||
-    error instanceof PsychologyRecordImmutableError ||
-    error instanceof PsychologyRecordConflictError
-  ) {
-    return jsonResponse(
-      { error: { code: error.code, message: error.userMessagePtBr } },
-      error.statusCode,
-    );
-  }
-
-  logger.error("Unhandled error in psychology record API route", {
-    route,
-    actorId,
-    errorName: error instanceof Error ? error.name : "UnknownError",
-  });
-
-  return jsonResponse(
-    {
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Erro interno ao processar a solicitação.",
-      },
-    },
-    500,
-  );
-}
+import { getPsychologyRecordById, updatePsychologyRecord } from "@/lib/psychology/psychology-service";
 
 interface PsychologyRecordRouteContext {
   readonly params: Promise<{ readonly id: string }>;
@@ -101,9 +28,9 @@ export async function GET(
     const clientMeta = extractRequestClientMetadata(request.headers);
     const record = await getPsychologyRecordById(scope, actor, recordId, clientMeta);
 
-    return jsonResponse({ data: record }, 200);
+    return psychologyJsonResponse({ data: record }, 200);
   } catch (error: unknown) {
-    return handlePsychologyRecordRouteError(
+    return psychologyErrorResponse(
       error,
       "GET /api/v1/psychology-records/[id]",
       actor.userId,
@@ -125,7 +52,7 @@ export async function PATCH(
   try {
     body = await request.json();
   } catch {
-    return jsonResponse(
+    return psychologyJsonResponse(
       { error: { code: "INVALID_JSON", message: "Corpo da requisição inválido." } },
       400,
     );
@@ -138,9 +65,9 @@ export async function PATCH(
     const clientMeta = extractRequestClientMetadata(request.headers);
     const updated = await updatePsychologyRecord(scope, actor, recordId, parsedInput, clientMeta);
 
-    return jsonResponse({ data: updated }, 200);
+    return psychologyJsonResponse({ data: updated }, 200);
   } catch (error: unknown) {
-    return handlePsychologyRecordRouteError(
+    return psychologyErrorResponse(
       error,
       "PATCH /api/v1/psychology-records/[id]",
       actor.userId,

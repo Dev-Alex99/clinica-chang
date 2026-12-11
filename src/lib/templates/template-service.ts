@@ -315,18 +315,24 @@ async function insertTemplate(
 /**
  * Lists the templates the actor may use, ordered by `title`: a doctor's own and the clinic's
  * medical templates, a psychologist's own session templates, or an ADMIN's clinic templates.
- * Asking for a category outside the actor's council is refused (403).
+ * Asking for a category outside the actor's council is refused (403); with `clientMeta` (a
+ * request), the refusal is audited as `ACCESS_DENIED`.
  */
 export async function listTemplates(
   scope: TenantScope,
   actor: AuthActor,
   filters: ListTemplatesFilter = {},
+  clientMeta: RequestClientMetadata | null = null,
 ): Promise<readonly ClinicalTemplateView[]> {
   const parsedFilters = listTemplatesFilterSchema.parse(filters);
-  const access = await requireAccess(scope, actor, "read", null, null);
+  const access = await requireAccess(scope, actor, "read", null, clientMeta);
   const categories = listableCategories(access);
 
   if (parsedFilters.category !== undefined && !categories.includes(parsedFilters.category)) {
+    if (clientMeta !== null) {
+      const reason = `Category ${parsedFilters.category} outside the actor's council`;
+      await recordTemplateAccessDenied(scope, actor, null, clientMeta, reason);
+    }
     throw denied(actor, "read", CATEGORY_DENIED_MESSAGE);
   }
 
