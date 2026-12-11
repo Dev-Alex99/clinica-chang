@@ -20,6 +20,12 @@ import { createPatientCondition, listPatientConditions, updatePatientCondition }
 import { getCopyForwardSource } from "@/lib/clinical/copy-forward-service";
 import { createExamOrder, listExamOrders, updateExamOrder } from "@/lib/clinical/exam-orders-service";
 import { openExamResultForReview } from "@/lib/clinical/exam-result-review-access";
+import {
+  getExamResultEntry,
+  getExternalExamResultTemplate,
+  recordExamResultValues,
+  recordExternalExamResult,
+} from "@/lib/clinical/exam-result-values-service";
 import { openOwnDraftForCompletion } from "@/lib/home/unsigned-draft-access";
 import {
   createPatientMedication,
@@ -393,6 +399,40 @@ export const API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
     scenario: "orders an exam",
     withAccess: "resolves",
     run: (w) => createExamOrder(w.scope, w.doctor, { patientId: w.patientId, examName: "Hemograma completo" }, PROBE_META),
+  }),
+  "GET /api/v1/exam-orders/[id]/result-values": chart({
+    scenario: "reads the lab result table of an exam order",
+    withAccess: "resolves",
+    run: (w) => getExamResultEntry(w.scope, w.doctor, w.examOrderId, PROBE_META),
+  }),
+  "POST /api/v1/exam-orders/[id]/result-values": chart({
+    scenario: "records the lab values of an exam order",
+    withAccess: "resolves",
+    run: (w) =>
+      recordExamResultValues(
+        w.scope,
+        w.doctor,
+        w.examOrderId,
+        { collectedAt: "2026-12-08", values: [{ code: "HEMOGLOBIN", value: 13 }] },
+        PROBE_META,
+      ),
+  }),
+  "GET /api/v1/patients/[id]/external-exam-results": chart({
+    scenario: "reads the empty table of an external lab result",
+    withAccess: "resolves",
+    run: (w) => getExternalExamResultTemplate(w.scope, w.doctor, w.patientId, { examName: "Hemograma Completo" }),
+  }),
+  "POST /api/v1/patients/[id]/external-exam-results": chart({
+    scenario: "records an external lab result",
+    withAccess: "resolves",
+    run: (w) =>
+      recordExternalExamResult(
+        w.scope,
+        w.doctor,
+        w.patientId,
+        { examName: "Glicemia de Jejum", collectedAt: "2026-12-08", values: [{ code: "GLUCOSE_FASTING", value: 90 }] },
+        PROBE_META,
+      ),
   }),
   "PATCH /api/v1/exam-orders/[id]": chart({
     scenario: "cancels an exam order",

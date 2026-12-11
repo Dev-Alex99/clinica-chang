@@ -49,6 +49,8 @@ export const APP_ROLE_TABLE_PRIVILEGES: ReadonlyMap<string, readonly TablePrivil
   ["internal_referrals", READ_WRITE],
   ["observation_code_reference_ranges", READ_ONLY],
   ["observation_codes", READ_ONLY],
+  ["observation_panel_members", READ_ONLY],
+  ["observation_panels", READ_ONLY],
   ["observations", APPEND_ONLY],
   ["patient_allergies", READ_WRITE],
   // Reports are reviewed (UPDATE) but never deleted.

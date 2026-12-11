@@ -1,5 +1,6 @@
 import { VITAL_SIGN_CODES, VITAL_SIGN_DEFINITIONS, VITAL_SIGN_SOURCES } from "./vital-sign-codes";
 import type { VitalSignCode } from "./vital-sign-codes";
+import { LAB_OBSERVATION_CODES } from "./lab-observation-codes";
 
 /**
  * Coded observations (spec 04, D2; ADR 0004): every measured or recorded clinical value — vital
@@ -56,6 +57,22 @@ export type EffectiveDatePrecision = (typeof EFFECTIVE_DATE_PRECISIONS)[number];
 export interface ObservationCodeAnswer {
   readonly code: string;
   readonly labelPt: string;
+  /** Whether this answer reads as normal: any other answer interprets as `ABNORMAL`. */
+  readonly normal?: boolean | undefined;
+}
+
+/** Sexes a default reference range can be specific to (`null`: both). */
+export type ReferenceRangeSex = "FEMALE" | "MALE";
+
+/** A default reference range of a code, by sex and age band: `observation_code_reference_ranges`. */
+export interface ObservationReferenceRangeSeed {
+  readonly biologicalSex: ReferenceRangeSex | null;
+  /** Inclusive lower and exclusive upper age bound, in days; `null` is unbounded. */
+  readonly ageFromDays: number | null;
+  readonly ageToDays: number | null;
+  readonly low: number | null;
+  readonly high: number | null;
+  readonly text: string | null;
 }
 
 /** A row of `observation_codes` as the platform ships it. */
@@ -73,6 +90,12 @@ export interface ObservationCodeSeed {
   readonly maxPlausible: number | null;
   /** Required for `CODED`: the only accepted `value_code`s. */
   readonly answers: readonly ObservationCodeAnswer[] | null;
+  /** Catalog default range for any patient (pending clinical validation); omitted means none. */
+  readonly defaultReferenceLow?: number | null;
+  readonly defaultReferenceHigh?: number | null;
+  readonly defaultReferenceText?: string | null;
+  /** Default ranges by sex and age; when given, they replace the rows the catalog held for the code. */
+  readonly referenceRanges?: readonly ObservationReferenceRangeSeed[];
 }
 
 /** Decimals a vital sign is shown and typed with. */
@@ -129,4 +152,5 @@ const ALLERGY_TEST_OBSERVATION_CODES: readonly ObservationCodeSeed[] = [
 export const OBSERVATION_CODE_SEEDS: readonly ObservationCodeSeed[] = [
   ...VITAL_OBSERVATION_CODES,
   ...ALLERGY_TEST_OBSERVATION_CODES,
+  ...LAB_OBSERVATION_CODES,
 ];

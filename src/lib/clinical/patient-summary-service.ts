@@ -30,6 +30,8 @@ import type { VisitTriage } from "@/lib/triage/triage-read";
 import { chartAccessAuditMetadata, openPatientChart } from "./chart-access";
 import type { PatientChart } from "./chart-access";
 import { selectCurrentMedications } from "./current-medications";
+import { isAbnormalInterpretation } from "./lab-result-interpretation";
+import { selectObservationSeries } from "./observation-series-service";
 import type { VitalSignCode, VitalSignSource } from "./vital-sign-codes";
 import { selectLatestVitalSigns } from "./vital-signs-service";
 
@@ -76,9 +78,12 @@ export interface PatientSummaryMedical {
     readonly awaitingResult: number;
     readonly awaitingReview: number;
     readonly recent: readonly {
+      readonly examOrderId: string;
       readonly examName: string;
       readonly status: ExamOrderStatus;
       readonly resultDate: string | null;
+      /** "Valores alterados": a current lab value of the order reads out of its range (spec 04, D3/D4). */
+      readonly abnormalValues: boolean;
     }[];
   };
 }
@@ -182,7 +187,20 @@ async function loadLastMedicalVisit(
   };
 }
 
-async function loadPendingResults(tx: TenantTx, patientId: string): Promise<PatientSummaryMedical["pendingResults"]> {
+/** The exam orders with a current LAB value out of its range, read through the series (spec 04, D3). */
+async function selectAbnormalExamOrderIds(tx: TenantTx, chart: PatientChart): Promise<ReadonlySet<string>> {
+  const series = await selectObservationSeries(tx, chart, { category: "LAB" });
+  return new Set(
+    series.flatMap((entry) =>
+      entry.points.flatMap((point) =>
+        point.examOrderId !== null && isAbnormalInterpretation(point.interpretation) ? [point.examOrderId] : [],
+      ),
+    ),
+  );
+}
+
+async function loadPendingResults(tx: TenantTx, chart: PatientChart): Promise<PatientSummaryMedical["pendingResults"]> {
+  const { patientId } = chart;
   const open = and(eq(examOrders.patientId, patientId), inArray(examOrders.status, ["PENDING", "RESULT_RECEIVED"]));
   const counts = await tx
     .select({ status: examOrders.status, total: count() })
@@ -190,13 +208,18 @@ async function loadPendingResults(tx: TenantTx, patientId: string): Promise<Pati
     .where(open)
     .groupBy(examOrders.status);
   const recent = await tx
-    .select({ examName: examOrders.examName, status: examOrders.status, resultDate: examOrders.resultDate })
+    .select({ examOrderId: examOrders.id, examName: examOrders.examName, status: examOrders.status, resultDate: examOrders.resultDate })
     .from(examOrders)
     .where(open)
     .orderBy(desc(examOrders.createdAt))
     .limit(RECENT_PENDING_RESULTS);
   const totalOf = (status: ExamOrderStatus): number => counts.find((row) => row.status === status)?.total ?? 0;
-  return { awaitingResult: totalOf("PENDING"), awaitingReview: totalOf("RESULT_RECEIVED"), recent };
+  const abnormal = await selectAbnormalExamOrderIds(tx, chart);
+  return {
+    awaitingResult: totalOf("PENDING"),
+    awaitingReview: totalOf("RESULT_RECEIVED"),
+    recent: recent.map((exam) => ({ ...exam, abnormalValues: abnormal.has(exam.examOrderId) })),
+  };
 }
 
 async function loadMedicalBranch(
@@ -221,7 +244,7 @@ async function loadMedicalBranch(
     .where(and(eq(patientConditions.patientId, patientId), eq(patientConditions.clinicalStatus, "ACTIVE")))
     .orderBy(desc(patientConditions.createdAt));
   const medications = await selectCurrentMedications(tx, patientId);
-  const pendingResults = await loadPendingResults(tx, patientId);
+  const pendingResults = await loadPendingResults(tx, chart);
   return {
     lastVisit,
     lastVitals: vitals.map((vital) => ({ ...vital, measuredAt: vital.measuredAt.toISOString() })),

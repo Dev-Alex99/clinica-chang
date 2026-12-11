@@ -10,6 +10,7 @@ import {
   numeric,
   pgEnum,
   pgTable,
+  primaryKey,
   smallint,
   text,
   timestamp,
@@ -108,6 +109,31 @@ export const observationCodeReferenceRanges = pgTable(
 );
 
 /**
+ * Global panels of lab analytes reported together (spec 04, D4; OD10): hemograma, perfil lipídico,
+ * EAS… Curated by the platform, loaded by the deploy bootstrap, read-only for the app role.
+ */
+export const observationPanels = pgTable("observation_panels", {
+  code: varchar("code", { length: 40 }).primaryKey(),
+  displayPt: varchar("display_pt", { length: 200 }).notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+});
+
+/** The analytes of a panel, in the order the lab report lists them. */
+export const observationPanelMembers = pgTable(
+  "observation_panel_members",
+  {
+    panelCode: varchar("panel_code", { length: 40 })
+      .notNull()
+      .references(() => observationPanels.code),
+    observationCode: varchar("observation_code", { length: 40 })
+      .notNull()
+      .references(() => observationCodes.code),
+    position: smallint("position").notNull(),
+  },
+  (table) => [primaryKey({ name: "observation_panel_members_pkey", columns: [table.panelCode, table.observationCode] })],
+);
+
+/**
  * One coded clinical value per row (spec 04, D2; ADR 0002 widened by ADR 0004): vital signs since
  * spec 03, and lab analytes, form measurements and history as later tickets write them. Append-only:
  * a correction is a new row whose `supersedes_id` names the row it replaces. An insert trigger checks
@@ -121,7 +147,8 @@ export const observations = pgTable(
       .$defaultFn(() => generateUuidV7()),
     clinicId: tenantColumn(),
     patientId: uuid("patient_id").notNull(),
-    encounterId: uuid("encounter_id").notNull(),
+    /** `NULL` only for a lab value of an exam order that has no encounter (an external result). */
+    encounterId: uuid("encounter_id"),
     /** Exactly one of `triage_id`, `clinical_record_id` and `exam_order_id` names the origin. */
     triageId: uuid("triage_id"),
     clinicalRecordId: uuid("clinical_record_id"),
@@ -194,6 +221,7 @@ export const observations = pgTable(
       "chk_observations_one_origin",
       sql`num_nonnulls(${table.triageId}, ${table.clinicalRecordId}, ${table.examOrderId}) = 1`,
     ),
+    check("chk_observations_encounter", sql`${table.encounterId} IS NOT NULL OR ${table.examOrderId} IS NOT NULL`),
     index("idx_observations_patient_code_measured").on(
       table.clinicId,
       table.patientId,

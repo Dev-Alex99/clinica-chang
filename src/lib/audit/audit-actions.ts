@@ -75,6 +75,8 @@ export const AUDIT_ACTIONS = {
   EXAM_ORDERS_VIEWED: "Exames solicitados consultados",
   EXAM_ORDER_CREATED: "Exame solicitado",
   EXAM_ORDER_UPDATED: "Resultado de exame registrado",
+  EXAM_RESULT_VALUES_RECORDED: "Valores de resultado de exame registrados",
+  OBSERVATION_CORRECTED: "Valor de observação clínica corrigido",
   CLINICAL_TEMPLATE_CREATED: "Modelo clínico criado",
   CLINICAL_TEMPLATE_UPDATED: "Modelo clínico atualizado",
   CLINICAL_TEMPLATE_SHARED: "Modelo clínico compartilhado com a clínica",

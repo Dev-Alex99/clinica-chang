@@ -19,6 +19,10 @@ Steps the production deploy must include once `integ/04-structured-data` reaches
 - The migration also inserts the observation code `PRICK_WHEAL_MM` (`ALLERGY_TEST`, `QUANTITY`, `mm`, 0–100) with `ON CONFLICT DO NOTHING`, and **the bootstrap upserts the same row** from `src/lib/clinical/observation-codes.ts` (as for ticket 01). Signing an Alergologia v2 prontuário with measured wheals writes one observation per allergen with that code, so it must be in the catalog before the app opens.
 - Pending clinical validation (Dra. Adalfa): the ≥ 3 mm threshold, the default panels and the antihistamine warning. They are code, not data: changing them is a new deploy, not a migration.
 
+### 2026-12-11 — Ticket 08: lab results per analyte
+- Migration `0052_lab_result_values` creates the global `observation_panels` and `observation_panel_members` tables (`SELECT` granted to `clinica_chang_app`), adds `exam_orders.external_request` (non-null, constant default `false`: no rewrite), **drops `NOT NULL` on `observations.encounter_id`** (an external result's values hang off the exam order only) and adds `chk_observations_encounter` (encounter or exam order present). Adding that CHECK scans `observations` under its lock; every existing row has an encounter, so it passes. Additive only: an old container keeps working against it.
+- **The bootstrap upserts the lab codes, their default reference ranges and the panels** from `src/lib/clinical/lab-observation-codes.ts` through the same `syncObservationCodes` (ticket 01), so the image must ship the rebuilt `clinic-bootstrap.cjs` bundle. Recording a lab value refuses a code the catalog lacks.
+
 ## Related Pages
 - [Spec 03 Deploy Checklist](./spec-03-deploy-checklist.md)
 - [Doctor-First Program](./doctor-first-program.md)

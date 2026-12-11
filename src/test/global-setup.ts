@@ -4,6 +4,7 @@ import { Pool } from "pg";
 import type { TestProject } from "vitest/node";
 import * as schema from "../db/schema";
 import { syncReferenceCatalogs } from "../db/seed-catalogs";
+import { syncObservationCodes } from "../db/seed-observation-codes";
 import { CID_CIAP_CATALOG_PATH, loadCidCiapCatalog } from "../lib/catalogs/cid-ciap-catalog-file";
 import { OWNER_ROLE } from "./database-owner";
 import { installDdlGuard } from "./ddl-lane";
@@ -45,7 +46,11 @@ async function loadReferenceCatalogs(databaseUrl: string): Promise<void> {
   const pool = new Pool({ connectionString: databaseUrl, max: 1, options: `-c role=${OWNER_ROLE}` });
   try {
     const catalog = loadCidCiapCatalog(resolve(process.cwd(), CID_CIAP_CATALOG_PATH));
-    await drizzle(pool, { schema }).transaction((tx) => syncReferenceCatalogs(tx, catalog));
+    await drizzle(pool, { schema }).transaction(async (tx) => {
+      await syncReferenceCatalogs(tx, catalog);
+      // The observation codes beyond the vital signs (lab analytes) and the lab panels (spec 04, D4).
+      await syncObservationCodes(tx);
+    });
   } finally {
     await pool.end();
   }

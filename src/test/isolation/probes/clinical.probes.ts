@@ -19,6 +19,12 @@ import {
 } from "@/lib/clinical/conditions-service";
 import { createExamOrder, listExamOrders, updateExamOrder } from "@/lib/clinical/exam-orders-service";
 import {
+  getExamResultEntry,
+  getExternalExamResultTemplate,
+  recordExamResultValues,
+  recordExternalExamResult,
+} from "@/lib/clinical/exam-result-values-service";
+import {
   createPatientMedication,
   listPatientMedications,
   updatePatientMedication,
@@ -367,6 +373,44 @@ export const CLINICAL_PROBES: readonly ServiceProbe[] = [
         w.actors.doctor,
         w.target.examOrderId,
         { status: "RESULT_RECEIVED", resultSummary: "Sonda" },
+        META,
+      ),
+  },
+  {
+    operation: getExamResultEntry,
+    scenario: "reads the lab result table of the other clinic's exam order",
+    expect: "notFound",
+    run: (w) => getExamResultEntry(w.scope, w.actors.doctor, w.target.examOrderId, META),
+  },
+  {
+    operation: recordExamResultValues,
+    scenario: "records lab values on the other clinic's exam order",
+    expect: "notFound",
+    run: (w) =>
+      recordExamResultValues(
+        w.scope,
+        w.actors.doctor,
+        w.target.examOrderId,
+        { collectedAt: "2026-12-08", values: [{ code: "HEMOGLOBIN", value: 13 }] },
+        META,
+      ),
+  },
+  {
+    operation: getExternalExamResultTemplate,
+    scenario: "reads the external result table for the other clinic's patient",
+    expect: "notFound",
+    run: (w) => getExternalExamResultTemplate(w.scope, w.actors.doctor, w.target.patientId, { examName: "Hemograma Completo" }),
+  },
+  {
+    operation: recordExternalExamResult,
+    scenario: "records an external lab result for the other clinic's patient",
+    expect: "notFound",
+    run: (w) =>
+      recordExternalExamResult(
+        w.scope,
+        w.actors.doctor,
+        w.target.patientId,
+        { examName: unique("Sonda"), collectedAt: "2026-12-08", values: [{ code: "HEMOGLOBIN", value: 13 }] },
         META,
       ),
   },

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { LAB_UNIT_LABELS } from "@/lib/clinical/lab-observation-codes";
 import {
   OBSERVATION_CATEGORIES,
   OBSERVATION_INTERPRETATIONS,
@@ -72,7 +73,13 @@ export const INTERPRETATION_LABELS: Readonly<Record<ObservationInterpretation, s
 };
 
 /** UCUM units as the doctor reads them. */
-const UNIT_LABELS: Readonly<Record<string, string>> = { "mm[Hg]": "mmHg", Cel: "°C", "/min": "/min", "kg/m2": "kg/m²" };
+const UNIT_LABELS: Readonly<Record<string, string>> = {
+  "mm[Hg]": "mmHg",
+  Cel: "°C",
+  "/min": "/min",
+  "kg/m2": "kg/m²",
+  ...LAB_UNIT_LABELS,
+};
 
 export function unitLabel(unit: string | null): string {
   return unit === null ? "" : (UNIT_LABELS[unit] ?? unit);
