@@ -1,6 +1,7 @@
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FlatCompat } from "@eslint/eslintrc";
+import eslintConfigPrettier from "eslint-config-prettier/flat";
 import { ratchetConfig, ratchetsForLint } from "./eslint-rules/index.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -27,6 +28,8 @@ const eslintConfig = [
     ],
   },
   ...compat.extends("next/core-web-vitals", "next/typescript"),
+  // Layout belongs to Prettier (`pnpm format`): turn off the stylistic rules it would fight.
+  eslintConfigPrettier,
   {
     rules: {
       "@typescript-eslint/no-explicit-any": "error",

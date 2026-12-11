@@ -73,6 +73,27 @@ afterEach(() => {
   rmSync(sandbox, { recursive: true, force: true });
 });
 
+describe("pnpm setup:git: blame skips the reformat commits", () => {
+  it("attributes a reformatted line to the commit before the one listed in .git-blame-ignore-revs", () => {
+    writeFileSync(path.join(clone, "code.ts"), "const a=1\n");
+    gitOk("add", "code.ts");
+    gitOk("commit", "-m", "feat: add code");
+    const original = head();
+    writeFileSync(path.join(clone, "code.ts"), "const a = 1;\n");
+    gitOk("commit", "-am", "style: reformat");
+    writeFileSync(path.join(clone, ".git-blame-ignore-revs"), `# style: reformat\n${head()}\n`);
+    gitOk("add", ".git-blame-ignore-revs");
+    gitOk("commit", "-m", "chore: ignore the reformat in blame");
+
+    // The porcelain header starts with the commit the line is attributed to.
+    expect(gitOk("blame", "--porcelain", "code.ts").split(" ")[0]).toBe(original);
+  });
+
+  it("keeps blame working on a commit without .git-blame-ignore-revs", () => {
+    expect(git("blame", "scripts/setup-git.mjs").status).toBe(0);
+  });
+});
+
 describe("pnpm setup:git: protection of production", () => {
   it("refuses a direct commit on production and keeps it on develop", () => {
     gitOk("switch", "production");

@@ -6,14 +6,16 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const script = path.resolve(__dirname, "verify.mjs");
 
-type Phase = "typecheck" | "lint" | "test" | "build";
+const PHASES = ["typecheck", "format:check", "lint", "test", "build"] as const;
+
+type Phase = (typeof PHASES)[number];
 
 let project: string;
 
 /** Writes a package.json whose phase scripts print `output` and exit with `exitCode`. */
 function writePhases(phases: Partial<Record<Phase, { output: readonly string[]; exitCode?: number }>>): void {
   const scripts: Record<string, string> = {};
-  for (const phase of ["typecheck", "lint", "test", "build"] as const) {
+  for (const phase of PHASES) {
     const { output, exitCode } = phases[phase] ?? { output: [] };
     const body = `${JSON.stringify(output)}.forEach((l) => console.log(l)); process.exit(${String(exitCode ?? 0)});`;
     scripts[phase] = `node -e ${JSON.stringify(body)}`;
@@ -81,6 +83,23 @@ describe("pnpm verify", () => {
     expect(existsSync(path.join(project, ".verify", "test.log"))).toBe(false);
   });
 
+  it("fails on unformatted files before linting, naming them", () => {
+    const prettierOutput = [
+      "Checking formatting...",
+      "[warn] src/lib/unformatted.ts",
+      "[warn] Code style issues found in the above file. Run Prettier with --write to fix.",
+    ];
+    writePhases({ "format:check": { output: prettierOutput, exitCode: 1 } });
+
+    const { status, lines } = verify();
+    const output = lines.join("\n");
+
+    expect(status).toBe(1);
+    expect(output).toContain("src/lib/unformatted.ts");
+    expect(output).toContain(".verify/format.log");
+    expect(existsSync(path.join(project, ".verify", "lint.log"))).toBe(false);
+  });
+
   it("prints the whole log of the failing phase under CI", () => {
     const lintOutput = [
       "/repo/src/a.ts",
@@ -103,8 +122,8 @@ describe("pnpm verify", () => {
 
     verify();
 
-    for (const phase of ["typecheck", "lint", "test", "build"]) {
-      expect(existsSync(path.join(project, ".verify", `${phase}.log`))).toBe(true);
+    for (const log of ["typecheck", "format", "lint", "test", "build"]) {
+      expect(existsSync(path.join(project, ".verify", `${log}.log`))).toBe(true);
     }
     expect(readFileSync(path.join(project, ".verify", "test.log"), "utf8")).toContain("module-119.test.ts");
     expect(readFileSync(path.join(project, ".verify", "build.log"), "utf8")).toContain("build line two");

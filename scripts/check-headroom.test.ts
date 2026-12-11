@@ -80,6 +80,39 @@ describe("headroom check", () => {
     expect(checkHeadroom({ CLINICA_RATCHETS_FILE: "ratchets.json" }).status).toBe(0);
   });
 
+  it("measures growth from a reformat commit listed in .git-blame-ignore-revs, not from the merge-base", () => {
+    writeLines("src/near-cap.ts", 575);
+    git("add", ".");
+    git("commit", "-q", "-m", "style: reformat");
+    const reformat = spawnSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).stdout.trim();
+    writeFileSync(path.join(repo, ".git-blame-ignore-revs"), `# style: reformat\n${reformat}\n`);
+    git("add", ".");
+    git("commit", "-q", "-m", "chore: ignore the reformat in blame");
+
+    expect(checkHeadroom({ CLINICA_RATCHETS_FILE: "ratchets.json" }).status).toBe(0);
+
+    writeLines("src/near-cap.ts", 576);
+    const grown = checkHeadroom({ CLINICA_RATCHETS_FILE: "ratchets.json" });
+
+    expect(grown.status).toBe(1);
+    expect(grown.output).toContain("src/near-cap.ts");
+  });
+
+  it("ignores a listed revision that is already in the base branch or unknown", () => {
+    git("checkout", "-q", "develop");
+    writeLines("src/small.ts", 101);
+    git("commit", "-q", "-am", "style: reformat on develop");
+    const onBase = spawnSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).stdout.trim();
+    git("checkout", "-q", "-b", "after-reformat");
+    writeFileSync(path.join(repo, ".git-blame-ignore-revs"), `${onBase}\n${"0".repeat(40)}\n`);
+    writeLines("src/near-cap.ts", 571);
+
+    const { status, output } = checkHeadroom({ CLINICA_RATCHETS_FILE: "ratchets.json" });
+
+    expect(status).toBe(1);
+    expect(output).toContain("src/near-cap.ts grew to 571 lines");
+  });
+
   it("compares with the base branch the environment names, and skips when it does not exist", () => {
     writeLines("src/near-cap.ts", 571);
 

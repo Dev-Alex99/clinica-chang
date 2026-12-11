@@ -8,6 +8,8 @@
  * - Points `core.hooksPath` at the versioned `.githooks/`, which guard `production`
  *   (scripts/production-guard.mjs): no direct commits, and pushes only as a fast-forward or a
  *   merge of `develop`.
+ * - Points `blame.ignoreRevsFile` at `.git-blame-ignore-revs`, so `git blame` skips the
+ *   whole-repo reformat commits listed there (env/04).
  *
  * Linked worktrees share the repository config, so running it once in any checkout covers all of
  * them. Safe to run again. Both paths are relative: git runs merge drivers and hooks from the top
@@ -21,6 +23,8 @@ const SETTINGS = [
   ["merge.ratchets.name", "lint ratchet caps: per-file minimum (scripts/merge-ratchets.mjs)"],
   ["merge.ratchets.driver", "node scripts/merge-ratchets.mjs %A %B"],
   ["core.hooksPath", ".githooks"],
+  // `:(optional)` keeps blame working on commits from before the file existed.
+  ["blame.ignoreRevsFile", ":(optional).git-blame-ignore-revs"],
 ];
 
 try {
@@ -28,7 +32,7 @@ try {
     execFileSync("git", ["config", "--local", key, value], { stdio: ["ignore", "ignore", "pipe"] });
   }
   process.stdout.write(
-    "Registered the `ratchets` merge driver for eslint-rules/ratchets.json and the `production` guard hooks (.githooks/).\n",
+    "Registered the `ratchets` merge driver for eslint-rules/ratchets.json and the `production` guard hooks (.githooks/), and pointed blame at .git-blame-ignore-revs.\n",
   );
 } catch (error) {
   process.stderr.write(`setup-git: ${error instanceof Error ? error.message : String(error)}\n`);

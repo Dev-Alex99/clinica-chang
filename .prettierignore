@@ -1,0 +1,15 @@
+# Prettier also skips everything in .gitignore.
+
+# Generated, or data rather than code: reformatting would only churn them.
+pnpm-lock.yaml
+drizzle/
+docker/cid-ciap-catalog.json
+src/lib/clinical/calculators/who-growth/*.json
+
+# Prose (docs, ADRs, wiki): Prettier re-pads every Markdown table when one cell changes, so a
+# one-word edit would show as a rewrite of the table.
+*.md
+
+# Agent worktrees are full copies of the repo; scratch notes are not code.
+.claude/
+.scratch/

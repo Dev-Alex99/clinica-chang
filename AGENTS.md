@@ -26,7 +26,7 @@ This repository implements **CuraDesk**, a multi-clinic clinical management and 
 Before reporting any task complete, run and confirm exit code `0`:
 
 ```bash
-pnpm verify   # typecheck → lint → test → build
+pnpm verify   # typecheck → format:check → lint → test → build
 ```
 
 `pnpm verify` prints only a short summary (each phase's exit code, duration and the test counts, plus the first error lines of a failing phase) and stops at the first failing phase with its exit code. The full output of each phase is in `.verify/<phase>.log` of the worktree that ran it (git-ignored), so don't redirect it to a shared scratch path; report test counts from your own `.verify/test.log`. With `CI` set, the whole log of the failing phase is printed.

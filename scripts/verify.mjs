@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // @ts-check
 /**
- * `pnpm verify`: the AGENTS.md gate (typecheck → lint → test → build).
+ * `pnpm verify`: the AGENTS.md gate (typecheck → format → lint → test → build).
  *
- * Each phase's full output goes to `.verify/<phase>.log` in the directory the command ran in
+ * Each phase runs its `pnpm run <script>`, and its full output goes to `.verify/<phase>.log` in the directory the command ran in
  * (the worktree root under `pnpm verify`), and only a short summary is printed: phase, exit code,
  * duration, the test counts, and the first error lines of a failing phase. Stops at the first
  * failing phase and exits with its code. Under CI (`CI` set) the whole log of the failing phase
@@ -14,7 +14,14 @@ import { closeSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
-const PHASES = /** @type {const} */ (["typecheck", "lint", "test", "build"]);
+/** Each phase's name (also its log file) and the package script it runs. */
+const PHASES = /** @type {const} */ ([
+  { name: "typecheck", script: "typecheck" },
+  { name: "format", script: "format:check" },
+  { name: "lint", script: "lint" },
+  { name: "test", script: "test" },
+  { name: "build", script: "build" },
+]);
 const LOG_DIR = ".verify";
 const ERROR_EXCERPT_LINES = 20;
 
@@ -42,20 +49,20 @@ function formatDuration(milliseconds) {
 }
 
 /**
- * Runs `pnpm run <phase>` with stdout and stderr written to the phase log. `--silent` keeps
+ * Runs `pnpm run <script>` with stdout and stderr written to the phase log. `--silent` keeps
  * pnpm's own command echo and lifecycle banners out of the log, so it holds only the tool output.
  *
- * @param {string} phase
+ * @param {string} script
  * @param {string} logPath
  * @returns {Promise<number>} the exit code (1 when the process was killed by a signal)
  */
-function runPhase(phase, logPath) {
+function runPhase(script, logPath) {
   const fd = openSync(logPath, "w");
   return new Promise((resolve) => {
-    const child = spawn("pnpm", ["--silent", "run", phase], { cwd: root, stdio: ["ignore", fd, fd] });
+    const child = spawn("pnpm", ["--silent", "run", script], { cwd: root, stdio: ["ignore", fd, fd] });
     child.on("error", (error) => {
       closeSync(fd);
-      process.stderr.write(`verify: could not start ${phase}: ${error.message}\n`);
+      process.stderr.write(`verify: could not start ${script}: ${error.message}\n`);
       resolve(1);
     });
     child.on("close", (code) => {
@@ -111,10 +118,10 @@ async function main() {
   const started = Date.now();
   print(`verify: full logs in ${LOG_DIR}/`);
 
-  for (const phase of PHASES) {
+  for (const { name: phase, script } of PHASES) {
     const logPath = path.join(logDir, `${phase}.log`);
     const phaseStarted = Date.now();
-    const exitCode = await runPhase(phase, logPath);
+    const exitCode = await runPhase(script, logPath);
     const duration = formatDuration(Date.now() - phaseStarted);
     const log = stripAnsi(readFileSync(logPath, "utf8"));
     const lines = log.split("\n");
