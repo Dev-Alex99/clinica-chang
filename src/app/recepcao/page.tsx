@@ -6,6 +6,7 @@ import type { ClinicCatalogDto } from "@/components/recepcao/types";
 import { getClinicCatalog } from "@/lib/appointments/clinic-catalog";
 import { hasAnyRole } from "@/lib/auth/roles";
 import { requireTenantPageContext } from "@/lib/auth/tenant-context";
+import { canRecordReceptionTriage } from "@/lib/triage/triage-service";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,7 @@ export default async function RecepcaoPage({ searchParams }: RecepcaoPageProps) 
   }
 
   const rawCatalog = await getClinicCatalog(tenant.scope, actor);
+  const canRecordTriage = await canRecordReceptionTriage(tenant.scope, actor);
   const initialCatalog: ClinicCatalogDto = {
     specialties: [...rawCatalog.specialties],
     rooms: [...rawCatalog.rooms],
@@ -36,7 +38,12 @@ export default async function RecepcaoPage({ searchParams }: RecepcaoPageProps) 
 
   return (
     <AppShell actor={actor} clinic={tenant.shellClinic} activePath="/recepcao">
-      <RecepcaoWorkspace key={openPatientId ?? "none"} initialCatalog={initialCatalog} openPatientId={openPatientId} />
+      <RecepcaoWorkspace
+        key={openPatientId ?? "none"}
+        initialCatalog={initialCatalog}
+        openPatientId={openPatientId}
+        canRecordTriage={canRecordTriage}
+      />
     </AppShell>
   );
 }

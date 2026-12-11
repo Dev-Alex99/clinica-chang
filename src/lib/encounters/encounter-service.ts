@@ -30,6 +30,7 @@ import {
 import { assertEncounterRecordSigned, EncounterRecordNotSignedError } from "./encounter-finish-guard";
 import { AppointmentNotTodayError, assertAppointmentIsToday } from "./check-in-date-guard";
 import { emitQueueNotification } from "./sse-hub";
+import { lockEncounterTriage } from "@/lib/triage/triage-read";
 import { queryQueueItems } from "./encounter-queue-items";
 import type { EncounterQueueItem } from "./encounter-queue-items";
 
@@ -583,16 +584,13 @@ export async function transitionEncounter(
 
     assertValidEncounterTransition(existing.status, input.targetStatus);
 
-    const timestampPatch: {
-      calledAt?: Date;
-      startedAt?: Date;
-      finishedAt?: Date;
-    } = {};
+    const timestampPatch: { calledAt?: Date; startedAt?: Date; finishedAt?: Date } = {};
 
     if (input.targetStatus === "CALLED") {
       timestampPatch.calledAt = now;
     } else if (input.targetStatus === "IN_PROGRESS") {
       timestampPatch.startedAt = now;
+      await lockEncounterTriage(tx, existing.id, now); // The triage freezes as the consultation starts (spec 03, D3).
     } else if (input.targetStatus === "FINISHED") {
       await assertEncounterRecordSigned(tx, existing);
       timestampPatch.finishedAt = now;

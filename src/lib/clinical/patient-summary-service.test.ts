@@ -207,7 +207,7 @@ describe("getPatientSummary (spec 03, ticket 06)", () => {
 
     expect(summary.patient).toMatchObject({ id: graph.patientId, displayName: "Paciente de Teste", biologicalSex: "FEMALE" });
     expect(summary.patient.ageLabel).toMatch(/^\d+ anos$/);
-    expect(summary.visit).toEqual({ appointmentType: "FOLLOW_UP", receptionNote: "Trouxe exames do laboratório." });
+    expect(summary.visit).toEqual({ appointmentType: "FOLLOW_UP", receptionNote: "Trouxe exames do laboratório.", triage: null });
     expect(summary.medical?.activeProblems).toEqual([
       expect.objectContaining({ code: "I10", description: "Hipertensão arterial" }),
     ]);
@@ -227,7 +227,7 @@ describe("getPatientSummary (spec 03, ticket 06)", () => {
 
     const summary = await getPatientSummary(clinicA.scope, doctor, patientId, { encounterId }, CLIENT_META);
 
-    expect(summary.visit).toEqual({ appointmentType: "WALK_IN", receptionNote: null });
+    expect(summary.visit).toEqual({ appointmentType: "WALK_IN", receptionNote: null, triage: null });
   });
 
   it("gives a psychologist only the date of her own last session, never the medical branch", async () => {

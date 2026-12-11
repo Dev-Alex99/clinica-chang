@@ -41,6 +41,8 @@ export const APP_ROLE_TABLE_PRIVILEGES: ReadonlyMap<string, readonly TablePrivil
   ["clinics", ["SELECT", "UPDATE"]],
   ["consent_terms", READ_WRITE],
   ["document_share_links", READ_WRITE],
+  // Edited while the patient waits, frozen by a trigger once locked; never deleted.
+  ["encounter_triages", ["SELECT", "INSERT", "UPDATE"]],
   ["encounters", READ_WRITE],
   ["exam_orders", READ_WRITE],
   ["internal_referrals", READ_WRITE],

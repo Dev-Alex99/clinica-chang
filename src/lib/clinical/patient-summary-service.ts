@@ -25,6 +25,8 @@ import { formatAgeLabel } from "@/lib/patients/age-label";
 import { patientIdParamSchema } from "@/lib/patients/patient-schemas";
 import { PatientNotFoundError } from "@/lib/patients/patient-service";
 import { withPsychologistScope } from "@/lib/psychology/psychologist-scope";
+import { loadVisitTriage } from "@/lib/triage/triage-read";
+import type { VisitTriage } from "@/lib/triage/triage-read";
 import { assertChartAccess, chartAccessAuditMetadata } from "./chart-access";
 import { selectCurrentMedications } from "./current-medications";
 import type { VitalSignCode, VitalSignSource } from "./vital-sign-codes";
@@ -35,6 +37,8 @@ const RECENT_PENDING_RESULTS = 5;
 export interface PatientSummaryVisit {
   readonly appointmentType: AppointmentType;
   readonly receptionNote: string | null;
+  /** Reception pre-triage of this encounter (spec 03, D3), or `null`. */
+  readonly triage: VisitTriage | null;
 }
 
 export interface PatientSummaryMedical {
@@ -78,7 +82,6 @@ export interface PatientSummaryMedical {
 /**
  * Everything the professional reads about the patient at the top of the workspace, in one request
  * (spec 03, D4). A doctor gets `medical`; a psychologist gets `psychology` and never `medical`.
- * The triage branch of `visit` arrives with ticket 07.
  */
 export interface PatientSummary {
   readonly patient: {
@@ -126,7 +129,11 @@ async function loadVisit(tx: TenantTx, patientId: string, encounterId: string): 
   if (row === undefined) {
     throw new EncounterNotFoundError(encounterId);
   }
-  return { appointmentType: row.appointmentType ?? "WALK_IN", receptionNote: row.receptionNote };
+  return {
+    appointmentType: row.appointmentType ?? "WALK_IN",
+    receptionNote: row.receptionNote,
+    triage: await loadVisitTriage(tx, encounterId),
+  };
 }
 
 async function loadLastMedicalVisit(

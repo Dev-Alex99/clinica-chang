@@ -28,6 +28,7 @@ import type { RequestClientMetadata } from "@/lib/auth/session";
 import { grantChartAccess } from "@/lib/clinical/chart-access-service";
 import { addClinicalRecordAddendum, createClinicalRecord, signClinicalRecord } from "@/lib/clinical/clinical-service";
 import { generateInvitationCode, hashInvitationCode } from "@/lib/invitations/invitation-code";
+import { recordTriage } from "@/lib/triage/triage-service";
 import { hashOnboardingToken } from "@/lib/onboarding/onboarding-service";
 import {
   addPsychologyAddendum,
@@ -403,6 +404,14 @@ export async function buildClinicGraph(clinic: TestClinic): Promise<ClinicGraph>
     }),
   };
 
+  // Reception pre-triage of the medical visit: an encounter_triages row and its TRIAGE measurements.
+  await recordTriage(
+    clinic.scope,
+    actors.secretary,
+    visit.encounterId,
+    { chiefComplaint: `Motivo ${tag}`, vitalSigns: { heartRate: 80 } },
+    GRAPH_CLIENT_META,
+  );
   const record = await createClinicalRecord(
     clinic.scope,
     actors.doctor,

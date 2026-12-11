@@ -125,6 +125,30 @@ describe("clinic settings: each clinic edits only its own legal and contact data
     expect((await getClinicSettings(clinicB.scope, adminB)).verificationPrefix).toBe(prefixOfB);
   });
 
+  it("turns reception pre-triage off and on, enabled by default, keeping it when the form omits it", async () => {
+    const prefix = (await getClinicSettings(clinicA.scope, adminA)).verificationPrefix;
+    expect((await getClinicSettings(clinicA.scope, adminA)).receptionPreTriageEnabled).toBe(true);
+
+    const disabled = await updateClinicSettings(
+      clinicA.scope,
+      adminA,
+      settingsInput({ verificationPrefix: prefix, receptionPreTriageEnabled: false }),
+      clientMeta,
+    );
+    expect(disabled.receptionPreTriageEnabled).toBe(false);
+    const kept = await updateClinicSettings(clinicA.scope, adminA, settingsInput({ verificationPrefix: prefix }), clientMeta);
+    expect(kept.receptionPreTriageEnabled).toBe(false);
+    expect((await getClinicSettings(clinicB.scope, adminB)).receptionPreTriageEnabled).toBe(true);
+
+    const enabled = await updateClinicSettings(
+      clinicA.scope,
+      adminA,
+      settingsInput({ verificationPrefix: prefix, receptionPreTriageEnabled: true }),
+      clientMeta,
+    );
+    expect(enabled.receptionPreTriageEnabled).toBe(true);
+  });
+
   it("lets the reception read but not edit, and keeps doctors out", async () => {
     expect((await getClinicSettings(clinicA.scope, secretaryA)).clinicId).toBe(clinicA.clinicId);
     await expect(getClinicSettings(clinicA.scope, doctorA)).rejects.toBeInstanceOf(AuthorizationError);

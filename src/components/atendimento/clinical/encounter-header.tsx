@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import type { EncounterStatus } from "@/db/schema/enums";
 import { QUEUE_VISIT_TYPE_LABELS } from "@/components/shared/queue-visit-facts";
 import { subscribePatientSafetyChanged } from "@/lib/client/patient-safety";
+import { VitalFlagChips } from "@/components/shared/triage/vital-flag-chips";
 import { AllergiesBanner } from "./allergies-banner";
 import { EncounterStatusBadge } from "./encounter-status-badge";
 import { PatientSummaryPanel } from "./patient-summary-panel";
@@ -120,6 +121,12 @@ export function EncounterHeader({
               )}
               {visit !== null && visit.receptionNote !== null && (
                 <span className="italic text-[#263547]/80">{visit.receptionNote}</span>
+              )}
+              {visit !== null && visit.triage !== null && (
+                <span className="inline-flex flex-wrap items-center gap-1.5 text-[#263547]">
+                  <span className="font-semibold">{`Motivo (triagem): ${visit.triage.chiefComplaint}`}</span>
+                  <VitalFlagChips flags={visit.triage.flags} />
+                </span>
               )}
             </div>
           </div>

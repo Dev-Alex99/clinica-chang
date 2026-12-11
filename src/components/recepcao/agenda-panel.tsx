@@ -1310,7 +1310,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
               </button>
             )}
 
-            {isConfirmed && (
+            {isConfirmed && getDatePartBahia(appt.scheduledStart) === todayIso && (
               <>
                 <label htmlFor={`slot-prio-${appt.id}`} className="sr-only">
                   Prioridade de check-in
@@ -2153,7 +2153,7 @@ export function AgendaPanel({ catalog, onCheckedIn }: AgendaPanelProps) {
                       </div>
                     )}
 
-                    {isConfirmed && (
+                    {isConfirmed && getDatePartBahia(appointment.scheduledStart) === todayIso && (
                       <div className="flex flex-wrap items-center gap-1.5 lg:shrink-0">
                         <label
                           htmlFor={`priority-${appointment.id}`}

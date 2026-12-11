@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { char, check, pgTable, text, timestamp, uuid, varchar } from "drizzle-orm/pg-core";
+import { boolean, char, check, pgTable, text, timestamp, uuid, varchar } from "drizzle-orm/pg-core";
 import { generateUuidV7 } from "../uuid";
 import { clinicStatusEnum } from "./enums";
 
@@ -32,6 +32,8 @@ export const clinics = pgTable(
     status: clinicStatusEnum("status").notNull().default("ACTIVE"),
     /** Stored for the future; every computation still uses `APP_TIMEZONE`. */
     timezone: varchar("timezone", { length: 64 }).notNull().default("America/Bahia"),
+    /** Whether reception may record pre-triage (docs/03); doctors always may (spec 03, D3). */
+    receptionPreTriageEnabled: boolean("reception_pre_triage_enabled").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },

@@ -144,6 +144,8 @@ flowchart LR
 | `POST` | `/encounters/:id/finish` | `DOCTOR`, `PSYCHOLOGIST` | Cambia estado a `FINISHED` y registra `finished_at`. |
 | `POST` | `/encounters/:id/no-show` | `SECRETARY`, `DOCTOR`, `PSYCHOLOGIST` | Marca paciente ausente tras llamado. |
 | `PATCH` | `/encounters/:id/reassign-room` | `SECRETARY`, `DOCTOR`, `PSYCHOLOGIST` | Reasigna *consultório* o prioridad en caliente (requiere `version`). |
+| `GET` | `/encounters/:id/triage` | `DOCTOR`, `SECRETARY` (si `reception_pre_triage_enabled`) | Pré-triagem del atendimento: `{ triage, asksHeadCircumference }`, con los valores vigentes y los avisos `VitalFlag`. Audita `TRIAGE_VIEWED` si existe. Psicología: `422 TRIAGE_NOT_AVAILABLE`. Fuera de la ventana de recepción (un atendimento con check-in hoy aún `WAITING` o `CALLED`), la triaje es parte del prontuario: exige acceso según el ADR 0003 (`403 CHART_ACCESS_REASON_REQUIRED`) y la auditoría lleva `accessBasis`; lo mismo vale para `PUT` en un atendimento de otro día. |
+| `PUT` | `/encounters/:id/triage` | `DOCTOR`, `SECRETARY` (si `reception_pre_triage_enabled`) | Crea o actualiza la triaje (`{ chiefComplaint, vitalSigns }`) con el paciente `WAITING` o `CALLED`; si no, `409 TRIAGE_LOCKED`. `vitalSigns` es el formulario completo: un valor cambiado es una medición nueva con `supersedes_id` y uno ausente se retira (fila sin valor que lo sustituye); sin `vitalSigns`, los valores no cambian. Audita `TRIAGE_RECORDED` o `TRIAGE_UPDATED` (solo recuentos) y emite el evento SSE `TRIAGE_RECORDED`, solo con identificadores. |
 
 #### E. Prontuário Médico (`Clinical Records` — CFM)
 | Método | Endpoint | Roles | Descripción |

@@ -90,6 +90,8 @@ export const updateClinicSettingsSchema = z.object({
     .trim()
     .transform((value) => value.toUpperCase())
     .pipe(z.string().regex(/^[A-Z]{2,4}$/, "O prefixo de verificação deve ter de 2 a 4 letras.")),
+  /** Reception may record pre-triage (docs/03, spec 03 D3). Omitted, the saved value stays. */
+  receptionPreTriageEnabled: z.boolean().optional(),
 });
 
 export type UpdateClinicSettingsInput = z.input<typeof updateClinicSettingsSchema>;
@@ -111,6 +113,7 @@ export interface ClinicSettings {
   readonly phone: string | null;
   readonly email: string | null;
   readonly verificationPrefix: string;
+  readonly receptionPreTriageEnabled: boolean;
   readonly updatedAt: Date;
 }
 
@@ -143,6 +146,7 @@ function toClinicSettings(row: Clinic): ClinicSettings {
     phone: row.phone,
     email: row.email,
     verificationPrefix: row.verificationPrefix,
+    receptionPreTriageEnabled: row.receptionPreTriageEnabled,
     updatedAt: row.updatedAt,
   };
 }
@@ -249,6 +253,7 @@ export async function updateClinicSettings(
             "city",
             "verificationPrefix",
             ...optionalFields.filter((field) => parsed[field] !== null),
+            ...(parsed.receptionPreTriageEnabled === undefined ? [] : ["receptionPreTriageEnabled"]),
           ],
         },
       });

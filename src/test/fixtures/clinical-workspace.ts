@@ -99,7 +99,7 @@ export function patientSummary(overrides: {
 } = {}): PatientSummaryDto & { readonly medical: PatientSummaryMedicalDto } {
   return {
     patient: { id: PATIENT_ID, displayName: "Maria da Silva", ageLabel: "46 anos", biologicalSex: "FEMALE" },
-    visit: overrides.visit ?? { appointmentType: "WALK_IN", receptionNote: null },
+    visit: overrides.visit ?? { appointmentType: "WALK_IN", receptionNote: null, triage: null },
     medical: {
       lastVisit: null,
       lastVitals: [],

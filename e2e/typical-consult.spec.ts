@@ -11,6 +11,7 @@ const DOCTOR_NAME = "Dra. Mariana Oliveira";
 // A seeded adult with no encounter waiting today, so reception checks him in without an appointment.
 const PATIENT_NAME = "Marcos Vinícius Santana";
 const NORMAL_EXAM = "BEG, corado, hidratado. Exame neurológico sem alterações.";
+const CHIEF_COMPLAINT = "Cefaleia há 3 dias";
 
 /**
  * Doctor-first success metric (spec 03, "Métricas de éxito"): the doctor's actions in a typical
@@ -19,8 +20,8 @@ const NORMAL_EXAM = "BEG, corado, hidratado. Exame neurológico sem alterações
  * scenario to the new path, and ticket 18 turns the target into an assertion.
  */
 test("typical Clínica Geral consult: the doctor's action count from call to signature", async ({ browser }) => {
+  const reception = await signIn(browser, SECRETARY);
   await test.step("the secretary checks the patient in for Clínica Geral", async () => {
-    const reception = await signIn(browser, SECRETARY);
     await reception.getByRole("button", { name: "Check-in Avulso" }).click();
     const walkIn = reception.getByRole("dialog");
     await walkIn.getByLabel("Paciente *").fill(PATIENT_NAME);
@@ -30,6 +31,22 @@ test("typical Clínica Geral consult: the doctor's action count from call to sig
     await walkIn.getByLabel("Consultório / Sala *").selectOption({ label: "Consultório 2" });
     await walkIn.getByRole("button", { name: "Confirmar Check-in" }).click();
     await expect(walkIn).toBeHidden();
+  });
+
+  await test.step("the secretary records the triage from the queue row with Alt+T and saves with Ctrl+Enter", async () => {
+    const row = reception.getByRole("article", { name: new RegExp(PATIENT_NAME) });
+    await row.focus();
+    await row.press("Alt+t");
+    const form = reception.getByRole("dialog", { name: `Triagem — ${PATIENT_NAME}` });
+    await form.getByLabel("Motivo da consulta (relato na recepção)").fill(CHIEF_COMPLAINT);
+    await form.getByLabel("PA Sistólica (mmHg)").fill("128");
+    await form.getByLabel("PA Diastólica (mmHg)").fill("82");
+    await form.getByLabel("FC (bpm)").fill("74");
+    await form.getByLabel("Peso (kg)").fill("81,5");
+    await form.getByLabel("Altura (cm)").fill("176");
+    await form.getByLabel("Altura (cm)").press("Control+Enter");
+    await expect(form).toBeHidden();
+    await expect(row).toContainText("Triagem ✓");
     await reception.context().close();
   });
 
@@ -49,14 +66,14 @@ test("typical Clínica Geral consult: the doctor's action count from call to sig
 
   const actions = new ActionCounter();
 
-  await test.step("the doctor calls the patient, starts the encounter and opens the chart", async () => {
-    await actions.click(
-      doctor
-        .getByRole("region", { name: "Próximos na Fila" })
-        .getByRole("listitem")
-        .filter({ hasText: PATIENT_NAME })
-        .getByRole("button", { name: "Chamar" }),
-    );
+  await test.step("the doctor sees the triage on the queue row, calls the patient, starts and opens the chart", async () => {
+    const waiting = doctor
+      .getByRole("region", { name: "Próximos na Fila" })
+      .getByRole("listitem")
+      .filter({ hasText: PATIENT_NAME });
+    await expect(waiting).toContainText("Triagem ✓");
+    await expect(waiting).toContainText(CHIEF_COMPLAINT);
+    await actions.click(waiting.getByRole("button", { name: "Chamar" }));
     const current = doctor
       .getByRole("region", { name: "Atendimento Atual" })
       .getByRole("article")
@@ -67,12 +84,13 @@ test("typical Clínica Geral consult: the doctor's action count from call to sig
     await expect(doctor.getByRole("heading", { level: 1, name: PATIENT_NAME })).toBeVisible();
   });
 
-  await test.step("the doctor records the vital signs", async () => {
-    await actions.fill(doctor.getByLabel("PA Sistólica (mmHg)"), "128");
-    await actions.fill(doctor.getByLabel("PA Diastólica (mmHg)"), "82");
-    await actions.fill(doctor.getByLabel("FC (bpm)"), "74");
-    await actions.fill(doctor.getByLabel("Peso (kg)"), "81.5");
-    await actions.fill(doctor.getByLabel("Altura (cm)"), "176");
+  await test.step("the doctor brings the reception triage into the prontuário", async () => {
+    await expect(doctor.getByText(`Motivo (triagem): ${CHIEF_COMPLAINT}`)).toBeVisible();
+    const triage = doctor.getByRole("region", { name: "Triagem da recepção" });
+    await expect(triage).toContainText(/Coletado na recepção às \d{2}:\d{2} por /);
+    await actions.click(triage.getByRole("button", { name: "Usar no prontuário" }));
+    await expect(doctor.getByLabel("PA Sistólica (mmHg)")).toHaveValue("128");
+    await expect(doctor.getByLabel("Peso (kg)")).toHaveValue("81.5");
   });
 
   await test.step("the doctor writes S and expands the normal-exam snippet in O", async () => {

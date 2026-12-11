@@ -4,6 +4,8 @@ import { appointments, encounters, patients, professionals, rooms, specialties, 
 import type { AppointmentType, EncounterPriority, EncounterStatus } from "@/db/schema/enums";
 import type { TenantTx } from "@/db/tenant-scope";
 import { formatAgeLabel } from "@/lib/patients/age-label";
+import { selectQueueTriages } from "@/lib/triage/triage-read";
+import type { QueueTriage } from "@/lib/triage/triage-read";
 
 /** The reception note as a queue row shows it (spec 03, D4); the summary keeps it whole. */
 export const QUEUE_RECEPTION_NOTE_MAX_LENGTH = 140;
@@ -19,6 +21,8 @@ export interface EncounterQueueItem {
   readonly appointmentType: AppointmentType;
   /** The appointment's reception note, cut to {@link QUEUE_RECEPTION_NOTE_MAX_LENGTH} characters. */
   readonly receptionNote: string | null;
+  /** Reception pre-triage: first line of the complaint and the flags; always `null` for Psychology. */
+  readonly triage: QueueTriage | null;
   readonly professionalId: string;
   readonly professionalName: string;
   readonly specialtyId: string;
@@ -64,6 +68,7 @@ export async function queryQueueItems(dbOrTx: TenantTx, where: SQL | undefined):
       professionalName: users.fullName,
       specialtyCode: specialties.code,
       specialtyName: specialties.namePt,
+      specialtyDomain: specialties.recordDomain,
       roomCode: rooms.code,
       roomName: rooms.namePt,
     })
@@ -75,6 +80,10 @@ export async function queryQueueItems(dbOrTx: TenantTx, where: SQL | undefined):
     .innerJoin(rooms, eq(encounters.roomId, rooms.id))
     .leftJoin(appointments, eq(encounters.appointmentId, appointments.id))
     .where(where);
+  const triages = await selectQueueTriages(
+    dbOrTx,
+    rows.filter((row) => row.specialtyDomain === "MEDICAL").map((row) => row.encounter.id),
+  );
 
   return rows.map(({ encounter, ...row }) => ({
     id: encounter.id,
@@ -87,6 +96,10 @@ export async function queryQueueItems(dbOrTx: TenantTx, where: SQL | undefined):
     patientAgeLabel: formatAgeLabel(row.patientBirthDate, now),
     appointmentType: row.appointmentType ?? "WALK_IN",
     receptionNote: truncateReceptionNote(row.receptionNote),
+    triage:
+      row.specialtyDomain === "MEDICAL"
+        ? (triages.get(encounter.id) ?? { recorded: false, chiefComplaintPreview: null, flags: [] })
+        : null,
     professionalId: encounter.professionalId,
     professionalName: row.professionalName,
     specialtyId: encounter.specialtyId,

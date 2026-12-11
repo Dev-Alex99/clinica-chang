@@ -19,6 +19,7 @@ const SETTINGS = {
   phone: null,
   email: null,
   verificationPrefix: "CC",
+  receptionPreTriageEnabled: true,
   updatedAt: "2026-12-10T12:00:00.000Z",
 };
 
@@ -69,6 +70,20 @@ describe("ClinicSettingsPanel", () => {
       expect.objectContaining({ addressStreet: "Rua Roque Reinaldo", addressNumber: "12", addressUf: "BA", cnes: "" }),
     ]);
     expect(onSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets the admin turn off reception pre-triage", async () => {
+    const api = stubSettingsApi();
+    const user = userEvent.setup();
+    render(<ClinicSettingsPanel refreshKey={0} onSaved={() => undefined} />);
+
+    const toggle = await screen.findByRole("checkbox", { name: "A recepção registra a triagem (motivo e sinais vitais)" });
+    expect(toggle).toHaveProperty("checked", true);
+    await user.click(toggle);
+    await user.click(screen.getByRole("button", { name: "Salvar dados da clínica" }));
+
+    await screen.findByText("Dados atualizados — os novos PDFs já usarão estas informações.");
+    expect(api.patches).toEqual([expect.objectContaining({ receptionPreTriageEnabled: false })]);
   });
 
   it("shows the server's refusal of a verification prefix another clinic uses", async () => {

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { APPOINTMENT_TYPES } from "@/db/schema/enums";
+import { queueTriageSchema } from "@/components/shared/triage/triage-api";
 
 /** The doctor's queue as `GET /api/v1/encounters` and the queue SSE stream serialize it. */
 export const encounterPrioritySchema = z.enum(["NORMAL", "PRIORITY_LEGAL", "URGENT"]);
@@ -23,6 +24,7 @@ export const encounterQueueItemSchema = z.object({
   patientAgeLabel: z.string().min(1),
   appointmentType: z.enum(APPOINTMENT_TYPES),
   receptionNote: z.string().nullable(),
+  triage: queueTriageSchema,
   professionalId: z.string().uuid(),
   professionalName: z.string().min(1),
   specialtyId: z.string().uuid(),
@@ -61,7 +63,7 @@ export const apiErrorResponseSchema = z.object({
 });
 
 export const sseEventPayloadSchema = z.object({
-  type: z.enum(["ENCOUNTER_CREATED", "ENCOUNTER_UPDATED", "ENCOUNTER_REASSIGNED"]),
+  type: z.enum(["ENCOUNTER_CREATED", "ENCOUNTER_UPDATED", "ENCOUNTER_REASSIGNED", "TRIAGE_RECORDED"]),
   encounterId: z.string().uuid(),
   professionalId: z.string().uuid(),
   previousProfessionalId: z.string().uuid().optional(),
