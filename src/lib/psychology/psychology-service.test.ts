@@ -19,6 +19,7 @@ import {
   signPsychologyRecord,
   updatePsychologyRecord,
 } from "./psychology-service";
+import { grantChartAccess } from "@/lib/clinical/chart-access-service";
 
 const CLIENT_META: RequestClientMetadata = {
   ipAddress: "127.0.0.1",
@@ -359,7 +360,8 @@ describe("psychology-service integration tests (clinica_chang_test)", () => {
     }
 
     // Different PSYCHOLOGIST (active CRP, but NOT the owner of ownedRecord)
-    // 1. Listing returns zero records belonging to ownerPsychActor
+    // 1. Listing (opened with a reason, spec 03 D5) returns zero records belonging to ownerPsychActor
+    await grantChartAccess(scope, otherPsychActor, { patientId, reasonCode: "CARE_COORDINATION" }, CLIENT_META);
     const otherList = await listPatientPsychologyRecords(
       scope,
       otherPsychActor,

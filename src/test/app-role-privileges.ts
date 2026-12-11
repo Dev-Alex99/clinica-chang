@@ -28,6 +28,7 @@ export const APP_ROLE_TABLE_PRIVILEGES: ReadonlyMap<string, readonly TablePrivil
   ["appointments", READ_WRITE],
   ["attachments", READ_WRITE],
   ["audit_logs", APPEND_ONLY],
+  ["chart_access_grants", APPEND_ONLY],
   ["ciap2_codes", READ_ONLY],
   ["cid10_codes", READ_ONLY],
   ["clinic_invitations", READ_WRITE],

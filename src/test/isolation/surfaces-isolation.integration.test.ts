@@ -19,6 +19,7 @@ import { checkInEncounter } from "@/lib/encounters/encounter-service";
 import { QueueSseHub } from "@/lib/encounters/sse-hub";
 import type { QueueEventPayload } from "@/lib/encounters/sse-hub";
 import { validateOnboardingToken } from "@/lib/onboarding/onboarding-service";
+import { PatientNotFoundError } from "@/lib/patients/patient-service";
 import { getTvDeviceByToken } from "@/lib/painel/tv-device-service";
 import {
   createPsychologyRecord,
@@ -344,13 +345,9 @@ describe("cross-tenant isolation: tokens, queue events and psychology (clinica_c
       expect(await readAs(graphB, shared.inB, sharedRecordB)).toBe("read");
       expect(await readAs(graphB, shared.inB, sharedRecordA)).toBe("not found");
       expect(await readAs(graphA, shared.inA, sharedRecordB)).toBe("not found");
-      const listedInB = await listPatientPsychologyRecords(
-        graphB.clinic.scope,
-        shared.inB,
-        graphA.ids.patientId,
-        META,
-      );
-      expect(listedInB).toEqual([]);
+      await expect(
+        listPatientPsychologyRecords(graphB.clinic.scope, shared.inB, graphA.ids.patientId, META),
+      ).rejects.toBeInstanceOf(PatientNotFoundError);
     });
 
     it("answers another clinic's record as not found, never as forbidden, whoever owns it", async () => {

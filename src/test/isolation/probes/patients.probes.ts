@@ -72,7 +72,7 @@ export const PATIENT_PROBES: readonly ServiceProbe[] = [
   {
     operation: listPatientPsychologyRecords,
     scenario: "lists the psychology records of the other clinic's patient",
-    expect: "noLeak",
+    expect: "notFound",
     run: (w) => listPatientPsychologyRecords(w.scope, w.actors.psychologist, w.target.patientId, META),
   },
   {

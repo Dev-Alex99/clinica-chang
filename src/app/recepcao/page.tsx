@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { AppShell } from "@/components/layout/app-shell";
 import { RecepcaoWorkspace } from "@/components/recepcao/recepcao-workspace";
 import type { ClinicCatalogDto } from "@/components/recepcao/types";
@@ -8,7 +9,14 @@ import { requireTenantPageContext } from "@/lib/auth/tenant-context";
 
 export const dynamic = "force-dynamic";
 
-export default async function RecepcaoPage() {
+interface RecepcaoPageProps {
+  readonly searchParams: Promise<{ readonly paciente?: string | readonly string[] }>;
+}
+
+export default async function RecepcaoPage({ searchParams }: RecepcaoPageProps) {
+  // `?paciente=<id>` (the patient search, spec 03 D5) opens that patient's record.
+  const requested = z.string().uuid().safeParse((await searchParams).paciente);
+  const openPatientId = requested.success ? requested.data : null;
   const tenant = await requireTenantPageContext();
   const { actor } = tenant;
 
@@ -28,7 +36,7 @@ export default async function RecepcaoPage() {
 
   return (
     <AppShell actor={actor} clinic={tenant.shellClinic} activePath="/recepcao">
-      <RecepcaoWorkspace initialCatalog={initialCatalog} />
+      <RecepcaoWorkspace key={openPatientId ?? "none"} initialCatalog={initialCatalog} openPatientId={openPatientId} />
     </AppShell>
   );
 }

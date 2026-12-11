@@ -1,15 +1,12 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
-import {
-  encounters,
-  psychologyRecordAddendums,
-  psychologyRecords,
-} from "@/db/schema";
+import { encounters, psychologyRecordAddendums, psychologyRecords } from "@/db/schema";
 import type { PsychologyRecord, PsychologyRecordAddendum } from "@/db/schema";
 import type { TenantScope } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { assertPsychologyRecordAccess } from "@/lib/auth/rbac";
+import { assertPatientChartAccess, chartAccessAuditMetadata } from "@/lib/clinical/chart-access";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import {
@@ -287,6 +284,8 @@ export async function listPatientPsychologyRecords(
   });
 
   return runAsPsychologist(scope, psychologistId, async (tx) => {
+    // Chart access (spec 03, D5) opens only her own sessions: the query and RLS stay owner-only.
+    const access = await assertPatientChartAccess(tx, actor, patientId);
     const rows = await tx
       .select()
       .from(psychologyRecords)
@@ -340,9 +339,7 @@ export async function listPatientPsychologyRecords(
       patientId,
       ipAddress: clientMeta?.ipAddress ?? null,
       userAgent: clientMeta?.userAgent ?? null,
-      metadata: {
-        recordCount: items.length,
-      },
+      metadata: { recordCount: items.length, ...chartAccessAuditMetadata(access) },
     });
 
     return items;

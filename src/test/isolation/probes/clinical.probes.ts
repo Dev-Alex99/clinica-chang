@@ -22,6 +22,7 @@ import {
   listPatientMedications,
   updatePatientMedication,
 } from "@/lib/clinical/medications-service";
+import { getChartAccessStatus, grantChartAccess } from "@/lib/clinical/chart-access-service";
 import { getPatientSummary } from "@/lib/clinical/patient-summary-service";
 import { promoteRecordCodeToProblem } from "@/lib/clinical/promote-condition-service";
 import { listLatestVitalSigns } from "@/lib/clinical/vital-signs-service";
@@ -122,6 +123,19 @@ export const CLINICAL_PROBES: readonly ServiceProbe[] = [
       getPatientSummary(w.scope, w.actors.doctor, w.target.patientId, { encounterId: w.target.encounterId }, META),
   },
   {
+    operation: grantChartAccess,
+    scenario: "opens the chart of the other clinic's patient with a reason",
+    expect: "notFound",
+    run: (w) =>
+      grantChartAccess(w.scope, w.actors.doctor, { patientId: w.target.patientId, reasonCode: "CONTINUITY_OF_CARE" }, META),
+  },
+  {
+    operation: getChartAccessStatus,
+    scenario: "asks where the search sends the doctor for the other clinic's patient",
+    expect: "notFound",
+    run: (w) => getChartAccessStatus(w.scope, w.actors.doctor, w.target.patientId),
+  },
+  {
     operation: searchClinicalCodes,
     scenario: "searches the shared CID-10 catalogue",
     expect: "noLeak",
@@ -137,7 +151,7 @@ export const CLINICAL_PROBES: readonly ServiceProbe[] = [
   {
     operation: listClinicalRecords,
     scenario: "lists the records of the other clinic's patient",
-    expect: "noLeak",
+    expect: "notFound",
     run: (w) => listClinicalRecords(w.scope, w.actors.doctor, { patientId: w.target.patientId }, META),
   },
   {

@@ -25,6 +25,7 @@ import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { grantChartAccess } from "@/lib/clinical/chart-access-service";
 import { addClinicalRecordAddendum, createClinicalRecord, signClinicalRecord } from "@/lib/clinical/clinical-service";
 import { generateInvitationCode, hashInvitationCode } from "@/lib/invitations/invitation-code";
 import { hashOnboardingToken } from "@/lib/onboarding/onboarding-service";
@@ -415,6 +416,13 @@ export async function buildClinicGraph(clinic: TestClinic): Promise<ClinicGraph>
     GRAPH_CLIENT_META,
   );
   await signClinicalRecord(clinic.scope, actors.doctor, record.id, GRAPH_CLIENT_META);
+  // A reasoned chart access (spec 03, D5): the clinic's chart_access_grants row.
+  await grantChartAccess(
+    clinic.scope,
+    actors.psychologist,
+    { patientId: chart.patientId, reasonCode: "CARE_COORDINATION" },
+    GRAPH_CLIENT_META,
+  );
   await addClinicalRecordAddendum(
     clinic.scope,
     actors.doctor,

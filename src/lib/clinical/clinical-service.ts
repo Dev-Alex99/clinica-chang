@@ -11,10 +11,7 @@ import {
   specialties,
   users,
 } from "@/db/schema";
-import type {
-  ClinicalRecord,
-  ClinicalRecordAddendum,
-} from "@/db/schema";
+import type { ClinicalRecord, ClinicalRecordAddendum } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
@@ -22,6 +19,7 @@ import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { EncounterNotFoundError } from "@/lib/encounters/encounter-service";
+import { assertPatientChartAccess, chartAccessAuditMetadata } from "./chart-access";
 import {
   clinicalRecordIdParamSchema,
   createAddendumSchema,
@@ -46,12 +44,7 @@ import { assertPayloadMatchesEncounterForm, parsePersistedSpecialtyPayload } fro
 import { schemaVersionKeyFor } from "./specialty-form-key";
 import { recordConsultationVitalSigns } from "./vital-signs-service";
 
-export {
-  ClinicalRecordImmutableError,
-  ClinicalRecordNotFoundError,
-  ClinicalRecordStaleError,
-  ClinicalValidationError,
-};
+export { ClinicalRecordImmutableError, ClinicalRecordNotFoundError, ClinicalRecordStaleError, ClinicalValidationError };
 
 export interface ProfessionalSummary {
   readonly id: string;
@@ -373,6 +366,8 @@ export async function listClinicalRecords(
 
   const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
   return scope.run(async (tx) => {
+    // The history of a patient needs chart access (spec 03, D5); a patient of another clinic is 404.
+    const access = filters.patientId === undefined ? null : await assertPatientChartAccess(tx, actor, filters.patientId);
     const items = await hydrateClinicalRecords(tx, whereClause, {
       limit: filters.limit,
       offset: filters.offset,
@@ -395,6 +390,7 @@ export async function listClinicalRecords(
         resultCount: items.length,
         hasPatientFilter: filters.patientId !== undefined,
         hasEncounterFilter: filters.encounterId !== undefined,
+        ...chartAccessAuditMetadata(access),
       },
     });
 

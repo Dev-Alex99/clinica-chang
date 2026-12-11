@@ -104,9 +104,9 @@ describe("The medical record of one clinic is invisible to every other clinic", 
         CLIENT_META,
       ),
     ).rejects.toBeInstanceOf(ClinicalRecordNotFoundError);
-    expect(
-      await listClinicalRecords(clinicB.scope, doctorOfB, { patientId: graphA.patientId }, CLIENT_META),
-    ).toEqual([]);
+    await expect(
+      listClinicalRecords(clinicB.scope, doctorOfB, { patientId: graphA.patientId }, CLIENT_META),
+    ).rejects.toBeInstanceOf(PatientNotFoundError);
 
     expect(await recordRow(recordId)).toEqual(before);
     const addendums = await databases.owner

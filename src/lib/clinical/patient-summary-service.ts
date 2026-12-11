@@ -25,7 +25,7 @@ import { formatAgeLabel } from "@/lib/patients/age-label";
 import { patientIdParamSchema } from "@/lib/patients/patient-schemas";
 import { PatientNotFoundError } from "@/lib/patients/patient-service";
 import { withPsychologistScope } from "@/lib/psychology/psychologist-scope";
-import { assertChartAccess } from "./chart-access";
+import { assertChartAccess, chartAccessAuditMetadata } from "./chart-access";
 import { selectCurrentMedications } from "./current-medications";
 import type { VitalSignCode, VitalSignSource } from "./vital-sign-codes";
 import { selectLatestVitalSigns } from "./vital-signs-service";
@@ -250,7 +250,7 @@ async function loadPsychologyBranch(
 
 /**
  * The patient summary of the workspace header (spec 03, D4). Requires chart access (today's
- * assigned encounter until ticket 09 adds reasoned grants); ADMIN and SECRETARY get 403, a
+ * assigned encounter or a reasoned grant, `resolveChartAccess`); ADMIN and SECRETARY get 403, a
  * patient of another clinic 404. Audits `PATIENT_SUMMARY_VIEWED` once, with ids and codes only.
  */
 export async function getPatientSummary(
@@ -279,7 +279,7 @@ export async function getPatientSummary(
     if (patient === undefined) {
       throw new PatientNotFoundError(patientId);
     }
-    const accessBasis = await assertChartAccess(tx, actor, patientId);
+    const access = await assertChartAccess(tx, actor, patientId);
     const visit = encounterId === undefined ? null : await loadVisit(tx, patientId, encounterId);
 
     await recordAuditEvent(tx, {
@@ -291,7 +291,7 @@ export async function getPatientSummary(
       patientId,
       ipAddress: clientMeta?.ipAddress ?? null,
       userAgent: clientMeta?.userAgent ?? null,
-      metadata: { accessBasis, variant },
+      metadata: { ...chartAccessAuditMetadata(access), variant },
     });
 
     const socialName = patient.socialName?.trim() ?? "";

@@ -14,6 +14,8 @@ export const SHORTCUT_CONTEXT_LABELS: Readonly<Record<ShortcutContext, string>> 
 
 export type ShortcutId =
   | "help"
+  | "patientSearch"
+  | "patientSearchSlash"
   | "callNext"
   | "saveDraft"
   | "focusSubjective"
@@ -54,6 +56,8 @@ export interface ShortcutDefinition {
 
 export const SHORTCUTS: readonly ShortcutDefinition[] = [
   { id: "help", context: "GLOBAL", chords: [{ key: "?" }], keys: "?", description: "Mostrar os atalhos do teclado", inFields: false },
+  { id: "patientSearch", context: "GLOBAL", chords: [{ code: "KeyK", mod: true }], keys: "Ctrl+K", description: "Buscar paciente", inFields: true },
+  { id: "patientSearchSlash", context: "GLOBAL", chords: [{ key: "/" }], keys: "/", description: "Abrir a busca de pacientes, fora de campos de texto", inFields: false },
   { id: "callNext", context: "HOME", chords: [{ code: "KeyC", alt: true }], keys: "Alt+C", description: "Chamar o próximo paciente", inFields: false },
   { id: "saveDraft", context: "WORKSPACE", chords: [{ code: "KeyS", mod: true }], keys: "Ctrl+S", description: "Salvar rascunho", inFields: true },
   { id: "focusSubjective", context: "WORKSPACE", chords: [{ code: "Digit1", alt: true }], keys: "Alt+1", description: "Ir para S — Subjetivo", inFields: true },

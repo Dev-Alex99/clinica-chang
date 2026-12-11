@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { ZodError } from "zod";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
+import { ChartAccessReasonRequiredError } from "@/lib/clinical/chart-access";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
 import {
@@ -17,6 +18,7 @@ import {
 } from "@/lib/clinical/clinical-service";
 import { EncounterNotFoundError } from "@/lib/encounters/encounter-service";
 import { logger } from "@/lib/logger";
+import { PatientNotFoundError } from "@/lib/patients/patient-service";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -56,6 +58,8 @@ function handleClinicalRecordsRouteError(
 
   if (
     error instanceof ClinicalRecordNotFoundError ||
+    error instanceof ChartAccessReasonRequiredError ||
+    error instanceof PatientNotFoundError ||
     error instanceof EncounterNotFoundError ||
     error instanceof ClinicalRecordImmutableError ||
     error instanceof ClinicalValidationError

@@ -196,7 +196,7 @@ function ChevronIcon({ expanded }: { readonly expanded: boolean }) {
   );
 }
 
-export function PatientPanel() {
+export function PatientPanel({ openPatientId = null }: { readonly openPatientId?: string | null }) {
   const clinicName = useActiveClinicName();
   const [searchQuery, setSearchQuery] = useState("");
   const [patients, setPatients] = useState<PatientListItemDto[]>([]);
@@ -330,9 +330,7 @@ export function PatientPanel() {
       }
 
       const data = parsed.data;
-      const validUf = (BRAZILIAN_UFS as readonly string[]).includes(data.uf)
-        ? data.uf
-        : "";
+      const validUf = (BRAZILIAN_UFS as readonly string[]).includes(data.uf) ? data.uf : "";
 
       setFormState((prev) => ({
         ...prev,
@@ -465,6 +463,15 @@ export function PatientPanel() {
     setIsModalOpen(true);
   }
 
+  // The patient search (`/recepcao?paciente=`) opens this patient's record once.
+  const openedFromSearchRef = useRef(false);
+  useEffect(() => {
+    if (openPatientId !== null && !openedFromSearchRef.current) {
+      openedFromSearchRef.current = true;
+      void openEditPatientModal(openPatientId);
+    }
+  });
+
   async function openEditPatientModal(patientId: string): Promise<void> {
     if (loadingEditId !== null) {
       return;
@@ -477,19 +484,10 @@ export function PatientPanel() {
         credentials: "same-origin",
         cache: "no-store",
       });
-
-      let rawBody: unknown = null;
-      try {
-        rawBody = await response.json();
-      } catch {
-        rawBody = null;
-      }
+      const rawBody: unknown = await response.json().catch(() => null);
 
       if (!response.ok) {
-        const parsedErr = parseApiError(
-          rawBody,
-          "Não foi possível carregar os dados do paciente.",
-        );
+        const parsedErr = parseApiError(rawBody, "Não foi possível carregar os dados do paciente.");
         setLoadError(parsedErr.message);
         return;
       }

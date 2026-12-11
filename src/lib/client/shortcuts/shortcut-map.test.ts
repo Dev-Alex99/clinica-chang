@@ -52,4 +52,10 @@ describe("shortcut map", () => {
     expect(matchShortcut(help, "WORKSPACE", "other")).toBe("help");
     expect(matchShortcut(keyEvent({ code: "KeyC", key: "c", altKey: true }), "WORKSPACE", "other")).toBeNull();
   });
+
+  it("opens the patient search from any screen with Ctrl+K (Cmd+K on macOS) or /", () => {
+    expect(matchShortcut(keyEvent({ code: "KeyK", key: "k", ctrlKey: true }), "WORKSPACE", "other")).toBe("patientSearch");
+    expect(matchShortcut(keyEvent({ code: "KeyK", key: "k", metaKey: true }), "HOME", "mac")).toBe("patientSearch");
+    expect(matchShortcut(keyEvent({ code: "Slash", key: "/" }), "HOME", "other")).toBe("patientSearchSlash");
+  });
 });

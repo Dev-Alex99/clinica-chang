@@ -17,6 +17,7 @@ import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { PatientNotFoundError } from "@/lib/patients/patient-service";
+import { grantChartAccess } from "./chart-access-service";
 import { ClinicalValidationError } from "./clinical-service";
 import {
   createExamOrder,
@@ -362,6 +363,8 @@ describe("Exam orders service integration tests", () => {
   });
 
   it("enforces role-scoped listExamOrders visibility for DOCTOR and SECRETARY, denying PSYCHOLOGIST", async () => {
+    // The doctor has no encounter with the patient today: the list needs a reason (spec 03, D5).
+    await grantChartAccess(scope, doctorActor, { patientId, reasonCode: "EXAM_RESULT_REVIEW" }, clientMeta);
     const doctorList = await listExamOrders(scope, doctorActor, { patientId }, clientMeta);
     expect(doctorList).toHaveLength(3);
     const doctorReviewed = doctorList.find((item) => item.id === primaryOrderId);

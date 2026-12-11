@@ -4,6 +4,7 @@ import { auditLogs, psychologyRecordAddendums, psychologyRecords } from "@/db/sc
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { PatientNotFoundError } from "@/lib/patients/patient-service";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import {
@@ -114,7 +115,7 @@ describe("psychology records of a psychologist who works in two clinics (clinic 
     expect(listedInB.map((record) => record.id)).toEqual([recordB]);
     await expect(
       listPatientPsychologyRecords(siteB.clinic.scope, actorInB, siteA.patientId, CLIENT_META),
-    ).resolves.toEqual([]);
+    ).rejects.toBeInstanceOf(PatientNotFoundError);
 
     await expect(
       getPsychologyRecordById(siteB.clinic.scope, actorInB, recordA, CLIENT_META),
