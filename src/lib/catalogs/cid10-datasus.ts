@@ -147,8 +147,13 @@ export function convertDatasusCid10(
   for (const entry of previous) {
     const official = entries.get(entry.code);
     if (official !== undefined) {
+      const { localCorrection } = entry;
+      if (localCorrection !== undefined && localCorrection.datasusDescriptionPt === official.descriptionPt) {
+        // Our correction of the text DATASUS still prints (ticket 21).
+        entries.set(entry.code, { ...official, descriptionPt: entry.descriptionPt, localCorrection });
+      }
       // The synonyms are ours, not DATASUS's: they survive every rebuild.
-      if (entry.synonyms !== undefined) entries.set(entry.code, { ...official, synonyms: entry.synonyms });
+      if (entry.synonyms !== undefined) entries.set(entry.code, { ...(entries.get(entry.code) ?? official), synonyms: entry.synonyms });
     } else if (entry.localAddition !== undefined) {
       // A WHO code DATASUS lacks (U07.1, A92.5) stays as it was added, until DATASUS lists it.
       entries.set(entry.code, entry);

@@ -31,6 +31,15 @@ const cid10EntrySchema = z
      * it active until DATASUS lists the code itself (review I10).
      */
     localAddition: z.object({ source: z.string().min(1), url: z.string().url() }).strict().optional(),
+    /**
+     * A DATASUS description corrected locally, with the text it replaces and the source of the
+     * correction (J21.9 is printed "Bronquite aguda" under the category "Bronquiolite aguda", ticket
+     * 21). The catalog builder keeps it while DATASUS still prints `datasusDescriptionPt`.
+     */
+    localCorrection: z
+      .object({ datasusDescriptionPt: z.string().min(1), source: z.string().min(1), url: z.string().url() })
+      .strict()
+      .optional(),
   })
   .strict();
 

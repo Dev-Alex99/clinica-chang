@@ -42,4 +42,26 @@ describe("convertDatasusCid10 (spec 04, D9; review I10)", () => {
       synonyms: ["outra"],
     });
   });
+
+  it("keeps a local correction of a DATASUS description while DATASUS still prints the text it corrects (ticket 21)", () => {
+    const correction = { datasusDescriptionPt: "Febre de Chikungunya", source: "OMS, CID-10 versão 2019", url: LOCAL.url };
+    const previous: Cid10CatalogEntry[] = [
+      { code: "A92.0", descriptionPt: "Texto corrigido", category: "A92", chapter: "I", localCorrection: correction },
+    ];
+
+    const converted = convertDatasusCid10(TABLES, previous).find((entry) => entry.code === "A92.0");
+
+    expect(converted).toEqual(previous[0]);
+  });
+
+  it("drops a local correction once DATASUS changes the text it corrected (ticket 21)", () => {
+    const correction = { datasusDescriptionPt: "Texto antigo do DATASUS", source: "OMS, CID-10 versão 2019", url: LOCAL.url };
+    const previous: Cid10CatalogEntry[] = [
+      { code: "A92.0", descriptionPt: "Texto corrigido", category: "A92", chapter: "I", synonyms: ["chik"], localCorrection: correction },
+    ];
+
+    const converted = convertDatasusCid10(TABLES, previous).find((entry) => entry.code === "A92.0");
+
+    expect(converted).toEqual({ code: "A92.0", descriptionPt: "Febre de Chikungunya", category: "A92", chapter: "I", synonyms: ["chik"] });
+  });
 });
