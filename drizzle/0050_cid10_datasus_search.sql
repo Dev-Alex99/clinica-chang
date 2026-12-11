@@ -9,8 +9,19 @@ CREATE FUNCTION clinical_search_fold(value text) RETURNS text
       'AAAAAaaaaaEEEEeeeeIIIIiiiiOOOOOoooooUUUUuuuuCcNna'
     ))
   $$;--> statement-breakpoint
+-- Custom SQL (review I10): the searchable text of a CID-10 code, its description followed by the
+-- catalog's synonyms (AVC, DPOC, burnout...), folded. array_to_string is only STABLE for arrays in
+-- general; over text[] it cannot change, so the wrapper is IMMUTABLE for the generated column.
+CREATE FUNCTION cid10_search_text(description text, synonyms text[]) RETURNS text
+  LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+  AS $$
+    SELECT clinical_search_fold(
+      CASE WHEN cardinality(synonyms) = 0 THEN description ELSE description || ' ' || array_to_string(synonyms, ' ') END
+    )
+  $$;--> statement-breakpoint
 ALTER TABLE "cid10_codes" ADD COLUMN "sex_restriction" "biological_sex";--> statement-breakpoint
-ALTER TABLE "cid10_codes" ADD COLUMN "search_text" text GENERATED ALWAYS AS (clinical_search_fold(description_pt)) STORED NOT NULL;--> statement-breakpoint
+ALTER TABLE "cid10_codes" ADD COLUMN "synonyms" text[] DEFAULT '{}'::text[] NOT NULL;--> statement-breakpoint
+ALTER TABLE "cid10_codes" ADD COLUMN "search_text" text GENERATED ALWAYS AS (cid10_search_text(description_pt, synonyms)) STORED NOT NULL;--> statement-breakpoint
 CREATE INDEX "idx_clinical_records_clinic_professional_created" ON "clinical_records" USING btree ("clinic_id","professional_id","created_at");--> statement-breakpoint
 ALTER TABLE "cid10_codes" ADD CONSTRAINT "chk_cid10_codes_sex_restriction" CHECK ("cid10_codes"."sex_restriction" IS NULL OR "cid10_codes"."sex_restriction" IN ('FEMALE', 'MALE'));--> statement-breakpoint
 -- Custom SQL: the search matches the folded text, so its trigram index replaces the one on the raw description (0001).

@@ -147,6 +147,23 @@ describe("lab result values per analyte (spec 04, D4; ticket 08)", () => {
     expect(overridden.hasAbnormalValues).toBe(false);
   });
 
+  it("does not mix a partial lab range with the catalogue default", async () => {
+    const examOrderId = await newOrder("TSH (Hormônio Tireoestimulante)");
+    const entry = await recordExamResultValues(
+      clinic.scope,
+      doctor,
+      examOrderId,
+      { collectedAt: "2026-12-08", values: [{ code: "TSH", value: 5, referenceLow: 0.5 }] },
+      CLIENT_META,
+    );
+    expect(entry.analytes.find((analyte) => analyte.code === "TSH")?.current).toMatchObject({
+      referenceLow: 0.5,
+      referenceHigh: null,
+      referenceText: null,
+      interpretation: "NORMAL",
+    });
+  });
+
   it("writes nothing for an identical resubmission, and supersedes a corrected value (audited)", async () => {
     const examOrderId = await newOrder();
     await recordExamResultValues(clinic.scope, doctor, examOrderId, HEMOGRAMA, CLIENT_META);
@@ -165,6 +182,11 @@ describe("lab result values per analyte (spec 04, D4; ticket 08)", () => {
     expect(rows.filter((row) => row.supersedesId !== null)).toHaveLength(1);
     expect(corrected.analytes.find((analyte) => analyte.code === "HEMOGLOBIN")?.current).toMatchObject({ value: 12.4, interpretation: "NORMAL" });
     expect(await auditActionsOf(examOrderId)).toContain("OBSERVATION_CORRECTED");
+    const correctionAudits = await databases.owner
+      .select({ metadata: auditLogs.metadata })
+      .from(auditLogs)
+      .where(and(eq(auditLogs.patientId, graph.patientId), eq(auditLogs.action, "OBSERVATION_CORRECTED")));
+    expect(correctionAudits.map((row) => row.metadata)).toContainEqual(expect.objectContaining({ examOrderId, accessBasis: expect.any(String) }));
 
     const { series } = await listObservationSeries(clinic.scope, doctor, graph.patientId, { codes: ["HEMOGLOBIN"] }, CLIENT_META);
     const points = series[0]?.points.filter((point) => point.examOrderId === examOrderId) ?? [];
@@ -329,6 +351,77 @@ describe("lab result values per analyte (spec 04, D4; ticket 08)", () => {
     expect(recent.find((exam) => exam.examOrderId === withoutValues)?.abnormalValues).toBe(false);
     expect(recent.find((exam) => exam.examOrderId === normal)?.abnormalValues).toBe(false);
     expect(recent.find((exam) => exam.examOrderId === abnormal)?.abnormalValues).toBe(true);
+  });
+
+  it("sends a reviewed order back to review when a value is corrected or retracted (audited)", async () => {
+    const examOrderId = await newOrder();
+    await recordExamResultValues(clinic.scope, doctor, examOrderId, HEMOGRAMA, CLIENT_META);
+    const reviewed = await updateExamOrder(clinic.scope, doctor, examOrderId, { resultClassification: "ABNORMAL" }, CLIENT_META);
+    expect(reviewed).toMatchObject({ status: "REVIEWED" });
+
+    // An identical resubmission changes nothing, so the review stands.
+    const unchanged = await recordExamResultValues(clinic.scope, doctor, examOrderId, HEMOGRAMA, CLIENT_META);
+    expect(unchanged.examOrder).toMatchObject({ status: "REVIEWED" });
+
+    const corrected = await recordExamResultValues(
+      clinic.scope,
+      doctor,
+      examOrderId,
+      { collectedAt: "2026-12-08", values: [{ code: "PLATELETS", value: 900 }] },
+      CLIENT_META,
+    );
+    expect(corrected.examOrder).toMatchObject({ status: "RESULT_RECEIVED" });
+    const [stored] = await databases.owner
+      .select({ reviewedAt: examOrders.reviewedAt, reviewedBy: examOrders.reviewedByProfessionalId })
+      .from(examOrders)
+      .where(eq(examOrders.id, examOrderId));
+    expect(stored).toEqual({ reviewedAt: null, reviewedBy: null });
+    const inbox = await getProfessionalInbox(clinic.scope, doctor, CLIENT_META);
+    expect(inbox.items.some((item) => item.kind === "EXAM_RESULT_TO_REVIEW" && item.examOrderId === examOrderId)).toBe(true);
+
+    const recorded = await databases.owner
+      .select({ metadata: auditLogs.metadata })
+      .from(auditLogs)
+      .where(and(eq(auditLogs.resourceId, examOrderId), eq(auditLogs.action, "EXAM_RESULT_VALUES_RECORDED")));
+    expect(recorded.map((row) => row.metadata)).toContainEqual(
+      expect.objectContaining({ previousStatus: "REVIEWED", status: "RESULT_RECEIVED", reviewReopened: true }),
+    );
+
+    await updateExamOrder(clinic.scope, doctor, examOrderId, { resultClassification: "ABNORMAL" }, CLIENT_META);
+    const retracted = await recordExamResultValues(
+      clinic.scope,
+      doctor,
+      examOrderId,
+      { collectedAt: "2026-12-08", values: [{ code: "LEUKOCYTES", value: null }] },
+      CLIENT_META,
+    );
+    expect(retracted.examOrder).toMatchObject({ status: "RESULT_RECEIVED" });
+  });
+
+  it("reopens the review when a correction lands right behind it", async () => {
+    const examOrderId = await newOrder();
+    await recordExamResultValues(clinic.scope, doctor, examOrderId, HEMOGRAMA, CLIENT_META);
+    const [reviewed, corrected] = await raceBehindLock({
+      observer: databases.owner,
+      open: inScope(clinic.scope),
+      hold: async (tx) => {
+        await lockExamOrder(tx, examOrderId);
+      },
+      racers: [
+        () => updateExamOrder(clinic.scope, doctor, examOrderId, { resultClassification: "ABNORMAL" }, CLIENT_META),
+        () =>
+          recordExamResultValues(
+            clinic.scope,
+            doctor,
+            examOrderId,
+            { collectedAt: "2026-12-08", values: [{ code: "HEMOGLOBIN", value: 7.1 }] },
+            CLIENT_META,
+          ),
+      ],
+    });
+
+    expect(fulfilledValue(reviewed)).toMatchObject({ status: "REVIEWED" });
+    expect(fulfilledValue(corrected)).toMatchObject({ examOrder: { status: "RESULT_RECEIVED" } });
   });
 
   it("keeps result_classification for an exam reviewed without values", async () => {

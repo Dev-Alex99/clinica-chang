@@ -17,6 +17,20 @@ const cid10EntrySchema = z
     sexRestriction: z.enum(CID10_SEX_RESTRICTIONS).optional(),
     /** `false` keeps a code DATASUS no longer lists, so the records that cite it keep their FK. */
     active: z.boolean().optional(),
+    /**
+     * Everyday names and acronyms the official description lacks ("AVC", "DPOC"), matched by the
+     * search but never shown (review I10). The bootstrap upserts them; changing them needs no migration.
+     */
+    synonyms: z
+      .array(z.string().trim().min(2).max(80))
+      .min(1)
+      .refine((values) => new Set(values).size === values.length, "Sinônimos repetidos.")
+      .optional(),
+    /**
+     * A WHO code the DATASUS table lacks, added locally with its source. The catalog builder keeps
+     * it active until DATASUS lists the code itself (review I10).
+     */
+    localAddition: z.object({ source: z.string().min(1), url: z.string().url() }).strict().optional(),
   })
   .strict();
 

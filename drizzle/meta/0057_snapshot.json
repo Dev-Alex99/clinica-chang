@@ -1440,6 +1440,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "synonyms": {
+          "name": "synonyms",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
         "search_text": {
           "name": "search_text",
           "type": "text",
@@ -1447,7 +1454,7 @@
           "notNull": true,
           "generated": {
             "type": "stored",
-            "as": "clinical_search_fold(description_pt)"
+            "as": "cid10_search_text(description_pt, synonyms)"
           }
         }
       },

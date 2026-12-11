@@ -5,6 +5,7 @@ import {
   formatAgeDaysPtBr,
   formatPercentilePtBr,
   formatZScorePtBr,
+  PRETERM_CURVES_ADVICE_PT_BR,
 } from "@/lib/clinical/pediatric-growth";
 import type { BirthGestationalAge } from "@/lib/clinical/pediatric-growth";
 import { useWhoGrowth } from "../growth/who-growth-loader";
@@ -210,6 +211,15 @@ export function GrowthCurveView({ entry, patient, birth }: GrowthCurveViewProps)
   if (curve === null) {
     return <p className="px-1 py-6 text-center text-xs text-[#263547]/70">Nenhuma medida na faixa de idade das curvas da OMS.</p>;
   }
+  const preterm =
+    curve.pretermPointCount === 0 ? null : (
+      <p className="text-xs text-amber-900">
+        {`${curve.pretermPointCount} ${curve.pretermPointCount === 1 ? "medida" : "medidas"} antes do termo corrigido fora da curva da OMS: ${PRETERM_CURVES_ADVICE_PT_BR}.`}
+      </p>
+    );
+  if (curve.points.length === 0) {
+    return <div className="px-1 py-6 text-center">{preterm}</div>;
+  }
   return (
     <div className="space-y-2">
       <figure className="space-y-2">
@@ -218,6 +228,7 @@ export function GrowthCurveView({ entry, patient, birth }: GrowthCurveViewProps)
           <CurveLegend />
         </figcaption>
       </figure>
+      {preterm}
       <CurveTable entry={entry} curve={curve} />
       <p className="text-[11px] text-[#263547]/70">Fonte: OMS, Child Growth Standards (2006) e Growth Reference 5–19 anos (2007). Pendente de validação clínica.</p>
     </div>

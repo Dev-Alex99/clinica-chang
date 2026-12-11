@@ -8,8 +8,9 @@ import {
   formatPercentilePtBr,
   formatZScorePtBr,
   GROWTH_INDICATOR_LABELS,
+  PRETERM_CURVES_ADVICE_PT_BR,
 } from "@/lib/clinical/pediatric-growth";
-import type { GrowthMeasurements, GrowthRow, LengthPosition } from "@/lib/clinical/pediatric-growth";
+import type { GrowthAge, GrowthMeasurements, GrowthRow, LengthPosition } from "@/lib/clinical/pediatric-growth";
 import { useWhoGrowth } from "./who-growth-loader";
 
 const NUMBER = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
@@ -74,40 +75,8 @@ export function PediatricGrowthSummary({ patient, measurements, values }: Pediat
       position: positionOf(values["lengthPosition"]),
       measurements,
     });
-    const { corrected } = assessment.age;
-    body = (
-      <div className="space-y-2">
-        <p className="text-xs text-[#263547]">
-          {`Idade: ${formatAgeDaysPtBr(assessment.age.chronologicalAgeDays)}`}
-          {corrected !== null &&
-            ` · Idade corrigida: ${formatAgeDaysPtBr(corrected.correctedAgeDays)} (prematuridade de ${weeksAndDaysPtBr(corrected.prematurityDays)})`}
-        </p>
-        <table className="w-full text-left text-xs text-[#263547]">
-          <caption className="sr-only">Escore Z e percentil das medidas desta consulta</caption>
-          <thead>
-            <tr className="border-b border-[#C3E7EC]">
-              <th scope="col" className="py-1 pr-2 font-semibold">Indicador</th>
-              <th scope="col" className="py-1 pr-2 font-semibold">Valor</th>
-              <th scope="col" className="py-1 pr-2 font-semibold">Escore Z</th>
-              <th scope="col" className="py-1 font-semibold">Percentil</th>
-            </tr>
-          </thead>
-          <tbody>
-            {assessment.rows.map((row) => (
-              <tr key={row.indicator} className="border-b border-[#E6F6F8] last:border-0">
-                <th scope="row" className="py-1 pr-2 font-normal">{GROWTH_INDICATOR_LABELS[row.indicator]}</th>
-                <td className="py-1 pr-2 tabular-nums">
-                  {`${NUMBER.format(row.value)} ${UNITS[row.indicator]}`}
-                  {row.adjusted && <span className="text-[11px] text-[#263547]/80"> (ajustado pela posição)</span>}
-                </td>
-                <td className="py-1 pr-2 tabular-nums">{row.result.status === "OK" ? formatZScorePtBr(row.result.zScore) : "Fora da tabela"}</td>
-                <td className="py-1 tabular-nums">{row.result.status === "OK" ? formatPercentilePtBr(row.result.percentile) : "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    );
+    const { age, rows } = assessment;
+    body = age.status === "PRETERM_CURVES" ? <PretermCurvesNotice age={age} /> : <WhoGrowthTable age={age} rows={rows} />;
   }
 
   return (
@@ -116,5 +85,61 @@ export function PediatricGrowthSummary({ patient, measurements, values }: Pediat
       {body}
       <p className="mt-1.5 text-[11px] text-[#263547]/70">Fonte: OMS, Child Growth Standards (2006) e Growth Reference 5–19 anos (2007). Cálculo pendente de validação clínica.</p>
     </section>
+  );
+}
+
+/** A preterm child the WHO curves do not cover yet (review I9): no z-score, the preterm curves instead. */
+function PretermCurvesNotice({ age }: { readonly age: Extract<GrowthAge, { status: "PRETERM_CURVES" }> }) {
+  const detail =
+    age.reason === "BEFORE_TERM_EQUIVALENT"
+      ? `faltam ${formatAgeDaysPtBr(age.prematurityDays - age.chronologicalAgeDays)} para o termo corrigido (prematuridade de ${weeksAndDaysPtBr(age.prematurityDays)})`
+      : "idade gestacional ao nascer abaixo de 22 semanas, fora da faixa da idade corrigida";
+  const title = age.reason === "BEFORE_TERM_EQUIVALENT" ? "Antes do termo corrigido" : "Correção de idade não aplicável";
+  return (
+    <p role="note" className="text-xs text-amber-900">
+      {`Idade: ${formatAgeDaysPtBr(age.chronologicalAgeDays)}. ${title}: ${PRETERM_CURVES_ADVICE_PT_BR}; ${detail}. Sem escore Z da OMS.`}
+    </p>
+  );
+}
+
+interface WhoGrowthTableProps {
+  readonly age: Extract<GrowthAge, { status: "WHO" }>;
+  readonly rows: readonly GrowthRow[];
+}
+
+function WhoGrowthTable({ age, rows }: WhoGrowthTableProps) {
+  const { corrected } = age;
+  return (
+    <div className="space-y-2">
+      <p className="text-xs text-[#263547]">
+        {`Idade: ${formatAgeDaysPtBr(age.chronologicalAgeDays)}`}
+        {corrected !== null &&
+          ` · Idade corrigida: ${formatAgeDaysPtBr(corrected.correctedAgeDays)} (prematuridade de ${weeksAndDaysPtBr(corrected.prematurityDays)})`}
+      </p>
+      <table className="w-full text-left text-xs text-[#263547]">
+        <caption className="sr-only">Escore Z e percentil das medidas desta consulta</caption>
+        <thead>
+          <tr className="border-b border-[#C3E7EC]">
+            <th scope="col" className="py-1 pr-2 font-semibold">Indicador</th>
+            <th scope="col" className="py-1 pr-2 font-semibold">Valor</th>
+            <th scope="col" className="py-1 pr-2 font-semibold">Escore Z</th>
+            <th scope="col" className="py-1 font-semibold">Percentil</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.indicator} className="border-b border-[#E6F6F8] last:border-0">
+              <th scope="row" className="py-1 pr-2 font-normal">{GROWTH_INDICATOR_LABELS[row.indicator]}</th>
+              <td className="py-1 pr-2 tabular-nums">
+                {`${NUMBER.format(row.value)} ${UNITS[row.indicator]}`}
+                {row.adjusted && <span className="text-[11px] text-[#263547]/80"> (ajustado pela posição)</span>}
+              </td>
+              <td className="py-1 pr-2 tabular-nums">{row.result.status === "OK" ? formatZScorePtBr(row.result.zScore) : "Fora da tabela"}</td>
+              <td className="py-1 tabular-nums">{row.result.status === "OK" ? formatPercentilePtBr(row.result.percentile) : "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

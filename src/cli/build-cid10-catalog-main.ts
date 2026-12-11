@@ -47,7 +47,8 @@ function formatCatalog(catalog: CidCiapCatalogFile): string {
  *
  * Download `CID10CSV.zip` from the URL in `DATASUS_SOURCE`, extract it, and run this from the
  * repository root. CIAP-2 is copied unchanged. Codes of the current file that DATASUS no longer
- * lists are kept inactive. The deploy `bootstrap` then upserts the file into `cid10_codes`.
+ * lists are kept inactive, except local additions (`localAddition`), which stay active; every
+ * code keeps its `synonyms`. The deploy `bootstrap` then upserts the file into `cid10_codes`.
  */
 function main(): void {
   const [directory, downloadedAt] = argsSchema.parse(process.argv.slice(2));

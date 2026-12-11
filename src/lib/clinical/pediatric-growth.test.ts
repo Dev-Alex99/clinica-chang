@@ -67,6 +67,7 @@ describe("assessPediatricGrowth (spec 04, ticket 09; pending clinical validation
       input({ chronologicalAgeDays: 70, birth: preterm, measurements: { ...NO_MEASUREMENTS, weightKg: 3.346 } }),
     );
     expect(atTerm.age).toEqual({
+      status: "WHO",
       chronologicalAgeDays: 70,
       ageDays: 0,
       corrected: { correctedAgeDays: 0, prematurityDays: 70 },
@@ -74,8 +75,41 @@ describe("assessPediatricGrowth (spec 04, ticket 09; pending clinical validation
     expect(zOf(atTerm, "WEIGHT_FOR_AGE")).toBeCloseTo(0, 2);
 
     const afterTwo = assessPediatricGrowth(who, input({ chronologicalAgeDays: 800, birth: preterm }));
-    expect(afterTwo.age).toEqual({ chronologicalAgeDays: 800, ageDays: 800, corrected: null });
-    expect(assessPediatricGrowth(who, input({ chronologicalAgeDays: 70, birth: TERM })).age.corrected).toBeNull();
+    expect(afterTwo.age).toEqual({ status: "WHO", chronologicalAgeDays: 800, ageDays: 800, corrected: null });
+    expect(assessPediatricGrowth(who, input({ chronologicalAgeDays: 70, birth: TERM })).age).toMatchObject({ status: "WHO", corrected: null });
+  });
+
+  // Review I9: before term-equivalent age the WHO curves do not apply (Fenton & Kim 2013;
+  // INTERGROWTH-21st, Villar et al. 2015). Reading them at the chronological age gave z −4,19 here.
+  it("reads no WHO curve for a preterm child before term-equivalent age", () => {
+    const beforeTerm = assessPediatricGrowth(
+      who,
+      input({ chronologicalAgeDays: 50, birth: { weeks: 32, days: 0 }, measurements: { ...NO_MEASUREMENTS, weightKg: 2.9 } }),
+    );
+    expect(beforeTerm.age).toEqual({
+      status: "PRETERM_CURVES",
+      reason: "BEFORE_TERM_EQUIVALENT",
+      chronologicalAgeDays: 50,
+      prematurityDays: 56,
+    });
+    expect(beforeTerm.rows).toEqual([]);
+
+    const atTermEquivalent = assessPediatricGrowth(
+      who,
+      input({ chronologicalAgeDays: 56, birth: { weeks: 32, days: 0 }, measurements: { ...NO_MEASUREMENTS, weightKg: 2.9 } }),
+    );
+    expect(atTermEquivalent.age).toMatchObject({ status: "WHO", ageDays: 0 });
+    expect(zOf(atTermEquivalent, "WEIGHT_FOR_AGE")).toBeGreaterThan(-1.5);
+  });
+
+  it("reads no WHO curve under two years for a birth below 22 weeks, which the correction does not cover", () => {
+    const assessment = assessPediatricGrowth(
+      who,
+      input({ chronologicalAgeDays: 200, birth: { weeks: 21, days: 3 }, measurements: { ...NO_MEASUREMENTS, weightKg: 5 } }),
+    );
+    expect(assessment.age).toEqual({ status: "PRETERM_CURVES", reason: "GESTATIONAL_AGE_BELOW_22_WEEKS", chronologicalAgeDays: 200, prematurityDays: 130 });
+    expect(assessment.rows).toEqual([]);
+    expect(assessPediatricGrowth(who, input({ chronologicalAgeDays: 800, birth: { weeks: 21, days: 3 } })).age).toMatchObject({ status: "WHO", ageDays: 800 });
   });
 
   it("leaves out the head circumference after the second birthday", () => {
