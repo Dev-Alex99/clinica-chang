@@ -65,6 +65,7 @@ openssl rand -hex 32
 | `BACKUP_PASSPHRASE` | Con `BACKUP_REMOTE` | `<openssl rand -hex 32>` | Frase de cifrado de las copias externas; guardar fuera del VPS |
 | `RCLONE_CONFIG_OFFSITE_ENDPOINT` | Con R2/S3 | `https://<cuenta>.r2.cloudflarestorage.com` | Endpoint del almacenamiento |
 | `RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID` / `_SECRET_ACCESS_KEY` | Con R2/S3 | `<credenciales del bucket>` | Credenciales con permiso solo sobre ese bucket |
+| `CANONICAL_HOST` | Recomendada | `app.curadesk.com.br` | Único host en el que responde la plataforma (sin `https://`, puerto ni barra). Cualquier otro host que Coolify enrute al contenedor recibe un `308` al mismo path y query en `https://<CANONICAL_HOST>`, salvo `/api/health`. Vacío: no redirige (ver sección 4) |
 | `VOICE_DICTATION_ENABLED` | No | `false` | Activa el dictado por voz. En Chrome el audio se envía a Google: requiere decisión e información LGPD |
 | `TV_SHOW_FULL_NAMES` | No | `false` | Permite mostrar nombres completos en la TV de la sala (por defecto «Maria C.») |
 | `PSYCHOLOGY_ENCRYPTION_KEY_ID` / `PSYCHOLOGY_ENCRYPTION_PREVIOUS_KEYS` | No | `env-v2` / `env-v1:<clave anterior>` | Solo para rotar la clave de psicología |
@@ -134,7 +135,8 @@ Desde el *contract* de la spec 02, las tablas de clínica tienen `FORCE ROW LEVE
    https://clinicachang.cloud:3000
    ```
 3. Activa **Force HTTPS** (redirección HTTP → HTTPS). Traefik gestionará y renovará automáticamente el certificado Let's Encrypt.
-4. **Compatibilidad con SSE (Cola en Tiempo Real):** Traefik en Coolify transmite Server-Sent Events (`/api/v1/encounters/stream`) sin buffering de respuesta de forma nativa. Si utilizas un proxy adicional delante (como Cloudflare), desactiva el buffering/caché en `/api/v1/encounters/stream` o usa modo *DNS only* para evitar cortes de conexión.
+4. **Dominio canónico.** La plataforma vive en `https://app.curadesk.com.br`. Coolify enruta también `curadesk.com.br`, `www.curadesk.com.br` y `clinicachang.cloud` al servicio `app` (todos en la lista de dominios del paso 2, para que Traefik emita sus certificados). Con `CANONICAL_HOST=app.curadesk.com.br`, el middleware responde `308` desde cualquier otro host a `https://app.curadesk.com.br<path><query>`: los enlaces ya emitidos con `clinicachang.cloud` (verificación pública de documentos, cadastro, termos, painel de TV) siguen funcionando, y el `308` conserva el método y el cuerpo. `/api/health` nunca redirige, porque el healthcheck del contenedor llama a `127.0.0.1`. Las cookies son de cada host: las sesiones abiertas y las TV emparejadas en `clinicachang.cloud` deben iniciar sesión o emparejarse de nuevo en el dominio canónico. Cuando exista la landing comercial en `curadesk.com.br`, basta con quitar ese host (y `www`) de los dominios del servicio `app` en Coolify y asignarlos al proyecto de la landing.
+5. **Compatibilidad con SSE (Cola en Tiempo Real):** Traefik en Coolify transmite Server-Sent Events (`/api/v1/encounters/stream`) sin buffering de respuesta de forma nativa. Si utilizas un proxy adicional delante (como Cloudflare), desactiva el buffering/caché en `/api/v1/encounters/stream` o usa modo *DNS only* para evitar cortes de conexión.
 
 ---
 

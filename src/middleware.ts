@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { canonicalRedirectUrl, parseCanonicalHost } from "@/lib/http/canonical-host";
 import {
   checkMutationRequest,
   JSON_BODY_LIMIT_BYTES,
@@ -7,7 +8,24 @@ import {
 } from "@/lib/http/request-guard";
 
 export function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
+
+  // Read statically: the self-hosted edge sandbox only exposes the variables named in its code.
+  const redirectTo = canonicalRedirectUrl(
+    parseCanonicalHost(process.env.CANONICAL_HOST),
+    request.headers.get("x-forwarded-host") ?? request.headers.get("host"),
+    pathname,
+    search,
+  );
+  if (redirectTo !== null) {
+    // 308 keeps the method and body, so a form posted to an old host still reaches the route.
+    return NextResponse.redirect(redirectTo, 308);
+  }
+
+  if (!pathname.startsWith("/api/")) {
+    return NextResponse.next();
+  }
+
   const isPublic = pathname.startsWith("/api/public/") || pathname.startsWith("/api/auth/");
   const rejection = checkMutationRequest(
     request.method,
@@ -26,7 +44,8 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  // Attachment uploads run the same guard inside their route with a larger limit,
-  // because middleware would buffer and truncate bodies above its own cap.
-  matcher: ["/api/((?!v1/attachments).*)"],
+  // Every page and API route, so any non-canonical host is redirected. Attachment uploads are left
+  // out: they run the request guard inside their route with a larger limit, because middleware
+  // would buffer and truncate bodies above its own cap. Build assets need neither check.
+  matcher: ["/((?!api/v1/attachments|_next/static|_next/image).*)"],
 };

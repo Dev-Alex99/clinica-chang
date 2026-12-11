@@ -1,6 +1,7 @@
 import { assertRuntimeRoleIsRestricted } from "@/db/runtime-role";
 import { assertMfaEncryptionKey } from "@/lib/auth/mfa/secret-crypto";
 import { getServerEnv } from "@/lib/env";
+import { parseCanonicalHost } from "@/lib/http/canonical-host";
 import { assertPsychologyEncryptionKey } from "@/lib/psychology/crypto";
 
 export function assertProductionEnvironment(): void {
@@ -9,6 +10,8 @@ export function assertProductionEnvironment(): void {
   }
 
   getServerEnv();
+  // The middleware reads it on every request; a malformed value stops the server here instead.
+  parseCanonicalHost(process.env.CANONICAL_HOST);
   assertPsychologyEncryptionKey();
   assertMfaEncryptionKey();
 }
