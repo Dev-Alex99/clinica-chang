@@ -11,6 +11,11 @@ const serverEnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   APP_TIMEZONE: z.string().min(1).default("America/Bahia"),
   DATABASE_URL: z.string().url(),
+  /**
+   * Connections the process's pool may open. The E2E server of each worktree lowers it, so parallel
+   * worktrees stay within the server's `max_connections` (env/03).
+   */
+  DATABASE_POOL_MAX: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(50).default(10)),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
@@ -37,15 +42,13 @@ export function getPlatformName(): string {
 
 let cachedEnv: ServerEnv | null = null;
 
-export function getServerEnv(): ServerEnv {
-  if (cachedEnv !== null) {
-    return cachedEnv;
-  }
-
+/** The server settings read from `source`; throws naming the invalid or missing variables. */
+export function parseServerEnv(source: Readonly<Record<string, string | undefined>>): ServerEnv {
   const parsed = serverEnvSchema.safeParse({
-    NODE_ENV: process.env.NODE_ENV,
-    APP_TIMEZONE: process.env.APP_TIMEZONE,
-    DATABASE_URL: process.env.DATABASE_URL,
+    NODE_ENV: source.NODE_ENV,
+    APP_TIMEZONE: source.APP_TIMEZONE,
+    DATABASE_URL: source.DATABASE_URL,
+    DATABASE_POOL_MAX: source.DATABASE_POOL_MAX,
   });
 
   if (!parsed.success) {
@@ -54,7 +57,12 @@ export function getServerEnv(): ServerEnv {
       .join(", ");
     throw new Error(`Invalid or missing server environment variables: ${missingKeys}`);
   }
+  return parsed.data;
+}
 
-  cachedEnv = parsed.data;
+export function getServerEnv(): ServerEnv {
+  if (cachedEnv === null) {
+    cachedEnv = parseServerEnv(process.env);
+  }
   return cachedEnv;
 }

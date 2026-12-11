@@ -7,6 +7,7 @@ import { syncReferenceCatalogs } from "../db/seed-catalogs";
 import { syncObservationCodes } from "../db/seed-observation-codes";
 import { syncPayloadSchemas } from "../db/seed-payload-schemas";
 import { CID_CIAP_CATALOG_PATH, loadCidCiapCatalog } from "../lib/catalogs/cid-ciap-catalog-file";
+import { connectionBudgetWarning } from "./connection-budget";
 import { OWNER_ROLE } from "./database-owner";
 import { installDdlGuard } from "./ddl-lane";
 import { loadTestDatabaseContext, prepareTestDatabase, resolveTestDatabaseUrl } from "./test-database";
@@ -60,6 +61,20 @@ export async function loadReferenceCatalogs(databaseUrl: string): Promise<void> 
   }
 }
 
+/** Says once per run when the server cannot hold several worktrees' runs at once (env/03). */
+async function warnAboutConnectionBudget(databaseUrl: string): Promise<void> {
+  const pool = new Pool({ connectionString: databaseUrl, max: 1 });
+  try {
+    const { rows } = await pool.query<{ max_connections: string }>("SHOW max_connections");
+    const warning = connectionBudgetWarning(Number(rows[0]?.max_connections ?? "0"));
+    if (warning !== null) {
+      process.stderr.write(`${warning}\n`);
+    }
+  } finally {
+    await pool.end();
+  }
+}
+
 /**
  * The "node" project's files run in parallel on this worktree's test database, so it refuses
  * DDL (ticket 03/19): schema-changing tests belong to the "ddl" project (`ddl-global-setup.ts`).
@@ -69,4 +84,7 @@ export default async function setup(project: TestProject): Promise<void> {
   await provideTestDatabase(project, databaseUrl);
   await installDdlGuard(databaseUrl);
   await loadReferenceCatalogs(databaseUrl);
+  if (process.env.CI === undefined) {
+    await warnAboutConnectionBudget(databaseUrl);
+  }
 }

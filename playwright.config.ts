@@ -50,6 +50,8 @@ export default defineConfig({
       // the shell can never send the E2E seed to another database.
       MIGRATION_DATABASE_URL: e2e.databaseUrl,
       APP_TIMEZONE: "America/Bahia",
+      // Several worktrees run their E2E at once on one PostgreSQL: keep each server's pool small (env/03).
+      DATABASE_POOL_MAX: "4",
       NEXT_TELEMETRY_DISABLED: "1",
       // Own build folder, so a `pnpm dev` in the same checkout keeps its `.next` intact.
       NEXT_DIST_DIR: ".next-e2e",
