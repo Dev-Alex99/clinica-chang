@@ -285,8 +285,29 @@
     {
       "idx": 40,
       "version": "7",
-      "when": 1796957188891,
-      "tag": "0040_specialty_default_follow_up_days",
+      "when": 1796956700201,
+      "tag": "0040_patient_medications_prescription_sync",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796956728730,
+      "tag": "0041_chart_access_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796957826231,
+      "tag": "0042_encounter_triages",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796957826232,
+      "tag": "0043_specialty_default_follow_up_days",
       "breakpoints": true
     }
   ]

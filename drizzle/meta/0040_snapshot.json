@@ -1,5 +1,5 @@
 {
-  "id": "47e5f00e-149f-4bae-a970-a9d3d068c9b7",
+  "id": "b636a75e-4152-4627-9336-9062d8c56fae",
   "prevId": "887ed5d1-32a4-4af1-8432-131f577b0a55",
   "version": "7",
   "dialect": "postgresql",
@@ -1263,12 +1263,6 @@
           "notNull": true,
           "default": 30
         },
-        "default_follow_up_days": {
-          "name": "default_follow_up_days",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
         "is_active": {
           "name": "is_active",
           "type": "boolean",
@@ -1345,10 +1339,6 @@
         "chk_specialties_payload_schema_key": {
           "name": "chk_specialties_payload_schema_key",
           "value": "(\"specialties\".\"record_domain\" = 'MEDICAL' AND \"specialties\".\"payload_schema_key\" IN ('general_medicine_v1', 'allergy_immunology_v1', 'ultrasound_v1')) OR (\"specialties\".\"record_domain\" = 'PSYCHOLOGY' AND \"specialties\".\"payload_schema_key\" = 'psychology_v1')"
-        },
-        "chk_specialties_default_follow_up_days": {
-          "name": "chk_specialties_default_follow_up_days",
-          "value": "\"specialties\".\"default_follow_up_days\" IS NULL OR \"specialties\".\"default_follow_up_days\" BETWEEN 1 AND 3650"
         }
       },
       "isRLSEnabled": false
@@ -5627,6 +5617,24 @@
           "primaryKey": false,
           "notNull": true
         },
+        "source_document_id": {
+          "name": "source_document_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_prescribed_document_id": {
+          "name": "last_prescribed_document_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_prescribed_at": {
+          "name": "last_prescribed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -5663,6 +5671,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "idx_patient_medications_source_document": {
+          "name": "idx_patient_medications_source_document",
+          "columns": [
+            {
+              "expression": "source_document_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -5674,6 +5697,36 @@
             "clinic_id"
           ],
           "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "fk_patient_medications_source_document_id": {
+          "name": "fk_patient_medications_source_document_id",
+          "tableFrom": "patient_medications",
+          "tableTo": "clinical_documents",
+          "columnsFrom": [
+            "clinic_id",
+            "source_document_id"
+          ],
+          "columnsTo": [
+            "clinic_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "fk_patient_medications_last_prescribed_document_id": {
+          "name": "fk_patient_medications_last_prescribed_document_id",
+          "tableFrom": "patient_medications",
+          "tableTo": "clinical_documents",
+          "columnsFrom": [
+            "clinic_id",
+            "last_prescribed_document_id"
+          ],
+          "columnsTo": [
+            "clinic_id",
             "id"
           ],
           "onDelete": "no action",
