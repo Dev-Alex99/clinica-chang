@@ -210,7 +210,8 @@ describe("expand migration of an existing single-clinic database", () => {
       expect(rowsInClinicOne).toBeGreaterThanOrEqual(14);
       expect(outsideClinicOne).toEqual([]);
       expect(await rowVersions(client, ids)).toEqual(versionsBefore);
-      expect(await enabledTriggers(client)).toEqual(triggersBefore);
+      // Every trigger of before the expand is still there and enabled; later migrations may add more.
+      expect(await enabledTriggers(client)).toEqual(expect.arrayContaining([...triggersBefore]));
       expect(triggersBefore).toEqual(
         expect.arrayContaining([
           "clinical_records.trg_clinical_records_immutable:O",

@@ -5,6 +5,8 @@ import {
   ALLERGY_STATUSES,
   CONDITION_STATUSES,
 } from "@/db/schema/enums";
+import { VITAL_SIGN_DEFINITIONS } from "./vital-sign-codes";
+import type { VitalSignCode } from "./vital-sign-codes";
 
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const CLINICAL_CODE_REGEX = /^[A-Z0-9][A-Z0-9.-]{0,9}$/;
@@ -52,7 +54,31 @@ export const allergyIdParamSchema = z
   .string()
   .uuid("Identificador da alergia inválido.");
 
+function vitalValueSchema(code: VitalSignCode) {
+  const { min, max, integer } = VITAL_SIGN_DEFINITIONS[code];
+  const number = integer ? z.number().int() : z.number();
+  return number.min(min).max(max).nullable().optional();
+}
+
+/** The `vital_signs` snapshot of a prontuário; ranges from `VITAL_SIGN_DEFINITIONS`. */
 export const vitalsSchema = z.object({
+  bpSystolic: vitalValueSchema("BP_SYSTOLIC"),
+  bpDiastolic: vitalValueSchema("BP_DIASTOLIC"),
+  heartRate: vitalValueSchema("HEART_RATE"),
+  respiratoryRate: vitalValueSchema("RESPIRATORY_RATE"),
+  temperatureC: vitalValueSchema("TEMPERATURE"),
+  spo2: vitalValueSchema("SPO2"),
+  weightKg: vitalValueSchema("WEIGHT"),
+  heightCm: vitalValueSchema("HEIGHT"),
+  capillaryGlucoseMgDl: vitalValueSchema("CAPILLARY_GLUCOSE"),
+  headCircumferenceCm: vitalValueSchema("HEAD_CIRCUMFERENCE"),
+});
+
+/**
+ * `vitals` of a Clínica Geral payload saved before spec 03, with the ranges of that time, so old
+ * drafts and signed records still parse. The workspace no longer writes it; spec 04 removes it.
+ */
+const legacyPayloadVitalsSchema = z.object({
   bpSystolic: z.number().int().min(30).max(350).nullable().optional(),
   bpDiastolic: z.number().int().min(20).max(250).nullable().optional(),
   heartRate: z.number().int().min(20).max(300).nullable().optional(),
@@ -65,7 +91,8 @@ export const vitalsSchema = z.object({
 export const clinicaGeralPayloadSchema = z.object({
   specialty: z.literal("CLINICA_GERAL"),
   schemaVersion: z.literal(1),
-  vitals: vitalsSchema.optional(),
+  /** Read-only legacy field: vital signs now live in the record's `vitalSigns` (spec 03, D2). */
+  vitals: legacyPayloadVitalsSchema.optional(),
   physicalExam: optionalNullableText(10000),
   followUpDays: z.number().int().min(0).max(3650).nullable().optional(),
 });

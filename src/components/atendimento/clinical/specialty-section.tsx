@@ -23,6 +23,7 @@ export const SpecialtySection = memo(function SpecialtySection({
   disabled,
 }: SpecialtySectionProps) {
   const payload = useDraftField(store, "specialtyPayload");
+  const weightKg = useDraftField(store, "vitalSigns").weightKg ?? null;
   const handleChange = useCallback(
     (next: SpecialtyPayload): void => {
       store.setField("specialtyPayload", next);
@@ -36,6 +37,7 @@ export const SpecialtySection = memo(function SpecialtySection({
       encounterId={encounterId}
       clinicalRecordId={clinicalRecordId}
       payload={payload}
+      weightKg={weightKg}
       disabled={disabled}
       onChange={handleChange}
     />

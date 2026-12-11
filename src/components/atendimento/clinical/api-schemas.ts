@@ -16,6 +16,7 @@ import {
 } from "@/lib/catalogs/controlled-substances";
 import { specialtyPayloadSchema } from "@/lib/clinical/clinical-schemas";
 import { MEDICAL_FORM_KEYS } from "@/lib/clinical/specialty-form-key";
+import { VITAL_SIGN_CODES, VITAL_SIGN_SOURCES } from "@/lib/clinical/vital-sign-codes";
 import { CONSENT_TERM_LIST_STATUSES } from "@/lib/consents/consent-term-status";
 import { PRESCRIPTION_CATEGORIES } from "@/lib/documents/prescription-issuance-policy";
 
@@ -69,6 +70,8 @@ export const clinicalRecordDtoSchema = z.object({
   primaryCid10Code: z.string().nullable(),
   secondaryCid10Codes: z.array(z.string()),
   ciap2Codes: z.array(z.string()),
+  /** Read leniently: the draft keeps only its numeric vital signs (`vitalsFromSnapshot`). */
+  vitalSigns: z.record(z.unknown()).nullable(),
   schemaVersion: z.string(),
   specialtyPayload: specialtyPayloadSchema,
   status: z.enum(CLINICAL_RECORD_STATUSES),
@@ -335,6 +338,23 @@ export const patientAllergyListResponseSchema = z.object({
   patientReported: z.array(patientAllergyReportDtoSchema),
 });
 
+/** `GET /patients/:id/vital-signs`: the current value of each code, and the computed BMI. */
+export const latestVitalSignsResponseSchema = z.object({
+  data: z.object({
+    measurements: z.array(
+      z.object({
+        code: z.enum(VITAL_SIGN_CODES),
+        value: z.number(),
+        unit: z.string(),
+        measuredAt: z.string(),
+        source: z.enum(VITAL_SIGN_SOURCES),
+      }),
+    ),
+    bmi: z.number().nullable(),
+  }),
+});
+
+export type LatestVitalSignsDto = z.infer<typeof latestVitalSignsResponseSchema>["data"];
 export type ProfessionalDto = z.infer<typeof professionalDtoSchema>;
 export type ClinicalAddendumDto = z.infer<typeof clinicalAddendumDtoSchema>;
 export type ClinicalRecordDto = z.infer<typeof clinicalRecordDtoSchema>;

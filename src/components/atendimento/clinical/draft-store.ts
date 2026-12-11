@@ -34,6 +34,7 @@ const DRAFT_FIELDS: readonly DraftField[] = [
   "primaryCid10Code",
   "secondaryCid10Codes",
   "ciap2Codes",
+  "vitalSigns",
   "specialtyPayload",
 ];
 

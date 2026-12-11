@@ -67,6 +67,7 @@ export const APP_ROLE_TABLE_PRIVILEGES: ReadonlyMap<string, readonly TablePrivil
   ["user_mfa_recovery_codes", READ_WRITE],
   ["user_roles", READ_WRITE],
   ["users", READ_WRITE],
+  ["vital_sign_measurements", APPEND_ONLY],
 ]);
 
 /** Sequences of `public`: ids are UUIDs, so there are none today. */

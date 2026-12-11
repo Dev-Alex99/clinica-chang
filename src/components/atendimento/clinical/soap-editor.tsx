@@ -1,11 +1,13 @@
 "use client";
 
 import { memo, useCallback } from "react";
+import type { ReactNode } from "react";
 import { CodeAutocomplete } from "./code-autocomplete";
 import { useDraftField } from "./draft-store";
 import type { DraftStore } from "./draft-store";
 import { appendDictatedText } from "./text-append";
 import { formatDateTimeBahia } from "./types";
+import { VitalSignsSection } from "./vital-signs-section";
 import { VoiceDictationButton } from "./voice-dictation-button";
 
 type SoapTextField = "subjective" | "objective" | "assessment" | "plan";
@@ -44,6 +46,9 @@ const SOAP_SECTIONS: readonly {
 
 interface SoapEditorProps {
   readonly store: DraftStore;
+  readonly patientId: string;
+  /** `YYYY-MM-DD`, for the head circumference of patients under two. */
+  readonly patientBirthDate: string;
   readonly isSigned: boolean;
   /** `updatedAt` of the saved draft, or `null` before the first save and once signed. */
   readonly draftUpdatedAt: string | null;
@@ -52,6 +57,8 @@ interface SoapEditorProps {
 /** The SOAP sections and their codes. Each section re-renders only when its own text changes. */
 export const SoapEditor = memo(function SoapEditor({
   store,
+  patientId,
+  patientBirthDate,
   isSigned,
   draftUpdatedAt,
 }: SoapEditorProps) {
@@ -88,7 +95,16 @@ export const SoapEditor = memo(function SoapEditor({
             dictationLabel={section.dictationLabel}
             placeholder={section.placeholder}
             disabled={isSigned}
-          />
+          >
+            {section.field === "objective" && (
+              <VitalSignsSection
+                store={store}
+                patientId={patientId}
+                patientBirthDate={patientBirthDate}
+                disabled={isSigned}
+              />
+            )}
+          </SoapSection>
         ))}
       </div>
 
@@ -104,6 +120,8 @@ interface SoapSectionProps {
   readonly dictationLabel: string;
   readonly placeholder: string;
   readonly disabled: boolean;
+  /** Structured fields of the section, under its text (the vital signs of O). */
+  readonly children?: ReactNode;
 }
 
 function SoapSection({
@@ -113,6 +131,7 @@ function SoapSection({
   dictationLabel,
   placeholder,
   disabled,
+  children,
 }: SoapSectionProps) {
   const value = useDraftField(store, field);
   const inputId = `soap-${field}`;
@@ -147,6 +166,7 @@ function SoapSection({
         placeholder={placeholder}
         className="w-full rounded-xl border border-[#C3E7EC] px-3 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
       />
+      {children !== undefined && children !== false && <div className="mt-2">{children}</div>}
     </div>
   );
 }

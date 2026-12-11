@@ -1,6 +1,8 @@
-import type { SpecialtyPayload } from "@/lib/clinical/clinical-schemas";
+import type { SpecialtyPayload, VitalsInput } from "@/lib/clinical/clinical-schemas";
 import { createDefaultSpecialtyPayload } from "@/lib/clinical/specialty-form-key";
 import type { MedicalFormKey } from "@/lib/clinical/specialty-form-key";
+import { VITAL_SIGN_CODES, VITAL_SIGN_DEFINITIONS } from "@/lib/clinical/vital-sign-codes";
+import type { VitalsField } from "@/lib/clinical/vital-sign-codes";
 import type { ClinicalRecordDto } from "./api-schemas";
 
 /** The editable content of a prontuário draft, as the autosave compares it. */
@@ -12,7 +14,35 @@ export interface SoapDraft {
   readonly primaryCid10Code: string | null;
   readonly secondaryCid10Codes: readonly string[];
   readonly ciap2Codes: readonly string[];
+  /** The "Sinais vitais" section of O, common to every medical specialty. */
+  readonly vitalSigns: VitalsInput;
   readonly specialtyPayload: SpecialtyPayload;
+}
+
+/** The numeric vital signs of a stored snapshot; anything else in it is left behind. */
+export function vitalsFromSnapshot(snapshot: Readonly<Record<string, unknown>> | null | undefined): VitalsInput {
+  const vitals: Partial<Record<VitalsField, number>> = {};
+  for (const code of VITAL_SIGN_CODES) {
+    const { field } = VITAL_SIGN_DEFINITIONS[code];
+    const value = snapshot?.[field];
+    if (typeof value === "number" && Number.isFinite(value)) {
+      vitals[field] = value;
+    }
+  }
+  return vitals;
+}
+
+function hasAnyVitalSign(vitals: VitalsInput): boolean {
+  return Object.values(vitals).some((value) => typeof value === "number");
+}
+
+/** The payload without the legacy Clínica Geral `vitals`, which the workspace no longer writes. */
+function withoutLegacyVitals(payload: SpecialtyPayload): SpecialtyPayload {
+  if (payload.specialty !== "CLINICA_GERAL" || payload.vitals === undefined) {
+    return payload;
+  }
+  const { specialty, schemaVersion, physicalExam, followUpDays } = payload;
+  return { specialty, schemaVersion, physicalExam, followUpDays };
 }
 
 export function draftFromRecord(record: ClinicalRecordDto): SoapDraft {
@@ -24,7 +54,12 @@ export function draftFromRecord(record: ClinicalRecordDto): SoapDraft {
     primaryCid10Code: record.primaryCid10Code,
     secondaryCid10Codes: record.secondaryCid10Codes,
     ciap2Codes: record.ciap2Codes,
-    specialtyPayload: record.specialtyPayload,
+    // Drafts saved before spec 03 kept the vital signs in the Clínica Geral payload.
+    vitalSigns: vitalsFromSnapshot(
+      record.vitalSigns ??
+        (record.specialtyPayload.specialty === "CLINICA_GERAL" ? record.specialtyPayload.vitals : null),
+    ),
+    specialtyPayload: withoutLegacyVitals(record.specialtyPayload),
   };
 }
 
@@ -43,6 +78,7 @@ export function emptyDraft(formKey: MedicalFormKey): SoapDraft {
     primaryCid10Code: null,
     secondaryCid10Codes: [],
     ciap2Codes: [],
+    vitalSigns: {},
     specialtyPayload: createDefaultSpecialtyPayload(formKey),
   };
 }
@@ -58,10 +94,7 @@ export function recordPayloadFromDraft(draft: SoapDraft) {
     primaryCid10Code: draft.primaryCid10Code,
     secondaryCid10Codes: [...draft.secondaryCid10Codes],
     ciap2Codes: [...draft.ciap2Codes],
-    specialtyPayload: draft.specialtyPayload,
-    vitalSigns:
-      draft.specialtyPayload.specialty === "CLINICA_GERAL"
-        ? (draft.specialtyPayload.vitals ?? null)
-        : null,
+    specialtyPayload: withoutLegacyVitals(draft.specialtyPayload),
+    vitalSigns: hasAnyVitalSign(draft.vitalSigns) ? draft.vitalSigns : null,
   };
 }

@@ -95,7 +95,7 @@ describe("ClinicalEncounterWorkspace", () => {
 
     await screen.findByRole("textbox", { name: "S — Subjetivo" });
     expect(screen.getByText("Formulário: Clínica Geral")).toBeDefined();
-    expect(screen.getByRole("heading", { name: "Sinais Vitais e Antropometria" })).toBeDefined();
+    expect(screen.getByLabelText("Exame Físico Detalhado")).toBeDefined();
     expect(screen.queryByRole("heading", { name: "Achados por Região Anatômica" })).toBeNull();
     expect(screen.queryByRole("tab", { name: "Ultrassonografia" })).toBeNull();
   });
@@ -117,6 +117,68 @@ describe("ClinicalEncounterWorkspace", () => {
 
     await screen.findByText(UNEXPECTED_RESPONSE);
     expect(screen.queryByRole("textbox", { name: "S — Subjetivo" })).toBeNull();
+  });
+
+  it("records the vital signs of an Alergologia encounter in the O section and saves them as vitalSigns", async () => {
+    const requests: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (input, init) => {
+        const url = String(input);
+        if (init?.method === "POST" && url === "/api/v1/clinical-records") {
+          requests.push(JSON.parse(String(init.body)));
+          return jsonResponse({ data: serverDraftRecord() }, 201);
+        }
+        return url === RECORD_URL ? jsonResponse({ data: [] }) : emptySidePanelResponse(url);
+      }),
+    );
+    const user = userEvent.setup();
+
+    renderInClinic(<ClinicalEncounterWorkspace encounter={{ ...encounter, formKey: "ALERGOLOGIA" }} />);
+    await screen.findByRole("textbox", { name: "S — Subjetivo" });
+    expect(screen.getByRole("heading", { name: "Sinais vitais" })).toBeDefined();
+    await user.type(screen.getByLabelText("SpO2 (%)"), "97");
+    await user.type(screen.getByLabelText("FR (irpm)"), "18");
+    await user.click(screen.getByRole("button", { name: "Salvar Rascunho" }));
+
+    await screen.findByText("Rascunho do prontuário salvo com sucesso.");
+    expect(requests[0]).toMatchObject({
+      vitalSigns: { spo2: 97, respiratoryRate: 18 },
+      specialtyPayload: { specialty: "ALERGOLOGIA" },
+    });
+  });
+
+  it("reads the vital signs of a Clínica Geral draft saved in its payload, and saves them only as vitalSigns", async () => {
+    const legacyDraft = serverDraftRecord();
+    const saves: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (input, init) => {
+        const url = String(input);
+        if (url === RECORD_URL) {
+          return jsonResponse({
+            data: [{ ...legacyDraft, specialtyPayload: { ...legacyDraft.specialtyPayload, vitals: { bpSystolic: 130 } } }],
+          });
+        }
+        if (url === SAVE_URL && init?.method === "PATCH") {
+          saves.push(JSON.parse(String(init.body)));
+          return jsonResponse({ data: legacyDraft });
+        }
+        return emptySidePanelResponse(url);
+      }),
+    );
+    const user = userEvent.setup();
+
+    renderInClinic(<ClinicalEncounterWorkspace encounter={encounter} />);
+    await screen.findByRole("textbox", { name: "S — Subjetivo" });
+    expect(screen.getByLabelText("PA Sistólica (mmHg)")).toHaveProperty("value", "130");
+    await user.type(screen.getByLabelText("PA Diastólica (mmHg)"), "85");
+    await user.click(screen.getByRole("button", { name: "Salvar Rascunho" }));
+
+    await screen.findByText("Rascunho do prontuário salvo com sucesso.");
+    expect(saves[0]).toMatchObject({ vitalSigns: { bpSystolic: 130, bpDiastolic: 85 } });
+    expect(saves[0]).toHaveProperty("specialtyPayload");
+    expect(saves[0]).not.toHaveProperty("specialtyPayload.vitals");
   });
 
   it("creates the prontuário without a specialtyId: the server takes the encounter's specialty", async () => {

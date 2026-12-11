@@ -383,7 +383,7 @@ Prontuário médico estructurado (SOAP + `specialty_payload` JSONB) para especia
 | `objective` | `TEXT` | `NULL` | **O** — Exame físico y hallazgos objetivos |
 | `assessment` | `TEXT` | `NULL` | **A** — Hipótesis diagnósticas / evaluación |
 | `plan` | `TEXT` | `NULL` | **P** — Conducta, prescripciones, orientaciones |
-| `vital_signs` | `JSONB` | `NULL` | `{ bp_systolic, bp_diastolic, hr_bpm, temp_c, spo2_pct, weight_kg, height_cm }` |
+| `vital_signs` | `JSONB` | `NULL` | Instantánea de la sección "Sinais vitais" de O, común a todas las especialidades MEDICAL: `{ bpSystolic, bpDiastolic, heartRate, respiratoryRate, temperatureC, spo2, weightKg, heightCm, capillaryGlucoseMgDl, headCircumferenceCm }`. La cubre el `content_hash`; al firmar se copia a `vital_sign_measurements`. Los borradores de Clínica Geral anteriores a la spec 03 la guardaban en `specialty_payload.vitals`, que se sigue leyendo pero ya no se escribe |
 | `primary_cid10_code` | `VARCHAR(10)` | `FK -> cid10_codes(code) NULL` | Diagnóstico principal CID-10 |
 | `secondary_cid10_codes` | `VARCHAR(10)[]` | `NOT NULL DEFAULT '{}'` | Diagnósticos secundarios CID-10 |
 | `ciap2_codes` | `VARCHAR(10)[]` | `NOT NULL DEFAULT '{}'` | Motivos/problemas CIAP-2 |
@@ -452,6 +452,31 @@ Adendas (*erratas / complementações*) *append-only* posteriores a la firma del
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha inmutable de registro |
 
 - **Inmutabilidad**: Trigger bloquea `UPDATE` y `DELETE` de forma absoluta.
+
+#### `vital_sign_measurements`
+Sinais vitais como mediciones codificadas (spec 03, D2; ver [ADR 0002](./adr/0002-sinais-vitais-como-mediciones-codificadas.md)): una fila por valor medido, con un código cerrado mapeado a LOINC y la unidad UCUM fija por código. Tabla de clínica (`tenantColumn()`, `enable_tenant_isolation`) y *append-only*.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | Identificador único; `UNIQUE (clinic_id, id)` |
+| `clinic_id` | `UUID` | `NOT NULL DEFAULT app_current_clinic_id() FK -> clinics(id)` | Clínica |
+| `patient_id` | `UUID` | `NOT NULL`, `FK (clinic_id, patient_id) -> patients` | Paciente |
+| `encounter_id` | `UUID` | `NOT NULL`, `FK (clinic_id, encounter_id) -> encounters` | Atendimento en que se midió |
+| `clinical_record_id` | `UUID` | `NOT NULL`, `FK (clinic_id, clinical_record_id) -> clinical_records` | Prontuário firmado de origen. El ticket 07 añade `triage_id` y cambia la regla a "exactamente uno de los dos" |
+| `code` | `vital_sign_code` | `NOT NULL` | `BP_SYSTOLIC` (LOINC 8480-6, `mm[Hg]`), `BP_DIASTOLIC` (8462-4, `mm[Hg]`), `HEART_RATE` (8867-4, `/min`), `RESPIRATORY_RATE` (9279-1, `/min`), `TEMPERATURE` (8310-5, `Cel`), `SPO2` (59408-5, `%`), `WEIGHT` (29463-7, `kg`), `HEIGHT` (8302-2, `cm`), `CAPILLARY_GLUCOSE` (32016-8, `mg/dL`), `HEAD_CIRCUMFERENCE` (9843-4, `cm`) |
+| `value` | `NUMERIC(7,2)` | `NOT NULL`, `CHECK` de rango por código | Valor medido. Los rangos son los del Zod (`VITAL_SIGN_DEFINITIONS`) |
+| `unit` | `VARCHAR(20)` | `NOT NULL` | Unidad UCUM del código |
+| `measured_at` | `TIMESTAMPTZ` | `NOT NULL` | Momento de la medición (en consulta, el de la firma) |
+| `source` | `vital_sign_source` | `NOT NULL` | `TRIAGE` o `CONSULTATION` |
+| `recorded_by_user_id` | `UUID` | `NOT NULL FK -> users(id)` | Cuenta que registró la medición |
+| `supersedes_id` | `UUID` | `NULL`, `FK (clinic_id, supersedes_id) -> vital_sign_measurements` | Fila que esta corrige |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha de registro |
+
+- **Origen**: `signClinicalRecord` escribe filas `CONSULTATION` desde `vital_signs` en la transacción de la firma; un borrador no crea filas. La migración que crea la tabla rellenó, solo con `INSERT`, las de los prontuários ya firmados (`vital_signs`, o `specialty_payload.vitals` de Clínica Geral cuando `vital_signs` es nulo), sin tocar ningún registro firmado.
+- **Inmutabilidad**: triggers `trg_vital_sign_measurements_append_only` y `trg_vital_sign_measurements_no_truncate`, y el rol de la aplicación solo tiene `SELECT, INSERT`. Una corrección es una fila nueva con `supersedes_id`; el valor vigente de un código es el último que nadie sustituyó.
+- **IMC**: no se guarda; se calcula al leer con el último peso y la última altura.
+- **Índices**: `(patient_id, code, measured_at)` y `(clinical_record_id)`.
+- **Generalización**: la spec 04 la convertirá en `observations` solo con cambios de metadatos (catálogo de códigos, `value_text`, rango de referencia, `exam_order_id`).
 
 ---
 

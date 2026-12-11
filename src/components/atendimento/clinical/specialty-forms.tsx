@@ -7,7 +7,6 @@ import type {
   ClinicaGeralPayload,
   SpecialtyPayload,
   UltrassonografiaPayload,
-  VitalsInput,
 } from "@/lib/clinical/clinical-schemas";
 import { MEDICAL_FORM_KEY_LABELS } from "@/lib/clinical/specialty-form-key";
 import {
@@ -22,13 +21,15 @@ import type { UltrasoundTemplate } from "./ultrasound-templates";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { appendDictatedText } from "./text-append";
-import { parseOptionalInt, VITAL_INPUT_CLASS, VitalSignsSection } from "./vital-signs-section";
+import { parseOptionalInt, VITAL_INPUT_CLASS } from "./vital-signs-section";
 
 interface SpecialtyFormsProps {
   readonly patientId: string;
   readonly encounterId: string;
   readonly clinicalRecordId: string | null;
   readonly payload: SpecialtyPayload;
+  /** Weight from the draft's vital signs, for the Clínica Geral dose calculator. */
+  readonly weightKg?: number | null;
   readonly disabled: boolean;
   readonly onChange: (next: SpecialtyPayload) => void;
 }
@@ -38,6 +39,7 @@ export function SpecialtyForms({
   encounterId,
   clinicalRecordId,
   payload,
+  weightKg,
   disabled,
   onChange,
 }: SpecialtyFormsProps) {
@@ -62,6 +64,7 @@ export function SpecialtyForms({
       {payload.specialty === "CLINICA_GERAL" && (
         <ClinicaGeralForm
           payload={payload}
+          weightKg={weightKg ?? null}
           disabled={disabled}
           onChange={onChange}
         />
@@ -91,53 +94,39 @@ export function SpecialtyForms({
 
 interface ClinicaGeralFormProps {
   readonly payload: ClinicaGeralPayload;
+  /** The weight of the O section's vital signs, which seeds the dose calculator. */
+  readonly weightKg: number | null;
   readonly disabled: boolean;
   readonly onChange: (next: SpecialtyPayload) => void;
 }
 
-function ClinicaGeralForm({ payload, disabled, onChange }: ClinicaGeralFormProps) {
+function ClinicaGeralForm({ payload, weightKg, disabled, onChange }: ClinicaGeralFormProps) {
   const idPrefix = useId();
   const followUpId = `${idPrefix}-follow-up`;
   const physicalExamId = `${idPrefix}-physical-exam`;
-  const vitals: VitalsInput = payload.vitals ?? {};
 
   return (
     <div className="space-y-3">
-      <VitalSignsSection
-        vitals={vitals}
-        disabled={disabled}
-        onChange={(next) => {
-          onChange({ ...payload, vitals: next });
-        }}
-        trailing={
-          <div>
-            <label
-              htmlFor={followUpId}
-              className="mb-1 block text-[11px] font-semibold text-[#263547]"
-            >
-              Retorno (dias)
-            </label>
-            <input
-              id={followUpId}
-              type="number"
-              min={0}
-              max={3650}
-              disabled={disabled}
-              value={payload.followUpDays ?? ""}
-              onChange={(event) => {
-                onChange({
-                  ...payload,
-                  followUpDays: parseOptionalInt(event.target.value),
-                });
-              }}
-              placeholder="30"
-              className={VITAL_INPUT_CLASS}
-            />
-          </div>
-        }
-      />
+      <div className="max-w-40">
+        <label htmlFor={followUpId} className="mb-1 block text-[11px] font-semibold text-[#263547]">
+          Retorno (dias)
+        </label>
+        <input
+          id={followUpId}
+          type="number"
+          min={0}
+          max={3650}
+          disabled={disabled}
+          value={payload.followUpDays ?? ""}
+          onChange={(event) => {
+            onChange({ ...payload, followUpDays: parseOptionalInt(event.target.value) });
+          }}
+          placeholder="30"
+          className={VITAL_INPUT_CLASS}
+        />
+      </div>
 
-      <PediatricDoseCalculator initialWeightKg={vitals.weightKg ?? null} />
+      <PediatricDoseCalculator initialWeightKg={weightKg} />
 
       <div>
         <label htmlFor={physicalExamId} className="mb-1 block text-xs font-semibold text-[#263547]">

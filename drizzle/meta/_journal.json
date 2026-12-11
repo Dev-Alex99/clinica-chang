@@ -260,6 +260,13 @@
       "when": 1796950896930,
       "tag": "0036_operator_invitations",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796954472006,
+      "tag": "0037_vital_sign_measurements",
+      "breakpoints": true
     }
   ]
 }
