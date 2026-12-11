@@ -566,6 +566,8 @@ function EncounterWorkspace({
           id={CONTEXT_SIDEBAR_ID}
           store={store}
           patientId={encounter.patient.id}
+          patientBirthDate={encounter.patient.birthDate}
+          patientSex={encounter.patient.biologicalSex}
           encounterId={encounter.id}
           clinicalRecordId={record?.id ?? null}
           collapsed={isSidebarCollapsed}

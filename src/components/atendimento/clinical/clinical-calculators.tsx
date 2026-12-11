@@ -167,11 +167,18 @@ function parsePositiveFloat(raw: string): number | null {
 
 export interface PediatricDoseCalculatorProps {
   readonly initialWeightKg?: number | null;
+  /**
+   * Reads the patient's last recorded weight (spec 04, D6) when the calculator opens without one
+   * from this consultation; called at most once.
+   */
+  readonly loadLatestWeightKg?: () => Promise<number | null>;
 }
 
 export function PediatricDoseCalculator({
   initialWeightKg = null,
+  loadLatestWeightKg,
 }: PediatricDoseCalculatorProps) {
+  const [requestedLatestWeight, setRequestedLatestWeight] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [weightInput, setWeightInput] = useState(
     initialWeightKg !== null && initialWeightKg > 0 ? String(initialWeightKg) : "",
@@ -222,6 +229,15 @@ export function PediatricDoseCalculator({
             }
             return next;
           });
+          const hasWeight = weightInput.trim().length > 0 || (initialWeightKg !== null && initialWeightKg > 0);
+          if (!isOpen && !hasWeight && !requestedLatestWeight && loadLatestWeightKg !== undefined) {
+            setRequestedLatestWeight(true);
+            void loadLatestWeightKg()
+              .then((latest) => {
+                if (latest !== null) setWeightInput((current) => (current.trim().length === 0 ? String(latest) : current));
+              })
+              .catch(() => undefined);
+          }
         }}
         aria-expanded={isOpen}
         className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-semibold text-[#1E7A84] transition-colors hover:text-[#263547]"

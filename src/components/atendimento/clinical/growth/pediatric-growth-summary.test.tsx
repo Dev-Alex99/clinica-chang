@@ -1,0 +1,55 @@
+import { screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { renderInClinic } from "@/test/render-in-clinic";
+import { PediatricGrowthSummary } from "./pediatric-growth-summary";
+
+const PRETERM = { gestationalAgeWeeks: 30, gestationalAgeDays: 0 };
+
+describe("Pediatria growth summary (spec 04, ticket 09)", () => {
+  it("shows the corrected age and the head circumference before the second birthday", async () => {
+    renderInClinic(
+      <PediatricGrowthSummary
+        patient={{ ageDays: 70, sex: "MALE" }}
+        measurements={{ weightKg: 3.346, lengthHeightCm: 49.884, headCircumferenceCm: 34.462 }}
+        values={PRETERM}
+      />,
+    );
+
+    const table = await screen.findByRole("table", { name: "Escore Z e percentil das medidas desta consulta" });
+    expect(screen.getByText(/Idade corrigida: 0 dias \(prematuridade de 10 semanas\)/)).toBeDefined();
+    const weight = within(table).getByRole("row", { name: /Peso para a idade/ });
+    expect(within(weight).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["3,3 kg", "0,00", "P50"]);
+    expect(within(table).getByRole("row", { name: /Perímetro cefálico para a idade/ })).toBeDefined();
+  });
+
+  it("shows neither the corrected age nor the head circumference after the second birthday", async () => {
+    renderInClinic(
+      <PediatricGrowthSummary
+        patient={{ ageDays: 3 * 365, sex: "FEMALE" }}
+        measurements={{ weightKg: 14, lengthHeightCm: 95, headCircumferenceCm: 49 }}
+        values={{ ...PRETERM, lengthPosition: "STANDING" }}
+      />,
+    );
+
+    const table = await screen.findByRole("table", { name: "Escore Z e percentil das medidas desta consulta" });
+    expect(screen.queryByText(/Idade corrigida/)).toBeNull();
+    expect(within(table).queryByRole("row", { name: /Perímetro cefálico/ })).toBeNull();
+    expect(within(table).getAllByRole("row").slice(1).map((row) => within(row).getByRole("rowheader").textContent)).toEqual([
+      "Peso para a idade",
+      "Comprimento/estatura para a idade",
+      "IMC para a idade",
+    ]);
+  });
+
+  it("asks for the measurements in Sinais vitais before loading the curves", () => {
+    renderInClinic(
+      <PediatricGrowthSummary
+        patient={{ ageDays: 100, sex: "MALE" }}
+        measurements={{ weightKg: null, lengthHeightCm: null, headCircumferenceCm: null }}
+        values={{}}
+      />,
+    );
+    expect(screen.getByText(/Registre peso, comprimento\/estatura ou perímetro cefálico em Sinais vitais/)).toBeDefined();
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+});

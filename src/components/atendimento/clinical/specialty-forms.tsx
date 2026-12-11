@@ -4,11 +4,14 @@ import { useId } from "react";
 import type { ClinicaGeralPayload, SpecialtyPayload } from "@/lib/clinical/clinical-schemas";
 import type { FormPatientContext } from "@/lib/clinical/forms/form-definition";
 import { formDefinitionFor } from "@/lib/clinical/forms/form-registry";
+import type { GrowthMeasurements } from "@/lib/clinical/pediatric-growth";
 import { MEDICAL_FORM_KEY_LABELS } from "@/lib/clinical/specialty-form-key";
 import { PediatricDoseCalculator } from "./clinical-calculators";
 import { parseOptionalInt, VITAL_INPUT_CLASS } from "./vital-signs-section";
 import { AlergologiaForm } from "./alergologia-form";
 import { FormRenderer } from "./form-renderer";
+import { fetchLatestWeightKg } from "./growth/latest-weight";
+import { PediatricGrowthSummary } from "./growth/pediatric-growth-summary";
 import { UltrassonografiaForm } from "./ultrassonografia-form";
 
 interface SpecialtyFormsProps {
@@ -18,6 +21,8 @@ interface SpecialtyFormsProps {
   readonly payload: SpecialtyPayload;
   /** Weight from the draft's vital signs, for the Clínica Geral dose calculator. */
   readonly weightKg?: number | null;
+  /** The draft's weight, length/height and head circumference, for Pediatria's growth summary. */
+  readonly growthMeasurements?: GrowthMeasurements;
   /** The patient the form's visibility rules read (age, sex); every field shows without it. */
   readonly patient?: FormPatientContext | undefined;
   /** The consultation date (`AAAA-MM-DD`, America/Bahia), for computed fields. */
@@ -32,6 +37,7 @@ export function SpecialtyForms({
   clinicalRecordId,
   payload,
   weightKg,
+  growthMeasurements,
   patient,
   referenceDate,
   disabled,
@@ -58,6 +64,13 @@ export function SpecialtyForms({
 
       {"values" in payload && definition !== null && (
         <div className="space-y-3">
+          {payload.specialty === "PEDIATRIA" && patient !== undefined && (
+            <PediatricGrowthSummary
+              patient={patient}
+              measurements={growthMeasurements ?? { weightKg: weightKg ?? null, lengthHeightCm: null, headCircumferenceCm: null }}
+              values={payload.values}
+            />
+          )}
           <FormRenderer
             definition={definition}
             values={payload.values}
@@ -67,6 +80,12 @@ export function SpecialtyForms({
             onChange={(values) => onChange({ ...payload, values })}
           />
           {payload.specialty === "CLINICA_GERAL" && <PediatricDoseCalculator initialWeightKg={weightKg ?? null} />}
+          {payload.specialty === "PEDIATRIA" && (
+            <PediatricDoseCalculator
+              initialWeightKg={weightKg ?? null}
+              loadLatestWeightKg={() => fetchLatestWeightKg(patientId)}
+            />
+          )}
         </div>
       )}
 

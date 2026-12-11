@@ -109,7 +109,7 @@ describe("ClinicalEncounterWorkspace", () => {
   it("shows the pt-BR error and no form when the encounter's form key is not a known form", async () => {
     fakeWorkspaceApi({ data: [serverDraftRecord()] });
 
-    renderInClinic(<ClinicalEncounterWorkspace encounter={{ ...encounter, formKey: "PEDIATRIA" }} />);
+    renderInClinic(<ClinicalEncounterWorkspace encounter={{ ...encounter, formKey: "DERMATOLOGIA" }} />);
 
     await screen.findByText(UNEXPECTED_RESPONSE);
     expect(screen.queryByRole("textbox", { name: "S — Subjetivo" })).toBeNull();

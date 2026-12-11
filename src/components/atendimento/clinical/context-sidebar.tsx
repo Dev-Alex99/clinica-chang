@@ -1,7 +1,8 @@
 "use client";
 
-import { memo, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import type { Ref } from "react";
+import type { BiologicalSex } from "@/db/schema/enums";
 import { DocumentsPanel } from "./documents-panel";
 import type { DocumentsPanelHandle } from "./documents-panel";
 import { useDraftField } from "./draft-store";
@@ -37,6 +38,9 @@ interface ContextSidebarProps {
   readonly id: string;
   readonly store: DraftStore;
   readonly patientId: string;
+  /** With the sex, what the growth curves of "Evolução" read (spec 04, D6). */
+  readonly patientBirthDate: string;
+  readonly patientSex: BiologicalSex;
   readonly encounterId: string;
   readonly clinicalRecordId: string | null;
   /** From `lg` up the sidebar is hidden; its panels stay mounted and keep their unsaved work. */
@@ -52,6 +56,8 @@ export const ContextSidebar = memo(function ContextSidebar({
   id,
   store,
   patientId,
+  patientBirthDate,
+  patientSex,
   encounterId,
   clinicalRecordId,
   collapsed,
@@ -59,6 +65,7 @@ export const ContextSidebar = memo(function ContextSidebar({
   onInsertToSoap,
 }: ContextSidebarProps) {
   const primaryCid10Code = useDraftField(store, "primaryCid10Code");
+  const growthPatient = useMemo(() => ({ birthDate: patientBirthDate, sex: patientSex }), [patientBirthDate, patientSex]);
   const specialtyPayload = useDraftField(store, "specialtyPayload");
 
   const [activeTab, setActiveTab] = useState<ContextSidebarTab>("history");
@@ -192,7 +199,7 @@ export const ContextSidebar = memo(function ContextSidebar({
 
       {evolutionOpened && (
         <div className={activeTab === "evolution" ? "block" : "hidden"}>
-          <EvolutionPanel patientId={patientId} />
+          <EvolutionPanel patientId={patientId} growthPatient={growthPatient} />
         </div>
       )}
     </aside>
