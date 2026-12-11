@@ -1,8 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { parseClinicId } from "@/db/clinic-id";
 import { ActiveClinicBadge } from "./active-clinic-badge";
 
-const CLINIC_ID = "0190a1b2-c3d4-7e5f-8a9b-00000000000a";
+const CLINIC_ID = parseClinicId("0190a1b2-c3d4-7e5f-8a9b-00000000000a");
 
 describe("ActiveClinicBadge", () => {
   it("gives a member of one clinic a way to the invitation form", () => {
