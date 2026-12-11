@@ -124,13 +124,15 @@ async function runCreate(values: ParsedValues, deps: ClinicAdminDependencies): P
   deps.stdout.write(
     `Clinic created: id=${result.clinicId} slug=${result.slug} prefix=${result.verificationPrefix}\n`,
   );
-  if (result.admin?.temporaryPassword) {
+  if (result.admin !== null) {
+    const how =
+      result.admin.kind === "CREATED"
+        ? "new account"
+        : "existing account linked; its password and second factor were reset";
     deps.stdout.write(
-      `First ADMIN: new account; temporary password (shown once): ${result.admin.temporaryPassword}\n` +
+      `First ADMIN: ${how}; temporary password (shown once): ${result.admin.temporaryPassword}\n` +
         "Hand it over in person; the account must replace it and enroll MFA at first login.\n",
     );
-  } else {
-    deps.stdout.write("First ADMIN: existing account linked; its password is unchanged.\n");
   }
   return EXIT_OK;
 }

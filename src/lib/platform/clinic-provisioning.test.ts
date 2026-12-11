@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { users } from "@/db/schema";
 import { createTenantScope } from "@/db/tenant-scope";
@@ -104,6 +104,38 @@ describe("clinic provisioning", () => {
     expect(overview.rooms.map((room) => room.code)).toEqual(["CONS-01", "CONS-02", "PSI-01", "USG-01"]);
     expect(overview.professionals).toEqual([]);
     expect(overview.todayOperationalCounts.totalAppointments).toBe(0);
+  });
+
+  it("makes an existing account named as the new clinic's ADMIN replace its password and second factor", async () => {
+    const first = newClinicInput();
+    const firstClinic = await provisionClinic(databases.owner, first);
+    const email = first.admin?.email ?? "";
+    const [before] = await databases.owner.select().from(users).where(eq(users.id, firstClinic.admin?.userId ?? ""));
+    await databases.owner
+      .update(users)
+      .set({ mustChangePassword: false, mfaRequired: false })
+      .where(eq(users.id, before?.id ?? ""));
+
+    const second = await provisionClinic(
+      databases.owner,
+      newClinicInput({ admin: { email: email.toUpperCase(), fullName: "Outro Nome" } }),
+    );
+
+    expect(second.admin?.userId).toBe(before?.id);
+    const newPassword = second.admin?.temporaryPassword;
+    expect(newPassword).toEqual(expect.any(String));
+    const [after] = await databases.owner.select().from(users).where(eq(users.id, before?.id ?? ""));
+    expect(after?.passwordHash).not.toBe(before?.passwordHash);
+    expect(after?.fullName).toBe(before?.fullName);
+    expect(after?.mustChangePassword).toBe(true);
+    expect(after?.mfaRequired).toBe(true);
+    expect(after?.mfaEnabled).toBe(false);
+    const login = await loginWithPassword(
+      { identifier: email, password: newPassword ?? "", unlockCurrentSession: false },
+      { currentSessionToken: "", clientMeta },
+      createMfaTestDependencies(databases.app, clock),
+    );
+    expect(login.kind).toBe("SUCCESS");
   });
 
   it("rejects a slug or a verification prefix another clinic holds, and creates nothing", async () => {

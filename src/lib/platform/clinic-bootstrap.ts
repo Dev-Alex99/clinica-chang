@@ -9,7 +9,7 @@ import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { hashPassword } from "@/lib/auth/password";
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/auth/password-policy";
-import { grantClinicRoles, PLATFORM_ACTOR_ROLE } from "./clinic-provisioning";
+import { PLATFORM_ACTOR_ROLE } from "./clinic-provisioning";
 import { seedClinicTemplate } from "./clinic-template";
 
 /** Default domain of a bare user name in `BOOTSTRAP_ADMIN_EMAIL`, as on the login form. */
@@ -68,7 +68,11 @@ async function createFirstAdmin(tx: TenantTx, admin: z.output<typeof bootstrapAd
     passwordHash: await hashPassword(admin.password),
     fullName: admin.fullName,
   });
-  await grantClinicRoles(tx, userId, ["ADMIN", "DOCTOR"]);
+  // A brand-new account (the insert above fails on a taken e-mail): no other clinic knows it.
+  await tx.insert(userRoles).values([
+    { userId, role: "ADMIN" },
+    { userId, role: "DOCTOR" },
+  ]);
 
   const [defaultRoom] = await tx
     .select({ id: rooms.id })

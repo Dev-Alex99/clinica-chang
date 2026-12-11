@@ -33,6 +33,11 @@ const MULTI_CLINIC_USER = {
   councilNumber: "34567",
 } as const;
 
+/**
+ * Creates the dev account or gives it back its dev password with no pending password change or
+ * second-factor mandate. Run again after the account joins a clinic, which resets its credentials
+ * as it does in production (see `joinClinic`).
+ */
 async function upsertDevAccount(
   owner: AppDatabase,
   account: { readonly email: string; readonly fullName: string; readonly devPassword: string },
@@ -41,7 +46,10 @@ async function upsertDevAccount(
   await owner
     .insert(users)
     .values({ email: account.email, passwordHash, fullName: account.fullName })
-    .onConflictDoUpdate({ target: users.email, set: { passwordHash, mustChangePassword: false, updatedAt: new Date() } });
+    .onConflictDoUpdate({
+      target: users.email,
+      set: { passwordHash, mustChangePassword: false, mfaRequired: false, updatedAt: new Date() },
+    });
 }
 
 async function ensureDemoClinic(owner: AppDatabase): Promise<void> {
@@ -145,4 +153,6 @@ export async function seedDemoClinics(owner: AppDatabase): Promise<void> {
       seedWaitingPatient(tx, clinicId, patient, { professionalId, userId: member.userId }),
     );
   }
+  await upsertDevAccount(owner, DEMO_CLINIC_ADMIN);
+  await upsertDevAccount(owner, MULTI_CLINIC_USER);
 }

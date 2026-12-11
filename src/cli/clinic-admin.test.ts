@@ -73,15 +73,15 @@ describe("clinic admin command", () => {
     expect(output).toMatch(/temporary password \(shown once\): \S{16}/);
   });
 
-  it("create links an existing account as ADMIN without a password, and refuses a duplicate slug", async () => {
+  it("create links an existing account as ADMIN with a new temporary password, and refuses a duplicate slug", async () => {
     const slug = `cli-${suffix()}`;
     const adminEmail = `admin.${suffix()}@clinica.local`;
     expect(await runClinicAdmin(createArgs(slug, randomPrefix(), adminEmail), dependencies())).toBe(0);
     stdout = [];
 
     expect(await runClinicAdmin(createArgs(`cli-${suffix()}`, randomPrefix(), adminEmail), dependencies())).toBe(0);
-    expect(stdout.join("")).toContain("existing account linked; its password is unchanged");
-    expect(stdout.join("")).not.toContain("temporary password");
+    expect(stdout.join("")).toContain("existing account linked; its password and second factor were reset");
+    expect(stdout.join("")).toMatch(/temporary password \(shown once\): \S{16}/);
 
     expect(await runClinicAdmin(createArgs(slug, randomPrefix(), adminEmail), dependencies())).toBe(1);
     expect(stderr.join("")).toContain("Another clinic already uses this slug.");

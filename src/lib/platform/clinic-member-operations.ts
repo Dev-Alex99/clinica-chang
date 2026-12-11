@@ -1,8 +1,8 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { AppDatabase } from "@/db";
 import type { ClinicId } from "@/db/clinic-id";
-import { sessions, userMfaRecoveryCodes, users } from "@/db/schema";
+import { users } from "@/db/schema";
 import type { UserRole } from "@/db/schema";
 import { createTenantScope } from "@/db/tenant-scope";
 import type { TenantTx } from "@/db/tenant-scope";
@@ -14,9 +14,9 @@ import { issueInvitation } from "@/lib/invitations/invitation-issue";
 import { findClinic } from "./clinic-operations";
 import {
   assertTenantContractApplied,
-  findOrCreateAccount,
   generateTemporaryPassword,
-  grantClinicRoles,
+  joinAuditMetadata,
+  joinClinic,
   PLATFORM_ACTOR_ROLE,
   userRolesSchema,
 } from "./clinic-provisioning";
@@ -114,35 +114,9 @@ export interface ForceLinkedMember {
 }
 
 /**
- * Replaces the password of an existing account with a temporary one and clears its second factor
- * (marking it required), ending every open session: whoever knew the old credentials, such as
- * another clinic's ADMIN, can no longer use them, and the holder enrols anew at the next login.
- */
-async function resetCredentials(tx: TenantTx, userId: string, temporaryPassword: string): Promise<void> {
-  const now = new Date();
-  await tx
-    .update(users)
-    .set({
-      passwordHash: await hashPassword(temporaryPassword),
-      mustChangePassword: true,
-      mfaRequired: true,
-      mfaEnabled: false,
-      mfaSecretEnc: null,
-      mfaLastUsedStep: null,
-      updatedAt: now,
-    })
-    .where(eq(users.id, userId));
-  await tx.delete(userMfaRecoveryCodes).where(eq(userMfaRecoveryCodes.userId, userId));
-  await tx
-    .update(sessions)
-    .set({ revokedAt: now })
-    .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
-}
-
-/**
  * `add-member --force-link`: makes the e-mail's account a member of the clinic at once, without
  * an invitation. A new e-mail gets its account with a temporary password; an existing account
- * gets a new temporary password and loses its second factor (see {@link resetCredentials}).
+ * gets a new temporary password and loses its second factor (see {@link joinClinic}).
  * Refuses a current member. Audited in the clinic as `PLATFORM_CLINIC_MEMBER_FORCE_LINKED`.
  */
 export async function forceLinkClinicMember(owner: AppDatabase, input: ClinicMemberInput): Promise<ForceLinkedMember> {
@@ -155,28 +129,30 @@ export async function forceLinkClinicMember(owner: AppDatabase, input: ClinicMem
     if (existingId !== null && (await clinicRolesOf(tx, existingId)).length > 0) {
       throw alreadyMember();
     }
-    const account = await findOrCreateAccount(tx, {
-      email: parsed.email,
-      ...(parsed.fullName === undefined ? {} : { fullName: parsed.fullName }),
-    });
-    let temporaryPassword = account.temporaryPassword;
-    if (temporaryPassword === null) {
-      temporaryPassword = generateTemporaryPassword();
-      await resetCredentials(tx, account.userId, temporaryPassword);
+    const joined = await joinClinic(
+      tx,
+      { email: parsed.email, ...(parsed.fullName === undefined ? {} : { fullName: parsed.fullName }) },
+      parsed.roles,
+    );
+    if (joined.kind === "ALREADY_MEMBER") {
+      throw alreadyMember();
     }
-    const grantedRoles = await grantClinicRoles(tx, account.userId, parsed.roles);
     await recordAuditEvent(tx, {
       actorRole: PLATFORM_ACTOR_ROLE,
       action: "PLATFORM_CLINIC_MEMBER_FORCE_LINKED",
       resourceType: "users",
-      resourceId: account.userId,
+      resourceId: joined.userId,
       metadata: {
         source: input.source,
-        roles: grantedRoles,
-        accountCreated: account.temporaryPassword !== null,
-        credentialsReset: account.temporaryPassword === null,
+        roles: joined.grantedRoles,
+        ...joinAuditMetadata(joined),
       },
     });
-    return { clinicId, userId: account.userId, grantedRoles, temporaryPassword };
+    return {
+      clinicId,
+      userId: joined.userId,
+      grantedRoles: joined.grantedRoles,
+      temporaryPassword: joined.temporaryPassword,
+    };
   });
 }

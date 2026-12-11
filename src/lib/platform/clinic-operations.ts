@@ -12,9 +12,9 @@ import { hashPassword } from "@/lib/auth/password";
 import {
   assertTenantContractApplied,
   ClinicProvisioningError,
-  findOrCreateAccount,
   generateTemporaryPassword,
-  grantClinicRoles,
+  joinAuditMetadata,
+  joinClinic,
   PLATFORM_ACTOR_ROLE,
   userRolesSchema,
 } from "./clinic-provisioning";
@@ -70,7 +70,10 @@ export type AddClinicMemberInput = z.input<typeof addClinicMemberSchema> & {
 export interface AddedClinicMember {
   readonly clinicId: ClinicId;
   readonly userId: string;
-  /** Set only for an account created now; it must be replaced at first login. */
+  /**
+   * Set for an account created now and for an existing account that joined now (its credentials
+   * were reset); it must be replaced at first login. Null when the account already was a member.
+   */
   readonly temporaryPassword: string | null;
   /** Roles granted now; roles the account already held in the clinic are not repeated. */
   readonly grantedRoles: readonly UserRole[];
@@ -78,27 +81,37 @@ export interface AddedClinicMember {
 
 /**
  * Makes the account with this e-mail a member of the clinic with `roles`, creating the account
- * (with a temporary password) when the e-mail has none. An existing account keeps its name and
- * password. A professional profile is completed afterwards by the clinic's ADMIN.
+ * (with a temporary password) when the e-mail has none. An existing account keeps its name; if it
+ * was not a member yet, its password and second factor are reset (see {@link joinClinic}). A
+ * professional profile is completed afterwards by the clinic's ADMIN.
  */
 export async function addClinicMember(owner: AppDatabase, input: AddClinicMemberInput): Promise<AddedClinicMember> {
   const parsed = addClinicMemberSchema.parse(input);
   await assertTenantContractApplied(owner);
   const { clinicId } = await findClinic(owner, parsed.clinic);
   return createTenantScope(clinicId, owner).run(async (tx) => {
-    const account = await findOrCreateAccount(tx, {
-      email: parsed.email,
-      ...(parsed.fullName === undefined ? {} : { fullName: parsed.fullName }),
-    });
-    const grantedRoles = await grantClinicRoles(tx, account.userId, parsed.roles);
+    const joined = await joinClinic(
+      tx,
+      { email: parsed.email, ...(parsed.fullName === undefined ? {} : { fullName: parsed.fullName }) },
+      parsed.roles,
+    );
     await recordAuditEvent(tx, {
       actorRole: PLATFORM_ACTOR_ROLE,
       action: "PLATFORM_CLINIC_MEMBER_ADDED",
       resourceType: "users",
-      resourceId: account.userId,
-      metadata: { source: input.source, roles: grantedRoles, accountCreated: account.temporaryPassword !== null },
+      resourceId: joined.userId,
+      metadata: {
+        source: input.source,
+        roles: joined.grantedRoles,
+        ...joinAuditMetadata(joined),
+      },
     });
-    return { clinicId, ...account, grantedRoles };
+    return {
+      clinicId,
+      userId: joined.userId,
+      temporaryPassword: joined.temporaryPassword,
+      grantedRoles: joined.grantedRoles,
+    };
   });
 }
 

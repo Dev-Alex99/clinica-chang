@@ -1,15 +1,16 @@
 import { randomBytes } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { AppDatabase } from "@/db";
 import { parseClinicId } from "@/db/clinic-id";
 import type { ClinicId } from "@/db/clinic-id";
 import { extractPgConstraint, extractPgErrorCode } from "@/db/pg-error";
-import { clinics, USER_ROLES, userRoles, users } from "@/db/schema";
+import { clinics, sessions, USER_ROLES, userMfaRecoveryCodes, userRoles, users } from "@/db/schema";
 import type { UserRole } from "@/db/schema";
 import { createTenantScope } from "@/db/tenant-scope";
 import type { TenantTx } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
+import { clinicRolesOf } from "@/lib/admin/admin-user-access";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { DbOrTx } from "@/lib/audit/audit-service";
 import { hashPassword } from "@/lib/auth/password";
@@ -120,17 +121,20 @@ export type ProvisionClinicInput = z.input<typeof provisionClinicSchema> & {
   readonly source: ProvisioningSource;
 };
 
-export interface ProvisionedAccount {
+/** The first ADMIN of a new clinic: never a member before, so always with a temporary password. */
+export interface ProvisionedAdmin {
   readonly userId: string;
-  /** Set only for an account created now: shown once to the operator, then replaced at first login. */
-  readonly temporaryPassword: string | null;
+  /** How the account joined: created now, or an existing account whose credentials were reset. */
+  readonly kind: "CREATED" | "LINKED";
+  /** Shown once to the operator, then replaced at first login. */
+  readonly temporaryPassword: string;
 }
 
 export interface ProvisionedClinic {
   readonly clinicId: ClinicId;
   readonly slug: string;
   readonly verificationPrefix: string;
-  readonly admin: ProvisionedAccount | null;
+  readonly admin: ProvisionedAdmin | null;
 }
 
 /** A random first password: 16 URL-safe characters, above the password policy minimum. */
@@ -147,35 +151,97 @@ async function findAccountId(tx: DbOrTx, email: string): Promise<string | null> 
 }
 
 /**
- * Finds the account with this e-mail or, when there is none, creates it with a temporary
- * password it must replace at first login. An existing account keeps its name and password:
- * it may belong to other clinics (D2).
+ * Replaces the password of an existing account with a temporary one and clears its second factor
+ * (marking it required), ending every open session: whoever knew the old credentials, such as
+ * another clinic's ADMIN, can no longer use them, and the holder enrols anew at the next login.
  */
-export async function findOrCreateAccount(
-  tx: DbOrTx,
+async function resetCredentials(tx: TenantTx, userId: string, temporaryPassword: string): Promise<void> {
+  const now = new Date();
+  await tx
+    .update(users)
+    .set({
+      passwordHash: await hashPassword(temporaryPassword),
+      mustChangePassword: true,
+      mfaRequired: true,
+      mfaEnabled: false,
+      mfaSecretEnc: null,
+      mfaLastUsedStep: null,
+      updatedAt: now,
+    })
+    .where(eq(users.id, userId));
+  await tx.delete(userMfaRecoveryCodes).where(eq(userMfaRecoveryCodes.userId, userId));
+  await tx
+    .update(sessions)
+    .set({ revokedAt: now })
+    .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
+}
+
+/**
+ * How {@link joinClinic} made the account a member of the clinic: `CREATED` (a new account) and
+ * `LINKED` (an existing account, its credentials reset) carry the temporary password to hand over;
+ * `ALREADY_MEMBER` changed no credentials.
+ */
+export type ClinicJoin =
+  | {
+      readonly kind: "CREATED" | "LINKED";
+      readonly userId: string;
+      readonly temporaryPassword: string;
+      readonly grantedRoles: readonly UserRole[];
+    }
+  | {
+      readonly kind: "ALREADY_MEMBER";
+      readonly userId: string;
+      readonly temporaryPassword: null;
+      readonly grantedRoles: readonly UserRole[];
+    };
+
+/** The `accountCreated` / `credentialsReset` audit metadata of a join. */
+export function joinAuditMetadata(join: ClinicJoin): { accountCreated: boolean; credentialsReset: boolean } {
+  return { accountCreated: join.kind === "CREATED", credentialsReset: join.kind === "LINKED" };
+}
+
+/**
+ * The only way the operator makes an account a member of the clinic of `tx` with `roles`.
+ * A new e-mail gets its account with a temporary password it must replace at first login. An
+ * existing account that was not yet a member keeps its name but gets a new temporary password
+ * and loses its second factor (marked required), ending its sessions: whoever knew the old
+ * password (say, the ADMIN of the account's other clinic, who may reset it) cannot follow it into
+ * this clinic. A current member only gains the roles it lacked; its credentials stay as they are.
+ */
+export async function joinClinic(
+  tx: TenantTx,
   account: { readonly email: string; readonly fullName?: string },
-): Promise<ProvisionedAccount> {
+  roles: readonly UserRole[],
+): Promise<ClinicJoin> {
   const existingId = await findAccountId(tx, account.email);
-  if (existingId !== null) {
-    return { userId: existingId, temporaryPassword: null };
+  if (existingId === null) {
+    if (account.fullName === undefined) {
+      throw new ClinicProvisioningError("ACCOUNT_NAME_REQUIRED");
+    }
+    const temporaryPassword = generateTemporaryPassword();
+    const userId = generateUuidV7();
+    await tx.insert(users).values({
+      id: userId,
+      email: account.email,
+      passwordHash: await hashPassword(temporaryPassword),
+      fullName: account.fullName,
+      mustChangePassword: true,
+    });
+    const grantedRoles = await grantClinicRoles(tx, userId, roles);
+    return { kind: "CREATED", userId, temporaryPassword, grantedRoles };
   }
-  if (account.fullName === undefined) {
-    throw new ClinicProvisioningError("ACCOUNT_NAME_REQUIRED");
+  if ((await clinicRolesOf(tx, existingId)).length > 0) {
+    const grantedRoles = await grantClinicRoles(tx, existingId, roles);
+    return { kind: "ALREADY_MEMBER", userId: existingId, temporaryPassword: null, grantedRoles };
   }
   const temporaryPassword = generateTemporaryPassword();
-  const userId = generateUuidV7();
-  await tx.insert(users).values({
-    id: userId,
-    email: account.email,
-    passwordHash: await hashPassword(temporaryPassword),
-    fullName: account.fullName,
-    mustChangePassword: true,
-  });
-  return { userId, temporaryPassword };
+  await resetCredentials(tx, existingId, temporaryPassword);
+  const grantedRoles = await grantClinicRoles(tx, existingId, roles);
+  return { kind: "LINKED", userId: existingId, temporaryPassword, grantedRoles };
 }
 
 /** Grants `roles` in the clinic of `tx`; roles already held stay as they are. Returns the new ones. */
-export async function grantClinicRoles(
+async function grantClinicRoles(
   tx: TenantTx,
   userId: string,
   roles: readonly UserRole[],
@@ -211,7 +277,7 @@ function conflictOf(error: unknown): ClinicProvisioningError | null {
 
 /**
  * Creates a clinic with its profile, the template specialties and rooms, and its first ADMIN
- * (created, or linked when the e-mail already has an account), auditing `PLATFORM_*` events in
+ * (created, or linked with new credentials when the e-mail already has an account), auditing `PLATFORM_*` events in
  * the new clinic. One transaction: a duplicate slug or prefix leaves nothing behind.
  */
 export async function provisionClinic(owner: AppDatabase, input: ProvisionClinicInput): Promise<ProvisionedClinic> {
@@ -249,19 +315,25 @@ export async function provisionClinic(owner: AppDatabase, input: ProvisionClinic
       if (parsed.admin === undefined) {
         return { ...clinic, admin: null };
       }
-      const admin = await findOrCreateAccount(tx, {
-        email: parsed.admin.email,
-        ...(parsed.admin.fullName === undefined ? {} : { fullName: parsed.admin.fullName }),
-      });
-      await grantClinicRoles(tx, admin.userId, ["ADMIN"]);
+      const joined = await joinClinic(
+        tx,
+        {
+          email: parsed.admin.email,
+          ...(parsed.admin.fullName === undefined ? {} : { fullName: parsed.admin.fullName }),
+        },
+        ["ADMIN"],
+      );
       await recordAuditEvent(tx, {
         actorRole: PLATFORM_ACTOR_ROLE,
         action: "PLATFORM_CLINIC_MEMBER_ADDED",
         resourceType: "users",
-        resourceId: admin.userId,
-        metadata: { source: input.source, roles: ["ADMIN"], accountCreated: admin.temporaryPassword !== null },
+        resourceId: joined.userId,
+        metadata: { source: input.source, roles: ["ADMIN"], ...joinAuditMetadata(joined) },
       });
-      return { ...clinic, admin };
+      if (joined.kind === "ALREADY_MEMBER") {
+        throw new Error("A clinic created in this transaction cannot have members yet");
+      }
+      return { ...clinic, admin: { userId: joined.userId, kind: joined.kind, temporaryPassword: joined.temporaryPassword } };
     });
   } catch (error: unknown) {
     throw conflictOf(error) ?? error;

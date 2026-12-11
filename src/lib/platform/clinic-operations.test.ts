@@ -163,7 +163,7 @@ describe("clinic operations", () => {
     ]);
   });
 
-  it("adds an existing account to another clinic without touching its name or password, auditing it in that clinic", async () => {
+  it("adds an existing account to another clinic with new credentials but its name, auditing it in that clinic", async () => {
     const firstClinic = await newClinic();
     const secondClinic = await newClinic();
     const email = `compartilhada.${suffix()}@clinica.local`;
@@ -187,18 +187,29 @@ describe("clinic operations", () => {
     expect(linked).toEqual({
       clinicId: secondClinic,
       userId: created.userId,
-      temporaryPassword: null,
+      temporaryPassword: expect.any(String),
       grantedRoles: ["DOCTOR", "ADMIN"],
     });
     const [after] = await databases.owner.select().from(users).where(eq(users.id, created.userId));
     expect(after?.fullName).toBe("Dra. Compartilhada");
-    expect(after?.passwordHash).toBe(before?.passwordHash);
+    expect(after?.passwordHash).not.toBe(before?.passwordHash);
+    expect(after?.mfaRequired).toBe(true);
+
+    const again = await addClinicMember(databases.owner, {
+      clinic: secondClinic,
+      email,
+      roles: ["SECRETARY"],
+      source: "test",
+    });
+    expect(again.temporaryPassword).toBeNull();
+    const [unchanged] = await databases.owner.select().from(users).where(eq(users.id, created.userId));
+    expect(unchanged?.passwordHash).toBe(after?.passwordHash);
     const memberAudits = await databases.owner
       .select({ clinicId: auditLogs.clinicId })
       .from(auditLogs)
       .where(and(eq(auditLogs.resourceId, created.userId), eq(auditLogs.action, "PLATFORM_CLINIC_MEMBER_ADDED")))
       .orderBy(auditLogs.createdAt);
-    expect(memberAudits).toEqual([{ clinicId: firstClinic }, { clinicId: secondClinic }]);
+    expect(memberAudits).toEqual([{ clinicId: firstClinic }, { clinicId: secondClinic }, { clinicId: secondClinic }]);
   });
 
   it("refuses a new account without a name and a clinic nobody has", async () => {
