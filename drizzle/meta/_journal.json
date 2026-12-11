@@ -358,6 +358,13 @@
       "when": 1796994291461,
       "tag": "0050_cid10_datasus_search",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1796995909518,
+      "tag": "0051_prick_test_and_allergy_verification",
+      "breakpoints": true
     }
   ]
 }

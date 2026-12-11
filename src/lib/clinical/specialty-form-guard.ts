@@ -12,6 +12,7 @@ import { formValuesSchema } from "./forms/form-payload-schema";
 import { formDefinitionFor } from "./forms/form-registry";
 import { formKeyForPayloadSchemaKey } from "./specialty-form-key";
 import type { MedicalFormKey } from "./specialty-form-key";
+import { isFormEnginePayload } from "./versioned-payload";
 
 /** The clinical form configured for the specialty of an encounter, or `null` if it has none. */
 export async function encounterFormKey(
@@ -61,7 +62,7 @@ export async function assertPayloadMatchesEncounterForm(
       "SPECIALTY_FORM_MISMATCH",
     );
   }
-  const definition = "values" in payload ? formDefinitionFor(payload.specialty, payload.schemaVersion) : null;
+  const definition = isFormEnginePayload(payload) ? formDefinitionFor(payload.specialty, payload.schemaVersion) : null;
   if (definition !== null && patient !== null) {
     const checked = formValuesSchema(definition, patient).safeParse("values" in payload ? payload.values : {});
     if (!checked.success) {
@@ -88,7 +89,7 @@ export async function newRecordSpecialtyPayload(
   payload: SpecialtyPayload,
 ): Promise<SpecialtyPayload> {
   const patient = await assertPayloadMatchesEncounterForm(tx, encounterId, payload);
-  if (!("values" in payload)) {
+  if (!isFormEnginePayload(payload)) {
     return payload;
   }
   const definition = formDefinitionFor(payload.specialty, payload.schemaVersion);

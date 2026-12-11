@@ -29,7 +29,6 @@ export interface EncounterWorkspaceData {
     readonly fullName: string;
     readonly socialName: string | null;
     readonly birthDate: string;
-    readonly biologicalSex: BiologicalSex;
     readonly cpf: string | null;
     readonly cns: string | null;
   };
