@@ -77,7 +77,7 @@ export async function signClinicalRecordInTx(
   }
 
   const validatedPayload = parsePersistedSpecialtyPayload(existing.specialtyPayload);
-  await assertPayloadMatchesEncounterForm(tx, existing.encounterId, validatedPayload);
+  await assertPayloadMatchesEncounterForm(tx, existing.encounterId, validatedPayload, existing.vitalSigns);
   const contentHash = computeClinicalRecordContentHash({
     id: existing.id,
     encounterId: existing.encounterId,

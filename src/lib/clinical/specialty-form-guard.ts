@@ -12,6 +12,11 @@ import { formValuesSchema } from "./forms/form-payload-schema";
 import { formDefinitionFor } from "./forms/form-registry";
 import { formKeyForPayloadSchemaKey } from "./specialty-form-key";
 import type { MedicalFormKey } from "./specialty-form-key";
+import { isUnderTwoYearsOld } from "./vital-sign-codes";
+
+function todayInBahia(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bahia" }).format(new Date());
+}
 
 /** The clinical form configured for the specialty of an encounter, or `null` if it has none. */
 export async function encounterFormKey(
@@ -24,7 +29,11 @@ export async function encounterFormKey(
 async function encounterForm(
   tx: TenantTx,
   encounterId: string,
-): Promise<{ readonly formKey: MedicalFormKey | null; readonly patient: FormPatientContext | null }> {
+): Promise<{
+  readonly formKey: MedicalFormKey | null;
+  readonly patient: FormPatientContext | null;
+  readonly birthDate: string | null;
+}> {
   const [row] = await tx
     .select({
       payloadSchemaKey: specialties.payloadSchemaKey,
@@ -39,6 +48,7 @@ async function encounterForm(
   return {
     formKey: formKeyForPayloadSchemaKey(row?.payloadSchemaKey ?? null),
     patient: row === undefined ? null : formPatientContext(row.birthDate, row.biologicalSex, new Date()),
+    birthDate: row?.birthDate ?? null,
   };
 }
 
@@ -46,14 +56,17 @@ async function encounterForm(
  * Rejects (422 `SPECIALTY_FORM_MISMATCH`) a prontuário payload whose form is not the one
  * configured for the specialty of its encounter. The prontuário never chooses its own form.
  * A form-engine payload is also checked against the patient (spec 04, D5): a value in a field
- * that does not apply to their age or sex is refused (422). Answers the patient it checked against.
+ * that does not apply to their age or sex is refused (422). Given the record's `vitalSigns`, a head
+ * circumference after the second birthday is refused too (spec 04, D6): the vital signs card and
+ * the triage ask it only before. Answers the patient it checked against.
  */
 export async function assertPayloadMatchesEncounterForm(
   tx: TenantTx,
   encounterId: string,
   payload: SpecialtyPayload,
+  vitalSigns: Readonly<Record<string, unknown>> | null = null,
 ): Promise<FormPatientContext | null> {
-  const { formKey, patient } = await encounterForm(tx, encounterId);
+  const { formKey, patient, birthDate } = await encounterForm(tx, encounterId);
   if (payload.specialty !== formKey) {
     throw new ClinicalValidationError(
       "O formulário clínico enviado não corresponde à especialidade do atendimento.",
@@ -72,6 +85,16 @@ export async function assertPayloadMatchesEncounterForm(
         "Form values do not apply to the patient",
       );
     }
+  }
+  if (
+    typeof vitalSigns?.["headCircumferenceCm"] === "number" &&
+    birthDate !== null &&
+    !isUnderTwoYearsOld(birthDate, todayInBahia())
+  ) {
+    throw new ClinicalValidationError(
+      "Perímetro cefálico só é registrado até os 2 anos de idade.",
+      "Head circumference after the second birthday",
+    );
   }
   return patient;
 }

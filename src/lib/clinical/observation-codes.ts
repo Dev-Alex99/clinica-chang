@@ -1,5 +1,6 @@
 import { VITAL_SIGN_CODES, VITAL_SIGN_DEFINITIONS, VITAL_SIGN_SOURCES } from "./vital-sign-codes";
 import type { VitalSignCode } from "./vital-sign-codes";
+import { PEDIATRIC_HISTORY_OBSERVATION_CODES } from "./pediatric-observation-codes";
 
 /**
  * Coded observations (spec 04, D2; ADR 0004): every measured or recorded clinical value — vital
@@ -107,4 +108,7 @@ const VITAL_OBSERVATION_CODES: readonly ObservationCodeSeed[] = VITAL_SIGN_CODES
 });
 
 /** Every code the platform ships; the bootstrap upserts them before the application opens. */
-export const OBSERVATION_CODE_SEEDS: readonly ObservationCodeSeed[] = [...VITAL_OBSERVATION_CODES];
+export const OBSERVATION_CODE_SEEDS: readonly ObservationCodeSeed[] = [
+  ...VITAL_OBSERVATION_CODES,
+  ...PEDIATRIC_HISTORY_OBSERVATION_CODES,
+];

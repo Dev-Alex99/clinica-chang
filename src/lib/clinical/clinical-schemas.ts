@@ -7,6 +7,7 @@ import {
 } from "@/db/schema/enums";
 import { copyForwardProvenanceSchema } from "./copy-forward";
 import { GENERAL_MEDICINE_V2 } from "./forms/definitions/general-medicine-v2";
+import { PEDIATRICS_V1 } from "./forms/definitions/pediatrics-v1";
 import { formPayloadSchema } from "./forms/form-payload-schema";
 import { payloadVariant, specialtyPayloadUnion } from "./specialty-payload-union";
 import { VITAL_SIGN_DEFINITIONS } from "./vital-sign-codes";
@@ -168,30 +169,36 @@ export const ultrassonografiaPayloadSchema = z.object({
 
 /** Clínica Geral v2 (spec 04, D5): the form engine's envelope, compiled from its definition. */
 export const generalMedicineV2PayloadSchema = formPayloadSchema(GENERAL_MEDICINE_V2);
+/** Pediatria v1 (spec 04, D6): the form engine's envelope, compiled from its definition. */
+export const pediatricsV1PayloadSchema = formPayloadSchema(PEDIATRICS_V1);
 
 export type ClinicaGeralPayload = z.infer<typeof clinicaGeralPayloadSchema>;
 export type GeneralMedicineV2Payload = z.infer<typeof generalMedicineV2PayloadSchema>;
 export type AlergologiaPayload = z.infer<typeof alergologiaPayloadSchema>;
 export type UltrassonografiaPayload = z.infer<typeof ultrassonografiaPayloadSchema>;
+export type PediatricsV1Payload = z.infer<typeof pediatricsV1PayloadSchema>;
 /** Every payload version a prontuário may carry, keyed by `(specialty, schemaVersion)`. */
 export type SpecialtyPayload =
   | ClinicaGeralPayload
   | GeneralMedicineV2Payload
   | AlergologiaPayload
-  | UltrassonografiaPayload;
+  | UltrassonografiaPayload
+  | PediatricsV1Payload;
 /** A payload written by the form engine: `{ specialty, schemaVersion, values }`. */
-export type FormEnginePayload = GeneralMedicineV2Payload;
+export type FormEnginePayload = GeneralMedicineV2Payload | PediatricsV1Payload;
 type SpecialtyPayloadInput =
   | z.input<typeof clinicaGeralPayloadSchema>
   | z.input<typeof generalMedicineV2PayloadSchema>
   | z.input<typeof alergologiaPayloadSchema>
-  | z.input<typeof ultrassonografiaPayloadSchema>;
+  | z.input<typeof ultrassonografiaPayloadSchema>
+  | z.input<typeof pediatricsV1PayloadSchema>;
 
 export const specialtyPayloadSchema = specialtyPayloadUnion<SpecialtyPayload, SpecialtyPayloadInput>([
   payloadVariant(clinicaGeralPayloadSchema),
   payloadVariant(generalMedicineV2PayloadSchema),
   payloadVariant(alergologiaPayloadSchema),
   payloadVariant(ultrassonografiaPayloadSchema),
+  payloadVariant(pediatricsV1PayloadSchema),
 ]);
 
 export const createClinicalRecordSchema = z.object({

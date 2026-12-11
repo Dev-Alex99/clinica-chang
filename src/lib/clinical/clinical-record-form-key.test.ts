@@ -231,6 +231,44 @@ describe("prontuário specialty payload must match the encounter's clinical form
     expect(record.schemaVersion).toBe("general_medicine_v1");
   });
 
+  it("opens Pediatria for a specialty created in /admin with the Pediatria form, and refuses Clínica Geral there", async () => {
+    const admin: AuthActor = {
+      userId: doctorUserId,
+      roles: ["ADMIN"],
+      isActive: true,
+      professionalId: null,
+      councilType: null,
+      councilNumber: null,
+    };
+    const pediatria = await createSpecialty(
+      scope,
+      admin,
+      { name: `Pediatria ${runSuffix}`, code: `PED_${runSuffix}`, formKey: "PEDIATRIA" },
+      CLIENT_META,
+    );
+
+    expect(pediatria.payloadSchemaKey).toBe("pediatrics_v1");
+    expect(formKeyForPayloadSchemaKey(pediatria.payloadSchemaKey)).toBe("PEDIATRIA");
+    await expect(
+      createClinicalRecord(
+        scope,
+        doctorActor,
+        { encounterId: await startEncounter(pediatria.id), specialtyPayload: GENERAL_PAYLOAD },
+        CLIENT_META,
+      ),
+    ).rejects.toMatchObject({ statusCode: 422 });
+    const record = await createClinicalRecord(
+      scope,
+      doctorActor,
+      {
+        encounterId: await startEncounter(pediatria.id),
+        specialtyPayload: { specialty: "PEDIATRIA", schemaVersion: 1, values: {} },
+      },
+      CLIENT_META,
+    );
+    expect(record.schemaVersion).toBe("pediatrics_v1");
+  });
+
   it("no longer accepts a specialtyId that would override the encounter's specialty", async () => {
     const encounterId = await startEncounter(generalSpecialtyId);
     const requestBody = {

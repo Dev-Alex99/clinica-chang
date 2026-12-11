@@ -83,7 +83,8 @@ describe("specialties.payload_schema_key (clinica_chang_test)", () => {
 
   it("refuses a key that does not belong to the specialty's record domain", async () => {
     await expectCheckViolation(insertSpecialty("MEDICAL", "psychology_v1"));
-    await expectCheckViolation(insertSpecialty("MEDICAL", "pediatrics_v1"));
+    await expectCheckViolation(insertSpecialty("MEDICAL", "dermatology_v1"));
+    await expectCheckViolation(insertSpecialty("PSYCHOLOGY", "pediatrics_v1"));
     await expectCheckViolation(insertSpecialty("PSYCHOLOGY", "general_medicine_v1"));
   });
 
