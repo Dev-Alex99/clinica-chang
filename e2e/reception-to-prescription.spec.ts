@@ -26,7 +26,7 @@ test("reception checks a patient in and the doctor records a SOAP note and issue
   const doctor = await signIn(browser, DOCTOR, { enrollsMfa: true });
 
   await test.step("the doctor calls the patient and starts the encounter", async () => {
-    await doctor.getByRole("link", { name: "Minha Fila" }).click();
+    await doctor.getByRole("link", { name: "Início" }).click();
     await doctor
       .getByRole("region", { name: "Próximos na Fila" })
       .getByRole("listitem")

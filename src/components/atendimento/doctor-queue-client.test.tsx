@@ -112,7 +112,7 @@ describe("DoctorQueueClient", () => {
     const user = userEvent.setup();
 
     render(<DoctorQueueClient actor={doctor} />);
-    await user.click(await screen.findByRole("button", { name: "Finalizar" }));
+    await user.click(await screen.findByRole("button", { name: "Finalizar atendimento de Maria da Silva" }));
 
     const alert = await screen.findByRole("alert");
     within(alert).getByText(NOT_SIGNED_MESSAGE);

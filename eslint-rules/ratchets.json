@@ -4,7 +4,6 @@
     "src/components/atendimento/clinical/documents-panel.tsx": 1736,
     "src/components/atendimento/clinical/exams-panel.tsx": 821,
     "src/components/atendimento/clinical/specialty-forms.tsx": 1095,
-    "src/components/atendimento/doctor-queue-client.tsx": 1135,
     "src/components/financeiro/financeiro-client.tsx": 1724,
     "src/components/layout/tv-pairing-modal.tsx": 694,
     "src/components/painel/tv-panel-client.tsx": 1238,

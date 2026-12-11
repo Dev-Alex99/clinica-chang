@@ -33,6 +33,10 @@ export interface ConsentTermSummary {
   readonly expiresAt: Date;
   readonly signedAt: Date | null;
   readonly createdAt: Date;
+  /** The blocked term this one replaces, when it was issued by "Gerar novo link". */
+  readonly reissuedFromId: string | null;
+  /** A newer term replaces this one, so it no longer offers "Gerar novo link". */
+  readonly isSuperseded: boolean;
 }
 
 export interface CreatedConsentTermResult {
@@ -108,6 +112,7 @@ export async function issuePendingConsentTerm(
       tokenHash: hashConsentToken(token),
       status: "PENDING",
       expiresAt: new Date(Date.now() + CONSENT_EXPIRY_MS),
+      reissuedFromId: audit.action === "CONSENT_TERM_REISSUED" ? audit.previousConsentId : null,
     })
     .returning();
 
@@ -156,6 +161,8 @@ export async function issuePendingConsentTerm(
       expiresAt: created.expiresAt,
       signedAt: created.signedAt,
       createdAt: created.createdAt,
+      reissuedFromId: created.reissuedFromId,
+      isSuperseded: false,
     },
     token,
     path: `/termo/${token}`,

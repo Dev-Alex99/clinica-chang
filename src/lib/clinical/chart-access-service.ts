@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { chartAccessGrants } from "@/db/schema";
-import type { TenantScope } from "@/db/tenant-scope";
+import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { AuthorizationError, canAccessResource } from "@/lib/auth/rbac";
@@ -11,6 +11,7 @@ import { patientIdParamSchema } from "@/lib/patients/patient-schemas";
 import { endOfClinicDay, requireClinicPatient, resolveChartAccess } from "./chart-access";
 import type { ChartAccess } from "./chart-access";
 import { CHART_ACCESS_NOTE_MAX_LENGTH, CHART_ACCESS_REASONS } from "./chart-access-reasons";
+import type { ChartAccessReason } from "./chart-access-reasons";
 
 export const grantChartAccessSchema = z
   .object({
@@ -68,31 +69,52 @@ export async function grantChartAccess(
 
   return scope.run(async (tx) => {
     await requireClinicPatient(tx, input.patientId);
-    const grantId = generateUuidV7();
-    const expiresAt = endOfClinicDay(now);
-    await tx.insert(chartAccessGrants).values({
-      id: grantId,
-      userId: actor.userId,
-      professionalId,
-      patientId: input.patientId,
-      reasonCode: input.reasonCode,
-      reasonNote: input.reasonNote,
-      grantedAt: now,
-      expiresAt,
-    });
-    await recordAuditEvent(tx, {
-      actorId: actor.userId,
-      actorRole: actor.activeRole ?? actor.roles[0] ?? "UNKNOWN",
-      action: "CHART_ACCESS_GRANTED",
-      resourceType: "chart_access_grant",
-      resourceId: grantId,
-      patientId: input.patientId,
-      ipAddress: clientMeta?.ipAddress ?? null,
-      userAgent: clientMeta?.userAgent ?? null,
-      metadata: { reasonCode: input.reasonCode },
-    });
-    return { grantId, expiresAt };
+    return insertChartAccessGrant(tx, actor, { professionalId, ...input }, clientMeta, now);
   });
+}
+
+/**
+ * Inserts a grant valid until the end of the clinic day of `now` and audits
+ * `CHART_ACCESS_GRANTED` with the reason code (plus `extraMetadata`, ids only) on the caller's
+ * transaction. The caller has checked the actor and that the patient is the clinic's.
+ */
+export async function insertChartAccessGrant(
+  tx: TenantTx,
+  actor: AuthActor,
+  grant: {
+    readonly professionalId: string;
+    readonly patientId: string;
+    readonly reasonCode: ChartAccessReason;
+    readonly reasonNote: string | null;
+  },
+  clientMeta: RequestClientMetadata | undefined,
+  now: Date,
+  extraMetadata: Readonly<Record<string, string>> = {},
+): Promise<ChartAccessGrantResult> {
+  const grantId = generateUuidV7();
+  const expiresAt = endOfClinicDay(now);
+  await tx.insert(chartAccessGrants).values({
+    id: grantId,
+    userId: actor.userId,
+    professionalId: grant.professionalId,
+    patientId: grant.patientId,
+    reasonCode: grant.reasonCode,
+    reasonNote: grant.reasonNote,
+    grantedAt: now,
+    expiresAt,
+  });
+  await recordAuditEvent(tx, {
+    actorId: actor.userId,
+    actorRole: actor.activeRole ?? actor.roles[0] ?? "UNKNOWN",
+    action: "CHART_ACCESS_GRANTED",
+    resourceType: "chart_access_grant",
+    resourceId: grantId,
+    patientId: grant.patientId,
+    ipAddress: clientMeta?.ipAddress ?? null,
+    userAgent: clientMeta?.userAgent ?? null,
+    metadata: { ...extraMetadata, reasonCode: grant.reasonCode },
+  });
+  return { grantId, expiresAt };
 }
 
 /**

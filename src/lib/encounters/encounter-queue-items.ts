@@ -40,7 +40,8 @@ export interface EncounterQueueItem {
   readonly updatedAt: Date;
 }
 
-function truncateReceptionNote(note: string | null): string | null {
+/** The reception note as queue rows show it: trimmed, `null` when empty, cut to 140 characters. */
+export function truncateReceptionNote(note: string | null): string | null {
   const trimmed = note?.trim() ?? "";
   if (trimmed.length === 0) {
     return null;

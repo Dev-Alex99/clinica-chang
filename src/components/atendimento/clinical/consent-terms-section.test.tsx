@@ -25,6 +25,7 @@ function term(overrides: Partial<ConsentTermDto>): ConsentTermDto {
     expiresAt: "2026-12-11T12:00:00.000Z",
     signedAt: null,
     createdAt: "2026-12-10T12:00:00.000Z",
+    isSuperseded: false,
     ...overrides,
   };
 }

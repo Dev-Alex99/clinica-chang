@@ -60,6 +60,7 @@ export const AUDIT_ACTIONS = {
   VITAL_SIGNS_VIEWED: "Sinais vitais consultados",
   PATIENT_SUMMARY_VIEWED: "Resumo do paciente consultado",
   CHART_ACCESS_GRANTED: "Acesso ao prontuário com motivo registrado",
+  PROFESSIONAL_INBOX_VIEWED: "Bandeja de pendências consultada",
   PATIENT_CONDITION_CREATED: "Problema de saúde registrado",
   PATIENT_CONDITION_UPDATED: "Problema de saúde atualizado",
   PATIENT_CONDITION_PROMOTED_FROM_RECORD: "Problema de saúde adicionado a partir do prontuário",

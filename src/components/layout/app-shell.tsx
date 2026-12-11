@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ReactNode } from "react";
+import { InboxCountBadge } from "@/components/atendimento/home/inbox-count-badge";
 import { ClinicaChangLogo } from "@/components/brand/clinica-chang-logo";
 import {
   DEFAULT_IDLE_TIMEOUT_MS,
@@ -195,7 +196,8 @@ export function AppShell({ actor, clinic, activePath, children }: AppShellProps)
                   aria-current={activePath === "/atendimento" ? "page" : undefined}
                   className={navLinkClass(activePath === "/atendimento")}
                 >
-                  Minha Fila
+                  Início
+                  <InboxCountBadge />
                 </Link>
               )}
 

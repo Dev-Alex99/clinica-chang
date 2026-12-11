@@ -196,13 +196,17 @@ describe("TCLE blocked state and link reissue", () => {
       title: template.title,
       status: "PENDING",
       signerName: null,
+      reissuedFromId: blocked.id,
+      isSuperseded: false,
     });
     expect(reissued.path).toBe(`/termo/${reissued.token}`);
 
     const publicView = await getPublicConsentByToken(reissued.token, databases.app);
     expect(publicView).toMatchObject({ id: reissued.consent.id, bodyText: template.bodyText });
 
-    expect(await findBlocked()).toEqual(blockedBefore);
+    // Only the derived flag changes: the stored blocked term stays as it was.
+    expect(blockedBefore?.isSuperseded).toBe(false);
+    expect(await findBlocked()).toEqual({ ...blockedBefore, isSuperseded: true });
     await expect(getPublicConsentByToken(blocked.token, databases.app)).rejects.toMatchObject({
       statusCode: 410,
       code: "CONSENT_TERM_BLOCKED",
