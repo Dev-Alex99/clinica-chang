@@ -390,7 +390,7 @@ Prontuário médico estructurado (SOAP + `specialty_payload` JSONB) para especia
 | `secondary_cid10_codes` | `VARCHAR(10)[]` | `NOT NULL DEFAULT '{}'` | Diagnósticos secundarios CID-10 |
 | `ciap2_codes` | `VARCHAR(10)[]` | `NOT NULL DEFAULT '{}'` | Motivos/problemas CIAP-2 |
 | `schema_version` | `VARCHAR(60)` | `NOT NULL` | Versión del esquema de `specialty_payload` (p. ej., `general_medicine_v1`) |
-| `specialty_payload` | `JSONB` | `NOT NULL DEFAULT '{}'::jsonb` | Datos estructurados específicos de la especialidad (validados con Zod) |
+| `specialty_payload` | `JSONB` | `NOT NULL DEFAULT '{}'::jsonb` | Datos estructurados específicos de la especialidad (validados con Zod). Versionado por `(specialty, schemaVersion)` (spec 04, D5): la versión 1 de cada especialidad es el objeto plano anterior a la spec 04 (`{ specialty, schemaVersion: 1, ...campos }`), que se lee tal cual para que ningún `content_hash` firmado cambie; toda versión posterior usa el sobre `{ specialty, schemaVersion, values }`. Una versión publicada no se modifica. Al firmar, cada versión declara sus campos medibles, que `recordConsultationObservations` escribe en `observations` junto con los sinais vitais (las versiones 1 solo proyectan `vital_signs`) |
 | `status` | `VARCHAR(10)` | `NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT','SIGNED'))` | Estado de firma |
 | `signed_at` | `TIMESTAMPTZ` | `NULL` | Marca temporal de cierre/firma |
 | `content_hash` | `CHAR(64)` | `NULL` | Hash SHA-256 canónico del registro firmado (detección de alteración) |

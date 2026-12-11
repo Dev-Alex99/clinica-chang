@@ -11,8 +11,8 @@ import { lockEncounterTriage } from "@/lib/triage/triage-read";
 import type { PatientChart } from "./chart-access";
 import { computeClinicalRecordContentHash } from "./clinical-content-hash";
 import { ClinicalRecordImmutableError, ClinicalRecordNotFoundError, ClinicalRecordStaleError } from "./clinical-errors";
+import { recordConsultationObservations } from "./consultation-observations-service";
 import { assertPayloadMatchesEncounterForm, parsePersistedSpecialtyPayload } from "./specialty-form-guard";
-import { recordConsultationVitalSigns } from "./vital-signs-service";
 
 export interface SignClinicalRecordOptions {
   readonly clientMeta?: RequestClientMetadata | undefined;
@@ -24,7 +24,8 @@ export interface SignClinicalRecordOptions {
 
 /**
  * Signs and locks a `DRAFT` medical prontuário inside the caller's transaction: content hash,
- * the consultation's vital sign measurements (spec 03, D2) and the `CLINICAL_RECORD_SIGNED` audit.
+ * the observations the record projects (spec 03, D2; spec 04, D5) and the `CLINICAL_RECORD_SIGNED`
+ * audit.
  * Signs through the open chart of the record's patient (ticket 20): a record of another patient
  * is not found.
  */
@@ -110,8 +111,15 @@ export async function signClinicalRecordInTx(
   // so no later triage edit can supersede what was signed (the start of the consultation may not
   // have happened yet). Under the encounter's lock no triage save runs concurrently.
   await lockEncounterTriage(tx, encounter, signedAt);
-  // The snapshot stays what content_hash covers; the measurements are its coded copy (spec 03, D2).
-  const vitalSignMeasurements = await recordConsultationVitalSigns(tx, chart, existing, actor.userId, signedAt);
+  // The snapshot and the payload stay what content_hash covers; the observations are their coded
+  // copy (spec 03, D2; spec 04, D5).
+  const projected = await recordConsultationObservations(
+    tx,
+    chart,
+    { ...existing, specialtyPayload: validatedPayload },
+    actor.userId,
+    signedAt,
+  );
 
   await recordAuditEvent(tx, {
     actorId: actor.userId,
@@ -125,7 +133,8 @@ export async function signClinicalRecordInTx(
     metadata: {
       contentHash,
       schemaVersion: existing.schemaVersion,
-      vitalSignMeasurements,
+      vitalSignMeasurements: projected.vitalSigns,
+      observations: projected.observations,
       ...(options.via !== undefined ? { via: options.via } : {}),
     },
   });

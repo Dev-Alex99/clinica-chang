@@ -15,7 +15,7 @@ import type { EncounterGraph, TestClinic, TestDatabases } from "@/test/test-clin
 import { ChartAccessReasonRequiredError, openEncounterChart, openPatientChart, PatientChart } from "./chart-access";
 import { hydrateClinicalRecords } from "./clinical-record-reads";
 import { signClinicalRecordInTx } from "./clinical-sign";
-import { recordConsultationVitalSigns } from "./vital-signs-service";
+import { recordConsultationObservations } from "./consultation-observations-service";
 
 const TWO_DAYS_MS = 2 * 86_400_000;
 
@@ -31,13 +31,14 @@ async function rejection(attempt: Promise<unknown>): Promise<unknown> {
  * `openEncounterChart` return, and the clinical reads demand one. Never called; `tsc` checks it.
  */
 function forgottenChecksDoNotCompile(tx: TenantTx, actor: AuthActor, patientId: string): void {
-  const record = { id: patientId, patientId, encounterId: patientId, vitalSigns: null };
+  const specialtyPayload = { specialty: "CLINICA_GERAL", schemaVersion: 1 } as const;
+  const record = { id: patientId, patientId, encounterId: patientId, vitalSigns: null, specialtyPayload };
   const actorMeta = { actorId: actor.userId, actorRole: "DOCTOR", ipAddress: null, userAgent: null };
   const sync = { documentId: patientId, patientId, professionalId: patientId, issuedAt: new Date(), actor: actorMeta };
   // @ts-expect-error signing, the one-click close's included, writes the chart
   void signClinicalRecordInTx(tx, actor, record.id);
   // @ts-expect-error the measurements of a signature are chart data
-  void recordConsultationVitalSigns(tx, record, actor.userId, new Date());
+  void recordConsultationObservations(tx, record, actor.userId, new Date());
   // @ts-expect-error a prescription's medication sync writes the medications in use
   void syncPrescribedMedications(tx, sync, []);
   // @ts-expect-error an object literal is not a chart: the private field makes the type nominal

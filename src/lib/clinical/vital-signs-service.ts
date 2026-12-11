@@ -1,89 +1,21 @@
 import { and, asc, desc, eq, inArray, isNotNull, notExists } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { encounterTriages, observations } from "@/db/schema";
+import { observations } from "@/db/schema";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { assertAuthorized } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { patientIdParamSchema } from "@/lib/patients/patient-schemas";
-import { selectCurrentTriageValues } from "@/lib/triage/triage-read";
-import type { CurrentTriageValues } from "@/lib/triage/triage-read";
 import { chartAccessAuditMetadata, openPatientChart } from "./chart-access";
-import type { PatientChart } from "./chart-access";
 import {
   bodyMassIndex,
   isVitalSignCode,
   isVitalSignSource,
-  measurementsFromVitals,
   VITAL_SIGN_CODES,
   VITAL_SIGN_SOURCES,
 } from "./vital-sign-codes";
 import type { VitalSignCode, VitalSignSource } from "./vital-sign-codes";
-
-/** The signed prontuário whose `vital_signs` snapshot becomes measurements. */
-export interface SignedRecordVitals {
-  readonly id: string;
-  readonly patientId: string;
-  readonly encounterId: string;
-  readonly vitalSigns: Readonly<Record<string, unknown>> | null;
-}
-
-/**
- * The current values of the reception triage the doctor brought into this prontuário
- * (`vitalSigns.triageId`), when it is the triage of the same encounter.
- */
-async function broughtInTriageValues(tx: TenantTx, record: SignedRecordVitals): Promise<CurrentTriageValues | undefined> {
-  const triageId = record.vitalSigns?.["triageId"];
-  if (typeof triageId !== "string") {
-    return undefined;
-  }
-  const [triage] = await tx
-    .select({ id: encounterTriages.id })
-    .from(encounterTriages)
-    .where(and(eq(encounterTriages.id, triageId), eq(encounterTriages.encounterId, record.encounterId)))
-    .limit(1);
-  return triage === undefined ? undefined : (await selectCurrentTriageValues(tx, [triage.id])).get(triage.id);
-}
-
-/**
- * Writes one CONSULTATION measurement per filled vital sign of a prontuário being signed, inside
- * the signature's transaction (spec 03, D2). A value brought in from the encounter's triage and left
- * unchanged is already measured, so it writes nothing. Returns how many rows it wrote. Writes
- * through the open chart of the record's patient (ticket 20).
- */
-export async function recordConsultationVitalSigns(
-  tx: TenantTx,
-  chart: PatientChart,
-  record: SignedRecordVitals,
-  recordedByUserId: string,
-  measuredAt: Date,
-): Promise<number> {
-  if (record.patientId !== chart.patientId) {
-    throw new Error("Vital signs are recorded through the chart of the record's patient");
-  }
-  const triageValues = await broughtInTriageValues(tx, record);
-  const values = measurementsFromVitals(record.vitalSigns).filter(
-    (measurement) => triageValues?.get(measurement.code)?.value !== measurement.value,
-  );
-  if (values.length === 0) {
-    return 0;
-  }
-  await tx.insert(observations).values(
-    values.map((measurement) => ({
-      patientId: chart.patientId,
-      encounterId: record.encounterId,
-      clinicalRecordId: record.id,
-      code: measurement.code,
-      value: measurement.value,
-      unit: measurement.unit,
-      measuredAt,
-      source: "CONSULTATION" as const,
-      recordedByUserId,
-    })),
-  );
-  return values.length;
-}
 
 export interface LatestVitalSign {
   readonly code: VitalSignCode;

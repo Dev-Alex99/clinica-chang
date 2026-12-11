@@ -6,6 +6,7 @@ import {
   CONDITION_STATUSES,
 } from "@/db/schema/enums";
 import { copyForwardProvenanceSchema } from "./copy-forward";
+import { payloadVariant, specialtyPayloadUnion } from "./specialty-payload-union";
 import { VITAL_SIGN_DEFINITIONS } from "./vital-sign-codes";
 import type { VitalSignCode } from "./vital-sign-codes";
 
@@ -163,10 +164,20 @@ export const ultrassonografiaPayloadSchema = z.object({
   recommendations: optionalNullableText(3000),
 });
 
-export const specialtyPayloadSchema = z.discriminatedUnion("specialty", [
-  clinicaGeralPayloadSchema,
-  alergologiaPayloadSchema,
-  ultrassonografiaPayloadSchema,
+export type ClinicaGeralPayload = z.infer<typeof clinicaGeralPayloadSchema>;
+export type AlergologiaPayload = z.infer<typeof alergologiaPayloadSchema>;
+export type UltrassonografiaPayload = z.infer<typeof ultrassonografiaPayloadSchema>;
+/** Every payload version a prontuário may carry, keyed by `(specialty, schemaVersion)`. */
+export type SpecialtyPayload = ClinicaGeralPayload | AlergologiaPayload | UltrassonografiaPayload;
+type SpecialtyPayloadInput =
+  | z.input<typeof clinicaGeralPayloadSchema>
+  | z.input<typeof alergologiaPayloadSchema>
+  | z.input<typeof ultrassonografiaPayloadSchema>;
+
+export const specialtyPayloadSchema = specialtyPayloadUnion<SpecialtyPayload, SpecialtyPayloadInput>([
+  payloadVariant(clinicaGeralPayloadSchema),
+  payloadVariant(alergologiaPayloadSchema),
+  payloadVariant(ultrassonografiaPayloadSchema),
 ]);
 
 export const createClinicalRecordSchema = z.object({
@@ -356,10 +367,6 @@ export const searchCodesQuerySchema = z.object({
 });
 
 export type VitalsInput = z.infer<typeof vitalsSchema>;
-export type ClinicaGeralPayload = z.infer<typeof clinicaGeralPayloadSchema>;
-export type AlergologiaPayload = z.infer<typeof alergologiaPayloadSchema>;
-export type UltrassonografiaPayload = z.infer<typeof ultrassonografiaPayloadSchema>;
-export type SpecialtyPayload = z.infer<typeof specialtyPayloadSchema>;
 
 export type CreateClinicalRecordInput = z.input<typeof createClinicalRecordSchema>;
 export type UpdateClinicalRecordInput = z.input<typeof updateClinicalRecordSchema>;

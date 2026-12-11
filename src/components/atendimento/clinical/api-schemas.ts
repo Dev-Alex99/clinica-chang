@@ -3,6 +3,7 @@ import {
   ALLERGY_CATEGORIES,
   ALLERGY_SEVERITIES,
   ALLERGY_STATUSES,
+  ATTACHMENT_CATEGORIES,
   CLINICAL_DOCUMENT_TYPES,
   CLINICAL_RECORD_STATUSES,
   CLINICAL_TEMPLATE_CATEGORIES,
@@ -226,6 +227,28 @@ export const documentShareLinkResponseSchema = z.object({
     path: z.string(),
     expiresAt: z.string(),
   }),
+});
+
+// ---------------------------------------------------------------------------
+// Attachments (ultrasound images)
+// ---------------------------------------------------------------------------
+
+/** `GET /api/v1/attachments?encounterId=…`: the encounter's files, as `AttachmentDto`. */
+export const attachmentListResponseSchema = z.object({
+  data: z.array(
+    z.object({
+      id: z.string(),
+      patientId: z.string(),
+      encounterId: z.string().nullable(),
+      clinicalRecordId: z.string().nullable(),
+      category: z.enum(ATTACHMENT_CATEGORIES),
+      fileName: z.string(),
+      mimeType: z.string(),
+      sizeBytes: z.number(),
+      sha256Checksum: z.string(),
+      createdAt: z.string(),
+    }),
+  ),
 });
 
 // ---------------------------------------------------------------------------

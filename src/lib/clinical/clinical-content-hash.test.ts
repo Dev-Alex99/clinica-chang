@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeClinicalRecordContentHash } from "./clinical-content-hash";
+import { specialtyPayloadSchema } from "./clinical-schemas";
 
 const RECORD = {
   id: "0193a1b2-0000-7000-8000-000000000005",
@@ -31,6 +32,12 @@ describe("computeClinicalRecordContentHash", () => {
   it("keeps the hash of a record without copy-forward provenance, so earlier signatures still verify", () => {
     expect(computeClinicalRecordContentHash(RECORD)).toBe(HASH_WITHOUT_COPY_FORWARD);
     expect(computeClinicalRecordContentHash({ ...RECORD, copyForward: null })).toBe(HASH_WITHOUT_COPY_FORWARD);
+  });
+
+  it("hashes a stored v1 payload read through the versioned union as it did before spec 04", () => {
+    const read = specialtyPayloadSchema.parse({ specialty: "CLINICA_GERAL", schemaVersion: 1, stray: "ignored" });
+
+    expect(computeClinicalRecordContentHash({ ...RECORD, specialtyPayload: read })).toBe(HASH_WITHOUT_COPY_FORWARD);
   });
 
   it("covers the copy-forward provenance, so an edit of it breaks the integrity check (review N8)", () => {
