@@ -54,7 +54,7 @@ function draftBody(category: ClinicalTemplateCategory, draft: TemplateDraft) {
 }
 
 const actionClass =
-  "rounded-md border border-[#9ED8DF] bg-white px-2 py-0.5 text-xs font-semibold text-[#1E7A84] hover:bg-[#E6F6F8] disabled:opacity-50";
+  "rounded-md border border-primary-300 bg-white px-2 py-0.5 text-xs font-semibold text-primary-700 hover:bg-primary-50 disabled:opacity-50";
 
 /** "Meus modelos": the professional's templates by category, with search, inline edit and sharing. */
 export function MyTemplatesClient({ domain }: MyTemplatesClientProps) {
@@ -131,10 +131,10 @@ export function MyTemplatesClient({ domain }: MyTemplatesClientProps) {
   return (
     <div className="mx-auto max-w-4xl space-y-4 p-4">
       <header className="space-y-1">
-        <h1 className="text-xl font-bold text-[#263547]">Meus modelos</h1>
+        <h1 className="text-xl font-bold text-neutral-900">Meus modelos</h1>
         <p
           role="note"
-          className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+          className="rounded-lg border border-warning-200 bg-warning-50 px-3 py-2 text-sm text-warning-900"
         >
           Modelos não devem conter dados de pacientes.
         </p>
@@ -149,7 +149,7 @@ export function MyTemplatesClient({ domain }: MyTemplatesClientProps) {
           onChange={(event) => {
             setSearch(event.target.value);
           }}
-          className="min-w-0 flex-1 rounded-lg border border-[#C3E7EC] bg-white px-3 py-1.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+          className="min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
         />
         {creatable !== null && !isCreating && (
           <button
@@ -157,7 +157,7 @@ export function MyTemplatesClient({ domain }: MyTemplatesClientProps) {
             onClick={() => {
               setIsCreating(true);
             }}
-            className="rounded-lg bg-[#1E7A84] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#17626A]"
+            className="rounded-lg bg-primary-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-primary-700"
           >
             {creatable.label}
           </button>
@@ -166,11 +166,11 @@ export function MyTemplatesClient({ domain }: MyTemplatesClientProps) {
 
       <div aria-live="polite">
         {errorMessage !== null && (
-          <p role="alert" className="text-sm text-red-700">
+          <p role="alert" className="text-sm text-danger-700">
             {errorMessage}
           </p>
         )}
-        {successMessage !== null && <p className="text-sm text-[#1E7A84]">{successMessage}</p>}
+        {successMessage !== null && <p className="text-sm text-primary-700">{successMessage}</p>}
       </div>
 
       {creatable !== null && isCreating && (
@@ -196,7 +196,7 @@ export function MyTemplatesClient({ domain }: MyTemplatesClientProps) {
       )}
 
       {isLoading ? (
-        <p className="text-sm text-[#263547]/70">Carregando modelos...</p>
+        <p className="text-sm text-neutral-900/70">Carregando modelos...</p>
       ) : (
         categories.map((category) => {
           const inCategory = filtered.filter((template) => template.category === category);
@@ -206,7 +206,7 @@ export function MyTemplatesClient({ domain }: MyTemplatesClientProps) {
             <section key={category} aria-labelledby={headingId} className="space-y-2">
               <h2
                 id={headingId}
-                className="text-sm font-bold uppercase tracking-wide text-[#1E7A84]"
+                className="text-sm font-bold uppercase tracking-wide text-primary-700"
               >
                 {TEMPLATE_CATEGORY_LABELS[category]}
               </h2>
@@ -215,22 +215,22 @@ export function MyTemplatesClient({ domain }: MyTemplatesClientProps) {
                   <li
                     key={template.id}
                     aria-label={template.title}
-                    className="space-y-2 rounded-xl border border-[#C3E7EC] bg-white p-3"
+                    className="space-y-2 rounded-xl border border-neutral-200 bg-white p-3"
                   >
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-[#263547]">{template.title}</span>
+                      <span className="font-semibold text-neutral-900">{template.title}</span>
                       {template.trigger !== null && (
-                        <code className="rounded bg-slate-100 px-1 text-xs text-[#263547]">
+                        <code className="rounded bg-neutral-100 px-1 text-xs text-neutral-900">
                           .{template.trigger}
                         </code>
                       )}
                       {template.scope === "CLINIC" && (
-                        <span className="rounded bg-[#E6F6F8] px-1.5 text-[10px] font-bold uppercase text-[#1E7A84]">
+                        <span className="rounded bg-primary-50 px-1.5 text-[10px] font-bold uppercase text-primary-700">
                           Clínica
                         </span>
                       )}
                       {!template.compatible && (
-                        <span className="text-xs font-semibold text-amber-800">
+                        <span className="text-xs font-semibold text-warning-800">
                           {INCOMPATIBLE_TEMPLATE_LABEL}
                         </span>
                       )}
@@ -284,7 +284,7 @@ export function MyTemplatesClient({ domain }: MyTemplatesClientProps) {
                         {template.canEdit && (
                           <button
                             type="button"
-                            className={`${actionClass} border-red-200 text-red-700 hover:bg-red-50`}
+                            className={`${actionClass} border-danger-200 text-danger-700 hover:bg-danger-50`}
                             onClick={() => {
                               setPendingDeletion(template);
                             }}
@@ -325,7 +325,7 @@ export function MyTemplatesClient({ domain }: MyTemplatesClientProps) {
       )}
 
       {!isLoading && filtered.length === 0 && (
-        <p className="text-sm text-[#263547]/70">Nenhum modelo encontrado.</p>
+        <p className="text-sm text-neutral-900/70">Nenhum modelo encontrado.</p>
       )}
 
       {pendingDeletion !== null && (

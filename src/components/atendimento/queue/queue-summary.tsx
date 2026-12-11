@@ -14,19 +14,19 @@ export function QueueSummaryPills({
 }: QueueSummaryPillsProps) {
   return (
     <section aria-label="Resumo da fila de hoje" className="flex flex-wrap items-center gap-1.5">
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C3E7EC] bg-[#F4FAFB] px-2.5 py-1 text-xs font-medium text-[#263547]">
-        <span className="text-slate-500">Aguardando</span>
-        <strong className="font-bold tabular-nums text-[#263547]">{waiting}</strong>
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-xs font-medium text-neutral-900">
+        <span className="text-neutral-500">Aguardando</span>
+        <strong className="font-bold tabular-nums text-neutral-900">{waiting}</strong>
       </span>
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50/70 px-2.5 py-1 text-xs font-medium text-amber-900">
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-warning-200 bg-warning-50/70 px-2.5 py-1 text-xs font-medium text-warning-900">
         <span>Chamado</span>
         <strong className="font-bold tabular-nums">{called}</strong>
       </span>
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-2.5 py-1 text-xs font-medium text-[#1E7A84]">
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-primary-300 bg-primary-50 px-2.5 py-1 text-xs font-medium text-primary-700">
         <span>Em Atendimento</span>
-        <strong className="font-bold tabular-nums text-[#263547]">{inProgress}</strong>
+        <strong className="font-bold tabular-nums text-neutral-900">{inProgress}</strong>
       </span>
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/70 px-2.5 py-1 text-xs font-medium text-emerald-800">
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-success-200 bg-success-50/70 px-2.5 py-1 text-xs font-medium text-success-800">
         <span>Finalizados</span>
         <strong className="font-bold tabular-nums">{finished}</strong>
       </span>
@@ -49,13 +49,13 @@ export function NewArrivalBanner({
   onDismiss,
 }: NewArrivalBannerProps) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#C3E7EC] bg-[#E6F6F8] px-4 py-2.5 text-xs text-[#263547] shadow-2xs">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-primary-50 px-4 py-2.5 text-xs text-neutral-900 shadow-2xs">
       <div className="flex items-center gap-2">
-        <span className="flex h-2 w-2 rounded-full bg-[#1E7A84]" aria-hidden="true" />
+        <span className="flex h-2 w-2 rounded-full bg-primary-600" aria-hidden="true" />
         <p>
           <span className="font-semibold">Novo paciente na fila:</span>{" "}
           <span className="font-medium">{patientDisplayName}</span>{" "}
-          <span className="text-[#1E7A84]">
+          <span className="text-primary-700">
             (Senha {queueNumber} • {roomName})
           </span>
         </p>
@@ -64,7 +64,7 @@ export function NewArrivalBanner({
         type="button"
         onClick={onDismiss}
         aria-label={`Dispensar aviso de chegada de ${patientDisplayName}`}
-        className="rounded-md px-2 py-0.5 text-xs font-semibold text-[#263547] transition hover:bg-[#C3E7EC]/60"
+        className="rounded-md px-2 py-0.5 text-xs font-semibold text-neutral-900 transition hover:bg-primary-100/60"
       >
         Dispensar
       </button>
@@ -76,7 +76,7 @@ export function NewArrivalBanner({
 export function RefreshIcon({ isSpinning }: { readonly isSpinning: boolean }) {
   return (
     <svg
-      className={`h-3.5 w-3.5 text-slate-500 ${isSpinning ? "animate-spin" : ""}`}
+      className={`h-3.5 w-3.5 text-neutral-500 ${isSpinning ? "animate-spin" : ""}`}
       viewBox="0 0 20 20"
       fill="currentColor"
       aria-hidden="true"

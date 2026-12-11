@@ -72,7 +72,7 @@ export function ReactionControls({
             disabled={busy}
             aria-label={`Sem reação: ${patientLabel}`}
             onClick={() => void submit("NONE")}
-            className={`${BUTTON} bg-[#1E7A84] text-white hover:bg-[#17626A]`}
+            className={`${BUTTON} bg-primary-600 text-white hover:bg-primary-700`}
           >
             Sem reação
           </button>
@@ -84,7 +84,7 @@ export function ReactionControls({
           aria-controls={formId}
           aria-label={`${late ? "Registrar reação tardia" : "Registrar reação"}: ${patientLabel}`}
           onClick={() => setOpen((value) => !value)}
-          className={`${BUTTON} border border-slate-300 bg-white text-[#263547] hover:bg-slate-50`}
+          className={`${BUTTON} border border-neutral-300 bg-white text-neutral-900 hover:bg-neutral-50`}
         >
           {late ? "Registrar reação tardia" : "Registrar reação"}
         </button>
@@ -93,10 +93,10 @@ export function ReactionControls({
         <form
           id={formId}
           onSubmit={onSubmit}
-          className="space-y-2 rounded-xl border border-[#C3E7EC] p-3"
+          className="space-y-2 rounded-xl border border-neutral-200 p-3"
           aria-label={`${late ? "Reação tardia" : "Reação"}: ${patientLabel}`}
         >
-          <fieldset className="flex flex-wrap gap-3 text-xs text-[#263547]">
+          <fieldset className="flex flex-wrap gap-3 text-xs text-neutral-900">
             <legend className="sr-only">Tipo de reação</legend>
             {(["LOCAL", "SYSTEMIC"] as const).map((option) => (
               <label key={option} className="flex items-center gap-1.5">
@@ -105,13 +105,13 @@ export function ReactionControls({
                   name={`${formId}-grade`}
                   checked={grade === option}
                   onChange={() => setGrade(option)}
-                  className="size-4 accent-[#1E7A84]"
+                  className="size-4 accent-primary-600"
                 />
                 {IMMUNOTHERAPY_REACTION_LABELS[option]}
               </label>
             ))}
           </fieldset>
-          <label className="block text-xs font-semibold text-[#263547]">
+          <label className="block text-xs font-semibold text-neutral-900">
             Descrição da reação
             <textarea
               value={detail}
@@ -119,20 +119,20 @@ export function ReactionControls({
               maxLength={2000}
               rows={2}
               onChange={(event) => setDetail(event.target.value)}
-              className="mt-1 block w-full rounded-lg border border-slate-300 px-2 py-1 text-sm font-normal"
+              className="mt-1 block w-full rounded-lg border border-neutral-300 px-2 py-1 text-sm font-normal"
             />
           </label>
           <button
             type="submit"
             disabled={busy}
-            className={`${BUTTON} bg-[#263547] text-white hover:bg-[#1B2735]`}
+            className={`${BUTTON} bg-primary-600 text-white hover:bg-primary-700`}
           >
             Salvar reação
           </button>
         </form>
       )}
       {error !== null && (
-        <p role="alert" className="text-xs font-medium text-red-800">
+        <p role="alert" className="text-xs font-medium text-danger-800">
           {error}
         </p>
       )}

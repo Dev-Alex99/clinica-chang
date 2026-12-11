@@ -22,9 +22,9 @@ type Step =
   | { readonly name: "codes"; readonly recoveryCodes: readonly string[] };
 
 const PRIMARY_BUTTON =
-  "inline-flex min-h-10 items-center justify-center rounded-lg bg-[#263547] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex min-h-10 items-center justify-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60";
 const SECONDARY_BUTTON =
-  "inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#263547] hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]";
+  "inline-flex min-h-10 items-center justify-center rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold text-neutral-900 hover:bg-neutral-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600";
 
 async function readError(response: Response, fallback: string): Promise<string> {
   const parsed = errorSchema.safeParse(await response.json().catch(() => null));
@@ -133,7 +133,7 @@ export function MfaEnrollment({ onFinished, finishLabel }: MfaEnrollmentProps) {
     errorMessage !== null ? (
       <p
         role="alert"
-        className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-800"
+        className="rounded-lg border border-danger-200 bg-danger-50 px-3 py-2 text-sm font-medium text-danger-800"
       >
         {errorMessage}
       </p>
@@ -142,7 +142,7 @@ export function MfaEnrollment({ onFinished, finishLabel }: MfaEnrollmentProps) {
   if (step.name === "intro") {
     return (
       <div className="space-y-3">
-        <p className="text-sm text-slate-700">
+        <p className="text-sm text-neutral-700">
           Você vai precisar de um aplicativo autenticador no celular, como Google Authenticator,
           Microsoft Authenticator ou 2FAS. Depois, cada login pedirá o código de 6 dígitos que o
           aplicativo mostra.
@@ -163,7 +163,7 @@ export function MfaEnrollment({ onFinished, finishLabel }: MfaEnrollmentProps) {
   if (step.name === "scan") {
     return (
       <div className="space-y-3">
-        <p className="text-sm text-slate-700">
+        <p className="text-sm text-neutral-700">
           1. No aplicativo autenticador, adicione uma conta e escaneie o QR code abaixo.
         </p>
         <Image
@@ -172,24 +172,24 @@ export function MfaEnrollment({ onFinished, finishLabel }: MfaEnrollmentProps) {
           alt="QR code para adicionar a conta ao aplicativo autenticador"
           width={200}
           height={200}
-          className="mx-auto rounded-lg border border-[#C3E7EC] bg-white p-2"
+          className="mx-auto rounded-lg border border-neutral-200 bg-white p-2"
         />
-        <details className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700">
-          <summary className="cursor-pointer font-semibold text-[#263547]">
+        <details className="rounded-lg border border-neutral-200 px-3 py-2 text-sm text-neutral-700">
+          <summary className="cursor-pointer font-semibold text-neutral-900">
             Não consegue escanear?
           </summary>
           <p className="mt-2">Escolha “inserir chave de configuração” no aplicativo e digite:</p>
           <p
-            className="mt-1 break-all font-mono text-base font-semibold tracking-wider text-[#263547]"
+            className="mt-1 break-all font-mono text-base font-semibold tracking-wider text-neutral-900"
             aria-label="Chave de configuração"
           >
             {formatSecret(step.secret)}
           </p>
         </details>
         <form noValidate onSubmit={(event) => void confirmCode(event)} className="space-y-3">
-          <label className="block text-sm font-semibold text-[#263547]">
+          <label className="block text-sm font-semibold text-neutral-900">
             2. Código de 6 dígitos
-            <span id={codeHintId} className="block text-xs font-normal text-[#476072]">
+            <span id={codeHintId} className="block text-xs font-normal text-neutral-600">
               Digite o código que o aplicativo mostra agora.
             </span>
             <input
@@ -207,7 +207,7 @@ export function MfaEnrollment({ onFinished, finishLabel }: MfaEnrollmentProps) {
               onChange={(event) => {
                 setCode(event.target.value);
               }}
-              className="mt-1 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 font-mono text-base tracking-[0.2em] text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/25"
+              className="mt-1 block min-h-10 w-full rounded-lg border border-neutral-300 bg-white px-3.5 py-2 font-mono text-base tracking-[0.2em] text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/25"
             />
           </label>
           {error}
@@ -221,17 +221,17 @@ export function MfaEnrollment({ onFinished, finishLabel }: MfaEnrollmentProps) {
 
   return (
     <div className="space-y-3">
-      <p role="status" className="text-sm font-semibold text-emerald-800">
+      <p role="status" className="text-sm font-semibold text-success-800">
         Verificação em duas etapas ativada.
       </p>
-      <h3 className="text-base font-bold text-[#263547]">Guarde seus códigos de recuperação</h3>
-      <p className="text-sm text-slate-700">
+      <h3 className="text-base font-bold text-neutral-900">Guarde seus códigos de recuperação</h3>
+      <p className="text-sm text-neutral-700">
         Se perder o celular, use um destes códigos no lugar do código do aplicativo. Cada um vale
         uma única vez. Eles não serão mostrados novamente.
       </p>
       <ul
         aria-label="Códigos de recuperação"
-        className="grid grid-cols-1 gap-1.5 rounded-lg border border-[#C3E7EC] bg-[#F4FAFB] p-3 font-mono text-sm font-semibold text-[#263547] sm:grid-cols-2"
+        className="grid grid-cols-1 gap-1.5 rounded-lg border border-neutral-200 bg-neutral-50 p-3 font-mono text-sm font-semibold text-neutral-900 sm:grid-cols-2"
       >
         {step.recoveryCodes.map((recoveryCode) => (
           <li key={recoveryCode}>{recoveryCode}</li>
@@ -245,18 +245,18 @@ export function MfaEnrollment({ onFinished, finishLabel }: MfaEnrollmentProps) {
         >
           Copiar códigos
         </button>
-        <span role="status" className="text-sm text-[#476072]">
+        <span role="status" className="text-sm text-neutral-600">
           {copyStatus}
         </span>
       </div>
-      <label className="flex items-start gap-2 text-sm text-[#263547]">
+      <label className="flex items-start gap-2 text-sm text-neutral-900">
         <input
           type="checkbox"
           checked={savedCodes}
           onChange={(event) => {
             setSavedCodes(event.target.checked);
           }}
-          className="mt-0.5 h-4 w-4 accent-[#1E7A84]"
+          className="mt-0.5 h-4 w-4 accent-primary-600"
         />
         Guardei meus códigos de recuperação em local seguro.
       </label>

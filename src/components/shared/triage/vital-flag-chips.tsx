@@ -15,7 +15,7 @@ export function VitalFlagChips({ flags }: { readonly flags: readonly VitalFlag[]
       {flags.map((flag) => (
         <span
           key={flag}
-          className="rounded-full border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-800"
+          className="rounded-full border border-danger-200 bg-danger-50 px-1.5 py-0.5 text-[10px] font-semibold text-danger-800"
         >
           {VITAL_FLAG_LABELS[flag]}
         </span>

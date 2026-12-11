@@ -236,7 +236,7 @@ describe("ProfessionalInbox", () => {
     expect(plain === null ? null : within(plain).queryByText("Valores alterados")).toBeNull();
   });
 
-  it('puts a result with a critical value first, flagged "Valor crítico" apart from "Valores alterados"', async () => {
+  it('puts a result with a critical value first, flagged "Crítico" apart from "Valores alterados"', async () => {
     fakeInboxApi([
       { ...examResult, abnormalValues: true },
       {
@@ -252,8 +252,8 @@ describe("ProfessionalInbox", () => {
     const inbox = await screen.findByRole("region", { name: "Pendências" });
     const critical = (await within(inbox).findByText("Rui Lima")).closest("li");
     const abnormal = within(inbox).getByText("Maria da Silva").closest("li");
-    expect(critical === null ? null : within(critical).queryByText("Valor crítico")).not.toBeNull();
-    expect(abnormal === null ? null : within(abnormal).queryByText("Valor crítico")).toBeNull();
+    expect(critical === null ? null : within(critical).queryByText("Crítico")).not.toBeNull();
+    expect(abnormal === null ? null : within(abnormal).queryByText("Crítico")).toBeNull();
     expect(
       abnormal === null ? null : within(abnormal).queryByText("Valores alterados"),
     ).not.toBeNull();

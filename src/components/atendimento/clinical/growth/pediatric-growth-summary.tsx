@@ -72,27 +72,27 @@ export function PediatricGrowthSummary({
   let body;
   if (!growthSex) {
     body = (
-      <p className="text-xs text-[#263547]/80">
+      <p className="text-xs text-neutral-900/80">
         As curvas da OMS são publicadas por sexo; sem sexo biológico masculino ou feminino não há
         escore Z.
       </p>
     );
   } else if (!measured) {
     body = (
-      <p className="text-xs text-[#263547]/80">
+      <p className="text-xs text-neutral-900/80">
         Registre peso, comprimento/estatura ou perímetro cefálico em Sinais vitais para ver o escore
         Z e o percentil.
       </p>
     );
   } else if (state.kind === "error") {
     body = (
-      <p role="alert" className="text-xs text-red-800">
+      <p role="alert" className="text-xs text-danger-800">
         Não foi possível carregar as curvas da OMS.
       </p>
     );
   } else if (state.kind !== "ready") {
     body = (
-      <p role="status" className="text-xs text-[#263547]/80">
+      <p role="status" className="text-xs text-neutral-900/80">
         Carregando curvas da OMS...
       </p>
     );
@@ -117,12 +117,12 @@ export function PediatricGrowthSummary({
   }
 
   return (
-    <section aria-labelledby={headingId} className="rounded-xl border border-[#E6F6F8] p-3">
-      <h4 id={headingId} className="mb-1.5 text-xs font-bold text-[#263547]">
+    <section aria-labelledby={headingId} className="rounded-xl border border-neutral-100 p-3">
+      <h4 id={headingId} className="mb-1.5 text-xs font-bold text-neutral-900">
         Crescimento (curvas da OMS)
       </h4>
       {body}
-      <p className="mt-1.5 text-[11px] text-[#263547]/70">
+      <p className="mt-1.5 text-[11px] text-neutral-900/70">
         Fonte: OMS, Child Growth Standards (2006) e Growth Reference 5–19 anos (2007). Cálculo
         pendente de validação clínica.
       </p>
@@ -145,7 +145,7 @@ function PretermCurvesNotice({
       ? "Antes do termo corrigido"
       : "Correção de idade não aplicável";
   return (
-    <p role="note" className="text-xs text-amber-900">
+    <p role="note" className="text-xs text-warning-900">
       {`Idade: ${formatAgeDaysPtBr(age.chronologicalAgeDays)}. ${title}: ${PRETERM_CURVES_ADVICE_PT_BR}; ${detail}. Sem escore Z da OMS.`}
     </p>
   );
@@ -160,15 +160,15 @@ function WhoGrowthTable({ age, rows }: WhoGrowthTableProps) {
   const { corrected } = age;
   return (
     <div className="space-y-2">
-      <p className="text-xs text-[#263547]">
+      <p className="text-xs text-neutral-900">
         {`Idade: ${formatAgeDaysPtBr(age.chronologicalAgeDays)}`}
         {corrected !== null &&
           ` · Idade corrigida: ${formatAgeDaysPtBr(corrected.correctedAgeDays)} (prematuridade de ${weeksAndDaysPtBr(corrected.prematurityDays)})`}
       </p>
-      <table className="w-full text-left text-xs text-[#263547]">
+      <table className="w-full text-left text-xs text-neutral-900">
         <caption className="sr-only">Escore Z e percentil das medidas desta consulta</caption>
         <thead>
-          <tr className="border-b border-[#C3E7EC]">
+          <tr className="border-b border-neutral-200">
             <th scope="col" className="py-1 pr-2 font-semibold">
               Indicador
             </th>
@@ -185,14 +185,14 @@ function WhoGrowthTable({ age, rows }: WhoGrowthTableProps) {
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.indicator} className="border-b border-[#E6F6F8] last:border-0">
+            <tr key={row.indicator} className="border-b border-neutral-100 last:border-0">
               <th scope="row" className="py-1 pr-2 font-normal">
                 {GROWTH_INDICATOR_LABELS[row.indicator]}
               </th>
               <td className="py-1 pr-2 tabular-nums">
                 {`${NUMBER.format(row.value)} ${UNITS[row.indicator]}`}
                 {row.adjusted && (
-                  <span className="text-[11px] text-[#263547]/80"> (ajustado pela posição)</span>
+                  <span className="text-[11px] text-neutral-900/80"> (ajustado pela posição)</span>
                 )}
               </td>
               <td className="py-1 pr-2 tabular-nums">

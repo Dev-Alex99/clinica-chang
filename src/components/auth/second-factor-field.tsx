@@ -24,7 +24,7 @@ export function isSecondFactorComplete(value: SecondFactorValue): boolean {
 }
 
 const INPUT_CLASS =
-  "mt-1 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 font-mono text-base tracking-[0.2em] text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/25";
+  "mt-1 block min-h-10 w-full rounded-lg border border-neutral-300 bg-white px-3.5 py-2 font-mono text-base tracking-[0.2em] text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/25";
 
 interface SecondFactorFieldProps {
   readonly value: SecondFactorValue;
@@ -41,10 +41,10 @@ export function SecondFactorField({ value, onChange, disabled = false }: SecondF
   const isTotp = value.kind === "totp";
 
   return (
-    <div className="rounded-lg border border-[#C3E7EC] bg-[#F4FAFB] p-3">
-      <label className="block text-sm font-semibold text-[#263547]">
+    <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-3">
+      <label className="block text-sm font-semibold text-neutral-900">
         {isTotp ? "Código de verificação" : "Código de recuperação"}
-        <span id={hintId} className="mt-0.5 block text-xs font-normal text-[#476072]">
+        <span id={hintId} className="mt-0.5 block text-xs font-normal text-neutral-600">
           {isTotp
             ? "Abra o aplicativo autenticador e digite o código de 6 dígitos."
             : "Digite um dos códigos de recuperação que você guardou. Cada código vale uma única vez."}
@@ -80,7 +80,7 @@ export function SecondFactorField({ value, onChange, disabled = false }: SecondF
         onClick={() => {
           onChange({ kind: isTotp ? "recovery" : "totp", code: "" });
         }}
-        className="mt-2 text-sm font-semibold text-[#1E7A84] underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
+        className="mt-2 text-sm font-semibold text-primary-700 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
       >
         {isTotp ? "Usar um código de recuperação" : "Usar o aplicativo autenticador"}
       </button>

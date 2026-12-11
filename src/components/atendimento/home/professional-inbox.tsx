@@ -10,6 +10,7 @@ import { CHART_ACCESS_REASON_REQUIRED } from "@/lib/clinical/chart-access-reason
 import { countInboxItems, INBOX_ITEM_KINDS, professionalInboxSchema } from "@/lib/home/inbox-items";
 import type { InboxItem, InboxItemKind } from "@/lib/home/inbox-items";
 import { publishInboxTotal } from "./inbox-count-store";
+import { CriticalBadge } from "@/components/shared/status-badge";
 
 const BAHIA_TIMEZONE = "America/Bahia";
 
@@ -86,9 +87,9 @@ async function errorMessageOf(response: Response, fallback: string): Promise<str
 }
 
 const linkClass =
-  "inline-flex items-center rounded-lg border border-[#C3E7EC] bg-[#E6F6F8] px-2.5 py-1 text-[11px] font-semibold text-[#1E7A84] transition hover:bg-[#D5EFF3] hover:text-[#263547] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]";
+  "inline-flex items-center rounded-lg border border-neutral-200 bg-primary-50 px-2.5 py-1 text-[11px] font-semibold text-primary-700 transition hover:bg-primary-100 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600";
 const buttonClass =
-  "inline-flex items-center rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex items-center rounded-lg border border-neutral-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-neutral-700 transition hover:bg-neutral-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:cursor-not-allowed disabled:opacity-60";
 
 /**
  * The professional's inbox (spec 03, D6): what still needs them, by kind, with the actions that
@@ -413,14 +414,14 @@ export function ProfessionalInbox({ navigate = assignLocation }: ProfessionalInb
   return (
     <section
       aria-labelledby="professional-inbox-heading"
-      className="space-y-2.5 rounded-2xl border border-[#C3E7EC] bg-white p-4 shadow-xs"
+      className="space-y-2.5 rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs"
     >
       <div className="flex items-center justify-between gap-2">
-        <h2 id="professional-inbox-heading" className="text-sm font-bold text-[#263547]">
+        <h2 id="professional-inbox-heading" className="text-sm font-bold text-neutral-900">
           Pendências
         </h2>
         {items !== null && (
-          <span className="rounded-full bg-[#E6F6F8] px-2 py-0.5 text-xs font-semibold tabular-nums text-[#263547]">
+          <span className="rounded-full bg-primary-50 px-2 py-0.5 text-xs font-semibold tabular-nums text-neutral-900">
             {pendingLabel(total)}
           </span>
         )}
@@ -428,7 +429,7 @@ export function ProfessionalInbox({ navigate = assignLocation }: ProfessionalInb
 
       <div role="status" aria-live="polite">
         {notice?.kind === "link" && (
-          <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+          <p className="rounded-lg border border-success-200 bg-success-50 px-3 py-2 text-xs text-success-900">
             {notice.message} <span className="break-all font-mono">{notice.url}</span>
           </p>
         )}
@@ -436,16 +437,16 @@ export function ProfessionalInbox({ navigate = assignLocation }: ProfessionalInb
       {notice?.kind === "error" && (
         <p
           role="alert"
-          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800"
+          className="rounded-lg border border-danger-200 bg-danger-50 px-3 py-2 text-xs text-danger-800"
         >
           {notice.message}
         </p>
       )}
 
       {items === null ? (
-        <div className="h-24 animate-pulse rounded-xl bg-slate-100" />
+        <div className="h-24 animate-pulse rounded-xl bg-neutral-100" />
       ) : total === 0 ? (
-        <p className="py-4 text-center text-xs text-slate-500">Nenhuma pendência. Tudo em dia!</p>
+        <p className="py-4 text-center text-xs text-neutral-500">Nenhuma pendência. Tudo em dia!</p>
       ) : (
         INBOX_ITEM_KINDS.map((kind) => {
           // A result with a critical value goes to the top of its group (ticket 21, L3).
@@ -458,12 +459,12 @@ export function ProfessionalInbox({ navigate = assignLocation }: ProfessionalInb
           const headingId = `inbox-${kind.toLowerCase()}`;
           return (
             <div key={kind} className="space-y-1.5">
-              <h3 id={headingId} className="text-xs font-semibold text-slate-600">
+              <h3 id={headingId} className="text-xs font-semibold text-neutral-600">
                 {KIND_HEADINGS[kind]} ({ofKind.length})
               </h3>
               <ul
                 aria-labelledby={headingId}
-                className="divide-y divide-slate-100 rounded-xl border border-slate-100"
+                className="divide-y divide-neutral-100 rounded-xl border border-neutral-100"
               >
                 {ofKind.map((item) => (
                   <li
@@ -471,27 +472,25 @@ export function ProfessionalInbox({ navigate = assignLocation }: ProfessionalInb
                     className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-xs font-semibold text-[#263547]">
+                      <p className="truncate text-xs font-semibold text-neutral-900">
                         {item.patientDisplayName}
                         {item.kind === "PENDING_CONSENT" && item.blocked && (
-                          <span className="ml-1.5 rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-800 ring-1 ring-inset ring-rose-200">
+                          <span className="ml-1.5 rounded-full bg-danger-50 px-1.5 py-0.5 text-[10px] font-semibold text-danger-800 ring-1 ring-inset ring-danger-200">
                             Bloqueado
                           </span>
                         )}
                         {item.kind === "EXAM_RESULT_TO_REVIEW" && item.criticalValues && (
-                          <span className="ml-1.5 rounded-full bg-red-50 px-1.5 py-0.5 text-[10px] font-bold text-red-800 ring-1 ring-inset ring-red-400">
-                            Valor crítico
-                          </span>
+                          <CriticalBadge className="ml-1.5" />
                         )}
                         {item.kind === "EXAM_RESULT_TO_REVIEW" &&
                           item.abnormalValues &&
                           !item.criticalValues && (
-                            <span className="ml-1.5 rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900 ring-1 ring-inset ring-amber-300">
+                            <span className="ml-1.5 rounded-full bg-warning-50 px-1.5 py-0.5 text-[10px] font-semibold text-warning-900 ring-1 ring-inset ring-warning-300">
                               Valores alterados
                             </span>
                           )}
                       </p>
-                      <p className="truncate text-[11px] text-slate-500">{itemDetail(item)}</p>
+                      <p className="truncate text-[11px] text-neutral-500">{itemDetail(item)}</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">{renderActions(item)}</div>
                     {item.kind === "EXAM_RESULT_TO_REVIEW" &&

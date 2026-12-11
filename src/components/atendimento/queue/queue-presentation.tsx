@@ -9,17 +9,17 @@ export const PRIORITY_META: Record<
 > = {
   URGENT: {
     label: "Urgência",
-    badgeClass: "bg-rose-50 text-rose-800 ring-1 ring-inset ring-rose-200",
+    badgeClass: "bg-danger-50 text-danger-800 ring-1 ring-inset ring-danger-200",
     iconLabel: "Prioridade de urgência",
   },
   PRIORITY_LEGAL: {
     label: "Prioritário (Lei)",
-    badgeClass: "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200",
+    badgeClass: "bg-warning-50 text-warning-800 ring-1 ring-inset ring-warning-200",
     iconLabel: "Prioridade legal",
   },
   NORMAL: {
     label: "Normal",
-    badgeClass: "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200",
+    badgeClass: "bg-neutral-100 text-neutral-700 ring-1 ring-inset ring-neutral-200",
     iconLabel: "Atendimento normal",
   },
 };
@@ -30,15 +30,15 @@ export const COMPLETED_STATUS_META: Record<
 > = {
   FINISHED: {
     label: "Finalizado",
-    badgeClass: "bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-200",
+    badgeClass: "bg-success-50 text-success-800 ring-1 ring-inset ring-success-200",
   },
   NO_SHOW: {
     label: "Não Compareceu",
-    badgeClass: "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200",
+    badgeClass: "bg-warning-50 text-warning-800 ring-1 ring-inset ring-warning-200",
   },
   CANCELLED: {
     label: "Cancelado",
-    badgeClass: "bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200",
+    badgeClass: "bg-neutral-100 text-neutral-600 ring-1 ring-inset ring-neutral-200",
   },
 };
 
@@ -88,12 +88,12 @@ export function formatWaitDuration(minutes: number): string {
 
 export function getWaitBadgeClass(minutes: number): string {
   if (minutes >= 30) {
-    return "bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200";
+    return "bg-danger-50 text-danger-700 ring-1 ring-inset ring-danger-200";
   }
   if (minutes >= 15) {
-    return "bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200";
+    return "bg-warning-50 text-warning-700 ring-1 ring-inset ring-warning-200";
   }
-  return "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200";
+  return "bg-success-50 text-success-700 ring-1 ring-inset ring-success-200";
 }
 
 export function PriorityBadge({ priority }: { readonly priority: EncounterPriority }) {
@@ -130,7 +130,7 @@ export function PriorityBadge({ priority }: { readonly priority: EncounterPriori
           />
         </svg>
       ) : (
-        <span className="h-1.5 w-1.5 rounded-full bg-slate-400" aria-hidden="true" />
+        <span className="h-1.5 w-1.5 rounded-full bg-neutral-400" aria-hidden="true" />
       )}
       {meta.label}
     </span>

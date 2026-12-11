@@ -27,12 +27,12 @@ import { quantityBounds } from "@/lib/clinical/forms/form-payload-schema";
  */
 
 const INPUT_CLASS =
-  "w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50";
-const LABEL_CLASS = "mb-1 block text-xs font-semibold text-[#263547]";
-const LEGEND_CLASS = "mb-1 text-xs font-semibold text-[#263547]";
-const OPTION_CLASS = "inline-flex items-center gap-1.5 py-1 text-sm text-[#263547]";
+  "w-full rounded-lg border border-neutral-200 px-2.5 py-1.5 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent disabled:bg-neutral-50";
+const LABEL_CLASS = "mb-1 block text-xs font-semibold text-neutral-900";
+const LEGEND_CLASS = "mb-1 text-xs font-semibold text-neutral-900";
+const OPTION_CLASS = "inline-flex items-center gap-1.5 py-1 text-sm text-neutral-900";
 const BUTTON_CLASS =
-  "rounded-lg border border-[#C3E7EC] px-2.5 py-1 text-xs font-semibold text-[#1E7A84] hover:bg-[#E6F6F8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#9ED8DF] disabled:opacity-50";
+  "rounded-lg border border-neutral-200 px-2.5 py-1 text-xs font-semibold text-primary-700 hover:bg-primary-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50";
 /** Above this many answers a single-choice field is a `<select>` instead of radios. */
 const MAX_RADIO_OPTIONS = 5;
 
@@ -85,7 +85,7 @@ export function FormRenderer({
         .map((section) => (
           <section key={section.id} aria-label={section.titlePt} className="space-y-3">
             {definition.sections.length > 1 && (
-              <h4 className="text-xs font-bold uppercase tracking-wide text-[#1E7A84]">
+              <h4 className="text-xs font-bold uppercase tracking-wide text-primary-700">
                 {section.titlePt}
               </h4>
             )}
@@ -205,7 +205,7 @@ function QuantityControl({ field, value, disabled, onChange }: FieldProps<Quanti
           id={hintId}
           className="sr-only"
         >{`De ${NUMBER_PT_BR.format(min)} a ${NUMBER_PT_BR.format(max)} ${unit}`}</span>
-        <span className="text-xs text-[#263547]/70">{unit}</span>
+        <span className="text-xs text-neutral-900/70">{unit}</span>
       </div>
     </div>
   );
@@ -405,7 +405,7 @@ function ComputedControl({ field, scope, referenceDate }: FieldProps<ComputedFie
       <span id={id} className={LABEL_CLASS}>
         {field.labelPt}
       </span>
-      <output aria-labelledby={id} className="block text-sm tabular-nums text-[#263547]">
+      <output aria-labelledby={id} className="block text-sm tabular-nums text-neutral-900">
         {result ?? "—"}
       </output>
     </div>
@@ -427,8 +427,8 @@ function RepeatableControl({
     <fieldset disabled={disabled} className="space-y-2">
       <legend className={LEGEND_CLASS}>{field.labelPt}</legend>
       {entries.map((entry, index) => (
-        <fieldset key={index} className="space-y-2 rounded-xl border border-[#E6F6F8] p-3">
-          <legend className="px-1 text-[11px] font-semibold text-[#263547]/80">{`${field.labelPt} ${index + 1}`}</legend>
+        <fieldset key={index} className="space-y-2 rounded-xl border border-neutral-100 p-3">
+          <legend className="px-1 text-[11px] font-semibold text-neutral-900/80">{`${field.labelPt} ${index + 1}`}</legend>
           <FieldList
             fields={field.fields}
             values={entry}

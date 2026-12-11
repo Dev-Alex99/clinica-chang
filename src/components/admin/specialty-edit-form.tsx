@@ -13,7 +13,7 @@ import { SpecialtyFormFields } from "./specialty-form-fields";
 import type { SpecialtyRecordDomain } from "./specialty-form-fields";
 
 const CONTROL_CLASS =
-  "mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60";
+  "mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60";
 
 interface SpecialtyEditFormProps {
   readonly spec: SpecialtyDto;
@@ -116,16 +116,16 @@ export function SpecialtyEditForm({ spec, onCancel, onSaved }: SpecialtyEditForm
       onSubmit={(event) => {
         void handleSubmit(event);
       }}
-      className="space-y-2 rounded-xl border border-[#1E7A84] bg-[#F4FAFB] p-3"
+      className="space-y-2 rounded-xl border border-primary-600 bg-neutral-50 p-3"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-bold text-[#263547]">Editar Especialidade</span>
+        <span className="text-xs font-bold text-neutral-900">Editar Especialidade</span>
       </div>
 
       {error !== null && (
         <div
           role="alert"
-          className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-900"
+          className="rounded-lg border border-danger-200 bg-danger-50 px-2.5 py-1.5 text-xs font-medium text-danger-900"
         >
           {error}
         </div>
@@ -134,9 +134,9 @@ export function SpecialtyEditForm({ spec, onCancel, onSaved }: SpecialtyEditForm
       <div>
         <label
           htmlFor={`editSpecialtyName-${spec.id}`}
-          className="block text-[11px] font-semibold text-[#263547]"
+          className="block text-[11px] font-semibold text-neutral-900"
         >
-          Nome <span className="text-rose-600">*</span>
+          Nome <span className="text-danger-600">*</span>
         </label>
         <input
           id={`editSpecialtyName-${spec.id}`}
@@ -163,7 +163,7 @@ export function SpecialtyEditForm({ spec, onCancel, onSaved }: SpecialtyEditForm
       <div>
         <label
           htmlFor={`editSpecialtyFollowUp-${spec.id}`}
-          className="block text-[11px] font-semibold text-[#263547]"
+          className="block text-[11px] font-semibold text-neutral-900"
         >
           Retorno padrão (dias)
         </label>
@@ -180,7 +180,10 @@ export function SpecialtyEditForm({ spec, onCancel, onSaved }: SpecialtyEditForm
           onChange={(e) => setFollowUpDays(e.target.value)}
           className={CONTROL_CLASS}
         />
-        <p id={`editSpecialtyFollowUpHint-${spec.id}`} className="mt-1 text-[11px] text-slate-500">
+        <p
+          id={`editSpecialtyFollowUpHint-${spec.id}`}
+          className="mt-1 text-[11px] text-neutral-500"
+        >
           Proposto ao finalizar o atendimento quando o médico não informa outro prazo.
         </p>
       </div>
@@ -190,14 +193,14 @@ export function SpecialtyEditForm({ spec, onCancel, onSaved }: SpecialtyEditForm
           type="button"
           disabled={isSaving}
           onClick={onCancel}
-          className="inline-flex min-h-7 items-center rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#263547] hover:bg-slate-50 disabled:opacity-60"
+          className="inline-flex min-h-7 items-center rounded-lg border border-neutral-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-neutral-900 hover:bg-neutral-50 disabled:opacity-60"
         >
           Cancelar
         </button>
         <button
           type="submit"
           disabled={isSaving}
-          className="inline-flex min-h-7 items-center rounded-lg bg-[#263547] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#1B2735] disabled:opacity-60"
+          className="inline-flex min-h-7 items-center rounded-lg bg-primary-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-primary-700 disabled:opacity-60"
         >
           {isSaving ? "Salvando..." : "Salvar"}
         </button>

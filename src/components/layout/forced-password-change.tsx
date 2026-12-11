@@ -12,7 +12,7 @@ export function ForcedPasswordChange({ nextPath }: ForcedPasswordChangeProps) {
   const router = useRouter();
 
   return (
-    <main className="min-h-screen bg-[var(--surface-page)]">
+    <main className="min-h-screen bg-neutral-50">
       <ChangePasswordDialog
         notice="Sua senha foi definida pela administração. Crie uma senha que só você conheça para continuar."
         onClose={() => {

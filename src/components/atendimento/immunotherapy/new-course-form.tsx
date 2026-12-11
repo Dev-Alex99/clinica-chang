@@ -12,10 +12,10 @@ import type { ImmunotherapyPhase } from "@/lib/immunotherapy/immunotherapy-vocab
 import { startCourse } from "./immunotherapy-api";
 
 export const FIELD_CLASS =
-  "mt-1 block w-full rounded-lg border border-slate-300 px-2 py-1 text-sm font-normal";
-export const LABEL_CLASS = "block text-xs font-semibold text-[#263547]";
+  "mt-1 block w-full rounded-lg border border-neutral-300 px-2 py-1 text-sm font-normal";
+export const LABEL_CLASS = "block text-xs font-semibold text-neutral-900";
 export const PRIMARY_BUTTON =
-  "rounded-lg bg-[#1E7A84] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#17626A] disabled:opacity-60 lg:min-h-9";
+  "rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-700 disabled:opacity-60 lg:min-h-9";
 
 export interface NewCourseFormProps {
   readonly patientId: string;
@@ -62,7 +62,7 @@ export function NewCourseForm({ patientId, onStarted, onCancel }: NewCourseFormP
     <form
       onSubmit={(event) => void onSubmit(event)}
       aria-label="Nova imunoterapia"
-      className="grid gap-3 rounded-xl border border-[#C3E7EC] p-3 sm:grid-cols-2"
+      className="grid gap-3 rounded-xl border border-neutral-200 p-3 sm:grid-cols-2"
     >
       <label className={`${LABEL_CLASS} sm:col-span-2`}>
         Alérgenos
@@ -146,7 +146,7 @@ export function NewCourseForm({ patientId, onStarted, onCancel }: NewCourseFormP
         />
       </label>
       {error !== null && (
-        <p role="alert" className="text-xs font-medium text-red-800 sm:col-span-2">
+        <p role="alert" className="text-xs font-medium text-danger-800 sm:col-span-2">
           {error}
         </p>
       )}
@@ -157,7 +157,7 @@ export function NewCourseForm({ patientId, onStarted, onCancel }: NewCourseFormP
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#263547] hover:bg-slate-50"
+          className="rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-900 hover:bg-neutral-50"
         >
           Cancelar
         </button>

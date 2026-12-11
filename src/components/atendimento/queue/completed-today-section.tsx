@@ -17,23 +17,23 @@ export function CompletedTodaySection({ encounters, getRecordHref }: CompletedTo
   const [isOpen, setIsOpen] = useState<boolean>(false);
   return (
     <section aria-labelledby="completed-today-heading">
-      <div className="overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white shadow-xs">
+      <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-xs">
         <button
           type="button"
           id="completed-today-heading"
           aria-expanded={isOpen}
           aria-controls="completed-today-panel"
           onClick={() => setIsOpen((prev) => !prev)}
-          className="flex w-full items-center justify-between px-4 py-3 text-left transition hover:bg-[#E6F6F8]/50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#1E7A84]"
+          className="flex w-full items-center justify-between px-4 py-3 text-left transition hover:bg-primary-50/50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-600"
         >
           <div className="flex items-center gap-2">
-            <span className="text-sm font-bold text-[#263547]">Finalizados Hoje</span>
-            <span className="rounded-full bg-[#E6F6F8] px-2 py-0.5 text-xs font-semibold tabular-nums text-[#263547]">
+            <span className="text-sm font-bold text-neutral-900">Finalizados Hoje</span>
+            <span className="rounded-full bg-primary-50 px-2 py-0.5 text-xs font-semibold tabular-nums text-neutral-900">
               {encounters.length}
             </span>
           </div>
           <svg
-            className={`h-4 w-4 text-slate-500 transition-transform ${isOpen ? "rotate-180" : ""}`}
+            className={`h-4 w-4 text-neutral-500 transition-transform ${isOpen ? "rotate-180" : ""}`}
             viewBox="0 0 20 20"
             fill="currentColor"
             aria-hidden="true"
@@ -47,13 +47,13 @@ export function CompletedTodaySection({ encounters, getRecordHref }: CompletedTo
         </button>
 
         {isOpen && (
-          <div id="completed-today-panel" className="border-t border-slate-100">
+          <div id="completed-today-panel" className="border-t border-neutral-100">
             {encounters.length === 0 ? (
-              <p className="px-4 py-5 text-center text-xs text-slate-500">
+              <p className="px-4 py-5 text-center text-xs text-neutral-500">
                 Nenhum atendimento encerrado até o momento hoje.
               </p>
             ) : (
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-neutral-100">
                 {encounters.map((encounter) => {
                   const statusMeta = COMPLETED_STATUS_META[encounter.status];
                   const closedAt = encounter.finishedAt ?? encounter.updatedAt;
@@ -64,14 +64,14 @@ export function CompletedTodaySection({ encounters, getRecordHref }: CompletedTo
                       className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5"
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-600">
+                        <span className="rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-neutral-600">
                           {encounter.queueNumber}
                         </span>
                         <div className="min-w-0">
-                          <p className="truncate text-xs font-semibold text-slate-800">
+                          <p className="truncate text-xs font-semibold text-neutral-800">
                             {encounter.patientDisplayName}
                           </p>
-                          <p className="truncate text-[11px] text-slate-500">
+                          <p className="truncate text-[11px] text-neutral-500">
                             {encounter.specialtyName} • {formatBahiaTime(closedAt)}
                           </p>
                         </div>
@@ -82,7 +82,7 @@ export function CompletedTodaySection({ encounters, getRecordHref }: CompletedTo
                           <Link
                             href={getRecordHref(encounter.id)}
                             aria-label={`Prontuário de ${encounter.patientDisplayName}`}
-                            className="inline-flex items-center rounded-lg border border-[#C3E7EC] bg-[#E6F6F8] px-2 py-0.5 text-[11px] font-semibold text-[#1E7A84] transition hover:bg-[#D5EFF3] hover:text-[#263547]"
+                            className="inline-flex items-center rounded-lg border border-neutral-200 bg-primary-50 px-2 py-0.5 text-[11px] font-semibold text-primary-700 transition hover:bg-primary-100 hover:text-neutral-900"
                           >
                             Prontuário
                           </Link>

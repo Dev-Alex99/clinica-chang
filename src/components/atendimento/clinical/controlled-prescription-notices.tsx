@@ -31,7 +31,7 @@ export function OutOfCatalogNotice({
   return (
     <p
       role="status"
-      className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-900"
+      className="rounded-lg border border-warning-300 bg-warning-50 px-2.5 py-1.5 text-[11px] font-medium text-warning-900"
     >
       {OUT_OF_CATALOG_WARNING} ({unrecognized.join(", ")})
     </p>
@@ -108,7 +108,7 @@ export function ControlledPrescriptionBlockedNotice({
     <div
       role="alert"
       aria-label="Receita bloqueada pela Portaria 344"
-      className="space-y-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-900"
+      className="space-y-2 rounded-lg border border-danger-300 bg-danger-50 px-3 py-2 text-xs text-danger-900"
     >
       <p className="font-medium">{block.message}</p>
       <button
@@ -117,7 +117,7 @@ export function ControlledPrescriptionBlockedNotice({
         onClick={() => {
           void registerInPatientList();
         }}
-        className="rounded-lg border border-red-400 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-800 transition-colors hover:bg-red-100 disabled:opacity-60"
+        className="rounded-lg border border-danger-400 bg-white px-2.5 py-1 text-[11px] font-semibold text-danger-800 transition-colors hover:bg-danger-100 disabled:opacity-60"
       >
         Registrar medicação prescrita em talonário
       </button>

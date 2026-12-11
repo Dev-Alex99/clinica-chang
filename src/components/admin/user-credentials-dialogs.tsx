@@ -20,7 +20,7 @@ interface CredentialsDialogProps {
 }
 
 const INPUT_CLASS =
-  "mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60";
+  "mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60";
 
 interface CredentialsDialogFrameProps {
   readonly title: string;
@@ -40,11 +40,11 @@ function CredentialsDialogFrame(props: CredentialsDialogFrameProps) {
       onClose={props.onClose}
       busy={props.busy}
       dismissOnBackdrop
-      className="max-w-sm rounded-2xl border-[var(--brand-aqua-border)] p-5"
+      className="max-w-sm rounded-2xl border-neutral-200 p-5"
     >
       <h3
         id={titleId}
-        className="border-b border-slate-100 pb-3 text-base font-bold text-[#263547]"
+        className="border-b border-neutral-100 pb-3 text-base font-bold text-neutral-900"
       >
         {props.title}
       </h3>
@@ -53,25 +53,25 @@ function CredentialsDialogFrame(props: CredentialsDialogFrameProps) {
         {props.errorMessage !== null && (
           <div
             role="alert"
-            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900"
+            className="rounded-lg border border-danger-200 bg-danger-50 px-3 py-2 text-xs font-medium text-danger-900"
           >
             {props.errorMessage}
           </div>
         )}
-        <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
+        <div className="flex items-center justify-end gap-2 border-t border-neutral-100 pt-3">
           <button
             data-dialog-dismiss
             type="button"
             disabled={props.busy}
             onClick={props.onClose}
-            className="inline-flex min-h-8 items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#263547] transition-colors hover:bg-slate-50 disabled:opacity-60"
+            className="inline-flex min-h-8 items-center rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-900 transition-colors hover:bg-neutral-50 disabled:opacity-60"
           >
             Cancelar
           </button>
           <button
             type="submit"
             disabled={props.busy}
-            className="inline-flex min-h-8 items-center rounded-lg bg-[#263547] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#1B2735] disabled:opacity-60"
+            className="inline-flex min-h-8 items-center rounded-lg bg-primary-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-primary-700 disabled:opacity-60"
           >
             {props.busy ? "Salvando..." : props.submitLabel}
           </button>
@@ -129,13 +129,13 @@ export function ResetPasswordDialog({ user, onClose, onDone }: CredentialsDialog
       onClose={onClose}
       onSubmit={(event) => void handleSubmit(event)}
     >
-      <p className="text-xs text-slate-600">
+      <p className="text-xs text-neutral-600">
         Definir nova senha de acesso para{" "}
-        <strong className="text-[#263547]">{user.fullName}</strong> ({user.email}). A verificação em
-        duas etapas do usuário continua valendo.
+        <strong className="text-neutral-900">{user.fullName}</strong> ({user.email}). A verificação
+        em duas etapas do usuário continua valendo.
       </p>
-      <label className="block text-[11px] font-semibold text-[#263547]">
-        Nova senha <span className="text-rose-600">*</span>
+      <label className="block text-[11px] font-semibold text-neutral-900">
+        Nova senha <span className="text-danger-600">*</span>
         <input
           data-autofocus
           type="password"
@@ -203,13 +203,13 @@ export function ResetMfaDialog({ user, onClose, onDone }: CredentialsDialogProps
       onClose={onClose}
       onSubmit={(event) => void handleSubmit(event)}
     >
-      <p className="text-xs text-slate-600">
-        <strong className="text-[#263547]">{user.fullName}</strong> ({user.email}) deixará de usar o
-        aplicativo autenticador atual e terá as sessões encerradas. Se o perfil exigir, a
+      <p className="text-xs text-neutral-600">
+        <strong className="text-neutral-900">{user.fullName}</strong> ({user.email}) deixará de usar
+        o aplicativo autenticador atual e terá as sessões encerradas. Se o perfil exigir, a
         configuração será pedida no próximo login.
       </p>
-      <label className="block text-[11px] font-semibold text-[#263547]">
-        Seu código de verificação <span className="text-rose-600">*</span>
+      <label className="block text-[11px] font-semibold text-neutral-900">
+        Seu código de verificação <span className="text-danger-600">*</span>
         <input
           data-autofocus
           type="text"

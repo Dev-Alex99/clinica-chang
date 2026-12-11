@@ -11,7 +11,7 @@ import {
   secondFactorPayload,
 } from "@/components/auth/second-factor-field";
 import type { SecondFactorValue } from "@/components/auth/second-factor-field";
-import { ClinicaChangLogo } from "@/components/brand/clinica-chang-logo";
+import { CuraDeskLogo } from "@/components/brand/curadesk-logo";
 import { useActiveClinicName } from "@/components/layout/active-clinic";
 import {
   lockServerSession,
@@ -387,18 +387,19 @@ export function InactivityLock({
           dialog.showModal();
         }
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-[420px] overflow-hidden overscroll-contain rounded-2xl border border-[#C3E7EC] bg-white p-0 text-[#263547] shadow-[0_24px_48px_-12px_rgba(38,53,71,0.35)] backdrop:overflow-hidden backdrop:overscroll-contain backdrop:bg-[#263547]/55 backdrop:backdrop-blur-md"
+      className="m-auto w-[calc(100%-2rem)] max-w-[420px] overflow-hidden overscroll-contain rounded-2xl border border-neutral-200 bg-white p-0 text-neutral-900 shadow-[0_24px_48px_-12px_rgba(20,26,24,0.35)] backdrop:overflow-hidden backdrop:overscroll-contain backdrop:bg-neutral-950/55 backdrop:backdrop-blur-md"
     >
       {isLocked ? (
         <>
-          {/* Coastal-aqua brand header band */}
-          <div className="border-b border-[#C3E7EC] bg-gradient-to-br from-[#9ED8DF] via-[#BCE6EB] to-[#D7F1F4] px-6 py-5 text-center">
+          {/* Platform brand, with the active clinic as context */}
+          <div className="border-b border-neutral-200 px-6 py-5 text-center">
             <div className="flex flex-col items-center">
-              <ClinicaChangLogo variant="full" name={clinicName} />
-              <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[#263547]/15 bg-white/80 px-3 py-1 text-xs font-semibold text-[#263547] shadow-2xs">
+              <CuraDeskLogo className="h-8 w-auto" />
+              <p className="mt-2 text-sm font-medium text-neutral-700">{clinicName}</p>
+              <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-50 px-3 py-1 text-xs font-semibold text-neutral-900">
                 <svg
                   aria-hidden="true"
-                  className="h-3.5 w-3.5 text-[#1E7A84]"
+                  className="h-3.5 w-3.5 text-primary-700"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -416,24 +417,24 @@ export function InactivityLock({
 
           {/* Body */}
           <div className="space-y-4 p-6">
-            <div className="rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] px-4 py-3 text-center">
-              <p className="text-xs font-medium uppercase tracking-wide text-[#476072]">
+            <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-center">
+              <p className="text-xs font-medium uppercase tracking-wide text-neutral-600">
                 Sessão ativa
               </p>
-              <p className="mt-0.5 text-sm font-bold text-[#263547]">{actorLabel}</p>
+              <p className="mt-0.5 text-sm font-bold text-neutral-900">{actorLabel}</p>
               {trimmedEmail.length > 0 && (
-                <p className="mt-0.5 truncate text-xs text-[#476072]">{trimmedEmail}</p>
+                <p className="mt-0.5 truncate text-xs text-neutral-600">{trimmedEmail}</p>
               )}
             </div>
 
-            <p id={descriptionId} className="text-center text-xs leading-relaxed text-[#476072]">
+            <p id={descriptionId} className="text-center text-xs leading-relaxed text-neutral-600">
               Digite sua senha para continuar de onde parou sem perder os dados preenchidos na tela.
             </p>
 
             {errorMessage !== null && (
               <div
                 role="alert"
-                className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800"
+                className="rounded-lg border border-danger-200 bg-danger-50 px-3.5 py-2.5 text-sm font-medium text-danger-800"
               >
                 {errorMessage}
               </div>
@@ -450,7 +451,7 @@ export function InactivityLock({
                 <div>
                   <label
                     htmlFor={identifierInputId}
-                    className="mb-1.5 block text-sm font-semibold text-[#263547]"
+                    className="mb-1.5 block text-sm font-semibold text-neutral-900"
                   >
                     Usuário ou E-mail
                   </label>
@@ -466,7 +467,7 @@ export function InactivityLock({
                     onChange={(event) => {
                       setIdentifier(event.target.value);
                     }}
-                    className="block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/25"
+                    className="block min-h-10 w-full rounded-lg border border-neutral-300 bg-white px-3.5 py-2 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/25"
                   />
                 </div>
               )}
@@ -474,7 +475,7 @@ export function InactivityLock({
               <div>
                 <label
                   htmlFor={passwordInputId}
-                  className="mb-1.5 block text-sm font-semibold text-[#263547]"
+                  className="mb-1.5 block text-sm font-semibold text-neutral-900"
                 >
                   Senha
                 </label>
@@ -495,7 +496,7 @@ export function InactivityLock({
                     }
                   }}
                   placeholder="Digite sua senha para desbloquear"
-                  className="block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-[#263547] placeholder:text-slate-500 transition-colors focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/25 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:opacity-70"
+                  className="block min-h-10 w-full rounded-lg border border-neutral-300 bg-white px-3.5 py-2 text-sm text-neutral-900 placeholder:text-neutral-500 transition-colors focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/25 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:opacity-70"
                 />
               </div>
 
@@ -511,7 +512,7 @@ export function InactivityLock({
                 <button
                   type="submit"
                   disabled={isUnlocking || isLoggingOut}
-                  className="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-[#263547] px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isUnlocking ? "Desbloqueando..." : "Desbloquear"}
                 </button>
@@ -522,7 +523,7 @@ export function InactivityLock({
                     void handleLogout();
                   }}
                   disabled={isUnlocking || isLoggingOut}
-                  className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-[#C3E7EC] bg-white px-4 py-2 text-sm font-semibold text-[#263547] transition-colors hover:border-[#9ED8DF] hover:bg-[#E6F6F8] hover:text-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-neutral-200 bg-white px-4 py-2 text-sm font-semibold text-neutral-900 transition-colors hover:border-primary-300 hover:bg-primary-50 hover:text-neutral-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <svg
                     aria-hidden="true"
@@ -545,7 +546,7 @@ export function InactivityLock({
           </div>
 
           {/* Clinic footer */}
-          <div className="border-t border-[#C3E7EC]/70 bg-[#F4FAFB] px-6 py-2.5 text-center text-xs text-[#263547]/75">
+          <div className="border-t border-neutral-200/70 bg-neutral-50 px-6 py-2.5 text-center text-xs text-neutral-900/75">
             {clinicName} • Proteção de Prontuário Eletrônico
           </div>
         </>

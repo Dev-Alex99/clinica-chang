@@ -66,18 +66,18 @@ export function ClassificationField({
   }
 
   return (
-    <fieldset className="space-y-2 rounded-xl border border-[#C3E7EC] bg-white p-3">
-      <legend className="px-1 text-xs font-bold text-[#263547]">{title}</legend>
+    <fieldset className="space-y-2 rounded-xl border border-neutral-200 bg-white p-3">
+      <legend className="px-1 text-xs font-bold text-neutral-900">{title}</legend>
       {classification.kind === "points" &&
         classification.descriptors.map((descriptor) => (
           <fieldset key={descriptor.id} className="space-y-1">
-            <legend className="text-xs font-semibold text-[#263547]">{descriptor.labelPt}</legend>
+            <legend className="text-xs font-semibold text-neutral-900">{descriptor.labelPt}</legend>
             {/* Each option a 24 px row, 8 px apart: the WCAG 2.2 target size axe checks. */}
             <div className="flex flex-wrap gap-x-4 gap-y-2">
               {descriptor.options.map((option) => (
                 <label
                   key={option.code}
-                  className="inline-flex min-h-6 items-center gap-1.5 text-xs text-[#263547]"
+                  className="inline-flex min-h-6 items-center gap-1.5 text-xs text-neutral-900"
                 >
                   <input
                     type={descriptor.multiple ? "checkbox" : "radio"}
@@ -87,7 +87,7 @@ export function ClassificationField({
                     onChange={(event) => {
                       toggle(descriptor.id, option.code, descriptor.multiple, event.target.checked);
                     }}
-                    className="size-4 accent-[#1E7A84]"
+                    className="size-4 accent-primary-600"
                   />
                   {`${option.labelPt} (${String(option.points)})`}
                 </label>
@@ -96,12 +96,12 @@ export function ClassificationField({
           </fieldset>
         ))}
       {proposal !== null && (
-        <p role="status" className="text-xs text-[#263547]">
+        <p role="status" className="text-xs text-neutral-900">
           {proposalText(proposal)}
         </p>
       )}
       <div className="flex flex-col gap-1 sm:max-w-sm">
-        <label htmlFor={selectId} className="text-xs font-semibold text-[#263547]">
+        <label htmlFor={selectId} className="text-xs font-semibold text-neutral-900">
           {`Categoria — ${title}`}
         </label>
         <select
@@ -122,7 +122,7 @@ export function ClassificationField({
         </select>
       </div>
       {chosenCategory !== undefined && (
-        <p className="text-xs text-[#263547]/80">
+        <p className="text-xs text-neutral-900/80">
           {chosenCategory.descriptionPt}
           {chosenCategory.recommendationPt === null
             ? ""

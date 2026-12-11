@@ -71,22 +71,22 @@ export function ChangePasswordDialog({ onClose, notice }: ChangePasswordDialogPr
       labelledBy={titleId}
       onClose={onClose}
       busy={isSubmitting}
-      className="max-w-sm rounded-2xl border-[#C3E7EC] p-6"
+      className="max-w-sm rounded-2xl border-neutral-200 p-6"
     >
-      <h2 id={titleId} className="text-lg font-bold text-[#263547]">
+      <h2 id={titleId} className="text-lg font-bold text-neutral-900">
         Alterar senha
       </h2>
-      {notice !== undefined && !isDone && <p className="mt-2 text-sm text-slate-700">{notice}</p>}
+      {notice !== undefined && !isDone && <p className="mt-2 text-sm text-neutral-700">{notice}</p>}
       {isDone ? (
         <>
-          <p role="status" className="mt-2 text-sm font-medium text-emerald-800">
+          <p role="status" className="mt-2 text-sm font-medium text-success-800">
             Senha alterada com sucesso.
           </p>
           <div className="mt-4 flex justify-end">
             <button
               type="button"
               onClick={onClose}
-              className="min-h-10 rounded-lg bg-[#263547] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1B2735]"
+              className="min-h-10 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700"
             >
               Fechar
             </button>
@@ -103,13 +103,13 @@ export function ChangePasswordDialog({ onClose, notice }: ChangePasswordDialogPr
           {errorMessage !== null && (
             <p
               role="alert"
-              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-800"
+              className="rounded-lg border border-danger-200 bg-danger-50 px-3 py-2 text-sm font-medium text-danger-800"
             >
               {errorMessage}
             </p>
           )}
           {FIELDS.map((field) => (
-            <label key={field.key} className="block text-sm font-semibold text-[#263547]">
+            <label key={field.key} className="block text-sm font-semibold text-neutral-900">
               {field.label}
               <input
                 type="password"
@@ -121,25 +121,25 @@ export function ChangePasswordDialog({ onClose, notice }: ChangePasswordDialogPr
                   const next = event.target.value;
                   setValues((previous) => ({ ...previous, [field.key]: next }));
                 }}
-                className="mt-1 block min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/25"
+                className="mt-1 block min-h-10 w-full rounded-lg border border-neutral-300 bg-white px-3.5 py-2 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/25"
               />
             </label>
           ))}
-          <p className="text-xs text-slate-600">Mínimo de {MIN_LENGTH} caracteres.</p>
+          <p className="text-xs text-neutral-600">Mínimo de {MIN_LENGTH} caracteres.</p>
           <div className="flex justify-end gap-2.5">
             <button
               type="button"
               data-dialog-dismiss
               disabled={isSubmitting}
               onClick={onClose}
-              className="min-h-10 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#263547] hover:bg-slate-50"
+              className="min-h-10 rounded-lg border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold text-neutral-900 hover:bg-neutral-50"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="min-h-10 rounded-lg bg-[#263547] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1B2735] disabled:opacity-60"
+              className="min-h-10 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-60"
             >
               {isSubmitting ? "Salvando..." : "Salvar nova senha"}
             </button>

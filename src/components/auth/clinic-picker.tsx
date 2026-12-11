@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { z } from "zod";
-import { ClinicaChangLogo } from "@/components/brand/clinica-chang-logo";
+import { CuraDeskLogo } from "@/components/brand/curadesk-logo";
 import { InvitationCodeForm } from "./invitation-code-form";
 
 export interface PickableClinic {
@@ -69,18 +69,18 @@ export function ClinicPicker({
   }
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-[var(--surface-page)] px-4 py-8">
-      <div className="w-full max-w-[440px] overflow-hidden rounded-2xl border border-[var(--brand-aqua-border)] bg-white shadow-[0_8px_24px_rgba(38,53,71,0.07)]">
-        <div className="border-b border-[var(--brand-aqua-border)] bg-gradient-to-br from-[#9ED8DF] via-[#BCE6EB] to-[#D7F1F4] px-6 py-5 text-center">
-          <div className="flex flex-col items-center">
-            <ClinicaChangLogo variant="full" name={platformName} />
-          </div>
+    <main className="flex min-h-screen flex-col items-center justify-center bg-neutral-50 px-4 py-10">
+      <div className="w-full max-w-[440px] rounded-2xl border border-neutral-200 bg-white shadow-[0_1px_2px_rgba(20,26,24,0.04),0_16px_40px_-20px_rgba(20,26,24,0.18)]">
+        <div className="px-6 pt-7">
+          <CuraDeskLogo className="h-8 w-auto" />
         </div>
 
         <div className="space-y-4 p-6">
           <div>
-            <h1 className="text-lg font-bold text-[#263547]">Selecione a clínica</h1>
-            <p className="mt-1 text-sm text-[#263547]/85">
+            <h1 className="font-display text-xl font-semibold text-neutral-950">
+              Selecione a clínica
+            </h1>
+            <p className="mt-1 text-sm text-neutral-600">
               Tudo o que você registrar ficará na clínica escolhida. Você pode trocar depois pelo
               cabeçalho.
             </p>
@@ -89,14 +89,14 @@ export function ClinicPicker({
           {errorMessage !== null && (
             <p
               role="alert"
-              className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800"
+              className="rounded-lg border border-danger-200 bg-danger-50 px-3.5 py-2.5 text-sm font-medium text-danger-800"
             >
               {errorMessage}
             </p>
           )}
 
           {clinics.length === 0 ? (
-            <p className="text-sm text-[#263547]/85">
+            <p className="text-sm text-neutral-600">
               Sua conta ainda não tem acesso ativo a nenhuma clínica. Se recebeu um código de
               convite, informe-o abaixo; caso contrário, fale com a administração da clínica.
             </p>
@@ -113,10 +113,10 @@ export function ClinicPicker({
                       onClick={() => {
                         void select(clinic.clinicId);
                       }}
-                      className="flex min-h-12 w-full items-center justify-between gap-3 rounded-lg border border-[var(--brand-aqua-border)] bg-white px-4 py-2.5 text-left text-sm font-semibold text-[#263547] transition-colors hover:border-[#9ED8DF] hover:bg-[#E6F6F8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] disabled:cursor-not-allowed disabled:opacity-60"
+                      className="flex min-h-12 w-full items-center justify-between gap-3 rounded-lg border border-neutral-200 bg-white px-4 py-2.5 text-left text-sm font-semibold text-neutral-900 transition-colors hover:border-primary-300 hover:bg-primary-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       <span>{clinic.displayName}</span>
-                      <span className="text-xs font-medium text-[#1E7A84]">
+                      <span className="text-xs font-medium text-primary-700">
                         {pendingClinicId === clinic.clinicId
                           ? "Entrando..."
                           : isActive
@@ -142,12 +142,16 @@ export function ClinicPicker({
                 navigate("/login");
               });
             }}
-            className="w-full text-center text-sm font-semibold text-[#263547]/80 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
+            className="w-full text-center text-sm font-semibold text-neutral-900/80 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
           >
             Sair da conta
           </button>
         </div>
       </div>
+
+      <p className="mt-6 text-center text-xs text-neutral-600">
+        {platformName} · Gestão clínica e prontuário eletrônico
+      </p>
     </main>
   );
 }

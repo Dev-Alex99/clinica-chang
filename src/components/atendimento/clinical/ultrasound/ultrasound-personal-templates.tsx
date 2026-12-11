@@ -91,9 +91,9 @@ export function UltrasoundPersonalTemplates({
   }
 
   return (
-    <div className="flex flex-wrap items-end gap-2 rounded-xl border border-[#C3E7EC] bg-[#E6F6F8]/60 px-3.5 py-2.5">
-      <span className="text-xs font-bold text-[#263547]">Meus modelos deste exame:</span>
-      {templates.length === 0 && <span className="text-xs text-[#263547]/70">nenhum ainda.</span>}
+    <div className="flex flex-wrap items-end gap-2 rounded-xl border border-neutral-200 bg-primary-50/60 px-3.5 py-2.5">
+      <span className="text-xs font-bold text-neutral-900">Meus modelos deste exame:</span>
+      {templates.length === 0 && <span className="text-xs text-neutral-900/70">nenhum ainda.</span>}
       {templates.map((template) => (
         <button
           key={template.id}
@@ -101,14 +101,14 @@ export function UltrasoundPersonalTemplates({
           onClick={() => {
             onApply(template.content, template.title);
           }}
-          className="rounded-lg border border-[#9ED8DF] bg-white px-3 py-1 text-xs font-semibold text-[#1E7A84] transition-colors hover:bg-[#263547] hover:text-white"
+          className="rounded-lg border border-primary-300 bg-white px-3 py-1 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-600 hover:text-white"
         >
           {template.title}
         </button>
       ))}
       <div className="ms-auto flex items-end gap-1.5">
         <div className="flex flex-col gap-0.5">
-          <label htmlFor={titleId} className="text-[11px] font-semibold text-[#263547]">
+          <label htmlFor={titleId} className="text-[11px] font-semibold text-neutral-900">
             Título do novo modelo
           </label>
           <input
@@ -128,13 +128,13 @@ export function UltrasoundPersonalTemplates({
           onClick={() => {
             void save();
           }}
-          className="rounded-lg bg-[#1E7A84] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#17626A] disabled:opacity-60"
+          className="rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-700 disabled:opacity-60"
         >
           Salvar como meu modelo
         </button>
       </div>
       {message !== null && (
-        <p role="status" className="w-full text-xs text-[#263547]">
+        <p role="status" className="w-full text-xs text-neutral-900">
           {message}
         </p>
       )}

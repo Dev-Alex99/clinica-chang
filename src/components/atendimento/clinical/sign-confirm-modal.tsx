@@ -24,16 +24,16 @@ export function SignConfirmModal({
       labelledBy="sign-confirm-title"
       busy={isSigning}
       onClose={onCancel}
-      className="max-w-md rounded-2xl border-[#C3E7EC] p-6"
+      className="max-w-md rounded-2xl border-neutral-200 p-6"
     >
-      <h2 id="sign-confirm-title" className="text-lg font-bold text-[#263547]">
+      <h2 id="sign-confirm-title" className="text-lg font-bold text-neutral-900">
         Confirmar Assinatura do Prontuário
       </h2>
-      <p className="mt-2 text-sm text-[#263547]/85">
+      <p className="mt-2 text-sm text-neutral-900/85">
         Após a assinatura, este prontuário torna-se <strong>definitivo</strong> e não poderá mais
         ser editado ou excluído.
       </p>
-      <p className="mt-2 text-xs text-slate-600">
+      <p className="mt-2 text-xs text-neutral-600">
         Qualquer correção ou complementação futura poderá ser registrada como um{" "}
         <strong>Adendo</strong>.
       </p>
@@ -49,7 +49,7 @@ export function SignConfirmModal({
           data-autofocus
           disabled={isSigning}
           onClick={onCancel}
-          className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#263547] hover:bg-slate-50 disabled:opacity-60"
+          className="rounded-xl border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold text-neutral-900 hover:bg-neutral-50 disabled:opacity-60"
         >
           Revisar Rascunho
         </button>
@@ -57,7 +57,7 @@ export function SignConfirmModal({
           type="button"
           disabled={isSigning}
           onClick={onConfirm}
-          className="rounded-xl bg-[#1E7A84] px-4 py-2 text-sm font-semibold text-white hover:bg-[#17626A] disabled:opacity-60"
+          className="rounded-xl bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-60"
         >
           {isSigning ? "Assinando..." : "Confirmar e Assinar"}
         </button>

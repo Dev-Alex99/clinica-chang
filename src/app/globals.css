@@ -1,41 +1,144 @@
 @import "tailwindcss";
 
+/*
+ * CuraDesk platform theme, "B · Acolhida" (wiki/decisions/brand-identity-and-theme.md):
+ * jade primary (600 = action), lavender accent (focus, selection, the inside of the mark),
+ * green-tinted neutrals and clinical semantics. Success green is a different hue from the jade,
+ * and red is reserved for danger: a critical value is solid red + octagon icon + "Crítico".
+ * Clinical PDFs keep each clinic's own identity and do not read these tokens.
+ */
 :root {
   color-scheme: light;
-  accent-color: var(--brand-teal);
-  --brand-navy: #263547;
-  --brand-navy-hover: #1b2735;
-  --brand-aqua: #9ed8df;
-  --brand-aqua-soft: #e6f6f8;
-  --brand-aqua-border: #c3e7ec;
-  --brand-teal: #1e7a84;
-  --surface-page: #f4fafb;
-  --surface-card: #ffffff;
+  accent-color: var(--color-primary-600);
 }
 
-@theme inline {
-  --color-brand-navy: var(--brand-navy);
-  --color-brand-navy-hover: var(--brand-navy-hover);
-  --color-brand-aqua: var(--brand-aqua);
-  --color-brand-aqua-soft: var(--brand-aqua-soft);
-  --color-brand-aqua-border: var(--brand-aqua-border);
-  --color-brand-teal: var(--brand-teal);
-  --color-surface-page: var(--surface-page);
-  --color-surface-card: var(--surface-card);
+@theme {
+  --color-primary-50: #edfbf3;
+  --color-primary-100: #d7f5e6;
+  --color-primary-200: #b3e9ce;
+  --color-primary-300: #80dab1;
+  --color-primary-400: #3dbf8c;
+  --color-primary-500: #009f6e;
+  --color-primary-600: #028058;
+  --color-primary-700: #016747;
+  --color-primary-800: #035137;
+  --color-primary-900: #013c27;
+  --color-primary-950: #002819;
+  --color-neutral-50: #f4fcf9;
+  --color-neutral-100: #edf6f2;
+  --color-neutral-200: #e0e8e5;
+  --color-neutral-300: #ced6d3;
+  --color-neutral-400: #9ca4a0;
+  --color-neutral-500: #6e7572;
+  --color-neutral-600: #505754;
+  --color-neutral-700: #3c4340;
+  --color-neutral-800: #242b28;
+  --color-neutral-900: #141a18;
+  --color-neutral-950: #070d0a;
+  --color-accent-50: #f7f5fe;
+  --color-accent-100: #edeafd;
+  --color-accent-200: #dbd6f7;
+  --color-accent-300: #bfb2f9;
+  --color-accent-400: #a59bd9;
+  --color-accent-500: #877bbd;
+  --color-accent-600: #6d60a1;
+  --color-accent-700: #584c85;
+  --color-accent-800: #453b6b;
+  --color-accent-900: #332b50;
+  --color-accent-950: #211b36;
+  --color-danger-50: #fef0ee;
+  --color-danger-100: #fee7e4;
+  --color-danger-200: #fec8c3;
+  --color-danger-300: #ffaba3;
+  --color-danger-400: #ff726b;
+  --color-danger-500: #ec383d;
+  --color-danger-600: #ca0521;
+  --color-danger-700: #980316;
+  --color-danger-800: #830011;
+  --color-danger-900: #63000a;
+  --color-danger-950: #450005;
+  --color-warning-50: #fdf1e5;
+  --color-warning-100: #ffe9d1;
+  --color-warning-200: #f3d1aa;
+  --color-warning-300: #fea92f;
+  --color-warning-400: #dd9227;
+  --color-warning-500: #b87501;
+  --color-warning-600: #955e02;
+  --color-warning-700: #6f4502;
+  --color-warning-800: #5f3b02;
+  --color-warning-900: #472a00;
+  --color-warning-950: #301b01;
+  --color-success-50: #ecf7e9;
+  --color-success-100: #dff4d9;
+  --color-success-200: #c2e3b7;
+  --color-success-300: #9ed78a;
+  --color-success-400: #72ba57;
+  --color-success-500: #4b9d27;
+  --color-success-600: #338004;
+  --color-success-700: #245f01;
+  --color-success-800: #1e5101;
+  --color-success-900: #143c01;
+  --color-success-950: #0b2800;
+  --color-info-50: #ecf4ff;
+  --color-info-100: #e2eefe;
+  --color-info-200: #bfdafd;
+  --color-info-300: #9dc7fe;
+  --color-info-400: #6ca7f2;
+  --color-info-500: #4687d8;
+  --color-info-600: #2a6cba;
+  --color-info-700: #19508f;
+  --color-info-800: #10437e;
+  --color-info-900: #0a315e;
+  --color-info-950: #052041;
+  --color-danger-bg: #fef0ee;
+  --color-danger-border: #fec8c3;
+  --color-danger-solid: #ca0521;
+  --color-danger-text: #980316;
+  --color-danger-on-dark: #ffa098;
+  --color-danger-dark-bg: #411816;
+  --color-warning-bg: #fdf1e5;
+  --color-warning-border: #f3d1aa;
+  --color-warning-solid: #fea92f;
+  --color-warning-text: #6f4502;
+  --color-warning-on-dark: #e3b47f;
+  --color-warning-dark-bg: #352209;
+  --color-success-bg: #ecf7e9;
+  --color-success-border: #c2e3b7;
+  --color-success-solid: #338004;
+  --color-success-text: #245f01;
+  --color-success-on-dark: #a0cc91;
+  --color-success-dark-bg: #192c13;
+  --color-info-bg: #ecf4ff;
+  --color-info-border: #bfdafd;
+  --color-info-solid: #2a6cba;
+  --color-info-text: #19508f;
+  --color-info-on-dark: #9dc1ef;
+  --color-info-dark-bg: #18273b;
+  --color-accent: #bfb2f9;
   --font-sans:
-    var(--font-plus-jakarta-sans), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    var(--font-ibm-plex-sans), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
     "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: var(--font-sora), var(--font-ibm-plex-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
   html {
     scrollbar-gutter: stable;
+    scrollbar-color: var(--color-neutral-300) transparent;
   }
 
   body {
-    background-color: var(--surface-page);
-    color: var(--brand-navy);
+    background-color: var(--color-neutral-50);
+    color: var(--color-neutral-900);
     font-family: var(--font-sans);
+    caret-color: var(--color-primary-600);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
   }
 
   h1,
@@ -58,15 +161,15 @@
   }
 
   dialog::backdrop {
-    background: rgb(22 33 46 / 0.45);
+    background: rgb(20 26 24 / 0.45);
     backdrop-filter: blur(2px);
     overflow: hidden;
     overscroll-behavior: contain;
   }
 
   ::selection {
-    background-color: var(--brand-aqua);
-    color: var(--brand-navy);
+    background-color: var(--color-accent);
+    color: var(--color-neutral-950);
   }
 }
 
@@ -100,18 +203,18 @@
 
 @keyframes tv-spotlight-pulse {
   0% {
-    border-color: rgba(158, 216, 223, 0.35);
-    box-shadow: 0 24px 60px rgba(8, 14, 22, 0.45);
+    border-color: rgba(128, 218, 177, 0.35);
+    box-shadow: 0 24px 60px rgba(7, 13, 10, 0.45);
   }
   28% {
-    border-color: rgba(158, 216, 223, 0.92);
+    border-color: rgba(128, 218, 177, 0.92);
     box-shadow:
-      0 24px 64px rgba(8, 14, 22, 0.52),
-      0 10px 44px rgba(158, 216, 223, 0.28);
+      0 24px 64px rgba(7, 13, 10, 0.52),
+      0 10px 44px rgba(128, 218, 177, 0.28);
   }
   100% {
-    border-color: rgba(158, 216, 223, 0.28);
-    box-shadow: 0 24px 60px rgba(8, 14, 22, 0.45);
+    border-color: rgba(128, 218, 177, 0.28);
+    box-shadow: 0 24px 60px rgba(7, 13, 10, 0.45);
   }
 }
 

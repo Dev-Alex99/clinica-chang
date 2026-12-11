@@ -18,6 +18,7 @@ import {
 import type { ExamOrderDto } from "./exam-results/exam-order-dto";
 import { ExamResultValuesEditor } from "./exam-results/exam-result-values-editor";
 import { ExternalExamResultEditor } from "./exam-results/external-exam-result-editor";
+import { formatExamForSoap } from "./exam-soap-text";
 
 interface ExamsPanelProps {
   readonly patientId: string;
@@ -27,23 +28,6 @@ interface ExamsPanelProps {
   readonly canInsertToSoap?: boolean;
   readonly onInsertToSoap?: (formattedText: string) => void;
   readonly onCountChange?: (count: number) => void;
-}
-
-function formatExamForSoap(exam: ExamOrderDto): string {
-  const datePart =
-    exam.resultDate !== null && exam.resultDate.trim().length > 0
-      ? ` (${formatBirthDatePtBr(exam.resultDate)})`
-      : "";
-  const classificationPart =
-    exam.resultClassification !== null
-      ? ` — ${CLASSIFICATION_LABELS[exam.resultClassification]}`
-      : "";
-  const summaryPart =
-    exam.resultSummary !== null && exam.resultSummary.trim().length > 0
-      ? `: ${exam.resultSummary.trim()}`
-      : "";
-
-  return `Exame — ${exam.examName}${datePart}${classificationPart}${summaryPart}`;
 }
 
 export function ExamsPanel({
@@ -317,13 +301,13 @@ export function ExamsPanel({
         onSubmit={(event) => {
           void handleSaveResult(event, order);
         }}
-        className="mt-2.5 space-y-2.5 rounded-xl border border-[#C3E7EC] bg-[#F8FCFD] p-2.5"
+        className="mt-2.5 space-y-2.5 rounded-xl border border-neutral-200 bg-neutral-50 p-2.5"
       >
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div>
             <label
               htmlFor={`exam-result-date-${order.id}`}
-              className="mb-0.5 block text-[11px] font-semibold text-[#263547]"
+              className="mb-0.5 block text-[11px] font-semibold text-neutral-900"
             >
               Data do resultado
             </label>
@@ -334,12 +318,12 @@ export function ExamsPanel({
               onChange={(event) => {
                 setResultDate(event.target.value);
               }}
-              className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2 py-1 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+              className="w-full rounded-lg border border-neutral-200 bg-white px-2 py-1 text-xs tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
             />
           </div>
 
           <div>
-            <span className="mb-0.5 block text-[11px] font-semibold text-[#263547]">
+            <span className="mb-0.5 block text-[11px] font-semibold text-neutral-900">
               Classificação
             </span>
             <div className="flex flex-wrap gap-1">
@@ -355,7 +339,7 @@ export function ExamsPanel({
                     className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors ${
                       isSelected
                         ? option.activeClasses
-                        : "border-[#C3E7EC] bg-white text-[#263547] hover:bg-[#E6F6F8]"
+                        : "border-neutral-200 bg-white text-neutral-900 hover:bg-primary-50"
                     }`}
                   >
                     {option.label}
@@ -369,7 +353,7 @@ export function ExamsPanel({
         <div>
           <label
             htmlFor={`exam-result-summary-${order.id}`}
-            className="mb-0.5 block text-[11px] font-semibold text-[#263547]"
+            className="mb-0.5 block text-[11px] font-semibold text-neutral-900"
           >
             Resumo / Valores
           </label>
@@ -382,14 +366,14 @@ export function ExamsPanel({
               setResultSummary(event.target.value);
             }}
             placeholder="Ex.: Hb 13,4 g/dL, Leuco 6.800, Plaq 240.000; TSH 2,1 mUI/L..."
-            className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+            className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
           />
         </div>
 
         <div>
           <label
             htmlFor={`exam-result-file-${order.id}`}
-            className="mb-0.5 block text-[11px] font-semibold text-[#263547]"
+            className="mb-0.5 block text-[11px] font-semibold text-neutral-900"
           >
             Anexar laudo / PDF (opcional)
           </label>
@@ -399,10 +383,10 @@ export function ExamsPanel({
             type="file"
             accept="application/pdf,image/jpeg,image/png,image/webp"
             onChange={handleFileChange}
-            className="block w-full text-[11px] text-[#263547] file:mr-2 file:rounded-md file:border file:border-[#9ED8DF] file:bg-white file:px-2 file:py-1 file:text-[11px] file:font-semibold file:text-[#1E7A84] hover:file:bg-[#E6F6F8]"
+            className="block w-full text-[11px] text-neutral-900 file:mr-2 file:rounded-md file:border file:border-primary-300 file:bg-white file:px-2 file:py-1 file:text-[11px] file:font-semibold file:text-primary-700 hover:file:bg-primary-50"
           />
           {selectedFile !== null && (
-            <p className="mt-0.5 truncate text-[11px] text-[#1E7A84]">
+            <p className="mt-0.5 truncate text-[11px] text-primary-700">
               Selecionado: {selectedFile.name}
             </p>
           )}
@@ -413,14 +397,14 @@ export function ExamsPanel({
             type="button"
             disabled={isSavingResult}
             onClick={closeResultEditor}
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-[#263547] hover:bg-slate-50 disabled:opacity-60"
+            className="rounded-lg border border-neutral-300 bg-white px-2.5 py-1 text-xs font-semibold text-neutral-900 hover:bg-neutral-50 disabled:opacity-60"
           >
             Cancelar
           </button>
           <button
             type="submit"
             disabled={isSavingResult}
-            className="rounded-lg bg-[#1E7A84] px-3 py-1 text-xs font-semibold text-white hover:bg-[#17626A] disabled:opacity-60"
+            className="rounded-lg bg-primary-600 px-3 py-1 text-xs font-semibold text-white hover:bg-primary-700 disabled:opacity-60"
           >
             {isSavingResult ? "Salvando..." : "Salvar Resultado"}
           </button>
@@ -443,18 +427,18 @@ export function ExamsPanel({
         key={order.id}
         className={`rounded-xl border p-2.5 transition-colors ${
           order.status === "RESULT_RECEIVED"
-            ? "border-[#9ED8DF] bg-[#F4FAFB]"
+            ? "border-primary-300 bg-neutral-50"
             : order.status === "PENDING"
-              ? "border-amber-200 bg-amber-50/40"
-              : "border-[#E6F6F8] bg-white"
+              ? "border-warning-200 bg-warning-50/40"
+              : "border-neutral-100 bg-white"
         }`}
       >
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="text-xs font-bold leading-snug text-[#263547]">{order.examName}</p>
-            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#263547]/65">
+            <p className="text-xs font-bold leading-snug text-neutral-900">{order.examName}</p>
+            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-neutral-900/65">
               {order.examCategory !== null && (
-                <span className="rounded bg-[#E6F6F8] px-1.5 py-0.5 text-[10px] font-semibold text-[#1E7A84]">
+                <span className="rounded bg-primary-50 px-1.5 py-0.5 text-[10px] font-semibold text-primary-700">
                   {order.examCategory}
                 </span>
               )}
@@ -466,12 +450,12 @@ export function ExamsPanel({
 
           <div className="flex shrink-0 flex-col items-end gap-1">
             {order.status === "PENDING" && (
-              <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
+              <span className="inline-flex items-center rounded-full border border-warning-300 bg-warning-50 px-2 py-0.5 text-[10px] font-semibold text-warning-900">
                 Aguardando Resultado
               </span>
             )}
             {order.status === "RESULT_RECEIVED" && (
-              <span className="inline-flex items-center rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-2 py-0.5 text-[10px] font-semibold text-[#1E7A84]">
+              <span className="inline-flex items-center rounded-full border border-primary-300 bg-primary-50 px-2 py-0.5 text-[10px] font-semibold text-primary-700">
                 PDF Anexado
               </span>
             )}
@@ -483,7 +467,7 @@ export function ExamsPanel({
               </span>
             )}
             {order.status === "REVIEWED" && order.resultClassification === null && (
-              <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+              <span className="inline-flex items-center rounded-full border border-success-200 bg-success-50 px-2 py-0.5 text-[10px] font-semibold text-success-800">
                 Revisado
               </span>
             )}
@@ -491,19 +475,19 @@ export function ExamsPanel({
         </div>
 
         {order.clinicalIndication !== null && (
-          <p className="mt-1 text-[11px] text-[#263547]/70">
+          <p className="mt-1 text-[11px] text-neutral-900/70">
             Indicação: {order.clinicalIndication}
           </p>
         )}
 
         {order.resultDate !== null && (
-          <p className="mt-1 text-[11px] font-medium tabular-nums text-[#263547]/75">
+          <p className="mt-1 text-[11px] font-medium tabular-nums text-neutral-900/75">
             Resultado em {formatBirthDatePtBr(order.resultDate)}
           </p>
         )}
 
         {order.resultSummary !== null && (
-          <p className="mt-1 whitespace-pre-wrap rounded-lg border border-[#E6F6F8] bg-[#F8FCFD] px-2 py-1.5 text-xs text-[#263547]">
+          <p className="mt-1 whitespace-pre-wrap rounded-lg border border-neutral-100 bg-neutral-50 px-2 py-1.5 text-xs text-neutral-900">
             {order.resultSummary}
           </p>
         )}
@@ -518,8 +502,8 @@ export function ExamsPanel({
               }}
               className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
                 order.status === "REVIEWED"
-                  ? "border border-[#C3E7EC] bg-white text-[#263547] hover:bg-[#F4FAFB]"
-                  : "bg-[#1E7A84] text-white hover:bg-[#17626A]"
+                  ? "border border-neutral-200 bg-white text-neutral-900 hover:bg-neutral-50"
+                  : "bg-primary-600 text-white hover:bg-primary-700"
               }`}
             >
               {order.status === "REVIEWED" ? "Editar Resultado" : "Lançar Resultado"}
@@ -532,7 +516,7 @@ export function ExamsPanel({
                 setValuesOrderId(order.id);
               }}
               aria-label={`Lançar valores de ${order.examName}`}
-              className="rounded-lg border border-[#9ED8DF] bg-white px-2 py-1 text-[11px] font-semibold text-[#1E7A84] hover:bg-[#E6F6F8]"
+              className="rounded-lg border border-primary-300 bg-white px-2 py-1 text-[11px] font-semibold text-primary-700 hover:bg-primary-50"
             >
               Valores
             </button>
@@ -550,7 +534,7 @@ export function ExamsPanel({
               onClick={() => {
                 handleInsertClick(order);
               }}
-              className="rounded-lg border border-[#9ED8DF] bg-[#E6F6F8] px-2 py-1 text-[11px] font-semibold text-[#1E7A84] transition-colors hover:bg-[#D5EFF3] hover:text-[#263547] disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-lg border border-primary-300 bg-primary-50 px-2 py-1 text-[11px] font-semibold text-primary-700 transition-colors hover:bg-primary-100 hover:text-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isInserted ? "Inserido no Objetivo" : "Inserir no Objetivo (SOAP)"}
             </button>
@@ -561,7 +545,7 @@ export function ExamsPanel({
               href={`/api/v1/attachments/${order.resultAttachment.id}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-lg border border-[#C3E7EC] bg-white px-2 py-1 text-[11px] font-semibold text-[#263547] transition-colors hover:bg-[#F4FAFB] hover:text-[#1E7A84]"
+              className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 bg-white px-2 py-1 text-[11px] font-semibold text-neutral-900 transition-colors hover:bg-neutral-50 hover:text-primary-700"
             >
               <svg
                 aria-hidden="true"
@@ -602,8 +586,8 @@ export function ExamsPanel({
     <div className="space-y-3 p-3.5">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h3 className="text-xs font-bold text-[#263547]">Exames e Resultados</h3>
-          <p className="text-[11px] text-[#263547]/65">
+          <h3 className="text-xs font-bold text-neutral-900">Exames e Resultados</h3>
+          <p className="text-[11px] text-neutral-900/65">
             Pedidos pendentes, PDFs anexados e histórico revisado.
           </p>
         </div>
@@ -614,7 +598,7 @@ export function ExamsPanel({
             setErrorMessage(null);
             setShowCreateForm((prev) => !prev);
           }}
-          className="shrink-0 rounded-lg border border-[#9ED8DF] bg-[#E6F6F8] px-2.5 py-1 text-[11px] font-semibold text-[#1E7A84] transition-colors hover:bg-[#D5EFF3] hover:text-[#263547]"
+          className="shrink-0 rounded-lg border border-primary-300 bg-primary-50 px-2.5 py-1 text-[11px] font-semibold text-primary-700 transition-colors hover:bg-primary-100 hover:text-neutral-900"
         >
           {showCreateForm ? "Fechar" : "+ Registrar Exame"}
         </button>
@@ -623,7 +607,7 @@ export function ExamsPanel({
           onClick={() => {
             setShowExternalForm((prev) => !prev);
           }}
-          className="shrink-0 rounded-lg border border-[#9ED8DF] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1E7A84] hover:bg-[#E6F6F8]"
+          className="shrink-0 rounded-lg border border-primary-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-primary-700 hover:bg-primary-50"
         >
           Registrar resultado externo
         </button>
@@ -645,7 +629,7 @@ export function ExamsPanel({
       {errorMessage !== null && (
         <div
           role="alert"
-          className="rounded-lg border border-red-300 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-900"
+          className="rounded-lg border border-danger-300 bg-danger-50 px-2.5 py-1.5 text-xs font-medium text-danger-900"
         >
           {errorMessage}
         </div>
@@ -656,12 +640,12 @@ export function ExamsPanel({
           onSubmit={(event) => {
             void handleCreateExamOrder(event);
           }}
-          className="space-y-2 rounded-xl border border-[#C3E7EC] bg-[#F8FCFD] p-2.5"
+          className="space-y-2 rounded-xl border border-neutral-200 bg-neutral-50 p-2.5"
         >
           <div>
             <label
               htmlFor="new-exam-name"
-              className="mb-0.5 block text-[11px] font-semibold text-[#263547]"
+              className="mb-0.5 block text-[11px] font-semibold text-neutral-900"
             >
               Nome do Exame *
             </label>
@@ -684,11 +668,13 @@ export function ExamsPanel({
               placeholder="Ex.: Hemograma Completo, TSH, USG Abdome..."
               ariaLabel="Nome do exame"
               emptyMessage="Exame fora do catálogo — você pode registrar com o texto digitado."
-              className="!rounded-lg !border-[#C3E7EC] !px-2.5 !py-1.5 !pr-8 !text-xs !text-[#263547]"
+              className="!rounded-lg !border-neutral-200 !px-2.5 !py-1.5 !pr-8 !text-xs !text-neutral-900"
               renderOption={(item) => (
                 <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-xs font-semibold text-[#263547]">{item.name}</span>
-                  <span className="shrink-0 rounded bg-[#E6F6F8] px-1.5 py-0.5 text-[10px] font-semibold text-[#1E7A84]">
+                  <span className="truncate text-xs font-semibold text-neutral-900">
+                    {item.name}
+                  </span>
+                  <span className="shrink-0 rounded bg-primary-50 px-1.5 py-0.5 text-[10px] font-semibold text-primary-700">
                     {item.category}
                   </span>
                 </div>
@@ -699,7 +685,7 @@ export function ExamsPanel({
           <div>
             <label
               htmlFor="new-exam-indication"
-              className="mb-0.5 block text-[11px] font-semibold text-[#263547]"
+              className="mb-0.5 block text-[11px] font-semibold text-neutral-900"
             >
               Indicação clínica (opcional)
             </label>
@@ -712,7 +698,7 @@ export function ExamsPanel({
                 setNewClinicalIndication(event.target.value);
               }}
               placeholder="Ex.: Investigação de anemia, controle de rotina..."
-              className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+              className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
             />
           </div>
 
@@ -722,14 +708,14 @@ export function ExamsPanel({
               onClick={() => {
                 setShowCreateForm(false);
               }}
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-[#263547] hover:bg-slate-50"
+              className="rounded-lg border border-neutral-300 bg-white px-2.5 py-1 text-xs font-semibold text-neutral-900 hover:bg-neutral-50"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={isCreating}
-              className="rounded-lg bg-[#1E7A84] px-3 py-1 text-xs font-semibold text-white hover:bg-[#17626A] disabled:opacity-60"
+              className="rounded-lg bg-primary-600 px-3 py-1 text-xs font-semibold text-white hover:bg-primary-700 disabled:opacity-60"
             >
               {isCreating ? "Registrando..." : "Registrar"}
             </button>
@@ -738,13 +724,15 @@ export function ExamsPanel({
       )}
 
       {isLoading ? (
-        <p className="py-4 text-center text-xs text-slate-500">Carregando exames do paciente...</p>
+        <p className="py-4 text-center text-xs text-neutral-500">
+          Carregando exames do paciente...
+        </p>
       ) : sortedAwaitingOrders.length === 0 && reviewedOrders.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-[#C3E7EC] bg-[#F8FCFD] px-3 py-5 text-center">
-          <p className="text-xs font-semibold text-[#263547]">
+        <div className="rounded-xl border border-dashed border-neutral-200 bg-neutral-50 px-3 py-5 text-center">
+          <p className="text-xs font-semibold text-neutral-900">
             Nenhum exame registrado para este paciente
           </p>
-          <p className="mt-1 text-[11px] text-[#263547]/65">
+          <p className="mt-1 text-[11px] text-neutral-900/65">
             Exames solicitados na aba Documentos aparecem aqui automaticamente, ou clique em
             &ldquo;+ Registrar Exame&rdquo;.
           </p>
@@ -755,7 +743,7 @@ export function ExamsPanel({
           {sortedAwaitingOrders.length > 0 && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <h4 className="text-[11px] font-bold uppercase tracking-wide text-[#1E7A84]">
+                <h4 className="text-[11px] font-bold uppercase tracking-wide text-primary-700">
                   Aguardando Avaliação ({sortedAwaitingOrders.length})
                 </h4>
               </div>
@@ -769,7 +757,7 @@ export function ExamsPanel({
           {reviewedOrders.length > 0 && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <h4 className="text-[11px] font-bold uppercase tracking-wide text-[#263547]/70">
+                <h4 className="text-[11px] font-bold uppercase tracking-wide text-neutral-900/70">
                   Histórico Revisado ({reviewedOrders.length})
                 </h4>
               </div>

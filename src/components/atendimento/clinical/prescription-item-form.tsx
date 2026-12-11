@@ -28,10 +28,10 @@ interface PrescriptionItemFormProps {
 }
 
 const FIELD_CLASS_NAME =
-  "w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]";
+  "w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent";
 
 const SHORTCUT_CLASS_NAME =
-  "rounded-full border px-2 py-0.5 text-[11px] font-semibold transition-colors aria-pressed:border-[#1E7A84] aria-pressed:bg-[#1E7A84] aria-pressed:text-white";
+  "rounded-full border px-2 py-0.5 text-[11px] font-semibold transition-colors aria-pressed:border-primary-600 aria-pressed:bg-primary-600 aria-pressed:text-white";
 
 type TextField = "dosage" | "frequency" | "quantity" | "instructions";
 
@@ -98,21 +98,23 @@ export function PrescriptionItemForm({
                 renderOption={(item) => (
                   <div className="flex flex-col gap-0.5">
                     <div className="flex items-center justify-between gap-1.5">
-                      <span className="truncate text-xs font-semibold text-[#263547]">
+                      <span className="truncate text-xs font-semibold text-neutral-900">
                         {item.name}
                       </span>
                       {item.isAntimicrobial && (
-                        <span className="shrink-0 rounded-full border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                        <span className="shrink-0 rounded-full border border-warning-300 bg-warning-50 px-1.5 py-0.5 text-[10px] font-semibold text-warning-800">
                           Antimicrobiano
                         </span>
                       )}
                       {item.controlled !== null && (
-                        <span className="shrink-0 rounded-full border border-red-300 bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-red-800">
+                        <span className="shrink-0 rounded-full border border-danger-300 bg-danger-50 px-1.5 py-0.5 text-[10px] font-semibold text-danger-800">
                           Controlado ({item.controlled.list})
                         </span>
                       )}
                     </div>
-                    <span className="truncate text-[11px] text-[#263547]/65">{item.category}</span>
+                    <span className="truncate text-[11px] text-neutral-900/65">
+                      {item.category}
+                    </span>
                   </div>
                 )}
               />
@@ -123,7 +125,7 @@ export function PrescriptionItemForm({
               title="Salvar como favorito"
               disabled={savingFavorite}
               onClick={onSaveFavorite}
-              className="shrink-0 rounded-lg border border-[#C3E7EC] bg-white px-2 py-1 text-sm leading-none text-amber-500 transition-colors hover:bg-amber-50 disabled:opacity-60"
+              className="shrink-0 rounded-lg border border-neutral-200 bg-white px-2 py-1 text-sm leading-none text-warning-500 transition-colors hover:bg-warning-50 disabled:opacity-60"
             >
               ☆
             </button>
@@ -175,7 +177,7 @@ export function PrescriptionItemForm({
                 onClick={() => {
                   onDraftChange((prev) => ({ ...prev, frequency: shortcut }));
                 }}
-                className={`${SHORTCUT_CLASS_NAME} border-[#C3E7EC] bg-white text-[#1E7A84] hover:bg-[#E6F6F8]`}
+                className={`${SHORTCUT_CLASS_NAME} border-neutral-200 bg-white text-primary-700 hover:bg-primary-50`}
               >
                 {shortcut}
               </button>
@@ -229,7 +231,7 @@ export function PrescriptionItemForm({
         <button
           type="button"
           onClick={onSubmitItem}
-          className="flex-1 rounded-lg border border-[#1E7A84] bg-white px-3 py-1.5 text-xs font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8]"
+          className="flex-1 rounded-lg border border-primary-600 bg-white px-3 py-1.5 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-50"
         >
           {editing ? "Atualizar item" : "+ Adicionar Medicamento"}
         </button>
@@ -237,7 +239,7 @@ export function PrescriptionItemForm({
           <button
             type="button"
             onClick={onCancelEdit}
-            className="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+            className="rounded-lg px-3 py-1.5 text-xs font-semibold text-neutral-600 hover:bg-neutral-100"
           >
             Cancelar edição
           </button>

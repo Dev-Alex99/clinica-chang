@@ -318,21 +318,21 @@ export function TvPairingModal({ isOpen, onClose }: TvPairingModalProps) {
           onClose();
         }
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-lg overflow-hidden overscroll-contain rounded-2xl border border-[#C3E7EC] bg-white p-0 text-[#263547] shadow-[0_24px_48px_-12px_rgba(38,53,71,0.28)] backdrop:overflow-hidden backdrop:overscroll-contain backdrop:bg-[#263547]/45 backdrop:backdrop-blur-[2px]"
+      className="m-auto w-[calc(100%-2rem)] max-w-lg overflow-hidden overscroll-contain rounded-2xl border border-neutral-200 bg-white p-0 text-neutral-900 shadow-[0_24px_48px_-12px_rgba(20,26,24,0.28)] backdrop:overflow-hidden backdrop:overscroll-contain backdrop:bg-neutral-950/45 backdrop:backdrop-blur-[2px]"
     >
       {isOpen ? (
         <>
           <div
             aria-hidden="true"
-            className="h-1 w-full bg-gradient-to-r from-[#9ED8DF] via-[#BBE5EA] to-[#9ED8DF]"
+            className="h-1 w-full bg-gradient-to-r from-primary-200 via-primary-200 to-primary-200"
           />
 
           {/* Header */}
-          <div className="flex items-center justify-between gap-3 border-b border-[#E6F6F8] px-5 py-4">
+          <div className="flex items-center justify-between gap-3 border-b border-neutral-100 px-5 py-4">
             <div className="flex items-center gap-2.5">
               <span
                 aria-hidden="true"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#C3E7EC] bg-[#E6F6F8] text-[#1E7A84]"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-neutral-200 bg-primary-50 text-primary-700"
               >
                 <svg
                   className="h-4.5 w-4.5"
@@ -348,7 +348,7 @@ export function TvPairingModal({ isOpen, onClose }: TvPairingModalProps) {
                   <line x1="12" y1="17" x2="12" y2="21" />
                 </svg>
               </span>
-              <h2 id={titleId} className="text-base font-bold tracking-[-0.01em] text-[#263547]">
+              <h2 id={titleId} className="text-base font-bold tracking-[-0.01em] text-neutral-900">
                 Painel TV da Sala de Espera
               </h2>
             </div>
@@ -357,7 +357,7 @@ export function TvPairingModal({ isOpen, onClose }: TvPairingModalProps) {
               type="button"
               onClick={onClose}
               aria-label="Fechar janela"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#263547]/70 transition-colors hover:bg-[#E6F6F8] hover:text-[#263547] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-900/70 transition-colors hover:bg-primary-50 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-1"
             >
               <svg
                 aria-hidden="true"
@@ -379,12 +379,12 @@ export function TvPairingModal({ isOpen, onClose }: TvPairingModalProps) {
           <div className="max-h-[calc(100vh-11rem)] space-y-6 overflow-y-auto overscroll-contain px-5 py-5">
             {/* Vincular Nova TV */}
             <section aria-labelledby="vincular-nova-tv-heading">
-              <h3 id="vincular-nova-tv-heading" className="text-sm font-bold text-[#263547]">
+              <h3 id="vincular-nova-tv-heading" className="text-sm font-bold text-neutral-900">
                 Vincular Nova TV
               </h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-[#263547]/80">
+              <p className="mt-1.5 text-sm leading-relaxed text-neutral-900/80">
                 Abra{" "}
-                <code className="rounded bg-[#E6F6F8] px-1.5 py-0.5 font-mono text-xs font-semibold text-[#1E7A84]">
+                <code className="rounded bg-primary-50 px-1.5 py-0.5 font-mono text-xs font-semibold text-primary-700">
                   clinicachang.cloud/painel
                 </code>{" "}
                 na TV e digite o código de 6 caracteres exibido na tela.
@@ -401,7 +401,7 @@ export function TvPairingModal({ isOpen, onClose }: TvPairingModalProps) {
                   <div className="sm:col-span-5">
                     <label
                       htmlFor={codeInputId}
-                      className="block text-xs font-semibold text-[#263547]"
+                      className="block text-xs font-semibold text-neutral-900"
                     >
                       Código da TV
                     </label>
@@ -429,16 +429,16 @@ export function TvPairingModal({ isOpen, onClose }: TvPairingModalProps) {
                         }
                       }}
                       disabled={isPairing}
-                      className="mt-1.5 w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-center text-base font-bold tracking-widest tabular-nums text-[#263547] uppercase placeholder:font-semibold placeholder:tracking-widest placeholder:text-[#263547]/35 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/25 disabled:cursor-not-allowed disabled:bg-[#F4FAFB] disabled:opacity-70"
+                      className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-center text-base font-bold tracking-widest tabular-nums text-neutral-900 uppercase placeholder:font-semibold placeholder:tracking-widest placeholder:text-neutral-900/35 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/25 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:opacity-70"
                     />
                   </div>
 
                   <div className="sm:col-span-7">
                     <label
                       htmlFor={labelInputId}
-                      className="block text-xs font-semibold text-[#263547]"
+                      className="block text-xs font-semibold text-neutral-900"
                     >
-                      Nome da TV <span className="font-normal text-[#263547]/60">(opcional)</span>
+                      Nome da TV <span className="font-normal text-neutral-900/60">(opcional)</span>
                     </label>
                     <input
                       id={labelInputId}
@@ -451,7 +451,7 @@ export function TvPairingModal({ isOpen, onClose }: TvPairingModalProps) {
                         setLabel(event.target.value);
                       }}
                       disabled={isPairing}
-                      className="mt-1.5 w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-2 text-sm text-[#263547] placeholder:text-[#263547]/40 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/25 disabled:cursor-not-allowed disabled:bg-[#F4FAFB] disabled:opacity-70"
+                      className="mt-1.5 w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-900/40 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/25 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:opacity-70"
                     />
                   </div>
                 </div>
@@ -459,11 +459,11 @@ export function TvPairingModal({ isOpen, onClose }: TvPairingModalProps) {
                 {pairSuccessMessage !== null && (
                   <div
                     role="status"
-                    className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm font-medium text-emerald-800"
+                    className="flex items-start gap-2 rounded-lg border border-success-200 bg-success-50 px-3 py-2.5 text-sm font-medium text-success-800"
                   >
                     <svg
                       aria-hidden="true"
-                      className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700"
+                      className="mt-0.5 h-4 w-4 shrink-0 text-success-700"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
@@ -481,11 +481,11 @@ export function TvPairingModal({ isOpen, onClose }: TvPairingModalProps) {
                 {pairErrorMessage !== null && (
                   <div
                     role="alert"
-                    className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm font-medium text-rose-800"
+                    className="flex items-start gap-2 rounded-lg border border-danger-200 bg-danger-50 px-3 py-2.5 text-sm font-medium text-danger-800"
                   >
                     <svg
                       aria-hidden="true"
-                      className="mt-0.5 h-4 w-4 shrink-0 text-rose-700"
+                      className="mt-0.5 h-4 w-4 shrink-0 text-danger-700"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
@@ -505,7 +505,7 @@ export function TvPairingModal({ isOpen, onClose }: TvPairingModalProps) {
                   <button
                     type="submit"
                     disabled={isPairing || normalizedCodeLength < PAIRING_CODE_LENGTH}
-                    className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#263547] px-4 py-2 text-sm font-semibold text-white shadow-[0_1px_2px_rgba(38,53,71,0.16)] transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-[0_1px_2px_rgba(20,26,24,0.16)] transition-colors hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {isPairing ? "Vinculando..." : "Vincular TV"}
                   </button>
@@ -514,17 +514,17 @@ export function TvPairingModal({ isOpen, onClose }: TvPairingModalProps) {
             </section>
 
             {/* Divider */}
-            <div className="border-t border-[#E6F6F8]" />
+            <div className="border-t border-neutral-100" />
 
             {/* TVs Vinculadas */}
             <section aria-labelledby="tvs-vinculadas-heading">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <h3 id="tvs-vinculadas-heading" className="text-sm font-bold text-[#263547]">
+                  <h3 id="tvs-vinculadas-heading" className="text-sm font-bold text-neutral-900">
                     TVs Vinculadas
                   </h3>
                   {!isLoadingDevices && (
-                    <span className="inline-flex min-w-5 items-center justify-center rounded-full border border-[#C3E7EC] bg-[#E6F6F8] px-1.5 py-0.5 text-xs font-bold tabular-nums text-[#1E7A84]">
+                    <span className="inline-flex min-w-5 items-center justify-center rounded-full border border-neutral-200 bg-primary-50 px-1.5 py-0.5 text-xs font-bold tabular-nums text-primary-700">
                       {devices.length}
                     </span>
                   )}
@@ -536,7 +536,7 @@ export function TvPairingModal({ isOpen, onClose }: TvPairingModalProps) {
                     void loadDevices();
                   }}
                   disabled={isLoadingDevices}
-                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8] hover:text-[#263547] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-50 hover:text-neutral-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Atualizar
                 </button>
@@ -545,7 +545,7 @@ export function TvPairingModal({ isOpen, onClose }: TvPairingModalProps) {
               {devicesErrorMessage !== null && (
                 <div
                   role="alert"
-                  className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800"
+                  className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-danger-200 bg-danger-50 px-3 py-2 text-xs font-medium text-danger-800"
                 >
                   <span>{devicesErrorMessage}</span>
                   <button
@@ -553,7 +553,7 @@ export function TvPairingModal({ isOpen, onClose }: TvPairingModalProps) {
                     onClick={() => {
                       void loadDevices();
                     }}
-                    className="shrink-0 rounded px-2 py-1 font-semibold text-rose-900 underline underline-offset-2 hover:bg-rose-100"
+                    className="shrink-0 rounded px-2 py-1 font-semibold text-danger-900 underline underline-offset-2 hover:bg-danger-100"
                   >
                     Tentar novamente
                   </button>
@@ -562,15 +562,15 @@ export function TvPairingModal({ isOpen, onClose }: TvPairingModalProps) {
 
               <div className="mt-3">
                 {isLoadingDevices && devices.length === 0 ? (
-                  <div className="rounded-xl border border-[#E6F6F8] bg-[#F4FAFB] px-4 py-5 text-center text-sm text-[#263547]/70">
+                  <div className="rounded-xl border border-neutral-100 bg-neutral-50 px-4 py-5 text-center text-sm text-neutral-900/70">
                     Carregando TVs vinculadas...
                   </div>
                 ) : devices.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-[#C3E7EC] bg-[#F4FAFB]/70 px-4 py-5 text-center text-sm text-[#263547]/75">
+                  <div className="rounded-xl border border-dashed border-neutral-200 bg-neutral-50/70 px-4 py-5 text-center text-sm text-neutral-900/75">
                     Nenhuma TV vinculada no momento.
                   </div>
                 ) : (
-                  <ul className="divide-y divide-[#E6F6F8] overflow-hidden rounded-xl border border-[#C3E7EC] bg-white">
+                  <ul className="divide-y divide-neutral-100 overflow-hidden rounded-xl border border-neutral-200 bg-white">
                     {devices.map((device) => {
                       const pairedLabel = formatBahiaDateTime(device.pairedAt);
                       const lastSeenLabel = formatBahiaDateTime(device.lastSeenAt);
@@ -579,28 +579,28 @@ export function TvPairingModal({ isOpen, onClose }: TvPairingModalProps) {
                       return (
                         <li
                           key={device.id}
-                          className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-3 transition-colors hover:bg-[#F4FAFB]/60"
+                          className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-3 transition-colors hover:bg-neutral-50/60"
                         >
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2">
                               <span
                                 aria-hidden="true"
-                                className="h-2 w-2 shrink-0 rounded-full bg-emerald-500"
+                                className="h-2 w-2 shrink-0 rounded-full bg-success-500"
                               />
-                              <p className="truncate text-sm font-semibold text-[#263547]">
+                              <p className="truncate text-sm font-semibold text-neutral-900">
                                 {device.label}
                               </p>
                             </div>
-                            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs tabular-nums text-[#263547]/70">
+                            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs tabular-nums text-neutral-900/70">
                               <span>
                                 Vinculada:{" "}
-                                <strong className="font-medium text-[#263547]/85">
+                                <strong className="font-medium text-neutral-900/85">
                                   {pairedLabel ?? "—"}
                                 </strong>
                               </span>
                               <span>
                                 Último acesso:{" "}
-                                <strong className="font-medium text-[#263547]/85">
+                                <strong className="font-medium text-neutral-900/85">
                                   {lastSeenLabel ?? "Aguardando conexão"}
                                 </strong>
                               </span>
@@ -613,7 +613,7 @@ export function TvPairingModal({ isOpen, onClose }: TvPairingModalProps) {
                               void handleRevokeDevice(device.id);
                             }}
                             disabled={revokingId !== null}
-                            className="inline-flex min-h-8 shrink-0 items-center rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-xs font-semibold text-rose-700 transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="inline-flex min-h-8 shrink-0 items-center rounded-lg border border-danger-200 bg-white px-2.5 py-1 text-xs font-semibold text-danger-700 transition-colors hover:border-danger-300 hover:bg-danger-50 hover:text-danger-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-danger-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             {isRevokingThis ? "Desvinculando..." : "Desvincular"}
                           </button>
@@ -627,12 +627,12 @@ export function TvPairingModal({ isOpen, onClose }: TvPairingModalProps) {
           </div>
 
           {/* Footer */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E6F6F8] bg-[#F4FAFB]/80 px-5 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100 bg-neutral-50/80 px-5 py-3">
             <a
               href="/painel"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-md text-xs font-semibold text-[#1E7A84] underline-offset-4 transition-colors hover:text-[#263547] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1"
+              className="inline-flex items-center gap-1.5 rounded-md text-xs font-semibold text-primary-700 underline-offset-4 transition-colors hover:text-neutral-900 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-1"
             >
               <span>Abrir Painel neste navegador</span>
               <svg
@@ -653,7 +653,7 @@ export function TvPairingModal({ isOpen, onClose }: TvPairingModalProps) {
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex min-h-8 items-center rounded-lg border border-[#C3E7EC] bg-white px-3 py-1 text-xs font-semibold text-[#263547] transition-colors hover:border-[#9ED8DF] hover:bg-[#E6F6F8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1"
+              className="inline-flex min-h-8 items-center rounded-lg border border-neutral-200 bg-white px-3 py-1 text-xs font-semibold text-neutral-900 transition-colors hover:border-primary-300 hover:bg-primary-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-1"
             >
               Fechar
             </button>

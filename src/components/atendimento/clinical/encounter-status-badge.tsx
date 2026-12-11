@@ -10,12 +10,12 @@ const ENCOUNTER_STATUS_LABELS: Readonly<Record<EncounterStatus, string>> = {
 };
 
 const ENCOUNTER_STATUS_CLASSES: Readonly<Record<EncounterStatus, string>> = {
-  WAITING: "bg-amber-50 text-amber-800 border-amber-200",
-  CALLED: "bg-sky-50 text-sky-800 border-sky-200",
-  IN_PROGRESS: "bg-[#E6F6F8] text-[#1E7A84] border-[#9ED8DF]",
-  FINISHED: "bg-emerald-50 text-emerald-800 border-emerald-200",
-  CANCELLED: "bg-slate-100 text-slate-600 border-slate-300",
-  NO_SHOW: "bg-red-50 text-red-800 border-red-200",
+  WAITING: "bg-warning-50 text-warning-800 border-warning-200",
+  CALLED: "bg-info-50 text-info-800 border-info-200",
+  IN_PROGRESS: "bg-primary-50 text-primary-700 border-primary-300",
+  FINISHED: "bg-success-50 text-success-800 border-success-200",
+  CANCELLED: "bg-neutral-100 text-neutral-600 border-neutral-300",
+  NO_SHOW: "bg-danger-50 text-danger-800 border-danger-200",
 };
 
 export function EncounterStatusBadge({ status }: { readonly status: EncounterStatus }) {

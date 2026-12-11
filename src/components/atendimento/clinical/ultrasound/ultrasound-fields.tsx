@@ -16,7 +16,7 @@ import type { UltrasoundReportValues } from "@/lib/clinical/ultrasound/report-pa
 
 /** The renderer's input styles, shared by its fields. */
 export const USG_INPUT_CLASS =
-  "w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-sm text-[#263547] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#1E7A84] disabled:bg-slate-50";
+  "w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-sm text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary-600 disabled:bg-neutral-50";
 
 const NUMBER_PT_BR = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
 
@@ -56,7 +56,7 @@ export function MeasurementField({
   const invalid = draft !== null && parseDecimal(draft) === undefined;
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={inputId} className="text-xs font-semibold text-[#263547]">
+      <label htmlFor={inputId} className="text-xs font-semibold text-neutral-900">
         {`${measurement.labelPt} (${measurement.ucum})`}
       </label>
       <input
@@ -79,7 +79,7 @@ export function MeasurementField({
         }}
         className={USG_INPUT_CLASS}
       />
-      <span id={hintId} className="text-[11px] text-[#263547]/80">
+      <span id={hintId} className="text-[11px] text-neutral-900/80">
         {invalid
           ? "Use apenas números, com vírgula decimal."
           : `De ${NUMBER_PT_BR.format(measurement.minPlausible)} a ${NUMBER_PT_BR.format(measurement.maxPlausible)} ${measurement.ucum}`}
@@ -140,13 +140,13 @@ export function ComputedValues({ definition, values, groupId, item }: ComputedVa
   if (formulas.length === 0 && calculators.length === 0) return null;
   return (
     <dl
-      className="grid gap-x-4 gap-y-1 rounded-lg bg-[#E6F6F8]/60 px-3 py-2 text-xs sm:grid-cols-2"
+      className="grid gap-x-4 gap-y-1 rounded-lg bg-primary-50/60 px-3 py-2 text-xs sm:grid-cols-2"
       aria-live="polite"
     >
       {formulas.map((entry) => (
         <div key={`${entry.formula.id}-${String(entry.item)}`} className="flex flex-wrap gap-1">
-          <dt className="font-semibold text-[#263547]">{`${entry.formula.labelPt} (calculado):`}</dt>
-          <dd className="text-[#1E7A84]">{formatFormulaResult(entry.formula, entry.result)}</dd>
+          <dt className="font-semibold text-neutral-900">{`${entry.formula.labelPt} (calculado):`}</dt>
+          <dd className="text-primary-700">{formatFormulaResult(entry.formula, entry.result)}</dd>
         </div>
       ))}
       {calculators.map((entry) => (
@@ -154,8 +154,8 @@ export function ComputedValues({ definition, values, groupId, item }: ComputedVa
           key={`${entry.citation.calculatorId}-${String(entry.item)}`}
           className="flex flex-wrap gap-1"
         >
-          <dt className="font-semibold text-[#263547]">{`${entry.labelPt}:`}</dt>
-          <dd className="text-[#1E7A84]">{formatCalculatorOutcome(entry.outcome)}</dd>
+          <dt className="font-semibold text-neutral-900">{`${entry.labelPt}:`}</dt>
+          <dd className="text-primary-700">{formatCalculatorOutcome(entry.outcome)}</dd>
         </div>
       ))}
     </dl>

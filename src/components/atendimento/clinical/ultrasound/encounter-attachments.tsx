@@ -62,11 +62,11 @@ export function AttachmentLinkList({
       {attachments.map((item) => (
         <li
           key={item.id}
-          className="flex items-center justify-between gap-3 rounded-xl border border-[#C3E7EC] bg-white px-3 py-2.5"
+          className="flex items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-white px-3 py-2.5"
         >
           <div className="min-w-0">
-            <p className="truncate text-xs font-semibold text-[#263547]">{item.fileName}</p>
-            <p className="text-[11px] text-slate-500">
+            <p className="truncate text-xs font-semibold text-neutral-900">{item.fileName}</p>
+            <p className="text-[11px] text-neutral-500">
               {formatFileSize(item.sizeBytes)} • {formatDateTimeBahia(item.createdAt)}
             </p>
           </div>
@@ -75,7 +75,7 @@ export function AttachmentLinkList({
             target="_blank"
             rel="noopener noreferrer"
             aria-label={`Visualizar ${item.fileName}`}
-            className="shrink-0 rounded-lg border border-[#9ED8DF] bg-[#E6F6F8] px-2.5 py-1.5 text-xs font-semibold text-[#1E7A84] hover:bg-[#9ED8DF]/50 hover:text-[#263547]"
+            className="shrink-0 rounded-lg border border-primary-300 bg-primary-50 px-2.5 py-1.5 text-xs font-semibold text-primary-700 hover:bg-primary-200/50 hover:text-neutral-900"
           >
             Visualizar
           </a>
@@ -92,14 +92,14 @@ export function AttachmentLinkList({
 export function EncounterAttachmentsReadOnly({ encounterId }: { readonly encounterId: string }) {
   const { attachments, isLoading } = useEncounterAttachments(encounterId);
   return (
-    <div className="rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-4">
-      <h4 className="text-xs font-bold uppercase tracking-wide text-[#1E7A84]">
+    <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4">
+      <h4 className="text-xs font-bold uppercase tracking-wide text-primary-700">
         Imagens e anexos do atendimento
       </h4>
       {isLoading ? (
-        <p className="mt-3 text-xs text-[#263547]/80">Carregando anexos...</p>
+        <p className="mt-3 text-xs text-neutral-900/80">Carregando anexos...</p>
       ) : attachments.length === 0 ? (
-        <p className="mt-3 text-xs text-[#263547]/80">
+        <p className="mt-3 text-xs text-neutral-900/80">
           Nenhum anexo enviado para este atendimento.
         </p>
       ) : (

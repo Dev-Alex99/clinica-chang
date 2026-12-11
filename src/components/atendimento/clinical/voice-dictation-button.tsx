@@ -187,16 +187,16 @@ export function VoiceDictationButton({
       aria-label={effectiveAriaLabel}
       aria-pressed={isListening}
       title={isListening ? "Clique para encerrar o ditado (pt-BR)" : "Ditado por voz (pt-BR)"}
-      className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[11px] font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] ${
+      className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[11px] font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-accent ${
         isListening
-          ? "border-red-300 bg-red-50 text-red-800 hover:bg-red-100"
-          : "border-[#C3E7EC] bg-[#F4FAFB] text-[#1E7A84] hover:border-[#9ED8DF] hover:bg-[#E6F6F8] hover:text-[#263547]"
+          ? "border-danger-300 bg-danger-50 text-danger-800 hover:bg-danger-100"
+          : "border-neutral-200 bg-neutral-50 text-primary-700 hover:border-primary-300 hover:bg-primary-50 hover:text-neutral-900"
       } ${className}`}
     >
       {isListening ? (
         <span
           aria-hidden="true"
-          className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-red-600"
+          className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-danger-600"
         />
       ) : (
         <svg

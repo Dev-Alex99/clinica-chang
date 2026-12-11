@@ -204,7 +204,7 @@ export function DocumentDownloadClient({ token, brandName }: DocumentDownloadCli
   };
 
   return (
-    <main className="flex min-h-screen flex-col justify-center bg-[#f4fafb] px-4 py-8 text-[#263547] sm:py-14">
+    <main className="flex min-h-screen flex-col justify-center bg-neutral-50 px-4 py-8 text-neutral-900 sm:py-14">
       <div className="mx-auto w-full max-w-md">
         <header className="mb-6 flex flex-col items-center text-center">
           <ClinicaChangLogo variant="full" aquaAccent name={clinicName} />
@@ -213,14 +213,14 @@ export function DocumentDownloadClient({ token, brandName }: DocumentDownloadCli
         {status === "loading" && (
           <section
             aria-busy="true"
-            className="rounded-2xl border border-[#c3e7ec] bg-white p-6 shadow-[0_8px_28px_rgba(38,53,71,0.06)] sm:p-8"
+            className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-[0_8px_28px_rgba(20,26,24,0.06)] sm:p-8"
           >
             <div className="flex flex-col items-center gap-3 py-8 text-center">
               <span
                 aria-hidden="true"
-                className="h-9 w-9 animate-spin rounded-full border-[3px] border-[#e6f6f8] border-t-[#1e7a84]"
+                className="h-9 w-9 animate-spin rounded-full border-[3px] border-neutral-100 border-t-primary-600"
               />
-              <p className="text-sm font-medium text-[#476072]">
+              <p className="text-sm font-medium text-neutral-600">
                 Carregando informações do documento...
               </p>
             </div>
@@ -228,9 +228,9 @@ export function DocumentDownloadClient({ token, brandName }: DocumentDownloadCli
         )}
 
         {status === "unavailable" && (
-          <section className="rounded-2xl border border-[#c3e7ec] bg-white p-6 shadow-[0_8px_28px_rgba(38,53,71,0.06)] sm:p-8">
+          <section className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-[0_8px_28px_rgba(20,26,24,0.06)] sm:p-8">
             <div className="flex flex-col items-center text-center">
-              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#e6f6f8] text-[#1e7a84]">
+              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary-50 text-primary-700">
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"
@@ -245,11 +245,11 @@ export function DocumentDownloadClient({ token, brandName }: DocumentDownloadCli
                   <path d="M7 11V7a5 5 0 0 1 10 0v4" />
                 </svg>
               </div>
-              <h1 className="text-xl font-bold tracking-[-0.02em] text-[#263547]">
+              <h1 className="text-xl font-bold tracking-[-0.02em] text-neutral-900">
                 Documento indisponível
               </h1>
-              <p className="mt-2 text-sm leading-relaxed text-[#476072]">{unavailableMessage}</p>
-              <p className="mt-4 rounded-xl bg-[#f4fafb] px-4 py-3 text-xs leading-relaxed text-[#355163]">
+              <p className="mt-2 text-sm leading-relaxed text-neutral-600">{unavailableMessage}</p>
+              <p className="mt-4 rounded-xl bg-neutral-50 px-4 py-3 text-xs leading-relaxed text-neutral-700">
                 Para sua segurança, os links de documentos são temporários. Solicite um novo envio à
                 recepção da clínica caso ainda precise do arquivo.
               </p>
@@ -258,9 +258,9 @@ export function DocumentDownloadClient({ token, brandName }: DocumentDownloadCli
         )}
 
         {status === "ready" && meta !== null && (
-          <section className="rounded-2xl border border-[#c3e7ec] bg-white p-6 shadow-[0_8px_28px_rgba(38,53,71,0.06)] sm:p-7">
-            <div className="mb-6 flex items-start gap-3.5 border-b border-[#e6f6f8] pb-5">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#e6f6f8] text-[#1e7a84]">
+          <section className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-[0_8px_28px_rgba(20,26,24,0.06)] sm:p-7">
+            <div className="mb-6 flex items-start gap-3.5 border-b border-neutral-100 pb-5">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-700">
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"
@@ -278,21 +278,21 @@ export function DocumentDownloadClient({ token, brandName }: DocumentDownloadCli
                 </svg>
               </div>
               <div className="min-w-0">
-                <h1 className="text-xl font-bold leading-snug tracking-[-0.02em] text-[#263547]">
+                <h1 className="text-xl font-bold leading-snug tracking-[-0.02em] text-neutral-900">
                   {meta.title}
                 </h1>
-                <p className="mt-0.5 text-sm text-[#476072]">{meta.clinicName}</p>
+                <p className="mt-0.5 text-sm text-neutral-600">{meta.clinicName}</p>
               </div>
             </div>
 
-            <dl className="mb-6 grid grid-cols-2 gap-3 rounded-xl bg-[#f4fafb] p-3.5 text-sm">
+            <dl className="mb-6 grid grid-cols-2 gap-3 rounded-xl bg-neutral-50 p-3.5 text-sm">
               <div>
-                <dt className="text-xs font-medium text-[#476072]">Paciente</dt>
-                <dd className="mt-0.5 font-semibold text-[#263547]">{meta.patientInitials}</dd>
+                <dt className="text-xs font-medium text-neutral-600">Paciente</dt>
+                <dd className="mt-0.5 font-semibold text-neutral-900">{meta.patientInitials}</dd>
               </div>
               <div>
-                <dt className="text-xs font-medium text-[#476072]">Disponível até</dt>
-                <dd className="mt-0.5 font-semibold text-[#263547] tabular-nums">
+                <dt className="text-xs font-medium text-neutral-600">Disponível até</dt>
+                <dd className="mt-0.5 font-semibold text-neutral-900 tabular-nums">
                   {formatExpiryBahia(meta.expiresAt)}
                 </dd>
               </div>
@@ -302,11 +302,11 @@ export function DocumentDownloadClient({ token, brandName }: DocumentDownloadCli
               <div>
                 <label
                   htmlFor="cpfLast4"
-                  className="mb-1.5 block text-sm font-semibold text-[#263547]"
+                  className="mb-1.5 block text-sm font-semibold text-neutral-900"
                 >
                   Últimos 4 dígitos do CPF
                 </label>
-                <p id="cpfLast4-hint" className="mb-2.5 text-xs leading-relaxed text-[#476072]">
+                <p id="cpfLast4-hint" className="mb-2.5 text-xs leading-relaxed text-neutral-600">
                   Para confirmar sua identidade e liberar o arquivo PDF, informe os 4 últimos
                   números do CPF do paciente.
                 </p>
@@ -333,14 +333,14 @@ export function DocumentDownloadClient({ token, brandName }: DocumentDownloadCli
                   aria-describedby={
                     errorMessage !== null ? "cpfLast4-hint cpfLast4-error" : "cpfLast4-hint"
                   }
-                  className="w-full rounded-xl border border-[#c3e7ec] bg-white px-4 py-3 text-center text-2xl font-bold tracking-[0.45em] text-[#263547] tabular-nums placeholder:tracking-[0.45em] placeholder:text-[#9cb4c2] focus:border-[#1e7a84] focus:outline-none focus:ring-2 focus:ring-[#1e7a84]/20"
+                  className="w-full rounded-xl border border-neutral-200 bg-white px-4 py-3 text-center text-2xl font-bold tracking-[0.45em] text-neutral-900 tabular-nums placeholder:tracking-[0.45em] placeholder:text-neutral-400 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
                 />
 
                 {errorMessage !== null && (
                   <p
                     id="cpfLast4-error"
                     role="alert"
-                    className="mt-2 flex items-center gap-1.5 text-xs font-medium text-rose-700"
+                    className="mt-2 flex items-center gap-1.5 text-xs font-medium text-danger-700"
                   >
                     <svg
                       viewBox="0 0 24 24"
@@ -364,7 +364,7 @@ export function DocumentDownloadClient({ token, brandName }: DocumentDownloadCli
               <button
                 type="submit"
                 disabled={downloading || cpfLast4.length !== 4}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#263547] px-5 py-3.5 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(38,53,71,0.18)] transition-colors hover:bg-[#1b2735] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1e7a84] disabled:cursor-not-allowed disabled:opacity-55"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary-600 px-5 py-3.5 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(20,26,24,0.18)] transition-colors hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:opacity-55"
               >
                 {downloading ? (
                   <span
@@ -394,16 +394,16 @@ export function DocumentDownloadClient({ token, brandName }: DocumentDownloadCli
             {downloadSuccess !== null && (
               <div
                 role="status"
-                className="mt-4 rounded-xl border border-[#9ed8df] bg-[#e6f6f8] p-3.5 text-xs text-[#263547]"
+                className="mt-4 rounded-xl border border-primary-300 bg-primary-50 p-3.5 text-xs text-neutral-900"
               >
-                <p className="font-semibold text-[#1e7a84]">Download iniciado com sucesso!</p>
-                <p className="mt-1 text-[#355163]">
+                <p className="font-semibold text-primary-700">Download iniciado com sucesso!</p>
+                <p className="mt-1 text-neutral-700">
                   Se o PDF não abriu automaticamente,{" "}
                   <a
                     href={downloadSuccess.objectUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-semibold text-[#1e7a84] underline underline-offset-2 hover:text-[#263547]"
+                    className="font-semibold text-primary-700 underline underline-offset-2 hover:text-neutral-900"
                   >
                     toque aqui para abrir
                   </a>
@@ -414,7 +414,7 @@ export function DocumentDownloadClient({ token, brandName }: DocumentDownloadCli
           </section>
         )}
 
-        <footer className="mt-6 text-center text-xs text-[#476072]">
+        <footer className="mt-6 text-center text-xs text-neutral-600">
           Documento protegido por verificação de CPF · {clinicName}
         </footer>
       </div>

@@ -63,10 +63,10 @@ export function ImmunotherapyPanel({
   return (
     <section
       aria-labelledby="immunotherapy-panel-heading"
-      className="space-y-3 rounded-2xl border border-[#C3E7EC] bg-[#F4FAFB] p-4"
+      className="space-y-3 rounded-2xl border border-neutral-200 bg-neutral-50 p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id="immunotherapy-panel-heading" className="text-sm font-bold text-[#263547]">
+        <h3 id="immunotherapy-panel-heading" className="text-sm font-bold text-neutral-900">
           Imunoterapia
         </h3>
         {!starting && (
@@ -86,16 +86,16 @@ export function ImmunotherapyPanel({
         />
       )}
       {error !== null && (
-        <p role="alert" className="text-xs font-medium text-red-800">
+        <p role="alert" className="text-xs font-medium text-danger-800">
           {error}
         </p>
       )}
       {courses === null && error === null ? (
-        <p className="text-xs text-slate-600">Carregando imunoterapia...</p>
+        <p className="text-xs text-neutral-600">Carregando imunoterapia...</p>
       ) : (
         courses !== null &&
         courses.length === 0 && (
-          <p className="text-xs text-slate-600">
+          <p className="text-xs text-neutral-600">
             Nenhuma imunoterapia registrada para este paciente.
           </p>
         )

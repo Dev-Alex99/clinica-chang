@@ -204,18 +204,18 @@ export function ConsentTermsSection({
   }
 
   return (
-    <section className="border-t border-[#E6F6F8] pt-4">
+    <section className="border-t border-neutral-100 pt-4">
       <button
         type="button"
         aria-expanded={isConsentsOpen}
         onClick={() => {
           setIsConsentsOpen((prev) => !prev);
         }}
-        className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] px-3 py-2 text-left transition-colors hover:bg-[#E6F6F8]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
+        className="flex w-full items-center justify-between gap-2 rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-left transition-colors hover:bg-primary-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
       >
         <span className="flex items-center gap-2">
-          <span className="text-xs font-bold text-[#263547]">Termos de Consentimento (TCLE)</span>
-          <span className="inline-flex min-w-5 items-center justify-center rounded-full border border-[#9ED8DF] bg-white px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#1E7A84]">
+          <span className="text-xs font-bold text-neutral-900">Termos de Consentimento (TCLE)</span>
+          <span className="inline-flex min-w-5 items-center justify-center rounded-full border border-primary-300 bg-white px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-primary-700">
             {consents.length}
           </span>
         </span>
@@ -223,7 +223,7 @@ export function ConsentTermsSection({
           viewBox="0 0 20 20"
           fill="none"
           aria-hidden="true"
-          className={`h-4 w-4 shrink-0 text-[#1E7A84] transition-transform duration-150 ${
+          className={`h-4 w-4 shrink-0 text-primary-700 transition-transform duration-150 ${
             isConsentsOpen ? "rotate-180" : ""
           }`}
         >
@@ -242,18 +242,18 @@ export function ConsentTermsSection({
           {consentError !== null && (
             <div
               role="alert"
-              className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs font-medium text-red-900"
+              className="rounded-lg border border-danger-300 bg-danger-50 px-3 py-2 text-xs font-medium text-danger-900"
             >
               {consentError}
             </div>
           )}
 
           {/* Quick TCLE Creator */}
-          <div className="space-y-2 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB]/80 p-3">
+          <div className="space-y-2 rounded-xl border border-neutral-200 bg-neutral-50/80 p-3">
             <div>
               <label
                 htmlFor="tcle-template"
-                className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                className="mb-1 block text-[11px] font-semibold text-neutral-900"
               >
                 Modelo de Termo (TCLE)
               </label>
@@ -268,7 +268,7 @@ export function ConsentTermsSection({
                     handleSelectConsentTemplate(template.key);
                   }
                 }}
-                className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+                className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
               >
                 {MEDICAL_TCLE_TEMPLATES.map((tpl) => (
                   <option key={tpl.key} value={tpl.key}>
@@ -281,7 +281,7 @@ export function ConsentTermsSection({
             <div>
               <label
                 htmlFor="tcle-title"
-                className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                className="mb-1 block text-[11px] font-semibold text-neutral-900"
               >
                 Título do Termo
               </label>
@@ -294,7 +294,7 @@ export function ConsentTermsSection({
                   setConsentTitle(event.target.value);
                 }}
                 placeholder="Título do termo de consentimento"
-                className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+                className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
               />
             </div>
 
@@ -304,7 +304,7 @@ export function ConsentTermsSection({
               onClick={() => {
                 void handleCreateConsent();
               }}
-              className="w-full rounded-lg bg-[#1E7A84] px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#17626A] disabled:cursor-not-allowed disabled:opacity-55"
+              className="w-full rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-55"
             >
               {isCreatingConsent ? "Gerando link..." : "Gerar Link p/ Assinatura"}
             </button>
@@ -312,11 +312,13 @@ export function ConsentTermsSection({
 
           {/* Generated Signing Link Banner */}
           {generatedConsentLink !== null && (
-            <div className="space-y-2 rounded-xl border border-[#9ED8DF] bg-[#E6F6F8]/65 p-2.5">
+            <div className="space-y-2 rounded-xl border border-primary-300 bg-primary-50/65 p-2.5">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-bold text-[#263547]">Link de assinatura pronto</p>
-                  <p className="mt-0.5 truncate text-[11px] text-[#263547]/80">
+                  <p className="text-[11px] font-bold text-neutral-900">
+                    Link de assinatura pronto
+                  </p>
+                  <p className="mt-0.5 truncate text-[11px] text-neutral-900/80">
                     {generatedConsentLink.title}
                   </p>
                 </div>
@@ -326,13 +328,13 @@ export function ConsentTermsSection({
                   onClick={() => {
                     setGeneratedConsentLink(null);
                   }}
-                  className="shrink-0 rounded px-1.5 py-0.5 text-xs font-semibold text-[#263547]/70 hover:bg-white hover:text-[#263547]"
+                  className="shrink-0 rounded px-1.5 py-0.5 text-xs font-semibold text-neutral-900/70 hover:bg-white hover:text-neutral-900"
                 >
                   ×
                 </button>
               </div>
 
-              <p className="truncate rounded-md border border-[#C3E7EC] bg-white px-2 py-1 font-mono text-[10px] text-[#263547]">
+              <p className="truncate rounded-md border border-neutral-200 bg-white px-2 py-1 font-mono text-[10px] text-neutral-900">
                 {generatedConsentLink.url}
               </p>
 
@@ -341,7 +343,7 @@ export function ConsentTermsSection({
                   href={generatedConsentLink.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="rounded-md bg-[#263547] px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#1B2735]"
+                  className="rounded-md bg-primary-600 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-primary-700"
                 >
                   Abrir neste aparelho
                 </a>
@@ -350,7 +352,7 @@ export function ConsentTermsSection({
                   onClick={() => {
                     void handleCopyConsentLink(generatedConsentLink.url);
                   }}
-                  className="rounded-md border border-[#9ED8DF] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8] hover:text-[#263547]"
+                  className="rounded-md border border-primary-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-primary-700 transition-colors hover:bg-primary-50 hover:text-neutral-900"
                 >
                   {generatedConsentLink.copied ? "Copiado!" : "Copiar Link"}
                 </button>
@@ -365,7 +367,7 @@ export function ConsentTermsSection({
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="rounded-md bg-emerald-700 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-emerald-800"
+                  className="rounded-md bg-success-700 px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-success-800"
                 >
                   WhatsApp
                 </a>
@@ -376,7 +378,7 @@ export function ConsentTermsSection({
           {/* Existing Patient Consents List */}
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wide text-[#1E7A84]">
+              <span className="text-[11px] font-bold uppercase tracking-wide text-primary-700">
                 Termos do Paciente ({consents.length})
               </span>
               <button
@@ -385,16 +387,16 @@ export function ConsentTermsSection({
                 onClick={() => {
                   void loadConsents();
                 }}
-                className="rounded-md border border-[#9ED8DF] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8] hover:text-[#263547] disabled:opacity-55"
+                className="rounded-md border border-primary-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-primary-700 transition-colors hover:bg-primary-50 hover:text-neutral-900 disabled:opacity-55"
               >
                 {isLoadingConsents ? "Atualizando..." : "Atualizar"}
               </button>
             </div>
 
             {isLoadingConsents && consents.length === 0 ? (
-              <p className="text-xs text-[#263547]/70">Carregando termos...</p>
+              <p className="text-xs text-neutral-900/70">Carregando termos...</p>
             ) : consents.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[#C3E7EC] bg-[#F4FAFB] p-3 text-center text-xs text-[#263547]/75">
+              <div className="rounded-xl border border-dashed border-neutral-200 bg-neutral-50 p-3 text-center text-xs text-neutral-900/75">
                 Nenhum termo de consentimento registrado para este paciente.
               </div>
             ) : (

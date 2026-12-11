@@ -165,13 +165,13 @@ export function ConditionsStrip({ patientId, problems, status, onChanged }: Cond
   return (
     <section
       aria-label="Condições Crônicas do Paciente"
-      className="border-t border-[#E6F6F8] bg-[#F8FCFD] px-4 py-1.5 text-[#263547]"
+      className="border-t border-neutral-100 bg-neutral-50 px-4 py-1.5 text-neutral-900"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-          <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-[#1E7A84]">
+          <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-primary-700">
             <svg
-              className="h-3.5 w-3.5 shrink-0 text-[#1E7A84]"
+              className="h-3.5 w-3.5 shrink-0 text-primary-700"
               viewBox="0 0 20 20"
               fill="currentColor"
               aria-hidden="true"
@@ -186,7 +186,7 @@ export function ConditionsStrip({ patientId, problems, status, onChanged }: Cond
           </span>
 
           {status === "error" && (
-            <span className="inline-flex flex-wrap items-center gap-2 text-xs font-bold text-red-800">
+            <span className="inline-flex flex-wrap items-center gap-2 text-xs font-bold text-danger-800">
               NÃO VERIFICADAS: falha ao carregar condições
               <button
                 type="button"
@@ -200,19 +200,19 @@ export function ConditionsStrip({ patientId, problems, status, onChanged }: Cond
             </span>
           )}
           {status === "loading" ? (
-            <span className="text-xs text-slate-500">Carregando...</span>
+            <span className="text-xs text-neutral-500">Carregando...</span>
           ) : status === "error" ? null : problems.length === 0 ? (
-            <span className="text-xs text-slate-500">Nenhuma condição crônica ativa</span>
+            <span className="text-xs text-neutral-500">Nenhuma condição crônica ativa</span>
           ) : (
             problems.map((condition) => (
               <span
                 key={condition.id}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-2 py-0.5 text-xs font-semibold text-[#263547]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-primary-300 bg-primary-50 px-2 py-0.5 text-xs font-semibold text-neutral-900"
               >
                 <span title={condition.notes ?? undefined}>
                   {condition.description}
                   {condition.code !== null ? (
-                    <span className="ml-1 font-mono text-[11px] text-[#1E7A84]">
+                    <span className="ml-1 font-mono text-[11px] text-primary-700">
                       · {condition.code}
                     </span>
                   ) : null}
@@ -227,7 +227,7 @@ export function ConditionsStrip({ patientId, problems, status, onChanged }: Cond
                   onClick={() => {
                     setPendingRemoval(condition);
                   }}
-                  className="min-h-7 rounded-full px-2 text-[11px] font-semibold text-[#1E7A84] transition-colors hover:bg-[#9ED8DF]/50 hover:text-[#263547] disabled:opacity-50"
+                  className="min-h-7 rounded-full px-2 text-[11px] font-semibold text-primary-700 transition-colors hover:bg-primary-200/50 hover:text-neutral-900 disabled:opacity-50"
                 >
                   {togglingId === condition.id ? "…" : "Resolver"}
                 </button>
@@ -247,7 +247,7 @@ export function ConditionsStrip({ patientId, problems, status, onChanged }: Cond
                 void loadInactiveConditions();
               }
             }}
-            className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-slate-50"
+            className="rounded-md border border-neutral-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-neutral-600 transition-colors hover:bg-neutral-50"
           >
             {showInactive ? "Ocultar resolvidas" : "Resolvidas"}
           </button>
@@ -256,7 +256,7 @@ export function ConditionsStrip({ patientId, problems, status, onChanged }: Cond
             onClick={() => {
               setShowForm((prev) => !prev);
             }}
-            className="rounded-md border border-[#9ED8DF] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
+            className="rounded-md border border-primary-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-primary-700 transition-colors hover:bg-primary-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
           >
             {showForm ? "Fechar" : "+ Condição"}
           </button>
@@ -266,28 +266,28 @@ export function ConditionsStrip({ patientId, problems, status, onChanged }: Cond
       {errorMessage !== null && (
         <div
           role="alert"
-          className="mt-1.5 rounded-lg border border-red-300 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-900"
+          className="mt-1.5 rounded-lg border border-danger-300 bg-danger-50 px-2.5 py-1 text-xs font-medium text-danger-900"
         >
           {errorMessage}
         </div>
       )}
 
       {inactiveConditions !== null && inactiveConditions.length === 0 && (
-        <p className="mt-1.5 text-[11px] text-slate-500">Nenhuma condição resolvida.</p>
+        <p className="mt-1.5 text-[11px] text-neutral-500">Nenhuma condição resolvida.</p>
       )}
       {inactiveConditions !== null && inactiveConditions.length > 0 && (
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 border-t border-[#E6F6F8] pt-1.5">
-          <span className="text-[11px] font-semibold text-slate-500">Anteriores:</span>
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 border-t border-neutral-100 pt-1.5">
+          <span className="text-[11px] font-semibold text-neutral-500">Anteriores:</span>
           {inactiveConditions.map((condition) => (
             <span
               key={condition.id}
-              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-500"
+              className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-2 py-0.5 text-[11px] text-neutral-500"
             >
               <span className="line-through">
                 {condition.description}
                 {condition.cid10Code !== null ? ` · ${condition.cid10Code}` : ""}
               </span>
-              <span className="text-[10px] text-slate-500">
+              <span className="text-[10px] text-neutral-500">
                 ({CONDITION_STATUS_LABELS[condition.clinicalStatus]})
               </span>
               <button
@@ -296,7 +296,7 @@ export function ConditionsStrip({ patientId, problems, status, onChanged }: Cond
                 onClick={() => {
                   void handleToggleStatus(condition.id, "ACTIVE");
                 }}
-                className="font-semibold text-[#1E7A84] hover:underline disabled:opacity-50"
+                className="font-semibold text-primary-700 hover:underline disabled:opacity-50"
               >
                 {togglingId === condition.id ? "…" : "Reativar"}
               </button>
@@ -310,12 +310,12 @@ export function ConditionsStrip({ patientId, problems, status, onChanged }: Cond
           onSubmit={(event) => {
             void handleCreateCondition(event);
           }}
-          className="mt-2 grid gap-2 rounded-xl border border-[#C3E7EC] bg-white p-2.5 sm:grid-cols-2 lg:grid-cols-12"
+          className="mt-2 grid gap-2 rounded-xl border border-neutral-200 bg-white p-2.5 sm:grid-cols-2 lg:grid-cols-12"
         >
           <div className="lg:col-span-4">
             <label
               htmlFor="condition-description"
-              className="mb-0.5 block text-[11px] font-semibold text-[#263547]"
+              className="mb-0.5 block text-[11px] font-semibold text-neutral-900"
             >
               Condição Crônica *
             </label>
@@ -333,18 +333,18 @@ export function ConditionsStrip({ patientId, problems, status, onChanged }: Cond
               placeholder="Ex.: Hipertensão Arterial, Diabetes Tipo 2, I10"
               ariaLabel="Condição crônica"
               emptyMessage="Condição fora do catálogo — você pode manter o texto digitado."
-              className="!rounded-lg !border-[#C3E7EC] !px-2.5 !py-1 !pr-8 !text-xs !text-[#263547]"
+              className="!rounded-lg !border-neutral-200 !px-2.5 !py-1 !pr-8 !text-xs !text-neutral-900"
               renderOption={(item) => (
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <span className="block truncate text-xs font-semibold text-[#263547]">
+                    <span className="block truncate text-xs font-semibold text-neutral-900">
                       {item.name}
                     </span>
-                    <span className="block truncate text-[11px] text-[#263547]/65">
+                    <span className="block truncate text-[11px] text-neutral-900/65">
                       {item.category}
                     </span>
                   </div>
-                  <span className="shrink-0 rounded bg-[#E6F6F8] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#1E7A84]">
+                  <span className="shrink-0 rounded bg-primary-50 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary-700">
                     {item.cid10Code}
                   </span>
                 </div>
@@ -355,7 +355,7 @@ export function ConditionsStrip({ patientId, problems, status, onChanged }: Cond
           <div className="lg:col-span-2">
             <label
               htmlFor="condition-cid10"
-              className="mb-0.5 block text-[11px] font-semibold text-[#263547]"
+              className="mb-0.5 block text-[11px] font-semibold text-neutral-900"
             >
               CID-10 (opcional)
             </label>
@@ -368,14 +368,14 @@ export function ConditionsStrip({ patientId, problems, status, onChanged }: Cond
                 setCid10Code(event.target.value.toUpperCase());
               }}
               placeholder="Ex.: I10"
-              className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1 font-mono text-xs uppercase text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+              className="w-full rounded-lg border border-neutral-200 px-2.5 py-1 font-mono text-xs uppercase text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
             />
           </div>
 
           <div className="lg:col-span-4">
             <label
               htmlFor="condition-notes"
-              className="mb-0.5 block text-[11px] font-semibold text-[#263547]"
+              className="mb-0.5 block text-[11px] font-semibold text-neutral-900"
             >
               Observações (opcional)
             </label>
@@ -387,7 +387,7 @@ export function ConditionsStrip({ patientId, problems, status, onChanged }: Cond
                 setNotes(event.target.value);
               }}
               placeholder="Ex.: Em uso de Losartana 50mg/dia"
-              className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+              className="w-full rounded-lg border border-neutral-200 px-2.5 py-1 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
             />
           </div>
 
@@ -397,14 +397,14 @@ export function ConditionsStrip({ patientId, problems, status, onChanged }: Cond
               onClick={() => {
                 setShowForm(false);
               }}
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-[#263547] hover:bg-slate-50"
+              className="rounded-lg border border-neutral-300 bg-white px-2.5 py-1 text-xs font-semibold text-neutral-900 hover:bg-neutral-50"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="rounded-lg bg-[#1E7A84] px-3 py-1 text-xs font-semibold text-white hover:bg-[#17626A] disabled:opacity-60"
+              className="rounded-lg bg-primary-600 px-3 py-1 text-xs font-semibold text-white hover:bg-primary-700 disabled:opacity-60"
             >
               {isSubmitting ? "Salvando..." : "Salvar"}
             </button>

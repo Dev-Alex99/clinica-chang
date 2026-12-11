@@ -123,14 +123,14 @@ export function PendingInvitationsPanel({
   const reference = now ?? new Date();
 
   return (
-    <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-4 shadow-xs">
+    <section className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs">
       <div className="flex items-center gap-2">
-        <h2 className="text-sm font-bold text-[#263547]">Convites pendentes</h2>
-        <span className="rounded-full bg-[#E6F6F8] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#1E7A84]">
+        <h2 className="text-sm font-bold text-neutral-900">Convites pendentes</h2>
+        <span className="rounded-full bg-primary-50 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-primary-700">
           {isLoading ? "—" : invitations.length}
         </span>
       </div>
-      <p className="mt-1 text-xs text-slate-600">
+      <p className="mt-1 text-xs text-neutral-600">
         Códigos entregues e ainda não aceitos. Revogue um código perdido ou entregue à pessoa
         errada.
       </p>
@@ -138,7 +138,7 @@ export function PendingInvitationsPanel({
       {loadError !== null && (
         <div
           role="alert"
-          className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-900"
+          className="mt-3 rounded-lg border border-danger-200 bg-danger-50 px-3 py-2 text-xs font-medium text-danger-900"
         >
           {loadError}
         </div>
@@ -148,8 +148,8 @@ export function PendingInvitationsPanel({
           role="status"
           className={`mt-3 rounded-lg border px-3 py-2 text-xs font-medium ${
             feedback.kind === "success"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-              : "border-rose-200 bg-rose-50 text-rose-900"
+              ? "border-success-200 bg-success-50 text-success-900"
+              : "border-danger-200 bg-danger-50 text-danger-900"
           }`}
         >
           {feedback.message}
@@ -157,11 +157,11 @@ export function PendingInvitationsPanel({
       )}
 
       {!isLoading && loadError === null && invitations.length === 0 ? (
-        <p className="mt-3 text-xs text-slate-500">Nenhum convite pendente.</p>
+        <p className="mt-3 text-xs text-neutral-500">Nenhum convite pendente.</p>
       ) : (
         <div className="mt-3 overflow-x-auto">
           <table aria-label="Convites pendentes" className="w-full text-left text-xs">
-            <thead className="text-[11px] uppercase tracking-wide text-slate-500">
+            <thead className="text-[11px] uppercase tracking-wide text-neutral-500">
               <tr>
                 <th scope="col" className="py-2 pr-3 font-semibold">
                   E-mail
@@ -180,7 +180,7 @@ export function PendingInvitationsPanel({
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-[#263547]">
+            <tbody className="divide-y divide-neutral-100 text-neutral-900">
               {invitations.map((invitation) => {
                 const expired = new Date(invitation.expiresAt).getTime() <= reference.getTime();
                 const confirming = confirmingId === invitation.id;
@@ -195,7 +195,7 @@ export function PendingInvitationsPanel({
                     </td>
                     <td className="py-2 pr-3 tabular-nums">
                       {expired ? (
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-600">
+                        <span className="rounded-full bg-neutral-100 px-2 py-0.5 font-semibold text-neutral-600">
                           Expirado
                         </span>
                       ) : (
@@ -210,14 +210,14 @@ export function PendingInvitationsPanel({
                             disabled={revokingId === invitation.id}
                             onClick={() => void revoke(invitation)}
                             aria-label={`Confirmar revogação de ${invitation.maskedEmail}`}
-                            className="min-h-8 rounded-lg bg-rose-700 px-3 py-1 font-semibold text-white hover:bg-rose-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 disabled:opacity-60"
+                            className="min-h-8 rounded-lg bg-danger-700 px-3 py-1 font-semibold text-white hover:bg-danger-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-300 disabled:opacity-60"
                           >
                             Confirmar
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmingId(null)}
-                            className="min-h-8 rounded-lg border border-slate-200 px-3 py-1 font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9ED8DF]"
+                            className="min-h-8 rounded-lg border border-neutral-200 px-3 py-1 font-semibold text-neutral-700 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                           >
                             Cancelar
                           </button>
@@ -230,7 +230,7 @@ export function PendingInvitationsPanel({
                             setConfirmingId(invitation.id);
                           }}
                           aria-label={`Revogar convite de ${invitation.maskedEmail}`}
-                          className="min-h-8 rounded-lg border border-rose-200 px-3 py-1 font-semibold text-rose-800 hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
+                          className="min-h-8 rounded-lg border border-danger-200 px-3 py-1 font-semibold text-danger-800 hover:bg-danger-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-300"
                         >
                           Revogar
                         </button>

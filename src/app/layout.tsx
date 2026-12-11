@@ -6,10 +6,18 @@ import { getPlatformName } from "@/lib/env";
 import "./globals.css";
 
 // Self-hosted: production builds must not depend on reaching Google Fonts.
-const plusJakartaSans = localFont({
-  src: "../../node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2",
-  weight: "200 800",
-  variable: "--font-plus-jakarta-sans",
+// IBM Plex Sans carries the interface; Sora the headings and the CuraDesk brand.
+const ibmPlexSans = localFont({
+  src: "../../node_modules/@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2",
+  weight: "100 700",
+  variable: "--font-ibm-plex-sans",
+  display: "swap",
+});
+
+const sora = localFont({
+  src: "../../node_modules/@fontsource-variable/sora/files/sora-latin-wght-normal.woff2",
+  weight: "100 800",
+  variable: "--font-sora",
   display: "swap",
 });
 
@@ -28,8 +36,8 @@ interface RootLayoutProps {
 
 export default function RootLayout({ children }: RootLayoutProps) {
   return (
-    <html lang="pt-BR" className={plusJakartaSans.variable}>
-      <body className="min-h-screen bg-[var(--surface-page)] font-sans text-[var(--brand-navy)] antialiased">
+    <html lang="pt-BR" className={`${ibmPlexSans.variable} ${sora.variable}`}>
+      <body className="min-h-screen bg-neutral-50 font-sans text-neutral-900 antialiased">
         <FeatureFlagsProvider
           flags={{ voiceDictation: process.env.VOICE_DICTATION_ENABLED === "true" }}
         >

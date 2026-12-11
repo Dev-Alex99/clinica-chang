@@ -74,14 +74,14 @@ export function PsychologyWorkspaceHeader({
   return (
     <header
       aria-label="Cabeçalho do prontuário psicológico sigiloso"
-      className="sticky top-14 z-20 overflow-hidden rounded-2xl border border-[var(--brand-aqua-border)] bg-white shadow-sm"
+      className="sticky top-14 z-20 overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm"
     >
       {/* 1-line Dark-Navy CRP Confidentiality Ribbon */}
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-[#263547] px-4 py-1.5 text-white">
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-primary-600 px-4 py-1.5 text-white">
         <div className="flex items-center gap-2 text-xs font-semibold tracking-tight">
           <svg
             aria-hidden="true"
-            className="h-3.5 w-3.5 shrink-0 text-[#9ED8DF]"
+            className="h-3.5 w-3.5 shrink-0 text-primary-200"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -94,7 +94,7 @@ export function PsychologyWorkspaceHeader({
           </svg>
           <span>Prontuário Psicológico • Acesso restrito (CRP)</span>
         </div>
-        <span className="inline-flex items-center rounded-full border border-[#9ED8DF]/40 bg-[#1E7A84]/50 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#E6F6F8]">
+        <span className="inline-flex items-center rounded-full border border-primary-300/40 bg-primary-600/50 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-primary-50">
           {actor.councilType ?? "CRP"} {actor.councilNumber ?? "Ativo"}
         </span>
       </div>
@@ -105,59 +105,59 @@ export function PsychologyWorkspaceHeader({
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/atendimento"
-              className="inline-flex items-center gap-1 rounded-md border border-[var(--brand-aqua-border)] bg-[#E6F6F8] px-2.5 py-1 text-xs font-semibold text-[#1E7A84] transition-colors hover:bg-[#9ED8DF]/40 hover:text-[#263547]"
+              className="inline-flex items-center gap-1 rounded-md border border-neutral-200 bg-primary-50 px-2.5 py-1 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-200/40 hover:text-neutral-900"
             >
               ← Minha Fila
             </Link>
-            <h1 className="truncate text-base font-bold tracking-tight text-[#263547]">
+            <h1 className="truncate text-base font-bold tracking-tight text-neutral-900">
               {patientDisplayName}
               {patient.socialName !== null && patient.socialName !== patient.fullName && (
-                <span className="ml-1.5 text-xs font-normal text-slate-500">
+                <span className="ml-1.5 text-xs font-normal text-neutral-500">
                   (Registro civil: {patient.fullName})
                 </span>
               )}
             </h1>
-            <span className="inline-flex items-center rounded-full bg-[#263547] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-white">
+            <span className="inline-flex items-center rounded-full bg-primary-600 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-white">
               Senha {encounter.queueNumber}
             </span>
-            <span className="inline-flex items-center rounded-full border border-[var(--brand-aqua-border)] bg-[#F4FAFB] px-2 py-0.5 text-[11px] font-semibold text-[#263547]">
+            <span className="inline-flex items-center rounded-full border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-[11px] font-semibold text-neutral-900">
               {encounter.roomCode} • {encounter.roomName}
             </span>
             <span
               className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                 encounterStatus === "FINISHED"
-                  ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200"
+                  ? "bg-success-50 text-success-800 ring-1 ring-success-200"
                   : encounterStatus === "IN_PROGRESS"
-                    ? "bg-[#E6F6F8] text-[#1E7A84] ring-1 ring-[#9ED8DF]"
-                    : "bg-amber-50 text-amber-800 ring-1 ring-amber-200"
+                    ? "bg-primary-50 text-primary-700 ring-1 ring-accent"
+                    : "bg-warning-50 text-warning-800 ring-1 ring-warning-200"
               }`}
             >
               {ENCOUNTER_STATUS_LABELS[encounterStatus]}
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-600 tabular-nums">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-neutral-600 tabular-nums">
             <span>
-              <strong className="font-semibold text-[#263547]">Nasc.:</strong>{" "}
+              <strong className="font-semibold text-neutral-900">Nasc.:</strong>{" "}
               {formatDateOnlyPtBr(patient.birthDate)}
               {patientAge !== null ? ` (${patientAge} anos)` : ""}
             </span>
             <span>
-              <strong className="font-semibold text-[#263547]">Sexo:</strong>{" "}
+              <strong className="font-semibold text-neutral-900">Sexo:</strong>{" "}
               {BIOLOGICAL_SEX_LABELS[patient.biologicalSex]}
             </span>
             {patient.cpfFormatted !== null && (
               <span>
-                <strong className="font-semibold text-[#263547]">CPF:</strong>{" "}
+                <strong className="font-semibold text-neutral-900">CPF:</strong>{" "}
                 {patient.cpfFormatted}
               </span>
             )}
             <span>
-              <strong className="font-semibold text-[#263547]">Especialidade:</strong>{" "}
+              <strong className="font-semibold text-neutral-900">Especialidade:</strong>{" "}
               {encounter.specialtyName}
             </span>
             <span>
-              <strong className="font-semibold text-[#263547]">Check-in:</strong>{" "}
+              <strong className="font-semibold text-neutral-900">Check-in:</strong>{" "}
               {formatDateTimeBahia(encounter.checkedInAt)}
             </span>
           </div>
@@ -167,7 +167,7 @@ export function PsychologyWorkspaceHeader({
           <button
             type="button"
             onClick={onSchedule}
-            className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-[#1E7A84] bg-[#E6F6F8] px-3 py-1.5 text-xs font-semibold text-[#1E7A84] transition-colors hover:bg-[#D5EFF3] hover:text-[#263547]"
+            className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-primary-600 bg-primary-50 px-3 py-1.5 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-100 hover:text-neutral-900"
           >
             <svg
               aria-hidden="true"
@@ -199,7 +199,7 @@ export function PsychologyWorkspaceHeader({
                 type="button"
                 onClick={onSaveDraft}
                 disabled={isLoadingData || isSaving || isSigning}
-                className="inline-flex min-h-8 items-center justify-center rounded-lg border border-[var(--brand-aqua-border)] bg-[#E6F6F8] px-3 py-1.5 text-xs font-semibold text-[#1E7A84] transition-colors hover:bg-[#9ED8DF]/40 hover:text-[#263547] disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex min-h-8 items-center justify-center rounded-lg border border-neutral-200 bg-primary-50 px-3 py-1.5 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-200/40 hover:text-neutral-900 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isSaving ? "Salvando..." : "Salvar Rascunho"}
               </button>
@@ -207,7 +207,7 @@ export function PsychologyWorkspaceHeader({
                 type="button"
                 onClick={() => onRequestSign(false)}
                 disabled={isLoadingData || isSaving || isSigning || showSignConfirm}
-                className="inline-flex min-h-8 items-center justify-center rounded-lg bg-[#1E7A84] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#176169] disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex min-h-8 items-center justify-center rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 Assinar Registro
               </button>
@@ -219,7 +219,7 @@ export function PsychologyWorkspaceHeader({
               type="button"
               onClick={onStartEncounter}
               disabled={isTransitioning}
-              className="inline-flex min-h-8 items-center justify-center rounded-lg bg-[#1E7A84] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#176169] disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-8 items-center justify-center rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isTransitioning ? "Atualizando..." : "Iniciar Atendimento"}
             </button>
@@ -239,7 +239,7 @@ export function PsychologyWorkspaceHeader({
                 isTransitioning ||
                 (!isSigned && (isLoadingData || hasLoadError || isSaving || isSigning))
               }
-              className="inline-flex min-h-8 items-center justify-center rounded-lg bg-[#263547] px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-8 items-center justify-center rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isTransitioning
                 ? "Finalizando..."

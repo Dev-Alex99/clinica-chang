@@ -36,25 +36,25 @@ export function PsychologySessionForm({
   children,
 }: PsychologySessionFormProps) {
   return (
-    <section className="rounded-2xl border border-[var(--brand-aqua-border)] bg-white p-4 shadow-xs">
-      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+    <section className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs">
+      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 pb-3">
         <div>
-          <h2 className="text-base font-bold text-[#263547]">Registro da Sessão Psicológica</h2>
-          <p className="text-xs text-slate-500">
+          <h2 className="text-base font-bold text-neutral-900">Registro da Sessão Psicológica</h2>
+          <p className="text-xs text-neutral-500">
             Sigilo profissional garantido — conteúdo restrito ao psicólogo responsável.
           </p>
         </div>
         <div className="flex items-center gap-2">
           {currentRecord === null ? (
-            <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+            <span className="inline-flex items-center rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-semibold text-neutral-700">
               Novo Registro
             </span>
           ) : currentRecord.status === "SIGNED" ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-emerald-800 ring-1 ring-emerald-200">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-success-50 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-success-800 ring-1 ring-success-200">
               Assinado • {formatDateTimeBahia(currentRecord.signedAt)}
             </span>
           ) : (
-            <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-amber-200">
+            <span className="inline-flex items-center rounded-full bg-warning-50 px-2.5 py-0.5 text-xs font-semibold text-warning-800 ring-1 ring-warning-200">
               Rascunho Salvo
             </span>
           )}
@@ -62,21 +62,24 @@ export function PsychologySessionForm({
       </div>
 
       {hasLoadError && !isLoadingData ? (
-        <p className="py-4 text-sm text-slate-600">
+        <p className="py-4 text-sm text-neutral-600">
           Registro indisponível. Use &quot;Tentar novamente&quot; acima.
         </p>
       ) : isLoadingData ? (
         <div className="space-y-3 py-4">
-          <div className="h-4 w-1/3 animate-pulse rounded bg-slate-200" />
-          <div className="h-20 w-full animate-pulse rounded bg-slate-100" />
-          <div className="h-28 w-full animate-pulse rounded bg-slate-100" />
+          <div className="h-4 w-1/3 animate-pulse rounded bg-neutral-200" />
+          <div className="h-20 w-full animate-pulse rounded bg-neutral-100" />
+          <div className="h-28 w-full animate-pulse rounded bg-neutral-100" />
         </div>
       ) : (
         <form onSubmit={onSubmit} className="space-y-3.5">
           {children}
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-4">
             <div className="sm:col-span-1">
-              <label htmlFor="sessionNumber" className="block text-xs font-semibold text-[#263547]">
+              <label
+                htmlFor="sessionNumber"
+                className="block text-xs font-semibold text-neutral-900"
+              >
                 Número da Sessão
               </label>
               <input
@@ -88,15 +91,15 @@ export function PsychologySessionForm({
                 value={form.sessionNumber}
                 onChange={(e) => onFieldChange("sessionNumber", e.target.value)}
                 placeholder="Ex.: 1"
-                className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:bg-slate-50 disabled:text-slate-600"
+                className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-sm tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60 disabled:bg-neutral-50 disabled:text-neutral-600"
               />
             </div>
             <div className="sm:col-span-3">
               <label
                 htmlFor="demandOrComplaint"
-                className="block text-xs font-semibold text-[#263547]"
+                className="block text-xs font-semibold text-neutral-900"
               >
-                Demanda / Queixa <span className="text-rose-600">*</span>
+                Demanda / Queixa <span className="text-danger-600">*</span>
               </label>
               <textarea
                 id="demandOrComplaint"
@@ -106,7 +109,7 @@ export function PsychologySessionForm({
                 value={form.demandOrComplaint}
                 onChange={(e) => onFieldChange("demandOrComplaint", e.target.value)}
                 placeholder="Descreva a demanda apresentada pelo paciente nesta sessão..."
-                className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:bg-slate-50 disabled:text-slate-600"
+                className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60 disabled:bg-neutral-50 disabled:text-neutral-600"
               />
             </div>
           </div>
@@ -114,9 +117,9 @@ export function PsychologySessionForm({
           <div>
             <label
               htmlFor="sessionEvolution"
-              className="block text-xs font-semibold text-[#263547]"
+              className="block text-xs font-semibold text-neutral-900"
             >
-              Evolução da Sessão <span className="text-rose-600">*</span>
+              Evolução da Sessão <span className="text-danger-600">*</span>
             </label>
             <textarea
               id="sessionEvolution"
@@ -126,7 +129,7 @@ export function PsychologySessionForm({
               value={form.sessionEvolution}
               onChange={(e) => onFieldChange("sessionEvolution", e.target.value)}
               placeholder="Registre o desenvolvimento clínico, observações comportamentais e evolução terapêutica..."
-              className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:bg-slate-50 disabled:text-slate-600"
+              className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60 disabled:bg-neutral-50 disabled:text-neutral-600"
             />
           </div>
 
@@ -134,7 +137,7 @@ export function PsychologySessionForm({
             <div>
               <label
                 htmlFor="therapeuticPlan"
-                className="block text-xs font-semibold text-[#263547]"
+                className="block text-xs font-semibold text-neutral-900"
               >
                 Plano Terapêutico
               </label>
@@ -145,12 +148,15 @@ export function PsychologySessionForm({
                 value={form.therapeuticPlan}
                 onChange={(e) => onFieldChange("therapeuticPlan", e.target.value)}
                 placeholder="Objetivos e diretrizes do acompanhamento..."
-                className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:bg-slate-50 disabled:text-slate-600"
+                className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60 disabled:bg-neutral-50 disabled:text-neutral-600"
               />
             </div>
 
             <div>
-              <label htmlFor="interventions" className="block text-xs font-semibold text-[#263547]">
+              <label
+                htmlFor="interventions"
+                className="block text-xs font-semibold text-neutral-900"
+              >
                 Intervenções
               </label>
               <textarea
@@ -160,7 +166,7 @@ export function PsychologySessionForm({
                 value={form.interventions}
                 onChange={(e) => onFieldChange("interventions", e.target.value)}
                 placeholder="Técnicas, manejos e intervenções realizadas..."
-                className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:bg-slate-50 disabled:text-slate-600"
+                className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60 disabled:bg-neutral-50 disabled:text-neutral-600"
               />
             </div>
           </div>
@@ -169,7 +175,7 @@ export function PsychologySessionForm({
             <div>
               <label
                 htmlFor="riskAssessment"
-                className="block text-xs font-semibold text-[#263547]"
+                className="block text-xs font-semibold text-neutral-900"
               >
                 Avaliação de Risco
               </label>
@@ -180,14 +186,14 @@ export function PsychologySessionForm({
                 value={form.riskAssessment}
                 onChange={(e) => onFieldChange("riskAssessment", e.target.value)}
                 placeholder="Fatores de proteção, sinais de alerta ou ausência de risco agudo..."
-                className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:bg-slate-50 disabled:text-slate-600"
+                className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60 disabled:bg-neutral-50 disabled:text-neutral-600"
               />
             </div>
 
             <div>
               <label
                 htmlFor="nextSessionFocus"
-                className="block text-xs font-semibold text-[#263547]"
+                className="block text-xs font-semibold text-neutral-900"
               >
                 Foco da Próxima Sessão
               </label>
@@ -198,13 +204,13 @@ export function PsychologySessionForm({
                 value={form.nextSessionFocus}
                 onChange={(e) => onFieldChange("nextSessionFocus", e.target.value)}
                 placeholder="Tópicos e encaminhamentos planejados para o próximo encontro..."
-                className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:bg-slate-50 disabled:text-slate-600"
+                className="mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60 disabled:bg-neutral-50 disabled:text-neutral-600"
               />
             </div>
           </div>
 
           {/* Collapsible Optional Multidisciplinary Summary */}
-          <div className="rounded-xl border border-dashed border-[#1E7A84]/50 bg-[#E6F6F8]/60">
+          <div className="rounded-xl border border-dashed border-primary-600/50 bg-primary-50/60">
             <button
               type="button"
               aria-expanded={isSummaryExpanded}
@@ -214,7 +220,7 @@ export function PsychologySessionForm({
               <div className="flex flex-wrap items-center gap-2">
                 <svg
                   aria-hidden="true"
-                  className={`h-4 w-4 shrink-0 text-[#1E7A84] transition-transform ${
+                  className={`h-4 w-4 shrink-0 text-primary-700 transition-transform ${
                     isSummaryExpanded ? "rotate-90" : ""
                   }`}
                   viewBox="0 0 24 24"
@@ -226,14 +232,14 @@ export function PsychologySessionForm({
                 >
                   <polyline points="9 18 15 12 9 6" />
                 </svg>
-                <span className="text-xs font-bold text-[#1E7A84]">
+                <span className="text-xs font-bold text-primary-700">
                   Síntese Multiprofissional (Opcional)
                 </span>
-                <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-[#263547] ring-1 ring-[#C3E7EC]">
+                <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-neutral-900 ring-1 ring-neutral-200">
                   Resolução CFP nº 01/2009
                 </span>
               </div>
-              <span className="shrink-0 text-[11px] font-semibold text-[#1E7A84]">
+              <span className="shrink-0 text-[11px] font-semibold text-primary-700">
                 {form.multidisciplinarySummary.trim().length > 0
                   ? isSummaryExpanded
                     ? "Preenchida • Ocultar"
@@ -245,8 +251,8 @@ export function PsychologySessionForm({
             </button>
 
             {isSummaryExpanded && (
-              <div className="border-t border-[#C3E7EC] px-3.5 py-3">
-                <p className="text-xs text-[#263547]/80">
+              <div className="border-t border-neutral-200 px-3.5 py-3">
+                <p className="text-xs text-neutral-900/80">
                   Preencha apenas se houver informação estritamente necessária à continuidade do
                   cuidado multiprofissional. Nunca transcreva relatos íntimos ou conteúdos sigilosos
                   da sessão neste quadro.
@@ -259,7 +265,7 @@ export function PsychologySessionForm({
                   value={form.multidisciplinarySummary}
                   onChange={(e) => onFieldChange("multidisciplinarySummary", e.target.value)}
                   placeholder="Opcional: breve síntese técnica estritamente necessária (deixe em branco para manter 100% restrito)..."
-                  className="mt-2 block w-full rounded-lg border border-[#C3E7EC] bg-white px-3 py-1.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60 disabled:bg-slate-50 disabled:text-slate-600"
+                  className="mt-2 block w-full rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60 disabled:bg-neutral-50 disabled:text-neutral-600"
                 />
               </div>
             )}
@@ -267,7 +273,7 @@ export function PsychologySessionForm({
 
           {/* Signed Metadata */}
           {isSigned && currentRecord !== null && currentRecord.signedAt !== null && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs text-emerald-900 tabular-nums">
+            <div className="rounded-xl border border-success-200 bg-success-50/70 px-3.5 py-2.5 text-xs text-success-900 tabular-nums">
               <p className="font-semibold">
                 Assinado em {formatDateTimeBahia(currentRecord.signedAt).replace(", ", " às ")}
               </p>

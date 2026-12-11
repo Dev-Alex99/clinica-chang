@@ -91,20 +91,20 @@ export function ChartAccessReasonDialog({
       labelledBy={TITLE_ID}
       onClose={onCancel}
       busy={isSubmitting}
-      className="max-w-lg rounded-2xl border-[#C3E7EC] p-5"
+      className="max-w-lg rounded-2xl border-neutral-200 p-5"
     >
       <form onSubmit={(event) => void handleSubmit(event)} noValidate>
-        <h2 id={TITLE_ID} className="text-base font-bold text-[#263547]">
+        <h2 id={TITLE_ID} className="text-base font-bold text-neutral-900">
           Motivo do acesso ao prontuário
         </h2>
-        <p className="mt-1 text-sm text-[#263547]/80">
+        <p className="mt-1 text-sm text-neutral-900/80">
           Você não tem atendimento com este paciente hoje. O motivo fica registrado na auditoria e
           vale até o fim do dia.
         </p>
         <fieldset className="mt-3 space-y-1.5">
           <legend className="sr-only">Motivo</legend>
           {CHART_ACCESS_REASONS.map((code, index) => (
-            <label key={code} className="flex min-h-9 items-center gap-2 text-sm text-[#263547]">
+            <label key={code} className="flex min-h-9 items-center gap-2 text-sm text-neutral-900">
               <input
                 type="radio"
                 name="chart-access-reason"
@@ -117,7 +117,7 @@ export function ChartAccessReasonDialog({
             </label>
           ))}
         </fieldset>
-        <label className="mt-3 block text-sm font-semibold text-[#263547]">
+        <label className="mt-3 block text-sm font-semibold text-neutral-900">
           {reason === "OTHER" ? "Descrição do motivo" : "Observação (opcional)"}
           <textarea
             value={note}
@@ -125,11 +125,11 @@ export function ChartAccessReasonDialog({
             required={reason === "OTHER"}
             onChange={(event) => setNote(event.target.value)}
             rows={2}
-            className="mt-1 block w-full rounded-lg border border-[#C3E7EC] px-3 py-2 text-sm font-normal"
+            className="mt-1 block w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm font-normal"
           />
         </label>
         {error !== null && (
-          <p role="alert" className="mt-2 text-sm font-semibold text-red-800">
+          <p role="alert" className="mt-2 text-sm font-semibold text-danger-800">
             {error}
           </p>
         )}
@@ -137,14 +137,14 @@ export function ChartAccessReasonDialog({
           <button
             type="button"
             onClick={onCancel}
-            className="min-h-10 rounded-lg border border-[#C3E7EC] px-3 text-sm font-semibold text-[#263547] hover:bg-[#E6F6F8]"
+            className="min-h-10 rounded-lg border border-neutral-200 px-3 text-sm font-semibold text-neutral-900 hover:bg-primary-50"
           >
             Voltar
           </button>
           <button
             type="submit"
             disabled={isSubmitting}
-            className="min-h-10 rounded-lg bg-[#263547] px-3 text-sm font-semibold text-white disabled:opacity-60"
+            className="min-h-10 rounded-lg bg-primary-600 px-3 text-sm font-semibold text-white disabled:opacity-60"
           >
             {isSubmitting ? "Registrando..." : "Abrir prontuário"}
           </button>

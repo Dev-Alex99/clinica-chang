@@ -17,6 +17,7 @@ import type {
   ExamResultValuePayload,
   ExamResultValuesPayload,
 } from "./exam-result-entry-dto";
+import { CriticalBadge } from "@/components/shared/status-badge";
 
 /**
  * The lab result table (spec 04, D4): one row per analyte of the exam's panel, the value typed with
@@ -248,21 +249,21 @@ export function ExamResultValuesTable({
     <form
       onSubmit={handleSubmit}
       aria-labelledby={`${idPrefix}-title`}
-      className="mt-2.5 space-y-2.5 rounded-xl border border-[#C3E7EC] bg-[#F8FCFD] p-2.5"
+      className="mt-2.5 space-y-2.5 rounded-xl border border-neutral-200 bg-neutral-50 p-2.5"
     >
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h4 id={`${idPrefix}-title`} className="text-[11px] font-bold text-[#263547]">
+          <h4 id={`${idPrefix}-title`} className="text-[11px] font-bold text-neutral-900">
             Valores do resultado{entry.panel === null ? "" : ` — ${entry.panel.displayPt}`}
           </h4>
-          <p className="text-[10px] text-[#263547]/80">
+          <p className="text-[10px] text-neutral-900/80">
             Faixas de referência padrão de adultos: pendentes de validação clínica.
           </p>
         </div>
         <div>
           <label
             htmlFor={`${idPrefix}-collected`}
-            className="mb-0.5 block text-[11px] font-semibold text-[#263547]"
+            className="mb-0.5 block text-[11px] font-semibold text-neutral-900"
           >
             Data da coleta
           </label>
@@ -274,15 +275,15 @@ export function ExamResultValuesTable({
             onChange={(event) => {
               setCollectedAt(event.target.value);
             }}
-            className="rounded-lg border border-[#C3E7EC] bg-white px-2 py-1 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+            className="rounded-lg border border-neutral-200 bg-white px-2 py-1 text-xs tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
           />
         </div>
       </div>
 
       {codes.length > 0 && (
-        <table className="w-full border-collapse text-xs text-[#263547]">
+        <table className="w-full border-collapse text-xs text-neutral-900">
           <thead>
-            <tr className="text-left text-[10px] uppercase tracking-wide text-[#263547]/80">
+            <tr className="text-left text-[10px] uppercase tracking-wide text-neutral-900/80">
               <th scope="col" className="py-1 pr-2 font-semibold">
                 Analito
               </th>
@@ -309,7 +310,7 @@ export function ExamResultValuesTable({
               const unitWarning = unitWarningOf(analyte, row);
               const unitHint = analyte.valueType === "QUANTITY" ? labUnitHint(analyte.code) : null;
               return (
-                <tr key={code} className="border-t border-[#E6F6F8]">
+                <tr key={code} className="border-t border-neutral-100">
                   <th id={headerId} scope="row" className="py-1 pr-2 text-left font-semibold">
                     {analyte.displayPt}
                   </th>
@@ -325,7 +326,7 @@ export function ExamResultValuesTable({
                           onChange={(event) => {
                             updateRow(code, { valueCode: event.target.value });
                           }}
-                          className="rounded-lg border border-[#C3E7EC] bg-white px-1.5 py-1 text-xs"
+                          className="rounded-lg border border-neutral-200 bg-white px-1.5 py-1 text-xs"
                         >
                           <option value="">—</option>
                           {(analyte.answers ?? []).map((answer) => (
@@ -352,21 +353,17 @@ export function ExamResultValuesTable({
                           onChange={(event) => {
                             updateRow(code, { value: event.target.value });
                           }}
-                          className="w-20 rounded-lg border border-[#C3E7EC] bg-white px-1.5 py-1 text-right text-xs tabular-nums focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+                          className="w-20 rounded-lg border border-neutral-200 bg-white px-1.5 py-1 text-right text-xs tabular-nums focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent"
                         />
                       )}
                       {analyte.valueType === "QUANTITY" && (
-                        <span id={unitId} className="text-[11px] text-[#263547]/80">
+                        <span id={unitId} className="text-[11px] text-neutral-900/80">
                           {labUnitLabel(analyte.unit)}
                         </span>
                       )}
-                      {isCriticalInterpretation(interpretation) && (
-                        <span className="rounded-full border border-red-400 bg-red-50 px-1.5 text-[10px] font-bold text-red-800">
-                          Crítico
-                        </span>
-                      )}
+                      {isCriticalInterpretation(interpretation) && <CriticalBadge />}
                       {arrow !== null && (
-                        <span className="font-bold text-amber-800">
+                        <span className="font-bold text-warning-800">
                           <span aria-hidden="true">{arrow}</span>
                           <span className="sr-only">
                             {arrow === "↑" ? "Acima da referência" : "Abaixo da referência"}
@@ -374,21 +371,21 @@ export function ExamResultValuesTable({
                         </span>
                       )}
                       {arrow === null && interpretation === "ABNORMAL" && (
-                        <span className="rounded-full border border-amber-300 bg-amber-50 px-1.5 text-[10px] font-semibold text-amber-900">
+                        <span className="rounded-full border border-warning-300 bg-warning-50 px-1.5 text-[10px] font-semibold text-warning-900">
                           Alterado
                         </span>
                       )}
                     </div>
                     {unitWarning !== null && (
-                      <p id={warningId} className="mt-0.5 text-[10px] font-medium text-amber-900">
+                      <p id={warningId} className="mt-0.5 text-[10px] font-medium text-warning-900">
                         {unitWarning}
                       </p>
                     )}
                     {unitHint !== null && (
-                      <p className="mt-0.5 text-[10px] text-[#263547]/70">{unitHint}</p>
+                      <p className="mt-0.5 text-[10px] text-neutral-900/70">{unitHint}</p>
                     )}
                   </td>
-                  <td className="py-1 tabular-nums text-[#263547]/70">
+                  <td className="py-1 tabular-nums text-neutral-900/70">
                     {editRanges && analyte.valueType === "QUANTITY" ? (
                       <span className="flex items-center gap-1">
                         <input
@@ -399,7 +396,7 @@ export function ExamResultValuesTable({
                           onChange={(event) => {
                             updateRow(code, { low: event.target.value });
                           }}
-                          className="w-14 rounded border border-[#C3E7EC] bg-white px-1 py-0.5 text-right text-xs"
+                          className="w-14 rounded border border-neutral-200 bg-white px-1 py-0.5 text-right text-xs"
                         />
                         –
                         <input
@@ -410,7 +407,7 @@ export function ExamResultValuesTable({
                           onChange={(event) => {
                             updateRow(code, { high: event.target.value });
                           }}
-                          className="w-14 rounded border border-[#C3E7EC] bg-white px-1 py-0.5 text-right text-xs"
+                          className="w-14 rounded border border-neutral-200 bg-white px-1 py-0.5 text-right text-xs"
                         />
                       </span>
                     ) : analyte.valueType === "QUANTITY" ? (
@@ -429,7 +426,10 @@ export function ExamResultValuesTable({
       <div className="flex flex-wrap items-center gap-2">
         {addable.length > 0 && (
           <>
-            <label htmlFor={`${idPrefix}-add`} className="text-[11px] font-semibold text-[#263547]">
+            <label
+              htmlFor={`${idPrefix}-add`}
+              className="text-[11px] font-semibold text-neutral-900"
+            >
               Adicionar analito
             </label>
             <select
@@ -441,7 +441,7 @@ export function ExamResultValuesTable({
                   setCodes((previous) => [...previous, code]);
                 }
               }}
-              className="rounded-lg border border-[#C3E7EC] bg-white px-1.5 py-1 text-xs"
+              className="rounded-lg border border-neutral-200 bg-white px-1.5 py-1 text-xs"
             >
               <option value="">Escolha…</option>
               {addable.map((analyte) => (
@@ -458,7 +458,7 @@ export function ExamResultValuesTable({
           onClick={() => {
             setEditRanges((previous) => !previous);
           }}
-          className="rounded-lg border border-[#C3E7EC] bg-white px-2 py-1 text-[11px] font-semibold text-[#263547] hover:bg-[#F4FAFB]"
+          className="rounded-lg border border-neutral-200 bg-white px-2 py-1 text-[11px] font-semibold text-neutral-900 hover:bg-neutral-50"
         >
           Editar faixas de referência
         </button>
@@ -467,7 +467,7 @@ export function ExamResultValuesTable({
       {shownError !== null && (
         <p
           role="alert"
-          className="rounded-lg border border-red-300 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-900"
+          className="rounded-lg border border-danger-300 bg-danger-50 px-2.5 py-1.5 text-xs font-medium text-danger-900"
         >
           {shownError}
         </p>
@@ -478,14 +478,14 @@ export function ExamResultValuesTable({
           type="button"
           disabled={isSaving}
           onClick={onCancel}
-          className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-[#263547] hover:bg-slate-50 disabled:opacity-60"
+          className="rounded-lg border border-neutral-300 bg-white px-2.5 py-1 text-xs font-semibold text-neutral-900 hover:bg-neutral-50 disabled:opacity-60"
         >
           Cancelar
         </button>
         <button
           type="submit"
           disabled={isSaving}
-          className="rounded-lg bg-[#1E7A84] px-3 py-1 text-xs font-semibold text-white hover:bg-[#17626A] disabled:opacity-60"
+          className="rounded-lg bg-primary-600 px-3 py-1 text-xs font-semibold text-white hover:bg-primary-700 disabled:opacity-60"
         >
           {isSaving ? "Salvando..." : confirmingUnits ? "Confirmar e salvar" : "Salvar valores"}
         </button>

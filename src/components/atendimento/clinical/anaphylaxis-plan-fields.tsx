@@ -64,33 +64,33 @@ export function AnaphylaxisPlanFields({
   }, [patientId]);
 
   return (
-    <div className="space-y-2 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-3">
+    <div className="space-y-2 rounded-xl border border-neutral-200 bg-neutral-50 p-3">
       <div>
-        <p className="mb-1 text-[11px] font-semibold text-[#263547]">
+        <p className="mb-1 text-[11px] font-semibold text-neutral-900">
           Alérgenos a evitar (alergias confirmadas)
         </p>
         {preview.state === "loading" && (
-          <p className="text-xs text-[#263547]/70">Carregando alergias...</p>
+          <p className="text-xs text-neutral-900/70">Carregando alergias...</p>
         )}
         {preview.state === "failed" && (
-          <p role="alert" className="text-xs text-red-800">
+          <p role="alert" className="text-xs text-danger-800">
             Não foi possível carregar as alergias do paciente.
           </p>
         )}
         {preview.state === "loaded" && preview.confirmed.length === 0 && (
-          <p role="alert" className="text-xs text-amber-900">
+          <p role="alert" className="text-xs text-warning-900">
             Nenhuma alergia confirmada e ativa. Confirme a alergia na lista de alergias antes de
             emitir o plano.
           </p>
         )}
         {preview.state === "loaded" && preview.confirmed.length > 0 && (
-          <ul aria-label="Alérgenos do plano" className="list-disc pl-5 text-xs text-[#263547]">
+          <ul aria-label="Alérgenos do plano" className="list-disc pl-5 text-xs text-neutral-900">
             {preview.confirmed.map((allergy) => (
               <li key={allergy.id}>{allergy.substance}</li>
             ))}
           </ul>
         )}
-        <p className="mt-1 text-[11px] text-[#263547]/70">
+        <p className="mt-1 text-[11px] text-neutral-900/70">
           Alergias suspeitas não entram no plano. Sinais leves e graves, instruções e SAMU 192 são
           impressos automaticamente.
         </p>
@@ -98,7 +98,7 @@ export function AnaphylaxisPlanFields({
       <div>
         <label
           htmlFor="anaphylaxis-rescue"
-          className="mb-1 block text-[11px] font-semibold text-[#263547]"
+          className="mb-1 block text-[11px] font-semibold text-neutral-900"
         >
           Medicação de resgate *
         </label>
@@ -111,9 +111,9 @@ export function AnaphylaxisPlanFields({
             onRescueMedicationChange(event.target.value);
           }}
           placeholder="Medicamento, dose, via e quando repetir (ex.: adrenalina autoinjetável IM na face externa da coxa)."
-          className="w-full rounded-lg border border-[#C3E7EC] bg-white px-2.5 py-1.5 text-xs text-[#263547]"
+          className="w-full rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900"
         />
-        <p className="mt-1 text-[11px] text-[#263547]/70">
+        <p className="mt-1 text-[11px] text-neutral-900/70">
           O autoinjetor continua sendo prescrito em uma receita; o plano apenas o menciona.
         </p>
       </div>

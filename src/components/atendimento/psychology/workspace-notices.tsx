@@ -7,10 +7,10 @@ export function WorkspaceFeedback({ feedback }: { readonly feedback: FeedbackBan
       role="status"
       className={`rounded-xl border px-4 py-2.5 text-xs font-medium ${
         feedback.kind === "success"
-          ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+          ? "border-success-200 bg-success-50 text-success-900"
           : feedback.kind === "error"
-            ? "border-rose-200 bg-rose-50 text-rose-900"
-            : "border-[var(--brand-aqua-border)] bg-[#E6F6F8] text-[#263547]"
+            ? "border-danger-200 bg-danger-50 text-danger-900"
+            : "border-neutral-200 bg-primary-50 text-neutral-900"
       }`}
     >
       {feedback.message}
@@ -29,7 +29,7 @@ export function WorkspaceLoadError({
   return (
     <div
       role="alert"
-      className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-900"
+      className="rounded-xl border border-danger-200 bg-danger-50 px-4 py-2.5 text-xs text-danger-900"
     >
       <p className="font-semibold">Erro ao carregar prontuário psicológico</p>
       <p className="mt-0.5">{message}</p>
@@ -37,7 +37,7 @@ export function WorkspaceLoadError({
       <button
         type="button"
         onClick={onRetry}
-        className="mt-2 min-h-9 rounded-lg bg-[#263547] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1B2735]"
+        className="mt-2 min-h-9 rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-700"
       >
         Tentar novamente
       </button>

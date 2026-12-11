@@ -20,7 +20,7 @@ import { CodedFieldGrid } from "./ultrasound-coded-fields";
 import { ComputedValues, MeasurementGrid, USG_INPUT_CLASS } from "./ultrasound-fields";
 
 const PHRASE_BUTTON_CLASS =
-  "rounded-lg border border-[#9ED8DF] bg-white px-2.5 py-1 text-left text-[11px] font-semibold text-[#1E7A84] transition-colors hover:bg-[#263547] hover:text-white disabled:opacity-50";
+  "rounded-lg border border-primary-300 bg-white px-2.5 py-1 text-left text-[11px] font-semibold text-primary-700 transition-colors hover:bg-primary-600 hover:text-white disabled:opacity-50";
 
 /** What a section changes; the form turns each call into new report values. */
 export interface ReportSectionHandlers {
@@ -67,8 +67,8 @@ export function RegionSection({
     (measurement) => measurement.regionId === region.id && measurement.groupId === null,
   );
   return (
-    <fieldset className="space-y-2 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB]/60 p-3">
-      <legend className="px-1 text-xs font-bold uppercase tracking-wide text-[#1E7A84]">
+    <fieldset className="space-y-2 rounded-xl border border-neutral-200 bg-neutral-50/60 p-3">
+      <legend className="px-1 text-xs font-bold uppercase tracking-wide text-primary-700">
         {region.labelPt}
       </legend>
       {!disabled && (
@@ -93,7 +93,7 @@ export function RegionSection({
         </div>
       )}
       <div className="flex flex-col gap-1">
-        <label htmlFor={textId} className="text-xs font-semibold text-[#263547]">
+        <label htmlFor={textId} className="text-xs font-semibold text-neutral-900">
           {`Achados — ${region.labelPt}`}
         </label>
         <textarea
@@ -164,9 +164,9 @@ export function GroupSection({
         return (
           <fieldset
             key={itemLabel}
-            className="space-y-2 rounded-xl border border-[#C3E7EC] bg-white p-3"
+            className="space-y-2 rounded-xl border border-neutral-200 bg-white p-3"
           >
-            <legend className="px-1 text-xs font-bold text-[#263547]">{itemLabel}</legend>
+            <legend className="px-1 text-xs font-bold text-neutral-900">{itemLabel}</legend>
             <MeasurementGrid
               measurements={measurements}
               values={values}
@@ -213,7 +213,7 @@ export function GroupSection({
                 onClick={() => {
                   handlers.onRemoveItem(group.id, item);
                 }}
-                className="rounded-md border border-red-200 bg-white px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
+                className="rounded-md border border-danger-200 bg-white px-2 py-1 text-xs font-semibold text-danger-700 hover:bg-danger-50"
               >
                 {`Remover ${itemLabel}`}
               </button>
@@ -227,7 +227,7 @@ export function GroupSection({
           onClick={() => {
             handlers.onAddItem(group.id);
           }}
-          className="rounded-lg border border-dashed border-[#9ED8DF] bg-white px-3 py-1.5 text-xs font-semibold text-[#1E7A84] hover:bg-[#E6F6F8]"
+          className="rounded-lg border border-dashed border-primary-300 bg-white px-3 py-1.5 text-xs font-semibold text-primary-700 hover:bg-primary-50"
         >
           {`+ Adicionar ${group.itemLabelPt}`}
         </button>

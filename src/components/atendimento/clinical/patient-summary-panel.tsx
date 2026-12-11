@@ -8,6 +8,7 @@ import type {
   PatientSummaryState,
   SummaryListStatus,
 } from "./use-patient-summary";
+import { CriticalBadge } from "@/components/shared/status-badge";
 
 const EMPTY_MEDICAL: PatientSummaryMedicalDto = {
   lastVisit: null,
@@ -31,7 +32,7 @@ function LastVisitLine({
 }) {
   if (lastVisit === null) {
     return (
-      <p className="text-xs text-[#263547]/70">
+      <p className="text-xs text-neutral-900/70">
         Primeira consulta médica registrada nesta clínica.
       </p>
     );
@@ -44,7 +45,7 @@ function LastVisitLine({
   if (lastVisit.primaryCid10 !== null) {
     parts.push(`${lastVisit.primaryCid10.code} ${lastVisit.primaryCid10.description}`);
   }
-  return <p className="text-xs text-[#263547]">{parts.join(" · ")}</p>;
+  return <p className="text-xs text-neutral-900">{parts.join(" · ")}</p>;
 }
 
 function PendingResults({
@@ -53,23 +54,21 @@ function PendingResults({
   readonly pending: PatientSummaryMedicalDto["pendingResults"];
 }) {
   if (pending.awaitingResult === 0 && pending.awaitingReview === 0) {
-    return <p className="text-xs text-[#263547]/70">Nenhum exame pendente.</p>;
+    return <p className="text-xs text-neutral-900/70">Nenhum exame pendente.</p>;
   }
   return (
-    <div className="space-y-0.5 text-xs text-[#263547]">
+    <div className="space-y-0.5 text-xs text-neutral-900">
       <p className="font-semibold">{`${pending.awaitingResult} aguardando resultado · ${pending.awaitingReview} para revisar`}</p>
       <ul className="space-y-0.5">
         {pending.recent.map((exam) => (
-          <li key={exam.examOrderId} className="text-[11px] text-[#263547]/80">
+          <li key={exam.examOrderId} className="text-[11px] text-neutral-900/80">
             {exam.examName} — {PENDING_STATUS_LABELS[exam.status]}
             {exam.resultDate !== null ? ` (${exam.resultDate.split("-").reverse().join("/")})` : ""}
             {exam.criticalValues ? (
-              <span className="ml-1 rounded-full border border-red-400 bg-red-50 px-1.5 text-[10px] font-bold text-red-800">
-                Valor crítico
-              </span>
+              <CriticalBadge className="ml-1" />
             ) : (
               exam.abnormalValues && (
-                <span className="ml-1 rounded-full border border-amber-300 bg-amber-50 px-1.5 text-[10px] font-semibold text-amber-900">
+                <span className="ml-1 rounded-full border border-warning-300 bg-warning-50 px-1.5 text-[10px] font-semibold text-warning-900">
                   Valores alterados
                 </span>
               )
@@ -112,16 +111,16 @@ export function PatientSummaryPanel({
       className={isOpen ? "block" : "hidden lg:block"}
     >
       {state.kind === "loaded" && state.summary.medical !== null && (
-        <div className="grid gap-2 border-t border-[#E6F6F8] px-4 py-2 lg:grid-cols-3">
+        <div className="grid gap-2 border-t border-neutral-100 px-4 py-2 lg:grid-cols-3">
           <div>
-            <h2 className="text-[11px] font-bold uppercase tracking-wide text-[#263547]/80">
+            <h2 className="text-[11px] font-bold uppercase tracking-wide text-neutral-900/80">
               Última consulta
             </h2>
             <LastVisitLine lastVisit={medical.lastVisit} />
           </div>
           <LatestVitalSignsCard measurements={medical.lastVitals} />
           <div>
-            <h2 className="text-[11px] font-bold uppercase tracking-wide text-[#263547]/80">
+            <h2 className="text-[11px] font-bold uppercase tracking-wide text-neutral-900/80">
               Exames pendentes
             </h2>
             <PendingResults pending={medical.pendingResults} />
@@ -131,7 +130,7 @@ export function PatientSummaryPanel({
       {state.kind === "error" && (
         <p
           role="alert"
-          className="border-t border-[#E6F6F8] px-4 py-1.5 text-xs font-semibold text-red-800"
+          className="border-t border-neutral-100 px-4 py-1.5 text-xs font-semibold text-danger-800"
         >
           Não foi possível carregar o resumo do paciente.
         </p>

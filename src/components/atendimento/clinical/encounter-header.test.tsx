@@ -162,10 +162,8 @@ describe("EncounterHeader with the patient summary", () => {
     expect(
       hemogram === null ? null : within(hemogram).queryByText("Valores alterados"),
     ).not.toBeNull();
-    expect(hemogram === null ? null : within(hemogram).queryByText("Valor crítico")).toBeNull();
-    expect(
-      potassium === null ? null : within(potassium).queryByText("Valor crítico"),
-    ).not.toBeNull();
+    expect(hemogram === null ? null : within(hemogram).queryByText("Crítico")).toBeNull();
+    expect(potassium === null ? null : within(potassium).queryByText("Crítico")).not.toBeNull();
 
     const vitals = within(summary).getByRole("region", { name: "Últimos sinais vitais" });
     expect(within(vitals).getByText("PA Sistólica (mmHg)")).toBeDefined();

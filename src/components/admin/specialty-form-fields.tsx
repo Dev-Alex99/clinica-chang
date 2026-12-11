@@ -16,9 +16,9 @@ export function formatSpecialtyForm(spec: { readonly payloadSchemaKey: string })
   return formKey === null ? "" : ` · Formulário: ${MEDICAL_FORM_KEY_LABELS[formKey]}`;
 }
 
-const LABEL_CLASS = "block text-[11px] font-semibold text-[#263547]";
+const LABEL_CLASS = "block text-[11px] font-semibold text-neutral-900";
 const CONTROL_CLASS =
-  "mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60";
+  "mt-1 block w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60";
 
 interface SpecialtyFormFieldsProps {
   /** Prefix that keeps the control ids unique between the create form and each edit form. */
@@ -48,7 +48,7 @@ export function SpecialtyFormFields({
     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
       <div>
         <label htmlFor={`${idPrefix}Duration`} className={LABEL_CLASS}>
-          Duração padrão (min) <span className="text-rose-600">*</span>
+          Duração padrão (min) <span className="text-danger-600">*</span>
         </label>
         <input
           id={`${idPrefix}Duration`}
@@ -65,7 +65,7 @@ export function SpecialtyFormFields({
 
       <div>
         <label htmlFor={`${idPrefix}Domain`} className={LABEL_CLASS}>
-          Tipo de Prontuário <span className="text-rose-600">*</span>
+          Tipo de Prontuário <span className="text-danger-600">*</span>
         </label>
         <select
           id={`${idPrefix}Domain`}
@@ -86,7 +86,7 @@ export function SpecialtyFormFields({
       {recordDomain === "MEDICAL" && (
         <div className="sm:col-span-2">
           <label htmlFor={`${idPrefix}FormKey`} className={LABEL_CLASS}>
-            Formulário clínico <span className="text-rose-600">*</span>
+            Formulário clínico <span className="text-danger-600">*</span>
           </label>
           <select
             id={`${idPrefix}FormKey`}

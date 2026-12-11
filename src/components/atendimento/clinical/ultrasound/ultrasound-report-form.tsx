@@ -119,7 +119,7 @@ export function UltrasoundReportForm({
     return (
       <p
         role="alert"
-        className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800"
+        className="rounded-lg border border-danger-300 bg-danger-50 px-3 py-2 text-xs text-danger-800"
       >
         Tipo de exame desconhecido neste sistema. O laudo não pode ser exibido.
       </p>
@@ -216,7 +216,7 @@ export function UltrasoundReportForm({
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-1">
-          <label htmlFor={examSelectId} className="text-xs font-semibold text-[#263547]">
+          <label htmlFor={examSelectId} className="text-xs font-semibold text-neutral-900">
             Tipo de exame
           </label>
           <select
@@ -243,7 +243,7 @@ export function UltrasoundReportForm({
           </select>
         </div>
         <div className="flex flex-col gap-1">
-          <label htmlFor={equipmentId} className="text-xs font-semibold text-[#263547]">
+          <label htmlFor={equipmentId} className="text-xs font-semibold text-neutral-900">
             Equipamento / transdutor
           </label>
           <input
@@ -262,7 +262,7 @@ export function UltrasoundReportForm({
           />
         </div>
         <div className="flex flex-col gap-1 sm:col-span-2">
-          <label htmlFor={indicationId} className="text-xs font-semibold text-[#263547]">
+          <label htmlFor={indicationId} className="text-xs font-semibold text-neutral-900">
             Indicação clínica
           </label>
           <input
@@ -356,7 +356,7 @@ export function UltrasoundReportForm({
 
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between gap-2">
-          <label htmlFor={impressionId} className="text-xs font-semibold text-[#263547]">
+          <label htmlFor={impressionId} className="text-xs font-semibold text-neutral-900">
             Impressão diagnóstica
           </label>
           {!disabled && (

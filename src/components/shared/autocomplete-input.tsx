@@ -283,7 +283,7 @@ export function AutocompleteInput<T extends AutocompleteItem>({
   const showDropdown = isOpen && !disabled && (filteredItems.length > 0 || hasQuery);
 
   const inputBaseClasses =
-    "w-full rounded-lg border border-brand-aqua-border bg-white px-3 py-2 pr-9 text-sm text-brand-navy placeholder:text-brand-navy/50 transition-colors focus:border-brand-teal focus:outline-none focus:ring-2 focus:ring-brand-aqua/60 disabled:cursor-not-allowed disabled:bg-surface-page disabled:text-brand-navy/50";
+    "w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 pr-9 text-sm text-neutral-900 placeholder:text-neutral-900/50 transition-colors focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent/60 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-900/50";
 
   return (
     <div ref={containerRef} className="relative w-full" onBlur={handleBlur}>
@@ -329,7 +329,7 @@ export function AutocompleteInput<T extends AutocompleteItem>({
             aria-label="Limpar campo"
             onMouseDown={(event) => event.preventDefault()}
             onClick={handleClear}
-            className="absolute right-2 flex h-6 w-6 items-center justify-center rounded-md text-brand-navy/55 transition-colors hover:bg-brand-aqua-soft hover:text-brand-navy focus:outline-none"
+            className="absolute right-2 flex h-6 w-6 items-center justify-center rounded-md text-neutral-900/55 transition-colors hover:bg-primary-50 hover:text-neutral-900 focus:outline-none"
           >
             <svg
               aria-hidden="true"
@@ -346,7 +346,7 @@ export function AutocompleteInput<T extends AutocompleteItem>({
         ) : (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute right-2.5 flex items-center text-brand-navy/45"
+            className="pointer-events-none absolute right-2.5 flex items-center text-neutral-900/45"
           >
             <svg
               viewBox="0 0 16 16"
@@ -369,7 +369,7 @@ export function AutocompleteInput<T extends AutocompleteItem>({
           id={listboxId}
           role="listbox"
           aria-label={ariaLabel ?? "Sugestões do catálogo clínico"}
-          className="absolute z-40 mt-1.5 max-h-64 w-full overflow-y-auto rounded-lg border border-brand-aqua-border bg-white py-1 shadow-[0_12px_32px_rgba(38,53,71,0.12)]"
+          className="absolute z-40 mt-1.5 max-h-64 w-full overflow-y-auto rounded-lg border border-neutral-200 bg-white py-1 shadow-[0_12px_32px_rgba(20,26,24,0.12)]"
         >
           {filteredItems.length > 0 ? (
             filteredItems.map((item, index) => {
@@ -391,8 +391,8 @@ export function AutocompleteInput<T extends AutocompleteItem>({
                   onClick={(event) => handleSelectItem(item, { shiftKey: event.shiftKey })}
                   className={
                     isActive
-                      ? "cursor-pointer bg-brand-aqua-soft px-3 py-2 text-sm text-brand-navy transition-colors"
-                      : "cursor-pointer px-3 py-2 text-sm text-brand-navy transition-colors hover:bg-brand-aqua-soft/70"
+                      ? "cursor-pointer bg-primary-50 px-3 py-2 text-sm text-neutral-900 transition-colors"
+                      : "cursor-pointer px-3 py-2 text-sm text-neutral-900 transition-colors hover:bg-primary-50/70"
                   }
                 >
                   {renderOption !== undefined ? (
@@ -404,7 +404,7 @@ export function AutocompleteInput<T extends AutocompleteItem>({
               );
             })
           ) : (
-            <li role="presentation" className="px-3 py-2.5 text-xs text-brand-navy/65">
+            <li role="presentation" className="px-3 py-2.5 text-xs text-neutral-900/65">
               {loading ? "Buscando..." : emptyMessage}
             </li>
           )}

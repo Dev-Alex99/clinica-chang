@@ -4,8 +4,8 @@ import { useId, useState } from "react";
 import type { SpecialtyPayload, UltrassonografiaPayload } from "@/lib/clinical/clinical-schemas";
 
 const INPUT_CLASS =
-  "w-full rounded-lg border border-[#C3E7EC] px-3 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]";
-const LABEL_CLASS = "mb-1 block text-xs font-semibold text-[#263547]";
+  "w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent";
+const LABEL_CLASS = "mb-1 block text-xs font-semibold text-neutral-900";
 
 type OptionalTextField =
   "clinicalIndication" | "equipment" | "probe" | "conclusion" | "recommendations";
@@ -115,7 +115,7 @@ export function LegacyUltrasoundEditor({ payload, onChange }: LegacyUltrasoundEd
       </div>
 
       <fieldset className="space-y-2">
-        <legend className="mb-2 text-xs font-bold uppercase tracking-wide text-[#1E7A84]">
+        <legend className="mb-2 text-xs font-bold uppercase tracking-wide text-primary-700">
           Achados por região anatômica
         </legend>
         {payload.findingsByRegion.map((item, index) => {
@@ -123,7 +123,7 @@ export function LegacyUltrasoundEditor({ payload, onChange }: LegacyUltrasoundEd
           return (
             <div
               key={`finding-${String(index)}`}
-              className="grid gap-2 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB]/60 p-3 sm:grid-cols-12"
+              className="grid gap-2 rounded-xl border border-neutral-200 bg-neutral-50/60 p-3 sm:grid-cols-12"
             >
               <input
                 type="text"
@@ -152,14 +152,14 @@ export function LegacyUltrasoundEditor({ payload, onChange }: LegacyUltrasoundEd
                     findingsByRegion: payload.findingsByRegion.filter((_, idx) => idx !== index),
                   });
                 }}
-                className="self-start rounded-md border border-red-200 bg-white px-2 py-1 text-xs font-semibold text-red-700 hover:bg-red-50 sm:col-span-2"
+                className="self-start rounded-md border border-danger-200 bg-white px-2 py-1 text-xs font-semibold text-danger-700 hover:bg-danger-50 sm:col-span-2"
               >
                 Remover
               </button>
             </div>
           );
         })}
-        <div className="grid gap-2 rounded-xl border border-dashed border-[#9ED8DF] bg-white p-3 sm:grid-cols-12">
+        <div className="grid gap-2 rounded-xl border border-dashed border-primary-300 bg-white p-3 sm:grid-cols-12">
           <input
             type="text"
             aria-label="Nova região"
@@ -183,7 +183,7 @@ export function LegacyUltrasoundEditor({ payload, onChange }: LegacyUltrasoundEd
           <button
             type="button"
             onClick={addFinding}
-            className="rounded-lg bg-[#1E7A84] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#17626A] sm:col-span-2"
+            className="rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-700 sm:col-span-2"
           >
             Adicionar achado
           </button>

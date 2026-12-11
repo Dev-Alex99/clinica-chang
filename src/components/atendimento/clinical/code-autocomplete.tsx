@@ -214,7 +214,7 @@ export function CodeAutocomplete({
     <div>
       <span
         id={`${CODE_SEARCH_INPUT_ID}-label`}
-        className="mb-1 block text-xs font-semibold text-[#263547]"
+        className="mb-1 block text-xs font-semibold text-neutral-900"
       >
         CID-10 e CIAP-2
       </span>
@@ -242,14 +242,14 @@ export function CodeAutocomplete({
                   void promote(chip);
                 }
               }}
-              className="inline-flex items-center gap-1 rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-2 py-0.5 text-xs font-semibold text-[#263547]"
+              className="inline-flex items-center gap-1 rounded-full border border-primary-300 bg-primary-50 px-2 py-0.5 text-xs font-semibold text-neutral-900"
             >
-              <span className="text-[10px] uppercase text-[#1E7A84]">
+              <span className="text-[10px] uppercase text-primary-700">
                 {CODE_SYSTEM_LABELS[chip.system]}
               </span>
               <span className="font-mono text-[11px]">{chip.code}</span>
               {chip.isPrimary && (
-                <span className="rounded bg-[#263547] px-1 text-[10px] font-bold uppercase text-white">
+                <span className="rounded bg-primary-600 px-1 text-[10px] font-bold uppercase text-white">
                   Principal
                 </span>
               )}
@@ -262,7 +262,7 @@ export function CodeAutocomplete({
                   onClick={() => {
                     void promote(chip);
                   }}
-                  className="rounded-full px-1 text-[10px] font-bold text-[#1E7A84] transition-colors hover:bg-[#9ED8DF]/40 hover:text-[#263547] disabled:opacity-50"
+                  className="rounded-full px-1 text-[10px] font-bold text-primary-700 transition-colors hover:bg-primary-200/40 hover:text-neutral-900 disabled:opacity-50"
                 >
                   {promotingKey === `${chip.system}:${chip.code}` ? "…" : "+ Problema"}
                 </button>
@@ -274,7 +274,7 @@ export function CodeAutocomplete({
                   onClick={() => {
                     onChange(removeCode(codes, chip));
                   }}
-                  className="rounded-full px-0.5 text-[#1E7A84] transition-colors hover:bg-[#9ED8DF]/40 hover:text-[#263547]"
+                  className="rounded-full px-0.5 text-primary-700 transition-colors hover:bg-primary-200/40 hover:text-neutral-900"
                 >
                   ×
                 </button>
@@ -283,16 +283,16 @@ export function CodeAutocomplete({
           ))}
         </ul>
       ) : (
-        disabled && <p className="text-xs text-slate-500">Nenhum código registrado.</p>
+        disabled && <p className="text-xs text-neutral-500">Nenhum código registrado.</p>
       )}
-      <p role="status" className="mb-1 text-[11px] font-semibold text-[#1E7A84] empty:hidden">
+      <p role="status" className="mb-1 text-[11px] font-semibold text-primary-700 empty:hidden">
         {promoteMessage}
       </p>
       {sexWarnings.map(({ code, warning }) => (
         <p
           key={code}
           role="alert"
-          className="mb-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-800"
+          className="mb-1 rounded-lg border border-warning-300 bg-warning-50 px-2 py-1 text-[11px] font-semibold text-warning-800"
         >
           {warning}
         </p>
@@ -321,14 +321,14 @@ export function CodeAutocomplete({
             }}
             renderOption={(option) => (
               <span className="flex items-start gap-2 text-xs">
-                <span className="shrink-0 rounded bg-[#263547] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-white">
+                <span className="shrink-0 rounded bg-primary-600 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-white">
                   {CODE_SYSTEM_LABELS[option.system]} {option.code}
                 </span>
-                <span className="text-[#263547]">— {option.descriptionPt}</span>
+                <span className="text-neutral-900">— {option.descriptionPt}</span>
               </span>
             )}
           />
-          <p className="mt-1 text-[11px] text-[#263547]/80">
+          <p className="mt-1 text-[11px] text-neutral-900/80">
             Enter adiciona (principal se não houver) · Shift+Enter define como principal · Backspace
             remove o último
           </p>

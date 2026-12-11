@@ -17,10 +17,10 @@ import type { GrowthCurve, GrowthCurvePoint, GrowthPatient } from "./growth-curv
 const WIDTH = 320;
 const HEIGHT = 180;
 const MARGIN = { top: 10, right: 10, bottom: 22, left: 40 } as const;
-const OUTER_BAND_FILL = "#E6F6F8";
-const INNER_BAND_FILL = "#C3E7EC";
-const MEDIAN_COLOR = "#1E7A84";
-const PATIENT_COLOR = "#263547";
+const OUTER_BAND_FILL = "#edfbf3";
+const INNER_BAND_FILL = "#b3e9ce";
+const MEDIAN_COLOR = "#028058";
+const PATIENT_COLOR = "#141a18";
 
 interface Scale {
   readonly x: (ageDays: number) => number;
@@ -154,7 +154,7 @@ function CurveSvg({
         y1={HEIGHT - MARGIN.bottom}
         x2={WIDTH - MARGIN.right}
         y2={HEIGHT - MARGIN.bottom}
-        stroke="#263547"
+        stroke="#141a18"
         strokeOpacity={0.3}
       />
       <text
@@ -162,7 +162,7 @@ function CurveSvg({
         y={scale.y(scale.maxValue) + 8}
         textAnchor="end"
         fontSize={9}
-        fill="#263547"
+        fill="#141a18"
       >
         {formatObservationValue(scale.maxValue, 1)}
       </text>
@@ -171,14 +171,14 @@ function CurveSvg({
         y={scale.y(scale.minValue)}
         textAnchor="end"
         fontSize={9}
-        fill="#263547"
+        fill="#141a18"
       >
         {formatObservationValue(scale.minValue, 1)}
       </text>
-      <text x={MARGIN.left} y={HEIGHT - 6} fontSize={9} fill="#263547">
+      <text x={MARGIN.left} y={HEIGHT - 6} fontSize={9} fill="#141a18">
         {formatAgeDaysPtBr(scale.minAge)}
       </text>
-      <text x={WIDTH - MARGIN.right} y={HEIGHT - 6} textAnchor="end" fontSize={9} fill="#263547">
+      <text x={WIDTH - MARGIN.right} y={HEIGHT - 6} textAnchor="end" fontSize={9} fill="#141a18">
         {formatAgeDaysPtBr(scale.maxAge)}
       </text>
       <path d={patientPath} fill="none" stroke={PATIENT_COLOR} strokeWidth={1.75} />
@@ -203,7 +203,7 @@ function CurveLegend() {
   return (
     <ul
       aria-label="Legenda da curva de crescimento"
-      className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[#263547]"
+      className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-neutral-900"
     >
       <li className="flex items-center gap-1">
         <svg aria-hidden="true" viewBox="0 0 12 12" className="size-3">
@@ -226,11 +226,11 @@ function CurveLegend() {
         Mediana (P50)
       </li>
       <li className="flex items-center gap-1">
-        {swatch("bg-[#C3E7EC]")}
+        {swatch("bg-primary-100")}
         P15 a P85
       </li>
       <li className="flex items-center gap-1">
-        {swatch("bg-[#E6F6F8]")}
+        {swatch("bg-primary-50")}
         P3 a P97
       </li>
     </ul>
@@ -246,10 +246,10 @@ function CurveTable({
 }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left text-[11px] text-[#263547]">
+      <table className="w-full text-left text-[11px] text-neutral-900">
         <caption className="sr-only">{`Valores de ${entry.label} na curva da OMS`}</caption>
         <thead>
-          <tr className="border-b border-[#C3E7EC]">
+          <tr className="border-b border-neutral-200">
             <th scope="col" className="py-1 pr-2 font-semibold">
               Data
             </th>
@@ -270,7 +270,7 @@ function CurveTable({
         </thead>
         <tbody>
           {curve.points.map((point) => (
-            <tr key={point.time} className="border-b border-[#E6F6F8] last:border-0">
+            <tr key={point.time} className="border-b border-neutral-100 last:border-0">
               <td className="py-1 pr-2 tabular-nums">{formatObservationDate(point.time)}</td>
               <td className="py-1 pr-2">{ageText(point)}</td>
               <td className="py-1 pr-2 tabular-nums">
@@ -306,14 +306,14 @@ export function GrowthCurveView({ entry, patient, birth }: GrowthCurveViewProps)
   const state = useWhoGrowth(true);
   if (state.kind === "error") {
     return (
-      <p role="alert" className="px-1 py-6 text-center text-xs text-red-800">
+      <p role="alert" className="px-1 py-6 text-center text-xs text-danger-800">
         Não foi possível carregar as curvas da OMS.
       </p>
     );
   }
   if (state.kind !== "ready") {
     return (
-      <p role="status" className="px-1 py-6 text-center text-xs text-[#263547]/80">
+      <p role="status" className="px-1 py-6 text-center text-xs text-neutral-900/80">
         Carregando curvas da OMS...
       </p>
     );
@@ -321,14 +321,14 @@ export function GrowthCurveView({ entry, patient, birth }: GrowthCurveViewProps)
   const curve = growthCurve(state.who, entry, patient, birth);
   if (curve === null) {
     return (
-      <p className="px-1 py-6 text-center text-xs text-[#263547]/70">
+      <p className="px-1 py-6 text-center text-xs text-neutral-900/70">
         Nenhuma medida na faixa de idade das curvas da OMS.
       </p>
     );
   }
   const preterm =
     curve.pretermPointCount === 0 ? null : (
-      <p className="text-xs text-amber-900">
+      <p className="text-xs text-warning-900">
         {`${curve.pretermPointCount} ${curve.pretermPointCount === 1 ? "medida" : "medidas"} antes do termo corrigido fora da curva da OMS: ${PRETERM_CURVES_ADVICE_PT_BR}.`}
       </p>
     );
@@ -345,7 +345,7 @@ export function GrowthCurveView({ entry, patient, birth }: GrowthCurveViewProps)
       </figure>
       {preterm}
       <CurveTable entry={entry} curve={curve} />
-      <p className="text-[11px] text-[#263547]/70">
+      <p className="text-[11px] text-neutral-900/70">
         Fonte: OMS, Child Growth Standards (2006) e Growth Reference 5–19 anos (2007). Pendente de
         validação clínica.
       </p>

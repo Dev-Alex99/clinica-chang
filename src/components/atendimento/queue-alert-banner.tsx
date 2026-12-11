@@ -8,9 +8,9 @@ export interface QueueAlert {
 }
 
 const KIND_CLASSES: Record<QueueAlert["kind"], string> = {
-  conflict: "border-amber-200 bg-amber-50 text-amber-900",
-  error: "border-rose-200 bg-rose-50 text-rose-900",
-  info: "border-[#C3E7EC] bg-[#E6F6F8] text-[#263547]",
+  conflict: "border-warning-200 bg-warning-50 text-warning-900",
+  error: "border-danger-200 bg-danger-50 text-danger-900",
+  info: "border-neutral-200 bg-primary-50 text-neutral-900",
 };
 
 /** Conflict / error banner of the professional's queue. */

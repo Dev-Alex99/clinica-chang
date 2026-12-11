@@ -162,17 +162,20 @@ function CheckInRoomDialog({
     <ModalDialog
       labelledBy={titleId}
       onClose={onCancel}
-      className="max-w-md rounded-2xl border-[#C3E7EC] p-6"
+      className="max-w-md rounded-2xl border-neutral-200 p-6"
     >
       <form onSubmit={handleSubmit}>
-        <h2 id={titleId} className="text-lg font-bold text-[#263547]">
+        <h2 id={titleId} className="text-lg font-bold text-neutral-900">
           Selecione o consultório
         </h2>
-        <p className="mt-2 text-sm text-[#263547]/85">
+        <p className="mt-2 text-sm text-neutral-900/85">
           O agendamento de {patientDisplayName} não tem consultório e o profissional não tem um
           consultório padrão. Escolha onde será o atendimento.
         </p>
-        <label htmlFor={selectId} className="mt-4 mb-1 block text-sm font-semibold text-slate-800">
+        <label
+          htmlFor={selectId}
+          className="mt-4 mb-1 block text-sm font-semibold text-neutral-800"
+        >
           Consultório
         </label>
         <select
@@ -181,7 +184,7 @@ function CheckInRoomDialog({
           data-autofocus
           value={roomId}
           onChange={(event) => setRoomId(event.target.value)}
-          className="block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20 user-invalid:border-red-600"
+          className="block h-10 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20 user-invalid:border-danger-600"
         >
           <option value="" disabled>
             Selecione o consultório
@@ -196,13 +199,13 @@ function CheckInRoomDialog({
           <button
             type="button"
             onClick={onCancel}
-            className="min-h-10 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#263547] hover:bg-slate-50"
+            className="min-h-10 rounded-xl border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold text-neutral-900 hover:bg-neutral-50"
           >
             Cancelar
           </button>
           <button
             type="submit"
-            className="min-h-10 rounded-xl bg-[#1E7A84] px-4 py-2 text-sm font-semibold text-white hover:bg-[#17646C]"
+            className="min-h-10 rounded-xl bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700"
           >
             Fazer check-in
           </button>

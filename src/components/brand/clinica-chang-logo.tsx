@@ -9,8 +9,9 @@ export interface ClinicaChangLogoProps {
   /** Optional subtitle displayed below the wordmark in full variant. */
   subtitle?: string;
   /**
-   * Wordmark text, always given: the active clinic's name inside a clinic, the clinic that issued
-   * the link on public pages, the platform name (`getPlatformName()`) where no clinic applies.
+   * Wordmark text, always given: the clinic that issued the link on public pages (the platform
+   * name, `getPlatformName()`, only where no clinic is known). The platform's own brand is
+   * `CuraDeskLogo`; this mark stands for a clinic.
    */
   name: string;
   className?: string;
@@ -71,9 +72,9 @@ function StethoscopeMark({ accentDot = false, className, ...props }: Stethoscope
         r="6.2"
         stroke="currentColor"
         strokeWidth="3.2"
-        fill={accentDot ? "#E6F6F8" : "none"}
+        fill={accentDot ? "#edfbf3" : "none"}
       />
-      <circle cx="12.5" cy="33.2" r="2.4" fill={accentDot ? "#1E7A84" : "currentColor"} />
+      <circle cx="12.5" cy="33.2" r="2.4" fill={accentDot ? "#028058" : "currentColor"} />
     </svg>
   );
 }
@@ -90,7 +91,7 @@ export function ClinicaChangLogo({
       <span
         role="img"
         aria-label={name}
-        className={`inline-flex items-center justify-center text-[#263547] ${className}`.trim()}
+        className={`inline-flex items-center justify-center text-neutral-900 ${className}`.trim()}
       >
         <StethoscopeMark accentDot={aquaAccent} aria-hidden="true" className="h-9 w-9 shrink-0" />
       </span>
@@ -101,7 +102,7 @@ export function ClinicaChangLogo({
 
   return (
     <span
-      className={`inline-flex items-center ${isCompact ? "gap-2" : "gap-2.5"} text-[#263547] select-none ${className}`.trim()}
+      className={`inline-flex items-center ${isCompact ? "gap-2" : "gap-2.5"} text-neutral-900 select-none ${className}`.trim()}
     >
       <StethoscopeMark
         accentDot={aquaAccent}
@@ -110,7 +111,7 @@ export function ClinicaChangLogo({
       />
       <span className="flex flex-col leading-none">
         <span
-          className={`inline-flex items-baseline font-bold tracking-[-0.025em] text-[#263547] ${
+          className={`inline-flex items-baseline font-bold tracking-[-0.025em] text-neutral-900 ${
             isCompact ? "text-base sm:text-lg" : "text-xl sm:text-[1.35rem]"
           }`}
         >
@@ -118,12 +119,12 @@ export function ClinicaChangLogo({
           {aquaAccent && (
             <span
               aria-hidden="true"
-              className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-[#1E7A84]"
+              className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-primary-600"
             />
           )}
         </span>
         {!isCompact && subtitle !== undefined && subtitle.length > 0 && (
-          <span className="mt-0.5 text-[11px] font-medium tracking-normal text-[#476072]">
+          <span className="mt-0.5 text-[11px] font-medium tracking-normal text-neutral-600">
             {subtitle}
           </span>
         )}

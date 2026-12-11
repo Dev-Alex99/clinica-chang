@@ -8,6 +8,7 @@ import type { ScheduleBlockType } from "@/db/schema/enums";
 import { formatIsoDateToBr, getTodayBahiaIso, parseApiError } from "./types";
 import type { ClinicCatalogDto } from "./types";
 import { apiFetch } from "@/lib/client/api-fetch";
+import { CloseIcon, ClockIcon, CalendarOffIcon } from "./schedule-config-icons";
 
 export interface ScheduleConfigModalProps {
   readonly isOpen: boolean;
@@ -27,10 +28,10 @@ const SCHEDULE_BLOCK_TYPE_LABELS: Readonly<Record<ScheduleBlockType, string>> = 
 };
 
 const SCHEDULE_BLOCK_TYPE_STYLES: Readonly<Record<ScheduleBlockType, string>> = {
-  HOLIDAY: "border-amber-200 bg-amber-50 text-amber-900",
-  VACATION: "border-sky-200 bg-sky-50 text-sky-900",
-  UNAVAILABLE: "border-slate-200 bg-slate-100 text-slate-700",
-  MAINTENANCE: "border-orange-200 bg-orange-50 text-orange-900",
+  HOLIDAY: "border-warning-200 bg-warning-50 text-warning-900",
+  VACATION: "border-info-200 bg-info-50 text-info-900",
+  UNAVAILABLE: "border-neutral-200 bg-neutral-100 text-neutral-700",
+  MAINTENANCE: "border-warning-200 bg-warning-50 text-warning-900",
 };
 
 const calendarBlockItemSchema = z.object({
@@ -118,64 +119,6 @@ function toMinutes(hhMm: string): number {
     return -1;
   }
   return hours * 60 + minutes;
-}
-
-function CloseIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="h-4 w-4"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M18 6 6 18" />
-      <path d="m6 6 12 12" />
-    </svg>
-  );
-}
-
-function ClockIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="h-4 w-4 text-[#1E7A84]"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="12" cy="12" r="10" />
-      <polyline points="12 6 12 12 16 14" />
-    </svg>
-  );
-}
-
-function CalendarOffIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="h-3.5 w-3.5"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
-      <line x1="16" x2="16" y1="2" y2="6" />
-      <line x1="8" x2="8" y1="2" y2="6" />
-      <line x1="3" x2="21" y1="10" y2="10" />
-      <path d="m10 14 4 4" />
-      <path d="m14 14-4 4" />
-    </svg>
-  );
 }
 
 function formatBlockDateRange(startDate: string, endDate: string): string {
@@ -753,22 +696,22 @@ export function ScheduleConfigModal({
           onClose();
         }
       }}
-      className="m-auto max-h-[92vh] w-[calc(100%-1.5rem)] max-w-3xl flex-col overflow-hidden overscroll-contain rounded-2xl border border-[#C3E7EC] bg-white p-0 text-[#263547] shadow-xl open:flex sm:w-[calc(100%-2rem)] backdrop:overflow-hidden backdrop:overscroll-contain backdrop:bg-slate-900/50 backdrop:backdrop-blur-[1px]"
+      className="m-auto max-h-[92vh] w-[calc(100%-1.5rem)] max-w-3xl flex-col overflow-hidden overscroll-contain rounded-2xl border border-neutral-200 bg-white p-0 text-neutral-900 shadow-xl open:flex sm:w-[calc(100%-2rem)] backdrop:overflow-hidden backdrop:overscroll-contain backdrop:bg-neutral-900/50 backdrop:backdrop-blur-[1px]"
     >
       {isOpen ? (
         <>
           {/* Header + 2-Tab Navigation */}
-          <div className="border-b border-[#C3E7EC] bg-[#E6F6F8]/70 px-5 pt-3.5 pb-3">
+          <div className="border-b border-neutral-200 bg-primary-50/70 px-5 pt-3.5 pb-3">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#C3E7EC] bg-white">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-neutral-200 bg-white">
                   <ClockIcon />
                 </span>
                 <div>
-                  <h2 id={titleId} className="text-base font-bold text-[#263547]">
+                  <h2 id={titleId} className="text-base font-bold text-neutral-900">
                     Configurar Horários e Bloqueios
                   </h2>
-                  <p className="text-xs text-slate-600">
+                  <p className="text-xs text-neutral-600">
                     {activeTab === "weekly"
                       ? "Defina os dias, turnos e duração padrão das consultas de cada profissional."
                       : "Cadastre feriados da clínica, férias ou bloqueios pontuais de agenda."}
@@ -780,7 +723,7 @@ export function ScheduleConfigModal({
                 onClick={onClose}
                 disabled={isBusy}
                 aria-label="Fechar configuração de horários"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#263547]/70 transition-colors hover:bg-[#E6F6F8] hover:text-[#263547] disabled:opacity-50"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-900/70 transition-colors hover:bg-primary-50 hover:text-neutral-900 disabled:opacity-50"
               >
                 <CloseIcon />
               </button>
@@ -789,7 +732,7 @@ export function ScheduleConfigModal({
             <div
               role="tablist"
               aria-label="Seções de configuração de agenda"
-              className="mt-3 inline-flex rounded-lg border border-[#C3E7EC] bg-white/80 p-0.5"
+              className="mt-3 inline-flex rounded-lg border border-neutral-200 bg-white/80 p-0.5"
             >
               <button
                 type="button"
@@ -798,8 +741,8 @@ export function ScheduleConfigModal({
                 onClick={() => setActiveTab("weekly")}
                 className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors ${
                   activeTab === "weekly"
-                    ? "bg-[#263547] text-white shadow-2xs"
-                    : "text-[#263547] hover:bg-[#E6F6F8]/70"
+                    ? "bg-primary-600 text-white shadow-2xs"
+                    : "text-neutral-900 hover:bg-primary-50/70"
                 }`}
               >
                 <span>Horários Semanais</span>
@@ -811,8 +754,8 @@ export function ScheduleConfigModal({
                 onClick={() => setActiveTab("blocks")}
                 className={`inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors ${
                   activeTab === "blocks"
-                    ? "bg-[#263547] text-white shadow-2xs"
-                    : "text-[#263547] hover:bg-[#E6F6F8]/70"
+                    ? "bg-primary-600 text-white shadow-2xs"
+                    : "text-neutral-900 hover:bg-primary-50/70"
                 }`}
               >
                 <CalendarOffIcon />
@@ -822,7 +765,7 @@ export function ScheduleConfigModal({
                     className={`inline-flex items-center rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums ${
                       activeTab === "blocks"
                         ? "bg-white/20 text-white"
-                        : "bg-amber-100 text-amber-900"
+                        : "bg-warning-100 text-warning-900"
                     }`}
                   >
                     {calendarBlocks.length}
@@ -843,7 +786,7 @@ export function ScheduleConfigModal({
                 {errorMessage !== null && (
                   <div
                     role="alert"
-                    className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-800"
+                    className="rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-2.5 text-sm font-medium text-danger-800"
                   >
                     {errorMessage}
                   </div>
@@ -854,7 +797,7 @@ export function ScheduleConfigModal({
                   <div className="sm:col-span-5">
                     <label
                       htmlFor="schedule-professional"
-                      className="mb-1 block text-xs font-semibold text-[#263547]"
+                      className="mb-1 block text-xs font-semibold text-neutral-900"
                     >
                       Profissional
                     </label>
@@ -863,7 +806,7 @@ export function ScheduleConfigModal({
                       value={selectedProfessionalId}
                       onChange={(event) => setSelectedProfessionalId(event.target.value)}
                       disabled={isSaving}
-                      className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm font-medium text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      className="block h-9 w-full rounded-lg border border-neutral-300 bg-white px-2.5 text-sm font-medium text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
                     >
                       {catalog.professionals.map((prof) => (
                         <option key={prof.id} value={prof.id}>
@@ -876,7 +819,7 @@ export function ScheduleConfigModal({
                   <div className="sm:col-span-3">
                     <label
                       htmlFor="schedule-duration"
-                      className="mb-1 block text-xs font-semibold text-[#263547]"
+                      className="mb-1 block text-xs font-semibold text-neutral-900"
                     >
                       Duração da consulta
                     </label>
@@ -885,7 +828,7 @@ export function ScheduleConfigModal({
                       value={slotDurationMinutes}
                       onChange={(event) => setSlotDurationMinutes(Number(event.target.value))}
                       disabled={isLoading || isSaving}
-                      className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      className="block h-9 w-full rounded-lg border border-neutral-300 bg-white px-2.5 text-sm tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
                     >
                       {SLOT_DURATION_OPTIONS.map((mins) => (
                         <option key={mins} value={mins}>
@@ -898,7 +841,7 @@ export function ScheduleConfigModal({
                   <div className="sm:col-span-4">
                     <label
                       htmlFor="schedule-room"
-                      className="mb-1 block text-xs font-semibold text-[#263547]"
+                      className="mb-1 block text-xs font-semibold text-neutral-900"
                     >
                       Consultório
                     </label>
@@ -907,7 +850,7 @@ export function ScheduleConfigModal({
                       value={roomId}
                       onChange={(event) => setRoomId(event.target.value)}
                       disabled={isLoading || isSaving}
-                      className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                      className="block h-9 w-full rounded-lg border border-neutral-300 bg-white px-2.5 text-sm text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
                     >
                       <option value="">Padrão do profissional</option>
                       {catalog.rooms.map((room) => (
@@ -920,14 +863,14 @@ export function ScheduleConfigModal({
                 </div>
 
                 {/* Quick presets bar */}
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#C3E7EC] bg-[#E6F6F8]/45 px-3 py-2">
-                  <span className="text-xs font-semibold text-[#263547]">Atalhos rápidos:</span>
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-neutral-200 bg-primary-50/45 px-3 py-2">
+                  <span className="text-xs font-semibold text-neutral-900">Atalhos rápidos:</span>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
                       disabled={isLoading || isSaving}
                       onClick={() => applyPreset("full_weekdays")}
-                      className="inline-flex h-7 items-center rounded-lg border border-[#C3E7EC] bg-white px-2.5 text-xs font-semibold text-[#263547] transition-colors hover:border-[#1E7A84] hover:bg-[#E6F6F8] disabled:opacity-50"
+                      className="inline-flex h-7 items-center rounded-lg border border-neutral-200 bg-white px-2.5 text-xs font-semibold text-neutral-900 transition-colors hover:border-primary-600 hover:bg-primary-50 disabled:opacity-50"
                     >
                       Seg a Sex (08h–12h / 14h–18h)
                     </button>
@@ -935,7 +878,7 @@ export function ScheduleConfigModal({
                       type="button"
                       disabled={isLoading || isSaving}
                       onClick={() => applyPreset("morning_weekdays")}
-                      className="inline-flex h-7 items-center rounded-lg border border-[#C3E7EC] bg-white px-2.5 text-xs font-semibold text-[#263547] transition-colors hover:border-[#1E7A84] hover:bg-[#E6F6F8] disabled:opacity-50"
+                      className="inline-flex h-7 items-center rounded-lg border border-neutral-200 bg-white px-2.5 text-xs font-semibold text-neutral-900 transition-colors hover:border-primary-600 hover:bg-primary-50 disabled:opacity-50"
                     >
                       Somente Manhã (08h–12h)
                     </button>
@@ -943,7 +886,7 @@ export function ScheduleConfigModal({
                       type="button"
                       disabled={isLoading || isSaving}
                       onClick={() => applyPreset("clear")}
-                      className="inline-flex h-7 items-center rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50"
+                      className="inline-flex h-7 items-center rounded-lg border border-neutral-200 bg-white px-2.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-50 disabled:opacity-50"
                     >
                       Limpar
                     </button>
@@ -951,7 +894,7 @@ export function ScheduleConfigModal({
                 </div>
 
                 {!isLoading && !hasConfiguredBlocks && enabledDaysCount === 0 && (
-                  <p className="rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-900">
+                  <p className="rounded-lg border border-warning-200 bg-warning-50/80 px-3 py-2 text-xs text-warning-900">
                     Este profissional ainda usa a grade padrão da clínica (08h–12h e 14h–17h30).
                     Marque os dias abaixo ou clique em um atalho para personalizar.
                   </p>
@@ -959,11 +902,11 @@ export function ScheduleConfigModal({
 
                 {/* Weekday rows */}
                 {isLoading ? (
-                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-8 text-center text-sm text-slate-500">
+                  <div className="rounded-xl border border-neutral-200 bg-neutral-50/70 px-4 py-8 text-center text-sm text-neutral-500">
                     Carregando grade semanal...
                   </div>
                 ) : (
-                  <div className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">
+                  <div className="divide-y divide-neutral-200 overflow-hidden rounded-xl border border-neutral-200 bg-white">
                     {WEEKDAYS_ORDERED.map((weekday) => {
                       const row = days.find((d) => d.dayOfWeek === weekday.dayOfWeek);
                       if (row === undefined) {
@@ -974,7 +917,7 @@ export function ScheduleConfigModal({
                         <div
                           key={weekday.dayOfWeek}
                           className={`flex flex-col gap-2 px-3.5 py-2.5 transition-colors sm:flex-row sm:items-center sm:justify-between ${
-                            row.enabled ? "bg-white" : "bg-slate-50/60"
+                            row.enabled ? "bg-white" : "bg-neutral-50/60"
                           }`}
                         >
                           <label className="flex min-w-36 cursor-pointer items-center gap-2.5">
@@ -988,11 +931,11 @@ export function ScheduleConfigModal({
                                   enabled: event.target.checked,
                                 }))
                               }
-                              className="h-4 w-4 rounded border-slate-300 text-[#1E7A84] focus:ring-[#1E7A84]"
+                              className="h-4 w-4 rounded border-neutral-300 text-primary-700 focus:ring-primary-600"
                             />
                             <span
                               className={`text-sm font-semibold ${
-                                row.enabled ? "text-[#263547]" : "text-slate-500"
+                                row.enabled ? "text-neutral-900" : "text-neutral-500"
                               }`}
                             >
                               {weekday.label}
@@ -1002,8 +945,8 @@ export function ScheduleConfigModal({
                           {row.enabled ? (
                             <div className="flex flex-wrap items-center gap-2">
                               {/* Morning shift */}
-                              <div className="flex items-center gap-1.5 rounded-lg border border-[#C3E7EC] bg-[#E6F6F8]/40 px-2 py-1">
-                                <span className="text-[11px] font-semibold text-[#1E7A84]">
+                              <div className="flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-primary-50/40 px-2 py-1">
+                                <span className="text-[11px] font-semibold text-primary-700">
                                   Manhã
                                 </span>
                                 <input
@@ -1017,9 +960,9 @@ export function ScheduleConfigModal({
                                       morningStart: event.target.value,
                                     }))
                                   }
-                                  className="h-7 rounded border border-slate-300 bg-white px-1.5 text-xs font-medium tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none"
+                                  className="h-7 rounded border border-neutral-300 bg-white px-1.5 text-xs font-medium tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none"
                                 />
-                                <span className="text-xs text-slate-500">–</span>
+                                <span className="text-xs text-neutral-500">–</span>
                                 <input
                                   type="time"
                                   aria-label={`${weekday.label} término manhã`}
@@ -1031,14 +974,14 @@ export function ScheduleConfigModal({
                                       morningEnd: event.target.value,
                                     }))
                                   }
-                                  className="h-7 rounded border border-slate-300 bg-white px-1.5 text-xs font-medium tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none"
+                                  className="h-7 rounded border border-neutral-300 bg-white px-1.5 text-xs font-medium tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none"
                                 />
                               </div>
 
                               {/* Afternoon shift */}
                               {row.hasAfternoon ? (
-                                <div className="flex items-center gap-1.5 rounded-lg border border-[#C3E7EC] bg-[#E6F6F8]/40 px-2 py-1">
-                                  <span className="text-[11px] font-semibold text-[#1E7A84]">
+                                <div className="flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-primary-50/40 px-2 py-1">
+                                  <span className="text-[11px] font-semibold text-primary-700">
                                     Tarde
                                   </span>
                                   <input
@@ -1052,9 +995,9 @@ export function ScheduleConfigModal({
                                         afternoonStart: event.target.value,
                                       }))
                                     }
-                                    className="h-7 rounded border border-slate-300 bg-white px-1.5 text-xs font-medium tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none"
+                                    className="h-7 rounded border border-neutral-300 bg-white px-1.5 text-xs font-medium tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none"
                                   />
-                                  <span className="text-xs text-slate-500">–</span>
+                                  <span className="text-xs text-neutral-500">–</span>
                                   <input
                                     type="time"
                                     aria-label={`${weekday.label} término tarde`}
@@ -1066,7 +1009,7 @@ export function ScheduleConfigModal({
                                         afternoonEnd: event.target.value,
                                       }))
                                     }
-                                    className="h-7 rounded border border-slate-300 bg-white px-1.5 text-xs font-medium tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none"
+                                    className="h-7 rounded border border-neutral-300 bg-white px-1.5 text-xs font-medium tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none"
                                   />
                                   <button
                                     type="button"
@@ -1078,7 +1021,7 @@ export function ScheduleConfigModal({
                                       }))
                                     }
                                     title="Remover turno da tarde"
-                                    className="ml-0.5 rounded px-1 text-xs font-semibold text-slate-500 hover:bg-red-50 hover:text-red-700"
+                                    className="ml-0.5 rounded px-1 text-xs font-semibold text-neutral-500 hover:bg-danger-50 hover:text-danger-700"
                                   >
                                     ×
                                   </button>
@@ -1093,14 +1036,14 @@ export function ScheduleConfigModal({
                                       hasAfternoon: true,
                                     }))
                                   }
-                                  className="inline-flex h-8 items-center rounded-lg border border-dashed border-[#9ED8DF] bg-white px-2.5 text-xs font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8]"
+                                  className="inline-flex h-8 items-center rounded-lg border border-dashed border-primary-300 bg-white px-2.5 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-50"
                                 >
                                   + Turno da Tarde
                                 </button>
                               )}
                             </div>
                           ) : (
-                            <span className="text-xs text-slate-500">Não atende</span>
+                            <span className="text-xs text-neutral-500">Não atende</span>
                           )}
                         </div>
                       );
@@ -1110,8 +1053,8 @@ export function ScheduleConfigModal({
               </div>
 
               {/* Footer */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#C3E7EC] bg-slate-50/70 px-5 py-3">
-                <span className="text-xs tabular-nums text-slate-600">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-neutral-200 bg-neutral-50/70 px-5 py-3">
+                <span className="text-xs tabular-nums text-neutral-600">
                   {enabledDaysCount === 0
                     ? "Nenhum dia ativo (usará grade padrão ao salvar vazio)"
                     : `${enabledDaysCount} ${enabledDaysCount === 1 ? "dia configurado" : "dias configurados"} • ${slotDurationMinutes} min por consulta`}
@@ -1121,14 +1064,14 @@ export function ScheduleConfigModal({
                     type="button"
                     onClick={onClose}
                     disabled={isSaving}
-                    className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 text-sm font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8] disabled:opacity-50"
+                    className="inline-flex h-9 items-center rounded-lg border border-neutral-200 bg-white px-3.5 text-sm font-semibold text-neutral-900 transition-colors hover:bg-primary-50 disabled:opacity-50"
                   >
                     Cancelar
                   </button>
                   <button
                     type="submit"
                     disabled={isLoading || isSaving}
-                    className="inline-flex h-9 items-center rounded-lg bg-[#263547] px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="inline-flex h-9 items-center rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {isSaving ? "Salvando..." : "Salvar Horários"}
                   </button>
@@ -1141,7 +1084,7 @@ export function ScheduleConfigModal({
                 {blocksError !== null && (
                   <div
                     role="alert"
-                    className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800"
+                    className="rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-2.5 text-xs font-medium text-danger-800"
                   >
                     {blocksError}
                   </div>
@@ -1149,7 +1092,7 @@ export function ScheduleConfigModal({
                 {blocksSuccess !== null && (
                   <div
                     role="status"
-                    className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-900"
+                    className="rounded-xl border border-success-200 bg-success-50 px-3.5 py-2.5 text-xs font-medium text-success-900"
                   >
                     {blocksSuccess}
                   </div>
@@ -1160,13 +1103,13 @@ export function ScheduleConfigModal({
                   onSubmit={(event) => {
                     void handleCreateBlock(event);
                   }}
-                  className="space-y-3 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-3.5"
+                  className="space-y-3 rounded-xl border border-neutral-200 bg-neutral-50 p-3.5"
                 >
                   <div className="grid gap-2.5 sm:grid-cols-12">
                     <div className="sm:col-span-5">
                       <label
                         htmlFor="block-scope-professional"
-                        className="mb-1 block text-xs font-semibold text-[#263547]"
+                        className="mb-1 block text-xs font-semibold text-neutral-900"
                       >
                         Aplicar a
                       </label>
@@ -1175,7 +1118,7 @@ export function ScheduleConfigModal({
                         value={blockScopeProfessionalId}
                         onChange={(event) => setBlockScopeProfessionalId(event.target.value)}
                         disabled={isCreatingBlock}
-                        className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                        className="block h-9 w-full rounded-lg border border-neutral-300 bg-white px-2.5 text-xs font-medium text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
                       >
                         <option value="">Toda a Clínica (Feriado)</option>
                         {catalog.professionals.map((prof) => (
@@ -1189,7 +1132,7 @@ export function ScheduleConfigModal({
                     <div className="sm:col-span-3">
                       <label
                         htmlFor="block-type"
-                        className="mb-1 block text-xs font-semibold text-[#263547]"
+                        className="mb-1 block text-xs font-semibold text-neutral-900"
                       >
                         Tipo
                       </label>
@@ -1203,7 +1146,7 @@ export function ScheduleConfigModal({
                           }
                         }}
                         disabled={isCreatingBlock}
-                        className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                        className="block h-9 w-full rounded-lg border border-neutral-300 bg-white px-2.5 text-xs font-medium text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
                       >
                         {SCHEDULE_BLOCK_TYPES.map((typeOption) => (
                           <option key={typeOption} value={typeOption}>
@@ -1216,7 +1159,7 @@ export function ScheduleConfigModal({
                     <div className="sm:col-span-2">
                       <label
                         htmlFor="block-start-date"
-                        className="mb-1 block text-xs font-semibold text-[#263547]"
+                        className="mb-1 block text-xs font-semibold text-neutral-900"
                       >
                         Data início
                       </label>
@@ -1232,14 +1175,14 @@ export function ScheduleConfigModal({
                             setBlockEndDate(nextStart);
                           }
                         }}
-                        className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs font-medium tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                        className="block h-9 w-full rounded-lg border border-neutral-300 bg-white px-2 text-xs font-medium tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
                       />
                     </div>
 
                     <div className="sm:col-span-2">
                       <label
                         htmlFor="block-end-date"
-                        className="mb-1 block text-xs font-semibold text-[#263547]"
+                        className="mb-1 block text-xs font-semibold text-neutral-900"
                       >
                         Data fim
                       </label>
@@ -1250,20 +1193,20 @@ export function ScheduleConfigModal({
                         min={blockStartDate}
                         disabled={isCreatingBlock}
                         onChange={(event) => setBlockEndDate(event.target.value)}
-                        className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs font-medium tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                        className="block h-9 w-full rounded-lg border border-neutral-300 bg-white px-2 text-xs font-medium tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
                       />
                     </div>
                   </div>
 
                   <div className="grid items-end gap-2.5 sm:grid-cols-12">
                     <div className="sm:col-span-3">
-                      <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-[#C3E7EC] bg-white px-3 text-xs font-semibold text-[#263547]">
+                      <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 text-xs font-semibold text-neutral-900">
                         <input
                           type="checkbox"
                           checked={blockAllDay}
                           disabled={isCreatingBlock}
                           onChange={(event) => setBlockAllDay(event.target.checked)}
-                          className="h-4 w-4 rounded border-slate-300 text-[#1E7A84] focus:ring-[#1E7A84]"
+                          className="h-4 w-4 rounded border-neutral-300 text-primary-700 focus:ring-primary-600"
                         />
                         <span>Dia inteiro</span>
                       </label>
@@ -1274,7 +1217,7 @@ export function ScheduleConfigModal({
                         <div className="sm:col-span-2">
                           <label
                             htmlFor="block-start-time"
-                            className="mb-1 block text-xs font-semibold text-[#263547]"
+                            className="mb-1 block text-xs font-semibold text-neutral-900"
                           >
                             Hora início
                           </label>
@@ -1284,13 +1227,13 @@ export function ScheduleConfigModal({
                             value={blockStartTime}
                             disabled={isCreatingBlock}
                             onChange={(event) => setBlockStartTime(event.target.value)}
-                            className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs font-medium tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none"
+                            className="block h-9 w-full rounded-lg border border-neutral-300 bg-white px-2 text-xs font-medium tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none"
                           />
                         </div>
                         <div className="sm:col-span-2">
                           <label
                             htmlFor="block-end-time"
-                            className="mb-1 block text-xs font-semibold text-[#263547]"
+                            className="mb-1 block text-xs font-semibold text-neutral-900"
                           >
                             Hora fim
                           </label>
@@ -1300,7 +1243,7 @@ export function ScheduleConfigModal({
                             value={blockEndTime}
                             disabled={isCreatingBlock}
                             onChange={(event) => setBlockEndTime(event.target.value)}
-                            className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs font-medium tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none"
+                            className="block h-9 w-full rounded-lg border border-neutral-300 bg-white px-2 text-xs font-medium tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none"
                           />
                         </div>
                       </>
@@ -1309,7 +1252,7 @@ export function ScheduleConfigModal({
                     <div className={blockAllDay ? "sm:col-span-6" : "sm:col-span-5"}>
                       <label
                         htmlFor="block-reason"
-                        className="mb-1 block text-xs font-semibold text-[#263547]"
+                        className="mb-1 block text-xs font-semibold text-neutral-900"
                       >
                         Motivo
                       </label>
@@ -1321,7 +1264,7 @@ export function ScheduleConfigModal({
                         value={blockReason}
                         disabled={isCreatingBlock}
                         onChange={(event) => setBlockReason(event.target.value)}
-                        className="block h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-[#263547] placeholder:text-slate-500 focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#1E7A84]/20"
+                        className="block h-9 w-full rounded-lg border border-neutral-300 bg-white px-2.5 text-xs text-neutral-900 placeholder:text-neutral-500 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20"
                       />
                     </div>
 
@@ -1333,7 +1276,7 @@ export function ScheduleConfigModal({
                       <button
                         type="submit"
                         disabled={isCreatingBlock}
-                        className="inline-flex h-9 w-full items-center justify-center rounded-lg bg-[#1E7A84] px-3.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#17626A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#263547] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+                        className="inline-flex h-9 w-full items-center justify-center rounded-lg bg-primary-600 px-3.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-primary-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
                       >
                         {isCreatingBlock ? "Adicionando..." : "Adicionar Bloqueio"}
                       </button>
@@ -1344,28 +1287,30 @@ export function ScheduleConfigModal({
                 {/* Active & Upcoming Blocks List */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-bold text-[#263547]">Bloqueios ativos e futuros</h3>
-                    <span className="text-[11px] font-medium tabular-nums text-slate-500">
+                    <h3 className="text-xs font-bold text-neutral-900">
+                      Bloqueios ativos e futuros
+                    </h3>
+                    <span className="text-[11px] font-medium tabular-nums text-neutral-500">
                       {calendarBlocks.length}{" "}
                       {calendarBlocks.length === 1 ? "bloqueio" : "bloqueios"}
                     </span>
                   </div>
 
                   {isLoadingBlocks ? (
-                    <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-8 text-center text-xs text-slate-500">
+                    <div className="rounded-xl border border-neutral-200 bg-neutral-50/70 px-4 py-8 text-center text-xs text-neutral-500">
                       Carregando bloqueios e feriados...
                     </div>
                   ) : calendarBlocks.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-[#C3E7EC] bg-slate-50/50 px-4 py-7 text-center">
-                      <p className="text-xs font-semibold text-[#263547]">
+                    <div className="rounded-xl border border-dashed border-neutral-200 bg-neutral-50/50 px-4 py-7 text-center">
+                      <p className="text-xs font-semibold text-neutral-900">
                         Nenhum bloqueio ativo ou futuro cadastrado.
                       </p>
-                      <p className="mt-0.5 text-[11px] text-slate-500">
+                      <p className="mt-0.5 text-[11px] text-neutral-500">
                         Adicione feriados da clínica, férias ou indisponibilidades pontuais acima.
                       </p>
                     </div>
                   ) : (
-                    <div className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white">
+                    <div className="divide-y divide-neutral-200 overflow-hidden rounded-xl border border-neutral-200 bg-white">
                       {calendarBlocks.map((block) => {
                         const isClinicWide = block.professionalId === null;
                         const isDeleting = deletingBlockId === block.id;
@@ -1379,8 +1324,8 @@ export function ScheduleConfigModal({
                                 <span
                                   className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
                                     isClinicWide
-                                      ? "border-[#9ED8DF] bg-[#E6F6F8] text-[#1E7A84]"
-                                      : "border-slate-200 bg-slate-100 text-[#263547]"
+                                      ? "border-primary-300 bg-primary-50 text-primary-700"
+                                      : "border-neutral-200 bg-neutral-100 text-neutral-900"
                                   }`}
                                 >
                                   {block.professionalName}
@@ -1390,14 +1335,14 @@ export function ScheduleConfigModal({
                                 >
                                   {SCHEDULE_BLOCK_TYPE_LABELS[block.blockType]}
                                 </span>
-                                <span className="text-xs font-semibold tabular-nums text-[#263547]">
+                                <span className="text-xs font-semibold tabular-nums text-neutral-900">
                                   {formatBlockDateRange(block.startDate, block.endDate)}
                                 </span>
-                                <span className="text-[11px] font-medium tabular-nums text-slate-500">
+                                <span className="text-[11px] font-medium tabular-nums text-neutral-500">
                                   • {formatBlockTimeWindow(block.startTime, block.endTime)}
                                 </span>
                               </div>
-                              <p className="truncate text-xs text-slate-600">{block.reason}</p>
+                              <p className="truncate text-xs text-neutral-600">{block.reason}</p>
                             </div>
 
                             <button
@@ -1406,7 +1351,7 @@ export function ScheduleConfigModal({
                               onClick={() => {
                                 void handleDeleteBlock(block);
                               }}
-                              className="inline-flex h-7 shrink-0 items-center justify-center rounded-lg border border-red-200 bg-white px-2.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                              className="inline-flex h-7 shrink-0 items-center justify-center rounded-lg border border-danger-200 bg-white px-2.5 text-xs font-semibold text-danger-700 transition-colors hover:bg-danger-50 disabled:cursor-not-allowed disabled:opacity-50"
                             >
                               {isDeleting ? "Removendo..." : "Remover"}
                             </button>
@@ -1419,15 +1364,15 @@ export function ScheduleConfigModal({
               </div>
 
               {/* Footer for Blocks Tab */}
-              <div className="flex items-center justify-between gap-2 border-t border-[#C3E7EC] bg-slate-50/70 px-5 py-3">
-                <span className="text-xs text-slate-600">
+              <div className="flex items-center justify-between gap-2 border-t border-neutral-200 bg-neutral-50/70 px-5 py-3">
+                <span className="text-xs text-neutral-600">
                   Bloqueios atualizam imediatamente a Grade do Dia, Semana e Agendamento Rápido.
                 </span>
                 <button
                   type="button"
                   onClick={onClose}
                   disabled={isBusy}
-                  className="inline-flex h-9 items-center rounded-lg border border-[#C3E7EC] bg-white px-3.5 text-sm font-semibold text-[#263547] transition-colors hover:bg-[#E6F6F8] disabled:opacity-50"
+                  className="inline-flex h-9 items-center rounded-lg border border-neutral-200 bg-white px-3.5 text-sm font-semibold text-neutral-900 transition-colors hover:bg-primary-50 disabled:opacity-50"
                 >
                   Fechar
                 </button>

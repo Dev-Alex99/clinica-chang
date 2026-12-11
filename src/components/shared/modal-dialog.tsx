@@ -107,7 +107,7 @@ export function ModalDialog({
           event.stopPropagation();
         }
       }}
-      className={`m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] overflow-y-auto border bg-white text-[#263547] shadow-xl ${className}`}
+      className={`m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] overflow-y-auto border bg-white text-neutral-900 shadow-xl ${className}`}
     >
       {children}
     </dialog>

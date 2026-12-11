@@ -5,6 +5,7 @@ import type { FormEvent } from "react";
 import { ClinicaChangLogo } from "@/components/brand/clinica-chang-logo";
 import type { BiologicalSex, RaceColor } from "@/db/schema/enums";
 import { isValidCpf, stripNonDigits } from "@/lib/validators/br";
+import { formatCpfInput, formatPhoneInput, formatCepInput } from "./input-masks";
 
 const BRAZILIAN_UFS = [
   "AC",
@@ -128,32 +129,6 @@ const RACE_COLOR_OPTIONS: ReadonlyArray<{
   { value: "UNINFORMED", label: "Prefiro não informar" },
 ];
 
-function formatCpfInput(raw: string): string {
-  const digits = stripNonDigits(raw).slice(0, 11);
-  if (digits.length <= 3) return digits;
-  if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
-  if (digits.length <= 9) {
-    return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
-  }
-  return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
-}
-
-function formatPhoneInput(raw: string): string {
-  const digits = stripNonDigits(raw).slice(0, 11);
-  if (digits.length <= 2) return digits;
-  if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
-  if (digits.length <= 10) {
-    return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
-  }
-  return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
-}
-
-function formatCepInput(raw: string): string {
-  const digits = stripNonDigits(raw).slice(0, 8);
-  if (digits.length <= 5) return digits;
-  return `${digits.slice(0, 5)}-${digits.slice(5)}`;
-}
-
 function formatExpiryBahia(isoString: string): string {
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) {
@@ -174,9 +149,9 @@ function isBrazilianUf(value: string): value is BrazilianUf {
 }
 
 const inputBaseClass =
-  "w-full rounded-xl border border-[#c3e7ec] bg-white px-3.5 py-2.5 text-sm text-[#263547] placeholder:text-[#607b8c] transition-colors focus:border-[#1e7a84] focus:outline-none focus:ring-2 focus:ring-[#1e7a84]/20 disabled:cursor-not-allowed disabled:bg-[#f4fafb] disabled:text-[#607b8c]";
+  "w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-sm text-neutral-900 placeholder:text-neutral-600 transition-colors focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-600/20 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-600";
 
-const labelBaseClass = "mb-1.5 block text-sm font-semibold text-[#263547]";
+const labelBaseClass = "mb-1.5 block text-sm font-semibold text-neutral-900";
 
 const ONBOARDING_FIELD_ORDER: readonly string[] = [
   "fullName",
@@ -588,7 +563,7 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
   };
 
   return (
-    <main className="min-h-screen bg-[#f4fafb] px-4 py-6 text-[#263547] sm:py-10">
+    <main className="min-h-screen bg-neutral-50 px-4 py-6 text-neutral-900 sm:py-10">
       <div className="mx-auto max-w-lg">
         <header className="mb-6 flex flex-col items-center text-center">
           <ClinicaChangLogo variant="full" aquaAccent name={clinicName} />
@@ -597,14 +572,14 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
         {pageStatus === "validating" && (
           <section
             aria-busy="true"
-            className="rounded-2xl border border-[#c3e7ec] bg-white p-6 shadow-[0_8px_28px_rgba(38,53,71,0.06)] sm:p-8"
+            className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-[0_8px_28px_rgba(20,26,24,0.06)] sm:p-8"
           >
             <div className="flex flex-col items-center gap-3 py-8 text-center">
               <span
                 aria-hidden="true"
-                className="h-9 w-9 animate-spin rounded-full border-[3px] border-[#e6f6f8] border-t-[#1e7a84]"
+                className="h-9 w-9 animate-spin rounded-full border-[3px] border-neutral-100 border-t-primary-600"
               />
-              <p className="text-sm font-medium text-[#476072]">
+              <p className="text-sm font-medium text-neutral-600">
                 Validando seu link de pré-cadastro...
               </p>
             </div>
@@ -612,9 +587,9 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
         )}
 
         {pageStatus === "invalid" && (
-          <section className="rounded-2xl border border-[#c3e7ec] bg-white p-6 shadow-[0_8px_28px_rgba(38,53,71,0.06)] sm:p-8">
+          <section className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-[0_8px_28px_rgba(20,26,24,0.06)] sm:p-8">
             <div className="flex flex-col items-center text-center">
-              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#e6f6f8] text-[#1e7a84]">
+              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary-50 text-primary-700">
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"
@@ -630,13 +605,13 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
                   <line x1="12" y1="16" x2="12.01" y2="16" />
                 </svg>
               </div>
-              <h1 className="text-xl font-bold tracking-[-0.02em] text-[#263547]">
+              <h1 className="text-xl font-bold tracking-[-0.02em] text-neutral-900">
                 Link indisponível
               </h1>
-              <p className="mt-2 max-w-sm text-sm leading-relaxed text-[#476072]">
+              <p className="mt-2 max-w-sm text-sm leading-relaxed text-neutral-600">
                 {invalidMessage}
               </p>
-              <p className="mt-4 rounded-xl bg-[#f4fafb] px-4 py-3 text-xs leading-relaxed text-[#355163]">
+              <p className="mt-4 rounded-xl bg-neutral-50 px-4 py-3 text-xs leading-relaxed text-neutral-700">
                 Caso precise de um novo link, entre em contato com a recepção da clínica ou realize
                 o cadastro diretamente ao chegar.
               </p>
@@ -645,9 +620,9 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
         )}
 
         {pageStatus === "submitted" && (
-          <section className="rounded-2xl border border-[#c3e7ec] bg-white p-6 shadow-[0_8px_28px_rgba(38,53,71,0.06)] sm:p-8">
+          <section className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-[0_8px_28px_rgba(20,26,24,0.06)] sm:p-8">
             <div className="flex flex-col items-center text-center">
-              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-[#e6f6f8] text-[#1e7a84]">
+              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary-50 text-primary-700">
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"
@@ -661,18 +636,18 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
                   <polyline points="20 6 9 17 4 12" />
                 </svg>
               </div>
-              <h1 className="text-2xl font-bold tracking-[-0.02em] text-[#263547]">
+              <h1 className="text-2xl font-bold tracking-[-0.02em] text-neutral-900">
                 Pré-cadastro enviado!
               </h1>
-              <p className="mt-2.5 max-w-sm text-base leading-relaxed text-[#355163]">
+              <p className="mt-2.5 max-w-sm text-base leading-relaxed text-neutral-700">
                 Pré-cadastro enviado! Basta informar seu nome na recepção ao chegar.
               </p>
               {submissionNote !== null && (
-                <p className="mt-4 rounded-xl bg-[#f4fafb] px-4 py-3 text-xs leading-relaxed text-[#476072]">
+                <p className="mt-4 rounded-xl bg-neutral-50 px-4 py-3 text-xs leading-relaxed text-neutral-600">
                   {submissionNote}
                 </p>
               )}
-              <div className="mt-6 w-full border-t border-[#e6f6f8] pt-4 text-xs text-[#476072]">
+              <div className="mt-6 w-full border-t border-neutral-100 pt-4 text-xs text-neutral-600">
                 {clinicName} — Você já pode fechar esta página.
               </div>
             </div>
@@ -680,17 +655,17 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
         )}
 
         {pageStatus === "ready" && (
-          <section className="rounded-2xl border border-[#c3e7ec] bg-white p-5 shadow-[0_8px_28px_rgba(38,53,71,0.06)] sm:p-7">
-            <div className="mb-6 border-b border-[#e6f6f8] pb-5">
-              <h1 className="text-2xl font-bold tracking-[-0.025em] text-[#263547]">
+          <section className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-[0_8px_28px_rgba(20,26,24,0.06)] sm:p-7">
+            <div className="mb-6 border-b border-neutral-100 pb-5">
+              <h1 className="text-2xl font-bold tracking-[-0.025em] text-neutral-900">
                 Pré-cadastro do paciente
               </h1>
-              <p className="mt-1.5 text-sm leading-relaxed text-[#476072]">
+              <p className="mt-1.5 text-sm leading-relaxed text-neutral-600">
                 Preencha seus dados antes da consulta para agilizar seu atendimento na recepção da{" "}
-                <strong className="font-semibold text-[#263547]">{clinicName}</strong>.
+                <strong className="font-semibold text-neutral-900">{clinicName}</strong>.
               </p>
               {tokenData?.expiresAt !== undefined && (
-                <p className="mt-2 text-xs text-[#1e7a84] tabular-nums">
+                <p className="mt-2 text-xs text-primary-700 tabular-nums">
                   Link válido até {formatExpiryBahia(tokenData.expiresAt)} (horário de Salvador)
                 </p>
               )}
@@ -699,12 +674,12 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
             {formError !== null && (
               <div
                 role="alert"
-                className="mb-5 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-900"
+                className="mb-5 flex items-start gap-2.5 rounded-xl border border-danger-200 bg-danger-50 px-3.5 py-3 text-sm text-danger-900"
               >
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"
-                  className="mt-0.5 h-4 w-4 shrink-0 text-rose-700"
+                  className="mt-0.5 h-4 w-4 shrink-0 text-danger-700"
                   stroke="currentColor"
                   strokeWidth={2}
                   strokeLinecap="round"
@@ -722,11 +697,11 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
             <form onSubmit={handleSubmit} noValidate className="space-y-6">
               {/* Dados pessoais */}
               <fieldset className="space-y-4">
-                <legend className="text-base font-bold text-[#263547]">Dados pessoais</legend>
+                <legend className="text-base font-bold text-neutral-900">Dados pessoais</legend>
 
                 <div>
                   <label htmlFor="fullName" className={labelBaseClass}>
-                    Nome completo <span className="text-[#1e7a84]">*</span>
+                    Nome completo <span className="text-primary-700">*</span>
                   </label>
                   <input
                     id="fullName"
@@ -747,7 +722,7 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
                     className={inputBaseClass}
                   />
                   {fieldErrors.fullName !== undefined && (
-                    <p id="fullName-error" className="mt-1 text-xs font-medium text-rose-700">
+                    <p id="fullName-error" className="mt-1 text-xs font-medium text-danger-700">
                       {fieldErrors.fullName}
                     </p>
                   )}
@@ -795,7 +770,7 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
                       className={`${inputBaseClass} tabular-nums`}
                     />
                     {fieldErrors.cpf !== undefined && (
-                      <p id="cpf-error" className="mt-1 text-xs font-medium text-rose-700">
+                      <p id="cpf-error" className="mt-1 text-xs font-medium text-danger-700">
                         {fieldErrors.cpf}
                       </p>
                     )}
@@ -803,7 +778,7 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
 
                   <div>
                     <label htmlFor="birthDate" className={labelBaseClass}>
-                      Data de nascimento <span className="text-[#1e7a84]">*</span>
+                      Data de nascimento <span className="text-primary-700">*</span>
                     </label>
                     <input
                       id="birthDate"
@@ -823,7 +798,7 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
                       className={`${inputBaseClass} tabular-nums`}
                     />
                     {fieldErrors.birthDate !== undefined && (
-                      <p id="birthDate-error" className="mt-1 text-xs font-medium text-rose-700">
+                      <p id="birthDate-error" className="mt-1 text-xs font-medium text-danger-700">
                         {fieldErrors.birthDate}
                       </p>
                     )}
@@ -833,7 +808,7 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
                     <label htmlFor="biologicalSex" className={labelBaseClass}>
-                      Sexo biológico <span className="text-[#1e7a84]">*</span>
+                      Sexo biológico <span className="text-primary-700">*</span>
                     </label>
                     <select
                       id="biologicalSex"
@@ -860,7 +835,7 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
                     {fieldErrors.biologicalSex !== undefined && (
                       <p
                         id="biologicalSex-error"
-                        className="mt-1 text-xs font-medium text-rose-700"
+                        className="mt-1 text-xs font-medium text-danger-700"
                       >
                         {fieldErrors.biologicalSex}
                       </p>
@@ -892,10 +867,11 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
 
                 <div>
                   <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <label htmlFor="motherName" className="text-sm font-semibold text-[#263547]">
-                      Nome da mãe {!motherNameUnknown && <span className="text-[#1e7a84]">*</span>}
+                    <label htmlFor="motherName" className="text-sm font-semibold text-neutral-900">
+                      Nome da mãe{" "}
+                      {!motherNameUnknown && <span className="text-primary-700">*</span>}
                     </label>
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#355163] select-none">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-neutral-700 select-none">
                       <input
                         type="checkbox"
                         checked={motherNameUnknown}
@@ -907,7 +883,7 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
                           }
                           clearFieldError("motherName");
                         }}
-                        className="h-4 w-4 rounded border-[#c3e7ec] text-[#1e7a84] focus:ring-[#1e7a84]"
+                        className="h-4 w-4 rounded border-neutral-200 text-primary-700 focus:ring-primary-600"
                       />
                       <span>Não consta</span>
                     </label>
@@ -933,7 +909,7 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
                     className={inputBaseClass}
                   />
                   {fieldErrors.motherName !== undefined && (
-                    <p id="motherName-error" className="mt-1 text-xs font-medium text-rose-700">
+                    <p id="motherName-error" className="mt-1 text-xs font-medium text-danger-700">
                       {fieldErrors.motherName}
                     </p>
                   )}
@@ -942,14 +918,14 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
 
               {/* Responsável legal (automático para menores de 18 anos) */}
               {isMinor && (
-                <fieldset className="space-y-4 rounded-xl border border-[#9ed8df] bg-[#e6f6f8]/60 p-4">
-                  <legend className="px-1 text-sm font-bold text-[#263547]">
+                <fieldset className="space-y-4 rounded-xl border border-primary-300 bg-primary-50/60 p-4">
+                  <legend className="px-1 text-sm font-bold text-neutral-900">
                     Responsável legal (obrigatório para menores de 18 anos)
                   </legend>
 
                   <div>
                     <label htmlFor="guardianName" className={labelBaseClass}>
-                      Nome do responsável legal <span className="text-[#1e7a84]">*</span>
+                      Nome do responsável legal <span className="text-primary-700">*</span>
                     </label>
                     <input
                       id="guardianName"
@@ -969,7 +945,10 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
                       className={inputBaseClass}
                     />
                     {fieldErrors.guardianName !== undefined && (
-                      <p id="guardianName-error" className="mt-1 text-xs font-medium text-rose-700">
+                      <p
+                        id="guardianName-error"
+                        className="mt-1 text-xs font-medium text-danger-700"
+                      >
                         {fieldErrors.guardianName}
                       </p>
                     )}
@@ -978,7 +957,7 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                       <label htmlFor="guardianRelationship" className={labelBaseClass}>
-                        Vínculo / parentesco <span className="text-[#1e7a84]">*</span>
+                        Vínculo / parentesco <span className="text-primary-700">*</span>
                       </label>
                       <input
                         id="guardianRelationship"
@@ -1002,7 +981,7 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
                       {fieldErrors.guardianRelationship !== undefined && (
                         <p
                           id="guardianRelationship-error"
-                          className="mt-1 text-xs font-medium text-rose-700"
+                          className="mt-1 text-xs font-medium text-danger-700"
                         >
                           {fieldErrors.guardianRelationship}
                         </p>
@@ -1034,7 +1013,7 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
                       {fieldErrors.guardianCpf !== undefined && (
                         <p
                           id="guardianCpf-error"
-                          className="mt-1 text-xs font-medium text-rose-700"
+                          className="mt-1 text-xs font-medium text-danger-700"
                         >
                           {fieldErrors.guardianCpf}
                         </p>
@@ -1045,12 +1024,12 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
               )}
 
               {/* Contato */}
-              <fieldset className="space-y-4 border-t border-[#e6f6f8] pt-5">
-                <legend className="text-base font-bold text-[#263547]">Contato</legend>
+              <fieldset className="space-y-4 border-t border-neutral-100 pt-5">
+                <legend className="text-base font-bold text-neutral-900">Contato</legend>
 
                 <div>
                   <label htmlFor="phone" className={labelBaseClass}>
-                    Telefone / WhatsApp <span className="text-[#1e7a84]">*</span>
+                    Telefone / WhatsApp <span className="text-primary-700">*</span>
                   </label>
                   <input
                     id="phone"
@@ -1071,17 +1050,17 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
                     className={`${inputBaseClass} tabular-nums`}
                   />
                   {fieldErrors.phone !== undefined && (
-                    <p id="phone-error" className="mt-1 text-xs font-medium text-rose-700">
+                    <p id="phone-error" className="mt-1 text-xs font-medium text-danger-700">
                       {fieldErrors.phone}
                     </p>
                   )}
 
-                  <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[#355163] select-none">
+                  <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-neutral-700 select-none">
                     <input
                       type="checkbox"
                       checked={phoneIsWhatsapp}
                       onChange={(e) => setPhoneIsWhatsapp(e.target.checked)}
-                      className="h-4 w-4 rounded border-[#c3e7ec] text-[#1e7a84] focus:ring-[#1e7a84]"
+                      className="h-4 w-4 rounded border-neutral-200 text-primary-700 focus:ring-primary-600"
                     />
                     <span>Este número também recebe mensagens por WhatsApp</span>
                   </label>
@@ -1110,7 +1089,7 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
                     className={inputBaseClass}
                   />
                   {fieldErrors.email !== undefined && (
-                    <p id="email-error" className="mt-1 text-xs font-medium text-rose-700">
+                    <p id="email-error" className="mt-1 text-xs font-medium text-danger-700">
                       {fieldErrors.email}
                     </p>
                   )}
@@ -1118,8 +1097,8 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
               </fieldset>
 
               {/* Endereço */}
-              <fieldset className="space-y-4 border-t border-[#e6f6f8] pt-5">
-                <legend className="text-base font-bold text-[#263547]">Endereço</legend>
+              <fieldset className="space-y-4 border-t border-neutral-100 pt-5">
+                <legend className="text-base font-bold text-neutral-900">Endereço</legend>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
@@ -1153,12 +1132,12 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
                       {cepLookupState === "loading" && (
                         <span
                           aria-label="Buscando CEP"
-                          className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin rounded-full border-2 border-[#e6f6f8] border-t-[#1e7a84]"
+                          className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin rounded-full border-2 border-neutral-100 border-t-primary-600"
                         />
                       )}
                     </div>
                     {fieldErrors.addressCep !== undefined && (
-                      <p id="addressCep-error" className="mt-1 text-xs font-medium text-rose-700">
+                      <p id="addressCep-error" className="mt-1 text-xs font-medium text-danger-700">
                         {fieldErrors.addressCep}
                       </p>
                     )}
@@ -1168,7 +1147,7 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
                         role="status"
                         aria-live="polite"
                         className={`mt-1 text-xs ${
-                          cepLookupState === "found" ? "text-[#1e7a84]" : "text-[#476072]"
+                          cepLookupState === "found" ? "text-primary-700" : "text-neutral-600"
                         }`}
                       >
                         {cepLookupMessage}
@@ -1297,8 +1276,8 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
               </fieldset>
 
               {/* Contato de emergência e alergias */}
-              <fieldset className="space-y-4 border-t border-[#e6f6f8] pt-5">
-                <legend className="text-base font-bold text-[#263547]">
+              <fieldset className="space-y-4 border-t border-neutral-100 pt-5">
+                <legend className="text-base font-bold text-neutral-900">
                   Informações adicionais
                 </legend>
 
@@ -1345,7 +1324,7 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
                     {fieldErrors.emergencyContactPhone !== undefined && (
                       <p
                         id="emergencyContactPhone-error"
-                        className="mt-1 text-xs font-medium text-rose-700"
+                        className="mt-1 text-xs font-medium text-danger-700"
                       >
                         {fieldErrors.emergencyContactPhone}
                       </p>
@@ -1371,8 +1350,8 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
               </fieldset>
 
               {/* Consentimento LGPD */}
-              <div className="rounded-xl border border-[#c3e7ec] bg-[#f4fafb] p-4">
-                <label className="flex cursor-pointer items-start gap-3 text-xs leading-relaxed text-[#263547] select-none">
+              <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4">
+                <label className="flex cursor-pointer items-start gap-3 text-xs leading-relaxed text-neutral-900 select-none">
                   <input
                     id="lgpdConsent"
                     name="lgpdConsent"
@@ -1386,18 +1365,18 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
                       setLgpdConsent(e.target.checked);
                       clearFieldError("lgpdConsent");
                     }}
-                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-[#9ed8df] text-[#1e7a84] focus:ring-[#1e7a84]"
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-primary-300 text-primary-700 focus:ring-primary-600"
                   />
                   <span>
                     Autorizo o tratamento dos meus dados pessoais e de saúde pela{" "}
                     <strong className="font-semibold">{clinicName}</strong> exclusivamente para fins
                     de cadastro, agendamento e assistência clínica, em conformidade com a Lei Geral
                     de Proteção de Dados (LGPD — Lei nº 13.709/2018).{" "}
-                    <span className="font-semibold text-[#1e7a84]">*</span>
+                    <span className="font-semibold text-primary-700">*</span>
                   </span>
                 </label>
                 {fieldErrors.lgpdConsent !== undefined && (
-                  <p id="lgpdConsent-error" className="mt-2 text-xs font-medium text-rose-700">
+                  <p id="lgpdConsent-error" className="mt-2 text-xs font-medium text-danger-700">
                     {fieldErrors.lgpdConsent}
                   </p>
                 )}
@@ -1406,7 +1385,7 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#263547] px-5 py-3.5 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(38,53,71,0.18)] transition-colors hover:bg-[#1b2735] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1e7a84] disabled:cursor-not-allowed disabled:opacity-65"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary-600 px-5 py-3.5 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(20,26,24,0.18)] transition-colors hover:bg-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:opacity-65"
               >
                 {submitting && (
                   <span
@@ -1420,7 +1399,7 @@ export function OnboardingForm({ token, brandName }: OnboardingFormProps) {
           </section>
         )}
 
-        <footer className="mt-6 text-center text-xs text-[#476072]">
+        <footer className="mt-6 text-center text-xs text-neutral-600">
           Ambiente protegido · {clinicName}
         </footer>
       </div>

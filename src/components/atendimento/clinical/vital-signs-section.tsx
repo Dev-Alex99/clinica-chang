@@ -29,7 +29,7 @@ const PLACEHOLDERS: Readonly<Record<VitalSignCode, string>> = {
 };
 
 export const VITAL_INPUT_CLASS =
-  "w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1.5 text-xs tabular-nums text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50";
+  "w-full rounded-lg border border-neutral-200 px-2.5 py-1.5 text-xs tabular-nums text-neutral-900 focus:border-primary-600 focus:outline-none focus:ring-2 focus:ring-accent disabled:bg-neutral-50";
 
 export function parseOptionalInt(value: string): number | null {
   const trimmed = value.trim();
@@ -77,9 +77,11 @@ export const VitalSignsSection = memo(function VitalSignsSection({
   return (
     <div className="space-y-2" data-shortcut-target={VITALS_SHORTCUT_TARGET}>
       <div className="flex items-center justify-between">
-        <h4 className="text-xs font-bold uppercase tracking-wide text-[#1E7A84]">Sinais vitais</h4>
+        <h4 className="text-xs font-bold uppercase tracking-wide text-primary-700">
+          Sinais vitais
+        </h4>
         {bmi !== null && (
-          <span className="rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-2.5 py-0.5 text-xs font-semibold tabular-nums text-[#263547]">
+          <span className="rounded-full border border-primary-300 bg-primary-50 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-neutral-900">
             {`IMC: ${formatVitalNumber(bmi)} kg/m²`}
           </span>
         )}
@@ -94,7 +96,7 @@ export const VitalSignsSection = memo(function VitalSignsSection({
             <div key={code}>
               <label
                 htmlFor={inputId}
-                className="mb-1 block text-[11px] font-semibold text-[#263547]"
+                className="mb-1 block text-[11px] font-semibold text-neutral-900"
               >
                 {definition.labelPt}
               </label>

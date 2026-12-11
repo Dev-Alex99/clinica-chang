@@ -214,9 +214,9 @@ export const PRIORITY_LABELS: Readonly<Record<EncounterPriority, string>> = {
 };
 
 export const PRIORITY_BADGE_STYLES: Readonly<Record<EncounterPriority, string>> = {
-  URGENT: "bg-red-100 text-red-800 border-red-300",
-  PRIORITY_LEGAL: "bg-amber-100 text-amber-900 border-amber-300",
-  NORMAL: "bg-slate-100 text-slate-700 border-slate-200",
+  URGENT: "bg-danger-100 text-danger-800 border-danger-300",
+  PRIORITY_LEGAL: "bg-warning-100 text-warning-900 border-warning-300",
+  NORMAL: "bg-neutral-100 text-neutral-700 border-neutral-200",
 };
 
 export const ENCOUNTER_STATUS_LABELS: Readonly<Record<EncounterStatus, string>> = {
@@ -246,12 +246,12 @@ export const APPOINTMENT_STATUS_LABELS: Readonly<Record<AppointmentStatus, strin
 };
 
 export const APPOINTMENT_STATUS_STYLES: Readonly<Record<AppointmentStatus, string>> = {
-  SCHEDULED: "bg-sky-50 text-sky-800 border-sky-200",
-  CONFIRMED: "bg-teal-50 text-teal-800 border-teal-200",
-  CHECKED_IN: "bg-amber-50 text-amber-800 border-amber-200",
-  COMPLETED: "bg-emerald-50 text-emerald-800 border-emerald-200",
-  CANCELLED: "bg-slate-100 text-slate-600 border-slate-200",
-  NO_SHOW: "bg-red-50 text-red-700 border-red-200",
+  SCHEDULED: "bg-info-50 text-info-800 border-info-200",
+  CONFIRMED: "bg-primary-50 text-primary-800 border-primary-200",
+  CHECKED_IN: "bg-warning-50 text-warning-800 border-warning-200",
+  COMPLETED: "bg-success-50 text-success-800 border-success-200",
+  CANCELLED: "bg-neutral-100 text-neutral-600 border-neutral-200",
+  NO_SHOW: "bg-danger-50 text-danger-700 border-danger-200",
 };
 
 export const BIOLOGICAL_SEX_LABELS: Readonly<Record<BiologicalSex, string>> = {

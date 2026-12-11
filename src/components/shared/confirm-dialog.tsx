@@ -16,8 +16,8 @@ export interface ConfirmDialogProps {
 }
 
 const CONFIRM_TONE_CLASS = {
-  danger: "bg-red-700 hover:bg-red-800",
-  primary: "bg-[#1E7A84] hover:bg-[#176169]",
+  danger: "bg-danger-700 hover:bg-danger-800",
+  primary: "bg-primary-600 hover:bg-primary-700",
 } as const;
 
 export function ConfirmDialog({
@@ -34,18 +34,18 @@ export function ConfirmDialog({
     <ModalDialog
       labelledBy={titleId}
       onClose={onCancel}
-      className="max-w-md rounded-2xl border-[#C3E7EC] p-6"
+      className="max-w-md rounded-2xl border-neutral-200 p-6"
     >
-      <h2 id={titleId} className="text-lg font-bold text-[#263547]">
+      <h2 id={titleId} className="text-lg font-bold text-neutral-900">
         {title}
       </h2>
-      <p className="mt-2 text-sm text-[#263547]/85">{message}</p>
+      <p className="mt-2 text-sm text-neutral-900/85">{message}</p>
       <div className="mt-5 flex justify-end gap-2.5">
         <button
           type="button"
           data-autofocus
           onClick={onCancel}
-          className="min-h-10 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#263547] hover:bg-slate-50"
+          className="min-h-10 rounded-xl border border-neutral-300 bg-white px-4 py-2 text-sm font-semibold text-neutral-900 hover:bg-neutral-50"
         >
           Cancelar
         </button>
@@ -53,7 +53,7 @@ export function ConfirmDialog({
           <button
             type="button"
             onClick={secondaryAction.onSelect}
-            className="min-h-10 rounded-xl border border-[#1E7A84] bg-white px-4 py-2 text-sm font-semibold text-[#1E7A84] hover:bg-[#E6F6F8]"
+            className="min-h-10 rounded-xl border border-primary-600 bg-white px-4 py-2 text-sm font-semibold text-primary-700 hover:bg-primary-50"
           >
             {secondaryAction.label}
           </button>

@@ -1,0 +1,150 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+import { LoginForm } from "./login-form";
+
+const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+
+const loginBodySchema = z.object({ email: z.string(), password: z.string() }).passthrough();
+
+const SIGNED_IN = {
+  actor: { userId: "0193a1b2-0000-7000-8000-000000000001", roles: ["DOCTOR"] },
+  mustChangePassword: false,
+  mfaSetupRequired: false,
+  clinicSelectionRequired: false,
+};
+
+/** Fake of POST /api/auth/login that answers with `status`/`body` and records the bodies sent. */
+function stubLogin(status: number, body: unknown): { readonly bodies: unknown[] } {
+  const bodies: unknown[] = [];
+  vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
+    if (input !== "/api/auth/login" || init?.method !== "POST") {
+      return Response.json({ error: "not found" }, { status: 404 });
+    }
+    bodies.push(JSON.parse(String(init.body)));
+    return Response.json(body, { status });
+  });
+  return { bodies };
+}
+
+function emailField(): HTMLInputElement {
+  return screen.getByLabelText<HTMLInputElement>("E-mail");
+}
+
+function passwordField(): HTMLInputElement {
+  return screen.getByLabelText<HTMLInputElement>("Senha", { selector: "input" });
+}
+
+/** The text of the elements `aria-describedby` points at. */
+function describedText(element: HTMLElement): string {
+  return (element.getAttribute("aria-describedby") ?? "")
+    .split(" ")
+    .map((id) => (id === "" ? "" : (document.getElementById(id)?.textContent ?? "")))
+    .join(" ");
+}
+
+describe("LoginForm", () => {
+  beforeEach(() => {
+    router.push.mockClear();
+  });
+
+  it("asks for the e-mail with a generic placeholder, under the CuraDesk brand", () => {
+    render(<LoginForm platformName="CuraDesk" />);
+
+    expect(screen.getByRole("img", { name: "CuraDesk" })).not.toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: "Entrar" })).not.toBeNull();
+    const email = emailField();
+    expect(email.type).toBe("email");
+    expect(email.autocomplete).toBe("username");
+    expect(email.placeholder).toBe("seu.email@clinica.com.br");
+    expect(passwordField().type).toBe("password");
+    expect(document.body.textContent ?? "").not.toMatch(/chang|usuário/i);
+  });
+
+  it("shows and hides the password", async () => {
+    const user = userEvent.setup();
+    render(<LoginForm platformName="CuraDesk" />);
+
+    const toggle = screen.getByRole("button", { name: "Mostrar senha" });
+    await user.click(toggle);
+    expect(passwordField().type).toBe("text");
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    await user.click(screen.getByRole("button", { name: "Ocultar senha" }));
+    expect(passwordField().type).toBe("password");
+  });
+
+  it("ties a missing e-mail to its field and focuses it, without calling the server", async () => {
+    const user = userEvent.setup();
+    const { bodies } = stubLogin(200, SIGNED_IN);
+    render(<LoginForm platformName="CuraDesk" />);
+
+    await user.type(passwordField(), "segredo-forte");
+    await user.click(screen.getByRole("button", { name: "Entrar" }));
+
+    const email = emailField();
+    expect(email.getAttribute("aria-invalid")).toBe("true");
+    expect(describedText(email)).toContain("Informe seu e-mail.");
+    expect(document.activeElement).toBe(email);
+    expect(passwordField().getAttribute("aria-invalid")).toBeNull();
+    expect(bodies).toEqual([]);
+  });
+
+  it("ties a missing password to its field", async () => {
+    const user = userEvent.setup();
+    stubLogin(200, SIGNED_IN);
+    render(<LoginForm platformName="CuraDesk" />);
+
+    await user.type(emailField(), "pessoa@clinica.com.br");
+    await user.click(screen.getByRole("button", { name: "Entrar" }));
+
+    const password = passwordField();
+    expect(password.getAttribute("aria-invalid")).toBe("true");
+    expect(describedText(password)).toContain("Informe sua senha.");
+    expect(document.activeElement).toBe(password);
+  });
+
+  it("signs in with the e-mail and goes to the professional's home", async () => {
+    const user = userEvent.setup();
+    const { bodies } = stubLogin(200, SIGNED_IN);
+    render(<LoginForm platformName="CuraDesk" />);
+
+    await user.type(emailField(), "  Pessoa@Clinica.com.br ");
+    await user.type(passwordField(), "segredo-forte");
+    await user.click(screen.getByRole("button", { name: "Entrar" }));
+
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/atendimento"));
+    const sent = loginBodySchema.parse(bodies[0]);
+    expect(sent.email).toBe("Pessoa@Clinica.com.br");
+    expect(sent.password).toBe("segredo-forte");
+  });
+
+  it("announces wrong credentials and marks both fields", async () => {
+    const user = userEvent.setup();
+    stubLogin(401, { error: "Credenciais inválidas." });
+    render(<LoginForm platformName="CuraDesk" />);
+
+    await user.type(emailField(), "pessoa@clinica.com.br");
+    await user.type(passwordField(), "errada");
+    await user.click(screen.getByRole("button", { name: "Entrar" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("E-mail ou senha incorretos. Tente novamente.");
+    expect(emailField().getAttribute("aria-invalid")).toBe("true");
+    expect(passwordField().getAttribute("aria-invalid")).toBe("true");
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("asks for the second factor when the account has one", async () => {
+    const user = userEvent.setup();
+    stubLogin(401, { error: "Informe o código.", code: "MFA_REQUIRED" });
+    render(<LoginForm platformName="CuraDesk" />);
+
+    await user.type(emailField(), "pessoa@clinica.com.br");
+    await user.type(passwordField(), "segredo-forte");
+    await user.click(screen.getByRole("button", { name: "Entrar" }));
+
+    expect(await screen.findByRole("button", { name: "Verificar e entrar" })).not.toBeNull();
+  });
+});

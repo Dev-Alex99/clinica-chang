@@ -20,7 +20,7 @@ export function CopiedSectionsWarning({ sections }: CopiedSectionsWarningProps) 
     <div
       role="note"
       aria-labelledby="copied-sections-warning-title"
-      className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+      className="rounded-xl border border-warning-300 bg-warning-50 px-3 py-2 text-xs text-warning-900"
     >
       <p id="copied-sections-warning-title" className="font-semibold">
         Seções copiadas da última consulta sem revisão

@@ -197,10 +197,10 @@ export function PatientSearchPalette({ audience }: { readonly audience: PatientS
       labelledBy={TITLE_ID}
       onClose={close}
       dismissOnBackdrop
-      className="max-w-xl self-start rounded-2xl border-[#C3E7EC] p-4 sm:mt-[12vh]"
+      className="max-w-xl self-start rounded-2xl border-neutral-200 p-4 sm:mt-[12vh]"
     >
       <div data-shortcuts-dialog="patient-search">
-        <h2 id={TITLE_ID} className="mb-2 text-base font-bold text-[#263547]">
+        <h2 id={TITLE_ID} className="mb-2 text-base font-bold text-neutral-900">
           Buscar paciente
         </h2>
         <input
@@ -217,9 +217,9 @@ export function PatientSearchPalette({ audience }: { readonly audience: PatientS
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={handleKeyDown}
-          className="min-h-11 w-full rounded-lg border border-[#C3E7EC] px-3 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E7A84]"
+          className="min-h-11 w-full rounded-lg border border-neutral-200 px-3 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
         />
-        <p role="status" className="mt-2 text-xs text-[#263547]/70">
+        <p role="status" className="mt-2 text-xs text-neutral-900/70">
           {hint}
         </p>
         <ul
@@ -237,11 +237,11 @@ export function PatientSearchPalette({ audience }: { readonly audience: PatientS
               onMouseEnter={() => setActiveIndex(index)}
               onClick={() => void choose(result)}
               className={`flex cursor-pointer flex-wrap items-baseline justify-between gap-2 rounded-lg px-3 py-2 text-sm ${
-                index === activeIndex ? "bg-[#E6F6F8] text-[#1B2735]" : "text-[#263547]"
+                index === activeIndex ? "bg-primary-50 text-neutral-950" : "text-neutral-900"
               }`}
             >
               <span className="font-semibold">{displayName(result)}</span>
-              <span className="text-xs tabular-nums text-[#263547]/70">
+              <span className="text-xs tabular-nums text-neutral-900/70">
                 {formatAgeLabel(result.birthDate)} · CPF {maskCpf(result.cpf)}
               </span>
             </li>
