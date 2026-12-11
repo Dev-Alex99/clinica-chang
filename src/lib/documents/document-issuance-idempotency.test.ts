@@ -8,7 +8,7 @@ import { clinicalDocuments } from "@/db/schema";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { LocalFilesystemObjectStore } from "@/lib/storage/local-object-store";
-import { backendPid, waitUntilBlockedBehind } from "@/test/lock-waits";
+import { fulfilledValue, inScope, raceBehindLock } from "@/test/concurrency";
 import { doctorActor } from "@/test/test-actors";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { EncounterGraph, TestClinic, TestDatabases } from "@/test/test-clinic";
@@ -80,22 +80,17 @@ describe("POST /api/v1/documents idempotency (review I1)", () => {
   it("issues once when two requests with the same key arrive together", async () => {
     const encounterId = await newEncounter();
     const idempotencyKey = randomUUID();
-    let racers: Promise<unknown>[] = [];
+    const issue = () => issueCertificate(encounterId, idempotencyKey).then((document) => document.id);
 
-    await clinic.scope.run(async (tx) => {
-      await lockIssuanceRequest(tx, idempotencyKey);
-      racers = [1, 2].map(() =>
-        issueCertificate(encounterId, idempotencyKey).then(
-          (document) => document.id,
-          (error: unknown) => error,
-        ),
-      );
-      await waitUntilBlockedBehind(databases.owner, await backendPid(tx), 2);
+    const [a, b] = await raceBehindLock({
+      observer: databases.owner,
+      open: inScope(clinic.scope),
+      hold: (tx) => lockIssuanceRequest(tx, idempotencyKey),
+      racers: [issue, issue],
     });
-    const [a, b] = await Promise.all(racers);
 
-    expect(typeof a).toBe("string");
-    expect(b).toBe(a);
+    expect(typeof fulfilledValue(a)).toBe("string");
+    expect(fulfilledValue(b)).toBe(fulfilledValue(a));
     expect(await documentCount(encounterId)).toBe(1);
   });
 

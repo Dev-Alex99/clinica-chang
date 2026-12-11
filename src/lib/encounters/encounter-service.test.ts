@@ -14,6 +14,7 @@ import {
   specialties,
   users,
 } from "@/db/schema";
+import { lockEncounter } from "@/db/row-locks";
 import { generateUuidV7 } from "@/db/uuid";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
@@ -22,6 +23,7 @@ import { createTenantScope, LEGACY_CLINIC_ID } from "@/db/tenant-scope";
 import { listAuditLogs } from "@/lib/admin/audit-console-service";
 import { AUDIT_ACTION_OPTIONS } from "@/lib/audit/audit-actions";
 import { signMinimalClinicalRecord } from "@/test/clinical-record-fixtures";
+import { fulfilledValue, inScope, raceBehindLock, rejectionReason } from "@/test/concurrency";
 import {
   checkInEncounter,
   InvalidTransitionError,
@@ -444,31 +446,28 @@ describe("encounter-service integration tests (clinica_chang_test)", () => {
     );
     expect(enc.version).toBe(1);
 
-    // Concurrent race: Secretary 1 calls while Secretary 2 cancels using the same version=1
-    const [res1, res2] = await Promise.allSettled([
-      transitionEncounter(
-        legacyClinicScope(db),
-        secretary1Actor,
-        enc.id,
-        { targetStatus: "CALLED", version: 1 },
-        CLIENT_META,
-      ),
-      transitionEncounter(
-        legacyClinicScope(db),
-        secretary2Actor,
-        enc.id,
-        { targetStatus: "CANCELLED", version: 1 },
-        CLIENT_META,
-      ),
-    ]);
+    // Concurrent race: Secretary 1 calls while Secretary 2 cancels using the same version=1. Both
+    // queue on the encounter row, so the call wins and the cancel finds the version moved on.
+    const [res1, res2] = await raceBehindLock({
+      observer: db,
+      open: inScope(legacyClinicScope(db)),
+      hold: (tx) => lockEncounter(tx, enc.id),
+      racers: [
+        () =>
+          transitionEncounter(legacyClinicScope(db), secretary1Actor, enc.id, { targetStatus: "CALLED", version: 1 }, CLIENT_META),
+        () =>
+          transitionEncounter(
+            legacyClinicScope(db),
+            secretary2Actor,
+            enc.id,
+            { targetStatus: "CANCELLED", version: 1 },
+            CLIENT_META,
+          ),
+      ],
+    });
+    expect(fulfilledValue(res1)).toMatchObject({ status: "CALLED" });
 
-    const fulfilled = [res1, res2].filter((r) => r.status === "fulfilled");
-    const rejected = [res1, res2].filter((r) => r.status === "rejected");
-
-    expect(fulfilled).toHaveLength(1);
-    expect(rejected).toHaveLength(1);
-
-    const rejectedReason = rejected[0]?.reason;
+    const rejectedReason = rejectionReason(res2);
     expect(rejectedReason).toBeInstanceOf(OptimisticLockError);
     if (rejectedReason instanceof OptimisticLockError) {
       expect(rejectedReason.statusCode).toBe(409);

@@ -4,6 +4,8 @@ import { auditLogs, specialties } from "@/db/schema";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor, Role } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { lockClinicCatalog } from "@/db/row-locks";
+import { fulfilledValue, inScope, raceBehindLock, rejectionReason } from "@/test/concurrency";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import {
@@ -48,6 +50,23 @@ describe("specialties belong to one clinic (clinica_chang_app)", () => {
     await expect(
       createSpecialty(clinicA.scope, adminA, { ...input, name: "Clínica Médica" }, clientMeta),
     ).rejects.toBeInstanceOf(SpecialtyAlreadyExistsError);
+  });
+
+  it("answers 409 to the second of two racing creates of one name with different codes", async () => {
+    const name = `Especialidade Corrida ${Date.now()}`;
+
+    const [first, second] = await raceBehindLock({
+      observer: databases.owner,
+      open: inScope(clinicA.scope),
+      hold: (tx) => lockClinicCatalog(tx, "specialties"),
+      racers: [
+        () => createSpecialty(clinicA.scope, adminA, { name, code: "RACE_A", defaultDurationMinutes: 30 }, clientMeta),
+        () => createSpecialty(clinicA.scope, adminA, { name, code: "RACE_B", defaultDurationMinutes: 30 }, clientMeta),
+      ],
+    });
+
+    expect(fulfilledValue(first)).toMatchObject({ namePt: name });
+    expect(rejectionReason(second)).toBeInstanceOf(SpecialtyAlreadyExistsError);
   });
 
   it("answers NotFound for a specialty of another clinic and leaves it untouched", async () => {

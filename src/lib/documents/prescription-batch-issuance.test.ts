@@ -10,7 +10,7 @@ import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { LocalFilesystemObjectStore } from "@/lib/storage/local-object-store";
 import type { ImmutableObjectStore } from "@/lib/storage/object-store";
-import { backendPid, waitUntilBlockedBehind } from "@/test/lock-waits";
+import { fulfilledValue, inScope, raceBehindLock } from "@/test/concurrency";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import { DocumentEncounterNotFoundError } from "./document-errors";
@@ -368,23 +368,19 @@ describe("issuePrescriptions (grouped issuance, spec 03 D9)", () => {
     it("issues once when two requests with the same key arrive together", async () => {
       const target = await newConsultation();
       const idempotencyKey = randomUUID();
-      let racers: Promise<unknown>[] = [];
+      const issueBoth = () =>
+        issue(target, { idempotencyKey, items: [DIPYRONE, SERTRALINE] }).then((documents) => documents.map((document) => document.id));
 
-      await scope.run(async (tx) => {
+      const [a, b] = await raceBehindLock({
+        observer: databases.owner,
+        open: inScope(scope),
         // Holds the request's lock so both racers are queued before either can issue.
-        await lockIssuanceRequest(tx, idempotencyKey);
-        racers = [1, 2].map(() =>
-          issue(target, { idempotencyKey, items: [DIPYRONE, SERTRALINE] }).then(
-            (documents) => documents.map((document) => document.id),
-            (error: unknown) => error,
-          ),
-        );
-        await waitUntilBlockedBehind(databases.owner, await backendPid(tx), 2);
+        hold: (tx) => lockIssuanceRequest(tx, idempotencyKey),
+        racers: [issueBoth, issueBoth],
       });
-      const [a, b] = await Promise.all(racers);
 
-      expect(a).toHaveLength(2);
-      expect(b).toEqual(a);
+      expect(fulfilledValue(a)).toHaveLength(2);
+      expect(fulfilledValue(b)).toEqual(fulfilledValue(a));
       expect(await documentsOf(target.encounterId)).toHaveLength(2);
     });
 

@@ -4,6 +4,8 @@ import { auditLogs, rooms } from "@/db/schema";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor, Role } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { lockClinicCatalog } from "@/db/row-locks";
+import { fulfilledValue, inScope, raceBehindLock, rejectionReason } from "@/test/concurrency";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import { AdminResourceInUseError, RoomAlreadyExistsError, RoomNotFoundError } from "./clinic-catalog-errors";
@@ -102,6 +104,24 @@ describe("rooms belong to one clinic (clinica_chang_app)", () => {
       AdminResourceInUseError,
     );
     expect((await deleteRoom(clinicA.scope, adminA, roomId, clientMeta)).id).toBe(roomId);
+  });
+
+  it("answers 409 to the second of two racing creates of one name with different codes", async () => {
+    const name = `Sala Corrida ${Date.now()}`;
+
+    const [first, second] = await raceBehindLock({
+      observer: databases.owner,
+      open: inScope(clinicA.scope),
+      // What another create holds while it checks the name: the catalog lock.
+      hold: (tx) => lockClinicCatalog(tx, "rooms"),
+      racers: [
+        () => createRoom(clinicA.scope, adminA, { name, code: "RACE-A" }, clientMeta),
+        () => createRoom(clinicA.scope, adminA, { name: name.toUpperCase(), code: "RACE-B" }, clientMeta),
+      ],
+    });
+
+    expect(fulfilledValue(first)).toMatchObject({ namePt: name });
+    expect(rejectionReason(second)).toBeInstanceOf(RoomAlreadyExistsError);
   });
 
   it("keeps the reception out of room management and audits the refusal", async () => {

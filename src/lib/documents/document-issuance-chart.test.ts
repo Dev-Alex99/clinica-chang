@@ -9,7 +9,7 @@ import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { ChartAccessReasonRequiredError } from "@/lib/clinical/chart-access";
 import { LocalFilesystemObjectStore } from "@/lib/storage/local-object-store";
-import { backendPid, waitUntilBlockedBehind } from "@/test/lock-waits";
+import { inScope, raceBehindLock } from "@/test/concurrency";
 import { doctorActor } from "@/test/test-actors";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { EncounterGraph, TestClinic, TestDatabases } from "@/test/test-clinic";
@@ -61,17 +61,13 @@ describe("document issuance opens the chart in its own transaction (review N5)",
 
   /** Runs `issue` while another transaction hands the encounter to a colleague, then commits it. */
   async function issueWhileReassigned(encounterId: string, issue: () => Promise<unknown>): Promise<unknown> {
-    let outcome: Promise<unknown> = Promise.resolve(null);
-    await clinic.scope.run(async (tx) => {
-      await tx.update(encounters).set({ professionalId: colleagueProfessionalId }).where(eq(encounters.id, encounterId));
-      const holder = await backendPid(tx);
-      outcome = issue().then(
-        () => null,
-        (error: unknown) => error,
-      );
-      await waitUntilBlockedBehind(databases.owner, holder, 1);
+    const [outcome] = await raceBehindLock({
+      observer: databases.owner,
+      open: inScope(clinic.scope),
+      hold: (tx) => tx.update(encounters).set({ professionalId: colleagueProfessionalId }).where(eq(encounters.id, encounterId)),
+      racers: [issue],
     });
-    return outcome;
+    return outcome?.status === "rejected" ? outcome.reason : null;
   }
 
   async function documentCount(encounterId: string): Promise<number> {

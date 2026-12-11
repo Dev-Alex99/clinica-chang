@@ -16,7 +16,7 @@ export async function backendPid(tx: Pick<PlatformDb, "execute">): Promise<numbe
   return pid;
 }
 
-async function countBlockedBehind(observer: PlatformDb, holderPid: number): Promise<number> {
+export async function countBlockedBehind(observer: Pick<PlatformDb, "execute">, holderPid: number): Promise<number> {
   const result = await observer.execute<{ blocked: number }>(sql`
     WITH RECURSIVE blocked(pid) AS (
       SELECT activity.pid FROM pg_stat_activity activity
