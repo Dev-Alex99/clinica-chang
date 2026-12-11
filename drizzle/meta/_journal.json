@@ -299,8 +299,29 @@
     {
       "idx": 42,
       "version": "7",
-      "when": 1796957982522,
-      "tag": "0042_consent_reissued_from",
+      "when": 1796957826231,
+      "tag": "0042_encounter_triages",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796957826232,
+      "tag": "0043_specialty_default_follow_up_days",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796958000106,
+      "tag": "0044_clinical_record_copy_forward",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796958000107,
+      "tag": "0045_consent_reissued_from",
       "breakpoints": true
     }
   ]

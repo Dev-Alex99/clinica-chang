@@ -1,5 +1,5 @@
 {
-  "id": "5e56e1fc-01b2-4aa3-97b0-7c9ee9c5c84c",
+  "id": "8c5b9a1f-d838-41a5-8ad5-e357af1e0e4c",
   "prevId": "6c8c7393-ac48-4fcf-86e7-1f43efc25f53",
   "version": "7",
   "dialect": "postgresql",
@@ -118,6 +118,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'America/Bahia'"
+        },
+        "reception_pre_triage_enabled": {
+          "name": "reception_pre_triage_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
         },
         "created_at": {
           "name": "created_at",
@@ -4676,12 +4683,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "reissued_from_id": {
-          "name": "reissued_from_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4726,21 +4727,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "idx_consent_terms_reissued_from": {
-          "name": "idx_consent_terms_reissued_from",
-          "columns": [
-            {
-              "expression": "reissued_from_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -4752,21 +4738,6 @@
             "clinic_id"
           ],
           "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "fk_consent_terms_reissued_from_id": {
-          "name": "fk_consent_terms_reissued_from_id",
-          "tableFrom": "consent_terms",
-          "tableTo": "consent_terms",
-          "columnsFrom": [
-            "clinic_id",
-            "reissued_from_id"
-          ],
-          "columnsTo": [
-            "clinic_id",
             "id"
           ],
           "onDelete": "no action",
@@ -4825,14 +4796,6 @@
           "nullsNotDistinct": false,
           "columns": [
             "token_hash"
-          ]
-        },
-        "uq_consent_terms_clinic_id_id": {
-          "name": "uq_consent_terms_clinic_id_id",
-          "nullsNotDistinct": false,
-          "columns": [
-            "clinic_id",
-            "id"
           ]
         }
       },
@@ -7188,11 +7151,17 @@
           "primaryKey": false,
           "notNull": true
         },
+        "triage_id": {
+          "name": "triage_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "clinical_record_id": {
           "name": "clinical_record_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "code": {
           "name": "code",
@@ -7205,7 +7174,7 @@
           "name": "value",
           "type": "numeric(7, 2)",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "unit": {
           "name": "unit",
@@ -7279,6 +7248,27 @@
           "columns": [
             {
               "expression": "clinical_record_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_vital_sign_measurements_triage": {
+          "name": "idx_vital_sign_measurements_triage",
+          "columns": [
+            {
+              "expression": "clinic_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "triage_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -7362,6 +7352,21 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
+        "fk_vital_sign_measurements_triage_id": {
+          "name": "fk_vital_sign_measurements_triage_id",
+          "tableFrom": "vital_sign_measurements",
+          "tableTo": "encounter_triages",
+          "columnsFrom": [
+            "clinic_id",
+            "triage_id"
+          ],
+          "columnsTo": [
+            "clinic_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "fk_vital_sign_measurements_supersedes_id": {
           "name": "fk_vital_sign_measurements_supersedes_id",
           "tableFrom": "vital_sign_measurements",
@@ -7394,6 +7399,14 @@
         "chk_vital_sign_measurements_value_range": {
           "name": "chk_vital_sign_measurements_value_range",
           "value": "(\"code\" = 'BP_SYSTOLIC' AND \"value\" BETWEEN 30 AND 350) OR (\"code\" = 'BP_DIASTOLIC' AND \"value\" BETWEEN 20 AND 250) OR (\"code\" = 'HEART_RATE' AND \"value\" BETWEEN 20 AND 300) OR (\"code\" = 'RESPIRATORY_RATE' AND \"value\" BETWEEN 4 AND 80) OR (\"code\" = 'TEMPERATURE' AND \"value\" BETWEEN 30 AND 45) OR (\"code\" = 'SPO2' AND \"value\" BETWEEN 50 AND 100) OR (\"code\" = 'WEIGHT' AND \"value\" BETWEEN 0.2 AND 500) OR (\"code\" = 'HEIGHT' AND \"value\" BETWEEN 20 AND 300) OR (\"code\" = 'CAPILLARY_GLUCOSE' AND \"value\" BETWEEN 10 AND 1000) OR (\"code\" = 'HEAD_CIRCUMFERENCE' AND \"value\" BETWEEN 20 AND 70)"
+        },
+        "chk_vital_sign_measurements_retraction": {
+          "name": "chk_vital_sign_measurements_retraction",
+          "value": "\"vital_sign_measurements\".\"value\" IS NOT NULL OR \"vital_sign_measurements\".\"supersedes_id\" IS NOT NULL"
+        },
+        "chk_vital_sign_measurements_one_origin": {
+          "name": "chk_vital_sign_measurements_one_origin",
+          "value": "num_nonnulls(\"vital_sign_measurements\".\"triage_id\", \"vital_sign_measurements\".\"clinical_record_id\") = 1"
         }
       },
       "isRLSEnabled": false
@@ -7572,6 +7585,155 @@
         "chk_chart_access_grants_expiry": {
           "name": "chk_chart_access_grants_expiry",
           "value": "\"chart_access_grants\".\"expires_at\" > \"chart_access_grants\".\"granted_at\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.encounter_triages": {
+      "name": "encounter_triages",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "clinic_id": {
+          "name": "clinic_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "app_current_clinic_id()"
+        },
+        "encounter_id": {
+          "name": "encounter_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "patient_id": {
+          "name": "patient_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "chief_complaint": {
+          "name": "chief_complaint",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recorded_by_user_id": {
+          "name": "recorded_by_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recorded_at": {
+          "name": "recorded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "locked_at": {
+          "name": "locked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "encounter_triages_clinic_id_clinics_id_fk": {
+          "name": "encounter_triages_clinic_id_clinics_id_fk",
+          "tableFrom": "encounter_triages",
+          "tableTo": "clinics",
+          "columnsFrom": [
+            "clinic_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "encounter_triages_recorded_by_user_id_users_id_fk": {
+          "name": "encounter_triages_recorded_by_user_id_users_id_fk",
+          "tableFrom": "encounter_triages",
+          "tableTo": "users",
+          "columnsFrom": [
+            "recorded_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "fk_encounter_triages_encounter_id": {
+          "name": "fk_encounter_triages_encounter_id",
+          "tableFrom": "encounter_triages",
+          "tableTo": "encounters",
+          "columnsFrom": [
+            "clinic_id",
+            "encounter_id"
+          ],
+          "columnsTo": [
+            "clinic_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "fk_encounter_triages_patient_id": {
+          "name": "fk_encounter_triages_patient_id",
+          "tableFrom": "encounter_triages",
+          "tableTo": "patients",
+          "columnsFrom": [
+            "clinic_id",
+            "patient_id"
+          ],
+          "columnsTo": [
+            "clinic_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "uq_encounter_triages_clinic_id_id": {
+          "name": "uq_encounter_triages_clinic_id_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "clinic_id",
+            "id"
+          ]
+        },
+        "uq_encounter_triages_encounter": {
+          "name": "uq_encounter_triages_encounter",
+          "nullsNotDistinct": false,
+          "columns": [
+            "clinic_id",
+            "encounter_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "chk_encounter_triages_chief_complaint_length": {
+          "name": "chk_encounter_triages_chief_complaint_length",
+          "value": "char_length(btrim(\"encounter_triages\".\"chief_complaint\")) BETWEEN 1 AND 500"
         }
       },
       "isRLSEnabled": false
