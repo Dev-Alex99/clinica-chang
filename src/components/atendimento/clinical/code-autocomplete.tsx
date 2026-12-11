@@ -5,7 +5,8 @@ import { AutocompleteInput } from "@/components/shared/autocomplete-input";
 import type { AutocompleteSelection } from "@/components/shared/autocomplete-input";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { addCode, CODE_SYSTEM_LABELS, codeChips, removeCode } from "./clinical-codes";
-import type { ClinicalCodes, CodeSystem } from "./clinical-codes";
+import type { ClinicalCodes, CodeChip, CodeSystem } from "./clinical-codes";
+import type { PromoteCode } from "./promote-code";
 import type { ClinicalCodeOption } from "./types";
 
 /** Where `Alt+D` puts the focus. */
@@ -26,6 +27,8 @@ interface CodeAutocompleteProps {
   readonly codes: ClinicalCodes;
   readonly disabled: boolean;
   readonly onChange: (next: ClinicalCodes) => void;
+  /** "Adicionar aos problemas ativos" on each chip (and `Alt+Shift+P` on the focused chip). */
+  readonly onPromote?: PromoteCode | undefined;
 }
 
 function isClinicalCodeOption(item: unknown): item is ClinicalCodeOption {
@@ -63,8 +66,10 @@ async function searchSystem(system: CodeSystem, query: string, signal: AbortSign
  * (principal if there is none), `Shift+Enter` makes it the principal, `Backspace` in the empty
  * search removes the last chip and `Esc` closes the list.
  */
-export function CodeAutocomplete({ codes, disabled, onChange }: CodeAutocompleteProps) {
+export function CodeAutocomplete({ codes, disabled, onChange, onPromote }: CodeAutocompleteProps) {
   const [query, setQuery] = useState("");
+  const [promotingKey, setPromotingKey] = useState<string | null>(null);
+  const [promoteMessage, setPromoteMessage] = useState<string | null>(null);
   const [options, setOptions] = useState<readonly CodeOption[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const chips = codeChips(codes);
@@ -105,6 +110,17 @@ export function CodeAutocomplete({ codes, disabled, onChange }: CodeAutocomplete
     setOptions([]);
   }
 
+  async function promote(chip: CodeChip): Promise<void> {
+    const key = `${chip.system}:${chip.code}`;
+    if (onPromote === undefined || promotingKey !== null) {
+      return;
+    }
+    setPromotingKey(key);
+    setPromoteMessage(null);
+    setPromoteMessage(await onPromote(chip.system, chip.code));
+    setPromotingKey(null);
+  }
+
   return (
     <div>
       <span id={`${CODE_SEARCH_INPUT_ID}-label`} className="mb-1 block text-xs font-semibold text-[#263547]">
@@ -116,12 +132,35 @@ export function CodeAutocomplete({ codes, disabled, onChange }: CodeAutocomplete
           {chips.map((chip) => (
             <li
               key={`${chip.system}:${chip.code}`}
+              aria-label={`${CODE_SYSTEM_LABELS[chip.system]} ${chip.code}${chip.isPrimary ? " (principal)" : ""}`}
+              tabIndex={onPromote === undefined ? undefined : 0}
+              aria-keyshortcuts={onPromote === undefined ? undefined : "Alt+Shift+P"}
+              onKeyDown={(event) => {
+                if (event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey && event.code === "KeyP") {
+                  event.preventDefault();
+                  void promote(chip);
+                }
+              }}
               className="inline-flex items-center gap-1 rounded-full border border-[#9ED8DF] bg-[#E6F6F8] px-2 py-0.5 text-xs font-semibold text-[#263547]"
             >
               <span className="text-[10px] uppercase text-[#1E7A84]">{CODE_SYSTEM_LABELS[chip.system]}</span>
               <span className="font-mono text-[11px]">{chip.code}</span>
               {chip.isPrimary && (
                 <span className="rounded bg-[#263547] px-1 text-[10px] font-bold uppercase text-white">Principal</span>
+              )}
+              {onPromote !== undefined && (
+                <button
+                  type="button"
+                  aria-label={`Adicionar ${chip.code} aos problemas ativos`}
+                  title="Adicionar aos problemas ativos (Alt+Shift+P)"
+                  disabled={promotingKey !== null}
+                  onClick={() => {
+                    void promote(chip);
+                  }}
+                  className="rounded-full px-1 text-[10px] font-bold text-[#1E7A84] transition-colors hover:bg-[#9ED8DF]/40 hover:text-[#263547] disabled:opacity-50"
+                >
+                  {promotingKey === `${chip.system}:${chip.code}` ? "…" : "+ Problema"}
+                </button>
               )}
               {!disabled && (
                 <button
@@ -141,6 +180,9 @@ export function CodeAutocomplete({ codes, disabled, onChange }: CodeAutocomplete
       ) : (
         disabled && <p className="text-xs text-slate-500">Nenhum código registrado.</p>
       )}
+      <p role="status" className="mb-1 text-[11px] font-semibold text-[#1E7A84] empty:hidden">
+        {promoteMessage}
+      </p>
 
       {!disabled && (
         <>

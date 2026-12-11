@@ -23,6 +23,8 @@ interface EncounterHeaderProps {
   readonly encounter: EncounterWorkspaceData;
   readonly encounterStatus: EncounterStatus;
   readonly isSigned: boolean;
+  /** Bumped by the workspace after a change it made to the summary, such as a promoted problem. */
+  readonly summaryRefreshKey?: number;
   /** The always-reachable actions on the right of the patient's identity. */
   readonly children: ReactNode;
 }
@@ -31,13 +33,23 @@ interface EncounterHeaderProps {
  * Sticky bar with the patient's identity, the encounter's status, the actions, the alerts and the
  * patient summary (spec 03, D4), loaded in one request and again once the prontuário is signed.
  */
-export function EncounterHeader({ encounter, encounterStatus, isSigned, children }: EncounterHeaderProps) {
+export function EncounterHeader({
+  encounter,
+  encounterStatus,
+  isSigned,
+  summaryRefreshKey = 0,
+  children,
+}: EncounterHeaderProps) {
   const { patient } = encounter;
   const displayName = patient.socialName ?? patient.fullName;
   const formattedCpf = formatCpf(patient.cpf);
   const summaryId = useId();
   const [isSummaryOpen, setIsSummaryOpen] = useState(false);
-  const { state, reload } = usePatientSummary(patient.id, encounter.id, isSigned ? "signed" : "draft");
+  const { state, reload } = usePatientSummary(
+    patient.id,
+    encounter.id,
+    `${isSigned ? "signed" : "draft"}:${summaryRefreshKey}`,
+  );
   const summary = state.kind === "loaded" ? state.summary : null;
   const visit = summary?.visit ?? null;
 

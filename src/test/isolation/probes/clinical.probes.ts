@@ -23,6 +23,7 @@ import {
   updatePatientMedication,
 } from "@/lib/clinical/medications-service";
 import { getPatientSummary } from "@/lib/clinical/patient-summary-service";
+import { promoteRecordCodeToProblem } from "@/lib/clinical/promote-condition-service";
 import { listLatestVitalSigns } from "@/lib/clinical/vital-signs-service";
 import { PROBE_CLIENT_META as META } from "../service-probe";
 import type { ServiceProbe } from "../service-probe";
@@ -204,6 +205,19 @@ export const CLINICAL_PROBES: readonly ServiceProbe[] = [
     scenario: "records a condition for the other clinic's patient",
     expect: "notFound",
     run: (w) => createPatientCondition(w.scope, w.actors.doctor, w.target.patientId, { description: unique("Sonda") }, META),
+  },
+  {
+    operation: promoteRecordCodeToProblem,
+    scenario: "promotes a code of the other clinic's prontuário to an active problem",
+    expect: "notFound",
+    run: (w) =>
+      promoteRecordCodeToProblem(
+        w.scope,
+        w.actors.doctor,
+        w.target.clinicalRecordId,
+        { system: "CID10", code: "I10" },
+        META,
+      ),
   },
   {
     operation: updatePatientCondition,
