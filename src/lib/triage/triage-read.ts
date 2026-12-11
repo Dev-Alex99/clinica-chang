@@ -59,7 +59,8 @@ export async function selectCurrentTriageValues(
       ),
     );
   for (const row of rows) {
-    if (row.triageId === null) {
+    // A retraction (no value) leaves its code without a current value.
+    if (row.triageId === null || row.value === null) {
       continue;
     }
     const values = byTriage.get(row.triageId) ?? new Map<VitalSignCode, CurrentTriageMeasurement>();

@@ -466,7 +466,7 @@ Sinais vitais como mediciones codificadas (spec 03, D2; ver [ADR 0002](./adr/000
 | `triage_id` | `UUID` | `NULL`, `FK (clinic_id, triage_id) -> encounter_triages` | Triaje de origen (`source = TRIAGE`) |
 | `clinical_record_id` | `UUID` | `NULL`, `FK (clinic_id, clinical_record_id) -> clinical_records` | Prontuário firmado de origen (`source = CONSULTATION`). `CHECK chk_vital_sign_measurements_one_origin`: exactamente uno de `triage_id` y `clinical_record_id` |
 | `code` | `vital_sign_code` | `NOT NULL` | `BP_SYSTOLIC` (LOINC 8480-6, `mm[Hg]`), `BP_DIASTOLIC` (8462-4, `mm[Hg]`), `HEART_RATE` (8867-4, `/min`), `RESPIRATORY_RATE` (9279-1, `/min`), `TEMPERATURE` (8310-5, `Cel`), `SPO2` (59408-5, `%`), `WEIGHT` (29463-7, `kg`), `HEIGHT` (8302-2, `cm`), `CAPILLARY_GLUCOSE` (32016-8, `mg/dL`), `HEAD_CIRCUMFERENCE` (9843-4, `cm`) |
-| `value` | `NUMERIC(7,2)` | `NOT NULL`, `CHECK` de rango por código | Valor medido. Los rangos son los del Zod (`VITAL_SIGN_DEFINITIONS`) |
+| `value` | `NUMERIC(7,2)` | `NULL` solo en una retracción (`CHECK chk_vital_sign_measurements_retraction`: `value IS NOT NULL OR supersedes_id IS NOT NULL`), `CHECK` de rango por código | Valor medido. Los rangos son los del Zod (`VITAL_SIGN_DEFINITIONS`). Una retracción (valor borrado en el formulario de triaje) sustituye a la medición sin valor: el código queda sin valor vigente en esa triaje y las lecturas vuelven a la medición anterior |
 | `unit` | `VARCHAR(20)` | `NOT NULL` | Unidad UCUM del código |
 | `measured_at` | `TIMESTAMPTZ` | `NOT NULL` | Momento de la medición (en consulta, el de la firma) |
 | `source` | `vital_sign_source` | `NOT NULL` | `TRIAGE` o `CONSULTATION` |
@@ -493,7 +493,7 @@ Pré-triagem de recepción (spec 03, D3): una por atendimento, con el motivo de 
 | `recorded_at` / `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Registro y última edición |
 | `locked_at` | `TIMESTAMPTZ` | `NULL` | Lo fija `transitionEncounter` al pasar a `IN_PROGRESS`, en la misma transacción |
 
-- **Bloqueo**: editable solo con el atendimento `WAITING` o `CALLED` (el servicio responde `409 TRIAGE_LOCKED` después). El trigger `trg_encounter_triages_locked` rechaza todo `UPDATE` con `locked_at` fijado y todo `DELETE`, también al propietario. El rol de la app tiene `SELECT, INSERT, UPDATE`.
+- **Bloqueo**: editable solo con el atendimento `WAITING` o `CALLED` (el servicio responde `409 TRIAGE_LOCKED` después). Cada guardado bloquea primero la fila del atendimento (`SELECT … FOR UPDATE`), así que dos primeros guardados simultáneos se serializan (el segundo es una actualización) y un guardado que coincide con el inicio de la consulta recibe `409`. El trigger `trg_encounter_triages_locked` rechaza todo `UPDATE` con `locked_at` fijado y todo `DELETE`, también al propietario. El rol de la app tiene `SELECT, INSERT, UPDATE`.
 - **Valores**: nunca se editan; una corrección es una medición nueva con `supersedes_id`.
 - **Generalización**: la spec 04 la convertirá en `observations` solo con cambios de metadatos (catálogo de códigos, `value_text`, rango de referencia, `exam_order_id`).
 

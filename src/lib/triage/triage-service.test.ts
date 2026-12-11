@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { DatabaseError } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { auditLogs, clinics, encounterTriages, vitalSignMeasurements } from "@/db/schema";
+import { auditLogs, clinics, encounters, encounterTriages, vitalSignMeasurements } from "@/db/schema";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
@@ -195,5 +195,98 @@ describe("Reception pre-triage (spec 03, ticket 07)", () => {
     await expect(
       recordTriage(clinicB.scope, doctorActor(graphB), encounterId, { chiefComplaint: "Invasão" }, CLIENT_META),
     ).rejects.toBeInstanceOf(EncounterNotFoundError);
+  });
+
+  it("turns a first save that races another first save into an update, never a 500", async () => {
+    const encounterId = await newEncounter();
+
+    let racingSave: Promise<unknown> = Promise.resolve();
+    await databases.owner.transaction(async (tx) => {
+      // What another first save does, held open: lock the encounter and insert its triage.
+      await tx.select({ id: encounters.id }).from(encounters).where(eq(encounters.id, encounterId)).for("update");
+      await tx.insert(encounterTriages).values({
+        clinicId: clinic.clinicId,
+        encounterId,
+        patientId: graph.patientId,
+        chiefComplaint: "Febre",
+        recordedByUserId: secretary.userId,
+      });
+      racingSave = recordTriage(
+        clinic.scope,
+        doctor,
+        encounterId,
+        { chiefComplaint: "Febre alta", vitalSigns: { heartRate: 96 } },
+        CLIENT_META,
+      ).then(
+        (triage) => triage.chiefComplaint,
+        (error: unknown) => error,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+
+    expect(await racingSave).toBe("Febre alta");
+    expect(await auditActionsFor(encounterId)).toEqual(["TRIAGE_UPDATED"]);
+  });
+
+  it("answers 409 to a save that races the start of the consultation", async () => {
+    const encounterId = await newEncounter();
+    await recordTriage(clinic.scope, secretary, encounterId, { chiefComplaint: "Dor de garganta" }, CLIENT_META);
+
+    let racingSave: Promise<unknown> = Promise.resolve();
+    await databases.owner.transaction(async (tx) => {
+      // What transitionEncounter does on IN_PROGRESS, held open while reception saves.
+      await tx.update(encounters).set({ status: "IN_PROGRESS", startedAt: new Date() }).where(eq(encounters.id, encounterId));
+      await tx.update(encounterTriages).set({ lockedAt: new Date() }).where(eq(encounterTriages.encounterId, encounterId));
+      racingSave = recordTriage(
+        clinic.scope,
+        secretary,
+        encounterId,
+        { chiefComplaint: "Dor de garganta forte", vitalSigns: { temperatureC: 38.5 } },
+        CLIENT_META,
+      ).then(
+        () => "saved",
+        (error: unknown) => error,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+
+    expect(await racingSave).toBeInstanceOf(TriageLockedError);
+  });
+
+  it("removes a value cleared in the form with a retraction row, so the triage no longer shows it", async () => {
+    const encounterId = await newEncounter();
+    await recordTriage(
+      clinic.scope,
+      secretary,
+      encounterId,
+      { chiefComplaint: "Tontura", vitalSigns: { bpSystolic: 85, heartRate: 110 } },
+      CLIENT_META,
+    );
+
+    const updated = await recordTriage(
+      clinic.scope,
+      secretary,
+      encounterId,
+      { chiefComplaint: "Tontura", vitalSigns: { bpSystolic: 85 } },
+      CLIENT_META,
+    );
+
+    expect(updated.vitalSigns).toEqual({ bpSystolic: 85 });
+    expect(updated.flags).toEqual(["BP_LOW"]);
+    const heartRates = await databases.owner
+      .select({ id: vitalSignMeasurements.id, value: vitalSignMeasurements.value, supersedesId: vitalSignMeasurements.supersedesId })
+      .from(vitalSignMeasurements)
+      .where(and(eq(vitalSignMeasurements.encounterId, encounterId), eq(vitalSignMeasurements.code, "HEART_RATE")))
+      .orderBy(vitalSignMeasurements.createdAt);
+    expect(heartRates.map((row) => row.value)).toEqual([110, null]);
+    expect(heartRates[1]?.supersedesId).toBe(heartRates[0]?.id);
+    const row = (await listEncounters(clinic.scope, doctor)).find((item) => item.id === encounterId);
+    expect(row?.triage?.flags).toEqual(["BP_LOW"]);
+    // The summary falls back to the patient's previous heart rate (96, from the racing save above).
+    const summary = await getPatientSummary(clinic.scope, doctor, graph.patientId, { encounterId });
+    expect(summary.medical?.lastVitals.find((vital) => vital.code === "HEART_RATE")?.value).toBe(96);
+
+    const complaintOnly = await recordTriage(clinic.scope, secretary, encounterId, { chiefComplaint: "Tontura ao levantar" }, CLIENT_META);
+    expect(complaintOnly.vitalSigns).toEqual({ bpSystolic: 85 });
   });
 });

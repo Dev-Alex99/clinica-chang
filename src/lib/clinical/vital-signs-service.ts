@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, notExists } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, notExists } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { encounterTriages, patients, vitalSignMeasurements } from "@/db/schema";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
@@ -105,6 +105,8 @@ export async function selectLatestVitalSigns(tx: TenantTx, patientId: string): P
     .where(
       and(
         eq(vitalSignMeasurements.patientId, patientId),
+        // A retraction removes a triage value; the code falls back to the measurement before it.
+        isNotNull(vitalSignMeasurements.value),
         notExists(
           tx
             .select({ id: correction.id })
@@ -118,7 +120,13 @@ export async function selectLatestVitalSigns(tx: TenantTx, patientId: string): P
       desc(vitalSignMeasurements.measuredAt),
       desc(vitalSignMeasurements.createdAt),
     );
-  return rows.sort((a, b) => VITAL_SIGN_CODES.indexOf(a.code) - VITAL_SIGN_CODES.indexOf(b.code));
+  const latest: LatestVitalSign[] = [];
+  for (const row of rows) {
+    if (row.value !== null) {
+      latest.push({ ...row, value: row.value });
+    }
+  }
+  return latest.sort((a, b) => VITAL_SIGN_CODES.indexOf(a.code) - VITAL_SIGN_CODES.indexOf(b.code));
 }
 
 /**

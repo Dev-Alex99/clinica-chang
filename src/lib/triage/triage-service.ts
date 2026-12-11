@@ -13,10 +13,11 @@ import type { RequestClientMetadata } from "@/lib/auth/session";
 import { vitalValuesSchema } from "@/lib/clinical/clinical-schemas";
 import type { VitalFlag } from "@/lib/clinical/vital-flags";
 import { isUnderTwoYearsOld, VITAL_SIGN_CODES, VITAL_SIGN_DEFINITIONS } from "@/lib/clinical/vital-sign-codes";
-import type { VitalsField } from "@/lib/clinical/vital-sign-codes";
+import type { VitalSignCode, VitalsField } from "@/lib/clinical/vital-sign-codes";
 import { EncounterNotFoundError } from "@/lib/encounters/encounter-service";
 import { emitQueueNotification } from "@/lib/encounters/sse-hub";
 import { flagsOfTriageValues, selectCurrentTriageValues } from "./triage-read";
+import type { CurrentTriageValues } from "./triage-read";
 
 const uuidSchema = z.string().uuid("Identificador de atendimento inválido.");
 
@@ -74,6 +75,10 @@ export class TriageLockedError extends Error {
   }
 }
 
+function previousValueOf(current: CurrentTriageValues | undefined, code: VitalSignCode): number | null {
+  return current?.get(code)?.value ?? null;
+}
+
 const RECEPTION_DISABLED_MESSAGE = "A triagem pela recepção está desativada nesta clínica.";
 
 function actorRoleOf(actor: AuthActor): string {
@@ -104,8 +109,13 @@ async function authorizeTriage(tx: TenantTx, actor: AuthActor, action: Action): 
   }
 }
 
-async function loadTriageEncounter(tx: TenantTx, encounterId: string) {
-  const [encounter] = await tx
+/**
+ * The encounter a triage belongs to. `forUpdate` locks its row until the transaction ends: saves
+ * of the same triage, and its start (`transitionEncounter` updates the row), then run one after
+ * the other, so a save sees the triage and the status the previous one committed.
+ */
+async function loadTriageEncounter(tx: TenantTx, encounterId: string, forUpdate = false) {
+  const query = tx
     .select({
       id: encounters.id,
       patientId: encounters.patientId,
@@ -121,6 +131,7 @@ async function loadTriageEncounter(tx: TenantTx, encounterId: string) {
     .innerJoin(patients, eq(encounters.patientId, patients.id))
     .where(eq(encounters.id, encounterId))
     .limit(1);
+  const [encounter] = await (forUpdate ? query.for("update", { of: encounters }) : query);
   if (encounter === undefined) {
     throw new EncounterNotFoundError(encounterId);
   }
@@ -223,13 +234,14 @@ export async function recordTriage(
   const now = new Date();
 
   return scope.run(async (tx) => {
+    // Lock first, then read: a concurrent first save becomes an update, a concurrent start a 409.
+    const encounter = await loadTriageEncounter(tx, encounterId, true);
     const [existing] = await tx
       .select({ id: encounterTriages.id, lockedAt: encounterTriages.lockedAt })
       .from(encounterTriages)
       .where(eq(encounterTriages.encounterId, encounterId))
       .limit(1);
     await authorizeTriage(tx, actor, existing === undefined ? "create" : "update");
-    const encounter = await loadTriageEncounter(tx, encounterId);
     if ((encounter.status !== "WAITING" && encounter.status !== "CALLED") || (existing !== undefined && existing.lockedAt !== null)) {
       throw new TriageLockedError(encounterId);
     }
@@ -260,15 +272,17 @@ export async function recordTriage(
     }
 
     const current = (await selectCurrentTriageValues(tx, [triageId])).get(triageId);
-    const vitals = input.vitalSigns ?? {};
+    // `vitalSigns` is the whole form: a value left out of it was cleared. Without it, none changes.
+    const vitals = input.vitalSigns;
     const rows = [];
     for (const code of VITAL_SIGN_CODES) {
       const definition = VITAL_SIGN_DEFINITIONS[code];
-      const value = vitals[definition.field];
+      const value = vitals === undefined ? previousValueOf(current, code) : (vitals[definition.field] ?? null);
       const previous = current?.get(code);
-      if (value === null || value === undefined || previous?.value === value) {
+      if (value === (previous?.value ?? null)) {
         continue;
       }
+      // A cleared value is a retraction: a row without value that supersedes the measured one.
       rows.push({
         patientId: encounter.patientId,
         encounterId,
@@ -298,7 +312,8 @@ export async function recordTriage(
       metadata: {
         encounterId,
         measurementCount: rows.length,
-        correctionCount: rows.filter((row) => row.supersedesId !== null).length,
+        correctionCount: rows.filter((row) => row.supersedesId !== null && row.value !== null).length,
+        removedCount: rows.filter((row) => row.value === null).length,
       },
     });
     await emitQueueNotification(tx, {

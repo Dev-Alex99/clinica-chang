@@ -43,7 +43,11 @@ export const vitalSignMeasurements = pgTable(
     /** The prontuário whose signature wrote it (`source = CONSULTATION`). */
     clinicalRecordId: uuid("clinical_record_id"),
     code: vitalSignCodeEnum("code").notNull(),
-    value: numeric("value", { precision: 7, scale: 2, mode: "number" }).notNull(),
+    /**
+     * `NULL` only in a retraction: a row that supersedes a value removed from the triage form, so the
+     * code has no current value there (append-only, auditable).
+     */
+    value: numeric("value", { precision: 7, scale: 2, mode: "number" }),
     unit: varchar("unit", { length: 20 }).notNull(),
     measuredAt: timestamp("measured_at", { withTimezone: true, mode: "date" }).notNull(),
     source: vitalSignSourceEnum("source").notNull(),
@@ -81,6 +85,10 @@ export const vitalSignMeasurements = pgTable(
       foreignColumns: [table.clinicId, table.id],
     }),
     check("chk_vital_sign_measurements_value_range", VALUE_RANGE_CHECK),
+    check(
+      "chk_vital_sign_measurements_retraction",
+      sql`${table.value} IS NOT NULL OR ${table.supersedesId} IS NOT NULL`,
+    ),
     check(
       "chk_vital_sign_measurements_one_origin",
       sql`num_nonnulls(${table.triageId}, ${table.clinicalRecordId}) = 1`,

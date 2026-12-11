@@ -14,6 +14,7 @@ CREATE TABLE "encounter_triages" (
 );
 --> statement-breakpoint
 ALTER TABLE "vital_sign_measurements" ALTER COLUMN "clinical_record_id" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "vital_sign_measurements" ALTER COLUMN "value" DROP NOT NULL;--> statement-breakpoint
 ALTER TABLE "clinics" ADD COLUMN "reception_pre_triage_enabled" boolean DEFAULT true NOT NULL;--> statement-breakpoint
 ALTER TABLE "vital_sign_measurements" ADD COLUMN "triage_id" uuid;--> statement-breakpoint
 ALTER TABLE "encounter_triages" ADD CONSTRAINT "encounter_triages_clinic_id_clinics_id_fk" FOREIGN KEY ("clinic_id") REFERENCES "public"."clinics"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
@@ -22,6 +23,7 @@ ALTER TABLE "encounter_triages" ADD CONSTRAINT "fk_encounter_triages_encounter_i
 ALTER TABLE "encounter_triages" ADD CONSTRAINT "fk_encounter_triages_patient_id" FOREIGN KEY ("clinic_id","patient_id") REFERENCES "public"."patients"("clinic_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "vital_sign_measurements" ADD CONSTRAINT "fk_vital_sign_measurements_triage_id" FOREIGN KEY ("clinic_id","triage_id") REFERENCES "public"."encounter_triages"("clinic_id","id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "idx_vital_sign_measurements_triage" ON "vital_sign_measurements" USING btree ("clinic_id","triage_id");--> statement-breakpoint
+ALTER TABLE "vital_sign_measurements" ADD CONSTRAINT "chk_vital_sign_measurements_retraction" CHECK ("vital_sign_measurements"."value" IS NOT NULL OR "vital_sign_measurements"."supersedes_id" IS NOT NULL);--> statement-breakpoint
 ALTER TABLE "vital_sign_measurements" ADD CONSTRAINT "chk_vital_sign_measurements_one_origin" CHECK (num_nonnulls("vital_sign_measurements"."triage_id", "vital_sign_measurements"."clinical_record_id") = 1);--> statement-breakpoint
 
 -- Custom SQL (spec 03, ticket 07): a clinic table like any other, with the canonical policies.

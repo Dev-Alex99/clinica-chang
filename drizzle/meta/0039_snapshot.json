@@ -1,5 +1,5 @@
 {
-  "id": "ff579c70-8666-44bc-ae2d-540bd3279d63",
+  "id": "8c5b9a1f-d838-41a5-8ad5-e357af1e0e4c",
   "prevId": "82da0be3-9ea6-4690-a6fa-fcd59556551d",
   "version": "7",
   "dialect": "postgresql",
@@ -7239,7 +7239,7 @@
           "name": "value",
           "type": "numeric(7, 2)",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "unit": {
           "name": "unit",
@@ -7464,6 +7464,10 @@
         "chk_vital_sign_measurements_value_range": {
           "name": "chk_vital_sign_measurements_value_range",
           "value": "(\"code\" = 'BP_SYSTOLIC' AND \"value\" BETWEEN 30 AND 350) OR (\"code\" = 'BP_DIASTOLIC' AND \"value\" BETWEEN 20 AND 250) OR (\"code\" = 'HEART_RATE' AND \"value\" BETWEEN 20 AND 300) OR (\"code\" = 'RESPIRATORY_RATE' AND \"value\" BETWEEN 4 AND 80) OR (\"code\" = 'TEMPERATURE' AND \"value\" BETWEEN 30 AND 45) OR (\"code\" = 'SPO2' AND \"value\" BETWEEN 50 AND 100) OR (\"code\" = 'WEIGHT' AND \"value\" BETWEEN 0.2 AND 500) OR (\"code\" = 'HEIGHT' AND \"value\" BETWEEN 20 AND 300) OR (\"code\" = 'CAPILLARY_GLUCOSE' AND \"value\" BETWEEN 10 AND 1000) OR (\"code\" = 'HEAD_CIRCUMFERENCE' AND \"value\" BETWEEN 20 AND 70)"
+        },
+        "chk_vital_sign_measurements_retraction": {
+          "name": "chk_vital_sign_measurements_retraction",
+          "value": "\"vital_sign_measurements\".\"value\" IS NOT NULL OR \"vital_sign_measurements\".\"supersedes_id\" IS NOT NULL"
         },
         "chk_vital_sign_measurements_one_origin": {
           "name": "chk_vital_sign_measurements_one_origin",

@@ -25,7 +25,7 @@ function savedTriage(body: unknown) {
   };
 }
 
-function fakeTriageApi(asksHeadCircumference: boolean) {
+function fakeTriageApi(asksHeadCircumference: boolean, existing: unknown = null) {
   const puts: unknown[] = [];
   const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
     if (String(input) !== TRIAGE_URL) {
@@ -36,7 +36,7 @@ function fakeTriageApi(asksHeadCircumference: boolean) {
       puts.push(body);
       return jsonResponse({ data: savedTriage(init.body) });
     }
-    return jsonResponse({ data: { triage: null, asksHeadCircumference } });
+    return jsonResponse({ data: { triage: existing, asksHeadCircumference } });
   });
   vi.stubGlobal("fetch", fetchMock);
   return puts;
@@ -91,5 +91,21 @@ describe("TriageFormDialog (spec 03, D3)", () => {
 
     expect(await screen.findByText("SpO2 (%): informe um número inteiro entre 50 e 100.")).toBeDefined();
     expect(puts).toEqual([]);
+  });
+
+  it("sends the whole form, so a value cleared from a saved triage is removed", async () => {
+    const puts = fakeTriageApi(false, {
+      ...savedTriage(JSON.stringify({ vitalSigns: { bpSystolic: 120, heartRate: 80 } })),
+      chiefComplaint: "Cefaleia",
+    });
+    const user = userEvent.setup();
+    render(<TriageFormDialog encounterId={ENCOUNTER_ID} patientDisplayName="Ana" onClose={vi.fn()} onSaved={vi.fn()} />);
+
+    const heartRate = screen.getByRole("textbox", { name: "FC (bpm)" });
+    await vi.waitFor(() => expect(heartRate).toHaveProperty("value", "80"));
+    await user.clear(heartRate);
+    await user.keyboard("{Control>}{Enter}{/Control}");
+
+    await vi.waitFor(() => expect(puts).toEqual([{ chiefComplaint: "Cefaleia", vitalSigns: { bpSystolic: 120 } }]));
   });
 });
