@@ -1,10 +1,11 @@
 import { and, eq, inArray, isNull, notExists } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { encounterTriages, users, vitalSignMeasurements } from "@/db/schema";
+import { encounterTriages, observations, users } from "@/db/schema";
 import type { LockedEncounter } from "@/db/row-locks";
 import type { TenantTx } from "@/db/tenant-scope";
 import { vitalFlagsOf } from "@/lib/clinical/vital-flags";
 import type { VitalFlag } from "@/lib/clinical/vital-flags";
+import { isVitalSignCode } from "@/lib/clinical/vital-sign-codes";
 import type { VitalSignCode } from "@/lib/clinical/vital-sign-codes";
 
 /** First line of the chief complaint as a queue row shows it. */
@@ -42,26 +43,26 @@ export async function selectCurrentTriageValues(
   if (triageIds.length === 0) {
     return byTriage;
   }
-  const correction = alias(vitalSignMeasurements, "correction");
+  const correction = alias(observations, "correction");
   const rows = await tx
     .select({
-      id: vitalSignMeasurements.id,
-      triageId: vitalSignMeasurements.triageId,
-      code: vitalSignMeasurements.code,
-      value: vitalSignMeasurements.value,
+      id: observations.id,
+      triageId: observations.triageId,
+      code: observations.code,
+      value: observations.value,
     })
-    .from(vitalSignMeasurements)
+    .from(observations)
     .where(
       and(
-        inArray(vitalSignMeasurements.triageId, [...triageIds]),
+        inArray(observations.triageId, [...triageIds]),
         notExists(
-          tx.select({ id: correction.id }).from(correction).where(eq(correction.supersedesId, vitalSignMeasurements.id)),
+          tx.select({ id: correction.id }).from(correction).where(eq(correction.supersedesId, observations.id)),
         ),
       ),
     );
   for (const row of rows) {
     // A retraction (no value) leaves its code without a current value.
-    if (row.triageId === null || row.value === null) {
+    if (row.triageId === null || row.value === null || !isVitalSignCode(row.code)) {
       continue;
     }
     const values = byTriage.get(row.triageId) ?? new Map<VitalSignCode, CurrentTriageMeasurement>();

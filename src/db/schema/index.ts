@@ -14,6 +14,6 @@ export * from "./allergy-reports";
 export * from "./tv-pairing";
 export * from "./invitations";
 export * from "./triage";
-export * from "./vital-signs";
+export * from "./observations";
 export * from "./chart-access";
 export * from "./document-issuance";

@@ -264,6 +264,8 @@ export const examOrders = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
+    // Parent of observations.exam_order_id (spec 04, D2).
+    unique("uq_exam_orders_clinic_id_id").on(table.clinicId, table.id),
     foreignKey({
       name: "fk_exam_orders_patient_id",
       columns: [table.clinicId, table.patientId],

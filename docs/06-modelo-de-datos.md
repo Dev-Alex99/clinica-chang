@@ -14,7 +14,7 @@ Este documento define el modelo entidad-relación (MER), el esquema físico en *
    - **CFM (Res. nº 1.821/2007 y Lei nº 13.787/2018)**: Retención mínima de **20 años** e inmutabilidad estricta del prontuário médico tras la firma (`SIGNED`), permitiendo únicamente correcciones *append-only* mediante `clinical_record_addendums`.
    - **CRP (Res. CFP nº 001/2009 y nº 006/2019)**: Aislamiento físico y lógico de `psychology_records` con acceso restringido exclusivamente a profesionales de Psicología autorizados y cifrado adicional a nivel de aplicación.
    - **LGPD (Lei nº 13.709/2018, Art. 11 y Art. 37)**: Registro inmutable de accesos y mutaciones sobre datos sensibles de salud (`audit_logs`).
-5. **Multi-clínica (tenencia por `clinic_id`)**: la plataforma sirve a varias clínicas (ADR [0001](./adr/0001-multi-tenancy-por-pertenencia-y-rls-transaccional.md), spec 02). Cada tabla de datos de una clínica lleva `clinic_id NOT NULL` hacia `clinics(id)` y RLS con la política *restrictive* `tenant_isolation`, que compara `clinic_id` con `app_current_clinic_id()` (el ajuste de transacción `app.clinic_id` que abre `TenantScope`). Solo son globales `clinics`, las tablas de identidad (`users`, `sessions`, `user_mfa_recovery_codes`), los catálogos (`cid10_codes`, `ciap2_codes`), `rate_limit_counters` y `tv_pairing_requests`. `audit_logs` es mixta: `clinic_id` anulable, `NULL` = evento de plataforma. Ver §3.0.
+5. **Multi-clínica (tenencia por `clinic_id`)**: la plataforma sirve a varias clínicas (ADR [0001](./adr/0001-multi-tenancy-por-pertenencia-y-rls-transaccional.md), spec 02). Cada tabla de datos de una clínica lleva `clinic_id NOT NULL` hacia `clinics(id)` y RLS con la política *restrictive* `tenant_isolation`, que compara `clinic_id` con `app_current_clinic_id()` (el ajuste de transacción `app.clinic_id` que abre `TenantScope`). Solo son globales `clinics`, las tablas de identidad (`users`, `sessions`, `user_mfa_recovery_codes`), los catálogos (`cid10_codes`, `ciap2_codes`, `observation_codes`, `observation_code_reference_ranges`), `rate_limit_counters` y `tv_pairing_requests`. `audit_logs` es mixta: `clinic_id` anulable, `NULL` = evento de plataforma. Ver §3.0.
 6. **Extensibilidad sin Facturación en MVP**: El MVP no incluye módulos financieros ni pagos; sin embargo, `appointments` y `encounters` actúan como anclas limpias a las que en fases futuras podrán vincularse tablas de `health_insurances`, `price_tables` o `invoices` sin refactorizar el núcleo clínico.
 
 ---
@@ -92,7 +92,7 @@ Una fila por clínica de la plataforma. Tabla global (sin `clinic_id`); su propi
 - Se declara con el helper `tenantColumn()` (`src/db/schema/tenancy.ts`): `UUID NOT NULL DEFAULT app_current_clinic_id() REFERENCES clinics(id)`.
 - **Fase *expand*** (migraciones `0019`/`0020`, ya superada): el default era `COALESCE(app_current_clinic_id(), LEGACY_CLINIC_ID)` y la política `tenant_isolation` estaba en **modo legado** (`app_current_clinic_id() IS NULL OR clinic_id = app_current_clinic_id()`), para que el código aún sin `TenantScope` siguiera funcionando en la clínica nº 1.
 - **Fase *contract*** (migraciones `0031`/`0032`, spec 02 ticket 09): el default es solo `app_current_clinic_id()` y la política es estricta, `clinic_id = (SELECT app_current_clinic_id())`. Sin scope, cada tabla de clínica devuelve cero filas; un INSERT sin scope falla (por la política con el rol de la app, por `NOT NULL` con el propietario). Todas las tablas con RLS (las de clínica, las de psicología, `audit_logs` y `clinics`) tienen además `FORCE ROW LEVEL SECURITY`, así que tampoco el propietario de la tabla se salta la RLS. Solo un superusuario o un rol `BYPASSRLS` la salta: el rol de migraciones (en el despliegue Docker es el superusuario de la imagen de PostgreSQL) y las funciones `SECURITY DEFINER` que le pertenecen (los localizadores, `list_user_clinics`, `psychology_record_ownership`). **Requisito de despliegue:** el rol propietario debe ser superusuario o tener `BYPASSRLS`; si no, los localizadores no encontrarían ningún token.
-- **FK compuestas** (`0031`): toda FK entre dos tablas de clínica es `(clinic_id, x_id) -> padre(clinic_id, id)`, con `UNIQUE (clinic_id, id)` en cada padre (`uq_<tabla>_clinic_id_id`). Una fila no puede apuntar a una fila de otra clínica, ni siquiera escrita por el propietario sin RLS. Las FK hacia identidad (`users`) y catálogos (`cid10_codes`, `ciap2_codes`) siguen siendo simples. Se crearon `NOT VALID` y se validaron en la misma migración, sin reescribir filas (no se disparan los triggers de inmutabilidad).
+- **FK compuestas** (`0031`): toda FK entre dos tablas de clínica es `(clinic_id, x_id) -> padre(clinic_id, id)`, con `UNIQUE (clinic_id, id)` en cada padre (`uq_<tabla>_clinic_id_id`). Una fila no puede apuntar a una fila de otra clínica, ni siquiera escrita por el propietario sin RLS. Las FK hacia identidad (`users`) y catálogos (`cid10_codes`, `ciap2_codes`, `observation_codes`) siguen siendo simples. Se crearon `NOT VALID` y se validaron en la misma migración, sin reescribir filas (no se disparan los triggers de inmutabilidad).
 - Toda tabla nueva de clínica usa `tenantColumn()`, declara sus FK hacia otras tablas de clínica como compuestas y llama a `CALL enable_tenant_isolation('<tabla>')` en su migración. El test de clasificación (`src/db/__tests__/tenancy-classification.ddl.test.ts`) falla si una tabla de `public` no está en la lista de globales y le falta la columna, el default, la RLS forzada o las políticas canónicas, o si una FK entre tablas de clínica no incluye `clinic_id`.
 - Psicología: `enable_tenant_isolation(..., open_rows => false)` añade solo la política *restrictive*; la permissive sigue siendo la del propietario, así que la regla es clínica **y** psicóloga.
 - **Unicidad por clínica** (creada junto a la global, que cada lote elimina): `patients (clinic_id, cpf)` y `(clinic_id, cns)` parciales, `rooms (clinic_id, code)`, `specialties (clinic_id, code)`, `service_prices (clinic_id, name)`, `payments (clinic_id, receipt_number)`, `professionals (clinic_id, user_id)` y `(clinic_id, council_type, council_number, council_uf)`, `user_roles (clinic_id, user_id, role)`.
@@ -385,7 +385,7 @@ Prontuário médico estructurado (SOAP + `specialty_payload` JSONB) para especia
 | `objective` | `TEXT` | `NULL` | **O** — Exame físico y hallazgos objetivos |
 | `assessment` | `TEXT` | `NULL` | **A** — Hipótesis diagnósticas / evaluación |
 | `plan` | `TEXT` | `NULL` | **P** — Conducta, prescripciones, orientaciones |
-| `vital_signs` | `JSONB` | `NULL` | Instantánea de la sección "Sinais vitais" de O, común a todas las especialidades MEDICAL: `{ bpSystolic, bpDiastolic, heartRate, respiratoryRate, temperatureC, spo2, weightKg, heightCm, capillaryGlucoseMgDl, headCircumferenceCm }`. La cubre el `content_hash`; al firmar se copia a `vital_sign_measurements`. Los borradores de Clínica Geral anteriores a la spec 03 la guardaban en `specialty_payload.vitals`, que se sigue leyendo pero ya no se escribe |
+| `vital_signs` | `JSONB` | `NULL` | Instantánea de la sección "Sinais vitais" de O, común a todas las especialidades MEDICAL: `{ bpSystolic, bpDiastolic, heartRate, respiratoryRate, temperatureC, spo2, weightKg, heightCm, capillaryGlucoseMgDl, headCircumferenceCm }`. La cubre el `content_hash`; al firmar se copia a `observations`. Los borradores de Clínica Geral anteriores a la spec 03 la guardaban en `specialty_payload.vitals`, que se sigue leyendo pero ya no se escribe |
 | `primary_cid10_code` | `VARCHAR(10)` | `FK -> cid10_codes(code) NULL` | Diagnóstico principal CID-10 |
 | `secondary_cid10_codes` | `VARCHAR(10)[]` | `NOT NULL DEFAULT '{}'` | Diagnósticos secundarios CID-10 |
 | `ciap2_codes` | `VARCHAR(10)[]` | `NOT NULL DEFAULT '{}'` | Motivos/problemas CIAP-2 |
@@ -455,8 +455,8 @@ Adendas (*erratas / complementações*) *append-only* posteriores a la firma del
 
 - **Inmutabilidad**: Trigger bloquea `UPDATE` y `DELETE` de forma absoluta.
 
-#### `vital_sign_measurements`
-Sinais vitais como mediciones codificadas (spec 03, D2; ver [ADR 0002](./adr/0002-sinais-vitais-como-mediciones-codificadas.md)): una fila por valor medido, con un código cerrado mapeado a LOINC y la unidad UCUM fija por código. Tabla de clínica (`tenantColumn()`, `enable_tenant_isolation`) y *append-only*.
+#### `observations`
+Valores clínicos codificados (spec 03, D2; spec 04, D2; ver [ADR 0002](./adr/0002-sinais-vitais-como-mediciones-codificadas.md) y [ADR 0004](./adr/0004-observaciones-codificadas-generalizacion-de-los-sinais-vitais.md)): una fila por valor medido o registrado (sinais vitais, analitos, mediciones de formularios, prick, USG, antecedentes), con un código del catálogo `observation_codes`. Era `vital_sign_measurements` hasta la migración `0049`, que la renombró conservando sus filas. Tabla de clínica (`tenantColumn()`, `enable_tenant_isolation`) y *append-only*.
 
 | Columna | Tipo | Restricciones | Descripción |
 |---|---|---|---|
@@ -465,23 +465,65 @@ Sinais vitais como mediciones codificadas (spec 03, D2; ver [ADR 0002](./adr/000
 | `patient_id` | `UUID` | `NOT NULL`, `FK (clinic_id, patient_id) -> patients` | Paciente |
 | `encounter_id` | `UUID` | `NOT NULL`, `FK (clinic_id, encounter_id) -> encounters` | Atendimento en que se midió |
 | `triage_id` | `UUID` | `NULL`, `FK (clinic_id, triage_id) -> encounter_triages` | Triaje de origen (`source = TRIAGE`) |
-| `clinical_record_id` | `UUID` | `NULL`, `FK (clinic_id, clinical_record_id) -> clinical_records` | Prontuário firmado de origen (`source = CONSULTATION`). `CHECK chk_vital_sign_measurements_one_origin`: exactamente uno de `triage_id` y `clinical_record_id` |
-| `code` | `vital_sign_code` | `NOT NULL` | `BP_SYSTOLIC` (LOINC 8480-6, `mm[Hg]`), `BP_DIASTOLIC` (8462-4, `mm[Hg]`), `HEART_RATE` (8867-4, `/min`), `RESPIRATORY_RATE` (9279-1, `/min`), `TEMPERATURE` (8310-5, `Cel`), `SPO2` (59408-5, `%`), `WEIGHT` (29463-7, `kg`), `HEIGHT` (8302-2, `cm`), `CAPILLARY_GLUCOSE` (32016-8, `mg/dL`), `HEAD_CIRCUMFERENCE` (9843-4, `cm`) |
-| `value` | `NUMERIC(7,2)` | `NULL` solo en una retracción (`CHECK chk_vital_sign_measurements_retraction`: `value IS NOT NULL OR supersedes_id IS NOT NULL`), `CHECK` de rango por código | Valor medido. Los rangos son los del Zod (`VITAL_SIGN_DEFINITIONS`). Una retracción (valor borrado en el formulario de triaje) sustituye a la medición sin valor: el código queda sin valor vigente en esa triaje y las lecturas vuelven a la medición anterior |
-| `unit` | `VARCHAR(20)` | `NOT NULL` | Unidad UCUM del código |
+| `clinical_record_id` | `UUID` | `NULL`, `FK (clinic_id, clinical_record_id) -> clinical_records` | Prontuário firmado de origen (`source = CONSULTATION`) |
+| `exam_order_id` | `UUID` | `NULL`, `FK (clinic_id, exam_order_id) -> exam_orders` | Pedido de exame cuyo resultado se registró (`source = EXAM_RESULT`). `CHECK chk_observations_one_origin`: exactamente uno de `triage_id`, `clinical_record_id` y `exam_order_id` |
+| `code` | `VARCHAR(40)` | `NOT NULL FK -> observation_codes(code)` | Código del catálogo. Los sinais vitais: `BP_SYSTOLIC` (LOINC 8480-6, `mm[Hg]`), `BP_DIASTOLIC` (8462-4, `mm[Hg]`), `HEART_RATE` (8867-4, `/min`), `RESPIRATORY_RATE` (9279-1, `/min`), `TEMPERATURE` (8310-5, `Cel`), `SPO2` (59408-5, `%`), `WEIGHT` (29463-7, `kg`), `HEIGHT` (8302-2, `cm`), `CAPILLARY_GLUCOSE` (32016-8, `mg/dL`), `HEAD_CIRCUMFERENCE` (9843-4, `cm`) |
+| `value` | `NUMERIC(7,2)` | `NULL` | Valor de un código `QUANTITY` |
+| `value_text` | `TEXT` | `NULL` | Valor de un código `TEXT` |
+| `value_code` | `VARCHAR(40)` | `NULL` | Respuesta de un código `CODED`; una de sus `answers` |
+| `value_date` | `DATE` | `NULL` | Valor de un código `DATE` |
+| `unit` | `VARCHAR(20)` | `NOT NULL` | Unidad UCUM (vacía si el código no tiene unidad) |
+| `reference_low`, `reference_high` | `NUMERIC(7,2)` | `NULL` | Instantánea del rango de referencia con que se leyó el valor (el del laboratorio, si el médico lo cambió); nunca se recalcula |
+| `reference_text` | `VARCHAR(200)` | `NULL` | Rango de referencia en texto |
+| `interpretation` | `observation_interpretation` | `NULL` | `NORMAL`, `LOW`, `HIGH`, `CRITICAL_LOW`, `CRITICAL_HIGH`, `ABNORMAL`, `POSITIVE`, `NEGATIVE` o `EQUIVOCAL` |
+| `qualifier` | `VARCHAR(120)` | `NULL` | El alérgeno de un prick, la región de una medición de USG, "direito/esquerdo" |
 | `measured_at` | `TIMESTAMPTZ` | `NOT NULL` | Momento de la medición (en consulta, el de la firma) |
-| `source` | `vital_sign_source` | `NOT NULL` | `TRIAGE` o `CONSULTATION` |
-| `recorded_by_user_id` | `UUID` | `NOT NULL FK -> users(id)` | Cuenta que registró la medición |
-| `supersedes_id` | `UUID` | `NULL`, `FK (clinic_id, supersedes_id) -> vital_sign_measurements` | Fila que esta corrige |
+| `effective_date_precision` | `effective_date_precision` | `NOT NULL DEFAULT 'INSTANT'` | `DAY` para antecedentes de los que solo se sabe la fecha |
+| `source` | `observation_source` | `NOT NULL` | `TRIAGE`, `CONSULTATION`, `EXAM_RESULT` o `AI_EXTRACTION` (reservado para la spec 06; nada lo escribe todavía) |
+| `recorded_by_user_id` | `UUID` | `NOT NULL FK -> users(id)` | Cuenta que registró el valor |
+| `supersedes_id` | `UUID` | `NULL`, `FK (clinic_id, supersedes_id) -> observations` | Fila que esta corrige |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha de registro |
 
-- **Origen**: la triaje escribe filas `TRIAGE` al guardarse. `signClinicalRecord` escribe filas `CONSULTATION` desde `vital_signs` en la transacción de la firma; un borrador no crea filas. Si el médico incorporó la triaje (el workspace la copia sola cuando O no tiene sinais vitais, o con "Usar no prontuário"; en ambos casos guarda `vital_signs.triageId`), la firma no escribe fila para los valores que no cambió. La migración que crea la tabla rellenó, solo con `INSERT`, las de los prontuários ya firmados (`vital_signs`, o `specialty_payload.vitals` de Clínica Geral cuando `vital_signs` es nulo), sin tocar ningún registro firmado.
-- **Inmutabilidad**: triggers `trg_vital_sign_measurements_append_only` y `trg_vital_sign_measurements_no_truncate`, y el rol de la aplicación solo tiene `SELECT, INSERT`. Una corrección es una fila nueva con `supersedes_id`; el valor vigente de un código es el último que nadie sustituyó.
+- **Un valor**: `CHECK chk_observations_value`: exactamente uno de `value`, `value_text`, `value_code` y `value_date`, o ninguno en una retracción (con `supersedes_id`). Una retracción (valor borrado en el formulario de triaje) sustituye a la medición sin valor: el código queda sin valor vigente en esa triaje y las lecturas vuelven a la medición anterior.
+- **Validación contra el catálogo**: el trigger `BEFORE INSERT` `trg_observations_validate_value` rechaza con `check_violation` (`23514`) un código inactivo, un valor del tipo equivocado para el `value_type` del código, un valor fuera de `min_plausible`/`max_plausible` y una respuesta que no está en `answers`. Sustituye al `CHECK` de rangos por código de la `0038`.
+- **Origen**: la triaje escribe filas `TRIAGE` al guardarse. `signClinicalRecord` escribe filas `CONSULTATION` desde `vital_signs` en la transacción de la firma; un borrador no crea filas. Si el médico incorporó la triaje (el workspace la copia sola cuando O no tiene sinais vitais, o con "Usar no prontuário"; en ambos casos guarda `vital_signs.triageId`), la firma no escribe fila para los valores que no cambió. La migración `0038` rellenó, solo con `INSERT`, las de los prontuários ya firmados (`vital_signs`, o `specialty_payload.vitals` de Clínica Geral cuando `vital_signs` es nulo), sin tocar ningún registro firmado.
+- **Inmutabilidad**: triggers `trg_observations_append_only` y `trg_observations_no_truncate`, y el rol de la aplicación solo tiene `SELECT, INSERT`. Una corrección es una fila nueva con `supersedes_id`; el valor vigente de un código es el último que nadie sustituyó.
+- **Lectura**: la tarjeta "Últimos sinais vitais" lee solo códigos `VITAL` con origen `TRIAGE` o `CONSULTATION`, y se audita como `OBSERVATIONS_VIEWED` (las filas antiguas `VITAL_SIGNS_VIEWED` se leen como alias).
 - **IMC**: no se guarda; se calcula al leer con el último peso y la última altura.
-- **Índices**: `(patient_id, code, measured_at)`, `(clinical_record_id)` y `(clinic_id, triage_id)`.
+- **Índices**: `(clinic_id, patient_id, code, measured_at DESC)` (serie temporal y últimos valores), `(clinic_id, exam_order_id)`, `(clinic_id, supersedes_id)` (comprobar que un valor no está sustituido), `(clinical_record_id)` y `(clinic_id, triage_id)`.
+
+#### `observation_codes`
+Catálogo global de códigos de observación (spec 04, D2): curado por la plataforma, sin datos de pacientes, solo `SELECT` para el rol de la aplicación. La migración `0049` cargó los diez códigos `VITAL`; el `bootstrap` de despliegue sincroniza el catálogo desde `src/lib/clinical/observation-codes.ts` antes de abrir la aplicación (la FK de `observations.code` lo exige). Un código nunca se borra: se desactiva.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `code` | `VARCHAR(40)` | `PK` | Clave interna estable en inglés (`BP_SYSTOLIC`, `HEMOGLOBIN`…) |
+| `loinc` | `VARCHAR(20)` | `NULL` | Código LOINC cuando existe (sistema propio con mapeo LOINC, OD3) |
+| `display_pt` | `VARCHAR(200)` | `NOT NULL` | Nombre pt-BR |
+| `category` | `observation_category` | `NOT NULL` | `VITAL`, `ANTHROPOMETRY`, `LAB`, `ALLERGY_TEST`, `ULTRASOUND`, `HISTORY` o `SCORE` |
+| `value_type` | `observation_value_type` | `NOT NULL` | `QUANTITY`, `TEXT`, `CODED` o `DATE`: qué columna de valor llena una observación del código |
+| `ucum` | `VARCHAR(20)` | `NULL`; obligatorio en `QUANTITY` (`CHECK`) | Unidad UCUM |
+| `decimals` | `SMALLINT` | `NULL` | Decimales con que se muestra y se teclea |
+| `min_plausible`, `max_plausible` | `NUMERIC(7,2)` | `NULL`, `min <= max` | Rango físicamente posible (no el de referencia); el trigger de `observations` lo exige |
+| `answers` | `JSONB` | Array obligatorio en `CODED` y nulo en los demás (`CHECK`) | Respuestas cerradas `[{ code, labelPt }]` |
+| `default_reference_low`, `default_reference_high` | `NUMERIC(7,2)` | `NULL` | Rango de referencia por defecto (pendiente de validación clínica) |
+| `default_reference_text` | `VARCHAR(200)` | `NULL` | Rango de referencia por defecto en texto |
+| `is_active` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | Un código inactivo no admite observaciones nuevas; el `bootstrap` no lo reactiva |
+
+#### `observation_code_reference_ranges`
+Rangos de referencia por defecto de un código por sexo y franja de edad, cuando uno solo no sirve para todos. Global y solo `SELECT` para la aplicación.
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | Identificador único |
+| `code` | `VARCHAR(40)` | `NOT NULL FK -> observation_codes(code)` | Código |
+| `biological_sex` | `biological_sex` | `NULL` | Sexo al que se aplica; `NULL` = ambos |
+| `age_from_days`, `age_to_days` | `INTEGER` | `NULL`, `from < to` | Franja de edad en días, inclusiva abajo y exclusiva arriba; `NULL` = sin límite |
+| `reference_low`, `reference_high` | `NUMERIC(7,2)` | `NULL` | Rango de referencia |
+| `reference_text` | `VARCHAR(200)` | `NULL` | Rango en texto |
 
 #### `encounter_triages`
-Pré-triagem de recepción (spec 03, D3): una por atendimento, con el motivo de la consulta. Sus sinais vitais viven en `vital_sign_measurements` (`source = TRIAGE`). Tabla de clínica (`tenantColumn()`, `enable_tenant_isolation`).
+Pré-triagem de recepción (spec 03, D3): una por atendimento, con el motivo de la consulta. Sus sinais vitais viven en `observations` (`source = TRIAGE`). Tabla de clínica (`tenantColumn()`, `enable_tenant_isolation`).
 
 | Columna | Tipo | Restricciones | Descripción |
 |---|---|---|---|

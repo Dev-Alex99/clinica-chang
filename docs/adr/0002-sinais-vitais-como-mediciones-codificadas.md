@@ -1,6 +1,6 @@
 # ADR 0002 — Sinais vitais como mediciones codificadas (anticipo de observations)
 
-- **Estado:** aceptado (spec 03, ticket 05).
+- **Estado:** aceptado (spec 03, ticket 05); ampliado por la [ADR 0004](./0004-observaciones-codificadas-generalizacion-de-los-sinais-vitais.md) (spec 04: la tabla pasa a `observations`).
 - **Fecha:** 2026-12-10.
 - **Contexto de origen:** `.scratch/03-doctor-first/spec.md`, decisión D2.
 

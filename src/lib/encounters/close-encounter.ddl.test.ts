@@ -7,7 +7,7 @@ import {
   encounters,
   internalReferrals,
   patientConditions,
-  vitalSignMeasurements,
+  observations,
 } from "@/db/schema";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { consultInProgress, ensureCloseTestCid, waitingPatient } from "@/test/close-encounter-fixtures";
@@ -87,7 +87,7 @@ describe("closeEncounter is one transaction (spec 03, D10, ticket 16)", () => {
     expect(next?.status).toBe("WAITING");
 
     expect(
-      await db.select().from(vitalSignMeasurements).where(eq(vitalSignMeasurements.clinicalRecordId, consult.graph.clinicalRecordId)),
+      await db.select().from(observations).where(eq(observations.clinicalRecordId, consult.graph.clinicalRecordId)),
     ).toEqual([]);
     expect(
       await db.select().from(patientConditions).where(eq(patientConditions.sourceClinicalRecordId, consult.graph.clinicalRecordId)),

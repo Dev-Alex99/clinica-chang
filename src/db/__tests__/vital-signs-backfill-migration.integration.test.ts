@@ -2,6 +2,7 @@ import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
 import { generateUuidV7 } from "@/db/uuid";
+import { VITAL_SIGN_CODES } from "@/lib/clinical/vital-sign-codes";
 import { databaseAtMigration, dropDatabase, migrateToLatest, migrationDatabaseUrl } from "@/test/migration-database";
 
 /** Last migration before `vital_sign_measurements`: production signed records hold only the JSONB snapshot. */
@@ -177,8 +178,8 @@ describe("backfill of vital_sign_measurements from the signed prontuários (spec
       clinic_id: string;
     }>(
       `SELECT clinical_record_id, code::text, value::text, unit, source::text, measured_at, recorded_by_user_id, clinic_id
-       FROM vital_sign_measurements m WHERE patient_id = $1 ORDER BY m.clinical_record_id = $2 DESC, m.code`,
-      [ids.patientId, ids.signedWithSnapshot],
+       FROM observations m WHERE patient_id = $1 ORDER BY m.clinical_record_id = $2 DESC, array_position($3::varchar[], m.code)`,
+      [ids.patientId, ids.signedWithSnapshot, [...VITAL_SIGN_CODES]],
     );
     const rows = result.rows.map((row) => `${row.clinical_record_id === ids.signedWithSnapshot ? "seed" : "payload"} ${row.code}=${row.value} ${row.unit}`);
 

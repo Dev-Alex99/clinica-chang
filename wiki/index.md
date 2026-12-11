@@ -11,6 +11,7 @@ On 2026-11-28, this historical project wiki was initialized to record dated proj
 - [Onboarding Allergy Reports on an Existing Patient](./decisions/onboarding-allergy-report-matching.md) — 2026-12-10 resolution of spec 01 open question 15: a pre-registration report attaches to an existing patient only on a complete match (link's patient, or CPF/CNS plus birth date).
 - [Spec 02 Deploy Checklist](./decisions/spec-02-deploy-checklist.md) — Multi-tenant deploy requirements collected on 2026-12-10: owner role able to bypass FORCE RLS, `BOOTSTRAP_ADMIN_*` env, `clinic_settings` removed, object key prefixes.
 - [Spec 03 Deploy Checklist](./decisions/spec-03-deploy-checklist.md) — Doctor-first deploy requirements collected on 2026-12-11: stop the old app before migration `0038` backfills the vital signs (review N9).
+- [Spec 04 Deploy Checklist](./decisions/spec-04-deploy-checklist.md) — Structured-data deploy requirements collected on 2026-12-11: stop the old app before `0049` renames the vital signs table, and run the bootstrap so it loads `observation_codes`.
 - [Brand Identity and Theme](./decisions/brand-identity-and-theme.md) — Clínica Chang logo palette (`#263547`, `#9ED8DF`, `#E6F6F8`, `#1E7A84`), `Plus Jakarta Sans`, and `<ClinicaChangLogo />` standardized on 2026-11-28 (`clinica-chang@74ad33c`).
 
 ## Environment
