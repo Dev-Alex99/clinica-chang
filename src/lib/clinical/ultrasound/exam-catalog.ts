@@ -5,6 +5,16 @@ import { DOPPLER_CAROTID_VERTEBRAL_V1 } from "./definitions/doppler-carotid-vert
 import { DOPPLER_VENOUS_LOWER_LIMBS_V1 } from "./definitions/doppler-venous-lower-limbs-v1";
 import { ADNEXA_V1 } from "./definitions/adnexa-v1";
 import { BREAST_V1 } from "./definitions/breast-v1";
+import { ABDOMEN_TOTAL_V2 } from "./definitions/abdomen-total-v2";
+import { ABDOMEN_UPPER_V1 } from "./definitions/abdomen-upper-v1";
+import { URINARY_TRACT_V1 } from "./definitions/urinary-tract-v1";
+import { PELVIC_TRANSABDOMINAL_V1 } from "./definitions/pelvic-transabdominal-v1";
+import { PELVIC_TRANSVAGINAL_V1 } from "./definitions/pelvic-transvaginal-v1";
+import { PROSTATE_ABDOMINAL_V1 } from "./definitions/prostate-abdominal-v1";
+import { PROSTATE_TRANSRECTAL_V1 } from "./definitions/prostate-transrectal-v1";
+import { SCROTAL_V1 } from "./definitions/scrotal-v1";
+import { SOFT_TISSUE_V1 } from "./definitions/soft-tissue-v1";
+import { CERVICAL_V1 } from "./definitions/cervical-v1";
 import { OBSTETRIC_V1 } from "./definitions/obstetric-v1";
 import { OBSTETRIC_V2 } from "./definitions/obstetric-v2";
 import { OBSTETRIC_FIRST_TRIMESTER_V1 } from "./definitions/obstetric-first-trimester-v1";
@@ -32,10 +42,20 @@ export const SHIPPED_ULTRASOUND_EXAM_DEFINITIONS: readonly UltrasoundExamDefinit
   OBSTETRIC_MORPHOLOGY_V1,
   BREAST_V1,
   ADNEXA_V1,
+  ABDOMEN_TOTAL_V2,
+  ABDOMEN_UPPER_V1,
+  URINARY_TRACT_V1,
+  PELVIC_TRANSABDOMINAL_V1,
+  PELVIC_TRANSVAGINAL_V1,
+  PROSTATE_ABDOMINAL_V1,
+  PROSTATE_TRANSRECTAL_V1,
+  SCROTAL_V1,
+  SOFT_TISSUE_V1,
+  CERVICAL_V1,
 ];
 
 /** The exam type a new report starts with; the doctor picks another before writing. */
-export const DEFAULT_ULTRASOUND_EXAM_DEFINITION: UltrasoundExamDefinition = ABDOMEN_TOTAL_V1;
+export const DEFAULT_ULTRASOUND_EXAM_DEFINITION: UltrasoundExamDefinition = ABDOMEN_TOTAL_V2;
 
 function catalogKey(key: string, version: number): string {
   return `${key}@${String(version)}`;
