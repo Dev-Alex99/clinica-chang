@@ -1,5 +1,5 @@
 {
-  "id": "8bceb49e-833f-4ea0-9f68-837d190d6709",
+  "id": "eac4ea3d-707b-4c7f-8b8b-a7d28f616bb7",
   "prevId": "94252332-5b21-4240-b2ad-9cf60f99582f",
   "version": "7",
   "dialect": "postgresql",
@@ -1432,23 +1432,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": true
-        },
-        "sex_restriction": {
-          "name": "sex_restriction",
-          "type": "biological_sex",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "search_text": {
-          "name": "search_text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "generated": {
-            "as": "clinical_search_fold(description_pt)",
-            "type": "stored"
-          }
         }
       },
       "indexes": {},
@@ -1456,12 +1439,7 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "chk_cid10_codes_sex_restriction": {
-          "name": "chk_cid10_codes_sex_restriction",
-          "value": "\"cid10_codes\".\"sex_restriction\" IS NULL OR \"cid10_codes\".\"sex_restriction\" IN ('FEMALE', 'MALE')"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.patient_allergies": {
@@ -3626,33 +3604,6 @@
           "method": "btree",
           "with": {}
         },
-        "idx_clinical_records_clinic_professional_created": {
-          "name": "idx_clinical_records_clinic_professional_created",
-          "columns": [
-            {
-              "expression": "clinic_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "professional_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "idx_clinical_records_payload_gin": {
           "name": "idx_clinical_records_payload_gin",
           "columns": [
@@ -5396,7 +5347,16 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "uq_exam_orders_clinic_id_id": {
+          "name": "uq_exam_orders_clinic_id_id",
+          "nullsNotDistinct": false,
+          "columns": [
+            "clinic_id",
+            "id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -7408,8 +7368,218 @@
       },
       "isRLSEnabled": false
     },
-    "public.vital_sign_measurements": {
-      "name": "vital_sign_measurements",
+    "public.observation_code_reference_ranges": {
+      "name": "observation_code_reference_ranges",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "biological_sex": {
+          "name": "biological_sex",
+          "type": "biological_sex",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "age_from_days": {
+          "name": "age_from_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "age_to_days": {
+          "name": "age_to_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reference_low": {
+          "name": "reference_low",
+          "type": "numeric(7, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reference_high": {
+          "name": "reference_high",
+          "type": "numeric(7, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reference_text": {
+          "name": "reference_text",
+          "type": "varchar(200)",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "idx_observation_code_reference_ranges_code": {
+          "name": "idx_observation_code_reference_ranges_code",
+          "columns": [
+            {
+              "expression": "code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "observation_code_reference_ranges_code_observation_codes_code_fk": {
+          "name": "observation_code_reference_ranges_code_observation_codes_code_fk",
+          "tableFrom": "observation_code_reference_ranges",
+          "tableTo": "observation_codes",
+          "columnsFrom": [
+            "code"
+          ],
+          "columnsTo": [
+            "code"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "chk_observation_code_reference_ranges_age": {
+          "name": "chk_observation_code_reference_ranges_age",
+          "value": "\"observation_code_reference_ranges\".\"age_from_days\" IS NULL OR \"observation_code_reference_ranges\".\"age_to_days\" IS NULL OR \"observation_code_reference_ranges\".\"age_from_days\" < \"observation_code_reference_ranges\".\"age_to_days\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.observation_codes": {
+      "name": "observation_codes",
+      "schema": "",
+      "columns": {
+        "code": {
+          "name": "code",
+          "type": "varchar(40)",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "loinc": {
+          "name": "loinc",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "display_pt": {
+          "name": "display_pt",
+          "type": "varchar(200)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category": {
+          "name": "category",
+          "type": "observation_category",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value_type": {
+          "name": "value_type",
+          "type": "observation_value_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ucum": {
+          "name": "ucum",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decimals": {
+          "name": "decimals",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "min_plausible": {
+          "name": "min_plausible",
+          "type": "numeric(7, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "max_plausible": {
+          "name": "max_plausible",
+          "type": "numeric(7, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "answers": {
+          "name": "answers",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "default_reference_low": {
+          "name": "default_reference_low",
+          "type": "numeric(7, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "default_reference_high": {
+          "name": "default_reference_high",
+          "type": "numeric(7, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "default_reference_text": {
+          "name": "default_reference_text",
+          "type": "varchar(200)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "chk_observation_codes_quantity_unit": {
+          "name": "chk_observation_codes_quantity_unit",
+          "value": "\"observation_codes\".\"value_type\" <> 'QUANTITY' OR \"observation_codes\".\"ucum\" IS NOT NULL"
+        },
+        "chk_observation_codes_coded_answers": {
+          "name": "chk_observation_codes_coded_answers",
+          "value": "(\"observation_codes\".\"value_type\" = 'CODED') = (\"observation_codes\".\"answers\" IS NOT NULL AND jsonb_typeof(\"observation_codes\".\"answers\") = 'array')"
+        },
+        "chk_observation_codes_plausible_range": {
+          "name": "chk_observation_codes_plausible_range",
+          "value": "\"observation_codes\".\"min_plausible\" IS NULL OR \"observation_codes\".\"max_plausible\" IS NULL OR \"observation_codes\".\"min_plausible\" <= \"observation_codes\".\"max_plausible\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.observations": {
+      "name": "observations",
       "schema": "",
       "columns": {
         "id": {
@@ -7449,10 +7619,15 @@
           "primaryKey": false,
           "notNull": false
         },
+        "exam_order_id": {
+          "name": "exam_order_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "code": {
           "name": "code",
-          "type": "vital_sign_code",
-          "typeSchema": "public",
+          "type": "varchar(40)",
           "primaryKey": false,
           "notNull": true
         },
@@ -7462,11 +7637,60 @@
           "primaryKey": false,
           "notNull": false
         },
+        "value_text": {
+          "name": "value_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "value_code": {
+          "name": "value_code",
+          "type": "varchar(40)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "value_date": {
+          "name": "value_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
         "unit": {
           "name": "unit",
           "type": "varchar(20)",
           "primaryKey": false,
           "notNull": true
+        },
+        "reference_low": {
+          "name": "reference_low",
+          "type": "numeric(7, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reference_high": {
+          "name": "reference_high",
+          "type": "numeric(7, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reference_text": {
+          "name": "reference_text",
+          "type": "varchar(200)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "interpretation": {
+          "name": "interpretation",
+          "type": "observation_interpretation",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "qualifier": {
+          "name": "qualifier",
+          "type": "varchar(120)",
+          "primaryKey": false,
+          "notNull": false
         },
         "measured_at": {
           "name": "measured_at",
@@ -7474,9 +7698,17 @@
           "primaryKey": false,
           "notNull": true
         },
+        "effective_date_precision": {
+          "name": "effective_date_precision",
+          "type": "effective_date_precision",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'INSTANT'"
+        },
         "source": {
           "name": "source",
-          "type": "vital_sign_source",
+          "type": "observation_source",
           "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
@@ -7502,9 +7734,15 @@
         }
       },
       "indexes": {
-        "idx_vital_sign_measurements_patient_code": {
-          "name": "idx_vital_sign_measurements_patient_code",
+        "idx_observations_patient_code_measured": {
+          "name": "idx_observations_patient_code_measured",
           "columns": [
+            {
+              "expression": "clinic_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
             {
               "expression": "patient_id",
               "isExpression": false,
@@ -7520,7 +7758,7 @@
             {
               "expression": "measured_at",
               "isExpression": false,
-              "asc": true,
+              "asc": false,
               "nulls": "last"
             }
           ],
@@ -7529,8 +7767,8 @@
           "method": "btree",
           "with": {}
         },
-        "idx_vital_sign_measurements_clinical_record": {
-          "name": "idx_vital_sign_measurements_clinical_record",
+        "idx_observations_clinical_record": {
+          "name": "idx_observations_clinical_record",
           "columns": [
             {
               "expression": "clinical_record_id",
@@ -7544,8 +7782,8 @@
           "method": "btree",
           "with": {}
         },
-        "idx_vital_sign_measurements_triage": {
-          "name": "idx_vital_sign_measurements_triage",
+        "idx_observations_triage": {
+          "name": "idx_observations_triage",
           "columns": [
             {
               "expression": "clinic_id",
@@ -7564,12 +7802,54 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "idx_observations_exam_order": {
+          "name": "idx_observations_exam_order",
+          "columns": [
+            {
+              "expression": "clinic_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "exam_order_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "idx_observations_supersedes": {
+          "name": "idx_observations_supersedes",
+          "columns": [
+            {
+              "expression": "clinic_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "supersedes_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
-        "vital_sign_measurements_clinic_id_clinics_id_fk": {
-          "name": "vital_sign_measurements_clinic_id_clinics_id_fk",
-          "tableFrom": "vital_sign_measurements",
+        "observations_clinic_id_clinics_id_fk": {
+          "name": "observations_clinic_id_clinics_id_fk",
+          "tableFrom": "observations",
           "tableTo": "clinics",
           "columnsFrom": [
             "clinic_id"
@@ -7580,9 +7860,22 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "vital_sign_measurements_recorded_by_user_id_users_id_fk": {
-          "name": "vital_sign_measurements_recorded_by_user_id_users_id_fk",
-          "tableFrom": "vital_sign_measurements",
+        "observations_code_observation_codes_code_fk": {
+          "name": "observations_code_observation_codes_code_fk",
+          "tableFrom": "observations",
+          "tableTo": "observation_codes",
+          "columnsFrom": [
+            "code"
+          ],
+          "columnsTo": [
+            "code"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "observations_recorded_by_user_id_users_id_fk": {
+          "name": "observations_recorded_by_user_id_users_id_fk",
+          "tableFrom": "observations",
           "tableTo": "users",
           "columnsFrom": [
             "recorded_by_user_id"
@@ -7593,9 +7886,9 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "fk_vital_sign_measurements_patient_id": {
-          "name": "fk_vital_sign_measurements_patient_id",
-          "tableFrom": "vital_sign_measurements",
+        "fk_observations_patient_id": {
+          "name": "fk_observations_patient_id",
+          "tableFrom": "observations",
           "tableTo": "patients",
           "columnsFrom": [
             "clinic_id",
@@ -7608,9 +7901,9 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "fk_vital_sign_measurements_encounter_id": {
-          "name": "fk_vital_sign_measurements_encounter_id",
-          "tableFrom": "vital_sign_measurements",
+        "fk_observations_encounter_id": {
+          "name": "fk_observations_encounter_id",
+          "tableFrom": "observations",
           "tableTo": "encounters",
           "columnsFrom": [
             "clinic_id",
@@ -7623,9 +7916,9 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "fk_vital_sign_measurements_clinical_record_id": {
-          "name": "fk_vital_sign_measurements_clinical_record_id",
-          "tableFrom": "vital_sign_measurements",
+        "fk_observations_clinical_record_id": {
+          "name": "fk_observations_clinical_record_id",
+          "tableFrom": "observations",
           "tableTo": "clinical_records",
           "columnsFrom": [
             "clinic_id",
@@ -7638,9 +7931,9 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "fk_vital_sign_measurements_triage_id": {
-          "name": "fk_vital_sign_measurements_triage_id",
-          "tableFrom": "vital_sign_measurements",
+        "fk_observations_triage_id": {
+          "name": "fk_observations_triage_id",
+          "tableFrom": "observations",
           "tableTo": "encounter_triages",
           "columnsFrom": [
             "clinic_id",
@@ -7653,10 +7946,25 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "fk_vital_sign_measurements_supersedes_id": {
-          "name": "fk_vital_sign_measurements_supersedes_id",
-          "tableFrom": "vital_sign_measurements",
-          "tableTo": "vital_sign_measurements",
+        "fk_observations_exam_order_id": {
+          "name": "fk_observations_exam_order_id",
+          "tableFrom": "observations",
+          "tableTo": "exam_orders",
+          "columnsFrom": [
+            "clinic_id",
+            "exam_order_id"
+          ],
+          "columnsTo": [
+            "clinic_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "fk_observations_supersedes_id": {
+          "name": "fk_observations_supersedes_id",
+          "tableFrom": "observations",
+          "tableTo": "observations",
           "columnsFrom": [
             "clinic_id",
             "supersedes_id"
@@ -7671,8 +7979,8 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "uq_vital_sign_measurements_clinic_id_id": {
-          "name": "uq_vital_sign_measurements_clinic_id_id",
+        "uq_observations_clinic_id_id": {
+          "name": "uq_observations_clinic_id_id",
           "nullsNotDistinct": false,
           "columns": [
             "clinic_id",
@@ -7682,17 +7990,13 @@
       },
       "policies": {},
       "checkConstraints": {
-        "chk_vital_sign_measurements_value_range": {
-          "name": "chk_vital_sign_measurements_value_range",
-          "value": "(\"code\" = 'BP_SYSTOLIC' AND \"value\" BETWEEN 30 AND 350) OR (\"code\" = 'BP_DIASTOLIC' AND \"value\" BETWEEN 20 AND 250) OR (\"code\" = 'HEART_RATE' AND \"value\" BETWEEN 20 AND 300) OR (\"code\" = 'RESPIRATORY_RATE' AND \"value\" BETWEEN 4 AND 80) OR (\"code\" = 'TEMPERATURE' AND \"value\" BETWEEN 30 AND 45) OR (\"code\" = 'SPO2' AND \"value\" BETWEEN 50 AND 100) OR (\"code\" = 'WEIGHT' AND \"value\" BETWEEN 0.2 AND 500) OR (\"code\" = 'HEIGHT' AND \"value\" BETWEEN 20 AND 300) OR (\"code\" = 'CAPILLARY_GLUCOSE' AND \"value\" BETWEEN 10 AND 1000) OR (\"code\" = 'HEAD_CIRCUMFERENCE' AND \"value\" BETWEEN 20 AND 70)"
+        "chk_observations_value": {
+          "name": "chk_observations_value",
+          "value": "num_nonnulls(\"observations\".\"value\", \"observations\".\"value_text\", \"observations\".\"value_code\", \"observations\".\"value_date\") = 1 OR (num_nonnulls(\"observations\".\"value\", \"observations\".\"value_text\", \"observations\".\"value_code\", \"observations\".\"value_date\") = 0 AND \"observations\".\"supersedes_id\" IS NOT NULL)"
         },
-        "chk_vital_sign_measurements_retraction": {
-          "name": "chk_vital_sign_measurements_retraction",
-          "value": "\"vital_sign_measurements\".\"value\" IS NOT NULL OR \"vital_sign_measurements\".\"supersedes_id\" IS NOT NULL"
-        },
-        "chk_vital_sign_measurements_one_origin": {
-          "name": "chk_vital_sign_measurements_one_origin",
-          "value": "num_nonnulls(\"vital_sign_measurements\".\"triage_id\", \"vital_sign_measurements\".\"clinical_record_id\") = 1"
+        "chk_observations_one_origin": {
+          "name": "chk_observations_one_origin",
+          "value": "num_nonnulls(\"observations\".\"triage_id\", \"observations\".\"clinical_record_id\", \"observations\".\"exam_order_id\") = 1"
         }
       },
       "isRLSEnabled": false
@@ -8328,28 +8632,60 @@
         "ADMIN"
       ]
     },
-    "public.vital_sign_code": {
-      "name": "vital_sign_code",
+    "public.effective_date_precision": {
+      "name": "effective_date_precision",
       "schema": "public",
       "values": [
-        "BP_SYSTOLIC",
-        "BP_DIASTOLIC",
-        "HEART_RATE",
-        "RESPIRATORY_RATE",
-        "TEMPERATURE",
-        "SPO2",
-        "WEIGHT",
-        "HEIGHT",
-        "CAPILLARY_GLUCOSE",
-        "HEAD_CIRCUMFERENCE"
+        "DAY",
+        "INSTANT"
       ]
     },
-    "public.vital_sign_source": {
-      "name": "vital_sign_source",
+    "public.observation_category": {
+      "name": "observation_category",
+      "schema": "public",
+      "values": [
+        "VITAL",
+        "ANTHROPOMETRY",
+        "LAB",
+        "ALLERGY_TEST",
+        "ULTRASOUND",
+        "HISTORY",
+        "SCORE"
+      ]
+    },
+    "public.observation_interpretation": {
+      "name": "observation_interpretation",
+      "schema": "public",
+      "values": [
+        "NORMAL",
+        "LOW",
+        "HIGH",
+        "CRITICAL_LOW",
+        "CRITICAL_HIGH",
+        "ABNORMAL",
+        "POSITIVE",
+        "NEGATIVE",
+        "EQUIVOCAL"
+      ]
+    },
+    "public.observation_source": {
+      "name": "observation_source",
       "schema": "public",
       "values": [
         "TRIAGE",
-        "CONSULTATION"
+        "CONSULTATION",
+        "EXAM_RESULT",
+        "AI_EXTRACTION"
+      ]
+    },
+    "public.observation_value_type": {
+      "name": "observation_value_type",
+      "schema": "public",
+      "values": [
+        "QUANTITY",
+        "TEXT",
+        "CODED",
+        "DATE"
       ]
     },
     "public.chart_access_reason": {
@@ -8370,8 +8706,8 @@
   "policies": {},
   "views": {},
   "_meta": {
-    "columns": {},
     "schemas": {},
-    "tables": {}
+    "tables": {},
+    "columns": {}
   }
 }
