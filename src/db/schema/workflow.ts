@@ -490,9 +490,17 @@ export const consentTerms = pgTable(
     contentHash: char("content_hash", { length: 64 }),
     expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
     signedAt: timestamp("signed_at", { withTimezone: true, mode: "date" }),
+    /** The blocked term this one replaces ("Gerar novo link"); the replaced term leaves the inbox. */
+    reissuedFromId: uuid("reissued_from_id"),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
+    unique("uq_consent_terms_clinic_id_id").on(table.clinicId, table.id),
+    foreignKey({
+      name: "fk_consent_terms_reissued_from_id",
+      columns: [table.clinicId, table.reissuedFromId],
+      foreignColumns: [table.clinicId, table.id],
+    }),
     foreignKey({
       name: "fk_consent_terms_patient_id",
       columns: [table.clinicId, table.patientId],
@@ -510,6 +518,7 @@ export const consentTerms = pgTable(
     }),
     index("idx_consent_terms_patient_created").on(table.patientId, table.createdAt),
     index("idx_consent_terms_encounter").on(table.encounterId),
+    index("idx_consent_terms_reissued_from").on(table.reissuedFromId),
     check(
       "chk_consent_terms_failed_sign_attempts",
       sql`${table.failedSignAttempts} >= 0`,

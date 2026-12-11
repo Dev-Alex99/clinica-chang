@@ -18,6 +18,7 @@ import {
 import { createPatientCondition, listPatientConditions, updatePatientCondition } from "@/lib/clinical/conditions-service";
 import { getCopyForwardSource } from "@/lib/clinical/copy-forward-service";
 import { createExamOrder, listExamOrders, updateExamOrder } from "@/lib/clinical/exam-orders-service";
+import { openExamResultForReview } from "@/lib/clinical/exam-result-review-access";
 import {
   createPatientMedication,
   listPatientMedications,
@@ -103,6 +104,7 @@ const NO_PATIENT_DATA = "no patient clinical data";
 const ADMIN_ONLY = "clinic administration (ADMIN), no clinical content";
 const PSYCHOLOGY = "psychology record: CRP owner rule and its own RLS (ticket 09 gave the patient list chart access)";
 const SCHEDULING = "scheduling and queue metadata, role- and owner-scoped; no clinical content";
+const INBOX = "metadata of the actor's own pending items (ids, display name, dates); no clinical text (ticket 10)";
 
 const CONSENT_TEMPLATE = getTcleTemplate("CLINICA_GERAL_PROCEDIMENTO");
 
@@ -131,6 +133,7 @@ export const API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
   "GET /api/v1/admin/users/[id]": exempt(ADMIN_ONLY),
   "PATCH /api/v1/admin/users/[id]": exempt(ADMIN_ONLY),
   "POST /api/v1/admin/users/[id]/mfa-reset": exempt(ADMIN_ONLY),
+  "GET /api/v1/agenda": exempt("the actor's own appointments: scheduling metadata and a triage flag, no clinical content"),
   "GET /api/v1/appointments": exempt(SCHEDULING),
   "POST /api/v1/appointments": exempt(SCHEDULING),
   "PATCH /api/v1/appointments/[id]": exempt(SCHEDULING),
@@ -179,6 +182,8 @@ export const API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
   "GET /api/v1/finance/payments/[id]/receipt": exempt("billing receipt; no clinical content"),
   "GET /api/v1/finance/prices": exempt(NO_PATIENT_DATA),
   "POST /api/v1/finance/prices": exempt(NO_PATIENT_DATA),
+  "GET /api/v1/inbox": exempt(INBOX),
+  "GET /api/v1/inbox/count": exempt(INBOX),
   "GET /api/v1/onboarding-links": exempt("reception pre-registration links"),
   "POST /api/v1/onboarding-links": exempt("reception pre-registration links"),
   "GET /api/v1/painel/calls": exempt("TV call panel: display name and room only"),
@@ -385,6 +390,12 @@ export const API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
     scenario: "cancels an exam order",
     withAccess: "resolves",
     run: (w) => updateExamOrder(w.scope, w.doctor, w.examOrderId, { status: "CANCELLED" }, PROBE_META),
+  }),
+  // The doctor's own order without a result: no automatic EXAM_RESULT_REVIEW access.
+  "POST /api/v1/exam-orders/[id]/review-access": chart({
+    scenario: "opens the chart from an exam order of the inbox",
+    withAccess: "resolves",
+    run: (w) => openExamResultForReview(w.scope, w.doctor, w.examOrderId, PROBE_META),
   }),
   "GET /api/v1/attachments": chart(
     {

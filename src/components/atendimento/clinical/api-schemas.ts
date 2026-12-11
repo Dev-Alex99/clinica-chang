@@ -271,6 +271,8 @@ export const consentTermDtoSchema = z.object({
   expiresAt: z.string(),
   signedAt: z.string().nullable(),
   createdAt: z.string(),
+  /** A newer term replaces this blocked one, so it no longer offers "Gerar novo link". */
+  isSuperseded: z.boolean(),
 });
 
 export const consentTermListResponseSchema = z.object({

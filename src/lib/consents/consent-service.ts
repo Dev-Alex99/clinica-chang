@@ -1,4 +1,5 @@
-import { and, desc, eq, ne, or } from "drizzle-orm";
+import { and, desc, eq, ne, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import type { AppDatabase } from "@/db";
 import {
@@ -154,6 +155,7 @@ export async function listPatientConsents(
     conditions.push(ne(consentTerms.templateKey, PSYCHOLOGY_CONSENT_TEMPLATE_KEY));
   }
 
+  const successor = alias(consentTerms, "successor");
   const rows = await scope.run(async (tx) => {
     // A patient of another clinic does not exist here: 404, not an empty list (spec 02, D4).
     const [patientRow] = await tx
@@ -187,6 +189,11 @@ export async function listPatientConsents(
         expiresAt: consentTerms.expiresAt,
         signedAt: consentTerms.signedAt,
         createdAt: consentTerms.createdAt,
+        reissuedFromId: consentTerms.reissuedFromId,
+        isSuperseded: sql<boolean>`exists (${tx
+          .select({ id: successor.id })
+          .from(successor)
+          .where(eq(successor.reissuedFromId, consentTerms.id))})`,
       })
       .from(consentTerms)
       .innerJoin(professionals, eq(consentTerms.professionalId, professionals.id))
@@ -214,6 +221,8 @@ export async function listPatientConsents(
     expiresAt: row.expiresAt,
     signedAt: row.signedAt,
     createdAt: row.createdAt,
+    reissuedFromId: row.reissuedFromId,
+    isSuperseded: row.isSuperseded,
   }));
 }
 

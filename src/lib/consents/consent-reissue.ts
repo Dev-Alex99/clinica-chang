@@ -1,5 +1,5 @@
-import { and, eq, gt, sql } from "drizzle-orm";
-import { auditLogs, consentTerms } from "@/db/schema";
+import { and, eq, gt } from "drizzle-orm";
+import { consentTerms } from "@/db/schema";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { canAccessPsychologyRecord } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
@@ -19,7 +19,7 @@ const NOT_BLOCKED_MESSAGE =
  * Runs in the reissue's insert transaction with the blocked term locked (`FOR UPDATE`), so
  * two concurrent reissues are serialized: the second sees the first one's successor.
  */
-async function assertReissuable(tx: TenantTx, previousId: string, patientId: string): Promise<void> {
+async function assertReissuable(tx: TenantTx, previousId: string): Promise<void> {
   const [locked] = await tx
     .select({
       status: consentTerms.status,
@@ -35,13 +35,10 @@ async function assertReissuable(tx: TenantTx, previousId: string, patientId: str
   }
   const [pendingSuccessor] = await tx
     .select({ id: consentTerms.id })
-    .from(auditLogs)
-    .innerJoin(consentTerms, eq(consentTerms.id, auditLogs.resourceId))
+    .from(consentTerms)
     .where(
       and(
-        eq(auditLogs.action, "CONSENT_TERM_REISSUED"),
-        eq(auditLogs.patientId, patientId),
-        sql`${auditLogs.metadata} ->> 'previousConsentId' = ${previousId}`,
+        eq(consentTerms.reissuedFromId, previousId),
         eq(consentTerms.status, "PENDING"),
         gt(consentTerms.expiresAt, new Date()),
       ),
@@ -153,7 +150,7 @@ export async function reissueConsentTerm(
   }
 
   return scope.run(async (tx) => {
-    await assertReissuable(tx, previous.id, previous.patientId);
+    await assertReissuable(tx, previous.id);
     return issuePendingConsentTerm(
       tx,
       actor,

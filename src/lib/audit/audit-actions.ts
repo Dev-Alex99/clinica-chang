@@ -64,6 +64,7 @@ export const AUDIT_ACTIONS = {
   TRIAGE_RECORDED: "Triagem registrada na recepção",
   TRIAGE_UPDATED: "Triagem atualizada",
   TRIAGE_VIEWED: "Triagem consultada",
+  PROFESSIONAL_INBOX_VIEWED: "Bandeja de pendências consultada",
   PATIENT_CONDITION_CREATED: "Problema de saúde registrado",
   PATIENT_CONDITION_UPDATED: "Problema de saúde atualizado",
   PATIENT_CONDITION_PROMOTED_FROM_RECORD: "Problema de saúde adicionado a partir do prontuário",

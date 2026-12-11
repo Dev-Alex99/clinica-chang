@@ -118,7 +118,7 @@ describe("DoctorQueueClient", () => {
     const user = userEvent.setup();
 
     render(<DoctorQueueClient actor={doctor} />);
-    await user.click(await screen.findByRole("button", { name: "Finalizar" }));
+    await user.click(await screen.findByRole("button", { name: "Finalizar atendimento de Maria da Silva" }));
 
     const alert = await screen.findByRole("alert");
     within(alert).getByText(NOT_SIGNED_MESSAGE);
@@ -141,7 +141,7 @@ describe("DoctorQueueClient", () => {
     try {
       render(<DoctorQueueClient actor={doctor} />);
 
-      const start = await screen.findByRole("button", { name: "Iniciar Atendimento" });
+      const start = await screen.findByRole("button", { name: "Iniciar Atendimento de João Souza" });
       await vi.waitFor(() => {
         expect(document.activeElement).toBe(start);
       });

@@ -18,6 +18,7 @@ function signedConsent(overrides: Partial<ConsentTermDto>): ConsentTermDto {
     expiresAt: "2026-12-11T12:00:00.000Z",
     signedAt: "2026-12-10T12:30:00.000Z",
     createdAt: "2026-12-10T12:00:00.000Z",
+    isSuperseded: false,
     ...overrides,
   };
 }
@@ -85,6 +86,13 @@ describe("ConsentTermListItem", () => {
       "disabled",
       true,
     );
+  });
+
+  it("offers no new link for a blocked term that a newer term already replaces", () => {
+    renderItem({ ...blockedConsent(), isSuperseded: true });
+
+    screen.getByText("Novo link gerado");
+    expect(screen.queryByRole("button", { name: "Gerar novo link" })).toBeNull();
   });
 
   it("offers no new link for terms that are not blocked", () => {

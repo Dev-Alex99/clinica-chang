@@ -32,6 +32,7 @@ export const AUDIT_RESOURCE_TYPES = {
   vital_sign_measurement: "Sinal vital",
   chart_access_grant: "Acesso ao prontuário",
   encounter_triage: "Triagem",
+  professional_inbox: "Bandeja de pendências",
   patient_medication: "Medicamento em uso",
   exam_order: "Exame solicitado",
   clinical_templates: "Modelos clínicos",

@@ -36,7 +36,8 @@ interface ConsentTermListItemProps {
 
 /**
  * One TCLE in the patient's consent list: status, signer and, once signed, the PDF link.
- * A term blocked by failed identity checks offers "Gerar novo link" instead.
+ * A term blocked by failed identity checks offers "Gerar novo link" instead, until a newer term
+ * replaces it.
  */
 export function ConsentTermListItem({ consent, onReissue, isReissuing }: ConsentTermListItemProps) {
   const statusMeta = CONSENT_STATUS_META[consent.status];
@@ -85,7 +86,11 @@ export function ConsentTermListItem({ consent, onReissue, isReissuing }: Consent
         </a>
       )}
 
-      {consent.status === "BLOCKED" && (
+      {consent.status === "BLOCKED" && consent.isSuperseded && (
+        <span className="shrink-0 text-[11px] font-semibold text-[#263547]/70">Novo link gerado</span>
+      )}
+
+      {consent.status === "BLOCKED" && !consent.isSuperseded && (
         <button
           type="button"
           disabled={isReissuing}
