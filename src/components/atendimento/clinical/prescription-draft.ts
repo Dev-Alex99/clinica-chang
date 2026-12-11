@@ -1,6 +1,13 @@
+import type { BrMedicationCatalogItem } from "@/lib/catalogs/br-clinical-catalogs";
 import type { PrescriptionCategory } from "@/lib/documents/prescription-issuance-policy";
+import {
+  durationFromText,
+  MAX_PRESCRIPTION_DAYS,
+  routeFromText,
+  storedPrescriptionDurationSchema,
+} from "@/lib/documents/prescription-posology";
+import type { PrescriptionRoute, StructuredPrescriptionDuration } from "@/lib/documents/prescription-posology";
 import { jsonObjectSchema } from "./api-schemas";
-import type { PrescriptionItemDto } from "./api-schemas";
 
 /** Prescription drafts of the documents panel: items being written, templates and titles. */
 
@@ -44,100 +51,196 @@ export function readStringArray(record: Record<string, unknown>, key: string): r
   return value.filter((item): item is string => typeof item === "string" && item.trim().length > 0);
 }
 
+/**
+ * One medication of the prescription being written (spec 03, D9). The Portaria 344
+ * classification is never part of it: the server derives it again on every issuance.
+ */
+export interface PrescriptionItemDraft {
+  readonly catalogId?: string;
+  readonly medication: string;
+  readonly dosage?: string;
+  readonly pharmaceuticalForm?: string;
+  readonly usageType?: PrescriptionUsageTypeValue;
+  readonly route?: PrescriptionRoute;
+  readonly frequency?: string;
+  readonly duration?: StructuredPrescriptionDuration;
+  readonly quantity?: string;
+  readonly instructions?: string;
+  readonly addToActiveMedications: boolean;
+}
+
+function nonEmptyString(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined;
+}
+
+/** A stored duration read as a structured one: earlier free text is understood when it can be. */
+function structuredDurationOf(value: unknown): StructuredPrescriptionDuration | undefined {
+  const parsed = storedPrescriptionDurationSchema.safeParse(value);
+  if (!parsed.success || parsed.data === undefined) {
+    return undefined;
+  }
+  return parsed.data.kind === "TEXT" ? (durationFromText(parsed.data.text) ?? undefined) : parsed.data;
+}
+
+/**
+ * An item from a kit, a favorite or an earlier prescription, read leniently: a free-text route
+ * ("Via Oral") or duration ("7 dias") becomes its structured value, or is left for the doctor.
+ */
+export function prescriptionItemFromRecord(record: Readonly<Record<string, unknown>>): PrescriptionItemDraft | null {
+  const medication = nonEmptyString(record.medication);
+  if (medication === undefined) {
+    return null;
+  }
+  const catalogId = nonEmptyString(record.catalogId);
+  const dosage = nonEmptyString(record.dosage);
+  const pharmaceuticalForm = nonEmptyString(record.pharmaceuticalForm);
+  const usageType = record.usageType === "USO_INTERNO" || record.usageType === "USO_EXTERNO" ? record.usageType : undefined;
+  const route = routeFromText(nonEmptyString(record.route)) ?? undefined;
+  const frequency = nonEmptyString(record.frequency);
+  const duration = structuredDurationOf(record.duration);
+  const quantity = nonEmptyString(record.quantity);
+  const instructions = nonEmptyString(record.instructions);
+  return {
+    medication,
+    ...(catalogId !== undefined ? { catalogId } : {}),
+    ...(dosage !== undefined ? { dosage } : {}),
+    ...(pharmaceuticalForm !== undefined ? { pharmaceuticalForm } : {}),
+    ...(usageType !== undefined ? { usageType } : {}),
+    ...(route !== undefined ? { route } : {}),
+    ...(frequency !== undefined ? { frequency } : {}),
+    ...(duration !== undefined ? { duration } : {}),
+    ...(quantity !== undefined ? { quantity } : {}),
+    ...(instructions !== undefined ? { instructions } : {}),
+    addToActiveMedications: record.addToActiveMedications !== false,
+  };
+}
+
+/** The medications of a stored kit or prescription, each read leniently as an editable item. */
 export function readPrescriptionItems(
   record: Record<string, unknown>,
   key: string,
-): readonly PrescriptionItemDto[] | null {
+): readonly PrescriptionItemDraft[] | null {
   const value = record[key];
   if (!Array.isArray(value)) {
     return null;
   }
-  const result: PrescriptionItemDto[] = [];
-  for (const entry of value) {
+  return value.flatMap((entry) => {
     const obj = jsonObjectSchema.safeParse(entry).data;
-    if (typeof obj?.medication !== "string" || obj.medication.trim().length === 0) {
-      continue;
-    }
-    const item: {
-      medication: string;
-      catalogId?: string;
-      dosage?: string;
-      pharmaceuticalForm?: string;
-      usageType?: PrescriptionUsageTypeValue;
-      route?: string;
-      frequency?: string;
-      duration?: string;
-      quantity?: string;
-      instructions?: string;
-    } = {
-      medication: obj.medication.trim(),
-    };
-    if (typeof obj.catalogId === "string" && obj.catalogId.length > 0) item.catalogId = obj.catalogId;
-    if (typeof obj.dosage === "string" && obj.dosage.trim().length > 0) item.dosage = obj.dosage;
-    if (typeof obj.pharmaceuticalForm === "string" && obj.pharmaceuticalForm.trim().length > 0)
-      item.pharmaceuticalForm = obj.pharmaceuticalForm;
-    if (obj.usageType === "USO_INTERNO" || obj.usageType === "USO_EXTERNO")
-      item.usageType = obj.usageType;
-    if (typeof obj.route === "string" && obj.route.trim().length > 0) item.route = obj.route;
-    if (typeof obj.frequency === "string" && obj.frequency.trim().length > 0)
-      item.frequency = obj.frequency;
-    if (typeof obj.duration === "string" && obj.duration.trim().length > 0)
-      item.duration = obj.duration;
-    if (typeof obj.quantity === "string" && obj.quantity.trim().length > 0)
-      item.quantity = obj.quantity;
-    if (typeof obj.instructions === "string" && obj.instructions.trim().length > 0)
-      item.instructions = obj.instructions;
-    result.push(item);
-  }
-  return result;
+    const item = obj === undefined ? null : prescriptionItemFromRecord(obj);
+    return item === null ? [] : [item];
+  });
 }
 
+export type DurationKindValue = "" | StructuredPrescriptionDuration["kind"];
+
+/** The item form's fields, as typed. */
 export interface DraftPrescriptionItem {
   readonly medication: string;
   /** Set when picked from the catalog; dropped as soon as the text is edited. */
   readonly catalogId?: string | undefined;
+  /** Kept from a repeated or favorite item; the form does not edit it. */
+  readonly pharmaceuticalForm?: string | undefined;
   readonly dosage: string;
   readonly usageType: "" | PrescriptionUsageTypeValue;
-  readonly route: string;
+  readonly route: "" | PrescriptionRoute;
   readonly frequency: string;
-  readonly duration: string;
+  readonly durationKind: DurationKindValue;
+  readonly durationDays: string;
   readonly quantity: string;
   readonly instructions: string;
+  readonly addToActiveMedications: boolean;
 }
 
-export const EMPTY_PRESCRIPTION_DRAFT: DraftPrescriptionItem = {  medication: "",
+export const EMPTY_PRESCRIPTION_DRAFT: DraftPrescriptionItem = {
+  medication: "",
   dosage: "",
   usageType: "",
   route: "",
   frequency: "",
-  duration: "",
+  durationKind: "",
+  durationDays: "",
   quantity: "",
   instructions: "",
+  addToActiveMedications: true,
 };
 
-export function toCleanPrescriptionItem(draft: DraftPrescriptionItem): PrescriptionItemDto {
-  const item: {
-    medication: string;
-    catalogId?: string;
-    dosage?: string;
-    usageType?: PrescriptionUsageTypeValue;
-    route?: string;
-    frequency?: string;
-    duration?: string;
-    quantity?: string;
-    instructions?: string;
-  } = {
-    medication: draft.medication.trim(),
+/** The form filled with an item, to edit it. */
+export function draftFromItem(item: PrescriptionItemDraft): DraftPrescriptionItem {
+  return {
+    medication: item.medication,
+    catalogId: item.catalogId,
+    pharmaceuticalForm: item.pharmaceuticalForm,
+    dosage: item.dosage ?? "",
+    usageType: item.usageType ?? "",
+    route: item.route ?? "",
+    frequency: item.frequency ?? "",
+    durationKind: item.duration?.kind ?? "",
+    durationDays: item.duration?.kind === "DAYS" ? String(item.duration.days) : "",
+    quantity: item.quantity ?? "",
+    instructions: item.instructions ?? "",
+    addToActiveMedications: item.addToActiveMedications,
   };
-  if (draft.catalogId !== undefined) item.catalogId = draft.catalogId;
-  if (draft.dosage.trim().length > 0) item.dosage = draft.dosage.trim();
-  if (draft.usageType === "USO_INTERNO" || draft.usageType === "USO_EXTERNO") {
-    item.usageType = draft.usageType;
+}
+
+/** The form filled with the catalog's default posology, made structured. */
+export function draftFromCatalog(entry: BrMedicationCatalogItem): DraftPrescriptionItem {
+  const item = prescriptionItemFromRecord({
+    medication: entry.name,
+    catalogId: entry.id,
+    dosage: entry.defaultDosage,
+    route: entry.defaultRoute,
+    frequency: entry.defaultFrequency,
+    duration: entry.defaultDuration,
+    quantity: entry.defaultQuantity,
+    usageType: entry.usageType,
+  });
+  return item === null ? { ...EMPTY_PRESCRIPTION_DRAFT, medication: entry.name, catalogId: entry.id } : draftFromItem(item);
+}
+
+export type DraftItemResult =
+  | { readonly ok: true; readonly item: PrescriptionItemDraft }
+  | { readonly ok: false; readonly message: string };
+
+const DAYS_PATTERN = /^\d{1,3}$/;
+
+function durationOfDraft(draft: DraftPrescriptionItem): StructuredPrescriptionDuration | null | undefined {
+  switch (draft.durationKind) {
+    case "":
+      return undefined;
+    case "CONTINUOUS":
+    case "AS_NEEDED":
+      return { kind: draft.durationKind };
+    case "DAYS": {
+      const text = draft.durationDays.trim();
+      const days = Number(text);
+      return DAYS_PATTERN.test(text) && days >= 1 && days <= MAX_PRESCRIPTION_DAYS ? { kind: "DAYS", days } : null;
+    }
   }
-  if (draft.route.trim().length > 0) item.route = draft.route.trim();
-  if (draft.frequency.trim().length > 0) item.frequency = draft.frequency.trim();
-  if (draft.duration.trim().length > 0) item.duration = draft.duration.trim();
-  if (draft.quantity.trim().length > 0) item.quantity = draft.quantity.trim();
-  if (draft.instructions.trim().length > 0) item.instructions = draft.instructions.trim();
-  return item;
+}
+
+/** The item the form describes, or why it cannot be added yet. */
+export function itemFromDraft(draft: DraftPrescriptionItem): DraftItemResult {
+  if (draft.medication.trim().length === 0) {
+    return { ok: false, message: "Informe o nome do medicamento antes de adicionar." };
+  }
+  const duration = durationOfDraft(draft);
+  if (duration === null) {
+    return { ok: false, message: `Informe a duração de 1 a ${MAX_PRESCRIPTION_DAYS} dias.` };
+  }
+  const item = prescriptionItemFromRecord({
+    medication: draft.medication,
+    catalogId: draft.catalogId,
+    pharmaceuticalForm: draft.pharmaceuticalForm,
+    dosage: draft.dosage,
+    usageType: draft.usageType,
+    route: draft.route,
+    frequency: draft.frequency,
+    quantity: draft.quantity,
+    instructions: draft.instructions,
+    addToActiveMedications: draft.addToActiveMedications,
+  });
+  if (item === null) {
+    return { ok: false, message: "Informe o nome do medicamento antes de adicionar." };
+  }
+  return { ok: true, item: duration === undefined ? item : { ...item, duration } };
 }

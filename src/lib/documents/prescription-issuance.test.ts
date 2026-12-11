@@ -68,8 +68,8 @@ const SERTRALINE_ITEM = {
   dosage: "1 comprimido",
   frequency: "1x ao dia, pela manhã",
   quantity: "1 caixa (30 comprimidos)",
-  duration: "30 dias",
-};
+  duration: { kind: "DAYS", days: 30 },
+} as const;
 
 async function legalRejection(issue: Promise<unknown>): Promise<PrescriptionIssuanceRejectedError> {
   const error: unknown = await issue.then(

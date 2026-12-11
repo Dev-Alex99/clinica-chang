@@ -3,6 +3,8 @@ import { PDFDocument } from "pdf-lib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RenderClinicalDocumentPdfInput } from "./pdf-renderer";
 import { renderClinicalDocumentPdfBytes } from "./pdf-renderer";
+import { persistedDocumentPayloadSchema } from "./document-schemas";
+import { buildPrescriptionItemLines } from "./prescription-pdf-layout";
 
 const ISSUED_AT = new Date("2026-03-02T13:45:00.000Z");
 
@@ -57,6 +59,54 @@ describe("renderClinicalDocumentPdfBytes", () => {
     const second = await renderClinicalDocumentPdfBytes(INPUT);
 
     expect(sha256Hex(second)).toBe(sha256Hex(first));
+  });
+
+  it("renders a structured route and duration (spec 03, D9) deterministically", async () => {
+    const structured: RenderClinicalDocumentPdfInput = {
+      ...INPUT,
+      payload: {
+        body: "",
+        items: [
+          { medication: "Loratadina 10mg", route: "ORAL", frequency: "1x ao dia", duration: { kind: "DAYS", days: 7 } },
+          { medication: "Losartana 50mg", route: "ORAL", duration: { kind: "CONTINUOUS" } },
+        ],
+      },
+    };
+
+    const first = await renderClinicalDocumentPdfBytes(structured);
+    const second = await renderClinicalDocumentPdfBytes(structured);
+
+    expect(sha256Hex(second)).toBe(sha256Hex(first));
+    expect(sha256Hex(first)).not.toBe(sha256Hex(await renderClinicalDocumentPdfBytes(INPUT)));
+  });
+
+  it("prints an earlier prescription's free-text route and duration exactly as before", () => {
+    // A payload stored before D9: route and duration were plain strings.
+    const stored = persistedDocumentPayloadSchema.parse({
+      schemaVersion: 1,
+      items: [{ medication: "Amoxicilina 500 mg", route: "Oral", frequency: "8/8h", duration: "7 dias", instructions: "Após refeições" }],
+    });
+
+    expect(buildPrescriptionItemLines(stored.items ?? [], null)).toEqual([
+      "1. Amoxicilina 500 mg\n    Via: Oral  •  Posologia: 8/8h  •  Duração: 7 dias  •  Orientações: Após refeições",
+    ]);
+  });
+
+  it("prints the structured posology with its pt-BR labels", () => {
+    expect(
+      buildPrescriptionItemLines(
+        [
+          { medication: "A", route: "ORAL", duration: { kind: "DAYS", days: 7 } },
+          { medication: "B", route: "INHALED", duration: { kind: "CONTINUOUS" } },
+          { medication: "C", duration: { kind: "AS_NEEDED" } },
+        ],
+        null,
+      ),
+    ).toEqual([
+      "1. A\n    Via oral  •  Duração: 7 dias",
+      "2. B\n    Via inalatória  •  Uso contínuo",
+      "3. C\n    Se necessário",
+    ]);
   });
 
   it("stamps both creation and modification dates with issuedAt", async () => {

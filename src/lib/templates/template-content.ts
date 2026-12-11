@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { ClinicalTemplateCategory } from "@/db/schema/enums";
 import { PRESCRIPTION_CATEGORIES } from "@/lib/documents/prescription-issuance-policy";
+import { storedPrescriptionDurationSchema } from "@/lib/documents/prescription-posology";
 
 /**
  * Typed content of clinical templates (spec 03, D8): one shape per category, shared by the
@@ -75,11 +76,13 @@ export const templatePrescriptionItemSchema = z.object({
   dosage: optionalText(120),
   pharmaceuticalForm: optionalText(120),
   usageType: z.enum(["USO_INTERNO", "USO_EXTERNO"]).optional(),
+  /** A listed route (spec 03, D9) or, in a template saved before, its free text. */
   route: optionalText(100),
   quantity: optionalText(80),
   frequency: optionalText(120),
-  duration: optionalText(120),
+  duration: storedPrescriptionDurationSchema,
   instructions: optionalText(500),
+  addToActiveMedications: z.boolean().optional(),
 });
 
 export type TemplatePrescriptionItem = z.infer<typeof templatePrescriptionItemSchema>;

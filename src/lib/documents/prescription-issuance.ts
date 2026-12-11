@@ -19,6 +19,7 @@ import type {
   PrescriptionSafetyOverride,
   PrescriptionSafetyReview,
 } from "./prescription-issuance-policy";
+import { durationText, routeText } from "./prescription-posology";
 
 export interface ApprovedPrescriptionIssuance {
   readonly category: PrescriptionCategory;
@@ -43,10 +44,11 @@ export function prescriptionIssuanceRequestOf(
       medication: item.medication,
       catalogId: item.catalogId,
       quantity: item.quantity,
-      duration: item.duration,
+      // The policy reads the details as printed: "30 dias", "Uso contínuo", "Via oral".
+      duration: item.duration === undefined ? undefined : durationText(item.duration),
       dosage: item.dosage,
       pharmaceuticalForm: item.pharmaceuticalForm,
-      route: item.route,
+      route: item.route === undefined ? undefined : routeText(item.route),
       frequency: item.frequency,
       instructions: item.instructions,
     })),

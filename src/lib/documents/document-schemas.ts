@@ -6,6 +6,11 @@ import {
   prescriptionSafetyOverrideSchema,
   prescriptionSafetyReviewSchema,
 } from "./prescription-issuance-policy";
+import {
+  prescriptionDurationSchema,
+  prescriptionRouteSchema,
+  storedPrescriptionDurationSchema,
+} from "./prescription-posology";
 
 /** Zod boundaries of the clinical document service (request bodies and stored payloads). */
 
@@ -25,15 +30,22 @@ const prescriptionItemSchema = z.object({
   dosage: z.string().trim().max(120).optional(),
   pharmaceuticalForm: z.string().trim().max(120).optional(),
   usageType: prescriptionUsageTypeSchema.optional(),
-  route: z.string().trim().max(100).optional(),
+  route: prescriptionRouteSchema.optional(),
   quantity: z.string().trim().max(80).optional(),
   frequency: z.string().trim().max(120).optional(),
-  duration: z.string().trim().max(120).optional(),
+  duration: prescriptionDurationSchema.optional(),
   instructions: z.string().trim().max(500).optional(),
+  /** Spec 03, D9: whether issuing adds the item to the patient's medications in use. */
+  addToActiveMedications: z.boolean().optional(),
 });
 
-/** As stored: the server adds the Portaria 344 classification snapshot to every item. */
+/**
+ * As stored: the server adds the Portaria 344 classification snapshot to every item. Earlier
+ * prescriptions keep a free-text route and duration, so both read back leniently.
+ */
 const persistedPrescriptionItemSchema = prescriptionItemSchema.extend({
+  route: z.string().trim().max(100).optional(),
+  duration: storedPrescriptionDurationSchema,
   controlled: controlledClassificationSchema.nullable().optional(),
 });
 

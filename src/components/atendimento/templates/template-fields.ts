@@ -27,7 +27,6 @@ export const TEMPLATE_FIELDS: Readonly<Record<ClinicalTemplateCategory, readonly
     { path: ["item", "medication"], label: "Medicamento", kind: "text" },
     { path: ["item", "dosage"], label: "Dose", kind: "text" },
     { path: ["item", "frequency"], label: "Frequência", kind: "text" },
-    { path: ["item", "duration"], label: "Duração", kind: "text" },
     { path: ["item", "quantity"], label: "Quantidade", kind: "text" },
     { path: ["item", "instructions"], label: "Instruções", kind: "textarea" },
   ],

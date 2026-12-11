@@ -6,8 +6,9 @@ import type { ControlledPrescriptionForm } from "@/lib/catalogs/controlled-subst
 import { classifyPrescribedMedication } from "@/lib/catalogs/medication-classification";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { notifyPatientSafetyChanged } from "@/lib/client/patient-safety";
-import type { ControlledPrescriptionBlockDto, PrescriptionItemDto } from "./api-schemas";
-import type { PrescriptionCategoryValue } from "./prescription-draft";
+import { PRESCRIPTION_ROUTE_LABELS } from "@/lib/documents/prescription-posology";
+import type { ControlledPrescriptionBlockDto } from "./api-schemas";
+import type { PrescriptionCategoryValue, PrescriptionItemDraft } from "./prescription-draft";
 import { extractApiErrorMessage } from "./types";
 
 /** Prescription form notices of the Portaria SVS/MS nº 344/1998 rules (the server decides). */
@@ -111,7 +112,7 @@ export const OUT_OF_CATALOG_WARNING =
   "Medicamento fora do catálogo: verifique se é sujeito a controle especial (Portaria 344/98).";
 
 /** Items neither in the catalog nor naming a known controlled or antimicrobial substance. */
-export function OutOfCatalogNotice({ items }: { readonly items: readonly PrescriptionItemDto[] }) {
+export function OutOfCatalogNotice({ items }: { readonly items: readonly PrescriptionItemDraft[] }) {
   const unrecognized = items
     .filter((item) => classifyPrescribedMedication(item.medication, item.catalogId).isUnrecognized)
     .map((item) => item.medication);
@@ -138,7 +139,7 @@ interface ControlledPrescriptionBlockedNoticeProps {
   readonly patientId: string;
   readonly block: ControlledPrescriptionBlockDto;
   /** The items as submitted, so the registered medication keeps its dose and posology. */
-  readonly items: readonly PrescriptionItemDto[];
+  readonly items: readonly PrescriptionItemDraft[];
 }
 
 /** The server refused to print a medication that needs a VISA talonário; offers to record it. */
@@ -164,7 +165,7 @@ export function ControlledPrescriptionBlockedNotice({
             medicationName: blocked.medication,
             ...(item?.dosage !== undefined ? { dosage: item.dosage } : {}),
             ...(item?.frequency !== undefined ? { frequency: item.frequency } : {}),
-            ...(item?.route !== undefined ? { route: item.route } : {}),
+            ...(item?.route !== undefined ? { route: PRESCRIPTION_ROUTE_LABELS[item.route] } : {}),
             isContinuous: true,
             notes: talonarioNote(blocked.requiredForm),
           }),
