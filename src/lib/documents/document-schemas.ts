@@ -199,6 +199,32 @@ export const createClinicalDocumentSchema = z
 
 export type CreateClinicalDocumentInput = z.input<typeof createClinicalDocumentSchema>;
 
+/**
+ * `POST /api/v1/documents/prescriptions` (spec 03, D9): every item of the consultation at
+ * once; the server splits them into one prescription per printed form.
+ */
+export const issuePrescriptionsSchema = z
+  .object({
+    encounterId: z.string().uuid("ID de atendimento inválido."),
+    patientId: z.string().uuid("ID de paciente inválido.").optional(),
+    /** The doctor's own title, printed on every prescription but the RCE (which has its own). */
+    title: z.string().trim().min(1).max(160).optional(),
+    body: z.string().trim().max(20_000).optional().default(""),
+    releasedForReception: z.boolean().optional().default(false),
+    /** RDC 471/2021: the antimicrobial prescription is for continuous use (90-day validity). */
+    continuousUse: z.boolean().optional(),
+    /** The other medications include an antimicrobial the catalog does not know. */
+    markAsAntimicrobial: z.boolean().optional(),
+    items: z.array(prescriptionItemSchema).max(50).optional().default([]),
+    safetyOverride: prescriptionSafetyOverrideSchema.optional(),
+  })
+  .refine((data) => data.items.length > 0 || data.body.length > 0, {
+    path: ["items"],
+    message: "Adicione ao menos um medicamento ou as orientações da receita.",
+  });
+
+export type IssuePrescriptionsInput = z.input<typeof issuePrescriptionsSchema>;
+
 export const listClinicalDocumentsFilterSchema = z.object({
   patientId: z.string().uuid("ID de paciente inválido.").optional(),
   encounterId: z.string().uuid("ID de atendimento inválido.").optional(),

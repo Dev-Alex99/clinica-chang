@@ -7,39 +7,31 @@ import type { BrMedicationCatalogItem } from "@/lib/catalogs/br-clinical-catalog
 import { fetchPatientSafetyContext, subscribePatientSafetyChanged } from "@/lib/client/patient-safety";
 import type { PatientSafetyContext } from "@/lib/client/patient-safety";
 import { useLatestRequest } from "@/lib/client/use-latest-request";
+import { classifyPrescribedMedication } from "@/lib/catalogs/medication-classification";
 import { evaluatePrescriptionSafetyWithReports } from "@/lib/clinical/reported-allergy-safety";
 import type { SafetyAllergyInput } from "@/lib/clinical/reported-allergy-safety";
+import { groupPrescriptionItems } from "@/lib/documents/prescription-grouping";
+import { formRequiredRejection } from "@/lib/documents/prescription-issuance-policy";
 import { extractApiErrorMessage } from "./types";
 import {
   controlledPrescriptionFormRequiredResponseSchema,
-  prescriptionCategoryMixedResponseSchema,
   prescriptionSafetyAckRequiredResponseSchema,
 } from "./api-schemas";
-import type {
-  ControlledPrescriptionBlockDto,
-  PrescriptionCategoryGroupDto,
-  PrescriptionSafetyAlertDto,
-} from "./api-schemas";
+import type { ControlledPrescriptionBlockDto, PrescriptionSafetyAlertDto } from "./api-schemas";
 import { PrescriptionSafetyDialog } from "./prescription-safety-dialog";
-import {
-  ControlledPrescriptionBlockedNotice,
-  OutOfCatalogNotice,
-  PrescriptionCategoryPicker,
-  PrescriptionSplitNotice,
-  suggestedPrescriptionCategory,
-} from "./controlled-prescription-notices";
+import { ControlledPrescriptionBlockedNotice, OutOfCatalogNotice } from "./controlled-prescription-notices";
 import {
   draftFromCatalog,
   draftFromItem,
   EMPTY_PRESCRIPTION_DRAFT,
-  isPrescriptionCategoryValue,
+  isDefaultPrescriptionTitle,
   itemFromDraft,
   prescriptionItemFromRecord,
   readOptionalBoolean,
-  readOptionalString,
   readPrescriptionItems,
 } from "./prescription-draft";
 import type { DraftPrescriptionItem, PrescriptionCategoryValue, PrescriptionItemDraft } from "./prescription-draft";
+import { PrescriptionGroupingSummary } from "./prescription-grouping-summary";
 import { PrescriptionItemForm } from "./prescription-item-form";
 import { PrescriptionItemList } from "./prescription-item-list";
 import { PrescriptionSafetyStatus } from "./prescription-safety-status";
@@ -47,7 +39,7 @@ import type { SafetyContextStatus } from "./prescription-safety-status";
 import { useLastPrescription } from "./use-last-prescription";
 import { usePrescriptionFavorites } from "./use-prescription-favorites";
 
-/** What `POST /api/v1/documents` answered, as the documents panel relays it. */
+/** What `POST /api/v1/documents/prescriptions` answered, as the documents panel relays it. */
 export type PostDocumentResult =
   | { readonly ok: true }
   | { readonly ok: false; readonly status: number; readonly json: unknown };
@@ -58,6 +50,8 @@ export interface PrescriptionDraftStatus {
   readonly hasUnsavedWork: boolean;
   /** Allergies and medications are not verified yet, so the prescription cannot be issued. */
   readonly isSubmitBlocked: boolean;
+  /** How many prescriptions "Emitir" prints now: one per printed form. */
+  readonly documentCount: number;
 }
 
 export interface PrescriptionTemplateContent {
@@ -67,10 +61,12 @@ export interface PrescriptionTemplateContent {
 }
 
 export interface PrescriptionBuilderHandle {
+  /** The category of the main prescription (the one that carries the general instructions). */
   readonly category: () => PrescriptionCategoryValue;
   readonly templateContent: () => PrescriptionTemplateContent;
+  /** Applies a kit: its items are added to the ones already written. */
   readonly applyTemplate: (content: Record<string, unknown>) => void;
-  /** Adds the prescription to the panel's common fields and issues it, handling every refusal. */
+  /** Issues every prescription at once with the panel's common fields, handling every refusal. */
   readonly issue: (basePayload: Readonly<Record<string, unknown>>) => Promise<void>;
   /** Clears the draft (another document was issued). */
   readonly reset: () => void;
@@ -83,9 +79,10 @@ interface PrescriptionBuilderProps {
   readonly active: boolean;
   readonly encounterId: string;
   readonly patientId: string;
-  readonly postDocument: (payload: Readonly<Record<string, unknown>>) => Promise<PostDocumentResult>;
-  readonly onIssued: (outcome: { readonly nextDraftLoaded: boolean }) => Promise<void>;
-  /** The doctor (or a split, repeat or queue) chose a category; the panel may retitle. */
+  /** Posts to `POST /api/v1/documents/prescriptions`. */
+  readonly postPrescriptions: (payload: Readonly<Record<string, unknown>>) => Promise<PostDocumentResult>;
+  readonly onIssued: (outcome: { readonly documentCount: number }) => Promise<void>;
+  /** The main prescription's category changed with the items; the panel may retitle. */
   readonly onCategoryChange: (category: PrescriptionCategoryValue) => void;
   /** "Repetir Última Receita" offers the previous general instructions. */
   readonly onRepeatBody: (body: string) => void;
@@ -102,25 +99,22 @@ interface PendingSafetyReview {
   readonly message: string;
 }
 
-/** A prescription draft waiting to be issued after "Separar em receitas distintas". */
-interface QueuedPrescription {
-  readonly category: PrescriptionCategoryValue;
-  readonly items: readonly PrescriptionItemDraft[];
-}
-
 const COMMUNICATION_ERROR = "Erro de comunicação ao emitir documento clínico.";
 
+const BLOCKED_ITEMS_ERROR =
+  "Há medicamentos que exigem talonário próprio. Registre-os e retire-os da receita para emitir.";
+
 /**
- * The structured prescription: category (RDC 471/2021, Portaria 344/1998), items, live safety
- * evaluation, "Repetir Última Receita" and the server's refusals (critical alerts, controlled
- * forms, mixed categories). Its draft lives here; the panel only hears whether there is one.
+ * The structured prescription: items, kits, live safety evaluation, "Repetir Última Receita",
+ * the grouping into one prescription per printed form (RDC 471/2021, Portaria 344/1998) and
+ * the server's refusals. Its draft lives here; the panel only hears whether there is one.
  */
 export function PrescriptionBuilder({
   ref,
   active,
   encounterId,
   patientId,
-  postDocument,
+  postPrescriptions,
   onIssued,
   onCategoryChange,
   onRepeatBody,
@@ -128,9 +122,8 @@ export function PrescriptionBuilder({
   onSuccess,
   onStatusChange,
 }: PrescriptionBuilderProps) {
-  const [category, setCategory] = useState<PrescriptionCategoryValue>("SIMPLE");
   const [continuousUse, setContinuousUse] = useState(false);
-  const [antimicrobialAutoNote, setAntimicrobialAutoNote] = useState(false);
+  const [markAsAntimicrobial, setMarkAsAntimicrobial] = useState(false);
   const [items, setItems] = useState<readonly PrescriptionItemDraft[]>([]);
   const [draft, setDraft] = useState<DraftPrescriptionItem>(EMPTY_PRESCRIPTION_DRAFT);
   /** The list item loaded in the form by "Editar"; "Atualizar item" puts it back in place. */
@@ -152,24 +145,8 @@ export function PrescriptionBuilder({
   const [isOverriding, setIsOverriding] = useState(false);
   const beginSafetyRequest = useLatestRequest();
 
-  // Portaria SVS/MS nº 344/1998 refusals and the split-prescription queue
-  const [controlledBlock, setControlledBlock] = useState<{
-    readonly block: ControlledPrescriptionBlockDto;
-    readonly items: readonly PrescriptionItemDraft[];
-  } | null>(null);
-  const [categorySplit, setCategorySplit] = useState<{
-    readonly message: string;
-    readonly groups: readonly PrescriptionCategoryGroupDto[];
-    readonly items: readonly PrescriptionItemDraft[];
-  } | null>(null);
-  const [queued, setQueued] = useState<readonly QueuedPrescription[]>([]);
-
-  // Switching the document type drops the "switched to antimicrobial" note.
-  const [wasActive, setWasActive] = useState(active);
-  if (wasActive !== active) {
-    setWasActive(active);
-    setAntimicrobialAutoNote(false);
-  }
+  // A Portaria SVS/MS nº 344/1998 refusal of the server (a substance named in the free text).
+  const [serverBlock, setServerBlock] = useState<ControlledPrescriptionBlockDto | null>(null);
 
   const refreshSafetyContext = useCallback(async (): Promise<PatientSafetyContext | null> => {
     const isLatest = beginSafetyRequest();
@@ -220,30 +197,35 @@ export function PrescriptionBuilder({
     });
   }, [active, items, draft.medication, activeAllergies, activeMedications]);
 
+  // One prescription per printed form, recomputed with the items (the server groups the same way).
+  const grouping = useMemo(() => groupPrescriptionItems(items, { markAsAntimicrobial }), [items, markAsAntimicrobial]);
+  const mainCategory: PrescriptionCategoryValue = grouping.groups[0]?.category ?? "SIMPLE";
+  const clientBlock: ControlledPrescriptionBlockDto | null =
+    grouping.blocked.length === 0
+      ? null
+      : {
+          code: "CONTROLLED_PRESCRIPTION_FORM_REQUIRED",
+          message: formRequiredRejection(grouping.blocked).message,
+          blockedItems: [...grouping.blocked],
+        };
+  const blockNotice = clientBlock ?? serverBlock;
+  const canMarkAsAntimicrobial = items.some((item) => {
+    const classification = classifyPrescribedMedication(item.medication, item.catalogId);
+    return classification.isUnrecognized;
+  });
+
   const hasUnsavedWork = items.length > 0 || draft.medication.trim().length > 0;
   const isSubmitBlocked =
     active && (safetyStatus === "loading" || (safetyStatus === "failed" && !unverifiedAcknowledged));
+  const documentCount = grouping.groups.length;
   useEffect(() => {
-    onStatusChange({ hasUnsavedWork, isSubmitBlocked });
-  }, [hasUnsavedWork, isSubmitBlocked, onStatusChange]);
-
-  function selectCategory(nextCategory: PrescriptionCategoryValue): void {
-    setCategory(nextCategory);
-    if (nextCategory !== "ANTIMICROBIAL") {
-      setContinuousUse(false);
-      setAntimicrobialAutoNote(false);
+    onStatusChange({ hasUnsavedWork, isSubmitBlocked, documentCount });
+  }, [hasUnsavedWork, isSubmitBlocked, documentCount, onStatusChange]);
+  useEffect(() => {
+    if (active) {
+      onCategoryChange(mainCategory);
     }
-    onCategoryChange(nextCategory);
-  }
-
-  /** Switches to the category a medication calls for (antimicrobial or controle especial). */
-  function applySuggestedCategory(medication: string, catalogId: string | undefined): void {
-    const suggested = suggestedPrescriptionCategory(medication, catalogId);
-    if (suggested !== null && suggested !== category) {
-      selectCategory(suggested);
-      setAntimicrobialAutoNote(suggested === "ANTIMICROBIAL");
-    }
-  }
+  }, [active, mainCategory, onCategoryChange]);
 
   /** My favorite for the medication, else the catalog's posology; the category is derived again. */
   function handleSelectFromCatalog(entry: BrMedicationCatalogItem): void {
@@ -253,7 +235,6 @@ export function PrescriptionBuilder({
         ? draftFromCatalog(entry)
         : draftFromItem({ ...favorite, medication: entry.name, catalogId: entry.id }),
     );
-    applySuggestedCategory(entry.name, entry.id);
   }
 
   /** The items with the form's item added, or put back in place while editing. */
@@ -273,7 +254,7 @@ export function PrescriptionBuilder({
       return;
     }
     onError(null);
-    applySuggestedCategory(result.item.medication, result.item.catalogId);
+    setServerBlock(null);
     setItems(withDraftItem(result.item));
     clearForm();
   }
@@ -327,9 +308,6 @@ export function PrescriptionBuilder({
     const clonedItems = lastPrescription.payload.items.flatMap((item) => prescriptionItemFromRecord(item) ?? []);
     setItems(clonedItems);
     clearForm();
-    if (lastPrescription.payload.prescriptionCategory !== undefined) {
-      selectCategory(lastPrescription.payload.prescriptionCategory);
-    }
     if (lastPrescription.payload.body.trim().length > 0) {
       onRepeatBody(lastPrescription.payload.body);
     }
@@ -343,17 +321,26 @@ export function PrescriptionBuilder({
     setItems([]);
     clearForm();
     setContinuousUse(false);
-    setAntimicrobialAutoNote(false);
+    setMarkAsAntimicrobial(false);
+    setServerBlock(null);
   }
 
-  /** Posts the prescription; a 422 refusal opens the dialog or notice that resolves it. */
+  /** Drops items the doctor recorded as prescribed in a VISA talonário. */
+  function handleRegistered(itemIndexes: readonly number[]): void {
+    const registered = new Set(itemIndexes);
+    setItems((prev) => prev.filter((_, idx) => !registered.has(idx)));
+    clearForm();
+    setServerBlock(null);
+    onSuccess("Medicação registrada na lista de medicações do paciente.");
+  }
+
+  /** Posts the prescriptions; a 422 refusal opens the dialog or notice that resolves it. */
   async function send(
     payload: Readonly<Record<string, unknown>>,
     sentItems: readonly PrescriptionItemDraft[],
   ): Promise<void> {
-    setControlledBlock(null);
-    setCategorySplit(null);
-    const result = await postDocument(payload);
+    setServerBlock(null);
+    const result = await postPrescriptions(payload);
     if (!result.ok) {
       const safetyRefusal = prescriptionSafetyAckRequiredResponseSchema.safeParse(result.json);
       if (result.status === 422 && safetyRefusal.success) {
@@ -364,27 +351,20 @@ export function PrescriptionBuilder({
       setSafetyReview(null);
       const blocked = controlledPrescriptionFormRequiredResponseSchema.safeParse(result.json);
       if (result.status === 422 && blocked.success) {
-        setControlledBlock({ block: blocked.data.error, items: sentItems });
-        return;
-      }
-      const mixed = prescriptionCategoryMixedResponseSchema.safeParse(result.json);
-      if (result.status === 422 && mixed.success) {
-        setCategorySplit({ message: mixed.data.error.message, groups: mixed.data.error.groups, items: sentItems });
+        setServerBlock(blocked.data.error);
         return;
       }
       onError(extractApiErrorMessage(result.json, "Não foi possível emitir o documento."));
       return;
     }
 
+    const issuedCount = groupPrescriptionItems(sentItems, {
+      body: typeof payload.body === "string" ? payload.body : undefined,
+      markAsAntimicrobial,
+    }).groups.length;
     setSafetyReview(null);
     reset();
-    const [next, ...later] = queued;
-    if (next !== undefined) {
-      setQueued(later);
-      setItems(next.items);
-      selectCategory(next.category);
-    }
-    await onIssued({ nextDraftLoaded: next !== undefined });
+    await onIssued({ documentCount: issuedCount });
     reloadLastPrescription();
   }
 
@@ -400,12 +380,21 @@ export function PrescriptionBuilder({
       return;
     }
     const sentItems = effective.items;
-    const payload: Record<string, unknown> = { ...basePayload, prescriptionCategory: category };
-    if (category === "ANTIMICROBIAL" && continuousUse) {
+    if (groupPrescriptionItems(sentItems).blocked.length > 0) {
+      onError(BLOCKED_ITEMS_ERROR);
+      return;
+    }
+    // The server derives each prescription's category and prints the RCE's own title.
+    const { documentType: _documentType, title, ...common } = basePayload;
+    const payload: Record<string, unknown> = { ...common, items: sentItems };
+    if (typeof title === "string" && !isDefaultPrescriptionTitle(title)) {
+      payload.title = title;
+    }
+    if (continuousUse) {
       payload.continuousUse = true;
     }
-    if (sentItems.length > 0) {
-      payload.items = sentItems;
+    if (markAsAntimicrobial) {
+      payload.markAsAntimicrobial = true;
     }
     await send(payload, sentItems);
   }
@@ -432,45 +421,18 @@ export function PrescriptionBuilder({
     }
   }
 
-  /** One draft per group the server returned; the first stays in the form, the rest queue up. */
-  function handleSplit(): void {
-    if (categorySplit === null) {
-      return;
-    }
-    const drafts = categorySplit.groups.map((group) => ({
-      category: group.category,
-      items: group.itemIndexes.flatMap((index) => {
-        const item = categorySplit.items[index];
-        return item === undefined ? [] : [item];
-      }),
-    }));
-    const [first, ...rest] = drafts;
-    setCategorySplit(null);
-    if (first === undefined) {
-      return;
-    }
-    setItems(first.items);
-    clearForm();
-    selectCategory(first.category);
-    setQueued(rest);
-    onSuccess(`Receita separada em ${drafts.length}. Emita cada uma em sequência.`);
-  }
-
   useImperativeHandle(ref, () => ({
-    category: () => category,
+    category: () => mainCategory,
     templateContent: () => {
       const effective = effectiveItems();
-      return { items: "items" in effective ? effective.items : items, prescriptionCategory: category, continuousUse };
+      return { items: "items" in effective ? effective.items : items, prescriptionCategory: mainCategory, continuousUse };
     },
     applyTemplate: (content) => {
-      const savedItems = readPrescriptionItems(content, "items");
-      if (savedItems !== null) {
-        setItems(savedItems);
-        clearForm();
-      }
-      const savedCategory = readOptionalString(content, "prescriptionCategory");
-      if (isPrescriptionCategoryValue(savedCategory)) {
-        setCategory(savedCategory);
+      // A kit adds its items; their classification is derived again, never taken from the kit.
+      const kitItems = readPrescriptionItems(content, "items");
+      if (kitItems !== null) {
+        setItems((prev) => [...prev, ...kitItems]);
+        setServerBlock(null);
       }
       const savedContinuous = readOptionalBoolean(content, "continuousUse");
       if (savedContinuous !== null) {
@@ -486,26 +448,6 @@ export function PrescriptionBuilder({
     <>
       {active && (
         <div onKeyDown={handleKeyDown} className="space-y-2.5 rounded-xl border border-[#C3E7EC] bg-[#F4FAFB] p-3">
-          <PrescriptionCategoryPicker
-            category={category}
-            continuousUse={continuousUse}
-            showAntimicrobialAutoNote={antimicrobialAutoNote}
-            onSelect={selectCategory}
-            onContinuousUseChange={setContinuousUse}
-          />
-
-          {controlledBlock !== null && (
-            <ControlledPrescriptionBlockedNotice
-              key={controlledBlock.block.message}
-              patientId={patientId}
-              block={controlledBlock.block}
-              items={controlledBlock.items}
-            />
-          )}
-          {categorySplit !== null && (
-            <PrescriptionSplitNotice message={categorySplit.message} onSplit={handleSplit} />
-          )}
-
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-wide text-[#1E7A84]">
               Medicamentos ({items.length})
@@ -532,7 +474,24 @@ export function PrescriptionBuilder({
               }
             }}
           />
+          {blockNotice !== null && (
+            <ControlledPrescriptionBlockedNotice
+              key={blockNotice.message}
+              patientId={patientId}
+              block={blockNotice}
+              items={items}
+              onRegistered={handleRegistered}
+            />
+          )}
           <OutOfCatalogNotice items={items} />
+          <PrescriptionGroupingSummary
+            groups={grouping.groups}
+            continuousUse={continuousUse}
+            onContinuousUseChange={setContinuousUse}
+            canMarkAsAntimicrobial={canMarkAsAntimicrobial && mainCategory === "SIMPLE"}
+            markAsAntimicrobial={markAsAntimicrobial}
+            onMarkAsAntimicrobialChange={setMarkAsAntimicrobial}
+          />
 
           <PrescriptionItemForm
             draft={draft}

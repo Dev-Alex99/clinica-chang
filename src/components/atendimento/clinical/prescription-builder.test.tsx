@@ -96,13 +96,23 @@ function fakeApi(patientDocuments: readonly unknown[], favorites: readonly unkno
 }
 
 interface HarnessProps {
-  readonly postDocument?: (payload: Readonly<Record<string, unknown>>) => Promise<PostDocumentResult>;
+  readonly postPrescriptions?: (payload: Readonly<Record<string, unknown>>) => Promise<PostDocumentResult>;
   readonly onRepeatBody?: (body: string) => void;
   readonly onSuccess?: (message: string | null) => void;
 }
 
-/** The builder inside a minimal stand-in for the documents panel's form and submit button. */
-function Harness({ postDocument, onRepeatBody, onSuccess }: HarnessProps) {
+/** A kit (`PRESCRIPTION` template) as the template strip hands it to the panel. */
+const IVAS_KIT = {
+  title: "IVAS adulto",
+  prescriptionCategory: "SIMPLE",
+  items: [
+    { medication: "Amoxicilina 500 mg (cápsula)", frequency: "8/8h", duration: { kind: "DAYS", days: 7 } },
+    { medication: "Dipirona Sódica 500 mg (comprimido)", frequency: "6/6h se dor ou febre" },
+  ],
+};
+
+/** The builder inside a minimal stand-in for the documents panel's form, kit strip and submit button. */
+function Harness({ postPrescriptions, onRepeatBody, onSuccess }: HarnessProps) {
   const builderRef = useRef<PrescriptionBuilderHandle>(null);
   return (
     <form
@@ -116,7 +126,7 @@ function Harness({ postDocument, onRepeatBody, onSuccess }: HarnessProps) {
         active
         encounterId={ENCOUNTER_ID}
         patientId={PATIENT_ID}
-        postDocument={postDocument ?? (() => Promise.resolve({ ok: true }))}
+        postPrescriptions={postPrescriptions ?? (() => Promise.resolve({ ok: true }))}
         onIssued={() => Promise.resolve()}
         onCategoryChange={() => undefined}
         onRepeatBody={onRepeatBody ?? (() => undefined)}
@@ -124,6 +134,9 @@ function Harness({ postDocument, onRepeatBody, onSuccess }: HarnessProps) {
         onSuccess={onSuccess ?? (() => undefined)}
         onStatusChange={() => undefined}
       />
+      <button type="button" onClick={() => builderRef.current?.applyTemplate(IVAS_KIT)}>
+        Aplicar kit IVAS adulto
+      </button>
       <button type="submit">Emitir</button>
     </form>
   );
@@ -175,40 +188,87 @@ describe("PrescriptionBuilder", () => {
     expect(onSuccess).toHaveBeenLastCalledWith("Última receita repetida (2 medicamentos).");
   });
 
-  it("shows a B1 item as blocked with the Portaria 344 message", async () => {
+  it("shows a B1 item as blocked in line, never sends it, and drops it once registered in the talonário", async () => {
     const user = userEvent.setup();
     fakeApi([]);
     const message =
       "Clonazepam 0,5 mg (comprimido) pertence à lista B1 da Portaria SVS/MS nº 344/1998 e exige Notificação de Receita B, em talonário numerado fornecido pela Vigilância Sanitária. O sistema não pode emitir esta receita. Preencha a notificação no talonário e registre o medicamento na lista de medicações do paciente.";
     const issued: Readonly<Record<string, unknown>>[] = [];
-    const postDocument = (payload: Readonly<Record<string, unknown>>): Promise<PostDocumentResult> => {
-      issued.push(payload);
-      return Promise.resolve({
-        ok: false,
-        status: 422,
-        json: {
-          error: {
-            code: "CONTROLLED_PRESCRIPTION_FORM_REQUIRED",
-            message,
-            blockedItems: [
-              { itemIndex: 0, medication: CLONAZEPAM, list: "B1", requiredForm: "NOTIFICACAO_RECEITA_B" },
-            ],
-          },
-        },
-      });
-    };
+    const onSuccess = vi.fn<(message: string | null) => void>();
 
-    renderInClinic(<Harness postDocument={postDocument} />);
+    renderInClinic(
+      <Harness
+        onSuccess={onSuccess}
+        postPrescriptions={(payload) => {
+          issued.push(payload);
+          return Promise.resolve({ ok: true });
+        }}
+      />,
+    );
+    await addMedication(user, "Loratadina 10 mg");
     await addMedication(user, CLONAZEPAM);
-    await screen.findByText("Medicamentos (1)");
+
+    const alert = screen.getByRole("alert", { name: "Receita bloqueada pela Portaria 344" });
+    within(alert).getByText(message);
+    screen.getByText("Será emitida 1 receita: Simples (1 item)");
+    await user.click(screen.getByRole("button", { name: "Emitir" }));
+    expect(issued).toEqual([]);
+
+    await user.click(within(alert).getByRole("button", { name: "Registrar medicação prescrita em talonário" }));
+
+    await vi.waitFor(() => {
+      expect(onSuccess).toHaveBeenLastCalledWith("Medicação registrada na lista de medicações do paciente.");
+    });
+    screen.getByText("Medicamentos (1)");
+    expect(screen.queryByRole("alert", { name: "Receita bloqueada pela Portaria 344" })).toBeNull();
+  });
+
+  it("adds a kit's items to the ones already written and updates the grouping summary", async () => {
+    const user = userEvent.setup();
+    fakeApi([]);
+
+    renderInClinic(<Harness />);
+    await addMedication(user, "Cloridrato de Sertralina 50 mg (comprimido)");
+    screen.getByText("Será emitida 1 receita: Controle Especial (1 item)");
+
+    await user.click(screen.getByRole("button", { name: "Aplicar kit IVAS adulto" }));
+
+    screen.getByText("Medicamentos (3)");
+    const [first, second, third] = listItems();
+    expect(first?.textContent).toContain("1. Cloridrato de Sertralina 50 mg (comprimido)");
+    expect(second?.textContent).toContain("2. Amoxicilina 500 mg (cápsula)");
+    expect(third?.textContent).toContain("3. Dipirona Sódica 500 mg (comprimido)");
+    screen.getByText("Serão emitidas 2 receitas: Antimicrobiano (2 itens) · Controle Especial (1 item)");
+  });
+
+  it("issues every item in one request; the server splits them by printed form", async () => {
+    const user = userEvent.setup();
+    fakeApi([]);
+    const issued: Readonly<Record<string, unknown>>[] = [];
+
+    renderInClinic(
+      <Harness
+        postPrescriptions={(payload) => {
+          issued.push(payload);
+          return Promise.resolve({ ok: true });
+        }}
+      />,
+    );
+    await addMedication(user, "Loratadina 10 mg");
+    await addMedication(user, "Cloridrato de Sertralina 50 mg (comprimido)");
+    screen.getByText("Serão emitidas 2 receitas: Simples (1 item) · Controle Especial (1 item)");
     await user.click(screen.getByRole("button", { name: "Emitir" }));
 
-    const alert = await screen.findByRole("alert", { name: "Receita bloqueada pela Portaria 344" });
-    within(alert).getByText(message);
-    expect(issued).toHaveLength(1);
-    expect(issued[0]).toMatchObject({
+    await vi.waitFor(() => {
+      expect(issued).toHaveLength(1);
+    });
+    expect(issued[0]).toEqual({
       encounterId: ENCOUNTER_ID,
-      items: [{ medication: CLONAZEPAM }],
+      patientId: PATIENT_ID,
+      items: [
+        expect.objectContaining({ medication: "Loratadina 10 mg" }),
+        expect.objectContaining({ medication: "Cloridrato de Sertralina 50 mg (comprimido)" }),
+      ],
     });
   });
 
@@ -331,12 +391,12 @@ describe("PrescriptionBuilder", () => {
     const user = userEvent.setup();
     fakeApi([]);
     const issued: Readonly<Record<string, unknown>>[] = [];
-    const postDocument = (payload: Readonly<Record<string, unknown>>): Promise<PostDocumentResult> => {
+    const postPrescriptions = (payload: Readonly<Record<string, unknown>>): Promise<PostDocumentResult> => {
       issued.push(payload);
       return Promise.resolve({ ok: true });
     };
 
-    renderInClinic(<Harness postDocument={postDocument} />);
+    renderInClinic(<Harness postPrescriptions={postPrescriptions} />);
     await user.type(screen.getByRole("combobox", { name: "Buscar medicamento no catálogo" }), "Paracetamol 500");
     await user.keyboard("{Enter}");
     await user.keyboard("{Control>}{Enter}{/Control}");

@@ -154,11 +154,8 @@ const DOC_TYPE_LABELS: Readonly<Record<ClinicalDocumentType, string>> = {
   PSYCHOLOGY_DECLARATION: "Declaração Psicológica",
 };
 
-/** The builder starts on a SIMPLE prescription with nothing written and safety still loading. */
-const INITIAL_PRESCRIPTION_STATUS: PrescriptionDraftStatus = {
-  hasUnsavedWork: false,
-  isSubmitBlocked: true,
-};
+/** The builder starts with nothing written and safety still loading. */
+const INITIAL_PRESCRIPTION_STATUS: PrescriptionDraftStatus = { hasUnsavedWork: false, isSubmitBlocked: true, documentCount: 0 };
 
 export function DocumentsPanel({
   encounterId,
@@ -781,7 +778,7 @@ export function DocumentsPanel({
         return;
       }
       prescriptionBuilderRef.current?.reset();
-      await completeIssue({ nextDraftLoaded: false });
+      await completeIssue({ documentCount: 1 });
     } catch {
       setErrorMessage("Erro de comunicação ao emitir documento clínico.");
     } finally {
@@ -789,8 +786,8 @@ export function DocumentsPanel({
     }
   }
 
-  async function postDocument(payload: Readonly<Record<string, unknown>>): Promise<PostDocumentResult> {
-    const response = await apiFetch("/api/v1/documents", {
+  async function postDocument(payload: Readonly<Record<string, unknown>>, path = "/api/v1/documents"): Promise<PostDocumentResult> {
+    const response = await apiFetch(path, {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
@@ -801,7 +798,7 @@ export function DocumentsPanel({
   }
 
   /** Clears the issued document's fields and refreshes the list. */
-  async function completeIssue(outcome: { readonly nextDraftLoaded: boolean }): Promise<void> {
+  async function completeIssue(outcome: { readonly documentCount: number }): Promise<void> {
     setBody("");
     setExamsList([]);
     setExamInput("");
@@ -827,8 +824,8 @@ export function DocumentsPanel({
     setSuccessMessage(
       documentType === "EXAM_REQUEST"
         ? "Solicitação emitida e exames adicionados à aba Exames para acompanhamento."
-        : outcome.nextDraftLoaded
-          ? "Receita emitida. Próxima receita separada carregada para emissão."
+        : outcome.documentCount > 1
+          ? `${outcome.documentCount} receitas emitidas e disponíveis em PDF.`
           : "Documento emitido com sucesso e disponível em PDF.",
     );
     await loadDocuments();
@@ -949,7 +946,7 @@ export function DocumentsPanel({
             active={documentType === "PRESCRIPTION"}
             encounterId={encounterId}
             patientId={patientId}
-            postDocument={postDocument}
+            postPrescriptions={(payload) => postDocument(payload, "/api/v1/documents/prescriptions")}
             onIssued={completeIssue}
             onCategoryChange={handlePrescriptionCategoryChange}
             onRepeatBody={handleRepeatBody}
@@ -1519,7 +1516,7 @@ export function DocumentsPanel({
             disabled={isSubmitting || isSubmitBlockedByUnverified}
             className="w-full rounded-xl bg-[#263547] px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#1B2735] disabled:cursor-not-allowed disabled:opacity-55"
           >
-            {isSubmitting ? "Emitindo PDF..." : "Emitir Documento (PDF)"}
+            {isSubmitting ? "Emitindo PDF..." : documentType === "PRESCRIPTION" && prescriptionStatus.documentCount > 1 ? "Emitir receitas" : "Emitir Documento (PDF)"}
           </button>
         </form>
       </section>

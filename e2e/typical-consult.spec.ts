@@ -75,7 +75,6 @@ test("typical Clínica Geral consult: the doctor's action count from call to sig
   await test.step("the doctor prescribes her Paracetamol favorite and issues it with Ctrl+Enter", async () => {
     const sidePanel = doctor.getByRole("complementary", { name: "Contexto clínico, exames e documentos" });
     await actions.click(sidePanel.getByRole("tab", { name: /^Documentos/ }));
-    await actions.click(sidePanel.getByRole("button", { name: "Receituário Simples" }));
     const medication = sidePanel.getByRole("combobox", { name: "Buscar medicamento no catálogo" });
     await actions.fill(medication, "Paracetamol 500");
     await expect(

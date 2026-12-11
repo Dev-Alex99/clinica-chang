@@ -5,10 +5,7 @@ import type {
   ControlledList,
   ControlledPrescriptionForm,
 } from "@/lib/catalogs/controlled-substances";
-import {
-  classifyPrescribedMedication,
-  findControlledSubstances,
-} from "@/lib/catalogs/medication-classification";
+import { findControlledSubstances } from "@/lib/catalogs/medication-classification";
 import { normalizeSearchText } from "@/lib/catalogs/normalize-search-text";
 import type {
   PrescriptionSafetyAlert,
@@ -24,6 +21,8 @@ import {
   withoutFreeTextDuplicates,
 } from "./prescription-free-text";
 import type { PrescriptionItemPrintedText } from "./prescription-free-text";
+import { classifyPrescriptionItem, isBlockedClassification } from "./prescription-grouping";
+import type { ClassifiedGroupableItem } from "./prescription-grouping";
 
 /**
  * Prescription issuance policy: the single seam every prescription passes through before
@@ -225,16 +224,7 @@ const PORTARIA_344 = "Portaria SVS/MS nº 344/1998";
 /** Pending clinical validation: exceeding 60 days of treatment blocks (it is not a warning). */
 const MAX_CONTROLLED_TREATMENT_DAYS = 60;
 
-interface ClassifiedItem extends ClassifiedPrescriptionItem {
-  readonly category: PrescriptionCategory;
-}
-
-function classifyItem(item: PrescriptionIssuanceItem): ClassifiedItem {
-  const { catalogItem, controlled, isAntimicrobial } = classifyPrescribedMedication(item.medication, item.catalogId);
-  const category: PrescriptionCategory =
-    controlled !== null ? "CONTROLLED_SPECIAL" : isAntimicrobial ? "ANTIMICROBIAL" : "SIMPLE";
-  return { catalogId: catalogItem?.id ?? null, controlled, category };
-}
+type ClassifiedItem = ClassifiedGroupableItem;
 
 function blockedFormSentence(item: BlockedControlledItem): string {
   const prefix = `${item.medication} pertence à lista ${item.list} da ${PORTARIA_344} e exige`;
@@ -244,7 +234,7 @@ function blockedFormSentence(item: BlockedControlledItem): string {
   return `${prefix} ${CONTROLLED_FORM_LABELS_PT[item.requiredForm]}, em talonário numerado fornecido pela Vigilância Sanitária.`;
 }
 
-function formRequiredRejection(
+export function formRequiredRejection(
   blockedItems: readonly BlockedControlledItem[],
 ): PrescriptionIssuanceRejection {
   return {
@@ -381,7 +371,7 @@ const CATEGORY_MISMATCH_MESSAGES_PT: Readonly<Record<PrescriptionCategory, strin
     "O Receituário de Controle Especial só pode conter medicamentos das listas C1 ou C5 reconhecidos pelo sistema.",
 };
 
-type LegalAssessment =
+export type LegalAssessment =
   | {
       readonly ok: true;
       readonly category: PrescriptionCategory;
@@ -402,7 +392,7 @@ function blockedItemsOf(
 ): BlockedControlledItem[] {
   return classified.flatMap((item, itemIndex): BlockedControlledItem[] => {
     const controlled = item.controlled;
-    if (controlled === null || isPrintableControlledForm(controlled.requiredForm)) {
+    if (!isBlockedClassification(controlled)) {
       return [];
     }
     const medication = request.items[itemIndex]?.medication ?? "";
@@ -419,7 +409,7 @@ function assessControlledPrescription(
   freeText: readonly string[],
   facts: PrescriptionIssuanceFacts,
 ): LegalAssessment {
-  const classified = request.items.map(classifyItem);
+  const classified = request.items.map(classifyPrescriptionItem);
   const freeTextRejection = checkFreeTextControlled(freeText, request, blockedItemsOf(request, classified));
   if (freeTextRejection !== null) {
     return { ok: false, rejection: freeTextRejection };
@@ -479,23 +469,33 @@ function assessControlledPrescription(
   };
 }
 
+/** Portaria 344 forms, category and completeness of the RCE, over the request's printed text. */
+export function assessPrescriptionLegality(
+  request: PrescriptionIssuanceRequest,
+  facts: PrescriptionIssuanceFacts,
+): LegalAssessment {
+  return assessControlledPrescription(request, printedFreeTextOf(request.body, request.items), facts);
+}
+
+export type PrescriptionSafetyOutcome =
+  | {
+      readonly outcome: "REVIEWED";
+      readonly safetyReview: PrescriptionSafetyReview;
+      /** The CRITICAL alerts issued over; empty when nothing was overridden. */
+      readonly overriddenAlerts: readonly OverriddenAlert[];
+    }
+  | { readonly outcome: "SAFETY_ACK_REQUIRED"; readonly alerts: readonly PrescriptionSafetyAlert[] };
+
 /**
- * Legal rules first (Portaria 344 forms, category, completeness of the RCE), then safety:
  * CRITICAL alerts (allergy, cross-reactivity or interaction) block issuance unless the
  * override acknowledges every one of them by id. WARNING alerts are recorded, never block.
  * Every printed free-text line (body and item details) is evaluated as a prescribed medication.
  */
-export function decidePrescriptionIssuance(
+export function reviewPrescriptionSafety(
   request: PrescriptionIssuanceRequest,
-  facts: PrescriptionIssuanceFacts,
-): PrescriptionIssuanceDecision {
+  facts: PatientSafetyFacts,
+): PrescriptionSafetyOutcome {
   const freeText = printedFreeTextOf(request.body, request.items);
-  const legal = assessControlledPrescription(request, freeText, facts);
-  if (!legal.ok) {
-    return { outcome: "REJECT", rejection: legal.rejection };
-  }
-  const { category, classifiedItems } = legal;
-
   const alerts = withoutFreeTextDuplicates(
     evaluatePrescriptionSafetyWithReports({
       prescribedMedications: [...request.items.map((item) => item.medication), ...freeText],
@@ -513,19 +513,11 @@ export function decidePrescriptionIssuance(
 
   const reviewedAlerts = alerts.map(({ id, kind, severity }) => ({ id, kind, severity }));
   if (criticalAlerts.length === 0 || request.safetyOverride === undefined) {
-    return {
-      outcome: "ISSUE",
-      category,
-      classifiedItems,
-      safetyReview: { alerts: reviewedAlerts },
-      overriddenAlerts: [],
-    };
+    return { outcome: "REVIEWED", safetyReview: { alerts: reviewedAlerts }, overriddenAlerts: [] };
   }
 
   return {
-    outcome: "ISSUE",
-    category,
-    classifiedItems,
+    outcome: "REVIEWED",
     safetyReview: {
       alerts: reviewedAlerts,
       override: {
@@ -536,5 +528,27 @@ export function decidePrescriptionIssuance(
     overriddenAlerts: alerts.flatMap(({ id, kind, severity }, alertIndex) =>
       severity === "CRITICAL" ? [{ id, kind, alertIndex }] : [],
     ),
+  };
+}
+
+/** Legal rules first (`assessPrescriptionLegality`), then safety (`reviewPrescriptionSafety`). */
+export function decidePrescriptionIssuance(
+  request: PrescriptionIssuanceRequest,
+  facts: PrescriptionIssuanceFacts,
+): PrescriptionIssuanceDecision {
+  const legal = assessPrescriptionLegality(request, facts);
+  if (!legal.ok) {
+    return { outcome: "REJECT", rejection: legal.rejection };
+  }
+  const safety = reviewPrescriptionSafety(request, facts);
+  if (safety.outcome === "SAFETY_ACK_REQUIRED") {
+    return safety;
+  }
+  return {
+    outcome: "ISSUE",
+    category: legal.category,
+    classifiedItems: legal.classifiedItems,
+    safetyReview: safety.safetyReview,
+    overriddenAlerts: safety.overriddenAlerts,
   };
 }
