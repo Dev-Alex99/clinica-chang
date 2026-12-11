@@ -18,6 +18,15 @@ const journalSchema = z.object({
   entries: z.array(z.object({ tag: z.string() }).passthrough()),
 }).passthrough();
 
+/**
+ * Per-test timeout of the tests that create a database and replay migrations on it (CREATE
+ * DATABASE, dozens of DDL migrations, DROP DATABASE ... WITH (FORCE)). Alone they take 1–3 s; with
+ * several worktrees running `pnpm test` on the same PostgreSQL they queue behind each other's
+ * catalog locks and pass 5 s (env/03). Only these tests get it: the global 5 s stays, so a slow
+ * ordinary test still fails.
+ */
+export const MIGRATION_TEST_TIMEOUT_MS = 60_000;
+
 /** A disposable database next to the worktree's test database, reserved for one test file. */
 export function migrationDatabaseUrl(testDatabaseUrl: string, purpose: string): string {
   const url = new URL(testDatabaseUrl);
