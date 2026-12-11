@@ -14,6 +14,7 @@ export const patientSummaryResponseSchema = z.object({
       id: z.string(),
       displayName: z.string(),
       ageLabel: z.string(),
+      birthDate: z.string(),
       biologicalSex: z.enum(BIOLOGICAL_SEXES),
     }),
     visit: z

@@ -48,7 +48,7 @@ export const specialties = pgTable(
     uniqueIndex("uq_specialties_clinic_code").on(table.clinicId, table.code),
     check(
       "chk_specialties_payload_schema_key",
-      sql`(${table.recordDomain} = 'MEDICAL' AND ${table.payloadSchemaKey} IN ('general_medicine_v1', 'allergy_immunology_v1', 'ultrasound_v1', 'gynecology_obstetrics_v1')) OR (${table.recordDomain} = 'PSYCHOLOGY' AND ${table.payloadSchemaKey} = 'psychology_v1')`,
+      sql`(${table.recordDomain} = 'MEDICAL' AND ${table.payloadSchemaKey} IN ('general_medicine_v1', 'allergy_immunology_v1', 'ultrasound_v1', 'gynecology_obstetrics_v1', 'pediatrics_v1')) OR (${table.recordDomain} = 'PSYCHOLOGY' AND ${table.payloadSchemaKey} = 'psychology_v1')`,
     ),
     check(
       "chk_specialties_default_follow_up_days",

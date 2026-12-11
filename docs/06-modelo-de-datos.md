@@ -144,7 +144,7 @@ Catálogo extensible de especialidades ofrecidas por la clínica.
 | `code` | `VARCHAR(40)` | `UNIQUE NOT NULL` | Slug técnico: `GENERAL_MEDICINE`, `PSYCHOLOGY`, `ALLERGY_IMMUNOLOGY`, `ULTRASOUND` |
 | `name_pt` | `TEXT` | `NOT NULL` | Nombre en interfaz PT-BR (p. ej., *Clínica Geral*, *Psicologia*, *Alergologia e Imunologia*, *Ultrassonografia*) |
 | `record_domain` | `VARCHAR(20)` | `NOT NULL CHECK (record_domain IN ('MEDICAL','PSYCHOLOGY'))` | Define si el prontuário va a `clinical_records` o a `psychology_records` |
-| `payload_schema_key` | `VARCHAR(60)` | `NOT NULL DEFAULT 'general_medicine_v1'` | Formulario clínico de la especialidad y esquema Zod de `specialty_payload`. Mapeo cerrado: `general_medicine_v1` → Clínica Geral, `allergy_immunology_v1` → Alergologia, `ultrasound_v1` → Ultrassonografia, `gynecology_obstetrics_v1` → Ginecologia/Obstetrícia (solo `MEDICAL`); `psychology_v1` (solo `PSYCHOLOGY`). Lo garantiza `chk_specialties_payload_schema_key`. Nunca se deduce del nombre. |
+| `payload_schema_key` | `VARCHAR(60)` | `NOT NULL DEFAULT 'general_medicine_v1'` | Formulario clínico de la especialidad y esquema Zod de `specialty_payload`. Mapeo cerrado: `general_medicine_v1` → Clínica Geral, `allergy_immunology_v1` → Alergologia, `ultrasound_v1` → Ultrassonografia, `gynecology_obstetrics_v1` → Ginecologia/Obstetrícia, `pediatrics_v1` → Pediatria (solo `MEDICAL`); `psychology_v1` (solo `PSYCHOLOGY`). Lo garantiza `chk_specialties_payload_schema_key`. Nunca se deduce del nombre. |
 | `default_duration_min` | `SMALLINT` | `NOT NULL DEFAULT 30` | Duración estándar de la consulta en minutos |
 | `default_follow_up_days` | `SMALLINT` | `NULL`, `CHECK (default_follow_up_days BETWEEN 1 AND 3650)` | Retorno que propone "Assinar, finalizar e chamar próximo" cuando el prontuário no indica otro (spec 03, D10). `NULL`: no se propone retorno. Editable en Configurações → Especialidades. |
 | `is_active` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | Disponibilidad para agenda |
@@ -419,6 +419,24 @@ Prontuário médico estructurado (SOAP + `specialty_payload` JSONB) para especia
   }
   ```
   `values` solo admite los campos de la definición (`src/lib/clinical/forms/definitions/general-medicine-v2.ts`); no tiene `vitals` (los sinais vitais están en `vital_signs`). Cada tipo de campo guarda: `quantity` un número, `coded` el código de la opción (o la lista, si es múltiple), `date` `AAAA-MM-DD`, `text` el texto recortado, `checklist` la lista de ids marcados, `repeatable` una lista de objetos con sus subcampos; `null` vacía un campo. Un campo que no se aplica a la edad o el sexo del paciente se rechaza con 422 si llega con valor.
+- **`pediatrics_v1`** (Pediatria, spec 04 D6; **pendiente de validación clínica, Dra. Adalfa**: marcos del desarrollo, uso de la edad corregida y respuestas de alimentación):
+  ```json
+  {
+    "specialty": "PEDIATRIA",
+    "schemaVersion": 1,
+    "values": {
+      "lengthPosition": "RECUMBENT",
+      "birthWeight": 3100, "gestationalAgeWeeks": 34, "gestationalAgeDays": 2,
+      "apgar1": 8, "apgar5": 9, "deliveryType": "CESAREAN",
+      "milestones4to6m": ["reachesForObjects", "rollsOver"],
+      "feeding": "EXCLUSIVE_BREASTFEEDING",
+      "vaccinationUpToDate": "YES",
+      "physicalExam": "Fontanela anterior normotensa...",
+      "guidance": "Manter aleitamento materno exclusivo."
+    }
+  }
+  ```
+  Definición en `src/lib/clinical/forms/definitions/pediatrics-v1.ts`. El peso, el comprimento/estatura y el perímetro cefálico de la consulta **no** están en el formulario: se registran en `vital_signs` (códigos `WEIGHT`, `HEIGHT`, `HEAD_CIRCUMFERENCE`), así la triaje y la consulta forman una sola serie y el médico no los teclea dos veces. Los antecedentes de nacimiento son observaciones `HISTORY` (`BIRTH_WEIGHT`, `BIRTH_GESTATIONAL_AGE_WEEKS`, `BIRTH_GESTATIONAL_AGE_DAYS`, `APGAR_1_MIN`, `APGAR_5_MIN`, `BIRTH_DELIVERY_TYPE`; migración 0056 y `pediatric-observation-codes.ts`): se precargan en cada prontuário nuevo y la firma solo escribe la fila si cambiaron. `lengthPosition` (solo hasta 1856 días) ajusta ±0,7 cm el comprimento/estatura cuando la posición no es la de la OMS para la edad. El IMC, el escore Z, el percentil (OMS 0–5 y 5–19 años) y la edad corregida (IG < 37 semanas, hasta 730 días) se calculan en pantalla y nunca se guardan; las tablas de la OMS se cargan en un *chunk* aparte solo al abrir una vista de crecimiento. Los marcos del desarrollo son un `checklist` por franja de edad (Caderneta da Criança), visibles solo en su franja. La firma rechaza (422) un `vital_signs.headCircumferenceCm` a partir del segundo cumpleaños, en cualquier especialidad.
 
 - **`gynecology_obstetrics_v1`** (Ginecologia/Obstetrícia sobre el motor, spec 04 D6; definición en `src/lib/clinical/forms/definitions/gynecology-obstetrics-v1.ts`):
   ```json

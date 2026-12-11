@@ -36,6 +36,7 @@ export const SPECIALTY_COPY_FORWARD_SECTIONS: Readonly<Record<MedicalFormKey, re
   // `examType`, `equipment` and `probe` keys stay so provenance of v1 drafts still parses.
   ULTRASSONOGRAFIA: [],
   GINECOLOGIA_OBSTETRICIA: ["physicalExam"],
+  PEDIATRIA: ["physicalExam"],
 };
 
 export const COPY_FORWARD_SECTION_LABELS: Readonly<Record<CopyForwardSectionKey, string>> = {

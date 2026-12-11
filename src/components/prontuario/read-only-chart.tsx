@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { z } from "zod";
 import { clinicalDocumentListResponseSchema } from "@/components/atendimento/clinical/api-schemas";
 import { EvolutionPanel } from "@/components/atendimento/clinical/evolution/evolution-panel";
+import type { GrowthPatient } from "@/components/atendimento/clinical/evolution/growth-curve-model";
 import { HistoryPanel } from "@/components/atendimento/clinical/history-panel";
 import { formatDateTimeBahia } from "@/components/atendimento/clinical/types";
 import { patientSummaryResponseSchema } from "@/components/atendimento/clinical/use-patient-summary";
@@ -129,7 +130,7 @@ function MedicalLists({ patientId }: { readonly patientId: string }) {
 }
 
 /** "Evolução" collapsed: the series are fetched the first time the doctor opens it (spec 04, D3). */
-function EvolutionSection({ patientId }: { readonly patientId: string }) {
+function EvolutionSection({ patientId, growthPatient }: { readonly patientId: string; readonly growthPatient: GrowthPatient }) {
   const [expanded, setExpanded] = useState(false);
   const [opened, setOpened] = useState(false);
   const panelId = useId();
@@ -150,7 +151,7 @@ function EvolutionSection({ patientId }: { readonly patientId: string }) {
         </button>
       </h2>
       <div id={panelId} hidden={!expanded}>
-        {opened && <EvolutionPanel patientId={patientId} />}
+        {opened && <EvolutionPanel patientId={patientId} growthPatient={growthPatient} />}
       </div>
     </section>
   );
@@ -266,7 +267,7 @@ export function ReadOnlyChart({ patientId, variant }: { readonly patientId: stri
           <Section title="Linha do tempo">
             <HistoryPanel patientId={patientId} currentEncounterId="" />
           </Section>
-          <EvolutionSection patientId={patientId} />
+          <EvolutionSection patientId={patientId} growthPatient={{ birthDate: patient.birthDate, sex: patient.biologicalSex }} />
           <MedicalLists patientId={patientId} />
         </>
       ) : (

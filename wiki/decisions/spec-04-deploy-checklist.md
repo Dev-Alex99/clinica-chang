@@ -34,6 +34,11 @@ Steps the production deploy must include once `integ/04-structured-data` reaches
 - No migration. **The bootstrap upserts the `ULTRASOUND` measurement codes** (`USG_*`) that the shipped exam definitions declare (`ultrasoundObservationCodeSeeds` in `src/lib/clinical/ultrasound/exam-catalog.ts`) through `syncObservationCodes`. Signing a v2 USG report with measurements writes them, so they must be in the catalog before the app opens.
 - New USG prontuários start as payload v2; an old container cannot open a v2 draft, so stop it before the new one serves (stop-then-start, as for `0049`).
 
+### 2026-12-11 — Ticket 09: Pediatria form
+- Migration `0055_pediatrics_payload_schema_key` drops and re-adds `chk_specialties_payload_schema_key` with `pediatrics_v1` added to the full list (`general_medicine_v1`, `allergy_immunology_v1`, `ultrasound_v1`, `gynecology_obstetrics_v1`, `pediatrics_v1`; `psychology_v1` for psychology). Re-adding the CHECK scans `specialties` (a few rows). Switch a specialty to Pediatria only after the new image is live.
+- Migration `0056_pediatric_birth_history_codes` inserts the six birth `HISTORY` codes (`BIRTH_WEIGHT`, `BIRTH_GESTATIONAL_AGE_WEEKS`, `BIRTH_GESTATIONAL_AGE_DAYS`, `APGAR_1_MIN`, `APGAR_5_MIN`, `BIRTH_DELIVERY_TYPE`) with `ON CONFLICT DO NOTHING`; **the bootstrap upserts the same rows** from `src/lib/clinical/pediatric-observation-codes.ts` and stays the source of truth. The Gineco (ticket 10), lab (08) and USG (14) codes have no such migration: they rely on the bootstrap alone.
+- Signing now refuses (422) a `vital_signs.headCircumferenceCm` from the patient's second birthday on, in every specialty.
+
 ## Related Pages
 - [Spec 03 Deploy Checklist](./spec-03-deploy-checklist.md)
 - [Doctor-First Program](./doctor-first-program.md)

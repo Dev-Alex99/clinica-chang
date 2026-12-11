@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import type { BiologicalSex } from "@/db/schema/enums";
 import type { SpecialtyPayload } from "@/lib/clinical/clinical-schemas";
 import { formPatientContext } from "@/lib/clinical/forms/form-definition";
@@ -34,7 +34,14 @@ export const SpecialtySection = memo(function SpecialtySection({
   disabled,
 }: SpecialtySectionProps) {
   const payload = useDraftField(store, "specialtyPayload");
-  const weightKg = useDraftField(store, "vitalSigns").weightKg ?? null;
+  const vitalSigns = useDraftField(store, "vitalSigns");
+  const weightKg = vitalSigns.weightKg ?? null;
+  const lengthHeightCm = vitalSigns.heightCm ?? null;
+  const headCircumferenceCm = vitalSigns.headCircumferenceCm ?? null;
+  const growthMeasurements = useMemo(
+    () => ({ weightKg, lengthHeightCm, headCircumferenceCm }),
+    [weightKg, lengthHeightCm, headCircumferenceCm],
+  );
   // The consultation's day, fixed when the workspace opens.
   const [openedAt] = useState(() => new Date());
   const [patient] = useState(() => formPatientContext(patientBirthDate, patientSex, openedAt));
@@ -52,6 +59,7 @@ export const SpecialtySection = memo(function SpecialtySection({
       clinicalRecordId={clinicalRecordId}
       payload={payload}
       weightKg={weightKg}
+      growthMeasurements={growthMeasurements}
       patient={patient}
       referenceDate={todayInBahia(openedAt)}
       disabled={disabled}

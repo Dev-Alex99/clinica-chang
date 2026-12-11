@@ -3,6 +3,7 @@ import { SHIPPED_ULTRASOUND_EXAM_DEFINITIONS, ultrasoundObservationCodeSeeds } f
 import { VITAL_SIGN_CODES, VITAL_SIGN_DEFINITIONS, VITAL_SIGN_SOURCES } from "./vital-sign-codes";
 import type { VitalSignCode } from "./vital-sign-codes";
 import { LAB_OBSERVATION_CODES } from "./lab-observation-codes";
+import { PEDIATRIC_HISTORY_OBSERVATION_CODES } from "./pediatric-observation-codes";
 
 /**
  * Coded observations (spec 04, D2; ADR 0004): every measured or recorded clinical value — vital
@@ -160,5 +161,7 @@ export const OBSERVATION_CODE_SEEDS: readonly ObservationCodeSeed[] = [
   ...LAB_OBSERVATION_CODES,
   // Ginecologia/Obstetrícia history (spec 04, ticket 10).
   ...GYNECOLOGY_HISTORY_OBSERVATION_CODES,
+  // Pediatria birth history (spec 04, ticket 09).
+  ...PEDIATRIC_HISTORY_OBSERVATION_CODES,
   ...ultrasoundObservationCodeSeeds(SHIPPED_ULTRASOUND_EXAM_DEFINITIONS),
 ];

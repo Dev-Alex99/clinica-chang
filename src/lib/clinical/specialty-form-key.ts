@@ -3,6 +3,7 @@ import type { RecordDomain } from "@/db/schema/enums";
 import type { SpecialtyPayload } from "./clinical-schemas";
 import { GENERAL_MEDICINE_V2 } from "./forms/definitions/general-medicine-v2";
 import { GYNECOLOGY_OBSTETRICS_V1 } from "./forms/definitions/gynecology-obstetrics-v1";
+import { PEDIATRICS_V1 } from "./forms/definitions/pediatrics-v1";
 import { DEFAULT_ULTRASOUND_EXAM_DEFINITION } from "./ultrasound/exam-catalog";
 import { newUltrasoundReportValues } from "./ultrasound/report-payload";
 
@@ -15,6 +16,7 @@ export const MEDICAL_FORM_KEYS = [
   "ALERGOLOGIA",
   "ULTRASSONOGRAFIA",
   "GINECOLOGIA_OBSTETRICIA",
+  "PEDIATRIA",
 ] as const;
 export type MedicalFormKey = (typeof MEDICAL_FORM_KEYS)[number];
 
@@ -29,6 +31,7 @@ export const MEDICAL_FORM_KEY_LABELS: Readonly<Record<MedicalFormKey, string>> =
   ALERGOLOGIA: "Alergologia e Imunologia",
   ULTRASSONOGRAFIA: "Ultrassonografia",
   GINECOLOGIA_OBSTETRICIA: "Ginecologia/Obstetrícia",
+  PEDIATRIA: "Pediatria",
 };
 
 const MEDICAL_PAYLOAD_SCHEMA_KEYS: Readonly<Record<MedicalFormKey, string>> = {
@@ -36,6 +39,7 @@ const MEDICAL_PAYLOAD_SCHEMA_KEYS: Readonly<Record<MedicalFormKey, string>> = {
   ALERGOLOGIA: "allergy_immunology_v1",
   ULTRASSONOGRAFIA: "ultrasound_v1",
   GINECOLOGIA_OBSTETRICIA: "gynecology_obstetrics_v1",
+  PEDIATRIA: "pediatrics_v1",
 };
 
 export const PSYCHOLOGY_PAYLOAD_SCHEMA_KEY = "psychology_v1";
@@ -85,6 +89,8 @@ export function createDefaultSpecialtyPayload(formKey: MedicalFormKey): Specialt
       };
     case "GINECOLOGIA_OBSTETRICIA":
       return { specialty: "GINECOLOGIA_OBSTETRICIA", schemaVersion: GYNECOLOGY_OBSTETRICS_V1.version, values: {} };
+    case "PEDIATRIA":
+      return { specialty: "PEDIATRIA", schemaVersion: PEDIATRICS_V1.version, values: {} };
   }
 }
 
@@ -99,5 +105,7 @@ export function schemaVersionKeyFor(payload: SpecialtyPayload): string {
       return `ultrasound_v${payload.schemaVersion}`;
     case "GINECOLOGIA_OBSTETRICIA":
       return `gynecology_obstetrics_v${payload.schemaVersion}`;
+    case "PEDIATRIA":
+      return `pediatrics_v${payload.schemaVersion}`;
   }
 }

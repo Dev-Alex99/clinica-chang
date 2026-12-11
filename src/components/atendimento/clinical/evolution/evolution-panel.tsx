@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from "react";
 import type { ReactNode } from "react";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { OBSERVATION_CATEGORIES } from "@/lib/clinical/observation-codes";
+import type { BirthGestationalAge } from "@/lib/clinical/pediatric-growth";
 import { EvolutionChart, Sparkline } from "./evolution-chart";
 import {
   CATEGORY_LABELS,
@@ -20,11 +21,14 @@ import {
   unitLabel,
 } from "./evolution-model";
 import type { EvolutionEntry, ObservationPointDto, PeriodKey } from "./evolution-model";
+import { GrowthCurveView } from "./growth-curve-chart";
+import { birthGestationalAgeOf, hasGrowthCurve } from "./growth-curve-model";
+import type { GrowthPatient } from "./growth-curve-model";
 
 type PanelState =
   | { readonly kind: "loading" }
   | { readonly kind: "error" }
-  | { readonly kind: "ready"; readonly entries: readonly EvolutionEntry[] };
+  | { readonly kind: "ready"; readonly entries: readonly EvolutionEntry[]; readonly birth: BirthGestationalAge };
 
 function interpretationOf(point: ObservationPointDto | undefined): string {
   return point?.interpretation === null || point?.interpretation === undefined ? "—" : INTERPRETATION_LABELS[point.interpretation];
@@ -154,10 +158,30 @@ function ValuesTable({ entry, start }: { readonly entry: EvolutionEntry; readonl
   );
 }
 
-function EntryDetail({ entry, onBack }: { readonly entry: EvolutionEntry; readonly onBack: () => void }) {
+interface EntryDetailProps {
+  readonly entry: EvolutionEntry;
+  readonly growthPatient: GrowthPatient | undefined;
+  readonly birth: BirthGestationalAge;
+  readonly onBack: () => void;
+}
+
+const CHART_MODES = [
+  { key: "TIMELINE", label: "Linha do tempo" },
+  { key: "GROWTH", label: "Curva da OMS" },
+] as const;
+
+type ChartMode = (typeof CHART_MODES)[number]["key"];
+
+const TOGGLE_CLASS =
+  "cursor-pointer rounded-lg border border-[#C3E7EC] px-2 py-1 text-[11px] font-semibold text-[#263547] has-checked:bg-[#263547] has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-[#1E7A84]";
+
+function EntryDetail({ entry, growthPatient, birth, onBack }: EntryDetailProps) {
   const [period, setPeriod] = useState<PeriodKey>("ALL");
+  const [mode, setMode] = useState<ChartMode>("TIMELINE");
   const name = useId();
+  const modeName = useId();
   const start = periodStart(period, new Date());
+  const growth = hasGrowthCurve(entry, growthPatient) ? growthPatient : undefined;
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
@@ -170,27 +194,51 @@ function EntryDetail({ entry, onBack }: { readonly entry: EvolutionEntry; readon
           Voltar à lista
         </button>
       </div>
-      <fieldset className="flex gap-1">
-        <legend className="sr-only">Período</legend>
-        {PERIODS.map((option) => (
-          <label
-            key={option.key}
-            className="cursor-pointer rounded-lg border border-[#C3E7EC] px-2 py-1 text-[11px] font-semibold text-[#263547] has-checked:bg-[#263547] has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-[#1E7A84]"
-          >
-            <input
-              type="radio"
-              name={name}
-              value={option.key}
-              checked={period === option.key}
-              onChange={() => setPeriod(option.key)}
-              className="sr-only"
-            />
-            {option.label}
-          </label>
-        ))}
-      </fieldset>
-      <EvolutionChart entry={entry} start={start} />
-      <ValuesTable entry={entry} start={start} />
+      {growth !== undefined && (
+        <fieldset className="flex gap-1">
+          <legend className="sr-only">Tipo de gráfico</legend>
+          {CHART_MODES.map((option) => (
+            <label key={option.key} className={TOGGLE_CLASS}>
+              <input
+                type="radio"
+                name={modeName}
+                value={option.key}
+                checked={mode === option.key}
+                onChange={() => setMode(option.key)}
+                className="sr-only"
+              />
+              {option.label}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {growth !== undefined && mode === "GROWTH" ? (
+        <GrowthCurveView entry={entry} patient={growth} birth={birth} />
+      ) : (
+        <>
+          <fieldset className="flex gap-1">
+            <legend className="sr-only">Período</legend>
+            {PERIODS.map((option) => (
+              <label
+                key={option.key}
+                className={TOGGLE_CLASS}
+              >
+                <input
+                  type="radio"
+                  name={name}
+                  value={option.key}
+                  checked={period === option.key}
+                  onChange={() => setPeriod(option.key)}
+                  className="sr-only"
+                />
+                {option.label}
+              </label>
+            ))}
+          </fieldset>
+          <EvolutionChart entry={entry} start={start} />
+          <ValuesTable entry={entry} start={start} />
+        </>
+      )}
     </div>
   );
 }
@@ -198,9 +246,17 @@ function EntryDetail({ entry, onBack }: { readonly entry: EvolutionEntry; readon
 /**
  * The "Evolução" tab (spec 04, D3; OD6): per category, each numeric code with its latest value,
  * date, interpretation and mini chart; a code opens as a line chart with its table. Fetches once,
- * when mounted: its parent mounts it only when the doctor opens the tab.
+ * when mounted: its parent mounts it only when the doctor opens the tab. Given the patient's birth
+ * date and sex, a weight, length/height, BMI or head circumference also opens on the WHO growth
+ * curves (spec 04, D6).
  */
-export function EvolutionPanel({ patientId }: { readonly patientId: string }) {
+export function EvolutionPanel({
+  patientId,
+  growthPatient,
+}: {
+  readonly patientId: string;
+  readonly growthPatient?: GrowthPatient;
+}) {
   const [state, setState] = useState<PanelState>({ kind: "loading" });
   const [openKey, setOpenKey] = useState<string | null>(null);
 
@@ -211,7 +267,15 @@ export function EvolutionPanel({ patientId }: { readonly patientId: string }) {
         const response = await apiFetch(`/api/v1/patients/${encodeURIComponent(patientId)}/observations`, { cache: "no-store" });
         const parsed = observationSeriesResponseSchema.safeParse(await response.json().catch(() => null));
         if (!cancelled) {
-          setState(response.ok && parsed.success ? { kind: "ready", entries: evolutionEntries(parsed.data.data.series) } : { kind: "error" });
+          setState(
+            response.ok && parsed.success
+              ? {
+                  kind: "ready",
+                  entries: evolutionEntries(parsed.data.data.series),
+                  birth: birthGestationalAgeOf(parsed.data.data.series),
+                }
+              : { kind: "error" },
+          );
         }
       } catch {
         if (!cancelled) {
@@ -239,7 +303,7 @@ export function EvolutionPanel({ patientId }: { readonly patientId: string }) {
       {open === undefined ? (
         <EntryList entries={state.entries} onOpen={setOpenKey} />
       ) : (
-        <EntryDetail entry={open} onBack={() => setOpenKey(null)} />
+        <EntryDetail entry={open} growthPatient={growthPatient} birth={state.birth} onBack={() => setOpenKey(null)} />
       )}
     </div>
   );

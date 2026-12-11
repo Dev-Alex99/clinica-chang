@@ -15,7 +15,6 @@ import {
   clinicalRecordListResponseSchema,
   clinicalRecordResponseSchema,
   encounterFormKeySchema,
-  encounterTransitionResponseSchema,
   specialtyFormMismatchResponseSchema,
   UNEXPECTED_RESPONSE_MESSAGE,
 } from "./clinical/api-schemas";
@@ -42,6 +41,7 @@ import { appendObjectiveLine } from "./clinical/text-append";
 import { extractApiErrorMessage } from "./clinical/types";
 import type { ClinicalRecordDto, EncounterWorkspaceData } from "./clinical/types";
 import { useCopyForwardSource } from "./clinical/use-copy-forward-source";
+import { useEncounterTransition } from "./clinical/use-encounter-transition";
 import { useQuickReturnSchedule } from "./clinical/use-quick-return-schedule";
 import { useWorkspaceShortcuts } from "./clinical/workspace-shortcuts";
 import { ImmunotherapyPanel } from "./immunotherapy/immunotherapy-panel";
@@ -82,7 +82,6 @@ function EncounterWorkspace({
 
   const [encounterStatus, setEncounterStatus] = useState<EncounterStatus>(encounter.status);
   const [encounterVersion, setEncounterVersion] = useState<number>(encounter.version);
-  const [isTransitioning, setIsTransitioning] = useState(false);
 
   const [record, setRecord] = useState<ClinicalRecordDto | null>(null);
   const recordRef = useRef<ClinicalRecordDto | null>(record);
@@ -360,47 +359,15 @@ function EncounterWorkspace({
     }
   }
 
-  async function handleTransitionEncounter(targetStatus: EncounterStatus): Promise<void> {
-    setIsTransitioning(true);
-    showFeedback(null, null);
-
-    try {
-      // Finishing requires a signed prontuário, which can no longer hold unsaved edits.
-      const response = await apiFetch(`/api/v1/encounters/${encounter.id}/transition`, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ targetStatus, version: encounterVersion }),
-      });
-
-      const json: unknown = await response.json().catch(() => null);
-      if (!response.ok) {
-        setFeedbackError(
-          extractApiErrorMessage(json, "Não foi possível atualizar o status do atendimento."),
-        );
-        return;
-      }
-
-      const parsed = encounterTransitionResponseSchema.safeParse(json);
-      if (!parsed.success) {
-        setFeedbackError(UNEXPECTED_RESPONSE_MESSAGE);
-        return;
-      }
-      setEncounterStatus(parsed.data.data.status);
-      setEncounterVersion(parsed.data.data.version);
-
-      if (targetStatus === "FINISHED") {
-        setFeedbackSuccess("Atendimento finalizado com sucesso.");
-        router.refresh();
-      } else {
-        setFeedbackSuccess("Atendimento iniciado.");
-      }
-    } catch {
-      setFeedbackError("Erro de comunicação ao atualizar o status do atendimento.");
-    } finally {
-      setIsTransitioning(false);
-    }
-  }
+  const encounterTransition = useEncounterTransition({
+    encounterId: encounter.id,
+    encounterVersion,
+    showFeedback,
+    onTransitioned: (status, version) => {
+      setEncounterStatus(status);
+      setEncounterVersion(version);
+    },
+  });
 
   const handleInsertExamToSoap = useCallback(
     (formattedText: string): void => {
@@ -456,7 +423,7 @@ function EncounterWorkspace({
           canEditDraft={canEditDraft}
           isSaving={isSaving}
           isSigning={isSigning || closeEncounter.isClosing}
-          isTransitioning={isTransitioning}
+          isTransitioning={encounterTransition.isTransitioning}
           onSave={() => {
             void saveDraft("manual", true);
           }}
@@ -467,10 +434,10 @@ function EncounterWorkspace({
             void closeEncounter.request(callNext);
           }}
           onStart={() => {
-            void handleTransitionEncounter("IN_PROGRESS");
+            void encounterTransition.transition("IN_PROGRESS");
           }}
           onFinish={() => {
-            void handleTransitionEncounter("FINISHED");
+            void encounterTransition.transition("FINISHED");
           }}
         />
       </EncounterHeader>
@@ -576,6 +543,8 @@ function EncounterWorkspace({
           id={CONTEXT_SIDEBAR_ID}
           store={store}
           patientId={encounter.patient.id}
+          patientBirthDate={encounter.patient.birthDate}
+          patientSex={encounter.patient.biologicalSex}
           encounterId={encounter.id}
           clinicalRecordId={record?.id ?? null}
           collapsed={isSidebarCollapsed}

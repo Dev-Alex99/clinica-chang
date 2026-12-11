@@ -12,7 +12,7 @@ vi.mock("next/navigation", () => ({
 const PATIENT_ID = "01a262fb-0000-7000-8000-000000000001";
 
 const SUMMARY = {
-  patient: { id: PATIENT_ID, displayName: "Maria da Silva", ageLabel: "36 anos", biologicalSex: "FEMALE" },
+  patient: { id: PATIENT_ID, displayName: "Maria da Silva", ageLabel: "36 anos", birthDate: "1990-03-02", biologicalSex: "FEMALE" },
   visit: null,
   medical: {
     lastVisit: null,

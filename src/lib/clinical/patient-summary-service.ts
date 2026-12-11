@@ -97,6 +97,8 @@ export interface PatientSummary {
     readonly id: string;
     readonly displayName: string;
     readonly ageLabel: string;
+    /** `AAAA-MM-DD`; the growth curves read the age from it (spec 04, D6). */
+    readonly birthDate: string;
     readonly biologicalSex: BiologicalSex;
   };
   /** Only when the request names the encounter in progress. */
@@ -342,6 +344,7 @@ export async function getPatientSummary(
         id: patient.id,
         displayName: socialName.length > 0 ? socialName : patient.fullName,
         ageLabel: formatAgeLabel(patient.birthDate),
+        birthDate: patient.birthDate,
         biologicalSex: patient.biologicalSex,
       },
       visit,
