@@ -3,13 +3,11 @@ import type { SQL } from "drizzle-orm";
 import type { TenantScope } from "@/db/tenant-scope";
 import {
   clinicalDocuments,
-  examOrders,
   professionals,
   users,
 } from "@/db/schema";
 import type { ClinicalDocument } from "@/db/schema";
 import type { ClinicalDocumentType } from "@/db/schema/enums";
-import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import type { Resource } from "@/lib/auth/rbac";
@@ -26,6 +24,7 @@ import {
   renderAndInsertDocument,
   resolveActorRole,
 } from "./document-issuer";
+import { cascadeDocumentIssuance } from "./document-issuance-cascade";
 import { cascadeDocumentRevocation } from "./document-revocation-cascade";
 import {
   DocumentPdfIntegrityError,
@@ -370,7 +369,7 @@ export async function createClinicalDocument(
   const resource = resolveDocumentResource(parsed.documentType);
   const validatedPayload = buildIssuedDocumentPayload(parsed);
   const context = await prepareDocumentIssuance(scope, actor, resource, parsed, clientMeta);
-  const { encounterRow, patient, issuingProfessionalId } = context;
+  const { encounterRow, patient } = context;
 
   // Evaluate, render once and write once inside the transaction, then commit the rows.
   const clinicStore = scopeObjectStore(documentStore, scope.clinicId);
@@ -394,39 +393,14 @@ export async function createClinicalDocument(
       payload,
     });
 
-    let createdExamOrdersCount = 0;
-    if (
-      parsed.documentType === "EXAM_REQUEST" &&
-      validatedPayload.exams !== undefined &&
-      validatedPayload.exams.length > 0
-    ) {
-      const trimmedIndication = validatedPayload.body.trim();
-      const clinicalIndication = trimmedIndication.length > 0 ? trimmedIndication : null;
-
-      await tx.insert(examOrders).values(
-        validatedPayload.exams.map((examName) => ({
-          id: generateUuidV7(),
-          patientId: encounterRow.patientId,
-          encounterId: encounterRow.id,
-          sourceDocumentId: created.id,
-          requestedByProfessionalId: issuingProfessionalId,
-          examName: examName.trim(),
-          clinicalIndication,
-          status: "PENDING" as const,
-        })),
-      );
-      createdExamOrdersCount = validatedPayload.exams.length;
-    }
-
-    const auditBase = {
+    const actorMeta = {
       actorId: actor.userId,
       actorRole: resolveActorRole(actor),
-      resourceType: resource,
-      resourceId: created.id,
-      patientId: created.patientId,
       ipAddress: clientMeta.ipAddress,
       userAgent: clientMeta.userAgent,
     };
+    const { createdExamOrdersCount = 0 } = await cascadeDocumentIssuance(tx, created, payload, actorMeta);
+    const auditBase = { ...actorMeta, resourceType: resource, resourceId: created.id, patientId: created.patientId };
     await recordAuditEvent(tx, {
       ...auditBase,
       action: "DOCUMENT_CREATED",

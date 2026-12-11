@@ -1,7 +1,8 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { documentShareLinks, examOrders } from "@/db/schema";
 import type { ClinicalDocument } from "@/db/schema";
-import type { AppTransaction } from "@/lib/audit/audit-service";
+import type { TenantTx } from "@/db/tenant-scope";
+import { deactivateMedicationsCreatedByPrescription } from "./prescription-medication-sync";
 
 /** Exam order statuses that carry a result and therefore survive revocation. */
 const RESULT_BEARING_EXAM_ORDER_STATUSES = ["RESULT_RECEIVED", "REVIEWED"] as const;
@@ -9,6 +10,7 @@ const RESULT_BEARING_EXAM_ORDER_STATUSES = ["RESULT_RECEIVED", "REVIEWED"] as co
 /** Counts merged into the `DOCUMENT_REVOKED` audit metadata. */
 export type DocumentRevocationCascadeMetadata =
   | { readonly revokedShareLinksCount: number }
+  | { readonly revokedShareLinksCount: number; readonly deactivatedMedicationsCount: number }
   | {
       readonly revokedShareLinksCount: number;
       readonly cancelledExamOrdersCount: number;
@@ -21,10 +23,12 @@ export type DocumentRevocationCascadeMetadata =
  * - every active `document_share_links` row of the document is revoked;
  * - for an `EXAM_REQUEST`, the `exam_orders` it created that are still
  *   `PENDING` become `CANCELLED`, while orders that already carry a result
- *   (`RESULT_RECEIVED`/`REVIEWED`) are retained.
+ *   (`RESULT_RECEIVED`/`REVIEWED`) are retained;
+ * - for a `PRESCRIPTION`, the medications in use it created and nobody changed
+ *   afterwards are deactivated (spec 03, D9).
  */
 export async function cascadeDocumentRevocation(
-  tx: AppTransaction,
+  tx: TenantTx,
   document: ClinicalDocument,
   revokedAt: Date,
 ): Promise<DocumentRevocationCascadeMetadata> {
@@ -35,6 +39,13 @@ export async function cascadeDocumentRevocation(
       and(eq(documentShareLinks.documentId, document.id), isNull(documentShareLinks.revokedAt)),
     )
     .returning({ id: documentShareLinks.id });
+
+  if (document.documentType === "PRESCRIPTION") {
+    return {
+      revokedShareLinksCount: revokedShareLinks.length,
+      deactivatedMedicationsCount: await deactivateMedicationsCreatedByPrescription(tx, document.id, revokedAt),
+    };
+  }
 
   if (document.documentType !== "EXAM_REQUEST") {
     return { revokedShareLinksCount: revokedShareLinks.length };

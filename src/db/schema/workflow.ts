@@ -318,11 +318,27 @@ export const patientMedications = pgTable(
     notes: text("notes"),
     recordedByProfessionalId: uuid("recorded_by_professional_id")
       .notNull(),
+    /** Spec 03, D9: the prescription whose issuance created this row (null when recorded by hand). */
+    sourceDocumentId: uuid("source_document_id"),
+    /** The latest prescription that included this medication. */
+    lastPrescribedDocumentId: uuid("last_prescribed_document_id"),
+    lastPrescribedAt: timestamp("last_prescribed_at", { withTimezone: true, mode: "date" }),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (table) => [
     index("idx_patient_medications_patient_active").on(table.patientId, table.isActive),
+    index("idx_patient_medications_source_document").on(table.sourceDocumentId),
+    foreignKey({
+      name: "fk_patient_medications_source_document_id",
+      columns: [table.clinicId, table.sourceDocumentId],
+      foreignColumns: [clinicalDocuments.clinicId, clinicalDocuments.id],
+    }),
+    foreignKey({
+      name: "fk_patient_medications_last_prescribed_document_id",
+      columns: [table.clinicId, table.lastPrescribedDocumentId],
+      foreignColumns: [clinicalDocuments.clinicId, clinicalDocuments.id],
+    }),
     foreignKey({
       name: "fk_patient_medications_patient_id",
       columns: [table.clinicId, table.patientId],

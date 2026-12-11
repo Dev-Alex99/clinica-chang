@@ -65,6 +65,7 @@ export const AUDIT_ACTIONS = {
   PATIENT_MEDICATIONS_VIEWED: "Medicamentos em uso consultados",
   PATIENT_MEDICATION_CREATED: "Medicamento em uso registrado",
   PATIENT_MEDICATION_UPDATED: "Medicamento em uso atualizado",
+  PATIENT_MEDICATION_SYNCED_FROM_PRESCRIPTION: "Medicamentos em uso atualizados pela receita",
   EXAM_ORDERS_VIEWED: "Exames solicitados consultados",
   EXAM_ORDER_CREATED: "Exame solicitado",
   EXAM_ORDER_UPDATED: "Resultado de exame registrado",

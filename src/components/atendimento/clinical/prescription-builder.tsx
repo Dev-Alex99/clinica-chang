@@ -4,7 +4,11 @@ import { useCallback, useEffect, useImperativeHandle, useMemo, useState } from "
 import type { KeyboardEvent, Ref } from "react";
 import { createPortal } from "react-dom";
 import type { BrMedicationCatalogItem } from "@/lib/catalogs/br-clinical-catalogs";
-import { fetchPatientSafetyContext, subscribePatientSafetyChanged } from "@/lib/client/patient-safety";
+import {
+  fetchPatientSafetyContext,
+  notifyPatientSafetyChanged,
+  subscribePatientSafetyChanged,
+} from "@/lib/client/patient-safety";
 import type { PatientSafetyContext } from "@/lib/client/patient-safety";
 import { useLatestRequest } from "@/lib/client/use-latest-request";
 import { classifyPrescribedMedication } from "@/lib/catalogs/medication-classification";
@@ -70,6 +74,7 @@ export interface PrescriptionBuilderHandle {
   readonly issue: (basePayload: Readonly<Record<string, unknown>>) => Promise<void>;
   /** Clears the draft (another document was issued). */
   readonly reset: () => void;
+  /** A prescription was issued or revoked: reloads the last one and the medications in use. */
   readonly reloadLastPrescription: () => void;
 }
 
@@ -365,7 +370,13 @@ export function PrescriptionBuilder({
     setSafetyReview(null);
     reset();
     await onIssued({ documentCount: issuedCount });
+    prescriptionsChanged();
+  }
+
+  /** Issuing or revoking a prescription changes the medications in use (spec 03, D9). */
+  function prescriptionsChanged(): void {
     reloadLastPrescription();
+    notifyPatientSafetyChanged();
   }
 
   async function issue(basePayload: Readonly<Record<string, unknown>>): Promise<void> {
@@ -441,7 +452,7 @@ export function PrescriptionBuilder({
     },
     issue,
     reset,
-    reloadLastPrescription,
+    reloadLastPrescription: prescriptionsChanged,
   }));
 
   return (

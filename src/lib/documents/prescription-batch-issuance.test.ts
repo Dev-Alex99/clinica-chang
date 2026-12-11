@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { auditLogs, clinicalDocuments, clinics, patients } from "@/db/schema";
+import { auditLogs, clinicalDocuments, clinics, patientMedications, patients } from "@/db/schema";
 import type { TenantScope } from "@/db/tenant-scope";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
@@ -203,6 +203,65 @@ describe("issuePrescriptions (grouped issuance, spec 03 D9)", () => {
 
     expect(error).toBeInstanceOf(Error);
     expect(await documentsOf(target.encounterId)).toHaveLength(0);
+  });
+
+  async function medicationsOf(patientId: string) {
+    return databases.owner
+      .select({
+        medicationName: patientMedications.medicationName,
+        isActive: patientMedications.isActive,
+        sourceDocumentId: patientMedications.sourceDocumentId,
+        lastPrescribedDocumentId: patientMedications.lastPrescribedDocumentId,
+      })
+      .from(patientMedications)
+      .where(eq(patientMedications.patientId, patientId));
+  }
+
+  it("adds the items of every grouped prescription to the medications in use", async () => {
+    const target = await newConsultation();
+
+    const created = await issue(target, { items: [DIPYRONE, SERTRALINE] });
+
+    expect(created).toHaveLength(2);
+    const [simple, controlled] = created;
+    const medications = await medicationsOf(target.patientId);
+    expect(
+      [...medications].sort((left, right) => left.medicationName.localeCompare(right.medicationName)),
+    ).toEqual([
+      {
+        medicationName: SERTRALINE.medication,
+        isActive: true,
+        sourceDocumentId: controlled?.id,
+        lastPrescribedDocumentId: controlled?.id,
+      },
+      {
+        medicationName: DIPYRONE.medication,
+        isActive: true,
+        sourceDocumentId: simple?.id,
+        lastPrescribedDocumentId: simple?.id,
+      },
+    ]);
+    const syncAudits = await databases.owner
+      .select({ resourceId: auditLogs.resourceId })
+      .from(auditLogs)
+      .where(
+        and(
+          eq(auditLogs.patientId, target.patientId),
+          eq(auditLogs.action, "PATIENT_MEDICATION_SYNCED_FROM_PRESCRIPTION"),
+        ),
+      );
+    expect(syncAudits).toHaveLength(2);
+  });
+
+  it("adds no medication in use when the second PDF cannot be stored", async () => {
+    const target = await newConsultation();
+
+    const error = await rejectionOf(
+      issue(target, { items: [DIPYRONE, SERTRALINE] }, new FailingNthWriteStore(documentStore, 2)),
+    );
+
+    expect(error).toBeInstanceOf(Error);
+    expect(await medicationsOf(target.patientId)).toHaveLength(0);
   });
 
   it("requires one override for a critical interaction across prescriptions, stored on both", async () => {

@@ -12,6 +12,7 @@ import {
   renderAndInsertDocument,
   resolveActorRole,
 } from "./document-issuer";
+import { cascadeDocumentIssuance } from "./document-issuance-cascade";
 import { issuePrescriptionsSchema, persistedDocumentPayloadSchema } from "./document-schemas";
 import type { IssuePrescriptionsInput, PersistedDocumentPayload } from "./document-schemas";
 import { decideGroupedPrescriptionIssuance } from "./grouped-prescription-policy";
@@ -98,14 +99,18 @@ export async function issuePrescriptions(
         documentType: "PRESCRIPTION",
         payload,
       });
-      const auditBase = {
+      const actorMeta = {
         actorId: actor.userId,
         actorRole: resolveActorRole(actor),
+        ipAddress: clientMeta.ipAddress,
+        userAgent: clientMeta.userAgent,
+      };
+      await cascadeDocumentIssuance(tx, issued.created, payload, actorMeta);
+      const auditBase = {
+        ...actorMeta,
         resourceType: resource,
         resourceId: issued.created.id,
         patientId: issued.created.patientId,
-        ipAddress: clientMeta.ipAddress,
-        userAgent: clientMeta.userAgent,
       };
       await recordAuditEvent(tx, {
         ...auditBase,

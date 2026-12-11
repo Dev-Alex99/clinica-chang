@@ -8,6 +8,7 @@ import { searchMedications } from "@/lib/catalogs/br-clinical-catalogs";
 import type { BrMedicationCatalogItem } from "@/lib/catalogs/br-clinical-catalogs";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { notifyPatientSafetyChanged } from "@/lib/client/patient-safety";
+import { isMedicationInUse } from "@/lib/clinical/medication-in-use";
 import { extractApiErrorMessage, formatBirthDatePtBr } from "./types";
 import type { PatientSummaryMedicalDto, SummaryListStatus } from "./use-patient-summary";
 import { apiFetch } from "@/lib/client/api-fetch";
@@ -73,7 +74,7 @@ export function MedicationsStrip({ patientId, medications, status, onChanged }: 
     [medicationName],
   );
 
-  /** The suspended medications, loaded only when the doctor asks for them. */
+  /** The suspended medications (by hand or past their end date), loaded only when the doctor asks for them. */
   async function loadInactiveMedications(): Promise<void> {
     setErrorMessage(null);
     try {
@@ -88,7 +89,7 @@ export function MedicationsStrip({ patientId, medications, status, onChanged }: 
         setErrorMessage(extractApiErrorMessage(json, "Não foi possível carregar as medicações suspensas."));
         return;
       }
-      setInactiveMedications(parsed.data.data.filter((item) => !item.isActive));
+      setInactiveMedications(parsed.data.data.filter((item) => !isMedicationInUse(item)));
     } catch {
       setErrorMessage("Erro de comunicação ao carregar medicações suspensas.");
     }
@@ -151,10 +152,8 @@ export function MedicationsStrip({ patientId, medications, status, onChanged }: 
         method: "PATCH",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: medicationId,
-          isActive: targetActive,
-        }),
+        // Reactivating also clears the end date, so a finished treatment is in use again.
+        body: JSON.stringify({ id: medicationId, isActive: targetActive, ...(targetActive ? { stoppedAt: null } : {}) }),
       });
       const json: unknown = await response.json().catch(() => null);
       if (!response.ok) {
@@ -301,6 +300,7 @@ export function MedicationsStrip({ patientId, medications, status, onChanged }: 
               <button
                 type="button"
                 disabled={togglingId === medication.id}
+                aria-label={`Reativar ${medication.medicationName}`}
                 onClick={() => {
                   void handleToggleActive(medication.id, true);
                 }}
