@@ -102,7 +102,9 @@ export async function syncPrescribedMedications(
   context: PrescriptionMedicationSyncContext,
   items: readonly IssuedPrescriptionItem[],
 ): Promise<void> {
-  const optedIn = items.filter((item) => item.addToActiveMedications !== false);
+  // Review N11 (pending clinical validation): an item taken only if needed has no end, so it would
+  // stay "em uso" forever and turn a dated treatment of the same drug open-ended; it is not synced.
+  const optedIn = items.filter((item) => item.addToActiveMedications !== false && item.duration?.kind !== "AS_NEEDED");
   if (optedIn.length === 0) {
     return;
   }

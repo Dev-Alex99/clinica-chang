@@ -154,6 +154,37 @@ describe("prescription → medications in use (spec 03, D9)", () => {
     expect(await medicationsOf(consultation.patientId)).toHaveLength(1);
   });
 
+  describe("an item taken only if needed (review N11)", () => {
+    const DIPYRONE_IF_NEEDED = {
+      medication: "Dipirona Sódica 500 mg (comprimido)",
+      catalogId: "med-dipirona-500",
+      dosage: "1 comprimido",
+      frequency: "até 6/6h",
+      duration: { kind: "AS_NEEDED" },
+      instructions: "Se dor ou febre.",
+      addToActiveMedications: true,
+    } as const;
+
+    it("is not added to the medications in use, which it would never leave", async () => {
+      const consultation = await newConsultation();
+
+      await prescribe(consultation, [DIPYRONE_IF_NEEDED]);
+
+      expect(await medicationsOf(consultation.patientId)).toEqual([]);
+    });
+
+    it("leaves the stop date of the same drug already in use for a set number of days", async () => {
+      const consultation = await newConsultation();
+      await prescribe(consultation, [{ ...DIPYRONE_IF_NEEDED, duration: { kind: "DAYS", days: 5 } }]);
+
+      await prescribe(await newConsultation(consultation.patientId), [DIPYRONE_IF_NEEDED]);
+
+      const medications = await medicationsOf(consultation.patientId);
+      expect(medications).toHaveLength(1);
+      expect(medications[0]).toMatchObject({ stoppedAt: clinicDateShiftedFromToday(5), isContinuous: false });
+    });
+  });
+
   it("adds a 7-day amoxicillin to the medications in use, stopping in 7 days", async () => {
     const consultation = await newConsultation();
 
