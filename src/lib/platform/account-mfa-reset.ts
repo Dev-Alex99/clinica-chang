@@ -27,20 +27,34 @@ export interface AccountMfaReset {
 }
 
 /**
- * Writes the same event in each of `clinicIds`, in the one transaction `tx` of the owner (who is
- * not confined by RLS). `audit_logs.clinic_id` takes the transaction's `app.clinic_id`, so it is
- * pointed at each clinic in turn and then back at the clinic of `tx`.
+ * Writes the same event in each of `clinicIds`, in one transaction. `audit_logs.clinic_id` takes
+ * the transaction's `app.clinic_id`, so it is pointed at each clinic in turn and then back at the
+ * clinic of the scope (`set_config(…, true)` is transaction-local, so nothing outlives it).
+ *
+ * Precondition: `ownerTx` runs as the schema owner (BYPASSRLS), as every `src/lib/platform` entry
+ * point does. On the application role the `audit_logs` WITH CHECK refuses the inserts into the
+ * other clinics and the whole transaction rolls back (fail-closed).
  */
 async function recordInEachClinic(
-  tx: TenantTx,
+  ownerTx: TenantTx,
   clinicIds: readonly ClinicId[],
   event: AuditEventInput,
 ): Promise<void> {
   for (const clinicId of clinicIds) {
-    await tx.execute(sql`SELECT set_config('app.clinic_id', ${clinicId}, true)`);
-    await recordAuditEvent(tx, event);
+    await ownerTx.execute(sql`SELECT set_config('app.clinic_id', ${clinicId}, true)`);
+    await recordAuditEvent(ownerTx, event);
   }
-  await tx.execute(sql`SELECT set_config('app.clinic_id', ${tx.__tenant}, true)`);
+  await ownerTx.execute(sql`SELECT set_config('app.clinic_id', ${ownerTx.__tenant}, true)`);
+}
+
+/** The clinics the account is a member of, read through the owner's handle (no RLS). */
+async function clinicsOf(owner: AppDatabase | TenantTx, userId: string): Promise<ClinicId[]> {
+  const memberships = await owner
+    .selectDistinct({ clinicId: userRoles.clinicId })
+    .from(userRoles)
+    .where(eq(userRoles.userId, userId))
+    .orderBy(asc(userRoles.clinicId));
+  return memberships.map((row) => parseClinicId(row.clinicId));
 }
 
 /**
@@ -60,18 +74,20 @@ export async function resetPlatformAccountMfa(owner: AppDatabase, input: ResetAc
   if (account === undefined) {
     throw new ClinicProvisioningError("ACCOUNT_NOT_FOUND");
   }
-  const memberships = await owner
-    .selectDistinct({ clinicId: userRoles.clinicId })
-    .from(userRoles)
-    .where(eq(userRoles.userId, account.id))
-    .orderBy(asc(userRoles.clinicId));
-  const clinicIds = memberships.map((row) => parseClinicId(row.clinicId));
-  const [firstClinic] = clinicIds;
+  // Any clinic of the account opens the scope; the clinics audited are read again inside it.
+  const [firstClinic] = await clinicsOf(owner, account.id);
   if (firstClinic === undefined) {
     throw new ClinicProvisioningError("ACCOUNT_WITHOUT_CLINIC");
   }
 
   return createTenantScope(firstClinic, owner).run(async (tx) => {
+    // Joining a clinic updates the account's row (new credentials), so with the row locked the
+    // memberships read next are all the clinics that will ever see this reset.
+    await tx.select({ id: users.id }).from(users).where(eq(users.id, account.id)).for("update");
+    const clinicIds = await clinicsOf(tx, account.id);
+    if (clinicIds.length === 0) {
+      throw new ClinicProvisioningError("ACCOUNT_WITHOUT_CLINIC");
+    }
     const now = new Date();
     await tx
       .update(users)
