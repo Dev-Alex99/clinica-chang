@@ -33,12 +33,7 @@ import {
 } from "./clinical-service";
 import { createPatientCondition, listPatientConditions } from "./conditions-service";
 import { createExamOrder, ExamOrderNotFoundError, listExamOrders, updateExamOrder } from "./exam-orders-service";
-import {
-  createPatientMedication,
-  listPatientMedications,
-  MedicationNotFoundError,
-  updatePatientMedication,
-} from "./medications-service";
+import { createPatientMedication, listPatientMedications, updatePatientMedication } from "./medications-service";
 
 const CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-clinical-tenancy" };
 
@@ -172,7 +167,7 @@ describe("The medical record of one clinic is invisible to every other clinic", 
         { medicationId: medication.id, isActive: false },
         CLIENT_META,
       ),
-    ).rejects.toBeInstanceOf(MedicationNotFoundError);
+    ).rejects.toBeInstanceOf(PatientNotFoundError);
     await expect(
       listExamOrders(clinicB.scope, doctorOfB, { patientId: patientOfA }, CLIENT_META),
     ).rejects.toBeInstanceOf(PatientNotFoundError);

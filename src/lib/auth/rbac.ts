@@ -52,7 +52,8 @@ export interface PsychologyAccessOptions {
  */
 export class AuthorizationError extends Error {
   public readonly statusCode = 403 as const;
-  public readonly code = "FORBIDDEN" as const;
+  /** `CHART_ACCESS_REASON_REQUIRED` for a chart opened without a basis (spec 03, ticket 20). */
+  public readonly code: "FORBIDDEN" | "CHART_ACCESS_REASON_REQUIRED" = "FORBIDDEN";
   public readonly resource: Resource;
   public readonly action: Action;
   public readonly actorId: string;

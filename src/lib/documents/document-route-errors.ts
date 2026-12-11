@@ -11,6 +11,7 @@ import {
   PrescriptionSafetyAckRequiredError,
 } from "@/lib/documents/prescription-issuance-policy";
 import { logger } from "@/lib/logger";
+import { PatientNotFoundError } from "@/lib/patients/patient-service";
 
 /** HTTP mapping shared by the clinical document routes (single and grouped issuance). */
 
@@ -65,7 +66,8 @@ export function handleDocumentRouteError(
   if (
     error instanceof ClinicalDocumentNotFoundError ||
     error instanceof DocumentEncounterNotFoundError ||
-    error instanceof DocumentPatientMismatchError
+    error instanceof DocumentPatientMismatchError ||
+    error instanceof PatientNotFoundError
   ) {
     return jsonResponse(
       { error: { code: error.code, message: error.userMessagePtBr } },

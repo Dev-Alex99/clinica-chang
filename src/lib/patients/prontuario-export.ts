@@ -33,6 +33,7 @@ import { AuthorizationError } from "@/lib/auth/rbac";
 import { hasActiveCouncil, hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { openPatientChart } from "@/lib/clinical/chart-access";
 import {
   DOCUMENT_TITLE_PT,
   formatDateTimeBahiaPtBr,
@@ -783,15 +784,11 @@ export async function exportPatientIntegralProntuarioPdf(
   const exportedAt = new Date();
 
   const snapshot = await scope.run(async (tx) => {
-    const [patient] = await tx
-      .select()
-      .from(patients)
-      .where(eq(patients.id, patientId))
-      .limit(1);
-
+    const [patient] = await tx.select().from(patients).where(eq(patients.id, patientId)).limit(1);
     if (patient === undefined) {
       throw new PatientNotFoundError(patientId);
     }
+    await openPatientChart(tx, actor, patientId);
 
     const clinic = await getClinicBranding(tx);
 

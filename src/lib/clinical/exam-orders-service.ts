@@ -23,7 +23,7 @@ import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { patientIdParamSchema } from "@/lib/patients/patient-schemas";
 import { PatientNotFoundError } from "@/lib/patients/patient-service";
-import { assertChartAccess, chartAccessAuditMetadata } from "./chart-access";
+import { assertChartAccess, chartAccessAuditMetadata, openPatientChart } from "./chart-access";
 import { ClinicalValidationError } from "./clinical-service";
 
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -336,15 +336,7 @@ export async function createExamOrder(
   const parsed = createExamOrderSchema.parse(rawInput);
 
   return scope.run(async (tx) => {
-    const [patient] = await tx
-      .select({ id: patients.id })
-      .from(patients)
-      .where(eq(patients.id, parsed.patientId))
-      .limit(1);
-
-    if (patient === undefined) {
-      throw new PatientNotFoundError(parsed.patientId);
-    }
+    await openPatientChart(tx, actor, parsed.patientId);
 
     if (parsed.encounterId !== undefined && parsed.encounterId !== null) {
       const [encounter] = await tx
@@ -481,6 +473,10 @@ export async function updateExamOrder(
 
     if (existing === undefined) {
       throw new ExamOrderNotFoundError(examOrderId);
+    }
+    // Reception only attaches a lab PDF; a physician reviews through the chart (spec 03, ticket 20).
+    if (isDoctor) {
+      await openPatientChart(tx, actor, existing.patientId);
     }
 
     if (existing.status === "CANCELLED") {

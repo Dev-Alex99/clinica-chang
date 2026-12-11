@@ -8,6 +8,7 @@ import { scopeObjectStore } from "@/lib/storage/clinic-object-store";
 import type { ImmutableObjectStore } from "@/lib/storage/object-store";
 import {
   auditControlledPrescriptionBlocked,
+  medicalChartOf,
   prepareDocumentIssuance,
   renderAndInsertDocument,
   resolveActorRole,
@@ -44,8 +45,6 @@ export async function issuePrescriptions(
   const parsed = issuePrescriptionsSchema.parse(input);
   const resource = "medical_documents" as const;
   const context = await prepareDocumentIssuance(scope, actor, resource, parsed, clientMeta);
-  const { encounterRow } = context;
-
   const requestPayload: PersistedDocumentPayload = persistedDocumentPayloadSchema.parse({
     schemaVersion: 1,
     body: parsed.body,
@@ -70,7 +69,7 @@ export async function issuePrescriptions(
   const clinicStore = scopeObjectStore(documentStore, scope.clinicId);
   const issue = scope.run(async (tx) => {
     const clinic = await getClinicBranding(tx);
-    const safetyFacts = await loadPatientSafetyFacts(tx, encounterRow.patientId);
+    const safetyFacts = await loadPatientSafetyFacts(tx, medicalChartOf(context));
     const decision = decideGroupedPrescriptionIssuance(
       {
         ...prescriptionIssuanceRequestOf(requestPayload, parsed.safetyOverride),

@@ -1,13 +1,13 @@
 import { and, asc, desc, eq, notExists } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { patients, vitalSignMeasurements } from "@/db/schema";
+import { vitalSignMeasurements } from "@/db/schema";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { assertAuthorized } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { patientIdParamSchema } from "@/lib/patients/patient-schemas";
-import { PatientNotFoundError } from "@/lib/patients/patient-service";
+import { chartAccessAuditMetadata, openPatientChart } from "./chart-access";
 import { bodyMassIndex, measurementsFromVitals, VITAL_SIGN_CODES } from "./vital-sign-codes";
 import type { VitalSignCode, VitalSignSource } from "./vital-sign-codes";
 
@@ -112,15 +112,7 @@ export async function listLatestVitalSigns(
   const patientId = patientIdParamSchema.parse(rawPatientId);
 
   return scope.run(async (tx) => {
-    const [patient] = await tx
-      .select({ id: patients.id })
-      .from(patients)
-      .where(eq(patients.id, patientId))
-      .limit(1);
-    if (patient === undefined) {
-      throw new PatientNotFoundError(patientId);
-    }
-
+    const chart = await openPatientChart(tx, actor, patientId);
     const measurements = await selectLatestVitalSigns(tx, patientId);
 
     await recordAuditEvent(tx, {
@@ -132,7 +124,7 @@ export async function listLatestVitalSigns(
       patientId,
       ipAddress: clientMeta?.ipAddress ?? null,
       userAgent: clientMeta?.userAgent ?? null,
-      metadata: { resultCount: measurements.length },
+      metadata: { resultCount: measurements.length, ...chartAccessAuditMetadata(chart) },
     });
 
     const valueOf = (code: VitalSignCode): number | null =>

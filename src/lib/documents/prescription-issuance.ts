@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { patientAllergies } from "@/db/schema";
 import type { TenantTx } from "@/db/tenant-scope";
 import { loadPendingAllergyReports } from "@/lib/clinical/allergy-report-service";
+import type { PatientChart } from "@/lib/clinical/chart-access";
 import { selectCurrentMedications } from "@/lib/clinical/current-medications";
 import type { RenderPatient } from "./document-render-context";
 import type { PersistedDocumentPayload } from "./document-schemas";
@@ -95,10 +96,12 @@ export function withApprovedPrescription(
   };
 }
 
+/** The safety facts of the chart's patient: they print in no document, but they are its chart. */
 export async function loadPatientSafetyFacts(
   dbOrTx: TenantTx,
-  patientId: string,
+  chart: PatientChart,
 ): Promise<PatientSafetyFacts> {
+  const { patientId } = chart;
   // One transaction client runs one query at a time, so these are awaited in order.
   const allergyRows = await dbOrTx
     .select({ substance: patientAllergies.substance, severity: patientAllergies.severity })
@@ -127,11 +130,11 @@ export async function loadPatientSafetyFacts(
  */
 export async function approvePrescriptionIssuance(
   dbOrTx: TenantTx,
-  patientId: string,
+  chart: PatientChart,
   request: PrescriptionIssuanceRequest,
   issuer: PrescriptionIssuerContext,
 ): Promise<ApprovedPrescriptionIssuance> {
-  const safetyFacts = await loadPatientSafetyFacts(dbOrTx, patientId);
+  const safetyFacts = await loadPatientSafetyFacts(dbOrTx, chart);
   const decision = decidePrescriptionIssuance(request, { ...safetyFacts, ...issuer });
   switch (decision.outcome) {
     case "REJECT":

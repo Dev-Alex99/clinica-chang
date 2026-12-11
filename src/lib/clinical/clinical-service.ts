@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import {
   ciap2Codes,
   cid10Codes,
@@ -11,7 +10,6 @@ import {
   specialties,
   users,
 } from "@/db/schema";
-import type { ClinicalRecord, ClinicalRecordAddendum } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
@@ -19,7 +17,9 @@ import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { EncounterNotFoundError } from "@/lib/encounters/encounter-service";
-import { assertPatientChartAccess, chartAccessAuditMetadata } from "./chart-access";
+import { chartAccessAuditMetadata, openEncounterChart, openPatientChart } from "./chart-access";
+import { hydrateClinicalRecords, openClinicalRecordChart } from "./clinical-record-reads";
+import type { ClinicalRecordAddendumDetail, ClinicalRecordDetail } from "./clinical-record-reads";
 import {
   clinicalRecordIdParamSchema,
   createAddendumSchema,
@@ -45,27 +45,7 @@ import { schemaVersionKeyFor } from "./specialty-form-key";
 import { recordConsultationVitalSigns } from "./vital-signs-service";
 
 export { ClinicalRecordImmutableError, ClinicalRecordNotFoundError, ClinicalRecordStaleError, ClinicalValidationError };
-
-export interface ProfessionalSummary {
-  readonly id: string;
-  readonly fullName: string;
-  readonly councilType: string;
-  readonly councilNumber: string;
-  readonly councilUf: string;
-  readonly signatureTitlePt: string;
-}
-
-export interface ClinicalRecordAddendumDetail extends ClinicalRecordAddendum {
-  readonly author: ProfessionalSummary;
-}
-
-export interface ClinicalRecordDetail extends Omit<ClinicalRecord, "specialtyPayload"> {
-  readonly specialtyPayload: SpecialtyPayload;
-  readonly specialtyCode: string;
-  readonly specialtyNamePt: string;
-  readonly professional: ProfessionalSummary;
-  readonly addendums: readonly ClinicalRecordAddendumDetail[];
-}
+export type { ClinicalRecordAddendumDetail, ClinicalRecordDetail, ProfessionalSummary } from "./clinical-record-reads";
 
 function resolveActorRole(actor: AuthActor): string {
   return actor.activeRole ?? actor.roles[0] ?? "UNKNOWN";
@@ -193,97 +173,6 @@ function extractPgErrorDetails(error: unknown): PgErrorDetails {
   return {};
 }
 
-export async function hydrateClinicalRecords(
-  dbOrTx: TenantTx,
-  whereClause: SQL | undefined,
-  options?: { readonly limit?: number; readonly offset?: number },
-): Promise<ClinicalRecordDetail[]> {
-  const baseQuery = dbOrTx
-    .select({
-      record: clinicalRecords,
-      specialtyCode: specialties.code,
-      specialtyNamePt: specialties.namePt,
-      professionalId: professionals.id,
-      professionalFullName: users.fullName,
-      councilType: professionals.councilType,
-      councilNumber: professionals.councilNumber,
-      councilUf: professionals.councilUf,
-      signatureTitlePt: professionals.signatureTitlePt,
-    })
-    .from(clinicalRecords)
-    .innerJoin(specialties, eq(clinicalRecords.specialtyId, specialties.id))
-    .innerJoin(professionals, eq(clinicalRecords.professionalId, professionals.id))
-    .innerJoin(users, eq(professionals.userId, users.id))
-    .where(whereClause)
-    .orderBy(desc(clinicalRecords.createdAt));
-
-  const rows =
-    options?.limit !== undefined
-      ? await baseQuery.limit(options.limit).offset(options.offset ?? 0)
-      : await baseQuery;
-
-  if (rows.length === 0) {
-    return [];
-  }
-
-  const recordIds = rows.map((row) => row.record.id);
-  const addendumRows = await dbOrTx
-    .select({
-      addendum: clinicalRecordAddendums,
-      authorId: professionals.id,
-      authorFullName: users.fullName,
-      councilType: professionals.councilType,
-      councilNumber: professionals.councilNumber,
-      councilUf: professionals.councilUf,
-      signatureTitlePt: professionals.signatureTitlePt,
-    })
-    .from(clinicalRecordAddendums)
-    .innerJoin(professionals, eq(clinicalRecordAddendums.authorProfessionalId, professionals.id))
-    .innerJoin(users, eq(professionals.userId, users.id))
-    .where(inArray(clinicalRecordAddendums.clinicalRecordId, recordIds))
-    .orderBy(asc(clinicalRecordAddendums.createdAt));
-
-  const addendumsByRecordId = new Map<string, ClinicalRecordAddendumDetail[]>();
-  for (const row of addendumRows) {
-    const detail: ClinicalRecordAddendumDetail = {
-      ...row.addendum,
-      author: {
-        id: row.authorId,
-        fullName: row.authorFullName,
-        councilType: row.councilType,
-        councilNumber: row.councilNumber,
-        councilUf: row.councilUf,
-        signatureTitlePt: row.signatureTitlePt,
-      },
-    };
-    const existingList = addendumsByRecordId.get(row.addendum.clinicalRecordId);
-    if (existingList !== undefined) {
-      existingList.push(detail);
-    } else {
-      addendumsByRecordId.set(row.addendum.clinicalRecordId, [detail]);
-    }
-  }
-
-  return rows.map((row) => {
-    const validatedPayload = parsePersistedSpecialtyPayload(row.record.specialtyPayload);
-    return {
-      ...row.record,
-      specialtyPayload: validatedPayload,
-      specialtyCode: row.specialtyCode,
-      specialtyNamePt: row.specialtyNamePt,
-      professional: {
-        id: row.professionalId,
-        fullName: row.professionalFullName,
-        councilType: row.councilType,
-        councilNumber: row.councilNumber,
-        councilUf: row.councilUf,
-        signatureTitlePt: row.signatureTitlePt,
-      },
-      addendums: addendumsByRecordId.get(row.record.id) ?? [],
-    };
-  });
-}
-
 async function validateCid10CodesExist(
   dbOrTx: TenantTx,
   primaryCode: string | null | undefined,
@@ -355,20 +244,20 @@ export async function listClinicalRecords(
   assertAuthorized(actor, "clinical_records", "read");
 
   const filters = listClinicalRecordsQuerySchema.parse(rawFilters);
-  const conditions: SQL[] = [];
-
-  if (filters.patientId !== undefined) {
-    conditions.push(eq(clinicalRecords.patientId, filters.patientId));
-  }
-  if (filters.encounterId !== undefined) {
-    conditions.push(eq(clinicalRecords.encounterId, filters.encounterId));
-  }
-
-  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+  const { patientId, encounterId } = filters;
+  const byEncounter = encounterId === undefined ? undefined : eq(clinicalRecords.encounterId, encounterId);
   return scope.run(async (tx) => {
-    // The history of a patient needs chart access (spec 03, D5); a patient of another clinic is 404.
-    const access = filters.patientId === undefined ? null : await assertPatientChartAccess(tx, actor, filters.patientId);
-    const items = await hydrateClinicalRecords(tx, whereClause, {
+    // Chart access (spec 03, D5): a patient of another clinic is 404; an encounter it lacks lists nothing.
+    const chart =
+      patientId !== undefined
+        ? await openPatientChart(tx, actor, patientId)
+        : encounterId !== undefined
+          ? await openEncounterChart(tx, actor, encounterId)
+          : undefined;
+    if (chart === undefined) {
+      return [];
+    }
+    const items = await hydrateClinicalRecords(tx, chart, byEncounter, {
       limit: filters.limit,
       offset: filters.offset,
     });
@@ -390,7 +279,7 @@ export async function listClinicalRecords(
         resultCount: items.length,
         hasPatientFilter: filters.patientId !== undefined,
         hasEncounterFilter: filters.encounterId !== undefined,
-        ...chartAccessAuditMetadata(access),
+        ...chartAccessAuditMetadata(chart),
       },
     });
 
@@ -412,7 +301,8 @@ export async function getClinicalRecordById(
 
   const recordId = clinicalRecordIdParamSchema.parse(rawId);
   return scope.run(async (tx) => {
-    const [detail] = await hydrateClinicalRecords(tx, eq(clinicalRecords.id, recordId), {
+    const chart = await openClinicalRecordChart(tx, actor, recordId);
+    const [detail] = await hydrateClinicalRecords(tx, chart, eq(clinicalRecords.id, recordId), {
       limit: 1,
     });
 
@@ -433,6 +323,7 @@ export async function getClinicalRecordById(
         viewType: "detail",
         status: detail.status,
         addendumCount: detail.addendums.length,
+        ...chartAccessAuditMetadata(chart),
       },
     });
 
@@ -482,6 +373,7 @@ export async function createClinicalRecord(
           "O paciente informado não corresponde ao paciente do atendimento.",
         );
       }
+      const chart = await openPatientChart(tx, actor, encounter.patientId);
 
       const [specialty] = await tx
         .select()
@@ -567,7 +459,7 @@ export async function createClinicalRecord(
         },
       });
 
-      const [hydrated] = await hydrateClinicalRecords(tx, eq(clinicalRecords.id, recordId), {
+      const [hydrated] = await hydrateClinicalRecords(tx, chart, eq(clinicalRecords.id, recordId), {
         limit: 1,
       });
       if (hydrated === undefined) {
@@ -613,6 +505,7 @@ export async function updateClinicalRecord(
     if (existing === undefined) {
       throw new ClinicalRecordNotFoundError(recordId);
     }
+    const chart = await openPatientChart(tx, actor, existing.patientId);
 
     if (existing.status === "SIGNED") {
       throw new ClinicalRecordImmutableError(recordId);
@@ -699,7 +592,7 @@ export async function updateClinicalRecord(
       },
     });
 
-    const [hydrated] = await hydrateClinicalRecords(tx, eq(clinicalRecords.id, recordId), {
+    const [hydrated] = await hydrateClinicalRecords(tx, chart, eq(clinicalRecords.id, recordId), {
       limit: 1,
     });
     if (hydrated === undefined) {
@@ -736,6 +629,7 @@ export async function signClinicalRecord(
     if (existing === undefined) {
       throw new ClinicalRecordNotFoundError(recordId);
     }
+    const chart = await openPatientChart(tx, actor, existing.patientId);
 
     if (existing.status === "SIGNED") {
       throw new ClinicalRecordImmutableError(recordId);
@@ -796,7 +690,7 @@ export async function signClinicalRecord(
       },
     });
 
-    const [hydrated] = await hydrateClinicalRecords(tx, eq(clinicalRecords.id, recordId), {
+    const [hydrated] = await hydrateClinicalRecords(tx, chart, eq(clinicalRecords.id, recordId), {
       limit: 1,
     });
     if (hydrated === undefined) {
@@ -837,6 +731,7 @@ export async function addClinicalRecordAddendum(
     if (record === undefined) {
       throw new ClinicalRecordNotFoundError(recordId);
     }
+    await openPatientChart(tx, actor, record.patientId);
 
     if (record.status !== "SIGNED") {
       throw new ClinicalValidationError(

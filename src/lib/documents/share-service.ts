@@ -22,6 +22,7 @@ import {
   resolveDocumentResource,
 } from "./document-service";
 import { DocumentPdfIntegrityError, getIssuedDocumentPdf } from "./issued-document-pdf";
+import { openDocumentChart } from "./document-listing";
 import { DOCUMENT_TITLE_PT } from "./pdf-renderer";
 
 export const DEFAULT_SHARE_EXPIRES_IN_HOURS = 72;
@@ -220,8 +221,8 @@ export async function createDocumentShareLink(
   const validDocumentId = documentIdParamSchema.parse(documentId);
   const parsedOptions = createDocumentShareLinkOptionsSchema.parse(options);
 
-  const [row] = await scope.run((tx) =>
-    tx
+  const [row] = await scope.run(async (tx) => {
+    const rows = await tx
       .select({
         document: clinicalDocuments,
         patientCpf: patients.cpf,
@@ -229,8 +230,12 @@ export async function createDocumentShareLink(
       .from(clinicalDocuments)
       .innerJoin(patients, eq(clinicalDocuments.patientId, patients.id))
       .where(eq(clinicalDocuments.id, validDocumentId))
-      .limit(1),
-  );
+      .limit(1);
+    if (rows[0] !== undefined) {
+      await openDocumentChart(tx, actor, rows[0].document);
+    }
+    return rows;
+  });
 
   if (row === undefined) {
     throw new ClinicalDocumentNotFoundError(validDocumentId);

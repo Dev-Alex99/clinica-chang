@@ -21,6 +21,7 @@ import {
 } from "./consent-service";
 import { signPublicConsentByToken } from "./consent-signing";
 import { getTcleTemplate, TCLE_TEMPLATES } from "./tcle-templates";
+import { grantTestChartAccess } from "@/test/chart-access";
 
 // Valid minimal 1x1 PNG image encoded as base64 data URL
 const VALID_1X1_PNG_DATA_URL =
@@ -211,6 +212,7 @@ describe("TCLE consent service & touch-signature PDF integration tests", () => {
         createdBy: secretaryUserId,
       });
     });
+    await grantTestChartAccess(clinic.scope, doctorActor, patientId);
   });
 
   afterAll(async () => {

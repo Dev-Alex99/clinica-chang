@@ -12,6 +12,7 @@ import { extractPdfRawStreamText } from "@/test/pdf-text";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import { exportPatientIntegralProntuarioPdf } from "./prontuario-export";
+import { grantTestChartAccess } from "@/test/chart-access";
 
 const CLIENT_META: RequestClientMetadata = {
   ipAddress: "127.0.0.1",
@@ -90,6 +91,7 @@ describe("LGPD integral export: allergies the patient reported", () => {
     if (patientId === null) throw new Error("Expected the first pre-registration to create the patient");
     await preRegister(dismissedText);
     await preRegister(confirmedText);
+    await grantTestChartAccess(clinic.scope, doctorActor, patientId);
 
     const pending = await listPendingAllergyReports(clinic.scope, doctorActor, patientId, CLIENT_META);
     const idOf = (text: string): string => {

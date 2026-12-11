@@ -7,6 +7,7 @@ import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { PatientNotFoundError } from "@/lib/patients/patient-service";
+import { grantTestChartAccess } from "@/test/chart-access";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import {
@@ -70,6 +71,7 @@ describe("Patient active medications service integration tests", () => {
     doctorOfOtherClinic = await clinicalActorIn(databases, otherClinic, "CRM", "Dra. Outra Clínica");
 
     patientId = await clinic.fixtures.patient();
+    await grantTestChartAccess(clinic.scope, doctorActor, patientId);
   });
 
   afterAll(async () => {
@@ -336,7 +338,7 @@ describe("Patient active medications service integration tests", () => {
         { medicationId: firstMedicationId, isActive: false },
         clientMeta,
       ),
-    ).rejects.toBeInstanceOf(MedicationNotFoundError);
+    ).rejects.toBeInstanceOf(PatientNotFoundError);
 
     const listed = await listPatientMedications(clinic.scope, doctorActor, patientId, clientMeta);
     expect(listed.map((item) => item.id).sort()).toEqual([firstMedicationId, secondMedicationId].sort());

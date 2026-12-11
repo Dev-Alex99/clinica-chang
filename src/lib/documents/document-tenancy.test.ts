@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { clinicalDocumentFiles, clinicalDocuments, clinics, patients } from "@/db/schema";
 import { locateTenantScope } from "@/db/tenant-scope";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { PatientNotFoundError } from "@/lib/patients/patient-service";
 import { LocalFilesystemObjectStore } from "@/lib/storage/local-object-store";
 import { doctorActor } from "@/test/test-actors";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
@@ -123,8 +124,12 @@ describe("Clinical documents stay inside their clinic", () => {
       createDocumentShareLink(clinicB.scope, doctorOfB, documentOfA.id, {}, CLIENT_META),
     ).rejects.toBeInstanceOf(ClinicalDocumentNotFoundError);
 
-    const listedInB = await listClinicalDocuments(clinicB.scope, doctorOfB, { patientId: graphA.patientId }, CLIENT_META);
-    expect(listedInB).toHaveLength(0);
+    await expect(
+      listClinicalDocuments(clinicB.scope, doctorOfB, { patientId: graphA.patientId }, CLIENT_META),
+    ).rejects.toBeInstanceOf(PatientNotFoundError);
+    expect(
+      await listClinicalDocuments(clinicB.scope, doctorOfB, { encounterId: graphA.encounterId }, CLIENT_META),
+    ).toEqual([]);
     const [row] = await databases.owner
       .select({ revokedAt: clinicalDocuments.revokedAt })
       .from(clinicalDocuments)

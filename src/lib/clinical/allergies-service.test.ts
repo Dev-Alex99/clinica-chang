@@ -6,6 +6,7 @@ import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { PatientNotFoundError } from "@/lib/patients/patient-service";
+import { grantTestChartAccess } from "@/test/chart-access";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import {
@@ -55,6 +56,7 @@ describe("Patient allergies (persistent clinical alerts) service", () => {
     secretaryActor = staffActor(await clinic.fixtures.user({ roles: ["SECRETARY"] }), "SECRETARY");
     adminActor = staffActor(await clinic.fixtures.user({ roles: ["ADMIN"] }), "ADMIN");
     patientId = await clinic.fixtures.patient();
+    await grantTestChartAccess(clinic.scope, doctorActor, patientId);
   });
 
   afterAll(async () => {
@@ -157,7 +159,7 @@ describe("Patient allergies (persistent clinical alerts) service", () => {
         { status: "RESOLVED" },
         clientMeta,
       ),
-    ).rejects.toBeInstanceOf(AllergyNotFoundError);
+    ).rejects.toBeInstanceOf(PatientNotFoundError);
 
     const listed = await listPatientAllergies(clinic.scope, doctorActor, patientId, clientMeta);
     expect(listed.map(({ id, status }) => ({ id, status }))).toEqual([{ id: allergyId, status: "ACTIVE" }]);

@@ -21,6 +21,7 @@ import { doctorActor as doctorActorOf } from "@/test/test-actors";
 import { createClinicalDocument, revokeClinicalDocument } from "./document-service";
 import { PrescriptionSafetyAckRequiredError } from "./prescription-issuance-policy";
 import type { CreateClinicalDocumentInput } from "./document-service";
+import { grantTestChartAccess } from "@/test/chart-access";
 
 const CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-rx-medication-sync" };
 
@@ -254,6 +255,7 @@ describe("prescription → medications in use (spec 03, D9)", () => {
     const other = await createTestClinic(databases);
     const otherDoctor = doctorActorOf(await other.fixtures.professional());
     const otherPatient = await other.fixtures.patient();
+    await grantTestChartAccess(other.scope, otherDoctor, otherPatient);
     const otherMedication = await createPatientMedication(
       other.scope,
       otherDoctor,

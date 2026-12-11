@@ -13,6 +13,7 @@ import type { AttachmentCategory } from "@/db/schema/enums";
 import { generateUuidV7 } from "@/db/uuid";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
+import { chartAccessAuditMetadata, openEncounterChart, openPatientChart } from "@/lib/clinical/chart-access";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { assertObjectKeyBelongsToClinic, clinicObjectKey } from "@/lib/storage/clinic-object-store";
@@ -270,10 +271,20 @@ export async function listAttachments(
   }
 
   return scope.run(async (tx) => {
+    // One patient's files, through the chart (spec 03, ticket 20); no filter lists nothing.
+    const chart =
+      parsedFilters.patientId !== undefined
+        ? await openPatientChart(tx, actor, parsedFilters.patientId)
+        : parsedFilters.encounterId !== undefined
+          ? await openEncounterChart(tx, actor, parsedFilters.encounterId)
+          : undefined;
+    if (chart === undefined) {
+      return [];
+    }
     const rows = await tx
       .select()
       .from(attachments)
-      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .where(and(eq(attachments.patientId, chart.patientId), ...conditions))
       .orderBy(desc(attachments.createdAt));
 
     await recordAuditEvent(tx, {
@@ -288,6 +299,7 @@ export async function listAttachments(
       metadata: {
         encounterId: parsedFilters.encounterId ?? null,
         resultCount: rows.length,
+        ...chartAccessAuditMetadata(chart),
       },
     });
     return rows;
@@ -358,6 +370,7 @@ export async function uploadAttachment(
     if (patientRow === undefined) {
       throw new AttachmentPatientNotFoundError(parsedMeta.patientId);
     }
+    await openPatientChart(tx, actor, parsedMeta.patientId);
 
     // Never allow a file to be linked to another patient's encounter or record.
     if (parsedMeta.encounterId !== undefined) {
@@ -481,6 +494,7 @@ export async function downloadAttachment(
   // A row may only name an object of its own clinic (or, for clinic nº 1, a legacy key).
   assertObjectKeyBelongsToClinic(scope.clinicId, row.storageKey);
   const data = await scope.run(async (tx) => {
+    const chart = await openPatientChart(tx, actor, row.patientId);
     const bytes = await storage.getObject(row.storageKey);
 
     await recordAuditEvent(tx, {
@@ -497,6 +511,7 @@ export async function downloadAttachment(
         mimeType: row.mimeType,
         sizeBytes: row.sizeBytes,
         sha256Checksum: row.sha256Checksum,
+        ...chartAccessAuditMetadata(chart),
       },
     });
     return bytes;

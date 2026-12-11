@@ -1,7 +1,9 @@
 import { and, desc, eq, gt, gte, lte } from "drizzle-orm";
 import { chartAccessGrants, encounters, patients } from "@/db/schema";
-import type { TenantTx } from "@/db/tenant-scope";
+import type { AuditedRefusal, TenantTx } from "@/db/tenant-scope";
 import { formatDateInClinicTimezone, parseClinicRangeBoundary } from "@/lib/appointments/appointment-schemas";
+import { recordAuditEvent } from "@/lib/audit/audit-service";
+import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import { PatientNotFoundError } from "@/lib/patients/patient-service";
 import { CHART_ACCESS_REASON_REQUIRED } from "./chart-access-reasons";
@@ -17,16 +19,74 @@ export type ChartAccess =
 
 export type GrantedChartAccess = Exclude<ChartAccess, { readonly basis: "NONE" }>;
 
-/** 403: the actor has no basis to open this chart and must state a reason first. */
-export class ChartAccessReasonRequiredError extends Error {
-  public readonly statusCode = 403 as const;
-  public readonly code = CHART_ACCESS_REASON_REQUIRED;
-  public readonly userMessagePtBr =
-    "Você não tem atendimento com este paciente hoje. Informe o motivo para acessar o prontuário.";
+/**
+ * 403: the actor has no basis to open this chart and must state a reason first. An
+ * `AuthorizationError`, so every route answers it with its code, and an {@link AuditedRefusal}:
+ * the `TenantScope` that rolls back its transaction still records `ACCESS_DENIED` for the patient.
+ */
+export class ChartAccessReasonRequiredError extends AuthorizationError implements AuditedRefusal {
+  public override readonly code = CHART_ACCESS_REASON_REQUIRED;
+  readonly #patientId: string;
+  readonly #actor: AuthActor;
+  #audited = false;
 
-  constructor(patientId: string) {
-    super(`No chart access basis for patient ${patientId}`);
+  constructor(patientId: string, actor: AuthActor) {
+    super({
+      actorId: actor.userId,
+      resource: "clinical_records",
+      action: "read",
+      message: `No chart access basis for patient ${patientId}`,
+      userMessagePtBr: "Você não tem atendimento com este paciente hoje. Informe o motivo para acessar o prontuário.",
+    });
     this.name = "ChartAccessReasonRequiredError";
+    this.#patientId = patientId;
+    this.#actor = actor;
+  }
+
+  async auditRefusal(tx: TenantTx): Promise<void> {
+    if (this.#audited) {
+      return;
+    }
+    await recordAuditEvent(tx, {
+      actorId: this.#actor.userId,
+      actorRole: this.#actor.activeRole ?? this.#actor.roles[0] ?? "UNKNOWN",
+      action: "ACCESS_DENIED",
+      resourceType: "chart_access_grant",
+      resourceId: null,
+      patientId: this.#patientId,
+      metadata: { reason: CHART_ACCESS_REASON_REQUIRED },
+    });
+    this.#audited = true;
+  }
+}
+
+/** Only this module holds it, so only this module mints a {@link PatientChart}. */
+const CHART_PROOF: unique symbol = Symbol("PatientChart");
+
+/**
+ * Proof that chart access to `patientId` was resolved for the acting clinician in this clinic
+ * (spec 03, D5 and ticket 20): today's assigned encounter or a reasoned grant. Only
+ * {@link openPatientChart} and {@link openEncounterChart} return one; the reads and writes of a
+ * patient's clinical data take it as a parameter, so a call that skipped the check does not
+ * compile. Its private field makes the type nominal: an object literal is not a chart.
+ */
+export class PatientChart {
+  readonly #access: GrantedChartAccess;
+
+  constructor(
+    proof: typeof CHART_PROOF,
+    public readonly patientId: string,
+    access: GrantedChartAccess,
+  ) {
+    if (proof !== CHART_PROOF) {
+      throw new Error("A PatientChart is only opened by chart-access");
+    }
+    this.#access = access;
+  }
+
+  /** Why the chart is open; its audit metadata is {@link chartAccessAuditMetadata}. */
+  get access(): GrantedChartAccess {
+    return this.#access;
   }
 }
 
@@ -92,7 +152,7 @@ export async function assertChartAccess(
 ): Promise<GrantedChartAccess> {
   const access = await resolveChartAccess(tx, actor, patientId);
   if (access.basis === "NONE") {
-    throw new ChartAccessReasonRequiredError(patientId);
+    throw new ChartAccessReasonRequiredError(patientId, actor);
   }
   return access;
 }
@@ -115,12 +175,49 @@ export async function assertPatientChartAccess(
   return assertChartAccess(tx, actor, patientId);
 }
 
+/**
+ * Opens the chart of `patientId`: 404 for a patient the clinic does not have, then 403
+ * `CHART_ACCESS_REASON_REQUIRED` (audited) without today's assigned encounter or a grant.
+ */
+export async function openPatientChart(tx: TenantTx, actor: AuthActor, patientId: string): Promise<PatientChart> {
+  return new PatientChart(CHART_PROOF, patientId, await assertPatientChartAccess(tx, actor, patientId));
+}
+
+/**
+ * Opens the chart through one encounter, for work filed under it (a record, a document):
+ * `undefined` when the clinic has no such encounter (the caller's 404). The actor needs chart
+ * access to its patient and, unless that access is a reasoned grant, must be the encounter's
+ * own professional; otherwise 403 `CHART_ACCESS_REASON_REQUIRED` (audited).
+ */
+export async function openEncounterChart(
+  tx: TenantTx,
+  actor: AuthActor,
+  encounterId: string,
+): Promise<PatientChart | undefined> {
+  const [encounter] = await tx
+    .select({ patientId: encounters.patientId, professionalId: encounters.professionalId })
+    .from(encounters)
+    .where(eq(encounters.id, encounterId))
+    .limit(1);
+  if (encounter === undefined) {
+    return undefined;
+  }
+  const access = await assertChartAccess(tx, actor, encounter.patientId);
+  if (access.basis !== "GRANT" && encounter.professionalId !== actor.professionalId) {
+    throw new ChartAccessReasonRequiredError(encounter.patientId, actor);
+  }
+  return new PatientChart(CHART_PROOF, encounter.patientId, access);
+}
+
 /** What a chart read adds to its audit metadata: the basis and, for a grant, its id. */
 export function chartAccessAuditMetadata(
-  access: GrantedChartAccess | null,
+  access: GrantedChartAccess | PatientChart | null,
 ): { readonly accessBasis?: Exclude<ChartAccessBasis, "NONE">; readonly grantId?: string } {
   if (access === null) {
     return {};
   }
-  return access.basis === "GRANT" ? { accessBasis: "GRANT", grantId: access.grantId } : { accessBasis: access.basis };
+  const granted = access instanceof PatientChart ? access.access : access;
+  return granted.basis === "GRANT"
+    ? { accessBasis: "GRANT", grantId: granted.grantId }
+    : { accessBasis: granted.basis };
 }

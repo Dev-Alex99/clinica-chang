@@ -1,9 +1,12 @@
-import type { TenantScope } from "@/db/tenant-scope";
+import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { hasActiveCouncil, hasRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { openPatientChart } from "@/lib/clinical/chart-access";
+import type { PatientChart } from "@/lib/clinical/chart-access";
+import { isPsychologyConsentTemplateKey } from "./tcle-templates";
 
 /** Access rules shared by the staff-facing TCLE operations (list, issue, reissue, export). */
 
@@ -29,6 +32,19 @@ export function isPsychologistWithCrp(actor: AuthActor): boolean {
     actor.professionalId !== null &&
     actor.professionalId.trim().length > 0
   );
+}
+
+/**
+ * The chart a physician opens to list, issue, reissue or export a medical TCLE (spec 03, ticket
+ * 20); `null` for the psychologist's own therapeutic contract, which keeps its CRP rule.
+ */
+export async function openConsentChart(
+  tx: TenantTx,
+  actor: AuthActor,
+  consent: { readonly patientId: string; readonly templateKey: string | null },
+): Promise<PatientChart | null> {
+  const psychologyContract = consent.templateKey !== null && isPsychologyConsentTemplateKey(consent.templateKey);
+  return isDoctorWithCrm(actor) && !psychologyContract ? openPatientChart(tx, actor, consent.patientId) : null;
 }
 
 /**

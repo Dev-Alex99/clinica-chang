@@ -1,5 +1,5 @@
 import { and, asc, desc, eq } from "drizzle-orm";
-import { patientAllergies, patients, professionals, users } from "@/db/schema";
+import { patientAllergies, professionals, users } from "@/db/schema";
 import type { PatientAllergy } from "@/db/schema";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
@@ -7,7 +7,7 @@ import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { patientIdParamSchema } from "@/lib/patients/patient-schemas";
-import { PatientNotFoundError } from "@/lib/patients/patient-service";
+import { openPatientChart } from "./chart-access";
 import { allergyIdParamSchema, createAllergySchema, updateAllergySchema } from "./clinical-schemas";
 import type { CreateAllergyInput, UpdateAllergyInput } from "./clinical-schemas";
 import type { ProfessionalSummary } from "./clinical-service";
@@ -54,18 +54,6 @@ function requireRecorderProfessionalId(actor: AuthActor): string {
   return actor.professionalId;
 }
 
-async function assertPatientExists(tx: TenantTx, patientId: string): Promise<void> {
-  const [patient] = await tx
-    .select({ id: patients.id })
-    .from(patients)
-    .where(eq(patients.id, patientId))
-    .limit(1);
-
-  if (patient === undefined) {
-    throw new PatientNotFoundError(patientId);
-  }
-}
-
 async function loadRecorder(tx: TenantTx, professionalId: string): Promise<ProfessionalSummary> {
   const [profRow] = await tx
     .select({
@@ -102,7 +90,7 @@ export async function listPatientAllergies(
   const patientId = patientIdParamSchema.parse(rawPatientId);
 
   return scope.run(async (tx) => {
-    await assertPatientExists(tx, patientId);
+    await openPatientChart(tx, actor, patientId);
 
     const rows = await tx
       .select({
@@ -165,7 +153,7 @@ export async function createPatientAllergy(
   const parsed = createAllergySchema.parse(rawInput);
 
   return scope.run(async (tx) => {
-    await assertPatientExists(tx, patientId);
+    await openPatientChart(tx, actor, patientId);
 
     const created = await insertPatientAllergyWithAudit(tx, actor, patientId, recordedBy, parsed, clientMeta);
 
@@ -194,6 +182,7 @@ export async function updatePatientAllergy(
   const parsed = updateAllergySchema.parse(rawInput);
 
   return scope.run(async (tx) => {
+    await openPatientChart(tx, actor, patientId);
     const [existing] = await tx
       .select()
       .from(patientAllergies)

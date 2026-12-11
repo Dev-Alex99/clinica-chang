@@ -11,6 +11,8 @@ import type { Resource } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import type { ClinicBranding } from "@/lib/clinic/clinic-branding";
+import { openEncounterChart } from "@/lib/clinical/chart-access";
+import type { PatientChart } from "@/lib/clinical/chart-access";
 import type { ClinicObjectStore } from "@/lib/storage/clinic-object-store";
 import { DocumentEncounterNotFoundError, DocumentPatientMismatchError } from "./document-errors";
 import { loadRenderPatient, loadRenderProfessional } from "./document-render-context";
@@ -97,14 +99,21 @@ async function authorizeDocumentIssuer(
 
 export interface IssuanceContext {
   readonly issuingProfessionalId: string;
+  /**
+   * The chart of the encounter's patient, opened for the issuer (spec 03, ticket 20); `null` only
+   * for a psychology declaration, which reads nothing of the chart.
+   */
+  readonly chart: PatientChart | null;
   readonly encounterRow: { readonly id: string; readonly patientId: string };
   readonly patient: RenderPatient;
   readonly professional: RenderProfessional;
 }
 
 /**
- * Who issues (RBAC, audited denial) and on what: the encounter (404 for another clinic's),
- * the patient it belongs to (422 when the request names another) and the issuer as printed.
+ * Who issues (RBAC, audited denial) and on what: the encounter (404 for another clinic's), its
+ * patient's chart (403 `CHART_ACCESS_REASON_REQUIRED` unless the issuer is the encounter's own
+ * professional with today's access, or holds a reasoned grant), the patient it belongs to (422
+ * when the request names another) and the issuer as printed.
  */
 export async function prepareDocumentIssuance(
   scope: TenantScope,
@@ -123,6 +132,12 @@ export async function prepareDocumentIssuance(
     if (encounterRow === undefined) {
       throw new DocumentEncounterNotFoundError(target.encounterId);
     }
+    // A psychology declaration keeps its CRP rule (RBAC on the issuer); medical documents
+    // go through the chart of the encounter's patient.
+    const chart = resource === "psychology_documents" ? null : await openEncounterChart(tx, actor, encounterRow.id);
+    if (chart === undefined) {
+      throw new DocumentEncounterNotFoundError(target.encounterId);
+    }
     if (target.patientId !== undefined && target.patientId !== encounterRow.patientId) {
       throw new DocumentPatientMismatchError();
     }
@@ -139,8 +154,16 @@ export async function prepareDocumentIssuance(
         userMessagePtBr: "Profissional emissor não encontrado ou inativo.",
       });
     }
-    return { issuingProfessionalId, encounterRow, patient, professional };
+    return { issuingProfessionalId, chart, encounterRow, patient, professional };
   });
+}
+
+/** The chart a medical issuance reads (allergies, medications); never `null` outside psychology. */
+export function medicalChartOf(context: IssuanceContext): PatientChart {
+  if (context.chart === null) {
+    throw new Error("A medical document is issued through the patient's chart");
+  }
+  return context.chart;
 }
 
 export interface IssuedDocumentRow {

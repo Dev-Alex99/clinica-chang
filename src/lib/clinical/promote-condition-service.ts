@@ -8,6 +8,7 @@ import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { openPatientChart } from "./chart-access";
 import { ClinicalRecordNotFoundError, ClinicalValidationError } from "./clinical-errors";
 import { clinicalRecordIdParamSchema } from "./clinical-schemas";
 
@@ -79,6 +80,7 @@ export async function promoteRecordCodeInTx(
   if (record === undefined) {
     throw new ClinicalRecordNotFoundError(clinicalRecordId);
   }
+  await openPatientChart(tx, actor, record.patientId);
   if (actor.professionalId === null || actor.professionalId !== record.professionalId) {
     throw new AuthorizationError({
       actorId: actor.userId,

@@ -7,6 +7,7 @@ import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { createOnboardingLink, submitOnboardingRegistration } from "@/lib/onboarding/onboarding-service";
 import { PatientNotFoundError } from "@/lib/patients/patient-service";
+import { grantTestChartAccess } from "@/test/chart-access";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { TestClinic, TestDatabases } from "@/test/test-clinic";
 import {
@@ -87,6 +88,7 @@ describe("patient-reported allergies (allergy report service)", () => {
     if (submission.patientId === null) {
       throw new Error("Expected onboarding to create a patient");
     }
+    await grantTestChartAccess(clinic.scope, doctorActor, submission.patientId);
     const [report] = await listPendingAllergyReports(clinic.scope, doctorActor, submission.patientId, CLIENT_META);
     if (report === undefined) {
       throw new Error("Expected onboarding to create a pending allergy report");

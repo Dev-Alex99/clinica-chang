@@ -72,7 +72,7 @@ export const DOCUMENT_PROBES: readonly ServiceProbe[] = [
   {
     operation: listAttachments,
     scenario: "lists the attachments of the other clinic's patient",
-    expect: "noLeak",
+    expect: "notFound",
     run: (w) => listAttachments(w.scope, w.actors.doctor, { patientId: w.target.patientId }, META),
   },
   {
@@ -178,7 +178,7 @@ export const DOCUMENT_PROBES: readonly ServiceProbe[] = [
   {
     operation: listClinicalDocuments,
     scenario: "lists the documents of the other clinic's patient",
-    expect: "noLeak",
+    expect: "notFound",
     run: (w) => listClinicalDocuments(w.scope, w.actors.doctor, { patientId: w.target.patientId }, META),
   },
   {

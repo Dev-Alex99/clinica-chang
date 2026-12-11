@@ -1,6 +1,6 @@
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { patientAllergyReports, patients } from "@/db/schema";
+import { patientAllergyReports } from "@/db/schema";
 import type { AllergyReportSource, AllergyReportStatus } from "@/db/schema";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
@@ -9,7 +9,7 @@ import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { patientIdParamSchema } from "@/lib/patients/patient-schemas";
-import { PatientNotFoundError } from "@/lib/patients/patient-service";
+import { openPatientChart } from "./chart-access";
 import { createAllergySchema } from "./clinical-schemas";
 import { insertPatientAllergyWithAudit } from "./patient-allergy-insert";
 
@@ -143,17 +143,6 @@ export async function loadPendingAllergyReports(
     .orderBy(asc(patientAllergyReports.reportedAt), asc(patientAllergyReports.id));
 }
 
-async function assertPatientExists(tx: TenantTx, patientId: string): Promise<void> {
-  const [patient] = await tx
-    .select({ id: patients.id })
-    .from(patients)
-    .where(eq(patients.id, patientId))
-    .limit(1);
-  if (patient === undefined) {
-    throw new PatientNotFoundError(patientId);
-  }
-}
-
 /**
  * Runs the authorization `check`; when it refuses, records `ACCESS_DENIED` on the patient's
  * allergy reports (no PHI: the reason names the operation only) before rethrowing.
@@ -203,7 +192,7 @@ export async function listPendingAllergyReports(
   const patientId = patientIdParamSchema.parse(rawPatientId);
 
   return scope.run(async (tx) => {
-    await assertPatientExists(tx, patientId);
+    await openPatientChart(tx, actor, patientId);
     const reports = await loadPendingAllergyReports(tx, patientId);
     await recordAuditEvent(tx, {
       actorId: actor.userId,
@@ -247,7 +236,7 @@ export async function reviewAllergyReport(
   const reportId = allergyReportIdParamSchema.parse(rawReportId);
 
   return scope.run(async (tx) => {
-    await assertPatientExists(tx, patientId);
+    await openPatientChart(tx, actor, patientId);
 
     const [report] = await tx
       .select({ id: patientAllergyReports.id, status: patientAllergyReports.status })

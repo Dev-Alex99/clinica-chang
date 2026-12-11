@@ -20,18 +20,41 @@ export interface TenantScope {
 }
 
 /**
+ * A refusal that must stay on record although the transaction that raised it rolls back (a
+ * chart opened without a basis, spec 03 ticket 20). `run` writes it in a transaction of its own.
+ */
+export interface AuditedRefusal {
+  auditRefusal(tx: TenantTx): Promise<void>;
+}
+
+function isAuditedRefusal(error: unknown): error is AuditedRefusal {
+  return typeof error === "object" && error !== null && typeof Reflect.get(error, "auditRefusal") === "function";
+}
+
+/**
  * Scope of one clinic. Each `run` is its own transaction with `app.clinic_id` set with
  * `set_config(..., true)`, so the setting ends with the transaction and never leaks to the next
- * request that reuses the pooled connection.
+ * request that reuses the pooled connection. An {@link AuditedRefusal} that ends a run is
+ * audited in a second transaction before it is rethrown.
  */
 export function createTenantScope(clinicId: ClinicId, database: AppDatabase = getPlatformDb()): TenantScope {
+  function transaction<T>(operation: (tx: TenantTx) => Promise<T>): Promise<T> {
+    return database.transaction(async (tx) => {
+      await tx.execute(sql`SELECT set_config('app.clinic_id', ${clinicId}, true)`);
+      return operation(Object.assign(tx, { __tenant: clinicId }));
+    });
+  }
   return {
     clinicId,
-    run(operation) {
-      return database.transaction(async (tx) => {
-        await tx.execute(sql`SELECT set_config('app.clinic_id', ${clinicId}, true)`);
-        return operation(Object.assign(tx, { __tenant: clinicId }));
-      });
+    async run(operation) {
+      try {
+        return await transaction(operation);
+      } catch (error: unknown) {
+        if (isAuditedRefusal(error)) {
+          await transaction((tx) => error.auditRefusal(tx));
+        }
+        throw error;
+      }
     },
   };
 }

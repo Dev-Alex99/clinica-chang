@@ -9,6 +9,7 @@ import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { assertAuthorized, canAccessResource } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
+import { resolveChartAccess } from "@/lib/clinical/chart-access";
 import { stripNonDigits } from "@/lib/validators/br";
 import {
   createPatientSchema,
@@ -257,7 +258,8 @@ export async function searchPatients(
 
 /**
  * Loads a single patient by ID, records a fail-closed `PATIENT_VIEWED` audit event,
- * and includes active allergy alerts ONLY if the actor is authorized to read `clinical_alerts`.
+ * and includes active allergy alerts ONLY if the actor is authorized to read `clinical_alerts`
+ * and has the patient's chart open (spec 03, ticket 20); the registration data needs neither.
  */
 export async function getPatientById(
   scope: TenantScope,
@@ -268,7 +270,7 @@ export async function getPatientById(
   assertAuthorized(actor, "patients", "read");
 
   const patientId = patientIdParamSchema.parse(rawId);
-  const canReadClinicalAlerts = canAccessResource(actor, "clinical_alerts", "read");
+  const mayReadClinicalAlerts = canAccessResource(actor, "clinical_alerts", "read");
 
   return scope.run(async (tx) => {
     const [patient] = await tx
@@ -280,6 +282,8 @@ export async function getPatientById(
     if (patient === undefined) {
       throw new PatientNotFoundError(patientId);
     }
+    const canReadClinicalAlerts =
+      mayReadClinicalAlerts && (await resolveChartAccess(tx, actor, patient.id)).basis !== "NONE";
 
     const allergies: readonly PatientAllergySummary[] | null = canReadClinicalAlerts
       ? await tx
