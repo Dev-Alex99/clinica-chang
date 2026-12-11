@@ -3,10 +3,10 @@
 import { useId, useState } from "react";
 import {
   ANTIHISTAMINE_SUSPENSION_ANSWERS,
-  antihistamineWarningPt,
   PRICK_ALLERGEN_MAX_LENGTH,
   PRICK_MAX_MM,
   prickResultInterpretation,
+  prickTestWarningsPt,
 } from "@/lib/clinical/prick-test";
 import type { AntihistamineSuspension, PrickInterpretation, PrickTest, PrickTestResultV2 } from "@/lib/clinical/prick-test";
 import { PRICK_TEST_PANEL_KEYS, PRICK_TEST_PANELS } from "@/lib/clinical/prick-test-panels";
@@ -30,12 +30,14 @@ const INTERPRETATION_LABELS: Readonly<Record<PrickInterpretation, string>> = {
   POSITIVE: "Positivo",
   NEGATIVE: "Negativo",
   EQUIVOCAL: "Duvidoso",
+  NOT_INTERPRETABLE: "Não interpretável",
 };
 
 const INTERPRETATION_CLASSES: Readonly<Record<PrickInterpretation, string>> = {
   POSITIVE: "bg-red-100 text-red-800",
   NEGATIVE: "bg-emerald-100 text-emerald-800",
   EQUIVOCAL: "bg-amber-100 text-amber-900",
+  NOT_INTERPRETABLE: "bg-slate-200 text-slate-800",
 };
 
 const MM_INPUT_CLASS =
@@ -121,7 +123,7 @@ export function PrickTestSection({ prickTest, disabled, onChange }: PrickTestSec
   const fieldId = useId();
   const [allergenInput, setAllergenInput] = useState("");
   const current = prickTest ?? EMPTY_PRICK_TEST;
-  const warning = antihistamineWarningPt(prickTest);
+  const warnings = prickTestWarningsPt(prickTest);
 
   function updateResult(index: number, patch: Partial<PrickTestResultV2>): void {
     onChange({
@@ -186,12 +188,15 @@ export function PrickTestSection({ prickTest, disabled, onChange }: PrickTestSec
         </fieldset>
       </div>
 
-      <div role="status">
-        {warning !== null && (
-          <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-900">
+      <div role="status" className="space-y-1">
+        {warnings.map((warning) => (
+          <p
+            key={warning}
+            className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-900"
+          >
             {warning}
           </p>
-        )}
+        ))}
       </div>
 
       <div className="flex flex-wrap gap-4">
@@ -246,7 +251,7 @@ export function PrickTestSection({ prickTest, disabled, onChange }: PrickTestSec
             </thead>
             <tbody className="divide-y divide-[#E6F6F8] bg-white">
               {current.results.map((result, index) => {
-                const interpretation = prickResultInterpretation(result, current.negativeControlMm);
+                const interpretation = prickResultInterpretation(result, current);
                 return (
                   <tr key={result.allergen}>
                     <th scope="row" className="px-3 py-1.5 font-medium text-[#263547]">

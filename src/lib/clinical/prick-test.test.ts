@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { calculatePrickInterpretation, prickResultInterpretation, PRICK_POSITIVE_THRESHOLD_MM } from "./prick-test";
+import {
+  calculatePrickInterpretation,
+  prickResultInterpretation,
+  prickTestWarningsPt,
+  PRICK_POSITIVE_THRESHOLD_MM,
+} from "./prick-test";
+import type { PrickTest, PrickTestResultV2 } from "./prick-test";
 import { PRICK_TEST_PANELS, PRICK_TEST_PANEL_KEYS } from "./prick-test-panels";
 
 describe("prick test interpretation calculator (spec 04, D7; pending clinical validation)", () => {
@@ -39,11 +45,66 @@ describe("prick test interpretation calculator (spec 04, D7; pending clinical va
 
   it("lets the doctor mark a result Duvidoso over the calculated interpretation", () => {
     expect(
-      prickResultInterpretation({ allergen: "Gato", whealMm: 8, erythemaMm: 20, interpretation: "EQUIVOCAL" }, 0),
+      prickResultInterpretation({ allergen: "Gato", whealMm: 8, erythemaMm: 20, interpretation: "EQUIVOCAL" }, controls(6, 0)),
     ).toBe("EQUIVOCAL");
     expect(
-      prickResultInterpretation({ allergen: "Gato", whealMm: 8, erythemaMm: 20, interpretation: null }, 0),
+      prickResultInterpretation({ allergen: "Gato", whealMm: 8, erythemaMm: 20, interpretation: null }, controls(6, 0)),
     ).toBe("POSITIVE");
+  });
+});
+
+function controls(positiveControlMm: number | null, negativeControlMm: number | null): PrickTest {
+  return {
+    panelKey: "CUSTOM",
+    antihistamineSuspended: "YES",
+    positiveControlMm,
+    negativeControlMm,
+    results: [],
+  };
+}
+
+const MITE: PrickTestResultV2 = { allergen: "Ácaro", whealMm: 1, erythemaMm: null, interpretation: null };
+
+// Heinzerling et al., Clin Transl Allergy 2013;3:3; Bernstein et al., Ann Allergy Asthma Immunol
+// 2008;100(3 Suppl 3):S1-148. Thresholds pending clinical validation (Dra. Adalfa).
+describe("prick test control validity (pending clinical validation)", () => {
+  it("does not read a result NEGATIVE when the histamine control did not react", () => {
+    expect(prickResultInterpretation(MITE, controls(1, 0))).toBe("NOT_INTERPRETABLE");
+    expect(prickResultInterpretation(MITE, controls(3.1, 1.1))).toBe("NOT_INTERPRETABLE");
+    expect(prickTestWarningsPt({ ...controls(1, 0), results: [MITE] })).toContain(
+      "Controle positivo não reativo: resultados negativos não interpretáveis.",
+    );
+  });
+
+  it("still reads a result POSITIVE when the histamine control did not react", () => {
+    expect(prickResultInterpretation({ ...MITE, whealMm: 5 }, controls(1, 0))).toBe("POSITIVE");
+  });
+
+  it("reads a result NEGATIVE when histamine reacts at least 3 mm above saline", () => {
+    expect(prickResultInterpretation(MITE, controls(4.1, 1.1))).toBe("NEGATIVE");
+    expect(prickTestWarningsPt(controls(4.1, 1.1))).toEqual([]);
+  });
+
+  it("warns of dermographism when saline reaches 3 mm", () => {
+    expect(prickTestWarningsPt(controls(9, 3))).toEqual([
+      "Controle negativo ≥ 3 mm (possível dermografismo): resultados positivos podem ser falsos positivos.",
+    ]);
+    expect(prickTestWarningsPt(controls(9, 2.9))).toEqual([]);
+  });
+
+  it("says nothing of the controls until both are measured", () => {
+    expect(prickResultInterpretation(MITE, controls(null, 0))).toBe("NEGATIVE");
+    expect(prickTestWarningsPt(controls(null, 0))).toEqual([]);
+  });
+
+  it("warns when the antihistamine suspension was not confirmed, as when it was not done", () => {
+    expect(prickTestWarningsPt({ ...controls(6, 0), antihistamineSuspended: "NO" })).toEqual([
+      "Paciente não suspendeu os anti-histamínicos: o prick test pode dar falso negativo.",
+    ]);
+    expect(prickTestWarningsPt({ ...controls(6, 0), antihistamineSuspended: "UNKNOWN" })).toEqual([
+      "Suspensão dos anti-histamínicos não confirmada: o prick test pode dar falso negativo.",
+    ]);
+    expect(prickTestWarningsPt(null)).toEqual([]);
   });
 });
 

@@ -1,6 +1,6 @@
 import type { AlergologiaV1Payload, AlergologiaV2Payload } from "./clinical-schemas";
 import { hasNumber, hasText, isoDatePtBr, labelled, NUMBER_PT_BR } from "./payload-text-format";
-import { measuredPrickResults, prickResultInterpretation } from "./prick-test";
+import { measuredPrickResults, prickControlWarningsPt, prickResultInterpretation } from "./prick-test";
 import type { PrickInterpretation, PrickTest } from "./prick-test";
 import { PRICK_TEST_PANELS } from "./prick-test-panels";
 
@@ -15,6 +15,7 @@ const PRICK_INTERPRETATION_PT: Readonly<Record<PrickInterpretation, string>> = {
   POSITIVE: "positivo",
   NEGATIVE: "negativo",
   EQUIVOCAL: "duvidoso",
+  NOT_INTERPRETABLE: "não interpretável",
 };
 
 function prickTestLines(prickTest: PrickTest | null): string[] {
@@ -25,8 +26,9 @@ function prickTestLines(prickTest: PrickTest | null): string[] {
   const control = (value: number | null): string => (value === null ? "?" : `${NUMBER_PT_BR.format(value)} mm`);
   return [
     `Prick test (${PRICK_TEST_PANELS[prickTest.panelKey].labelPt}) — controle positivo ${control(prickTest.positiveControlMm)}, controle negativo ${control(prickTest.negativeControlMm)}`,
+    ...prickControlWarningsPt(prickTest).map((warning) => `Prick test — ${warning}`),
     ...measured.map((result) => {
-      const interpretation = prickResultInterpretation(result, prickTest.negativeControlMm);
+      const interpretation = prickResultInterpretation(result, prickTest);
       return [
         `Prick test — ${result.allergen}: pápula ${control(result.whealMm)}`,
         ...(result.erythemaMm === null ? [] : [`eritema ${control(result.erythemaMm)}`]),

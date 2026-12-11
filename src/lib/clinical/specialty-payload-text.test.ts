@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { convertedFormTextPtBr } from "./specialty-payload-text";
+import { convertedFormTextPtBr, specialtyPayloadLinesPtBr } from "./specialty-payload-text";
 
 /** 10/12/2026 02:30 UTC is still 09/12/2026 in Bahia (UTC-3). */
 const CONVERTED_AT = new Date("2026-12-10T02:30:00Z");
@@ -25,6 +25,33 @@ describe("convertedFormTextPtBr", () => {
         "Retorno em: 30 dias",
       ].join("\n"),
     );
+  });
+
+  it("writes the prick test 2.0 control warnings and reads no negative behind a non-reactive histamine", () => {
+    expect(
+      specialtyPayloadLinesPtBr({
+        specialty: "ALERGOLOGIA",
+        schemaVersion: 2,
+        values: {
+          triggers: [],
+          prickTest: {
+            panelKey: "CUSTOM",
+            antihistamineSuspended: "YES",
+            positiveControlMm: 1,
+            negativeControlMm: 0,
+            results: [
+              { allergen: "Látex", whealMm: 1, erythemaMm: null, interpretation: null },
+              { allergen: "Gato", whealMm: 4, erythemaMm: null, interpretation: null },
+            ],
+          },
+        },
+      }),
+    ).toEqual([
+      "Prick test (Personalizado) — controle positivo 1 mm, controle negativo 0 mm",
+      "Prick test — Controle positivo não reativo: resultados negativos não interpretáveis.",
+      "Prick test — Látex: pápula 1 mm, não interpretável",
+      "Prick test — Gato: pápula 4 mm, positivo",
+    ]);
   });
 
   it("writes prick tests, triggers and the immunotherapy protocol of an Alergologia form", () => {

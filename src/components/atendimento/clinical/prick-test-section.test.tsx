@@ -106,6 +106,24 @@ describe("Prick test 2.0 in the Alergologia form", () => {
     );
   });
 
+  it("reads a small wheal as not interpretable while the histamine control did not react", async () => {
+    const user = userEvent.setup();
+    renderAllergyForm(createDefaultSpecialtyPayload("ALERGOLOGIA"));
+    await user.click(screen.getByRole("radio", { name: "Alimentos" }));
+    await user.click(screen.getByRole("radio", { name: "Sim" }));
+
+    await user.type(screen.getByRole("textbox", { name: "Controle positivo — histamina (mm)" }), "1");
+    await user.type(screen.getByRole("textbox", { name: "Controle negativo — solução salina (mm)" }), "0");
+    await user.type(screen.getByRole("textbox", { name: "Pápula de Leite de vaca (mm)" }), "1");
+
+    const row = screen.getByRole("row", { name: /Leite de vaca/ });
+    expect(within(row).getByText("Não interpretável")).toBeDefined();
+    expect(within(row).queryByText("Negativo")).toBeNull();
+    expect(screen.getByRole("status").textContent).toContain(
+      "Controle positivo não reativo: resultados negativos não interpretáveis.",
+    );
+  });
+
   it("still shows a v1 prontuário's simple prick grid", () => {
     renderAllergyForm({
       specialty: "ALERGOLOGIA",
