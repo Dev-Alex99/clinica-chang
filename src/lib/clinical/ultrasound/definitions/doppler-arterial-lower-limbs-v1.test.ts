@@ -41,6 +41,21 @@ describe("Doppler arterial de membros inferiores v1", () => {
     ]);
   });
 
+  it("records the waveform of each segment and side as a coded observation (SVM/SVU 2020 nomenclature)", () => {
+    const values: UltrasoundReportValues = {
+      ...reportWith([]),
+      codedValues: [
+        { fieldId: "right_common_femoral_waveform", item: null, code: "MULTIPHASIC" },
+        { fieldId: "left_posterior_tibial_waveform", item: null, code: "MONOPHASIC_LOW_RESISTANCE" },
+      ],
+    };
+    expect(ultrasoundReportValuesSchema(DEFINITION).safeParse(values).success).toBe(true);
+    expect(reportObservations(DEFINITION, values)).toEqual([
+      { code: "USG_ARTERIAL_WAVEFORM", valueCode: "MULTIPHASIC", qualifier: "Artéria femoral comum direita" },
+      { code: "USG_ARTERIAL_WAVEFORM", valueCode: "MONOPHASIC_LOW_RESISTANCE", qualifier: "Artéria tibial posterior esquerda" },
+    ]);
+  });
+
   it("computes the velocity ratio of each stenosis from its own velocities and projects them per stenosis", () => {
     const values = reportWith(
       [

@@ -107,8 +107,8 @@ export function ultrasoundObservationCodeSeeds(
 ): ObservationCodeSeed[] {
   const seeds = new Map<string, ObservationCodeSeed>();
   for (const definition of sources) {
-    for (const measurement of definition.measurements) {
-      const seed: ObservationCodeSeed = {
+    const quantities = definition.measurements.map(
+      (measurement): ObservationCodeSeed => ({
         code: measurement.observationCode,
         loinc: null,
         displayPt: measurement.codeDisplayPt,
@@ -119,7 +119,23 @@ export function ultrasoundObservationCodeSeeds(
         minPlausible: measurement.minPlausible,
         maxPlausible: measurement.maxPlausible,
         answers: null,
-      };
+      }),
+    );
+    const coded = (definition.codedFields ?? []).map(
+      (field): ObservationCodeSeed => ({
+        code: field.observationCode,
+        loinc: null,
+        displayPt: field.codeDisplayPt,
+        category: "ULTRASOUND",
+        valueType: "CODED",
+        ucum: null,
+        decimals: null,
+        minPlausible: null,
+        maxPlausible: null,
+        answers: field.options.map((option) => ({ code: option.code, labelPt: option.labelPt, normal: option.normal })),
+      }),
+    );
+    for (const seed of [...quantities, ...coded]) {
       const existing = seeds.get(seed.code);
       if (existing !== undefined && JSON.stringify(existing) !== JSON.stringify(seed)) {
         throw new Error(`Observation code ${seed.code} is declared differently by ${definition.key} v${String(definition.version)}`);

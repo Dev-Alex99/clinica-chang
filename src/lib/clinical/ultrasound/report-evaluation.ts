@@ -1,5 +1,6 @@
 import { categoryOf, proposeCategory } from "./classification";
 import type { CategoryProposal, ClassificationDefinition } from "./classification";
+import { codedFieldOption } from "./coded-field";
 import { measurementQualifier } from "./exam-definition";
 import type {
   UltrasoundCalculatorCitation,
@@ -109,18 +110,24 @@ export function classificationProposal(
   return proposeCategory(classification, entry?.answers ?? {});
 }
 
-/** One observation the signature writes per typed measurement; its unit comes from the catalog. */
-export interface UltrasoundObservation {
-  readonly code: string;
-  readonly value: number;
-  readonly qualifier: string | null;
+export function codedValue(values: UltrasoundReportValues, fieldId: string, item: number | null): string | null {
+  return values.codedValues?.find((entry) => entry.fieldId === fieldId && entry.item === item)?.code ?? null;
 }
+
+/**
+ * One observation the signature writes per typed measurement (its unit comes from the catalog)
+ * and per answered coded field (its answer code).
+ */
+export type UltrasoundObservation = { readonly code: string; readonly qualifier: string | null } & (
+  | { readonly value: number }
+  | { readonly valueCode: string }
+);
 
 export function reportObservations(
   definition: UltrasoundExamDefinition,
   values: UltrasoundReportValues,
 ): UltrasoundObservation[] {
-  return values.measurements.flatMap((entry) => {
+  const measured = values.measurements.flatMap((entry): UltrasoundObservation[] => {
     const measurement = definition.measurements.find((candidate) => candidate.id === entry.measurementId);
     if (measurement === undefined) return [];
     return [
@@ -131,6 +138,12 @@ export function reportObservations(
       },
     ];
   });
+  const coded = (values.codedValues ?? []).flatMap((entry): UltrasoundObservation[] => {
+    const field = definition.codedFields?.find((candidate) => candidate.id === entry.fieldId);
+    if (field === undefined) return [];
+    return [{ code: field.observationCode, valueCode: entry.code, qualifier: measurementQualifier(definition, field, entry.item) }];
+  });
+  return [...measured, ...coded];
 }
 
 function numberPtBr(value: number, decimals: number): string {
@@ -196,6 +209,13 @@ export function ultrasoundReportText(definition: UltrasoundExamDefinition, value
       if (value !== null) {
         findings.push(`${itemPrefix(definition, measurement.groupId, item)}${measurement.labelPt}: ${formatMeasurement(measurement, value)}`);
       }
+    }
+  }
+  for (const field of definition.codedFields ?? []) {
+    for (const item of itemsOf(values, field.groupId)) {
+      const code = codedValue(values, field.id, item);
+      const option = code === null ? undefined : codedFieldOption(field, code);
+      if (option !== undefined) findings.push(`${itemPrefix(definition, field.groupId, item)}${field.labelPt}: ${option.labelPt}`);
     }
   }
   for (const computed of computeFormulas(definition, values)) {

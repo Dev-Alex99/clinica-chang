@@ -38,6 +38,17 @@ export function withMeasurement(
   return { ...values, measurements: value === null ? others : [...others, { measurementId, item, value }] };
 }
 
+/** Sets (or, with `null`, clears) the answer of one coded field. */
+export function withCodedValue(
+  values: UltrasoundReportValues,
+  fieldId: string,
+  item: number | null,
+  code: string | null,
+): UltrasoundReportValues {
+  const others = (values.codedValues ?? []).filter((entry) => !(entry.fieldId === fieldId && entry.item === item));
+  return { ...values, codedValues: code === null ? others : [...others, { fieldId, item, code }] };
+}
+
 export function withAddedItem(values: UltrasoundReportValues, groupId: string): UltrasoundReportValues {
   return { ...values, groupItems: { ...values.groupItems, [groupId]: (values.groupItems[groupId] ?? 0) + 1 } };
 }
@@ -53,8 +64,16 @@ export function withoutItem(
     list.find((candidate) => candidate.id === id)?.groupId === groupId;
   const renumber = <Entry extends { item: number | null }>(entry: Entry): Entry =>
     entry.item !== null && entry.item > item ? { ...entry, item: entry.item - 1 } : entry;
+  const codedFields = definition.codedFields ?? [];
   return {
     ...values,
+    ...(values.codedValues === undefined
+      ? {}
+      : {
+          codedValues: values.codedValues
+            .filter((entry) => !(inGroup(entry.fieldId, codedFields) && entry.item === item))
+            .map((entry) => (inGroup(entry.fieldId, codedFields) ? renumber(entry) : entry)),
+        }),
     groupItems: { ...values.groupItems, [groupId]: Math.max(0, (values.groupItems[groupId] ?? 0) - 1) },
     measurements: values.measurements
       .filter((entry) => !(inGroup(entry.measurementId, definition.measurements) && entry.item === item))
@@ -121,6 +140,7 @@ export function hasWrittenContent(definition: UltrasoundExamDefinition, values: 
   return (
     regionEdited ||
     values.measurements.length > 0 ||
+    (values.codedValues ?? []).length > 0 ||
     values.classifications.length > 0 ||
     (values.impression ?? "").trim() !== (fresh.impression ?? "").trim()
   );

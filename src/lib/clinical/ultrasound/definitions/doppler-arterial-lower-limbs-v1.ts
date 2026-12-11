@@ -1,9 +1,10 @@
+import type { UltrasoundCodedField } from "../coded-field";
 import type { UltrasoundExamDefinition, UltrasoundMeasurement } from "../exam-definition";
 
 /**
- * Doppler Colorido Arterial de Membros Inferiores, v1 (spec 04, D8; ticket 18): the peak systolic
- * velocity of each arterial segment of both limbs (one qualifier per segment and side), the
- * waveform morphology written in each limb's findings (one-click phrases), and each stenosis found
+ * Doppler Colorido Arterial de Membros Inferiores, v1 (spec 04, D8; tickets 18 and 14b): the peak
+ * systolic velocity and the waveform (a coded field) of each arterial segment of both limbs (one
+ * qualifier per segment and side), and each stenosis found
  * as a repeatable item with its velocity ratio (PSV at the stenosis / PSV of the segment just
  * proximal) and a grade the doctor chooses.
  *
@@ -57,6 +58,32 @@ function sideMeasurements(side: Side): UltrasoundMeasurement[] {
   }));
 }
 
+/**
+ * Waveform nomenclature of the SVM/SVU consensus (Kim et al., 2020): multiphasic replaces
+ * "triphasic/biphasic"; monophasic is qualified by its resistance.
+ */
+const WAVEFORM_OPTIONS: UltrasoundCodedField["options"] = [
+  { code: "MULTIPHASIC", labelPt: "Multifásico (trifásico/bifásico)", normal: true },
+  { code: "MONOPHASIC_HIGH_RESISTANCE", labelPt: "Monofásico de alta resistência", normal: false },
+  { code: "MONOPHASIC_LOW_RESISTANCE", labelPt: "Monofásico de baixa resistência", normal: false },
+  { code: "TARDUS_PARVUS", labelPt: "Tardus parvus (aceleração lentificada)", normal: false },
+  { code: "ABSENT", labelPt: "Ausência de fluxo", normal: false },
+];
+
+function sideWaveforms(side: Side): UltrasoundCodedField[] {
+  const adjective = SIDE_ADJECTIVE[side];
+  return SEGMENTS.map((segment) => ({
+    id: `${side}_${segment.id}_waveform`,
+    labelPt: `${segment.namePt} ${adjective} — morfologia da onda`,
+    codeDisplayPt: "Artéria — morfologia da onda espectral",
+    observationCode: "USG_ARTERIAL_WAVEFORM",
+    qualifierPt: `${segment.namePt} ${adjective}`,
+    regionId: `${side}_limb`,
+    groupId: null,
+    options: WAVEFORM_OPTIONS,
+  }));
+}
+
 function limbRegion(side: Side): UltrasoundExamDefinition["regions"][number] {
   return {
     id: `${side}_limb`,
@@ -105,6 +132,7 @@ export const DOPPLER_ARTERIAL_LOWER_LIMBS_V1: UltrasoundExamDefinition = {
       groupId: "stenosis",
     },
   ],
+  codedFields: [...sideWaveforms("right"), ...sideWaveforms("left")],
   formulas: [
     {
       id: "stenosis_velocity_ratio",

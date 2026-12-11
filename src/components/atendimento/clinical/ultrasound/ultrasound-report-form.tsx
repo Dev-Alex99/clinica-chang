@@ -12,6 +12,7 @@ import {
   withAddedItem,
   withAnswers,
   withCategory,
+  withCodedValue,
   withExamType,
   withMeasurement,
   withPersonalTemplate,
@@ -25,6 +26,7 @@ import { appendDictatedText } from "../text-append";
 import { VoiceDictationButton } from "../voice-dictation-button";
 import { UltrasoundAttachments } from "./ultrasound-attachments";
 import { ClassificationField } from "./ultrasound-classification";
+import { CodedFieldGrid } from "./ultrasound-coded-fields";
 import { ComputedValues, MeasurementGrid, USG_INPUT_CLASS } from "./ultrasound-fields";
 import { UltrasoundPersonalTemplates } from "./ultrasound-personal-templates";
 import { GroupSection, RegionSection } from "./ultrasound-report-sections";
@@ -110,6 +112,9 @@ export function UltrasoundReportForm({
     },
     onMeasurement: (measurementId, item, value) => {
       change(withMeasurement(values, measurementId, item, value));
+    },
+    onCodedValue: (fieldId, item, code) => {
+      change(withCodedValue(values, fieldId, item, code));
     },
     onAnswers: (classificationId, item, answers) => {
       change(withAnswers(exam, values, classificationId, item, answers));
@@ -242,6 +247,15 @@ export function UltrasoundReportForm({
         disabled={disabled}
         onChange={(measurementId, value) => {
           handlers.onMeasurement(measurementId, null, value);
+        }}
+      />
+      <CodedFieldGrid
+        fields={(exam.codedFields ?? []).filter((field) => field.regionId === null && field.groupId === null)}
+        values={values}
+        item={null}
+        disabled={disabled}
+        onChange={(fieldId, code) => {
+          handlers.onCodedValue(fieldId, null, code);
         }}
       />
       <ComputedValues definition={exam} values={values} groupId={null} item={null} />

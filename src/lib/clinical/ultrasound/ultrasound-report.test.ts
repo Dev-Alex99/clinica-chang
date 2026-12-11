@@ -128,7 +128,48 @@ describe("ultrasound report engine: a new exam type is only data (spec 04, D8)",
     ]);
   });
 
+  it("projects a coded field as a coded observation of its item, and prints its answer", async () => {
+    const payload = report({
+      codedValues: [
+        { fieldId: "lesion_vascularity", item: 1, code: "PRESENT" },
+        { fieldId: "lesion_vascularity", item: 2, code: "ABSENT" },
+      ],
+    });
+    const record = await createClinicalRecord(clinic.scope, doctor, { encounterId: await newEncounter(), specialtyPayload: payload }, CLIENT_META);
+    await signClinicalRecord(clinic.scope, doctor, record.id, CLIENT_META);
+
+    const coded = await databases.owner
+      .select({ qualifier: observations.qualifier, valueCode: observations.valueCode })
+      .from(observations)
+      .where(eq(observations.clinicalRecordId, record.id));
+    expect(coded.filter((row) => row.valueCode !== null).sort((a, b) => (a.qualifier ?? "").localeCompare(b.qualifier ?? ""))).toEqual([
+      { qualifier: "Lesão 1", valueCode: "PRESENT" },
+      { qualifier: "Lesão 2", valueCode: "ABSENT" },
+    ]);
+    expect(ultrasoundReportText(DEFINITION, payload.values).findings).toContain("Lesão 1 — Vascularização ao Doppler: Presente");
+  });
+
+  it("keeps a report written before coded fields existed byte for byte: same payload and hash once signed", async () => {
+    const before = report();
+    const record = await createClinicalRecord(clinic.scope, doctor, { encounterId: await newEncounter(), specialtyPayload: before }, CLIENT_META);
+    const signed = await signClinicalRecord(clinic.scope, doctor, record.id, CLIENT_META);
+    const read = await getClinicalRecordById(clinic.scope, doctor, record.id, CLIENT_META);
+    // `toStrictEqual`: no key the reader added (`codedValues`, `dates`) even as `undefined`.
+    expect(read.specialtyPayload).toStrictEqual(before);
+    expect(read.contentHash).toBe(signed.contentHash);
+  });
+
   it.each([
+    [
+      "an answer outside the coded field's list",
+      { codedValues: [{ fieldId: "lesion_vascularity", item: 1, code: "MAYBE" }] },
+      "Vascularização ao Doppler: resposta inexistente.",
+    ],
+    [
+      "a coded field the exam does not have",
+      { codedValues: [{ fieldId: "liver_patency", item: null, code: "YES" }] },
+      "Campo inexistente neste exame.",
+    ],
     [
       "a value outside the plausible range",
       { measurements: [{ measurementId: "lesion_length", item: 1, value: 25 }] },

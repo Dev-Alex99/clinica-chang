@@ -112,6 +112,21 @@ describe("generic ultrasound report renderer (spec 04, D8)", () => {
     expect(specialtyPayloadSchema.safeParse(changes.at(-1)).success).toBe(true);
   });
 
+  it("answers a coded field per item from its closed list, and clears it", async () => {
+    const user = userEvent.setup();
+    const { changes } = renderReport();
+
+    const lesion = screen.getByRole("group", { name: "Lesão 1" });
+    const vascularity = within(lesion).getByRole("combobox", { name: "Vascularização ao Doppler" });
+    expect(within(vascularity).getAllByRole("option").map((option) => option.textContent)).toEqual(["Não informado", "Ausente", "Presente"]);
+    await user.selectOptions(vascularity, "PRESENT");
+    expect(lastValues(changes).codedValues).toEqual([{ fieldId: "lesion_vascularity", item: 1, code: "PRESENT" }]);
+    expect(specialtyPayloadSchema.safeParse(changes.at(-1)).success).toBe(true);
+
+    await user.selectOptions(within(screen.getByRole("group", { name: "Lesão 1" })).getByRole("combobox", { name: "Vascularização ao Doppler" }), "");
+    expect(lastValues(changes).codedValues).toEqual([]);
+  });
+
   it("offers the obstetric exam type only to a female patient", () => {
     renderReport([], { ageDays: 12_000, sex: "MALE" });
     const maleOptions = within(screen.getByRole("combobox", { name: "Tipo de exame" })).getAllByRole("option");

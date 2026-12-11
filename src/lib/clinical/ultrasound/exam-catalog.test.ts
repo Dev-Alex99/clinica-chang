@@ -54,7 +54,8 @@ describe("ultrasound exam catalogue integrity", () => {
     for (const seed of ultrasoundObservationCodeSeeds(SHIPPED_ULTRASOUND_EXAM_DEFINITIONS)) {
       expect(shipped.get(seed.code)).toEqual(seed);
       expect(seed.category).toBe("ULTRASOUND");
-      expect(seed.ucum).not.toBeNull();
+      // A measurement has a unit; a coded field has its closed answers instead.
+      expect(seed.valueType === "QUANTITY" ? seed.ucum : seed.answers).not.toBeNull();
     }
   });
 
@@ -102,6 +103,7 @@ describe("one code, one qualifier: the group's item label is part of the stored 
     ...base,
     groups,
     measurements: groups.map((group) => ({ ...length, id: `${group.id}_length`, groupId: group.id })),
+    codedFields: [],
     formulas: [],
     classifications: [],
   });
