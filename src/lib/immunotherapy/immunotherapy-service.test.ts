@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { DatabaseError } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { lockEncounter, lockImmunotherapyCourse } from "@/db/row-locks";
+import { lockImmunotherapyCourse } from "@/db/row-locks";
 import { auditLogs, encounters, immunotherapyCourses, immunotherapyDoses } from "@/db/schema";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
@@ -282,23 +282,23 @@ describe("Immunotherapy courses and doses, applied by the doctor (spec 04, ticke
   });
 
   describe("concurrency (CODING_STANDARDS §5.1.1)", () => {
-    it("numbers two simultaneous applications in the same course 1 and 2", async () => {
+    // Only the course is held: each racer gets past its own encounter lock and queues on the
+    // course lock, so these fail if the dose path read the course without locking it.
+    it("numbers two simultaneous applications in the same course, from two encounters, 1 and 2", async () => {
       const courseId = await newCourse();
-      const encounterId = await encounterInProgress();
+      const firstEncounterId = await encounterInProgress();
+      const secondEncounterId = await encounterInProgress();
 
       const outcomes = await raceBehindLock({
         observer: databases.owner,
         open: inScope(clinic.scope),
-        hold: async (tx) => {
-          await lockEncounter(tx, encounterId);
-          await lockImmunotherapyCourse(tx, courseId);
-        },
-        racers: [() => dose(courseId, encounterId), () => dose(courseId, encounterId)],
+        hold: (tx) => lockImmunotherapyCourse(tx, courseId),
+        racers: [() => dose(courseId, firstEncounterId), () => dose(courseId, secondEncounterId)],
       });
 
       expect(outcomes.map((outcome) => fulfilledValue(outcome))).toEqual([
-        expect.objectContaining({ doseNumber: 1 }),
-        expect.objectContaining({ doseNumber: 2 }),
+        expect.objectContaining({ doseNumber: 1, encounterId: firstEncounterId }),
+        expect.objectContaining({ doseNumber: 2, encounterId: secondEncounterId }),
       ]);
     });
 
@@ -310,7 +310,6 @@ describe("Immunotherapy courses and doses, applied by the doctor (spec 04, ticke
         observer: databases.owner,
         open: inScope(clinic.scope),
         hold: async (tx) => {
-          await lockEncounter(tx, encounterId);
           await lockImmunotherapyCourse(tx, courseId);
           await tx.update(immunotherapyCourses).set({ status: "COMPLETED" }).where(eq(immunotherapyCourses.id, courseId));
         },
@@ -318,6 +317,23 @@ describe("Immunotherapy courses and doses, applied by the doctor (spec 04, ticke
       });
 
       expect(rejectionReason(racing)).toBeInstanceOf(ImmunotherapyCourseClosedError);
+    });
+
+    it("records an application racing a lot change with the new lot", async () => {
+      const courseId = await newCourse();
+      const encounterId = await encounterInProgress();
+
+      const [racing] = await raceBehindLock({
+        observer: databases.owner,
+        open: inScope(clinic.scope),
+        hold: async (tx) => {
+          await lockImmunotherapyCourse(tx, courseId);
+          await tx.update(immunotherapyCourses).set({ lotNumber: "L2027-01" }).where(eq(immunotherapyCourses.id, courseId));
+        },
+        racers: [() => dose(courseId, encounterId)],
+      });
+
+      expect(fulfilledValue(racing)).toMatchObject({ lotNumber: "L2027-01" });
     });
 
     it("refuses with 409 a course update racing another update", async () => {
