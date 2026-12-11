@@ -64,9 +64,9 @@ describe("Doppler arterial de membros inferiores v1", () => {
       ["stenosis_velocity_ratio", 2, 1.25],
     ]);
     expect(reportObservations(DEFINITION, values).map((observation) => observation.qualifier)).toEqual([
-      "Estenose 1 — Ponto de estenose",
+      "Estenose 1",
       "Estenose 1 — Segmento pré-estenótico",
-      "Estenose 2 — Ponto de estenose",
+      "Estenose 2",
       "Estenose 2 — Segmento pré-estenótico",
     ]);
   });

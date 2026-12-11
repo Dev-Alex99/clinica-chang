@@ -3,8 +3,8 @@ import type { UltrasoundMeasurement } from "../exam-definition";
 /**
  * The three orthogonal dimensions of one lesion of a repeatable group (a thyroid nodule, a breast
  * or adnexal lesion), in cm. Each group of a definition is one location (a lobe, a breast, a side):
- * the group numbers the lesion and the qualifier names the location, so a code's series keeps
- * lesions of different sides apart (`"Nódulo do lobo direito 1 — Lobo direito"`).
+ * the group's item label names the location and numbers the lesion, so a code's series keeps
+ * lesions of different sides apart (`"Nódulo do lobo direito 1"`) without a qualifier of its own.
  */
 export interface LesionDimensionsSpec {
   /** Measurement id prefix: `right_nodule` → `right_nodule_length`. */
@@ -13,7 +13,7 @@ export interface LesionDimensionsSpec {
   readonly codePrefix: string;
   /** `display_pt` prefix of the codes: "Nódulo tireoidiano". */
   readonly codeDisplayPt: string;
-  /** The location, as the observation's qualifier and in the label: "Lobo direito". */
+  /** The location, in the label: "Lobo direito". */
   readonly locationPt: string;
   readonly regionId: string;
   readonly groupId: string;
@@ -30,7 +30,7 @@ export function lesionDimensions(spec: LesionDimensionsSpec): UltrasoundMeasurem
     decimals: 1,
     minPlausible: 0.1,
     maxPlausible: spec.maxPlausibleCm,
-    qualifierPt: spec.locationPt,
+    qualifierPt: null,
     regionId: spec.regionId,
     groupId: spec.groupId,
   });

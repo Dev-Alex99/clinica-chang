@@ -10,9 +10,9 @@ import type { PointsClassification } from "../classification";
  * Two deliberate readings of the chart, documented in docs/02 §2.5:
  * - The chart has no level for 1 point (the paper: "all other nodules merit at least two points");
  *   a 1-point total maps to TR1, the level below 2 points.
- * - "Spongiform: do not add further points for other categories" is not expressible in a `points`
- *   classification (the engine always adds every descriptor). The option says so in its label, and
- *   the doctor keeps TR1 by overriding the proposed category.
+ * - "Spongiform: do not add further points for other categories" (chart footnote): the option ends
+ *   the scoring (`endsScoring`), so a spongiform nodule totals 0 points, TR1, whatever else is
+ *   answered. Pending clinical validation of this cut-off (Dra. Adalfa).
  */
 
 export function acrTiradsClassification(id: string, groupId: string): PointsClassification {
@@ -28,7 +28,7 @@ export function acrTiradsClassification(id: string, groupId: string): PointsClas
         multiple: false,
         options: [
           { code: "CYSTIC", labelPt: "Cístico ou quase completamente cístico", points: 0 },
-          { code: "SPONGIFORM", labelPt: "Espongiforme (não somar pontos das demais categorias)", points: 0 },
+          { code: "SPONGIFORM", labelPt: "Espongiforme (não somar pontos das demais categorias)", points: 0, endsScoring: true },
           { code: "MIXED", labelPt: "Misto cístico e sólido", points: 1 },
           { code: "SOLID", labelPt: "Sólido ou quase completamente sólido", points: 2 },
           { code: "INDETERMINATE", labelPt: "Não determinável por calcificação", points: 2 },

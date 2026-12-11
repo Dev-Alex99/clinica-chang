@@ -217,16 +217,17 @@ const CASES: readonly NormalCase[] = [
     values: [
       ["lymph_node_long_axis", 1, 1.5],
       ["lymph_node_short_axis", 1, 0.5],
-      ["lymph_node_long_axis", 2, 1.2],
-      ["lymph_node_short_axis", 2, 0.4],
+      ["lymph_node_long_axis", 2, 1.3],
+      ["lymph_node_short_axis", 2, 0.9],
     ],
     observations: [
       obs("USG_LYMPH_NODE_LONG_AXIS", 1.5, "cm", "Linfonodo 1"),
       obs("USG_LYMPH_NODE_SHORT_AXIS", 0.5, "cm", "Linfonodo 1"),
-      obs("USG_LYMPH_NODE_LONG_AXIS", 1.2, "cm", "Linfonodo 2"),
-      obs("USG_LYMPH_NODE_SHORT_AXIS", 0.4, "cm", "Linfonodo 2"),
+      obs("USG_LYMPH_NODE_LONG_AXIS", 1.3, "cm", "Linfonodo 2"),
+      obs("USG_LYMPH_NODE_SHORT_AXIS", 0.9, "cm", "Linfonodo 2"),
     ],
-    formulas: {},
+    // Solbiati index, long / short axis: 1.5 / 0.5 = 3; 1.3 / 0.9 = 1.444… → 1.4.
+    formulas: { "lymph_node_solbiati#1": 3, "lymph_node_solbiati#2": 1.4 },
   },
 ];
 

@@ -91,7 +91,8 @@ export const DOPPLER_ARTERIAL_LOWER_LIMBS_V1: UltrasoundExamDefinition = {
       ...PSV,
       id: "stenosis_psv",
       labelPt: "VPS no ponto de estenose",
-      qualifierPt: "Ponto de estenose",
+      // The stored qualifier is the item ("Estenose 1"); repeating the location would read twice.
+      qualifierPt: null,
       regionId: null,
       groupId: "stenosis",
     },

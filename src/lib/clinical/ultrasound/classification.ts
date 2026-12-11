@@ -25,7 +25,16 @@ export const classificationCategorySchema = z
   .strict();
 
 const pointsOptionSchema = z
-  .object({ code: codeSchema, labelPt: textPt(120), points: z.number().int().min(0).max(10) })
+  .object({
+    code: codeSchema,
+    labelPt: textPt(120),
+    points: z.number().int().min(0).max(10),
+    /**
+     * Choosing it ends the scoring: the total is this option's points, and no other descriptor is
+     * added or needed (ACR TI-RADS spongiform: "do not add further points for other categories").
+     */
+    endsScoring: z.literal(true).optional(),
+  })
   .strict();
 
 const pointsDescriptorSchema = z
@@ -73,24 +82,30 @@ export type CategoryProposal =
 
 /** The category the answers of a `points` classification reach; answers are assumed valid. */
 export function proposeCategory(classification: PointsClassification, answers: ClassificationAnswers): CategoryProposal {
+  const chosen = classification.descriptors.flatMap((descriptor) =>
+    (answers[descriptor.id] ?? []).flatMap((code) => descriptor.options.filter((option) => option.code === code)),
+  );
+  const cutoff = chosen.find((option) => option.endsScoring === true);
+  if (cutoff !== undefined) {
+    return { status: "OK", points: cutoff.points, category: categoryForPoints(classification, cutoff.points) };
+  }
   const missing = classification.descriptors
     .filter((descriptor) => !descriptor.multiple && (answers[descriptor.id] ?? []).length === 0)
     .map((descriptor) => descriptor.id);
   if (missing.length > 0) {
     return { status: "INCOMPLETE", missingDescriptorIds: missing };
   }
-  let points = 0;
-  for (const descriptor of classification.descriptors) {
-    for (const code of answers[descriptor.id] ?? []) {
-      points += descriptor.options.find((option) => option.code === code)?.points ?? 0;
-    }
-  }
+  const points = chosen.reduce((total, option) => total + option.points, 0);
+  return { status: "OK", points, category: categoryForPoints(classification, points) };
+}
+
+function categoryForPoints(classification: PointsClassification, points: number): ClassificationCategory {
   const threshold = [...classification.thresholds].reverse().find((candidate) => points >= candidate.minPoints);
   const category = classification.categories.find((candidate) => candidate.code === threshold?.category);
   if (category === undefined) {
     throw new Error(`Classification ${classification.id} has no category for ${String(points)} points`);
   }
-  return { status: "OK", points, category };
+  return category;
 }
 
 /** The category of `code`, or `undefined` when the classification has none. */

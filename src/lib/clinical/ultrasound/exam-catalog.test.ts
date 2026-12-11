@@ -7,7 +7,9 @@ import {
   ultrasoundExamDefinition,
   ultrasoundObservationCodeSeeds,
 } from "./exam-catalog";
+import { testUltrasoundDefinition } from "@/test/fixtures/ultrasound-test-definition";
 import { MAX_QUALIFIER_LENGTH, measurementQualifier, ultrasoundExamDefinitionSchema } from "./exam-definition";
+import type { UltrasoundExamDefinition } from "./exam-definition";
 import { ABDOMEN_TOTAL_V1 } from "./definitions/abdomen-total-v1";
 
 const DEFINITIONS = SHIPPED_ULTRASOUND_EXAM_DEFINITIONS.map((definition) => [
@@ -89,5 +91,44 @@ describe("ultrasound exam catalogue integrity", () => {
     const parsed = ultrasoundExamDefinitionSchema.safeParse({ ...ABDOMEN_TOTAL_V1, ...change });
     expect(parsed.success).toBe(false);
     expect(parsed.error?.issues.map((issue) => issue.message).join("\n")).toMatch(message);
+  });
+});
+
+describe("one code, one qualifier: the group's item label is part of the stored qualifier", () => {
+  const base = testUltrasoundDefinition("D0B1E");
+  const [length] = base.measurements;
+  if (length === undefined) throw new Error("fixture");
+  const withGroups = (groups: UltrasoundExamDefinition["groups"]) => ({
+    ...base,
+    groups,
+    measurements: groups.map((group) => ({ ...length, id: `${group.id}_length`, groupId: group.id })),
+    formulas: [],
+    classifications: [],
+  });
+  const issues = (input: unknown) => {
+    const parsed = ultrasoundExamDefinitionSchema.safeParse(input);
+    return parsed.success ? [] : parsed.error.issues.map((issue) => issue.message);
+  };
+
+  it("accepts one code in two groups without a qualifier: the item labels keep them apart", () => {
+    const definition = withGroups([
+      { id: "right", itemLabelPt: "Lesão direita", maxItems: 3 },
+      { id: "left", itemLabelPt: "Lesão esquerda", maxItems: 3 },
+    ]);
+    expect(issues(definition)).toEqual([]);
+    const [right, left] = definition.measurements;
+    if (right === undefined || left === undefined) throw new Error("fixture");
+    expect([measurementQualifier(definition, right, 1), measurementQualifier(definition, left, 1)]).toEqual([
+      "Lesão direita 1",
+      "Lesão esquerda 1",
+    ]);
+  });
+
+  it("refuses it when two groups number their items with the same label", () => {
+    const definition = withGroups([
+      { id: "right", itemLabelPt: "Lesão", maxItems: 3 },
+      { id: "left", itemLabelPt: "Lesão", maxItems: 3 },
+    ]);
+    expect(issues(definition).join("\n")).toMatch(/Duplicate observation code and qualifier/);
   });
 });

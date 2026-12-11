@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ultrasoundExamDefinition } from "../exam-catalog";
-import { computeFormulas, reportObservations } from "../report-evaluation";
+import { computeFormulas, reportObservations, ultrasoundReportText } from "../report-evaluation";
 import { newUltrasoundReportValues, ultrasoundReportValuesSchema } from "../report-payload";
 import type { UltrasoundReportValues } from "../report-payload";
 import { DOPPLER_CAROTID_VERTEBRAL_V1 } from "./doppler-carotid-vertebral-v1";
@@ -56,6 +56,12 @@ describe("Doppler de carótidas e vertebrais v1", () => {
       right_vertebral_ri: 0.7,
       left_vertebral_ri: "MISSING_INPUT",
     });
+  });
+
+  it("prints the dimensionless indices and ratios without a unit", () => {
+    const text = ultrasoundReportText(DEFINITION, reportWith({ right_cca_psv: 80, right_cca_edv: 20, right_ica_psv: 160 }));
+    expect(text.findings).toContain("Índice de resistência da ACC direita (calculado): 0,75");
+    expect(text.findings).toContain("Razão VPS ACI/ACC direita (calculado): 2");
   });
 
   it("does not divide by a zero systolic velocity (occluded vessel)", () => {

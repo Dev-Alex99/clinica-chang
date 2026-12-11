@@ -3,10 +3,8 @@ import type { UltrasoundExamDefinition } from "../exam-definition";
 /**
  * Ultrassonografia Cervical, v1 (ticket 15): salivary glands, cervical lymph nodes and soft
  * tissues of the neck; the thyroid has its own exam. Up to ten lymph nodes, each with its long and
- * short axes (cm), stored per node.
- *
- * The long/short axis ratio (Solbiati index; > 2 favours a benign node) is not a formula here: the
- * engine prints a formula with its UCUM unit, and a ratio has none ("1"). Pending an engine change.
+ * short axes (cm), stored per node, and its long/short axis ratio (Solbiati index, dimensionless;
+ * ≥ 2 favours a benign, elongated node; < 2 a round one to clarify), computed per node.
  *
  * Sources: AIUM Practice Parameter for the Performance of an Ultrasound Examination of the Head and
  * Neck; Solbiati L. et al., Radiology 1992 (L/S ratio); Rumack & Levine, Diagnostic Ultrasound,
@@ -79,7 +77,23 @@ export const CERVICAL_V1: UltrasoundExamDefinition = {
     lymphNodeAxis("long", "Eixo longitudinal", "eixo longitudinal"),
     lymphNodeAxis("short", "Eixo transverso", "eixo transverso"),
   ],
-  formulas: [],
+  formulas: [
+    {
+      id: "lymph_node_solbiati",
+      labelPt: "Índice de Solbiati (eixo longitudinal / transverso)",
+      ucum: "1",
+      expression: {
+        op: "round",
+        decimals: 1,
+        arg: {
+          op: "quotient",
+          left: { op: "measurement", id: "lymph_node_long_axis" },
+          right: { op: "measurement", id: "lymph_node_short_axis" },
+        },
+      },
+      groupId: "lymph_node",
+    },
+  ],
   calculators: [],
   classifications: [],
 };

@@ -141,10 +141,16 @@ export function formatMeasurement(measurement: UltrasoundMeasurement, value: num
   return `${numberPtBr(value, measurement.decimals)} ${measurement.ucum}`;
 }
 
+/** The UCUM unity: the unit of a dimensionless formula (resistive index, ICA/CCA, Solbiati). */
+export const DIMENSIONLESS_UCUM = "1";
+
 export function formatFormulaResult(formula: UltrasoundFormula, result: FormulaResult): string {
   switch (result.status) {
-    case "OK":
-      return `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 }).format(result.value)} ${formula.ucum}`;
+    case "OK": {
+      const number = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 }).format(result.value);
+      // UCUM "1" is the unity of a dimensionless value (an index, a ratio): it is printed bare.
+      return formula.ucum === DIMENSIONLESS_UCUM ? number : `${number} ${formula.ucum}`;
+    }
     case "MISSING_INPUT":
       return "aguardando medidas";
     case "DIVISION_BY_ZERO":

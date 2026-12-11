@@ -148,6 +148,8 @@ function crossReferenceIssues(definition: UltrasoundExamDefinition): string[] {
   const regionIds = new Set(definition.regions.map((region) => region.id));
   const groupIds = new Set(definition.groups.map((group) => group.id));
   const measurementsById = new Map(definition.measurements.map((measurement) => [measurement.id, measurement]));
+  const groupItemLabel = (groupId: string | null): string | undefined =>
+    definition.groups.find((group) => group.id === groupId)?.itemLabelPt;
   const groupOf = (groupId: string | null, owner: string): void => {
     if (groupId !== null && !groupIds.has(groupId)) issues.push(`${owner} names unknown group ${groupId}`);
   };
@@ -160,7 +162,12 @@ function crossReferenceIssues(definition: UltrasoundExamDefinition): string[] {
     ["classification", definition.classifications.map((classification) => classification.id)],
     [
       "observation code and qualifier",
-      definition.measurements.map((measurement) => `${measurement.observationCode} ${measurement.qualifierPt ?? ""}`),
+      // The stored qualifier starts with the group's item label ("Nódulo do lobo direito 2"), so
+      // the group keeps one code apart without repeating the location in `qualifierPt`.
+      definition.measurements.map(
+        (measurement) =>
+          `${measurement.observationCode} ${groupItemLabel(measurement.groupId) ?? ""} ${measurement.qualifierPt ?? ""}`,
+      ),
     ],
   ] as const) {
     for (const id of duplicates(ids)) issues.push(`Duplicate ${list} ${id}`);
