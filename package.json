@@ -65,6 +65,7 @@
     "@types/qrcode": "^1.5.5",
     "@types/react": "^19.0.12",
     "@types/react-dom": "^19.0.4",
+    "axe-core": "4.14.1",
     "drizzle-kit": "^0.30.6",
     "esbuild": "^0.28.2",
     "eslint": "^9.23.0",

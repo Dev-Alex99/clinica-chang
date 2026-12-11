@@ -1,0 +1,228 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-11T18:30:00-03:00",
+  "title": "Design System: CuraDesk",
+  "extensions": {
+    "colorMeta": {
+      "jade-action": {
+        "role": "primary",
+        "displayName": "Jade de acción",
+        "canonical": "#028058",
+        "tonalRamp": [
+          "#002819",
+          "#013c27",
+          "#035137",
+          "#016747",
+          "#028058",
+          "#3dbf8c",
+          "#b3e9ce",
+          "#edfbf3"
+        ]
+      },
+      "lavender-focus": {
+        "role": "secondary",
+        "displayName": "Lavanda de umbral",
+        "canonical": "#bfb2f9",
+        "tonalRamp": [
+          "#211b36",
+          "#332b50",
+          "#453b6b",
+          "#6d60a1",
+          "#877bbd",
+          "#bfb2f9",
+          "#dbd6f7",
+          "#f7f5fe"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Tinta",
+        "canonical": "#141a18",
+        "tonalRamp": [
+          "#070d0a",
+          "#141a18",
+          "#3c4340",
+          "#505754",
+          "#6e7572",
+          "#ced6d3",
+          "#edf6f2",
+          "#f4fcf9"
+        ]
+      },
+      "danger-solid": {
+        "role": "tertiary",
+        "displayName": "Rojo clínico",
+        "canonical": "#ca0521",
+        "tonalRamp": [
+          "#450005",
+          "#63000a",
+          "#980316",
+          "#ca0521",
+          "#ec383d",
+          "#ffaba3",
+          "#fec8c3",
+          "#fef0ee"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": { "displayName": "Headline", "purpose": "El h1 de cada página." },
+      "title": { "displayName": "Title", "purpose": "h2 de paneles y diálogos." },
+      "body-clinical": {
+        "displayName": "Body clinical",
+        "purpose": "Lectura clínica: SOAP, prontuario, documentos."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Interfaz densa: tablas, formularios, menús, botones."
+      },
+      "label": { "displayName": "Label", "purpose": "Etiquetas de campos y botones." },
+      "meta": {
+        "displayName": "Meta",
+        "purpose": "Solo metadatos y badges; el mínimo de la escala."
+      }
+    },
+    "shadows": [
+      {
+        "name": "menu",
+        "value": "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)",
+        "purpose": "ActionMenu y desplegables."
+      },
+      {
+        "name": "dialog",
+        "value": "0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)",
+        "purpose": "DialogFrame sobre su fondo."
+      }
+    ],
+    "motion": [
+      {
+        "name": "menu-open",
+        "value": "opacity 80ms; close 120ms",
+        "purpose": "Aparición del ActionMenu, solo sin movimiento reducido."
+      }
+    ],
+    "breakpoints": [
+      { "name": "phone", "value": "390px" },
+      { "name": "tablet", "value": "1024px" },
+      { "name": "desk", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "La única acción principal de un contexto.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Chamar próximo</button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 6px; font: 500 14px/20px 'IBM Plex Sans', system-ui, sans-serif; border: 1px solid transparent; cursor: pointer; transition: background-color 0.15s; } .ds-btn:focus-visible { outline: 2px solid #6d60a1; outline-offset: 2px; } .ds-btn-primary { background: #028058; color: #fff; } .ds-btn-primary:hover { background: #016747; } .ds-btn-primary:active { background: #035137; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Toda acción que no es la principal.",
+      "html": "<button class=\"ds-btn2\">Remarcar</button>",
+      "css": ".ds-btn2 { display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border-radius: 6px; font: 500 14px/20px 'IBM Plex Sans', system-ui, sans-serif; background: #fff; color: #242b28; border: 1px solid #ced6d3; cursor: pointer; } .ds-btn2:hover { background: #edf6f2; } .ds-btn2:focus-visible { outline: 2px solid #6d60a1; outline-offset: 2px; }"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Solo en la confirmación de una acción destructiva.",
+      "html": "<button class=\"ds-btn-danger\">Marcar falta</button>",
+      "css": ".ds-btn-danger { display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border-radius: 6px; font: 500 14px/20px 'IBM Plex Sans', system-ui, sans-serif; background: #ca0521; color: #fff; border: none; cursor: pointer; } .ds-btn-danger:hover { background: #980316; } .ds-btn-danger:focus-visible { outline: 2px solid #6d60a1; outline-offset: 2px; }"
+    },
+    {
+      "name": "Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Etiqueta, pista encima del control y error solo tras interactuar.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">CPF</span><span class=\"ds-field-hint\">Somente os 11 números.</span><input class=\"ds-input\" value=\"123\"></label>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 4px; font-family: 'IBM Plex Sans', system-ui, sans-serif; } .ds-field-label { font: 500 14px/20px inherit; color: #242b28; } .ds-field-hint { font-size: 12px; line-height: 16px; color: #505754; } .ds-input { height: 40px; padding: 8px 12px; border: 1px solid #ced6d3; border-radius: 6px; font-size: 14px; color: #141a18; background: #fff; } .ds-input:focus-visible { border-color: #028058; outline: 2px solid #6d60a1; outline-offset: 1px; }"
+    },
+    {
+      "name": "Status Badge",
+      "kind": "chip",
+      "refersTo": "status-badge",
+      "description": "Estado de flujo: icono, palabra y tono.",
+      "html": "<span class=\"ds-badge\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 6v6l4 2\"/></svg>Aguardando</span>",
+      "css": ".ds-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 9999px; border: 1px solid #f3d1aa; background: #fdf1e5; color: #6f4502; font: 500 12px/16px 'IBM Plex Sans', system-ui, sans-serif; }"
+    },
+    {
+      "name": "Critical Badge",
+      "kind": "custom",
+      "refersTo": "critical-badge",
+      "description": "Valor crítico: rojo sólido, octágono y la palabra Crítico.",
+      "html": "<span class=\"ds-critical\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 16 16\" fill=\"none\" aria-hidden=\"true\"><path d=\"M5.3 1.5h5.4l3.8 3.8v5.4l-3.8 3.8H5.3l-3.8-3.8V5.3z\" stroke=\"currentColor\" stroke-width=\"1.5\"/><path d=\"M8 4.8v3.6\" stroke=\"currentColor\" stroke-width=\"1.6\"/><circle cx=\"8\" cy=\"10.9\" r=\"0.9\" fill=\"currentColor\"/></svg>Crítico</span>",
+      "css": ".ds-critical { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border-radius: 9999px; background: #ca0521; color: #fff; font: 700 12px/16px 'IBM Plex Sans', system-ui, sans-serif; }"
+    },
+    {
+      "name": "Sub-navigation",
+      "kind": "nav",
+      "description": "Secciones con URL propia; la actual con aria-current y subrayado jade.",
+      "html": "<nav class=\"ds-subnav\"><a aria-current=\"page\" href=\"#\">Sala de espera</a><a href=\"#\">Agenda</a><a href=\"#\">Pacientes</a></nav>",
+      "css": ".ds-subnav { display: flex; gap: 4px; border-bottom: 1px solid #e0e8e5; font: 500 14px/20px 'IBM Plex Sans', system-ui, sans-serif; } .ds-subnav a { position: relative; display: inline-flex; align-items: center; height: 40px; padding: 0 12px; color: #505754; text-decoration: none; } .ds-subnav a:hover { color: #141a18; } .ds-subnav a[aria-current=page] { color: #016747; } .ds-subnav a[aria-current=page]::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: 0; border-bottom: 2px solid #028058; } .ds-subnav a:focus-visible { outline: 2px solid #6d60a1; outline-offset: -2px; }"
+    },
+    {
+      "name": "Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Superficie de un bloque de la página; nunca anidada.",
+      "html": "<section class=\"ds-panel\"><header class=\"ds-panel-head\"><h2>Aguardando</h2></header><div class=\"ds-panel-body\">Três pacientes na fila.</div></section>",
+      "css": ".ds-panel { background: #fff; border: 1px solid #e0e8e5; border-radius: 8px; font-family: 'IBM Plex Sans', system-ui, sans-serif; } .ds-panel-head { padding: 12px 16px; border-bottom: 1px solid #e0e8e5; } .ds-panel-head h2 { margin: 0; font: 600 16px/24px Sora, 'IBM Plex Sans', sans-serif; color: #141a18; } .ds-panel-body { padding: 16px; font-size: 14px; color: #242b28; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "La sala de espera tranquila",
+    "overview": "CuraDesk es una herramienta de trabajo (modo Operate): la recepcionista atiende el mostrador y el teléfono a la vez, el médico escribe con el paciente delante. La interfaz acoge sin distraer: superficies blancas sobre un papel verde muy pálido, una sola acción jade por contexto, el lavanda solo donde está el foco del teclado y en el interior de la marca. La personalidad vive en los detalles (el arco de la marca, el foco lavanda, el jade de la acción principal), no en decoración.",
+    "keyCharacteristics": [
+      "Una acción primaria (jade) por contexto; las demás, secundarias o en \"Mais ações\".",
+      "Rojo reservado al peligro clínico y a confirmar lo destructivo.",
+      "Estado = icono + palabra + tono; nunca solo color.",
+      "Sentence case en todo el texto, pt-BR sin jerga técnica.",
+      "Teclado primero: foco visible lavanda, atajos, menús con flechas."
+    ],
+    "rules": [
+      {
+        "name": "The Red Means Danger Rule",
+        "body": "El rojo solo aparece ante un riesgo clínico, un error o la confirmación de algo destructivo. Ningún estado de flujo (Faltou, Cancelado) es rojo, y una acción destructiva nunca es el botón visible por defecto de una fila.",
+        "section": "colors"
+      },
+      {
+        "name": "The No Native Hue Rule",
+        "body": "Ningún matiz propio de Tailwind (slate, red, amber, emerald…) en la interfaz: solo los tokens de la marca.",
+        "section": "colors"
+      },
+      {
+        "name": "The 12 px Floor Rule",
+        "body": "Nada por debajo de text-xs (12 px). clinica/no-tiny-text rechaza text-[10px], text-[11px] y sus equivalentes en rem.",
+        "section": "typography"
+      },
+      {
+        "name": "The Sentence Case Rule",
+        "body": "Títulos, botones, pestañas y badges en sentence case. Sin uppercase ni capitalize de CSS.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Panel Rule",
+        "body": "Los paneles no llevan sombra ni se anidan.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do usar una sola acción primaria (jade) por panel, diálogo o fila.",
+      "Do llevar las acciones secundarias y destructivas de filas y tarjetas a ActionMenu, y confirmar las destructivas en un DialogFrame con el foco en la acción segura.",
+      "Do escribir tamaños con la escala (text-xs a text-2xl) y radios con rounded-md, rounded-lg o rounded-full.",
+      "Do acompañar cada color de estado con icono y palabra.",
+      "Do mostrar alergias, valores críticos y prioridades siempre, también a 390 px y al hacer scroll."
+    ],
+    "donts": [
+      "Don't usar text-[10px], text-[11px] ni otro tamaño por debajo de 12 px.",
+      "Don't pintar de rojo un estado de flujo ni poner Excluir, Cancelar, Faltou o Inativar como botón visible por defecto de una fila.",
+      "Don't usar uppercase o capitalize de CSS para dar forma al texto.",
+      "Don't anidar paneles ni poner una barra de color en un solo lado de una caja.",
+      "Don't usar role=\"tab\" para navegar entre URLs (es SubNav), ni un div con onClick en lugar de un botón.",
+      "Don't pasar className a las primitivas para cambiar su forma: si hace falta otra variante, se añade aquí y en el componente."
+    ]
+  }
+}

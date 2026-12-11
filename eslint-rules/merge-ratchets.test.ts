@@ -202,7 +202,11 @@ describe("ratchets.json merge driver", () => {
     );
 
     expect(adopted.status, adopted.output).toBe(0);
-    expect(readRatchets().tinyText).toEqual({ "src/a.tsx": 12, "src/b.tsx": 4 });
+    expect(readRatchets()).toEqual({
+      maxLines: { "src/a.tsx": 900, "src/b.tsx": 800, "src/c.tsx": 650 },
+      apiJsonCasts: BASE.apiJsonCasts,
+      tinyText: { "src/a.tsx": 12, "src/b.tsx": 4 },
+    });
   });
 
   it("lowers the tiny-text list per file when both sides have it", () => {
