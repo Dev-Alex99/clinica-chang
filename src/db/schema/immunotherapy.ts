@@ -19,6 +19,7 @@ import {
   IMMUNOTHERAPY_COURSE_STATUSES,
   IMMUNOTHERAPY_PHASES,
   IMMUNOTHERAPY_REACTION_GRADES,
+  IMMUNOTHERAPY_REACTION_ONSETS,
   MAX_INTERVAL_DAYS,
 } from "../../lib/immunotherapy/immunotherapy-vocabulary";
 import { generateUuidV7 } from "../uuid";
@@ -32,6 +33,7 @@ export const immunotherapyCourseStatusEnum = pgEnum("immunotherapy_course_status
 export const immunotherapyPhaseEnum = pgEnum("immunotherapy_phase", IMMUNOTHERAPY_PHASES);
 export const immunotherapyArmEnum = pgEnum("immunotherapy_arm", IMMUNOTHERAPY_ARMS);
 export const immunotherapyReactionGradeEnum = pgEnum("immunotherapy_reaction_grade", IMMUNOTHERAPY_REACTION_GRADES);
+export const immunotherapyReactionOnsetEnum = pgEnum("immunotherapy_reaction_onset", IMMUNOTHERAPY_REACTION_ONSETS);
 
 /**
  * A patient's allergen immunotherapy (spec 04, D7): the extract and its current phase, schedule
@@ -145,8 +147,9 @@ export const immunotherapyDoses = pgTable(
 );
 
 /**
- * The reaction to a dose, an event row (spec 04, D7): never an UPDATE of the dose. One per dose;
- * `NONE` carries no detail, `LOCAL` and `SYSTEMIC` require it.
+ * The reaction to a dose, an event row (spec 04, D7): never an UPDATE of the dose. One `IMMEDIATE`
+ * per dose and at most one `LATE` after it, never `NONE` (ticket 21, A11); `NONE` carries no
+ * detail, `LOCAL` and `SYSTEMIC` require it.
  */
 export const immunotherapyDoseReactions = pgTable(
   "immunotherapy_dose_reactions",
@@ -157,6 +160,7 @@ export const immunotherapyDoseReactions = pgTable(
     clinicId: tenantColumn(),
     doseId: uuid("dose_id").notNull(),
     patientId: uuid("patient_id").notNull(),
+    onset: immunotherapyReactionOnsetEnum("onset").notNull().default("IMMEDIATE"),
     grade: immunotherapyReactionGradeEnum("grade").notNull(),
     detail: text("detail"),
     recordedByUserId: uuid("recorded_by_user_id")
@@ -166,7 +170,7 @@ export const immunotherapyDoseReactions = pgTable(
   },
   (table) => [
     unique("uq_immunotherapy_dose_reactions_clinic_id_id").on(table.clinicId, table.id),
-    unique("uq_immunotherapy_dose_reactions_dose").on(table.clinicId, table.doseId),
+    unique("uq_immunotherapy_dose_reactions_dose_onset").on(table.clinicId, table.doseId, table.onset),
     foreignKey({
       name: "fk_immunotherapy_dose_reactions_dose_id",
       columns: [table.clinicId, table.doseId, table.patientId],
@@ -181,6 +185,7 @@ export const immunotherapyDoseReactions = pgTable(
       "chk_immunotherapy_dose_reactions_detail",
       sql`(${table.grade} = 'NONE' AND ${table.detail} IS NULL) OR (${table.grade} <> 'NONE' AND char_length(btrim(${table.detail})) > 0)`,
     ),
+    check("chk_immunotherapy_dose_reactions_late_grade", sql`${table.onset} = 'IMMEDIATE' OR ${table.grade} <> 'NONE'`),
   ],
 );
 

@@ -21,6 +21,14 @@ export type ImmunotherapyArm = (typeof IMMUNOTHERAPY_ARMS)[number];
 export const IMMUNOTHERAPY_REACTION_GRADES = ["NONE", "LOCAL", "SYSTEMIC"] as const;
 export type ImmunotherapyReactionGrade = (typeof IMMUNOTHERAPY_REACTION_GRADES)[number];
 
+/**
+ * When a reaction showed: `IMMEDIATE`, the one read at the end of the observation (one per dose);
+ * `LATE`, a local or systemic reaction reported afterwards, once, after the immediate one
+ * (ticket 21, A11). Pending clinical validation with the grading.
+ */
+export const IMMUNOTHERAPY_REACTION_ONSETS = ["IMMEDIATE", "LATE"] as const;
+export type ImmunotherapyReactionOnset = (typeof IMMUNOTHERAPY_REACTION_ONSETS)[number];
+
 export const IMMUNOTHERAPY_COURSE_STATUS_LABELS: Readonly<Record<ImmunotherapyCourseStatus, string>> = {
   ACTIVE: "Ativo",
   PAUSED: "Pausado",

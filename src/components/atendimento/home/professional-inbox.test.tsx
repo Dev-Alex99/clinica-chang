@@ -19,6 +19,7 @@ const examResult: InboxItem = {
   patientDisplayName: "Maria da Silva",
   resultDate: "2026-12-09",
   abnormalValues: false,
+  criticalValues: false,
 };
 const draft: InboxItem = {
   kind: "UNSIGNED_DRAFT",
@@ -47,6 +48,7 @@ const RESULT_ENTRY: ExamResultEntryDto = {
     { code: "HEMATOCRIT", displayPt: "Hematócrito", valueType: "QUANTITY", unit: "%", decimals: 1, answers: null, defaultRange: { low: 36, high: 46, text: null }, current: null },
   ],
   hasAbnormalValues: false,
+  hasCriticalValues: false,
 };
 
 function json(body: unknown, status = 200): Response {
@@ -184,6 +186,23 @@ describe("ProfessionalInbox", () => {
     const plain = within(inbox).getByText("Rui Lima").closest("li");
     expect(flagged === null ? null : within(flagged).queryByText("Valores alterados")).not.toBeNull();
     expect(plain === null ? null : within(plain).queryByText("Valores alterados")).toBeNull();
+  });
+
+  it("puts a result with a critical value first, flagged \"Valor crítico\" apart from \"Valores alterados\"", async () => {
+    fakeInboxApi([
+      { ...examResult, abnormalValues: true },
+      { ...examResult, examOrderId: ENCOUNTER_ID, patientDisplayName: "Rui Lima", abnormalValues: true, criticalValues: true },
+    ]);
+    render(<ProfessionalInbox />);
+
+    const inbox = await screen.findByRole("region", { name: "Pendências" });
+    const critical = (await within(inbox).findByText("Rui Lima")).closest("li");
+    const abnormal = within(inbox).getByText("Maria da Silva").closest("li");
+    expect(critical === null ? null : within(critical).queryByText("Valor crítico")).not.toBeNull();
+    expect(abnormal === null ? null : within(abnormal).queryByText("Valor crítico")).toBeNull();
+    expect(abnormal === null ? null : within(abnormal).queryByText("Valores alterados")).not.toBeNull();
+    const names = within(inbox).getAllByText(/Rui Lima|Maria da Silva/).map((element) => element.textContent);
+    expect(names[0]).toContain("Rui Lima");
   });
 
   it("records a result's values from the inbox, typed with Tab, and flags it \"Valores alterados\"", async () => {

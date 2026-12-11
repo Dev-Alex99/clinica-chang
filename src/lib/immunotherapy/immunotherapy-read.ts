@@ -1,5 +1,6 @@
-import { asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { immunotherapyCourses, immunotherapyDoseReactions, immunotherapyDoses, professionals, users } from "@/db/schema";
 import type { ImmunotherapyCourse } from "@/db/schema";
 import type { TenantTx } from "@/db/tenant-scope";
@@ -30,20 +31,31 @@ export function actorRoleOf(actor: AuthActor): string {
   return actor.activeRole ?? actor.roles[0] ?? "UNKNOWN";
 }
 
-/** The doses (oldest first) of `courseIds`, each with its reaction and who applied it. */
+type ReactionRow = typeof immunotherapyDoseReactions.$inferSelect;
+
+function reactionView(reaction: ReactionRow | null): ImmunotherapyDoseView["reaction"] {
+  return reaction === null ? null : { grade: reaction.grade, detail: reaction.detail, recordedAt: reaction.recordedAt.toISOString() };
+}
+
+/** The doses (oldest first) of `courseIds`, each with its immediate and late reaction and who applied it. */
 async function loadDoseViews(tx: TenantTx, courseIds: readonly string[]): Promise<ImmunotherapyDoseView[]> {
   if (courseIds.length === 0) {
     return [];
   }
+  const late = alias(immunotherapyDoseReactions, "late_reaction");
   const rows = await tx
-    .select({ dose: immunotherapyDoses, reaction: immunotherapyDoseReactions, administeredByName: users.fullName })
+    .select({ dose: immunotherapyDoses, reaction: immunotherapyDoseReactions, lateReaction: late, administeredByName: users.fullName })
     .from(immunotherapyDoses)
     .innerJoin(professionals, eq(professionals.id, immunotherapyDoses.administeredByProfessionalId))
     .innerJoin(users, eq(users.id, professionals.userId))
-    .leftJoin(immunotherapyDoseReactions, eq(immunotherapyDoseReactions.doseId, immunotherapyDoses.id))
+    .leftJoin(
+      immunotherapyDoseReactions,
+      and(eq(immunotherapyDoseReactions.doseId, immunotherapyDoses.id), eq(immunotherapyDoseReactions.onset, "IMMEDIATE")),
+    )
+    .leftJoin(late, and(eq(late.doseId, immunotherapyDoses.id), eq(late.onset, "LATE")))
     .where(inArray(immunotherapyDoses.courseId, [...courseIds]))
     .orderBy(asc(immunotherapyDoses.courseId), asc(immunotherapyDoses.doseNumber));
-  return rows.map(({ dose, reaction, administeredByName }) => ({
+  return rows.map(({ dose, reaction, lateReaction, administeredByName }) => ({
     id: dose.id,
     courseId: dose.courseId,
     encounterId: dose.encounterId,
@@ -56,10 +68,8 @@ async function loadDoseViews(tx: TenantTx, courseIds: readonly string[]): Promis
     phase: dose.phase,
     administeredByName,
     observationEndsAt: dose.observationEndsAt.toISOString(),
-    reaction:
-      reaction === null
-        ? null
-        : { grade: reaction.grade, detail: reaction.detail, recordedAt: reaction.recordedAt.toISOString() },
+    reaction: reactionView(reaction),
+    lateReaction: reactionView(lateReaction),
   }));
 }
 

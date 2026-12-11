@@ -5,6 +5,7 @@ import { findDefinerOwnershipViolations, findObjectsNotOwnedByOwner, runOwnerAdo
 import {
   dropDatabase,
   migrateToLatest,
+  MIGRATION_TEST_TIMEOUT_MS,
   migrationDatabaseUrl,
   superuserDatabaseAtMigration,
 } from "@/test/migration-database";
@@ -14,12 +15,12 @@ import {
  * The operator runs `docker/postgres/adopt-owner-role.sql` (docs/09) as that superuser, and from
  * then on the schema owner applies the remaining migrations.
  */
-describe("adopting the schema owner role on an already deployed instance (docs/09)", () => {
+describe("adopting the schema owner role on an already deployed instance (docs/09)", { timeout: MIGRATION_TEST_TIMEOUT_MS }, () => {
   const databaseUrl = migrationDatabaseUrl(inject("testDatabaseUrl"), "owner_adoption");
 
   afterAll(async () => {
     await dropDatabase(databaseUrl);
-  });
+  }, MIGRATION_TEST_TIMEOUT_MS);
 
   async function onDatabase<T>(operation: (client: Client) => Promise<T>): Promise<T> {
     const client = new Client({ connectionString: databaseUrl });

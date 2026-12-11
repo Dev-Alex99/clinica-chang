@@ -41,6 +41,11 @@ function pendingLabel(total: number): string {
   return total === 1 ? "1 pendência" : `${total} pendências`;
 }
 
+/** An exam result with a value beyond a panic limit (ticket 21, L3). */
+function isCriticalResult(item: InboxItem): boolean {
+  return item.kind === "EXAM_RESULT_TO_REVIEW" && item.criticalValues;
+}
+
 function itemKey(item: InboxItem): string {
   switch (item.kind) {
     case "UNSIGNED_DRAFT":
@@ -391,7 +396,10 @@ export function ProfessionalInbox({ navigate = assignLocation }: ProfessionalInb
         <p className="py-4 text-center text-xs text-slate-500">Nenhuma pendência. Tudo em dia!</p>
       ) : (
         INBOX_ITEM_KINDS.map((kind) => {
-          const ofKind = items.filter((item) => item.kind === kind);
+          // A result with a critical value goes to the top of its group (ticket 21, L3).
+          const ofKind = items
+            .filter((item) => item.kind === kind)
+            .toSorted((a, b) => Number(isCriticalResult(b)) - Number(isCriticalResult(a)));
           if (ofKind.length === 0) {
             return null;
           }
@@ -412,7 +420,12 @@ export function ProfessionalInbox({ navigate = assignLocation }: ProfessionalInb
                             Bloqueado
                           </span>
                         )}
-                        {item.kind === "EXAM_RESULT_TO_REVIEW" && item.abnormalValues && (
+                        {item.kind === "EXAM_RESULT_TO_REVIEW" && item.criticalValues && (
+                          <span className="ml-1.5 rounded-full bg-red-50 px-1.5 py-0.5 text-[10px] font-bold text-red-800 ring-1 ring-inset ring-red-400">
+                            Valor crítico
+                          </span>
+                        )}
+                        {item.kind === "EXAM_RESULT_TO_REVIEW" && item.abnormalValues && !item.criticalValues && (
                           <span className="ml-1.5 rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900 ring-1 ring-inset ring-amber-300">
                             Valores alterados
                           </span>

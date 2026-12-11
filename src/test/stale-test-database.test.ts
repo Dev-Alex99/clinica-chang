@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { Client } from "pg";
 import { afterAll, describe, expect, inject, it } from "vitest";
 import { OWNER_ROLE } from "./database-owner";
+import { MIGRATION_TEST_TIMEOUT_MS } from "./migration-database";
 import { prepareTestDatabase } from "./test-database";
 
 interface FakeMigration {
@@ -76,9 +77,9 @@ afterAll(async () => {
     await query(maintenance.toString(), `DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
   }
   rmSync(scratchRoot, { recursive: true, force: true });
-});
+}, MIGRATION_TEST_TIMEOUT_MS);
 
-describe("prepareTestDatabase with a stale migration history", () => {
+describe("prepareTestDatabase with a stale migration history", { timeout: MIGRATION_TEST_TIMEOUT_MS }, () => {
   it("recreates a disposable test database whose applied migrations diverge from the journal, then migrates it", async () => {
     const databaseUrl = scratchDatabaseUrl("_test");
     await prepareTestDatabase(databaseUrl, { migrationsFolder: journal("diverge-a", [base, mine]) });

@@ -16,7 +16,9 @@ import {
   ImmunotherapyDoseNotFoundError,
   ImmunotherapyEncounterMismatchError,
   ImmunotherapyEncounterNotInProgressError,
+  ImmunotherapyLateReactionRecordedError,
   ImmunotherapyNotAvailableError,
+  ImmunotherapyReactionNotRecordedError,
   ImmunotherapyReactionRecordedError,
 } from "./immunotherapy-errors";
 import { actorRoleOf, loadCourseView, requireImmunotherapyClinician } from "./immunotherapy-read";
@@ -28,6 +30,7 @@ import type {
   RecordImmunotherapyReactionInput,
 } from "./immunotherapy-schemas";
 import { CLOSED_IMMUNOTHERAPY_COURSE_STATUSES } from "./immunotherapy-vocabulary";
+import type { ImmunotherapyReactionOnset } from "./immunotherapy-vocabulary";
 import { parseCourseId } from "./immunotherapy-service";
 
 const doseIdSchema = z.string().uuid();
@@ -165,7 +168,8 @@ export async function recordImmunotherapyDose(
 /**
  * Records the reaction to a dose as an event row (`IMMUNOTHERAPY_DOSE_REACTION_RECORDED`), never an
  * UPDATE of the dose: `NONE` with one click, `LOCAL` or `SYSTEMIC` with the doctor's description
- * (grading pending clinical validation). One per dose: a second answers 409.
+ * (grading pending clinical validation). One per dose: a second answers 409. A `LATE` reaction
+ * (`IMMUNOTHERAPY_DOSE_LATE_REACTION_RECORDED`, ticket 21, A11) follows the immediate one, once.
  */
 export async function recordImmunotherapyReaction(
   scope: TenantScope,
@@ -194,19 +198,27 @@ export async function recordImmunotherapyReaction(
     const chart = await openPatientChart(tx, actor, dose.patientId);
     // Level 4: two reactions to the same dose (the home and the workspace) run one after the other.
     await lockImmunotherapyCourse(tx, dose.courseId);
-    const [existing] = await tx
-      .select({ id: immunotherapyDoseReactions.id })
+    const onset = input.onset ?? "IMMEDIATE";
+    const recorded = await tx
+      .select({ onset: immunotherapyDoseReactions.onset })
       .from(immunotherapyDoseReactions)
-      .where(eq(immunotherapyDoseReactions.doseId, doseId))
-      .limit(1);
-    if (existing !== undefined) {
+      .where(eq(immunotherapyDoseReactions.doseId, doseId));
+    const has = (wanted: ImmunotherapyReactionOnset) => recorded.some((row) => row.onset === wanted);
+    if (onset === "IMMEDIATE" && has("IMMEDIATE")) {
       throw new ImmunotherapyReactionRecordedError(doseId);
+    }
+    if (onset === "LATE" && !has("IMMEDIATE")) {
+      throw new ImmunotherapyReactionNotRecordedError(doseId);
+    }
+    if (onset === "LATE" && has("LATE")) {
+      throw new ImmunotherapyLateReactionRecordedError(doseId);
     }
     const [created] = await tx
       .insert(immunotherapyDoseReactions)
       .values({
         doseId,
         patientId: dose.patientId,
+        onset,
         grade: input.grade,
         detail: input.grade === "NONE" ? null : (input.detail ?? null),
         recordedByUserId: actor.userId,
@@ -218,7 +230,7 @@ export async function recordImmunotherapyReaction(
     await recordAuditEvent(tx, {
       actorId: actor.userId,
       actorRole: actorRoleOf(actor),
-      action: "IMMUNOTHERAPY_DOSE_REACTION_RECORDED",
+      action: onset === "LATE" ? "IMMUNOTHERAPY_DOSE_LATE_REACTION_RECORDED" : "IMMUNOTHERAPY_DOSE_REACTION_RECORDED",
       resourceType: "immunotherapy_dose",
       resourceId: doseId,
       patientId: dose.patientId,

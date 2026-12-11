@@ -103,3 +103,27 @@ export class ImmunotherapyReactionRecordedError extends Error {
     this.name = "ImmunotherapyReactionRecordedError";
   }
 }
+
+/** 409: a late reaction before the immediate one is recorded (ticket 21, A11). */
+export class ImmunotherapyReactionNotRecordedError extends Error {
+  public readonly statusCode = 409 as const;
+  public readonly code = "IMMUNOTHERAPY_REACTION_NOT_RECORDED" as const;
+  public readonly userMessagePtBr = "Registre primeiro a reação ao fim da observação; a reação tardia vem depois dela.";
+
+  constructor(doseId: string) {
+    super(`Immunotherapy dose ${doseId} has no immediate reaction yet`);
+    this.name = "ImmunotherapyReactionNotRecordedError";
+  }
+}
+
+/** 409: the dose already has its late reaction (ticket 21, A11). */
+export class ImmunotherapyLateReactionRecordedError extends Error {
+  public readonly statusCode = 409 as const;
+  public readonly code = "IMMUNOTHERAPY_LATE_REACTION_RECORDED" as const;
+  public readonly userMessagePtBr = "A reação tardia desta aplicação já foi registrada.";
+
+  constructor(doseId: string) {
+    super(`The late reaction to immunotherapy dose ${doseId} is already recorded`);
+    this.name = "ImmunotherapyLateReactionRecordedError";
+  }
+}

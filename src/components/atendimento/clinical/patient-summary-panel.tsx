@@ -43,10 +43,16 @@ function PendingResults({ pending }: { readonly pending: PatientSummaryMedicalDt
           <li key={exam.examOrderId} className="text-[11px] text-[#263547]/80">
             {exam.examName} — {PENDING_STATUS_LABELS[exam.status]}
             {exam.resultDate !== null ? ` (${exam.resultDate.split("-").reverse().join("/")})` : ""}
-            {exam.abnormalValues && (
-              <span className="ml-1 rounded-full border border-amber-300 bg-amber-50 px-1.5 text-[10px] font-semibold text-amber-900">
-                Valores alterados
+            {exam.criticalValues ? (
+              <span className="ml-1 rounded-full border border-red-400 bg-red-50 px-1.5 text-[10px] font-bold text-red-800">
+                Valor crítico
               </span>
+            ) : (
+              exam.abnormalValues && (
+                <span className="ml-1 rounded-full border border-amber-300 bg-amber-50 px-1.5 text-[10px] font-semibold text-amber-900">
+                  Valores alterados
+                </span>
+              )
             )}
           </li>
         ))}

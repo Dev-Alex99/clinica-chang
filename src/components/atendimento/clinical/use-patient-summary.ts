@@ -72,6 +72,7 @@ export const patientSummaryResponseSchema = z.object({
               status: z.enum(EXAM_ORDER_STATUSES),
               resultDate: z.string().nullable(),
               abnormalValues: z.boolean(),
+              criticalValues: z.boolean(),
             }),
           ),
         }),

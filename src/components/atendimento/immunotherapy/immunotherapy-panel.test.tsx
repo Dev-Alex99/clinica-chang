@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import type { ImmunotherapyCourseView, ImmunotherapyDoseView } from "@/lib/immunotherapy/immunotherapy-schemas";
 import { ImmunotherapyPanel } from "./immunotherapy-panel";
 
@@ -55,8 +56,15 @@ function dose(observationEndsAt: string): ImmunotherapyDoseView {
     administeredByName: "Dra. Adalfa",
     observationEndsAt,
     reaction: null,
+    lateReaction: null,
   };
 }
+
+const reactionBodySchema = z.object({
+  onset: z.enum(["IMMEDIATE", "LATE"]).optional(),
+  grade: z.enum(["NONE", "LOCAL", "SYSTEMIC"]),
+  detail: z.string().optional(),
+});
 
 /** The server: the patient's courses as the requests the panel sends leave them. */
 function fakeServer(initial: readonly ImmunotherapyCourseView[]): { readonly sent: SentRequest[] } {
@@ -82,8 +90,10 @@ function fakeServer(initial: readonly ImmunotherapyCourseView[]): { readonly sen
         return json({ data: applied }, 201);
       }
       if (url.endsWith(`/immunotherapy-doses/${DOSE_ID}/reaction`)) {
-        const reacted = { grade: "SYSTEMIC", detail: "Urticária generalizada.", recordedAt: new Date().toISOString() } as const;
-        courses = courses.map((item) => ({ ...item, doses: item.doses.map((applied) => ({ ...applied, reaction: reacted })) }));
+        const { onset, grade, detail } = reactionBodySchema.parse(body);
+        const reacted = { grade, detail: detail ?? null, recordedAt: new Date().toISOString() };
+        const field = onset === "LATE" ? "lateReaction" : "reaction";
+        courses = courses.map((item) => ({ ...item, doses: item.doses.map((applied) => ({ ...applied, [field]: reacted })) }));
         return json({ data: courses[0]?.doses[0] }, 201);
       }
       courses = courses.map((item) => ({ ...item, status: "COMPLETED", updatedAt: "2026-12-11T13:10:00.000Z" }));
@@ -158,6 +168,31 @@ describe("ImmunotherapyPanel (spec 04, D7; review N13)", () => {
     expect(server.sent.map(({ method, url, body }) => ({ method, url, body }))).toEqual([
       { method: "POST", url: `/api/v1/immunotherapy-courses/${COURSE_ID}/doses`, body: { encounterId: ENCOUNTER_ID, doseMl: 0.1, arm: "RIGHT" } },
       { method: "POST", url: `/api/v1/immunotherapy-doses/${DOSE_ID}/reaction`, body: { grade: "SYSTEMIC", detail: "Urticária generalizada." } },
+    ]);
+  });
+
+  it("records a late reaction after \"Sem reação\", without offering \"Sem reação\" again (ticket 21, A11)", async () => {
+    const reacted = { grade: "NONE", detail: null, recordedAt: CREATED_AT } as const;
+    const server = fakeServer([course({ doses: [{ ...dose(CREATED_AT), reaction: reacted }] })]);
+    const user = userEvent.setup();
+    renderPanel();
+
+    await user.click(await screen.findByRole("button", { name: "Registrar reação tardia: Maria da Silva, aplicação 1" }));
+    const late = screen.getByRole("form", { name: "Reação tardia: Maria da Silva, aplicação 1" });
+    expect(screen.queryByRole("button", { name: /^Sem reação/ })).toBeNull();
+    await user.click(within(late).getByLabelText("Reação sistêmica"));
+    await user.type(within(late).getByLabelText("Descrição da reação"), "Urticária 4 h depois.");
+    await user.click(within(late).getByRole("button", { name: "Salvar reação" }));
+
+    await screen.findByText("Reação tardia: Reação sistêmica: Urticária 4 h depois.");
+    screen.getByText("Sem reação");
+    expect(screen.queryByRole("button", { name: /Registrar reação tardia/ })).toBeNull();
+    expect(server.sent).toEqual([
+      {
+        method: "POST",
+        url: `/api/v1/immunotherapy-doses/${DOSE_ID}/reaction`,
+        body: { onset: "LATE", grade: "SYSTEMIC", detail: "Urticária 4 h depois." },
+      },
     ]);
   });
 

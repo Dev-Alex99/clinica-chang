@@ -41,6 +41,8 @@ export const inboxItemSchema = z.discriminatedUnion("kind", [
       resultDate: isoDate,
       /** "Valores alterados": a value the doctor recorded reads out of its range (spec 04, D4). */
       abnormalValues: z.boolean(),
+      /** "Valor crítico": a value is beyond a panic limit (ticket 21, L3). */
+      criticalValues: z.boolean(),
     })
     .strict(),
   z

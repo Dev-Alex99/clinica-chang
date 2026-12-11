@@ -69,6 +69,7 @@ export const AUDIT_ACTIONS = {
   IMMUNOTHERAPY_COURSE_UPDATED: "Imunoterapia atualizada",
   IMMUNOTHERAPY_DOSE_RECORDED: "Aplicação de imunoterapia registrada",
   IMMUNOTHERAPY_DOSE_REACTION_RECORDED: "Reação à aplicação de imunoterapia registrada",
+  IMMUNOTHERAPY_DOSE_LATE_REACTION_RECORDED: "Reação tardia à aplicação de imunoterapia registrada",
   CLINICAL_RECORD_IMAGE_ADDED: "Imagem adicionada ao laudo",
   CLINICAL_RECORD_IMAGES_REORDERED: "Imagens do laudo organizadas",
   CLINICAL_RECORD_IMAGE_REMOVED: "Imagem removida do laudo",

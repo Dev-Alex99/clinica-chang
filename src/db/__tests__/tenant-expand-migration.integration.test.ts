@@ -5,6 +5,7 @@ import { generateUuidV7 } from "@/db/uuid";
 import {
   databaseAtMigration,
   dropDatabase,
+  MIGRATION_TEST_TIMEOUT_MS,
   migrateToLatest,
   migrationDatabaseUrl,
 } from "@/test/migration-database";
@@ -146,7 +147,7 @@ async function enabledTriggers(client: Client): Promise<readonly string[]> {
   return result.rows.map((row) => row.name);
 }
 
-describe("expand migration of an existing single-clinic database", () => {
+describe("expand migration of an existing single-clinic database", { timeout: MIGRATION_TEST_TIMEOUT_MS }, () => {
   let databaseUrl: string;
 
   beforeAll(() => {
@@ -155,7 +156,7 @@ describe("expand migration of an existing single-clinic database", () => {
 
   afterAll(async () => {
     await dropDatabase(databaseUrl);
-  });
+  }, MIGRATION_TEST_TIMEOUT_MS);
 
   it("puts every existing row in clinic nº 1 without UPDATEs and keeps the immutability triggers", async () => {
     const ids: DemoIds = {

@@ -42,7 +42,10 @@ export async function listOwnImmunotherapyObservations(
       })
       .from(immunotherapyDoses)
       .innerJoin(patients, eq(patients.id, immunotherapyDoses.patientId))
-      .leftJoin(immunotherapyDoseReactions, eq(immunotherapyDoseReactions.doseId, immunotherapyDoses.id))
+      .leftJoin(
+        immunotherapyDoseReactions,
+        and(eq(immunotherapyDoseReactions.doseId, immunotherapyDoses.id), eq(immunotherapyDoseReactions.onset, "IMMEDIATE")),
+      )
       .where(
         and(
           eq(immunotherapyDoses.administeredByProfessionalId, professionalId),

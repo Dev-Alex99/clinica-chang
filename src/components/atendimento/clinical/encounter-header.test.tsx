@@ -54,6 +54,15 @@ const summaryWithHistory = patientSummary({
           status: "RESULT_RECEIVED",
           resultDate: "2026-12-08",
           abnormalValues: true,
+          criticalValues: false,
+        },
+        {
+          examOrderId: "0193a1b2-0000-7000-8000-0000000000e2",
+          examName: "Potássio",
+          status: "RESULT_RECEIVED",
+          resultDate: "2026-12-09",
+          abnormalValues: true,
+          criticalValues: true,
         },
       ],
     },
@@ -114,7 +123,11 @@ describe("EncounterHeader with the patient summary", () => {
     within(summary).getByText(/20\/11\/2026 · Clínica Geral · Dr\. João Chang · I10/);
     within(summary).getByText("Losartana 50 mg · 1 comprimido · 1x ao dia");
     within(summary).getByText("2 aguardando resultado · 1 para revisar");
-    within(summary).getByText("Valores alterados");
+    const hemogram = within(summary).getByText(/Hemograma completo/).closest("li");
+    const potassium = within(summary).getByText(/Potássio/).closest("li");
+    expect(hemogram === null ? null : within(hemogram).queryByText("Valores alterados")).not.toBeNull();
+    expect(hemogram === null ? null : within(hemogram).queryByText("Valor crítico")).toBeNull();
+    expect(potassium === null ? null : within(potassium).queryByText("Valor crítico")).not.toBeNull();
 
     const vitals = within(summary).getByRole("region", { name: "Últimos sinais vitais" });
     expect(within(vitals).getByText("PA Sistólica (mmHg)")).toBeDefined();

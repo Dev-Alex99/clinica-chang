@@ -1,3 +1,5 @@
+import { criticalInterpretation } from "./lab-critical-values";
+import type { LabCriticalLimits } from "./lab-critical-values";
 import type { ObservationCodeAnswer, ObservationInterpretation, ObservationValueType } from "./observation-codes";
 
 /**
@@ -28,6 +30,8 @@ export interface InterpretationInput {
   readonly answers: readonly Pick<ObservationCodeAnswer, "code" | "normal">[] | null;
   /** The code's precision: its bounds are the last normal values at this many decimals. */
   readonly decimals: number | null;
+  /** The analyte's panic limits (ticket 21, L3); omitted or `null`: none. */
+  readonly critical?: LabCriticalLimits | null;
 }
 
 /** Absorbs the binary error of `value * 10^d` (4,21 × 100 = 420,99999999999994). */
@@ -39,10 +43,15 @@ const PRECISION_EPSILON = 1e-6;
  * code's precision ("< 5,7 %" is stored as 5,6 with one decimal), so 5,65 typed with two decimals is
  * still normal and 5,7 is high. Without a precision both bounds are inclusive. Without a bound there
  * is nothing to read it against: `null`. A coded answer is `NORMAL` when the catalog marks it
- * normal, else `ABNORMAL`; `null` when no answer is marked.
+ * normal, else `ABNORMAL`; `null` when no answer is marked. A quantity beyond a panic limit is
+ * `CRITICAL_LOW` / `CRITICAL_HIGH` before any range, even with none (ticket 21, L3).
  */
 export function interpretObservation(input: InterpretationInput): ObservationInterpretation | null {
   if (input.valueType === "QUANTITY") {
+    const critical = input.value === null ? null : criticalInterpretation(input.value, input.critical ?? null);
+    if (critical !== null) {
+      return critical;
+    }
     if (input.value === null || (input.referenceLow === null && input.referenceHigh === null)) {
       return null;
     }
