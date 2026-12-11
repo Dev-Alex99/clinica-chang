@@ -14,12 +14,14 @@ import { scopeObjectStore } from "@/lib/storage/clinic-object-store";
 import type { ImmutableObjectStore } from "@/lib/storage/object-store";
 import {
   auditControlledPrescriptionBlocked,
+  authorizeDocumentIssuer,
   medicalChartOf,
-  prepareDocumentIssuance,
+  openDocumentIssuance,
   recordAccessDenied,
   renderAndInsertDocument,
   resolveActorRole,
 } from "./document-issuer";
+import type { IssuanceContext } from "./document-issuer";
 import { cascadeDocumentIssuance } from "./document-issuance-cascade";
 import { issuanceRequestHash, issueOnce } from "./document-issuance-requests";
 import { openDocumentChart } from "./document-listing";
@@ -150,12 +152,14 @@ export async function createClinicalDocument(
   const parsed = createClinicalDocumentSchema.parse(input);
   const resource = resolveDocumentResource(parsed.documentType);
   const validatedPayload = buildIssuedDocumentPayload(parsed);
-  const context = await prepareDocumentIssuance(scope, actor, resource, parsed, clientMeta);
-  const { patient } = context;
+  const issuingProfessionalId = await authorizeDocumentIssuer(scope, actor, resource, parsed.patientId, clientMeta);
+  // Set once the issuing transaction opened the chart: a blocked prescription is audited on it.
+  const opened: { context: IssuanceContext | null } = { context: null };
 
   // Evaluate, render once and write once inside the transaction, then commit the rows.
   const clinicStore = scopeObjectStore(documentStore, scope.clinicId);
-  async function issueDocument(tx: TenantTx): Promise<ClinicalDocument> {
+  async function issueDocument(tx: TenantTx, context: IssuanceContext): Promise<ClinicalDocument> {
+    const { patient } = context;
     const clinic = await getClinicBranding(tx);
     const prescription =
       parsed.documentType === "PRESCRIPTION"
@@ -207,10 +211,13 @@ export async function createClinicalDocument(
   }
 
   // Review I1: with a key (the HTTP route requires one), a repeated request replays the document.
+  // Review N5: the chart is opened in the issuing transaction, so access cannot lapse in between.
   const { idempotencyKey } = parsed;
   const issue = scope.run(async (tx) => {
+    const context = await openDocumentIssuance(tx, actor, resource, parsed, issuingProfessionalId);
+    opened.context = context;
     if (idempotencyKey === undefined) {
-      return issueDocument(tx);
+      return issueDocument(tx, context);
     }
     const request = {
       idempotencyKey,
@@ -218,7 +225,7 @@ export async function createClinicalDocument(
       encounterId: context.encounterRow.id,
       requestSha256: issuanceRequestHash(parsed),
     };
-    const [document] = await issueOnce(tx, request, async () => [await issueDocument(tx)]);
+    const [document] = await issueOnce(tx, request, async () => [await issueDocument(tx, context)]);
     if (document === undefined) {
       throw new Error("Idempotent issuance answered no document");
     }
@@ -228,7 +235,9 @@ export async function createClinicalDocument(
   try {
     return await issue;
   } catch (error: unknown) {
-    await auditControlledPrescriptionBlocked(scope, actor, resource, context.encounterRow, clientMeta, error);
+    if (opened.context !== null) {
+      await auditControlledPrescriptionBlocked(scope, actor, resource, opened.context.encounterRow, clientMeta, error);
+    }
     throw error;
   }
 }

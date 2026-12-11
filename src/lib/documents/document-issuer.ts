@@ -60,8 +60,11 @@ export async function recordAccessDenied(
 
 type IssuableResource = Extract<Resource, "medical_documents" | "psychology_documents" | "ultrasound_reports">;
 
-/** The issuing professional's id, after RBAC; a denial is audited before it is thrown. */
-async function authorizeDocumentIssuer(
+/**
+ * The issuing professional's id, after RBAC; a denial is audited, in its own transaction, before
+ * it is thrown. Runs before the issuing transaction, which then calls {@link openDocumentIssuance}.
+ */
+export async function authorizeDocumentIssuer(
   scope: TenantScope,
   actor: AuthActor,
   resource: IssuableResource,
@@ -110,52 +113,52 @@ export interface IssuanceContext {
 }
 
 /**
- * Who issues (RBAC, audited denial) and on what: the encounter (404 for another clinic's), its
- * patient's chart (403 `CHART_ACCESS_REASON_REQUIRED` unless the issuer is the encounter's own
- * professional with today's access, or holds a reasoned grant), the patient it belongs to (422
- * when the request names another) and the issuer as printed.
+ * What the authorized issuer ({@link authorizeDocumentIssuer}) issues on, inside the issuing
+ * transaction (review N5): the encounter (404 for another clinic's), its patient's chart (403
+ * `CHART_ACCESS_REASON_REQUIRED` unless the issuer is the encounter's own professional with
+ * today's access, or holds a reasoned grant), the patient it belongs to (422 when the request
+ * names another) and the issuer as printed. The encounter is read `FOR SHARE`, so it cannot be
+ * handed to another professional until the issuance commits; a pending change is waited for.
  */
-export async function prepareDocumentIssuance(
-  scope: TenantScope,
+export async function openDocumentIssuance(
+  tx: TenantTx,
   actor: AuthActor,
   resource: IssuableResource,
   target: { readonly encounterId: string; readonly patientId?: string | undefined },
-  clientMeta: RequestClientMetadata,
+  issuingProfessionalId: string,
 ): Promise<IssuanceContext> {
-  const issuingProfessionalId = await authorizeDocumentIssuer(scope, actor, resource, target.patientId, clientMeta);
-  return scope.run(async (tx) => {
-    const [encounterRow] = await tx
-      .select({ id: encounters.id, patientId: encounters.patientId })
-      .from(encounters)
-      .where(eq(encounters.id, target.encounterId))
-      .limit(1);
-    if (encounterRow === undefined) {
-      throw new DocumentEncounterNotFoundError(target.encounterId);
-    }
-    // A psychology declaration keeps its CRP rule (RBAC on the issuer); medical documents
-    // go through the chart of the encounter's patient.
-    const chart = resource === "psychology_documents" ? null : await openEncounterChart(tx, actor, encounterRow.id);
-    if (chart === undefined) {
-      throw new DocumentEncounterNotFoundError(target.encounterId);
-    }
-    if (target.patientId !== undefined && target.patientId !== encounterRow.patientId) {
-      throw new DocumentPatientMismatchError();
-    }
-    const patient = await loadRenderPatient(tx, encounterRow.patientId);
-    if (patient === undefined) {
-      throw new DocumentEncounterNotFoundError(target.encounterId);
-    }
-    const professional = await loadRenderProfessional(tx, issuingProfessionalId);
-    if (professional === undefined) {
-      throw new AuthorizationError({
-        actorId: actor.userId,
-        resource,
-        action: "create",
-        userMessagePtBr: "Profissional emissor não encontrado ou inativo.",
-      });
-    }
-    return { issuingProfessionalId, chart, encounterRow, patient, professional };
-  });
+  const [encounterRow] = await tx
+    .select({ id: encounters.id, patientId: encounters.patientId })
+    .from(encounters)
+    .where(eq(encounters.id, target.encounterId))
+    .for("share")
+    .limit(1);
+  if (encounterRow === undefined) {
+    throw new DocumentEncounterNotFoundError(target.encounterId);
+  }
+  // A psychology declaration keeps its CRP rule (RBAC on the issuer); medical documents
+  // go through the chart of the encounter's patient.
+  const chart = resource === "psychology_documents" ? null : await openEncounterChart(tx, actor, encounterRow.id);
+  if (chart === undefined) {
+    throw new DocumentEncounterNotFoundError(target.encounterId);
+  }
+  if (target.patientId !== undefined && target.patientId !== encounterRow.patientId) {
+    throw new DocumentPatientMismatchError();
+  }
+  const patient = await loadRenderPatient(tx, encounterRow.patientId);
+  if (patient === undefined) {
+    throw new DocumentEncounterNotFoundError(target.encounterId);
+  }
+  const professional = await loadRenderProfessional(tx, issuingProfessionalId);
+  if (professional === undefined) {
+    throw new AuthorizationError({
+      actorId: actor.userId,
+      resource,
+      action: "create",
+      userMessagePtBr: "Profissional emissor não encontrado ou inativo.",
+    });
+  }
+  return { issuingProfessionalId, chart, encounterRow, patient, professional };
 }
 
 /** The chart a medical issuance reads (allergies, medications); never `null` outside psychology. */

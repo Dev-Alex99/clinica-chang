@@ -18,7 +18,7 @@ import {
 } from "@/lib/documents/document-service";
 import {
   auditControlledPrescriptionBlocked,
-  prepareDocumentIssuance,
+  authorizeDocumentIssuer,
   recordAccessDenied,
 } from "@/lib/documents/document-issuer";
 import { issuePrescriptions } from "@/lib/documents/prescription-batch-issuance";
@@ -226,11 +226,11 @@ export const DOCUMENT_PROBES: readonly ServiceProbe[] = [
       ),
   },
   {
-    operation: prepareDocumentIssuance,
-    scenario: "prepares an issuance on the other clinic's encounter",
-    expect: "notFound",
-    run: (w) =>
-      prepareDocumentIssuance(w.scope, w.actors.doctor, "medical_documents", { encounterId: w.target.encounterId }, META),
+    operation: authorizeDocumentIssuer,
+    scenario: "authorizes an issuer naming the other clinic's patient",
+    expect: "noLeak",
+    withoutPositiveControl: "an RBAC check: it reads no clinic row and returns the actor's own professional id",
+    run: (w) => authorizeDocumentIssuer(w.scope, w.actors.doctor, "medical_documents", w.target.patientId, META),
   },
   {
     operation: recordAccessDenied,

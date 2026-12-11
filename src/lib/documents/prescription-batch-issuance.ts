@@ -8,11 +8,13 @@ import { scopeObjectStore } from "@/lib/storage/clinic-object-store";
 import type { ImmutableObjectStore } from "@/lib/storage/object-store";
 import {
   auditControlledPrescriptionBlocked,
+  authorizeDocumentIssuer,
   medicalChartOf,
-  prepareDocumentIssuance,
+  openDocumentIssuance,
   renderAndInsertDocument,
   resolveActorRole,
 } from "./document-issuer";
+import type { IssuanceContext } from "./document-issuer";
 import { cascadeDocumentIssuance } from "./document-issuance-cascade";
 import { issuanceRequestHash, issueOnce } from "./document-issuance-requests";
 import { issuePrescriptionsSchema, persistedDocumentPayloadSchema } from "./document-schemas";
@@ -45,7 +47,9 @@ export async function issuePrescriptions(
 ): Promise<readonly ClinicalDocument[]> {
   const parsed = issuePrescriptionsSchema.parse(input);
   const resource = "medical_documents" as const;
-  const context = await prepareDocumentIssuance(scope, actor, resource, parsed, clientMeta);
+  const issuingProfessionalId = await authorizeDocumentIssuer(scope, actor, resource, parsed.patientId, clientMeta);
+  // Set once the issuing transaction opened the chart: a blocked prescription is audited on it.
+  const opened: { context: IssuanceContext | null } = { context: null };
   const requestPayload: PersistedDocumentPayload = persistedDocumentPayloadSchema.parse({
     schemaVersion: 1,
     body: parsed.body,
@@ -68,14 +72,8 @@ export async function issuePrescriptions(
   }
 
   const clinicStore = scopeObjectStore(documentStore, scope.clinicId);
-  const issuanceRequest = {
-    idempotencyKey: parsed.idempotencyKey,
-    requestedByUserId: actor.userId,
-    encounterId: context.encounterRow.id,
-    requestSha256: issuanceRequestHash(parsed),
-  };
   /** Every printed prescription of the request, inside the issuing transaction. */
-  async function issueGroups(tx: TenantTx): Promise<readonly ClinicalDocument[]> {
+  async function issueGroups(tx: TenantTx, context: IssuanceContext): Promise<readonly ClinicalDocument[]> {
     const clinic = await getClinicBranding(tx);
     const safetyFacts = await loadPatientSafetyFacts(tx, medicalChartOf(context));
     const decision = decideGroupedPrescriptionIssuance(
@@ -145,12 +143,25 @@ export async function issuePrescriptions(
   }
 
   // Review I1: a repeated request (double Ctrl+Enter, retry) answers what the first one issued.
-  const issue = scope.run((tx) => issueOnce(tx, issuanceRequest, () => issueGroups(tx)));
+  // Review N5: the chart is opened in the issuing transaction, so access cannot lapse in between.
+  const issue = scope.run(async (tx) => {
+    const context = await openDocumentIssuance(tx, actor, resource, parsed, issuingProfessionalId);
+    opened.context = context;
+    const issuanceRequest = {
+      idempotencyKey: parsed.idempotencyKey,
+      requestedByUserId: actor.userId,
+      encounterId: context.encounterRow.id,
+      requestSha256: issuanceRequestHash(parsed),
+    };
+    return issueOnce(tx, issuanceRequest, () => issueGroups(tx, context));
+  });
 
   try {
     return await issue;
   } catch (error: unknown) {
-    await auditControlledPrescriptionBlocked(scope, actor, resource, context.encounterRow, clientMeta, error);
+    if (opened.context !== null) {
+      await auditControlledPrescriptionBlocked(scope, actor, resource, opened.context.encounterRow, clientMeta, error);
+    }
     throw error;
   }
 }
