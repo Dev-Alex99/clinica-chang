@@ -14,9 +14,8 @@ import {
   RECORD_URL,
   SAVE_URL,
   serverDraftRecord,
-  SIGN_URL,
   SPECIALTY_ID,
-  TRANSITION_URL,
+  CLOSE_URL,
   UNEXPECTED_RESPONSE,
 } from "@/test/fixtures/clinical-workspace";
 
@@ -25,11 +24,11 @@ vi.mock("next/navigation", () => ({
 }));
 
 /**
- * Serves the draft, accepts its save, answers the signature with `signResponse` and
- * finishes the encounter. Returns the transition requests the workspace sent.
+ * Serves the draft, accepts its save and answers `POST /encounters/:id/close` with
+ * `closeResponse`. Returns the close requests the workspace sent.
  */
-function fakeSignAndFinishApi(signResponse: () => Response): RequestInit[] {
-  const transitions: RequestInit[] = [];
+function fakeCloseApi(closeResponse: () => Response): RequestInit[] {
+  const closes: RequestInit[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn<typeof fetch>(async (input, init) => {
@@ -40,24 +39,21 @@ function fakeSignAndFinishApi(signResponse: () => Response): RequestInit[] {
       if (url === SAVE_URL && init?.method === "PATCH") {
         return jsonResponse({ data: serverDraftRecord() });
       }
-      if (url === SIGN_URL) {
-        return signResponse();
-      }
-      if (url === TRANSITION_URL) {
-        transitions.push(init ?? {});
-        return jsonResponse({ data: { ...encounter, status: "FINISHED", version: 4 } });
+      if (url === CLOSE_URL) {
+        closes.push(init ?? {});
+        return closeResponse();
       }
       return emptySidePanelResponse(url);
     }),
   );
-  return transitions;
+  return closes;
 }
 
 async function confirmSignAndFinish(): Promise<void> {
   const user = userEvent.setup();
   await screen.findByRole("textbox", { name: "S — Subjetivo" });
   await user.click(screen.getByRole("button", { name: "Assinar e finalizar" }));
-  const dialog = screen.getByRole("dialog", { name: "Confirmar Assinatura do Prontuário" });
+  const dialog = await screen.findByRole("dialog", { name: "Assinar e finalizar" });
   await user.click(within(dialog).getByRole("button", { name: "Assinar e finalizar" }));
 }
 
@@ -87,7 +83,7 @@ describe("ClinicalEncounterWorkspace", () => {
     fakeWorkspaceApi({ data: [] });
     const ginecologia: EncounterWorkspaceData = {
       ...encounter,
-      specialty: { id: SPECIALTY_ID, code: "GINECOLOGIA", namePt: "Ginecologia" },
+      specialty: { id: SPECIALTY_ID, code: "GINECOLOGIA", namePt: "Ginecologia", defaultFollowUpDays: null },
       formKey: "CLINICA_GERAL",
     };
 
@@ -212,35 +208,36 @@ describe("ClinicalEncounterWorkspace", () => {
     });
   });
 
-  it("signs the prontuário and then finishes the encounter with \"Assinar e finalizar\"", async () => {
-    const transitions = fakeSignAndFinishApi(() =>
-      jsonResponse({
-        data: { ...serverDraftRecord(), status: "SIGNED", signedAt: "2026-12-10T12:30:00.000Z" },
-      }),
+  it("signs and finishes in one request with \"Assinar e finalizar\", calling nobody", async () => {
+    const closes = fakeCloseApi(() =>
+      jsonResponse({ data: { encounter: { id: ENCOUNTER_ID, status: "FINISHED", version: 4 }, nextCalled: null } }),
     );
 
     renderInClinic(<ClinicalEncounterWorkspace encounter={encounter} />);
     await confirmSignAndFinish();
 
-    await screen.findByText("Atendimento finalizado com sucesso.");
-    expect(transitions.map((request) => request.body)).toEqual([
-      JSON.stringify({ targetStatus: "FINISHED", version: 3 }),
+    await screen.findByText("Prontuário assinado e atendimento finalizado com sucesso.");
+    expect(closes.map((request) => request.body)).toEqual([
+      JSON.stringify({
+        recordExpectedUpdatedAt: "2026-12-10T12:06:00.000Z",
+        encounterVersion: 3,
+        followUp: null,
+        promotePrimaryCid: false,
+        callNext: false,
+      }),
     ]);
   });
 
-  it("does not finish the encounter when the signature fails", async () => {
-    const transitions = fakeSignAndFinishApi(() =>
-      jsonResponse(
-        { code: "CLINICAL_RECORD_IMMUTABLE", detail: "Este prontuário já foi assinado." },
-        409,
-      ),
+  it("shows the pt-BR reason when the close is refused", async () => {
+    fakeCloseApi(() =>
+      jsonResponse({ code: "CLINICAL_RECORD_STALE", detail: "Este prontuário foi alterado em outra janela ou dispositivo." }, 409),
     );
 
     renderInClinic(<ClinicalEncounterWorkspace encounter={encounter} />);
     await confirmSignAndFinish();
 
-    await screen.findByText("Este prontuário já foi assinado.");
-    expect(transitions).toEqual([]);
+    await screen.findByText("Este prontuário foi alterado em outra janela ou dispositivo.");
+    expect(screen.queryByText("Prontuário assinado e atendimento finalizado com sucesso.")).toBeNull();
   });
 });
 

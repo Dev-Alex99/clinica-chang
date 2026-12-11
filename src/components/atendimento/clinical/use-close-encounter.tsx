@@ -1,0 +1,163 @@
+"use client";
+
+import { useState } from "react";
+import type { ReactNode } from "react";
+import { z } from "zod";
+import { CLINICAL_DOCUMENT_TYPE_LABELS } from "@/components/recepcao/types";
+import { apiFetch } from "@/lib/client/api-fetch";
+import { clinicalDocumentListResponseSchema, UNEXPECTED_RESPONSE_MESSAGE } from "./api-schemas";
+import { CloseEncounterDialog, proposedFollowUpDays } from "./close-encounter-dialog";
+import type { CloseEncounterChoice, CloseEncounterContext } from "./close-encounter-dialog";
+import { extractApiErrorMessage } from "./types";
+import type { ClinicalRecordDto } from "./types";
+import { patientSummaryResponseSchema } from "./use-patient-summary";
+
+export const closeEncounterResponseSchema = z.object({
+  data: z.object({
+    encounter: z.object({ id: z.string(), status: z.literal("FINISHED"), version: z.number().int() }),
+    nextCalled: z
+      .object({ encounterId: z.string(), queueNumber: z.string(), patientDisplayName: z.string() })
+      .nullable(),
+  }),
+});
+
+export type CloseEncounterResultDto = z.infer<typeof closeEncounterResponseSchema>["data"];
+
+export interface UseCloseEncounterOptions {
+  readonly encounterId: string;
+  readonly patientId: string;
+  readonly specialtyFollowUpDays: number | null;
+  readonly encounterVersion: number;
+  /** Saves the draft; resolves the saved record, or `null` (the workspace already explained why). */
+  readonly saveForSignature: () => Promise<ClinicalRecordDto | null>;
+  /** The "Retorno em" of the draft's clinical form, when it has one. */
+  readonly draftFollowUpDays: () => number | null;
+  readonly onError: (message: string) => void;
+  readonly onClosed: (result: CloseEncounterResultDto, callNext: boolean) => void;
+}
+
+interface OpenDialog {
+  readonly record: ClinicalRecordDto;
+  readonly callNext: boolean;
+  readonly context: CloseEncounterContext;
+}
+
+async function getJson(url: string): Promise<{ readonly ok: boolean; readonly json: unknown }> {
+  try {
+    const response = await apiFetch(url, { method: "GET", credentials: "same-origin", cache: "no-store" });
+    return { ok: response.ok, json: await response.json().catch(() => null) };
+  } catch {
+    return { ok: false, json: null };
+  }
+}
+
+/** The encounter's issued documents and whether its primary CID already is an active problem. */
+async function loadContext(
+  options: UseCloseEncounterOptions,
+  record: ClinicalRecordDto,
+): Promise<CloseEncounterContext> {
+  const query = `encounterId=${encodeURIComponent(options.encounterId)}`;
+  const [documents, summary] = await Promise.all([
+    getJson(`/api/v1/documents?${query}`),
+    getJson(`/api/v1/patients/${encodeURIComponent(options.patientId)}/summary?${query}`),
+  ]);
+  const parsedDocuments = clinicalDocumentListResponseSchema.safeParse(documents.json);
+  const parsedSummary = patientSummaryResponseSchema.safeParse(summary.json);
+  const problems = summary.ok && parsedSummary.success ? (parsedSummary.data.data.medical?.activeProblems ?? null) : null;
+  const primaryCid = record.primaryCid10Code;
+  return {
+    primaryCid,
+    cidIsActiveProblem:
+      primaryCid === null || problems === null ? null : problems.some((problem) => problem.code === primaryCid),
+    documents:
+      documents.ok && parsedDocuments.success
+        ? parsedDocuments.data.data
+            .filter((document) => document.revokedAt === null)
+            .map((document) => document.payload.title ?? CLINICAL_DOCUMENT_TYPE_LABELS[document.documentType])
+        : null,
+    defaultFollowUpDays: proposedFollowUpDays(options.draftFollowUpDays(), options.specialtyFollowUpDays),
+    // Copy-forward provenance arrives with ticket 11; until then no section is a copy.
+    uncheckedCopiedSections: [],
+  };
+}
+
+/**
+ * "Assinar, finalizar e chamar próximo" and "Assinar e finalizar" (spec 03, D10): saves the
+ * draft, opens the one confirmation and sends `POST /api/v1/encounters/:id/close`.
+ */
+export function useCloseEncounter(options: UseCloseEncounterOptions): {
+  readonly isClosing: boolean;
+  readonly isDialogOpen: boolean;
+  readonly request: (callNext: boolean) => Promise<void>;
+  readonly dialog: ReactNode;
+} {
+  const [open, setOpen] = useState<OpenDialog | null>(null);
+  const [isPreparing, setIsPreparing] = useState(false);
+  const [isClosing, setIsClosing] = useState(false);
+
+  async function request(callNext: boolean): Promise<void> {
+    if (isPreparing || isClosing || open !== null) {
+      return;
+    }
+    setIsPreparing(true);
+    try {
+      const record = await options.saveForSignature();
+      if (record !== null) {
+        setOpen({ record, callNext, context: await loadContext(options, record) });
+      }
+    } finally {
+      setIsPreparing(false);
+    }
+  }
+
+  async function confirm(dialog: OpenDialog, choice: CloseEncounterChoice): Promise<void> {
+    setIsClosing(true);
+    try {
+      const response = await apiFetch(`/api/v1/encounters/${encodeURIComponent(options.encounterId)}/close`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          recordExpectedUpdatedAt: dialog.record.updatedAt,
+          encounterVersion: options.encounterVersion,
+          followUp: choice.followUp,
+          promotePrimaryCid: choice.promotePrimaryCid,
+          callNext: dialog.callNext,
+        }),
+      });
+      const json: unknown = await response.json().catch(() => null);
+      setOpen(null);
+      if (!response.ok) {
+        options.onError(extractApiErrorMessage(json, "Não foi possível assinar e finalizar o atendimento."));
+        return;
+      }
+      const parsed = closeEncounterResponseSchema.safeParse(json);
+      if (!parsed.success) {
+        options.onError(UNEXPECTED_RESPONSE_MESSAGE);
+        return;
+      }
+      options.onClosed(parsed.data.data, dialog.callNext);
+    } catch {
+      setOpen(null);
+      options.onError("Erro de comunicação ao assinar e finalizar o atendimento.");
+    } finally {
+      setIsClosing(false);
+    }
+  }
+
+  return {
+    isClosing: isPreparing || isClosing,
+    isDialogOpen: open !== null,
+    request,
+    dialog:
+      open === null ? null : (
+        <CloseEncounterDialog
+          context={open.context}
+          callNext={open.callNext}
+          isClosing={isClosing}
+          onCancel={() => setOpen(null)}
+          onConfirm={(choice) => void confirm(open, choice)}
+        />
+      ),
+  };
+}

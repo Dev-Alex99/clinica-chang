@@ -342,133 +342,141 @@ export async function createReferral(
   const fromProfessionalId = requireActorProfessionalId(actor);
 
   const parsed = createReferralSchema.parse(rawInput);
+  return scope.run((tx) => createReferralInTx(tx, actor, fromProfessionalId, parsed, clientMeta));
+}
 
-  return scope.run(async (tx) => {
-    const [patient] = await tx
-      .select({ id: patients.id })
-      .from(patients)
-      .where(eq(patients.id, parsed.patientId))
+/** {@link createReferral} inside the caller's transaction, e.g. the one-click close (spec 03, D10). */
+export async function createReferralInTx(
+  tx: TenantTx,
+  actor: AuthActor,
+  fromProfessionalId: string,
+  parsed: z.output<typeof createReferralSchema>,
+  clientMeta?: RequestClientMetadata,
+): Promise<InternalReferralItem> {
+  const [patient] = await tx
+    .select({ id: patients.id })
+    .from(patients)
+    .where(eq(patients.id, parsed.patientId))
+    .limit(1);
+
+  if (patient === undefined) {
+    throw new PatientNotFoundError(parsed.patientId);
+  }
+
+  let sourceEncounter: {
+    id: string;
+    patientId: string;
+    professionalId: string;
+    roomId: string;
+    status: (typeof encounters.$inferSelect)["status"];
+    version: number;
+  } | null = null;
+
+  if (parsed.sourceEncounterId !== undefined && parsed.sourceEncounterId !== null) {
+    const [foundEncounter] = await tx
+      .select({
+        id: encounters.id,
+        patientId: encounters.patientId,
+        professionalId: encounters.professionalId,
+        roomId: encounters.roomId,
+        status: encounters.status,
+        version: encounters.version,
+      })
+      .from(encounters)
+      .where(eq(encounters.id, parsed.sourceEncounterId))
       .limit(1);
 
-    if (patient === undefined) {
-      throw new PatientNotFoundError(parsed.patientId);
+    if (foundEncounter === undefined) {
+      throw new ReferralValidationError("Atendimento de origem não encontrado.");
     }
 
-    let sourceEncounter: {
-      id: string;
-      patientId: string;
-      professionalId: string;
-      roomId: string;
-      status: (typeof encounters.$inferSelect)["status"];
-      version: number;
-    } | null = null;
-
-    if (parsed.sourceEncounterId !== undefined && parsed.sourceEncounterId !== null) {
-      const [foundEncounter] = await tx
-        .select({
-          id: encounters.id,
-          patientId: encounters.patientId,
-          professionalId: encounters.professionalId,
-          roomId: encounters.roomId,
-          status: encounters.status,
-          version: encounters.version,
-        })
-        .from(encounters)
-        .where(eq(encounters.id, parsed.sourceEncounterId))
-        .limit(1);
-
-      if (foundEncounter === undefined) {
-        throw new ReferralValidationError("Atendimento de origem não encontrado.");
-      }
-
-      if (foundEncounter.patientId !== parsed.patientId) {
-        throw new ReferralValidationError(
-          "O atendimento de origem não pertence ao paciente informado.",
-        );
-      }
-
-      sourceEncounter = foundEncounter;
+    if (foundEncounter.patientId !== parsed.patientId) {
+      throw new ReferralValidationError(
+        "O atendimento de origem não pertence ao paciente informado.",
+      );
     }
 
-    if (parsed.targetSpecialtyId !== undefined && parsed.targetSpecialtyId !== null) {
-      const [specialty] = await tx
-        .select({ id: specialties.id })
-        .from(specialties)
-        .where(eq(specialties.id, parsed.targetSpecialtyId))
-        .limit(1);
+    sourceEncounter = foundEncounter;
+  }
 
-      if (specialty === undefined) {
-        throw new ReferralValidationError("Especialidade de destino não encontrada.");
-      }
+  if (parsed.targetSpecialtyId !== undefined && parsed.targetSpecialtyId !== null) {
+    const [specialty] = await tx
+      .select({ id: specialties.id })
+      .from(specialties)
+      .where(eq(specialties.id, parsed.targetSpecialtyId))
+      .limit(1);
+
+    if (specialty === undefined) {
+      throw new ReferralValidationError("Especialidade de destino não encontrada.");
     }
+  }
 
-    if (parsed.targetProfessionalId !== undefined && parsed.targetProfessionalId !== null) {
-      const [targetProf] = await tx
-        .select({ id: professionals.id })
-        .from(professionals)
-        .where(eq(professionals.id, parsed.targetProfessionalId))
-        .limit(1);
+  if (parsed.targetProfessionalId !== undefined && parsed.targetProfessionalId !== null) {
+    const [targetProf] = await tx
+      .select({ id: professionals.id })
+      .from(professionals)
+      .where(eq(professionals.id, parsed.targetProfessionalId))
+      .limit(1);
 
-      if (targetProf === undefined) {
-        throw new ReferralValidationError("Profissional de destino não encontrado.");
-      }
+    if (targetProf === undefined) {
+      throw new ReferralValidationError("Profissional de destino não encontrado.");
     }
+  }
 
-    const referralId = generateUuidV7();
-    const [created] = await tx
-      .insert(internalReferrals)
-      .values({
-        id: referralId,
-        patientId: parsed.patientId,
-        sourceEncounterId: parsed.sourceEncounterId ?? null,
-        fromProfessionalId,
-        targetSpecialtyId: parsed.targetSpecialtyId ?? null,
-        targetProfessionalId: parsed.targetProfessionalId ?? null,
-        kind: parsed.kind,
-        urgency: parsed.urgency,
-        suggestedDays: parsed.suggestedDays ?? null,
-        notes: parsed.notes ?? null,
-        status: "PENDING",
-      })
-      .returning();
+  const referralId = generateUuidV7();
+  const [created] = await tx
+    .insert(internalReferrals)
+    .values({
+      id: referralId,
+      patientId: parsed.patientId,
+      sourceEncounterId: parsed.sourceEncounterId ?? null,
+      fromProfessionalId,
+      targetSpecialtyId: parsed.targetSpecialtyId ?? null,
+      targetProfessionalId: parsed.targetProfessionalId ?? null,
+      kind: parsed.kind,
+      urgency: parsed.urgency,
+      suggestedDays: parsed.suggestedDays ?? null,
+      notes: parsed.notes ?? null,
+      status: "PENDING",
+    })
+    .returning();
 
-    if (created === undefined) {
-      throw new Error("Internal referral insert returned no row");
-    }
+  if (created === undefined) {
+    throw new Error("Internal referral insert returned no row");
+  }
 
-    await recordAuditEvent(tx, {
-      actorId: actor.userId,
-      actorRole: resolveActorRole(actor),
-      action: "INTERNAL_REFERRAL_CREATED",
-      resourceType: "internal_referral",
-      resourceId: created.id,
-      patientId: created.patientId,
-      ipAddress: clientMeta?.ipAddress ?? null,
-      userAgent: clientMeta?.userAgent ?? null,
-      metadata: {
-        kind: created.kind,
-        urgency: created.urgency,
-        sourceEncounterId: created.sourceEncounterId,
-        targetSpecialtyId: created.targetSpecialtyId,
-        targetProfessionalId: created.targetProfessionalId,
-        suggestedDays: created.suggestedDays,
-      },
-    });
-
-    if (sourceEncounter !== null) {
-      await emitQueueNotification(tx, {
-        type: "ENCOUNTER_UPDATED",
-        encounterId: sourceEncounter.id,
-        professionalId: sourceEncounter.professionalId,
-        roomId: sourceEncounter.roomId,
-        status: sourceEncounter.status,
-        version: sourceEncounter.version,
-        timestamp: new Date().toISOString(),
-      });
-    }
-
-    return loadReferralItemById(tx, created.id);
+  await recordAuditEvent(tx, {
+    actorId: actor.userId,
+    actorRole: resolveActorRole(actor),
+    action: "INTERNAL_REFERRAL_CREATED",
+    resourceType: "internal_referral",
+    resourceId: created.id,
+    patientId: created.patientId,
+    ipAddress: clientMeta?.ipAddress ?? null,
+    userAgent: clientMeta?.userAgent ?? null,
+    metadata: {
+      kind: created.kind,
+      urgency: created.urgency,
+      sourceEncounterId: created.sourceEncounterId,
+      targetSpecialtyId: created.targetSpecialtyId,
+      targetProfessionalId: created.targetProfessionalId,
+      suggestedDays: created.suggestedDays,
+    },
   });
+
+  if (sourceEncounter !== null) {
+    await emitQueueNotification(tx, {
+      type: "ENCOUNTER_UPDATED",
+      encounterId: sourceEncounter.id,
+      professionalId: sourceEncounter.professionalId,
+      roomId: sourceEncounter.roomId,
+      status: sourceEncounter.status,
+      version: sourceEncounter.version,
+      timestamp: new Date().toISOString(),
+    });
+  }
+
+  return loadReferralItemById(tx, created.id);
 }
 
 /**

@@ -14,6 +14,7 @@ function serverSpecialty(overrides: Record<string, unknown> = {}) {
     recordDomain: "MEDICAL",
     payloadSchemaKey: "ultrasound_v1",
     defaultDurationMin: 30,
+    defaultFollowUpDays: null,
     isActive: true,
     ...overrides,
   };
@@ -125,6 +126,22 @@ describe("AdminDashboardClient — specialty clinical form", () => {
         url: `/api/v1/admin/specialties/${SPECIALTY_ID}`,
         body: expect.objectContaining({ formKey: "ALERGOLOGIA" }),
       }),
+    ]);
+  });
+
+  it("sets the default return interval the one-click close proposes", async () => {
+    const mutations = fakeAdminApi();
+    const user = userEvent.setup();
+    render(<AdminDashboardClient />);
+
+    await user.click(await screen.findByRole("button", { name: "Editar especialidade Ultrassonografia" }));
+    const form = screen.getByRole("form", { name: "Editar Especialidade" });
+    await user.type(within(form).getByRole("spinbutton", { name: "Retorno padrão (dias)" }), "60");
+    await user.click(within(form).getByRole("button", { name: "Salvar" }));
+
+    await screen.findByText("Especialidade Ginecologia atualizada com sucesso.");
+    expect(mutations).toEqual([
+      expect.objectContaining({ method: "PATCH", body: expect.objectContaining({ defaultFollowUpDays: 60 }) }),
     ]);
   });
 });

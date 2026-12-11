@@ -10,23 +10,16 @@ import { auditActionTone, type AuditActionTone } from "@/lib/audit/audit-action-
 import { AUDIT_ACTION_OPTIONS, getAuditActionLabel } from "@/lib/audit/audit-actions";
 import { AUDIT_RESOURCE_TYPE_OPTIONS, getAuditResourceTypeLabel } from "@/lib/audit/audit-resource-types";
 import { apiFetch } from "@/lib/client/api-fetch";
-import { DEFAULT_MEDICAL_FORM_KEY, formKeyForPayloadSchemaKey } from "@/lib/clinical/specialty-form-key";
+import { DEFAULT_MEDICAL_FORM_KEY } from "@/lib/clinical/specialty-form-key";
 import { memberInvitationMessage } from "./member-invitation-message";
 import { PendingInvitationsPanel } from "./pending-invitations-panel";
+import { formatSpecialtyFollowUp, specialtyDtoSchema, specialtyMutationResponseSchema } from "./specialty-dto";
+import type { SpecialtyDto } from "./specialty-dto";
+import { SpecialtyEditForm } from "./specialty-edit-form";
 import { formatSpecialtyForm, SpecialtyFormFields } from "./specialty-form-fields";
 
 const BAHIA_TIMEZONE = "America/Bahia";
 const AUDIT_PAGE_SIZE = 25;
-
-const specialtyDtoSchema = z.object({
-  id: z.string().uuid(),
-  code: z.string(),
-  namePt: z.string(),
-  recordDomain: z.enum(["MEDICAL", "PSYCHOLOGY"]),
-  payloadSchemaKey: z.string(),
-  defaultDurationMin: z.number().int(),
-  isActive: z.boolean(),
-});
 
 const roomDtoSchema = z.object({
   id: z.string().uuid(),
@@ -65,7 +58,6 @@ const overviewDtoSchema = z.object({
 
 type AdminOverviewDto = z.infer<typeof overviewDtoSchema>;
 type RoomDto = z.infer<typeof roomDtoSchema>;
-type SpecialtyDto = z.infer<typeof specialtyDtoSchema>;
 type RecordDomain = SpecialtyDto["recordDomain"];
 
 const overviewResponseSchema = z.object({
@@ -74,10 +66,6 @@ const overviewResponseSchema = z.object({
 
 const toggleRoomResponseSchema = z.object({
   data: roomDtoSchema,
-});
-
-const specialtyMutationResponseSchema = z.object({
-  data: specialtyDtoSchema,
 });
 
 const auditLogItemDtoSchema = z.object({
@@ -312,12 +300,6 @@ export function AdminDashboardClient() {
   const [isCreatingSpecialty, setIsCreatingSpecialty] = useState(false);
   const [createSpecialtyError, setCreateSpecialtyError] = useState<string | null>(null);
   const [editingSpecialtyId, setEditingSpecialtyId] = useState<string | null>(null);
-  const [editSpecialtyName, setEditSpecialtyName] = useState("");
-  const [editSpecialtyDuration, setEditSpecialtyDuration] = useState("30");
-  const [editSpecialtyDomain, setEditSpecialtyDomain] = useState<RecordDomain>("MEDICAL");
-  const [editSpecialtyFormKey, setEditSpecialtyFormKey] = useState(DEFAULT_MEDICAL_FORM_KEY);
-  const [isSavingSpecialtyEdit, setIsSavingSpecialtyEdit] = useState(false);
-  const [editSpecialtyError, setEditSpecialtyError] = useState<string | null>(null);
   const [togglingSpecialtyId, setTogglingSpecialtyId] = useState<string | null>(null);
   const [specialtyFeedback, setSpecialtyFeedback] = useState<{
     readonly kind: "success" | "error";
@@ -812,101 +794,22 @@ export function AdminDashboardClient() {
 
   function openEditSpecialty(spec: SpecialtyDto): void {
     setEditingSpecialtyId(spec.id);
-    setEditSpecialtyName(spec.namePt);
-    setEditSpecialtyDuration(String(spec.defaultDurationMin));
-    setEditSpecialtyDomain(spec.recordDomain);
-    setEditSpecialtyFormKey(formKeyForPayloadSchemaKey(spec.payloadSchemaKey) ?? DEFAULT_MEDICAL_FORM_KEY);
-    setEditSpecialtyError(null);
     setSpecialtyFeedback(null);
   }
 
   function cancelEditSpecialty(): void {
     setEditingSpecialtyId(null);
-    setEditSpecialtyName("");
-    setEditSpecialtyDuration("30");
-    setEditSpecialtyDomain("MEDICAL");
-    setEditSpecialtyFormKey(DEFAULT_MEDICAL_FORM_KEY);
-    setEditSpecialtyError(null);
   }
 
-  async function handleSaveSpecialtyEdit(
-    event: FormEvent<HTMLFormElement>,
-    spec: SpecialtyDto,
-  ): Promise<void> {
-    event.preventDefault();
-    if (isSavingSpecialtyEdit) {
-      return;
-    }
-
-    const trimmedName = editSpecialtyName.trim();
-    const durationNum = Number.parseInt(editSpecialtyDuration, 10);
-
-    if (trimmedName.length < 2) {
-      setEditSpecialtyError("Informe o nome da especialidade (mínimo de 2 caracteres).");
-      return;
-    }
-    if (!Number.isInteger(durationNum) || durationNum < 5 || durationNum > 240) {
-      setEditSpecialtyError("A duração padrão deve estar entre 5 e 240 minutos.");
-      return;
-    }
-
-    setIsSavingSpecialtyEdit(true);
-    setEditSpecialtyError(null);
-    setSpecialtyFeedback(null);
-
-    try {
-      const response = await apiFetch(`/api/v1/admin/specialties/${encodeURIComponent(spec.id)}`, {
-        method: "PATCH",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: trimmedName,
-          defaultDurationMinutes: durationNum,
-          recordDomain: editSpecialtyDomain,
-          formKey: editSpecialtyDomain === "MEDICAL" ? editSpecialtyFormKey : undefined,
-        }),
-      });
-      const json: unknown = await response.json();
-
-      if (response.status === 409) {
-        setEditSpecialtyError(
-          extractApiErrorMessage(
-            json,
-            "Já existe uma especialidade cadastrada com este nome ou código.",
-          ),
-        );
-        return;
-      }
-
-      if (!response.ok) {
-        setEditSpecialtyError(
-          extractApiErrorMessage(json, "Não foi possível atualizar a especialidade."),
-        );
-        return;
-      }
-
-      const parsed = specialtyMutationResponseSchema.parse(json);
-      setOverview((prev) =>
-        prev === null
-          ? null
-          : {
-              ...prev,
-              specialties: prev.specialties.map((item) =>
-                item.id === parsed.data.id ? parsed.data : item,
-              ),
-            },
-      );
-      cancelEditSpecialty();
-      setSpecialtyFeedback({
-        kind: "success",
-        message: `Especialidade ${parsed.data.namePt} atualizada com sucesso.`,
-      });
-      void loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter);
-    } catch {
-      setEditSpecialtyError("Erro de comunicação ao atualizar a especialidade.");
-    } finally {
-      setIsSavingSpecialtyEdit(false);
-    }
+  function handleSpecialtySaved(updated: SpecialtyDto): void {
+    setOverview((prev) =>
+      prev === null
+        ? null
+        : { ...prev, specialties: prev.specialties.map((item) => (item.id === updated.id ? updated : item)) },
+    );
+    cancelEditSpecialty();
+    setSpecialtyFeedback({ kind: "success", message: `Especialidade ${updated.namePt} atualizada com sucesso.` });
+    void loadAuditLogs(auditOffset, actionFilter, resourceTypeFilter);
   }
 
   async function handleToggleSpecialtyActive(spec: SpecialtyDto): Promise<void> {
@@ -2360,76 +2263,7 @@ export function AdminDashboardClient() {
             ) : overview !== null && overview.specialties.length > 0 ? (
               overview.specialties.map((spec) =>
                 editingSpecialtyId === spec.id ? (
-                  <form
-                    key={spec.id}
-                    aria-label="Editar Especialidade"
-                    onSubmit={(event) => {
-                      void handleSaveSpecialtyEdit(event, spec);
-                    }}
-                    className="space-y-2 rounded-xl border border-[#1E7A84] bg-[#F4FAFB] p-3"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-[#263547]">
-                        Editar Especialidade
-                      </span>
-                    </div>
-
-                    {editSpecialtyError !== null && (
-                      <div
-                        role="alert"
-                        className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-900"
-                      >
-                        {editSpecialtyError}
-                      </div>
-                    )}
-
-                    <div>
-                      <label
-                        htmlFor={`editSpecialtyName-${spec.id}`}
-                        className="block text-[11px] font-semibold text-[#263547]"
-                      >
-                        Nome <span className="text-rose-600">*</span>
-                      </label>
-                      <input
-                        id={`editSpecialtyName-${spec.id}`}
-                        type="text"
-                        required
-                        minLength={2}
-                        maxLength={120}
-                        value={editSpecialtyName}
-                        onChange={(e) => setEditSpecialtyName(e.target.value)}
-                        className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]/60"
-                      />
-                    </div>
-
-                    <SpecialtyFormFields
-                      idPrefix={`editSpecialty-${spec.id}-`}
-                      duration={editSpecialtyDuration}
-                      onDurationChange={setEditSpecialtyDuration}
-                      recordDomain={editSpecialtyDomain}
-                      onRecordDomainChange={setEditSpecialtyDomain}
-                      formKey={editSpecialtyFormKey}
-                      onFormKeyChange={setEditSpecialtyFormKey}
-                    />
-
-                    <div className="flex items-center justify-end gap-2 pt-0.5">
-                      <button
-                        type="button"
-                        disabled={isSavingSpecialtyEdit}
-                        onClick={cancelEditSpecialty}
-                        className="inline-flex min-h-7 items-center rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#263547] hover:bg-slate-50 disabled:opacity-60"
-                      >
-                        Cancelar
-                      </button>
-                      <button
-                        type="submit"
-                        disabled={isSavingSpecialtyEdit}
-                        className="inline-flex min-h-7 items-center rounded-lg bg-[#263547] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#1B2735] disabled:opacity-60"
-                      >
-                        {isSavingSpecialtyEdit ? "Salvando..." : "Salvar"}
-                      </button>
-                    </div>
-                  </form>
+                  <SpecialtyEditForm key={spec.id} spec={spec} onCancel={cancelEditSpecialty} onSaved={handleSpecialtySaved} />
                 ) : (
                   <div
                     key={spec.id}
@@ -2451,7 +2285,7 @@ export function AdminDashboardClient() {
                         </span>
                       </div>
                       <p className="mt-0.5 text-[11px] tabular-nums text-slate-500">
-                        Duração padrão: {spec.defaultDurationMin} min{formatSpecialtyForm(spec)}
+                        Duração padrão: {spec.defaultDurationMin} min{formatSpecialtyForm(spec)}{formatSpecialtyFollowUp(spec)}
                       </p>
                     </div>
 

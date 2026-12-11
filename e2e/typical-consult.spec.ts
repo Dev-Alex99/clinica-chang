@@ -129,23 +129,27 @@ test("typical Clínica Geral consult: the doctor's action count from call to sig
     await expect(sidePanel.getByText("Documento emitido com sucesso e disponível em PDF.")).toBeVisible();
   });
 
-  await test.step("the doctor sends a 30-day return to reception", async () => {
-    await actions.click(doctor.getByRole("button", { name: "Encaminhar / Retorno" }));
-    const request = doctor.getByRole("dialog", { name: "Encaminhamento interno ou sugestão de retorno" });
-    await actions.click(request.getByRole("tab", { name: "Sugerir Retorno" }));
-    // 30 days is the preset already chosen; the doctor only confirms it.
-    await expect(request.getByLabel("Dias personalizados para retorno")).toHaveValue("30");
-    await actions.click(request.getByRole("button", { name: "Avisar Recepção" }));
-    await expect(doctor.getByText("Sugestão de retorno em 30 dias enviada à recepção.")).toBeVisible();
-  });
+  await test.step("the doctor signs, finishes, sends a 30-day return and calls the next patient in one step", async () => {
+    const chartUrl = doctor.url();
+    await actions.click(doctor.getByRole("button", { name: "Assinar, finalizar e chamar próximo" }));
+    const close = doctor.getByRole("dialog", { name: "Assinar, finalizar e chamar próximo" });
+    await expect(close.getByText("G44.2", { exact: true })).toBeVisible();
+    await expect(close.getByText("Receituário")).toBeVisible();
+    // Typing the days asks for the return; Enter confirms the dialog.
+    const days = close.getByRole("spinbutton", { name: "Retorno em dias" });
+    await actions.fill(days, "30");
+    await expect(close.getByRole("checkbox", { name: "Enviar sugestão à recepção" })).toBeChecked();
+    await actions.press(days, "Enter");
 
-  await test.step("the doctor signs and finishes", async () => {
-    await actions.click(doctor.getByRole("button", { name: "Assinar e finalizar" }));
-    await actions.click(doctor.getByRole("dialog").getByRole("button", { name: "Assinar e finalizar" }));
-    await expect(doctor.getByText("Atendimento finalizado com sucesso.")).toBeVisible();
+    // The home opens on the patient it called, "Iniciar Atendimento" ready for Enter.
+    await expect(doctor).toHaveURL(/\/atendimento\?chamado=/);
+    await expect(
+      doctor.getByRole("region", { name: "Atendimento Atual" }).getByRole("button", { name: "Iniciar Atendimento" }),
+    ).toBeFocused();
 
     // What was typed reached the signed record, not just the screen.
-    await doctor.reload();
+    await doctor.goto(chartUrl);
+    await expect(doctor.getByText("Prontuário Assinado", { exact: true })).toBeVisible();
     await expect(doctor.getByLabel("S — Subjetivo")).toHaveValue(/^Cefaleia tensional há 3 dias/);
     await expect(doctor.getByLabel("O — Objetivo")).toHaveValue(NORMAL_EXAM);
     await expect(doctor.getByLabel("PA Sistólica (mmHg)")).toHaveValue("128");

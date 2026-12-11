@@ -1,0 +1,184 @@
+"use client";
+
+import { useState } from "react";
+import type { FormEvent } from "react";
+import { ModalDialog } from "@/components/shared/modal-dialog";
+
+export interface CloseEncounterChoice {
+  readonly followUp: { readonly days: number } | null;
+  readonly promotePrimaryCid: boolean;
+}
+
+/** What the dialog shows about the encounter, loaded when it opens. */
+export interface CloseEncounterContext {
+  readonly primaryCid: string | null;
+  /** `null` while unknown: the "add to active problems" offer then stays hidden. */
+  readonly cidIsActiveProblem: boolean | null;
+  /** Titles of the documents issued in this encounter (not revoked); `null` when they did not load. */
+  readonly documents: readonly string[] | null;
+  /** Return proposed by default: the prontuário's "Retorno em" or the specialty's default. */
+  readonly defaultFollowUpDays: number | null;
+  /** SOAP sections copied from a previous consultation and not edited since (copy-forward, D7). */
+  readonly uncheckedCopiedSections: readonly string[];
+}
+
+export interface CloseEncounterDialogProps {
+  readonly context: CloseEncounterContext;
+  /** "Assinar, finalizar e chamar próximo" (`true`) or "Assinar e finalizar". */
+  readonly callNext: boolean;
+  readonly isClosing: boolean;
+  readonly onCancel: () => void;
+  readonly onConfirm: (choice: CloseEncounterChoice) => void;
+}
+
+const MAX_FOLLOW_UP_DAYS = 3650;
+
+/** The return interval the close proposes: the prontuário's own, else the specialty's (spec 03, D10). */
+export function proposedFollowUpDays(payloadDays: number | null | undefined, specialtyDays: number | null): number | null {
+  if (payloadDays !== null && payloadDays !== undefined && payloadDays >= 1) {
+    return payloadDays;
+  }
+  return specialtyDays;
+}
+
+function parseDays(raw: string): number | null {
+  const days = Number.parseInt(raw.trim(), 10);
+  return Number.isInteger(days) && String(days) === raw.trim() && days >= 1 && days <= MAX_FOLLOW_UP_DAYS ? days : null;
+}
+
+/**
+ * The one confirmation of "Assinar, finalizar e chamar próximo" and "Assinar e finalizar": CID,
+ * documents, the return for the reception and the active problem. `Enter` confirms.
+ */
+export function CloseEncounterDialog({ context, callNext, isClosing, onCancel, onConfirm }: CloseEncounterDialogProps) {
+  const [days, setDays] = useState(context.defaultFollowUpDays === null ? "" : String(context.defaultFollowUpDays));
+  const [sendFollowUp, setSendFollowUp] = useState(context.defaultFollowUpDays !== null);
+  const [promoteCid, setPromoteCid] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const canPromote = context.primaryCid !== null && context.cidIsActiveProblem === false;
+  const confirmLabel = callNext ? "Assinar, finalizar e chamar próximo" : "Assinar e finalizar";
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    if (isClosing) {
+      return;
+    }
+    const parsedDays = sendFollowUp ? parseDays(days) : null;
+    if (sendFollowUp && parsedDays === null) {
+      setError(`Informe o retorno em dias, de 1 a ${MAX_FOLLOW_UP_DAYS}.`);
+      return;
+    }
+    setError(null);
+    onConfirm({
+      followUp: parsedDays === null ? null : { days: parsedDays },
+      promotePrimaryCid: canPromote && promoteCid,
+    });
+  }
+
+  return (
+    <ModalDialog
+      labelledBy="close-encounter-title"
+      busy={isClosing}
+      onClose={onCancel}
+      className="max-w-lg rounded-2xl border-[#C3E7EC] p-6"
+    >
+      <form onSubmit={handleSubmit} aria-labelledby="close-encounter-title" className="space-y-4">
+        <div>
+          <h2 id="close-encounter-title" className="text-lg font-bold text-[#263547]">
+            {confirmLabel}
+          </h2>
+          <p className="mt-1 text-xs text-slate-600">
+            O prontuário assinado torna-se definitivo; correções futuras entram como adendo.
+          </p>
+        </div>
+
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm text-[#263547]">
+          <dt className="font-semibold">CID principal</dt>
+          <dd>{context.primaryCid ?? "Não informado"}</dd>
+          <dt className="font-semibold">Documentos emitidos</dt>
+          <dd>
+            {context.documents === null
+              ? "Não foi possível carregar os documentos."
+              : context.documents.length === 0
+                ? "Nenhum documento emitido."
+                : context.documents.join(", ")}
+          </dd>
+        </dl>
+
+        {context.uncheckedCopiedSections.length > 0 && (
+          <p role="note" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            Seções copiadas da consulta anterior e não revisadas: {context.uncheckedCopiedSections.join(", ")}.
+          </p>
+        )}
+
+        <fieldset className="space-y-2 rounded-xl border border-[#C3E7EC] p-3">
+          <legend className="px-1 text-xs font-semibold text-[#263547]">Retorno</legend>
+          <label className="flex items-center gap-2 text-sm text-[#263547]">
+            <input
+              type="checkbox"
+              checked={sendFollowUp}
+              onChange={(event) => setSendFollowUp(event.target.checked)}
+              className="size-4 accent-[#1E7A84]"
+            />
+            Enviar sugestão à recepção
+          </label>
+          <label className="flex items-center gap-2 text-sm text-[#263547]">
+            Retorno em
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={MAX_FOLLOW_UP_DAYS}
+              aria-label="Retorno em dias"
+              value={days}
+              onChange={(event) => {
+                // Typing a number is asking for the return; clearing it is not.
+                setDays(event.target.value);
+                setSendFollowUp(event.target.value.trim().length > 0);
+              }}
+              className="w-20 rounded-lg border border-slate-300 px-2 py-1 text-sm tabular-nums"
+            />
+            dias
+          </label>
+        </fieldset>
+
+        {canPromote && (
+          <label className="flex items-center gap-2 text-sm text-[#263547]">
+            <input
+              type="checkbox"
+              checked={promoteCid}
+              onChange={(event) => setPromoteCid(event.target.checked)}
+              className="size-4 accent-[#1E7A84]"
+            />
+            Adicionar CID {context.primaryCid} aos problemas ativos
+          </label>
+        )}
+
+        {error !== null && (
+          <p role="alert" className="text-xs font-medium text-red-800">
+            {error}
+          </p>
+        )}
+
+        <div className="flex justify-end gap-2.5">
+          <button
+            type="button"
+            disabled={isClosing}
+            onClick={onCancel}
+            className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#263547] hover:bg-slate-50 disabled:opacity-60 lg:min-h-11"
+          >
+            Revisar Rascunho
+          </button>
+          <button
+            type="submit"
+            data-autofocus
+            disabled={isClosing}
+            className="rounded-xl bg-[#1E7A84] px-4 py-2 text-sm font-semibold text-white hover:bg-[#17626A] disabled:opacity-60 lg:min-h-11"
+          >
+            {isClosing ? "Finalizando..." : confirmLabel}
+          </button>
+        </div>
+      </form>
+    </ModalDialog>
+  );
+}

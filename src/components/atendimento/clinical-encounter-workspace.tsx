@@ -35,10 +35,13 @@ import { FormMismatchNotice } from "./clinical/form-mismatch-notice";
 import { usePromoteCode } from "./clinical/promote-code";
 import { ReferralPopover, ScheduleReturnButton } from "./clinical/referral-popover";
 import { SignConfirmModal } from "./clinical/sign-confirm-modal";
-import { draftFromRecord, emptyDraft, recordPayloadFromDraft, serializeDraft } from "./clinical/soap-draft";
+import { draftFollowUpDays, draftFromRecord, emptyDraft, recordPayloadFromDraft, serializeDraft } from "./clinical/soap-draft";
 import { SoapEditor } from "./clinical/soap-editor";
 import { SpecialtySection } from "./clinical/specialty-section";
+import { proposedFollowUpDays } from "./clinical/close-encounter-dialog";
+import { useCloseEncounter } from "./clinical/use-close-encounter";
 import { appendObjectiveLine } from "./clinical/text-append";
+import { FeedbackMessage } from "./clinical/feedback-message";
 import { extractApiErrorMessage } from "./clinical/types";
 import type { ClinicalRecordDto, EncounterWorkspaceData } from "./clinical/types";
 import { useWorkspaceShortcuts } from "./clinical/workspace-shortcuts";
@@ -92,7 +95,6 @@ function EncounterWorkspace({
   const [formMismatch, setFormMismatch] = useState<string | null>(null);
   const [isSigning, setIsSigning] = useState(false);
   const [showSignConfirmModal, setShowSignConfirmModal] = useState(false);
-  const [finishAfterSign, setFinishAfterSign] = useState(false);
 
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [feedbackSuccess, setFeedbackSuccess] = useState<string | null>(null);
@@ -103,21 +105,27 @@ function EncounterWorkspace({
 
   const [isSidebarCollapsed, setSidebarCollapsed] = usePersistedFlag(SIDEBAR_COLLAPSED_KEY);
   const sidebarRef = useRef<ContextSidebarHandle | null>(null);
-  useWorkspaceShortcuts((type) => {
-    setSidebarCollapsed(false);
-    sidebarRef.current?.openDocument(type);
-  });
+  useWorkspaceShortcuts(
+    (type) => {
+      setSidebarCollapsed(false);
+      sidebarRef.current?.openDocument(type);
+    },
+    () => {
+      if (encounterStatus === "IN_PROGRESS" && canEditDraft && !isSaving && !isSigning) {
+        void closeEncounter.request(true);
+      }
+    },
+  );
 
   const [showQuickScheduleModal, setShowQuickScheduleModal] = useState(false);
-  const [quickScheduleDefaultDate, setQuickScheduleDefaultDate] = useState<string>(() =>
-    addDaysToIsoDate(getTodayBahiaDateString(), 30),
-  );
+  const [quickScheduleDefaultDate, setQuickScheduleDefaultDate] = useState<string>(getTodayBahiaDateString);
   const [quickScheduleDefaultSpecialtyId, setQuickScheduleDefaultSpecialtyId] = useState<string>(
     encounter.specialty.id,
   );
 
-  function openQuickReturnSchedule(daysOffset: number, specialtyId: string): void {
-    const safeDays = Number.isInteger(daysOffset) && daysOffset >= 1 ? daysOffset : 30;
+  /** `null` days (no return proposed anywhere) opens the agenda on today. */
+  function openQuickReturnSchedule(daysOffset: number | null, specialtyId: string): void {
+    const safeDays = daysOffset !== null && Number.isInteger(daysOffset) && daysOffset >= 1 ? daysOffset : 0;
     setQuickScheduleDefaultDate(addDaysToIsoDate(getTodayBahiaDateString(), safeDays));
     setQuickScheduleDefaultSpecialtyId(
       specialtyId.trim().length > 0 ? specialtyId : encounter.specialty.id,
@@ -273,25 +281,51 @@ function EncounterWorkspace({
     showFeedback(null, `Formulário convertido para ${MEDICAL_FORM_KEY_LABELS[formKey]}.`);
   }
 
-  /** Resolves `true` once the prontuário is signed. */
-  async function handleConfirmSign(): Promise<boolean> {
-    setIsSigning(true);
+  /** Saves the draft for a signature; `null` (with the reason shown) when it cannot be signed as is. */
+  async function saveForSignature(): Promise<ClinicalRecordDto | null> {
     showFeedback(null, null);
+    const isSaved = await saveDraft("manual", true);
+    const target = recordRef.current;
+    if (!isSaved || target === null) {
+      setFeedbackError((previous) => `${previous ?? "Não foi possível salvar o rascunho."} O prontuário não foi assinado.`);
+      return null;
+    }
+    if (autosaveRef.current?.isDirtyNow() ?? false) {
+      showFeedback("O texto mudou durante o salvamento. Revise e assine novamente.", null);
+      return null;
+    }
+    return target;
+  }
 
-    try {
-      const isSaved = await saveDraft("manual", true);
-      const target = recordRef.current;
-      if (!isSaved || target === null) {
-        setFeedbackError((previous) =>
-          `${previous ?? "Não foi possível salvar o rascunho."} O prontuário não foi assinado.`,
-        );
-        setShowSignConfirmModal(false);
-        return false;
+  const closeEncounter = useCloseEncounter({
+    encounterId: encounter.id,
+    patientId: encounter.patient.id,
+    specialtyFollowUpDays: encounter.specialty.defaultFollowUpDays,
+    encounterVersion,
+    saveForSignature,
+    draftFollowUpDays: () => draftFollowUpDays(store.getSnapshot()),
+    onError: (message) => showFeedback(message, null),
+    onClosed: (result, callNext) => {
+      if (callNext) {
+        const called = result.nextCalled;
+        router.push(called === null ? "/atendimento" : `/atendimento?chamado=${encodeURIComponent(called.encounterId)}`);
+        return;
       }
-      if (autosaveRef.current?.isDirtyNow() ?? false) {
-        showFeedback("O texto mudou durante o salvamento. Revise e assine novamente.", null);
+      setEncounterStatus(result.encounter.status);
+      setEncounterVersion(result.encounter.version);
+      void loadCurrentRecord();
+      showFeedback(null, "Prontuário assinado e atendimento finalizado com sucesso.");
+      router.refresh();
+    },
+  });
+
+  async function handleConfirmSign(): Promise<void> {
+    setIsSigning(true);
+    try {
+      const target = await saveForSignature();
+      if (target === null) {
         setShowSignConfirmModal(false);
-        return false;
+        return;
       }
 
       const response = await apiFetch(`/api/v1/clinical-records/${target.id}/sign`, {
@@ -302,33 +336,24 @@ function EncounterWorkspace({
       if (!response.ok) {
         showFeedback(extractApiErrorMessage(json, "Não foi possível assinar o prontuário."), null);
         setShowSignConfirmModal(false);
-        return false;
+        return;
       }
 
       const parsed = clinicalRecordResponseSchema.safeParse(json);
       setShowSignConfirmModal(false);
       if (!parsed.success) {
         setFeedbackError(UNEXPECTED_RESPONSE_MESSAGE);
-        return false;
+        return;
       }
       hydrateFromRecord(parsed.data.data);
       setFeedbackSuccess(
         "Prontuário assinado com sucesso. Alterações futuras podem ser registradas como adendo.",
       );
-      return true;
     } catch {
       showFeedback("Erro de comunicação ao assinar o prontuário.", null);
       setShowSignConfirmModal(false);
-      return false;
     } finally {
       setIsSigning(false);
-    }
-  }
-
-  /** "Assinar e finalizar" finishes only after the signature succeeded. */
-  async function handleConfirmSignDialog(): Promise<void> {
-    if ((await handleConfirmSign()) && finishAfterSign) {
-      await handleTransitionEncounter("FINISHED");
     }
   }
 
@@ -399,7 +424,10 @@ function EncounterWorkspace({
       >
         <ScheduleReturnButton
           onClick={() => {
-            openQuickReturnSchedule(30, encounter.specialty.id);
+            openQuickReturnSchedule(
+              proposedFollowUpDays(draftFollowUpDays(store.getSnapshot()), encounter.specialty.defaultFollowUpDays),
+              encounter.specialty.id,
+            );
           }}
         />
         <ReferralPopover
@@ -413,7 +441,7 @@ function EncounterWorkspace({
           ref={autosaveRef}
           store={store}
           enabled={canEditDraft}
-          paused={isSigning || showSignConfirmModal}
+          paused={isSigning || showSignConfirmModal || closeEncounter.isClosing || closeEncounter.isDialogOpen}
           isSaving={isSaving}
           problem={saveProblem}
           showStatus={canEditDraft}
@@ -424,14 +452,16 @@ function EncounterWorkspace({
           isSigned={isSigned}
           canEditDraft={canEditDraft}
           isSaving={isSaving}
-          isSigning={isSigning}
+          isSigning={isSigning || closeEncounter.isClosing}
           isTransitioning={isTransitioning}
           onSave={() => {
             void saveDraft("manual", true);
           }}
-          onSign={(finish) => {
-            setFinishAfterSign(finish);
+          onSign={() => {
             setShowSignConfirmModal(true);
+          }}
+          onClose={(callNext) => {
+            void closeEncounter.request(callNext);
           }}
           onStart={() => {
             void handleTransitionEncounter("IN_PROGRESS");
@@ -541,11 +571,11 @@ function EncounterWorkspace({
       {showSignConfirmModal && (
         <SignConfirmModal
           isSigning={isSigning}
-          finishAfterSign={finishAfterSign}
           onCancel={() => setShowSignConfirmModal(false)}
-          onConfirm={() => void handleConfirmSignDialog()}
+          onConfirm={() => void handleConfirmSign()}
         />
       )}
+      {closeEncounter.dialog}
       <QuickScheduleModal
         open={showQuickScheduleModal}
         onClose={() => setShowQuickScheduleModal(false)}
@@ -562,33 +592,6 @@ function EncounterWorkspace({
           );
         }}
       />
-    </div>
-  );
-}
-
-interface FeedbackMessageProps {
-  readonly tone: "error" | "success";
-  readonly message: string;
-  readonly onClose: () => void;
-}
-
-function FeedbackMessage({ tone, message, onClose }: FeedbackMessageProps) {
-  const colors =
-    tone === "error"
-      ? "border-red-300 bg-red-50 text-red-900"
-      : "border-emerald-300 bg-emerald-50 text-emerald-900";
-  return (
-    <div
-      className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-xs font-medium ${colors}`}
-    >
-      <span>{message}</span>
-      <button
-        type="button"
-        onClick={onClose}
-        className={`shrink-0 font-semibold hover:underline ${tone === "error" ? "text-red-800" : "text-emerald-800"}`}
-      >
-        Fechar
-      </button>
     </div>
   );
 }

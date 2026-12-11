@@ -98,3 +98,8 @@ export function recordPayloadFromDraft(draft: SoapDraft) {
     vitalSigns: hasAnyVitalSign(draft.vitalSigns) ? draft.vitalSigns : null,
   };
 }
+
+/** The "Retorno em (dias)" of the draft's clinical form, when it has one (Clínica Geral). */
+export function draftFollowUpDays(draft: SoapDraft): number | null {
+  return draft.specialtyPayload.specialty === "CLINICA_GERAL" ? (draft.specialtyPayload.followUpDays ?? null) : null;
+}

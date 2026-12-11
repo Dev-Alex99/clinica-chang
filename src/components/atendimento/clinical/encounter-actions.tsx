@@ -15,8 +15,10 @@ interface EncounterActionsProps {
   readonly isSigning: boolean;
   readonly isTransitioning: boolean;
   readonly onSave: () => void;
-  /** Opens the signature confirmation; `finishAfterSign` finishes the encounter once signed. */
-  readonly onSign: (finishAfterSign: boolean) => void;
+  /** Opens the signature confirmation (sign only). */
+  readonly onSign: () => void;
+  /** Opens the close confirmation: sign and finish, and with `callNext` call the next patient. */
+  readonly onClose: (callNext: boolean) => void;
   readonly onStart: () => void;
   /** Finishes an encounter whose prontuário is already signed. */
   readonly onFinish: () => void;
@@ -32,6 +34,7 @@ export function EncounterActions({
   isTransitioning,
   onSave,
   onSign,
+  onClose,
   onStart,
   onFinish,
 }: EncounterActionsProps) {
@@ -51,9 +54,7 @@ export function EncounterActions({
           <button
             type="button"
             disabled={isBusy}
-            onClick={() => {
-              onSign(false);
-            }}
+            onClick={onSign}
             className={`${HEADER_ACTION_CLASS} bg-[#1E7A84] text-white shadow-2xs hover:bg-[#17626A]`}
           >
             Assinar Prontuário
@@ -72,25 +73,42 @@ export function EncounterActions({
         </button>
       )}
 
-      {encounterStatus === "IN_PROGRESS" && (
+      {encounterStatus === "IN_PROGRESS" && isSigned && (
         <button
           type="button"
-          disabled={isTransitioning || (!isSigned && (!canEditDraft || isBusy))}
-          onClick={() => {
-            if (isSigned) {
-              onFinish();
-              return;
-            }
-            onSign(true);
-          }}
+          disabled={isTransitioning}
+          onClick={onFinish}
           className={`${HEADER_ACTION_CLASS} bg-[#263547] text-white shadow-2xs hover:bg-[#1B2735]`}
         >
-          {isTransitioning
-            ? "Finalizando..."
-            : isSigned
-              ? "Finalizar Atendimento"
-              : "Assinar e finalizar"}
+          {isTransitioning ? "Finalizando..." : "Finalizar Atendimento"}
         </button>
+      )}
+
+      {encounterStatus === "IN_PROGRESS" && !isSigned && (
+        <>
+          <button
+            type="button"
+            disabled={isTransitioning || !canEditDraft || isBusy}
+            onClick={() => {
+              onClose(false);
+            }}
+            className={`${HEADER_ACTION_CLASS} border border-[#263547] bg-white text-[#263547] hover:bg-[#E6F6F8]`}
+          >
+            Assinar e finalizar
+          </button>
+          <button
+            type="button"
+            disabled={isTransitioning || !canEditDraft || isBusy}
+            aria-keyshortcuts="Control+Shift+Enter"
+            title="Ctrl+Shift+Enter"
+            onClick={() => {
+              onClose(true);
+            }}
+            className={`${HEADER_ACTION_CLASS} bg-[#263547] text-white shadow-2xs hover:bg-[#1B2735]`}
+          >
+            Assinar, finalizar e chamar próximo
+          </button>
+        </>
       )}
     </>
   );

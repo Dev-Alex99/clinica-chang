@@ -27,7 +27,8 @@ export type ShortcutId =
   | "newPrescription"
   | "examRequest"
   | "snippetPicker"
-  | "snippetExpand";
+  | "snippetExpand"
+  | "closeAndCallNext";
 
 /**
  * One key combination. `code` is the physical key (`KeyS`, `Digit1`), so a shortcut does not
@@ -68,6 +69,7 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = [
   { id: "focusCodes", context: "WORKSPACE", chords: [{ code: "KeyD", alt: true }], keys: "Alt+D", description: "Buscar CID-10 ou CIAP-2", inFields: true },
   { id: "newPrescription", context: "WORKSPACE", chords: [{ code: "KeyR", alt: true }], keys: "Alt+R", description: "Nova receita", inFields: true },
   { id: "examRequest", context: "WORKSPACE", chords: [{ code: "KeyE", alt: true }], keys: "Alt+E", description: "Pedido de exames", inFields: true },
+  { id: "closeAndCallNext", context: "WORKSPACE", chords: [{ code: "Enter", mod: true, shift: true }], keys: "Ctrl+Shift+Enter", description: "Assinar, finalizar e chamar próximo", inFields: true },
   { id: "snippetPicker", context: "SOAP_FIELD", chords: [{ code: "Space", ctrl: true }], keys: "Ctrl+Espaço", description: "Escolher um trecho SOAP", inFields: true },
   { id: "snippetExpand", context: "SOAP_FIELD", chords: [{ code: "Tab" }], keys: ".atalho + Tab", description: "Expandir o trecho SOAP do atalho", inFields: true },
 ];

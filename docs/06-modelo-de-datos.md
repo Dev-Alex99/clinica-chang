@@ -146,6 +146,7 @@ Catálogo extensible de especialidades ofrecidas por la clínica.
 | `record_domain` | `VARCHAR(20)` | `NOT NULL CHECK (record_domain IN ('MEDICAL','PSYCHOLOGY'))` | Define si el prontuário va a `clinical_records` o a `psychology_records` |
 | `payload_schema_key` | `VARCHAR(60)` | `NOT NULL DEFAULT 'general_medicine_v1'` | Formulario clínico de la especialidad y esquema Zod de `specialty_payload`. Mapeo cerrado: `general_medicine_v1` → Clínica Geral, `allergy_immunology_v1` → Alergologia, `ultrasound_v1` → Ultrassonografia (solo `MEDICAL`); `psychology_v1` (solo `PSYCHOLOGY`). Lo garantiza `chk_specialties_payload_schema_key`. Nunca se deduce del nombre. |
 | `default_duration_min` | `SMALLINT` | `NOT NULL DEFAULT 30` | Duración estándar de la consulta en minutos |
+| `default_follow_up_days` | `SMALLINT` | `NULL`, `CHECK (default_follow_up_days BETWEEN 1 AND 3650)` | Retorno que propone "Assinar, finalizar e chamar próximo" cuando el prontuário no indica otro (spec 03, D10). `NULL`: no se propone retorno. Editable en Configurações → Especialidades. |
 | `is_active` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | Disponibilidad para agenda |
 
 #### `rooms` (*Consultórios*)

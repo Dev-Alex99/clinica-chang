@@ -8,6 +8,7 @@ import { apiFetch } from "@/lib/client/api-fetch";
 import { useQueueStream } from "@/lib/client/use-queue-stream";
 import { ConnectionNotice } from "@/components/shared/connection-notice";
 import { QueueVisitFacts } from "@/components/shared/queue-visit-facts";
+import { EmptyWaitingQueue, START_ENCOUNTER_ATTRIBUTE, useFocusCalledEncounter } from "./called-encounter-focus";
 import { QueueAlertBanner } from "./queue-alert-banner";
 import type { QueueAlert } from "./queue-alert-banner";
 import { useLatestRequest } from "@/lib/client/use-latest-request";
@@ -507,6 +508,7 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
     [encounters],
   );
 
+  useFocusCalledEncounter(calledEncounters);
   useShortcuts("HOME", {
     callNext: () => {
       const nextWaiting = waitingEncounters[0];
@@ -815,9 +817,8 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
                                 <button
                                   type="button"
                                   disabled={isBusy}
-                                  onClick={() =>
-                                    void handleTransition(encounter, "IN_PROGRESS")
-                                  }
+                                  {...{ [START_ENCOUNTER_ATTRIBUTE]: encounter.id }}
+                                  onClick={() => void handleTransition(encounter, "IN_PROGRESS")}
                                   className="inline-flex items-center justify-center rounded-xl bg-[#263547] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#1B2735] focus:outline-none focus:ring-2 focus:ring-[#1E7A84] focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60"
                                 >
                                   {isBusy ? "Atualizando..." : "Iniciar Atendimento"}
@@ -1036,14 +1037,7 @@ export function DoctorQueueClient({ actor }: DoctorQueueClientProps) {
             </div>
 
             {waitingEncounters.length === 0 ? (
-              <div className="rounded-2xl border border-[#C3E7EC]/80 bg-white p-8 text-center shadow-xs">
-                <p className="text-sm font-semibold text-[#263547]">
-                  Nenhum paciente aguardando no momento.
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  Você será notificado assim que a recepção encaminhar o próximo.
-                </p>
-              </div>
+              <EmptyWaitingQueue />
             ) : (
               <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white shadow-xs">
                 {waitingEncounters.map((encounter, index) => {

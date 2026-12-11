@@ -17,10 +17,13 @@ function focusSoap(field: SoapTextField): void {
 }
 
 /**
- * The clinical workspace shortcuts of the map (spec 03, D11): S/O/A/P, vital signs, CID and
- * the documents. `Ctrl+S` is bound by the draft autosave.
+ * The clinical workspace shortcuts of the map (spec 03, D11): S/O/A/P, vital signs, CID, the
+ * documents and "Assinar, finalizar e chamar próximo". `Ctrl+S` is bound by the draft autosave.
  */
-export function useWorkspaceShortcuts(onOpenDocument: (type: MedicalDocumentType) => void): void {
+export function useWorkspaceShortcuts(
+  onOpenDocument: (type: MedicalDocumentType) => void,
+  onCloseAndCallNext: () => void,
+): void {
   useShortcuts("WORKSPACE", {
     focusSubjective: () => focusSoap("subjective"),
     focusObjective: () => focusSoap("objective"),
@@ -34,5 +37,6 @@ export function useWorkspaceShortcuts(onOpenDocument: (type: MedicalDocumentType
     },
     newPrescription: () => onOpenDocument("PRESCRIPTION"),
     examRequest: () => onOpenDocument("EXAM_REQUEST"),
+    closeAndCallNext: onCloseAndCallNext,
   });
 }

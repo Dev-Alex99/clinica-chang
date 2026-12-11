@@ -76,6 +76,7 @@ export async function createSpecialty(
           recordDomain,
           payloadSchemaKey: payloadSchemaKeyFor(recordDomain, parsed.formKey),
           defaultDurationMin: parsed.defaultDurationMinutes,
+          defaultFollowUpDays: parsed.defaultFollowUpDays,
           isActive: true,
         })
         .returning();
@@ -97,6 +98,7 @@ export async function createSpecialty(
           recordDomain: created.recordDomain,
           payloadSchemaKey: created.payloadSchemaKey,
           defaultDurationMin: created.defaultDurationMin,
+          defaultFollowUpDays: created.defaultFollowUpDays,
         },
       });
 
@@ -114,7 +116,7 @@ export async function createSpecialty(
 }
 
 /**
- * Updates one of the clinic's specialties (`name`, `defaultDurationMinutes`, `isActive`,
+ * Updates one of the clinic's specialties (`name`, `defaultDurationMinutes`, `defaultFollowUpDays`, `isActive`,
  * `recordDomain`, `formKey`) with duplicate protection within the clinic (409) and fail-closed
  * `SPECIALTY_UPDATED` audit. Strictly `ADMIN`-only. A specialty of another clinic is not found.
  */
@@ -151,6 +153,7 @@ export async function updateSpecialty(
         updatedAt: Date;
         namePt?: string;
         defaultDurationMin?: number;
+        defaultFollowUpDays?: number | null;
         isActive?: boolean;
         recordDomain?: RecordDomain;
         payloadSchemaKey?: string;
@@ -163,6 +166,10 @@ export async function updateSpecialty(
       if (parsed.defaultDurationMinutes !== undefined) {
         updateValues.defaultDurationMin = parsed.defaultDurationMinutes;
         updatedFields.push("defaultDurationMinutes");
+      }
+      if (parsed.defaultFollowUpDays !== undefined) {
+        updateValues.defaultFollowUpDays = parsed.defaultFollowUpDays;
+        updatedFields.push("defaultFollowUpDays");
       }
       if (parsed.isActive !== undefined) {
         updateValues.isActive = parsed.isActive;
@@ -204,6 +211,7 @@ export async function updateSpecialty(
           updatedFields,
           isActive: updated.isActive,
           defaultDurationMin: updated.defaultDurationMin,
+          defaultFollowUpDays: updated.defaultFollowUpDays,
           recordDomain: updated.recordDomain,
           payloadSchemaKey: updated.payloadSchemaKey,
         },
