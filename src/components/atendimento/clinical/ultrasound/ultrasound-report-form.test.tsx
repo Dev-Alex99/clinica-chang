@@ -138,6 +138,9 @@ describe("generic ultrasound report renderer (spec 04, D8)", () => {
 
     expect(within(grade()).getByRole("status").textContent).toBe("Proposta: informe as medidas e achados usados pelos critérios.");
     await user.type(screen.getByRole("textbox", { name: "ACI direita — VPS (cm/s)" }), "300");
+    // A velocity alone proposes nothing: the 50–69% and ≥ 70% grades need a visible plaque (review N22).
+    expect(within(grade()).getByRole("status").textContent).toBe("Proposta: informe as medidas e achados usados pelos critérios.");
+    await user.selectOptions(screen.getByRole("combobox", { name: "ACI direita — placa ou espessamento intimal visível" }), "PRESENT");
     expect(within(grade()).getByRole("status").textContent).toBe("Proposta pelos critérios: Estenose ≥ 70%, sem suboclusão");
     const category = within(grade()).getByRole("combobox", { name: "Categoria — Grau de estenose da ACI direita (critérios SRU 2003)" });
     expect(category).toHaveProperty("value", "GE70");

@@ -8,8 +8,8 @@ if (score?.kind !== "points") throw new Error("fixture has a points classificati
 
 describe("points classification: proposed category from the answers", () => {
   it.each([
-    ["cystic, no foci", { composition: ["CYSTIC"] }, 0, "L1"],
-    ["solid, no foci", { composition: ["SOLID"] }, 2, "L2"],
+    ["cystic, no foci", { composition: ["CYSTIC"], foci: ["NONE"] }, 0, "L1"],
+    ["solid, no foci", { composition: ["SOLID"], foci: ["NONE"] }, 2, "L2"],
     ["cystic with macrocalcifications", { composition: ["CYSTIC"], foci: ["MACRO"] }, 1, "L1"],
     ["solid with punctate foci", { composition: ["SOLID"], foci: ["PUNCTATE"] }, 5, "L3"],
     ["solid with both kinds of foci (points add up)", { composition: ["SOLID"], foci: ["MACRO", "PUNCTATE"] }, 6, "L3"],
@@ -19,6 +19,10 @@ describe("points classification: proposed category from the answers", () => {
 
   it("proposes nothing while a single-choice descriptor is unanswered", () => {
     expect(proposeCategory(score, { foci: ["MACRO"] })).toEqual({ status: "INCOMPLETE", missingDescriptorIds: ["composition"] });
+  });
+
+  it("proposes nothing while a multiple-choice descriptor is unanswered: its 'none' must be chosen (review N21)", () => {
+    expect(proposeCategory(score, { composition: ["SOLID"] })).toEqual({ status: "INCOMPLETE", missingDescriptorIds: ["foci"] });
   });
 
   describe("an option that ends the scoring (ACR TI-RADS spongiform)", () => {
@@ -48,7 +52,7 @@ describe("points classification: proposed category from the answers", () => {
     });
 
     it("still waits for the other descriptors while the cut-off option is not chosen", () => {
-      expect(proposeCategory(withCutoff, { composition: ["SOLID"] })).toEqual({ status: "INCOMPLETE", missingDescriptorIds: ["margin"] });
+      expect(proposeCategory(withCutoff, { composition: ["SOLID"] })).toEqual({ status: "INCOMPLETE", missingDescriptorIds: ["margin", "foci"] });
     });
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ultrasoundExamDefinition } from "../exam-catalog";
-import { withCategory, withFollowedProposals, withMeasurement } from "../report-edits";
+import { withCategory, withCodedValue, withFollowedProposals, withMeasurement } from "../report-edits";
 import {
   classificationProposal,
   classificationValue,
@@ -100,15 +100,21 @@ describe("Doppler de carótidas e vertebrais v1", () => {
         null,
       );
 
+    const PLAQUE = { right_ica_plaque: "PRESENT" };
+
     it.each([
-      ["PSV 300 cm/s", { right_ica_psv: 300 }, {}, "GE70"],
-      ["PSV 230.1 cm/s (above 230)", { right_ica_psv: 230.1 }, {}, "GE70"],
-      ["PSV 230 cm/s (upper bound of 50–69%)", { right_ica_psv: 230 }, {}, "50-69"],
-      ["PSV 125 cm/s (lower bound of 50–69%)", { right_ica_psv: 125 }, {}, "50-69"],
+      ["PSV 300 cm/s with plaque", { right_ica_psv: 300 }, PLAQUE, "GE70"],
+      ["PSV 230.1 cm/s (above 230) with plaque", { right_ica_psv: 230.1 }, PLAQUE, "GE70"],
+      ["PSV 230 cm/s (upper bound of 50–69%) with plaque", { right_ica_psv: 230 }, PLAQUE, "50-69"],
+      ["PSV 125 cm/s (lower bound of 50–69%) with plaque", { right_ica_psv: 125 }, PLAQUE, "50-69"],
+      // SRU 2003 grades 50–69% and ≥ 70% need a visible plaque (review N22).
+      ["PSV 300 cm/s without plaque", { right_ica_psv: 300 }, { right_ica_plaque: "ABSENT" }, null],
+      ["PSV 150 cm/s without plaque", { right_ica_psv: 150 }, { right_ica_plaque: "ABSENT" }, null],
+      ["PSV 300 cm/s, plaque not answered", { right_ica_psv: 300 }, {}, null],
       ["PSV 100 cm/s with plaque", { right_ica_psv: 100 }, { right_ica_plaque: "PRESENT" }, "LT50"],
       ["PSV 100 cm/s without plaque", { right_ica_psv: 100 }, { right_ica_plaque: "ABSENT" }, "NORMAL"],
       ["no detectable flow, no velocity typed", {}, { right_ica_flow: "ABSENT" }, "OCCLUSION"],
-      ["the left side's velocity only", { left_ica_psv: 300 }, {}, null],
+      ["the left side's velocity only", { left_ica_psv: 300 }, { left_ica_plaque: "PRESENT" }, null],
       ["PSV 100 cm/s, plaque not answered", { right_ica_psv: 100 }, {}, null],
     ])("%s → %s", (_name, measurements, coded, category) => {
       const result = proposal(measurements, coded);
@@ -116,7 +122,7 @@ describe("Doppler de carótidas e vertebrais v1", () => {
     });
 
     it("keeps following the values until the doctor chooses another grade", () => {
-      const start = reportWith({});
+      const start = withCodedValue(reportWith({}), "right_ica_plaque", null, "PRESENT");
       const severe = withFollowedProposals(DEFINITION, start, withMeasurement(start, "right_ica_psv", null, 300));
       expect(classificationValue(severe, "right_ica_stenosis", null)?.category).toBe("GE70");
 

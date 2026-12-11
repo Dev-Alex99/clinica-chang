@@ -186,13 +186,6 @@ export function isVisibleFor(visibility: Visibility | undefined, patient: FormPa
   return visibility.sex === undefined || visibility.sex === patient.sex;
 }
 
-/** Every top-level field of a definition with its section's visibility (repeatable sub-fields stay nested). */
-export function definitionFields(
-  definition: FormDefinition,
-): ReadonlyArray<{ readonly field: FormField; readonly section: FormSection }> {
-  return definition.sections.flatMap((section) => section.fields.map((field) => ({ field, section })));
-}
-
 /** Every field, repeatable sub-fields included, depth first. */
 export function allFields(fields: readonly FormField[]): FormField[] {
   return fields.flatMap((field) => (field.kind === "repeatable" ? [field, ...allFields(field.fields)] : [field]));

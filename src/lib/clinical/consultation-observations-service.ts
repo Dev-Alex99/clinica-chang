@@ -8,6 +8,7 @@ import type { PatientChart } from "./chart-access";
 import { consultationObservations } from "./consultation-observations";
 import type { ObservationProjection, ProjectedRecord, ProjectedValue } from "./consultation-observations";
 import { observationKey, sameObservationValue, selectCurrentObservationValues } from "./forms/form-history-service";
+import { interpretObservation } from "./lab-result-interpretation";
 import { isVitalSignCode } from "./vital-sign-codes";
 
 /** The prontuário being signed whose values become observations. */
@@ -72,7 +73,7 @@ export async function recordConsultationObservations(
 
 /**
  * Writes the projected values of a prontuário as CONSULTATION observations, with the unit of their
- * code. A `HISTORY` value (spec 04, OD5) the doctor left as the draft was prefilled (`historyBase`,
+ * code and, for a coded answer, the interpretation its catalogue normal mark gives. A `HISTORY` value (spec 04, OD5) the doctor left as the draft was prefilled (`historyBase`,
  * review I4) or equal to the patient's current one is already recorded and writes nothing: a stale
  * prefill never reverts a value recorded after the draft was opened. Under the patient's lock
  * (level 5) two signatures cannot both write it.
@@ -95,7 +96,12 @@ export async function writeObservationProjections(
   const catalog = new Map(
     (
       await tx
-        .select({ code: observationCodes.code, category: observationCodes.category, ucum: observationCodes.ucum })
+        .select({
+          code: observationCodes.code,
+          category: observationCodes.category,
+          ucum: observationCodes.ucum,
+          answers: observationCodes.answers,
+        })
         .from(observationCodes)
         .where(inArray(observationCodes.code, [...new Set(projections.map((projection) => projection.code))]))
     ).map((row) => [row.code, row] as const),
@@ -128,7 +134,8 @@ export async function writeObservationProjections(
   }
   await tx.insert(observations).values(
     toWrite.map((projection) => {
-      const { category, ucum } = entryOf(projection.code);
+      const { category, ucum, answers } = entryOf(projection.code);
+      const valueCode = "valueCode" in projection ? projection.valueCode : null;
       return {
         patientId: chart.patientId,
         encounterId: record.encounterId,
@@ -136,10 +143,15 @@ export async function writeObservationProjections(
         code: projection.code,
         value: "value" in projection ? projection.value : null,
         valueText: "valueText" in projection ? projection.valueText : null,
-        valueCode: "valueCode" in projection ? projection.valueCode : null,
+        valueCode,
         valueDate: "valueDate" in projection ? projection.valueDate : null,
         unit: ucum ?? "",
         qualifier: projection.qualifier,
+        // A coded answer reads by its catalogue normal mark (USG findings, review N26); none: null.
+        interpretation:
+          valueCode === null
+            ? null
+            : interpretObservation({ valueType: "CODED", value: null, valueCode, referenceLow: null, referenceHigh: null, answers, decimals: null }),
         measuredAt,
         effectiveDatePrecision: category === "HISTORY" ? ("DAY" as const) : ("INSTANT" as const),
         source: "CONSULTATION" as const,

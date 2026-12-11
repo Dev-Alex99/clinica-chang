@@ -21,6 +21,8 @@ interface ScreeningRule {
   readonly minAgeYears: number;
   readonly maxAgeYears: number;
   readonly intervalYears: number;
+  /** When the interval starts to apply, if not from the first exam (pt-BR, after the interval). */
+  readonly intervalConditionPt: string | null;
   readonly source: string;
 }
 
@@ -35,6 +37,9 @@ export const GYNECOLOGY_SCREENING_RULES: readonly ScreeningRule[] = [
     minAgeYears: 25,
     maxAgeYears: 64,
     intervalYears: 3,
+    // INCA: the first two exams one year apart; every 3 years once both are normal (review N23).
+    // The form records only the last exam, so the reminder states the condition for the doctor.
+    intervalConditionPt: "após os dois primeiros com intervalo de 1 ano e normais",
     source: "INCA, Diretrizes Brasileiras para o Rastreamento do Câncer do Colo do Útero, 2ª ed. (2016)",
   },
   {
@@ -47,6 +52,7 @@ export const GYNECOLOGY_SCREENING_RULES: readonly ScreeningRule[] = [
     minAgeYears: 50,
     maxAgeYears: 74,
     intervalYears: 2,
+    intervalConditionPt: null,
     source: "INCA, Diretrizes para a Detecção Precoce do Câncer de Mama (2015); Ministério da Saúde (2025), 50 a 74 anos",
   },
 ];
@@ -97,7 +103,8 @@ export function overdueScreenings(
     if (ageYears < rule.minAgeYears || ageYears > rule.maxAgeYears) {
       return [];
     }
-    const recommendation = `${rule.recommendedPt} a cada ${rule.intervalYears} anos (${rule.minAgeYears} a ${rule.maxAgeYears} anos).`;
+    const condition = rule.intervalConditionPt === null ? "" : `, ${rule.intervalConditionPt}`;
+    const recommendation = `${rule.recommendedPt} a cada ${rule.intervalYears} anos${condition} (${rule.minAgeYears} a ${rule.maxAgeYears} anos).`;
     const last = values[rule.lastDateField];
     if (typeof last !== "string") {
       return [{ screening: rule.screening, reason: "NEVER", messagePt: `${rule.namePt} sem registro: ${recommendation}` }];

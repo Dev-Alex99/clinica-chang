@@ -9,6 +9,8 @@ import type { ObservationCodeAnswer, ObservationCodeSeed, ObservationReferenceRa
  * default reference range below. The defaults are adult (≥ 18 years) ranges only: a child gets no
  * default and the doctor types the lab's own range. They are conservative, widely printed adult
  * intervals; each lab prints its own, which the doctor can type over (the row keeps that snapshot).
+ * A bound is the last normal value at the code's `decimals` (`interpretObservation`): "< 5,7" is
+ * stored as 5,6 with one decimal, "> 40" as 41 with none (review N19).
  * Sources:
  * - Glicemia de jejum < 100 mg/dL e HbA1c < 5,7%: Diretriz da Sociedade Brasileira de Diabetes 2023.
  * - Colesterol total < 190, HDL > 40, triglicerídeos < 150 mg/dL (jejum), LDL < 130 mg/dL (baixo
@@ -140,7 +142,7 @@ export const LAB_OBSERVATION_CODES: readonly ObservationCodeSeed[] = [
   quantity({ code: "HBA1C", loinc: "4548-4", displayPt: "Hemoglobina glicada (HbA1c)", ucum: "%", decimals: 1, plausible: [2, 25], ranges: both(null, 5.6) }),
   // Perfil lipídico
   quantity({ code: "CHOLESTEROL_TOTAL", loinc: "2093-3", displayPt: "Colesterol total", ucum: "mg/dL", decimals: 0, plausible: [20, 1500], ranges: both(null, 189, "Desejável: < 190 mg/dL") }),
-  quantity({ code: "HDL", loinc: "2085-9", displayPt: "HDL-colesterol", ucum: "mg/dL", decimals: 0, plausible: [2, 250], ranges: both(40, null, "Desejável: > 40 mg/dL") }),
+  quantity({ code: "HDL", loinc: "2085-9", displayPt: "HDL-colesterol", ucum: "mg/dL", decimals: 0, plausible: [2, 250], ranges: both(41, null, "Desejável: > 40 mg/dL") }),
   quantity({ code: "LDL", loinc: "13457-7", displayPt: "LDL-colesterol", ucum: "mg/dL", decimals: 0, plausible: [1, 1000], ranges: both(null, 129, "Baixo risco: < 130 mg/dL; meta conforme o risco") }),
   quantity({ code: "TRIGLYCERIDES", loinc: "2571-8", displayPt: "Triglicerídeos", ucum: "mg/dL", decimals: 0, plausible: [5, 10000], ranges: both(null, 149, "Jejum: < 150 mg/dL; sem jejum: < 175 mg/dL") }),
   // Função renal e eletrólitos
@@ -162,7 +164,7 @@ export const LAB_OBSERVATION_CODES: readonly ObservationCodeSeed[] = [
   quantity({ code: "FREE_T4", loinc: "3024-7", displayPt: "T4 livre", ucum: "ng/dL", decimals: 2, plausible: [0, 10], ranges: both(0.9, 1.7) }),
   // Ferro, vitaminas, inflamação e alergia
   quantity({ code: "FERRITIN", loinc: "2276-4", displayPt: "Ferritina", ucum: "ng/mL", decimals: 0, plausible: [0, 99999], ranges: bySex([30, 400], [15, 150]) }),
-  quantity({ code: "VITAMIN_D_25OH", loinc: "1989-3", displayPt: "25-OH-vitamina D", ucum: "ng/mL", decimals: 1, plausible: [1, 300], ranges: both(20, 100, "> 20 ng/mL (população geral); 30–60 ng/mL em grupos de risco") }),
+  quantity({ code: "VITAMIN_D_25OH", loinc: "1989-3", displayPt: "25-OH-vitamina D", ucum: "ng/mL", decimals: 1, plausible: [1, 300], ranges: both(20.1, 100, "> 20 ng/mL (população geral); 30–60 ng/mL em grupos de risco") }),
   quantity({ code: "VITAMIN_B12", loinc: "2132-9", displayPt: "Vitamina B12", ucum: "pg/mL", decimals: 0, plausible: [10, 20000], ranges: both(200, 900) }),
   quantity({ code: "CRP", loinc: "1988-5", displayPt: "Proteína C reativa", ucum: "mg/L", decimals: 1, plausible: [0, 1000], ranges: both(null, 5) }),
   quantity({ code: "IGE_TOTAL", loinc: "19113-0", displayPt: "IgE total", ucum: "k[IU]/L", decimals: 0, plausible: [0, 50000], ranges: both(null, 100) }),

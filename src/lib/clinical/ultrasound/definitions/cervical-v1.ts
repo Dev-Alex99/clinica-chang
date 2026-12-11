@@ -1,32 +1,16 @@
 import type { UltrasoundExamDefinition } from "../exam-definition";
+import { LYMPH_NODE_GROUP, LYMPH_NODE_SOLBIATI_FORMULA, lymphNodeMeasurements } from "./lymph-nodes";
 
 /**
  * Ultrassonografia Cervical, v1 (ticket 15): salivary glands, cervical lymph nodes and soft
- * tissues of the neck; the thyroid has its own exam. Up to ten lymph nodes, each with its long and
- * short axes (cm), stored per node, and its long/short axis ratio (Solbiati index, dimensionless;
- * ≥ 2 favours a benign, elongated node; < 2 a round one to clarify), computed per node.
+ * tissues of the neck; the thyroid has its own exam. Up to ten lymph nodes with their axes and
+ * Solbiati index (`lymph-nodes.ts`).
  *
  * Sources: AIUM Practice Parameter for the Performance of an Ultrasound Examination of the Head and
  * Neck; Solbiati L. et al., Radiology 1992 (L/S ratio); Rumack & Levine, Diagnostic Ultrasound,
  * 5th ed. (short axis usually < 1 cm; level II up to 1.0–1.2 cm). PENDING CLINICAL VALIDATION
  * (Dra. Adalfa): phrases, ranges and the cut-offs quoted in the phrases.
  */
-
-function lymphNodeAxis(id: "long" | "short", labelPt: string, codeLabelPt: string) {
-  return {
-    id: `lymph_node_${id}_axis`,
-    labelPt,
-    codeDisplayPt: `Linfonodo cervical — ${codeLabelPt}`,
-    observationCode: `USG_LYMPH_NODE_${id.toUpperCase()}_AXIS`,
-    ucum: "cm",
-    decimals: 1,
-    minPlausible: 0.1,
-    maxPlausible: 10,
-    qualifierPt: null,
-    regionId: "lymph_nodes",
-    groupId: "lymph_node",
-  };
-}
 
 export const CERVICAL_V1: UltrasoundExamDefinition = {
   key: "cervical",
@@ -72,28 +56,9 @@ export const CERVICAL_V1: UltrasoundExamDefinition = {
       ],
     },
   ],
-  groups: [{ id: "lymph_node", itemLabelPt: "Linfonodo", maxItems: 10 }],
-  measurements: [
-    lymphNodeAxis("long", "Eixo longitudinal", "eixo longitudinal"),
-    lymphNodeAxis("short", "Eixo transverso", "eixo transverso"),
-  ],
-  formulas: [
-    {
-      id: "lymph_node_solbiati",
-      labelPt: "Índice de Solbiati (eixo longitudinal / transverso)",
-      ucum: "1",
-      expression: {
-        op: "round",
-        decimals: 1,
-        arg: {
-          op: "quotient",
-          left: { op: "measurement", id: "lymph_node_long_axis" },
-          right: { op: "measurement", id: "lymph_node_short_axis" },
-        },
-      },
-      groupId: "lymph_node",
-    },
-  ],
+  groups: [LYMPH_NODE_GROUP],
+  measurements: lymphNodeMeasurements("lymph_nodes"),
+  formulas: [LYMPH_NODE_SOLBIATI_FORMULA],
   calculators: [],
   classifications: [],
 };
