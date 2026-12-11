@@ -4,6 +4,9 @@ import { DOPPLER_ARTERIAL_LOWER_LIMBS_V1 } from "./definitions/doppler-arterial-
 import { DOPPLER_CAROTID_VERTEBRAL_V1 } from "./definitions/doppler-carotid-vertebral-v1";
 import { DOPPLER_VENOUS_LOWER_LIMBS_V1 } from "./definitions/doppler-venous-lower-limbs-v1";
 import { OBSTETRIC_V1 } from "./definitions/obstetric-v1";
+import { OBSTETRIC_V2 } from "./definitions/obstetric-v2";
+import { OBSTETRIC_FIRST_TRIMESTER_V1 } from "./definitions/obstetric-first-trimester-v1";
+import { OBSTETRIC_MORPHOLOGY_V1 } from "./definitions/obstetric-morphology-v1";
 import { THYROID_V1 } from "./definitions/thyroid-v1";
 import { ultrasoundExamDefinitionSchema } from "./exam-definition";
 import type { UltrasoundExamDefinition } from "./exam-definition";
@@ -22,6 +25,9 @@ export const SHIPPED_ULTRASOUND_EXAM_DEFINITIONS: readonly UltrasoundExamDefinit
   DOPPLER_VENOUS_LOWER_LIMBS_V1,
   DOPPLER_ARTERIAL_LOWER_LIMBS_V1,
   DOPPLER_CAROTID_VERTEBRAL_V1,
+  OBSTETRIC_FIRST_TRIMESTER_V1,
+  OBSTETRIC_V2,
+  OBSTETRIC_MORPHOLOGY_V1,
 ];
 
 /** The exam type a new report starts with; the doctor picks another before writing. */
