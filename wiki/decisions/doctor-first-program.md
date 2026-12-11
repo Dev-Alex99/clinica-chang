@@ -119,6 +119,30 @@
 - A `code-review medium` found 1 important, 3 medium, 5 low and 5 nit findings, all fixed except one that needed no change. `pnpm verify` passed (1564 tests) and so did `pnpm test:e2e`.
 - Open follow-up: the advisory-lock key in `booking-guards.ts:124` is just the professional id, with no namespace. That predates env/01.
 
+### 2026-12-11 — Platform name CuraDesk and the `develop`/`production` branch model (env/02, `clinica-chang@97040ba`)
+- On 2026-12-11, Alejandro decided that the multi-clinic platform is named **CuraDesk**. Clínica Chang is one clinic (tenant) on it, never the platform's name. As of `clinica-chang@97040ba`, `PLATFORM_NAME` defaults to "CuraDesk" and text that names the platform uses `getPlatformName()`. The repo, npm package and tables keep their names.
+- On 2026-12-11, Alejandro replaced the program/integration branches with two long-lived branches: work happens on `develop`, and deploying is merging `develop` into `production`, which replaces `main`. Feature branches start from `develop` and merge back into it. As of `clinica-chang@97040ba`, CI runs on pushes and pull requests to both, and the hooks that `pnpm setup:git` installs refuse a direct commit on `production`, a merge into it of anything not in `develop`, and a push to it that is not a fast-forward of `develop` commits or merges of `develop`. This supersedes the `program/doctor-first` and `integ/<nn>-<slug>` branches of the 2026-12-10 decisions.
+
+### 2026-12-11 — Spec 04 decisions (`clinica-chang@97040ba`)
+- On 2026-12-11, Alejandro approved all ten recommendations of the spec 04 open decisions (OD1–OD10, structured clinical data) as written, with two refinements. The spec was studied on `develop` at `clinica-chang@df3e4b9` and re-checked at `clinica-chang@97040ba`. Spec and tickets live in `.scratch/04-structured-data/` (local, gitignored).
+  - **OD1:** basic Pediatria and Ginecologia/Obstetrícia forms, Pediatria first. Full pré-natal is out.
+  - **OD2:** the full DATASUS CID-10 (categories and subcategories); relying on the DATASUS/WHO attribution is acceptable for CuraDesk. CIAP-2 unchanged; its commercial licence is still unconfirmed.
+  - **OD3:** an in-house observation code catalogue with readable keys and a LOINC column where one exists.
+  - **OD4:** forms are versioned definitions in the repo. There is no form builder in `/admin`.
+  - **OD5:** stable history (birth, gyneco-obstetric) is stored as `HISTORY` observations, prefilled in each consult; signing writes only what changed.
+  - **OD6:** "Evolução" charts every numeric code with a sparkline, reference band and table, in an in-house SVG component with no chart library. The only overlay is systolic/diastolic BP.
+  - **OD7:** WHO growth curves with percentile, Z-score and corrected age. The WHO permission is to be verified or requested before CuraDesk is sold.
+  - **OD8 (refined):** prick test 2.0, longitudinal immunotherapy and the anaphylaxis action plan. The doctor gives the injections, so there is no nursing role and the immunotherapy flow is doctor-only. This confirms the 2026-12-10 "no nursing role" decision of spec 03. The 30-minute observation timer follows the doctor outside the patient's workspace (professional home and queue).
+  - **OD9 (refined):** the clinic does no ultrasound yet, but the platform must support every exam type. USG exam types are pure data (regions, measurements, declarative formulas, registered calculators, classifications), the engine is generic, and adding a type needs no code beyond its definition. A broad starter catalogue ships: abdominal, renal and urinary tract, pelvic and transvaginal, prostate, scrotal, soft tissue, cervical, thyroid with TI-RADS, breast with BI-RADS, adnexa with O-RADS, obstetric 1st and 2nd/3rd trimester, morphological, and venous, arterial and carotid Doppler. The engine comes before catalogue breadth. Chosen images go into the report PDF.
+  - **OD10:** lab values are entered manually now, by the doctor only, from about 40 analytes. The secretary does not type values.
+- On 2026-12-11, the chief of staff split spec 04 into 20 local tickets. The observations migration (D2) is ticket 01. Planned dependency waves:
+  1. 01 observations, 02 full CID-10, 03 WHO calculators and 04 obstetric calculators, all in parallel.
+  2. 05 (versioned payload and observation projection, a prefactor) and 06 ("Evolução").
+  3. 07 form engine with Clínica Geral v2, 08 lab results, 11 prick 2.0, 12 immunotherapy and 14 USG report engine.
+  4. 09 Pediatria, 10 Gineco, 13 anaphylaxis plan, the USG catalogue tickets 15–18, and 19 report images.
+  5. 20 is the acceptance gate.
+- Tickets 03, 04, 08, 09, 10, 11, 12, 13, 14, 15, 16, 17 and 18 carry clinical rules marked "pending clinical validation (Dra. Adalfa)": growth curves and corrected age, obstetric formulas, analyte reference ranges, developmental milestones, screening intervals, the prick threshold, immunotherapy schedules and observation time, the anaphylaxis plan content, and the USG phrases, ranges and classification criteria.
+
 ## Related Pages
 - [Spec 03 Deploy Checklist](./spec-03-deploy-checklist.md)
 - [Wiki Index](../index.md)
