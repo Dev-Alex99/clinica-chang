@@ -241,8 +241,8 @@ export async function createClinicalDocument(
  *
  * RBAC:
  * - `PSYCHOLOGY_DECLARATION`: strictly owner `PSYCHOLOGIST` (active CRP) only.
- * - Medical documents: issuing professional (`DOCTOR`/`PSYCHOLOGIST` matching
- *   `professionalId`) or any `DOCTOR` with active CRM.
+ * - Medical documents: a `DOCTOR` with active CRM, through the patient's chart (review N4: an
+ *   issuer acting without an active CRM has no chart to revoke it through, so is refused).
  * - `SECRETARY` and `ADMIN`-only actors are ALWAYS denied (403 + `ACCESS_DENIED`).
  */
 export async function revokeClinicalDocument(
@@ -263,10 +263,7 @@ export async function revokeClinicalDocument(
     actor.professionalId.trim().length > 0 &&
     actor.professionalId === existing.professionalId;
 
-  const canRevoke =
-    existing.documentType === "PSYCHOLOGY_DECLARATION"
-      ? isPsychologist && isOwner
-      : isDoctor || (isPsychologist && isOwner);
+  const canRevoke = existing.documentType === "PSYCHOLOGY_DECLARATION" ? isPsychologist && isOwner : isDoctor;
 
   if (!canRevoke) {
     await recordAccessDenied(
@@ -285,7 +282,7 @@ export async function revokeClinicalDocument(
       userMessagePtBr:
         existing.documentType === "PSYCHOLOGY_DECLARATION"
           ? "Acesso negado: apenas o psicólogo emissor com registro CRP ativo pode anular esta declaração."
-          : "Acesso negado: apenas o profissional emissor ou um médico habilitado pode anular este documento.",
+          : "Acesso negado: apenas um médico com CRM ativo pode anular este documento.",
     });
   }
 

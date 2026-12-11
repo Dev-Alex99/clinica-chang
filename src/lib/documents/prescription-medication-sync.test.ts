@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { auditLogs } from "@/db/schema";
 import type { ClinicalDocument } from "@/db/schema";
 import type { TenantScope } from "@/db/tenant-scope";
+import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { formatDateInClinicTimezone } from "@/lib/appointments/appointment-schemas";
@@ -125,6 +126,33 @@ describe("prescription → medications in use (spec 03, D9)", () => {
   function revoke(document: ClinicalDocument): Promise<ClinicalDocument> {
     return revokeClinicalDocument(scope, doctor, document.id, { reason: "Prescrição emitida por engano." }, CLIENT_META);
   }
+
+  it("refuses with 403 an issuer who revokes as a psychologist, without an active CRM (review N4)", async () => {
+    const consultation = await newConsultation();
+    const document = await prescribe(consultation, [AMOXICILLIN_7_DAYS]);
+    // The same professional, now acting with an active CRP and no active CRM.
+    const asPsychologist: AuthActor = {
+      ...doctor,
+      roles: ["DOCTOR", "PSYCHOLOGIST"],
+      activeRole: "PSYCHOLOGIST",
+      councilType: "CRP",
+      councilActive: true,
+    };
+
+    const error = await revokeClinicalDocument(
+      scope,
+      asPsychologist,
+      document.id,
+      { reason: "Prescrição emitida por engano." },
+      CLIENT_META,
+    ).then(
+      () => null,
+      (caught: unknown) => caught,
+    );
+
+    expect(error).toBeInstanceOf(AuthorizationError);
+    expect(await medicationsOf(consultation.patientId)).toHaveLength(1);
+  });
 
   it("adds a 7-day amoxicillin to the medications in use, stopping in 7 days", async () => {
     const consultation = await newConsultation();
