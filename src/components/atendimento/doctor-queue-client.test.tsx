@@ -195,4 +195,16 @@ describe("DoctorQueueClient", () => {
       expect(document.activeElement).toBe(open);
     });
   });
+
+  it("shows the Alt+C hint on \"Chamar Próximo\" only while someone waits to be called", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>(async () => jsonResponse({ data: [inProgressEncounter] })));
+
+    render(<DoctorQueueClient actor={doctor} />);
+
+    // A disabled button's dimmed hint fails the contrast axe checks (spec 04, ticket 20): no hint.
+    await screen.findByRole("button", { name: "Finalizar atendimento de Maria da Silva" });
+    const callNext = screen.getByRole("button", { name: /^Chamar Próximo/ });
+    expect(callNext).toHaveProperty("disabled", true);
+    expect(within(callNext).queryByText("Alt+C")).toBeNull();
+  });
 });

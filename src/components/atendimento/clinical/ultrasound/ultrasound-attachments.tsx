@@ -118,9 +118,9 @@ export function UltrasoundAttachments({ patientId, encounterId, clinicalRecordId
       )}
 
       {isLoading ? (
-        <p className="mt-3 text-xs text-[#263547]/60">Carregando anexos...</p>
+        <p className="mt-3 text-xs text-[#263547]/80">Carregando anexos...</p>
       ) : attachments.length === 0 ? (
-        <p className="mt-3 text-xs text-[#263547]/60">Nenhum documento anexado a este atendimento.</p>
+        <p className="mt-3 text-xs text-[#263547]/80">Nenhum documento anexado a este atendimento.</p>
       ) : (
         <ul className="mt-3 grid gap-2 sm:grid-cols-2">
           {attachments.map((item) => (

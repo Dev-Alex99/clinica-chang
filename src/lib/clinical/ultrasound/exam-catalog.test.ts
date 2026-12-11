@@ -29,6 +29,13 @@ function ruleClassification(rule: unknown) {
 }
 
 describe("ultrasound exam catalogue integrity", () => {
+  it("ships at least 20 exam definitions, the spec 04 success metric", () => {
+    expect(SHIPPED_ULTRASOUND_EXAM_DEFINITIONS.length).toBeGreaterThanOrEqual(20);
+    // Each one a distinct (key, version): a type with no code of its own.
+    const keys = new Set(SHIPPED_ULTRASOUND_EXAM_DEFINITIONS.map((definition) => `${definition.key}@${String(definition.version)}`));
+    expect(keys.size).toBe(SHIPPED_ULTRASOUND_EXAM_DEFINITIONS.length);
+  });
+
   it("ships the three templates of before spec 04 as definitions", () => {
     expect(currentUltrasoundExamDefinitions().map((definition) => definition.namePt)).toEqual(
       expect.arrayContaining([

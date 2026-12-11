@@ -63,9 +63,10 @@ export function ClassificationField({
         classification.descriptors.map((descriptor) => (
           <fieldset key={descriptor.id} className="space-y-1">
             <legend className="text-xs font-semibold text-[#263547]">{descriptor.labelPt}</legend>
-            <div className="flex flex-wrap gap-x-4 gap-y-1">
+            {/* Each option a 24 px row, 8 px apart: the WCAG 2.2 target size axe checks. */}
+            <div className="flex flex-wrap gap-x-4 gap-y-2">
               {descriptor.options.map((option) => (
-                <label key={option.code} className="inline-flex items-center gap-1.5 text-xs text-[#263547]">
+                <label key={option.code} className="inline-flex min-h-6 items-center gap-1.5 text-xs text-[#263547]">
                   <input
                     type={descriptor.multiple ? "checkbox" : "radio"}
                     name={`${selectId}-${descriptor.id}`}
@@ -74,7 +75,7 @@ export function ClassificationField({
                     onChange={(event) => {
                       toggle(descriptor.id, option.code, descriptor.multiple, event.target.checked);
                     }}
-                    className="accent-[#1E7A84]"
+                    className="size-4 accent-[#1E7A84]"
                   />
                   {`${option.labelPt} (${String(option.points)})`}
                 </label>

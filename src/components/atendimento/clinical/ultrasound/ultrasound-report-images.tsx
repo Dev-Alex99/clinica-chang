@@ -195,7 +195,7 @@ export function UltrasoundReportImages({ clinicalRecordId, disabled }: Ultrasoun
       </p>
 
       {images.length === 0 ? (
-        <p className="mt-3 text-xs text-[#263547]/60">Nenhuma imagem no laudo.</p>
+        <p className="mt-3 text-xs text-[#263547]/80">Nenhuma imagem no laudo.</p>
       ) : (
         <ol aria-label="Imagens do laudo" className="mt-3 grid gap-2">
           {images.map((image, index) => {

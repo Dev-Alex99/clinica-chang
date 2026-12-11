@@ -11,6 +11,7 @@ import { openSeedOwnerDatabase } from "./seed-database";
 import { getBahiaDateString, resolveDemoActors } from "./seed-demo-ids";
 import { seedDemoPatients } from "./seed-demo-patients";
 import { seedDemoRecords } from "./seed-demo-records";
+import { seedDemoSpecialties } from "./seed-demo-specialties";
 import { reportSeedCounts, seedDemoWorkingHours } from "./seed-demo-support";
 import { seedDemoVisits } from "./seed-demo-visits";
 import { seedDevStaff } from "./seed-staff";
@@ -67,6 +68,7 @@ async function seed(owner: AppDatabase, ownerUrl: string): Promise<void> {
     const isProduction = process.env.NODE_ENV === "production";
     if (!isProduction) {
       assertDisposableDatabase(ownerUrl);
+      await seedDemoSpecialties(db);
       await seedDevDemoData(db, await seedDevStaff(db));
     }
   });

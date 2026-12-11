@@ -341,6 +341,7 @@ export function DoctorQueueClient({ actor, onQueueChanged }: DoctorQueueClientPr
     () => encounters.filter((item) => item.status === "WAITING"),
     [encounters],
   );
+  const canCallNext = waitingEncounters.length > 0 && pendingActionId === null;
 
   const calledEncounters = useMemo(
     () => encounters.filter((item) => item.status === "CALLED"),
@@ -441,7 +442,7 @@ export function DoctorQueueClient({ actor, onQueueChanged }: DoctorQueueClientPr
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            disabled={waitingEncounters.length === 0 || pendingActionId !== null}
+            disabled={!canCallNext}
             onClick={() => {
               const nextPatient = waitingEncounters[0];
               if (nextPatient !== undefined) {
@@ -451,9 +452,12 @@ export function DoctorQueueClient({ actor, onQueueChanged }: DoctorQueueClientPr
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#263547] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#1B2735] focus:outline-none focus:ring-2 focus:ring-[#1E7A84] focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <span>Chamar Próximo</span>
-            <kbd className="hidden rounded bg-white/15 px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#9ED8DF] sm:inline">
-              Alt+C
-            </kbd>
+            {/* Dimmed on a disabled button, the hint would fail the contrast check: shown only when it works. */}
+            {canCallNext && (
+              <kbd className="hidden rounded bg-white/15 px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#9ED8DF] sm:inline">
+                Alt+C
+              </kbd>
+            )}
           </button>
 
           <button

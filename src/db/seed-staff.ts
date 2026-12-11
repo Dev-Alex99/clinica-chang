@@ -61,6 +61,10 @@ const DEV_STAFF_SEEDS: readonly DevStaffSeed[] = [
       specialties: [
         { code: "ULTRASOUND", isPrimary: true },
         { code: "GENERAL_MEDICINE", isPrimary: false },
+        // Spec 04: the Alergologia, Pediatria and Gineco forms, tried by the E2E with this doctor.
+        { code: "ALLERGY_IMMUNOLOGY", isPrimary: false },
+        { code: "PEDIATRICS", isPrimary: false },
+        { code: "GYNECOLOGY_OBSTETRICS", isPrimary: false },
       ],
     },
   },
