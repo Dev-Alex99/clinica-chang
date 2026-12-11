@@ -1,2 +1,5 @@
 # Commits that only reformat code. `git blame` skips them once `pnpm setup:git` has set
 # blame.ignoreRevsFile; scripts/check-headroom.mjs measures growth from them (env/04).
+
+# style: format the repository with Prettier (env/04)
+91987f4c01d777337c8f9b8763efe5b283dc2a7c
