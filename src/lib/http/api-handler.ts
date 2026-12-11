@@ -1,0 +1,164 @@
+import { NextResponse } from "next/server";
+import { ZodError } from "zod";
+import { logger } from "@/lib/logger";
+
+/**
+ * The one error boundary of the `/api/v1` routes (CODING_STANDARDS §4.4). Every exported route
+ * method is `apiHandler(route, handler)`, which the lint rule `clinica/api-route-uses-handler`
+ * enforces. Whatever the handler throws becomes a safe pt-BR response:
+ *
+ * 1. the route's own `mapError`, when it answers (errors with extra fields, a route-specific 23505);
+ * 2. a domain error (`code`, `userMessagePtBr` and a 4xx `statusCode`: not found 404, authorization
+ *    403, conflicts 409…) answers its own status. Services audit their refusals before throwing;
+ * 3. a `ZodError` answers 422 with the field messages;
+ * 4. a PostgreSQL unique violation, serialization failure, deadlock or lock timeout (23505, 40001,
+ *    40P01, 55P03) answers 409 "reload and try again": two writers raced, nothing was saved;
+ * 5. anything else is logged without PII (route, error class, SQLSTATE) and answers 500.
+ */
+
+const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const;
+
+/** SQLSTATEs that mean a concurrent writer got there first; retrying after a reload succeeds or explains. */
+const CONFLICT_SQLSTATES = new Set(["23505", "40001", "40P01", "55P03"]);
+
+export const CONCURRENT_UPDATE_MESSAGE = "Outro usuário alterou este registro. Recarregue e tente novamente.";
+export const INTERNAL_ERROR_MESSAGE = "Erro interno ao processar a solicitação.";
+const DEFAULT_VALIDATION_MESSAGE = "Dados inválidos.";
+
+/** The shape every domain error shares: a stable code, a safe pt-BR message and its HTTP status. */
+export interface HttpDomainError {
+  readonly code: string;
+  readonly userMessagePtBr: string;
+  readonly statusCode: number;
+}
+
+export interface ApiHandlerOptions {
+  /** Route-specific mappings, tried first; `undefined` falls through to the defaults. */
+  readonly mapError?: (error: unknown) => Response | undefined;
+  /** Fixed message of a 422 for a `ZodError` (default: the first issue's message). */
+  readonly validationMessage?: string;
+  /**
+   * Body shape of the default responses: `envelope` (`{ error: { code, message } }`, the default)
+   * or `problem` (RFC 7807 `{ type, title, status, code, detail }`, the encounter routes).
+   */
+  readonly format?: "envelope" | "problem";
+}
+
+/** Whether `error` is a domain error that carries a 4xx status. */
+export function isHttpDomainError(error: unknown): error is Error & HttpDomainError {
+  return (
+    error instanceof Error &&
+    "statusCode" in error &&
+    typeof error.statusCode === "number" &&
+    error.statusCode >= 400 &&
+    error.statusCode < 500 &&
+    "code" in error &&
+    typeof error.code === "string" &&
+    "userMessagePtBr" in error &&
+    typeof error.userMessagePtBr === "string"
+  );
+}
+
+const SQLSTATE = /^[0-9A-Z]{5}$/;
+
+/**
+ * SQLSTATE of the PostgreSQL error behind `error`, thrown directly or wrapped by Drizzle as
+ * `cause`. Matched by shape (a server error always carries `severity`), not by class, so a domain
+ * error's `code` never reads as one and a second copy of `pg` in a bundle still matches.
+ */
+function sqlStateOf(error: unknown): string | undefined {
+  for (let current: unknown = error, depth = 0; depth < 3; depth += 1) {
+    if (typeof current !== "object" || current === null) {
+      return undefined;
+    }
+    if (
+      "severity" in current &&
+      typeof current.severity === "string" &&
+      "code" in current &&
+      typeof current.code === "string" &&
+      SQLSTATE.test(current.code)
+    ) {
+      return current.code;
+    }
+    current = "cause" in current ? current.cause : undefined;
+  }
+  return undefined;
+}
+
+const PROBLEM_TITLES: Readonly<Record<number, string>> = {
+  400: "Bad Request",
+  401: "Unauthorized",
+  403: "Forbidden",
+  404: "Not Found",
+  409: "Conflict",
+  410: "Gone",
+  413: "Payload Too Large",
+  422: "Unprocessable Entity",
+  429: "Too Many Requests",
+  500: "Internal Server Error",
+};
+
+interface ErrorBody {
+  readonly code: string;
+  readonly message: string;
+  readonly details?: readonly { readonly path: string; readonly message: string }[];
+}
+
+function errorResponse(format: ApiHandlerOptions["format"], status: number, body: ErrorBody): NextResponse {
+  if (format === "problem") {
+    const problem = {
+      type: "about:blank",
+      title: PROBLEM_TITLES[status] ?? "Error",
+      status,
+      code: body.code,
+      detail: body.message,
+      ...(body.details === undefined ? {} : { errors: body.details }),
+    };
+    return NextResponse.json(problem, { status, headers: NO_STORE_HEADERS });
+  }
+  return NextResponse.json({ error: body }, { status, headers: NO_STORE_HEADERS });
+}
+
+/** The default response for an error the route did not map itself. */
+function defaultErrorResponse(route: string, error: unknown, options: ApiHandlerOptions): NextResponse {
+  const { format } = options;
+  if (isHttpDomainError(error)) {
+    return errorResponse(format, error.statusCode, { code: error.code, message: error.userMessagePtBr });
+  }
+  if (error instanceof ZodError) {
+    return errorResponse(format, 422, {
+      code: "VALIDATION_ERROR",
+      message: options.validationMessage ?? error.issues[0]?.message ?? DEFAULT_VALIDATION_MESSAGE,
+      details: error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message })),
+    });
+  }
+  const pgCode = sqlStateOf(error);
+  if (pgCode !== undefined && CONFLICT_SQLSTATES.has(pgCode)) {
+    return errorResponse(format, 409, { code: "CONCURRENT_UPDATE", message: CONCURRENT_UPDATE_MESSAGE });
+  }
+  // Only the route, the error's class and its SQLSTATE: messages and details can carry patient data.
+  logger.error("Unhandled error in API route", {
+    route,
+    errorName: error instanceof Error ? error.name : "UnknownError",
+    pgCode: pgCode ?? null,
+  });
+  return errorResponse(format, 500, { code: "INTERNAL_ERROR", message: INTERNAL_ERROR_MESSAGE });
+}
+
+/**
+ * Wraps a route method so that every error it throws gets a safe response (see the module comment).
+ * `route` names it in logs: `"PATCH /api/v1/admin/rooms/[id]"`.
+ */
+export function apiHandler<Args extends unknown[]>(
+  route: string,
+  handler: (...args: Args) => Promise<Response>,
+  options: ApiHandlerOptions = {},
+): (...args: Args) => Promise<Response> {
+  return async (...args) => {
+    try {
+      return await handler(...args);
+    } catch (error: unknown) {
+      return options.mapError?.(error) ?? defaultErrorResponse(route, error, options);
+    }
+  };
+}

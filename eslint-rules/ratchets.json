@@ -22,7 +22,7 @@
     "src/lib/consents/consent-pdf.ts": 862,
     "src/lib/documents/document-service.test.ts": 1068,
     "src/lib/documents/pdf-renderer.ts": 1327,
-    "src/lib/encounters/encounter-service.ts": 775,
+    "src/lib/encounters/encounter-service.ts": 760,
     "src/lib/finance/finance-service.ts": 838,
     "src/lib/finance/receipt-pdf.ts": 758,
     "src/lib/patients/prontuario-export.ts": 1819,

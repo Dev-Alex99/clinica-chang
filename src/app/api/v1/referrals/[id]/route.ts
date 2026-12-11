@@ -4,7 +4,6 @@ import { ZodError } from "zod";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
-import { logger } from "@/lib/logger";
 import {
   ReferralAlreadyResolvedError,
   referralIdParamSchema,
@@ -12,6 +11,7 @@ import {
   resolveReferral,
   resolveReferralSchema,
 } from "@/lib/referrals/referral-service";
+import { apiHandler } from "@/lib/http/api-handler";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -24,10 +24,10 @@ function formatZodIssues(error: ZodError): Array<{ path: string; message: string
   }));
 }
 
-export async function PATCH(
+export const PATCH = apiHandler("PATCH /api/v1/referrals/[id]", async (
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
-): Promise<NextResponse> {
+): Promise<NextResponse> => {
   const tenant = await requireTenantContext(request);
   if (!tenant.ok) {
     return tenant.response;
@@ -111,19 +111,6 @@ export async function PATCH(
       );
     }
 
-    logger.error("Failed to resolve internal referral", {
-      userId: actor.userId,
-      errorName: error instanceof Error ? error.name : "UnknownError",
-    });
-
-    return NextResponse.json(
-      {
-        error: {
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Erro interno ao resolver encaminhamento interno.",
-        },
-      },
-      { status: 500, headers: NO_STORE_HEADERS },
-    );
+    throw error;
   }
-}
+});

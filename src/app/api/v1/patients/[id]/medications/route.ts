@@ -1,21 +1,16 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { ZodError } from "zod";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
-import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
-import { ClinicalValidationError } from "@/lib/clinical/clinical-service";
 import {
   createMedicationSchema,
   createPatientMedication,
   listPatientMedications,
-  MedicationNotFoundError,
   patchMedicationSchema,
   updatePatientMedication,
 } from "@/lib/clinical/medications-service";
-import { logger } from "@/lib/logger";
 import { patientIdParamSchema } from "@/lib/patients/patient-schemas";
-import { PatientNotFoundError } from "@/lib/patients/patient-service";
+import { apiHandler } from "@/lib/http/api-handler";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -25,96 +20,32 @@ function jsonResponse(body: unknown, status: number): NextResponse {
   return NextResponse.json(body, { status, headers: NO_STORE_HEADERS });
 }
 
-function handleMedicationsRouteError(
-  error: unknown,
-  route: string,
-  actorId: string,
-): NextResponse {
-  if (error instanceof AuthorizationError) {
-    return jsonResponse(
-      { error: { code: error.code, message: error.userMessagePtBr } },
-      error.statusCode,
-    );
-  }
-
-  if (error instanceof ZodError) {
-    return jsonResponse(
-      {
-        error: {
-          code: "VALIDATION_ERROR",
-          message: "Dados inválidos.",
-          details: error.issues.map((issue) => ({
-            path: issue.path.join("."),
-            message: issue.message,
-          })),
-        },
-      },
-      422,
-    );
-  }
-
-  if (
-    error instanceof PatientNotFoundError ||
-    error instanceof MedicationNotFoundError ||
-    error instanceof ClinicalValidationError
-  ) {
-    return jsonResponse(
-      { error: { code: error.code, message: error.userMessagePtBr } },
-      error.statusCode,
-    );
-  }
-
-  logger.error("Unhandled error in patients/[id]/medications API route", {
-    route,
-    actorId,
-    errorName: error instanceof Error ? error.name : "UnknownError",
-  });
-
-  return jsonResponse(
-    {
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Erro interno ao processar a solicitação.",
-      },
-    },
-    500,
-  );
-}
-
 interface PatientMedicationsRouteContext {
   readonly params: Promise<{ readonly id: string }>;
 }
 
-export async function GET(
+export const GET = apiHandler("GET /api/v1/patients/[id]/medications", async (
   request: NextRequest,
   context: PatientMedicationsRouteContext,
-): Promise<NextResponse> {
+): Promise<NextResponse> => {
   const tenant = await requireTenantContext(request);
   if (!tenant.ok) {
     return tenant.response;
   }
   const { actor, scope } = tenant;
 
-  try {
-    const { id } = await context.params;
-    const patientId = patientIdParamSchema.parse(id);
-    const clientMeta = extractRequestClientMetadata(request.headers);
-    const medications = await listPatientMedications(scope, actor, patientId, clientMeta);
+  const { id } = await context.params;
+  const patientId = patientIdParamSchema.parse(id);
+  const clientMeta = extractRequestClientMetadata(request.headers);
+  const medications = await listPatientMedications(scope, actor, patientId, clientMeta);
 
-    return jsonResponse({ data: medications }, 200);
-  } catch (error: unknown) {
-    return handleMedicationsRouteError(
-      error,
-      "GET /api/v1/patients/[id]/medications",
-      actor.userId,
-    );
-  }
-}
+  return jsonResponse({ data: medications }, 200);
+}, { validationMessage: "Dados inválidos." });
 
-export async function POST(
+export const POST = apiHandler("POST /api/v1/patients/[id]/medications", async (
   request: NextRequest,
   context: PatientMedicationsRouteContext,
-): Promise<NextResponse> {
+): Promise<NextResponse> => {
   const tenant = await requireTenantContext(request);
   if (!tenant.ok) {
     return tenant.response;
@@ -131,27 +62,19 @@ export async function POST(
     );
   }
 
-  try {
-    const { id } = await context.params;
-    const patientId = patientIdParamSchema.parse(id);
-    const parsedInput = createMedicationSchema.parse(body);
-    const clientMeta = extractRequestClientMetadata(request.headers);
-    const created = await createPatientMedication(scope, actor, patientId, parsedInput, clientMeta);
+  const { id } = await context.params;
+  const patientId = patientIdParamSchema.parse(id);
+  const parsedInput = createMedicationSchema.parse(body);
+  const clientMeta = extractRequestClientMetadata(request.headers);
+  const created = await createPatientMedication(scope, actor, patientId, parsedInput, clientMeta);
 
-    return jsonResponse({ data: created }, 201);
-  } catch (error: unknown) {
-    return handleMedicationsRouteError(
-      error,
-      "POST /api/v1/patients/[id]/medications",
-      actor.userId,
-    );
-  }
-}
+  return jsonResponse({ data: created }, 201);
+}, { validationMessage: "Dados inválidos." });
 
-export async function PATCH(
+export const PATCH = apiHandler("PATCH /api/v1/patients/[id]/medications", async (
   request: NextRequest,
   context: PatientMedicationsRouteContext,
-): Promise<NextResponse> {
+): Promise<NextResponse> => {
   const tenant = await requireTenantContext(request);
   if (!tenant.ok) {
     return tenant.response;
@@ -168,19 +91,11 @@ export async function PATCH(
     );
   }
 
-  try {
-    const { id } = await context.params;
-    const patientId = patientIdParamSchema.parse(id);
-    const parsedInput = patchMedicationSchema.parse(body);
-    const clientMeta = extractRequestClientMetadata(request.headers);
-    const updated = await updatePatientMedication(scope, actor, patientId, parsedInput, clientMeta);
+  const { id } = await context.params;
+  const patientId = patientIdParamSchema.parse(id);
+  const parsedInput = patchMedicationSchema.parse(body);
+  const clientMeta = extractRequestClientMetadata(request.headers);
+  const updated = await updatePatientMedication(scope, actor, patientId, parsedInput, clientMeta);
 
-    return jsonResponse({ data: updated }, 200);
-  } catch (error: unknown) {
-    return handleMedicationsRouteError(
-      error,
-      "PATCH /api/v1/patients/[id]/medications",
-      actor.userId,
-    );
-  }
-}
+  return jsonResponse({ data: updated }, 200);
+}, { validationMessage: "Dados inválidos." });

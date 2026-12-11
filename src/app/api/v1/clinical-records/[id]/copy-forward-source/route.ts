@@ -7,8 +7,8 @@ import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { ChartAccessReasonRequiredError } from "@/lib/clinical/chart-access";
 import { ClinicalRecordNotFoundError } from "@/lib/clinical/clinical-errors";
 import { getCopyForwardSource } from "@/lib/clinical/copy-forward-service";
-import { logger } from "@/lib/logger";
 import { PatientNotFoundError } from "@/lib/patients/patient-service";
+import { apiHandler } from "@/lib/http/api-handler";
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const;
 
@@ -21,7 +21,7 @@ interface CopyForwardSourceRouteContext {
 }
 
 /** The copyable sections of the patient's last signed consultation, or `data: null` (spec 03, D7). */
-export async function GET(request: NextRequest, context: CopyForwardSourceRouteContext): Promise<NextResponse> {
+export const GET = apiHandler("GET /api/v1/clinical-records/[id]/copy-forward-source", async (request: NextRequest, context: CopyForwardSourceRouteContext): Promise<NextResponse> => {
   const tenant = await requireTenantContext(request);
   if (!tenant.ok) {
     return tenant.response;
@@ -44,11 +44,6 @@ export async function GET(request: NextRequest, context: CopyForwardSourceRouteC
     if (error instanceof ZodError) {
       return jsonResponse({ error: { code: "VALIDATION_ERROR", message: "Dados inválidos." } }, 422);
     }
-    logger.error("Unhandled error in clinical-records/[id]/copy-forward-source API route", {
-      route: "GET /api/v1/clinical-records/[id]/copy-forward-source",
-      actorId: actor.userId,
-      errorName: error instanceof Error ? error.name : "UnknownError",
-    });
-    return jsonResponse({ error: { code: "INTERNAL_ERROR", message: "Erro interno ao processar a solicitação." } }, 500);
+    throw error;
   }
-}
+});

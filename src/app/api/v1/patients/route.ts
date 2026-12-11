@@ -4,7 +4,6 @@ import { ZodError } from "zod";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
-import { logger } from "@/lib/logger";
 import {
   createPatientSchema,
   searchPatientsQuerySchema,
@@ -12,9 +11,9 @@ import {
 import {
   createPatient,
   DuplicatePatientError,
-  PatientNotFoundError,
   searchPatients,
 } from "@/lib/patients/patient-service";
+import { apiHandler } from "@/lib/http/api-handler";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -24,11 +23,7 @@ function jsonResponse(body: unknown, status: number): NextResponse {
   return NextResponse.json(body, { status, headers: NO_STORE_HEADERS });
 }
 
-function handlePatientRouteError(
-  error: unknown,
-  route: string,
-  actorId: string,
-): NextResponse {
+function handlePatientRouteError(error: unknown): NextResponse | undefined {
   if (error instanceof AuthorizationError) {
     return jsonResponse(
       { error: { code: error.code, message: error.userMessagePtBr } },
@@ -65,68 +60,43 @@ function handlePatientRouteError(
     );
   }
 
-  if (error instanceof PatientNotFoundError) {
-    return jsonResponse(
-      { error: { code: error.code, message: error.userMessagePtBr } },
-      error.statusCode,
-    );
-  }
-
-  logger.error("Unhandled error in patients API route", {
-    route,
-    actorId,
-    errorName: error instanceof Error ? error.name : "UnknownError",
-  });
-
-  return jsonResponse(
-    {
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Erro interno ao processar a solicitação.",
-      },
-    },
-    500,
-  );
+  return undefined;
 }
 
-export async function GET(request: NextRequest): Promise<NextResponse> {
+export const GET = apiHandler("GET /api/v1/patients", async (request: NextRequest): Promise<NextResponse> => {
   const tenant = await requireTenantContext(request);
   if (!tenant.ok) {
     return tenant.response;
   }
   const { actor, scope } = tenant;
 
-  try {
-    const rawQuery: Record<string, string> = {};
-    request.nextUrl.searchParams.forEach((value, key) => {
-      rawQuery[key] = value;
-    });
+  const rawQuery: Record<string, string> = {};
+  request.nextUrl.searchParams.forEach((value, key) => {
+    rawQuery[key] = value;
+  });
 
-    const parsedQuery = searchPatientsQuerySchema.parse(rawQuery);
-    const result = await searchPatients(
-      scope,
-      actor,
-      parsedQuery,
-      extractRequestClientMetadata(request.headers),
-    );
+  const parsedQuery = searchPatientsQuerySchema.parse(rawQuery);
+  const result = await searchPatients(
+    scope,
+    actor,
+    parsedQuery,
+    extractRequestClientMetadata(request.headers),
+  );
 
-    return jsonResponse(
-      {
-        data: result.items,
-        pagination: {
-          total: result.total,
-          limit: result.limit,
-          offset: result.offset,
-        },
+  return jsonResponse(
+    {
+      data: result.items,
+      pagination: {
+        total: result.total,
+        limit: result.limit,
+        offset: result.offset,
       },
-      200,
-    );
-  } catch (error: unknown) {
-    return handlePatientRouteError(error, "GET /api/v1/patients", actor.userId);
-  }
-}
+    },
+    200,
+  );
+}, { mapError: handlePatientRouteError });
 
-export async function POST(request: NextRequest): Promise<NextResponse> {
+export const POST = apiHandler("POST /api/v1/patients", async (request: NextRequest): Promise<NextResponse> => {
   const tenant = await requireTenantContext(request);
   if (!tenant.ok) {
     return tenant.response;
@@ -143,13 +113,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  try {
-    const parsedInput = createPatientSchema.parse(body);
-    const clientMeta = extractRequestClientMetadata(request.headers);
-    const created = await createPatient(scope, actor, parsedInput, clientMeta);
+  const parsedInput = createPatientSchema.parse(body);
+  const clientMeta = extractRequestClientMetadata(request.headers);
+  const created = await createPatient(scope, actor, parsedInput, clientMeta);
 
-    return jsonResponse({ data: created }, 201);
-  } catch (error: unknown) {
-    return handlePatientRouteError(error, "POST /api/v1/patients", actor.userId);
-  }
-}
+  return jsonResponse({ data: created }, 201);
+}, { mapError: handlePatientRouteError });

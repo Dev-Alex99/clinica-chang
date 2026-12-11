@@ -142,8 +142,8 @@ describe("check-in only accepts appointments scheduled for today in America/Bahi
         "Este agendamento é para 15/01/2020. Reagende para hoje ou registre um encaixe.",
     });
     const response = mapEncounterRouteError(error);
-    expect(response.status).toBe(422);
-    expect(await response.json()).toMatchObject({
+    expect(response?.status).toBe(422);
+    expect(await response?.json()).toMatchObject({
       code: "APPOINTMENT_NOT_TODAY",
       detail: "Este agendamento é para 15/01/2020. Reagende para hoje ou registre um encaixe.",
     });

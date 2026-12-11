@@ -151,7 +151,14 @@ Estas cuatro invariantes son **reglas de arquitectura no negociables**. Deben cu
 - **Presentación y PDFs:** Formatear explícitamente en `America/Bahia` (`UTC-3`, sin horario de verano) usando librerías explícitas (ej. `date-fns-tz` o `Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Bahia' })`). Nunca depender de la zona horaria del servidor.
 
 ### 4.4 Manejo de errores tipado
-- Usar errores de dominio explícitos (`DomainError`, `AuthorizationError`, `ValidationError`, `ImmutableRecordError`, `ConflictError`) mapeados de forma centralizada a códigos HTTP y mensajes seguros en `pt-BR` para la UI.
+- Usar errores de dominio explícitos mapeados de forma centralizada a códigos HTTP y mensajes seguros en `pt-BR` para la UI. Un error de dominio lleva `code` (estable, en inglés), `userMessagePtBr` y `statusCode` 4xx (`AuthorizationError` 403, los *NotFound* 404, los conflictos 409…).
+- Todo método exportado por una ruta `src/app/api/v1/**/route.ts` es `export const GET = apiHandler("GET /api/v1/…", async (request, context) => { … })` (`src/lib/http/api-handler.ts`). La regla `clinica/api-route-uses-handler` lo impone. Lo que el *handler* lance se responde así, en este orden:
+  1. el `mapError` de la ruta, si responde (errores con campos extra, un 23505 con mensaje propio);
+  2. un error de dominio responde su propio `statusCode` con `{ error: { code, message } }`. Los servicios auditan sus rechazos (`ACCESS_DENIED`, `AuditedRefusal`) antes de lanzarlos;
+  3. un `ZodError` responde 422 con los mensajes por campo (`validationMessage` fija el mensaje general);
+  4. un 23505, 40001, 40P01 o 55P03 de PostgreSQL responde 409 `CONCURRENT_UPDATE` ("Outro usuário alterou este registro. Recarregue e tente novamente."): dos escrituras compitieron y no se guardó nada;
+  5. cualquier otro error se registra sin PII (ruta, clase del error y SQLSTATE) y responde 500.
+- Una ruta no escribe su propio "error no previsto → 500": basta con no capturar el error. `format: "problem"` da las respuestas por defecto en RFC 7807 (rutas de `encounters`).
 - Nunca exponer stack traces ni mensajes internos de SQL en respuestas HTTP.
 
 ---

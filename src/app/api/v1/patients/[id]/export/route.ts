@@ -4,10 +4,9 @@ import { ZodError } from "zod";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
-import { logger } from "@/lib/logger";
 import { patientIdParamSchema } from "@/lib/patients/patient-schemas";
-import { PatientNotFoundError } from "@/lib/patients/patient-service";
 import { exportPatientIntegralProntuarioPdf } from "@/lib/patients/prontuario-export";
+import { apiHandler } from "@/lib/http/api-handler";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -21,10 +20,10 @@ interface PatientExportRouteContext {
   readonly params: Promise<{ readonly id: string }>;
 }
 
-export async function GET(
+export const GET = apiHandler("GET /api/v1/patients/[id]/export", async (
   request: NextRequest,
   context: PatientExportRouteContext,
-): Promise<NextResponse> {
+): Promise<NextResponse> => {
   const tenant = await requireTenantContext(request);
   if (!tenant.ok) {
     return tenant.response;
@@ -72,27 +71,6 @@ export async function GET(
       );
     }
 
-    if (error instanceof PatientNotFoundError) {
-      return jsonResponse(
-        { error: { code: error.code, message: error.userMessagePtBr } },
-        error.statusCode,
-      );
-    }
-
-    logger.error("Unhandled error in patient integral prontuario PDF export API route", {
-      route: "GET /api/v1/patients/[id]/export",
-      actorId: actor.userId,
-      errorName: error instanceof Error ? error.name : "UnknownError",
-    });
-
-    return jsonResponse(
-      {
-        error: {
-          code: "INTERNAL_ERROR",
-          message: "Erro interno ao gerar a cópia integral do prontuário.",
-        },
-      },
-      500,
-    );
+    throw error;
   }
-}
+});

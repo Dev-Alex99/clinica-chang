@@ -7,8 +7,8 @@ import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { ChartAccessReasonRequiredError } from "@/lib/clinical/chart-access";
 import { getPatientSummary } from "@/lib/clinical/patient-summary-service";
 import { EncounterNotFoundError } from "@/lib/encounters/encounter-service";
-import { logger } from "@/lib/logger";
 import { PatientNotFoundError } from "@/lib/patients/patient-service";
+import { apiHandler } from "@/lib/http/api-handler";
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const;
 
@@ -21,7 +21,7 @@ interface PatientSummaryRouteContext {
 }
 
 /** `GET ?encounterId=`: the patient summary of the workspace header, in one request (spec 03, D4). */
-export async function GET(request: NextRequest, context: PatientSummaryRouteContext): Promise<NextResponse> {
+export const GET = apiHandler("GET /api/v1/patients/[id]/summary", async (request: NextRequest, context: PatientSummaryRouteContext): Promise<NextResponse> => {
   const tenant = await requireTenantContext(request);
   if (!tenant.ok) {
     return tenant.response;
@@ -51,11 +51,6 @@ export async function GET(request: NextRequest, context: PatientSummaryRouteCont
     if (error instanceof ZodError) {
       return jsonResponse({ error: { code: "VALIDATION_ERROR", message: "Dados inválidos." } }, 422);
     }
-    logger.error("Unhandled error in patients/[id]/summary API route", {
-      route: "GET /api/v1/patients/[id]/summary",
-      actorId: actor.userId,
-      errorName: error instanceof Error ? error.name : "UnknownError",
-    });
-    return jsonResponse({ error: { code: "INTERNAL_ERROR", message: "Erro interno ao processar a solicitação." } }, 500);
+    throw error;
   }
-}
+});

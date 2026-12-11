@@ -6,11 +6,9 @@ import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
 import {
   consentIdParamSchema,
-  ConsentTermConflictError,
-  ConsentTermNotFoundError,
   renderConsentTermPdf,
 } from "@/lib/consents/consent-service";
-import { logger } from "@/lib/logger";
+import { apiHandler } from "@/lib/http/api-handler";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -24,10 +22,10 @@ interface ConsentPdfRouteContext {
   readonly params: Promise<{ readonly id: string }>;
 }
 
-export async function GET(
+export const GET = apiHandler("GET /api/v1/consents/[id]/pdf", async (
   request: NextRequest,
   context: ConsentPdfRouteContext,
-): Promise<NextResponse> {
+): Promise<NextResponse> => {
   const tenant = await requireTenantContext(request);
   if (!tenant.ok) {
     return tenant.response;
@@ -69,30 +67,6 @@ export async function GET(
       );
     }
 
-    if (
-      error instanceof ConsentTermNotFoundError ||
-      error instanceof ConsentTermConflictError
-    ) {
-      return jsonResponse(
-        { error: { code: error.code, message: error.userMessagePtBr } },
-        error.statusCode,
-      );
-    }
-
-    logger.error("Unhandled error in consent term PDF export API route", {
-      route: "GET /api/v1/consents/[id]/pdf",
-      actorId: actor.userId,
-      errorName: error instanceof Error ? error.name : "UnknownError",
-    });
-
-    return jsonResponse(
-      {
-        error: {
-          code: "INTERNAL_ERROR",
-          message: "Erro interno ao gerar o PDF do termo de consentimento.",
-        },
-      },
-      500,
-    );
+    throw error;
   }
-}
+});

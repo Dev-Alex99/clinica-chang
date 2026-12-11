@@ -5,8 +5,8 @@ import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
 import { generatePaymentReceiptPdf } from "@/lib/finance/finance-service";
-import { FinanceNotFoundError, paymentIdParamSchema } from "@/lib/finance/finance-schemas";
-import { logger } from "@/lib/logger";
+import { paymentIdParamSchema } from "@/lib/finance/finance-schemas";
+import { apiHandler } from "@/lib/http/api-handler";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -20,10 +20,10 @@ interface PaymentReceiptRouteContext {
   readonly params: Promise<{ readonly id: string }>;
 }
 
-export async function GET(
+export const GET = apiHandler("GET /api/v1/finance/payments/[id]/receipt", async (
   request: NextRequest,
   context: PaymentReceiptRouteContext,
-): Promise<NextResponse> {
+): Promise<NextResponse> => {
   const tenant = await requireTenantContext(request);
   if (!tenant.ok) {
     return tenant.response;
@@ -65,27 +65,6 @@ export async function GET(
       );
     }
 
-    if (error instanceof FinanceNotFoundError) {
-      return jsonResponse(
-        { error: { code: error.code, message: error.userMessagePtBr } },
-        error.statusCode,
-      );
-    }
-
-    logger.error("Unhandled error in finance payment receipt PDF route", {
-      route: "GET /api/v1/finance/payments/[id]/receipt",
-      actorId: actor.userId,
-      errorName: error instanceof Error ? error.name : "UnknownError",
-    });
-
-    return jsonResponse(
-      {
-        error: {
-          code: "INTERNAL_ERROR",
-          message: "Erro interno ao gerar o recibo em PDF.",
-        },
-      },
-      500,
-    );
+    throw error;
   }
-}
+});

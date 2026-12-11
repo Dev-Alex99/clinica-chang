@@ -4,12 +4,12 @@ import { ZodError } from "zod";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
-import { logger } from "@/lib/logger";
 import {
   CalendarScheduleBlockNotFoundError,
   deleteScheduleBlock,
   scheduleBlockEntryIdParamSchema,
 } from "@/lib/schedules/schedule-blocks-service";
+import { apiHandler } from "@/lib/http/api-handler";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -22,10 +22,10 @@ function formatZodIssues(error: ZodError): Array<{ path: string; message: string
   }));
 }
 
-export async function DELETE(
+export const DELETE = apiHandler("DELETE /api/v1/schedule-blocks/[id]", async (
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
-): Promise<NextResponse> {
+): Promise<NextResponse> => {
   const tenant = await requireTenantContext(request);
   if (!tenant.ok) {
     return tenant.response;
@@ -81,19 +81,6 @@ export async function DELETE(
       );
     }
 
-    logger.error("Failed to delete schedule block", {
-      userId: actor.userId,
-      errorName: error instanceof Error ? error.name : "UnknownError",
-    });
-
-    return NextResponse.json(
-      {
-        error: {
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Erro interno ao excluir bloqueio de agenda.",
-        },
-      },
-      { status: 500, headers: NO_STORE_HEADERS },
-    );
+    throw error;
   }
-}
+});

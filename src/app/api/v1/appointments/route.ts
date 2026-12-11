@@ -14,7 +14,7 @@ import {
 import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
-import { logger } from "@/lib/logger";
+import { apiHandler } from "@/lib/http/api-handler";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -42,7 +42,7 @@ function formatZodIssues(error: ZodError): Array<{ path: string; message: string
   }));
 }
 
-export async function GET(request: NextRequest): Promise<NextResponse> {
+export const GET = apiHandler("GET /api/v1/appointments", async (request: NextRequest): Promise<NextResponse> => {
   const tenant = await requireTenantContext(request);
   if (!tenant.ok) {
     return tenant.response;
@@ -102,24 +102,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    logger.error("Failed to list appointments", {
-      userId: actor.userId,
-      errorName: error instanceof Error ? error.name : "UnknownError",
-    });
-
-    return NextResponse.json(
-      {
-        error: {
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Erro interno ao listar agendamentos.",
-        },
-      },
-      { status: 500, headers: NO_STORE_HEADERS },
-    );
+    throw error;
   }
-}
+});
 
-export async function POST(request: NextRequest): Promise<NextResponse> {
+export const POST = apiHandler("POST /api/v1/appointments", async (request: NextRequest): Promise<NextResponse> => {
   const tenant = await requireTenantContext(request);
   if (!tenant.ok) {
     return tenant.response;
@@ -214,19 +201,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    logger.error("Failed to create appointment", {
-      userId: actor.userId,
-      errorName: error instanceof Error ? error.name : "UnknownError",
-    });
-
-    return NextResponse.json(
-      {
-        error: {
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Erro interno ao criar agendamento.",
-        },
-      },
-      { status: 500, headers: NO_STORE_HEADERS },
-    );
+    throw error;
   }
-}
+});

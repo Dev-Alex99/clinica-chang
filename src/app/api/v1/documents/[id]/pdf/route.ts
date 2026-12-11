@@ -12,7 +12,7 @@ import {
 } from "@/lib/documents/document-service";
 import { DocumentPdfIntegrityError, DocumentPdfNotStoredError } from "@/lib/documents/issued-document-pdf";
 import { createDocumentObjectStore } from "@/lib/storage/document-object-store";
-import { logger } from "@/lib/logger";
+import { apiHandler } from "@/lib/http/api-handler";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -26,10 +26,10 @@ interface DocumentPdfRouteContext {
   readonly params: Promise<{ readonly id: string }>;
 }
 
-export async function GET(
+export const GET = apiHandler("GET /api/v1/documents/[id]/pdf", async (
   request: NextRequest,
   context: DocumentPdfRouteContext,
-): Promise<NextResponse> {
+): Promise<NextResponse> => {
   const tenant = await requireTenantContext(request);
   if (!tenant.ok) {
     return tenant.response;
@@ -89,20 +89,6 @@ export async function GET(
       );
     }
 
-    logger.error("Unhandled error in document PDF export API route", {
-      route: "GET /api/v1/documents/[id]/pdf",
-      actorId: actor.userId,
-      errorName: error instanceof Error ? error.name : "UnknownError",
-    });
-
-    return jsonResponse(
-      {
-        error: {
-          code: "INTERNAL_ERROR",
-          message: "Erro interno ao gerar o PDF do documento.",
-        },
-      },
-      500,
-    );
+    throw error;
   }
-}
+});

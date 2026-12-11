@@ -4,7 +4,6 @@ import { ZodError } from "zod";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
-import { logger } from "@/lib/logger";
 import {
   patientIdParamSchema,
   updatePatientSchema,
@@ -12,9 +11,9 @@ import {
 import {
   DuplicatePatientError,
   getPatientById,
-  PatientNotFoundError,
   updatePatient,
 } from "@/lib/patients/patient-service";
+import { apiHandler } from "@/lib/http/api-handler";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -24,11 +23,7 @@ function jsonResponse(body: unknown, status: number): NextResponse {
   return NextResponse.json(body, { status, headers: NO_STORE_HEADERS });
 }
 
-function handlePatientDetailRouteError(
-  error: unknown,
-  route: string,
-  actorId: string,
-): NextResponse {
+function handlePatientDetailRouteError(error: unknown): NextResponse | undefined {
   if (error instanceof AuthorizationError) {
     return jsonResponse(
       { error: { code: error.code, message: error.userMessagePtBr } },
@@ -65,60 +60,35 @@ function handlePatientDetailRouteError(
     );
   }
 
-  if (error instanceof PatientNotFoundError) {
-    return jsonResponse(
-      { error: { code: error.code, message: error.userMessagePtBr } },
-      error.statusCode,
-    );
-  }
-
-  logger.error("Unhandled error in patient detail API route", {
-    route,
-    actorId,
-    errorName: error instanceof Error ? error.name : "UnknownError",
-  });
-
-  return jsonResponse(
-    {
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "Erro interno ao processar a solicitação.",
-      },
-    },
-    500,
-  );
+  return undefined;
 }
 
 interface PatientRouteContext {
   readonly params: Promise<{ readonly id: string }>;
 }
 
-export async function GET(
+export const GET = apiHandler("GET /api/v1/patients/[id]", async (
   request: NextRequest,
   context: PatientRouteContext,
-): Promise<NextResponse> {
+): Promise<NextResponse> => {
   const tenant = await requireTenantContext(request);
   if (!tenant.ok) {
     return tenant.response;
   }
   const { actor, scope } = tenant;
 
-  try {
-    const { id } = await context.params;
-    const patientId = patientIdParamSchema.parse(id);
-    const clientMeta = extractRequestClientMetadata(request.headers);
-    const patient = await getPatientById(scope, actor, patientId, clientMeta);
+  const { id } = await context.params;
+  const patientId = patientIdParamSchema.parse(id);
+  const clientMeta = extractRequestClientMetadata(request.headers);
+  const patient = await getPatientById(scope, actor, patientId, clientMeta);
 
-    return jsonResponse({ data: patient }, 200);
-  } catch (error: unknown) {
-    return handlePatientDetailRouteError(error, "GET /api/v1/patients/[id]", actor.userId);
-  }
-}
+  return jsonResponse({ data: patient }, 200);
+}, { mapError: handlePatientDetailRouteError });
 
-export async function PATCH(
+export const PATCH = apiHandler("PATCH /api/v1/patients/[id]", async (
   request: NextRequest,
   context: PatientRouteContext,
-): Promise<NextResponse> {
+): Promise<NextResponse> => {
   const tenant = await requireTenantContext(request);
   if (!tenant.ok) {
     return tenant.response;
@@ -135,15 +105,11 @@ export async function PATCH(
     );
   }
 
-  try {
-    const { id } = await context.params;
-    const patientId = patientIdParamSchema.parse(id);
-    const parsedInput = updatePatientSchema.parse(body);
-    const clientMeta = extractRequestClientMetadata(request.headers);
-    const updated = await updatePatient(scope, actor, patientId, parsedInput, clientMeta);
+  const { id } = await context.params;
+  const patientId = patientIdParamSchema.parse(id);
+  const parsedInput = updatePatientSchema.parse(body);
+  const clientMeta = extractRequestClientMetadata(request.headers);
+  const updated = await updatePatient(scope, actor, patientId, parsedInput, clientMeta);
 
-    return jsonResponse({ data: updated }, 200);
-  } catch (error: unknown) {
-    return handlePatientDetailRouteError(error, "PATCH /api/v1/patients/[id]", actor.userId);
-  }
-}
+  return jsonResponse({ data: updated }, 200);
+}, { mapError: handlePatientDetailRouteError });

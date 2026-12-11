@@ -5,7 +5,7 @@ import { mfaRetryHeaders } from "@/lib/auth/mfa/mfa-http";
 import { MfaError, mfaCodeSchema, resetUserMfa } from "@/lib/auth/mfa/mfa-service";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
-import { logger } from "@/lib/logger";
+import { apiHandler } from "@/lib/http/api-handler";
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const;
 
@@ -26,7 +26,7 @@ interface RouteContext {
  * proves their own TOTP. A member of another clinic is not found here; an account shared with
  * another clinic is refused (409) and left to the platform operator.
  */
-export async function POST(request: NextRequest, context: RouteContext): Promise<NextResponse> {
+export const POST = apiHandler("POST /api/v1/admin/users/[id]/mfa-reset", async (request: NextRequest, context: RouteContext): Promise<NextResponse> => {
   const tenant = await requireTenantContext(request);
   if (!tenant.ok) {
     return tenant.response;
@@ -56,15 +56,6 @@ export async function POST(request: NextRequest, context: RouteContext): Promise
         mfaRetryHeaders(error),
       );
     }
-    logger.error("Unhandled error in admin MFA reset API route", {
-      route: "POST /api/v1/admin/users/[id]/mfa-reset",
-      actorId: actor.userId,
-      targetUserId: id,
-      errorName: error instanceof Error ? error.name : "UnknownError",
-    });
-    return jsonResponse(
-      { error: { code: "INTERNAL_ERROR", message: "Erro interno ao redefinir a verificação em duas etapas." } },
-      500,
-    );
+    throw error;
   }
-}
+});

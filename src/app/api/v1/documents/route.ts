@@ -8,34 +8,31 @@ import {
   listClinicalDocuments,
   listClinicalDocumentsFilterSchema,
 } from "@/lib/documents/document-service";
-import { handleDocumentRouteError, jsonResponse } from "@/lib/documents/document-route-errors";
+import { DOCUMENT_VALIDATION_MESSAGE, handleDocumentRouteError, jsonResponse } from "@/lib/documents/document-route-errors";
 import { documentIssuanceKeySchema } from "@/lib/documents/document-schemas";
 import { createDocumentObjectStore } from "@/lib/storage/document-object-store";
+import { apiHandler } from "@/lib/http/api-handler";
 
-export async function GET(request: NextRequest): Promise<NextResponse> {
+export const GET = apiHandler("GET /api/v1/documents", async (request: NextRequest): Promise<NextResponse> => {
   const tenant = await requireTenantContext(request);
   if (!tenant.ok) {
     return tenant.response;
   }
   const { actor, scope } = tenant;
 
-  try {
-    const rawQuery: Record<string, string> = {};
-    request.nextUrl.searchParams.forEach((value, key) => {
-      rawQuery[key] = value;
-    });
+  const rawQuery: Record<string, string> = {};
+  request.nextUrl.searchParams.forEach((value, key) => {
+    rawQuery[key] = value;
+  });
 
-    const parsedFilter = listClinicalDocumentsFilterSchema.parse(rawQuery);
-    const clientMeta = extractRequestClientMetadata(request.headers);
-    const documents = await listClinicalDocuments(scope, actor, parsedFilter, clientMeta);
+  const parsedFilter = listClinicalDocumentsFilterSchema.parse(rawQuery);
+  const clientMeta = extractRequestClientMetadata(request.headers);
+  const documents = await listClinicalDocuments(scope, actor, parsedFilter, clientMeta);
 
-    return jsonResponse({ data: documents }, 200);
-  } catch (error: unknown) {
-    return handleDocumentRouteError(error, "GET /api/v1/documents", actor.userId);
-  }
-}
+  return jsonResponse({ data: documents }, 200);
+}, { mapError: handleDocumentRouteError, validationMessage: DOCUMENT_VALIDATION_MESSAGE });
 
-export async function POST(request: NextRequest): Promise<NextResponse> {
+export const POST = apiHandler("POST /api/v1/documents", async (request: NextRequest): Promise<NextResponse> => {
   const tenant = await requireTenantContext(request);
   if (!tenant.ok) {
     return tenant.response;
@@ -52,20 +49,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  try {
-    documentIssuanceKeySchema.parse(body);
-    const parsedInput = createClinicalDocumentSchema.parse(body);
-    const clientMeta = extractRequestClientMetadata(request.headers);
-    const created = await createClinicalDocument(
-      scope,
-      actor,
-      parsedInput,
-      clientMeta,
-      createDocumentObjectStore(),
-    );
+  documentIssuanceKeySchema.parse(body);
+  const parsedInput = createClinicalDocumentSchema.parse(body);
+  const clientMeta = extractRequestClientMetadata(request.headers);
+  const created = await createClinicalDocument(
+    scope,
+    actor,
+    parsedInput,
+    clientMeta,
+    createDocumentObjectStore(),
+  );
 
-    return jsonResponse({ data: created }, 201);
-  } catch (error: unknown) {
-    return handleDocumentRouteError(error, "POST /api/v1/documents", actor.userId);
-  }
-}
+  return jsonResponse({ data: created }, 201);
+}, { mapError: handleDocumentRouteError, validationMessage: DOCUMENT_VALIDATION_MESSAGE });

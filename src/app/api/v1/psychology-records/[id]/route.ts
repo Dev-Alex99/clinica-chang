@@ -1,47 +1,40 @@
 import type { NextRequest, NextResponse } from "next/server";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
-import { psychologyErrorResponse, psychologyJsonResponse } from "@/lib/psychology/psychology-http";
+import { psychologyJsonResponse } from "@/lib/psychology/psychology-http";
 import {
   psychologyRecordIdParamSchema,
   updatePsychologyRecordSchema,
 } from "@/lib/psychology/psychology-schemas";
 import { getPsychologyRecordById, updatePsychologyRecord } from "@/lib/psychology/psychology-service";
+import { apiHandler } from "@/lib/http/api-handler";
 
 interface PsychologyRecordRouteContext {
   readonly params: Promise<{ readonly id: string }>;
 }
 
-export async function GET(
+export const GET = apiHandler("GET /api/v1/psychology-records/[id]", async (
   request: NextRequest,
   context: PsychologyRecordRouteContext,
-): Promise<NextResponse> {
+): Promise<NextResponse> => {
   const tenant = await requireTenantContext(request);
   if (!tenant.ok) {
     return tenant.response;
   }
   const { actor, scope } = tenant;
 
-  try {
-    const { id } = await context.params;
-    const recordId = psychologyRecordIdParamSchema.parse(id);
-    const clientMeta = extractRequestClientMetadata(request.headers);
-    const record = await getPsychologyRecordById(scope, actor, recordId, clientMeta);
+  const { id } = await context.params;
+  const recordId = psychologyRecordIdParamSchema.parse(id);
+  const clientMeta = extractRequestClientMetadata(request.headers);
+  const record = await getPsychologyRecordById(scope, actor, recordId, clientMeta);
 
-    return psychologyJsonResponse({ data: record }, 200);
-  } catch (error: unknown) {
-    return psychologyErrorResponse(
-      error,
-      "GET /api/v1/psychology-records/[id]",
-      actor.userId,
-    );
-  }
-}
+  return psychologyJsonResponse({ data: record }, 200);
+}, { validationMessage: "Dados inválidos." });
 
-export async function PATCH(
+export const PATCH = apiHandler("PATCH /api/v1/psychology-records/[id]", async (
   request: NextRequest,
   context: PsychologyRecordRouteContext,
-): Promise<NextResponse> {
+): Promise<NextResponse> => {
   const tenant = await requireTenantContext(request);
   if (!tenant.ok) {
     return tenant.response;
@@ -58,19 +51,11 @@ export async function PATCH(
     );
   }
 
-  try {
-    const { id } = await context.params;
-    const recordId = psychologyRecordIdParamSchema.parse(id);
-    const parsedInput = updatePsychologyRecordSchema.parse(body);
-    const clientMeta = extractRequestClientMetadata(request.headers);
-    const updated = await updatePsychologyRecord(scope, actor, recordId, parsedInput, clientMeta);
+  const { id } = await context.params;
+  const recordId = psychologyRecordIdParamSchema.parse(id);
+  const parsedInput = updatePsychologyRecordSchema.parse(body);
+  const clientMeta = extractRequestClientMetadata(request.headers);
+  const updated = await updatePsychologyRecord(scope, actor, recordId, parsedInput, clientMeta);
 
-    return psychologyJsonResponse({ data: updated }, 200);
-  } catch (error: unknown) {
-    return psychologyErrorResponse(
-      error,
-      "PATCH /api/v1/psychology-records/[id]",
-      actor.userId,
-    );
-  }
-}
+  return psychologyJsonResponse({ data: updated }, 200);
+}, { validationMessage: "Dados inválidos." });

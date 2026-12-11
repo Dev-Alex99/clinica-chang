@@ -8,7 +8,7 @@ import {
   searchMedications,
 } from "@/lib/catalogs/br-clinical-catalogs";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
-import { logger } from "@/lib/logger";
+import { apiHandler } from "@/lib/http/api-handler";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -28,12 +28,11 @@ function errorJsonResponse(body: unknown, status: number): NextResponse {
   return NextResponse.json(body, { status, headers: NO_STORE_HEADERS });
 }
 
-export async function GET(request: NextRequest): Promise<NextResponse> {
+export const GET = apiHandler("GET /api/v1/catalog/autocomplete", async (request: NextRequest): Promise<NextResponse> => {
   const tenant = await requireTenantContext(request);
   if (!tenant.ok) {
     return tenant.response;
   }
-  const { actor } = tenant;
 
   try {
     const rawQuery: Record<string, string> = {};
@@ -80,20 +79,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    logger.error("Unhandled error in catalog/autocomplete API route", {
-      route: "GET /api/v1/catalog/autocomplete",
-      actorId: actor.userId,
-      errorName: error instanceof Error ? error.name : "UnknownError",
-    });
-
-    return errorJsonResponse(
-      {
-        error: {
-          code: "INTERNAL_ERROR",
-          message: "Erro interno ao consultar o catálogo clínico.",
-        },
-      },
-      500,
-    );
+    throw error;
   }
-}
+});

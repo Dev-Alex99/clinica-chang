@@ -125,8 +125,8 @@ describe("finishing an encounter requires a signed prontuário (clinica_chang_te
       (reason: unknown) => reason,
     );
     const response = mapEncounterRouteError(error);
-    expect(response.status).toBe(409);
-    expect(await response.json()).toMatchObject({
+    expect(response?.status).toBe(409);
+    expect(await response?.json()).toMatchObject({
       code: "ENCOUNTER_RECORD_NOT_SIGNED",
       detail: NOT_SIGNED_MESSAGE,
     });

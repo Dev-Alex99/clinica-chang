@@ -5,12 +5,7 @@ import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
 import { convertClinicalRecordForm } from "@/lib/clinical/clinical-record-form-conversion";
-import {
-  ClinicalRecordImmutableError,
-  ClinicalRecordNotFoundError,
-  ClinicalValidationError,
-} from "@/lib/clinical/clinical-service";
-import { logger } from "@/lib/logger";
+import { apiHandler } from "@/lib/http/api-handler";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -25,10 +20,10 @@ interface ConvertFormRouteContext {
 }
 
 /** Converts a legacy draft to its encounter's clinical form, on the doctor's explicit request. */
-export async function POST(
+export const POST = apiHandler("POST /api/v1/clinical-records/[id]/convert-form", async (
   request: NextRequest,
   context: ConvertFormRouteContext,
-): Promise<NextResponse> {
+): Promise<NextResponse> => {
   const tenant = await requireTenantContext(request);
   if (!tenant.ok) {
     return tenant.response;
@@ -55,26 +50,6 @@ export async function POST(
       );
     }
 
-    if (
-      error instanceof ClinicalRecordNotFoundError ||
-      error instanceof ClinicalRecordImmutableError ||
-      error instanceof ClinicalValidationError
-    ) {
-      return jsonResponse(
-        { error: { code: error.code, message: error.userMessagePtBr } },
-        error.statusCode,
-      );
-    }
-
-    logger.error("Unhandled error in clinical-records/[id]/convert-form API route", {
-      route: "POST /api/v1/clinical-records/[id]/convert-form",
-      actorId: actor.userId,
-      errorName: error instanceof Error ? error.name : "UnknownError",
-    });
-
-    return jsonResponse(
-      { error: { code: "INTERNAL_ERROR", message: "Erro interno ao processar a solicitação." } },
-      500,
-    );
+    throw error;
   }
-}
+});

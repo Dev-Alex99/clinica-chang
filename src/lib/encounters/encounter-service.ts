@@ -19,7 +19,6 @@ import { assertAuthorized, AuthorizationError } from "@/lib/auth/rbac";
 import { hasAnyRole } from "@/lib/auth/roles";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
-import { logger } from "@/lib/logger";
 import {
   canReassignEncounter,
   InvalidTransitionError,
@@ -643,7 +642,7 @@ export async function reassignEncounter(
  * Maps encounter domain and validation errors to RFC 7807 JSON responses
  * with safe pt-BR messages and zero PII/PHI leakage.
  */
-export function mapEncounterRouteError(error: unknown): NextResponse {
+export function mapEncounterRouteError(error: unknown): NextResponse | undefined {
   if (error instanceof AuthorizationError) {
     return NextResponse.json(
       {
@@ -757,19 +756,5 @@ export function mapEncounterRouteError(error: unknown): NextResponse {
     );
   }
 
-  logger.error("Unhandled error in encounters API route", {
-    errorName: error instanceof Error ? error.name : "UnknownError",
-    pgCode: pgCode ?? null,
-  });
-
-  return NextResponse.json(
-    {
-      type: "about:blank",
-      title: "Internal Server Error",
-      status: 500,
-      code: "INTERNAL_ERROR",
-      detail: "Erro interno ao processar o atendimento.",
-    },
-    { status: 500, headers: { "Cache-Control": "no-store" } },
-  );
+  return undefined;
 }

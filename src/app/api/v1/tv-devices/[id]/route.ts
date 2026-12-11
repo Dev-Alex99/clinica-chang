@@ -4,8 +4,8 @@ import { ZodError } from "zod";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
-import { logger } from "@/lib/logger";
 import { revokeTvDevice, TvDeviceNotFoundError } from "@/lib/painel/tv-device-service";
+import { apiHandler } from "@/lib/http/api-handler";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -19,10 +19,10 @@ interface TvDeviceByIdRouteContext {
   readonly params: Promise<{ readonly id: string }>;
 }
 
-export async function DELETE(
+export const DELETE = apiHandler("DELETE /api/v1/tv-devices/[id]", async (
   request: NextRequest,
   context: TvDeviceByIdRouteContext,
-): Promise<NextResponse> {
+): Promise<NextResponse> => {
   const tenant = await requireTenantContext(request);
   if (!tenant.ok) {
     return tenant.response;
@@ -61,20 +61,6 @@ export async function DELETE(
       );
     }
 
-    logger.error("Unhandled error in TV device revoke API route", {
-      route: "DELETE /api/v1/tv-devices/[id]",
-      actorId: actor.userId,
-      errorName: error instanceof Error ? error.name : "UnknownError",
-    });
-
-    return jsonResponse(
-      {
-        error: {
-          code: "INTERNAL_ERROR",
-          message: "Erro interno ao desconectar dispositivo de TV.",
-        },
-      },
-      500,
-    );
+    throw error;
   }
-}
+});

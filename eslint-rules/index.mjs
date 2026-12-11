@@ -2,6 +2,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { apiRouteUsesHandler } from "./api-route-uses-handler.mjs";
 import { maxLinesRatchet } from "./max-lines-ratchet.mjs";
 import { noApiJsonCast } from "./no-api-json-cast.mjs";
 import { noConcurrentTransactionQueries } from "./no-concurrent-transaction-queries.mjs";
@@ -18,6 +19,7 @@ export const MAX_LINES_RULE = "clinica/max-lines-ratchet";
 export const API_JSON_CAST_RULE = "clinica/no-api-json-cast";
 export const NO_RATCHET_DISABLE_RULE = "clinica/no-ratchet-disable";
 export const CONCURRENT_TX_QUERIES_RULE = "clinica/no-concurrent-transaction-queries";
+export const API_ROUTE_HANDLER_RULE = "clinica/api-route-uses-handler";
 export const CHECK_THEN_INSERT_RULE = "clinica/no-unlocked-check-then-insert";
 export const RAW_DB_IMPORT_RULE = "clinica/no-raw-db-import";
 export const HARDCODED_CLINIC_NAME_RULE = "clinica/no-hardcoded-clinic-name";
@@ -57,6 +59,7 @@ export const RATCHETS_FILE = path.join(import.meta.dirname, "ratchets.json");
 export const clinicaPlugin = {
   meta: { name: "clinica" },
   rules: {
+    "api-route-uses-handler": apiRouteUsesHandler,
     "max-lines-ratchet": maxLinesRatchet,
     "no-api-json-cast": noApiJsonCast,
     "no-concurrent-transaction-queries": noConcurrentTransactionQueries,
@@ -136,6 +139,13 @@ export function ratchetConfig(ratchets) {
       ignores: ["src/**/*.test.{ts,tsx}", "src/test/**"],
       rules: {
         [CHECK_THEN_INSERT_RULE]: "error",
+      },
+    },
+    {
+      // Every /api/v1 method maps its errors through apiHandler (src/lib/http/api-handler.ts).
+      files: ["src/app/api/v1/**/route.ts"],
+      rules: {
+        [API_ROUTE_HANDLER_RULE]: "error",
       },
     },
     {

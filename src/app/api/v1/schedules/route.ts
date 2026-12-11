@@ -4,7 +4,6 @@ import { ZodError } from "zod";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
-import { logger } from "@/lib/logger";
 import {
   listProfessionalSchedules,
   listSchedulesQuerySchema,
@@ -12,6 +11,7 @@ import {
   saveProfessionalSchedulesSchema,
   ScheduleValidationError,
 } from "@/lib/schedules/schedule-service";
+import { apiHandler } from "@/lib/http/api-handler";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -39,7 +39,7 @@ function formatZodIssues(error: ZodError): Array<{ path: string; message: string
   }));
 }
 
-export async function GET(request: NextRequest): Promise<NextResponse> {
+export const GET = apiHandler("GET /api/v1/schedules", async (request: NextRequest): Promise<NextResponse> => {
   const tenant = await requireTenantContext(request);
   if (!tenant.ok) {
     return tenant.response;
@@ -87,24 +87,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    logger.error("Failed to list professional schedules", {
-      userId: actor.userId,
-      errorName: error instanceof Error ? error.name : "UnknownError",
-    });
-
-    return NextResponse.json(
-      {
-        error: {
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Erro interno ao listar grades de horários.",
-        },
-      },
-      { status: 500, headers: NO_STORE_HEADERS },
-    );
+    throw error;
   }
-}
+});
 
-export async function POST(request: NextRequest): Promise<NextResponse> {
+export const POST = apiHandler("POST /api/v1/schedules", async (request: NextRequest): Promise<NextResponse> => {
   const tenant = await requireTenantContext(request);
   if (!tenant.ok) {
     return tenant.response;
@@ -186,19 +173,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    logger.error("Failed to save professional schedules", {
-      userId: actor.userId,
-      errorName: error instanceof Error ? error.name : "UnknownError",
-    });
-
-    return NextResponse.json(
-      {
-        error: {
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Erro interno ao salvar grade de horários.",
-        },
-      },
-      { status: 500, headers: NO_STORE_HEADERS },
-    );
+    throw error;
   }
-}
+});

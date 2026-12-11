@@ -3,14 +3,12 @@ import type { NextRequest } from "next/server";
 import { ZodError } from "zod";
 import {
   attachmentIdParamSchema,
-  AttachmentNotFoundError,
-  AttachmentValidationError,
   downloadAttachment,
 } from "@/lib/attachments/attachment-service";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
-import { logger } from "@/lib/logger";
+import { apiHandler } from "@/lib/http/api-handler";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
@@ -24,10 +22,10 @@ interface AttachmentDetailRouteContext {
   readonly params: Promise<{ readonly id: string }>;
 }
 
-export async function GET(
+export const GET = apiHandler("GET /api/v1/attachments/[id]", async (
   request: NextRequest,
   context: AttachmentDetailRouteContext,
-): Promise<NextResponse> {
+): Promise<NextResponse> => {
   const tenant = await requireTenantContext(request);
   if (!tenant.ok) {
     return tenant.response;
@@ -65,27 +63,6 @@ export async function GET(
       );
     }
 
-    if (error instanceof AttachmentNotFoundError || error instanceof AttachmentValidationError) {
-      return jsonResponse(
-        { error: { code: error.code, message: error.userMessagePtBr } },
-        error.statusCode,
-      );
-    }
-
-    logger.error("Unhandled error in attachment download API route", {
-      route: "GET /api/v1/attachments/[id]",
-      actorId: actor.userId,
-      errorName: error instanceof Error ? error.name : "UnknownError",
-    });
-
-    return jsonResponse(
-      {
-        error: {
-          code: "INTERNAL_ERROR",
-          message: "Erro interno ao baixar o anexo.",
-        },
-      },
-      500,
-    );
+    throw error;
   }
-}
+});

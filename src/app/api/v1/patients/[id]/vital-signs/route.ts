@@ -5,9 +5,9 @@ import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { listLatestVitalSigns } from "@/lib/clinical/vital-signs-service";
-import { logger } from "@/lib/logger";
 import { patientIdParamSchema } from "@/lib/patients/patient-schemas";
 import { PatientNotFoundError } from "@/lib/patients/patient-service";
+import { apiHandler } from "@/lib/http/api-handler";
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const;
 
@@ -20,7 +20,7 @@ interface PatientVitalSignsRouteContext {
 }
 
 /** `GET`: the latest value of each vital sign of the patient, with its date, and the BMI. */
-export async function GET(request: NextRequest, context: PatientVitalSignsRouteContext): Promise<NextResponse> {
+export const GET = apiHandler("GET /api/v1/patients/[id]/vital-signs", async (request: NextRequest, context: PatientVitalSignsRouteContext): Promise<NextResponse> => {
   const tenant = await requireTenantContext(request);
   if (!tenant.ok) {
     return tenant.response;
@@ -39,11 +39,6 @@ export async function GET(request: NextRequest, context: PatientVitalSignsRouteC
     if (error instanceof ZodError) {
       return jsonResponse({ error: { code: "VALIDATION_ERROR", message: "Dados inválidos." } }, 422);
     }
-    logger.error("Unhandled error in patients/[id]/vital-signs API route", {
-      route: "GET /api/v1/patients/[id]/vital-signs",
-      actorId: actor.userId,
-      errorName: error instanceof Error ? error.name : "UnknownError",
-    });
-    return jsonResponse({ error: { code: "INTERNAL_ERROR", message: "Erro interno ao processar a solicitação." } }, 500);
+    throw error;
   }
-}
+});
