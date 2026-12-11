@@ -14,7 +14,8 @@ vi.mock("next/navigation", () => ({
 }));
 
 /**
- * Render counters for the side panels. Each counter wraps the real panel and renders it
+ * Render counters for the side panels (the render-budget exception of CODING_STANDARDS §5.3).
+ * Each counter wraps the real panel and renders it
  * unchanged, so it counts only the renders a parent triggers: the panels are not memoized
  * themselves, so every render of `ContextSidebar` also renders all three of them.
  */
