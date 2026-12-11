@@ -87,6 +87,13 @@ export class ClinicalTemplateValidationError extends Error {
 
 const DUPLICATE_TRIGGER_MESSAGE = "Já existe um atalho com esse nome.";
 
+/** Review N13: sharing copies the shortcut, so a clash is with another clinic template, not the actor's. */
+function clinicTriggerTakenMessage(trigger: string | null): string {
+  return trigger === null
+    ? DUPLICATE_TRIGGER_MESSAGE
+    : `Outro modelo da clínica já usa o atalho .${trigger}. Altere o atalho deste modelo antes de compartilhá-lo.`;
+}
+
 /** A template as the actor sees it: content validated on read, or `null` when it no longer fits. */
 export interface ClinicalTemplateView {
   readonly id: string;
@@ -230,12 +237,16 @@ function resolveTrigger(category: ClinicalTemplateCategory, raw: string | null |
 }
 
 /** Runs a write whose only unique constraints are the shortcut ones, mapping a clash to 422. */
-async function writeWithTrigger<T>(scope: TenantScope, write: (tx: TenantTx) => Promise<T>): Promise<T> {
+async function writeWithTrigger<T>(
+  scope: TenantScope,
+  write: (tx: TenantTx) => Promise<T>,
+  duplicateMessage: string = DUPLICATE_TRIGGER_MESSAGE,
+): Promise<T> {
   try {
     return await scope.run(write);
   } catch (error: unknown) {
     if (isPgUniqueViolation(error)) {
-      throw new ClinicalTemplateValidationError(DUPLICATE_TRIGGER_MESSAGE);
+      throw new ClinicalTemplateValidationError(duplicateMessage);
     }
     throw error;
   }
@@ -508,6 +519,16 @@ export async function shareTemplate(
     if (!content.ok) {
       throw new ClinicalTemplateValidationError("Corrija o modelo antes de compartilhá-lo.");
     }
+    if (locked.trigger !== null) {
+      const [clash] = await tx
+        .select({ id: clinicalTemplates.id })
+        .from(clinicalTemplates)
+        .where(and(eq(clinicalTemplates.scope, "CLINIC"), eq(clinicalTemplates.trigger, locked.trigger)))
+        .limit(1);
+      if (clash !== undefined) {
+        throw new ClinicalTemplateValidationError(clinicTriggerTakenMessage(locked.trigger));
+      }
+    }
     const [created] = await tx
       .insert(clinicalTemplates)
       .values({
@@ -527,7 +548,8 @@ export async function shareTemplate(
     }
     await recordTemplateEvent(tx, actor, "CLINICAL_TEMPLATE_SHARED", created, clientMeta, { sourceTemplateId: locked.id });
     return toView(access, created);
-  });
+    // A share racing another one that takes the same shortcut meets the unique index instead.
+  }, clinicTriggerTakenMessage(source.trigger));
 }
 
 /** Deletes a template: the author, or an ADMIN for a clinic template. */

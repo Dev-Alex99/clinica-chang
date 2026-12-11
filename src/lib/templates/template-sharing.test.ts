@@ -246,9 +246,10 @@ describe("clinic templates: sharing, shortcuts and isolation (spec 03, D8)", () 
     expect(colleagues.trigger).toBe("ivas");
 
     await shareTemplate(clinicA.scope, author, first.id, CLIENT_META);
+    // Review N13: the colleague has no shortcut ".ivas" to rename; the clash is with the clinic's.
     await expect(shareTemplate(clinicA.scope, colleague, colleagues.id, CLIENT_META)).rejects.toMatchObject({
       statusCode: 422,
-      userMessagePtBr: "Já existe um atalho com esse nome.",
+      userMessagePtBr: "Outro modelo da clínica já usa o atalho .ivas. Altere o atalho deste modelo antes de compartilhá-lo.",
     });
 
     await expect(
@@ -259,6 +260,24 @@ describe("clinic templates: sharing, shortcuts and isolation (spec 03, D8)", () 
         CLIENT_META,
       ),
     ).rejects.toMatchObject({ statusCode: 422, userMessagePtBr: "Apenas trechos SOAP podem ter atalho." });
+  });
+
+  it("shares one of two snippets with the same shortcut shared at once, refusing the other with 422 (review N13)", async () => {
+    const snippet = { category: "SOAP_SNIPPET" as const, title: "Atalho disputado", trigger: "dpoc", content: { section: "S" as const, text: "Dispneia." } };
+    const mine = await createTemplate(clinicA.scope, author, snippet, CLIENT_META);
+    const theirs = await createTemplate(clinicA.scope, colleague, snippet, CLIENT_META);
+
+    const outcomes = await Promise.allSettled([
+      shareTemplate(clinicA.scope, author, mine.id, CLIENT_META),
+      shareTemplate(clinicA.scope, colleague, theirs.id, CLIENT_META),
+    ]);
+
+    expect(outcomes.filter((outcome) => outcome.status === "fulfilled")).toHaveLength(1);
+    const refusal = outcomes.find((outcome) => outcome.status === "rejected");
+    expect(refusal?.status === "rejected" ? refusal.reason : null).toMatchObject({
+      statusCode: 422,
+      userMessagePtBr: "Outro modelo da clínica já usa o atalho .dpoc. Altere o atalho deste modelo antes de compartilhá-lo.",
+    });
   });
 
   it("never shares psychology session templates", async () => {
