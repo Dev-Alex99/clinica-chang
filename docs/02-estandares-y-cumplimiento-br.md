@@ -68,6 +68,21 @@ Funciones puras en `src/lib/clinical/calculators/obstetric-calculators.ts`, cita
 | `hadlock_ga_combined` | IG (semanas) = 10,85 + 0,060·CC·CF + 0,6700·DBP + 0,1680·CA | Hadlock et al., *Radiology* 1984;152:497–501 | Cada medida en su intervalo |
 | `hadlock_efw` | log10(PFE g) = 1,3596 − 0,00386·CA·CF + 0,0064·CC + 0,00061·DBP·CA + 0,0424·CA + 0,174·CF (Hadlock IV) | Hadlock, Harrist, Sharman, Deter y Park, *Am J Obstet Gynecol* 1985;151:333–337 | Cada medida en su intervalo de IG de Hadlock |
 
+### 2.4 Tablas de crecimiento de la OMS (spec 04, OD7)
+
+Las calculadoras de Pediatria (`src/lib/clinical/calculators/who-growth/`) dan escore Z y percentil de peso/edad, comprimento-estatura/edad, IMC/edad y perímetro cefálico/edad, y la edad corregida del prematuro (`CalculatorId` `who_growth_for_age` y `corrected_age` en `calculator-registry.ts`; mismo `CalculatorResult` que las obstétricas). **Pendientes de validación clínica (Dra. Adalfa).**
+
+| Tabla | Fuente | Archivo en el repositorio | Cobertura |
+| :--- | :--- | :--- | :--- |
+| *WHO Child Growth Standards* (2006) | Tablas expandidas de escore Z publicadas por la OMS (`cdn.who.int`, una por indicador y sexo; las URL exactas van dentro del JSON) | `who-child-growth-standards-2006.json` | 0 a 1856 días, por día. Comprimento (acostado) hasta 730 días y estatura (de pie) desde 731 días. |
+| *WHO Growth Reference 5–19 years* (2007) | Tablas expandidas de escore Z publicadas por la OMS | `who-growth-reference-2007.json` | 61 a 228 meses, por mes (peso/edad solo hasta 120 meses; sin perímetro cefálico). |
+
+- **Qué se copia:** solo las columnas L, M y S, sin cambios. Cada JSON lleva el nombre de la tabla, la cita bibliográfica, las URL de origen y el aviso de atribución ("World Health Organization…"), que la interfaz debe mostrar junto a la curva (`WHO_GROWTH_TABLE_SOURCES`).
+- **Verificación:** el test de tabla compara el cálculo con las columnas SD y P de las mismas tablas publicadas (valores que el código no lee) en las edades 0, 730, 731, 1826 y 1856 días, y 61, 64, 120 y 228 meses, para cada indicador y sexo.
+- **Método (el de la OMS):** escore Z por LMS; en peso/edad e IMC/edad, LMS restringido más allá de ±3 DE; la referencia 5–19 se interpola linealmente entre meses (como WHO AnthroPlus, mes = 30,4375 días). Nada se extrapola: una edad fuera de la tabla o un valor a más de 4 DE de la mediana (el borde de las tablas publicadas) devuelve "fuera de rango". No se aplica el ajuste de ±0,7 cm por posición de medición.
+- **Edad corregida:** edad cronológica − (40 semanas − IG al nacer); solo con IG al nacer < 37 semanas y hasta 730 días de edad cronológica. Antes de la edad equivalente a término (edad corregida negativa) se rechaza: las curvas de la OMS no aplican.
+- **Licencia [OD7]:** las tablas son © Organización Mundial de la Salud. Antes de vender CuraDesk a terceros hay que verificar (o pedir) el permiso de la OMS para reproducirlas en software comercial.
+
 ---
 
 ## 3. Cumplimiento Regulatorio en Brasil

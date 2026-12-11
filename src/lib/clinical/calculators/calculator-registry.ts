@@ -32,7 +32,22 @@ const OBSTETRIC_CALCULATORS = [
   },
 ] as const;
 
-const CALCULATORS = [...OBSTETRIC_CALCULATORS] as const;
+/** Functions in `who-growth/` (`assessGrowth`, `correctedAge`). */
+const WHO_GROWTH_CALCULATORS = [
+  {
+    id: "who_growth_for_age",
+    labelPt: "Escore Z e percentil por idade (OMS: peso, comprimento/estatura, IMC, perímetro cefálico)",
+    source:
+      "WHO Child Growth Standards (2006), 0–5 anos; WHO Growth Reference 5–19 years (2007); método LMS da OMS",
+  },
+  {
+    id: "corrected_age",
+    labelPt: "Idade corrigida do prematuro (IG ao nascer < 37 semanas, até 2 anos)",
+    source: "Idade cronológica − (40 semanas − IG ao nascer); AAP, Pediatrics 2004;114:1362–1364",
+  },
+] as const;
+
+const CALCULATORS = [...OBSTETRIC_CALCULATORS, ...WHO_GROWTH_CALCULATORS] as const;
 
 export type CalculatorId = (typeof CALCULATORS)[number]["id"];
 

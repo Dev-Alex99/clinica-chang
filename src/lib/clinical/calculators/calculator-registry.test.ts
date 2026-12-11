@@ -16,6 +16,10 @@ describe("calculator registry", () => {
     expect(CALCULATOR_IDS).toContain(id);
   });
 
+  it.each(["who_growth_for_age", "corrected_age"])("registers the WHO growth calculator %s", (id) => {
+    expect(CALCULATOR_IDS).toContain(id);
+  });
+
   it.each(CALCULATOR_IDS.map((id) => [id]))("%s cites its source and awaits clinical validation", (id) => {
     const calculator = calculatorById(id);
     expect(calculator.id).toBe(id);

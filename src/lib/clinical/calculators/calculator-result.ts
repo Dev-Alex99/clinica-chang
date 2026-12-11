@@ -10,7 +10,7 @@ export type CalculatorResult<Value, Input extends string> =
       readonly input: Input;
       readonly min: number;
       readonly max: number;
-      /** UCUM unit of `min` and `max` (`mm`, `d`, `wk`, `g`). */
+      /** UCUM unit of `min` and `max` (`mm`, `cm`, `d`, `wk`, `g`, `kg`, `kg/m2`). */
       readonly unit: string;
     }
   | { readonly status: "INVALID_INPUT"; readonly input: Input };
