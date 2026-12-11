@@ -81,6 +81,11 @@ Steps the production deploy must include once `integ/04-structured-data` reaches
 - **The bootstrap syncs `payload_schemas`** from `src/lib/clinical/specialty-form-key.ts` (`syncPayloadSchemasFromEnv` in the `clinic-bootstrap.cjs` bundle) before clinic nº 1's bootstrap. A new form is a TS entry and no migration, so a deploy that skips the bootstrap would refuse a specialty switched to it with a foreign key error. The bootstrap fails, before the app opens, if a shipped key changed its record domain.
 - **From `0063` on, each migration carries its own deploy note**: a `-- Deploy:` line in its header comment, checked by `src/db/__tests__/migration-deploy-notes.test.ts`. Copy it here when a checklist is assembled for a release.
 
+### 2026-12-11 — Coolify does not populate bind mounts
+- Coolify's docker-compose build pack fetches only the compose file and the `build:` contexts. **It never copies the source of a bind mount** (`./path:/target`) to the server, so Docker creates an empty directory there. The first deploy mounted `./docker/postgres/init.prod.sql` that way: `initdb` failed with `could not read from input file: Is a directory`, `clinica_chang_owner` and `clinica_chang_app` were never created, and migrate failed with `password authentication failed for user "clinica_chang_owner"`.
+- Fix: the `db` service is built from `docker/postgres/Dockerfile` (`postgres:16-alpine` plus the init script). Every file a service needs goes into its image; `scripts/coolify-compose.test.ts` fails if `docker-compose.coolify.yml` bind-mounts a relative path again.
+- An environment whose first initialisation already failed this way keeps an initialised volume without the roles (the init script runs only on an empty volume). If it holds no data, delete its `clinica_chang_pgdata` volume and redeploy. An instance with data is unaffected: it only gets a new `db` container from the built image.
+
 ## Migration checklist (spec 04)
 
 | Migration | Ticket | Entry |

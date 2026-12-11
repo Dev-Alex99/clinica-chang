@@ -50,7 +50,11 @@ services:
       - clinica_chang_internal
 
   db:
-    image: postgres:16-alpine
+    # postgres:16-alpine with docker/postgres/init.prod.sql baked in. Never bind-mount a repository
+    # file here: Coolify does not copy bind-mount sources, so it would arrive as an empty directory.
+    build:
+      context: ./docker/postgres
+      dockerfile: Dockerfile
     restart: unless-stopped
     mem_limit: 512m
     # PostgreSQL is intentionally NOT exposed to host ports; accessible only inside Docker network.
@@ -64,7 +68,6 @@ services:
       PGTZ: UTC
     volumes:
       - clinica_chang_pgdata:/var/lib/postgresql/data
-      - ./docker/postgres/init.prod.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
       test:
         [
