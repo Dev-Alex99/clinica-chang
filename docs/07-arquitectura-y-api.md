@@ -140,6 +140,7 @@ flowchart LR
 | `POST` | `/encounters/:id/call` | `DOCTOR`, `PSYCHOLOGIST` | Cambia estado a `CALLED` y registra `called_at` (notifica a recepción/panel). |
 | `POST` | `/encounters/:id/start` | `DOCTOR`, `PSYCHOLOGIST` | Cambia estado a `IN_PROGRESS` y registra `started_at`. |
 | `POST` | `/encounters/:id/finish` | `DOCTOR`, `PSYCHOLOGIST` | Cambia estado a `FINISHED` y registra `finished_at`. |
+| `POST` | `/encounters/:id/close` | `DOCTOR` (titular) | Cierre en un clic (spec 03, D10): `{ recordExpectedUpdatedAt, encounterVersion, followUp: { days } \| null, promotePrimaryCid, callNext }`. En **una** transacción firma el borrador (con sus mediciones), promueve el CID principal si se pide, crea el `RETURN_SUGGESTION` y pasa a `FINISHED` (sincroniza la cita); si algo falla no queda nada firmado. Tras el commit, con `callNext`, llama al siguiente `WAITING` del profesional en el orden de `Alt+C` (`FOR UPDATE SKIP LOCKED`). Responde `{ encounter, nextCalled \| null }`; `409 CLINICAL_RECORD_STALE` si el borrador cambió. Las auditorías de firma y transición llevan `via: "ONE_CLICK_CLOSE"`. Psicología: `422`. |
 | `POST` | `/encounters/:id/no-show` | `SECRETARY`, `DOCTOR`, `PSYCHOLOGIST` | Marca paciente ausente tras llamado. |
 | `PATCH` | `/encounters/:id/reassign-room` | `SECRETARY`, `DOCTOR`, `PSYCHOLOGIST` | Reasigna *consultório* o prioridad en caliente (requiere `version`). |
 

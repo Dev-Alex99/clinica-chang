@@ -4,8 +4,6 @@ import { ModalDialog } from "@/components/shared/modal-dialog";
 
 export interface SignConfirmModalProps {
   readonly isSigning: boolean;
-  /** The doctor chose "Assinar e finalizar": the encounter is finished right after signing. */
-  readonly finishAfterSign: boolean;
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
 }
@@ -13,11 +11,9 @@ export interface SignConfirmModalProps {
 /** CFM immutability confirmation shown before a prontuário is signed. */
 export function SignConfirmModal({
   isSigning,
-  finishAfterSign,
   onCancel,
   onConfirm,
 }: SignConfirmModalProps) {
-  const confirmLabel = finishAfterSign ? "Assinar e finalizar" : "Confirmar e Assinar";
   return (
     <ModalDialog
       labelledBy="sign-confirm-title"
@@ -53,7 +49,7 @@ export function SignConfirmModal({
           onClick={onConfirm}
           className="rounded-xl bg-[#1E7A84] px-4 py-2 text-sm font-semibold text-white hover:bg-[#17626A] disabled:opacity-60"
         >
-          {isSigning ? "Assinando..." : confirmLabel}
+          {isSigning ? "Assinando..." : "Confirmar e Assinar"}
         </button>
       </div>
     </ModalDialog>

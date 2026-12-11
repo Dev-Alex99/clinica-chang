@@ -1,0 +1,2 @@
+ALTER TABLE "specialties" ADD COLUMN "default_follow_up_days" smallint;--> statement-breakpoint
+ALTER TABLE "specialties" ADD CONSTRAINT "chk_specialties_default_follow_up_days" CHECK ("specialties"."default_follow_up_days" IS NULL OR "specialties"."default_follow_up_days" BETWEEN 1 AND 3650);

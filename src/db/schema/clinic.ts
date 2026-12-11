@@ -37,6 +37,8 @@ export const specialties = pgTable(
       .notNull()
       .default("general_medicine_v1"),
     defaultDurationMin: smallint("default_duration_min").notNull().default(30),
+    /** Return interval the one-click close proposes (spec 03, D10); `null` proposes none. */
+    defaultFollowUpDays: smallint("default_follow_up_days"),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
@@ -47,6 +49,10 @@ export const specialties = pgTable(
     check(
       "chk_specialties_payload_schema_key",
       sql`(${table.recordDomain} = 'MEDICAL' AND ${table.payloadSchemaKey} IN ('general_medicine_v1', 'allergy_immunology_v1', 'ultrasound_v1')) OR (${table.recordDomain} = 'PSYCHOLOGY' AND ${table.payloadSchemaKey} = 'psychology_v1')`,
+    ),
+    check(
+      "chk_specialties_default_follow_up_days",
+      sql`${table.defaultFollowUpDays} IS NULL OR ${table.defaultFollowUpDays} BETWEEN 1 AND 3650`,
     ),
   ],
 );

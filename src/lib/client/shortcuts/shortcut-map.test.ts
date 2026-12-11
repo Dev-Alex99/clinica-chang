@@ -43,6 +43,16 @@ describe("shortcut map", () => {
     expect(matchShortcut(keyEvent({ code: "KeyS", key: "s", metaKey: true }), "WORKSPACE", "other")).toBeNull();
   });
 
+  it("signs, finishes and calls the next patient with Ctrl+Shift+Enter (Cmd on macOS), not with Ctrl+Enter", () => {
+    expect(matchShortcut(keyEvent({ code: "Enter", key: "Enter", ctrlKey: true, shiftKey: true }), "WORKSPACE", "other")).toBe(
+      "closeAndCallNext",
+    );
+    expect(matchShortcut(keyEvent({ code: "Enter", key: "Enter", metaKey: true, shiftKey: true }), "WORKSPACE", "mac")).toBe(
+      "closeAndCallNext",
+    );
+    expect(matchShortcut(keyEvent({ code: "Enter", key: "Enter", ctrlKey: true }), "WORKSPACE", "other")).toBeNull();
+  });
+
   it("needs the exact modifiers: Alt+Shift+1 is not Alt+1", () => {
     expect(matchShortcut(keyEvent({ code: "Digit1", key: "!", altKey: true, shiftKey: true }), "WORKSPACE", "other")).toBeNull();
   });

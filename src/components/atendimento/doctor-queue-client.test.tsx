@@ -119,4 +119,28 @@ describe("DoctorQueueClient", () => {
     const link = within(alert).getByRole("link", { name: "Abrir prontuário" });
     expect(link.getAttribute("href")).toBe(`/atendimento/${ENCOUNTER_ID}`);
   });
+
+  it("arrives from \"Assinar, finalizar e chamar próximo\" with the called patient's \"Iniciar Atendimento\" focused", async () => {
+    const calledId = "0193a1b2-0000-7000-8000-000000000031";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async () =>
+        jsonResponse({
+          data: [{ ...inProgressEncounter, id: calledId, patientDisplayName: "João Souza", status: "CALLED", startedAt: null }],
+        }),
+      ),
+    );
+    window.history.replaceState(null, "", `/atendimento?chamado=${calledId}`);
+
+    try {
+      render(<DoctorQueueClient actor={doctor} />);
+
+      const start = await screen.findByRole("button", { name: "Iniciar Atendimento" });
+      await vi.waitFor(() => {
+        expect(document.activeElement).toBe(start);
+      });
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
 });

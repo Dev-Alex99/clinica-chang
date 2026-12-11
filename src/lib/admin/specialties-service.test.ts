@@ -87,6 +87,23 @@ describe("specialties belong to one clinic (clinica_chang_app)", () => {
     ]);
   });
 
+  it("sets and clears the return interval the one-click close proposes", async () => {
+    const created = await createSpecialty(
+      clinicA.scope,
+      adminA,
+      { name: `Cardiologia ${Date.now()}`, defaultFollowUpDays: 60 },
+      clientMeta,
+    );
+    expect(created.defaultFollowUpDays).toBe(60);
+
+    const cleared = await updateSpecialty(clinicA.scope, adminA, created.id, { defaultFollowUpDays: null }, clientMeta);
+    expect(cleared.defaultFollowUpDays).toBeNull();
+
+    await expect(
+      updateSpecialty(clinicA.scope, adminA, created.id, { defaultFollowUpDays: 0 }, clientMeta),
+    ).rejects.toThrow();
+  });
+
   it("refuses to delete a specialty a professional practises", async () => {
     const graph = await clinicA.fixtures.encounterGraph();
 

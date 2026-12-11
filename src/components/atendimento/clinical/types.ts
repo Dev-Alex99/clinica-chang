@@ -35,6 +35,8 @@ export interface EncounterWorkspaceData {
     readonly id: string;
     readonly code: string;
     readonly namePt: string;
+    /** Return the one-click close proposes when the prontuário names none (spec 03, D10). */
+    readonly defaultFollowUpDays: number | null;
   };
   /** Clinical form of the encounter's specialty; the workspace validates it with `encounterFormKeySchema`. */
   readonly formKey: string | null;

@@ -1,0 +1,112 @@
+import { eq } from "drizzle-orm";
+import { clinicalRecords } from "@/db/schema";
+import type { ClinicalRecord } from "@/db/schema";
+import type { TenantTx } from "@/db/tenant-scope";
+import { recordAuditEvent } from "@/lib/audit/audit-service";
+import { assertAuthorized } from "@/lib/auth/rbac";
+import type { AuthActor } from "@/lib/auth/roles";
+import type { RequestClientMetadata } from "@/lib/auth/session";
+import { computeClinicalRecordContentHash } from "./clinical-content-hash";
+import { ClinicalRecordImmutableError, ClinicalRecordNotFoundError, ClinicalRecordStaleError } from "./clinical-errors";
+import { assertPayloadMatchesEncounterForm, parsePersistedSpecialtyPayload } from "./specialty-form-guard";
+import { recordConsultationVitalSigns } from "./vital-signs-service";
+
+export interface SignClinicalRecordOptions {
+  readonly clientMeta?: RequestClientMetadata | undefined;
+  /** Optimistic lock: the draft's `updatedAt` the doctor reviewed; a later edit refuses with 409. */
+  readonly expectedUpdatedAt?: string | undefined;
+  /** Recorded in the audit metadata, e.g. `ONE_CLICK_CLOSE` (spec 03, D10). */
+  readonly via?: string | undefined;
+}
+
+/**
+ * Signs and locks a `DRAFT` medical prontuário inside the caller's transaction: content hash,
+ * the consultation's vital sign measurements (spec 03, D2) and the `CLINICAL_RECORD_SIGNED` audit.
+ */
+export async function signClinicalRecordInTx(
+  tx: TenantTx,
+  actor: AuthActor,
+  recordId: string,
+  options: SignClinicalRecordOptions = {},
+): Promise<ClinicalRecord> {
+  assertAuthorized(actor, "clinical_records", "sign");
+
+  const [existing] = await tx
+    .select()
+    .from(clinicalRecords)
+    .where(eq(clinicalRecords.id, recordId))
+    .for("update")
+    .limit(1);
+
+  if (existing === undefined) {
+    throw new ClinicalRecordNotFoundError(recordId);
+  }
+
+  if (existing.status === "SIGNED") {
+    throw new ClinicalRecordImmutableError(recordId);
+  }
+
+  assertAuthorized(actor, "clinical_records", "sign", {
+    recordOwnerProfessionalId: existing.professionalId,
+    recordStatus: existing.status,
+  });
+
+  if (
+    options.expectedUpdatedAt !== undefined &&
+    Date.parse(options.expectedUpdatedAt) !== existing.updatedAt.getTime()
+  ) {
+    throw new ClinicalRecordStaleError(recordId);
+  }
+
+  const validatedPayload = parsePersistedSpecialtyPayload(existing.specialtyPayload);
+  await assertPayloadMatchesEncounterForm(tx, existing.encounterId, validatedPayload);
+  const contentHash = computeClinicalRecordContentHash({
+    id: existing.id,
+    encounterId: existing.encounterId,
+    patientId: existing.patientId,
+    professionalId: existing.professionalId,
+    specialtyId: existing.specialtyId,
+    subjective: existing.subjective,
+    objective: existing.objective,
+    assessment: existing.assessment,
+    plan: existing.plan,
+    vitalSigns: existing.vitalSigns,
+    primaryCid10Code: existing.primaryCid10Code,
+    secondaryCid10Codes: existing.secondaryCid10Codes,
+    ciap2Codes: existing.ciap2Codes,
+    schemaVersion: existing.schemaVersion,
+    specialtyPayload: validatedPayload,
+  });
+
+  const signedAt = new Date();
+
+  const [signed] = await tx
+    .update(clinicalRecords)
+    .set({ status: "SIGNED", signedAt, contentHash, updatedAt: signedAt })
+    .where(eq(clinicalRecords.id, recordId))
+    .returning();
+  if (signed === undefined) {
+    throw new ClinicalRecordNotFoundError(recordId);
+  }
+  // The snapshot stays what content_hash covers; the measurements are its coded copy (spec 03, D2).
+  const vitalSignMeasurements = await recordConsultationVitalSigns(tx, existing, actor.userId, signedAt);
+
+  await recordAuditEvent(tx, {
+    actorId: actor.userId,
+    actorRole: actor.activeRole ?? actor.roles[0] ?? "UNKNOWN",
+    action: "CLINICAL_RECORD_SIGNED",
+    resourceType: "clinical_record",
+    resourceId: existing.id,
+    patientId: existing.patientId,
+    ipAddress: options.clientMeta?.ipAddress ?? null,
+    userAgent: options.clientMeta?.userAgent ?? null,
+    metadata: {
+      contentHash,
+      schemaVersion: existing.schemaVersion,
+      vitalSignMeasurements,
+      ...(options.via !== undefined ? { via: options.via } : {}),
+    },
+  });
+
+  return signed;
+}

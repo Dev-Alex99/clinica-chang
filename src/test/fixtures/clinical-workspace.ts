@@ -15,6 +15,7 @@ export const RECORD_URL = `/api/v1/clinical-records?encounterId=${ENCOUNTER_ID}&
 export const SAVE_URL = `/api/v1/clinical-records/${RECORD_ID}`;
 export const SIGN_URL = `/api/v1/clinical-records/${RECORD_ID}/sign`;
 export const TRANSITION_URL = `/api/v1/encounters/${ENCOUNTER_ID}/transition`;
+export const CLOSE_URL = `/api/v1/encounters/${ENCOUNTER_ID}/close`;
 export const UNEXPECTED_RESPONSE = "Resposta inesperada do servidor. Recarregue a página.";
 
 export const encounter: EncounterWorkspaceData = {
@@ -33,7 +34,7 @@ export const encounter: EncounterWorkspaceData = {
     cpf: null,
     cns: null,
   },
-  specialty: { id: SPECIALTY_ID, code: "CLINICA_GERAL", namePt: "Clínica Geral" },
+  specialty: { id: SPECIALTY_ID, code: "CLINICA_GERAL", namePt: "Clínica Geral", defaultFollowUpDays: null },
   formKey: "CLINICA_GERAL",
   roomNamePt: "Consultório 1",
 };

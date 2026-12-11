@@ -76,6 +76,7 @@ export default async function AtendimentoEncounterPage({
         specialtyCode: specialties.code,
         specialtyNamePt: specialties.namePt,
         specialtyPayloadSchemaKey: specialties.payloadSchemaKey,
+        specialtyDefaultFollowUpDays: specialties.defaultFollowUpDays,
         roomNamePt: rooms.namePt,
       })
       .from(encounters)
@@ -127,6 +128,7 @@ export default async function AtendimentoEncounterPage({
       id: row.specialtyId,
       code: row.specialtyCode,
       namePt: row.specialtyNamePt,
+      defaultFollowUpDays: row.specialtyDefaultFollowUpDays,
     },
     formKey: formKeyForPayloadSchemaKey(row.specialtyPayloadSchemaKey),
     roomNamePt: row.roomNamePt,

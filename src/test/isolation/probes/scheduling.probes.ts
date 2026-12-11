@@ -7,6 +7,7 @@ import {
   reassignEncounter,
   transitionEncounter,
 } from "@/lib/encounters/encounter-service";
+import { closeEncounter } from "@/lib/encounters/close-encounter-service";
 import { getPainelCalls } from "@/lib/painel/painel-service";
 import { listTvDevices, pairTvDeviceByCode, revokeTvDevice } from "@/lib/painel/tv-device-service";
 import { createScheduleBlock, deleteScheduleBlock, listScheduleBlocks } from "@/lib/schedules/schedule-blocks-service";
@@ -264,6 +265,25 @@ export const SCHEDULING_PROBES: readonly ServiceProbe[] = [
     expect: "notFound",
     run: (w) =>
       transitionEncounter(w.scope, w.actors.secretary, w.target.encounterId, { targetStatus: "CALLED", version: 1 }, META),
+  },
+  {
+    operation: closeEncounter,
+    scenario: "signs, finishes and calls next from the other clinic's encounter",
+    expect: "notFound",
+    run: (w) =>
+      closeEncounter(
+        w.scope,
+        w.actors.doctor,
+        w.target.encounterId,
+        {
+          recordExpectedUpdatedAt: new Date().toISOString(),
+          encounterVersion: 1,
+          followUp: { days: 30 },
+          promotePrimaryCid: false,
+          callNext: true,
+        },
+        META,
+      ),
   },
   {
     operation: reassignEncounter,

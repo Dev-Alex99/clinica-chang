@@ -7,7 +7,6 @@ import type { EncounterPriority } from "@/db/schema/enums";
 import { extractPgErrorCode } from "@/db/pg-error";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
-import { syncAppointmentWithClosedEncounter } from "@/lib/appointments/appointment-encounter-sync";
 import { formatDateInClinicTimezone } from "@/lib/appointments/appointment-schemas";
 import {
   CLINIC_REFERENCE_NOT_FOUND_PT_BR,
@@ -22,18 +21,30 @@ import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { logger } from "@/lib/logger";
 import {
-  assertValidEncounterTransition,
   canReassignEncounter,
   InvalidTransitionError,
   sortEncounterQueue,
 } from "./encounter-state-machine";
-import { assertEncounterRecordSigned, EncounterRecordNotSignedError } from "./encounter-finish-guard";
+import { EncounterRecordNotSignedError } from "./encounter-finish-guard";
 import { AppointmentNotTodayError, assertAppointmentIsToday } from "./check-in-date-guard";
 import { emitQueueNotification } from "./sse-hub";
+import {
+  EncounterConflictError,
+  EncounterNotFoundError,
+  EncounterValidationError,
+  OptimisticLockError,
+} from "./encounter-errors";
+import { loadHydratedEncounter, transitionEncounterInTx } from "./encounter-transition";
 import { queryQueueItems } from "./encounter-queue-items";
 import type { EncounterQueueItem } from "./encounter-queue-items";
 
 export { InvalidTransitionError } from "./encounter-state-machine";
+export {
+  EncounterConflictError,
+  EncounterNotFoundError,
+  EncounterValidationError,
+  OptimisticLockError,
+} from "./encounter-errors";
 export type { EncounterQueueItem } from "./encounter-queue-items";
 
 const BAHIA_UTC_OFFSET = "-03:00";
@@ -129,62 +140,6 @@ export const reassignEncounterInputSchema = z
 
 export type ReassignEncounterInput = z.infer<typeof reassignEncounterInputSchema>;
 
-export class EncounterNotFoundError extends Error {
-  public readonly statusCode = 404 as const;
-  public readonly code = "ENCOUNTER_NOT_FOUND" as const;
-  public readonly encounterId: string;
-  public readonly userMessagePtBr: string;
-
-  constructor(encounterId: string, userMessagePtBr?: string) {
-    super(`Encounter ${encounterId} not found`);
-    this.name = "EncounterNotFoundError";
-    this.encounterId = encounterId;
-    this.userMessagePtBr = userMessagePtBr ?? "Atendimento não encontrado.";
-  }
-}
-
-export class OptimisticLockError extends Error {
-  public readonly statusCode = 409 as const;
-  public readonly code = "OPTIMISTIC_LOCK_CONFLICT" as const;
-  public readonly encounterId: string;
-  public readonly expectedVersion: number;
-  public readonly userMessagePtBr =
-    "Este atendimento foi atualizado por outro usuário. Recarregue a fila." as const;
-
-  constructor(encounterId: string, expectedVersion: number) {
-    super(
-      `Optimistic lock conflict on encounter ${encounterId} (expected version ${expectedVersion})`,
-    );
-    this.name = "OptimisticLockError";
-    this.encounterId = encounterId;
-    this.expectedVersion = expectedVersion;
-  }
-}
-
-export class EncounterConflictError extends Error {
-  public readonly statusCode = 409 as const;
-  public readonly code = "ENCOUNTER_CONFLICT" as const;
-  public readonly userMessagePtBr: string;
-
-  constructor(message: string, userMessagePtBr: string) {
-    super(message);
-    this.name = "EncounterConflictError";
-    this.userMessagePtBr = userMessagePtBr;
-  }
-}
-
-export class EncounterValidationError extends Error {
-  public readonly statusCode = 400 as const;
-  public readonly code = "VALIDATION_ERROR" as const;
-  public readonly userMessagePtBr: string;
-
-  constructor(message: string, userMessagePtBr: string) {
-    super(message);
-    this.name = "EncounterValidationError";
-    this.userMessagePtBr = userMessagePtBr;
-  }
-}
-
 function resolveActorRole(actor: AuthActor): string {
   return actor.activeRole ?? actor.roles[0] ?? "UNKNOWN";
 }
@@ -274,14 +229,6 @@ async function assertNotAlreadyQueued(
       "Este paciente já está na fila deste profissional hoje.",
     );
   }
-}
-
-async function loadHydratedEncounter(dbOrTx: TenantTx, encounterId: string): Promise<EncounterQueueItem> {
-  const [item] = await queryQueueItems(dbOrTx, eq(encounters.id, encounterId));
-  if (item === undefined) {
-    throw new EncounterNotFoundError(encounterId);
-  }
-  return item;
 }
 
 /**
@@ -560,94 +507,7 @@ export async function transitionEncounter(
   }
 
   const input = transitionEncounterInputSchema.parse(rawInput);
-  const now = new Date();
-
-  return scope.run(async (tx) => {
-    const [existing] = await tx
-      .select()
-      .from(encounters)
-      .where(eq(encounters.id, parsedId.data))
-      .limit(1);
-
-    if (existing === undefined) {
-      throw new EncounterNotFoundError(parsedId.data);
-    }
-
-    assertAuthorized(actor, "encounters", "update", {
-      recordOwnerProfessionalId: existing.professionalId,
-    });
-
-    if (existing.version !== input.version) {
-      throw new OptimisticLockError(existing.id, input.version);
-    }
-
-    assertValidEncounterTransition(existing.status, input.targetStatus);
-
-    const timestampPatch: {
-      calledAt?: Date;
-      startedAt?: Date;
-      finishedAt?: Date;
-    } = {};
-
-    if (input.targetStatus === "CALLED") {
-      timestampPatch.calledAt = now;
-    } else if (input.targetStatus === "IN_PROGRESS") {
-      timestampPatch.startedAt = now;
-    } else if (input.targetStatus === "FINISHED") {
-      await assertEncounterRecordSigned(tx, existing);
-      timestampPatch.finishedAt = now;
-    }
-
-    const [updated] = await tx
-      .update(encounters)
-      .set({
-        status: input.targetStatus,
-        ...timestampPatch,
-        version: sql`${encounters.version} + 1`,
-        updatedAt: now,
-      })
-      .where(
-        and(eq(encounters.id, existing.id), eq(encounters.version, input.version)),
-      )
-      .returning();
-
-    if (updated === undefined) {
-      throw new OptimisticLockError(existing.id, input.version);
-    }
-
-    const syncContext = { actorId: actor.userId, actorRole: resolveActorRole(actor), clientMeta, now };
-    await syncAppointmentWithClosedEncounter(tx, updated, syncContext);
-
-    await recordAuditEvent(tx, {
-      actorId: actor.userId,
-      actorRole: resolveActorRole(actor),
-      action: "ENCOUNTER_STATUS_CHANGE",
-      resourceType: "encounter",
-      resourceId: updated.id,
-      patientId: updated.patientId,
-      ipAddress: clientMeta.ipAddress,
-      userAgent: clientMeta.userAgent,
-      metadata: {
-        fromStatus: existing.status,
-        toStatus: updated.status,
-        previousVersion: existing.version,
-        version: updated.version,
-        hasReason: input.reason !== undefined,
-      },
-    });
-
-    await emitQueueNotification(tx, {
-      type: "ENCOUNTER_UPDATED",
-      encounterId: updated.id,
-      professionalId: updated.professionalId,
-      roomId: updated.roomId,
-      status: updated.status,
-      version: updated.version,
-      timestamp: now.toISOString(),
-    });
-
-    return loadHydratedEncounter(tx, updated.id);
-  });
+  return scope.run((tx) => transitionEncounterInTx(tx, actor, parsedId.data, input, clientMeta));
 }
 
 /**

@@ -1,0 +1,157 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import {
+  CLOSE_URL,
+  ENCOUNTER_ID,
+  emptySidePanelResponse,
+  encounter,
+  jsonResponse,
+  patientSummary,
+  RECORD_URL,
+  SAVE_URL,
+  serverDraftRecord,
+  SUMMARY_URL,
+} from "@/test/fixtures/clinical-workspace";
+import { renderInClinic } from "@/test/render-in-clinic";
+import { ClinicalEncounterWorkspace } from "./clinical-encounter-workspace";
+import type { EncounterWorkspaceData } from "./clinical/types";
+
+const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
+
+const NEXT_ENCOUNTER_ID = "0193a1b2-0000-7000-8000-0000000000ff";
+const DOCUMENTS_URL = `/api/v1/documents?encounterId=${ENCOUNTER_ID}`;
+
+/** A prescription issued in this encounter, as `GET /api/v1/documents` serializes it. */
+function issuedPrescription() {
+  return {
+    id: "0193a1b2-0000-7000-8000-0000000000d1",
+    encounterId: ENCOUNTER_ID,
+    patientId: encounter.patient.id,
+    professionalId: encounter.professionalId,
+    documentType: "PRESCRIPTION",
+    verificationCode: "ABCD-1234",
+    releasedForReception: true,
+    pdfSha256: null,
+    issuedAt: "2026-12-10T12:20:00.000Z",
+    revokedAt: null,
+    revocationReason: null,
+    payload: { schemaVersion: 1, body: "Amoxicilina 500 mg", releasedForReception: true },
+  };
+}
+
+/** The workspace API plus the close endpoint; returns the bodies the close received. */
+function fakeApi(options: { readonly activeProblemCodes?: readonly string[] } = {}): unknown[] {
+  const closes: unknown[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof fetch>(async (input, init) => {
+      const url = String(input);
+      if (url === RECORD_URL) {
+        return jsonResponse({ data: [serverDraftRecord()] });
+      }
+      if (url === SAVE_URL && init?.method === "PATCH") {
+        return jsonResponse({ data: serverDraftRecord() });
+      }
+      if (url === DOCUMENTS_URL) {
+        return jsonResponse({ data: [issuedPrescription()] });
+      }
+      if (url === SUMMARY_URL) {
+        const activeProblems = (options.activeProblemCodes ?? []).map((code, index) => ({
+          id: `problem-${index}`,
+          code,
+          description: "Problema ativo",
+          onsetDate: null,
+        }));
+        return jsonResponse({ data: patientSummary({ medical: { activeProblems } }) });
+      }
+      if (url === CLOSE_URL) {
+        closes.push(JSON.parse(String(init?.body)));
+        return jsonResponse({
+          data: {
+            encounter: { id: ENCOUNTER_ID, status: "FINISHED", version: 4 },
+            nextCalled: { encounterId: NEXT_ENCOUNTER_ID, queueNumber: "N004", patientDisplayName: "João Souza" },
+          },
+        });
+      }
+      return emptySidePanelResponse(url);
+    }),
+  );
+  return closes;
+}
+
+async function openWorkspace(data: EncounterWorkspaceData = encounter) {
+  const user = userEvent.setup();
+  renderInClinic(<ClinicalEncounterWorkspace encounter={data} />);
+  await user.click(await screen.findByRole("textbox", { name: "S — Subjetivo" }));
+  return user;
+}
+
+describe("Assinar, finalizar e chamar próximo (spec 03, D10)", () => {
+  it("opens the one confirmation with Ctrl+Shift+Enter, confirms with Enter and goes home to the called patient", async () => {
+    const closes = fakeApi();
+    const user = await openWorkspace();
+
+    await user.keyboard("{Control>}{Shift>}{Enter}{/Shift}{/Control}");
+    const dialog = await screen.findByRole("dialog", { name: "Assinar, finalizar e chamar próximo" });
+    expect(within(dialog).getByText("R07.4")).toBeDefined();
+    expect(within(dialog).getByText("Receituário")).toBeDefined();
+    await user.keyboard("{Enter}");
+
+    await vi.waitFor(() => {
+      expect(router.push).toHaveBeenCalledWith(`/atendimento?chamado=${NEXT_ENCOUNTER_ID}`);
+    });
+    expect(closes).toEqual([
+      {
+        recordExpectedUpdatedAt: "2026-12-10T12:06:00.000Z",
+        encounterVersion: 3,
+        followUp: null,
+        promotePrimaryCid: false,
+        callNext: true,
+      },
+    ]);
+  });
+
+  it("proposes the specialty's 60-day return when the prontuário names none, and sends it to the reception", async () => {
+    const closes = fakeApi();
+    const user = await openWorkspace({ ...encounter, specialty: { ...encounter.specialty, defaultFollowUpDays: 60 } });
+
+    await user.click(screen.getByRole("button", { name: "Assinar, finalizar e chamar próximo" }));
+    const dialog = await screen.findByRole("dialog", { name: "Assinar, finalizar e chamar próximo" });
+
+    expect(within(dialog).getByRole("spinbutton", { name: "Retorno em dias" })).toHaveProperty("value", "60");
+    expect(within(dialog).getByRole("checkbox", { name: "Enviar sugestão à recepção" })).toHaveProperty("checked", true);
+    await user.click(within(dialog).getByRole("button", { name: "Assinar, finalizar e chamar próximo" }));
+
+    await vi.waitFor(() => {
+      expect(closes).toEqual([expect.objectContaining({ followUp: { days: 60 } })]);
+    });
+  });
+
+  it("offers to add the primary CID to the active problems, unchecked, only when it is not one already", async () => {
+    const closes = fakeApi();
+    const user = await openWorkspace();
+
+    await user.click(screen.getByRole("button", { name: "Assinar, finalizar e chamar próximo" }));
+    const dialog = await screen.findByRole("dialog", { name: "Assinar, finalizar e chamar próximo" });
+    const promote = within(dialog).getByRole("checkbox", { name: "Adicionar CID R07.4 aos problemas ativos" });
+    expect(promote).toHaveProperty("checked", false);
+    await user.click(promote);
+    await user.click(within(dialog).getByRole("button", { name: "Assinar, finalizar e chamar próximo" }));
+
+    await vi.waitFor(() => {
+      expect(closes).toEqual([expect.objectContaining({ promotePrimaryCid: true })]);
+    });
+  });
+
+  it("does not offer the CID when it already is an active problem", async () => {
+    fakeApi({ activeProblemCodes: ["R07.4"] });
+    const user = await openWorkspace();
+
+    await user.click(screen.getByRole("button", { name: "Assinar, finalizar e chamar próximo" }));
+    const dialog = await screen.findByRole("dialog", { name: "Assinar, finalizar e chamar próximo" });
+
+    expect(within(dialog).queryByRole("checkbox", { name: /aos problemas ativos/ })).toBeNull();
+  });
+});
