@@ -265,7 +265,7 @@ describe("audit_logs writes", () => {
     expect(await ruleIdsFor("src/lib/patients/patient-notes.ts", code)).toContain("no-restricted-syntax");
   });
 
-  it.each(["src/lib/audit/audit-service.ts", "src/db/seed.ts", "src/lib/audit/audit-history.test.ts"])(
+  it.each(["src/lib/audit/audit-service.ts", "src/db/seed-demo-records.ts", "src/lib/audit/audit-history.test.ts"])(
     "allows it in %s",
     async (relativePath) => {
       expect(await ruleIdsFor(relativePath, directInsert)).not.toContain("no-restricted-syntax");
