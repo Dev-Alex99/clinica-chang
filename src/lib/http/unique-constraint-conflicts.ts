@@ -69,7 +69,7 @@ const UNIQUE_CONFLICT_TABLE = {
     code: "OBSERVATION_ALREADY_CORRECTED",
     message: "Este valor já foi corrigido em outra janela. Recarregue e confira.",
   },
-  uq_immunotherapy_dose_reactions_dose: {
+  uq_immunotherapy_dose_reactions_dose_onset: {
     code: "IMMUNOTHERAPY_REACTION_RECORDED",
     message: "A reação desta aplicação já foi registrada.",
   },

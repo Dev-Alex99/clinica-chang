@@ -4,6 +4,7 @@ import {
   IMMUNOTHERAPY_COURSE_STATUSES,
   IMMUNOTHERAPY_PHASES,
   IMMUNOTHERAPY_REACTION_GRADES,
+  IMMUNOTHERAPY_REACTION_ONSETS,
   MAX_INTERVAL_DAYS,
 } from "./immunotherapy-vocabulary";
 
@@ -79,11 +80,16 @@ export type RecordImmunotherapyDoseInput = z.input<typeof recordImmunotherapyDos
 
 export const recordImmunotherapyReactionInputSchema = z
   .object({
+    /** `LATE`: a reaction reported after the immediate one (ticket 21, A11); `IMMEDIATE` when omitted. */
+    onset: z.enum(IMMUNOTHERAPY_REACTION_ONSETS, { errorMap: () => ({ message: "Momento da reação inválido." }) }).optional(),
     grade: z.enum(IMMUNOTHERAPY_REACTION_GRADES, { errorMap: () => ({ message: "Informe a reação." }) }),
     detail: z.string().trim().max(2000, "O detalhe deve ter no máximo 2000 caracteres.").optional(),
   })
   .strict()
   .superRefine((input, context) => {
+    if (input.onset === "LATE" && input.grade === "NONE") {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: ["grade"], message: "Uma reação tardia é local ou sistêmica." });
+    }
     if (input.grade !== "NONE" && (input.detail === undefined || input.detail.length === 0)) {
       context.addIssue({ code: z.ZodIssueCode.custom, path: ["detail"], message: "Descreva a reação." });
     }
@@ -110,7 +116,10 @@ export const immunotherapyDoseViewSchema = z.object({
   phase: z.enum(IMMUNOTHERAPY_PHASES),
   administeredByName: z.string(),
   observationEndsAt: z.string().datetime({ offset: true }),
+  /** The reaction read at the end of the observation. */
   reaction: immunotherapyReactionViewSchema.nullable(),
+  /** A local or systemic reaction reported after the immediate one (ticket 21, A11). */
+  lateReaction: immunotherapyReactionViewSchema.nullable(),
 });
 
 export type ImmunotherapyDoseView = z.infer<typeof immunotherapyDoseViewSchema>;

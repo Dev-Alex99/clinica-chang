@@ -35,6 +35,7 @@ function reactedDose() {
     administeredByName: "Dra. Adalfa",
     observationEndsAt: item.observationEndsAt,
     reaction: { grade: "NONE", detail: null, recordedAt: new Date().toISOString() },
+    lateReaction: null,
   };
 }
 

@@ -249,10 +249,28 @@ export function CourseCard({ course, encounterId, patientLabel, now, canApply, o
                 <td className="py-1.5">{dose.lotNumber}</td>
                 <td className="space-y-1 py-1.5">
                   {dose.reaction !== null ? (
-                    <span>
-                      {IMMUNOTHERAPY_REACTION_LABELS[dose.reaction.grade]}
-                      {dose.reaction.detail !== null && `: ${dose.reaction.detail}`}
-                    </span>
+                    <>
+                      <p>
+                        {IMMUNOTHERAPY_REACTION_LABELS[dose.reaction.grade]}
+                        {dose.reaction.detail !== null && `: ${dose.reaction.detail}`}
+                      </p>
+                      {dose.lateReaction !== null ? (
+                        <p className="font-semibold text-red-800">
+                          {`Reação tardia: ${IMMUNOTHERAPY_REACTION_LABELS[dose.lateReaction.grade]}`}
+                          {dose.lateReaction.detail !== null && `: ${dose.lateReaction.detail}`}
+                        </p>
+                      ) : (
+                        // Reported at a later consultation: offered while one of this patient is open.
+                        canApply && (
+                          <ReactionControls
+                            doseId={dose.id}
+                            patientLabel={`${patientLabel}, aplicação ${dose.doseNumber}`}
+                            onset="LATE"
+                            onRecorded={onChanged}
+                          />
+                        )
+                      )}
+                    </>
                   ) : (
                     <>
                       <p className="font-semibold text-amber-800">

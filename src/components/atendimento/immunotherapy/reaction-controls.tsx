@@ -10,6 +10,8 @@ export interface ReactionControlsProps {
   readonly doseId: string;
   /** Who the dose was applied to, for the controls' accessible names. */
   readonly patientLabel: string;
+  /** `LATE`: a local or systemic reaction reported after the immediate one (ticket 21, A11). */
+  readonly onset?: "IMMEDIATE" | "LATE";
   readonly onRecorded: () => void;
 }
 
@@ -17,9 +19,11 @@ const BUTTON = "rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-60
 
 /**
  * The reaction to a dose (spec 04, D7): "Sem reação" with one click, or a local or systemic
- * reaction with its description. Grading pending clinical validation (Dra. Adalfa).
+ * reaction with its description. Grading pending clinical validation (Dra. Adalfa). After the
+ * immediate reaction, a late one is local or systemic only, never "Sem reação" (ticket 21, A11).
  */
-export function ReactionControls({ doseId, patientLabel, onRecorded }: ReactionControlsProps) {
+export function ReactionControls({ doseId, patientLabel, onset = "IMMEDIATE", onRecorded }: ReactionControlsProps) {
+  const late = onset === "LATE";
   const [open, setOpen] = useState(false);
   const [grade, setGrade] = useState<Exclude<ImmunotherapyReactionGrade, "NONE">>("LOCAL");
   const [detail, setDetail] = useState("");
@@ -29,7 +33,10 @@ export function ReactionControls({ doseId, patientLabel, onRecorded }: ReactionC
 
   async function submit(chosen: ImmunotherapyReactionGrade, text?: string): Promise<void> {
     setBusy(true);
-    const result = await recordReaction(doseId, chosen === "NONE" ? { grade: "NONE" } : { grade: chosen, detail: text });
+    const result = await recordReaction(
+      doseId,
+      chosen === "NONE" ? { grade: "NONE" } : { ...(late ? { onset: "LATE" as const } : {}), grade: chosen, detail: text },
+    );
     setBusy(false);
     if (!result.ok) {
       setError(result.message);
@@ -52,29 +59,31 @@ export function ReactionControls({ doseId, patientLabel, onRecorded }: ReactionC
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          disabled={busy}
-          aria-label={`Sem reação: ${patientLabel}`}
-          onClick={() => void submit("NONE")}
-          className={`${BUTTON} bg-[#1E7A84] text-white hover:bg-[#17626A]`}
-        >
-          Sem reação
-        </button>
+        {!late && (
+          <button
+            type="button"
+            disabled={busy}
+            aria-label={`Sem reação: ${patientLabel}`}
+            onClick={() => void submit("NONE")}
+            className={`${BUTTON} bg-[#1E7A84] text-white hover:bg-[#17626A]`}
+          >
+            Sem reação
+          </button>
+        )}
         <button
           type="button"
           disabled={busy}
           aria-expanded={open}
           aria-controls={formId}
-          aria-label={`Registrar reação: ${patientLabel}`}
+          aria-label={`${late ? "Registrar reação tardia" : "Registrar reação"}: ${patientLabel}`}
           onClick={() => setOpen((value) => !value)}
           className={`${BUTTON} border border-slate-300 bg-white text-[#263547] hover:bg-slate-50`}
         >
-          Registrar reação
+          {late ? "Registrar reação tardia" : "Registrar reação"}
         </button>
       </div>
       {open && (
-        <form id={formId} onSubmit={onSubmit} className="space-y-2 rounded-xl border border-[#C3E7EC] p-3" aria-label={`Reação: ${patientLabel}`}>
+        <form id={formId} onSubmit={onSubmit} className="space-y-2 rounded-xl border border-[#C3E7EC] p-3" aria-label={`${late ? "Reação tardia" : "Reação"}: ${patientLabel}`}>
           <fieldset className="flex flex-wrap gap-3 text-xs text-[#263547]">
             <legend className="sr-only">Tipo de reação</legend>
             {(["LOCAL", "SYSTEMIC"] as const).map((option) => (
