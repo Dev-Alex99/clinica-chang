@@ -10,6 +10,7 @@ interface Ratchets {
   maxLines: Record<string, number>;
   apiJsonCasts: Record<string, number>;
   rawDbImports?: Record<string, number>;
+  tinyText?: Record<string, number>;
 }
 
 const BASE: Ratchets = {
@@ -108,6 +109,27 @@ describe("check-ratchet-caps", () => {
 
     expect(status).toBe(1);
     expect(output).toContain("rawDbImports: src/new.ts gained an allowance of 1");
+  });
+
+  it("lets the branch that adopts the tiny-text ratchet record today's counts", () => {
+    writeRatchets({ ...BASE, tinyText: { "src/big.tsx": 14 } });
+    commit("feat(lint): adopt the tiny text ratchet");
+
+    expect(checkAgainstMain().status).toBe(0);
+  });
+
+  it("fails when a file's tiny-text count rises after the ratchet was adopted", () => {
+    git("checkout", "-q", "main");
+    writeRatchets({ ...BASE, tinyText: { "src/big.tsx": 14 } });
+    commit("feat(lint): adopt the tiny text ratchet");
+    git("checkout", "-q", "-B", "feature");
+    writeRatchets({ ...BASE, tinyText: { "src/big.tsx": 15 } });
+    commit("feat: one more tiny label");
+
+    const { status, output } = checkAgainstMain();
+
+    expect(status).toBe(1);
+    expect(output).toContain("tinyText: src/big.tsx 14 -> 15");
   });
 
   it("compares against the merge-base, so caps lowered on the target branch later do not count", () => {

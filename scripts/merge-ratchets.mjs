@@ -10,7 +10,8 @@
  * - a file listed on both sides keeps the lower cap of the two;
  * - a file missing on either side is dropped: that side paid the debt (or never had it), and an
  *   absent entry means the default limit, which is lower than any recorded cap.
- * - a section one side lacks entirely (`rawDbImports` on a branch older than that ratchet) keeps
+ * - a section one side lacks entirely (`rawDbImports` or `tinyText` on a branch older than that
+ *   ratchet) keeps
  *   the other side's entries.
  * The result therefore never holds a cap above either side. After the merge, `pnpm lint:ratchets`
  * lowers any cap that the merged code now undercuts.
@@ -38,6 +39,19 @@ function lowerCaps(ours, theirs) {
   );
 }
 
+/**
+ * A side without the section predates that ratchet: it says nothing about its debt, so the
+ * other side's list stands (dropping it would fail the lint for every legacy file).
+ *
+ * @param {Record<string, number> | undefined} ours
+ * @param {Record<string, number> | undefined} theirs
+ * @returns {Record<string, number> | undefined}
+ */
+function mergeOptionalSection(ours, theirs) {
+  if (ours === undefined || theirs === undefined) return ours ?? theirs;
+  return lowerCaps(ours, theirs);
+}
+
 function main() {
   const [oursPath, theirsPath] = process.argv.slice(2);
   if (oursPath === undefined || theirsPath === undefined) {
@@ -51,14 +65,10 @@ function main() {
     maxLines: lowerCaps(ours.maxLines, theirs.maxLines),
     apiJsonCasts: lowerCaps(ours.apiJsonCasts, theirs.apiJsonCasts),
   };
-  // A side without the section predates that ratchet: it says nothing about its debt, so the
-  // other side's list stands (dropping it would fail the lint for every legacy file).
-  if (ours.rawDbImports !== undefined || theirs.rawDbImports !== undefined) {
-    merged.rawDbImports =
-      ours.rawDbImports === undefined || theirs.rawDbImports === undefined
-        ? (ours.rawDbImports ?? theirs.rawDbImports)
-        : lowerCaps(ours.rawDbImports, theirs.rawDbImports);
-  }
+  const rawDbImports = mergeOptionalSection(ours.rawDbImports, theirs.rawDbImports);
+  if (rawDbImports !== undefined) merged.rawDbImports = rawDbImports;
+  const tinyText = mergeOptionalSection(ours.tinyText, theirs.tinyText);
+  if (tinyText !== undefined) merged.tinyText = tinyText;
   writeFileSync(oursPath, formatRatchets(merged));
 }
 

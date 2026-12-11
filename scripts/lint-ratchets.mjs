@@ -19,6 +19,7 @@ import {
   RAW_DB_IMPORT_RULE,
   RATCHETS_FILE,
   RATCHETS_MEASURE_ENV,
+  TINY_TEXT_RULE,
 } from "../eslint-rules/index.mjs";
 import { countLines } from "../eslint-rules/max-lines-ratchet.mjs";
 import { relativeLintPath } from "../eslint-rules/ratchet-paths.mjs";
@@ -81,7 +82,7 @@ function measure() {
   }
 
   /** @type {Ratchets} */
-  const measured = { maxLines: {}, apiJsonCasts: {}, rawDbImports: {} };
+  const measured = { maxLines: {}, apiJsonCasts: {}, rawDbImports: {}, tinyText: {} };
   for (const result of parsed) {
     const relativePath = relativeLintPath(repoRoot, result.filePath);
     if (result.messages.some((message) => message.ruleId === MAX_LINES_RULE)) {
@@ -96,6 +97,10 @@ function measure() {
     ).length;
     if (rawImports > 0) {
       measured.rawDbImports[relativePath] = rawImports;
+    }
+    const tinyText = result.messages.filter((message) => message.ruleId === TINY_TEXT_RULE).length;
+    if (tinyText > 0) {
+      measured.tinyText[relativePath] = tinyText;
     }
   }
   return measured;
@@ -149,5 +154,9 @@ if (mode === "rebaseline") {
       stored.rawDbImports === undefined
         ? measured.rawDbImports
         : tighten(stored.rawDbImports, measured.rawDbImports, "raw-db-imports"),
+    tinyText:
+      stored.tinyText === undefined
+        ? measured.tinyText
+        : tighten(stored.tinyText, measured.tinyText, "tiny-text"),
   });
 }

@@ -72,6 +72,9 @@ function main() {
     ...(base.rawDbImports === undefined
       ? []
       : raisedCaps(base.rawDbImports, head.rawDbImports ?? {}, "rawDbImports")),
+    ...(base.tinyText === undefined
+      ? []
+      : raisedCaps(base.tinyText, head.tinyText ?? {}, "tinyText")),
   ];
   if (raised.length === 0) {
     process.stdout.write("Ratchet caps: none raised.\n");

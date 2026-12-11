@@ -9,6 +9,7 @@ import { noConcurrentTransactionQueries } from "./no-concurrent-transaction-quer
 import { noHardcodedClinicName } from "./no-hardcoded-clinic-name.mjs";
 import { noRatchetDisable } from "./no-ratchet-disable.mjs";
 import { noRawDbImport } from "./no-raw-db-import.mjs";
+import { noTinyText } from "./no-tiny-text.mjs";
 import { noUnlockedCheckThenInsert } from "./no-unlocked-check-then-insert.mjs";
 import { payloadVersionDispatch } from "./payload-version-dispatch.mjs";
 import { parseRatchets } from "./ratchets-file.mjs";
@@ -25,6 +26,7 @@ export const CHECK_THEN_INSERT_RULE = "clinica/no-unlocked-check-then-insert";
 export const RAW_DB_IMPORT_RULE = "clinica/no-raw-db-import";
 export const HARDCODED_CLINIC_NAME_RULE = "clinica/no-hardcoded-clinic-name";
 export const PAYLOAD_VERSION_DISPATCH_RULE = "clinica/payload-version-dispatch";
+export const TINY_TEXT_RULE = "clinica/no-tiny-text";
 
 /** The one module that tells specialty payload versions apart (env/03). */
 export const PAYLOAD_VERSION_SEAM = "src/lib/clinical/versioned-payload.ts";
@@ -43,6 +45,9 @@ export const CLINIC_NAME_OWNERS = [
 
 /** Project source whose size is capped (root config files are left out). */
 export const MAX_LINES_FILES = ["src/**", "e2e/**", "scripts/**", "eslint-rules/**"];
+
+/** Interface code whose class names set font sizes (spec 05, D2). */
+export const TINY_TEXT_FILES = ["src/**/*.{ts,tsx}"];
 
 /** Application code that consumes API responses. */
 export const API_JSON_CAST_FILES = ["src/**/*.{ts,tsx}"];
@@ -75,6 +80,7 @@ export const clinicaPlugin = {
     "no-hardcoded-clinic-name": noHardcodedClinicName,
     "no-ratchet-disable": noRatchetDisable,
     "no-raw-db-import": noRawDbImport,
+    "no-tiny-text": noTinyText,
     "no-unlocked-check-then-insert": noUnlockedCheckThenInsert,
     "payload-version-dispatch": payloadVersionDispatch,
   },
@@ -90,6 +96,7 @@ export function readRatchets(repoRoot) {
     ...Object.keys(ratchets.maxLines),
     ...Object.keys(ratchets.apiJsonCasts),
     ...Object.keys(ratchets.rawDbImports ?? {}),
+    ...Object.keys(ratchets.tinyText ?? {}),
   ].filter((relativePath) => !existsSync(path.join(repoRoot, relativePath)));
   if (missing.length > 0) {
     throw new Error(
@@ -114,7 +121,7 @@ export const RATCHETS_MEASURE_ENV = "CLINICA_RATCHETS_MEASURE";
  */
 export function ratchetsForLint(repoRoot) {
   return process.env[RATCHETS_MEASURE_ENV] === "1"
-    ? { maxLines: {}, apiJsonCasts: {}, rawDbImports: {} }
+    ? { maxLines: {}, apiJsonCasts: {}, rawDbImports: {}, tinyText: {} }
     : readRatchets(repoRoot);
 }
 
@@ -188,6 +195,12 @@ export function ratchetConfig(ratchets) {
       ignores: RAW_DB_HANDLE_OWNERS,
       rules: {
         [RAW_DB_IMPORT_RULE]: ["error", { legacy: ratchets.rawDbImports ?? {} }],
+      },
+    },
+    {
+      files: TINY_TEXT_FILES,
+      rules: {
+        [TINY_TEXT_RULE]: ["error", { legacy: ratchets.tinyText ?? {} }],
       },
     },
   ];

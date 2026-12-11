@@ -26,6 +26,7 @@ interface Ratchets {
   maxLines: Record<string, number>;
   apiJsonCasts: Record<string, number>;
   rawDbImports?: Record<string, number>;
+  tinyText?: Record<string, number>;
 }
 
 const BASE: Ratchets = {
@@ -190,6 +191,30 @@ describe("ratchets.json merge driver", () => {
 
     expect(status, output).toBe(0);
     expect(readRatchets()).toEqual({ ...BASE, rawDbImports: { "src/b.tsx": 1 } });
+  });
+
+  it("keeps the tiny-text list of the side that has it when the other branch predates that ratchet", () => {
+    runSetup();
+
+    const adopted = mergeBranches(
+      { ...BASE, tinyText: { "src/a.tsx": 12, "src/b.tsx": 4 } },
+      { ...BASE, maxLines: { ...BASE.maxLines, "src/c.tsx": 650 } },
+    );
+
+    expect(adopted.status, adopted.output).toBe(0);
+    expect(readRatchets().tinyText).toEqual({ "src/a.tsx": 12, "src/b.tsx": 4 });
+  });
+
+  it("lowers the tiny-text list per file when both sides have it", () => {
+    runSetup();
+
+    const { status, output } = mergeBranches(
+      { ...BASE, tinyText: { "src/a.tsx": 12, "src/b.tsx": 4 } },
+      { ...BASE, tinyText: { "src/a.tsx": 7 } },
+    );
+
+    expect(status, output).toBe(0);
+    expect(readRatchets()).toEqual({ ...BASE, tinyText: { "src/a.tsx": 7 } });
   });
 
   it("reports a conflict, naming the problem, when a side is not a valid ratchets file", () => {
