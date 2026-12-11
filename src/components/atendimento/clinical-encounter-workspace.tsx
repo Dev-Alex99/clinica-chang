@@ -122,8 +122,13 @@ function EncounterWorkspace({
 
   const [summaryRefreshKey, refreshSummary] = useReducer((count: number) => count + 1, 0);
   const promoteCode = usePromoteCode({
+    // The server promotes only a code of the saved record (review N1): pending edits are saved first.
     ensureRecordId: async () =>
-      recordRef.current?.id ?? ((await saveDraft("auto", true)) ? (recordRef.current?.id ?? null) : null),
+      recordRef.current?.status === "SIGNED"
+        ? recordRef.current.id
+        : (await saveDraft("auto", recordRef.current === null))
+          ? (recordRef.current?.id ?? null)
+          : null,
     onPromoted: refreshSummary,
   });
 

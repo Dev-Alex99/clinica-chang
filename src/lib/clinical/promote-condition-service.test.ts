@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { auditLogs, ciap2Codes, cid10Codes } from "@/db/schema";
+import { auditLogs, ciap2Codes, cid10Codes, clinicalRecords } from "@/db/schema";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
@@ -17,6 +17,15 @@ const CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: 
 
 function todayInBahia(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bahia" }).format(new Date());
+}
+
+/** The codes the graph's draft prontuário carries, as the doctor typed them in A. */
+async function codeRecord(databases: TestDatabases, graph: EncounterGraph): Promise<EncounterGraph> {
+  await databases.owner
+    .update(clinicalRecords)
+    .set({ primaryCid10Code: "I10", secondaryCid10Codes: [], ciap2Codes: ["K86"] })
+    .where(eq(clinicalRecords.id, graph.clinicalRecordId));
+  return graph;
 }
 
 async function rejection(attempt: Promise<unknown>): Promise<unknown> {
@@ -49,6 +58,15 @@ describe("promoteRecordCodeToProblem (spec 03, D4, ticket 08)", () => {
       .insert(ciap2Codes)
       .values([{ code: "K86", descriptionPt: "Hipertensão sem complicações", chapter: "K", component: 7 }])
       .onConflictDoNothing({ target: ciap2Codes.code });
+    await databases.owner
+      .insert(cid10Codes)
+      .values([{ code: "E11", descriptionPt: "Diabetes mellitus não-insulino-dependente", category: "E11" }])
+      .onConflictDoNothing({ target: cid10Codes.code });
+    await databases.owner
+      .insert(ciap2Codes)
+      .values([{ code: "T90", descriptionPt: "Diabetes não insulino-dependente", chapter: "T", component: 7 }])
+      .onConflictDoNothing({ target: ciap2Codes.code });
+    await codeRecord(databases, graph);
   });
 
   afterAll(async () => {
@@ -125,7 +143,7 @@ describe("promoteRecordCodeToProblem (spec 03, D4, ticket 08)", () => {
   });
 
   it("creates one active problem when the same code is promoted twice at the same time (review I6)", async () => {
-    const fresh = await clinicA.fixtures.encounterGraph();
+    const fresh = await codeRecord(databases, await clinicA.fixtures.encounterGraph());
     const author = doctorActor(fresh);
     const promote = () =>
       promoteRecordCodeToProblem(clinicA.scope, author, fresh.clinicalRecordId, { system: "CID10", code: "I10" }, CLIENT_META);
@@ -155,6 +173,19 @@ describe("promoteRecordCodeToProblem (spec 03, D4, ticket 08)", () => {
 
     expect(error).toBeInstanceOf(ClinicalValidationError);
     expect(error).toMatchObject({ statusCode: 422 });
+  });
+
+  it("refuses a catalogue code the prontuário does not carry with 422, so the provenance stays true (review N1)", async () => {
+    const error = await rejection(
+      promoteRecordCodeToProblem(clinicA.scope, doctor, graph.clinicalRecordId, { system: "CID10", code: "E11" }, CLIENT_META),
+    );
+    const asCiap = await rejection(
+      promoteRecordCodeToProblem(clinicA.scope, doctor, graph.clinicalRecordId, { system: "CIAP2", code: "T90" }, CLIENT_META),
+    );
+
+    expect(error).toBeInstanceOf(ClinicalValidationError);
+    expect(error).toMatchObject({ statusCode: 422, userMessagePtBr: "O código E11 não consta deste prontuário." });
+    expect(asCiap).toBeInstanceOf(ClinicalValidationError);
   });
 
   it("refuses a secretary with 403", async () => {

@@ -10,6 +10,7 @@ import {
   PATIENT_ID,
   RECORD_ID,
   RECORD_URL,
+  SAVE_URL,
   serverDraftRecord,
   SUMMARY_URL,
   patientSummary,
@@ -27,8 +28,8 @@ const PROBLEM = {
   onsetDate: "2026-12-10",
 };
 
-/** Serves the draft (primary CID R07.4) and answers the promotion with `status`. */
-function fakePromotionApi(status: 200 | 201): RequestInit[] {
+/** Serves the draft (primary CID R07.4) and answers the promotion with `status`; `calls` lists the writes in order. */
+function fakePromotionApi(status: 200 | 201, calls: string[] = []): RequestInit[] {
   const promotions: RequestInit[] = [];
   let promoted = false;
   vi.stubGlobal(
@@ -38,7 +39,12 @@ function fakePromotionApi(status: 200 | 201): RequestInit[] {
       if (url === RECORD_URL) {
         return jsonResponse({ data: [serverDraftRecord()] });
       }
+      if (url === SAVE_URL && init?.method === "PATCH") {
+        calls.push("save");
+        return jsonResponse({ data: { ...serverDraftRecord(), updatedAt: "2026-12-10T12:05:00.000Z" } });
+      }
       if (url === PROMOTE_URL && init?.method === "POST") {
+        calls.push("promote");
         promotions.push(init);
         promoted = true;
         return jsonResponse(
@@ -78,6 +84,19 @@ describe("Promoting a SOAP code to an active problem (spec 03, D4)", () => {
     expect(promotions).toHaveLength(1);
     expect(JSON.parse(String(promotions[0]?.body))).toEqual({ system: "CID10", code: "R07.4" });
     expect(await screen.findByText("R07.4 adicionado aos problemas ativos.")).toBeDefined();
+  });
+
+  it("saves the draft's pending edits before promoting, since the server checks the code is in the saved record (review N1)", async () => {
+    const calls: string[] = [];
+    fakePromotionApi(201, calls);
+    renderInClinic(<ClinicalEncounterWorkspace encounter={encounter} />);
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("S — Subjetivo"), " Piora ao esforço.");
+
+    await user.click(await screen.findByRole("button", { name: "Adicionar R07.4 aos problemas ativos" }));
+
+    expect(await screen.findByText("R07.4 adicionado aos problemas ativos.")).toBeDefined();
+    expect(calls).toEqual(["save", "promote"]);
   });
 
   it("promotes the focused chip with Alt+Shift+P and says when the problem is already there", async () => {

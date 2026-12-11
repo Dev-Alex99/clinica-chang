@@ -76,7 +76,13 @@ export async function promoteRecordCodeInTx(
   assertAuthorized(actor, "clinical_alerts", "create");
 
   const [record] = await tx
-    .select({ patientId: clinicalRecords.patientId, professionalId: clinicalRecords.professionalId })
+    .select({
+      patientId: clinicalRecords.patientId,
+      professionalId: clinicalRecords.professionalId,
+      primaryCid10Code: clinicalRecords.primaryCid10Code,
+      secondaryCid10Codes: clinicalRecords.secondaryCid10Codes,
+      ciap2Codes: clinicalRecords.ciap2Codes,
+    })
     .from(clinicalRecords)
     .where(eq(clinicalRecords.id, clinicalRecordId))
     .limit(1);
@@ -93,6 +99,14 @@ export async function promoteRecordCodeInTx(
   }
 
   const description = await catalogueDescription(tx, input.system, input.code);
+  // Review N1: the problem names the prontuário as its source, so the code must be one of its own.
+  const recordCodes =
+    input.system === "CID10"
+      ? [record.primaryCid10Code, ...record.secondaryCid10Codes]
+      : record.ciap2Codes;
+  if (!recordCodes.includes(input.code)) {
+    throw new ClinicalValidationError(`O código ${input.code} não consta deste prontuário.`);
+  }
 
   // Serializes promotions for the patient, so two concurrent requests cannot both insert.
   await lockPatient(tx, record.patientId);
