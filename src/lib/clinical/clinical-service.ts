@@ -2,11 +2,11 @@ import { eq } from "drizzle-orm";
 import {
   clinicalRecordAddendums,
   clinicalRecords,
-  encounters,
   professionals,
   specialties,
   users,
 } from "@/db/schema";
+import { lockEncounter } from "@/db/row-locks";
 import { generateUuidV7 } from "@/db/uuid";
 import type { TenantScope } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
@@ -211,12 +211,8 @@ export async function createClinicalRecord(
 
   try {
     return await scope.run(async (tx) => {
-      const [encounter] = await tx
-        .select()
-        .from(encounters)
-        .where(eq(encounters.id, parsed.encounterId))
-        .limit(1);
-
+      // Locked (src/db/row-locks.ts, level 2) so two first saves of one encounter run one at a time.
+      const encounter = (await lockEncounter(tx, parsed.encounterId))?.row;
       if (encounter === undefined) {
         throw new EncounterNotFoundError(parsed.encounterId); // also another clinic's: 404, never 422
       }

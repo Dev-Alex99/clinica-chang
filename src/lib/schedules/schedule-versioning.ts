@@ -1,7 +1,8 @@
 import { and, eq, gte, inArray, isNull, lt, or } from "drizzle-orm";
+import { lockProfessionalSchedule } from "@/db/row-locks";
 import { professionalSchedules } from "@/db/schema";
+import type { TenantTx } from "@/db/tenant-scope";
 import { generateUuidV7 } from "@/db/uuid";
-import type { AppTransaction } from "@/lib/audit/audit-service";
 
 /** One weekly working window as the schedule editor saves it. Times are `HH:MM`. */
 export interface WeeklyWindow {
@@ -46,11 +47,13 @@ function windowKey(window: WeeklyWindow): string {
  * force and still wanted is kept as is, so saving unchanged hours creates no new version.
  */
 export async function saveScheduleVersion(
-  tx: AppTransaction,
+  tx: TenantTx,
   professionalId: string,
   desired: readonly WeeklyWindow[],
   today: string,
 ): Promise<ScheduleVersionChange> {
+  // Two saves for one professional would both read the same windows and both add the new ones.
+  await lockProfessionalSchedule(tx, professionalId);
   const current = await tx
     .select({
       id: professionalSchedules.id,
@@ -122,7 +125,7 @@ export async function saveScheduleVersion(
  * later is removed. Returns the row, or `undefined` when no current or upcoming window has `id`.
  */
 export async function retireScheduleWindow(
-  tx: AppTransaction,
+  tx: TenantTx,
   id: string,
   today: string,
 ): Promise<typeof professionalSchedules.$inferSelect | undefined> {

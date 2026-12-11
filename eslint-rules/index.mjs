@@ -8,6 +8,7 @@ import { noConcurrentTransactionQueries } from "./no-concurrent-transaction-quer
 import { noHardcodedClinicName } from "./no-hardcoded-clinic-name.mjs";
 import { noRatchetDisable } from "./no-ratchet-disable.mjs";
 import { noRawDbImport } from "./no-raw-db-import.mjs";
+import { noUnlockedCheckThenInsert } from "./no-unlocked-check-then-insert.mjs";
 import { parseRatchets } from "./ratchets-file.mjs";
 
 /** Default cap for any file that is not in the legacy list. */
@@ -17,6 +18,7 @@ export const MAX_LINES_RULE = "clinica/max-lines-ratchet";
 export const API_JSON_CAST_RULE = "clinica/no-api-json-cast";
 export const NO_RATCHET_DISABLE_RULE = "clinica/no-ratchet-disable";
 export const CONCURRENT_TX_QUERIES_RULE = "clinica/no-concurrent-transaction-queries";
+export const CHECK_THEN_INSERT_RULE = "clinica/no-unlocked-check-then-insert";
 export const RAW_DB_IMPORT_RULE = "clinica/no-raw-db-import";
 export const HARDCODED_CLINIC_NAME_RULE = "clinica/no-hardcoded-clinic-name";
 
@@ -61,6 +63,7 @@ export const clinicaPlugin = {
     "no-hardcoded-clinic-name": noHardcodedClinicName,
     "no-ratchet-disable": noRatchetDisable,
     "no-raw-db-import": noRawDbImport,
+    "no-unlocked-check-then-insert": noUnlockedCheckThenInsert,
   },
 };
 
@@ -125,6 +128,14 @@ export function ratchetConfig(ratchets) {
       files: ["src/**/*.{ts,tsx}"],
       rules: {
         [CONCURRENT_TX_QUERIES_RULE]: "error",
+      },
+    },
+    {
+      // A read-then-insert on one transaction races without a lock taken before the read (§4.2).
+      files: ["src/**/*.{ts,tsx}"],
+      ignores: ["src/**/*.test.{ts,tsx}", "src/test/**"],
+      rules: {
+        [CHECK_THEN_INSERT_RULE]: "error",
       },
     },
     {

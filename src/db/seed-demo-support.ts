@@ -1,5 +1,6 @@
 import { inArray, sql } from "drizzle-orm";
 import type { AppDatabase } from "./index";
+import { lockProfessionalSchedule } from "./row-locks";
 import { professionalSchedules } from "./schema";
 import type { TenantTx } from "./tenant-scope";
 
@@ -33,6 +34,9 @@ export async function seedDemoWorkingHours(
   db: TenantTx,
   professionalIds: readonly string[],
 ): Promise<void> {
+  for (const professionalId of professionalIds) {
+    await lockProfessionalSchedule(db, professionalId);
+  }
   const configured = await db
     .selectDistinct({ professionalId: professionalSchedules.professionalId })
     .from(professionalSchedules)

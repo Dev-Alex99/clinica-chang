@@ -8,8 +8,10 @@ import type { TenantTx } from "./tenant-scope";
  * takes them in this order, and only through these helpers, so two transactions can never wait on
  * each other in a cycle (PostgreSQL 40P01, a 500 for one of them):
  *
- *   1. request-level advisory locks: the issuance request's (`lockIssuanceRequest`, documents) or
- *      the professional's queue ({@link lockProfessionalQueue}, call-next);
+ *   1. request-level advisory locks: the issuance request's (`lockIssuanceRequest`, documents),
+ *      the professional's queue ({@link lockProfessionalQueue}, call-next), the professional's
+ *      working hours ({@link lockProfessionalSchedule}) or a clinic catalog
+ *      ({@link lockClinicCatalog}, rooms and specialties);
  *   2. the encounter row ({@link lockEncounter}): before changing its status, its triage or its
  *      clinical record's state (sign, close, start of consultation);
  *   3. the clinical record row (`SELECT … FOR UPDATE` in sign and draft save);
@@ -63,4 +65,20 @@ export async function lockPatient(tx: TenantTx, patientId: string): Promise<void
  */
 export async function lockProfessionalQueue(tx: TenantTx, professionalId: string): Promise<void> {
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`call-next:${tx.__tenant}:${professionalId}`}, 0))`);
+}
+
+/**
+ * Level 1: serializes saving one professional's working hours, which reads the windows in force
+ * and then writes the new version (`saveScheduleVersion`).
+ */
+export async function lockProfessionalSchedule(tx: TenantTx, professionalId: string): Promise<void> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${professionalId}, 1))`);
+}
+
+/**
+ * Level 1: serializes adding or renaming one clinic's rooms or specialties. Their names are unique
+ * case-insensitively, a rule the service checks and no index enforces.
+ */
+export async function lockClinicCatalog(tx: TenantTx, catalog: "rooms" | "specialties"): Promise<void> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`catalog:${tx.__tenant}:${catalog}`}, 0))`);
 }

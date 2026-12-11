@@ -1,4 +1,5 @@
 import { and, eq, ilike, ne, or } from "drizzle-orm";
+import { lockClinicCatalog } from "@/db/row-locks";
 import { z } from "zod";
 import { professionalSpecialties, specialties } from "@/db/schema";
 import type { Specialty } from "@/db/schema";
@@ -58,6 +59,7 @@ export async function createSpecialty(
 
   try {
     return await scope.run(async (tx) => {
+      await lockClinicCatalog(tx, "specialties");
       const existing = await tx
         .select({ id: specialties.id })
         .from(specialties)
@@ -133,6 +135,7 @@ export async function updateSpecialty(
 
   try {
     return await scope.run(async (tx) => {
+      await lockClinicCatalog(tx, "specialties");
       const [existing] = await tx.select().from(specialties).where(eq(specialties.id, validSpecialtyId)).limit(1);
       if (existing === undefined) {
         throw new SpecialtyNotFoundError(validSpecialtyId);

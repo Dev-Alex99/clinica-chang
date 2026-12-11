@@ -50,6 +50,22 @@ describe("no concurrent queries on one transaction client", () => {
     expect(await findings(code)).toBe(1);
   });
 
+  it("fails on Promise.all over the callback client of scope.run", async () => {
+    const code = [
+      header,
+      "declare const scope: { run<T>(fn: (tx: DbOrTx) => Promise<T>): Promise<T> };",
+      "export async function run(): Promise<number> {",
+      "  return scope.run(async (tx) => {",
+      "    const [a, b] = await Promise.all([loadA(tx), loadB(tx)]);",
+      "    return a + b;",
+      "  });",
+      "}",
+      "",
+    ].join("\n");
+
+    expect(await findings(code)).toBe(1);
+  });
+
   it("fails on Promise.all over a clinic transaction typed TenantTx or a PlatformTx", async () => {
     for (const typeName of ["TenantTx", "PlatformTx"]) {
       const code = [

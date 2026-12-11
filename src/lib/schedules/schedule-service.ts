@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lte, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import {
   appointments,
@@ -766,11 +766,6 @@ export async function saveProfessionalSchedules(
   const parsed = saveProfessionalSchedulesSchema.parse(rawInput);
 
   return scope.run(async (tx) => {
-    // Serialize concurrent schedule updates for the same professional.
-    await tx.execute(
-      sql`SELECT pg_advisory_xact_lock(hashtextextended(${parsed.professionalId}, 1))`,
-    );
-
     const [profRow] = await tx
       .select({ id: professionals.id })
       .from(professionals)
