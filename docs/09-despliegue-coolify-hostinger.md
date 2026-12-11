@@ -94,7 +94,7 @@ Desde el *contract* de la spec 02, las tablas de clínica tienen `FORCE ROW LEVE
 
 - `clinica_chang_owner`: **no es superusuario**, tiene `BYPASSRLS` y `CREATEROLE` (crea y administra `clinica_chang_app`, y le asigna la contraseña en cada despliegue). Es propietario de la base, del esquema y de todas las tablas y funciones, porque las migraciones corren con él.
 - `docker/migrate.mjs` se niega a migrar si `MIGRATION_DATABASE_URL` entra como superusuario o como un rol sin `BYPASSRLS`.
-- El test `src/db/__tests__/migration-owner.integration.test.ts` falla si alguna función `SECURITY DEFINER` pertenece a un rol sin `BYPASSRLS` o a un superusuario.
+- El test `src/db/__tests__/migration-owner.ddl.test.ts` falla si alguna función `SECURITY DEFINER` pertenece a un rol sin `BYPASSRLS` o a un superusuario.
 
 **Instancia nueva** (volumen de datos vacío): `docker/postgres/init.prod.sql` crea el rol con `OWNER_DB_PASSWORD` y le da la base. No hace falta nada más.
 

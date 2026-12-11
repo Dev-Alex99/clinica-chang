@@ -7,6 +7,7 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Client, DatabaseError, Pool } from "pg";
 import { connectionTarget, isDisposableDatabaseUrl } from "../db/disposable-database";
 import { OWNER_ROLE } from "./database-owner";
+import { ALLOW_DDL_OPTION } from "./ddl-lane";
 import { isMigrationHistoryPrefix } from "./migration-history";
 
 type EnvRecord = Readonly<Record<string, string | undefined>>;
@@ -242,9 +243,10 @@ async function isOwnedByOwnerRole(databaseUrl: string): Promise<boolean> {
  * Applies the migrations as the schema owner, which `docker/migrate.mjs` logs in as in production.
  * Here the test server's superuser switches to the owner role for the whole session, so every
  * object the migrations create belongs to the owner and no statement runs with superuser rights.
+ * The session may change the schema of a database that refuses DDL to tests (`./ddl-lane`).
  */
 export async function migrateAsOwner(databaseUrl: string, migrationsFolder: string): Promise<void> {
-  const pool = new Pool({ connectionString: databaseUrl, max: 1, options: `-c role=${OWNER_ROLE}` });
+  const pool = new Pool({ connectionString: databaseUrl, max: 1, options: `-c role=${OWNER_ROLE} ${ALLOW_DDL_OPTION}` });
   try {
     await migrate(drizzle(pool), { migrationsFolder });
   } finally {

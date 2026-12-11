@@ -46,6 +46,6 @@ Los chequeos de FK ignoran la RLS. En el *contract*, toda FK entre tablas de cl�
 
 ## Consecuencias
 
-- **Positivas:** olvidar la clínica produce cero filas o un error de `NOT NULL`/política, nunca una fuga. El test de clasificación (`src/db/__tests__/tenancy-classification.integration.test.ts`) falla si una tabla nueva nace sin `clinic_id`, sin RLS o sin las políticas canónicas. Los tests ejercitan la RLS real con `createTestClinic()` sobre el rol `clinica_chang_app`.
+- **Positivas:** olvidar la clínica produce cero filas o un error de `NOT NULL`/política, nunca una fuga. El test de clasificación (`src/db/__tests__/tenancy-classification.ddl.test.ts`) falla si una tabla nueva nace sin `clinic_id`, sin RLS o sin las políticas canónicas. Los tests ejercitan la RLS real con `createTestClinic()` sobre el rol `clinica_chang_app`.
 - **Negativas / costes:** cada operación de clínica abre una transacción explícita; los superusuarios y el rol propietario saltan la RLS (por eso la app nunca usa ese rol); la RLS depende de que el código nunca fije `app.clinic_id` a nivel de sesión.
 - **Pendiente:** el limitador en memoria, el hub SSE y la zona horaria por clínica quedan fuera (spec 02, *Out of Scope*). Hace falta un DPA por clínica antes de dar de alta la segunda (docs/02).
