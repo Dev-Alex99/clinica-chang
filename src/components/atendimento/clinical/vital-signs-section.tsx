@@ -13,6 +13,7 @@ import type { VitalSignCode } from "@/lib/clinical/vital-sign-codes";
 import { useDraftField } from "./draft-store";
 import type { DraftStore } from "./draft-store";
 import { formatVitalNumber, LatestVitalSignsCard } from "./latest-vital-signs-card";
+import { VITALS_SHORTCUT_TARGET } from "./workspace-shortcuts";
 
 const PLACEHOLDERS: Readonly<Record<VitalSignCode, string>> = {
   BP_SYSTOLIC: "120",
@@ -74,7 +75,7 @@ export const VitalSignsSection = memo(function VitalSignsSection({
   const codes = VITAL_SIGN_CODES.filter((code) => code !== "HEAD_CIRCUMFERENCE" || showsHeadCircumference);
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" data-shortcut-target={VITALS_SHORTCUT_TARGET}>
       <div className="flex items-center justify-between">
         <h4 className="text-xs font-bold uppercase tracking-wide text-[#1E7A84]">Sinais vitais</h4>
         {bmi !== null && (

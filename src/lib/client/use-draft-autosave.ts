@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { subscribeSessionRestored } from "./session-store";
+import { useShortcuts } from "./shortcuts/use-shortcuts";
 import { hasUnsavedWork, registerUnsavedWork } from "./unsaved-changes";
 
 /** `rejected`: the server or validation refused this content. `retry`: transient failure. */
@@ -173,22 +174,11 @@ export function useDraftAutosave(options: DraftAutosaveOptions) {
       }
     }
 
-    function handleKeyDown(event: KeyboardEvent): void {
-      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "s") {
-        event.preventDefault();
-        if (!event.repeat && !optionsRef.current.paused) {
-          void save("manual", true);
-        }
-      }
-    }
-
     window.addEventListener("beforeunload", handleBeforeUnload);
     window.addEventListener("click", handleLinkClick, true);
-    window.addEventListener("keydown", handleKeyDown);
     return () => {
       window.removeEventListener("beforeunload", handleBeforeUnload);
       window.removeEventListener("click", handleLinkClick, true);
-      window.removeEventListener("keydown", handleKeyDown);
       unregister();
       // Browser back/forward cannot be intercepted, so persist on the way out.
       if (isDirtyNow() && optionsRef.current.canAutosave) {
@@ -196,6 +186,14 @@ export function useDraftAutosave(options: DraftAutosaveOptions) {
       }
     };
   }, [isDirtyNow, save]);
+
+  useShortcuts("WORKSPACE", {
+    saveDraft: (event) => {
+      if (!event.repeat && !optionsRef.current.paused) {
+        void save("manual", true);
+      }
+    },
+  });
 
   return { isDirty, isDirtyNow, save, resetBaseline, lastSavedAt, hasAutosaveFailed };
 }

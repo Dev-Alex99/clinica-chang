@@ -183,14 +183,25 @@
 
 ## 4. Atajos de Teclado y Micro-Interacciones Clave
 
+Todos los atajos salen de un único mapa declarativo (`src/lib/client/shortcuts/shortcut-map.ts`, spec 03 D11) que lee el hook `useShortcuts`. Usan la tecla física (`event.code`), así que no dependen del layout del teclado (ABNT2 o US); en macOS `Cmd` sustituye a `Ctrl`; ignoran la composición IME y no actúan mientras haya abierto un diálogo ajeno. El diálogo **"Atalhos do teclado"** (`?`) se genera desde ese mismo mapa, y un test comprueba que no hay dos atajos con la misma combinación en el mismo contexto.
+
 | Atajo | Contexto | Acción |
 | :--- | :--- | :--- |
-| `Ctrl + K` (o `/`) | Global | Abre **Busca Rápida de Paciente** (CPF, CNS, Nome, Telefone). |
-| `Alt + N` | Recepção | Abre formulario de **Novo Paciente**. |
-| `Alt + E` | Recepção | Abre modal de **Encaixe Rápido**. |
-| `Alt + C` | Profissional (`SCR-06`) | **Chamar próximo paciente** prioritario de la fila. |
-| `Ctrl + S` | Prontuário (`SCR-07`) | Forzar guardado inmediato de borrador (`RASCUNHO`). |
-| `Ctrl + Enter` | Modales de documento | Confirmar y generar vista previa PDF. |
+| `Ctrl+K`, `/` | Global | Busca de paciente (CPF, CNS, nombre, teléfono). |
+| `Alt+C` | Início del profesional (`SCR-06`) | Chamar próximo paciente de la fila. |
+| `Ctrl+S` | Workspace (`SCR-07`) | Salvar rascunho de inmediato. |
+| `Alt+1`…`Alt+4` | Workspace | Foco en S / O / A / P. |
+| `Alt+V` · `Alt+D` · `Alt+R` · `Alt+E` | Workspace | Sinais vitais · Búsqueda de CID-10/CIAP-2 · Nova receita · Pedido de exames. |
+| `Alt+S` | Workspace (tablet) | Mostrar/ocultar resumo. |
+| `Ctrl+Espaço` · `.atalho`+`Tab` | Campo SOAP | Snippets (`SOAP_SNIPPET`): selector filtrado por sección o expansión del atajo en el cursor, deshecha con un solo `Ctrl+Z`. |
+| `Ctrl+Enter` | Panel de documentos | Emitir. |
+| `Ctrl+Shift+Enter` | Workspace | Assinar, finalizar e chamar próximo. |
+| `Alt+T` | Fila de recepción | Triagem del paciente con foco. |
+| `?` | Global (fuera de campos) | Ayuda de atajos ("Atalhos do teclado"). |
+
+En la búsqueda de CID (combobox "Buscar CID-10 ou CIAP-2"): `↑`/`↓` recorren la lista, `Enter` añade el código (principal si no hay ninguno; si no, secundario), `Shift+Enter` lo añade como principal, `Backspace` con el campo vacío quita el último código y `Esc` cierra la lista.
+
+Cada atajo entra en el mapa con el ticket que implementa su acción; el diálogo `?` solo lista los que ya funcionan.
 
 ### Estados Vacíos y Manejo de Errores
 - **Fila vacía:** Mensaje amigable (*"Nenhum paciente aguardando no momento. Você será notificado assim que a recepção encaminhar o próximo."*) sin ruido visual.

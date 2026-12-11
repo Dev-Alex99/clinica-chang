@@ -16,6 +16,7 @@ import { SessionExpiredDialog } from "@/components/layout/session-expired-dialog
 import { ActiveClinicProvider } from "@/components/layout/active-clinic";
 import { ActiveClinicBadge } from "@/components/layout/active-clinic-badge";
 import { ClinicContextChangedDialog } from "@/components/layout/clinic-context-changed-dialog";
+import { ShortcutsHelp } from "@/components/shared/shortcuts-help";
 import { rememberActiveClinic } from "@/lib/client/clinic-context";
 import type { ShellClinic } from "@/lib/client/clinic-context";
 import { flushUnsavedWork, hasUnsavedWork } from "@/lib/client/unsaved-changes";
@@ -359,6 +360,7 @@ export function AppShell({ actor, clinic, activePath, children }: AppShellProps)
         isLocked={isScreenLocked}
         onLockChange={setIsScreenLocked}
       />
+      <ShortcutsHelp />
     </div>
     </ActiveClinicProvider>
   );

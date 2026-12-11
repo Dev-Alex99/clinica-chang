@@ -10,6 +10,7 @@ const DOCTOR = { email: "medico.usg@clinicachang.local", password: "DevOnly!Doct
 const DOCTOR_NAME = "Dra. Mariana Oliveira";
 // A seeded adult with no encounter waiting today, so reception checks him in without an appointment.
 const PATIENT_NAME = "Marcos Vinícius Santana";
+const NORMAL_EXAM = "BEG, corado, hidratado. Exame neurológico sem alterações.";
 
 /**
  * Doctor-first success metric (spec 03, "Métricas de éxito"): the doctor's actions in a typical
@@ -33,6 +34,19 @@ test("typical Clínica Geral consult: the doctor's action count from call to sig
   });
 
   const doctor = await signIn(browser, DOCTOR, { landsOn: /\/atendimento$/ });
+
+  await test.step("before the consult, the doctor keeps a normal-exam snippet in Meus modelos", async () => {
+    await doctor.goto("/atendimento/modelos");
+    await doctor.getByRole("button", { name: "Novo trecho SOAP" }).click();
+    await doctor.getByLabel("Título do modelo").fill("Exame físico normal");
+    await doctor.getByLabel("Atalho (opcional, ex.: ivas)").fill("exn");
+    await doctor.getByLabel("Seção").selectOption({ label: "O — Objetivo" });
+    await doctor.getByLabel("Texto do trecho").fill(NORMAL_EXAM);
+    await doctor.getByRole("button", { name: "Criar modelo" }).click();
+    await expect(doctor.getByText('Modelo "Exame físico normal" criado.')).toBeVisible();
+    await doctor.goto("/atendimento");
+  });
+
   const actions = new ActionCounter();
 
   await test.step("the doctor calls the patient, starts the encounter and opens the chart", async () => {
@@ -61,14 +75,20 @@ test("typical Clínica Geral consult: the doctor's action count from call to sig
     await actions.fill(doctor.getByLabel("Altura (cm)"), "176");
   });
 
-  await test.step("the doctor writes S and O", async () => {
+  await test.step("the doctor writes S and expands the normal-exam snippet in O", async () => {
     await actions.fill(doctor.getByLabel("S — Subjetivo"), "Cefaleia tensional há 3 dias, sem sinais de alarme.");
-    await actions.fill(doctor.getByLabel("O — Objetivo"), "BEG, corado, hidratado. Exame neurológico sem alterações.");
+    await expect(doctor.getByText("1 trecho SOAP disponível")).toBeVisible();
+    const objective = doctor.getByLabel("O — Objetivo");
+    await actions.fill(objective, ".exn");
+    await actions.press(objective, "Tab");
+    await expect(objective).toHaveValue(NORMAL_EXAM);
   });
 
-  await test.step("the doctor adds one CID-10", async () => {
-    await actions.fill(doctor.getByLabel("CID-10 Principal"), "G44.2");
-    await actions.click(doctor.getByRole("button", { name: /^G44\.2/ }));
+  await test.step("the doctor adds one CID-10 with the keyboard", async () => {
+    const search = doctor.getByRole("combobox", { name: "Buscar CID-10 ou CIAP-2" });
+    await actions.fill(search, "G44.2");
+    await expect(doctor.getByRole("option", { name: /^CID-10 G44\.2/ })).toBeVisible();
+    await actions.press(search, "Enter");
     await expect(doctor.getByRole("button", { name: "Remover código G44.2" })).toBeVisible();
   });
 
@@ -106,6 +126,7 @@ test("typical Clínica Geral consult: the doctor's action count from call to sig
     // What was typed reached the signed record, not just the screen.
     await doctor.reload();
     await expect(doctor.getByLabel("S — Subjetivo")).toHaveValue(/^Cefaleia tensional há 3 dias/);
+    await expect(doctor.getByLabel("O — Objetivo")).toHaveValue(NORMAL_EXAM);
     await expect(doctor.getByLabel("PA Sistólica (mmHg)")).toHaveValue("128");
   });
 
