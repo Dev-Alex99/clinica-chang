@@ -78,6 +78,8 @@ export function PrescriptionSafetyDialog({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
+    // Portaled out of the documents form, but React still bubbles submit to that form.
+    event.stopPropagation();
     if (!isValid) {
       setShowError(true);
       fieldRef.current?.focus();
