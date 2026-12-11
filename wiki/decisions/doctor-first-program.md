@@ -178,6 +178,12 @@
 - Decisions taken by agents during the fixes, open to Alejandro's review: a history value the doctor deliberately edited wins over a newer stored value at signing (no 409); a removed report image is marked removed, not deleted; CID-10 synonyms live in a `synonyms` column folded into the generated `search_text`, with U07.1 and A92.5 added as cited local codes.
 - Process lessons from this spec (parallel tickets colliding on migration numbers, an enumerating CHECK, and semantic merge damage) are in research note `2026-12-11-retro-spec04-merges.md` and become ticket env/03.
 
+### 2026-12-11 — First production deploy of `develop` (`clinica-chang@d4f5009`)
+- On 2026-12-11, Alejandro said the production instance held only test data and could be torn down. The chief of staff took a `pg_dump` of the old database (running `b9551a9`) to the operator's machine, switched the Coolify application to the `production` branch, set the new secrets through the Coolify API (never printed), deleted only CuraDesk's data and attachment volumes, and deployed a fresh instance.
+- The first attempt failed: Coolify's docker-compose build pack does not populate bind-mount sources, so `./docker/postgres/init.prod.sql` arrived as an empty directory and the owner and app roles were never created. As of `clinica-chang@d4f5009`, the `db` service is built from `docker/postgres/Dockerfile` with the init script inside the image, and `scripts/coolify-compose.test.ts` fails on any relative bind mount in `docker-compose.coolify.yml`.
+- The second attempt, as of `clinica-chang@d4f5009`, applied all 65 migrations, the bootstrap loaded 14,235 CID-10 codes, 151 CIAP-2 codes, 151 observation codes and 6 form keys, and created the initial administrator. `/api/health` reported `rlsEnforced: true`, and the login page titled "Entrar — CuraDesk" answered 200 on the clinic's domain. The daily local backup ran; no off-site copy is configured (`BACKUP_REMOTE` unset).
+- The same server hosts another of Alejandro's applications; the deploy touched only CuraDesk's containers and volumes.
+
 ## Related Pages
 - [Spec 03 Deploy Checklist](./spec-03-deploy-checklist.md)
 - [Wiki Index](../index.md)
