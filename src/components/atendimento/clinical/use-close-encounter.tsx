@@ -7,6 +7,7 @@ import { CLINICAL_DOCUMENT_TYPE_LABELS } from "@/components/recepcao/types";
 import { apiFetch } from "@/lib/client/api-fetch";
 import type { CopyForwardSectionKey } from "@/lib/clinical/copy-forward";
 import { clinicalDocumentListResponseSchema, UNEXPECTED_RESPONSE_MESSAGE } from "./api-schemas";
+import { immunotherapyFollowUpDays, loadCloseImmunotherapy } from "../immunotherapy/immunotherapy-close-notice";
 import { CloseEncounterDialog, proposedFollowUpDays } from "./close-encounter-dialog";
 import type { CloseEncounterChoice, CloseEncounterContext } from "./close-encounter-dialog";
 import { extractApiErrorMessage } from "./types";
@@ -65,9 +66,10 @@ async function loadContext(
   record: ClinicalRecordDto,
 ): Promise<CloseEncounterContext> {
   const query = `encounterId=${encodeURIComponent(options.encounterId)}`;
-  const [documents, summary] = await Promise.all([
+  const [documents, summary, immunotherapy] = await Promise.all([
     getJson(`/api/v1/documents?${query}`),
     getJson(`/api/v1/patients/${encodeURIComponent(options.patientId)}/summary?${query}`),
+    loadCloseImmunotherapy(options.encounterId),
   ]);
   const parsedDocuments = clinicalDocumentListResponseSchema.safeParse(documents.json);
   const parsedSummary = patientSummaryResponseSchema.safeParse(summary.json);
@@ -83,8 +85,13 @@ async function loadContext(
             .filter((document) => document.revokedAt === null)
             .map((document) => document.payload.title ?? CLINICAL_DOCUMENT_TYPE_LABELS[document.documentType])
         : null,
-    defaultFollowUpDays: proposedFollowUpDays(options.draftFollowUpDays(), options.specialtyFollowUpDays),
+    // The prontuário's own return first, then the next immunotherapy application, then the specialty's.
+    defaultFollowUpDays: proposedFollowUpDays(
+      options.draftFollowUpDays(),
+      immunotherapyFollowUpDays(immunotherapy, new Date()) ?? options.specialtyFollowUpDays,
+    ),
     uneditedCopiedSections: options.uneditedCopiedSections(),
+    immunotherapy,
   };
 }
 

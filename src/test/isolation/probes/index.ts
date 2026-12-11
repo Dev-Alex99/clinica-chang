@@ -3,6 +3,7 @@ import { ADMIN_PROBES } from "./admin.probes";
 import { CLINICAL_PROBES } from "./clinical.probes";
 import { DOCUMENT_PROBES } from "./documents.probes";
 import { HOME_PROBES } from "./home.probes";
+import { IMMUNOTHERAPY_PROBES } from "./immunotherapy.probes";
 import { PATIENT_PROBES } from "./patients.probes";
 import { SCHEDULING_PROBES } from "./scheduling.probes";
 import { TRIAGE_PROBES } from "./triage.probes";
@@ -19,4 +20,5 @@ export const SERVICE_PROBES: readonly ServiceProbe[] = [
   ...DOCUMENT_PROBES,
   ...TRIAGE_PROBES,
   ...HOME_PROBES,
+  ...IMMUNOTHERAPY_PROBES,
 ];

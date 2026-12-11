@@ -4,6 +4,8 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { ModalDialog } from "@/components/shared/modal-dialog";
 import type { CopyForwardSectionKey } from "@/lib/clinical/copy-forward";
+import type { EncounterImmunotherapy } from "@/lib/immunotherapy/immunotherapy-schemas";
+import { ImmunotherapyCloseNotice } from "../immunotherapy/immunotherapy-close-notice";
 import { CopiedSectionsWarning } from "./copied-sections-warning";
 
 export interface CloseEncounterChoice {
@@ -22,6 +24,8 @@ export interface CloseEncounterContext {
   readonly defaultFollowUpDays: number | null;
   /** Sections copied from the last consultation and not edited since (copy-forward, D7). */
   readonly uneditedCopiedSections: readonly CopyForwardSectionKey[];
+  /** The encounter's doses awaiting a reaction and the next date (spec 04, D7); `null` if unknown. */
+  readonly immunotherapy: EncounterImmunotherapy | null;
 }
 
 export interface CloseEncounterDialogProps {
@@ -108,6 +112,7 @@ export function CloseEncounterDialog({ context, callNext, isClosing, onCancel, o
         </dl>
 
         <CopiedSectionsWarning sections={context.uneditedCopiedSections} />
+        <ImmunotherapyCloseNotice immunotherapy={context.immunotherapy} />
 
         <fieldset className="space-y-2 rounded-xl border border-[#C3E7EC] p-3">
           <legend className="px-1 text-xs font-semibold text-[#263547]">Retorno</legend>

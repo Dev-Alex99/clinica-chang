@@ -57,6 +57,14 @@ const UNIQUE_CONFLICT_TABLE = {
     code: "TRIAGE_ALREADY_EXISTS",
     message: "Este atendimento já possui uma triagem registrada.",
   },
+  uq_immunotherapy_doses_course_number: {
+    code: "IMMUNOTHERAPY_DOSE_CONFLICT",
+    message: "Outra aplicação desta imunoterapia foi registrada ao mesmo tempo. Recarregue e confira.",
+  },
+  uq_immunotherapy_dose_reactions_dose: {
+    code: "IMMUNOTHERAPY_REACTION_RECORDED",
+    message: "A reação desta aplicação já foi registrada.",
+  },
   clinical_records_encounter_id_unique: {
     code: "CLINICAL_RECORD_ALREADY_EXISTS",
     message: "Já existe um prontuário clínico vinculado a este atendimento.",

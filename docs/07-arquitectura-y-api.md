@@ -160,6 +160,19 @@ flowchart LR
 | `POST` | `/clinical-records/:id/sign` | `DOCTOR` (autor) | Firma y bloquea definitivamente el prontuário (`SIGNED`), calculando `content_hash` SHA-256 y `signed_at`. |
 | `POST` | `/clinical-records/:id/addendums` | `DOCTOR` | Agrega una adenda inmutable (*append-only*) a un prontuário ya firmado. |
 
+#### E.1 Imunoterapia (Alergologia — spec 04, D7, OD8)
+Solo médicos con CRM y `PatientChart` (ADR 0003); la secretaria recibe `403` y no existe rol de enfermería: la inyección la aplica el médico. Los esquemas e intervalos por fase, los 30 minutos de observación y la gradación de la reacción están **pendientes de validación clínica (Dra. Adalfa)**. La auditoría nunca lleva valores clínicos.
+
+| Método | Endpoint | Roles | Descripción |
+|---|---|---|---|
+| `GET` | `/patients/:id/immunotherapy-courses` | `DOCTOR` con `ChartAccess` | Cursos del paciente con sus dosis, reacciones y próxima fecha. Audita `IMMUNOTHERAPY_COURSES_VIEWED` (ids y recuentos). Paciente de otra clínica: `404`. |
+| `POST` | `/patients/:id/immunotherapy-courses` | `DOCTOR` con `ChartAccess` | Inicia un curso `ACTIVE` (`{ allergens, manufacturer, lotNumber, concentration, phase, scheduleDescription?, intervalDays }`). Audita `IMMUNOTHERAPY_COURSE_STARTED`. |
+| `PATCH` | `/immunotherapy-courses/:id` | `DOCTOR` con `ChartAccess` | Cambia lote, concentración, fase, intervalo o estado con `expectedUpdatedAt`. Curso `COMPLETED`/`STOPPED`: `409 IMMUNOTHERAPY_COURSE_CLOSED`; versión vieja: `409 IMMUNOTHERAPY_COURSE_STALE`. Audita `IMMUNOTHERAPY_COURSE_UPDATED` con los nombres de los campos cambiados. |
+| `POST` | `/immunotherapy-courses/:id/doses` | `DOCTOR` con `ChartAccess` | Registra una aplicación (`{ encounterId, doseMl, arm, administeredAt? }`) en el atendimento `CALLED`/`IN_PROGRESS` del propio médico con el paciente del curso; fija `observation_ends_at` a 30 minutos. Curso cerrado o pausado: `409`; atendimento fuera de consulta: `409 IMMUNOTHERAPY_ENCOUNTER_NOT_IN_PROGRESS`; de Psicología: `422 IMMUNOTHERAPY_NOT_AVAILABLE`; de otro paciente o profesional: `422`. Bloquea el atendimento y luego el curso: dos aplicaciones simultáneas reciben números distintos. Audita `IMMUNOTHERAPY_DOSE_RECORDED`. |
+| `POST` | `/immunotherapy-doses/:id/reaction` | `DOCTOR` con `ChartAccess` | Registra la reacción como fila de evento (`{ grade: "NONE" }` con un clic, o `LOCAL`/`SYSTEMIC` con `detail`). Una por dosis: la segunda responde `409 IMMUNOTHERAPY_REACTION_RECORDED`. Audita `IMMUNOTHERAPY_DOSE_REACTION_RECORDED`. |
+| `GET` | `/immunotherapy/observations` | `DOCTOR` | Dosis aplicadas hoy por el propio médico que aún no tienen reacción, con el nombre de exhibición del paciente y `observationEndsAt`: el inicio muestra "Em observação até HH:MM" y, al terminar, pide la reacción. Solo metadatos, sin auditoría (como la bandeja de pendencias). |
+| `GET` | `/encounters/:id/immunotherapy` | `DOCTOR` con `ChartAccess` | Para el cierre en un clic: dosis del atendimento sin reacción (aviso que no bloquea) y la próxima fecha más cercana de sus cursos (retorno propuesto si el prontuario no indica otro). Audita `IMMUNOTHERAPY_COURSES_VIEWED` solo si hay dosis. Psicología: `422`. |
+
 #### F. Prontuário Psicológico (`Psychology Records` — CRP Aislado)
 | Método | Endpoint | Roles | Descripción |
 |---|---|---|---|

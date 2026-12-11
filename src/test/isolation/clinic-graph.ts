@@ -27,6 +27,8 @@ import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { grantChartAccess } from "@/lib/clinical/chart-access-service";
 import { addClinicalRecordAddendum, createClinicalRecord, signClinicalRecord } from "@/lib/clinical/clinical-service";
+import { recordImmunotherapyDose, recordImmunotherapyReaction } from "@/lib/immunotherapy/immunotherapy-dose-service";
+import { startImmunotherapyCourse } from "@/lib/immunotherapy/immunotherapy-service";
 import { generateInvitationCode, hashInvitationCode } from "@/lib/invitations/invitation-code";
 import { recordTriage } from "@/lib/triage/triage-service";
 import { hashOnboardingToken } from "@/lib/onboarding/onboarding-service";
@@ -79,6 +81,9 @@ export interface ClinicGraphIds {
   readonly scheduleBlockId: string;
   readonly tvDeviceId: string;
   readonly invitationId: string;
+  readonly immunotherapyCourseId: string;
+  /** A dose still awaiting its reaction (another dose of the course has one). */
+  readonly immunotherapyDoseId: string;
   /** Email of the doctor's account: what "Adicionar membro" of another clinic would type. */
   readonly doctorEmail: string;
 }
@@ -440,6 +445,59 @@ export async function buildClinicGraph(clinic: TestClinic): Promise<ClinicGraph>
     GRAPH_CLIENT_META,
   );
 
+  // Immunotherapy applied by the doctor in a consultation of the patient: a course, two doses, one reaction.
+  const immunotherapyEncounterId = generateUuidV7();
+  await clinic.scope.run((tx) =>
+    tx.insert(encounters).values({
+      id: immunotherapyEncounterId,
+      patientId: chart.patientId,
+      professionalId: team.doctor.professionalId,
+      specialtyId: team.specialtyId,
+      roomId: team.roomId,
+      queueNumber: `A${randomInt(1000)}`,
+      checkedInBy: team.secretaryUserId,
+      status: "IN_PROGRESS",
+      calledAt: new Date(),
+      startedAt: new Date(),
+    }),
+  );
+  const course = await startImmunotherapyCourse(
+    clinic.scope,
+    actors.doctor,
+    chart.patientId,
+    {
+      allergens: `Ácaros ${tag}`,
+      manufacturer: `Fabricante ${tag}`,
+      lotNumber: "ISO-1",
+      concentration: "1:1000",
+      phase: "INDUCTION",
+      scheduleDescription: `Esquema ${tag}`,
+      intervalDays: 7,
+    },
+    GRAPH_CLIENT_META,
+  );
+  const reactedDose = await recordImmunotherapyDose(
+    clinic.scope,
+    actors.doctor,
+    course.id,
+    { encounterId: immunotherapyEncounterId, doseMl: 0.1, arm: "LEFT" },
+    GRAPH_CLIENT_META,
+  );
+  await recordImmunotherapyReaction(
+    clinic.scope,
+    actors.doctor,
+    reactedDose.id,
+    { grade: "LOCAL", detail: `Reação ${tag}` },
+    GRAPH_CLIENT_META,
+  );
+  const pendingDose = await recordImmunotherapyDose(
+    clinic.scope,
+    actors.doctor,
+    course.id,
+    { encounterId: immunotherapyEncounterId, doseMl: 0.2, arm: "RIGHT" },
+    GRAPH_CLIENT_META,
+  );
+
   const psychologyRecord = await createPsychologyRecord(
     clinic.scope,
     actors.psychologist,
@@ -481,6 +539,8 @@ export async function buildClinicGraph(clinic: TestClinic): Promise<ClinicGraph>
       ...visit,
       clinicalRecordId: record.id,
       psychologyRecordId: psychologyRecord.id,
+      immunotherapyCourseId: course.id,
+      immunotherapyDoseId: pendingDose.id,
       ...paperwork,
     },
   };
