@@ -54,6 +54,20 @@ Siguiendo el estándar del **PEC / e-SUS APS**, las evoluciones médicas ambulat
 | **CBO** | *Classificação Brasileira de Ocupações* (6 dígitos) | Asociado al perfil de cada profesional de salud. Ejemplos:<br>• `2251-25` Médico Clínico (*Clínica Geral*)<br>• `2515-10` Psicólogo Clínico (*Psicologia*)<br>• `2251-10` Médico Alergista e Imunologista (*Alergologia*)<br>• `2253-20` Médico em Radiologia e Diagnóstico por Imagem (*Ultrassonografia*) |
 | **CNES** | *Cadastro Nacional de Estabelecimentos de Saúde* (7 dígitos) | Configurado en los datos maestros de la clínica y mostrado en encabezados oficiales de documentos clínicos y futuras exportaciones. |
 
+### 2.3 Calculadoras obstétricas (spec 04, D5)
+
+> **Pendiente de validación clínica (Dra. Adalfa):** fórmulas, coeficientes e intervalos de validez.
+
+Funciones puras en `src/lib/clinical/calculators/obstetric-calculators.ts`, citadas por su `CalculatorId` desde las definiciones de formulario y de exame (`calculator-registry.ts`). Fuera del intervalo de validez devuelven `OUT_OF_RANGE` con el intervalo; nunca extrapolan.
+
+| `CalculatorId` | Fórmula | Fuente | Intervalo de validez |
+| :--- | :--- | :--- | :--- |
+| `naegele_lmp` | DPP = DUM + 280 días; IG = días desde la DUM | Naegele (1830), en la forma del ACOG (*Committee Opinion* 700, 2017). La forma de calendario del Ministério da Saúde (+7 días, −3 meses; *Cadernos de Atenção Básica* 32, 2012) puede diferir hasta 3 días | DUM no posterior a la fecha de referencia y hasta 44s0d |
+| `robinson_crl` | IG (días) = 8,052 × √(1,037 × CCN mm) + 23,73, redondeada al día | Robinson y Fleming, *Br J Obstet Gynaecol* 1975;82:702–710, con la corrección de 1,037 de la BMUS (Loughna et al., *Ultrasound* 2009;17:161–167) | CCN 10–84 mm (7s1d–14s1d; el tope de 84 mm es el de BMUS y NICE NG201; el mínimo es una elección conservadora) |
+| `hadlock_ga_bpd`, `_hc`, `_ac`, `_fl` | IG (semanas, medidas en cm): DBP 9,54 + 1,482·DBP + 0,1676·DBP²; CC 8,96 + 0,540·CC + 0,0003·CC³; CA 8,14 + 0,753·CA + 0,0036·CA²; CF 10,35 + 2,460·CF + 0,170·CF² | Hadlock, Deter, Harrist y Park, *Radiology* 1984;152:497–501 | Los milímetros enteros cuya IG cae en 14–42 semanas (población del estudio): DBP 24–101, CC 90–357, CA 76–380, CF 14–82 mm |
+| `hadlock_ga_combined` | IG (semanas) = 10,85 + 0,060·CC·CF + 0,6700·DBP + 0,1680·CA | Hadlock et al., *Radiology* 1984;152:497–501 | Cada medida en su intervalo |
+| `hadlock_efw` | log10(PFE g) = 1,3596 − 0,00386·CA·CF + 0,0064·CC + 0,00061·DBP·CA + 0,0424·CA + 0,174·CF (Hadlock IV) | Hadlock, Harrist, Sharman, Deter y Park, *Am J Obstet Gynecol* 1985;151:333–337 | Cada medida en su intervalo de IG de Hadlock |
+
 ---
 
 ## 3. Cumplimiento Regulatorio en Brasil
