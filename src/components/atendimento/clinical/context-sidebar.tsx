@@ -6,16 +6,18 @@ import { DocumentsPanel } from "./documents-panel";
 import type { DocumentsPanelHandle } from "./documents-panel";
 import { useDraftField } from "./draft-store";
 import type { DraftStore } from "./draft-store";
+import { EvolutionPanel } from "./evolution/evolution-panel";
 import { ExamsPanel } from "./exams-panel";
 import { HistoryPanel } from "./history-panel";
 import type { MedicalDocumentType } from "./template-strip";
 
-type ContextSidebarTab = "history" | "exams" | "documents";
+type ContextSidebarTab = "history" | "exams" | "documents" | "evolution";
 
 const TABS: readonly { readonly tab: ContextSidebarTab; readonly label: string }[] = [
   { tab: "history", label: "Histórico" },
   { tab: "exams", label: "Exames" },
   { tab: "documents", label: "Documentos" },
+  { tab: "evolution", label: "Evolução" },
 ];
 
 /** Where the focus lands when a shortcut starts a document; the type selector otherwise. */
@@ -44,7 +46,7 @@ interface ContextSidebarProps {
   readonly onInsertToSoap: (formattedText: string) => void;
 }
 
-/** History, exams and documents beside the prontuário. */
+/** History, exams, documents and the evolution of observations beside the prontuário. */
 export const ContextSidebar = memo(function ContextSidebar({
   ref,
   id,
@@ -64,8 +66,11 @@ export const ContextSidebar = memo(function ContextSidebar({
     history: null,
     exams: null,
     documents: null,
+    evolution: null,
   });
   const [examRefreshKey, setExamRefreshKey] = useState(0);
+  // "Evolução" mounts (and fetches) the first time it is opened, then stays mounted (spec 04, D3).
+  const [evolutionOpened, setEvolutionOpened] = useState(false);
 
   const handleHistoryCountChange = useCallback((count: number): void => {
     setCounts((previous) => ({ ...previous, history: count }));
@@ -125,7 +130,7 @@ export const ContextSidebar = memo(function ContextSidebar({
       <div
         role="tablist"
         aria-label="Painel lateral do atendimento"
-        className="sticky top-0 z-10 grid grid-cols-3 gap-1 border-b border-[#C3E7EC] bg-[#F4FAFB] p-1"
+        className="sticky top-0 z-10 grid grid-cols-4 gap-1 border-b border-[#C3E7EC] bg-[#F4FAFB] p-1"
       >
         {TABS.map(({ tab, label }) => {
           const count = counts[tab];
@@ -137,6 +142,9 @@ export const ContextSidebar = memo(function ContextSidebar({
               aria-selected={activeTab === tab}
               onClick={() => {
                 setActiveTab(tab);
+                if (tab === "evolution") {
+                  setEvolutionOpened(true);
+                }
               }}
               className={`rounded-xl px-2 py-2 text-xs font-semibold transition-colors ${
                 activeTab === tab
@@ -181,6 +189,12 @@ export const ContextSidebar = memo(function ContextSidebar({
           onCountChange={handleDocumentsCountChange}
         />
       </div>
+
+      {evolutionOpened && (
+        <div className={activeTab === "evolution" ? "block" : "hidden"}>
+          <EvolutionPanel patientId={patientId} />
+        </div>
+      )}
     </aside>
   );
 });

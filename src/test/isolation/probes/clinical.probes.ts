@@ -26,6 +26,7 @@ import { getChartAccessStatus, grantChartAccess } from "@/lib/clinical/chart-acc
 import { getCopyForwardSource } from "@/lib/clinical/copy-forward-service";
 import { getPatientSummary } from "@/lib/clinical/patient-summary-service";
 import { promoteRecordCodeToProblem } from "@/lib/clinical/promote-condition-service";
+import { listObservationSeries } from "@/lib/clinical/observation-series-service";
 import { listLatestVitalSigns } from "@/lib/clinical/vital-signs-service";
 import { PROBE_CLIENT_META as META } from "../service-probe";
 import type { ServiceProbe } from "../service-probe";
@@ -109,6 +110,12 @@ export const CLINICAL_PROBES: readonly ServiceProbe[] = [
     scenario: "lists the latest vital signs of the other clinic's patient",
     expect: "notFound",
     run: (w) => listLatestVitalSigns(w.scope, w.actors.doctor, w.target.patientId, META),
+  },
+  {
+    operation: listObservationSeries,
+    scenario: "lists the observation series of the other clinic's patient",
+    expect: "notFound",
+    run: (w) => listObservationSeries(w.scope, w.actors.doctor, w.target.patientId, {}, META),
   },
   {
     operation: getPatientSummary,

@@ -45,6 +45,9 @@ function stubChartApi(): { readonly grants: unknown[] } {
             )
           : Response.json({ data: SUMMARY });
       }
+      if (url.pathname.endsWith("/observations")) {
+        return Response.json({ data: { series: [] } });
+      }
       return Response.json({ data: [] });
     }),
   );
@@ -75,6 +78,27 @@ describe("ReadOnlyChart", () => {
     expect(screen.getByText(/Hipertensão arterial/)).toBeDefined();
     expect(screen.getByText(/Losartana 50 mg/)).toBeDefined();
     expect(screen.queryByRole("button", { name: /Adicionar|Editar|Salvar|Assinar|Emitir/ })).toBeNull();
+  });
+
+  it("loads the evolution only when the doctor opens it", async () => {
+    stubChartApi();
+    const user = userEvent.setup();
+    render(<ReadOnlyChart patientId={PATIENT_ID} variant="MEDICAL" />);
+    const dialog = await screen.findByRole("dialog", { name: "Motivo do acesso ao prontuário" });
+    await user.click(within(dialog).getByRole("radio", { name: "Continuidade do cuidado" }));
+    await user.click(within(dialog).getByRole("button", { name: "Abrir prontuário" }));
+    await screen.findByRole("heading", { name: "Maria da Silva" });
+    const requested = (): number =>
+      vi.mocked(fetch).mock.calls.filter(([input]) => String(input).endsWith("/observations")).length;
+    expect(requested()).toBe(0);
+
+    const toggle = screen.getByRole("button", { name: "Evolução" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    await user.click(toggle);
+
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(await screen.findByText("Nenhuma observação registrada.")).toBeDefined();
+    expect(requested()).toBe(1);
   });
 
   it("goes back to the queue when the professional gives no reason", async () => {

@@ -28,6 +28,7 @@ import { withPsychologistScope } from "@/lib/psychology/psychologist-scope";
 import { loadVisitTriage } from "@/lib/triage/triage-read";
 import type { VisitTriage } from "@/lib/triage/triage-read";
 import { chartAccessAuditMetadata, openPatientChart } from "./chart-access";
+import type { PatientChart } from "./chart-access";
 import { selectCurrentMedications } from "./current-medications";
 import type { VitalSignCode, VitalSignSource } from "./vital-sign-codes";
 import { selectLatestVitalSigns } from "./vital-signs-service";
@@ -200,12 +201,13 @@ async function loadPendingResults(tx: TenantTx, patientId: string): Promise<Pati
 
 async function loadMedicalBranch(
   tx: TenantTx,
-  patientId: string,
+  chart: PatientChart,
   currentEncounterId: string | undefined,
 ): Promise<PatientSummaryMedical> {
+  const { patientId } = chart;
   // One transaction client runs one query at a time, so these are awaited in order.
   const lastVisit = await loadLastMedicalVisit(tx, patientId, currentEncounterId);
-  const vitals = await selectLatestVitalSigns(tx, patientId);
+  const vitals = await selectLatestVitalSigns(tx, chart);
   const problems = await tx
     .select({
       id: patientConditions.id,
@@ -320,7 +322,7 @@ export async function getPatientSummary(
         biologicalSex: patient.biologicalSex,
       },
       visit,
-      medical: variant === "MEDICAL" ? await loadMedicalBranch(tx, patientId, encounterId) : null,
+      medical: variant === "MEDICAL" ? await loadMedicalBranch(tx, chart, encounterId) : null,
       psychology:
         variant === "PSYCHOLOGY" && actor.professionalId !== null
           ? await loadPsychologyBranch(tx, actor.professionalId, patientId, encounterId)
