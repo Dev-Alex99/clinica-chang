@@ -52,7 +52,7 @@ describe("CID-10 catalog sync", () => {
     expect(first).toEqual({ cid10: { inserted: 0, updated: 0, retired: 0 }, ciap2Inserted: 0 });
     expect(second).toEqual(first);
     const [n390] = await databases.owner.select().from(cid10Codes).where(eq(cid10Codes.code, "N39.0"));
-    expect(n390).toMatchObject({ isActive: true, searchText: "infeccao do trato urinario de localizacao nao especificada" });
+    expect(n390).toMatchObject({ isActive: true, searchText: "infeccao do trato urinario de localizacao nao especificada itu infeccao urinaria" });
     const [n40] = await databases.owner.select().from(cid10Codes).where(eq(cid10Codes.code, "N40"));
     expect(n40?.sexRestriction).toBe("MALE");
   });
@@ -115,6 +115,24 @@ describe("CID-10 catalog sync", () => {
       expect(row?.isActive).toBe(true);
       await databases.owner.transaction((tx) => syncCid10Catalog(tx, catalog.cid10));
     });
+  });
+
+  it("loads a code's synonyms into the searchable text and updates them on the next deploy, without a migration (review I10)", async () => {
+    const code = `T${randomBytes(3).toString("hex").toUpperCase()}`;
+    const entry = { code, descriptionPt: "Código de teste", category: code.slice(0, 3), chapter: "XXII" };
+
+    await databases.owner.transaction((tx) => syncCid10Catalog(tx, [...catalog.cid10, { ...entry, synonyms: ["Sinônimo A"] }]));
+    const [loaded] = await databases.owner.select().from(cid10Codes).where(eq(cid10Codes.code, code));
+    expect(loaded).toMatchObject({ descriptionPt: "Código de teste", synonyms: ["Sinônimo A"], searchText: "codigo de teste sinonimo a" });
+
+    const changed = await databases.owner.transaction((tx) =>
+      syncCid10Catalog(tx, [...catalog.cid10, { ...entry, synonyms: ["Outro nome"] }]),
+    );
+    expect(changed).toEqual({ inserted: 0, updated: 1, retired: 0 });
+    const [updated] = await databases.owner.select().from(cid10Codes).where(eq(cid10Codes.code, code));
+    expect(updated?.searchText).toBe("codigo de teste outro nome");
+
+    await databases.owner.transaction((tx) => syncCid10Catalog(tx, catalog.cid10));
   });
 
   it("deactivates a code the catalog drops, and a signed record keeps showing its code and description", async () => {

@@ -88,7 +88,8 @@ function withRestriction(
  * DATASUS writes `N390`), with DATASUS's description and sex restriction. A category without
  * subdivisions takes its own restriction from the subcategory table (DATASUS lists it there as a
  * three-character code); one with subdivisions takes theirs when they all share it. A code of
- * `previous` that DATASUS does not list stays, inactive, because records cite codes through FKs.
+ * `previous` that DATASUS does not list stays, inactive, because records cite codes through FKs;
+ * a local addition of `previous` (a WHO code DATASUS lacks) stays active. Synonyms carry over.
  */
 export function convertDatasusCid10(
   tables: DatasusCid10Tables,
@@ -144,7 +145,14 @@ export function convertDatasusCid10(
   }
 
   for (const entry of previous) {
-    if (!entries.has(entry.code)) {
+    const official = entries.get(entry.code);
+    if (official !== undefined) {
+      // The synonyms are ours, not DATASUS's: they survive every rebuild.
+      if (entry.synonyms !== undefined) entries.set(entry.code, { ...official, synonyms: entry.synonyms });
+    } else if (entry.localAddition !== undefined) {
+      // A WHO code DATASUS lacks (U07.1, A92.5) stays as it was added, until DATASUS lists it.
+      entries.set(entry.code, entry);
+    } else {
       entries.set(entry.code, { ...entry, active: false });
     }
   }

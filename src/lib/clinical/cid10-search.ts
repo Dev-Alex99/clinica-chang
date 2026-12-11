@@ -28,7 +28,7 @@ function escapeLikePattern(value: string): string {
 }
 
 /**
- * One query word matches a description that contains it (`hiperten`, `dor`) or holds a word close
+ * One query word matches a description or synonym (`AVC`, review I10) that contains it (`hiperten`, `dor`) or holds a word close
  * to it (`urinaria` ≈ `urinário`, trigram word similarity). Both sides go through
  * `clinical_search_fold`, so accents never matter.
  */

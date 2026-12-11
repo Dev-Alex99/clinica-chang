@@ -23,14 +23,15 @@ function incomingCid10(entries: readonly Cid10CatalogEntry[]): SQL {
     category: entry.category,
     sex_restriction: entry.sexRestriction ?? null,
     is_active: entry.active !== false,
+    synonyms: entry.synonyms ?? [],
   }));
   return sql`jsonb_to_recordset(${JSON.stringify(rows)}::jsonb)
-    AS incoming(code varchar(10), description_pt text, category varchar(10), sex_restriction biological_sex, is_active boolean)`;
+    AS incoming(code varchar(10), description_pt text, category varchar(10), sex_restriction biological_sex, is_active boolean, synonyms text[])`;
 }
 
 /**
  * Brings `cid10_codes` in line with the bundled catalog (spec 04, D9): inserts new codes, updates
- * the description, category, sex restriction and activity of changed ones, and deactivates the codes
+ * the description, category, sex restriction, activity and search synonyms (review I10) of changed ones, and deactivates the codes
  * the catalog no longer lists. It never deletes: records cite codes through FKs. Only rows that
  * change are written (and locked), so a run over an up-to-date table takes no row lock.
  */
@@ -43,19 +44,20 @@ export async function syncCid10Catalog(
   // Global, and never taken together with a clinic lock (src/db/row-locks.ts).
   await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended('reference-catalog-sync:cid10', 0))`);
   const inserted = await tx.execute(sql`
-    INSERT INTO cid10_codes (code, description_pt, category, sex_restriction, is_active)
-    SELECT code, description_pt, category, sex_restriction, is_active FROM ${incomingCid10(entries)}
+    INSERT INTO cid10_codes (code, description_pt, category, sex_restriction, is_active, synonyms)
+    SELECT code, description_pt, category, sex_restriction, is_active, synonyms FROM ${incomingCid10(entries)}
     ON CONFLICT (code) DO NOTHING`);
   const updated = await tx.execute(sql`
     UPDATE cid10_codes AS current
        SET description_pt = incoming.description_pt,
            category = incoming.category,
            sex_restriction = incoming.sex_restriction,
-           is_active = incoming.is_active
+           is_active = incoming.is_active,
+           synonyms = incoming.synonyms
       FROM ${incomingCid10(entries)}
      WHERE current.code = incoming.code
-       AND (current.description_pt, current.category, current.sex_restriction, current.is_active)
-           IS DISTINCT FROM (incoming.description_pt, incoming.category, incoming.sex_restriction, incoming.is_active)`);
+       AND (current.description_pt, current.category, current.sex_restriction, current.is_active, current.synonyms)
+           IS DISTINCT FROM (incoming.description_pt, incoming.category, incoming.sex_restriction, incoming.is_active, incoming.synonyms)`);
   const retired = await tx.execute(sql`
     UPDATE cid10_codes SET is_active = FALSE
      WHERE is_active

@@ -57,6 +57,53 @@ describe("CID-10 and CIAP-2 catalog search", () => {
     expect(result.items.slice(0, 3).map((item) => item.code)).toContain("N39.0");
   });
 
+  // Review I10: the DATASUS descriptions lack the everyday names and acronyms of the hand-written
+  // catalog they replaced; the bundled catalog's synonyms bring them back.
+  it.each([
+    ["AVC", "I64"],
+    ["AIT", "G45.9"],
+    ["DPOC", "J44.9"],
+    ["DRGE", "K21.9"],
+    ["TDAH", "F90.0"],
+    ["TEPT", "F43.1"],
+    ["TVP", "I80.2"],
+    ["VPPB", "H81.1"],
+    ["HPB", "N40"],
+    ["covid", "U07.1"],
+    ["covid", "B34.2"],
+    ["zika", "A92.5"],
+    ["burnout", "Z73.0"],
+    ["puericultura", "Z00.1"],
+    ["azia", "R12"],
+    ["sobrepeso", "E66.8"],
+    ["Hashimoto", "E06.3"],
+    ["esteatose", "K76.0"],
+    ["angioedema", "T78.3"],
+    ["onicomicose", "B35.1"],
+    ["artralgia", "M25.5"],
+    ["lombociatalgia", "M54.4"],
+    ["zumbido", "H93.1"],
+    ["melasma", "L81.1"],
+    ["criptorquidia", "Q53.9"],
+    ["mastalgia", "N64.4"],
+    ["menorragia", "N92.0"],
+    ["planejamento familiar", "Z30.0"],
+    ["diabetes tipo 2", "E11"],
+    ["DIU", "Z30.1"],
+  ])("finds %s among the first results for %s", async (q, code) => {
+    const result = await searchClinicalCodes(clinic.scope, doctor, { system: "CID10", q, limit: 20 });
+
+    expect(result.items.slice(0, 5).map((item) => item.code)).toContain(code);
+  });
+
+  it("shows the official description, never the synonyms, for a code found by a synonym", async () => {
+    const result = await searchClinicalCodes(clinic.scope, doctor, { system: "CID10", q: "AVC", limit: 20 });
+
+    expect(result.items.find((item) => item.code === "I64")?.descriptionPt).toBe(
+      "Acidente vascular cerebral, não especificado como hemorrágico ou isquêmico",
+    );
+  });
+
   it("puts the exact code first whether typed with or without the dot", async () => {
     const withoutDot = await searchClinicalCodes(clinic.scope, doctor, { system: "CID10", q: "N390" });
     const withDot = await searchClinicalCodes(clinic.scope, doctor, { system: "CID10", q: "n39.0" });
