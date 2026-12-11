@@ -12,7 +12,11 @@ import type { PatientChart } from "./chart-access";
 import { computeClinicalRecordContentHash } from "./clinical-content-hash";
 import { ClinicalRecordImmutableError, ClinicalRecordNotFoundError, ClinicalRecordStaleError } from "./clinical-errors";
 import { recordConsultationObservations } from "./consultation-observations-service";
-import { assertPayloadMatchesEncounterForm, parsePersistedSpecialtyPayload } from "./specialty-form-guard";
+import {
+  assertPayloadMatchesEncounterForm,
+  parsePersistedHistoryBase,
+  parsePersistedSpecialtyPayload,
+} from "./specialty-form-guard";
 import { assertSpecialtyPayloadSignable } from "./specialty-sign-rules";
 
 export interface SignClinicalRecordOptions {
@@ -118,7 +122,7 @@ export async function signClinicalRecordInTx(
   const projected = await recordConsultationObservations(
     tx,
     chart,
-    { ...existing, specialtyPayload: validatedPayload },
+    { ...existing, specialtyPayload: validatedPayload, historyBase: parsePersistedHistoryBase(existing.historyBase) },
     actor.userId,
     signedAt,
   );

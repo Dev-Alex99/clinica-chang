@@ -15,6 +15,7 @@ import {
 } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import type { TenantScope } from "@/db/tenant-scope";
+import { insertLegacyClinicalDraft } from "@/test/legacy-clinical-record";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { TestDatabases } from "@/test/test-clinic";
 import { AuthorizationError } from "@/lib/auth/rbac";
@@ -32,6 +33,7 @@ import {
   signClinicalRecord,
   updateClinicalRecord,
 } from "./clinical-service";
+import type { SpecialtyPayloadInput } from "./clinical-schemas";
 
 describe("Clinical records and addendums integration tests", () => {
   let databases: TestDatabases;
@@ -348,20 +350,19 @@ describe("Clinical records and addendums integration tests", () => {
         primaryCid10Code: "I10",
         secondaryCid10Codes: [],
         ciap2Codes: ["K86"],
+        vitalSigns: {
+          bpSystolic: 138,
+          bpDiastolic: 88,
+          heartRate: 76,
+          temperatureC: 36.5,
+          spo2: 98,
+          weightKg: 68.4,
+          heightCm: 165,
+        },
         specialtyPayload: {
           specialty: "CLINICA_GERAL",
-          schemaVersion: 1,
-          vitals: {
-            bpSystolic: 138,
-            bpDiastolic: 88,
-            heartRate: 76,
-            temperatureC: 36.5,
-            spo2: 98,
-            weightKg: 68.4,
-            heightCm: 165,
-          },
-          physicalExam: "Ausculta cardiopulmonar sem alterações.",
-          followUpDays: 30,
+          schemaVersion: 2,
+          values: { physicalExam: "Ausculta cardiopulmonar sem alterações.", followUpDays: 30 },
         },
       },
       clientMeta,
@@ -372,7 +373,7 @@ describe("Clinical records and addendums integration tests", () => {
     expect(created.status).toBe("DRAFT");
     expect(created.signedAt).toBeNull();
     expect(created.contentHash).toBeNull();
-    expect(created.schemaVersion).toBe("general_medicine_v1");
+    expect(created.schemaVersion).toBe("general_medicine_v2");
     expect(created.primaryCid10Code).toBe("I10");
     expect(created.ciap2Codes).toEqual(["K86"]);
     expect(created.professional.fullName).toBe("Dr. Carlos Chang Teste");
@@ -428,20 +429,19 @@ describe("Clinical records and addendums integration tests", () => {
       created.id,
       {
         plan: "Ajustar losartana 50mg 12/12h, solicitar exames laboratoriais e retorno em 15 dias.",
+        vitalSigns: {
+          bpSystolic: 134,
+          bpDiastolic: 84,
+          heartRate: 74,
+          temperatureC: 36.5,
+          spo2: 99,
+          weightKg: 68.4,
+          heightCm: 165,
+        },
         specialtyPayload: {
           specialty: "CLINICA_GERAL",
-          schemaVersion: 1,
-          vitals: {
-            bpSystolic: 134,
-            bpDiastolic: 84,
-            heartRate: 74,
-            temperatureC: 36.5,
-            spo2: 99,
-            weightKg: 68.4,
-            heightCm: 165,
-          },
-          physicalExam: "Ausculta cardiopulmonar limpa, sem edemas.",
-          followUpDays: 15,
+          schemaVersion: 2,
+          values: { physicalExam: "Ausculta cardiopulmonar limpa, sem edemas.", followUpDays: 15 },
         },
       },
       clientMeta,
@@ -449,9 +449,7 @@ describe("Clinical records and addendums integration tests", () => {
 
     expect(updated.status).toBe("DRAFT");
     expect(updated.plan).toContain("retorno em 15 dias");
-    if (updated.specialtyPayload.specialty === "CLINICA_GERAL" && updated.specialtyPayload.schemaVersion === 1) {
-      expect(updated.specialtyPayload.followUpDays).toBe(15);
-    }
+    expect(updated.specialtyPayload).toMatchObject({ schemaVersion: 2, values: { followUpDays: 15 } });
 
     const audits = await db
       .select()
@@ -463,16 +461,7 @@ describe("Clinical records and addendums integration tests", () => {
   });
 
   it("supports ALERGOLOGIA and ULTRASSONOGRAFIA versioned specialty payloads and blocks PSYCHOLOGY domain", async () => {
-    const allergyRecord = await createClinicalRecord(
-      scope,
-      doctorActor,
-      {
-        encounterId: encounterAllergyId,
-        subjective: "Espirros matinais e prurido nasal.",
-        assessment: "Rinite alérgica persistente.",
-        primaryCid10Code: "J30.4",
-        ciap2Codes: ["R97"],
-        specialtyPayload: {
+    const allergyPayload: SpecialtyPayloadInput = {
           specialty: "ALERGOLOGIA",
           schemaVersion: 1,
           triggers: ["Ácaros", "Poeira doméstica"],
@@ -488,22 +477,22 @@ describe("Clinical records and addendums integration tests", () => {
             observationMinutes: 30,
           },
           anaphylaxisActionPlan: "Orientado uso de adrenalina autoinjetável em caso de reação sistêmica.",
-        },
-      },
+    };
+    // A new record is never created in v1 (review I12); a v1 draft saved before spec 04 still reads.
+    await expect(
+      createClinicalRecord(scope, doctorActor, { encounterId: encounterAllergyId, specialtyPayload: allergyPayload }, clientMeta),
+    ).rejects.toMatchObject({ statusCode: 422, code: "SPECIALTY_FORM_VERSION_MISMATCH" });
+    const allergyRecord = await getClinicalRecordById(
+      scope,
+      doctorActor,
+      await insertLegacyClinicalDraft(scope, encounterAllergyId, allergyPayload),
       clientMeta,
     );
 
     expect(allergyRecord.schemaVersion).toBe("allergy_immunology_v1");
-    expect(allergyRecord.specialtyPayload.specialty).toBe("ALERGOLOGIA");
+    expect(allergyRecord.specialtyPayload).toEqual(allergyPayload);
 
-    const usgRecord = await createClinicalRecord(
-      scope,
-      secondDoctorActor,
-      {
-        encounterId: encounterUltrasoundId,
-        assessment: "Esteatose hepática grau I.",
-        primaryCid10Code: "K76.0",
-        specialtyPayload: {
+    const usgPayload: SpecialtyPayloadInput = {
           specialty: "ULTRASSONOGRAFIA",
           schemaVersion: 1,
           examType: "Ultrassonografia de Abdome Total",
@@ -516,8 +505,11 @@ describe("Clinical records and addendums integration tests", () => {
           ],
           conclusion: "Sinais ultrassonográficos de esteatose hepática grau I.",
           recommendations: "Correlação clínica e laboratorial.",
-        },
-      },
+    };
+    const usgRecord = await getClinicalRecordById(
+      scope,
+      secondDoctorActor,
+      await insertLegacyClinicalDraft(scope, encounterUltrasoundId, usgPayload),
       clientMeta,
     );
 

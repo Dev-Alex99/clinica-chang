@@ -59,7 +59,7 @@ describe("opening an unsigned draft of an earlier day from the inbox (review I7)
     const record = await createClinicalRecord(clinic.scope, doctor, {
       encounterId,
       subjective: "Cefaleia há dois dias.",
-      specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 },
+      specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} },
     });
     await makeEarlier(encounterId);
     return { patientId, encounterId, recordId: record.id };

@@ -278,7 +278,7 @@ describe("converting a legacy prontuário draft to its encounter's clinical form
     const draft = await createClinicalRecord(
       scope,
       doctorActor,
-      { encounterId: await startEncounter(), specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 } },
+      { encounterId: await startEncounter(), specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} } },
       CLIENT_META,
     );
 
@@ -299,7 +299,7 @@ describe("converting a legacy prontuário draft to its encounter's clinical form
     const draft = await createClinicalRecord(
       scope,
       doctorActor,
-      { encounterId: await startEncounter(), specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 } },
+      { encounterId: await startEncounter(), specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} } },
       CLIENT_META,
     );
     await signClinicalRecord(scope, doctorActor, draft.id, CLIENT_META);

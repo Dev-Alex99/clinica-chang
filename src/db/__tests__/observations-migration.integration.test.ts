@@ -205,4 +205,18 @@ describe("0049: vital_sign_measurements becomes observations (spec 04, ticket 01
       "WEIGHT",
     ]);
   });
+
+  it("0056 loads the six Pediatria birth history codes without the bootstrap", async () => {
+    const result = await client.query<{ code: string }>(
+      "SELECT code FROM observation_codes WHERE category = 'HISTORY' AND code IN ('BIRTH_WEIGHT', 'BIRTH_GESTATIONAL_AGE_WEEKS', 'BIRTH_GESTATIONAL_AGE_DAYS', 'APGAR_1_MIN', 'APGAR_5_MIN', 'BIRTH_DELIVERY_TYPE') ORDER BY code",
+    );
+    expect(result.rows.map((row) => row.code)).toEqual([
+      "APGAR_1_MIN",
+      "APGAR_5_MIN",
+      "BIRTH_DELIVERY_TYPE",
+      "BIRTH_GESTATIONAL_AGE_DAYS",
+      "BIRTH_GESTATIONAL_AGE_WEEKS",
+      "BIRTH_WEIGHT",
+    ]);
+  });
 });

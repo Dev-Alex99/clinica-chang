@@ -71,6 +71,12 @@ export const clinicalRecords = pgTable(
     lastEditorId: uuid("last_editor_id"),
     /** Copy-forward provenance (spec 03, D7), validated with `copyForwardProvenanceSchema`; frozen on signature. */
     copyForward: jsonb("copy_forward").$type<Record<string, unknown> | null>(),
+    /**
+     * The patient's history values the draft was prefilled with (spec 04, OD5; review I4), validated
+     * with `historyBaseSchema`: signing writes a history value only when the doctor changed it from
+     * this base. Outside the payload, so `content_hash` covers only what was signed.
+     */
+    historyBase: jsonb("history_base").$type<readonly Record<string, unknown>[] | null>(),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },

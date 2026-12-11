@@ -233,7 +233,7 @@ export const API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
       createClinicalRecord(
         w.scope,
         w.doctor,
-        { encounterId: w.encounterWithoutRecordId, specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 } },
+        { encounterId: w.encounterWithoutRecordId, specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} } },
         PROBE_META,
       ),
   }),

@@ -15,7 +15,7 @@ export async function signMinimalClinicalRecord(
   const record = await createClinicalRecord(scope, doctor, {
     encounterId,
     subjective: "Cefaleia há dois dias.",
-    specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 },
+    specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} },
   });
   await signClinicalRecord(scope, doctor, record.id);
 }

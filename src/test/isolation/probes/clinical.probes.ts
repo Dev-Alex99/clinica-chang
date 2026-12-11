@@ -199,7 +199,7 @@ export const CLINICAL_PROBES: readonly ServiceProbe[] = [
         {
           encounterId: w.target.encounterId,
           subjective: "Sonda de isolamento.",
-          specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 },
+          specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} },
         },
         META,
       ),

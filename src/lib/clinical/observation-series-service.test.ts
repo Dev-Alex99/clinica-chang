@@ -69,7 +69,7 @@ describe("listObservationSeries (spec 04, D3)", () => {
     const record = await createClinicalRecord(
       clinicA.scope,
       doctorOfA,
-      { encounterId: consulted, vitalSigns: { weightKg: 82 }, specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 } },
+      { encounterId: consulted, vitalSigns: { weightKg: 82 }, specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} } },
       CLIENT_META,
     );
     await signClinicalRecord(clinicA.scope, doctorOfA, record.id, CLIENT_META);

@@ -76,7 +76,7 @@ describe("The medical record of one clinic is invisible to every other clinic", 
     const { id: recordId } = await createClinicalRecord(
       clinicA.scope,
       doctorOfA,
-      { encounterId, subjective: "Cefaleia.", specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 } },
+      { encounterId, subjective: "Cefaleia.", specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} } },
       CLIENT_META,
     );
     const before = await recordRow(recordId);
@@ -118,7 +118,7 @@ describe("The medical record of one clinic is invisible to every other clinic", 
     const error = await createClinicalRecord(
       clinicB.scope,
       doctorOfB,
-      { encounterId: graphA.encounterId, specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 } },
+      { encounterId: graphA.encounterId, specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} } },
       CLIENT_META,
     ).then(
       () => null,

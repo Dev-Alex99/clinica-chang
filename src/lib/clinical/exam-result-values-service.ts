@@ -191,12 +191,13 @@ async function writeValues(
   let unchanged = 0;
   for (const submitted of input.values) {
     const entry = catalog.get(submitted.code);
-    if (entry === undefined || !entry.isActive) {
+    const current = entry === undefined ? undefined : currents.get(entry.code);
+    const currentHasValue = current !== undefined && (current.value !== null || current.valueCode !== null);
+    // A deactivated analyte takes no new value, but a recorded one stays correctable (review I5).
+    if (entry === undefined || (!entry.isActive && current === undefined)) {
       throw new ClinicalValidationError("Analito desconhecido ou inativo no catálogo de exames.");
     }
     const { value, valueCode } = checkedValue(entry, submitted);
-    const current = currents.get(entry.code);
-    const currentHasValue = current !== undefined && (current.value !== null || current.valueCode !== null);
     if (value === null && valueCode === null) {
       if (current !== undefined && currentHasValue) {
         planned.push({

@@ -1,10 +1,11 @@
 import { and, asc, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { lockPatient } from "@/db/row-locks";
-import { observations, patients, specialties } from "@/db/schema";
+import { encounters, observations, patients, specialties } from "@/db/schema";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { fulfilledValue, inScope, raceBehindLock, rejectionReason } from "@/test/concurrency";
+import { grantTestChartAccess } from "@/test/chart-access";
 import { doctorActor } from "@/test/test-actors";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { EncounterGraph, TestClinic, TestDatabases } from "@/test/test-clinic";
@@ -181,5 +182,19 @@ describe("Pediatria v1 (spec 04, ticket 09)", () => {
     expect(rejected).toHaveLength(1);
     expect(rejectionReason(rejected[0])).toMatchObject({ statusCode: 409 });
     expect(await codesOf(record.id)).toEqual(["BIRTH_WEIGHT", "WEIGHT"]);
+  });
+
+  it("signs a head circumference measured before the second birthday, though signed after it (review N25)", async () => {
+    // Second birthday a few days ago; the encounter checked in twenty days ago.
+    const patientId = await newPatient(daysAgo(735));
+    const record = await newRecord(patientId, {}, { headCircumferenceCm: 48 });
+    await databases.owner
+      .update(encounters)
+      .set({ checkedInAt: new Date(Date.now() - 20 * 86_400_000) })
+      .where(eq(encounters.id, record.encounterId));
+    await grantTestChartAccess(clinic.scope, doctor, patientId);
+
+    await expect(signClinicalRecord(clinic.scope, doctor, record.id, CLIENT_META)).resolves.toMatchObject({ status: "SIGNED" });
+    expect(await codesOf(record.id)).toEqual(["HEAD_CIRCUMFERENCE"]);
   });
 });

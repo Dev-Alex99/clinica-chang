@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { SpecialtyPayload } from "./clinical-schemas";
 import { versionedPayloadContent } from "./versioned-payload";
 import { measurementsFromVitals } from "./vital-sign-codes";
@@ -16,6 +17,18 @@ export type ProjectedValue =
  * comes from the catalog.
  */
 export type ObservationProjection = { readonly code: string; readonly qualifier: string | null } & ProjectedValue;
+
+const projectionKey = { code: z.string().min(1), qualifier: z.string().nullable() };
+
+/** A stored list of projections (`clinical_records.history_base`, review I4), validated on read. */
+export const observationProjectionsSchema = z.array(
+  z.union([
+    z.object({ ...projectionKey, value: z.number() }).strict(),
+    z.object({ ...projectionKey, valueText: z.string() }).strict(),
+    z.object({ ...projectionKey, valueCode: z.string() }).strict(),
+    z.object({ ...projectionKey, valueDate: z.string() }).strict(),
+  ]),
+);
 
 /**
  * The fields of a payload version that project: the form engine's fields with an

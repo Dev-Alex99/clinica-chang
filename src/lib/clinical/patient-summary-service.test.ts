@@ -70,7 +70,7 @@ describe("getPatientSummary (spec 03, ticket 06)", () => {
         encounterId,
         subjective: "Cefaleia há dois dias.",
         primaryCid10Code,
-        specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 },
+        specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} },
       },
       CLIENT_META,
     );

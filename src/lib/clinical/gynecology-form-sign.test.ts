@@ -253,4 +253,42 @@ describe("Ginecologia/Obstetrícia form (spec 04, ticket 10)", () => {
     expect((await patientRowsOf("OB_ABORTIONS")) - before).toBe(1);
   });
 
+  it("keeps a newer history value when a draft opened before it signs its prefilled value unchanged (review I4)", async () => {
+    const patientId = await clinic.fixtures.patient();
+    const draftFor = async (values: FormValues = {}): Promise<string> =>
+      (
+        await createClinicalRecord(
+          clinic.scope,
+          doctor,
+          { encounterId: await newEncounter(patientId), specialtyPayload: gynecologyPayload(values) },
+          CLIENT_META,
+        )
+      ).id;
+    const prefilledPara = async (recordId: string): Promise<unknown> => {
+      const record = await getClinicalRecordById(clinic.scope, doctor, recordId, CLIENT_META);
+      if (!isFormEnginePayload(record.specialtyPayload)) throw new Error("expected a form-engine payload");
+      return record.specialtyPayload.values["para"];
+    };
+    const paraRowsOf = async (recordId: string) =>
+      (await historyRowsOf(recordId)).filter((row) => row.code === "OB_PARA").map((row) => row.value);
+
+    await signClinicalRecord(clinic.scope, doctor, await draftFor({ para: 2 }), CLIENT_META);
+    // Doctor A opens a draft: it is prefilled with para = 2.
+    const stale = await draftFor();
+    const edited = await draftFor();
+    expect(await prefilledPara(stale)).toBe(2);
+    // Doctor B records para = 3 in another encounter.
+    await signClinicalRecord(clinic.scope, doctor, await draftFor({ para: 3 }), CLIENT_META);
+
+    // A signs without touching the field: the stale 2 must not revert the patient's history.
+    await signClinicalRecord(clinic.scope, doctor, stale, CLIENT_META);
+    expect(await paraRowsOf(stale)).toEqual([]);
+    expect(await prefilledPara(await draftFor())).toBe(3);
+
+    // A doctor who changed the prefilled value states a new one: it is written.
+    await updateClinicalRecord(clinic.scope, doctor, edited, { specialtyPayload: gynecologyPayload({ para: 4 }) }, CLIENT_META);
+    await signClinicalRecord(clinic.scope, doctor, edited, CLIENT_META);
+    expect(await paraRowsOf(edited)).toEqual([4]);
+    expect(await prefilledPara(await draftFor())).toBe(4);
+  });
 });
