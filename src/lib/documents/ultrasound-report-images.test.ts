@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { and, eq, inArray } from "drizzle-orm";
 import { PDFDocument, PDFName, PDFRawStream } from "pdf-lib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { lockClinicalRecord } from "@/db/row-locks";
 import { auditLogs, clinicalRecordImages, clinicalRecords } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
 import { LocalFilesystemAttachmentStorage } from "@/lib/attachments/attachment-service";
@@ -14,6 +15,7 @@ import { MAX_REPORT_PDF_IMAGES } from "@/lib/clinical/report-images/report-image
 import type { ReportImageDto } from "@/lib/clinical/report-images/report-image-schemas";
 import { addReportImages, arrangeReportImages } from "@/lib/clinical/report-images/report-images-service";
 import { LocalFilesystemObjectStore } from "@/lib/storage/local-object-store";
+import { fulfilledValue, inScope, raceBehindLock } from "@/test/concurrency";
 import { REPORT_TEST_JPEG, REPORT_TEST_PNG } from "@/test/fixtures/report-images";
 import { extractPdfRawStreamText } from "@/test/pdf-text";
 import { doctorActor } from "@/test/test-actors";
@@ -172,5 +174,34 @@ describe("The laudo PDF embeds the report's chosen images (spec 04, D8; ticket 1
     const { pdf } = await issueReport(encounterId);
 
     expect(await embeddedImageCount(pdf)).toBe(MAX_REPORT_PDF_IMAGES);
+  });
+
+  it("waits for a change of the chosen images in flight and embeds the committed choice (review N11)", async () => {
+    const { encounterId, recordId } = await newRecord();
+    const [first] = await addImages(recordId, 2);
+    if (first === undefined) {
+      throw new Error("two images expected");
+    }
+
+    let issuedPdf: Uint8Array | undefined;
+    const [outcome] = await raceBehindLock({
+      observer: databases.owner,
+      open: inScope(clinic.scope),
+      hold: async (tx) => {
+        await lockClinicalRecord(tx, recordId);
+        await tx.update(clinicalRecordImages).set({ includeInReport: false }).where(eq(clinicalRecordImages.id, first.id));
+      },
+      racers: [
+        async () => {
+          issuedPdf = (await issueReport(encounterId)).pdf;
+        },
+      ],
+    });
+
+    fulfilledValue(outcome);
+    if (issuedPdf === undefined) {
+      throw new Error("a PDF expected");
+    }
+    expect(await embeddedImageCount(issuedPdf)).toBe(1);
   });
 });

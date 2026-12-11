@@ -34,6 +34,11 @@ function incomingCid10(entries: readonly Cid10CatalogEntry[]): SQL {
  * the description, category, sex restriction, activity and search synonyms (review I10) of changed ones, and deactivates the codes
  * the catalog no longer lists. It never deletes: records cite codes through FKs. Only rows that
  * change are written (and locked), so a run over an up-to-date table takes no row lock.
+ *
+ * Unlike the observation codes, the file decides `is_active` too (review N6): CID-10 is the official
+ * DATASUS table, the same in every environment, and the file can retire a code itself
+ * (`active: false`). A code deactivated only in one database would drift from the others, so the
+ * next deploy restores the file's state; retire a code in the file instead.
  */
 export async function syncCid10Catalog(
   tx: AppTransaction,

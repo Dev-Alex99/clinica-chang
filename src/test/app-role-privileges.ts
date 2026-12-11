@@ -35,7 +35,7 @@ export const APP_ROLE_TABLE_PRIVILEGES: ReadonlyMap<string, readonly TablePrivil
   ["clinical_document_files", APPEND_ONLY],
   ["clinical_documents", READ_WRITE],
   ["clinical_record_addendums", APPEND_ONLY],
-  // The images of a report: arranged until the record is signed (trigger), never deleted.
+  // The images of a report: arranged or marked removed until the record is signed (trigger), never deleted.
   ["clinical_record_images", ["SELECT", "INSERT", "UPDATE"]],
   ["clinical_records", READ_WRITE],
   ["clinical_templates", READ_WRITE],
@@ -48,7 +48,8 @@ export const APP_ROLE_TABLE_PRIVILEGES: ReadonlyMap<string, readonly TablePrivil
   ["encounter_triages", ["SELECT", "INSERT", "UPDATE"]],
   ["encounters", READ_WRITE],
   ["exam_orders", READ_WRITE],
-  // Edited by the doctor until closed; never deleted. Doses and their reactions are append-only.
+  // Edited by the doctor until closed; never deleted. UPDATE is granted on the columns the doctor
+  // changes only, never the patient or author (review N2). Doses and their reactions are append-only.
   ["immunotherapy_courses", ["SELECT", "INSERT", "UPDATE"]],
   ["immunotherapy_dose_reactions", APPEND_ONLY],
   ["immunotherapy_doses", APPEND_ONLY],

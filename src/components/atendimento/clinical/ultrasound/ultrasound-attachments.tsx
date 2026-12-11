@@ -28,7 +28,12 @@ function useReportImageAttachmentIds(clinicalRecordId: string | null, attachment
     let active = true;
     void fetchReportImages(clinicalRecordId).then((result) => {
       if (active) {
-        setIds(result.ok ? new Set(result.data.images.map((image) => image.attachmentId)) : "failed");
+        // An image removed from the report (review N4) is not an earlier image either.
+        setIds(
+          result.ok
+            ? new Set([...result.data.images.map((image) => image.attachmentId), ...result.data.removedAttachmentIds])
+            : "failed",
+        );
       }
     });
     return () => {

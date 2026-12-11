@@ -25,3 +25,15 @@ export class ReportImagesChangedError extends Error {
     this.name = "ReportImagesChangedError";
   }
 }
+
+/** 404: the image is not one of the record's report images (another record's, or none). */
+export class ReportImageNotFoundError extends Error {
+  public readonly statusCode = 404 as const;
+  public readonly code = "REPORT_IMAGE_NOT_FOUND" as const;
+  public readonly userMessagePtBr = "Imagem do laudo não encontrada.";
+
+  constructor(imageId: string) {
+    super(`Report image ${imageId} not found`);
+    this.name = "ReportImageNotFoundError";
+  }
+}

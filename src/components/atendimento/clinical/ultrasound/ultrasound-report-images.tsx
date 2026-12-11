@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import { compressReportImage } from "./compress-report-image";
-import { fetchReportImages, saveReportImageArrangement, uploadReportImages } from "./report-images-api";
+import { fetchReportImages, removeReportImage, saveReportImageArrangement, uploadReportImages } from "./report-images-api";
 import type { ReportImage } from "./report-images-api";
 
 interface UltrasoundReportImagesProps {
@@ -37,7 +37,9 @@ function moved<T>(items: readonly T[], from: number, to: number): T[] {
 /**
  * The images of the ultrasound report (spec 04, D8): several uploaded at once (compressed in the
  * browser), ordered with "move up/down" buttons, captioned and chosen for the laudo PDF, then saved
- * as one arrangement. The signature freezes them; the server says so (`frozen`).
+ * as one arrangement. A draft's image can be removed (review N4): it leaves the report at once,
+ * and the arrangement not yet saved keeps its other changes. The signature freezes them; the
+ * server says so (`frozen`).
  */
 export function UltrasoundReportImages({ clinicalRecordId, disabled }: UltrasoundReportImagesProps) {
   const [images, setImages] = useState<readonly EditableImage[]>([]);
@@ -124,6 +126,22 @@ export function UltrasoundReportImages({ clinicalRecordId, disabled }: Ultrasoun
         fileInputRef.current.value = "";
       }
     }
+  }
+
+  async function remove(image: EditableImage, n: string): Promise<void> {
+    if (!window.confirm(`Remover a imagem ${n} (${image.fileName}) do laudo? Ela não poderá voltar ao laudo.`)) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    const result = await removeReportImage(recordId, image.id);
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
+    setImages((current) => current.filter((item) => item.id !== image.id));
+    setAnnouncement(`Imagem ${n} removida do laudo.`);
   }
 
   async function save(): Promise<void> {
@@ -264,6 +282,17 @@ export function UltrasoundReportImages({ clinicalRecordId, disabled }: Ultrasoun
                     >
                       <span aria-hidden="true">↓</span>
                       <span className="sr-only">{`Mover imagem ${n} para baixo`}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={BUTTON_CLASS}
+                      disabled={busy}
+                      onClick={() => {
+                        void remove(image, n);
+                      }}
+                    >
+                      <span aria-hidden="true">Remover</span>
+                      <span className="sr-only">{`Remover imagem ${n} do laudo`}</span>
                     </button>
                   </div>
                 )}

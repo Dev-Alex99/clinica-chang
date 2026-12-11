@@ -268,6 +268,8 @@ export const examOrders = pgTable(
   (table) => [
     // Parent of observations.exam_order_id (spec 04, D2).
     unique("uq_exam_orders_clinic_id_id").on(table.clinicId, table.id),
+    // With the patient: a child row of another patient than its parent's is refused (review N2).
+    unique("uq_exam_orders_clinic_id_id_patient").on(table.clinicId, table.id, table.patientId),
     foreignKey({
       name: "fk_exam_orders_patient_id",
       columns: [table.clinicId, table.patientId],

@@ -92,12 +92,13 @@ export async function getEncounterImmunotherapy(
     if (encounter === undefined) {
       throw new EncounterNotFoundError(encounterId);
     }
-    if (encounter.recordDomain === "PSYCHOLOGY") {
-      throw new ImmunotherapyNotAvailableError(encounterId);
-    }
+    // The chart opens first: a doctor without access never learns the encounter is Psychology (review N14).
     const chart = await openEncounterChart(tx, actor, encounterId);
     if (chart === undefined) {
       throw new EncounterNotFoundError(encounterId);
+    }
+    if (encounter.recordDomain === "PSYCHOLOGY") {
+      throw new ImmunotherapyNotAvailableError(encounterId);
     }
     const dosed = await tx
       .selectDistinct({ courseId: immunotherapyDoses.courseId })

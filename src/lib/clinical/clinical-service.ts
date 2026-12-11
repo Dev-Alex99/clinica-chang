@@ -384,11 +384,10 @@ export async function updateClinicalRecord(
       assertPayloadKeepsRecordVersion(existing.schemaVersion, parsed.specialtyPayload);
     }
 
-    await validateCid10CodesExist(
-      tx,
-      parsed.primaryCid10Code,
-      parsed.secondaryCid10Codes,
-    );
+    await validateCid10CodesExist(tx, parsed.primaryCid10Code, parsed.secondaryCid10Codes, [
+      existing.primaryCid10Code,
+      ...existing.secondaryCid10Codes,
+    ]);
     await validateCiap2CodesExist(tx, parsed.ciap2Codes);
 
     const updateValues: Partial<typeof clinicalRecords.$inferInsert> = {

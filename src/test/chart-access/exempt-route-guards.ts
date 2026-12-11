@@ -55,7 +55,8 @@ export const EXEMPT_API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
   "GET /api/v1/finance/prices": exempt(NO_PATIENT_DATA),
   "POST /api/v1/finance/prices": exempt(NO_PATIENT_DATA),
   "GET /api/v1/immunotherapy/observations": exempt(
-    "the actor's own doses of today awaiting a reaction: ids, display name and times; no clinical text",
+    "the actor's own doses of today awaiting a reaction: ids, display name and times; no clinical text. " +
+      "Not audited, like the inbox, though it reveals that the patient is on immunotherapy (review N18)",
   ),
   "GET /api/v1/inbox": exempt(INBOX),
   "GET /api/v1/inbox/count": exempt(INBOX),

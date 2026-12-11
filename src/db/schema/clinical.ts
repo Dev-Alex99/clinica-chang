@@ -82,6 +82,8 @@ export const clinicalRecords = pgTable(
   },
   (table) => [
     unique("uq_clinical_records_clinic_id_id").on(table.clinicId, table.id),
+    // With the patient: a child row of another patient than its parent's is refused (review N2).
+    unique("uq_clinical_records_clinic_id_id_patient").on(table.clinicId, table.id, table.patientId),
     foreignKey({
       name: "fk_clinical_records_encounter_id",
       columns: [table.clinicId, table.encounterId],
@@ -247,6 +249,8 @@ export const attachments = pgTable(
   },
   (table) => [
     unique("uq_attachments_clinic_id_id").on(table.clinicId, table.id),
+    // With the patient: a child row of another patient than its parent's is refused (review N2).
+    unique("uq_attachments_clinic_id_id_patient").on(table.clinicId, table.id, table.patientId),
     foreignKey({
       name: "fk_attachments_patient_id",
       columns: [table.clinicId, table.patientId],

@@ -32,8 +32,15 @@ function stubApi(initial: { frozen: boolean; images: ReturnType<typeof image>[] 
     vi.fn<typeof fetch>(async (input, init) => {
       const method = init?.method ?? "GET";
       calls.push({ method, body: init?.body });
+      const listing = { clinicalRecordId: RECORD_ID, maxReportImages: 8, removedAttachmentIds: [], ...initial };
+      if (method === "DELETE") {
+        const removedId = String(input).slice(PATH.length + 1);
+        const removed = initial.images.find((item) => item.id === removedId);
+        expect(removed).toBeDefined();
+        const images = initial.images.filter((item) => item.id !== removedId);
+        return Response.json({ data: { ...listing, images, removedAttachmentIds: [removed?.attachmentId] } });
+      }
       expect(String(input)).toBe(PATH);
-      const listing = { clinicalRecordId: RECORD_ID, maxReportImages: 8, ...initial };
       if (method === "POST") {
         return Response.json({ data: [image(3)] }, { status: 201 });
       }
@@ -89,6 +96,27 @@ describe("images of the ultrasound report (spec 04, D8)", () => {
     expect(post?.body instanceof FormData ? post.body.getAll("files").length : 0).toBe(2);
   });
 
+  it("removes a draft's image after confirming, keeping the arrangement not yet saved (review N4)", async () => {
+    const user = userEvent.setup();
+    const calls = stubApi({ frozen: false, images: [image(1), image(2), image(3)] });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    render(<UltrasoundReportImages clinicalRecordId={RECORD_ID} disabled={false} />);
+    await screen.findByRole("img", { name: "Imagem 3 do laudo" });
+    await user.type(screen.getByRole("textbox", { name: "Legenda da imagem 1" }), "Rim");
+
+    await user.click(screen.getByRole("button", { name: "Remover imagem 2 do laudo" }));
+    expect(calls.some((call) => call.method === "DELETE")).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Remover imagem 2 do laudo" }));
+
+    await screen.findByText("Imagem 2 removida do laudo.");
+    expect(confirm).toHaveBeenCalledTimes(2);
+    const items = within(screen.getByRole("list", { name: "Imagens do laudo" })).getAllByRole("listitem");
+    expect(items.map((item) => within(item).getByText(/corte-/).textContent)).toEqual(["corte-1.jpg", "corte-3.jpg"]);
+    expect(screen.getByRole("textbox", { name: "Legenda da imagem 1" })).toHaveProperty("value", "Rim");
+    expect(screen.getByRole("button", { name: "Salvar organização das imagens" })).toHaveProperty("disabled", false);
+    confirm.mockRestore();
+  });
+
   it("shows a signed report's images read-only", async () => {
     stubApi({ frozen: true, images: [image(1, true, "Fígado")] });
     render(<UltrasoundReportImages clinicalRecordId={RECORD_ID} disabled={false} />);
@@ -97,6 +125,7 @@ describe("images of the ultrasound report (spec 04, D8)", () => {
     expect(screen.queryByLabelText("Adicionar imagens")).toBeNull();
     expect(screen.getByRole("textbox", { name: "Legenda da imagem 1" })).toHaveProperty("disabled", true);
     expect(screen.queryByRole("button", { name: "Salvar organização das imagens" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remover imagem 1 do laudo" })).toBeNull();
   });
 
   it("asks to save the draft before adding images", () => {

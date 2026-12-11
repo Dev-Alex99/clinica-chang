@@ -28,6 +28,7 @@ import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { grantChartAccess } from "@/lib/clinical/chart-access-service";
 import { addClinicalRecordAddendum, createClinicalRecord, signClinicalRecord } from "@/lib/clinical/clinical-service";
+import { recordExternalExamResult } from "@/lib/clinical/exam-result-values-service";
 import { recordImmunotherapyDose, recordImmunotherapyReaction } from "@/lib/immunotherapy/immunotherapy-dose-service";
 import { startImmunotherapyCourse } from "@/lib/immunotherapy/immunotherapy-service";
 import { generateInvitationCode, hashInvitationCode } from "@/lib/invitations/invitation-code";
@@ -77,6 +78,10 @@ export interface ClinicGraphIds {
   readonly referralId: string;
   readonly templateId: string;
   readonly examOrderId: string;
+  /** An external result: its exam order and lab values have no encounter (review N17). */
+  readonly externalExamOrderId: string;
+  /** The signed record's report image. */
+  readonly reportImageId: string;
   readonly servicePriceId: string;
   readonly paymentId: string;
   readonly scheduleBlockId: string;
@@ -431,7 +436,7 @@ export async function buildClinicGraph(clinic: TestClinic): Promise<ClinicGraph>
     GRAPH_CLIENT_META,
   );
   // An image of the report (spec 04, D8), chosen for its PDF before the signature froze it.
-  await clinic.scope.run((tx) =>
+  const [reportImage] = await clinic.scope.run((tx) =>
     tx.insert(clinicalRecordImages).values({
       clinicalRecordId: record.id,
       patientId: chart.patientId,
@@ -440,8 +445,11 @@ export async function buildClinicGraph(clinic: TestClinic): Promise<ClinicGraph>
       caption: `Legenda ${tag}`,
       includeInReport: true,
       addedByUserId: team.doctor.userId,
-    }),
+    }).returning({ id: clinicalRecordImages.id }),
   );
+  if (reportImage === undefined) {
+    throw new Error("The report image fixture returned no row.");
+  }
   await signClinicalRecord(clinic.scope, actors.doctor, record.id, GRAPH_CLIENT_META);
   // A reasoned chart access (spec 03, D5): the clinic's chart_access_grants row.
   await grantChartAccess(
@@ -457,6 +465,19 @@ export async function buildClinicGraph(clinic: TestClinic): Promise<ClinicGraph>
     { reason: "Correção", content: `Adendo ${tag}` },
     GRAPH_CLIENT_META,
   );
+
+  // An external lab result (spec 04, D4): an exam order and observations without an encounter (review N17).
+  const externalResult = await recordExternalExamResult(
+    clinic.scope,
+    actors.doctor,
+    chart.patientId,
+    { examName: `Exame externo ${tag}`, collectedAt: "2026-11-30", values: [{ code: "FERRITIN", value: 120 }] },
+    GRAPH_CLIENT_META,
+  );
+  const externalExamOrderId = externalResult.examOrder?.id;
+  if (externalExamOrderId === undefined) {
+    throw new Error("The external result created no exam order.");
+  }
 
   // Immunotherapy applied by the doctor in a consultation of the patient: a course, two doses, one reaction.
   const immunotherapyEncounterId = generateUuidV7();
@@ -554,6 +575,8 @@ export async function buildClinicGraph(clinic: TestClinic): Promise<ClinicGraph>
       psychologyRecordId: psychologyRecord.id,
       immunotherapyCourseId: course.id,
       immunotherapyDoseId: pendingDose.id,
+      externalExamOrderId,
+      reportImageId: reportImage.id,
       ...paperwork,
     },
   };
