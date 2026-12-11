@@ -15,6 +15,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
@@ -231,8 +232,11 @@ export const observations = pgTable(
     index("idx_observations_clinical_record").on(table.clinicalRecordId),
     index("idx_observations_triage").on(table.clinicId, table.triageId),
     index("idx_observations_exam_order").on(table.clinicId, table.examOrderId),
-    // "Not superseded" probes it per row instead of scanning the clinic's observations.
-    index("idx_observations_supersedes").on(table.clinicId, table.supersedesId),
+    // "Not superseded" probes it per row instead of scanning the clinic's observations. Unique: a
+    // row has at most one correction or retraction (review N1).
+    uniqueIndex("uq_observations_supersedes")
+      .on(table.clinicId, table.supersedesId)
+      .where(sql`${table.supersedesId} IS NOT NULL`),
   ],
 );
 

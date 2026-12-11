@@ -65,6 +65,10 @@ const UNIQUE_CONFLICT_TABLE = {
     code: "REPORT_IMAGES_CHANGED",
     message: "As imagens do laudo foram alteradas em outra janela. Recarregue e organize novamente.",
   },
+  uq_observations_supersedes: {
+    code: "OBSERVATION_ALREADY_CORRECTED",
+    message: "Este valor já foi corrigido em outra janela. Recarregue e confira.",
+  },
   uq_immunotherapy_dose_reactions_dose: {
     code: "IMMUNOTHERAPY_REACTION_RECORDED",
     message: "A reação desta aplicação já foi registrada.",

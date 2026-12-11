@@ -94,6 +94,11 @@ export function createDefaultSpecialtyPayload(formKey: MedicalFormKey): Specialt
   }
 }
 
+/** The payload version a new prontuário of `formKey` is created with (spec 04, D5). */
+export function currentPayloadSchemaVersion(formKey: MedicalFormKey): number {
+  return createDefaultSpecialtyPayload(formKey).schemaVersion;
+}
+
 /** The versioned schema key stored in `clinical_records.schema_version` for a payload. */
 export function schemaVersionKeyFor(payload: SpecialtyPayload): string {
   switch (payload.specialty) {

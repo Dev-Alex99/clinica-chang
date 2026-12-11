@@ -7,6 +7,7 @@ import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { exportPatientIntegralProntuarioPdf } from "@/lib/patients/prontuario-export";
 import { fulfilledValue, inDatabase, raceBehindLock, rejectionReason } from "@/test/concurrency";
+import { insertLegacyClinicalDraft } from "@/test/legacy-clinical-record";
 import { doctorActor } from "@/test/test-actors";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { EncounterGraph, TestClinic, TestDatabases } from "@/test/test-clinic";
@@ -55,6 +56,10 @@ describe("Prick test 2.0 at the signature (spec 04, D7; ticket 11)", () => {
       specialtyId: alergologiaId,
       roomId: graph.roomId,
     });
+    if (specialtyPayload.schemaVersion === 1) {
+      // A v1 draft is one saved before spec 04: no new record is created in v1 (review I12).
+      return insertLegacyClinicalDraft(clinic.scope, encounterId, specialtyPayload);
+    }
     const record = await createClinicalRecord(clinic.scope, doctor, { encounterId, specialtyPayload }, CLIENT_META);
     return record.id;
   }

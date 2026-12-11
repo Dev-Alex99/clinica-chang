@@ -190,12 +190,13 @@ async function writeValues(
   let unchanged = 0;
   for (const submitted of input.values) {
     const entry = catalog.get(submitted.code);
-    if (entry === undefined || !entry.isActive) {
+    const current = entry === undefined ? undefined : currents.get(entry.code);
+    const currentHasValue = current !== undefined && (current.value !== null || current.valueCode !== null);
+    // A deactivated analyte takes no new value, but a recorded one stays correctable (review I5).
+    if (entry === undefined || (!entry.isActive && current === undefined)) {
       throw new ClinicalValidationError("Analito desconhecido ou inativo no catálogo de exames.");
     }
     const { value, valueCode } = checkedValue(entry, submitted);
-    const current = currents.get(entry.code);
-    const currentHasValue = current !== undefined && (current.value !== null || current.valueCode !== null);
     if (value === null && valueCode === null) {
       if (current !== undefined && currentHasValue) {
         planned.push({
@@ -212,10 +213,13 @@ async function writeValues(
       }
       continue;
     }
-    const fallback = defaultRangeFor(entry, patient);
-    const referenceLow = submitted.referenceLow === undefined ? (fallback?.low ?? null) : toColumn(submitted.referenceLow);
-    const referenceHigh = submitted.referenceHigh === undefined ? (fallback?.high ?? null) : toColumn(submitted.referenceHigh);
-    const referenceText = submitted.referenceText === undefined ? (fallback?.text ?? null) : submitted.referenceText;
+    // The lab's range replaces the default whole: a bound it does not send stays empty (review N20).
+    const labRange =
+      submitted.referenceLow !== undefined || submitted.referenceHigh !== undefined || submitted.referenceText !== undefined;
+    const fallback = labRange ? null : defaultRangeFor(entry, patient);
+    const referenceLow = labRange ? toColumn(submitted.referenceLow) : (fallback?.low ?? null);
+    const referenceHigh = labRange ? toColumn(submitted.referenceHigh) : (fallback?.high ?? null);
+    const referenceText = labRange ? (submitted.referenceText ?? null) : (fallback?.text ?? null);
     if (referenceLow !== null && referenceHigh !== null && referenceLow > referenceHigh) {
       throw new ClinicalValidationError(`${entry.displayPt}: o limite inferior da referência é maior que o superior.`);
     }
@@ -277,7 +281,13 @@ async function writeValues(
       action: "OBSERVATION_CORRECTED",
       resourceType: "observation",
       resourceId: correction.id,
-      metadata: { code: correction.code, supersedesId: correction.supersedesId, examOrderId: order.id, source: "EXAM_RESULT" },
+      metadata: {
+        code: correction.code,
+        supersedesId: correction.supersedesId,
+        examOrderId: order.id,
+        source: "EXAM_RESULT",
+        ...chartAccessAuditMetadata(chart),
+      },
     });
   }
   await recordAuditEvent(tx, {

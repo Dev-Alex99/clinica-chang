@@ -14,6 +14,7 @@ import { getEncounterTriage, recordTriage, TriageLockedError } from "@/lib/triag
 import { lockEncounter } from "@/db/row-locks";
 import { backendPid, waitUntilBlockedBehind } from "@/test/lock-waits";
 import { createClinicalRecord, signClinicalRecord, updateClinicalRecord } from "./clinical-service";
+import { createDefaultSpecialtyPayload } from "./specialty-form-key";
 import { VITAL_SIGN_CODES } from "./vital-sign-codes";
 import { listLatestVitalSigns } from "./vital-signs-service";
 
@@ -91,7 +92,7 @@ describe("Vital signs as coded measurements (spec 03, ticket 05)", () => {
       {
         encounterId,
         vitalSigns: { bpSystolic: 130, bpDiastolic: 85 },
-        specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 },
+        specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} },
       },
       CLIENT_META,
     );
@@ -126,7 +127,7 @@ describe("Vital signs as coded measurements (spec 03, ticket 05)", () => {
       {
         encounterId,
         vitalSigns: { spo2: 97, respiratoryRate: 18, weightKg: 22.4 },
-        specialtyPayload: { specialty: "ALERGOLOGIA", schemaVersion: 1, triggers: [], prickTestResults: [] },
+        specialtyPayload: createDefaultSpecialtyPayload("ALERGOLOGIA"),
       },
       CLIENT_META,
     );
@@ -145,7 +146,7 @@ describe("Vital signs as coded measurements (spec 03, ticket 05)", () => {
     const record = await createClinicalRecord(
       clinicA.scope,
       doctorOfA,
-      { encounterId, vitalSigns: { heartRate: 70 }, specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 } },
+      { encounterId, vitalSigns: { heartRate: 70 }, specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} } },
       CLIENT_META,
     );
     await signClinicalRecord(clinicA.scope, doctorOfA, record.id, CLIENT_META);
@@ -205,7 +206,7 @@ describe("Vital signs as coded measurements (spec 03, ticket 05)", () => {
       const record = await createClinicalRecord(
         clinicA.scope,
         doctorOfA,
-        { encounterId, vitalSigns, specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 } },
+        { encounterId, vitalSigns, specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} } },
         CLIENT_META,
       );
       await signClinicalRecord(clinicA.scope, doctorOfA, record.id, CLIENT_META);
@@ -248,7 +249,7 @@ describe("Vital signs as coded measurements (spec 03, ticket 05)", () => {
         {
           encounterId,
           vitalSigns: { ...vitalSigns, triageId: triage.id },
-          specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 },
+          specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} },
         },
         CLIENT_META,
       );
@@ -270,7 +271,7 @@ describe("Vital signs as coded measurements (spec 03, ticket 05)", () => {
     const record = await createClinicalRecord(
       clinicA.scope,
       doctorOfA,
-      { encounterId, vitalSigns: { temperatureC: 37.8 }, specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 } },
+      { encounterId, vitalSigns: { temperatureC: 37.8 }, specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} } },
       CLIENT_META,
     );
     await signClinicalRecord(clinicA.scope, doctorOfA, record.id, CLIENT_META);
@@ -299,7 +300,7 @@ describe("Vital signs as coded measurements (spec 03, ticket 05)", () => {
       const record = await createClinicalRecord(
         clinicA.scope,
         doctorOfA,
-        { encounterId, vitalSigns: { ...TRIAGE_VITALS, triageId: triage.id }, specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 } },
+        { encounterId, vitalSigns: { ...TRIAGE_VITALS, triageId: triage.id }, specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} } },
         CLIENT_META,
       );
       return { encounterId, recordId: record.id };

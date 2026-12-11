@@ -1,7 +1,7 @@
 -- Spec 04, ticket 08 (D4, OD10): lab results per analyte. Global panels of analytes, the external
--- result flag of an exam order, and observations of an exam order that has no encounter. Every change
--- is metadata: new tables, a nullable column with a constant default, DROP NOT NULL and a CHECK that
--- every existing row meets (they all have an encounter).
+-- result flag of an exam order, and observations of an exam order that has no encounter. No table is
+-- rewritten: new tables, a column with a constant default and DROP NOT NULL are metadata; the CHECK
+-- scans `observations` once under its lock, and every existing row meets it (they all have an encounter).
 CREATE TABLE "observation_panel_members" (
 	"panel_code" varchar(40) NOT NULL,
 	"observation_code" varchar(40) NOT NULL,

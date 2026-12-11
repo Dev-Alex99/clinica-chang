@@ -1,9 +1,10 @@
 import { randomBytes } from "node:crypto";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ZodError } from "zod";
 import { lockPatient } from "@/db/row-locks";
 import { clinicalRecords, observationCodes, observations } from "@/db/schema";
+import { generateUuidV7 } from "@/db/uuid";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { fulfilledValue, inScope, raceBehindLock } from "@/test/concurrency";
@@ -11,7 +12,13 @@ import { doctorActor } from "@/test/test-actors";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { EncounterGraph, TestClinic, TestDatabases } from "@/test/test-clinic";
 import { openPatientChart } from "./chart-access";
-import { createClinicalRecord, getClinicalRecordById, signClinicalRecord, updateClinicalRecord } from "./clinical-service";
+import {
+  ClinicalValidationError,
+  createClinicalRecord,
+  getClinicalRecordById,
+  signClinicalRecord,
+  updateClinicalRecord,
+} from "./clinical-service";
 import { writeObservationProjections } from "./consultation-observations-service";
 import type { FormDefinition, FormValues } from "./forms/form-definition";
 import { formHistoryPrefill } from "./forms/form-history-service";
@@ -45,6 +52,24 @@ describe("Clínica Geral v2 on the form engine, and HISTORY fields (spec 04, tic
       CLIENT_META,
     );
     return record.id;
+  }
+
+  /** A Clínica Geral v1 draft saved before spec 04: no new record is created in v1. */
+  async function legacyDraft(): Promise<string> {
+    const encounterId = await newEncounter();
+    const id = generateUuidV7();
+    await clinic.scope.run((tx) =>
+      tx.insert(clinicalRecords).values({
+        id,
+        encounterId,
+        patientId: graph.patientId,
+        professionalId: graph.professionalId,
+        specialtyId: graph.specialtyId,
+        schemaVersion: "general_medicine_v1",
+        specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1, followUpDays: 7 },
+      }),
+    );
+    return id;
   }
 
   async function observationsOf(clinicalRecordId: string) {
@@ -82,7 +107,7 @@ describe("Clínica Geral v2 on the form engine, and HISTORY fields (spec 04, tic
   async function prefill(): Promise<FormValues> {
     return clinic.scope.run(async (tx) =>
       formHistoryPrefill(tx, await openPatientChart(tx, doctor, graph.patientId), historyForm),
-    );
+    ).then((prefilled) => prefilled.values);
   }
 
   beforeAll(async () => {
@@ -178,13 +203,54 @@ describe("Clínica Geral v2 on the form engine, and HISTORY fields (spec 04, tic
     }
   });
 
-  it("still opens, saves and signs a Clínica Geral v1 draft with its own version", async () => {
-    const created = await createClinicalRecord(
+  it("refuses to create a record in an older form version (422, review I12)", async () => {
+    const encounterId = await newEncounter();
+    const refused = await createClinicalRecord(
       clinic.scope,
       doctor,
-      { encounterId: await newEncounter(), specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1, followUpDays: 7 } },
+      { encounterId, specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1, vitals: { heartRate: 72 } } },
       CLIENT_META,
+    ).then(
+      () => null,
+      (error: unknown) => error,
     );
+    expect(refused).toBeInstanceOf(ClinicalValidationError);
+    expect(refused).toMatchObject({ statusCode: 422, code: "SPECIALTY_FORM_VERSION_MISMATCH" });
+    const stored = await databases.owner
+      .select({ id: clinicalRecords.id })
+      .from(clinicalRecords)
+      .where(eq(clinicalRecords.encounterId, encounterId));
+    expect(stored).toEqual([]);
+  });
+
+  it("refuses a draft update that switches the payload version, either way (422, review I12)", async () => {
+    const v2 = await newDraft();
+    const v1 = await legacyDraft();
+    const attempts = [
+      { id: v2, payload: { specialty: "CLINICA_GERAL", schemaVersion: 1, followUpDays: 7 } },
+      { id: v1, payload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: { followUpDays: 7 } } },
+    ] as const;
+    for (const { id, payload } of attempts) {
+      const refused = await updateClinicalRecord(clinic.scope, doctor, id, { specialtyPayload: payload }, CLIENT_META).then(
+        () => null,
+        (error: unknown) => error,
+      );
+      expect(refused).toMatchObject({ statusCode: 422, code: "SPECIALTY_FORM_VERSION_MISMATCH" });
+    }
+    const stored = await databases.owner
+      .select({ id: clinicalRecords.id, schemaVersion: clinicalRecords.schemaVersion })
+      .from(clinicalRecords)
+      .where(inArray(clinicalRecords.id, [v1, v2]));
+    expect(new Map(stored.map((row) => [row.id, row.schemaVersion]))).toEqual(
+      new Map([
+        [v2, "general_medicine_v2"],
+        [v1, "general_medicine_v1"],
+      ]),
+    );
+  });
+
+  it("still opens, saves (in v1, review I12) and signs a Clínica Geral v1 draft with its own version", async () => {
+    const created = { id: await legacyDraft() };
     await updateClinicalRecord(
       clinic.scope,
       doctor,

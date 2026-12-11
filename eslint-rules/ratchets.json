@@ -15,7 +15,7 @@
     "src/components/shared/quick-schedule-modal.tsx": 1075,
     "src/lib/appointments/appointment-service.test.ts": 751,
     "src/lib/catalogs/br-clinical-catalogs.ts": 2491,
-    "src/lib/clinical/clinical-service.test.ts": 767,
+    "src/lib/clinical/clinical-service.test.ts": 759,
     "src/lib/clinical/prescription-safety.ts": 844,
     "src/lib/consents/consent-pdf.ts": 862,
     "src/lib/documents/document-service.test.ts": 1068,

@@ -118,6 +118,8 @@ export async function convertClinicalRecordForm(
       .set({
         specialtyPayload: nextPayload,
         schemaVersion: schemaVersionKeyFor(nextPayload),
+        // The new form starts empty, not prefilled: nothing it holds was prefilled (review I4).
+        historyBase: null,
         objective,
         updatedAt: convertedAt,
       })

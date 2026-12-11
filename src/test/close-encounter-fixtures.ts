@@ -57,6 +57,7 @@ export async function consultInProgress(
       objective: "Orofaringe hiperemiada.",
       vitalSigns: { bpSystolic: 120, bpDiastolic: 80 },
       primaryCid10Code: CLOSE_TEST_CID,
+      // The graph's record is a v1 draft: it keeps its version (review I12).
       specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 },
     },
     clientMeta,
@@ -108,7 +109,7 @@ export async function secondConsultOf(
   const draft = await createClinicalRecord(
     clinic.scope,
     first.doctor,
-    { encounterId, subjective: "Tosse seca.", specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 } },
+    { encounterId, subjective: "Tosse seca.", specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} } },
     clientMeta,
   );
   return {

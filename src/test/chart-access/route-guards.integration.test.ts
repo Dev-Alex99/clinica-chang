@@ -78,7 +78,7 @@ describe("chart access on every clinical API route (clinica_chang_test)", () => 
     const record = await createClinicalRecord(scope, doctor, {
       encounterId,
       subjective: "Cefaleia há dois dias.",
-      specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 },
+      specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} },
     });
     const allergy = await createPatientAllergy(
       scope,

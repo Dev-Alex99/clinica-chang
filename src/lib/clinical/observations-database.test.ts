@@ -203,6 +203,69 @@ describe("observations and the observation_codes catalog at the database (spec 0
     expect(await rejectionCode(insertAsApp({ code: inactiveCode, value: 90, unit: "mg/dL" }))).toBe(CHECK_VIOLATION);
   });
 
+  it("still corrects and retracts a value whose code was deactivated afterwards, and refuses a new one (review I5)", async () => {
+    const code = `TEST_DEACTIVATED_${suffix}`;
+    await databases.owner
+      .insert(observationCodes)
+      .values({ code, displayPt: "Teste desativado", category: "LAB", valueType: "QUANTITY", ucum: "mmol/L" });
+    const recorded = async (overrides: Partial<typeof observations.$inferInsert>): Promise<string> => {
+      const [row] = await clinic.scope.run((tx) =>
+        tx
+          .insert(observations)
+          .values({
+            patientId: graph.patientId,
+            encounterId: graph.encounterId,
+            clinicalRecordId: graph.clinicalRecordId,
+            code,
+            value: 9.1,
+            unit: "mmol/L",
+            measuredAt: new Date(),
+            source: "CONSULTATION",
+            recordedByUserId: doctor.userId,
+            ...overrides,
+          })
+          .returning({ id: observations.id }),
+      );
+      if (row === undefined) throw new Error("observation insert returned no row");
+      return row.id;
+    };
+    const mistyped = await recorded({});
+    const other = await recorded({ value: 4.4 });
+    await databases.owner.update(observationCodes).set({ isActive: false }).where(eq(observationCodes.code, code));
+
+    expect(await rejectionCode(insertAsApp({ code, value: 4.1, unit: "mmol/L" }))).toBe(CHECK_VIOLATION);
+    expect(await rejectionCode(recorded({ value: 4.1, supersedesId: mistyped }))).toBeUndefined();
+    expect(await rejectionCode(recorded({ value: null, supersedesId: other }))).toBeUndefined();
+  });
+
+  it("lets a row be superseded once, only by a row of its own patient and code (review N1)", async () => {
+    const [original] = await clinic.scope.run((tx) =>
+      tx
+        .insert(observations)
+        .values({
+          patientId: graph.patientId,
+          encounterId: graph.encounterId,
+          clinicalRecordId: graph.clinicalRecordId,
+          code: "RESPIRATORY_RATE",
+          value: 18,
+          unit: "/min",
+          measuredAt: new Date(),
+          source: "CONSULTATION",
+          recordedByUserId: doctor.userId,
+        })
+        .returning({ id: observations.id }),
+    );
+    if (original === undefined) throw new Error("observation insert returned no row");
+    const otherPatientId = await clinic.fixtures.patient();
+
+    expect(await rejectionCode(insertAsApp({ code: "HEART_RATE", value: 70, supersedesId: original.id }))).toBe(CHECK_VIOLATION);
+    expect(
+      await rejectionCode(insertAsApp({ patientId: otherPatientId, code: "RESPIRATORY_RATE", value: 20, supersedesId: original.id })),
+    ).toBe(CHECK_VIOLATION);
+    expect(await rejectionCode(insertAsApp({ code: "RESPIRATORY_RATE", value: 20, supersedesId: original.id }))).toBeUndefined();
+    expect(await rejectionCode(insertAsApp({ code: "RESPIRATORY_RATE", value: 22, supersedesId: original.id }))).toBe("23505");
+  });
+
   it("refuses a row with two values, or with no value that supersedes nothing", async () => {
     expect(await rejectionCode(insertAsApp({ valueText: "setenta e dois" }))).toBe(CHECK_VIOLATION);
     expect(await rejectionCode(insertAsApp({ value: null }))).toBe(CHECK_VIOLATION);

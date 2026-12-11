@@ -414,6 +414,27 @@
       "when": 1796998614171,
       "tag": "0058_clinical_record_images",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797002527821,
+      "tag": "0059_clinical_record_history_base",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1797002739325,
+      "tag": "0060_observation_correction_of_inactive_code",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1797002898418,
+      "tag": "0061_observation_single_correction",
+      "breakpoints": true
     }
   ]
 }

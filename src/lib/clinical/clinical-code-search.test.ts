@@ -84,7 +84,7 @@ describe("CID-10 and CIAP-2 catalog search", () => {
       encounterId,
       subjective: "Sintomas urinários.",
       primaryCid10Code: "N40",
-      specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 },
+      specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} },
     });
 
     const signed = await signClinicalRecord(clinic.scope, doctorActor(graph), record.id);
@@ -106,7 +106,7 @@ describe("CID-10 and CIAP-2 catalog search", () => {
         encounterId,
         subjective: "Cefaleia recorrente.",
         primaryCid10Code: code,
-        specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 },
+        specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} },
       });
     }
 

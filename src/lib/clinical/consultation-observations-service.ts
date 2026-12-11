@@ -15,6 +15,8 @@ export interface SignedRecordObservations extends ProjectedRecord {
   readonly id: string;
   readonly patientId: string;
   readonly encounterId: string;
+  /** The history values the draft was prefilled with (review I4); `null` for drafts from before. */
+  readonly historyBase: readonly ObservationProjection[] | null;
 }
 
 export interface ConsultationObservationCounts {
@@ -65,13 +67,15 @@ export async function recordConsultationObservations(
       !("value" in projection) ||
       triageValues?.get(projection.code)?.value !== projection.value,
   );
-  return writeObservationProjections(tx, chart, record, projections, recordedByUserId, measuredAt);
+  return writeObservationProjections(tx, chart, record, projections, recordedByUserId, measuredAt, record.historyBase);
 }
 
 /**
  * Writes the projected values of a prontuário as CONSULTATION observations, with the unit of their
- * code. A `HISTORY` value (spec 04, OD5) equal to the patient's current one is already recorded and
- * writes nothing; under the patient's lock (level 5) two signatures cannot both write it.
+ * code. A `HISTORY` value (spec 04, OD5) the doctor left as the draft was prefilled (`historyBase`,
+ * review I4) or equal to the patient's current one is already recorded and writes nothing: a stale
+ * prefill never reverts a value recorded after the draft was opened. Under the patient's lock
+ * (level 5) two signatures cannot both write it.
  */
 export async function writeObservationProjections(
   tx: TenantTx,
@@ -80,6 +84,7 @@ export async function writeObservationProjections(
   projections: readonly ObservationProjection[],
   recordedByUserId: string,
   measuredAt: Date,
+  historyBase: readonly ObservationProjection[] | null = null,
 ): Promise<ConsultationObservationCounts> {
   if (record.patientId !== chart.patientId) {
     throw new Error("Observations are recorded through the chart of the record's patient");
@@ -108,8 +113,14 @@ export async function writeObservationProjections(
     await lockPatient(tx, chart.patientId);
     current = await selectCurrentObservationValues(tx, chart.patientId, historyCodes);
   }
+  const base = new Map((historyBase ?? []).map((value) => [observationKey(value.code, value.qualifier), value] as const));
   const toWrite = projections.filter((projection) => {
-    const previous = current.get(observationKey(projection.code, projection.qualifier));
+    const key = observationKey(projection.code, projection.qualifier);
+    const prefilled = entryOf(projection.code).category === "HISTORY" ? base.get(key) : undefined;
+    if (prefilled !== undefined && sameObservationValue(prefilled, projection)) {
+      return false;
+    }
+    const previous = current.get(key);
     return previous === undefined || !sameObservationValue(previous, projection);
   });
   if (toWrite.length === 0) {

@@ -426,7 +426,7 @@ export async function buildClinicGraph(clinic: TestClinic): Promise<ClinicGraph>
       subjective: `Queixa ${tag}`,
       // Signing writes the clinic's observations rows.
       vitalSigns: { bpSystolic: 120, bpDiastolic: 80 },
-      specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 },
+      specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} },
     },
     GRAPH_CLIENT_META,
   );

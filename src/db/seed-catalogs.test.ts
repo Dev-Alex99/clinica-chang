@@ -137,7 +137,7 @@ describe("CID-10 catalog sync", () => {
         encounterId: await encounterOf(),
         subjective: "Consulta antes da atualização do catálogo.",
         primaryCid10Code: dropped,
-        specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 },
+        specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} },
       },
       CLIENT_META,
     );

@@ -42,7 +42,7 @@ describe("createClinicalRecord: two first saves of one encounter", () => {
       createClinicalRecord(clinic.scope, doctor, {
         encounterId,
         subjective,
-        specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 },
+        specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} },
       });
 
     const [first, second] = await raceBehindLock({

@@ -14,7 +14,7 @@ import {
   createClinicalRecord,
   updateClinicalRecord,
 } from "./clinical-service";
-import { formKeyForPayloadSchemaKey } from "./specialty-form-key";
+import { createDefaultSpecialtyPayload, formKeyForPayloadSchemaKey } from "./specialty-form-key";
 
 const CLIENT_META: RequestClientMetadata = {
   ipAddress: "127.0.0.1",
@@ -24,20 +24,9 @@ const CLIENT_META: RequestClientMetadata = {
 const DUMMY_HASH =
   "scrypt$N=16384,r=8,p=1$00112233445566778899aabbccddeeff$00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
 
-const GENERAL_PAYLOAD: SpecialtyPayload = {
-  specialty: "CLINICA_GERAL",
-  schemaVersion: 1,
-  vitals: {},
-  physicalExam: null,
-  followUpDays: null,
-};
+const GENERAL_PAYLOAD = { specialty: "CLINICA_GERAL", schemaVersion: 2, values: {} } satisfies SpecialtyPayload;
 
-const ULTRASOUND_PAYLOAD: SpecialtyPayload = {
-  specialty: "ULTRASSONOGRAFIA",
-  schemaVersion: 1,
-  examType: "Ultrassonografia de Abdome Total",
-  findingsByRegion: [],
-};
+const ULTRASOUND_PAYLOAD: SpecialtyPayload = createDefaultSpecialtyPayload("ULTRASSONOGRAFIA");
 
 describe("prontuário specialty payload must match the encounter's clinical form", () => {
   let databases: TestDatabases;
@@ -191,7 +180,7 @@ describe("prontuário specialty payload must match the encounter's clinical form
       scope,
       doctorActor,
       draft.id,
-      { specialtyPayload: { ...GENERAL_PAYLOAD, physicalExam: "Sem alterações." } },
+      { specialtyPayload: { ...GENERAL_PAYLOAD, values: { physicalExam: "Sem alterações." } } },
       CLIENT_META,
     );
     expect(unchanged.specialtyPayload.specialty).toBe("CLINICA_GERAL");
@@ -228,7 +217,7 @@ describe("prontuário specialty payload must match the encounter's clinical form
       { encounterId: await startEncounter(ginecologia.id), specialtyPayload: GENERAL_PAYLOAD },
       CLIENT_META,
     );
-    expect(record.schemaVersion).toBe("general_medicine_v1");
+    expect(record.schemaVersion).toBe("general_medicine_v2");
   });
 
   it("opens Pediatria for a specialty created in /admin with the Pediatria form, and refuses Clínica Geral there", async () => {

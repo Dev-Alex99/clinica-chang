@@ -1,7 +1,8 @@
-import { and, eq } from "drizzle-orm";
+import { randomBytes } from "node:crypto";
+import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { lockExamOrder, lockPatient } from "@/db/row-locks";
-import { auditLogs, examOrders, observations } from "@/db/schema";
+import { auditLogs, examOrders, observationCodes, observations } from "@/db/schema";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
@@ -147,6 +148,23 @@ describe("lab result values per analyte (spec 04, D4; ticket 08)", () => {
     expect(overridden.hasAbnormalValues).toBe(false);
   });
 
+  it("never mixes a partial lab range with the catalogue default: the bounds not sent are empty (review N20)", async () => {
+    const examOrderId = await newOrder();
+    const entry = await recordExamResultValues(
+      clinic.scope,
+      doctor,
+      examOrderId,
+      { collectedAt: "2026-12-08", values: [{ code: "HEMOGLOBIN", value: 10.2, referenceHigh: 16 }] },
+      CLIENT_META,
+    );
+    expect(entry.analytes.find((analyte) => analyte.code === "HEMOGLOBIN")?.current).toMatchObject({
+      referenceLow: null,
+      referenceHigh: 16,
+      referenceText: null,
+      interpretation: "NORMAL",
+    });
+  });
+
   it("writes nothing for an identical resubmission, and supersedes a corrected value (audited)", async () => {
     const examOrderId = await newOrder();
     await recordExamResultValues(clinic.scope, doctor, examOrderId, HEMOGRAMA, CLIENT_META);
@@ -169,6 +187,53 @@ describe("lab result values per analyte (spec 04, D4; ticket 08)", () => {
     const { series } = await listObservationSeries(clinic.scope, doctor, graph.patientId, { codes: ["HEMOGLOBIN"] }, CLIENT_META);
     const points = series[0]?.points.filter((point) => point.examOrderId === examOrderId) ?? [];
     expect(points.map((point) => point.value)).toEqual([12.4]);
+  });
+
+  it("corrects and retracts the values of an analyte deactivated after they were recorded, refusing a new one (review I5)", async () => {
+    const suffix = randomBytes(4).toString("hex").toUpperCase();
+    const [retired, other] = [`TEST_RETIRED_${suffix}`, `TEST_RETIRED_OTHER_${suffix}`];
+    await databases.owner.insert(observationCodes).values(
+      [retired, other].map((code) => ({ code, displayPt: "Analito retirado", category: "LAB" as const, valueType: "QUANTITY" as const, ucum: "mmol/L" })),
+    );
+    const examOrderId = await newOrder("Eletrólitos");
+    const submit = (values: readonly { code: string; value: number | null }[]) =>
+      recordExamResultValues(clinic.scope, doctor, examOrderId, { collectedAt: "2026-12-08", values: [...values] }, CLIENT_META);
+    await submit([
+      { code: retired, value: 9.1 },
+      { code: other, value: 4.4 },
+    ]);
+    await databases.owner.update(observationCodes).set({ isActive: false }).where(inArray(observationCodes.code, [retired, other]));
+
+    const entry = await submit([
+      { code: retired, value: 4.1 },
+      { code: other, value: null },
+    ]);
+    expect(entry.analytes.find((analyte) => analyte.code === retired)?.current).toMatchObject({ value: 4.1 });
+    const rows = await rowsOf(examOrderId);
+    const corrections = rows.filter((row) => row.supersedesId !== null);
+    expect(new Map(corrections.map((row) => [row.code, row.value]))).toEqual(
+      new Map([
+        [retired, 4.1],
+        [other, null],
+      ]),
+    );
+    // Each correction carries the chart-access basis, as its sibling events do (review N16).
+    const audits = await databases.owner
+      .select({ resourceId: auditLogs.resourceId, metadata: auditLogs.metadata })
+      .from(auditLogs)
+      .where(and(eq(auditLogs.action, "OBSERVATION_CORRECTED"), eq(auditLogs.patientId, graph.patientId)));
+    const correctionAudits = audits.filter((audit) => corrections.some((row) => row.id === audit.resourceId));
+    expect(correctionAudits).toHaveLength(2);
+    for (const audit of correctionAudits) {
+      expect(audit.metadata).toMatchObject({ accessBasis: expect.any(String) });
+    }
+
+    const secondOrder = await newOrder("Eletrólitos");
+    expect(
+      await rejection(
+        recordExamResultValues(clinic.scope, doctor, secondOrder, { collectedAt: "2026-12-08", values: [{ code: retired, value: 4.1 }] }, CLIENT_META),
+      ),
+    ).toBeInstanceOf(ClinicalValidationError);
   });
 
   it("refuses a value outside the plausible range or of an unknown analyte (422)", async () => {

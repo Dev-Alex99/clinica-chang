@@ -53,6 +53,13 @@ Steps the production deploy must include once `integ/04-structured-data` reaches
 - No migration and no bootstrap change. The doctor's inbox gains "Valores" on a received result, served by the existing `result-values` routes.
 - `src/db/seed-demo-specialties.ts` adds the Pediatria and Ginecologia e Obstetrícia specialties **to the dev seed only** (the E2E uses them). Production gets them when the clinic's administrator creates a specialty with that form in Configurações; nothing in the deploy creates them.
 
+### 2026-12-11 — Review fixes, group A (I1, I4, I5, I12, N1)
+- **All pending migrations apply in one transaction** (the node-postgres migrator wraps the whole batch), so the locks `0049` takes, including the `ACCESS EXCLUSIVE` lock on `exam_orders` while it builds `uq_exam_orders_clinic_id_id`, are held until the last migration commits. The "an old container keeps working against it" notes of `0050`–`0061` therefore do not matter at deploy time: stop-then-start (from `0049`) covers the whole batch.
+- **I1:** `0056_pediatric_birth_history_codes` was empty on the integration branch (merge damage) and now holds its `INSERT … ON CONFLICT DO NOTHING` again. A database that already applied the empty file does not run it again; such a database (only `*_dev`/`*_test` ones, since spec 04 has not been deployed) gets the codes from the bootstrap.
+- **I4:** `0059_clinical_record_history_base` adds `clinical_records.history_base` (nullable jsonb, no default: no rewrite). A new draft stores the history values it was prefilled with; signing writes a history value only when the doctor changed it from that base, so a stale prefill no longer reverts a newer value. Drafts created before the deploy keep `NULL` and are compared with the patient's current value, as before.
+- **I5 and N1:** `0060_observation_correction_of_inactive_code` replaces `validate_observation_value()`: a row that supersedes another (a correction or a retraction) is accepted for a code deactivated after the value was recorded, and must be of the same patient and code as the row it supersedes. `0061_observation_single_correction` swaps `idx_observations_supersedes` for the partial unique index `uq_observations_supersedes` (at most one correction per row; a plain `CREATE UNIQUE INDEX`, which blocks writes to `observations` while it builds and fails if a row already has two corrections). Before the deploy, this must return no row: `SELECT clinic_id, supersedes_id FROM observations WHERE supersedes_id IS NOT NULL GROUP BY 1, 2 HAVING count(*) > 1;`
+- **I12:** a new prontuário is created only in the current version of its form (422 `SPECIALTY_FORM_VERSION_MISMATCH` otherwise), and a draft update must keep the record's version. A browser tab opened before the deploy gets that 422 on its next create or autosave and must be reloaded.
+
 ## Migration checklist (spec 04)
 
 | Migration | Ticket | Entry |
@@ -67,6 +74,9 @@ Steps the production deploy must include once `integ/04-structured-data` reaches
 | `0056_pediatric_birth_history_codes` | 09 | Inserts the birth codes; bootstrap stays the source |
 | `0057_anaphylaxis_action_plan_document_type` | 13 | Adds an enum value; issue no plan until the new image is live |
 | `0058_clinical_record_images` | 19 | New table only |
+| `0059_clinical_record_history_base` | review I4 | Adds a nullable column; no rewrite |
+| `0060_observation_correction_of_inactive_code` | review I5, N1 | Replaces the observation validation function |
+| `0061_observation_single_correction` | review N1 | Unique index on `supersedes_id`; run the duplicate check first |
 
 ## Related Pages
 - [Spec 03 Deploy Checklist](./spec-03-deploy-checklist.md)

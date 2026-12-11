@@ -16,6 +16,7 @@ import { LocalFilesystemObjectStore } from "@/lib/storage/local-object-store";
 import { fulfilledValue, inScope, raceBehindLock, rejectionReason } from "@/test/concurrency";
 import { testUltrasoundDefinition } from "@/test/fixtures/ultrasound-test-definition";
 import { extractPdfRawStreamText } from "@/test/pdf-text";
+import { insertLegacyClinicalDraft } from "@/test/legacy-clinical-record";
 import { doctorActor } from "@/test/test-actors";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { EncounterGraph, TestClinic, TestDatabases } from "@/test/test-clinic";
@@ -260,12 +261,10 @@ describe("ultrasound report engine: a new exam type is only data (spec 04, D8)",
       conclusion: "Esteatose hepática grau I.",
       recommendations: null,
     };
-    const record = await createClinicalRecord(
-      clinic.scope,
-      doctor,
-      { encounterId: await newEncounter(), subjective: "Controle de esteatose.", specialtyPayload: legacy },
-      CLIENT_META,
-    );
+    // A v1 draft saved before spec 04: no new record is created in v1 (review I12).
+    const record = {
+      id: await insertLegacyClinicalDraft(clinic.scope, await newEncounter(), legacy, { subjective: "Controle de esteatose." }),
+    };
     const signed = await signClinicalRecord(clinic.scope, doctor, record.id, CLIENT_META);
 
     const read = await getClinicalRecordById(clinic.scope, doctor, record.id, CLIENT_META);

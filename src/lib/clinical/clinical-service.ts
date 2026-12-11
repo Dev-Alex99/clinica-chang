@@ -40,7 +40,7 @@ import { validateCiap2CodesExist, validateCid10CodesExist } from "./clinical-cod
 import { computeAddendumContentHash } from "./clinical-content-hash";
 import { signClinicalRecordInTx } from "./clinical-sign";
 import { prepareCopyForwardProvenance } from "./copy-forward-service";
-import { assertPayloadMatchesEncounterForm, newRecordSpecialtyPayload } from "./specialty-form-guard";
+import { assertPayloadKeepsRecordVersion, assertPayloadMatchesEncounterForm, newRecordSpecialtyPayload } from "./specialty-form-guard";
 import { schemaVersionKeyFor } from "./specialty-form-key";
 
 export { computeClinicalRecordContentHash } from "./clinical-content-hash";
@@ -250,7 +250,7 @@ export async function createClinicalRecord(
         );
       }
 
-      const specialtyPayload = await newRecordSpecialtyPayload(tx, chart, encounter.id, parsed.specialtyPayload);
+      const { specialtyPayload, historyBase } = await newRecordSpecialtyPayload(tx, chart, encounter.id, parsed.specialtyPayload);
 
       const [existingForEncounter] = await tx
         .select({ id: clinicalRecords.id })
@@ -273,12 +273,8 @@ export async function createClinicalRecord(
 
       const recordId = generateUuidV7();
       const schemaVersion = schemaVersionKeyFor(specialtyPayload);
-      const resolvedVitalSigns =
-        parsed.vitalSigns !== undefined
-          ? parsed.vitalSigns
-          : "vitals" in specialtyPayload && specialtyPayload.vitals !== undefined
-            ? specialtyPayload.vitals
-            : null;
+      // A new record is in the current form version, which has no legacy `vitals` (spec 04, D2).
+      const resolvedVitalSigns = parsed.vitalSigns ?? null;
 
       await tx.insert(clinicalRecords).values({
         id: recordId,
@@ -296,6 +292,7 @@ export async function createClinicalRecord(
         ciap2Codes: parsed.ciap2Codes,
         schemaVersion,
         specialtyPayload,
+        historyBase,
         status: "DRAFT",
         signedAt: null,
         contentHash: null,
@@ -384,6 +381,7 @@ export async function updateClinicalRecord(
 
     if (parsed.specialtyPayload !== undefined) {
       await assertPayloadMatchesEncounterForm(tx, existing.encounterId, parsed.specialtyPayload);
+      assertPayloadKeepsRecordVersion(existing.schemaVersion, parsed.specialtyPayload);
     }
 
     await validateCid10CodesExist(
@@ -427,7 +425,6 @@ export async function updateClinicalRecord(
     }
     if (parsed.specialtyPayload !== undefined) {
       assign("specialtyPayload", parsed.specialtyPayload);
-      assign("schemaVersion", schemaVersionKeyFor(parsed.specialtyPayload));
       if (
         parsed.vitalSigns === undefined &&
         "vitals" in parsed.specialtyPayload &&
