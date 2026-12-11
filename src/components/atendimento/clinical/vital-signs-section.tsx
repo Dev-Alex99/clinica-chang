@@ -3,6 +3,7 @@
 import { useId } from "react";
 import type { ReactNode } from "react";
 import type { VitalsInput } from "@/lib/clinical/clinical-schemas";
+import { VITALS_SHORTCUT_TARGET } from "./workspace-shortcuts";
 
 type VitalField = keyof VitalsInput;
 
@@ -76,7 +77,7 @@ export function VitalSignsSection({ vitals, disabled, onChange, trailing }: Vita
   const bmi = calculateBmi(vitals);
 
   return (
-    <div>
+    <div data-shortcut-target={VITALS_SHORTCUT_TARGET}>
       <div className="mb-2 flex items-center justify-between">
         <h4 className="text-xs font-bold uppercase tracking-wide text-[#1E7A84]">
           Sinais Vitais e Antropometria

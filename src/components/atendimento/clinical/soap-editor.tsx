@@ -2,13 +2,13 @@
 
 import { memo, useCallback } from "react";
 import { CodeAutocomplete } from "./code-autocomplete";
+import type { ClinicalCodes } from "./clinical-codes";
 import { useDraftField } from "./draft-store";
 import type { DraftStore } from "./draft-store";
-import { appendDictatedText } from "./text-append";
+import { SoapSnippetField } from "./soap-snippet-field";
+import { useSoapSnippets } from "./soap-snippets";
+import type { SoapTextField } from "./soap-snippets";
 import { formatDateTimeBahia } from "./types";
-import { VoiceDictationButton } from "./voice-dictation-button";
-
-type SoapTextField = "subjective" | "objective" | "assessment" | "plan";
 
 const SOAP_SECTIONS: readonly {
   readonly field: SoapTextField;
@@ -55,6 +55,7 @@ export const SoapEditor = memo(function SoapEditor({
   isSigned,
   draftUpdatedAt,
 }: SoapEditorProps) {
+  const { snippets, reload } = useSoapSnippets(!isSigned);
   return (
     <section
       aria-labelledby="soap-editor-title"
@@ -71,6 +72,12 @@ export const SoapEditor = memo(function SoapEditor({
               : "Salve como rascunho durante a consulta e assine ao concluir."}
           </p>
         </div>
+        {!isSigned && snippets.length > 0 && (
+          <span className="text-[11px] text-[#263547]/70">
+            <span>{snippets.length === 1 ? "1 trecho SOAP disponível" : `${snippets.length} trechos SOAP disponíveis`}</span>
+            {" · Ctrl+Espaço ou .atalho + Tab"}
+          </span>
+        )}
         {draftUpdatedAt !== null && (
           <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-amber-800">
             Rascunho • {formatDateTimeBahia(draftUpdatedAt)}
@@ -80,7 +87,7 @@ export const SoapEditor = memo(function SoapEditor({
 
       <div className="grid gap-3 md:grid-cols-2">
         {SOAP_SECTIONS.map((section) => (
-          <SoapSection
+          <SoapSnippetField
             key={section.field}
             store={store}
             field={section.field}
@@ -88,6 +95,8 @@ export const SoapEditor = memo(function SoapEditor({
             dictationLabel={section.dictationLabel}
             placeholder={section.placeholder}
             disabled={isSigned}
+            snippets={snippets}
+            onSnippetSaved={reload}
           />
         ))}
       </div>
@@ -96,60 +105,6 @@ export const SoapEditor = memo(function SoapEditor({
     </section>
   );
 });
-
-interface SoapSectionProps {
-  readonly store: DraftStore;
-  readonly field: SoapTextField;
-  readonly label: string;
-  readonly dictationLabel: string;
-  readonly placeholder: string;
-  readonly disabled: boolean;
-}
-
-function SoapSection({
-  store,
-  field,
-  label,
-  dictationLabel,
-  placeholder,
-  disabled,
-}: SoapSectionProps) {
-  const value = useDraftField(store, field);
-  const inputId = `soap-${field}`;
-  const handleTranscript = useCallback(
-    (chunk: string): void => {
-      store.updateField(field, (previous) => appendDictatedText(previous, chunk));
-    },
-    [store, field],
-  );
-
-  return (
-    <div>
-      <div className="mb-1 flex items-center justify-between gap-2">
-        <label
-          htmlFor={inputId}
-          className="block text-xs font-bold uppercase tracking-wide text-[#1E7A84]"
-        >
-          {label}
-        </label>
-        {!disabled && (
-          <VoiceDictationButton ariaLabel={dictationLabel} onTranscript={handleTranscript} />
-        )}
-      </div>
-      <textarea
-        id={inputId}
-        rows={4}
-        disabled={disabled}
-        value={value}
-        onChange={(event) => {
-          store.setField(field, event.target.value);
-        }}
-        placeholder={placeholder}
-        className="w-full rounded-xl border border-[#C3E7EC] px-3 py-2 text-sm text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF] disabled:bg-slate-50"
-      />
-    </div>
-  );
-}
 
 interface SoapCodesProps {
   readonly store: DraftStore;
@@ -162,54 +117,19 @@ function SoapCodes({ store, disabled }: SoapCodesProps) {
   const secondaryCid10Codes = useDraftField(store, "secondaryCid10Codes");
   const ciap2Codes = useDraftField(store, "ciap2Codes");
 
+  const codes: ClinicalCodes = { primaryCid10Code, secondaryCid10Codes, ciap2Codes };
+  const handleChange = useCallback(
+    (next: ClinicalCodes): void => {
+      store.setField("primaryCid10Code", next.primaryCid10Code);
+      store.setField("secondaryCid10Codes", next.secondaryCid10Codes);
+      store.setField("ciap2Codes", next.ciap2Codes);
+    },
+    [store],
+  );
+
   return (
-    <div className="mt-4 grid gap-3 border-t border-[#E6F6F8] pt-3 md:grid-cols-3">
-      <CodeAutocomplete
-        system="CID10"
-        label="CID-10 Principal"
-        placeholder="Buscar CID-10 (ex.: J30, asma)..."
-        selectedCodes={primaryCid10Code !== null ? [primaryCid10Code] : []}
-        maxCodes={1}
-        disabled={disabled}
-        onAddCode={(code) => {
-          store.setField("primaryCid10Code", code);
-        }}
-        onRemoveCode={() => {
-          store.setField("primaryCid10Code", null);
-        }}
-      />
-
-      <CodeAutocomplete
-        system="CID10"
-        label="CID-10 Secundários"
-        placeholder="Adicionar CID-10 secundário..."
-        selectedCodes={secondaryCid10Codes}
-        disabled={disabled}
-        onAddCode={(code) => {
-          store.updateField("secondaryCid10Codes", (codes) =>
-            codes.includes(code) ? codes : [...codes, code],
-          );
-        }}
-        onRemoveCode={(code) => {
-          store.updateField("secondaryCid10Codes", (codes) => codes.filter((c) => c !== code));
-        }}
-      />
-
-      <CodeAutocomplete
-        system="CIAP2"
-        label="Códigos CIAP-2"
-        placeholder="Buscar CIAP-2 (ex.: R97, tosse)..."
-        selectedCodes={ciap2Codes}
-        disabled={disabled}
-        onAddCode={(code) => {
-          store.updateField("ciap2Codes", (codes) =>
-            codes.includes(code) ? codes : [...codes, code],
-          );
-        }}
-        onRemoveCode={(code) => {
-          store.updateField("ciap2Codes", (codes) => codes.filter((c) => c !== code));
-        }}
-      />
+    <div className="mt-4 border-t border-[#E6F6F8] pt-3">
+      <CodeAutocomplete codes={codes} disabled={disabled} onChange={handleChange} />
     </div>
   );
 }

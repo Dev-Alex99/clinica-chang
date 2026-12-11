@@ -25,6 +25,7 @@ import {
   UNEXPECTED_RESPONSE_MESSAGE,
 } from "./clinical/api-schemas";
 import { ContextSidebar } from "./clinical/context-sidebar";
+import type { ContextSidebarHandle } from "./clinical/context-sidebar";
 import { DraftAutosave } from "./clinical/draft-autosave";
 import type { DraftAutosaveHandle } from "./clinical/draft-autosave";
 import { createDraftStore } from "./clinical/draft-store";
@@ -39,6 +40,7 @@ import { SpecialtySection } from "./clinical/specialty-section";
 import { appendObjectiveLine } from "./clinical/text-append";
 import { extractApiErrorMessage } from "./clinical/types";
 import type { ClinicalRecordDto, EncounterWorkspaceData } from "./clinical/types";
+import { useWorkspaceShortcuts } from "./clinical/workspace-shortcuts";
 
 interface ClinicalEncounterWorkspaceProps {
   readonly encounter: EncounterWorkspaceData;
@@ -99,6 +101,11 @@ function EncounterWorkspace({
   }, []);
 
   const [isSidebarCollapsed, setSidebarCollapsed] = usePersistedFlag(SIDEBAR_COLLAPSED_KEY);
+  const sidebarRef = useRef<ContextSidebarHandle | null>(null);
+  useWorkspaceShortcuts((type) => {
+    setSidebarCollapsed(false);
+    sidebarRef.current?.openDocument(type);
+  });
 
   const [showQuickScheduleModal, setShowQuickScheduleModal] = useState(false);
   const [quickScheduleDefaultDate, setQuickScheduleDefaultDate] = useState<string>(() =>
@@ -503,6 +510,7 @@ function EncounterWorkspace({
         </div>
 
         <ContextSidebar
+          ref={sidebarRef}
           id={CONTEXT_SIDEBAR_ID}
           store={store}
           patientId={encounter.patient.id}

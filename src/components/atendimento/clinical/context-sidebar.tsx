@@ -1,11 +1,14 @@
 "use client";
 
-import { memo, useCallback, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import type { Ref } from "react";
 import { DocumentsPanel } from "./documents-panel";
+import type { DocumentsPanelHandle } from "./documents-panel";
 import { useDraftField } from "./draft-store";
 import type { DraftStore } from "./draft-store";
 import { ExamsPanel } from "./exams-panel";
 import { HistoryPanel } from "./history-panel";
+import type { MedicalDocumentType } from "./template-strip";
 
 type ContextSidebarTab = "history" | "exams" | "documents";
 
@@ -15,7 +18,19 @@ const TABS: readonly { readonly tab: ContextSidebarTab; readonly label: string }
   { tab: "documents", label: "Documentos" },
 ];
 
+/** Where the focus lands when a shortcut starts a document; the type selector otherwise. */
+const DOCUMENT_FOCUS_SELECTOR: Partial<Record<MedicalDocumentType, string>> = {
+  PRESCRIPTION: '[aria-label="Buscar medicamento no catálogo"]',
+  EXAM_REQUEST: '[aria-label="Buscar exame no catálogo"]',
+};
+
+export interface ContextSidebarHandle {
+  /** Shows the documents tab with a new document of `type` and focuses its first field. */
+  readonly openDocument: (type: MedicalDocumentType) => void;
+}
+
 interface ContextSidebarProps {
+  readonly ref?: Ref<ContextSidebarHandle>;
   /** Lets the "Recolher painel" button point at the sidebar it collapses. */
   readonly id: string;
   readonly store: DraftStore;
@@ -31,6 +46,7 @@ interface ContextSidebarProps {
 
 /** History, exams and documents beside the prontuário. */
 export const ContextSidebar = memo(function ContextSidebar({
+  ref,
   id,
   store,
   patientId,
@@ -67,6 +83,27 @@ export const ContextSidebar = memo(function ContextSidebar({
     }
     setCounts((current) => ({ ...current, documents: count }));
   }, []);
+  const asideRef = useRef<HTMLElement | null>(null);
+  const documentsRef = useRef<DocumentsPanelHandle | null>(null);
+  const [focusRequest, setFocusRequest] = useState<{ readonly type: MedicalDocumentType } | null>(null);
+  useImperativeHandle(ref, () => ({
+    openDocument: (type) => {
+      setActiveTab("documents");
+      documentsRef.current?.selectType(type);
+      setFocusRequest({ type });
+    },
+  }));
+  // Runs after the panel rendered the chosen document's fields.
+  useEffect(() => {
+    if (focusRequest === null) {
+      return;
+    }
+    const aside = asideRef.current;
+    const selector = DOCUMENT_FOCUS_SELECTOR[focusRequest.type];
+    const target = (selector === undefined ? null : aside?.querySelector<HTMLElement>(selector)) ?? aside?.querySelector<HTMLElement>("#doc-type");
+    target?.focus();
+  }, [focusRequest]);
+
   const handleInsertToSoap = useCallback(
     (formattedText: string): void => {
       if (canInsertToSoap) {
@@ -78,6 +115,7 @@ export const ContextSidebar = memo(function ContextSidebar({
 
   return (
     <aside
+      ref={asideRef}
       id={id}
       aria-label="Contexto clínico, exames e documentos"
       className={`overflow-hidden rounded-2xl border border-[#C3E7EC] bg-white shadow-2xs lg:sticky lg:top-56 lg:col-span-4 lg:max-h-[calc(100vh-15rem)] lg:overflow-y-auto ${
@@ -135,6 +173,7 @@ export const ContextSidebar = memo(function ContextSidebar({
 
       <div className={activeTab === "documents" ? "block" : "hidden"}>
         <DocumentsPanel
+          ref={documentsRef}
           encounterId={encounterId}
           patientId={patientId}
           primaryCid10Code={primaryCid10Code}
