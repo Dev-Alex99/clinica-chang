@@ -92,6 +92,7 @@ export function jsonResponse(body: unknown, status = 200): Response {
 }
 
 const ALLERGIES_URL = `/api/v1/patients/${PATIENT_ID}/allergies`;
+const OBSERVATIONS_URL = `/api/v1/patients/${PATIENT_ID}/observations`;
 export const SUMMARY_URL = `/api/v1/patients/${PATIENT_ID}/summary?encounterId=${ENCOUNTER_ID}`;
 
 /** A doctor's patient summary as `GET /api/v1/patients/:id/summary` serializes it; empty by default. */
@@ -118,6 +119,9 @@ export function patientSummary(overrides: {
 export function emptySidePanelResponse(url: string): Response {
   if (url === SUMMARY_URL) {
     return jsonResponse({ data: patientSummary() });
+  }
+  if (url === OBSERVATIONS_URL) {
+    return jsonResponse({ data: { series: [] } });
   }
   return jsonResponse(url === ALLERGIES_URL ? { data: [], patientReported: [] } : { data: [] });
 }

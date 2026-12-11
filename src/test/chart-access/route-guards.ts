@@ -28,6 +28,7 @@ import {
 } from "@/lib/clinical/medications-service";
 import { getPatientSummary } from "@/lib/clinical/patient-summary-service";
 import { promoteRecordCodeToProblem } from "@/lib/clinical/promote-condition-service";
+import { listObservationSeries } from "@/lib/clinical/observation-series-service";
 import { listLatestVitalSigns } from "@/lib/clinical/vital-signs-service";
 import { reissueConsentTerm } from "@/lib/consents/consent-reissue";
 import { createConsentTerm, listPatientConsents, renderConsentTermPdf } from "@/lib/consents/consent-service";
@@ -372,6 +373,11 @@ export const API_ROUTE_GUARDS: Readonly<Record<string, RouteGuard>> = {
     scenario: "reads the latest vital signs",
     withAccess: "resolves",
     run: (w) => listLatestVitalSigns(w.scope, w.doctor, w.patientId, PROBE_META),
+  }),
+  "GET /api/v1/patients/[id]/observations": chart({
+    scenario: "reads the observation series",
+    withAccess: "resolves",
+    run: (w) => listObservationSeries(w.scope, w.doctor, w.patientId, {}, PROBE_META),
   }),
   "GET /api/v1/patients/[id]/export": chart({
     scenario: "exports the integral medical record",

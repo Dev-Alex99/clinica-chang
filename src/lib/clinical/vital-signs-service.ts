@@ -1,6 +1,3 @@
-import { and, asc, desc, eq, inArray, isNotNull, notExists } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
-import { observations } from "@/db/schema";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import { assertAuthorized } from "@/lib/auth/rbac";
@@ -8,13 +5,9 @@ import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { patientIdParamSchema } from "@/lib/patients/patient-schemas";
 import { chartAccessAuditMetadata, openPatientChart } from "./chart-access";
-import {
-  bodyMassIndex,
-  isVitalSignCode,
-  isVitalSignSource,
-  VITAL_SIGN_CODES,
-  VITAL_SIGN_SOURCES,
-} from "./vital-sign-codes";
+import type { PatientChart } from "./chart-access";
+import { selectObservationSeries } from "./observation-series-service";
+import { bodyMassIndex, isVitalSignSource, VITAL_SIGN_CODES } from "./vital-sign-codes";
 import type { VitalSignCode, VitalSignSource } from "./vital-sign-codes";
 
 export interface LatestVitalSign {
@@ -34,48 +27,23 @@ export interface LatestVitalSigns {
 
 /**
  * Per vital sign code, the patient's most recent measurement from the triage or the consultation
- * that no correction superseded, in `VITAL_SIGN_CODES` order. Other observations (lab analytes,
- * history) never reach the vital signs card. Runs on the caller's clinic transaction and does not
- * audit.
+ * that no correction superseded, in `VITAL_SIGN_CODES` order: the last point of each vital series
+ * of {@link selectObservationSeries}. Other observations (lab analytes, history) never reach the
+ * vital signs card. Runs on the caller's clinic transaction and does not audit.
  */
-export async function selectLatestVitalSigns(tx: TenantTx, patientId: string): Promise<LatestVitalSign[]> {
-  const correction = alias(observations, "correction");
-  const rows = await tx
-    .selectDistinctOn([observations.code], {
-      code: observations.code,
-      value: observations.value,
-      unit: observations.unit,
-      measuredAt: observations.measuredAt,
-      source: observations.source,
-    })
-    .from(observations)
-    .where(
-      and(
-        eq(observations.patientId, patientId),
-        inArray(observations.code, [...VITAL_SIGN_CODES]),
-        inArray(observations.source, [...VITAL_SIGN_SOURCES]),
-        // A retraction removes a triage value; the code falls back to the measurement before it.
-        isNotNull(observations.value),
-        notExists(
-          tx
-            .select({ id: correction.id })
-            .from(correction)
-            .where(eq(correction.supersedesId, observations.id)),
-        ),
-      ),
-    )
-    .orderBy(
-      asc(observations.code),
-      desc(observations.measuredAt),
-      desc(observations.createdAt),
-    );
+export async function selectLatestVitalSigns(tx: TenantTx, chart: PatientChart): Promise<LatestVitalSign[]> {
+  const series = await selectObservationSeries(tx, chart, { codes: [...VITAL_SIGN_CODES] });
   const latest: LatestVitalSign[] = [];
-  for (const { code, value, unit, measuredAt, source } of rows) {
-    if (value !== null && isVitalSignCode(code) && isVitalSignSource(source)) {
-      latest.push({ code, value, unit, measuredAt, source });
+  for (const code of VITAL_SIGN_CODES) {
+    // A retraction removes a triage value; the code falls back to the measurement before it.
+    const point = series
+      .find((entry) => entry.code === code)
+      ?.points.findLast((candidate) => candidate.value !== null && isVitalSignSource(candidate.source));
+    if (point !== undefined && point.value !== null && isVitalSignSource(point.source)) {
+      latest.push({ code, value: point.value, unit: point.unit, measuredAt: point.measuredAt, source: point.source });
     }
   }
-  return latest.sort((a, b) => VITAL_SIGN_CODES.indexOf(a.code) - VITAL_SIGN_CODES.indexOf(b.code));
+  return latest;
 }
 
 /**
@@ -93,7 +61,7 @@ export async function listLatestVitalSigns(
 
   return scope.run(async (tx) => {
     const chart = await openPatientChart(tx, actor, patientId);
-    const measurements = await selectLatestVitalSigns(tx, patientId);
+    const measurements = await selectLatestVitalSigns(tx, chart);
 
     await recordAuditEvent(tx, {
       actorId: actor.userId,
