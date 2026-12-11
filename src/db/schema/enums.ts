@@ -37,6 +37,7 @@ export const ALLERGY_CATEGORIES = [
   "ENVIRONMENTAL",
   "LATEX",
   "CONTRAST",
+  "INSECT",
   "OTHER",
 ] as const;
 export type AllergyCategory = (typeof ALLERGY_CATEGORIES)[number];
@@ -54,6 +55,11 @@ export const allergySeverityEnum = pgEnum("allergy_severity", ALLERGY_SEVERITIES
 export const ALLERGY_STATUSES = ["ACTIVE", "RESOLVED", "REFUTED"] as const;
 export type AllergyStatus = (typeof ALLERGY_STATUSES)[number];
 export const allergyStatusEnum = pgEnum("allergy_status", ALLERGY_STATUSES);
+
+/** Confirmed (by history or test) or suspected; both alert alike, with a different label (spec 04, D7). */
+export const ALLERGY_VERIFICATIONS = ["CONFIRMED", "SUSPECTED"] as const;
+export type AllergyVerification = (typeof ALLERGY_VERIFICATIONS)[number];
+export const allergyVerificationEnum = pgEnum("allergy_verification", ALLERGY_VERIFICATIONS);
 
 export const ALLERGY_REPORT_SOURCES = ["ONBOARDING"] as const;
 export type AllergyReportSource = (typeof ALLERGY_REPORT_SOURCES)[number];

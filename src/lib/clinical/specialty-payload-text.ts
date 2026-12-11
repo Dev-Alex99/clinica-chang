@@ -1,4 +1,7 @@
 import type { SpecialtyPayload } from "./clinical-schemas";
+import { measuredPrickResults, prickResultInterpretation } from "./prick-test";
+import type { PrickInterpretation, PrickTest } from "./prick-test";
+import { PRICK_TEST_PANELS } from "./prick-test-panels";
 import { MEDICAL_FORM_KEY_LABELS } from "./specialty-form-key";
 
 /**
@@ -55,8 +58,34 @@ function generalLines(payload: Extract<SpecialtyPayload, { specialty: "CLINICA_G
   ];
 }
 
+const PRICK_INTERPRETATION_PT: Readonly<Record<PrickInterpretation, string>> = {
+  POSITIVE: "positivo",
+  NEGATIVE: "negativo",
+  EQUIVOCAL: "duvidoso",
+};
+
+function prickTestLines(prickTest: PrickTest | null): string[] {
+  const measured = measuredPrickResults(prickTest);
+  if (prickTest === null || measured.length === 0) {
+    return [];
+  }
+  const control = (value: number | null): string => (value === null ? "?" : `${NUMBER_PT_BR.format(value)} mm`);
+  return [
+    `Prick test (${PRICK_TEST_PANELS[prickTest.panelKey].labelPt}) — controle positivo ${control(prickTest.positiveControlMm)}, controle negativo ${control(prickTest.negativeControlMm)}`,
+    ...measured.map((result) => {
+      const interpretation = prickResultInterpretation(result, prickTest.negativeControlMm);
+      return [
+        `Prick test — ${result.allergen}: pápula ${control(result.whealMm)}`,
+        ...(result.erythemaMm === null ? [] : [`eritema ${control(result.erythemaMm)}`]),
+        ...(interpretation === null ? [] : [PRICK_INTERPRETATION_PT[interpretation]]),
+      ].join(", ");
+    }),
+  ];
+}
+
 function allergyLines(payload: Extract<SpecialtyPayload, { specialty: "ALERGOLOGIA" }>): string[] {
-  const protocol = payload.immunotherapyProtocol;
+  const fields = payload.schemaVersion === 1 ? payload : payload.values;
+  const protocol = fields.immunotherapyProtocol;
   const protocolParts =
     protocol === null || protocol === undefined
       ? []
@@ -68,13 +97,15 @@ function allergyLines(payload: Extract<SpecialtyPayload, { specialty: "ALERGOLOG
           ...(hasNumber(protocol.observationMinutes) ? [`observação ${protocol.observationMinutes} min`] : []),
         ];
   return [
-    ...(payload.triggers.length > 0 ? [`Desencadeantes: ${payload.triggers.join(", ")}`] : []),
-    ...payload.prickTestResults.map(
-      (result) =>
-        `Prick test — ${result.allergen}: pápula ${NUMBER_PT_BR.format(result.whealMm)} mm, ${result.positive ? "positivo" : "negativo"}`,
-    ),
+    ...(fields.triggers.length > 0 ? [`Desencadeantes: ${fields.triggers.join(", ")}`] : []),
+    ...(payload.schemaVersion === 1
+      ? payload.prickTestResults.map(
+          (result) =>
+            `Prick test — ${result.allergen}: pápula ${NUMBER_PT_BR.format(result.whealMm)} mm, ${result.positive ? "positivo" : "negativo"}`,
+        )
+      : prickTestLines(payload.values.prickTest)),
     ...(protocolParts.length > 0 ? [`Imunoterapia: ${protocolParts.join(", ")}`] : []),
-    ...labelled("Plano de ação para anafilaxia", payload.anaphylaxisActionPlan),
+    ...labelled("Plano de ação para anafilaxia", fields.anaphylaxisActionPlan),
   ];
 }
 

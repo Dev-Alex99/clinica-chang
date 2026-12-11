@@ -14,6 +14,7 @@ interface FakeAllergy {
   readonly reaction: string | null;
   readonly severity: string;
   readonly status: string;
+  readonly verification: string;
 }
 
 const newAllergySchema = z.object({
@@ -22,6 +23,7 @@ const newAllergySchema = z.object({
   reaction: z.string().nullable(),
   severity: z.string(),
   status: z.string(),
+  verification: z.string(),
 });
 
 const statusChangeSchema = z.object({ id: z.string(), status: z.string() });
@@ -45,8 +47,9 @@ function allergy(
   substance: string,
   severity: string,
   status = "ACTIVE",
+  verification = "CONFIRMED",
 ): FakeAllergy {
-  return { id, category: "MEDICATION", substance, reaction: null, severity, status };
+  return { id, category: "MEDICATION", substance, reaction: null, severity, status, verification };
 }
 
 function toDto(item: FakeAllergy) {
@@ -163,6 +166,38 @@ describe("AllergiesBanner", () => {
         severity: "SEVERE",
         reaction: "Exantema maculopapular / Urticária",
         status: "ACTIVE",
+        verification: "CONFIRMED",
+      },
+    ]);
+  });
+
+  it("tells a suspected allergy apart from a confirmed one and records a suspected insect allergy", async () => {
+    const user = userEvent.setup();
+    const api = fakeAllergiesApi([
+      allergy("a1", "Dipirona", "SEVERE"),
+      allergy("a2", "Amoxicilina", "MODERATE", "ACTIVE", "SUSPECTED"),
+    ]);
+    render(<AllergiesBanner patientId={PATIENT_ID} />);
+
+    const banner = screen.getByRole("region", { name: "Alertas de Alergias do Paciente" });
+    await within(banner).findByText("Amoxicilina · Moderada · Suspeita");
+    within(banner).getByText("Dipirona · Grave");
+
+    await user.click(screen.getByRole("button", { name: "+ Alergia" }));
+    await user.type(screen.getByRole("combobox", { name: "Substância alérgica" }), "Veneno de abelha");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Categoria" }), "Insetos (himenópteros)");
+    await user.click(screen.getByRole("radio", { name: "Suspeita" }));
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
+
+    await within(banner).findByText("Veneno de abelha · Moderada · Suspeita");
+    expect(api.postedBodies).toEqual([
+      {
+        category: "INSECT",
+        substance: "Veneno de abelha",
+        severity: "MODERATE",
+        reaction: null,
+        status: "ACTIVE",
+        verification: "SUSPECTED",
       },
     ]);
   });
@@ -225,7 +260,7 @@ describe("AllergiesBanner", () => {
       {
         outcome: "CONFIRMED",
         allergies: [
-          { category: "MEDICATION", substance: "Dipirona", severity: "SEVERE", reaction: null, status: "ACTIVE" },
+          { category: "MEDICATION", substance: "Dipirona", severity: "SEVERE", reaction: null, status: "ACTIVE", verification: "CONFIRMED" },
         ],
       },
     ]);
@@ -263,8 +298,8 @@ describe("AllergiesBanner", () => {
       {
         outcome: "CONFIRMED",
         allergies: [
-          { category: "MEDICATION", substance: "Dipirona", severity: "SEVERE", reaction: null, status: "ACTIVE" },
-          { category: "ENVIRONMENTAL", substance: "Pólen de gramíneas", severity: "MILD", reaction: "Rinite", status: "ACTIVE" },
+          { category: "MEDICATION", substance: "Dipirona", severity: "SEVERE", reaction: null, status: "ACTIVE", verification: "CONFIRMED" },
+          { category: "ENVIRONMENTAL", substance: "Pólen de gramíneas", severity: "MILD", reaction: "Rinite", status: "ACTIVE", verification: "CONFIRMED" },
         ],
       },
     ]);
@@ -289,7 +324,7 @@ describe("AllergiesBanner", () => {
       {
         outcome: "CONFIRMED",
         allergies: [
-          { category: "MEDICATION", substance: "Dipirona", severity: "MODERATE", reaction: null, status: "ACTIVE" },
+          { category: "MEDICATION", substance: "Dipirona", severity: "MODERATE", reaction: null, status: "ACTIVE", verification: "CONFIRMED" },
         ],
       },
     ]);

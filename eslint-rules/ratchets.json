@@ -24,7 +24,7 @@
     "src/lib/encounters/encounter-service.ts": 750,
     "src/lib/finance/finance-service.ts": 838,
     "src/lib/finance/receipt-pdf.ts": 758,
-    "src/lib/patients/prontuario-export.ts": 1819,
+    "src/lib/patients/prontuario-export.ts": 1811,
     "src/lib/psychology/psychology-service.ts": 888,
     "src/lib/schedules/schedule-blocks-service.test.ts": 624,
     "src/lib/schedules/schedule-service.test.ts": 716,

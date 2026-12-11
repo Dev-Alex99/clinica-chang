@@ -111,6 +111,7 @@ export const PATCH = apiHandler("PATCH /api/v1/patients/[id]/allergies", async (
     reaction: parsedBody.reaction,
     severity: parsedBody.severity,
     status: parsedBody.status,
+    verification: parsedBody.verification,
   });
 
   const clientMeta = extractRequestClientMetadata(request.headers);

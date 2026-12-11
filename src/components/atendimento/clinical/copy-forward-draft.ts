@@ -67,7 +67,13 @@ function unique(values: readonly string[]): string[] {
 }
 
 function withSpecialtySection(draft: SoapDraft, key: CopyForwardSectionKey, value: SectionValue): SoapDraft {
-  const payload = specialtyPayloadSchema.parse({ ...draft.specialtyPayload, [key]: value });
+  const current = draft.specialtyPayload;
+  // A v1 payload keeps its fields flat; a later version keeps them under `values`.
+  const payload = specialtyPayloadSchema.parse(
+    current.schemaVersion === 1
+      ? { ...current, [key]: value }
+      : { ...current, values: { ...current.values, [key]: value } },
+  );
   return { ...draft, specialtyPayload: payload };
 }
 

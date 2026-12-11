@@ -65,11 +65,8 @@ export function createDefaultSpecialtyPayload(formKey: MedicalFormKey): Specialt
     case "ALERGOLOGIA":
       return {
         specialty: "ALERGOLOGIA",
-        schemaVersion: 1,
-        triggers: [],
-        prickTestResults: [],
-        immunotherapyProtocol: null,
-        anaphylaxisActionPlan: null,
+        schemaVersion: 2,
+        values: { triggers: [], prickTest: null, immunotherapyProtocol: null, anaphylaxisActionPlan: null },
       };
     case "ULTRASSONOGRAFIA":
       return {

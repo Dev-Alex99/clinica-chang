@@ -351,6 +351,13 @@
       "when": 1796994206867,
       "tag": "0049_observations",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796995909518,
+      "tag": "0050_prick_test_and_allergy_verification",
+      "breakpoints": true
     }
   ]
 }

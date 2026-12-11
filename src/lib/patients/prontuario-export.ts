@@ -17,8 +17,8 @@ import {
   users,
 } from "@/db/schema";
 import type { TenantScope } from "@/db/tenant-scope";
+import { ALLERGY_CATEGORY_LABELS, ALLERGY_VERIFICATION_LABELS } from "@/lib/clinical/allergy-labels";
 import type {
-  AllergyCategory,
   AllergySeverity,
   AllergyStatus,
   BiologicalSex,
@@ -92,15 +92,6 @@ const RACE_COLOR_PT: Readonly<Record<RaceColor, string>> = {
   AMARELA: "Amarela",
   INDIGENA: "Indígena",
   UNINFORMED: "Não informada",
-};
-
-const ALLERGY_CATEGORY_PT: Readonly<Record<AllergyCategory, string>> = {
-  MEDICATION: "Medicamento",
-  FOOD: "Alimento",
-  ENVIRONMENTAL: "Ambiental",
-  LATEX: "Látex",
-  CONTRAST: "Contraste",
-  OTHER: "Outro",
 };
 
 const ALLERGY_SEVERITY_PT: Readonly<Record<AllergySeverity, string>> = {
@@ -1357,7 +1348,8 @@ async function renderIntegralProntuarioPdfBytes(
     drawEmptyNotice("Nenhuma alergia registrada no prontuário.");
   } else {
     for (const allergy of input.allergies) {
-      const header = `• ${allergy.substance} [${ALLERGY_CATEGORY_PT[allergy.category]} | Gravidade: ${ALLERGY_SEVERITY_PT[allergy.severity]} | Status: ${ALLERGY_STATUS_PT[allergy.status]}]`;
+      // A suspected allergy says so; a confirmed one prints as before spec 04.
+      const header = `• ${allergy.substance} [${ALLERGY_CATEGORY_LABELS[allergy.category]} | Gravidade: ${ALLERGY_SEVERITY_PT[allergy.severity]} | Status: ${ALLERGY_STATUS_PT[allergy.status]}${allergy.verification === "SUSPECTED" ? ` | ${ALLERGY_VERIFICATION_LABELS.SUSPECTED}` : ""}]`;
       const details =
         allergy.reaction !== null && allergy.reaction.trim().length > 0
           ? `  Reação: ${allergy.reaction.trim()} (Registrada em ${formatDateTimeBahiaPtBr(allergy.recordedAt)})`

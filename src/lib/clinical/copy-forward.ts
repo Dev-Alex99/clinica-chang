@@ -138,9 +138,12 @@ export function isCopyForwardValueEmpty(value: CopyForwardSections[CopyForwardSe
   return false;
 }
 
-/** The specialty sections a payload holds (any form; callers keep the ones they declare). */
+/**
+ * The specialty sections a payload holds (any form; callers keep the ones they declare): the
+ * fields of a v1 payload, the `values` of a later version.
+ */
 export function specialtySectionsOf(payload: SpecialtyPayload): SpecialtySections {
-  const parsed = specialtySectionsSchema.safeParse(payload);
+  const parsed = specialtySectionsSchema.safeParse(payload.schemaVersion === 1 ? payload : payload.values);
   return parsed.success ? parsed.data : {};
 }
 

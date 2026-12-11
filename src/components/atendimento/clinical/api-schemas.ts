@@ -3,6 +3,7 @@ import {
   ALLERGY_CATEGORIES,
   ALLERGY_SEVERITIES,
   ALLERGY_STATUSES,
+  ALLERGY_VERIFICATIONS,
   ATTACHMENT_CATEGORIES,
   CLINICAL_DOCUMENT_TYPES,
   CLINICAL_RECORD_STATUSES,
@@ -347,6 +348,7 @@ export const patientAllergyDtoSchema = z.object({
   reaction: z.string().nullable(),
   severity: z.enum(ALLERGY_SEVERITIES),
   status: z.enum(ALLERGY_STATUSES),
+  verification: z.enum(ALLERGY_VERIFICATIONS),
   recordedAt: z.string(),
   updatedAt: z.string(),
 });
