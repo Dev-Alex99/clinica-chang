@@ -30,6 +30,10 @@ Steps the production deploy must include once `integ/04-structured-data` reaches
 ### 2026-12-11 — Ticket 12: allergen immunotherapy
 - Migration `0054_immunotherapy` creates four enums and the clinic tables `immunotherapy_courses`, `immunotherapy_doses` and `immunotherapy_dose_reactions`, with tenant RLS (`enable_tenant_isolation`), append-only triggers on doses and reactions, and least-privilege grants (`SELECT, INSERT, UPDATE` on courses; `SELECT, INSERT` on doses and reactions). New tables only: no lock on existing rows, and an old container keeps working against it. No bootstrap data.
 
+### 2026-12-11 — Ticket 14: USG report engine
+- No migration. **The bootstrap upserts the `ULTRASOUND` measurement codes** (`USG_*`) that the shipped exam definitions declare (`ultrasoundObservationCodeSeeds` in `src/lib/clinical/ultrasound/exam-catalog.ts`) through `syncObservationCodes`. Signing a v2 USG report with measurements writes them, so they must be in the catalog before the app opens.
+- New USG prontuários start as payload v2; an old container cannot open a v2 draft, so stop it before the new one serves (stop-then-start, as for `0049`).
+
 ## Related Pages
 - [Spec 03 Deploy Checklist](./spec-03-deploy-checklist.md)
 - [Doctor-First Program](./doctor-first-program.md)

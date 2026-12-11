@@ -12,6 +12,7 @@ import { formValuesSchema } from "./forms/form-payload-schema";
 import { formDefinitionFor } from "./forms/form-registry";
 import { formKeyForPayloadSchemaKey } from "./specialty-form-key";
 import type { MedicalFormKey } from "./specialty-form-key";
+import { ultrasoundExamDefinition } from "./ultrasound/exam-catalog";
 import { isFormEnginePayload } from "./versioned-payload";
 
 /** The clinical form configured for the specialty of an encounter, or `null` if it has none. */
@@ -47,7 +48,9 @@ async function encounterForm(
  * Rejects (422 `SPECIALTY_FORM_MISMATCH`) a prontuário payload whose form is not the one
  * configured for the specialty of its encounter. The prontuário never chooses its own form.
  * A form-engine payload is also checked against the patient (spec 04, D5): a value in a field
- * that does not apply to their age or sex is refused (422). Answers the patient it checked against.
+ * that does not apply to their age or sex is refused (422), and so is an ultrasound report of an
+ * exam type restricted to another biological sex (obstetric; spec 04, D8). Answers the patient it
+ * checked against.
  */
 export async function assertPayloadMatchesEncounterForm(
   tx: TenantTx,
@@ -72,6 +75,12 @@ export async function assertPayloadMatchesEncounterForm(
         `${issue?.message ?? "Formulário clínico inválido."}${field.length > 0 ? ` (campo: ${field})` : ""}`,
         "Form values do not apply to the patient",
       );
+    }
+  }
+  if (payload.specialty === "ULTRASSONOGRAFIA" && payload.schemaVersion === 2) {
+    const exam = ultrasoundExamDefinition(payload.values.examTemplateKey, payload.values.examTemplateVersion);
+    if (exam !== undefined && exam.applicableSex !== null && patient?.sex !== exam.applicableSex) {
+      throw new ClinicalValidationError(`${exam.namePt} não se aplica ao sexo biológico registrado do paciente.`);
     }
   }
   return patient;

@@ -39,7 +39,7 @@ function generalLines(payload: Extract<SpecialtyPayload, { specialty: "CLINICA_G
   ];
 }
 
-function ultrasoundLines(payload: Extract<SpecialtyPayload, { specialty: "ULTRASSONOGRAFIA" }>): string[] {
+function ultrasoundLines(payload: Extract<SpecialtyPayload, { specialty: "ULTRASSONOGRAFIA"; schemaVersion: 1 }>): string[] {
   return [
     ...labelled("Tipo de exame", payload.examType),
     ...labelled("Indicação clínica", payload.clinicalIndication),

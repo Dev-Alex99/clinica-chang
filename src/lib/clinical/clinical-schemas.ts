@@ -12,6 +12,7 @@ import { GYNECOLOGY_OBSTETRICS_V1 } from "./forms/definitions/gynecology-obstetr
 import { formPayloadSchema } from "./forms/form-payload-schema";
 import { prickTestSchema } from "./prick-test";
 import { payloadVariant, specialtyPayloadUnion, versionedPayloadSchema } from "./specialty-payload-union";
+import { ultrasoundReportAnyValuesSchema } from "./ultrasound/report-payload";
 import { VITAL_SIGN_DEFINITIONS } from "./vital-sign-codes";
 import type { VitalSignCode } from "./vital-sign-codes";
 
@@ -192,6 +193,12 @@ export const generalMedicineV2PayloadSchema = formPayloadSchema(GENERAL_MEDICINE
 /** Ginecologia/Obstetrícia v1 (spec 04, D6), compiled from its definition. */
 export const gynecologyObstetricsV1PayloadSchema = formPayloadSchema(GYNECOLOGY_OBSTETRICS_V1);
 
+/**
+ * Ultrassonografia v2 (spec 04, D8): the report of one exam definition, validated against the
+ * definition it names (`values.examTemplateKey`, `values.examTemplateVersion`).
+ */
+export const ultrassonografiaV2PayloadSchema = versionedPayloadSchema("ULTRASSONOGRAFIA", 2, ultrasoundReportAnyValuesSchema);
+
 export type ClinicaGeralPayload = z.infer<typeof clinicaGeralPayloadSchema>;
 export type GeneralMedicineV2Payload = z.infer<typeof generalMedicineV2PayloadSchema>;
 export type AlergologiaV1Payload = z.infer<typeof alergologiaPayloadSchema>;
@@ -199,12 +206,14 @@ export type AlergologiaV2Payload = z.infer<typeof alergologiaV2PayloadSchema>;
 export type AlergologiaPayload = AlergologiaV1Payload | AlergologiaV2Payload;
 export type GynecologyObstetricsV1Payload = z.infer<typeof gynecologyObstetricsV1PayloadSchema>;
 export type UltrassonografiaPayload = z.infer<typeof ultrassonografiaPayloadSchema>;
+export type UltrassonografiaV2Payload = z.infer<typeof ultrassonografiaV2PayloadSchema>;
 /** Every payload version a prontuário may carry, keyed by `(specialty, schemaVersion)`. */
 export type SpecialtyPayload =
   | ClinicaGeralPayload
   | GeneralMedicineV2Payload
   | AlergologiaPayload
   | UltrassonografiaPayload
+  | UltrassonografiaV2Payload
   | GynecologyObstetricsV1Payload;
 /** A payload written by the form engine: `{ specialty, schemaVersion, values }`. */
 export type FormEnginePayload = GeneralMedicineV2Payload | GynecologyObstetricsV1Payload;
@@ -214,6 +223,7 @@ export type SpecialtyPayloadInput =
   | z.input<typeof alergologiaPayloadSchema>
   | z.input<typeof alergologiaV2PayloadSchema>
   | z.input<typeof ultrassonografiaPayloadSchema>
+  | z.input<typeof ultrassonografiaV2PayloadSchema>
   | z.input<typeof gynecologyObstetricsV1PayloadSchema>;
 
 export const specialtyPayloadSchema = specialtyPayloadUnion<SpecialtyPayload, SpecialtyPayloadInput>([
@@ -222,6 +232,7 @@ export const specialtyPayloadSchema = specialtyPayloadUnion<SpecialtyPayload, Sp
   payloadVariant(alergologiaPayloadSchema),
   payloadVariant(alergologiaV2PayloadSchema),
   payloadVariant(ultrassonografiaPayloadSchema),
+  payloadVariant(ultrassonografiaV2PayloadSchema),
   payloadVariant(gynecologyObstetricsV1PayloadSchema),
 ]);
 

@@ -48,7 +48,7 @@ async function loadReferenceCatalogs(databaseUrl: string): Promise<void> {
     const catalog = loadCidCiapCatalog(resolve(process.cwd(), CID_CIAP_CATALOG_PATH));
     await drizzle(pool, { schema }).transaction(async (tx) => {
       await syncReferenceCatalogs(tx, catalog);
-      // The observation codes beyond the vital signs (lab analytes, Gineco history) and the lab panels (spec 04).
+      // The observation codes beyond the vital signs (lab analytes, Gineco history, USG measurements) and the lab panels (spec 04).
       await syncObservationCodes(tx);
     });
   } finally {

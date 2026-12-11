@@ -1,5 +1,10 @@
 import { allergyV2LinesPtBr } from "./allergy-payload-text";
-import type { AlergologiaV2Payload, FormEnginePayload, SpecialtyPayload } from "./clinical-schemas";
+import type {
+  AlergologiaV2Payload,
+  FormEnginePayload,
+  SpecialtyPayload,
+  UltrassonografiaV2Payload,
+} from "./clinical-schemas";
 import type { ClinicalValidationErrorCode } from "./clinical-errors";
 import type { ObservationProjection } from "./consultation-observations";
 import type { FormDefinition, FormValues } from "./forms/form-definition";
@@ -7,16 +12,19 @@ import { formObservations } from "./forms/form-observations";
 import { formDefinitionFor } from "./forms/form-registry";
 import { formValuesLinesPtBr } from "./forms/form-text";
 import { prickTestObservations, prickTestSignIssue } from "./prick-test";
+import { ultrasoundExamDefinition } from "./ultrasound/exam-catalog";
+import { reportObservations, ultrasoundReportLinesPtBr } from "./ultrasound/report-evaluation";
 
 /** A payload after v1: the envelope `{ specialty, schemaVersion, values }` (spec 04, D5). */
 export type VersionedPayload = Extract<SpecialtyPayload, { values: unknown }>;
 
 /**
  * Whether the form engine wrote the payload: every versioned payload but Alergologia v2, whose
- * prick test is a widget of its own (spec 04, D7).
+ * prick test is a widget of its own (spec 04, D7), and Ultrassonografia v2, written by the USG
+ * report engine from an exam definition (spec 04, D8).
  */
 export function isFormEnginePayload(payload: SpecialtyPayload): payload is FormEnginePayload {
-  return "values" in payload && payload.specialty !== "ALERGOLOGIA";
+  return "values" in payload && payload.specialty !== "ALERGOLOGIA" && payload.specialty !== "ULTRASSONOGRAFIA";
 }
 
 /** Why a payload cannot be signed: a pt-BR message and the 422 code. */
@@ -77,9 +85,31 @@ function alergologiaV2Content(values: AlergologiaV2Payload["values"]): Versioned
   };
 }
 
+/**
+ * Ultrassonografia v2: nothing copies forward (the report is chosen per exam), each typed
+ * measurement projects with the qualifier its definition gives it.
+ */
+function ultrasoundV2Content(values: UltrassonografiaV2Payload["values"]): VersionedPayloadContent {
+  return {
+    copyForwardValues: () => ({}),
+    observations: () => {
+      const exam = ultrasoundExamDefinition(values.examTemplateKey, values.examTemplateVersion);
+      if (exam === undefined) {
+        throw new Error(`Unknown ultrasound exam definition ${values.examTemplateKey} v${String(values.examTemplateVersion)}`);
+      }
+      return reportObservations(exam, values);
+    },
+    linesPtBr: () => ultrasoundReportLinesPtBr(values),
+    signIssue: () => null,
+  };
+}
+
 export function versionedPayloadContent(payload: VersionedPayload): VersionedPayloadContent {
-  if (!isFormEnginePayload(payload)) {
+  if (payload.specialty === "ALERGOLOGIA") {
     return alergologiaV2Content(payload.values);
+  }
+  if (payload.specialty === "ULTRASSONOGRAFIA") {
+    return ultrasoundV2Content(payload.values);
   }
   const definition = formDefinitionFor(payload.specialty, payload.schemaVersion);
   if (definition === null) {

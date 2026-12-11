@@ -1,0 +1,131 @@
+"use client";
+
+import { useCallback, useEffect, useId, useState } from "react";
+import { z } from "zod";
+import type { UltrasoundExamDefinition } from "@/lib/clinical/ultrasound/exam-definition";
+import { personalTemplateContent } from "@/lib/clinical/ultrasound/report-edits";
+import type { PersonalUltrasoundTemplate } from "@/lib/clinical/ultrasound/report-edits";
+import type { UltrasoundReportValues } from "@/lib/clinical/ultrasound/report-payload";
+import { applicableTemplate, createTemplateRequest, fetchTemplates } from "../../templates/template-api";
+import { USG_INPUT_CLASS } from "./ultrasound-fields";
+
+/** The part of a personal `ULTRASOUND_REPORT` template (spec 03) the report reads. */
+const personalTemplateSchema = z.object({
+  examTemplateKey: z.string().optional(),
+  findings: z.array(z.string()).optional(),
+  impression: z.string().optional(),
+});
+
+interface PersonalTemplateOption {
+  readonly id: string;
+  readonly title: string;
+  readonly content: PersonalUltrasoundTemplate;
+}
+
+interface UltrasoundPersonalTemplatesProps {
+  readonly definition: UltrasoundExamDefinition;
+  readonly values: UltrasoundReportValues;
+  readonly onApply: (template: PersonalUltrasoundTemplate, title: string) => void;
+}
+
+/**
+ * The doctor's personal report templates that declare this exam type (`examTemplateKey`): apply
+ * one over the definition, or save the current regions and impression as a new one.
+ */
+export function UltrasoundPersonalTemplates({ definition, values, onApply }: UltrasoundPersonalTemplatesProps) {
+  const titleId = useId();
+  const [templates, setTemplates] = useState<readonly PersonalTemplateOption[]>([]);
+  const [isSaving, setIsSaving] = useState(false);
+  const [title, setTitle] = useState("");
+  const [message, setMessage] = useState<string | null>(null);
+
+  const load = useCallback(async (): Promise<void> => {
+    const result = await fetchTemplates("ULTRASOUND_REPORT");
+    // Templates are a convenience: a failed load leaves the report usable.
+    if (!result.ok) return;
+    setTemplates(
+      result.value.flatMap((item) => {
+        const template = applicableTemplate(item);
+        const content = personalTemplateSchema.safeParse(template?.content);
+        return template !== null && content.success && content.data.examTemplateKey === definition.key
+          ? [{ id: template.id, title: template.title, content: content.data }]
+          : [];
+      }),
+    );
+  }, [definition.key]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function save(): Promise<void> {
+    const cleanTitle = title.trim();
+    if (cleanTitle.length === 0) {
+      setMessage("Informe um título para salvar o modelo.");
+      return;
+    }
+    setIsSaving(true);
+    const result = await createTemplateRequest({
+      category: "ULTRASOUND_REPORT",
+      title: cleanTitle,
+      content: personalTemplateContent(definition, values),
+    });
+    setIsSaving(false);
+    setMessage(result.ok ? `Modelo "${cleanTitle}" salvo nos seus favoritos.` : result.message);
+    if (result.ok) {
+      setTitle("");
+      await load();
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-end gap-2 rounded-xl border border-[#C3E7EC] bg-[#E6F6F8]/60 px-3.5 py-2.5">
+      <span className="text-xs font-bold text-[#263547]">Meus modelos deste exame:</span>
+      {templates.length === 0 && <span className="text-xs text-[#263547]/70">nenhum ainda.</span>}
+      {templates.map((template) => (
+        <button
+          key={template.id}
+          type="button"
+          onClick={() => {
+            onApply(template.content, template.title);
+          }}
+          className="rounded-lg border border-[#9ED8DF] bg-white px-3 py-1 text-xs font-semibold text-[#1E7A84] transition-colors hover:bg-[#263547] hover:text-white"
+        >
+          {template.title}
+        </button>
+      ))}
+      <div className="ms-auto flex items-end gap-1.5">
+        <div className="flex flex-col gap-0.5">
+          <label htmlFor={titleId} className="text-[11px] font-semibold text-[#263547]">
+            Título do novo modelo
+          </label>
+          <input
+            id={titleId}
+            type="text"
+            value={title}
+            maxLength={120}
+            onChange={(event) => {
+              setTitle(event.target.value);
+            }}
+            className={USG_INPUT_CLASS}
+          />
+        </div>
+        <button
+          type="button"
+          disabled={isSaving}
+          onClick={() => {
+            void save();
+          }}
+          className="rounded-lg bg-[#1E7A84] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#17626A] disabled:opacity-60"
+        >
+          Salvar como meu modelo
+        </button>
+      </div>
+      {message !== null && (
+        <p role="status" className="w-full text-xs text-[#263547]">
+          {message}
+        </p>
+      )}
+    </div>
+  );
+}

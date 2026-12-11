@@ -1,0 +1,164 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { specialtyPayloadSchema } from "@/lib/clinical/clinical-schemas";
+import type { SpecialtyPayload } from "@/lib/clinical/clinical-schemas";
+import type { FormPatientContext } from "@/lib/clinical/forms/form-definition";
+import { registerUltrasoundExamDefinition } from "@/lib/clinical/ultrasound/exam-catalog";
+import { newUltrasoundReportValues } from "@/lib/clinical/ultrasound/report-payload";
+import { testUltrasoundDefinition } from "@/test/fixtures/ultrasound-test-definition";
+import { SpecialtyForms } from "../specialty-forms";
+
+/** An exam type that exists only in this test: the renderer has no code for it. */
+const DEFINITION = registerUltrasoundExamDefinition(testUltrasoundDefinition("C0FFEE"));
+
+const NOW = "2026-12-11T12:00:00.000Z";
+
+function templateDto(id: string, title: string, content: Record<string, unknown>) {
+  return {
+    id,
+    professionalId: "0193a1b2-0000-7000-8000-000000000009",
+    category: "ULTRASOUND_REPORT",
+    scope: "PERSONAL",
+    title,
+    trigger: null,
+    compatible: true,
+    content,
+    isOwn: true,
+    canEdit: true,
+    createdAt: NOW,
+    updatedAt: NOW,
+  };
+}
+
+function renderReport(
+  templates: readonly unknown[] = [],
+  patient?: FormPatientContext,
+): { readonly changes: SpecialtyPayload[] } {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof fetch>(async (input) => {
+      const data = String(input).startsWith("/api/v1/templates") ? templates : [];
+      return new Response(JSON.stringify({ data }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }),
+  );
+  const initial: SpecialtyPayload = { specialty: "ULTRASSONOGRAFIA", schemaVersion: 2, values: newUltrasoundReportValues(DEFINITION) };
+  const changes: SpecialtyPayload[] = [];
+  function Harness() {
+    return (
+      <SpecialtyForms
+        patientId="0193a1b2-0000-7000-8000-000000000002"
+        encounterId="0193a1b2-0000-7000-8000-000000000001"
+        clinicalRecordId={null}
+        payload={changes.at(-1) ?? initial}
+        patient={patient}
+        referenceDate="2026-12-11"
+        disabled={false}
+        onChange={(next) => {
+          changes.push(next);
+          rerender(<Harness />);
+        }}
+      />
+    );
+  }
+  const { rerender } = render(<Harness />);
+  return { changes };
+}
+
+function lastValues(changes: readonly SpecialtyPayload[]) {
+  const last = changes.at(-1);
+  if (last?.specialty !== "ULTRASSONOGRAFIA" || last.schemaVersion !== 2) throw new Error("Expected a v2 report");
+  return last.values;
+}
+
+describe("generic ultrasound report renderer (spec 04, D8)", () => {
+  it("renders a data-only exam type: phrases, measurements, computed volume and a points classification", async () => {
+    const user = userEvent.setup();
+    const { changes } = renderReport();
+
+    const lesionsText = screen.getByRole("textbox", { name: "Achados — Lesões" });
+    expect(lesionsText).toHaveProperty("value", "Ausência de lesões focais.");
+    await user.click(within(screen.getByRole("group", { name: "Frases para Lesões" })).getByRole("button", { name: "Lesões focais descritas abaixo." }));
+    expect(screen.getByRole("textbox", { name: "Achados — Lesões" })).toHaveProperty("value", "Lesões focais descritas abaixo.");
+
+    const lesion = screen.getByRole("group", { name: "Lesão 1" });
+    await user.type(within(lesion).getByRole("textbox", { name: "Comprimento (cm)" }), "2");
+    await user.type(within(lesion).getByRole("textbox", { name: "Largura (cm)" }), "1,5");
+    await user.type(within(lesion).getByRole("textbox", { name: "Espessura (cm)" }), "1");
+    expect(within(lesion).getByText("1,57 mL")).toBeDefined();
+
+    const score = within(lesion).getByRole("group", { name: "Escore de teste — Lesão 1" });
+    await user.click(within(score).getByRole("radio", { name: "Sólida (2)" }));
+    await user.click(within(score).getByRole("checkbox", { name: "Focos puntiformes (3)" }));
+    expect(within(score).getByRole("status").textContent).toBe("Proposta: Nível 3 (5 pontos)");
+    const category = within(score).getByRole("combobox", { name: "Categoria — Escore de teste — Lesão 1" });
+    expect(category).toHaveProperty("value", "L3");
+
+    await user.selectOptions(category, "L2");
+    await user.click(screen.getByRole("button", { name: "+ Adicionar Lesão" }));
+    expect(screen.getByRole("group", { name: "Lesão 2" })).toBeDefined();
+
+    const values = lastValues(changes);
+    expect(values.measurements).toEqual(
+      expect.arrayContaining([
+        { measurementId: "lesion_length", item: 1, value: 2 },
+        { measurementId: "lesion_width", item: 1, value: 1.5 },
+        { measurementId: "lesion_depth", item: 1, value: 1 },
+      ]),
+    );
+    expect(values.classifications).toEqual([
+      { classificationId: "lesion_score", item: 1, answers: { composition: ["SOLID"], foci: ["PUNCTATE"] }, category: "L2" },
+    ]);
+    expect(specialtyPayloadSchema.safeParse(changes.at(-1)).success).toBe(true);
+  });
+
+  it("offers the obstetric exam type only to a female patient", () => {
+    renderReport([], { ageDays: 12_000, sex: "MALE" });
+    const maleOptions = within(screen.getByRole("combobox", { name: "Tipo de exame" })).getAllByRole("option");
+    expect(maleOptions.map((option) => option.getAttribute("value"))).not.toContain("obstetric@1");
+    expect(maleOptions.map((option) => option.getAttribute("value"))).toContain("thyroid@1");
+    cleanup();
+
+    renderReport([], { ageDays: 12_000, sex: "FEMALE" });
+    const femaleOptions = within(screen.getByRole("combobox", { name: "Tipo de exame" })).getAllByRole("option");
+    expect(femaleOptions.map((option) => option.getAttribute("value"))).toContain("obstetric@1");
+  });
+
+  it("asks before replacing written findings with another exam type", async () => {
+    const user = userEvent.setup();
+    const { changes } = renderReport();
+    await user.type(screen.getByRole("textbox", { name: "Impressão diagnóstica" }), " Revisar.");
+    const before = changes.length;
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "Tipo de exame" }), "thyroid@1");
+    const dialog = screen.getByRole("dialog", { name: "Substituir o laudo atual?" });
+    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    expect(changes).toHaveLength(before);
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "Tipo de exame" }), "thyroid@1");
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Substituir" }));
+    expect(lastValues(changes)).toMatchObject({ examTemplateKey: "thyroid", impression: "Glândula tireoide de aspecto ultrassonográfico normal." });
+    expect(screen.getByRole("textbox", { name: "Achados — Lobo Direito" })).toBeDefined();
+  });
+
+  it("applies a personal template that declares this exam type over its regions and impression", async () => {
+    const user = userEvent.setup();
+    const { changes } = renderReport([
+      templateDto("t1", "Lesão cística", {
+        examTemplateKey: DEFINITION.key,
+        findings: ["Lesões: Lesão cística simples.", "Lesão 1 — Comprimento: 2,0 cm"],
+        impression: "Lesão cística de aspecto benigno.",
+      }),
+      templateDto("t2", "Abdome normal", { examTemplateKey: "abdomen_total", findings: ["Fígado: Normal."] }),
+    ]);
+
+    await user.click(await screen.findByRole("button", { name: "Lesão cística" }));
+
+    expect(screen.queryByRole("button", { name: "Abdome normal" })).toBeNull();
+    expect(lastValues(changes)).toMatchObject({
+      findingsByRegion: { general: "Estruturas de aspecto habitual.", lesions: "Lesão cística simples." },
+      measurements: [],
+      impression: "Lesão cística de aspecto benigno.",
+    });
+  });
+});

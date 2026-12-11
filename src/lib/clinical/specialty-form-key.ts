@@ -3,6 +3,8 @@ import type { RecordDomain } from "@/db/schema/enums";
 import type { SpecialtyPayload } from "./clinical-schemas";
 import { GENERAL_MEDICINE_V2 } from "./forms/definitions/general-medicine-v2";
 import { GYNECOLOGY_OBSTETRICS_V1 } from "./forms/definitions/gynecology-obstetrics-v1";
+import { DEFAULT_ULTRASOUND_EXAM_DEFINITION } from "./ultrasound/exam-catalog";
+import { newUltrasoundReportValues } from "./ultrasound/report-payload";
 
 /**
  * The clinical form of a specialty comes from `specialties.payload_schema_key`, through this closed
@@ -75,16 +77,11 @@ export function createDefaultSpecialtyPayload(formKey: MedicalFormKey): Specialt
         values: { triggers: [], prickTest: null, immunotherapyProtocol: null, anaphylaxisActionPlan: null },
       };
     case "ULTRASSONOGRAFIA":
+      // A new report starts as the first exam type of the catalogue, with its normal phrases.
       return {
         specialty: "ULTRASSONOGRAFIA",
-        schemaVersion: 1,
-        examType: "Ultrassonografia",
-        clinicalIndication: null,
-        equipment: null,
-        probe: null,
-        findingsByRegion: [],
-        conclusion: null,
-        recommendations: null,
+        schemaVersion: 2,
+        values: newUltrasoundReportValues(DEFAULT_ULTRASOUND_EXAM_DEFINITION),
       };
     case "GINECOLOGIA_OBSTETRICIA":
       return { specialty: "GINECOLOGIA_OBSTETRICIA", schemaVersion: GYNECOLOGY_OBSTETRICS_V1.version, values: {} };

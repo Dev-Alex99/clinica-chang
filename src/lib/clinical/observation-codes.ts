@@ -1,4 +1,5 @@
 import { GYNECOLOGY_HISTORY_OBSERVATION_CODES } from "./gynecology-history-codes";
+import { SHIPPED_ULTRASOUND_EXAM_DEFINITIONS, ultrasoundObservationCodeSeeds } from "./ultrasound/exam-catalog";
 import { VITAL_SIGN_CODES, VITAL_SIGN_DEFINITIONS, VITAL_SIGN_SOURCES } from "./vital-sign-codes";
 import type { VitalSignCode } from "./vital-sign-codes";
 import { LAB_OBSERVATION_CODES } from "./lab-observation-codes";
@@ -149,11 +150,15 @@ const ALLERGY_TEST_OBSERVATION_CODES: readonly ObservationCodeSeed[] = [
   },
 ];
 
-/** Every code the platform ships; the bootstrap upserts them before the application opens. */
+/**
+ * Every code the platform ships; the bootstrap upserts them before the application opens. The
+ * ultrasound codes come from the exam definitions that declare them (spec 04, D8).
+ */
 export const OBSERVATION_CODE_SEEDS: readonly ObservationCodeSeed[] = [
   ...VITAL_OBSERVATION_CODES,
   ...ALLERGY_TEST_OBSERVATION_CODES,
   ...LAB_OBSERVATION_CODES,
   // Ginecologia/Obstetrícia history (spec 04, ticket 10).
   ...GYNECOLOGY_HISTORY_OBSERVATION_CODES,
+  ...ultrasoundObservationCodeSeeds(SHIPPED_ULTRASOUND_EXAM_DEFINITIONS),
 ];
