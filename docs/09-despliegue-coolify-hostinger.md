@@ -119,6 +119,7 @@ Desde el *contract* de la spec 02, las tablas de clínica tienen `FORCE ROW LEVE
    WHERE n.nspname = 'public' AND p.prosecdef
      AND pg_get_userbyid(p.proowner) <> 'clinica_chang_owner';
    ```
+7. Ten en cuenta cómo queda la auditoría anterior. La migración `0019` añadió `audit_logs.clinic_id` y asignó **todas** las filas que ya existían a la clínica nº 1, también los eventos de cuenta (login, logout, MFA, cambio de contraseña), que desde la spec 02 son de plataforma y se guardan con `clinic_id` nulo. Por eso, en la consola de auditoría de la clínica nº 1 aparecen los eventos de cuenta anteriores al despliegue y no los posteriores. Es correcto mientras la instancia solo tenía esa clínica, porque eran de sus propios usuarios. Las filas de auditoría son inmutables y la migración ya está aplicada, así que no se corrigen: si un informe necesita separar unos de otros, filtra por fecha de despliegue.
 
 ---
 
