@@ -1,5 +1,5 @@
 {
-  "id": "5327584e-0c3b-4e93-b47e-41c64353df1a",
+  "id": "82f1f09d-9587-4d94-a468-c2d673b28cc4",
   "prevId": "8bceb49e-833f-4ea0-9f68-837d190d6709",
   "version": "7",
   "dialect": "postgresql",
@@ -1520,6 +1520,14 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'ACTIVE'"
+        },
+        "verification": {
+          "name": "verification",
+          "type": "allergy_verification",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'CONFIRMED'"
         },
         "recorded_by": {
           "name": "recorded_by",
@@ -5200,13 +5208,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "external_request": {
-          "name": "external_request",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "recorded_by_user_id": {
           "name": "recorded_by_user_id",
           "type": "uuid",
@@ -7634,104 +7635,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.observation_panel_members": {
-      "name": "observation_panel_members",
-      "schema": "",
-      "columns": {
-        "panel_code": {
-          "name": "panel_code",
-          "type": "varchar(40)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "observation_code": {
-          "name": "observation_code",
-          "type": "varchar(40)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "position": {
-          "name": "position",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "observation_panel_members_panel_code_observation_panels_code_fk": {
-          "name": "observation_panel_members_panel_code_observation_panels_code_fk",
-          "tableFrom": "observation_panel_members",
-          "tableTo": "observation_panels",
-          "columnsFrom": [
-            "panel_code"
-          ],
-          "columnsTo": [
-            "code"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "observation_panel_members_observation_code_observation_codes_code_fk": {
-          "name": "observation_panel_members_observation_code_observation_codes_code_fk",
-          "tableFrom": "observation_panel_members",
-          "tableTo": "observation_codes",
-          "columnsFrom": [
-            "observation_code"
-          ],
-          "columnsTo": [
-            "code"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "observation_panel_members_pkey": {
-          "name": "observation_panel_members_pkey",
-          "columns": [
-            "panel_code",
-            "observation_code"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.observation_panels": {
-      "name": "observation_panels",
-      "schema": "",
-      "columns": {
-        "code": {
-          "name": "code",
-          "type": "varchar(40)",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "display_pt": {
-          "name": "display_pt",
-          "type": "varchar(200)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "is_active": {
-          "name": "is_active",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.observations": {
       "name": "observations",
       "schema": "",
@@ -7759,7 +7662,7 @@
           "name": "encounter_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "triage_id": {
           "name": "triage_id",
@@ -8151,10 +8054,6 @@
         "chk_observations_one_origin": {
           "name": "chk_observations_one_origin",
           "value": "num_nonnulls(\"observations\".\"triage_id\", \"observations\".\"clinical_record_id\", \"observations\".\"exam_order_id\") = 1"
-        },
-        "chk_observations_encounter": {
-          "name": "chk_observations_encounter",
-          "value": "\"observations\".\"encounter_id\" IS NOT NULL OR \"observations\".\"exam_order_id\" IS NOT NULL"
         }
       },
       "isRLSEnabled": false
@@ -8470,6 +8369,7 @@
         "ENVIRONMENTAL",
         "LATEX",
         "CONTRAST",
+        "INSECT",
         "OTHER"
       ]
     },
@@ -8506,6 +8406,14 @@
         "ACTIVE",
         "RESOLVED",
         "REFUTED"
+      ]
+    },
+    "public.allergy_verification": {
+      "name": "allergy_verification",
+      "schema": "public",
+      "values": [
+        "CONFIRMED",
+        "SUSPECTED"
       ]
     },
     "public.appointment_status": {
