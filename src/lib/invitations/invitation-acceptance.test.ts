@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { auditLogs, users } from "@/db/schema";
+import { auditLogs, sessions, users } from "@/db/schema";
 import { inviteClinicMember } from "./invitation-service";
 import type { CreateAdminUserInput } from "@/lib/admin/users-service";
 import { listUserClinics, resolveClinicActorProfile } from "@/lib/auth/clinic-membership";
@@ -193,6 +193,36 @@ describe("joining a clinic with an invitation code its holder accepts (spec 02, 
     expect(await getSessionActor(attacker.token, { db: databases.app })).toBeNull();
     expect((await login(target.email, target.password)).kind).toBe("INVALID_CREDENTIALS");
     expect((await signIn(target.email, newPassword)).mustChangePassword).toBe(false);
+  });
+
+  it("holds a member who owes a second factor to it before any clinic is chosen, so it accepts no code", async () => {
+    const target = await accountMadeByAdminB();
+    const session = await signIn(target.email, target.password);
+    // As after `clinic-admin reset-mfa`: the account-wide mandate stands, and no clinic is active yet.
+    await databases.owner.update(users).set({ mfaRequired: true, mfaEnabled: false }).where(eq(users.id, target.userId));
+    await databases.owner.update(sessions).set({ activeClinicId: null }).where(eq(sessions.userId, target.userId));
+    const invitation = await inviteToA(target.email);
+
+    expect((await resolveSessionContext(session.token, { db: databases.app })).kind).toBe("MFA_ENROLLMENT_REQUIRED");
+    expect(
+      (await resolveSessionContext(session.token, { db: databases.app, includePendingMfaEnrollment: true })).kind,
+    ).toBe("NO_CLINIC");
+    const newPassword = `SenhaNova!${suffix()}`;
+    expect(
+      await accept(session.token, { code: invitation.code, currentPassword: target.password, newPassword }),
+    ).toEqual({ kind: "MFA_ENROLLMENT_REQUIRED" });
+    expect(await clinicIdsOf(target.userId)).toEqual([clinicB.clinicId]);
+  });
+
+  it("lets an account with no clinic yet accept its code despite the mandate: it enrols in that clinic", async () => {
+    const pending = await newAccountInvitedToA();
+    await databases.owner.update(users).set({ mfaRequired: true, mfaEnabled: false }).where(eq(users.id, pending.userId));
+
+    expect((await resolveSessionContext(pending.token, { db: databases.app })).kind).toBe("NO_CLINIC");
+    expect(await accept(pending.token, { code: pending.code })).toMatchObject({
+      kind: "ACCEPTED",
+      mfaSetupRequired: true,
+    });
   });
 
   it("signs out every other session and replaces a second factor the account already had", async () => {

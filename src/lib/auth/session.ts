@@ -229,8 +229,10 @@ export async function findSessionIdentity(
  * - `ACTIVE`: it works in `clinic`, with the roles and professional profile it holds there.
  * - `NO_CLINIC`: no clinic chosen yet, or the active clinic was suspended or the membership
  *   removed; the API answers 409 and pages send the user to the clinic picker.
- * - `MFA_ENROLLMENT_REQUIRED`: the roles held in the active clinic demand a second factor the
- *   account has not enrolled; only the enrollment flow opts in to such a session.
+ * - `MFA_ENROLLMENT_REQUIRED`: the account owes a second factor it has not enrolled, because the
+ *   roles held in the active clinic demand one or because the account-wide mandate
+ *   (`mfa_required`) stands while no clinic is chosen. Only the enrollment flow, the clinic picker
+ *   and the forced password change opt in to such a session (`includePendingMfaEnrollment`).
  */
 export type SessionContext =
   | { readonly kind: "UNAUTHENTICATED" }
@@ -240,12 +242,20 @@ export type SessionContext =
       readonly clinics: readonly ClinicMembership[];
     }
   | {
-      readonly kind: "MFA_ENROLLMENT_REQUIRED" | "ACTIVE";
+      readonly kind: "MFA_ENROLLMENT_REQUIRED";
+      readonly identity: SessionIdentity;
+      readonly clinics: readonly ClinicMembership[];
+    }
+  | {
+      readonly kind: "ACTIVE";
       readonly identity: SessionIdentity;
       readonly actor: AuthActor;
       readonly clinic: ClinicMembership;
       readonly clinics: readonly ClinicMembership[];
     };
+
+/** What a caller that opts in to a session owing a second factor gets: never `MFA_ENROLLMENT_REQUIRED`. */
+export type SessionContextWithPendingMfa = Exclude<SessionContext, { readonly kind: "MFA_ENROLLMENT_REQUIRED" }>;
 
 export type SessionContextOptions = SessionLookupOptions & {
   /** Only the MFA enrollment flow may act on a session of a role that must enroll first. */
@@ -253,6 +263,11 @@ export type SessionContextOptions = SessionLookupOptions & {
 };
 
 /** Resolves a session and its active clinic; see {@link SessionContext}. */
+export async function resolveSessionContext(
+  token: string,
+  options: SessionContextOptions & { readonly includePendingMfaEnrollment: true },
+): Promise<SessionContextWithPendingMfa>;
+export async function resolveSessionContext(token: string, options?: SessionContextOptions): Promise<SessionContext>;
 export async function resolveSessionContext(
   token: string,
   options: SessionContextOptions = {},
@@ -267,19 +282,22 @@ export async function resolveSessionContext(
   const clinic = clinics.find((candidate) => candidate.clinicId === identity.activeClinicId);
   const profile =
     clinic === undefined ? null : await resolveClinicActorProfile(db, identity.userId, clinic.clinicId);
+  const holdsPending = options.includePendingMfaEnrollment === true;
   if (clinic === undefined || profile === null) {
-    return { kind: "NO_CLINIC", identity, clinics };
+    // The account-wide mandate applies before a clinic is chosen too, so the session cannot act
+    // (accept another clinic's code) until it enrols. Enrolling needs a clinic: an account with
+    // none yet may still accept its first invitation, and enrols in that clinic right after.
+    const owesFactor = identity.mfaRequired && !identity.mfaEnabled && clinics.length > 0;
+    return owesFactor && !holdsPending
+      ? { kind: "MFA_ENROLLMENT_REQUIRED", identity, clinics }
+      : { kind: "NO_CLINIC", identity, clinics };
   }
 
   const actor: AuthActor = { ...profile, isActive: true };
   const mustEnroll = !identity.mfaEnabled && isMfaRequired(identity, actor.roles);
-  return {
-    kind: mustEnroll && options.includePendingMfaEnrollment !== true ? "MFA_ENROLLMENT_REQUIRED" : "ACTIVE",
-    identity,
-    actor,
-    clinic,
-    clinics,
-  };
+  return mustEnroll && !holdsPending
+    ? { kind: "MFA_ENROLLMENT_REQUIRED", identity, clinics }
+    : { kind: "ACTIVE", identity, actor, clinic, clinics };
 }
 
 /**
