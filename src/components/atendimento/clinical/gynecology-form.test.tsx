@@ -57,7 +57,7 @@ describe("Ginecologia/Obstetrícia form (spec 04, ticket 10)", () => {
       "30 years old, preventivo in 2020",
       patientBorn("1996-01-01"),
       { lastCervicalScreeningDate: "2020-05-04" },
-      ["Preventivo vencido: último em 04/05/2020, recomendado a cada 3 anos (25 a 64 anos)."],
+      ["Preventivo vencido: último em 04/05/2020, recomendado a cada 3 anos, após os dois primeiros com intervalo de 1 ano e normais (25 a 64 anos)."],
     ],
     ["30 years old, preventivo last year", patientBorn("1996-01-01"), { lastCervicalScreeningDate: "2025-11-01" }, []],
     [
@@ -65,7 +65,7 @@ describe("Ginecologia/Obstetrícia form (spec 04, ticket 10)", () => {
       patientBorn("1974-03-01"),
       {},
       [
-        "Preventivo sem registro: recomendado a cada 3 anos (25 a 64 anos).",
+        "Preventivo sem registro: recomendado a cada 3 anos, após os dois primeiros com intervalo de 1 ano e normais (25 a 64 anos).",
         "Mamografia sem registro: recomendada a cada 2 anos (50 a 74 anos).",
       ],
     ],

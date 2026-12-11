@@ -58,7 +58,7 @@ describe("lab analytes and panels catalog (spec 04, D4)", () => {
 });
 
 describe("interpretObservation", () => {
-  const quantity = { valueType: "QUANTITY", valueCode: null, answers: null } as const;
+  const quantity = { valueType: "QUANTITY", valueCode: null, answers: null, decimals: 1 } as const;
 
   it.each([
     [9.8, 12, 15.5, "LOW"],
@@ -71,6 +71,37 @@ describe("interpretObservation", () => {
     expect(interpretObservation({ ...quantity, value, referenceLow, referenceHigh })).toBe(expected);
   });
 
+  // Review N19: a bound is the last normal value at the code's precision ("< 5,7" is stored as 5,6),
+  // so a value between it and the next step (typed with more decimals) is still normal.
+  it.each([
+    ["HbA1c 5,65 against < 5,7", 5.65, null, 5.6, 1, "NORMAL"],
+    ["HbA1c 5,7 against < 5,7", 5.7, null, 5.6, 1, "HIGH"],
+    ["fasting glucose 99,5 against < 100", 99.5, 70, 99, 0, "NORMAL"],
+    ["fasting glucose 100 against < 100", 100, 70, 99, 0, "HIGH"],
+    ["potassium 3,45 against 3,5–5,1", 3.45, 3.5, 5.1, 1, "NORMAL"],
+    ["potassium 3,4 against 3,5–5,1", 3.4, 3.5, 5.1, 1, "LOW"],
+    ["a lab range at the code's precision", 4.21, 0.27, 4.2, 2, "HIGH"],
+  ] as const)("reads %s at the code's precision", (_label, value, referenceLow, referenceHigh, decimals, expected) => {
+    expect(interpretObservation({ ...quantity, value, referenceLow, referenceHigh, decimals })).toBe(expected);
+  });
+
+  it("reads the catalogue's '> 40' and '> 20' bounds as exclusive (review N19)", () => {
+    const hdl = LAB_OBSERVATION_CODES.find((code) => code.code === "HDL");
+    const vitaminD = LAB_OBSERVATION_CODES.find((code) => code.code === "VITAMIN_D_25OH");
+    const read = (seed: typeof hdl, value: number) =>
+      interpretObservation({
+        ...quantity,
+        decimals: seed?.decimals ?? null,
+        value,
+        referenceLow: seed?.defaultReferenceLow ?? null,
+        referenceHigh: seed?.defaultReferenceHigh ?? null,
+      });
+    expect(read(hdl, 40)).toBe("LOW");
+    expect(read(hdl, 41)).toBe("NORMAL");
+    expect(read(vitaminD, 20)).toBe("LOW");
+    expect(read(vitaminD, 20.1)).toBe("NORMAL");
+  });
+
   it("has no interpretation without a range", () => {
     expect(interpretObservation({ ...quantity, value: 5, referenceLow: null, referenceHigh: null })).toBeNull();
   });
@@ -80,7 +111,7 @@ describe("interpretObservation", () => {
       { code: "NEGATIVE", labelPt: "Negativo", normal: true },
       { code: "POS1", labelPt: "+", normal: false },
     ];
-    const coded = { valueType: "CODED", value: null, referenceLow: null, referenceHigh: null, answers } as const;
+    const coded = { valueType: "CODED", value: null, referenceLow: null, referenceHigh: null, answers, decimals: null } as const;
     expect(interpretObservation({ ...coded, valueCode: "NEGATIVE" })).toBe("NORMAL");
     expect(interpretObservation({ ...coded, valueCode: "POS1" })).toBe("ABNORMAL");
   });

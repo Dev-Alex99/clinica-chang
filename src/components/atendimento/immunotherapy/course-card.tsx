@@ -6,6 +6,7 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import type { ImmunotherapyCourseView, UpdateImmunotherapyCourseInput } from "@/lib/immunotherapy/immunotherapy-schemas";
 import {
   CLOSED_IMMUNOTHERAPY_COURSE_STATUSES,
+  DEFAULT_INTERVAL_DAYS,
   IMMUNOTHERAPY_ARM_LABELS,
   IMMUNOTHERAPY_ARMS,
   IMMUNOTHERAPY_COURSE_STATUS_LABELS,
@@ -49,6 +50,8 @@ export function CourseCard({ course, encounterId, patientLabel, now, canApply, o
   const [concentration, setConcentration] = useState(course.concentration);
   const [phase, setPhase] = useState(course.phase);
   const [intervalDays, setIntervalDays] = useState(String(course.intervalDays));
+  // A phase change re-proposes its default interval until the doctor types one (review N24).
+  const [intervalTyped, setIntervalTyped] = useState(false);
   const [closing, setClosing] = useState<"COMPLETED" | "STOPPED" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -144,7 +147,13 @@ export function CourseCard({ course, encounterId, patientLabel, now, canApply, o
             Fase
             <select
               value={phase}
-              onChange={(e) => setPhase(IMMUNOTHERAPY_PHASES.find((option) => option === e.target.value) ?? phase)}
+              onChange={(e) => {
+                const next = IMMUNOTHERAPY_PHASES.find((option) => option === e.target.value) ?? phase;
+                setPhase(next);
+                if (!intervalTyped) {
+                  setIntervalDays(String(DEFAULT_INTERVAL_DAYS[next]));
+                }
+              }}
               className={FIELD_CLASS}
             >
               {IMMUNOTHERAPY_PHASES.map((option) => (
@@ -156,7 +165,18 @@ export function CourseCard({ course, encounterId, patientLabel, now, canApply, o
           </label>
           <label className={LABEL_CLASS}>
             Intervalo (dias)
-            <input required type="number" min={1} max={120} value={intervalDays} onChange={(e) => setIntervalDays(e.target.value)} className={FIELD_CLASS} />
+            <input
+              required
+              type="number"
+              min={1}
+              max={120}
+              value={intervalDays}
+              onChange={(e) => {
+                setIntervalDays(e.target.value);
+                setIntervalTyped(true);
+              }}
+              className={FIELD_CLASS}
+            />
           </label>
           <button type="submit" disabled={busy} className={`${PRIMARY_BUTTON} sm:col-span-4 sm:justify-self-start`}>
             Salvar alterações

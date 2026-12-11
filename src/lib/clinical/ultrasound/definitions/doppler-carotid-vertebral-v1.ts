@@ -208,15 +208,17 @@ function sideCodedFields(side: Side): UltrasoundCodedField[] {
 /**
  * The grade the engine proposes from the SRU 2003 criteria (Grant et al.): the ICA peak systolic
  * velocity is the primary parameter (> 230 cm/s: ≥ 70%; 125–230: 50–69%; < 125: < 50% with a
- * visible plaque, normal without); no detectable flow proposes occlusion. Near occlusion is never
+ * visible plaque, normal without); 50–69% and ≥ 70% also need a visible plaque, so a high velocity
+ * without one proposes nothing (review N22); no detectable flow proposes occlusion. Near occlusion is never
  * proposed (velocities are unreliable there): the doctor chooses it. Pending clinical validation.
  */
 function stenosisRules(side: Side): ProposalRule[] {
   const psv = `${side}_ica_psv`;
+  const plaque: ProposalRule["when"][number] = { source: "coded", id: `${side}_ica_plaque`, codes: ["PRESENT"] };
   return [
     { category: "OCCLUSION", when: [{ source: "coded", id: `${side}_ica_flow`, codes: ["ABSENT"] }] },
-    { category: "GE70", when: [{ source: "measurement", id: psv, op: "gt", value: 230 }] },
-    { category: "50-69", when: [{ source: "measurement", id: psv, op: "gte", value: 125 }] },
+    { category: "GE70", when: [{ source: "measurement", id: psv, op: "gt", value: 230 }, plaque] },
+    { category: "50-69", when: [{ source: "measurement", id: psv, op: "gte", value: 125 }, plaque] },
     {
       category: "LT50",
       when: [

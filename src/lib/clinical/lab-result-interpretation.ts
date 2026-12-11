@@ -26,22 +26,34 @@ export interface InterpretationInput {
   readonly referenceLow: number | null;
   readonly referenceHigh: number | null;
   readonly answers: readonly Pick<ObservationCodeAnswer, "code" | "normal">[] | null;
+  /** The code's precision: its bounds are the last normal values at this many decimals. */
+  readonly decimals: number | null;
 }
 
+/** Absorbs the binary error of `value * 10^d` (4,21 × 100 = 420,99999999999994). */
+const PRECISION_EPSILON = 1e-6;
+
 /**
- * A quantity below the low bound is `LOW`, above the high bound `HIGH`, otherwise `NORMAL`; both
- * bounds are inclusive. Without a bound there is nothing to read it against: `null`. A coded answer
- * is `NORMAL` when the catalog marks it normal, else `ABNORMAL`; `null` when no answer is marked.
+ * A quantity is `LOW` from one step of the code's precision below the low bound, `HIGH` from one
+ * step above the high bound, otherwise `NORMAL` (review N19). A bound is the last normal value at the
+ * code's precision ("< 5,7 %" is stored as 5,6 with one decimal), so 5,65 typed with two decimals is
+ * still normal and 5,7 is high. Without a precision both bounds are inclusive. Without a bound there
+ * is nothing to read it against: `null`. A coded answer is `NORMAL` when the catalog marks it
+ * normal, else `ABNORMAL`; `null` when no answer is marked.
  */
 export function interpretObservation(input: InterpretationInput): ObservationInterpretation | null {
   if (input.valueType === "QUANTITY") {
     if (input.value === null || (input.referenceLow === null && input.referenceHigh === null)) {
       return null;
     }
-    if (input.referenceLow !== null && input.value < input.referenceLow) {
+    const scale = input.decimals === null ? null : 10 ** input.decimals;
+    const value = input.value;
+    const below = (low: number) => (scale === null ? value < low : value * scale <= low * scale - 1 + PRECISION_EPSILON);
+    const above = (high: number) => (scale === null ? value > high : value * scale >= high * scale + 1 - PRECISION_EPSILON);
+    if (input.referenceLow !== null && below(input.referenceLow)) {
       return "LOW";
     }
-    if (input.referenceHigh !== null && input.value > input.referenceHigh) {
+    if (input.referenceHigh !== null && above(input.referenceHigh)) {
       return "HIGH";
     }
     return "NORMAL";

@@ -234,7 +234,15 @@ async function writeValues(
       referenceText,
       interpretation:
         submitted.interpretation ??
-        interpretObservation({ valueType: entry.valueType, value, valueCode, referenceLow, referenceHigh, answers: entry.answers }),
+        interpretObservation({
+          valueType: entry.valueType,
+          value,
+          valueCode,
+          referenceLow,
+          referenceHigh,
+          answers: entry.answers,
+          decimals: entry.decimals,
+        }),
       supersedesId: current?.id ?? null,
     };
     if (current !== undefined && sameAsCurrent(current, row, measuredAt)) {

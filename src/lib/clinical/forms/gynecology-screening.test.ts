@@ -46,7 +46,7 @@ describe("overdueScreenings (spec 04, ticket 10; pending clinical validation, Dr
       {
         screening: "CERVICAL",
         reason: "OVERDUE",
-        messagePt: "Preventivo vencido: último em 04/05/2020, recomendado a cada 3 anos (25 a 64 anos).",
+        messagePt: "Preventivo vencido: último em 04/05/2020, recomendado a cada 3 anos, após os dois primeiros com intervalo de 1 ano e normais (25 a 64 anos).",
       },
     ]);
     expect(overdueScreenings({}, patientBorn("1970-01-01"), TODAY)[1]).toEqual({

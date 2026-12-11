@@ -80,6 +80,7 @@ function interpretationOf(analyte: ExamResultAnalyteDto, row: RowState): Observa
     referenceLow: low,
     referenceHigh: high,
     answers: analyte.answers,
+    decimals: analyte.decimals,
   });
 }
 

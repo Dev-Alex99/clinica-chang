@@ -1,10 +1,13 @@
 import type { UltrasoundExamDefinition } from "../exam-definition";
 import { SOFT_TISSUE_LESION, ellipsoidDimensions, volumeFormula } from "./general-exam-measurements";
+import { LYMPH_NODE_GROUP, LYMPH_NODE_SOLBIATI_FORMULA, lymphNodeMeasurements } from "./lymph-nodes";
 
 /**
  * Ultrassonografia de Partes Moles, v1 (ticket 15): skin and subcutaneous tissue, muscle planes
  * and up to ten focal lesions, each with three dimensions, its depth from the skin and its volume
- * (ellipsoid, L × W × D × 0.523). The examined region is named in the clinical indication.
+ * (ellipsoid, L × W × D × 0.523), and up to ten regional lymph nodes with their axes and Solbiati
+ * index, as in the cervical exam (`lymph-nodes.ts`, review N33). The examined region is named in
+ * the clinical indication.
  *
  * Sources: AIUM Practice Parameter for the Performance of a Musculoskeletal Ultrasound Examination
  * (soft-tissue masses: size in three planes, depth, relation to fascia, vascularity); Rumack &
@@ -48,8 +51,17 @@ export const SOFT_TISSUE_V1: UltrasoundExamDefinition = {
         "Lesão sólida hipoecogênica e vascularizada ao Doppler, a esclarecer.",
       ],
     },
+    {
+      id: "lymph_nodes",
+      labelPt: "Linfonodos Regionais",
+      normalPhrasePt: "Linfonodos regionais, quando caracterizados, de dimensões normais, forma alongada e hilo ecogênico preservado.",
+      alternativePhrasesPt: [
+        "Linfonodos de aspecto reacional, com hilo ecogênico preservado.",
+        "Linfonodo arredondado (eixo curto acima de 1 cm), sem hilo ecogênico caracterizável, a esclarecer.",
+      ],
+    },
   ],
-  groups: [{ id: "lesion", itemLabelPt: "Lesão", maxItems: 10 }],
+  groups: [{ id: "lesion", itemLabelPt: "Lesão", maxItems: 10 }, LYMPH_NODE_GROUP],
   measurements: [
     ...ellipsoidDimensions(SOFT_TISSUE_LESION, { idPrefix: "lesion", labelPt: null, qualifierPt: null, regionId: "lesions", groupId: "lesion" }),
     {
@@ -65,8 +77,9 @@ export const SOFT_TISSUE_V1: UltrasoundExamDefinition = {
       regionId: "lesions",
       groupId: "lesion",
     },
+    ...lymphNodeMeasurements("lymph_nodes"),
   ],
-  formulas: [volumeFormula("lesion_volume", "Volume da lesão", "lesion", "lesion")],
+  formulas: [volumeFormula("lesion_volume", "Volume da lesão", "lesion", "lesion"), LYMPH_NODE_SOLBIATI_FORMULA],
   calculators: [],
   classifications: [],
 };

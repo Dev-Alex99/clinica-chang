@@ -87,7 +87,7 @@ export type ClassificationAnswers = Readonly<Record<string, readonly string[]>>;
 export type CategoryProposal =
   /** `points` is the total of a `points` classification, `null` for a threshold rule. */
   | { readonly status: "OK"; readonly points: number | null; readonly category: ClassificationCategory }
-  /** A single-choice descriptor is unanswered: no total yet. */
+  /** A descriptor is unanswered: no total yet. */
   | { readonly status: "INCOMPLETE"; readonly missingDescriptorIds: readonly string[] }
   /** No threshold rule holds with the values typed so far. */
   | { readonly status: "NO_RULE_MET" };
@@ -101,8 +101,10 @@ export function proposeCategory(classification: PointsClassification, answers: C
   if (cutoff !== undefined) {
     return { status: "OK", points: cutoff.points, category: categoryForPoints(classification, cutoff.points) };
   }
+  // A multiple-choice descriptor needs an answer too: its "none" option is a choice, and an
+  // unanswered one may hide points that change the category (TI-RADS punctate foci, review N21).
   const missing = classification.descriptors
-    .filter((descriptor) => !descriptor.multiple && (answers[descriptor.id] ?? []).length === 0)
+    .filter((descriptor) => (answers[descriptor.id] ?? []).length === 0)
     .map((descriptor) => descriptor.id);
   if (missing.length > 0) {
     return { status: "INCOMPLETE", missingDescriptorIds: missing };

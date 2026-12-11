@@ -196,20 +196,26 @@ const CASES: readonly NormalCase[] = [
   },
   {
     definition: SOFT_TISSUE_V1,
+    groupItems: { lesion: 1, lymph_node: 1 },
     values: [
       ["lesion_length", 1, 3],
       ["lesion_width", 1, 2],
       ["lesion_depth", 1, 1],
       ["lesion_skin_distance", 1, 0.5],
+      // Regional lymph nodes, as in the cervical exam (review N33).
+      ["lymph_node_long_axis", 1, 2.4],
+      ["lymph_node_short_axis", 1, 0.8],
     ],
     observations: [
       obs("USG_SOFT_TISSUE_LESION_LENGTH", 3, "cm", "Lesão 1"),
       obs("USG_SOFT_TISSUE_LESION_WIDTH", 2, "cm", "Lesão 1"),
       obs("USG_SOFT_TISSUE_LESION_DEPTH", 1, "cm", "Lesão 1"),
       obs("USG_SOFT_TISSUE_LESION_SKIN_DISTANCE", 0.5, "cm", "Lesão 1"),
+      obs("USG_LYMPH_NODE_LONG_AXIS", 2.4, "cm", "Linfonodo 1"),
+      obs("USG_LYMPH_NODE_SHORT_AXIS", 0.8, "cm", "Linfonodo 1"),
     ],
-    // 3 × 2 × 1 × 0.523 = 3.14.
-    formulas: { "lesion_volume#1": 3.1 },
+    // 3 × 2 × 1 × 0.523 = 3.14; Solbiati index 2.4 / 0.8 = 3.
+    formulas: { "lesion_volume#1": 3.1, "lymph_node_solbiati#1": 3 },
   },
   {
     definition: CERVICAL_V1,

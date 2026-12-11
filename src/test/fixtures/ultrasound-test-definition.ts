@@ -107,6 +107,7 @@ export function testUltrasoundDefinition(suffix: string): UltrasoundExamDefiniti
             labelPt: "Focos ecogênicos",
             multiple: true,
             options: [
+              { code: "NONE", labelPt: "Nenhum", points: 0 },
               { code: "MACRO", labelPt: "Macrocalcificações", points: 1 },
               { code: "PUNCTATE", labelPt: "Focos puntiformes", points: 3 },
             ],

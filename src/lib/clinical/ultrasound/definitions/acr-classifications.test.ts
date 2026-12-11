@@ -24,7 +24,7 @@ function nodule(
   echogenicity: string,
   shape: string,
   margin: string,
-  foci: readonly string[] = [],
+  foci: readonly string[] = ["NONE_COMET_TAIL"],
 ): Record<string, string[]> {
   return { composition: [composition], echogenicity: [echogenicity], shape: [shape], margin: [margin], echogenic_foci: [...foci] };
 }
@@ -56,6 +56,14 @@ describe("ACR TI-RADS 2017 (Tessler et al., JACR 2017) as shipped in the thyroid
     ],
   ])("%s", (_name, answers, points, category) => {
     expect(proposeCategory(tirads(), answers)).toMatchObject({ status: "OK", points, category: { code: category } });
+  });
+
+  it("proposes no category while the echogenic foci are unanswered (review N21)", () => {
+    // 4 points would read TR4, but punctate foci would make it TR5 and lower the FNA cut-off.
+    expect(proposeCategory(tirads(), nodule("SOLID", "HYPO", "WIDER", "SMOOTH", []))).toEqual({
+      status: "INCOMPLETE",
+      missingDescriptorIds: ["echogenic_foci"],
+    });
   });
 
   it("gives each level the ACR FNA and follow-up size thresholds", () => {

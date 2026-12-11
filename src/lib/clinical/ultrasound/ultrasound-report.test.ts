@@ -129,7 +129,7 @@ describe("ultrasound report engine: a new exam type is only data (spec 04, D8)",
     ]);
   });
 
-  it("projects a coded field as a coded observation of its item, and prints its answer", async () => {
+  it("projects a coded field as a coded observation of its item, read by its normal mark (review N26), and prints its answer", async () => {
     const payload = report({
       codedValues: [
         { fieldId: "lesion_vascularity", item: 1, code: "PRESENT" },
@@ -140,12 +140,12 @@ describe("ultrasound report engine: a new exam type is only data (spec 04, D8)",
     await signClinicalRecord(clinic.scope, doctor, record.id, CLIENT_META);
 
     const coded = await databases.owner
-      .select({ qualifier: observations.qualifier, valueCode: observations.valueCode })
+      .select({ qualifier: observations.qualifier, valueCode: observations.valueCode, interpretation: observations.interpretation })
       .from(observations)
       .where(eq(observations.clinicalRecordId, record.id));
     expect(coded.filter((row) => row.valueCode !== null).sort((a, b) => (a.qualifier ?? "").localeCompare(b.qualifier ?? ""))).toEqual([
-      { qualifier: "Lesão 1", valueCode: "PRESENT" },
-      { qualifier: "Lesão 2", valueCode: "ABSENT" },
+      { qualifier: "Lesão 1", valueCode: "PRESENT", interpretation: "ABNORMAL" },
+      { qualifier: "Lesão 2", valueCode: "ABSENT", interpretation: "NORMAL" },
     ]);
     expect(ultrasoundReportText(DEFINITION, payload.values).findings).toContain("Lesão 1 — Vascularização ao Doppler: Presente");
   });
