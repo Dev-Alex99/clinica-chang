@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 /**
  * Healthy only when the database answers as a role bound by Row-Level Security: a superuser or
  * BYPASSRLS connection would see every clinic's rows, so it reports 503 (spec 02, ticket 16).
+ * The answer is public, so it names no role; a role that bypasses RLS is named in the server log.
  */
 export async function GET() {
   let role: RuntimeRole | null = null;
@@ -28,7 +29,7 @@ export async function GET() {
     {
       status: isHealthy ? "ok" : "unavailable",
       service: "clinica-chang",
-      database: { role: role?.name ?? null, rlsEnforced: role?.rlsEnforced ?? false },
+      database: { rlsEnforced: role?.rlsEnforced ?? false },
       timestamp: new Date().toISOString(),
     },
     { status: isHealthy ? 200 : 503, headers: { "Cache-Control": "no-store" } },
