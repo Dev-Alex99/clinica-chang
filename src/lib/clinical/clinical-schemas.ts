@@ -60,8 +60,8 @@ function vitalValueSchema(code: VitalSignCode) {
   return number.min(min).max(max).nullable().optional();
 }
 
-/** The `vital_signs` snapshot of a prontuário; ranges from `VITAL_SIGN_DEFINITIONS`. */
-export const vitalsSchema = z.object({
+/** The measured values of a vital signs form; ranges from `VITAL_SIGN_DEFINITIONS`. */
+export const vitalValuesSchema = z.object({
   bpSystolic: vitalValueSchema("BP_SYSTOLIC"),
   bpDiastolic: vitalValueSchema("BP_DIASTOLIC"),
   heartRate: vitalValueSchema("HEART_RATE"),
@@ -72,6 +72,14 @@ export const vitalsSchema = z.object({
   heightCm: vitalValueSchema("HEIGHT"),
   capillaryGlucoseMgDl: vitalValueSchema("CAPILLARY_GLUCOSE"),
   headCircumferenceCm: vitalValueSchema("HEAD_CIRCUMFERENCE"),
+});
+
+/**
+ * The `vital_signs` snapshot of a prontuário. `triageId` names the reception triage the doctor
+ * brought in ("Usar no prontuário"): signing skips the values that did not change (spec 03, D2).
+ */
+export const vitalsSchema = vitalValuesSchema.extend({
+  triageId: z.string().uuid("Identificador da triagem inválido.").nullable().optional(),
 });
 
 /**

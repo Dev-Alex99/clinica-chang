@@ -9,6 +9,7 @@ import { SoapSnippetField } from "./soap-snippet-field";
 import { useSoapSnippets } from "./soap-snippets";
 import type { SoapTextField } from "./soap-snippets";
 import { formatDateTimeBahia } from "./types";
+import { TriageCard } from "./triage-card";
 import { VitalSignsSection } from "./vital-signs-section";
 
 const SOAP_SECTIONS: readonly {
@@ -45,6 +46,8 @@ const SOAP_SECTIONS: readonly {
 
 interface SoapEditorProps {
   readonly store: DraftStore;
+  /** For the reception triage card in the vital signs of O. */
+  readonly encounterId: string;
   /** `YYYY-MM-DD`, for the head circumference of patients under two. */
   readonly patientBirthDate: string;
   readonly isSigned: boolean;
@@ -55,6 +58,7 @@ interface SoapEditorProps {
 /** The SOAP sections and their codes. Each section re-renders only when its own text changes. */
 export const SoapEditor = memo(function SoapEditor({
   store,
+  encounterId,
   patientBirthDate,
   isSigned,
   draftUpdatedAt,
@@ -102,6 +106,7 @@ export const SoapEditor = memo(function SoapEditor({
             snippets={snippets}
             onSnippetSaved={reload}
           >
+            {section.field === "objective" && <TriageCard store={store} encounterId={encounterId} disabled={isSigned} />}
             {section.field === "objective" && (
               <VitalSignsSection
                 store={store}

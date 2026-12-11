@@ -10,12 +10,13 @@ import { PatientNotFoundError } from "@/lib/patients/patient-service";
 import { doctorActor } from "@/test/test-actors";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
 import type { EncounterGraph, TestClinic, TestDatabases } from "@/test/test-clinic";
+import { recordTriage } from "@/lib/triage/triage-service";
 import { createClinicalRecord, signClinicalRecord, updateClinicalRecord } from "./clinical-service";
 import { listLatestVitalSigns } from "./vital-signs-service";
 
 const CLIENT_META: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "vitest-vital-signs" };
 const APPEND_ONLY_VIOLATION = "42501";
-const NOT_NULL_VIOLATION = "23502";
+const CHECK_VIOLATION = "23514";
 
 function pgErrorCode(error: unknown): string | undefined {
   const cause = error instanceof Error && error.cause instanceof DatabaseError ? error.cause : error;
@@ -131,7 +132,7 @@ describe("Vital signs as coded measurements (spec 03, ticket 05)", () => {
     ]);
   });
 
-  it("refuses UPDATE and DELETE of a measurement to the app role, and an INSERT without clinical_record_id", async () => {
+  it("refuses UPDATE and DELETE of a measurement to the app role, and an INSERT with neither a prontuário nor a triage", async () => {
     const encounterId = await newEncounter();
     const record = await createClinicalRecord(
       clinicA.scope,
@@ -160,7 +161,7 @@ describe("Vital signs as coded measurements (spec 03, ticket 05)", () => {
               'CONSULTATION', ${doctorOfA.userId})`),
         ),
       ),
-    ).toBe(NOT_NULL_VIOLATION);
+    ).toBe(CHECK_VIOLATION);
     expect(await measurementsOf(record.id)).toHaveLength(1);
   });
 
@@ -220,6 +221,40 @@ describe("Vital signs as coded measurements (spec 03, ticket 05)", () => {
       .from(auditLogs)
       .where(and(eq(auditLogs.patientId, patientId), eq(auditLogs.action, "VITAL_SIGNS_VIEWED")));
     expect(audits).toHaveLength(1);
+  });
+
+  it("writes no CONSULTATION row for triage values brought in unchanged, and only the changed one otherwise", async () => {
+    const triageVitals = { bpSystolic: 140, bpDiastolic: 90, heartRate: 88 };
+    async function signWithTriage(vitalSigns: Record<string, number>): Promise<string> {
+      const encounterId = await newEncounter();
+      const triage = await recordTriage(
+        clinicA.scope,
+        doctorOfA,
+        encounterId,
+        { chiefComplaint: "Cefaleia", vitalSigns: triageVitals },
+        CLIENT_META,
+      );
+      const record = await createClinicalRecord(
+        clinicA.scope,
+        doctorOfA,
+        {
+          encounterId,
+          vitalSigns: { ...vitalSigns, triageId: triage.id },
+          specialtyPayload: { specialty: "CLINICA_GERAL", schemaVersion: 1 },
+        },
+        CLIENT_META,
+      );
+      await signClinicalRecord(clinicA.scope, doctorOfA, record.id, CLIENT_META);
+      return record.id;
+    }
+
+    const unchanged = await signWithTriage(triageVitals);
+    expect(await measurementsOf(unchanged)).toEqual([]);
+
+    const oneChanged = await signWithTriage({ ...triageVitals, heartRate: 76 });
+    expect((await measurementsOf(oneChanged)).map((row) => [row.code, row.value, row.source])).toEqual([
+      ["HEART_RATE", 76, "CONSULTATION"],
+    ]);
   });
 
   it("keeps the measurements of clinic A invisible to clinic B", async () => {

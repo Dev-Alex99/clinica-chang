@@ -28,6 +28,7 @@ const inProgressEncounter = {
   patientAgeLabel: "36 anos",
   appointmentType: "WALK_IN",
   receptionNote: null,
+  triage: { recorded: false, chiefComplaintPreview: null, flags: [] },
   professionalId: PROFESSIONAL_ID,
   professionalName: "Dr. João Chang",
   specialtyId: "0193a1b2-0000-7000-8000-000000000015",
@@ -57,7 +58,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 describe("DoctorQueueClient", () => {
-  it("shows each waiting patient's visit type, age and reception note", async () => {
+  it("shows each waiting patient's visit type, age, reception note and reception triage", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn<typeof fetch>(async () =>
@@ -70,6 +71,7 @@ describe("DoctorQueueClient", () => {
               patientAgeLabel: "42 anos",
               appointmentType: "FOLLOW_UP",
               receptionNote: "Trouxe os exames de sangue.",
+              triage: { recorded: true, chiefComplaintPreview: "Febre há 2 dias", flags: ["FEVER", "SPO2_LOW"] },
               status: "WAITING",
               calledAt: null,
               startedAt: null,
@@ -87,6 +89,10 @@ describe("DoctorQueueClient", () => {
     within(row).getByText("Retorno");
     within(row).getByText("42 anos");
     within(row).getByText("Trouxe os exames de sangue.");
+    within(row).getByText("Triagem ✓");
+    within(row).getByText("Febre há 2 dias");
+    within(row).getByText("Febre");
+    within(row).getByText("SpO₂ baixa");
   });
 
   it("explains that the prontuário must be signed and links to it when finishing is refused", async () => {

@@ -9,7 +9,16 @@ const ALLERGIES_URL = `/api/v1/patients/${PATIENT_ID}/allergies`;
 const CONDITIONS_URL = `/api/v1/patients/${PATIENT_ID}/conditions`;
 
 const summaryWithHistory = patientSummary({
-  visit: { appointmentType: "FOLLOW_UP", receptionNote: "Trouxe os exames de sangue." },
+  visit: {
+    appointmentType: "FOLLOW_UP",
+    receptionNote: "Trouxe os exames de sangue.",
+    triage: {
+      chiefComplaint: "Cefaleia há 3 dias",
+      recordedAt: "2026-12-10T12:12:00.000Z",
+      recordedByName: "Maria Souza",
+      flags: ["BP_HIGH"],
+    },
+  },
   medical: {
     lastVisit: {
       date: "2026-11-20T14:30:00.000Z",
@@ -83,6 +92,8 @@ describe("EncounterHeader with the patient summary", () => {
     const header = screen.getByRole("banner");
     within(header).getByText("Retorno");
     within(header).getByText("Trouxe os exames de sangue.");
+    within(header).getByText("Motivo (triagem): Cefaleia há 3 dias");
+    within(header).getByText("PA elevada");
     within(summary).getByText(/20\/11\/2026 · Clínica Geral · Dr\. João Chang · I10/);
     within(summary).getByText("Losartana 50 mg · 1 comprimido · 1x ao dia");
     within(summary).getByText("2 aguardando resultado · 1 para revisar");

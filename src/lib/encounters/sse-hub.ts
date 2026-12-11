@@ -13,6 +13,8 @@ export const QUEUE_EVENT_TYPES = [
   "ENCOUNTER_CREATED",
   "ENCOUNTER_UPDATED",
   "ENCOUNTER_REASSIGNED",
+  // Reception saved a pre-triage: ids only, the rows refetch (spec 03, D3).
+  "TRIAGE_RECORDED",
 ] as const;
 
 export type QueueEventType = (typeof QUEUE_EVENT_TYPES)[number];

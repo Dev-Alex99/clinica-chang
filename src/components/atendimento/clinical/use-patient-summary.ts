@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { APPOINTMENT_TYPES, BIOLOGICAL_SEXES, EXAM_ORDER_STATUSES } from "@/db/schema/enums";
+import { visitTriageSchema } from "@/components/shared/triage/triage-api";
 import { apiFetch } from "@/lib/client/api-fetch";
 import { VITAL_SIGN_CODES, VITAL_SIGN_SOURCES } from "@/lib/clinical/vital-sign-codes";
 
@@ -16,7 +17,11 @@ export const patientSummaryResponseSchema = z.object({
       biologicalSex: z.enum(BIOLOGICAL_SEXES),
     }),
     visit: z
-      .object({ appointmentType: z.enum(APPOINTMENT_TYPES), receptionNote: z.string().nullable() })
+      .object({
+        appointmentType: z.enum(APPOINTMENT_TYPES),
+        receptionNote: z.string().nullable(),
+        triage: visitTriageSchema,
+      })
       .nullable(),
     medical: z
       .object({

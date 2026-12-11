@@ -33,6 +33,8 @@ const catalogResponseSchema = z.object({
 
 export interface RecepcaoWorkspaceProps {
   readonly initialCatalog: ClinicCatalogDto;
+  /** Whether this user may record pre-triage from the queue (clinic setting, spec 03 D3). */
+  readonly canRecordTriage: boolean;
 }
 
 const TABS: readonly { readonly id: RecepcaoTab; readonly label: string }[] = [
@@ -41,7 +43,7 @@ const TABS: readonly { readonly id: RecepcaoTab; readonly label: string }[] = [
   { id: "patients", label: "Pacientes" },
 ];
 
-export function RecepcaoWorkspace({ initialCatalog }: RecepcaoWorkspaceProps) {
+export function RecepcaoWorkspace({ initialCatalog, canRecordTriage }: RecepcaoWorkspaceProps) {
   const [activeTab, setActiveTab] = useState<RecepcaoTab>("queue");
   const [catalog, setCatalog] = useState<ClinicCatalogDto>(initialCatalog);
   const [queueRefreshSignal, setQueueRefreshSignal] = useState(0);
@@ -112,7 +114,7 @@ export function RecepcaoWorkspace({ initialCatalog }: RecepcaoWorkspaceProps) {
 
       <div>
         {activeTab === "queue" && (
-          <QueueBoard catalog={catalog} refreshSignal={queueRefreshSignal} />
+          <QueueBoard catalog={catalog} refreshSignal={queueRefreshSignal} canRecordTriage={canRecordTriage} />
         )}
         {activeTab === "agenda" && (
           <AgendaPanel

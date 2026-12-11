@@ -11,6 +11,7 @@ import { clinicalRecords } from "./clinical";
 import { patients } from "./patients";
 import { encounters } from "./scheduling";
 import { tenantColumn } from "./tenancy";
+import { encounterTriages } from "./triage";
 
 export const vitalSignCodeEnum = pgEnum("vital_sign_code", VITAL_SIGN_CODES);
 export const vitalSignSourceEnum = pgEnum("vital_sign_source", VITAL_SIGN_SOURCES);
@@ -37,8 +38,10 @@ export const vitalSignMeasurements = pgTable(
     clinicId: tenantColumn(),
     patientId: uuid("patient_id").notNull(),
     encounterId: uuid("encounter_id").notNull(),
-    /** Required until ticket 07 adds `triage_id` and an "exactly one of the two" CHECK. */
-    clinicalRecordId: uuid("clinical_record_id").notNull(),
+    /** The reception triage that measured it (`source = TRIAGE`); exactly one of this and `clinical_record_id`. */
+    triageId: uuid("triage_id"),
+    /** The prontuário whose signature wrote it (`source = CONSULTATION`). */
+    clinicalRecordId: uuid("clinical_record_id"),
     code: vitalSignCodeEnum("code").notNull(),
     value: numeric("value", { precision: 7, scale: 2, mode: "number" }).notNull(),
     unit: varchar("unit", { length: 20 }).notNull(),
@@ -68,13 +71,23 @@ export const vitalSignMeasurements = pgTable(
       foreignColumns: [clinicalRecords.clinicId, clinicalRecords.id],
     }),
     foreignKey({
+      name: "fk_vital_sign_measurements_triage_id",
+      columns: [table.clinicId, table.triageId],
+      foreignColumns: [encounterTriages.clinicId, encounterTriages.id],
+    }),
+    foreignKey({
       name: "fk_vital_sign_measurements_supersedes_id",
       columns: [table.clinicId, table.supersedesId],
       foreignColumns: [table.clinicId, table.id],
     }),
     check("chk_vital_sign_measurements_value_range", VALUE_RANGE_CHECK),
+    check(
+      "chk_vital_sign_measurements_one_origin",
+      sql`num_nonnulls(${table.triageId}, ${table.clinicalRecordId}) = 1`,
+    ),
     index("idx_vital_sign_measurements_patient_code").on(table.patientId, table.code, table.measuredAt),
     index("idx_vital_sign_measurements_clinical_record").on(table.clinicalRecordId),
+    index("idx_vital_sign_measurements_triage").on(table.clinicId, table.triageId),
   ],
 );
 

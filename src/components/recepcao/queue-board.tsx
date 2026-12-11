@@ -46,11 +46,15 @@ import { useQueueStream } from "@/lib/client/use-queue-stream";
 import { ModalDialog } from "@/components/shared/modal-dialog";
 import { ConnectionNotice } from "@/components/shared/connection-notice";
 import { QueueVisitFacts } from "@/components/shared/queue-visit-facts";
+import { ChevronIcon, CloseIcon, DocumentIcon, PrinterIcon, WhatsAppIcon } from "./queue-board-icons";
+import { TriageRowButton, useReceptionTriage } from "./reception-triage";
 import { useLatestRequest } from "@/lib/client/use-latest-request";
 
 export interface QueueBoardProps {
   readonly catalog: ClinicCatalogDto;
   readonly refreshSignal?: number;
+  /** Reception may record pre-triage (clinic setting, spec 03 D3). */
+  readonly canRecordTriage?: boolean;
 }
 
 interface ReassignDraft {
@@ -109,23 +113,6 @@ const documentShareResponseSchema = z.object({
   }),
 });
 
-function WhatsAppIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="h-3.5 w-3.5"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
-    </svg>
-  );
-}
-
 function getWaitTimeBadgeClasses(minutes: number): string {
   if (minutes >= 30) {
     return "bg-red-50 text-red-800 border-red-200";
@@ -136,81 +123,7 @@ function getWaitTimeBadgeClasses(minutes: number): string {
   return "bg-emerald-50 text-emerald-800 border-emerald-200";
 }
 
-function CloseIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="h-4 w-4"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M18 6 6 18" />
-      <path d="m6 6 12 12" />
-    </svg>
-  );
-}
-
-function DocumentIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="h-3.5 w-3.5"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-      <polyline points="14 2 14 8 20 8" />
-      <line x1="16" y1="13" x2="8" y2="13" />
-      <line x1="16" y1="17" x2="8" y2="17" />
-    </svg>
-  );
-}
-
-function PrinterIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="h-3.5 w-3.5"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <polyline points="6 9 6 2 18 2 18 9" />
-      <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
-      <rect x="6" y="14" width="12" height="8" />
-    </svg>
-  );
-}
-
-function ChevronIcon({ expanded }: { readonly expanded: boolean }) {
-  return (
-    <svg
-      aria-hidden="true"
-      className={`h-4 w-4 transition-transform ${expanded ? "rotate-180" : ""}`}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <polyline points="6 9 12 15 18 9" />
-    </svg>
-  );
-}
-
-export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
+export function QueueBoard({ catalog, refreshSignal = 0, canRecordTriage = false }: QueueBoardProps) {
   const clinicName = useActiveClinicName();
   const [encounters, setEncounters] = useState<EncounterQueueItemDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -312,6 +225,11 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
       }
     }
   }, [beginQueueRequest]);
+
+  const triage = useReceptionTriage(canRecordTriage, (name) => {
+    setBanner({ tone: "success", text: `Triagem de ${name} salva.` });
+    void fetchEncounters(true);
+  });
 
   const fetchPendingReferrals = useCallback(async () => {
     try {
@@ -1043,6 +961,9 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
     return (
       <article
         key={encounter.id}
+        tabIndex={0}
+        aria-label={`${encounter.queueNumber} ${encounter.patientDisplayName}`}
+        onKeyDown={triage.rowKeyDown(encounter)}
         className="rounded-xl border border-[#C3E7EC]/80 bg-white p-3 shadow-xs transition-shadow hover:shadow-sm"
       >
         {/* Line 1: Queue # + Patient Name + Wait Badge */}
@@ -1088,6 +1009,9 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
         {/* Line 3: Compact inline action strip */}
         {canModify && !isReassigningThis && (
           <div className="mt-2.5 flex items-center gap-1.5 border-t border-slate-100 pt-2">
+            {triage.offers(encounter) && (
+              <TriageRowButton encounter={encounter} disabled={isBusy} onOpen={() => triage.open(encounter)} />
+            )}
             <button
               type="button"
               disabled={isBusy}
@@ -1968,6 +1892,7 @@ export function QueueBoard({ catalog, refreshSignal = 0 }: QueueBoardProps) {
           }}
         />
       )}
+      {triage.dialog}
     </section>
   );
 }

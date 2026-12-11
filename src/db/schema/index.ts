@@ -13,4 +13,5 @@ export * from "./rate-limit";
 export * from "./allergy-reports";
 export * from "./tv-pairing";
 export * from "./invitations";
+export * from "./triage";
 export * from "./vital-signs";

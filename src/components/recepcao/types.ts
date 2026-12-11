@@ -21,6 +21,7 @@ import type {
   RaceColor,
 } from "@/db/schema/enums";
 import { stripNonDigits } from "@/lib/validators/br";
+import { queueTriageSchema } from "@/components/shared/triage/triage-api";
 
 export const CLINIC_TIMEZONE = "America/Bahia";
 export const BAHIA_UTC_OFFSET = "-03:00";
@@ -180,6 +181,7 @@ export const encounterQueueItemSchema = z.object({
   patientAgeLabel: z.string(),
   appointmentType: z.enum(APPOINTMENT_TYPES),
   receptionNote: z.string().nullable(),
+  triage: queueTriageSchema,
   professionalId: z.string(),
   professionalName: z.string(),
   specialtyId: z.string(),

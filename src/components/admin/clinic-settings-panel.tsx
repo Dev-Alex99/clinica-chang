@@ -23,13 +23,14 @@ const clinicSettingsSchema = z.object({
   phone: z.string().nullable(),
   email: z.string().nullable(),
   verificationPrefix: z.string(),
+  receptionPreTriageEnabled: z.boolean(),
   updatedAt: z.string(),
 });
 
 const clinicSettingsResponseSchema = z.object({ settings: clinicSettingsSchema });
 
 type ClinicSettingsDto = z.infer<typeof clinicSettingsSchema>;
-type FormField = Exclude<keyof ClinicSettingsDto, "clinicId" | "updatedAt">;
+type FormField = Exclude<keyof ClinicSettingsDto, "clinicId" | "updatedAt" | "receptionPreTriageEnabled">;
 type FormValues = Record<FormField, string>;
 
 const EMPTY_FORM: FormValues = {
@@ -128,6 +129,7 @@ export function ClinicSettingsPanel({ refreshKey, onSaved }: ClinicSettingsPanel
   const idPrefix = useId();
   const [settings, setSettings] = useState<ClinicSettingsDto | null>(null);
   const [values, setValues] = useState<FormValues>(EMPTY_FORM);
+  const [receptionPreTriageEnabled, setReceptionPreTriageEnabled] = useState(true);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isExpanded, setIsExpanded] = useState(true);
@@ -139,6 +141,7 @@ export function ClinicSettingsPanel({ refreshKey, onSaved }: ClinicSettingsPanel
   const applySettings = useCallback((next: ClinicSettingsDto) => {
     setSettings(next);
     setValues(toFormValues(next));
+    setReceptionPreTriageEnabled(next.receptionPreTriageEnabled);
   }, []);
 
   const load = useCallback(async () => {
@@ -178,7 +181,7 @@ export function ClinicSettingsPanel({ refreshKey, onSaved }: ClinicSettingsPanel
         method: "PATCH",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(toRequestBody(values)),
+        body: JSON.stringify({ ...toRequestBody(values), receptionPreTriageEnabled }),
       });
       const json: unknown = await response.json();
       if (!response.ok) {
@@ -299,6 +302,22 @@ export function ClinicSettingsPanel({ refreshKey, onSaved }: ClinicSettingsPanel
                     </div>
                   );
                 })}
+              </div>
+
+              <div className="rounded-lg border border-slate-200 px-3 py-2">
+                <label className="flex items-start gap-2 text-xs font-semibold text-[#263547]">
+                  <input
+                    type="checkbox"
+                    checked={receptionPreTriageEnabled}
+                    onChange={(event) => setReceptionPreTriageEnabled(event.target.checked)}
+                    aria-describedby={`${idPrefix}-pre-triage-hint`}
+                    className="mt-0.5 h-4 w-4 accent-[#1E7A84]"
+                  />
+                  A recepção registra a triagem (motivo e sinais vitais)
+                </label>
+                <p id={`${idPrefix}-pre-triage-hint`} className="mt-1 pl-6 text-[11px] text-slate-500">
+                  O médico sempre pode registrar a triagem. Não se aplica a atendimentos de Psicologia.
+                </p>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">

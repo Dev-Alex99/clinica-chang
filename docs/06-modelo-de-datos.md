@@ -85,6 +85,7 @@ Una fila por clínica de la plataforma. Tabla global (sin `clinic_id`); su propi
 | `verification_prefix` | `VARCHAR(4)` | `UNIQUE NOT NULL`, `^[A-Z]{2,4}$` | Prefijo de los códigos de verificación (`CC` para la nº 1) |
 | `status` | `clinic_status` | `NOT NULL DEFAULT 'ACTIVE'` | `ACTIVE` o `SUSPENDED` |
 | `timezone` | `VARCHAR(64)` | `NOT NULL DEFAULT 'America/Bahia'` | Reservado; la lógica sigue usando `APP_TIMEZONE` |
+| `reception_pre_triage_enabled` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | La recepción puede registrar la pré-triagem (spec 03, D3). Se cambia en Configurações; la RBAC lo lee como `preTriageEnabledForReception` |
 | `created_at` / `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Auditoría temporal |
 
 #### Columna `clinic_id` en las tablas de clínica
@@ -462,7 +463,8 @@ Sinais vitais como mediciones codificadas (spec 03, D2; ver [ADR 0002](./adr/000
 | `clinic_id` | `UUID` | `NOT NULL DEFAULT app_current_clinic_id() FK -> clinics(id)` | Clínica |
 | `patient_id` | `UUID` | `NOT NULL`, `FK (clinic_id, patient_id) -> patients` | Paciente |
 | `encounter_id` | `UUID` | `NOT NULL`, `FK (clinic_id, encounter_id) -> encounters` | Atendimento en que se midió |
-| `clinical_record_id` | `UUID` | `NOT NULL`, `FK (clinic_id, clinical_record_id) -> clinical_records` | Prontuário firmado de origen. El ticket 07 añade `triage_id` y cambia la regla a "exactamente uno de los dos" |
+| `triage_id` | `UUID` | `NULL`, `FK (clinic_id, triage_id) -> encounter_triages` | Triaje de origen (`source = TRIAGE`) |
+| `clinical_record_id` | `UUID` | `NULL`, `FK (clinic_id, clinical_record_id) -> clinical_records` | Prontuário firmado de origen (`source = CONSULTATION`). `CHECK chk_vital_sign_measurements_one_origin`: exactamente uno de `triage_id` y `clinical_record_id` |
 | `code` | `vital_sign_code` | `NOT NULL` | `BP_SYSTOLIC` (LOINC 8480-6, `mm[Hg]`), `BP_DIASTOLIC` (8462-4, `mm[Hg]`), `HEART_RATE` (8867-4, `/min`), `RESPIRATORY_RATE` (9279-1, `/min`), `TEMPERATURE` (8310-5, `Cel`), `SPO2` (59408-5, `%`), `WEIGHT` (29463-7, `kg`), `HEIGHT` (8302-2, `cm`), `CAPILLARY_GLUCOSE` (32016-8, `mg/dL`), `HEAD_CIRCUMFERENCE` (9843-4, `cm`) |
 | `value` | `NUMERIC(7,2)` | `NOT NULL`, `CHECK` de rango por código | Valor medido. Los rangos son los del Zod (`VITAL_SIGN_DEFINITIONS`) |
 | `unit` | `VARCHAR(20)` | `NOT NULL` | Unidad UCUM del código |
@@ -472,10 +474,27 @@ Sinais vitais como mediciones codificadas (spec 03, D2; ver [ADR 0002](./adr/000
 | `supersedes_id` | `UUID` | `NULL`, `FK (clinic_id, supersedes_id) -> vital_sign_measurements` | Fila que esta corrige |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Fecha de registro |
 
-- **Origen**: `signClinicalRecord` escribe filas `CONSULTATION` desde `vital_signs` en la transacción de la firma; un borrador no crea filas. La migración que crea la tabla rellenó, solo con `INSERT`, las de los prontuários ya firmados (`vital_signs`, o `specialty_payload.vitals` de Clínica Geral cuando `vital_signs` es nulo), sin tocar ningún registro firmado.
+- **Origen**: la triaje escribe filas `TRIAGE` al guardarse. `signClinicalRecord` escribe filas `CONSULTATION` desde `vital_signs` en la transacción de la firma; un borrador no crea filas. Si el médico incorporó la triaje ("Usar no prontuário", que guarda `vital_signs.triageId`), la firma no escribe fila para los valores que no cambió. La migración que crea la tabla rellenó, solo con `INSERT`, las de los prontuários ya firmados (`vital_signs`, o `specialty_payload.vitals` de Clínica Geral cuando `vital_signs` es nulo), sin tocar ningún registro firmado.
 - **Inmutabilidad**: triggers `trg_vital_sign_measurements_append_only` y `trg_vital_sign_measurements_no_truncate`, y el rol de la aplicación solo tiene `SELECT, INSERT`. Una corrección es una fila nueva con `supersedes_id`; el valor vigente de un código es el último que nadie sustituyó.
 - **IMC**: no se guarda; se calcula al leer con el último peso y la última altura.
-- **Índices**: `(patient_id, code, measured_at)` y `(clinical_record_id)`.
+- **Índices**: `(patient_id, code, measured_at)`, `(clinical_record_id)` y `(clinic_id, triage_id)`.
+
+#### `encounter_triages`
+Pré-triagem de recepción (spec 03, D3): una por atendimento, con el motivo de la consulta. Sus sinais vitais viven en `vital_sign_measurements` (`source = TRIAGE`). Tabla de clínica (`tenantColumn()`, `enable_tenant_isolation`).
+
+| Columna | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id` | `UUID` | `PK` (UUIDv7) | Identificador único; `UNIQUE (clinic_id, id)` |
+| `clinic_id` | `UUID` | `NOT NULL DEFAULT app_current_clinic_id() FK -> clinics(id)` | Clínica |
+| `encounter_id` | `UUID` | `NOT NULL`, `FK (clinic_id, encounter_id) -> encounters`, `UNIQUE (clinic_id, encounter_id)` | Atendimento (uno por triaje) |
+| `patient_id` | `UUID` | `NOT NULL`, `FK (clinic_id, patient_id) -> patients` | Paciente |
+| `chief_complaint` | `VARCHAR(500)` | `NOT NULL`, `CHECK` de 1 a 500 caracteres sin espacios extremos | "Motivo da consulta (relato na recepção)" |
+| `recorded_by_user_id` | `UUID` | `NOT NULL FK -> users(id)` | Quien la registró |
+| `recorded_at` / `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Registro y última edición |
+| `locked_at` | `TIMESTAMPTZ` | `NULL` | Lo fija `transitionEncounter` al pasar a `IN_PROGRESS`, en la misma transacción |
+
+- **Bloqueo**: editable solo con el atendimento `WAITING` o `CALLED` (el servicio responde `409 TRIAGE_LOCKED` después). El trigger `trg_encounter_triages_locked` rechaza todo `UPDATE` con `locked_at` fijado y todo `DELETE`, también al propietario. El rol de la app tiene `SELECT, INSERT, UPDATE`.
+- **Valores**: nunca se editan; una corrección es una medición nueva con `supersedes_id`.
 - **Generalización**: la spec 04 la convertirá en `observations` solo con cambios de metadatos (catálogo de códigos, `value_text`, rango de referencia, `exam_order_id`).
 
 ---
