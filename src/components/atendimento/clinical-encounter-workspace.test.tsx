@@ -210,7 +210,7 @@ describe("ClinicalEncounterWorkspace", () => {
 
   it("signs and finishes in one request with \"Assinar e finalizar\", calling nobody", async () => {
     const closes = fakeCloseApi(() =>
-      jsonResponse({ data: { encounter: { id: ENCOUNTER_ID, status: "FINISHED", version: 4 }, nextCalled: null } }),
+      jsonResponse({ data: { encounter: { id: ENCOUNTER_ID, status: "FINISHED", version: 4 }, nextCalled: null, callNextFailed: false } }),
     );
 
     renderInClinic(<ClinicalEncounterWorkspace encounter={encounter} />);

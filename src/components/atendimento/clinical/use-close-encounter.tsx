@@ -19,8 +19,13 @@ export const closeEncounterResponseSchema = z.object({
     nextCalled: z
       .object({ encounterId: z.string(), queueNumber: z.string(), patientDisplayName: z.string() })
       .nullable(),
+    callNextFailed: z.boolean(),
   }),
 });
+
+/** Review I9: the close committed, only the call of the next patient failed. */
+export const CALL_NEXT_FAILED_MESSAGE =
+  "Prontuário assinado e atendimento finalizado, mas não foi possível chamar o próximo paciente. Chame-o pela fila.";
 
 export type CloseEncounterResultDto = z.infer<typeof closeEncounterResponseSchema>["data"];
 
@@ -136,6 +141,12 @@ export function useCloseEncounter(options: UseCloseEncounterOptions): {
       const parsed = closeEncounterResponseSchema.safeParse(json);
       if (!parsed.success) {
         options.onError(UNEXPECTED_RESPONSE_MESSAGE);
+        return;
+      }
+      if (parsed.data.data.callNextFailed) {
+        // Stay on the signed encounter instead of going home as if nobody were waiting.
+        options.onClosed(parsed.data.data, false);
+        options.onError(CALL_NEXT_FAILED_MESSAGE);
         return;
       }
       options.onClosed(parsed.data.data, dialog.callNext);

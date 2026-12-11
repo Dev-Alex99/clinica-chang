@@ -102,4 +102,54 @@ describe("closeEncounter is one transaction (spec 03, D10, ticket 16)", () => {
         .where(and(eq(auditLogs.patientId, consult.graph.patientId), eq(auditLogs.action, "CLINICAL_RECORD_SIGNED"))),
     ).toEqual([]);
   });
+
+  it("reports a failed call of the next patient as such, after the close committed (review I9)", async () => {
+    const consult = await consultInProgress(clinic, CLIENT_META);
+    const waiting = await waitingPatient(clinic, databases, consult.graph);
+    const db = databases.owner;
+
+    // Calling the next patient fails at the database, after the close's transaction committed.
+    const failure = `fail_call_next_${randomBytes(5).toString("hex")}`;
+    await db.execute(
+      sql.raw(
+        `CREATE FUNCTION ${failure}() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN
+           IF NEW.id = '${waiting}'::uuid AND NEW.status = 'CALLED' THEN
+             RAISE EXCEPTION 'simulated failure while calling the next patient';
+           END IF;
+           RETURN NEW;
+         END $$`,
+      ),
+    );
+    await db.execute(sql.raw(`CREATE TRIGGER ${failure} BEFORE UPDATE ON encounters FOR EACH ROW EXECUTE FUNCTION ${failure}()`));
+
+    let result: Awaited<ReturnType<typeof closeEncounter>>;
+    try {
+      result = await closeEncounter(
+        clinic.scope,
+        consult.doctor,
+        consult.graph.encounterId,
+        {
+          recordExpectedUpdatedAt: consult.recordUpdatedAt,
+          encounterVersion: consult.encounterVersion,
+          followUp: null,
+          promotePrimaryCid: false,
+          callNext: true,
+        },
+        CLIENT_META,
+      );
+    } finally {
+      await db.execute(sql.raw(`DROP TRIGGER ${failure} ON encounters`));
+      await db.execute(sql.raw(`DROP FUNCTION ${failure}()`));
+    }
+
+    expect(result).toMatchObject({ encounter: { status: "FINISHED" }, nextCalled: null, callNextFailed: true });
+    const [record] = await db
+      .select({ status: clinicalRecords.status })
+      .from(clinicalRecords)
+      .where(eq(clinicalRecords.id, consult.graph.clinicalRecordId));
+    expect(record?.status).toBe("SIGNED");
+    const [next] = await db.select({ status: encounters.status }).from(encounters).where(eq(encounters.id, waiting));
+    expect(next?.status).toBe("WAITING");
+  });
 });

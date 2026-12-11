@@ -1,5 +1,6 @@
 import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { z } from "zod";
+import { logger } from "@/lib/logger";
 import { lockEncounter, lockProfessionalQueue } from "@/db/row-locks";
 import { clinicalRecords, encounters, patients, specialties } from "@/db/schema";
 import type { TenantScope, TenantTx } from "@/db/tenant-scope";
@@ -50,6 +51,11 @@ export interface CalledPatient {
 export interface CloseEncounterResult {
   readonly encounter: { readonly id: string; readonly status: "FINISHED"; readonly version: number };
   readonly nextCalled: CalledPatient | null;
+  /**
+   * The close committed but calling the next patient failed (review I9): the client must not
+   * report "nobody waiting", only that the record is signed and the next call has to be repeated.
+   */
+  readonly callNextFailed: boolean;
 }
 
 const encounterIdSchema = z.string().uuid();
@@ -270,6 +276,19 @@ export async function closeEncounter(
   const input = closeEncounterInputSchema.parse(rawInput);
 
   const encounter = await scope.run((tx) => closeInTx(tx, actor, professionalId, encounterId, input, clientMeta));
-  const nextCalled = input.callNext ? await callNextWaiting(scope, actor, clientMeta) : null;
-  return { encounter, nextCalled };
+  if (!input.callNext) {
+    return { encounter, nextCalled: null, callNextFailed: false };
+  }
+  try {
+    return { encounter, nextCalled: await callNextWaiting(scope, actor, clientMeta), callNextFailed: false };
+  } catch (error: unknown) {
+    // The record is already signed and the encounter finished: answering 500 would tell the doctor
+    // the close failed. Report the close, and the failed call apart; no PII in the log.
+    logger.error("Calling the next patient failed after the encounter was closed", {
+      route: "closeEncounter",
+      actorId: actor.userId,
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+    return { encounter, nextCalled: null, callNextFailed: true };
+  }
 }

@@ -44,7 +44,11 @@ function issuedPrescription() {
 
 /** The workspace API plus the close endpoint; returns the bodies the close received. */
 function fakeApi(
-  options: { readonly activeProblemCodes?: readonly string[]; readonly copyForward?: CopyForwardProvenance } = {},
+  options: {
+    readonly activeProblemCodes?: readonly string[];
+    readonly copyForward?: CopyForwardProvenance;
+    readonly callNextFailed?: boolean;
+  } = {},
 ): unknown[] {
   const closes: unknown[] = [];
   const record = { ...serverDraftRecord(), copyForward: options.copyForward ?? null };
@@ -75,7 +79,11 @@ function fakeApi(
         return jsonResponse({
           data: {
             encounter: { id: ENCOUNTER_ID, status: "FINISHED", version: 4 },
-            nextCalled: { encounterId: NEXT_ENCOUNTER_ID, queueNumber: "N004", patientDisplayName: "João Souza" },
+            nextCalled:
+              options.callNextFailed === true
+                ? null
+                : { encounterId: NEXT_ENCOUNTER_ID, queueNumber: "N004", patientDisplayName: "João Souza" },
+            callNextFailed: options.callNextFailed === true,
           },
         });
       }
@@ -115,6 +123,21 @@ describe("Assinar, finalizar e chamar próximo (spec 03, D10)", () => {
         callNext: true,
       },
     ]);
+  });
+
+  it("stays on the signed encounter and says so when the next patient could not be called (review I9)", async () => {
+    router.push.mockClear();
+    fakeApi({ callNextFailed: true });
+    const user = await openWorkspace();
+
+    await user.click(screen.getByRole("button", { name: "Assinar, finalizar e chamar próximo" }));
+    const dialog = await screen.findByRole("dialog", { name: "Assinar, finalizar e chamar próximo" });
+    await user.click(within(dialog).getByRole("button", { name: "Assinar, finalizar e chamar próximo" }));
+
+    await screen.findByText(
+      "Prontuário assinado e atendimento finalizado, mas não foi possível chamar o próximo paciente. Chame-o pela fila.",
+    );
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it("proposes the specialty's 60-day return when the prontuário names none, and sends it to the reception", async () => {
