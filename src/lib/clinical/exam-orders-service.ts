@@ -23,6 +23,7 @@ import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import { patientIdParamSchema } from "@/lib/patients/patient-schemas";
 import { PatientNotFoundError } from "@/lib/patients/patient-service";
+import { assertChartAccess, chartAccessAuditMetadata } from "./chart-access";
 import { ClinicalValidationError } from "./clinical-service";
 
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -243,6 +244,8 @@ export async function listExamOrders(
     if (patient === undefined) {
       throw new PatientNotFoundError(parsed.patientId);
     }
+    // A doctor needs chart access (spec 03, D5); reception keeps its redacted, attach-only view.
+    const access = clinicalAccess ? await assertChartAccess(tx, actor, parsed.patientId) : null;
 
     const conditions = [eq(examOrders.patientId, parsed.patientId)];
 
@@ -282,6 +285,7 @@ export async function listExamOrders(
         resultCount: rows.length,
         statusFilter: parsed.status ?? null,
         restrictedView: receptionOnly,
+        ...chartAccessAuditMetadata(access),
       },
     });
 

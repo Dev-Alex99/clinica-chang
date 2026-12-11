@@ -4,7 +4,9 @@ import { ZodError } from "zod";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
+import { ChartAccessReasonRequiredError } from "@/lib/clinical/chart-access";
 import { logger } from "@/lib/logger";
+import { PatientNotFoundError } from "@/lib/patients/patient-service";
 import {
   createPsychologyRecordSchema,
   psychologyPatientIdParamSchema,
@@ -56,6 +58,8 @@ function handlePsychologyRouteError(
 
   if (
     error instanceof PsychologyRecordNotFoundError ||
+    error instanceof ChartAccessReasonRequiredError ||
+    error instanceof PatientNotFoundError ||
     error instanceof PsychologyEncounterNotFoundError ||
     error instanceof PsychologyRecordImmutableError ||
     error instanceof PsychologyRecordConflictError

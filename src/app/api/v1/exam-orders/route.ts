@@ -4,6 +4,7 @@ import { ZodError } from "zod";
 import { requireTenantContext } from "@/lib/auth/tenant-context";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import { extractRequestClientMetadata } from "@/lib/auth/session";
+import { ChartAccessReasonRequiredError } from "@/lib/clinical/chart-access";
 import { ClinicalValidationError } from "@/lib/clinical/clinical-service";
 import {
   createExamOrder,
@@ -53,6 +54,7 @@ function handleExamOrdersRouteError(
 
   if (
     error instanceof PatientNotFoundError ||
+    error instanceof ChartAccessReasonRequiredError ||
     error instanceof ExamOrderNotFoundError ||
     error instanceof ClinicalValidationError
   ) {

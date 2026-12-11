@@ -26,3 +26,27 @@ export function secretaryActor(userId: string): AuthActor {
     councilNumber: null,
   };
 }
+
+/** A psychologist with an active CRP, acting through the professional profile of one clinic. */
+export function psychologistActor(fixture: { readonly userId: string; readonly professionalId: string }): AuthActor {
+  return {
+    userId: fixture.userId,
+    roles: ["PSYCHOLOGIST"],
+    activeRole: "PSYCHOLOGIST",
+    isActive: true,
+    professionalId: fixture.professionalId,
+    councilType: "CRP",
+    councilNumber: "06/123456",
+    councilActive: true,
+  };
+}
+
+/** Clinic administration without a professional profile. */
+export function adminActor(userId: string): AuthActor {
+  return { ...secretaryActor(userId), roles: ["ADMIN"], activeRole: "ADMIN" };
+}
+
+/** An administrator who also practises with an active CRM. */
+export function adminDoctorActor(fixture: { readonly userId: string; readonly professionalId: string }): AuthActor {
+  return { ...doctorActor(fixture), roles: ["ADMIN", "DOCTOR"], activeRole: "DOCTOR" };
+}

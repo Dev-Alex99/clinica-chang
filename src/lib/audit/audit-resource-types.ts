@@ -30,6 +30,7 @@ export const AUDIT_RESOURCE_TYPES = {
   patient_allergy_report: "Alergia relatada pelo paciente",
   patient_condition: "Problema de saúde",
   vital_sign_measurement: "Sinal vital",
+  chart_access_grant: "Acesso ao prontuário",
   patient_medication: "Medicamento em uso",
   exam_order: "Exame solicitado",
   clinical_templates: "Modelos clínicos",
