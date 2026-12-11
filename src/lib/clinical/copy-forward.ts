@@ -33,6 +33,7 @@ export const SPECIALTY_COPY_FORWARD_SECTIONS: Readonly<Record<MedicalFormKey, re
   CLINICA_GERAL: ["physicalExam"],
   ALERGOLOGIA: ["triggers", "immunotherapyProtocol", "anaphylaxisActionPlan"],
   ULTRASSONOGRAFIA: ["examType", "equipment", "probe"],
+  GINECOLOGIA_OBSTETRICIA: ["physicalExam"],
 };
 
 export const COPY_FORWARD_SECTION_LABELS: Readonly<Record<CopyForwardSectionKey, string>> = {

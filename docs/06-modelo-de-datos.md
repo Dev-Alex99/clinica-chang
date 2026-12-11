@@ -144,7 +144,7 @@ Catálogo extensible de especialidades ofrecidas por la clínica.
 | `code` | `VARCHAR(40)` | `UNIQUE NOT NULL` | Slug técnico: `GENERAL_MEDICINE`, `PSYCHOLOGY`, `ALLERGY_IMMUNOLOGY`, `ULTRASOUND` |
 | `name_pt` | `TEXT` | `NOT NULL` | Nombre en interfaz PT-BR (p. ej., *Clínica Geral*, *Psicologia*, *Alergologia e Imunologia*, *Ultrassonografia*) |
 | `record_domain` | `VARCHAR(20)` | `NOT NULL CHECK (record_domain IN ('MEDICAL','PSYCHOLOGY'))` | Define si el prontuário va a `clinical_records` o a `psychology_records` |
-| `payload_schema_key` | `VARCHAR(60)` | `NOT NULL DEFAULT 'general_medicine_v1'` | Formulario clínico de la especialidad y esquema Zod de `specialty_payload`. Mapeo cerrado: `general_medicine_v1` → Clínica Geral, `allergy_immunology_v1` → Alergologia, `ultrasound_v1` → Ultrassonografia (solo `MEDICAL`); `psychology_v1` (solo `PSYCHOLOGY`). Lo garantiza `chk_specialties_payload_schema_key`. Nunca se deduce del nombre. |
+| `payload_schema_key` | `VARCHAR(60)` | `NOT NULL DEFAULT 'general_medicine_v1'` | Formulario clínico de la especialidad y esquema Zod de `specialty_payload`. Mapeo cerrado: `general_medicine_v1` → Clínica Geral, `allergy_immunology_v1` → Alergologia, `ultrasound_v1` → Ultrassonografia, `gynecology_obstetrics_v1` → Ginecologia/Obstetrícia (solo `MEDICAL`); `psychology_v1` (solo `PSYCHOLOGY`). Lo garantiza `chk_specialties_payload_schema_key`. Nunca se deduce del nombre. |
 | `default_duration_min` | `SMALLINT` | `NOT NULL DEFAULT 30` | Duración estándar de la consulta en minutos |
 | `default_follow_up_days` | `SMALLINT` | `NULL`, `CHECK (default_follow_up_days BETWEEN 1 AND 3650)` | Retorno que propone "Assinar, finalizar e chamar próximo" cuando el prontuário no indica otro (spec 03, D10). `NULL`: no se propone retorno. Editable en Configurações → Especialidades. |
 | `is_active` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | Disponibilidad para agenda |
@@ -420,6 +420,24 @@ Prontuário médico estructurado (SOAP + `specialty_payload` JSONB) para especia
   ```
   `values` solo admite los campos de la definición (`src/lib/clinical/forms/definitions/general-medicine-v2.ts`); no tiene `vitals` (los sinais vitais están en `vital_signs`). Cada tipo de campo guarda: `quantity` un número, `coded` el código de la opción (o la lista, si es múltiple), `date` `AAAA-MM-DD`, `text` el texto recortado, `checklist` la lista de ids marcados, `repeatable` una lista de objetos con sus subcampos; `null` vacía un campo. Un campo que no se aplica a la edad o el sexo del paciente se rechaza con 422 si llega con valor.
 
+- **`gynecology_obstetrics_v1`** (Ginecologia/Obstetrícia sobre el motor, spec 04 D6; definición en `src/lib/clinical/forms/definitions/gynecology-obstetrics-v1.ts`):
+  ```json
+  {
+    "specialty": "GINECOLOGIA_OBSTETRICIA",
+    "schemaVersion": 1,
+    "values": {
+      "menarcheAge": 12, "cycleInterval": 28, "cycleRegularity": "REGULAR",
+      "gravida": 2, "para": 1, "abortions": 1, "cesareans": 0,
+      "contraceptiveMethod": "COPPER_IUD",
+      "lastCervicalScreeningDate": "2024-03-10", "lastCervicalScreeningResult": "NILM",
+      "lastMammographyDate": null, "lastMammographyBirads": null,
+      "lmp": "2026-11-20", "currentPregnancy": "NO",
+      "physicalExam": "Mamas sem alterações. Especular: colo epitelizado."
+    }
+  }
+  ```
+  Los antecedentes (menarca, ciclo, G/P/A/C, método contraceptivo, último preventivo y última mamografia con su resultado) son observaciones `HISTORY` (`GYN_*`, `OB_*`, con `effective_date_precision = DAY`): se precargan del último valor vigente al crear el prontuário y la firma solo escribe los que cambiaron. La DUM y la gestação atual no se proyectan; la IG y la DPP (Naegele) se muestran y nunca se guardan. Ningún campo se aplica a un paciente de sexo `MALE` (422 si llega con valor). El aviso de preventivo (25–64 años, cada 3 años) y mamografia (50–74 años, cada 2 años) vencidos se calcula en pantalla y queda **pendiente de validación clínica (Dra. Adalfa)**.
+
 - **`allergy_immunology_v1`** (Alergologia / Imunologia):
   ```json
   {
@@ -530,7 +548,7 @@ Valores clínicos codificados (spec 03, D2; spec 04, D2; ver [ADR 0002](./adr/00
 - **Índices**: `(clinic_id, patient_id, code, measured_at DESC)` (serie temporal y últimos valores), `(clinic_id, exam_order_id)`, `(clinic_id, supersedes_id)` (comprobar que un valor no está sustituido), `(clinical_record_id)` y `(clinic_id, triage_id)`.
 
 #### `observation_codes`
-Catálogo global de códigos de observación (spec 04, D2): curado por la plataforma, sin datos de pacientes, solo `SELECT` para el rol de la aplicación. La migración `0049` cargó los diez códigos `VITAL`; el `bootstrap` de despliegue sincroniza el catálogo desde `src/lib/clinical/observation-codes.ts` antes de abrir la aplicación (la FK de `observations.code` lo exige). Un código nunca se borra: se desactiva.
+Catálogo global de códigos de observación (spec 04, D2): curado por la plataforma, sin datos de pacientes, solo `SELECT` para el rol de la aplicación. La migración `0049` cargó los diez códigos `VITAL`; los antecedentes gineco-obstétricos (`HISTORY`, spec 04 ticket 10) están en `src/lib/clinical/gynecology-history-codes.ts`. El `bootstrap` de despliegue sincroniza el catálogo desde `src/lib/clinical/observation-codes.ts` antes de abrir la aplicación (la FK de `observations.code` lo exige). Un código nunca se borra: se desactiva.
 
 | Columna | Tipo | Restricciones | Descripción |
 |---|---|---|---|

@@ -372,6 +372,13 @@
       "when": 1796996259835,
       "tag": "0052_lab_result_values",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1796997029318,
+      "tag": "0053_specialty_form_gynecology_obstetrics",
+      "breakpoints": true
     }
   ]
 }

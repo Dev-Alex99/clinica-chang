@@ -21,7 +21,14 @@ import type {
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const NUMBER_PT_BR = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
 /** How a UCUM unit reads in a message or beside an input. */
-const UNIT_DISPLAY: Readonly<Record<string, string>> = { "mm[Hg]": "mmHg", Cel: "°C" };
+const UNIT_DISPLAY: Readonly<Record<string, string>> = {
+  "mm[Hg]": "mmHg",
+  Cel: "°C",
+  a: "anos",
+  d: "dias",
+  // A count (pregnancies, births) has no unit to show.
+  "{#}": "",
+};
 
 export const HIDDEN_FIELD_MESSAGE = "Campo não se aplica a este paciente.";
 const UNKNOWN_FIELD_MESSAGE = "Campo não existe neste formulário.";
@@ -126,7 +133,7 @@ function parseFieldValue(
         return undefined;
       }
       if (raw < min || raw > max) {
-        report(`${label} deve estar entre ${NUMBER_PT_BR.format(min)} e ${NUMBER_PT_BR.format(max)} ${unit}.`);
+        report(`${label} deve estar entre ${NUMBER_PT_BR.format(min)} e ${NUMBER_PT_BR.format(max)}${unit === "" ? "" : ` ${unit}`}.`);
         return undefined;
       }
       if (decimals === 0 && !Number.isInteger(raw)) {

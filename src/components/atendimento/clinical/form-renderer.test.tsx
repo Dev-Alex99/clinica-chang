@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
@@ -236,6 +236,17 @@ describe("FormRenderer: visibility by age and sex", () => {
   it("hides a section for another sex", () => {
     renderForm(femaleSection, { patient: ADULT_MAN });
     expect(screen.queryByLabelText("Menarca")).toBeNull();
+  });
+
+  it("shows a field to any of its listed sexes and hides it from the others", () => {
+    const notMale = formOf([
+      { kind: "text", id: "contraception", labelPt: "Contracepção", maxLength: 50, copyForward: false, visibility: { sexes: ["FEMALE", "INTERSEX", "UNKNOWN"] } },
+    ]);
+    renderForm(notMale, { patient: { ageDays: 40 * 365, sex: "INTERSEX" } });
+    expect(screen.getByLabelText("Contracepção")).toBeDefined();
+    cleanup();
+    renderForm(notMale, { patient: ADULT_MAN });
+    expect(screen.queryByLabelText("Contracepção")).toBeNull();
   });
 
   it("shows a field for the patient's sex and skips the hidden one in the Tab order", async () => {

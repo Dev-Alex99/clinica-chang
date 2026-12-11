@@ -1,0 +1,116 @@
+import type { FormPatientContext, FormValues } from "./form-definition";
+
+/**
+ * Screening reminders of the Ginecologia/Obstetrícia form (spec 04, D6): a preventivo or a
+ * mammography that is due for the patient's age, read from the form's last-exam dates. Shown to the
+ * doctor, never stored. The table is PENDING clinical validation (Dra. Adalfa).
+ */
+
+export type ScreeningKind = "CERVICAL" | "MAMMOGRAPHY";
+
+interface ScreeningRule {
+  readonly screening: ScreeningKind;
+  readonly namePt: string;
+  /** Words agreeing in gender with the exam's name (pt-BR). */
+  readonly recommendedPt: string;
+  readonly overduePt: string;
+  readonly lastPt: string;
+  /** The form field holding the date of the last exam. */
+  readonly lastDateField: string;
+  /** Inclusive ages, in whole years. */
+  readonly minAgeYears: number;
+  readonly maxAgeYears: number;
+  readonly intervalYears: number;
+  readonly source: string;
+}
+
+export const GYNECOLOGY_SCREENING_RULES: readonly ScreeningRule[] = [
+  {
+    screening: "CERVICAL",
+    namePt: "Preventivo",
+    recommendedPt: "recomendado",
+    overduePt: "vencido",
+    lastPt: "último",
+    lastDateField: "lastCervicalScreeningDate",
+    minAgeYears: 25,
+    maxAgeYears: 64,
+    intervalYears: 3,
+    source: "INCA, Diretrizes Brasileiras para o Rastreamento do Câncer do Colo do Útero, 2ª ed. (2016)",
+  },
+  {
+    screening: "MAMMOGRAPHY",
+    namePt: "Mamografia",
+    recommendedPt: "recomendada",
+    overduePt: "vencida",
+    lastPt: "última",
+    lastDateField: "lastMammographyDate",
+    minAgeYears: 50,
+    maxAgeYears: 74,
+    intervalYears: 2,
+    source: "INCA, Diretrizes para a Detecção Precoce do Câncer de Mama (2015); Ministério da Saúde (2025), 50 a 74 anos",
+  },
+];
+
+export interface ScreeningReminder {
+  readonly screening: ScreeningKind;
+  /** `NEVER`: no last exam recorded; `OVERDUE`: the interval since the last one has passed. */
+  readonly reason: "NEVER" | "OVERDUE";
+  readonly messagePt: string;
+}
+
+const MS_PER_DAY = 86_400_000;
+
+function utcDate(isoDate: string): Date {
+  return new Date(`${isoDate}T00:00:00Z`);
+}
+
+function isoDatePtBr(isoDate: string): string {
+  const [year, month, day] = isoDate.split("-");
+  return `${day ?? ""}/${month ?? ""}/${year ?? ""}`;
+}
+
+/** Whole years from `from` to `to` (ISO calendar dates). */
+function wholeYearsBetween(from: Date, to: Date): number {
+  const years = to.getUTCFullYear() - from.getUTCFullYear();
+  const beforeAnniversary =
+    to.getUTCMonth() < from.getUTCMonth() ||
+    (to.getUTCMonth() === from.getUTCMonth() && to.getUTCDate() < from.getUTCDate());
+  return beforeAnniversary ? years - 1 : years;
+}
+
+/**
+ * The screenings due on `referenceDate` (`AAAA-MM-DD`): within the age band, with no last exam or
+ * with the interval since it reached. Never for a male patient.
+ */
+export function overdueScreenings(
+  values: FormValues,
+  patient: FormPatientContext,
+  referenceDate: string,
+): ScreeningReminder[] {
+  if (patient.sex === "MALE") {
+    return [];
+  }
+  const today = utcDate(referenceDate);
+  const birth = new Date(today.getTime() - patient.ageDays * MS_PER_DAY);
+  const ageYears = wholeYearsBetween(birth, today);
+  return GYNECOLOGY_SCREENING_RULES.flatMap((rule): ScreeningReminder[] => {
+    if (ageYears < rule.minAgeYears || ageYears > rule.maxAgeYears) {
+      return [];
+    }
+    const recommendation = `${rule.recommendedPt} a cada ${rule.intervalYears} anos (${rule.minAgeYears} a ${rule.maxAgeYears} anos).`;
+    const last = values[rule.lastDateField];
+    if (typeof last !== "string") {
+      return [{ screening: rule.screening, reason: "NEVER", messagePt: `${rule.namePt} sem registro: ${recommendation}` }];
+    }
+    if (wholeYearsBetween(utcDate(last), today) < rule.intervalYears) {
+      return [];
+    }
+    return [
+      {
+        screening: rule.screening,
+        reason: "OVERDUE",
+        messagePt: `${rule.namePt} ${rule.overduePt}: ${rule.lastPt} em ${isoDatePtBr(last)}, ${recommendation}`,
+      },
+    ];
+  });
+}

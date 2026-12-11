@@ -10,6 +10,7 @@ import { PediatricDoseCalculator } from "./clinical-calculators";
 import { parseOptionalInt, VITAL_INPUT_CLASS } from "./vital-signs-section";
 import { AlergologiaForm } from "./alergologia-form";
 import { FormRenderer } from "./form-renderer";
+import { GynecologyScreeningNotice } from "./gynecology-screening-notice";
 import { UltrassonografiaForm } from "./ultrassonografia-form";
 
 interface SpecialtyFormsProps {
@@ -59,6 +60,9 @@ export function SpecialtyForms({
 
       {isFormEnginePayload(payload) && definition !== null && (
         <div className="space-y-3">
+          {payload.specialty === "GINECOLOGIA_OBSTETRICIA" && patient !== undefined && (
+            <GynecologyScreeningNotice values={payload.values} patient={patient} referenceDate={referenceDate} />
+          )}
           <FormRenderer
             definition={definition}
             values={payload.values}

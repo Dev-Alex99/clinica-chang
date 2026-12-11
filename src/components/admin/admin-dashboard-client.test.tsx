@@ -92,6 +92,29 @@ describe("AdminDashboardClient — specialty clinical form", () => {
     ]);
   });
 
+  it("offers Ginecologia/Obstetrícia as a clinical form and saves its key", async () => {
+    const mutations = fakeAdminApi();
+    const user = userEvent.setup();
+    render(<AdminDashboardClient />);
+
+    await user.click(await screen.findByRole("button", { name: "+ Nova Especialidade" }));
+    const form = screen.getByRole("form", { name: "Cadastrar Especialidade" });
+    await user.type(within(form).getByRole("textbox", { name: /Nome/ }), "Ginecologia");
+    await user.selectOptions(
+      within(form).getByRole("combobox", { name: /Formulário clínico/ }),
+      within(form).getByRole("option", { name: "Ginecologia/Obstetrícia" }),
+    );
+    await user.click(within(form).getByRole("button", { name: "Salvar" }));
+
+    await screen.findByText("Especialidade Ginecologia cadastrada com sucesso.");
+    expect(mutations).toEqual([
+      expect.objectContaining({
+        method: "POST",
+        body: expect.objectContaining({ name: "Ginecologia", formKey: "GINECOLOGIA_OBSTETRICIA" }),
+      }),
+    ]);
+  });
+
   it("asks no clinical form for a psychology specialty", async () => {
     fakeAdminApi();
     const user = userEvent.setup();

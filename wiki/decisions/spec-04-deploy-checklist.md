@@ -23,6 +23,10 @@ Steps the production deploy must include once `integ/04-structured-data` reaches
 - Migration `0052_lab_result_values` creates the global `observation_panels` and `observation_panel_members` tables (`SELECT` granted to `clinica_chang_app`), adds `exam_orders.external_request` (non-null, constant default `false`: no rewrite), **drops `NOT NULL` on `observations.encounter_id`** (an external result's values hang off the exam order only) and adds `chk_observations_encounter` (encounter or exam order present). Adding that CHECK scans `observations` under its lock; every existing row has an encounter, so it passes. Additive only: an old container keeps working against it.
 - **The bootstrap upserts the lab codes, their default reference ranges and the panels** from `src/lib/clinical/lab-observation-codes.ts` through the same `syncObservationCodes` (ticket 01), so the image must ship the rebuilt `clinic-bootstrap.cjs` bundle. Recording a lab value refuses a code the catalog lacks.
 
+### 2026-12-11 — Ticket 10: Ginecologia/Obstetrícia form
+- Migration `0053_specialty_form_gynecology_obstetrics` drops and re-adds `chk_specialties_payload_schema_key` so a medical specialty may store `gynecology_obstetrics_v1` (the full list: `general_medicine_v1`, `allergy_immunology_v1`, `ultrasound_v1`, `gynecology_obstetrics_v1`; `psychology_v1` for psychology). Re-adding the CHECK scans `specialties` (a few rows). Additive only, but **an old container cannot open a specialty switched to Gineco**, so switch specialties only after the new image is live.
+- **The bootstrap upserts the Gineco history observation codes** (`OB_*` and the other codes in `src/lib/clinical/gynecology-history-codes.ts`) through `syncObservationCodes`, as for ticket 01. Signing a Gineco prontuário writes them, so they must be in the catalog before the app opens.
+
 ## Related Pages
 - [Spec 03 Deploy Checklist](./spec-03-deploy-checklist.md)
 - [Doctor-First Program](./doctor-first-program.md)

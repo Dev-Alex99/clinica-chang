@@ -32,7 +32,7 @@ function fieldText(field: FormField, value: FormValue | undefined): string | nul
   }
   switch (field.kind) {
     case "quantity":
-      return typeof value === "number" ? `${NUMBER_PT_BR.format(value)} ${quantityBounds(field).unit}` : null;
+      return typeof value === "number" ? `${NUMBER_PT_BR.format(value)} ${quantityBounds(field).unit}`.trimEnd() : null;
     case "coded":
       return labelsOf(
         typeof value === "string" ? [value] : codeList(value),
