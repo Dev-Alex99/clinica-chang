@@ -125,8 +125,10 @@ export async function insertPaperwork(
     id: templateId,
     professionalId: team.doctor.professionalId,
     category: "SOAP_SNIPPET",
+    scope: "CLINIC",
     title: `Modelo ${tag}`,
-    content: { text: `Modelo ${tag}` },
+    trigger: "iso",
+    content: { section: "S", text: `Modelo ${tag}` },
   });
   const examOrderId = generateUuidV7();
   await tx.insert(examOrders).values({

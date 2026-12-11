@@ -19,7 +19,14 @@ import {
 import { createDocumentShareLink } from "@/lib/documents/share-service";
 import { createOnboardingLink, listOnboardingLinks } from "@/lib/onboarding/onboarding-service";
 import { createReferral, listReferrals, resolveReferral } from "@/lib/referrals/referral-service";
-import { createTemplate, deleteTemplate, listTemplates } from "@/lib/templates/template-service";
+import {
+  createTemplate,
+  deleteTemplate,
+  duplicateTemplate,
+  listTemplates,
+  shareTemplate,
+  updateTemplate,
+} from "@/lib/templates/template-service";
 import { PROBE_CLIENT_META as META } from "../service-probe";
 import type { ServiceProbe } from "../service-probe";
 
@@ -243,9 +250,27 @@ export const DOCUMENT_PROBES: readonly ServiceProbe[] = [
       createTemplate(
         w.scope,
         w.actors.doctor,
-        { category: "SOAP_SNIPPET", title: unique("Modelo Sonda"), content: { text: "Sonda" } },
+        { category: "SOAP_SNIPPET", title: unique("Modelo Sonda"), content: { section: "S", text: "Sonda" } },
         META,
       ),
+  },
+  {
+    operation: updateTemplate,
+    scenario: "edits the other clinic's shared template",
+    expect: "notFound",
+    run: (w) => updateTemplate(w.scope, w.actors.doctor, w.target.templateId, { title: unique("Sonda") }, META),
+  },
+  {
+    operation: duplicateTemplate,
+    scenario: "duplicates the other clinic's shared template",
+    expect: "notFound",
+    run: (w) => duplicateTemplate(w.scope, w.actors.doctor, w.target.templateId, META),
+  },
+  {
+    operation: shareTemplate,
+    scenario: "shares the other clinic's template",
+    expect: "notFound",
+    run: (w) => shareTemplate(w.scope, w.actors.doctor, w.target.templateId, META),
   },
   {
     operation: deleteTemplate,

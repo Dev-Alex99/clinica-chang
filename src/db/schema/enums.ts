@@ -167,12 +167,18 @@ export const CLINICAL_TEMPLATE_CATEGORIES = [
   "MEDICAL_CERTIFICATE",
   "ULTRASOUND_REPORT",
   "SOAP_SNIPPET",
+  "PRESCRIPTION_ITEM",
+  "PSYCHOLOGY_SESSION",
 ] as const;
 export type ClinicalTemplateCategory = (typeof CLINICAL_TEMPLATE_CATEGORIES)[number];
 export const clinicalTemplateCategoryEnum = pgEnum(
   "clinical_template_category",
   CLINICAL_TEMPLATE_CATEGORIES,
 );
+
+export const CLINICAL_TEMPLATE_SCOPES = ["PERSONAL", "CLINIC"] as const;
+export type ClinicalTemplateScope = (typeof CLINICAL_TEMPLATE_SCOPES)[number];
+export const clinicalTemplateScopeEnum = pgEnum("clinical_template_scope", CLINICAL_TEMPLATE_SCOPES);
 
 export const TV_DEVICE_STATUSES = ["PENDING", "PAIRED", "REVOKED"] as const;
 export type TvDeviceStatus = (typeof TV_DEVICE_STATUSES)[number];

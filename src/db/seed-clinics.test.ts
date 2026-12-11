@@ -12,7 +12,9 @@ import { listEncounters } from "@/lib/encounters/encounter-service";
 import { dropDatabase, migrationDatabaseUrl } from "@/test/migration-database";
 import { prepareTestDatabase } from "@/test/test-database";
 import { DEMO_CLINIC_ADMIN_EMAIL, DEMO_CLINIC_ID, MULTI_CLINIC_USER_EMAIL, seedDemoClinics } from "./seed-clinics";
+import { listTemplates } from "@/lib/templates/template-service";
 import { CLINIC_CHANG_QUEUE_PATIENT, DEMO_CLINIC_QUEUE_PATIENT } from "./seed-demo-queues";
+import { DEMO_TEMPLATES } from "./seed-templates";
 
 /**
  * Runs on a database of its own: the seed writes fixed accounts and a doctor into clinic nº 1,
@@ -91,5 +93,24 @@ describe("dev seed clinics", () => {
     expect(profile?.professionalId).not.toBeNull();
     const memberships = await listUserClinics(asPlatformDb(drizzle(appPool, { schema })), admin?.id ?? "");
     expect(memberships.map((membership) => membership.clinicId)).toEqual([DEMO_CLINIC_ID]);
+  });
+
+  it("seeds the multi-clinic doctor's templates once per clinic, each valid under the typed content schema", async () => {
+    const owner = drizzle(ownerPool, { schema });
+    const app = drizzle(appPool, { schema });
+    await seedDemoClinics(owner);
+
+    const [account] = await owner.select({ id: users.id }).from(users).where(eq(users.email, MULTI_CLINIC_USER_EMAIL));
+    for (const clinicId of [LEGACY_CLINIC_ID, DEMO_CLINIC_ID]) {
+      const profile = await resolveClinicActorProfile(app, account?.id ?? "", clinicId);
+      if (profile === null) {
+        throw new Error("The multi-clinic account is not a member of the clinic.");
+      }
+      const templates = await listTemplates(createTenantScope(clinicId, app), { ...profile, isActive: true });
+      expect(templates.map((template) => template.title).sort()).toEqual(
+        DEMO_TEMPLATES.map((template) => template.title).sort(),
+      );
+      expect(templates.filter((template) => !template.compatible)).toEqual([]);
+    }
   });
 });

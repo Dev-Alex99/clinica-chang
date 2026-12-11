@@ -23,6 +23,7 @@ import { professionals, specialties } from "./clinic";
 import { attachments, clinicalDocuments } from "./clinical";
 import {
   clinicalTemplateCategoryEnum,
+  clinicalTemplateScopeEnum,
   consentSignerRoleEnum,
   consentTermStatusEnum,
   examOrderStatusEnum,
@@ -137,7 +138,13 @@ export const clinicalTemplates = pgTable(
       .notNull(),
     category: clinicalTemplateCategoryEnum("category").notNull(),
     title: varchar("title", { length: 160 }).notNull(),
-    content: jsonb("content").$type<Record<string, unknown>>().notNull(),
+    /** Validated against `templateContentSchema` on write and on read (spec 03, D8). */
+    content: jsonb("content").$type<unknown>().notNull(),
+    /** `PERSONAL` (only the author sees it) or `CLINIC` (shared with the clinic's doctors). */
+    scope: clinicalTemplateScopeEnum("scope").notNull().default("PERSONAL"),
+    /** Shortcut of a `SOAP_SNIPPET` (`.ivas` + Tab), unique per author or per clinic. */
+    trigger: varchar("trigger", { length: 24 }),
+    updatedByUserId: uuid("updated_by_user_id").references(() => users.id),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
@@ -148,6 +155,21 @@ export const clinicalTemplates = pgTable(
       foreignColumns: [professionals.clinicId, professionals.id],
     }).onDelete("cascade"),
     index("idx_clinical_templates_prof_category").on(table.professionalId, table.category),
+    index("idx_clinical_templates_clinic_scope_category").on(table.clinicId, table.scope, table.category),
+    uniqueIndex("uq_clinical_templates_personal_trigger")
+      .on(table.clinicId, table.professionalId, table.trigger)
+      .where(sql`${table.scope} = 'PERSONAL' AND ${table.trigger} IS NOT NULL`),
+    uniqueIndex("uq_clinical_templates_clinic_trigger")
+      .on(table.clinicId, table.trigger)
+      .where(sql`${table.scope} = 'CLINIC' AND ${table.trigger} IS NOT NULL`),
+    check(
+      "ck_clinical_templates_trigger_snippet_only",
+      sql`${table.trigger} IS NULL OR ${table.category}::text = 'SOAP_SNIPPET'`,
+    ),
+    check(
+      "ck_clinical_templates_psychology_personal",
+      sql`${table.category}::text <> 'PSYCHOLOGY_SESSION' OR ${table.scope} = 'PERSONAL'`,
+    ),
   ],
 );
 

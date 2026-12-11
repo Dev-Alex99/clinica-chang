@@ -9,6 +9,7 @@ import type { AppDatabase } from "./index";
 import { clinics, professionalSpecialties, professionals, specialties, users } from "./schema";
 import { CLINIC_CHANG_QUEUE_PATIENT, DEMO_CLINIC_QUEUE_PATIENT, seedWaitingPatient } from "./seed-demo-queues";
 import { seedDemoWorkingHours } from "./seed-demo-support";
+import { seedDemoTemplates } from "./seed-templates";
 import { createTenantScope } from "./tenant-scope";
 
 /** The second clinic of the dev seed, fixed so local tests and E2E can name it. */
@@ -141,7 +142,7 @@ export async function seedDemoClinics(owner: AppDatabase): Promise<void> {
     { clinicId: LEGACY_CLINIC_ID, patient: CLINIC_CHANG_QUEUE_PATIENT },
     { clinicId: DEMO_CLINIC_ID, patient: DEMO_CLINIC_QUEUE_PATIENT },
   ];
-  for (const { clinicId, patient } of queues) {
+  for (const [ordinal, { clinicId, patient }] of queues.entries()) {
     const member = await addClinicMember(owner, {
       clinic: clinicId,
       email: MULTI_CLINIC_USER.email,
@@ -149,9 +150,10 @@ export async function seedDemoClinics(owner: AppDatabase): Promise<void> {
       source: "seed",
     });
     const professionalId = await ensureDoctorProfile(owner, clinicId, member.userId, MULTI_CLINIC_USER);
-    await createTenantScope(clinicId, owner).run((tx) =>
-      seedWaitingPatient(tx, clinicId, patient, { professionalId, userId: member.userId }),
-    );
+    await createTenantScope(clinicId, owner).run(async (tx) => {
+      await seedWaitingPatient(tx, clinicId, patient, { professionalId, userId: member.userId });
+      await seedDemoTemplates(tx, ordinal + 1, professionalId);
+    });
   }
   await upsertDevAccount(owner, DEMO_CLINIC_ADMIN);
   await upsertDevAccount(owner, MULTI_CLINIC_USER);

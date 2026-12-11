@@ -2,19 +2,22 @@ import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ZodError } from "zod";
 import type { AppDatabase } from "@/db";
-import { auditLogs, professionals, rooms, users } from "@/db/schema";
-import { generateUuidV7 } from "@/db/uuid";
+import { auditLogs, clinicalTemplates } from "@/db/schema";
 import type { TenantScope } from "@/db/tenant-scope";
 import { createTestClinic, openTestDatabases } from "@/test/test-clinic";
-import type { TestDatabases } from "@/test/test-clinic";
+import type { TestClinic, TestDatabases } from "@/test/test-clinic";
+import { doctorActor, secretaryActor } from "@/test/test-actors";
 import { AuthorizationError } from "@/lib/auth/rbac";
 import type { AuthActor } from "@/lib/auth/roles";
 import type { RequestClientMetadata } from "@/lib/auth/session";
 import {
   ClinicalTemplateNotFoundError,
+  ClinicalTemplateValidationError,
   createTemplate,
   deleteTemplate,
+  duplicateTemplate,
   listTemplates,
+  updateTemplate,
 } from "./template-service";
 
 const CLIENT_META: RequestClientMetadata = {
@@ -22,318 +25,245 @@ const CLIENT_META: RequestClientMetadata = {
   userAgent: "vitest-template-service",
 };
 
-describe("Clinical Templates integration tests (clinica_chang_test)", () => {
+function psychologistActor(fixture: { readonly userId: string; readonly professionalId: string }): AuthActor {
+  return {
+    userId: fixture.userId,
+    roles: ["PSYCHOLOGIST"],
+    activeRole: "PSYCHOLOGIST",
+    isActive: true,
+    professionalId: fixture.professionalId,
+    councilType: "CRP",
+    councilNumber: "03/12345",
+    councilActive: true,
+  };
+}
+
+function adminActor(userId: string): AuthActor {
+  return {
+    userId,
+    roles: ["ADMIN"],
+    activeRole: "ADMIN",
+    isActive: true,
+    professionalId: null,
+    councilType: null,
+    councilNumber: null,
+  };
+}
+
+describe("clinical template service (spec 03, D8)", () => {
   let databases: TestDatabases;
-  let scope: TenantScope;
   let db: AppDatabase;
-
-  const runSuffix = generateUuidV7().replace(/-/g, "").slice(-10);
-
-  let adminUserId: string;
-  let secretaryUserId: string;
-  let doctorUserId: string;
-  let psychologistUserId: string;
-
-  let doctorProfId: string;
-  let psychologistProfId: string;
-  let roomId: string;
-
-  let adminActor: AuthActor;
-  let secretaryActor: AuthActor;
-  let doctorActor: AuthActor;
-  let psychologistActor: AuthActor;
+  let clinic: TestClinic;
+  let scope: TenantScope;
+  let doctor: AuthActor;
+  let colleague: AuthActor;
+  let psychologist: AuthActor;
+  let admin: AuthActor;
+  let secretary: AuthActor;
 
   beforeAll(async () => {
     databases = openTestDatabases();
     db = databases.owner;
-    scope = (await createTestClinic(databases)).scope;
-
-    adminUserId = generateUuidV7();
-    secretaryUserId = generateUuidV7();
-    doctorUserId = generateUuidV7();
-    psychologistUserId = generateUuidV7();
-
-    await scope.run((tx) =>
-      tx.insert(users).values([
-        {
-          id: adminUserId,
-          email: `admin-tpl-${runSuffix}@clinicachang.test`,
-          passwordHash: "scrypt$test$hash",
-          fullName: "Admin Templates",
-          isActive: true,
-        },
-        {
-          id: secretaryUserId,
-          email: `sec-tpl-${runSuffix}@clinicachang.test`,
-          passwordHash: "scrypt$test$hash",
-          fullName: "Secretária Templates",
-          isActive: true,
-        },
-        {
-          id: doctorUserId,
-          email: `doc-tpl-${runSuffix}@clinicachang.test`,
-          passwordHash: "scrypt$test$hash",
-          fullName: "Dra. Helena Chang",
-          isActive: true,
-        },
-        {
-          id: psychologistUserId,
-          email: `psi-tpl-${runSuffix}@clinicachang.test`,
-          passwordHash: "scrypt$test$hash",
-          fullName: "Psi. Marina Costa",
-          isActive: true,
-        },
-      ]),
-    );
-
-    roomId = generateUuidV7();
-    await scope.run((tx) =>
-      tx.insert(rooms).values({
-        id: roomId,
-        code: `TPL-${runSuffix.slice(0, 6)}`,
-        namePt: "Consultório Templates",
-        roomType: "GENERAL",
-        isActive: true,
-      }),
-    );
-
-    doctorProfId = generateUuidV7();
-    psychologistProfId = generateUuidV7();
-
-    await scope.run((tx) =>
-      tx.insert(professionals).values([
-        {
-          id: doctorProfId,
-          userId: doctorUserId,
-          councilType: "CRM",
-          councilNumber: `88${runSuffix.slice(0, 5)}`,
-          councilUf: "BA",
-          cboCode: "225125",
-          defaultRoomId: roomId,
-          signatureTitlePt: "Médica — Clínica Geral",
-          isActive: true,
-        },
-        {
-          id: psychologistProfId,
-          userId: psychologistUserId,
-          councilType: "CRP",
-          councilNumber: `03/${runSuffix.slice(0, 5)}`,
-          councilUf: "BA",
-          cboCode: "251510",
-          defaultRoomId: roomId,
-          signatureTitlePt: "Psicóloga Clínica",
-          isActive: true,
-        },
-      ]),
-    );
-
-    adminActor = {
-      userId: adminUserId,
-      roles: ["ADMIN"],
-      activeRole: "ADMIN",
-      isActive: true,
-      professionalId: null,
-      councilType: null,
-      councilNumber: null,
-    };
-
-    secretaryActor = {
-      userId: secretaryUserId,
-      roles: ["SECRETARY"],
-      activeRole: "SECRETARY",
-      isActive: true,
-      professionalId: null,
-      councilType: null,
-      councilNumber: null,
-    };
-
-    doctorActor = {
-      userId: doctorUserId,
-      roles: ["DOCTOR"],
-      activeRole: "DOCTOR",
-      isActive: true,
-      professionalId: doctorProfId,
-      councilType: "CRM",
-      councilNumber: `88${runSuffix.slice(0, 5)}`,
-      councilActive: true,
-    };
-
-    psychologistActor = {
-      userId: psychologistUserId,
-      roles: ["PSYCHOLOGIST"],
-      activeRole: "PSYCHOLOGIST",
-      isActive: true,
-      professionalId: psychologistProfId,
-      councilType: "CRP",
-      councilNumber: `03/${runSuffix.slice(0, 5)}`,
-      councilActive: true,
-    };
+    clinic = await createTestClinic(databases);
+    scope = clinic.scope;
+    doctor = doctorActor(await clinic.fixtures.professional({ councilType: "CRM" }));
+    colleague = doctorActor(await clinic.fixtures.professional({ councilType: "CRM" }));
+    psychologist = psychologistActor(await clinic.fixtures.professional({ councilType: "CRP" }));
+    admin = adminActor(await clinic.fixtures.user({ roles: ["ADMIN"] }));
+    secretary = secretaryActor(await clinic.fixtures.user({ roles: ["SECRETARY"] }));
   });
 
   afterAll(async () => {
     await databases.end();
   });
 
-  it("denies SECRETARY and ADMIN-only actors with 403 AuthorizationError", async () => {
-    await expect(listTemplates(scope, secretaryActor, {})).rejects.toBeInstanceOf(AuthorizationError);
-    await expect(listTemplates(scope, adminActor, {})).rejects.toBeInstanceOf(AuthorizationError);
+  async function auditCount(resourceId: string, action: string): Promise<number> {
+    const rows = await db
+      .select({ id: auditLogs.id })
+      .from(auditLogs)
+      .where(and(eq(auditLogs.resourceId, resourceId), eq(auditLogs.action, action)));
+    return rows.length;
+  }
+
+  it("refuses invalid content for its category with a pt-BR 422", async () => {
+    const attempt = createTemplate(
+      scope,
+      doctor,
+      { category: "PRESCRIPTION", title: "Kit vazio", content: { title: "Receita", items: [] } },
+      CLIENT_META,
+    );
+    await expect(attempt).rejects.toBeInstanceOf(ClinicalTemplateValidationError);
+    await expect(attempt).rejects.toMatchObject({
+      statusCode: 422,
+      userMessagePtBr: "O kit de receita precisa de ao menos um medicamento.",
+    });
 
     await expect(
       createTemplate(
         scope,
-        secretaryActor,
-        {
-          category: "PRESCRIPTION",
-          title: "Receita Negada",
-          content: { body: "Proibido" },
-        },
+        doctor,
+        { category: "SOAP_SNIPPET", title: "Sem seção", content: { text: "Nega febre." } },
+        CLIENT_META,
+      ),
+    ).rejects.toMatchObject({ statusCode: 422, userMessagePtBr: "Escolha a seção do trecho SOAP." });
+
+    await expect(
+      createTemplate(
+        scope,
+        doctor,
+        { category: "INVALID" as "PRESCRIPTION", title: "Categoria inválida", content: {} },
+        CLIENT_META,
+      ),
+    ).rejects.toBeInstanceOf(ZodError);
+  });
+
+  it("denies templates to reception and keeps an ADMIN without council from authoring", async () => {
+    await expect(listTemplates(scope, secretary)).rejects.toBeInstanceOf(AuthorizationError);
+    await expect(
+      createTemplate(
+        scope,
+        admin,
+        { category: "SOAP_SNIPPET", title: "Admin", content: { section: "S", text: "x" } },
         CLIENT_META,
       ),
     ).rejects.toBeInstanceOf(AuthorizationError);
+  });
 
+  it("lets the author edit a template and audits CLINICAL_TEMPLATE_UPDATED without content", async () => {
+    const created = await createTemplate(
+      scope,
+      doctor,
+      { category: "SOAP_SNIPPET", title: "Exame normal", content: { section: "O", text: "BEG, corado." } },
+      CLIENT_META,
+    );
+    expect(created).toMatchObject({ scope: "PERSONAL", isOwn: true, canEdit: true, compatible: true });
+
+    const updated = await updateTemplate(
+      scope,
+      doctor,
+      created.id,
+      { title: "Exame físico normal", content: { section: "O", text: "BEG, corado, hidratado." } },
+      CLIENT_META,
+    );
+    expect(updated.title).toBe("Exame físico normal");
+    expect(updated.content).toEqual({ section: "O", text: "BEG, corado, hidratado." });
+    expect(updated.updatedByUserId).toBe(doctor.userId);
+
+    const [audit] = await db
+      .select()
+      .from(auditLogs)
+      .where(and(eq(auditLogs.resourceId, created.id), eq(auditLogs.action, "CLINICAL_TEMPLATE_UPDATED")));
+    expect(audit?.actorId).toBe(doctor.userId);
+    expect(JSON.stringify(audit?.metadata)).not.toContain("BEG");
+
+    await expect(
+      updateTemplate(scope, doctor, created.id, { content: { section: "O", text: "" } }, CLIENT_META),
+    ).rejects.toMatchObject({ statusCode: 422, userMessagePtBr: "Informe o texto do trecho." });
+  });
+
+  it("keeps a personal template away from colleagues: hidden, not editable, not deletable", async () => {
+    const own = await createTemplate(
+      scope,
+      doctor,
+      { category: "EXAM_REQUEST", title: "Check-up pessoal", content: { exams: ["Hemograma"] } },
+      CLIENT_META,
+    );
+    const colleagueView = await listTemplates(scope, colleague);
+    expect(colleagueView.some((template) => template.id === own.id)).toBe(false);
+
+    await expect(
+      updateTemplate(scope, colleague, own.id, { title: "Invasão" }, CLIENT_META),
+    ).rejects.toBeInstanceOf(AuthorizationError);
+    await expect(deleteTemplate(scope, colleague, own.id, CLIENT_META)).rejects.toBeInstanceOf(AuthorizationError);
+    expect(await auditCount(own.id, "ACCESS_DENIED")).toBe(2);
+  });
+
+  it("duplicates a visible template as a personal copy of the actor", async () => {
+    const original = await createTemplate(
+      scope,
+      doctor,
+      { category: "MEDICAL_CERTIFICATE", title: "Atestado 3 dias", content: { certificateKind: "AFASTAMENTO", daysOff: "3" } },
+      CLIENT_META,
+    );
+    const copy = await duplicateTemplate(scope, doctor, original.id, CLIENT_META);
+    expect(copy).toMatchObject({
+      title: "Atestado 3 dias (cópia)",
+      scope: "PERSONAL",
+      category: "MEDICAL_CERTIFICATE",
+      professionalId: doctor.professionalId,
+    });
+    expect(copy.id).not.toBe(original.id);
+    expect(await auditCount(copy.id, "CLINICAL_TEMPLATE_CREATED")).toBe(1);
+  });
+
+  it("gives psychologists only their own session templates and refuses them to doctors", async () => {
+    const session = await createTemplate(
+      scope,
+      psychologist,
+      {
+        category: "PSYCHOLOGY_SESSION",
+        title: "Primeira sessão — anamnese",
+        content: { fields: { demandOrComplaint: "Motivo da procura:" } },
+      },
+      CLIENT_META,
+    );
+    const psychologistView = await listTemplates(scope, psychologist);
+    expect(psychologistView.map((template) => template.id)).toEqual([session.id]);
+
+    await expect(
+      listTemplates(scope, doctor, { category: "PSYCHOLOGY_SESSION" }),
+    ).rejects.toBeInstanceOf(AuthorizationError);
+    const doctorView = await listTemplates(scope, doctor);
+    expect(doctorView.some((template) => template.category === "PSYCHOLOGY_SESSION")).toBe(false);
     await expect(
       createTemplate(
         scope,
-        adminActor,
-        {
+        doctor,
+        { category: "PSYCHOLOGY_SESSION", title: "Indevido", content: { fields: { sessionEvolution: "x" } } },
+        CLIENT_META,
+      ),
+    ).rejects.toBeInstanceOf(AuthorizationError);
+    await expect(
+      createTemplate(
+        scope,
+        psychologist,
+        { category: "SOAP_SNIPPET", title: "Indevido", content: { section: "S", text: "x" } },
+        CLIENT_META,
+      ),
+    ).rejects.toBeInstanceOf(AuthorizationError);
+    await expect(deleteTemplate(scope, doctor, session.id, CLIENT_META)).rejects.toBeInstanceOf(AuthorizationError);
+  });
+
+  it("lists a row that no longer validates as incompatible, without content, and lets the author fix it", async () => {
+    const [legacy] = await scope.run((tx) =>
+      tx
+        .insert(clinicalTemplates)
+        .values({
+          professionalId: doctor.professionalId ?? "",
           category: "SOAP_SNIPPET",
-          title: "SOAP Negado",
-          content: { subjective: "Proibido" },
-        },
-        CLIENT_META,
-      ),
-    ).rejects.toBeInstanceOf(AuthorizationError);
-  });
+          title: "Modelo antigo",
+          content: { subjective: "formato antigo" },
+        })
+        .returning({ id: clinicalTemplates.id }),
+    );
+    const legacyId = legacy?.id ?? "";
 
-  it("creates, lists ordered by title with optional category filter, enforces professional isolation, and deletes with audit trail", async () => {
-    const docTplB = await createTemplate(
+    const listed = (await listTemplates(scope, doctor)).find((template) => template.id === legacyId);
+    expect(listed).toMatchObject({ compatible: false, content: null });
+
+    const fixed = await updateTemplate(
       scope,
-      doctorActor,
-      {
-        category: "PRESCRIPTION",
-        title: "Z - Rinite Alérgica",
-        content: {
-          items: [{ medication: "Budesonida 50mcg", frequency: "2x ao dia" }],
-        },
-      },
+      doctor,
+      legacyId,
+      { content: { section: "S", text: "formato novo" } },
       CLIENT_META,
     );
+    expect(fixed.compatible).toBe(true);
 
-    const docTplA = await createTemplate(
-      scope,
-      doctorActor,
-      {
-        category: "ULTRASOUND_REPORT",
-        title: "A - Abdome Total Normal",
-        content: {
-          examTitle: "Ultrassonografia de Abdome Total",
-          impression: "Dentro dos limites da normalidade.",
-        },
-      },
-      CLIENT_META,
+    await deleteTemplate(scope, doctor, legacyId, CLIENT_META);
+    await expect(deleteTemplate(scope, doctor, legacyId, CLIENT_META)).rejects.toBeInstanceOf(
+      ClinicalTemplateNotFoundError,
     );
-
-    const psiTpl = await createTemplate(
-      scope,
-      psychologistActor,
-      {
-        category: "SOAP_SNIPPET",
-        title: "Evolução Acolhimento Inicial",
-        content: { notes: "Sessão de escuta inicial estruturada." },
-      },
-      CLIENT_META,
-    );
-
-    // Verify CLINICAL_TEMPLATE_CREATED audit log without leaking content
-    const createAudits = await db
-      .select()
-      .from(auditLogs)
-      .where(
-        and(
-          eq(auditLogs.resourceId, docTplA.id),
-          eq(auditLogs.action, "CLINICAL_TEMPLATE_CREATED"),
-        ),
-      );
-    expect(createAudits).toHaveLength(1);
-    expect(createAudits[0]?.actorId).toBe(doctorUserId);
-    expect(createAudits[0]?.metadata).not.toHaveProperty("content");
-
-    // Doctor sees ONLY own templates ordered alphabetically by title
-    const doctorAll = await listTemplates(scope, doctorActor, {});
-    expect(doctorAll.map((item) => item.id)).toEqual([docTplA.id, docTplB.id]);
-    expect(doctorAll.some((item) => item.id === psiTpl.id)).toBe(false);
-
-    // Category filter works
-    const doctorRxOnly = await listTemplates(scope, doctorActor, { category: "PRESCRIPTION" });
-    expect(doctorRxOnly.map((item) => item.id)).toEqual([docTplB.id]);
-
-    // Psychologist sees ONLY own templates
-    const psiAll = await listTemplates(scope, psychologistActor, {});
-    expect(psiAll.map((item) => item.id)).toEqual([psiTpl.id]);
-
-    // Cross-professional deletion is denied (403 + ACCESS_DENIED audit)
-    await expect(
-      deleteTemplate(scope, psychologistActor, docTplA.id, CLIENT_META),
-    ).rejects.toBeInstanceOf(AuthorizationError);
-
-    const deniedAudits = await db
-      .select()
-      .from(auditLogs)
-      .where(
-        and(
-          eq(auditLogs.resourceId, docTplA.id),
-          eq(auditLogs.action, "ACCESS_DENIED"),
-          eq(auditLogs.actorId, psychologistUserId),
-        ),
-      );
-    expect(deniedAudits).toHaveLength(1);
-
-    // Owner deletes own template with CLINICAL_TEMPLATE_DELETED audit log
-    const deleted = await deleteTemplate(scope, doctorActor, docTplA.id, CLIENT_META);
-    expect(deleted).toEqual({ id: docTplA.id, deleted: true });
-
-    const deleteAudits = await db
-      .select()
-      .from(auditLogs)
-      .where(
-        and(
-          eq(auditLogs.resourceId, docTplA.id),
-          eq(auditLogs.action, "CLINICAL_TEMPLATE_DELETED"),
-        ),
-      );
-    expect(deleteAudits).toHaveLength(1);
-
-    // Deleting again returns 404 ClinicalTemplateNotFoundError
-    await expect(
-      deleteTemplate(scope, doctorActor, docTplA.id, CLIENT_META),
-    ).rejects.toBeInstanceOf(ClinicalTemplateNotFoundError);
-  });
-
-  it("rejects invalid category or empty content with ZodError", async () => {
-    await expect(
-      createTemplate(
-        scope,
-        doctorActor,
-        {
-          category: "PRESCRIPTION",
-          title: "Modelo vazio",
-          content: {},
-        },
-        CLIENT_META,
-      ),
-    ).rejects.toBeInstanceOf(ZodError);
-
-    await expect(
-      createTemplate(
-        scope,
-        doctorActor,
-        {
-          category: "INVALID_CATEGORY" as "PRESCRIPTION",
-          title: "Categoria inválida",
-          content: { body: "abc" },
-        },
-        CLIENT_META,
-      ),
-    ).rejects.toBeInstanceOf(ZodError);
+    expect(await auditCount(legacyId, "CLINICAL_TEMPLATE_DELETED")).toBe(1);
   });
 });
