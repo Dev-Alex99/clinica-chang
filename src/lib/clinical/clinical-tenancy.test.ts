@@ -228,7 +228,11 @@ describe("The medical record of one clinic is invisible to every other clinic", 
     const template = await createTemplate(
       clinicA.scope,
       inA,
-      { category: "PRESCRIPTION", title: "Receita de hipertensão", content: { body: "Losartana 50 mg" } },
+      {
+        category: "PRESCRIPTION",
+        title: "Receita de hipertensão",
+        content: { items: [{ medication: "Losartana 50 mg" }] },
+      },
       CLIENT_META,
     );
 

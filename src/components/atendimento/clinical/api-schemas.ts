@@ -6,6 +6,7 @@ import {
   CLINICAL_DOCUMENT_TYPES,
   CLINICAL_RECORD_STATUSES,
   CLINICAL_TEMPLATE_CATEGORIES,
+  CLINICAL_TEMPLATE_SCOPES,
   CONSENT_SIGNER_ROLES,
   ENCOUNTER_STATUSES,
 } from "@/db/schema/enums";
@@ -237,15 +238,23 @@ export const documentShareLinkResponseSchema = z.object({
 // Favorite templates
 // ---------------------------------------------------------------------------
 
+/** A template as listed: `content` is `null` when the stored row no longer fits its category. */
 export const clinicalTemplateDtoSchema = z.object({
   id: z.string(),
   professionalId: z.string(),
   category: z.enum(CLINICAL_TEMPLATE_CATEGORIES),
+  scope: z.enum(CLINICAL_TEMPLATE_SCOPES),
   title: z.string(),
-  content: jsonObjectSchema,
+  trigger: z.string().nullable(),
+  compatible: z.boolean(),
+  content: jsonObjectSchema.nullable(),
+  isOwn: z.boolean(),
+  canEdit: z.boolean(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
+
+export const clinicalTemplateResponseSchema = z.object({ data: clinicalTemplateDtoSchema });
 
 export const clinicalTemplateListResponseSchema = z.object({
   data: z.array(clinicalTemplateDtoSchema),
@@ -341,7 +350,9 @@ export type ClinicalRecordDto = z.infer<typeof clinicalRecordDtoSchema>;
 export type PrescriptionItemDto = z.infer<typeof prescriptionItemDtoSchema>;
 export type ClinicalDocumentPayloadDto = z.infer<typeof clinicalDocumentPayloadDtoSchema>;
 export type ClinicalDocumentDto = z.infer<typeof clinicalDocumentDtoSchema>;
-export type ClinicalTemplateDto = z.infer<typeof clinicalTemplateDtoSchema>;
+export type ClinicalTemplateListItemDto = z.infer<typeof clinicalTemplateDtoSchema>;
+/** A template whose content fits its category, the only kind a form may apply. */
+export type ClinicalTemplateDto = ClinicalTemplateListItemDto & { readonly content: Record<string, unknown> };
 export type ConsentTermDto = z.infer<typeof consentTermDtoSchema>;
 export type CatalogSpecialtyOption = z.infer<
   typeof catalogSpecialtiesResponseSchema

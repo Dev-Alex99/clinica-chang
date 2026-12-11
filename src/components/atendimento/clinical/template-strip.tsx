@@ -1,17 +1,23 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { ClinicalDocumentType, ClinicalTemplateCategory } from "@/db/schema/enums";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
-import { apiFetch } from "@/lib/client/api-fetch";
-import { extractApiErrorMessage } from "./types";
-import { clinicalTemplateListResponseSchema, UNEXPECTED_RESPONSE_MESSAGE } from "./api-schemas";
-import type { ClinicalTemplateDto } from "./api-schemas";
+import {
+  INCOMPATIBLE_TEMPLATE_LABEL,
+  applicableTemplate,
+  createTemplateRequest,
+  deleteTemplateRequest,
+  fetchTemplates,
+  updateTemplateRequest,
+} from "../templates/template-api";
+import type { ClinicalTemplateDto, ClinicalTemplateListItemDto } from "./api-schemas";
 
 /** The documents a doctor issues (the psychology declaration has its own panel). */
 export type MedicalDocumentType = Exclude<ClinicalDocumentType, "PSYCHOLOGY_DECLARATION">;
 
-/** Referrals have no favorite templates. */
+/** Referrals have no favorite templates; a prescription's favorites are its kits. */
 function templateCategoryOf(documentType: MedicalDocumentType): ClinicalTemplateCategory | null {
   switch (documentType) {
     case "PRESCRIPTION":
@@ -52,49 +58,35 @@ interface CategoryTemplatesProps extends TemplateCallbacks {
   readonly category: ClinicalTemplateCategory;
 }
 
-/** The doctor's favorite templates for one document category: apply, save and delete. */
-function CategoryTemplates({
-  category,
-  buildContent,
-  onApply,
-  onError,
-  onSuccess,
-}: CategoryTemplatesProps) {
-  const [templates, setTemplates] = useState<readonly ClinicalTemplateDto[]>([]);
+interface EditingTemplate {
+  readonly template: ClinicalTemplateListItemDto;
+  readonly title: string;
+  readonly replaceContent: boolean;
+}
+
+const chipClass =
+  "inline-flex items-center overflow-hidden rounded-lg border border-[#9ED8DF] bg-white text-[11px] font-semibold text-[#263547]";
+const chipActionClass = "border-l border-[#E6F6F8] px-1.5 py-1 text-[#263547]/60 transition-colors disabled:opacity-50";
+
+/** The favorite templates of one document category: apply, save, edit and delete. */
+function CategoryTemplates({ category, buildContent, onApply, onError, onSuccess }: CategoryTemplatesProps) {
+  const [templates, setTemplates] = useState<readonly ClinicalTemplateListItemDto[]>([]);
   const [isLoadingTemplates, setIsLoadingTemplates] = useState(false);
   const [showSaveTemplateForm, setShowSaveTemplateForm] = useState(false);
   const [templateTitleInput, setTemplateTitleInput] = useState("");
-  const [isSavingTemplate, setIsSavingTemplate] = useState(false);
-  const [deletingTemplateId, setDeletingTemplateId] = useState<string | null>(null);
-  const [pendingDeletion, setPendingDeletion] = useState<ClinicalTemplateDto | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [editing, setEditing] = useState<EditingTemplate | null>(null);
+  const [pendingDeletion, setPendingDeletion] = useState<ClinicalTemplateListItemDto | null>(null);
 
   const loadTemplates = useCallback(async (): Promise<void> => {
     setIsLoadingTemplates(true);
-    try {
-      const response = await apiFetch(
-        `/api/v1/templates?category=${encodeURIComponent(category)}`,
-        {
-          method: "GET",
-          credentials: "same-origin",
-          cache: "no-store",
-        },
-      );
-      if (!response.ok) {
-        return;
-      }
-      const json: unknown = await response.json().catch(() => null);
-      const parsed = clinicalTemplateListResponseSchema.safeParse(json);
-      if (!parsed.success) {
-        onError(UNEXPECTED_RESPONSE_MESSAGE);
-        return;
-      }
-      setTemplates(parsed.data.data);
-    } catch {
-      // Non-blocking template load
-    } finally {
-      setIsLoadingTemplates(false);
+    const result = await fetchTemplates(category);
+    setIsLoadingTemplates(false);
+    // Favorites are a convenience: a failed load leaves the strip empty and the form usable.
+    if (result.ok) {
+      setTemplates(result.value);
     }
-  }, [category, onError]);
+  }, [category]);
 
   useEffect(() => {
     void loadTemplates();
@@ -106,53 +98,52 @@ function CategoryTemplates({
       onError("Informe um título para salvar o modelo favorito.");
       return;
     }
-
-    setIsSavingTemplate(true);
+    setIsSaving(true);
     onError(null);
     onSuccess(null);
-    try {
-      const response = await apiFetch("/api/v1/templates", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ category, title: cleanTitle, content: buildContent() }),
-      });
-      const json: unknown = await response.json().catch(() => null);
-      if (!response.ok) {
-        onError(extractApiErrorMessage(json, "Não foi possível salvar o modelo favorito."));
-        return;
-      }
-      setTemplateTitleInput("");
-      setShowSaveTemplateForm(false);
-      onSuccess(`Modelo "${cleanTitle}" salvo nos seus favoritos.`);
-      await loadTemplates();
-    } catch {
-      onError("Erro de comunicação ao salvar o modelo favorito.");
-    } finally {
-      setIsSavingTemplate(false);
+    const result = await createTemplateRequest({ category, title: cleanTitle, content: buildContent() });
+    setIsSaving(false);
+    if (!result.ok) {
+      onError(result.message);
+      return;
     }
+    setTemplateTitleInput("");
+    setShowSaveTemplateForm(false);
+    onSuccess(`Modelo "${cleanTitle}" salvo nos seus favoritos.`);
+    await loadTemplates();
   }
 
-  async function handleDeleteTemplate(template: ClinicalTemplateDto): Promise<void> {
-    setDeletingTemplateId(template.id);
-    onError(null);
-    try {
-      const response = await apiFetch(`/api/v1/templates/${encodeURIComponent(template.id)}`, {
-        method: "DELETE",
-        credentials: "same-origin",
-      });
-      const json: unknown = await response.json().catch(() => null);
-      if (!response.ok) {
-        onError(extractApiErrorMessage(json, "Não foi possível excluir o modelo."));
-        return;
-      }
-      setTemplates((prev) => prev.filter((item) => item.id !== template.id));
-      onSuccess(`Modelo "${template.title}" removido.`);
-    } catch {
-      onError("Erro de comunicação ao excluir o modelo.");
-    } finally {
-      setDeletingTemplateId(null);
+  async function handleSaveEdit(change: EditingTemplate): Promise<void> {
+    const cleanTitle = change.title.trim();
+    if (cleanTitle.length === 0) {
+      onError("Informe um título para o modelo.");
+      return;
     }
+    setIsSaving(true);
+    onError(null);
+    const result = await updateTemplateRequest(change.template.id, {
+      title: cleanTitle,
+      ...(change.replaceContent ? { content: buildContent() } : {}),
+    });
+    setIsSaving(false);
+    if (!result.ok) {
+      onError(result.message);
+      return;
+    }
+    setEditing(null);
+    setTemplates((prev) => prev.map((item) => (item.id === result.value.id ? result.value : item)));
+    onSuccess(`Modelo "${cleanTitle}" atualizado.`);
+  }
+
+  async function handleDeleteTemplate(template: ClinicalTemplateListItemDto): Promise<void> {
+    onError(null);
+    const result = await deleteTemplateRequest(template.id);
+    if (!result.ok) {
+      onError(result.message);
+      return;
+    }
+    setTemplates((prev) => prev.filter((item) => item.id !== template.id));
+    onSuccess(`Modelo "${template.title}" removido.`);
   }
 
   return (
@@ -161,16 +152,24 @@ function CategoryTemplates({
         <span className="text-[11px] font-bold uppercase tracking-wide text-[#1E7A84]">
           Modelos Favoritos{templates.length > 0 ? ` (${templates.length})` : ""}
         </span>
-        <button
-          type="button"
-          onClick={() => {
-            setShowSaveTemplateForm((prev) => !prev);
-            onError(null);
-          }}
-          className="rounded-md border border-[#9ED8DF] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8] hover:text-[#263547]"
-        >
-          {showSaveTemplateForm ? "Cancelar" : "Salvar como Modelo"}
-        </button>
+        <span className="flex items-center gap-1.5">
+          <Link
+            href="/atendimento/modelos"
+            className="text-[11px] font-semibold text-[#1E7A84] underline-offset-2 hover:underline"
+          >
+            Meus modelos
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              setShowSaveTemplateForm((prev) => !prev);
+              onError(null);
+            }}
+            className="rounded-md border border-[#9ED8DF] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#1E7A84] transition-colors hover:bg-[#E6F6F8] hover:text-[#263547]"
+          >
+            {showSaveTemplateForm ? "Cancelar" : "Salvar como Modelo"}
+          </button>
+        </span>
       </div>
 
       {showSaveTemplateForm && (
@@ -179,6 +178,7 @@ function CategoryTemplates({
             type="text"
             maxLength={160}
             value={templateTitleInput}
+            aria-label="Nome do novo modelo"
             onChange={(event) => {
               setTemplateTitleInput(event.target.value);
             }}
@@ -194,14 +194,60 @@ function CategoryTemplates({
           />
           <button
             type="button"
-            disabled={isSavingTemplate}
+            disabled={isSaving}
             onClick={() => {
               void handleSaveTemplate();
             }}
             className="shrink-0 rounded-lg bg-[#1E7A84] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#17626A] disabled:opacity-60"
           >
-            {isSavingTemplate ? "Salvando..." : "Salvar"}
+            {isSaving ? "Salvando..." : "Salvar"}
           </button>
+        </div>
+      )}
+
+      {editing !== null && (
+        <div className="space-y-1.5 rounded-lg border border-[#9ED8DF] bg-white p-2">
+          <input
+            type="text"
+            maxLength={160}
+            value={editing.title}
+            aria-label="Título do modelo"
+            onChange={(event) => {
+              setEditing({ ...editing, title: event.target.value });
+            }}
+            className="w-full rounded-lg border border-[#C3E7EC] px-2.5 py-1 text-xs text-[#263547] focus:border-[#1E7A84] focus:outline-none focus:ring-2 focus:ring-[#9ED8DF]"
+          />
+          <label className="flex items-center gap-1.5 text-[11px] text-[#263547]">
+            <input
+              type="checkbox"
+              checked={editing.replaceContent}
+              onChange={(event) => {
+                setEditing({ ...editing, replaceContent: event.target.checked });
+              }}
+            />
+            Substituir o conteúdo pelo formulário atual
+          </label>
+          <div className="flex justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setEditing(null);
+              }}
+              className="rounded-md border border-slate-300 px-2 py-0.5 text-[11px] font-semibold text-[#263547]"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              disabled={isSaving}
+              onClick={() => {
+                void handleSaveEdit(editing);
+              }}
+              className="rounded-md bg-[#1E7A84] px-2 py-0.5 text-[11px] font-semibold text-white disabled:opacity-60"
+            >
+              Salvar alterações
+            </button>
+          </div>
         </div>
       )}
 
@@ -209,40 +255,63 @@ function CategoryTemplates({
         <p className="text-[11px] text-[#263547]/65">Carregando modelos...</p>
       ) : templates.length > 0 ? (
         <div className="flex flex-wrap gap-1.5">
-          {templates.map((tpl) => (
-            <span
-              key={tpl.id}
-              className="inline-flex items-center overflow-hidden rounded-lg border border-[#9ED8DF] bg-white text-[11px] font-semibold text-[#263547]"
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  onApply(tpl);
-                }}
-                title={`Aplicar modelo "${tpl.title}"`}
-                className="px-2 py-1 text-left transition-colors hover:bg-[#E6F6F8] hover:text-[#1E7A84]"
-              >
-                {tpl.title}
-              </button>
-              <button
-                type="button"
-                disabled={deletingTemplateId === tpl.id}
-                aria-label={`Excluir modelo ${tpl.title}`}
-                title="Excluir modelo"
-                onClick={() => {
-                  setPendingDeletion(tpl);
-                }}
-                className="border-l border-[#E6F6F8] px-1.5 py-1 text-[#263547]/60 transition-colors hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
-              >
-                ×
-              </button>
-            </span>
-          ))}
+          {templates.map((tpl) => {
+            const applicable = applicableTemplate(tpl);
+            return (
+              <span key={tpl.id} className={chipClass}>
+                {applicable === null ? (
+                  <span className="px-2 py-1 text-amber-800" title={INCOMPATIBLE_TEMPLATE_LABEL}>
+                    {tpl.title} · {INCOMPATIBLE_TEMPLATE_LABEL}
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onApply(applicable);
+                    }}
+                    title={`Aplicar modelo "${tpl.title}"`}
+                    className="px-2 py-1 text-left transition-colors hover:bg-[#E6F6F8] hover:text-[#1E7A84]"
+                  >
+                    {tpl.title}
+                  </button>
+                )}
+                {tpl.scope === "CLINIC" && (
+                  <span className="mr-1 rounded bg-[#E6F6F8] px-1 text-[10px] font-bold uppercase text-[#1E7A84]">
+                    Clínica
+                  </span>
+                )}
+                {tpl.canEdit && (
+                  <>
+                    <button
+                      type="button"
+                      aria-label={`Editar modelo ${tpl.title}`}
+                      title="Editar modelo"
+                      onClick={() => {
+                        setEditing({ template: tpl, title: tpl.title, replaceContent: false });
+                      }}
+                      className={`${chipActionClass} hover:bg-[#E6F6F8] hover:text-[#1E7A84]`}
+                    >
+                      ✎
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Excluir modelo ${tpl.title}`}
+                      title="Excluir modelo"
+                      onClick={() => {
+                        setPendingDeletion(tpl);
+                      }}
+                      className={`${chipActionClass} hover:bg-red-50 hover:text-red-700`}
+                    >
+                      ×
+                    </button>
+                  </>
+                )}
+              </span>
+            );
+          })}
         </div>
       ) : (
-        <p className="text-[11px] text-[#263547]/65">
-          Nenhum modelo salvo para este tipo de documento.
-        </p>
+        <p className="text-[11px] text-[#263547]/65">Nenhum modelo salvo para este tipo de documento.</p>
       )}
 
       {pendingDeletion !== null && (

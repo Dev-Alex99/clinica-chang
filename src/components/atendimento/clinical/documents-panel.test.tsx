@@ -313,8 +313,17 @@ function favoriteTemplate() {
     id: "0193a1b2-0000-7000-8000-000000000020",
     professionalId: PROFESSIONAL_ID,
     category: "PRESCRIPTION",
+    scope: "PERSONAL",
     title: "Rinite Alérgica Padrão",
-    content: { title: "Receituário Médico", body: "Lavagem nasal com soro fisiológico." },
+    trigger: null,
+    compatible: true,
+    isOwn: true,
+    canEdit: true,
+    content: {
+      title: "Receituário Médico",
+      body: "Lavagem nasal com soro fisiológico.",
+      items: [{ medication: "Budesonida 50mcg spray nasal" }],
+    },
     createdAt: "2026-12-01T12:00:00.000Z",
     updatedAt: "2026-12-01T12:00:00.000Z",
   };

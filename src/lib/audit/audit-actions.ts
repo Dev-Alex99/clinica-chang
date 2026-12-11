@@ -66,6 +66,8 @@ export const AUDIT_ACTIONS = {
   EXAM_ORDER_CREATED: "Exame solicitado",
   EXAM_ORDER_UPDATED: "Resultado de exame registrado",
   CLINICAL_TEMPLATE_CREATED: "Modelo clínico criado",
+  CLINICAL_TEMPLATE_UPDATED: "Modelo clínico atualizado",
+  CLINICAL_TEMPLATE_SHARED: "Modelo clínico compartilhado com a clínica",
   CLINICAL_TEMPLATE_DELETED: "Modelo clínico excluído",
 
   // Psychology record (CRP only)
