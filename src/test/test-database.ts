@@ -6,6 +6,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Client, DatabaseError, Pool } from "pg";
 import { connectionTarget, isDisposableDatabaseUrl } from "../db/disposable-database";
+import { OWNER_ROLE } from "./database-owner";
 import { isMigrationHistoryPrefix } from "./migration-history";
 
 type EnvRecord = Readonly<Record<string, string | undefined>>;
@@ -154,7 +155,10 @@ async function createDatabaseIfMissing(databaseUrl: string): Promise<void> {
   }
 
   try {
-    await onMaintenanceDatabase(databaseUrl, `CREATE DATABASE "${safeDatabaseName(databaseUrl)}"`);
+    await onMaintenanceDatabase(
+      databaseUrl,
+      `CREATE DATABASE "${safeDatabaseName(databaseUrl)}" OWNER ${OWNER_ROLE}`,
+    );
   } catch (error) {
     // A run outside the lock (or an older checkout) may have created it first; Postgres reports
     // that as 42P04 or as 23505 on pg_database, so trust the catalog rather than the code.
@@ -187,6 +191,64 @@ async function onMaintenanceDatabase(databaseUrl: string, statement: string): Pr
     await client.query(statement);
   } finally {
     await client.end();
+  }
+}
+
+async function ownerRoleExists(databaseUrl: string): Promise<boolean> {
+  const client = await connectToMaintenanceDatabase(databaseUrl);
+  try {
+    return (await client.query("SELECT 1 FROM pg_roles WHERE rolname = $1", [OWNER_ROLE])).rowCount === 1;
+  } finally {
+    await client.end();
+  }
+}
+
+/**
+ * Creates the schema owner role on the test server, as `docker/postgres/init.prod.sql` does in
+ * production: no superuser, BYPASSRLS, and CREATEROLE to manage the app role it creates. The test
+ * server's superuser becomes it with `SET ROLE`, so it needs no password. Roles are cluster-wide,
+ * so another worktree may create it at the same moment; the catalogue decides.
+ */
+async function ensureOwnerRole(databaseUrl: string): Promise<void> {
+  if (await ownerRoleExists(databaseUrl)) {
+    return;
+  }
+  try {
+    await onMaintenanceDatabase(
+      databaseUrl,
+      `CREATE ROLE ${OWNER_ROLE} NOLOGIN NOSUPERUSER NOCREATEDB CREATEROLE BYPASSRLS`,
+    );
+  } catch (error) {
+    if (!(await ownerRoleExists(databaseUrl))) {
+      throw error;
+    }
+  }
+}
+
+async function isOwnedByOwnerRole(databaseUrl: string): Promise<boolean> {
+  const client = await connectToMaintenanceDatabase(databaseUrl);
+  try {
+    const result = await client.query(
+      "SELECT 1 FROM pg_database WHERE datname = $1 AND pg_get_userbyid(datdba) = $2",
+      [safeDatabaseName(databaseUrl), OWNER_ROLE],
+    );
+    return result.rowCount === 1;
+  } finally {
+    await client.end();
+  }
+}
+
+/**
+ * Applies the migrations as the schema owner, which `docker/migrate.mjs` logs in as in production.
+ * Here the test server's superuser switches to the owner role for the whole session, so every
+ * object the migrations create belongs to the owner and no statement runs with superuser rights.
+ */
+export async function migrateAsOwner(databaseUrl: string, migrationsFolder: string): Promise<void> {
+  const pool = new Pool({ connectionString: databaseUrl, max: 1, options: `-c role=${OWNER_ROLE}` });
+  try {
+    await migrate(drizzle(pool), { migrationsFolder });
+  } finally {
+    await pool.end();
   }
 }
 
@@ -232,29 +294,42 @@ export interface PrepareTestDatabaseOptions {
 
 /** What {@link prepareTestDatabase} had to do to bring the database up to date. */
 export interface PrepareTestDatabaseResult {
-  /** True when the applied migrations diverged from the journal and the database was dropped and rebuilt. */
+  /** True when the database was stale (see {@link staleReason}) and was dropped and rebuilt. */
   recreated: boolean;
+  /** Why it was rebuilt, for the run to say so; `null` when it was not. */
+  reason: string | null;
+}
+
+/** Why an existing database cannot just be migrated further, or `null` when it can. */
+async function staleReason(databaseUrl: string, migrationsFolder: string): Promise<string | null> {
+  if (!(await isOwnedByOwnerRole(databaseUrl))) {
+    return `it is not owned by ${OWNER_ROLE}, so a superuser applied its migrations`;
+  }
+  if (!(await isMigrationHistoryPrefix(databaseUrl, migrationsFolder))) {
+    return "its applied migrations diverge from the migration journal";
+  }
+  return null;
 }
 
 /**
- * Drops a test database whose migration history no longer matches the journal (for example
- * after a migration was renumbered while merging the integration branch). Only local `*_test`
- * databases qualify: a diverged `*_dev` database may hold someone's data and is left to a human.
+ * Drops a stale test database: its migration history no longer matches the journal (for example
+ * after a migration was renumbered while merging the integration branch), or a superuser rather
+ * than the schema owner built it. Only local `*_test` databases qualify: a stale `*_dev` database
+ * may hold someone's data and is left to a human.
  */
-async function dropStaleDatabase(databaseUrl: string): Promise<void> {
+async function dropStaleDatabase(databaseUrl: string, reason: string): Promise<void> {
   if (!isDisposableDatabaseUrl(databaseUrl) || !safeDatabaseName(databaseUrl).endsWith(DATABASE_SUFFIX)) {
     throw new Error(
-      "Refusing to drop the database: its applied migrations diverge from the migration journal, " +
-        "and only local databases ending in _test are recreated automatically.",
+      `Refusing to drop the database: ${reason}, and only local databases ending in _test are recreated automatically.`,
     );
   }
   await onMaintenanceDatabase(databaseUrl, `DROP DATABASE IF EXISTS "${safeDatabaseName(databaseUrl)}" WITH (FORCE)`);
 }
 
 /**
- * Refuses non-disposable databases, then creates the test database if needed and migrates it.
- * A local `*_test` database whose applied migrations are not a prefix of the journal is dropped
- * and rebuilt first, and the result reports it.
+ * Refuses non-disposable databases, then creates the test database if needed and migrates it as
+ * the schema owner. A local `*_test` database that a superuser built, or whose applied migrations
+ * are not a prefix of the journal, is dropped and rebuilt first, and the result reports it.
  */
 export async function prepareTestDatabase(
   databaseUrl: string,
@@ -262,24 +337,20 @@ export async function prepareTestDatabase(
 ): Promise<PrepareTestDatabaseResult> {
   assertDisposable(databaseUrl);
   const migrationsFolder = options.migrationsFolder ?? resolve(process.cwd(), "drizzle");
-  let recreated = false;
+  let reason: string | null = null;
 
   await withDatabaseLock(databaseUrl, async () => {
+    await ensureOwnerRole(databaseUrl);
     await createDatabaseIfMissing(databaseUrl);
 
-    if (!(await isMigrationHistoryPrefix(databaseUrl, migrationsFolder))) {
-      await dropStaleDatabase(databaseUrl);
+    reason = await staleReason(databaseUrl, migrationsFolder);
+    if (reason !== null) {
+      await dropStaleDatabase(databaseUrl, reason);
       await createDatabaseIfMissing(databaseUrl);
-      recreated = true;
     }
 
-    const pool = new Pool({ connectionString: databaseUrl, max: 1 });
-    try {
-      await migrate(drizzle(pool), { migrationsFolder });
-    } finally {
-      await pool.end();
-    }
+    await migrateAsOwner(databaseUrl, migrationsFolder);
   });
 
-  return { recreated };
+  return { recreated: reason !== null, reason };
 }

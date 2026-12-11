@@ -2,6 +2,7 @@ import { Pool } from "pg";
 import type { PoolClient } from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { APP_ROLE, findAppRolePrivilegeDrift } from "@/test/app-role-privileges";
+import { OWNER_ROLE } from "@/test/database-owner";
 
 /** Outcome of `statement` run as the app role inside a transaction that is always rolled back. */
 async function asAppRole(pool: Pool, statement: string, setup?: (client: PoolClient) => Promise<void>): Promise<string> {
@@ -93,7 +94,9 @@ describe("least privilege of the application role (clinica_chang_test)", () => {
   });
 
   it("gives the app role no access to a new table that its migration did not grant", async () => {
+    // Created by the schema owner, as a migration would: no default privilege of its reaches the app role.
     const createTable = async (client: PoolClient): Promise<void> => {
+      await client.query(`SET LOCAL ROLE ${OWNER_ROLE}`);
       await client.query("CREATE TABLE privilege_probe_new (id uuid PRIMARY KEY, note text)");
       await client.query("CREATE SEQUENCE privilege_probe_new_seq");
     };

@@ -2,7 +2,8 @@ import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
-import type { AppDatabase } from "@/db";
+import { asPlatformDb } from "@/db";
+import type { PlatformDb } from "@/db";
 import * as schema from "@/db/schema";
 import { auditLogs } from "@/db/schema";
 import { generateUuidV7 } from "@/db/uuid";
@@ -12,11 +13,11 @@ import { recordAuditEvent } from "./audit-service";
 
 describe("audit action registry", () => {
   let pool: Pool;
-  let db: AppDatabase;
+  let db: PlatformDb;
 
   beforeAll(() => {
     pool = new Pool({ connectionString: inject("testDatabaseUrl") });
-    db = drizzle(pool, { schema });
+    db = asPlatformDb(drizzle(pool, { schema }));
   });
 
   afterAll(async () => {

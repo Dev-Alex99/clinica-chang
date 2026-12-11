@@ -41,8 +41,9 @@ En Coolify, abre la pestaña **Environment Variables** del recurso y configura l
 # Clave AES-256-GCM para cifrado de notas de psicología (64 caracteres hex = 32 bytes)
 openssl rand -hex 32
 
-# Contraseñas de PostgreSQL: ejecutar dos veces, una para POSTGRES_PASSWORD y otra para
-# APP_DB_PASSWORD (usar hex: los caracteres / y # de base64 rompen DATABASE_URL)
+# Contraseñas de PostgreSQL: ejecutar tres veces, una para POSTGRES_PASSWORD, otra para
+# OWNER_DB_PASSWORD y otra para APP_DB_PASSWORD (usar hex: los caracteres / y # de base64
+# rompen las URL de conexión)
 openssl rand -hex 32
 ```
 
@@ -50,8 +51,9 @@ openssl rand -hex 32
 
 | Variable | Obligatoria | Ejemplo / Valor recomendado | Descripción |
 | :--- | :---: | :--- | :--- |
-| `POSTGRES_USER` | Sí | `clinica_chang` | Usuario de PostgreSQL |
-| `POSTGRES_PASSWORD` | Sí | `<generada con openssl>` | Contraseña fuerte de PostgreSQL |
+| `POSTGRES_USER` | Sí | `clinica_chang` | Superusuario de PostgreSQL: solo inicializa el servidor y hace los respaldos |
+| `POSTGRES_PASSWORD` | Sí | `<generada con openssl>` | Contraseña fuerte del superusuario |
+| `OWNER_DB_PASSWORD` | Sí | `<generada con openssl, distinta>` | Contraseña del rol propietario del esquema `clinica_chang_owner`, con el que corren las migraciones, el bootstrap y las CLI de operador (ver «Rol propietario del esquema») |
 | `APP_DB_PASSWORD` | Sí | `<generada con openssl, distinta>` | Contraseña del rol restringido `clinica_chang_app` con el que corre la aplicación (sujeto a RLS) |
 | `POSTGRES_DB` | Sí | `clinica_chang` | Nombre de la base de datos |
 | `PSYCHOLOGY_ENCRYPTION_KEY` | Sí | `<64-char hex de openssl rand -hex 32>` | Clave maestra para cifrar notas de psicología (obligatoria en producción; falla en modo fail-closed si falta) |
@@ -72,7 +74,7 @@ openssl rand -hex 32
 
 > Los datos de la clínica (nombre, CNPJ, CNES, dirección, teléfono, correo) ya no son variables de entorno: viven en la tabla `clinics` y se editan en Configurações. Las antiguas `CLINIC_*` se ignoran desde el *contract* de la spec 02.
 
-> `docker-compose.coolify.yml` construye dos conexiones al host interno `db:5432`: `MIGRATION_DATABASE_URL` (propietario: migraciones, bootstrap y las CLI de operador de la sección 6) y `DATABASE_URL` (rol `clinica_chang_app`). El arranque elimina las credenciales del propietario antes de iniciar el servidor web.
+> `docker-compose.coolify.yml` construye dos conexiones al host interno `db:5432`: `MIGRATION_DATABASE_URL` (rol `clinica_chang_owner`: migraciones, bootstrap y las CLI de operador de la sección 6) y `DATABASE_URL` (rol `clinica_chang_app`). El arranque elimina las credenciales del propietario antes de iniciar el servidor web. El contenedor `app` nunca recibe las credenciales del superusuario.
 >
 > **Respaldo de `PSYCHOLOGY_ENCRYPTION_KEY`:** Guarda una copia offline cifrada (por ejemplo, en un gestor de contraseñas institucional). Si se pierde esta clave, las notas de psicología cifradas no podrán descifrarse.
 >
@@ -81,6 +83,38 @@ openssl rand -hex 32
 > **MFA en el primer acceso:** `ADMIN` y `PSYCHOLOGIST` deben configurar un aplicativo autenticador (TOTP) en su primer login, después del cambio de contraseña obligatorio. El administrador inicial lo hará al entrar por primera vez.
 >
 > **Seguridad de `BOOTSTRAP_ADMIN_PASSWORD`:** Una vez completado el primer arranque y verificado el acceso con `adalfa`, puedes eliminar `BOOTSTRAP_ADMIN_PASSWORD` de Coolify (el script es idempotente y nunca sobrescribe usuarios existentes).
+
+### Rol propietario del esquema (`clinica_chang_owner`)
+
+Desde el *contract* de la spec 02, las tablas de clínica tienen `FORCE ROW LEVEL SECURITY`. Las funciones `SECURITY DEFINER` (los localizadores de tokens públicos, `list_user_clinics`, `psychology_record_ownership`…) corren con los derechos de su propietario, y solo ven filas de clínica si ese propietario tiene `BYPASSRLS`. Por eso el esquema pertenece a un rol dedicado:
+
+- `clinica_chang_owner`: **no es superusuario**, tiene `BYPASSRLS` y `CREATEROLE` (crea y administra `clinica_chang_app`, y le asigna la contraseña en cada despliegue). Es propietario de la base, del esquema y de todas las tablas y funciones, porque las migraciones corren con él.
+- `docker/migrate.mjs` se niega a migrar si `MIGRATION_DATABASE_URL` entra como superusuario o como un rol sin `BYPASSRLS`.
+- El test `src/db/__tests__/migration-owner.integration.test.ts` falla si alguna función `SECURITY DEFINER` pertenece a un rol sin `BYPASSRLS` o a un superusuario.
+
+**Instancia nueva** (volumen de datos vacío): `docker/postgres/init.prod.sql` crea el rol con `OWNER_DB_PASSWORD` y le da la base. No hace falta nada más.
+
+**Instancia ya desplegada** (creada antes de este cambio, con las tablas del superusuario): hay que hacer estos pasos **una sola vez y antes de desplegar** la versión que usa `clinica_chang_owner`. Si se despliega antes, la migración falla al conectar y Coolify mantiene el contenedor anterior.
+
+1. Haz un respaldo (sección 5) y comprueba que existe.
+2. Genera la contraseña con `openssl rand -hex 32` y guárdala en Coolify como `OWNER_DB_PASSWORD`, sin desplegar todavía.
+3. Desde una copia del repositorio en la versión que vas a desplegar, ejecuta el script de adopción como superusuario. Es idempotente y no toca datos: crea el rol (sin contraseña), le pasa la propiedad de la base, de los esquemas `public` y `drizzle`, de las tablas, secuencias, funciones y tipos, y le traslada los *default privileges* del superusuario:
+   ```bash
+   docker exec -i <contenedor-db> sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+     < docker/postgres/adopt-owner-role.sql
+   ```
+4. Asigna al rol la contraseña del paso 2. `\password` la pide por teclado, así que no queda en el historial:
+   ```bash
+   docker exec -it <contenedor-db> sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "ALTER ROLE clinica_chang_owner LOGIN" -c "\password clinica_chang_owner"'
+   ```
+5. Despliega. En los logs de `app` deben aparecer las líneas `[migrate]` de la sección 6, sin el error «MIGRATION_DATABASE_URL must log in as the schema owner role».
+6. Comprueba que ninguna función `SECURITY DEFINER` quedó en manos de otro rol. Abre `psql` con `docker exec -it <contenedor-db> sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'` y ejecuta esta consulta, que debe devolver cero filas:
+   ```sql
+   SELECT p.oid::regprocedure, pg_get_userbyid(p.proowner)
+   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+   WHERE n.nspname = 'public' AND p.prosecdef
+     AND pg_get_userbyid(p.proowner) <> 'clinica_chang_owner';
+   ```
 
 ---
 
@@ -113,7 +147,7 @@ pg_restore --no-owner --dbname=clinica_chang_restore /backups/db-<fecha>.dump
 # adjuntos: extraer attachments-<fecha>.tar.gz sobre el volumen clinica_chang_attachments
 ```
 
-En un **servidor nuevo**, el rol de la aplicación debe existir antes de restaurar (`createdb` + `psql -c "CREATE ROLE clinica_chang_app"`); el siguiente despliegue le asigna la contraseña.
+En un **servidor nuevo**, el rol de la aplicación debe existir antes de restaurar (`createdb` + `psql -c "CREATE ROLE clinica_chang_app"`); el siguiente despliegue le asigna la contraseña. Como `pg_restore --no-owner` deja los objetos restaurados en manos del superusuario, después de restaurar ejecuta `docker/postgres/adopt-owner-role.sql` sobre esa base y asigna la contraseña de `clinica_chang_owner` (pasos 3 y 4 de «Rol propietario del esquema»).
 
 ### Réplica off-site cifrada (obligatoria antes de cargar pacientes reales)
 
@@ -248,4 +282,4 @@ docker exec <contenedor-app> node /app/docker/clinic-admin.cjs list
   ```
 - [ ] **Actualizaciones de seguridad automáticas**: habilitar `unattended-upgrades` en Ubuntu/Debian.
 - [ ] **Proteger el panel de Coolify**: usar contraseña fuerte + 2FA y restringir acceso por dominio HTTPS (no dejar puertos de administración expuestos sin TLS).
-- [ ] **Validar secretos**: confirmar que `.env` nunca se sube a Git y que `PSYCHOLOGY_ENCRYPTION_KEY`, `POSTGRES_PASSWORD` y `APP_DB_PASSWORD` son exclusivos de producción.
+- [ ] **Validar secretos**: confirmar que `.env` nunca se sube a Git y que `PSYCHOLOGY_ENCRYPTION_KEY`, `POSTGRES_PASSWORD`, `OWNER_DB_PASSWORD` y `APP_DB_PASSWORD` son exclusivos de producción.

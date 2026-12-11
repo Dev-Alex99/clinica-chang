@@ -36,7 +36,10 @@ const names = {
 const POSTGRES_IMAGE = "postgres:16-alpine";
 const DB_HOST = "db";
 const DB_NAME = "clinica_chang";
-const DB_OWNER = "clinica_chang";
+/** The image's superuser: it only initialises the cluster (docker/postgres/init.prod.sql). */
+const DB_SUPERUSER = "clinica_chang";
+/** The schema owner the image migrates as: BYPASSRLS, not a superuser (docs/09). */
+const SCHEMA_OWNER = "clinica_chang_owner";
 const APP_ROLE = "clinica_chang_app";
 const SMOKE_CLINIC_SLUG = "smoke-clinic";
 
@@ -45,6 +48,7 @@ const POLL_INTERVAL_MS = 1000;
 
 /** Throwaway secrets: they live only as long as this run's containers. */
 const secrets = {
+  superuserPassword: randomBytes(16).toString("hex"),
   ownerPassword: randomBytes(16).toString("hex"),
   appPassword: randomBytes(16).toString("hex"),
   adminPassword: randomBytes(16).toString("hex"),
@@ -177,9 +181,11 @@ async function startDatabase() {
     "--network-alias",
     DB_HOST,
     "--env",
-    `POSTGRES_USER=${DB_OWNER}`,
+    `POSTGRES_USER=${DB_SUPERUSER}`,
     "--env",
-    `POSTGRES_PASSWORD=${secrets.ownerPassword}`,
+    `POSTGRES_PASSWORD=${secrets.superuserPassword}`,
+    "--env",
+    `OWNER_DB_PASSWORD=${secrets.ownerPassword}`,
     "--env",
     `POSTGRES_DB=${DB_NAME}`,
     "--env",
@@ -196,7 +202,7 @@ async function startDatabase() {
   await waitFor(
     "wait for PostgreSQL",
     async () =>
-      (await docker(["exec", names.db, "pg_isready", "--host", "127.0.0.1", "--username", DB_OWNER, "--dbname", DB_NAME]))
+      (await docker(["exec", names.db, "pg_isready", "--host", "127.0.0.1", "--username", DB_SUPERUSER, "--dbname", DB_NAME]))
         .code === 0,
     async () => (await docker(["logs", "--tail", "40", names.db])).stderr,
   );
@@ -219,7 +225,7 @@ async function startApp() {
     "--env",
     `APP_DB_PASSWORD=${secrets.appPassword}`,
     "--env",
-    `MIGRATION_DATABASE_URL=${databaseUrl(DB_OWNER, secrets.ownerPassword)}`,
+    `MIGRATION_DATABASE_URL=${databaseUrl(SCHEMA_OWNER, secrets.ownerPassword)}`,
     "--env",
     `PSYCHOLOGY_ENCRYPTION_KEY=${secrets.psychologyKey}`,
     "--env",

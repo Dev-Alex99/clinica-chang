@@ -2,8 +2,11 @@
 import path from "node:path";
 import { legacyAllowanceSchema, relativeLintPath } from "./ratchet-paths.mjs";
 
-/** Exports of `src/db/index.ts` that open the database without a TenantScope (the platform handle). */
-const RAW_HANDLES = new Set(["getPlatformDb"]);
+/**
+ * Exports of `src/db/index.ts` that hand out a handle without a TenantScope: the platform handle,
+ * and the function that brands any drizzle handle as one (spec 02, ticket 13).
+ */
+const RAW_HANDLES = new Set(["getPlatformDb", "asPlatformDb"]);
 
 /** Tests and their helpers may use the platform handle: they build fixtures and probe RLS itself. */
 const TEST_FILE = /(^|\/)(__tests__\/|test\/)|\.test\.tsx?$/;

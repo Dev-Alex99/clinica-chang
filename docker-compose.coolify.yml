@@ -20,8 +20,9 @@ services:
       # Restricted role used by the running app (Row-Level Security applies to it).
       DATABASE_URL: postgresql://clinica_chang_app:${APP_DB_PASSWORD:?Defina APP_DB_PASSWORD (openssl rand -hex 32)}@db:5432/${POSTGRES_DB:-clinica_chang}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD}
-      # Owner credentials: migrations and bootstrap only; removed before the server starts.
-      MIGRATION_DATABASE_URL: postgresql://${POSTGRES_USER:-clinica_chang}:${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD (openssl rand -hex 32)}@db:5432/${POSTGRES_DB:-clinica_chang}
+      # Schema owner (clinica_chang_owner: BYPASSRLS, not a superuser): migrations, bootstrap and the
+      # operator CLIs only; removed before the server starts. See docs/09 for existing instances.
+      MIGRATION_DATABASE_URL: postgresql://clinica_chang_owner:${OWNER_DB_PASSWORD:?Defina OWNER_DB_PASSWORD (openssl rand -hex 32)}@db:5432/${POSTGRES_DB:-clinica_chang}
       VOICE_DICTATION_ENABLED: ${VOICE_DICTATION_ENABLED:-false}
       TV_SHOW_FULL_NAMES: ${TV_SHOW_FULL_NAMES:-false}
       PSYCHOLOGY_ENCRYPTION_KEY_ID: ${PSYCHOLOGY_ENCRYPTION_KEY_ID:-}
@@ -55,8 +56,10 @@ services:
     # PostgreSQL is intentionally NOT exposed to host ports; accessible only inside Docker network.
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-clinica_chang}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD (openssl rand -hex 32)}
       POSTGRES_DB: ${POSTGRES_DB:-clinica_chang}
+      # Read by init.prod.sql on an empty volume: the password of the schema owner role.
+      OWNER_DB_PASSWORD: ${OWNER_DB_PASSWORD}
       TZ: UTC
       PGTZ: UTC
     volumes:

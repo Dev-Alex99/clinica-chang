@@ -27,8 +27,11 @@ export const API_JSON_CAST_FILES = ["src/**/*.{ts,tsx}"];
 /** Code that could query clinic tables; it must go through a TenantScope (spec 02, D4). */
 export const RAW_DB_IMPORT_FILES = ["src/**/*.{ts,tsx}", "e2e/**/*.ts"];
 
-/** The database module itself: it defines the raw handle and builds TenantScope on it. */
-export const RAW_DB_HANDLE_OWNERS = ["src/db/index.ts", "src/db/tenant-scope.ts"];
+/**
+ * The database module itself (it defines the raw handle and builds TenantScope on it) and the
+ * operator CLI's owner connection, which brands the `MIGRATION_DATABASE_URL` pool as a platform handle.
+ */
+export const RAW_DB_HANDLE_OWNERS = ["src/db/index.ts", "src/db/tenant-scope.ts", "src/cli/owner-database.ts"];
 
 export const RATCHETS_FILE = path.join(import.meta.dirname, "ratchets.json");
 

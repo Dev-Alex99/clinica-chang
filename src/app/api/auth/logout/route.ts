@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
-import { getPlatformDb } from "@/db";
+import { getPlatformDb, platformTransaction } from "@/db";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import {
   SESSION_COOKIE_NAME,
@@ -34,9 +34,7 @@ export async function POST(request: NextRequest) {
         session.kind === "UNAUTHENTICATED"
           ? null
           : { userId: session.identity.userId, roles: session.kind === "NO_CLINIC" ? [] : session.actor.roles };
-      const db = getPlatformDb();
-
-      await db.transaction(async (tx) => {
+      await platformTransaction(getPlatformDb(), async (tx) => {
         const revoked = await revokeSession(token, tx);
         await recordAuditEvent(tx, {
           actorId: actor?.userId ?? null,

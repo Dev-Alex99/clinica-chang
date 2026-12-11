@@ -1,11 +1,11 @@
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import type { AppDatabase } from "@/db";
+import { platformTransaction } from "@/db";
+import type { PlatformDb, PlatformTx } from "@/db";
 import type { ClinicId } from "@/db/clinic-id";
 import { users } from "@/db/schema";
 import { createTenantScope } from "@/db/tenant-scope";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
-import type { AppTransaction } from "@/lib/audit/audit-service";
 import { listUserClinics, resolveClinicActorProfile } from "@/lib/auth/clinic-membership";
 import type { ClinicMembership } from "@/lib/auth/clinic-membership";
 import { assertValidTotp, defaultMfaDependencies, MfaError, redeemRecoveryCode } from "@/lib/auth/mfa/mfa-service";
@@ -116,7 +116,7 @@ const pendingInvitationRowSchema = z.object({ pending: z.boolean() });
  * An account without any clinic may still sign in to accept an invitation it holds (a new account
  * created by "Adicionar membro"); otherwise it has nothing to do here (spec 02, D3 and ticket 14).
  */
-async function hasPendingInvitation(db: AppDatabase, userId: string, now: Date): Promise<boolean> {
+async function hasPendingInvitation(db: PlatformDb, userId: string, now: Date): Promise<boolean> {
   const result = await db.execute(
     sql`SELECT account_has_pending_invitation(${userId}::uuid, ${now.toISOString()}::timestamptz) AS pending`,
   );
@@ -139,7 +139,7 @@ interface FoundLoginUser {
 }
 
 async function findLoginUser(
-  db: AppDatabase,
+  db: PlatformDb,
   input: PasswordLoginInput,
   currentSessionToken: string,
 ): Promise<FoundLoginUser | "SESSION_EXPIRED"> {
@@ -167,7 +167,7 @@ async function findLoginUser(
   };
 }
 
-async function findUserByIdentifier(db: AppDatabase, identifier: string): Promise<LoginUserRow | undefined> {
+async function findUserByIdentifier(db: PlatformDb, identifier: string): Promise<LoginUserRow | undefined> {
 
   if (identifier.includes("@")) {
     const [exactMatch] = await db
@@ -288,7 +288,7 @@ export async function loginWithPassword(
 
   const roles = profile?.roles ?? [];
   const mfaSetupRequired = !userRow.mfaEnabled && isMfaRequired(userRow, roles);
-  const openSession = async (tx: AppTransaction): Promise<CreatedSession> => {
+  const openSession = async (tx: PlatformTx): Promise<CreatedSession> => {
     // Rotate: the session being replaced (including a locked one) must not stay usable.
     await revokeSession(context.currentSessionToken, tx);
     const created = await createSession(userRow.id, ipAddress, userAgent, tx, activeClinic?.clinicId ?? null);
@@ -310,7 +310,7 @@ export async function loginWithPassword(
   };
   // The login itself is a platform event (audit_logs.clinic_id NULL). Entering a clinic is that
   // clinic's event, audited inside its scope; the session token is returned only once both exist.
-  const session = await db.transaction(openSession);
+  const session = await platformTransaction(db, openSession);
   if (activeClinic !== null) {
     await createTenantScope(activeClinic.clinicId, db).run((tx) =>
       recordClinicSelected(tx, { sessionId: session.sessionId, userId: userRow.id }, roles, context.clientMeta, "login"),

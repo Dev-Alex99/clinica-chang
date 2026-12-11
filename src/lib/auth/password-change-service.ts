@@ -1,7 +1,7 @@
 import { and, eq, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
-import { getPlatformDb } from "@/db";
-import type { AppDatabase } from "@/db";
+import { getPlatformDb, platformTransaction } from "@/db";
+import type { PlatformDb } from "@/db";
 import { sessions, users } from "@/db/schema";
 import { recordAuditEvent } from "@/lib/audit/audit-service";
 import type { AuditEventInput } from "@/lib/audit/audit-service";
@@ -36,7 +36,7 @@ export async function changeOwnPassword(
   currentSessionToken: string,
   input: ChangePasswordInput,
   clientMeta: RequestClientMetadata,
-  db: AppDatabase = getPlatformDb(),
+  db: PlatformDb = getPlatformDb(),
 ): Promise<boolean> {
   const parsed = changePasswordSchema.parse(input);
 
@@ -65,7 +65,7 @@ export async function changeOwnPassword(
 
   const passwordHash = await hashPassword(parsed.newPassword);
 
-  await db.transaction(async (tx) => {
+  await platformTransaction(db, async (tx) => {
     const now = new Date();
     await tx.update(users).set({ passwordHash, mustChangePassword: false, updatedAt: now }).where(eq(users.id, actor.userId));
     await tx

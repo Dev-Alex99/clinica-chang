@@ -2,7 +2,8 @@ import { and, eq, isNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
-import type { AppDatabase } from "@/db";
+import { asPlatformDb } from "@/db";
+import type { PlatformDb } from "@/db";
 import * as schema from "@/db/schema";
 import { auditLogs, sessions, users } from "@/db/schema";
 import { AuthorizationError } from "@/lib/auth/rbac";
@@ -24,13 +25,13 @@ const clientMeta: RequestClientMetadata = { ipAddress: "127.0.0.1", userAgent: "
 
 describe("MFA enrollment, status and admin reset", () => {
   let pool: Pool;
-  let db: AppDatabase;
+  let db: PlatformDb;
   const clock = createTestClock();
   let deps: MfaDependencies;
 
   beforeAll(() => {
     pool = new Pool({ connectionString: inject("testDatabaseUrl") });
-    db = drizzle(pool, { schema });
+    db = asPlatformDb(drizzle(pool, { schema }));
     deps = createMfaTestDependencies(db, clock);
   });
 

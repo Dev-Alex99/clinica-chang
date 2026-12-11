@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import type { AppDatabase } from "@/db";
+import type { PlatformDb } from "@/db";
 import type { ClinicId } from "@/db/clinic-id";
 import { createTenantScope } from "@/db/tenant-scope";
 import type { TenantScope } from "@/db/tenant-scope";
@@ -54,7 +54,7 @@ function shellClinicOf(clinic: ClinicMembership, clinics: readonly ClinicMembers
  */
 export async function resolveTenantContext(
   request: TenantRequest,
-  db?: AppDatabase,
+  db?: PlatformDb,
 ): Promise<TenantContextResolution> {
   const session = await resolveSessionContext(request.token, db === undefined ? {} : { db });
   switch (session.kind) {
@@ -117,7 +117,7 @@ export type TenantContextResult =
  * response to return as is: 401 without a session, 409 without an active clinic or when a
  * mutation comes from a tab of another clinic. Nothing has run yet, so nothing was written.
  */
-export async function requireTenantContext(request: NextRequest, db?: AppDatabase): Promise<TenantContextResult> {
+export async function requireTenantContext(request: NextRequest, db?: PlatformDb): Promise<TenantContextResult> {
   const resolution = await resolveTenantContext(
     {
       token: request.cookies.get(SESSION_COOKIE_NAME)?.value ?? "",

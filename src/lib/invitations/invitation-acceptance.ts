@@ -1,6 +1,6 @@
 import { and, eq, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
-import type { AppDatabase } from "@/db";
+import type { PlatformDb } from "@/db";
 import { clinicInvitations, clinics, sessions, userMfaRecoveryCodes, users } from "@/db/schema";
 import { locateTenantScope } from "@/db/tenant-scope";
 import type { TenantTx } from "@/db/tenant-scope";
@@ -37,7 +37,7 @@ export const invitationAcceptanceSchema = z
 export type InvitationAcceptanceInput = z.input<typeof invitationAcceptanceSchema>;
 
 export interface InvitationDependencies {
-  readonly db: AppDatabase;
+  readonly db: PlatformDb;
   readonly limiter: InvitationAttemptLimiter;
   readonly clock: () => Date;
 }

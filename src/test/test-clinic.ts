@@ -3,7 +3,9 @@ import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { inject } from "vitest";
-import type { AppDatabase } from "@/db";
+import { asPlatformDb } from "@/db";
+import { OWNER_ROLE } from "@/test/database-owner";
+import type { AppDatabase, PlatformDb } from "@/db";
 import { LEGACY_CLINIC_ID } from "@/db/clinic-id";
 import type { ClinicId } from "@/db/clinic-id";
 import * as schema from "@/db/schema";
@@ -39,19 +41,20 @@ const DUMMY_PASSWORD_HASH =
 
 /** Handles on the worktree's test database: as schema owner (no RLS) and as the app role (RLS applies). */
 export interface TestDatabases {
-  readonly owner: AppDatabase;
+  /** Connects with `role=clinica_chang_owner`, like the operator CLI: BYPASSRLS, not a superuser. */
+  readonly owner: PlatformDb;
   /** Connects with `role=clinica_chang_app`, like production, so Row-Level Security is real. */
-  readonly app: AppDatabase;
+  readonly app: PlatformDb;
   end(): Promise<void>;
 }
 
 export function openTestDatabases(): TestDatabases {
   const connectionString = inject("testDatabaseUrl");
-  const ownerPool = new Pool({ connectionString, max: 2 });
+  const ownerPool = new Pool({ connectionString, max: 2, options: `-c role=${OWNER_ROLE}` });
   const appPool = new Pool({ connectionString, max: 4, options: "-c role=clinica_chang_app" });
   return {
-    owner: drizzle(ownerPool, { schema }),
-    app: drizzle(appPool, { schema }),
+    owner: asPlatformDb(drizzle(ownerPool, { schema })),
+    app: asPlatformDb(drizzle(appPool, { schema })),
     async end() {
       await appPool.end();
       await ownerPool.end();
@@ -75,13 +78,13 @@ export const LEGACY_CLINIC_SESSION_OPTIONS = clinicSessionOptions(LEGACY_CLINIC_
  * Schema-owner handle whose connections carry `app.clinic_id` for their whole session, so rows it
  * writes without a `clinic_id` default into `clinicId`. For fixtures written as the owner.
  */
-export function openClinicOwnerDatabase(clinicId: ClinicId): { readonly db: AppDatabase; end(): Promise<void> } {
+export function openClinicOwnerDatabase(clinicId: ClinicId): { readonly db: PlatformDb; end(): Promise<void> } {
   const pool = new Pool({
     connectionString: inject("testDatabaseUrl"),
     max: 2,
     options: clinicSessionOptions(clinicId),
   });
-  return { db: drizzle(pool, { schema }), end: () => pool.end() };
+  return { db: asPlatformDb(drizzle(pool, { schema })), end: () => pool.end() };
 }
 
 export interface ProfessionalFixture {

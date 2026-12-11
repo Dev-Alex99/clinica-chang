@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { AppDatabase } from "@/db";
+import type { PlatformTx } from "@/db";
 import type { TenantTx } from "@/db/tenant-scope";
 import { auditLogs } from "@/db/schema";
 import type { AuditLog } from "@/db/schema";
@@ -10,13 +10,7 @@ import { auditResourceTypeSchema } from "@/lib/audit/audit-resource-types";
 import type { AuditResourceType } from "@/lib/audit/audit-resource-types";
 import { logger } from "@/lib/logger";
 
-export type AppTransaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
-
-/**
- * The platform handle (`getPlatformDb()`) or one of its transactions: no clinic is set, so strict
- * RLS shows it no clinic row. Identity (users, sessions) and platform audit events use it.
- */
-export type PlatformTx = AppDatabase | AppTransaction;
+export type { AppTransaction, PlatformTx } from "@/db";
 
 /**
  * A handle for the few helpers shared by clinic and platform code (audit, sessions). Clinic
